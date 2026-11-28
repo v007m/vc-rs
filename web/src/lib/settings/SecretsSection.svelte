@@ -10,6 +10,7 @@
     check,
     profiles = [],
   }: { schema: SecretSchema; check?: SecretCheck; profiles?: readonly string[] } = $props();
+  const uid = $props.id();
   let columns = $derived(check ? profiles : []);
 
   let name = $state('');
@@ -89,12 +90,12 @@
         type="button"
         class="st-btn st-btn--sm"
         disabled={check.checking}
-        aria-describedby="secret-check-c"
+        aria-describedby="{uid}-secret-check-c"
         onclick={() => void check.check(profiles)}
         >{check.checking ? 'Checking…' : 'Check secrets'}</button
       >
       <Caption
-        id="secret-check-c"
+        id="{uid}-secret-check-c"
         text="Asks each profile whether every secret has a value. Values are never shown, only whether they resolve."
       />
       {#if check.error}<p class="error" role="alert">{check.error}</p>{/if}
@@ -110,14 +111,14 @@
       spellcheck="false"
       placeholder="SHOP_TOKEN"
       aria-invalid={problem !== undefined}
-      aria-describedby={problem ? 'secret-name-problem' : 'secret-name-c'}
+      aria-describedby={problem ? 'secret-name-problem' : `${uid}-secret-name-c`}
       bind:value={name}
       oninput={() => (problem = undefined)}
     />
     <button type="submit" class="st-btn" disabled={busy || !name.trim()}>Add</button>
     {#if problem}<p id="secret-name-problem" class="error">{problem}</p>{/if}
     <Caption
-      id="secret-name-c"
+      id="{uid}-secret-name-c"
       text="Letters, digits and underscores, as an environment variable is named. Saving adds it to .env.schema; set its value in .env."
     />
   </form>

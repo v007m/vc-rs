@@ -20,6 +20,29 @@ export function savable(request: AdhocRequest): boolean {
   return target(request) !== undefined;
 }
 
+/** The host `request` goes to, which its import keeps though the project has no api there. */
+export function hostOf(request: AdhocRequest): string | undefined {
+  return target(request)?.hostname;
+}
+
+/** `text` with its `${name}` placeholders as typed: a URL percent-encodes their `$`, `{` and `}`. */
+function placeholders(text: string): string {
+  return text.replace(
+    /(?:\$|%24)%7B(.*?)%7D/gi,
+    (_, name: string) => `\${${decodeURIComponent(name)}}`,
+  );
+}
+
+/** Whether `body` reads as JSON. */
+function json(body: string): boolean {
+  try {
+    JSON.parse(body);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const harPair = ([name, value]: readonly [string, string]) => ({ name, value });
 
 /** The HAR 1.2 entry's request: `request` as the browser would have sent it. */
@@ -28,16 +51,21 @@ function harRequest(request: AdhocRequest, url: URL) {
   const body = request.body;
   return {
     method: request.method || 'GET',
-    url: url.href,
+    url: placeholders(url.href),
     httpVersion: 'HTTP/1.1',
     cookies: [],
     headers: request.headers.map(harPair),
     queryString: [...url.searchParams].map(harPair),
     ...(body === undefined
       ? {}
-      : { postData: { mimeType: typed?.[1] ?? 'application/json', text: body } }),
+      : {
+          postData: {
+            mimeType: typed?.[1] ?? (json(body) ? 'application/json' : 'text/plain'),
+            text: body,
+          },
+        }),
     headersSize: -1,
-    bodySize: body === undefined ? 0 : body.length,
+    bodySize: body === undefined ? 0 : new TextEncoder().encode(body).length,
   };
 }
 

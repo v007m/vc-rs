@@ -19,15 +19,18 @@ const changes = {
   titles: ['Add users.recorded#replaysSession', 'read 3 entries · filtered 1 static → 2 requests'],
 };
 
-/** A folder with a config, or none (D760): `init` writes one once its preview's digest is given. */
-function projectOf(configured: boolean) {
+/**
+ * A folder with a config, or none (D760): `init` writes one once its preview's digest is given,
+ * and the project then reads back as set up unless `reads` is false.
+ */
+function projectOf(configured: boolean, reads = true) {
   const inits: { choices: InitChoices; digest?: string | undefined }[] = [];
   const project = { configured: configured as boolean | undefined, load: () => Promise.resolve() };
   const files = [{ path: 'vibranium.config.yaml', before: '', after: 'syntaxVersion: 2\n' }];
   const setup: OnboardingPort = {
     init: (choices, digest) => {
       inits.push({ choices, digest });
-      if (digest) project.configured = true;
+      if (digest && reads) project.configured = true;
       return Promise.resolve({ available: true, value: { files, digest: 'dg', root: '/w/shop' } });
     },
     demo: () => Promise.reject(new Error('unused')),
@@ -35,7 +38,7 @@ function projectOf(configured: boolean) {
   return { project, setup, inits, toasts: new Toasts(() => 0) };
 }
 
-function setup(configured = true) {
+function setup(configured = true, reads = true) {
   const sent = {
     calls: [] as CallInput[],
     saves: [] as SaveCallInput[],
@@ -110,7 +113,15 @@ function setup(configured = true) {
   });
   const client = new ClientSession(port);
   const session = new RunSession(engine);
-  return { client, port, session, sent, runs, user: userEvent.setup(), ...projectOf(configured) };
+  return {
+    client,
+    port,
+    session,
+    sent,
+    runs,
+    user: userEvent.setup(),
+    ...projectOf(configured, reads),
+  };
 }
 
 function show(s: ReturnType<typeof setup>): void {
@@ -129,8 +140,8 @@ function show(s: ReturnType<typeof setup>): void {
   render(SlotHost<typeof args>, { screen: ClientScreen, args });
 }
 
-async function rendered(configured = true) {
-  const s = setup(configured);
+async function rendered(configured = true, reads = true) {
+  const s = setup(configured, reads);
   await s.client.load();
   show(s);
   return s;
@@ -251,6 +262,26 @@ describe('ClientScreen', () => {
     const recording = JSON.parse(sent.imports[0]?.source ?? '{}');
     expect(recording.log.entries[0].request.url).toBe('https://api.shop.io/orders');
     expect(sent.imports.map((i) => i.write)).toEqual([false, true]);
+    expect(sent.imports.map((i) => i.hosts)).toEqual([['api.shop.io'], ['api.shop.io']]);
+  });
+
+  it('says so, and does not ask again, when the new project does not read back', async () => {
+    const { user, toasts } = await rendered(false, false);
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Open requests' })).getByRole('button', {
+        name: 'New request',
+      }),
+    );
+    await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.shop.io/orders');
+    await user.click(screen.getByRole('button', { name: 'More send options' }));
+    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
+    await user.click(within(setup).getByRole('button', { name: 'Preview' }));
+    await user.click(within(setup).getByRole('button', { name: 'Write files' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toasts.list.map((t) => t.text)).toContain(
+      'The project was set up but could not be read yet. Try again.',
+    );
   });
 
   it('saves straight away once the folder has a config', async () => {
@@ -275,7 +306,10 @@ describe('ClientScreen', () => {
   it('asks for the project setup before a HAR import in a folder without one', async () => {
     const { user } = await rendered(false);
     await user.click(screen.getByRole('button', { name: 'Import HAR' }));
-    expect(screen.getByRole('dialog', { name: 'Set up a project to save' })).toBeTruthy();
+    const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
+    expect(
+      within(setup).getByRole<HTMLInputElement>('checkbox', { name: 'Add a sample test' }).checked,
+    ).toBe(false);
   });
 
   it('lists flow tests in Flow mode and runs one', async () => {

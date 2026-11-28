@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { harOf, savable, suggestedSetup } from './recording.ts';
+import { harOf, hostOf, savable, suggestedSetup } from './recording.ts';
 import type { AdhocRequest } from './seams.ts';
 
 function request(url: string, more: Partial<AdhocRequest> = {}): AdhocRequest {
@@ -38,6 +38,22 @@ describe('recording', () => {
       mimeType: 'application/json; charset=utf-8',
       text: '{"sku":"x"}',
     });
+  });
+
+  it('keeps ${name} placeholders in the path and query as typed, and names the host', () => {
+    const typed = request('https://api.shop.io/users/${userId}', { query: [['q', '${term}']] });
+    const entry = JSON.parse(harOf(typed) ?? '{}').log.entries[0].request;
+    expect(entry.url).toBe('https://api.shop.io/users/${userId}?q=${term}');
+    expect(entry.queryString).toEqual([{ name: 'q', value: '${term}' }]);
+    expect(hostOf(typed)).toBe('api.shop.io');
+  });
+
+  it('types an untyped body as JSON only when it reads as JSON, sized in bytes', () => {
+    const entry = (body: string) =>
+      JSON.parse(harOf(request('https://shop.io/x', { body })) ?? '{}').log.entries[0].request;
+    expect(entry('a=1&b=2').postData.mimeType).toBe('text/plain');
+    expect(entry('{"name":"Zoë"}').postData.mimeType).toBe('application/json');
+    expect(entry('{"name":"Zoë"}').bodySize).toBe(15);
   });
 
   it('leaves out postData when there is no body', () => {

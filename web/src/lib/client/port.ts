@@ -115,7 +115,13 @@ export type ChangesOutput = Readonly<{ files: readonly FileChange[]; titles: rea
 export type SavedTest = Readonly<{ id: string; path: string; titles: readonly string[] }>;
 
 /** A HAR import; `write: false` previews it, `true` writes it. */
-export type HarInput = Readonly<{ source: string; flow?: string; write: boolean }>;
+/** A HAR import; `hosts` are kept though they are third-party to the project. */
+export type HarInput = Readonly<{
+  source: string;
+  flow?: string;
+  write: boolean;
+  hosts?: readonly string[];
+}>;
 
 /** What the API client asks of the engine; `enginePort` serves it from the engine client. */
 export interface ClientPort {
@@ -234,8 +240,9 @@ export function enginePort(client: EngineClient): ClientPort {
       });
       return { id, path, titles };
     },
-    async importHar({ source, flow, write }) {
-      const { files, titles } = await client.import({ kind: 'har', source, flow, write });
+    async importHar({ source, flow, write, hosts = [] }) {
+      const keep = { hosts: [...hosts], assets: false };
+      const { files, titles } = await client.import({ kind: 'har', source, flow, write, keep });
       return { files: files.map(fileChange), titles };
     },
   };

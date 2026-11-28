@@ -14,7 +14,7 @@
   import { HarImport } from './har.svelte.ts';
   import type { ClientLayout } from './layout.svelte.ts';
   import type { ClientPort } from './port.ts';
-  import { harOf, suggestedSetup } from './recording.ts';
+  import { harOf, hostOf, suggestedSetup } from './recording.ts';
   import RequestBar from './RequestBar.svelte';
   import RequestPanel from './RequestPanel.svelte';
   import ResponsePanel from './ResponsePanel.svelte';
@@ -51,10 +51,13 @@
   } = $props();
 
   type Writes = 'har' | 'api';
+  /** A request to save as an api, recorded when Save as api is picked. */
+  type Recorded = Readonly<{ source: string; name: string; host: string }>;
   let mode: 'request' | 'flow' = $state('request');
   let dialog: 'save' | 'setup' | Writes | undefined = $state();
-  /** What to open once the project is set up, and the answers the request suggests for it. */
-  let pending: { next: Writes; initial: Partial<InitChoices> } | undefined = $state();
+  /** What to open once the project is set up, the request it saves, and the answers it suggests. */
+  let pending: { next: Writes; saved?: Recorded; initial: Partial<InitChoices> } | undefined =
+    $state();
   let saving = $state('');
   let har: HarImport | undefined = $state();
   let said = $state('');
@@ -64,32 +67,41 @@
 
   $effect(() => getShellSlots().fill({ sidebar, top, bare: true }));
 
+  /** The open scratch request as a recording of one exchange, for the HAR import to save. */
+  function recorded(): Recorded | undefined {
+    const request = scratch?.request;
+    const source = request && harOf(request);
+    const host = request && hostOf(request);
+    if (!scratch || !source || !host) return undefined;
+    return { source, host, name: `${scratch.method} ${scratch.url.trim()}` };
+  }
+
   /** Opens `next`, or the project setup first while the folder has none. */
-  function writing(next: Writes): void {
-    if (project.configured === false) {
-      const initial = next === 'api' && scratch ? suggestedSetup(scratch.request) : {};
-      pending = { next, initial };
+  function writing(next: Writes, saved = next === 'api' ? recorded() : undefined): void {
+    if (next === 'api' && !saved) {
+      toasts.show('Only a new request to a full http(s) URL can be saved as an api.', 'error');
+    } else if (project.configured === false) {
+      const initial = saved && scratch ? suggestedSetup(scratch.request) : { sample: false };
+      pending = { next, saved, initial };
       dialog = 'setup';
-    } else if (next === 'har') {
+    } else if (saved) {
+      saving = saved.name;
+      har = new HarImport(port).use(saved.source, saved.name, saved.host);
+      dialog = 'api';
+    } else {
       har = new HarImport(port);
       dialog = 'har';
-    } else saveApi();
+    }
   }
 
-  /** The scratch request as a recording of one exchange, saved through the HAR import. */
-  function saveApi(): void {
-    const source = scratch ? harOf(scratch.request) : undefined;
-    if (!scratch || !source) return;
-    saving = `${scratch.method} ${scratch.url.trim()}`;
-    har = new HarImport(port).use(source, saving);
-    dialog = 'api';
-  }
-
+  /** Goes on to what the setup was for, once the new project reads back as set up. */
   function setUp(): void {
-    const next = pending?.next;
+    const was = pending;
     pending = undefined;
     dialog = undefined;
-    if (next) writing(next);
+    if (!was) return;
+    if (project.configured) writing(was.next, was.saved);
+    else toasts.show('The project was set up but could not be read yet. Try again.', 'error');
   }
 
   function edit(id: string): void {

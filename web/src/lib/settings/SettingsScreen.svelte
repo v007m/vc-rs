@@ -24,6 +24,7 @@
     check?: SecretCheck;
     auth?: AuthTest;
   } = $props();
+  const uid = $props.id();
   const editorHref = `${resolve('/tests/editor')}?file=vibranium.config.yaml`;
   const maskedNote = ' (secret, masked)';
 </script>
@@ -51,7 +52,7 @@
       class="st-input"
       value={settings.profile}
       disabled={settings.profiles.length === 0}
-      aria-describedby="settings-profile-c"
+      aria-describedby="{uid}-settings-profile-c"
       onchange={(e) => void settings.choose(e.currentTarget.value)}
     >
       {#each settings.profiles as profile (profile)}
@@ -60,7 +61,7 @@
     </select>
   </label>
   <Caption
-    id="settings-profile-c"
+    id="{uid}-settings-profile-c"
     text="The profile this page explains and tests auth under. Runs keep the profile the Env pill shows."
   />
   {#if settings.error}

@@ -60,6 +60,17 @@ describe('isHelpKey', () => {
     input.remove();
     dialog.remove();
   });
+
+  it('leaves ? to a menu, list box or popover that has focus', () => {
+    for (const owner of ['[role="menu"]', '[role="listbox"]', '[popover]']) {
+      const host = document.body.appendChild(document.createElement('div'));
+      if (owner === '[popover]') host.setAttribute('popover', '');
+      else host.setAttribute('role', owner.slice(7, -2));
+      const item = host.appendChild(document.createElement('button'));
+      expect(pressOn(item)).toBe(false);
+      host.remove();
+    }
+  });
 });
 
 describe('watchModifier', () => {

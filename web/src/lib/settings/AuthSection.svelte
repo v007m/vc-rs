@@ -3,6 +3,7 @@
   import { lifetime, type AuthTest } from './authTest.svelte.ts';
 
   let { auth, profile }: { auth: AuthTest; profile: string } = $props();
+  const uid = $props.id();
   const names = (list: readonly string[]) => (list.length > 0 ? list.join(', ') : '—');
 </script>
 
@@ -19,7 +20,7 @@
     <p class="empty">The config defines no auth.</p>
   {:else}
     <Caption
-      id="auths-c"
+      id="{uid}-auths-c"
       text="Test fetches one auth's credentials now. The result names the api that issued them, the headers, query parameters and cookies they fill in, and how long they last."
     />
     <table class="vc-table">
@@ -64,7 +65,7 @@
                 type="button"
                 class="st-btn st-btn--sm"
                 aria-label="Test {id}"
-                aria-describedby="auths-c"
+                aria-describedby="{uid}-auths-c"
                 disabled={auth.testing !== undefined}
                 onclick={() => void auth.test(id, profile)}
                 >{auth.testing === id ? 'Testing…' : 'Test'}</button

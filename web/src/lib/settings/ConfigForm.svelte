@@ -10,6 +10,7 @@
    * vars. Edits go to the file by pointer, keeping its comments, after a masked diff review.
    */
   let { form }: { form: ConfigForm } = $props();
+  const uid = $props.id();
 
   let profile = $state('');
   let profileError: string | undefined = $state();
@@ -72,7 +73,7 @@
   <fieldset>
     <legend>Profiles</legend>
     <Caption
-      id="profiles-c"
+      id="{uid}-profiles-c"
       text="The profile picked here is the one a run uses when you name none. A profile can set its own vars."
     />
     <ul class="rows">
@@ -112,7 +113,7 @@
         spellcheck="false"
         placeholder="staging"
         aria-invalid={profileError !== undefined}
-        aria-describedby={profileError ? 'profile-id-problem' : 'profiles-c'}
+        aria-describedby={profileError ? 'profile-id-problem' : `${uid}-profiles-c`}
         bind:value={profile}
         oninput={() => (profileError = undefined)}
       />
@@ -123,7 +124,7 @@
 
   <fieldset>
     <legend>Variables</legend>
-    <Caption id="vars-c">
+    <Caption id="{uid}-vars-c">
       Values your requests use as <code>{'${name}'}</code>; a profile may override them. Name a URL
       <code>…Url</code> and an ID <code>…Id</code>.
     </Caption>
@@ -177,7 +178,7 @@
         spellcheck="false"
         placeholder="ordersUrl"
         aria-invalid={varError !== undefined}
-        aria-describedby={varError ? 'var-name-problem' : 'vars-c'}
+        aria-describedby={varError ? 'var-name-problem' : `${uid}-vars-c`}
         bind:value={varName}
         oninput={() => (varError = undefined)}
       />
