@@ -9,7 +9,7 @@
   /**
    * The current space's sidebar on L0: its title, its sections (or the screen's own `body`, D537),
    * and the foot switcher if chosen. A project with no config yet is `bare`: onboarding is the
-   * screen, so the space lists nothing (D743).
+   * screen, so the space lists nothing, and the shell hides the sidebar (D743, D759).
    */
   let {
     shell,

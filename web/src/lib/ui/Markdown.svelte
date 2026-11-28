@@ -55,7 +55,7 @@
   }
   pre {
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--vc-radius-inner);
     background: var(--st-surface-wash);
     font-size: 12.5px;
     overflow: auto;

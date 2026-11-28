@@ -26,7 +26,7 @@
     padding: 10px;
     max-height: 360px;
     overflow: auto;
-    border-radius: 8px;
+    border-radius: var(--vc-radius-inner);
     background: var(--st-surface-input-on-card);
     white-space: pre-wrap;
     overflow-wrap: anywhere;

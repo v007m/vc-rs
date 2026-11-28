@@ -37,7 +37,7 @@ Each space sets `data-space` on the app, which picks the blobs and the accent (D
 
 ### Layout and shape
 - Cards sit 8 px from the window on the top, right and bottom (10 px above 1600 px wide), and 0 on the sidebar side. A split has an 8 px gap with its handle in the gap (D594).
-- Corners are concentric, inner = outer − gap: window 20 px, cards 12, overlays 18 with 12 px items, the palette 22 with 14 px items, dialogs 28; a surface on a card takes 8, a well in a dialog's 24 px padding takes 4, and a selected row follows the same rule (D610, D659).
+- Corners are concentric, inner = outer − gap: window 20 px, cards 12, and every floating surface (menus, the palette, dialogs) 18, with 12 px menu items and 10 px palette items; anything nested deeper than its outer radius, on a card or in a dialog, takes 8, and a selected row follows the same rule (D610, D659, D757).
 - Every single-line control is a capsule: fields, selects (with a gradient-drawn chevron, D621), the Env control and search. Multi-line fields are 8 px rounded rects. Controls are 28, 32 (default) or 40 px, border-box, and a row's items share one height; badges never sit in a control row (D611).
 - Empty panes show the empty state: icon, Title3 title, caption and at most one button, floating centred on the card with no box of its own (D609, D658).
 - Tabs inside a card are the segmented control: a 32 px capsule track inset by the card padding, with 28 px capsule tabs (D660).
@@ -84,7 +84,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
   - **Settings:** every setting, by scope.
 - **Space switcher** (D513): a left icon rail on the canvas by default, with the traffic lights on top, the five spaces with small labels (⌘1–⌘5) and Settings pinned at the bottom (⌘,). It stays when the sidebar is collapsed. Settings › This app › Appearance offers **Sidebar bottom** instead: the five icons in one row at the sidebar's foot.
 - **One bar** (D514): the 44 px top row is the only bar above the cards. Client shows its tab strip there; other spaces show the screen title (the crumbs without the project), at most one status and one primary action. The env pill and search sit at its right in every space. There is no header band or sub-nav: a space's views live in its sidebar.
-- **Sidebar sections** (D515): a sidebar stacks collapsible sections. A closed section keeps only its header; open sections share the height equally.
+- **Sidebar sections** (D515): a sidebar stacks collapsible sections. A closed section keeps only its header; an open section is as tall as its rows, and the last open one takes the height left and scrolls (D758).
 - **Pinned and temporary tabs.** Pinned tabs stay. Other tabs close themselves after 12 h idle; the time can be changed. A closed scratch request stays in history.
   - ⌘T opens a new scratch tab, ⌘W closes a tab, ⌃Tab cycles tabs.
   - Each open tab has a 1 px hairline border and no fill; the current tab has a stronger border and full-ink text (D524).
@@ -284,7 +284,7 @@ One stack at the bottom centre, at most three (D724): writes, palette actions, f
 - If there's no project, offer an **Init wizard**, which runs `vc init` (name, first service, base URL, profile) as a preview, then writes it with the preview's digest.
 - Or offer **Open the demo**: `vc demo`'s sample project, written the same way. The server says whether the demo service answers; if not, show `vc demo start --detach` to copy, since the server never starts a process (D717).
 - Or offer **Import**.
-- Built (D731, D732): **Get started** replaces the screen while the project is not configured, with Set up this folder (the Init wizard) and Try the demo; Import comes later. The sidebar lists nothing until then (D743).
+- Built (D731, D732): **Get started** replaces the screen while the project is not configured, with Set up this folder (the Init wizard) and Try the demo; Import comes later. The sidebar is hidden until then, and Get started is one centred column in the card (D743, D759).
 
 ## 9. Security
 - **Session cookie:** a launch link is exchanged for a cookie that is HttpOnly, SameSite=Strict and, new, **Secure**. This works on localhost.
@@ -380,7 +380,7 @@ Round 91 (the fifth mockup review: five spaces):
 | D512 | Five spaces: Client, Tests, Runs, Agents, Settings; opens in Client |
 | D513 | A left icon rail switches spaces; "Sidebar bottom" is the option |
 | D514 | The top row is the only bar; no header band or sub-nav |
-| D515 | Collapsible sidebar sections that share the height |
+| D515 | Collapsible sidebar sections; the last open one takes the height left (D758) |
 | D516 | Tests: kind filter, filter popover, one tree, full-width read view, Edit in place |
 | D517 | Check runs in Tests are not saved to Runs; load Quick check |
 | D518 | The git pane in Tests |

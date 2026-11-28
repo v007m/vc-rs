@@ -50,11 +50,14 @@
 </Screen>
 
 <style>
+  /* one centred column in the card, with no sidebar beside it (D759) */
   .onboarding {
     display: grid;
     gap: 16px;
     justify-items: stretch;
-    max-width: 760px;
+    width: 100%;
+    max-width: 600px;
+    margin: auto;
   }
   .lead {
     margin: 0;

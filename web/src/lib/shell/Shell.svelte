@@ -52,7 +52,9 @@
   let inLayout = $derived(width === 0 || width > drawerWidth);
   let space = $derived(spaceOf(pathname));
   let title = $derived(slots.title ?? viewOf(pathname)?.title ?? space.label);
-  let sidebarShown = $derived(inLayout ? !shell.prefs.sbCollapsed : shell.drawer);
+  /** No config yet: onboarding is the whole screen, with no sidebar to show (D759). */
+  let bare = $derived(project.configured === false);
+  let sidebarShown = $derived(!bare && (inLayout ? !shell.prefs.sbCollapsed : shell.drawer));
   let hints = $state(false);
   let app: HTMLElement | undefined = $state();
   /** The command palette, open with what it grows from (D620). */
@@ -139,7 +141,8 @@
   class="app st-root st-canvas"
   data-space={presetFor(shell.prefs.appearance, space.preset)}
   data-switcher={shell.prefs.switcher}
-  class:is-sb-collapsed={shell.prefs.sbCollapsed}
+  class:is-sb-collapsed={shell.prefs.sbCollapsed || bare}
+  class:is-bare={bare}
   class:is-drawer-open={shell.drawer}
   class:is-hints={hints}
   bind:clientWidth={width}
@@ -147,14 +150,7 @@
 >
   <div class="shell">
     <Rail {shell} {pathname} />
-    <Sidebar
-      {shell}
-      {space}
-      {pathname}
-      body={slots.sidebar}
-      bare={project.configured === false}
-      ontoggle={toggle}
-    />
+    <Sidebar {shell} {space} {pathname} body={slots.sidebar} {bare} ontoggle={toggle} />
     <div class="main">
       <TopBar
         {title}

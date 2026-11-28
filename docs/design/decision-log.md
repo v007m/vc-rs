@@ -1269,6 +1269,14 @@ Round 105 (27 November 2026; fixes from the final `/code-review` of the UI branc
 | D755 | Markdown line breaks | A lone CR, U+2028 and U+2029 end a line in rendered markdown, and a line no block takes becomes a paragraph, so parsing always ends | — |
 | D756 | Stream batching | Incoming stream frames are flushed into the view once per animation frame, held in raw state and cut to 1,000; each frame keeps its lower-case search text | — |
 
+Round 106 (28 November 2026; Sarath's review of the merged UI: dialog corners and empty-looking panes):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D757 | One overlay radius | Every floating surface (menu, palette, dialog) has the one overlay radius, 18 px; items inside take outer − padding (menu 12, palette 10). Anything nested deeper than its outer radius (a well, a code block, a tree row, a panel on a card) takes the one inner radius, 8 px, from a token, never a literal | D610's palette 22 and dialog 28; D659's 4 px dialog wells |
+| D758 | Sidebar section heights | An open sidebar section is as tall as its rows; the last open section takes the height left and scrolls. When the rows overflow, every open section shrinks in proportion | D515's equal share |
+| D759 | Onboarding without a sidebar | While `configured` is false the sidebar is hidden at every width and nothing offers to show it; Get started is one centred 600 px column in the card | D743 |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

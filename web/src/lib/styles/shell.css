@@ -118,6 +118,11 @@ a:hover {
 .app.is-sb-collapsed .topbar .sb-show {
   display: inline-flex;
 }
+/* onboarding (D759): no sidebar at any width, so nothing offers to show one */
+.app.is-bare .sidebar,
+.app.is-bare .topbar .sb-show {
+  display: none;
+}
 .tb-title {
   flex: 0 1 auto;
   min-width: 0;

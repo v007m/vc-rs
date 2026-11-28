@@ -132,7 +132,7 @@
   pre {
     margin: 0;
     padding: 10px;
-    border-radius: 8px;
+    border-radius: var(--vc-radius-inner);
     background: var(--st-surface-wash);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
