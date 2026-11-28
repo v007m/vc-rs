@@ -113,7 +113,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
   - Each shows **Inherited**, read-only and labelled with its source (api, file, config or profile), apart from **This request**.
 - **Ad hoc requests:**
   - A new tab is a scratch request against the project's profiles, vars and auth.
-  - **Save as api** writes `services/<svc>/<svc>.api.yaml` through a diff preview.
+  - **Save as api…** (Send menu) writes `services/<svc>/<svc>.api.yaml` through a diff preview: the request is recorded as a one-entry HAR and merged by the HAR import. In a folder with no config it sets up the project first, prefilled from the request (D760).
   - **Save as test** prefills checks from the response.
 - **Body modes:** none, JSON, text, form, multipart (with `$file`), binary or `$base64`, and GraphQL.
   - GraphQL has a query editor, a variables pane, a schema explorer from introspection or a `.graphql` file, and an errors tab.
@@ -284,7 +284,7 @@ One stack at the bottom centre, at most three (D724): writes, palette actions, f
 - If there's no project, offer an **Init wizard**, which runs `vc init` (name, first service, base URL, profile) as a preview, then writes it with the preview's digest.
 - Or offer **Open the demo**: `vc demo`'s sample project, written the same way. The server says whether the demo service answers; if not, show `vc demo start --detach` to copy, since the server never starts a process (D717).
 - Or offer **Import**.
-- Built (D731, D732): **Get started** replaces the screen while the project is not configured, with Set up this folder (the Init wizard) and Try the demo; Import comes later. The sidebar is hidden until then, and Get started is one centred column in the card (D743, D759).
+- Built (D731, D732, D760): **Get started** replaces the views that read the project while it is not configured, with Set up this folder (the Init wizard) and Try the demo; Import comes later. The Client, You, This app and Help work without a config, and Get started points to the Client. The sidebar shows as usual, and Get started is one centred column in the card.
 
 ## 9. Security
 - **Session cookie:** a launch link is exchanged for a cookie that is HttpOnly, SameSite=Strict and, new, **Secure**. This works on localhost.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { Severity } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
-import { checkLine, ProjectStatus } from './project.svelte.ts';
+import { checkLine, needsProject, ProjectStatus } from './project.svelte.ts';
 
 describe('ProjectStatus', () => {
   it('loads the version, the default profile and what vc check found', async () => {
@@ -82,5 +82,20 @@ describe('checkLine', () => {
     expect(checkLine({ errors: 0, warnings: 0, files: 3 })).toBe('vc check: clean');
     expect(checkLine({ errors: 1, warnings: 2, files: 3 })).toBe('vc check: 1 error, 2 warnings');
     expect(checkLine({ errors: 0, warnings: 1, files: 3 })).toBe('vc check: 1 warning');
+  });
+});
+
+describe('needsProject', () => {
+  it('lets the Client and this browser’s settings open without a config (D760)', () => {
+    for (const path of [
+      '/client',
+      '/client/',
+      '/settings/user',
+      '/settings/appearance',
+      '/settings/help',
+    ])
+      expect(needsProject(path), path).toBe(false);
+    for (const path of ['/', '/tests', '/settings', '/settings/alerts', '/clients'])
+      expect(needsProject(path), path).toBe(true);
   });
 });

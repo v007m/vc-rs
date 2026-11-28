@@ -4,7 +4,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { RunSession } from '#lib/run/session.svelte.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
 import { stubResizeObserver } from '#lib/testing/layout.ts';
+import type { InitChoices, OnboardingPort } from '#lib/onboarding/port.ts';
 import SlotHost from '#lib/testing/SlotHost.svelte';
+import { Toasts } from '#lib/ui/toasts.svelte.ts';
 import ClientScreen from './ClientScreen.svelte';
 import { ClientLayout } from './layout.svelte.ts';
 import type { CallInput, ClientPort, HarInput, SaveCallInput } from './port.ts';
@@ -17,7 +19,23 @@ const changes = {
   titles: ['Add users.recorded#replaysSession', 'read 3 entries · filtered 1 static → 2 requests'],
 };
 
-function setup() {
+/** A folder with a config, or none (D760): `init` writes one once its preview's digest is given. */
+function projectOf(configured: boolean) {
+  const inits: { choices: InitChoices; digest?: string | undefined }[] = [];
+  const project = { configured: configured as boolean | undefined, load: () => Promise.resolve() };
+  const files = [{ path: 'vibranium.config.yaml', before: '', after: 'syntaxVersion: 2\n' }];
+  const setup: OnboardingPort = {
+    init: (choices, digest) => {
+      inits.push({ choices, digest });
+      if (digest) project.configured = true;
+      return Promise.resolve({ available: true, value: { files, digest: 'dg', root: '/w/shop' } });
+    },
+    demo: () => Promise.reject(new Error('unused')),
+  };
+  return { project, setup, inits, toasts: new Toasts(() => 0) };
+}
+
+function setup(configured = true) {
   const sent = {
     calls: [] as CallInput[],
     saves: [] as SaveCallInput[],
@@ -91,17 +109,28 @@ function setup() {
     },
   });
   const client = new ClientSession(port);
-  return { client, port, session: new RunSession(engine), sent, runs, user: userEvent.setup() };
+  const session = new RunSession(engine);
+  return { client, port, session, sent, runs, user: userEvent.setup(), ...projectOf(configured) };
 }
 
 function show(s: ReturnType<typeof setup>): void {
   const layout = new ClientLayout(undefined);
-  const args = { client: s.client, port: s.port, session: s.session, layout, history: noSeams };
+  const { client, port, session, project, setup: onboarding, toasts } = s;
+  const args = {
+    client,
+    port,
+    session,
+    layout,
+    history: noSeams,
+    project,
+    setup: onboarding,
+    toasts,
+  };
   render(SlotHost<typeof args>, { screen: ClientScreen, args });
 }
 
-async function rendered() {
-  const s = setup();
+async function rendered(configured = true) {
+  const s = setup(configured);
   await s.client.load();
   show(s);
   return s;
@@ -193,6 +222,60 @@ describe('ClientScreen', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Write files' }));
     expect(sent.imports.map((i) => i.write)).toEqual([false, true]);
     expect(said().join(' ')).toContain('Add users.recorded#replaysSession');
+  });
+
+  it('sets up a project from a scratch request, then saves it as an api (D760)', async () => {
+    const { user, sent, inits } = await rendered(false);
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Open requests' })).getByRole('button', {
+        name: 'New request',
+      }),
+    );
+    await user.type(screen.getByRole('textbox', { name: 'URL' }), 'https://api.shop.io/orders');
+    await user.click(screen.getByRole('button', { name: 'More send options' }));
+    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    const setup = screen.getByRole('dialog', { name: 'Set up a project to save' });
+    expect(
+      within(setup).getByRole<HTMLInputElement>('textbox', { name: 'First service' }).value,
+    ).toBe('shop');
+    await user.click(within(setup).getByRole('button', { name: 'Preview' }));
+    await user.click(within(setup).getByRole('button', { name: 'Write files' }));
+    expect(inits.map((i) => [i.choices.baseUrl, i.choices.sample, i.digest])).toEqual([
+      ['https://api.shop.io', false, undefined],
+      ['https://api.shop.io', false, 'dg'],
+    ]);
+    const save = await screen.findByRole('dialog', { name: 'Save as api' });
+    expect(within(save).queryByLabelText('HAR file')).toBeNull();
+    await user.click(within(save).getByRole('button', { name: 'Preview' }));
+    await user.click(within(save).getByRole('button', { name: 'Write files' }));
+    const recording = JSON.parse(sent.imports[0]?.source ?? '{}');
+    expect(recording.log.entries[0].request.url).toBe('https://api.shop.io/orders');
+    expect(sent.imports.map((i) => i.write)).toEqual([false, true]);
+  });
+
+  it('saves straight away once the folder has a config', async () => {
+    const { user, inits } = await rendered();
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Open requests' })).getByRole('button', {
+        name: 'New request',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'More send options' }));
+    const item = screen.getByRole('menuitem', { name: /Save as api/ });
+    expect(
+      item.getAttribute('aria-disabled') ?? (item as HTMLButtonElement).disabled.toString(),
+    ).toMatch(/true/);
+    await user.type(screen.getByRole('textbox', { name: 'URL' }), 'http://localhost:7421/users');
+    await user.click(screen.getByRole('button', { name: 'More send options' }));
+    await user.click(screen.getByRole('menuitem', { name: /Save as api/ }));
+    expect(screen.getByRole('dialog', { name: 'Save as api' })).toBeTruthy();
+    expect(inits).toEqual([]);
+  });
+
+  it('asks for the project setup before a HAR import in a folder without one', async () => {
+    const { user } = await rendered(false);
+    await user.click(screen.getByRole('button', { name: 'Import HAR' }));
+    expect(screen.getByRole('dialog', { name: 'Set up a project to save' })).toBeTruthy();
   });
 
   it('lists flow tests in Flow mode and runs one', async () => {

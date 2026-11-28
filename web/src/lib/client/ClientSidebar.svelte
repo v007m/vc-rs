@@ -74,7 +74,11 @@
   />
   <GroupTree label="Apis" {groups} current={client.current?.id} onopen={open} />
   {#if groups.length === 0}
-    <p class="sb-quiet">{client.apis.length ? `No api matches “${filter}”.` : 'No apis yet.'}</p>
+    <p class="sb-quiet">
+      {client.apis.length
+        ? `No api matches “${filter}”.`
+        : 'No apis yet. Send a request, then Save as api from the Send menu.'}
+    </p>
   {/if}
 </SidebarSection>
 

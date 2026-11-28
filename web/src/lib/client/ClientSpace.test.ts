@@ -7,6 +7,7 @@ import { stubResizeObserver } from '#lib/testing/layout.ts';
 import SlotHost from '#lib/testing/SlotHost.svelte';
 import { fakeStream } from '#lib/testing/stream.ts';
 import ClientScreen from './ClientScreen.svelte';
+import { configuredProject } from '#lib/testing/project.ts';
 import { ClientLayout } from './layout.svelte.ts';
 import type { CallOutput, ClientPort } from './port.ts';
 import { available, noSeams, type AdhocRequest, type ClientSeams } from './seams.ts';
@@ -47,7 +48,7 @@ async function rendered(seams: Partial<ClientSeams> = {}) {
   await client.load();
   const layout = new ClientLayout(undefined);
   const session = new RunSession(fakeEngine({}));
-  const args = { client, port, session, layout, history: all };
+  const args = { client, port, session, layout, history: all, ...configuredProject() };
   render(SlotHost<typeof args>, { screen: ClientScreen, args });
   return { client, layout, user: userEvent.setup() };
 }

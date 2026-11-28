@@ -71,19 +71,13 @@ describe('Shell', () => {
     expect(screen.getByRole('main').textContent).toContain('screen body');
   });
 
-  it('hides the sidebar while the project has no config (D743, D759)', async () => {
-    const { props, rerender } = setup('/client/request');
-    const sidebar = () => screen.getByRole('complementary', { name: 'Client sidebar' });
-    const app = () => document.querySelector('.app');
-    const show = () => screen.getByRole('button', { name: 'Show sidebar' });
-    expect(within(sidebar()).queryAllByRole('link').length).toBeGreaterThan(0);
-    expect(app()?.classList.contains('is-bare')).toBe(false);
+  it('keeps the sidebar and its views while the project has no config (D760)', async () => {
+    const { props, rerender } = setup('/tests');
     props.project.configured = false;
     await rerender(props);
-    expect(within(sidebar()).queryAllByRole('link')).toEqual([]);
-    expect(app()?.classList.contains('is-bare')).toBe(true);
-    expect(app()?.classList.contains('is-sb-collapsed')).toBe(true);
-    expect(show().getAttribute('aria-expanded')).toBe('false');
+    const sidebar = screen.getByRole('complementary', { name: 'Tests sidebar' });
+    expect(within(sidebar).getByRole('link', { name: 'Editor' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy();
   });
 
   it('links each space to its last screen, and the current one to its home', async () => {

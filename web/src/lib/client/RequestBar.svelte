@@ -6,15 +6,21 @@
   import CurlDialog from './CurlDialog.svelte';
   import type { ClientLayout } from './layout.svelte.ts';
   import LayoutMenu from './LayoutMenu.svelte';
+  import { savable } from './recording.ts';
   import type { CallType } from './seams.ts';
   import type { ClientSession } from './session.svelte.ts';
 
   /**
    * The request bar on L0 (ui.md §4, D563): the method, the URL, and Send with its menu (Send
    * and keep, Copy as cURL). A scratch tab picks its type here; a stream connects in place of
-   * a send. ⌘↵ or Ctrl+↵ sends from anywhere on the screen. The layout menu ends the bar.
+   * a send. ⌘↵ or Ctrl+↵ sends from anywhere on the screen. The layout menu ends the bar. A
+   * scratch HTTP request to a full URL can be saved as an api (D760).
    */
-  let { client, layout }: { client: ClientSession; layout?: ClientLayout } = $props();
+  let {
+    client,
+    layout,
+    onsaveapi,
+  }: { client: ClientSession; layout?: ClientLayout; onsaveapi?: () => void } = $props();
 
   let curl = $state(false);
   const tab = $derived(client.tab);
@@ -29,10 +35,21 @@
     { id: 'send', label: 'Send', meta: '⌘↵' },
     { id: 'keep', label: 'Send and keep', meta: 'skips cleanup', disabled: !client.call },
     { id: 'curl', label: 'Copy as cURL', disabled: !client.call },
+    ...(scratch && onsaveapi
+      ? [
+          {
+            id: 'api',
+            label: 'Save as api…',
+            meta: 'full URL',
+            disabled: !savable(scratch.request),
+          },
+        ]
+      : []),
   ]);
 
   async function pick(id: string): Promise<void> {
-    if (id === 'send') await client.send();
+    if (id === 'api') onsaveapi?.();
+    else if (id === 'send') await client.send();
     else if (id === 'keep') await client.send(true);
     else if (await client.explain()) curl = true;
   }

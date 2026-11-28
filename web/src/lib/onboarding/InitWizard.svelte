@@ -1,26 +1,35 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Toasts } from '#lib/ui/toasts.svelte.ts';
   import ChangeList from '#lib/writes/ChangeList.svelte';
   import { Staged } from '#lib/writes/staged.svelte.ts';
-  import { folderName, type OnboardingPort } from './port.ts';
+  import { folderName, type InitChoices, type OnboardingPort } from './port.ts';
   import StepNote from './StepNote.svelte';
   import { finish, loud, type Reload } from './steps.ts';
 
   /**
    * `vc init` as a form (D716): every answer is optional, Preview shows each file it would write,
-   * and Write sends the preview's digest back, so nothing is written unseen.
+   * and Write sends the preview's digest back, so nothing is written unseen. `initial` fills in
+   * answers a saved request suggests (D760); `ondone` follows the write.
    */
-  let { port, project, toasts }: { port: OnboardingPort; project: Reload; toasts: Toasts } =
-    $props();
+  let {
+    port,
+    project,
+    toasts,
+    initial = {},
+    ondone,
+  }: {
+    port: OnboardingPort;
+    project: Reload;
+    toasts: Toasts;
+    initial?: Partial<InitChoices>;
+    ondone?: () => void;
+  } = $props();
 
   const staged = new Staged();
-  let choices = $state({
-    name: '',
-    service: '',
-    baseUrl: '',
-    profile: '',
-    sample: true,
-  });
+  const blank: InitChoices = { name: '', service: '', baseUrl: '', profile: '', sample: true };
+  /** The answers start from `initial` once; after that they are the reader's to edit. */
+  let choices = $state({ ...blank, ...untrack(() => initial) });
   let root = $state('');
 
   const fields = [
@@ -51,7 +60,9 @@
     const asked = $state.snapshot(choices);
     const wrote = await staged.write(loud(toasts, (digest: string) => port.init(asked, digest)));
     const name = asked.name.trim() || folderName(root);
-    if (wrote) await finish(toasts, project, { text: `Set up ${name} in ${root}` });
+    if (!wrote) return;
+    await finish(toasts, project, { text: `Set up ${name} in ${root}` });
+    ondone?.();
   }
 </script>
 

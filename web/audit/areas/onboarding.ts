@@ -144,7 +144,7 @@ export const fakes: Fakes = {
   }),
 };
 
-/** The folder `vc ui` serves has no config yet, so the stage shows onboarding. */
+/** The folder `vc ui` serves has no config yet: project views show onboarding (D760). */
 const unconfigured: Fakes = {
   getProject: () => ({
     name: '',
@@ -157,10 +157,10 @@ const unconfigured: Fakes = {
 
 /** The onboarding screens and overlays the audit checks. */
 export const states: State[] = [
-  { name: 'onboarding', path: '/client', fakes: unconfigured },
+  { name: 'onboarding', path: '/tests', fakes: unconfigured },
   {
     name: 'onboarding-init-preview',
-    path: '/client',
+    path: '/tests',
     fakes: unconfigured,
     act: async (page) => {
       await page.getByRole('textbox', { name: 'Project name' }).fill('shop');
@@ -172,12 +172,28 @@ export const states: State[] = [
   },
   {
     name: 'onboarding-demo',
-    path: '/client',
+    path: '/tests',
     fakes: unconfigured,
     act: async (page) => {
       await click(page, 'Try the demo');
       await click(page, 'Preview the demo');
       await page.getByText('vc demo start --detach').waitFor();
+    },
+  },
+  { name: 'client-unconfigured', path: '/client', fakes: unconfigured },
+  {
+    name: 'client-setup',
+    path: '/client',
+    fakes: unconfigured,
+    act: async (page) => {
+      await page
+        .getByRole('navigation', { name: 'Open requests' })
+        .getByRole('button', { name: 'New request' })
+        .click();
+      await page.getByRole('textbox', { name: 'URL' }).fill('https://api.shop.io/orders');
+      await click(page, 'More send options');
+      await page.getByRole('menuitem', { name: /Save as api/ }).click();
+      await page.getByRole('dialog', { name: 'Set up a project to save' }).waitFor();
     },
   },
 ];

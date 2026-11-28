@@ -97,5 +97,17 @@ export function checkLine(check: CheckSummary | undefined): string {
   return `vc check: ${[...part(errors, 'error'), ...part(warnings, 'warning')].join(', ')}`;
 }
 
+/** Views that work in a folder with no config: the Client, and the settings of this browser and user. */
+const projectFree = ['/client', '/settings/user', '/settings/appearance', '/settings/help'];
+
+/**
+ * Whether the view at `pathname` needs a `vibranium.config.yaml` (D760): the Client sends and
+ * keeps history without one, and only a save asks for the project setup.
+ */
+export function needsProject(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  return !projectFree.some((free) => path === free || path.startsWith(`${free}/`));
+}
+
 /** The app's project facts: the root layout sets them, and a screen that needs a profile reads them. */
 export const [getProjectStatus, setProjectStatus] = createContext<ProjectStatus>();

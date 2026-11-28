@@ -1,7 +1,11 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import type { InitChoices, OnboardingPort } from '#lib/onboarding/port.ts';
+  import SetupDialog from '#lib/onboarding/SetupDialog.svelte';
   import type { RunSession } from '#lib/run/session.svelte.ts';
+  import type { ProjectStatus } from '#lib/shell/project.svelte.ts';
   import { getShellSlots } from '#lib/shell/slots.svelte.ts';
+  import { getToasts, type Toasts } from '#lib/ui/toasts.svelte.ts';
   import ClientSidebar from './ClientSidebar.svelte';
   import ClientTabStrip from './ClientTabStrip.svelte';
   import { FlowEditor } from './flow.svelte.ts';
@@ -10,6 +14,7 @@
   import { HarImport } from './har.svelte.ts';
   import type { ClientLayout } from './layout.svelte.ts';
   import type { ClientPort } from './port.ts';
+  import { harOf, suggestedSetup } from './recording.ts';
   import RequestBar from './RequestBar.svelte';
   import RequestPanel from './RequestPanel.svelte';
   import ResponsePanel from './ResponsePanel.svelte';
@@ -23,6 +28,7 @@
   /**
    * The Client space (ui.md §4): its sidebar and tab strip fill the shell's slots (D537); the
    * stage holds the request bar over the request and response cards, or a flow test's editor.
+   * It needs no project: a save that writes files sets one up first (D760).
    */
   let {
     client,
@@ -30,16 +36,26 @@
     session,
     layout,
     history,
+    project,
+    setup,
+    toasts = getToasts(),
   }: {
     client: ClientSession;
     port: Pick<ClientPort, 'importHar' | 'readDefinition' | 'editFile'>;
     session: RunSession;
     layout: ClientLayout;
     history: HistorySource;
+    project: Pick<ProjectStatus, 'configured' | 'load'>;
+    setup: OnboardingPort;
+    toasts?: Toasts;
   } = $props();
 
+  type Writes = 'har' | 'api';
   let mode: 'request' | 'flow' = $state('request');
-  let dialog: 'save' | 'har' | undefined = $state();
+  let dialog: 'save' | 'setup' | Writes | undefined = $state();
+  /** What to open once the project is set up, and the answers the request suggests for it. */
+  let pending: { next: Writes; initial: Partial<InitChoices> } | undefined = $state();
+  let saving = $state('');
   let har: HarImport | undefined = $state();
   let said = $state('');
   let flow: FlowEditor | undefined = $state();
@@ -48,9 +64,32 @@
 
   $effect(() => getShellSlots().fill({ sidebar, top, bare: true }));
 
-  function openHar(): void {
-    har = new HarImport(port);
-    dialog = 'har';
+  /** Opens `next`, or the project setup first while the folder has none. */
+  function writing(next: Writes): void {
+    if (project.configured === false) {
+      const initial = next === 'api' && scratch ? suggestedSetup(scratch.request) : {};
+      pending = { next, initial };
+      dialog = 'setup';
+    } else if (next === 'har') {
+      har = new HarImport(port);
+      dialog = 'har';
+    } else saveApi();
+  }
+
+  /** The scratch request as a recording of one exchange, saved through the HAR import. */
+  function saveApi(): void {
+    const source = scratch ? harOf(scratch.request) : undefined;
+    if (!scratch || !source) return;
+    saving = `${scratch.method} ${scratch.url.trim()}`;
+    har = new HarImport(port).use(source, saving);
+    dialog = 'api';
+  }
+
+  function setUp(): void {
+    const next = pending?.next;
+    pending = undefined;
+    dialog = undefined;
+    if (next) writing(next);
   }
 
   function edit(id: string): void {
@@ -71,7 +110,7 @@
     {client}
     {history}
     flow={mode === 'flow' ? flow?.id : undefined}
-    onhar={openHar}
+    onhar={() => writing('har')}
     onapi={() => (mode = 'request')}
     onflow={edit}
   />
@@ -87,7 +126,7 @@
 {/if}
 {#if mode === 'request'}
   <div class="client">
-    <RequestBar {client} {layout} />
+    <RequestBar {client} {layout} onsaveapi={() => writing('api')} />
     <Split {layout}>
       {#snippet first()}
         {#if scratch}
@@ -173,9 +212,19 @@
 
 {#if dialog === 'save'}
   <SaveAsTest {client} onclose={() => (dialog = undefined)} onsaved={done} />
-{:else if dialog === 'har' && har}
+{:else if dialog === 'setup' && pending}
+  <SetupDialog
+    port={setup}
+    {project}
+    {toasts}
+    initial={pending.initial}
+    onclose={() => (dialog = pending = undefined)}
+    ondone={setUp}
+  />
+{:else if (dialog === 'har' || dialog === 'api') && har}
   <HarDialog
     {har}
+    request={dialog === 'api' ? saving : undefined}
     onclose={() => (dialog = undefined)}
     onwritten={(titles) => {
       done(titles.join(' · ') || 'Imported');

@@ -1277,6 +1277,12 @@ Round 106 (28 November 2026; Sarath's review of the merged UI: dialog corners an
 | D758 | Sidebar section heights | An open sidebar section is as tall as its rows; the last open section takes the height left and scrolls. When the rows overflow, every open section shrinks in proportion | D515's equal share |
 | D759 | Onboarding without a sidebar | While `configured` is false the sidebar is hidden at every width and nothing offers to show it; Get started is one centred 600 px column in the card | D743 |
 
+Round 107 (28 November 2026; Sarath: the Client needs no project, and setup comes with the first save):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D760 | Client without a project | The Client, You, This app and Help open in a folder with no `vibranium.config.yaml`; only views that read the project show Get started, which points to the Client. The sidebar shows as usual. A scratch HTTP request to a full URL has **Save as api…** in the Send menu: it becomes a one-entry HAR recording that the HAR import merges into the api file for its host (no new RPC). With no config, Save as api and Import HAR open the project setup first, prefilled from the request (service from the host, its origin as the base URL, no sample), then carry on | D731's whole-screen gate, D743, D759 |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

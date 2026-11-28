@@ -41,6 +41,13 @@ export class HarImport {
     this.error = undefined;
   }
 
+  /** Takes a recording made in the app (a request saved as an api, D760) in place of a file. */
+  use(source: string, name: string): this {
+    this.fileName = name;
+    this.#source = source;
+    return this;
+  }
+
   /** Changes the flow test ID; the preview no longer matches, so it is dropped. */
   setFlow(flow: string): void {
     this.flow = flow;
