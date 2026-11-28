@@ -88,27 +88,36 @@ function startUi(vcBin, cwd) {
   });
 }
 
-/** Runs `step(page, origin)` signed in to a `vc ui` started in `cwd`, then stops both. */
-async function withUi(browser, vcBin, cwd, step) {
+/**
+ * Runs `step(page, origin, shoot)` signed in to a `vc ui` started in `cwd`, then stops both;
+ * `shoot(name)` takes the web picture `name` in both themes.
+ */
+async function withUi({ browser, save }, vcBin, cwd, step) {
   const ui = await startUi(vcBin, cwd);
   const page = await newPage(browser);
   try {
     await page.setViewportSize(WEB);
     await page.goto(ui.link);
     await page.getByRole('button', { name: 'Search or run' }).first().waitFor();
-    await step(page, new URL(ui.link).origin);
+    await step(page, new URL(ui.link).origin, (name) => bothThemes(page, save, 'web', name));
   } finally {
     await page.context().close();
     await ui.stop();
   }
 }
 
-/** Opens `path`, waits for `text`, and moves the mouse off anything it would light up. */
-async function open(page, origin, path, text) {
-  await page.goto(`${origin}${path}`);
-  await page.getByText(text).first().waitFor();
+/** Waits for `locator`, then moves the mouse off anything it would light up. */
+async function settle(page, locator) {
+  await locator.first().waitFor();
   await page.mouse.move(0, 0);
 }
+
+/** Opens `path` and settles once `text` (a string or a locator) shows. */
+async function open(page, origin, path, text) {
+  await page.goto(`${origin}${path}`);
+  await settle(page, typeof text === 'string' ? page.getByText(text) : text);
+}
+
 
 /**
  * Folds the Client's History: it lists each call with the wall-clock time it was sent, which no
@@ -119,11 +128,14 @@ async function foldHistory(page) {
   if ((await history.getAttribute('aria-expanded')) === 'true') await history.click();
 }
 
-/** Sends the request in the Client's open tab and waits for the demo's user list. */
+/**
+ * Sends the request in the Client's open tab and waits for the demo's user list. The response
+ * headline shows the measured round trip in ms, so the client pictures differ by that from one
+ * capture to the next; nothing else in them moves.
+ */
 async function send(page) {
   await page.getByRole('button', { name: /^Send/ }).first().click();
-  await page.getByText('Grace Hopper').first().waitFor();
-  await page.mouse.move(0, 0);
+  await settle(page, page.getByText('Grace Hopper'));
 }
 
 /**
@@ -133,27 +145,30 @@ async function send(page) {
 async function projectScreens(page, origin, shoot) {
   await open(page, origin, '/tests', 'getsAdaByName');
   await page.getByText('getsAdaByName').first().click();
-  await page.getByRole('link', { name: 'Open in editor' }).waitFor();
-  await page.mouse.move(0, 0);
+  await settle(page, page.getByRole('link', { name: 'Open in editor' }));
+  // Opening the test scrolls the tree to it; its details are at the top, beside the filters.
+  await page.evaluate(() => {
+    for (const element of document.querySelectorAll('*')) if (element.scrollTop) element.scrollTop = 0;
+  });
   await shoot('tests');
   await open(page, origin, '/tests/editor?file=services/users/profile.test.yaml', 'No problems in this file.');
   await shoot('editor');
   await open(page, origin, '/runs/3', 'Run #3');
   await page.getByText('users.profile#getsAdaByName').first().click();
-  await page.getByText('Ada Lovelace').first().waitFor();
-  await page.mouse.move(0, 0);
+  await settle(page, page.getByText('Ada Lovelace'));
   await shoot('run');
-  await open(page, origin, '/runs', 'Duration');
+  // Each screen is drawn before its data comes, so wait for the data, not the heading.
+  await open(page, origin, '/runs', page.getByRole('button', { name: 'Run #3 actions' }));
   await shoot('runs');
-  await open(page, origin, '/runs/overview', 'Flakiest tests');
+  await open(page, origin, '/runs/overview', page.locator('.kpis dd', { hasText: '%' }));
   await shoot('overview');
-  await page.locator('.search-btn').click();
+  await page.getByRole('button', { name: 'Search or run' }).first().click();
   await page.getByRole('combobox', { name: 'Search or run' }).waitFor();
   await shoot('palette');
   await page.keyboard.press('Escape');
   await open(page, origin, '/agents', 'Connect an agent');
   await shoot('agents');
-  await open(page, origin, '/settings', 'Effective settings');
+  await open(page, origin, '/settings', page.locator('.vc-table tbody th[scope="row"]'));
   await shoot('settings');
   await open(page, origin, '/settings/help', 'Around every screen');
   await shoot('help');
@@ -173,8 +188,7 @@ async function setupScreen(page, origin, shoot) {
   await send(page);
   await page.getByRole('button', { name: 'More send options' }).click();
   await page.getByRole('menuitem', { name: /^Save as api/ }).click();
-  await page.getByRole('dialog', { name: 'Set up a project to save' }).waitFor();
-  await page.mouse.move(0, 0);
+  await settle(page, page.getByRole('dialog', { name: 'Set up a project to save' }));
   await shoot('save-as-api');
 }
 
@@ -183,9 +197,9 @@ async function setupScreen(page, origin, shoot) {
  * the overview, the command palette, agents, settings, help and the Client; then a folder with no
  * project, where saving a request first sets one up.
  */
-export async function captureWebUi({ browser, save }, { vcBin, project, root }) {
-  await withUi(browser, vcBin, project, (page, origin) => projectScreens(page, origin, (name) => bothThemes(page, save, 'web', name)));
+export async function captureWebUi(tools, { vcBin, project, root }) {
+  await withUi(tools, vcBin, project, projectScreens);
   const empty = join(root, 'my-api');
   mkdirSync(empty);
-  await withUi(browser, vcBin, empty, (page, origin) => setupScreen(page, origin, (name) => bothThemes(page, save, 'web', name)));
+  await withUi(tools, vcBin, empty, setupScreen);
 }
