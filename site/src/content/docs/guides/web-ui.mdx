@@ -1,13 +1,21 @@
 ---
 title: "Web UI"
-description: "Browse, edit, call and run your tests in the browser with vc ui, and connect AI agents to the same server over MCP."
+description: "Start vc ui, sign in, find your way around the app, work without a project, and keep it safe. Links to the guides for the Client, tests and runs, and agents and settings."
 sidebar: { order: 4 }
 ---
 
-import { Tabs, TabItem, Aside, Steps, Card, CardGrid, LinkCard, Badge } from '@astrojs/starlight/components';
+import { Aside, Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Screenshot from '~/components/Screenshot.astro';
 
-`vc ui` starts a local web app for your project and opens it in your browser. It runs on your machine only, on `127.0.0.1`, and works on the same files and run history as the CLI. The same server also offers MCP at `/mcp`, so an AI agent can work alongside you.
+`vc ui` starts a local web app for your project and opens it in your browser. It runs on your machine only, on `127.0.0.1`. It works on the same files and run history as the CLI. The same server also offers MCP at `/mcp`, so an AI agent can work next to you.
+
+This page covers starting the app, the parts every screen shares, and safety. Each space has its own guide:
+
+<CardGrid>
+  <LinkCard title="The Client" href="/vc-rs/guides/web-ui-client/" description="Send HTTP, SSE and WebSocket requests, save them as apis and tests, import a HAR file and edit flows." />
+  <LinkCard title="Tests and runs" href="/vc-rs/guides/web-ui-tests-and-runs/" description="Find and run tests, edit files with live checks, follow a run, and compare and schedule runs." />
+  <LinkCard title="Agents and settings" href="/vc-rs/guides/web-ui-agents-and-settings/" description="Connect an AI agent, answer its requests, and change project and personal settings." />
+</CardGrid>
 
 ## Start it
 
@@ -17,7 +25,7 @@ vc ui: http://127.0.0.1:7420/?token=3q2-…
 vc ui: mcp http://127.0.0.1:7420/mcp token Xk9…
 ```
 
-The first line is your sign-in link. `vc ui` opens it in your default browser. The second line is the MCP address and the token an agent needs to use it (see [Connect an agent](#connect-an-agent)).
+The first line is your sign-in link. `vc ui` opens it in your default browser. The second line is the MCP address and the token an agent needs (see [Connect an agent](/vc-rs/guides/web-ui-agents-and-settings/#connect-an-agent)).
 
 | Flag | What it does |
 | --- | --- |
@@ -33,7 +41,7 @@ If the browser doesn't open, `vc ui` prints `could not open a browser; open the 
 
 ### Signing in
 
-The sign-in link works **once**. Opening it signs this browser in with a cookie and takes you to the app, with the token gone from the address bar. After that, just keep using the tab. If you open the same link again, you'll see:
+The sign-in link works **once**. Opening it signs this browser in with a cookie and takes you to the app, with the token gone from the address bar. After that, keep using the tab. If you open the same link again, you see:
 
 ```
 this sign-in link was used already; use the open tab or restart vc ui
@@ -41,246 +49,75 @@ this sign-in link was used already; use the open tab or restart vc ui
 
 Every start of `vc ui` makes new tokens, so links and agent tokens from an earlier start stop working.
 
-### Start a project
-
-Run `vc ui` in a folder with no `vibranium.config.yaml` and it serves that folder, offering three ways in:
-
-- **Init wizard.** Pick a project name, a first service, its base URL and a profile. You see the files first, the same ones [`vc init`](/vc-rs/reference/cli/init/) writes (no empty folders), and nothing is written until you confirm. If the folder changes in between, the write stops and you get a fresh preview.
-- **Open the demo.** Writes the sample project that calls [`vc demo`](/vc-rs/reference/cli/demo/)'s service. The UI says whether that service is running; if not, it shows the command to start it, `vc demo start --detach`, for you to run. The server never starts a program for you.
-- **Import** an OpenAPI spec you paste.
-
-Files only go into the folder `vc ui` serves, at the paths `vc init` uses. The service is a lower-case word such as `users`, the profile one such as `dev`, and the base URL an `http` or `https` address with no user name or password in it; the server turns away anything else without repeating it back.
-
-## The screens
-
-A sidebar on the left links the seven screens. Use the button at its top to collapse it to icons.
-
-| Screen | What it's for |
-| --- | --- |
-| **Tests** | Find tests and run some or all of them |
-| **API client** | Call one api, look at the response, save it as a test |
-| **Editor** | Edit project files with live checks |
-| **Runs** | Watch the current run live |
-| **Insights** | Pass rate, duration and flaky tests across runs |
-| **AI agents** | Connect agents, approve their requests, see what they did |
-| **Settings** | See each setting's value and where it comes from, and change the project's config |
-
-A run you start on any screen shows up on **Runs**. Only one run goes at a time.
-
-## Tests
-
-Lists every test in the project, grouped by file.
-
-On the left, **Services** and **Tags** facets show counts. Click one to add it to the query, or click again to remove it. Or type the query yourself:
-
-| Query | Matches |
-| --- | --- |
-| `tag:smoke` | Tests with that tag |
-| `service:users` | Tests in that service (the first word of the file ID) |
-| `file:users.crud` | Tests in that file. A prefix with a dot, like `file:users.`, matches every file under it |
-| `is:skipped` / `is:active` | Skipped tests / tests that run |
-| `createsUser` | Any other word matches the test's ID, name or path |
-
-Filters combine with AND. Quote a value with spaces: `tag:"slow path"`.
-
-Keyboard: `↑` `↓` `Home` `End` move, `←` `→` close and open files, `Enter` opens a test, `Space` selects it. Selected tests get a bar with **Run selected** and **Clear selection**.
-
-The detail panel shows the test's name, ID, `path:line`, its steps, tags and the apis it calls, with **Run this test** and **Open in editor**.
+## Around every screen
 
 <Screenshot
-  src="web/tests"
-  alt="The Tests screen: Services and Tags facets with counts on the left, the query box and the tests grouped by file in the middle, and the detail panel for users.profile#getsAdaByName on the right with Run this test, Open in editor and Skip buttons."
-  caption="Tests, with a test opened in the detail panel."
+  src="web/palette"
+  alt="The web UI on Runs overview with the command palette open. On the left, the rail with Client, Tests, Runs, Agents and Settings, and the Runs sidebar with Overview, All runs, Schedules and Recent runs. The palette lists screens by space, each with a short caption and its shortcut, such as API client, Send HTTP, SSE and WebSocket requests, with Command 1. The top bar shows Run…, the Env pill set to local and Search or run…; the status line shows vc 0.1.0, project playground, branch main and vc check: clean."
+  caption="The command palette, open over Runs overview."
 />
 
-**Skip…** parks the test, as [`vc skip`](/vc-rs/reference/cli/skip/) does: type a reason, optionally pick an **Until** date, then **Preview** shows the change to the test file and **Write skip** writes it. A skipped test has **Unskip…**, which previews and removes the `skip` block. Either is refused if the result would not compile.
+Each screen has the same frame:
 
-## API client
+- **Rail.** The column of icons on the far left: **Client**, **Tests**, **Runs**, **Agents** and **Settings**. Hold ⌘ (Ctrl on Windows and Linux) to see each icon's key.
+- **Sidebar.** The views of the current space, in sections. Click a section heading to fold it; the app remembers what you folded. The button at the top hides and shows the sidebar. On a narrow window, it opens as a drawer.
+- **Top bar.** The screen title, the run status, the screen's main action (such as **Run…** in Runs), the **Env** pill and **Search or run…**.
+- **Env pill.** The profile this session uses. Runs and requests use it unless you pick another. Click it to open Settings. To switch profile, search for **Use profile** in the command palette.
+- **Command palette.** Click **Search or run…** or press ⌘K. It goes to any screen, runs tests, switches profile, theme, density or motion, and finds files by name. Each screen has a caption that says what it is for. Type to narrow the list, move with the arrow keys, and press Enter.
+- **Status line.** The bottom strip: the `vc` version, the project, the git branch, and the result of `vc check`.
+- **Notices.** Short messages after a save, a finished run or an error appear at the bottom. Some offer an action, such as **Open**. They leave on their own after a few seconds.
 
-Calls a single api, the way `vc call` does, with the project's auth and the active profile.
+## Help
+
+The **Help** page lists every screen and control, what it does and how to reach it, with a filter. Open it from **Settings** › **This app** › **Help**, from the command palette, or press `?` when you are not typing in a field.
+
+<Screenshot
+  src="web/help"
+  alt="The Help page under Settings, This app. It says what each part of the app does and how to reach it, with a Filter help field. The first group, Around every screen, describes the Rail, Sidebar, Top bar, Env pill, Search or run (command palette), Status line and Notices, each with how to reach it."
+  caption="Help, under Settings › This app. Press ? on any screen to open it."
+/>
+
+## Without a project
+
+`vc ui` works in a folder with no `vibranium.config.yaml`. It serves that folder, and you can choose how to start.
+
+**Send requests first.** The Client works without a project. Open it from the rail and send any request. When you first save a request as an api, or import a HAR file, the app asks you to set up a project. The answers are filled in from your request: the project name, the first service, the base URL and the default profile. Change any of them, or leave one empty for the default. Once the files are written, the save goes on.
+
+<Screenshot
+  src="web/save-as-api"
+  alt="The Client in a folder with no project, after sending GET http://localhost:7491/users. The dialog Set up a project to save explains that saving writes files, so the folder needs a vibranium.config.yaml first, and offers Project name, First service users, Base URL http://localhost:7491, Default profile default, an Add a sample test box and Preview. The status line shows project my-api."
+  caption="Save as api in a folder with no project asks to set one up first."
+/>
+
+**Set up the folder.** Tests, Runs, Agents and Settings show **Get started with Vibranium** until the folder has a config. Choose one:
 
 <Steps>
 
-1. Pick an api from the list on the left. Filter the list by typing.
-2. On the **Request** tab, change the method, path, query parameters, headers or body if you want to. Untick a row to leave it out.
-3. On the **Vars** tab, fill in any vars. Empty vars keep the api's defaults. **Add var** sends extra ones, like `--var`.
-4. On the **Checks** tab, add any checks for this request.
-5. On the **Options** tab, check **Keep what the call creates** to skip the api's cleanup, like `--keep`.
-6. Click **Send**, or press Ctrl+Enter (Cmd+Enter on a Mac).
+1. **Set up this folder.** Fill in the project name, the first service, its base URL and the default profile. Tick **Add a sample test** if you want one.
+2. Click **Preview** to see each file the setup writes, the same ones [`vc init`](/vc-rs/reference/cli/init/) writes. Nothing is written yet. **Back** returns to the form.
+3. Click **Write files**.
 
 </Steps>
 
-Your edits are sent with the call, but the api file isn't changed. To keep them, click **Save changes to api**. It shows what will change in the file, then writes it and keeps the file's comments. Added checks are never saved; they stay in the tab.
+Or choose **Try the demo**. It previews a small sample project that calls the [`vc demo`](/vc-rs/reference/cli/demo/) service, then writes it here with **Write files**. The page says whether the demo service is answering. If it isn't, it shows the command to start it, with **Copy**. Vibranium never starts the service for you.
 
-A value that reads a secret shows as `••••`. You can't edit it here, so change it in the api file. If the file changes on disk while you edit it, the Client won't send or save over it; click **Reload from disk**.
+Files only go into the folder `vc ui` serves. Your settings, Appearance and Help also work without a project.
 
-The response shows a pass or fail dot for the api's `expect`, and these tabs: **Body**, **Headers**, **Timing** (a waterfall of the call's dns, connect, tls, firstByte and download phases; a reused connection shows only the last two), **Checks** (each check the api ran, with what it expected and what came back), **Saved** (each value the api's `save` took, with the template it came from) and **Output** (the text `vc call` would print, which also explains a call that got no response). Secret values are masked on every tab.
+## Keyboard shortcuts
 
-### Save as test
+⌘ is Ctrl on Windows and Linux.
 
-**Save as test** turns the response into a test. Give it an ID such as `users.crud#createsUser`, and tick the body fields to expect at the values that came back. The test expects the response's status too. The test file is created if it doesn't exist.
-
-### Import a HAR file
-
-**Import HAR** reads a HAR file exported from your browser's dev tools.
-
-<Steps>
-
-1. Choose the `.har` file.
-2. Optionally name a **Flow test**, such as `users.recorded#replaysSession`, to get one test that replays the session in order.
-3. Click **Preview** to see each file as new or changed, with its diff.
-4. Click **Write files**.
-
-</Steps>
-
-Static files, third-party hosts and preflight requests are dropped. Secrets become `${secret.…}` references.
-
-### Flow tests
-
-The **Flow** mode lists flow tests (tests whose `steps` call apis in order) with a **Run** button for each. Click **Edit** to see a flow's stages below the list: the api each stage calls, the vars it uses and saves, and how often it runs.
-
-- Pick another api for a stage, or click **Remove** to drop it. Choose an api under **Api to add** and click **Add stage** to add one at the end.
-- Click **Move up** or **Move down** to change a stage's place. A screen reader hears where it went, and focus stays on the stage. A stage moves with the comments above it.
-- Set how often a stage runs: **Once**, **Repeat ×N** (`repeat`), **For each** item of a list such as `["a", "b"]` or a template such as `${var.ids}` (`forEach`), or **Poll until** a status, checking every so often until a timeout (`poll`).
-- Click **Save changes to flow**. It shows what will change in the test file, then writes it and keeps the file's comments.
-
-To move stages, the file must list them in block style, each on lines of its own (`- call: …`), as `vc fmt` writes them. A poll that checks more than a status, or a list that reads a secret, shows as written in the file; change it in the editor. A flow with unsaved edits doesn't run, since a run runs the file as saved.
-
-## Editor
-
-Edits any file in the project. Pick one from the file tree on the left, or filter it by name.
-
-- **Live checks.** When you pause typing, the unsaved text is checked like `vc check`. The **Problems** panel lists each error and warning with its code, message, line and `help:`. Click a problem to select the text it points at. When a fix is certain, it appears as a button.
-- **Save** with the button or Ctrl+S (Cmd+S). Save checks the text first and won't write a file that has errors; the status says `Fix N errors to save`.
-- **Diff** shows your unsaved changes, with the count of added and removed lines. **Revert** drops them.
-- **Run file** runs the open test file.
-
-If the file changed on disk after you opened it, Save stops and asks you to choose **Reload from disk** or **Keep my version**. If you open another file with unsaved changes, you're asked before they're thrown away.
-
-## Runs
-
-The live view of the current run. With no run yet, it offers **Run all tests**. While a run is going, **Runs** in the side nav says **1 live**.
-
-- The header shows the run number, its status (Running, Passed, Failed, Cancelled or Stopped by an error) and when it started.
-- A progress bar counts passed, failed, blocked, flaky and skipped tests.
-- The plan table lists each test with its state (queued, running, or the outcome) and time.
-- The events log shows the newest event first. Filter it to warnings or errors, or by text.
-
-Buttons:
-
-| Button | When | What it does |
+| Keys | What they do | Where |
 | --- | --- | --- |
-| **Stop and tear down** | While running | Stops the run like one Ctrl-C in `vc run`: cleanups still run |
-| **Open report** | After a run the history recorded | Shows that run's tests, failures and totals in the app, as **Recent runs** does |
-| **Re-run failed** | After a failed run | Runs the failed tests again |
-| **Run again** | After a run | Starts the same run again |
-
-When the run wrote an HTML report (`--report html`, or `html` in `reports.formats`), its path in the project (such as `.vibranium/reports/12/index.html`) appears under the header with **Copy path**. A report written outside the project folder isn't named. The web UI doesn't open the file itself; open it from your file browser.
-
-### Recent runs
-
-**Recent runs**, beside the live run, lists the last 20 runs in the history (load runs too), each with its pass rate. Click one to see it in place of the live run:
-
-- its outcome, profiles, selector, branch and commit, and when it started and how long it took;
-- its totals, and each test with its status and time; it opens at the first test that didn't pass;
-- for the selected test: why it failed, how many attempts it took, the action that blocked it or why it was skipped, its checks, and each request and response.
-
-<Screenshot
-  src="web/run"
-  alt="The Runs screen showing stored run 3: Selectors used and Recent runs on the left; on the right the run header with Re-run failed and Back to the current run, a progress bar, totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, and the list of tests with their times."
-  caption="A stored run opened from Recent runs."
-/>
-
-Secret values are masked, as the history keeps them. **Re-run failed** runs that run's failed and blocked tests again. **Back to the current run** returns to the live view.
-
-<Screenshot
-  src="web/failure"
-  alt="A failing test selected in a stored run: users.profile#getsAdaByName with the message that it expected the name Ada Byron and got Ada Lovelace, its passing status check and its failing body.match.name check."
-  caption="A failed test in a stored run, with the check that failed."
-/>
-
-When the recent runs used more than one selector, **Selectors used** lists each one with how many runs used it (a run of everything shows as `all tests`). Click a selector to list only its runs, and click it again to list them all. The history keeps a selector as one line, so it filters the list only; start a run with that selector from **Tests** or `vc run`.
-
-## Insights
-
-Trends across stored test runs. Choose **Last 10**, **30** or **100 runs**. **Profile** and **Branch** narrow every figure to the runs under one profile or on one git branch; the branches listed are the ones the runs read so far were on.
-
-- Summary figures: last run's pass rate, average pass rate, median run duration, number of runs, and flaky tests.
-- **Pass rate per run**: passed tests (flaky included) out of the tests that ran. Runs with blocked tests are marked.
-- **Run duration**: wall-clock time of the whole suite.
-- A table of the latest runs, and **Flakiest tests**: the top ten by flaky and failed results.
-
-<Screenshot
-  src="web/insights"
-  alt="The Insights screen for the last 30 runs: summary figures, a pass rate bar chart per run, a run duration bar chart, a table of the latest runs, and the flakiest tests with Skip until buttons."
-  caption="Insights across three stored test runs."
-/>
-
-Each flakiest test has **Skip until…**: give a reason and a date, preview the change, and write it. The test is then reported as skipped with its reason, and runs again after the date. **Undo** removes the skip the same way.
-
-**Skips expiring soon** lists the skipped tests whose `until` date is in the next 14 days or has already passed (the test runs again then, and `vc check` warns), with the reason. **Unskip…** previews and removes the skip.
-
-## AI agents
-
-Connect agents to your project, decide on what they ask to do, and review what they did. The screen refreshes every two seconds.
-
-### Waiting for you
-
-When an agent calls a tool that its profile's policy holds for approval, it pauses and the request shows here: which agent, which tool, which profile, the HTTP methods, a summary and the arguments. Choose:
-
-- **Approve once**: run this call.
-- **Always allow on &lt;profile&gt;**: keeps a rule in `.vibranium/history.db` on this machine, never in the YAML, so later calls of that tool on that profile that send only the same methods run without asking. You confirm before it's saved. A write, or a run that reaches a `command:` or `function:` action, keeps no rule and still asks every time; for those the confirm step says so and approves the call once.
-- **Deny**: refuse the call.
-
-See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) for how the policy decides.
-
-### Connect an agent
-
-Pick your agent to get the setup to copy. For most agents, that's a stdio server that runs `vc mcp`, set up once per project. For example, in Claude Code:
-
-```console
-$ claude mcp add vibranium -- vc mcp
-```
-
-The **HTTP** option uses the `/mcp` endpoint of the running `vc ui` instead. It shows the MCP URL and the agent token (masked until you click **Show token**) and a config to copy, such as this for Claude Code's `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "vibranium": {
-      "type": "http",
-      "url": "http://127.0.0.1:7420/mcp",
-      "headers": { "Authorization": "Bearer <agent token>" }
-    }
-  }
-}
-```
-
-The agent token changes every time `vc ui` starts, and it opens only `/mcp`. Keep it out of the repo. More setups are in [MCP setup](/vc-rs/agents/mcp-setup/).
-
-### Activity
-
-Every tool call an agent made: tool, time, agent, profile and who approved it. Click a row to see the arguments and the result the agent got back. Filter by agent or by text.
-
-<Aside>
-The agent policy and the activity log apply to agents only. What you do in the browser, such as a call from the API client, isn't held for approval and isn't logged here, the same as running `vc call` yourself.
-</Aside>
-
-## Settings
-
-Shows the effective value of every setting under the profile you pick, as `vc config explain` does. The **Set by** column says where each value comes from, and lists any values it replaced. Secrets always show as `••••`.
-
-**Project config** is a form over `vibranium.config.yaml`: the project's name, `defaults.timeout`, `defaults.concurrency` and `defaults.perHost`, the profiles (pick the default, add or remove one) and the vars. It shows what the file itself sets, as written (`${env.USERS_URL}` stays as it is), not a profile's or `.env`'s value. A var marked **resolved** is shown with its references filled in, because the page couldn't read it as written; if you change it, what you type replaces it. A var that reads a secret shows as `••••`; you can remove it here, but change it in the Editor.
-
-1. Change the values you want. The status line counts the unsaved changes.
-2. Click **Review changes** to see the diff of the file. Nothing is written yet, and secret values are masked in the diff too.
-3. Click **Save**. Only the lines you changed are rewritten, so the file keeps its comments and layout.
-
-A change that would add an error to the project, such as removing a profile a test needs, isn't saved, and the message says which change it was. If the file changed on disk since the page read it, nothing is written: click **Reload from disk** and make the change again.
-
-For anything else, such as `reports` or `auth`, follow the link to open `vibranium.config.yaml` in the Editor.
-
-**Secrets** lists the names `.env.schema` declares. Add or remove a name and click **Save**. A secret's value goes in `.env` or your secrets provider, never on this page.
+| ⌘K | Open the command palette | Anywhere |
+| ⌘1, ⌘2, ⌘3, ⌘4, ⌘, | Go to Client, Tests, Runs, Agents and Settings | Anywhere |
+| ⌘R | Open the Run dialog | In Runs |
+| ⌘↵ | Send the request | In the Client |
+| ⌘S | Save the file | In the editor |
+| F6, Shift+F6 | Move focus to the next or previous region: rail, sidebar, top bar, the screen | Anywhere |
+| Arrow keys, Enter, Space | Move through trees and lists, open a folder, open an item | Sidebar trees and result lists |
+| Escape | Close the palette, a menu, a dialog or the sidebar drawer | Anywhere |
+| `?` | Open Help | Anywhere, when you are not typing in a field or a dialog |
 
 ## Security
 
@@ -288,8 +125,12 @@ For anything else, such as `reports` or `auth`, follow the link to open `vibrani
 
 - It listens on `127.0.0.1` only, and answers only requests addressed to `127.0.0.1` or `localhost` on its port.
 - The browser signs in with a one-time link. The session cookie is `HttpOnly` and `SameSite=Strict`, and a token in the URL is accepted only on that first link.
-- Changes from other websites are refused, and the page sets a strict Content Security Policy and turns off caching.
+- Changes from other websites are refused. The page sets a strict Content Security Policy and turns off caching.
 - `/mcp` accepts only the agent token, sent as `Authorization: Bearer`. The browser cookie doesn't work there, and the agent token doesn't work anywhere else.
+
+<Aside>
+What you do in the browser, such as a request from the Client or a run you start, is not held for approval and is not logged as agent activity. It is the same as running `vc call` or `vc run` yourself.
+</Aside>
 
 ## Errors
 

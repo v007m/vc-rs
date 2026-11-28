@@ -169,7 +169,7 @@ The summary lists every command the run would start, so you know what you approv
 
 ### Approving in the web UI
 
-`vc ui` has an **Agents** page with the same queue. Each waiting request shows the agent, tool, profile and summary, with **Approve once**, **Always allow on &lt;profile&gt;** and **Deny**. It also has the **Connect** panel (see [MCP setup](/vc-rs/agents/mcp-setup/#http-the-mcp-endpoint-of-vc-ui)) and the **Activity** log.
+`vc ui` has an **Agents** page with the same queue. Each waiting request shows the agent, tool, profile and summary, with **Approve once**, **Always allow on &lt;profile&gt;** and **Deny**. It also has **Connect an agent** (see [MCP setup](/vc-rs/agents/mcp-setup/#http-the-mcp-endpoint-of-vc-ui)) and the **Activity** log.
 
 ## The agent action log
 
@@ -189,7 +189,7 @@ Every MCP tool call is logged in `.vibranium/history.db` (table `agent_actions`)
 
 Calls that fail before the gate are logged too, such as a selection that matches no test or a write that would not compile.
 
-Read the log on the web UI's Agents page (**Activity**: filter by agent, expand a row to see its arguments and result). **Usage** counts it over the last 7 days: each agent's calls, the runs they started and their time per day, and a row per agent and tool with how many calls ended `ok`, failed, were refused or needed a person's approval. Requests to the model and tokens are the agent's own, so `vc` does not count them. There is no `vc` command that prints it yet; from a terminal, query the database:
+Read the log on the web UI's Agents page (**Activity**: filter by agent, expand a row to see its arguments and result). **Usage** counts it over the last 7, 30 or 90 days: each agent's calls, the runs they started and their time per day, and a row per agent and tool with how many calls ended `ok`, failed, were refused or needed a person's approval. Requests to the model and tokens are the agent's own, so `vc` does not count them. There is no `vc` command that prints it yet; from a terminal, query the database:
 
 ```console
 sqlite3 .vibranium/history.db "select at, agent, tool, result, approved_by from agent_actions order by id desc limit 20"

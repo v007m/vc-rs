@@ -1,0 +1,154 @@
+---
+title: "Web UI: tests and runs"
+description: "Find, filter, skip and run tests in vc ui, edit files with live checks, follow a run, read stored runs, compare two runs, and schedule runs."
+sidebar: { order: 4.2, label: "Web UI: tests and runs" }
+---
+
+import { Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+The **Tests** space lists, edits and runs the project's tests. The **Runs** space shows how they did. Open them from the rail, or press ⌘2 and ⌘3.
+
+## Tests
+
+**Tests** › **All tests** lists every test in the project, grouped by file. Click a test to see its detail: its ID, `path:line`, tags and the api calls it makes, with **Run this test**, **Open in editor** and **Skip…**.
+
+<Screenshot
+  src="web/tests"
+  alt="The Tests space. Services and Tags filters with counts on the left; in the middle the filter field and the tests grouped by file, one of them marked skipped; on the right the detail of users.profile#getsAdaByName, Returns Ada with her full name, with its file and line, its users tag, its call GET /users/${var.userId}, and the buttons Run this test, Open in editor and Skip…."
+  caption="Tests, with one test opened in the detail panel."
+/>
+
+### Filter the list
+
+Click a service or a tag on the left to add it to the filter field, or type the filter yourself:
+
+| Filter | Matches |
+| --- | --- |
+| `tag:smoke` | Tests with that tag |
+| `service:users` | Tests in that service |
+| `file:users.crud` | Tests in that file. `file:users` also matches every file under it, such as `users.crud`. |
+| `is:skipped`, `is:active` | Skipped tests, or tests that run |
+| `changed:<commit>` | Tests in files changed since that git commit, as [`vc run --changed`](/vc-rs/reference/cli/run/) picks them |
+| `createsUser` | Any other word matches the test's ID, name or path |
+
+Every term must match. Quote a value with spaces: `tag:"slow path"`. **Clear** empties the field.
+
+### Run tests
+
+Tick the tests you want, then click **Run selected** in the selection bar. While the run goes, **See it in Runs** opens **Runs**, where **Live run** under **Recent** follows it. **Clear selection** unticks them all.
+
+### Skip a test
+
+**Skip…** parks a test with a reason, as [`vc skip`](/vc-rs/reference/cli/skip/) does. Fill in **Reason**, and **Until** if it should run again after a date, then click **Preview** to see the change to the test file before you save it. A skipped test stays in reports with its reason. A skipped test has **Unskip…** instead. See [Skipping tests](/vc-rs/guides/skipping-tests/).
+
+### Changes
+
+**Changes** in the Tests sidebar shows the git branch, how far it is ahead of or behind its remote, and the changed files. Pick files, write a message, and click **Commit**. The ⋯ menu (**More git actions**) has **Push**, **Pull**, **Commit & push** and **Copy branch name**.
+
+## The editor
+
+**Tests** › **Editor** edits test, api, load and config files as YAML. Open a file from the tree, with **Open in editor** on a test, or by name from the command palette. **Filter files** narrows the tree, and **New file…** starts one.
+
+<Screenshot
+  src="web/editor"
+  alt="The editor with services/users/profile.test.yaml open. On the left, the file tree with Filter files and New file…; above the text, the bar with Diff, Revert, Check, Run file, Save and a ⋯ menu; below it the Problems panel with 0 errors and 0 warnings, From the last check of the saved file, and No problems in this file."
+  caption="The editor, with the Problems panel under the file."
+/>
+
+The text is checked as you type, with completion and hover help. The bar above it:
+
+| Button | What it does |
+| --- | --- |
+| **Diff** | Shows your unsaved changes |
+| **Revert** | Drops them |
+| **Fix all** | Applies every certain fix |
+| **Check** | Runs `vc check` |
+| **Run file** | Runs the file without recording it in Runs |
+| **Save** | Writes the file. ⌘S does the same. |
+
+The ⋯ menu (**File actions**) has **New file…**, **Rename or move…**, **Format**, **Plan preview…** (the tests the file would run, in order) and **Move to Trash…**.
+
+The **Problems** panel lists each problem with its code, such as `V2001`. **Explain** opens what the code means and how to fix it in a side panel.
+
+Saving a file with errors asks first: **Save anyway** or **Keep editing**. If the file changed on disk since you opened it, choose **Reload from disk** or **Keep my version**.
+
+## Start a run
+
+Click **Run…** in the top bar, press ⌘R anywhere in Runs, or search for **Run tests…** in the command palette. The Run dialog has:
+
+- **Selector**: test or file IDs, globs, paths or `tag:`, as [`vc run`](/vc-rs/reference/cli/run/) takes them. The dialog shows how many tests it would run.
+- **Profile**, **Concurrency** and **Stop at the first failure**.
+- **More options**: **Layer profiles** on top, run only tests **Changed since** a commit, set a **Seed**, **Repeat** the run, **Strict** (allowed failures fail the run), **Report files**, and **Copy** the same run as a `vc` command.
+
+The live run opens when the run starts. It shows the running tests, the counts so far, and a log of run events, newest first. **Stop** lets the cleanups run; then **Stop now** ends the work in flight.
+
+## Stored runs
+
+Click a run in **All runs**, or under **Recent** in the Runs sidebar, to open it. The page shows the run's outcome, selector, profile, when it started and how long it took, its totals, and each test. Click a test to see why it failed, its checks, each request and response, and its last results.
+
+<Screenshot
+  src="web/run"
+  alt="Stored run #3, Failed, for all tests under the local profile, 214 ms. Totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, with All 20 and Not passed 4. The selected test users.profile#getsAdaByName shows match.name: expected Ada Byron, got Ada Lovelace, with its two checks, status passing and name failing at profile.test.yaml line 14, and a History strip of its last 3 results."
+  caption="A stored run, with a failed test opened."
+/>
+
+**Export** copies the command that writes the run's HTML, CTRF or JUnit report, its findings as JSON, or the HTML report's path. The ⋯ menu has **Re-run failed**, **Compare with previous** and **Copy run command**.
+
+### All runs
+
+**All runs** lists every recorded run. Filter by kind (**Tests**, **Load**, **Ad hoc**), status, profile and branch, or search by number, selector, profile or branch. Requests sent from the Client show up as **Ad hoc** runs.
+
+<Screenshot
+  src="web/runs"
+  alt="All runs, with Search runs, the kinds All, Tests, Load and Ad hoc, the Status, Profile and Branch filters and Compare. Four runs: #4 load with 930 passed in 20.0 s, #3 and #1 all tests with 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, and #2 --failed with 2 failed and 1 blocked."
+  caption="All runs, newest first."
+/>
+
+A row's ⋯ menu has **Compare with previous**, **Run again…** and **Copy run command**.
+
+### Compare two runs
+
+Tick two runs in **All runs** and click **Compare**, or use **Compare with previous** on a run. The page shows the tests newly failing, fixed, slower and faster, and the response shapes that changed. Pick other runs with **Base** and **Head**; **Swap base and head** flips them.
+
+## Overview
+
+**Runs** › **Overview** shows how the tests have been doing. Choose **Last 10**, **30** or **100 runs**, and narrow it with **Profile** and **Branch**.
+
+<Screenshot
+  src="web/overview"
+  alt="Runs overview for the last 30 runs: last run pass rate 84%, average pass rate 56%, median run duration 214 ms, 3 runs, 1 flaky test and API coverage 89%. Below, bar charts of the pass rate and the duration of each run, a table of the last runs, and Flakiest tests, each with a Skip until… button."
+  caption="The Overview across three stored test runs."
+/>
+
+- Summary figures: the last run's pass rate, the average pass rate, the median run duration, the number of runs, flaky tests, and API coverage.
+- **Pass rate per run** (passed tests, flaky included, out of the tests that ran) and **Run duration** (the whole suite, wall clock). Hover a bar to see its run.
+- **Flakiest tests**: each has **Skip until…**, which skips it with a reason until a date. **Undo** takes the skip back.
+- The slowest APIs, and skips that end soon.
+
+## Load runs
+
+A load run shows requests per second, latency and errors as charts with their thresholds, and a **Hosts** panel. **Charts** and **Report** switch views; **Report** shows the whole run once it ends. **Stop** ends a load run, and **Run again** starts it again. See [Load testing](/vc-rs/walkthroughs/load-testing/).
+
+## Schedules
+
+**Runs** › **Schedules** lists runs that start on a cron while `vc ui` is up. They are kept in `vibranium.config.yaml` (see [schedules](/vc-rs/reference/config/schedules/)).
+
+<Steps>
+
+1. Click **New schedule**.
+2. Fill in the **ID**, **Name**, **Cron**, **Selector** and **Profiles**, and where it **Runs on**: the `vc ui` server or GitHub Actions.
+3. Click **Preview** to see the change to `vibranium.config.yaml`, then **Write**.
+
+</Steps>
+
+The switch on a row turns a schedule on or off, and its name shows the runs it started. A row's menu has **Edit…**, **Export to GitHub Actions…** and **Remove…**.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="Web UI" href="/vc-rs/guides/web-ui/" description="Start vc ui, sign in, and find your way around." />
+  <LinkCard title="vc run" href="/vc-rs/reference/cli/run/" />
+  <LinkCard title="Reporters and history" href="/vc-rs/guides/reporters-and-history/" />
+  <LinkCard title="The Client" href="/vc-rs/guides/web-ui-client/" />
+</CardGrid>

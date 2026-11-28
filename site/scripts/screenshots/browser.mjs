@@ -1,14 +1,16 @@
 // The browser pictures: the HTML report `vc report` writes and the web UI `vc ui` serves, each in
 // the light and the dark theme, which both pick from `prefers-color-scheme`.
 import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { storedRuns } from './history.mjs';
-import { FIRST_RUN_AT, vc, vcEnv } from './project.mjs';
+import { DEMO_PORT, FIRST_RUN_AT, vc, vcEnv } from './project.mjs';
 
 const THEMES = ['light', 'dark'];
 const VIEWPORT = { width: 1280, height: 800 };
-const WIDE = { width: 1440, height: 800 };
+/** The web UI's pictures: wide enough for the sidebar, a list and a detail pane side by side. */
+const WEB = { width: 1440, height: 900 };
 /**
  * The report's failure picture: tall enough that the test list (`100dvh - 260px`) holds all its rows
  * unscrolled, and wide enough that the detail pane keeps the error excerpt's underline on one line.
@@ -65,9 +67,9 @@ export async function captureReport({ browser, save }, { vcBin, project, root })
   }
 }
 
-/** Starts `vc ui` and resolves to its one-time sign-in link and a stop function. */
-function startUi(vcBin, project) {
-  const child = spawn(vcBin, ['ui', '--no-open', '--port', '0'], { cwd: project, env: vcEnv(), stdio: ['ignore', 'pipe', 'inherit'] });
+/** Starts `vc ui` in `cwd` and resolves to its one-time sign-in link and a stop function. */
+function startUi(vcBin, cwd) {
+  const child = spawn(vcBin, ['ui', '--no-open', '--port', '0'], { cwd, env: vcEnv(), stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = new Promise((resolve) => child.on('exit', resolve));
   const stop = async () => {
     child.kill('SIGTERM');
@@ -86,40 +88,118 @@ function startUi(vcBin, project) {
   });
 }
 
-/** The web UI: the test tree, a stored run, one of its failures, and the insights over all runs. */
-export async function captureWebUi({ browser, save }, { vcBin, project }) {
-  const ui = await startUi(vcBin, project);
+/**
+ * Runs `step(page, origin, shoot)` signed in to a `vc ui` started in `cwd`, then stops both;
+ * `shoot(name)` takes the web picture `name` in both themes.
+ */
+async function withUi({ browser, save }, vcBin, cwd, step) {
+  const ui = await startUi(vcBin, cwd);
   const page = await newPage(browser);
   try {
+    await page.setViewportSize(WEB);
     await page.goto(ui.link);
-    const origin = new URL(ui.link).origin;
-
-    // At 1280 px the test tree runs under the details column, so this page is taken wider.
-    await page.setViewportSize(WIDE);
-    await page.goto(`${origin}/tests`);
-    await page.getByText('getsAdaByName').first().click();
-    await page.mouse.move(0, 0);
-    // Opening the test scrolls the tree to it; its details are at the top, beside the filters.
-    await page.evaluate(() => {
-      for (const element of document.querySelectorAll('*')) if (element.scrollTop) element.scrollTop = 0;
-    });
-    await bothThemes(page, save, 'web', 'tests');
-    await page.setViewportSize(VIEWPORT);
-
-    await page.goto(`${origin}/runs`);
-    await page.getByText('#3 · local').click();
-    await page.getByText('Run #3').waitFor();
-    await bothThemes(page, save, 'web', 'run');
-
-    await page.getByText('users.profile#getsAdaByName').first().click();
-    await page.getByText('Ada Lovelace').first().waitFor();
-    await bothThemes(page, save, 'web', 'failure');
-
-    await page.goto(`${origin}/insights`);
-    await page.getByText(/flak/i).first().waitFor();
-    await bothThemes(page, save, 'web', 'insights');
+    await page.getByRole('button', { name: 'Search or run' }).first().waitFor();
+    await step(page, new URL(ui.link).origin, (name) => bothThemes(page, save, 'web', name));
   } finally {
     await page.context().close();
     await ui.stop();
   }
+}
+
+/** Waits for `locator`, then moves the mouse off anything it would light up. */
+async function settle(page, locator) {
+  await locator.first().waitFor();
+  await page.mouse.move(0, 0);
+}
+
+/** Opens `path` and settles once `text` (a string or a locator) shows. */
+async function open(page, origin, path, text) {
+  await page.goto(`${origin}${path}`);
+  await settle(page, typeof text === 'string' ? page.getByText(text) : text);
+}
+
+
+/**
+ * Folds the Client's History: it lists each call with the wall-clock time it was sent, which no
+ * fixed clock in the browser can hold still.
+ */
+async function foldHistory(page) {
+  const history = page.getByRole('button', { name: 'History', exact: true });
+  if ((await history.getAttribute('aria-expanded')) === 'true') await history.click();
+}
+
+/**
+ * Sends the request in the Client's open tab and waits for the demo's user list. The response
+ * headline shows the measured round trip in ms, so the client pictures differ by that from one
+ * capture to the next; nothing else in them moves.
+ */
+async function send(page) {
+  await page.getByRole('button', { name: /^Send/ }).first().click();
+  await settle(page, page.getByText('Grace Hopper'));
+}
+
+/**
+ * The project's screens. Every send in the Client is kept as an ad hoc run, so the run screens
+ * are taken first, while the history holds only the four fixed runs.
+ */
+async function projectScreens(page, origin, shoot) {
+  await open(page, origin, '/tests', 'getsAdaByName');
+  await page.getByText('getsAdaByName').first().click();
+  await settle(page, page.getByRole('link', { name: 'Open in editor' }));
+  // Opening the test scrolls the tree to it; its details are at the top, beside the filters.
+  await page.evaluate(() => {
+    for (const element of document.querySelectorAll('*')) if (element.scrollTop) element.scrollTop = 0;
+  });
+  await shoot('tests');
+  await open(page, origin, '/tests/editor?file=services/users/profile.test.yaml', 'No problems in this file.');
+  await shoot('editor');
+  await open(page, origin, '/runs/3', 'Run #3');
+  await page.getByText('users.profile#getsAdaByName').first().click();
+  await settle(page, page.getByText('Ada Lovelace'));
+  await shoot('run');
+  // Each screen is drawn before its data comes, so wait for the data, not the heading.
+  await open(page, origin, '/runs', page.getByRole('button', { name: 'Run #3 actions' }));
+  await shoot('runs');
+  await open(page, origin, '/runs/overview', page.locator('.kpis dd', { hasText: '%' }));
+  await shoot('overview');
+  await page.getByRole('button', { name: 'Search or run' }).first().click();
+  await page.getByRole('combobox', { name: 'Search or run' }).waitFor();
+  await shoot('palette');
+  await page.keyboard.press('Escape');
+  await open(page, origin, '/agents', 'Connect an agent');
+  await shoot('agents');
+  await open(page, origin, '/settings', page.locator('.vc-table tbody th[scope="row"]'));
+  await shoot('settings');
+  await open(page, origin, '/settings/help', 'Around every screen');
+  await shoot('help');
+  await open(page, origin, '/client', 'List users');
+  await foldHistory(page);
+  await page.getByRole('treeitem', { name: 'List users' }).click();
+  await send(page);
+  await shoot('client');
+}
+
+/** A folder with no project: the Client sends a request, and Save as api asks to set one up. */
+async function setupScreen(page, origin, shoot) {
+  await open(page, origin, '/client', 'No apis yet.');
+  await foldHistory(page);
+  await page.getByRole('button', { name: 'New request' }).last().click();
+  await page.getByRole('textbox', { name: 'URL' }).fill(`http://localhost:${DEMO_PORT}/users`);
+  await send(page);
+  await page.getByRole('button', { name: 'More send options' }).click();
+  await page.getByRole('menuitem', { name: /^Save as api/ }).click();
+  await settle(page, page.getByRole('dialog', { name: 'Set up a project to save' }));
+  await shoot('save-as-api');
+}
+
+/**
+ * The web UI over the scratch project: tests, the editor, a stored run with its failure, all runs,
+ * the overview, the command palette, agents, settings, help and the Client; then a folder with no
+ * project, where saving a request first sets one up.
+ */
+export async function captureWebUi(tools, { vcBin, project, root }) {
+  await withUi(tools, vcBin, project, projectScreens);
+  const empty = join(root, 'my-api');
+  mkdirSync(empty);
+  await withUi(tools, vcBin, empty, setupScreen);
 }
