@@ -121,7 +121,7 @@ Reuse tests as load scenarios with weighted mixes, stages and thresholds. A brea
 `vc tui` runs tests, explores apis, browses history and watches load runs without leaving the terminal.
 </Feature>
 <Feature title="Web UI" icon="browser" href="/vc-rs/guides/web-ui/">
-`vc ui` serves a local web UI on 127.0.0.1 with a live feed of the run as it happens.
+`vc ui` serves a local web UI on 127.0.0.1: send requests, edit and run tests, and follow every run.
 </Feature>
 <Feature title="MCP for AI agents" icon="agent" href="/vc-rs/agents/">
 `vc mcp` gives agents tools to check, run and author tests. Risky calls wait for a person's approval.
@@ -136,7 +136,7 @@ Tests, apis and config are YAML with JSON Schemas for editor completion. Every c
 
 <Screenshot
   src="web/run"
-  alt="The vc web UI on the Runs screen showing a stored run: Selectors used and Recent runs on the left; on the right the run header, totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, and the list of tests with their times."
+  alt="The vc web UI on a stored run, #3, Failed: totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, with the failed test users.profile#getsAdaByName opened to show its name check expecting Ada Byron and getting Ada Lovelace."
   caption="The web UI, on a stored run with failed, blocked and flaky tests."
 />
 </Section>

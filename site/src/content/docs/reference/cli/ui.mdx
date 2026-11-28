@@ -32,14 +32,14 @@ vc ui: mcp http://127.0.0.1:7420/mcp token Xk9…
 ```
 
 - The first line is a sign-in link. It works once: it signs that browser in with a cookie.
-- The second line is where an MCP client connects, and the agent token it sends as `Authorization: Bearer <token>`. The `agents` block of the active profile decides what the agent may do, and calls that need a person show up under **AI agents** and in [`vc approvals`](/vc-rs/reference/cli/approvals/).
+- The second line is where an MCP client connects, and the agent token it sends as `Authorization: Bearer <token>`. The `agents` block of the active profile decides what the agent may do, and calls that need a person show up under **Agents** and in [`vc approvals`](/vc-rs/reference/cli/approvals/).
 
 Each start makes new tokens. Press Ctrl-C to stop the server.
 
 <Screenshot
   src="web/run"
-  alt="The web UI Runs screen showing stored run 3: Selectors used and Recent runs on the left; on the right the run header, totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, and the list of tests with their times."
-  caption="The web UI that vc ui serves, on the Runs screen."
+  alt="The web UI on stored run #3, Failed: the Runs sidebar with Overview, All runs, Schedules and Recent runs; totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped; and the failed test users.profile#getsAdaByName opened to show its failing name check."
+  caption="The web UI that vc ui serves, on a stored run."
 />
 
 The server answers only to `127.0.0.1` and `localhost`. A request that names another host gets `403`, and `/mcp` without the agent token gets `401`.
@@ -51,7 +51,7 @@ The server answers only to `127.0.0.1` and `localhost`. A request that names ano
 | `0` | Stopped with Ctrl-C |
 | `2` | The port is taken, or this `vc` was built without the UI |
 
-Outside a project, `vc ui` serves the folder it starts in (or `--project`), and the web UI offers to [start a project](/vc-rs/guides/web-ui/#start-a-project) there.
+Outside a project, `vc ui` serves the folder it starts in (or `--project`), and the web UI offers to [set up a project](/vc-rs/guides/web-ui/#without-a-project) there. The Client works there without one.
 
 ```console
 $ vc ui
@@ -64,7 +64,7 @@ When the port is in use, it says so and suggests `pass another --port, or stop t
 ## Related
 
 <CardGrid>
-  <LinkCard title="Web UI guide" href="/vc-rs/guides/web-ui/" description="The screens, signing in and connecting an agent." />
+  <LinkCard title="Web UI guide" href="/vc-rs/guides/web-ui/" description="Signing in, the layout, shortcuts, and the guides to each space." />
   <LinkCard title="vc mcp" href="/vc-rs/reference/cli/mcp/" description="MCP over stdio instead." />
   <LinkCard title="vc tui" href="/vc-rs/reference/cli/tui/" description="The same work in a terminal." />
 </CardGrid>
