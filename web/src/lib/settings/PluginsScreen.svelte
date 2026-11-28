@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Caption from '#lib/ui/Caption.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { getToasts, type Toasts } from '#lib/ui/toasts.svelte.ts';
   import PluginsAddDialog from './PluginsAddDialog.svelte';
@@ -47,8 +48,12 @@
       The plugins the config and <code>vibranium.lock</code> name, what each asks to reach and what the
       lock grants it.
     </p>
+    <Caption
+      id="{uid}-c"
+      text="Asks to reach lists the network hosts, secrets and files a plugin wants; Granted is what you approved, as the lock records it. State says whether it is ready to use, and what to run when it is not."
+    />
     {#if plugins.error}<p class="error" role="alert">{plugins.error}</p>{/if}
-    <table class="vc-table">
+    <table class="vc-table" aria-describedby="{uid}-c">
       <caption class="vc-sr">Plugins</caption>
       <thead>
         <tr>

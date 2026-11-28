@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Caption from '#lib/ui/Caption.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { getToasts, type Toasts } from '#lib/ui/toasts.svelte.ts';
   import ChangeList from '#lib/writes/ChangeList.svelte';
@@ -156,6 +157,7 @@
           autocomplete="off"
           spellcheck="false"
           placeholder={replacing ? 'A new value; the current one stays hidden' : '12s'}
+          aria-describedby="{uid}-value"
           bind:this={valueField}
           bind:value
         />
@@ -164,10 +166,16 @@
       {#if problem}
         <p id="{uid}-problem" class="error">{problem}</p>
       {:else}
-        <p id="{uid}-keys" class="hint">
-          You can set profile, defaults.&lt;name&gt;, reports.&lt;name&gt; and vars.&lt;name&gt;.
-        </p>
+        <Caption id="{uid}-keys">
+          You can set <code>profile</code> (the profile a run uses when none is named),
+          <code>defaults.&lt;name&gt;</code>, <code>reports.&lt;name&gt;</code> and
+          <code>vars.&lt;name&gt;</code>.
+        </Caption>
       {/if}
+      <Caption
+        id="{uid}-value"
+        text="A duration such as 12s, a number or text. Set only stages the change; Preview shows it before you save."
+      />
     </form>
 
     <div class="actions">
@@ -215,7 +223,6 @@
   .intro,
   .path,
   .empty,
-  .hint,
   .status {
     margin: 0;
     color: var(--st-text-secondary);
@@ -253,7 +260,7 @@
     color: var(--st-text-secondary);
   }
   .add .error,
-  .add .hint {
+  .add > :global(.vc-caption) {
     flex-basis: 100%;
   }
   .actions {

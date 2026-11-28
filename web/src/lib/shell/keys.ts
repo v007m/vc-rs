@@ -97,3 +97,24 @@ export function isPaletteKey(
   const mod = event.metaKey || event.ctrlKey;
   return mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k';
 }
+
+/** Whether `target` takes typed text, or sits in an open dialog, where `?` belongs to it. */
+function ownsKeys(target: EventTarget | null | undefined): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target.matches('input, textarea, select') ||
+    target.closest('dialog[open]') !== null
+  );
+}
+
+/**
+ * `?`, which opens Help (D764), when focus is not in a text field or a dialog. The innermost
+ * target counts, so the editor's text area inside its shadow root keeps the key for typing.
+ */
+export function isHelpKey(
+  event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'target' | 'composedPath'>,
+): boolean {
+  if (event.key !== '?' || event.metaKey || event.ctrlKey || event.altKey) return false;
+  return !ownsKeys(event.composedPath()[0] ?? event.target);
+}

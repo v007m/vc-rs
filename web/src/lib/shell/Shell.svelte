@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import { untrack, type Snippet } from 'svelte';
-  import { cycleRegion, isPaletteKey, watchModifier } from './keys.ts';
+  import { cycleRegion, isHelpKey, isPaletteKey, watchModifier } from './keys.ts';
   import Palette from './Palette.svelte';
   import { paletteItems } from './palette.ts';
   import type { ProjectStatus } from './project.svelte.ts';
@@ -126,6 +126,11 @@
     }
     if (event.key === 'F6' && app && cycleRegion(app, document.activeElement, event.shiftKey)) {
       event.preventDefault();
+      return;
+    }
+    if (!event.defaultPrevented && isHelpKey(event)) {
+      event.preventDefault();
+      navigate(resolve('/settings/help'));
       return;
     }
     const key = shortcutSpace(event);

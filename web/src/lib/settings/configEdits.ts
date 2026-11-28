@@ -7,9 +7,27 @@ export const CONFIG_PATH = 'vibranium.config.yaml';
 
 /** The settings the General section edits, in the order it shows them. */
 export const FIELDS = [
-  { key: 'defaults.timeout', label: 'Timeout', kind: 'text', hint: '30s, 1m' },
-  { key: 'defaults.concurrency', label: 'Concurrency', kind: 'number', hint: '1 or more' },
-  { key: 'defaults.perHost', label: 'Per host', kind: 'number', hint: '1 or more' },
+  {
+    key: 'defaults.timeout',
+    label: 'Timeout',
+    kind: 'text',
+    hint: '30s, 1m',
+    caption: 'How long one request may take before it fails. Default 30s.',
+  },
+  {
+    key: 'defaults.concurrency',
+    label: 'Concurrency',
+    kind: 'number',
+    hint: '1 or more',
+    caption: 'How many tests run at the same time. Default 16.',
+  },
+  {
+    key: 'defaults.perHost',
+    label: 'Per host',
+    kind: 'number',
+    hint: '1 or more',
+    caption: 'How many connections are open to one host at once. Default 8.',
+  },
 ] as const;
 
 export type FieldKey = (typeof FIELDS)[number]['key'];

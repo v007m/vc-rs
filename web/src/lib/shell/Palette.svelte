@@ -113,11 +113,15 @@
             id={optionId(item)}
             tabindex="-1"
             aria-selected={item.id === active}
+            aria-labelledby="{optionId(item)}-l"
+            aria-describedby={item.caption ? `${optionId(item)}-c` : undefined}
             onpointermove={() => (chosen = item.id)}
             onclick={() => pick(item)}
             onkeydown={keys}
           >
-            <span class="label">{item.label}</span>
+            <span class="label" id="{optionId(item)}-l">{item.label}</span>
+            {#if item.caption}<span class="caption" id="{optionId(item)}-c">{item.caption}</span
+              >{/if}
             {#if item.shortcut}<span class="st-kbd" aria-hidden="true"
                 >{modHint(item.shortcut)}</span
               >{/if}
@@ -198,12 +202,26 @@
   .vc-palette-item[aria-selected='true'] {
     background: var(--st-accent-soft);
   }
+  /* The caption takes the room the label leaves (D763), and is the first to ellipsize. */
   .label {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .caption {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--st-type-caption);
+    color: var(--st-text-secondary);
+  }
+  .label:last-child,
+  .label:has(+ .st-kbd) {
+    flex-grow: 1;
   }
   .none {
     margin: 0;

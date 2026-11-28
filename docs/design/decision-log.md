@@ -1277,6 +1277,13 @@ Round 106 (28 November 2026; Sarath's review of the merged UI: dialog corners an
 | D758 | Sidebar section heights | An open sidebar section is as tall as its rows; the last open section takes the height left and scrolls. When the rows overflow, every open section shrinks in proportion | D515's equal share |
 | D759 | Onboarding without a sidebar | While `configured` is false the sidebar is hidden at every width and nothing offers to show it; Get started is one centred 600 px column in the card | D743 |
 
+Round 108 (28 November 2026; Sarath: captions and a help page):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D763 | Captions | One shared `Caption` component gives a one-line, plain-English caption in caption type and secondary text. Every command-palette item shows one beside its label: a screen takes its route's caption, an action its own. Captions are not searched, and an option's accessible name stays its label; the caption is its description. On the settings screens (Config, Secrets, Auth, Alerts, Plugins, Your settings, Appearance) each field or option has a caption saying what it controls and, where there is one, its default, linked by `aria-describedby` | — |
+| D764 | Help page | Settings › This app › Help (`/settings/help`) explains every built screen, control and shortcut, grouped as the shell, Client, Tests, Runs, Agents, Settings and Keyboard shortcuts; each entry gives its name, what it does and how to reach it. The content is typed data in `web/src/lib/help/`, and a filter field keeps the entries holding every word typed. The palette lists it, and `?` opens it unless focus is in a text field, a contenteditable or an open dialog | ui.md §8's later "`?` opens a cheat sheet" |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

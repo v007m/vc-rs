@@ -25,6 +25,21 @@ describe('palette', () => {
     expect(filterPalette(items, 'nothing like this')).toEqual([]);
   });
 
+  it('gives every screen a one-line caption, which is shown but not searched (D763)', () => {
+    for (const item of items) expect(item.caption, item.label).toMatch(/^[A-Z][^\n]{8,80}$/);
+    expect(items.find((i) => i.label === 'Editor')?.caption).toBe(
+      'Edit test, api and load files, checked as you type',
+    );
+    expect(filterPalette(items, 'checked')).toEqual([]);
+  });
+
+  it('lists Help under Settings (D764)', () => {
+    const settings = filterPalette(items, 'help').flatMap((g) => g.items);
+    expect(settings.map((i) => [i.group, i.label, i.href])).toEqual([
+      ['Settings', 'Help', '/app/settings/help'],
+    ]);
+  });
+
   it('steps through the flattened results, wrapping at both ends', () => {
     const groups = filterPalette(items, 'runs');
     const ids = groups.flatMap((g) => g.items.map((i) => i.id));

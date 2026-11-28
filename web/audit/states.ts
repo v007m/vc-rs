@@ -194,6 +194,7 @@ export const states: State[] = [
       await page.getByRole('checkbox', { name: 'Reduce motion' }).check();
     },
   },
+  { name: 'help', path: '/settings/help' },
   ...schedules.states,
   ...usage.states,
   ...onboarding.states,

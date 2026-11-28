@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { EditOp } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
+import { description } from '#lib/testing/description.ts';
 import { fakeEngine } from '#lib/testing/engine.ts';
 import ConfigForm from './ConfigForm.svelte';
 import { ConfigForm as Form, configPort } from './configForm.svelte.ts';
@@ -48,6 +49,17 @@ async function rendered(refuse?: ConnectError) {
 const status = () => screen.getByRole('status').textContent ?? '';
 
 describe('ConfigForm', () => {
+  it('captions each setting with what it controls and its default (D763)', async () => {
+    await rendered();
+    const said = (name: string) => description(screen.getByRole('textbox', { name }));
+    expect(said('Project')).toBe('The name shown in reports and on the server. Default vibranium.');
+    expect(said('Timeout')).toBe('How long one request may take before it fails. Default 30s.');
+    expect(said('Concurrency')).toBe('How many tests run at the same time. Default 16.');
+    expect(said('Per host')).toMatch(/Default 8\.$/);
+    expect(said('New profile')).toMatch(/^The profile picked here is the one a run uses/);
+    expect(said('New variable')).toMatch(/^Values your requests use as \$\{name\}/);
+  });
+
   it('shows what the file sets, a var with a secret in it masked and read-only', async () => {
     await rendered();
     expect(screen.getByRole('textbox', { name: 'Project' })).toHaveProperty('value', 'shop');
