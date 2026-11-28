@@ -16,6 +16,7 @@
   --vc-blocked: var(--block);
   --vc-flaky: var(--flaky);
   --vc-skipped: var(--skip);
+  --vc-radius-inner: 8px;
   /* the timing waterfall's phases, the app's own names (vibranium.css) */
   --vc-wf-dns: oklch(0.7 0.1 230);
   --vc-wf-connect: oklch(0.68 0.13 200);
