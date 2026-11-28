@@ -210,7 +210,7 @@
     gap: 8px;
     padding: 4px 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--vc-radius-inner);
     background: transparent;
     color: var(--st-text-secondary);
     font: inherit;
@@ -247,7 +247,7 @@
   }
   .selbar {
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: var(--vc-radius-inner);
     background: var(--st-surface-input-on-card);
   }
   .error {

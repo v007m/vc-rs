@@ -13,7 +13,7 @@
   import { onboardingPort } from '#lib/onboarding/port.ts';
   import { setRunSession } from '#lib/run/context.ts';
   import { RunSession } from '#lib/run/session.svelte.ts';
-  import { ProjectStatus, setProjectStatus } from '#lib/shell/project.svelte.ts';
+  import { needsProject, ProjectStatus, setProjectStatus } from '#lib/shell/project.svelte.ts';
   import Shell from '#lib/shell/Shell.svelte';
   import { setShellSlots, ShellSlots } from '#lib/shell/slots.svelte.ts';
   import { setShellState, ShellState } from '#lib/shell/state.svelte.ts';
@@ -55,7 +55,7 @@
   {slots}
   branch={vcs.branch}
 >
-  {#if project.configured === false}
+  {#if project.configured === false && needsProject(page.url.pathname)}
     <Onboarding {project} port={onboardingPort(engine)} />
   {:else}
     {@render children()}

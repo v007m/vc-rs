@@ -1,3 +1,4 @@
+import { screenCaptions } from './captions.ts';
 import type { PlainRoute, Space } from './spaces.ts';
 
 /**
@@ -7,6 +8,8 @@ import type { PlainRoute, Space } from './spaces.ts';
 export interface PaletteItem {
   readonly id: string;
   readonly label: string;
+  /** What it does, in one line (D763), shown beside the label; it is not searched. */
+  readonly caption?: string;
   /** The space it belongs to, or the kind of action: the heading it is grouped under. */
   readonly group: string;
   readonly href?: string;
@@ -35,6 +38,7 @@ export function paletteItems(
       section.views.map((view) => ({
         id: `${space.key}:${view.route}`,
         label: view.title,
+        caption: screenCaptions[view.route],
         group: space.label,
         href: href(view.route),
         ...(view.route === space.home ? { shortcut: space.shortcut } : {}),

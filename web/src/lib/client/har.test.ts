@@ -33,8 +33,8 @@ describe('HarImport', () => {
     await har.write();
     expect(har.written).toEqual(['Add users.recorded#replaysSession']);
     expect(sent).toEqual([
-      { source: '{"log":{}}', flow: 'users.recorded#replaysSession', write: false },
-      { source: '{"log":{}}', flow: 'users.recorded#replaysSession', write: true },
+      { source: '{"log":{}}', flow: 'users.recorded#replaysSession', write: false, hosts: [] },
+      { source: '{"log":{}}', flow: 'users.recorded#replaysSession', write: true, hosts: [] },
     ]);
   });
 

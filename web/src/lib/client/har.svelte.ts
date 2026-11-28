@@ -20,6 +20,8 @@ export class HarImport {
   error: string | undefined = $state();
   /** The recording read in; state, since `ready` turns on it. */
   #source: string | undefined = $state();
+  /** Hosts kept though the project has no api file for them: a saved request's own. */
+  #hosts: readonly string[] = [];
   readonly #port: Pick<ClientPort, 'importHar'>;
 
   constructor(port: Pick<ClientPort, 'importHar'>) {
@@ -39,6 +41,17 @@ export class HarImport {
     this.fileName = file.name;
     this.#source = await file.text();
     this.error = undefined;
+  }
+
+  /**
+   * Takes a recording made in the app (a request saved as an api, D760) in place of a file;
+   * its `host` is kept, so a host the project has no api file for gets one.
+   */
+  use(source: string, name: string, host: string): this {
+    this.fileName = name;
+    this.#source = source;
+    this.#hosts = [host];
+    return this;
   }
 
   /** Changes the flow test ID; the preview no longer matches, so it is dropped. */
@@ -69,7 +82,7 @@ export class HarImport {
     this.busy = true;
     try {
       const flow = this.flow.trim() || undefined;
-      const changes = await this.#port.importHar({ source, flow, write });
+      const changes = await this.#port.importHar({ source, flow, write, hosts: this.#hosts });
       this.error = undefined;
       return changes;
     } catch (error) {

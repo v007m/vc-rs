@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { FIELDS } from './configEdits.ts';
   import type { ConfigForm } from './configForm.svelte.ts';
+  import ConfigGeneral from './ConfigGeneral.svelte';
+  import Caption from '#lib/ui/Caption.svelte';
   import { play } from '#lib/ui/symbols.ts';
   import { MASKED } from './port.ts';
 
@@ -9,6 +10,7 @@
    * vars. Edits go to the file by pointer, keeping its comments, after a masked diff review.
    */
   let { form }: { form: ConfigForm } = $props();
+  const uid = $props.id();
 
   let profile = $state('');
   let profileError: string | undefined = $state();
@@ -66,29 +68,14 @@
     </div>
   {/if}
 
-  <fieldset>
-    <legend>General</legend>
-    <label class="field">
-      <span>Project</span>
-      <input class="st-input" autocomplete="off" disabled={busy} bind:value={form.draft.project} />
-    </label>
-    {#each FIELDS as field (field.key)}
-      <label class="field">
-        <span>{field.label}</span>
-        <input
-          class="st-input vc-mono"
-          autocomplete="off"
-          inputmode={field.kind === 'number' ? 'numeric' : 'text'}
-          placeholder={field.hint}
-          disabled={busy}
-          bind:value={form.draft.fields[field.key]}
-        />
-      </label>
-    {/each}
-  </fieldset>
+  <ConfigGeneral {form} {busy} />
 
   <fieldset>
     <legend>Profiles</legend>
+    <Caption
+      id="{uid}-profiles-c"
+      text="The profile picked here is the one a run uses when you name none. A profile can set its own vars."
+    />
     <ul class="rows">
       {#each form.draft.profiles as entry (entry.id)}
         <li>
@@ -126,7 +113,7 @@
         spellcheck="false"
         placeholder="staging"
         aria-invalid={profileError !== undefined}
-        aria-describedby={profileError ? 'profile-id-problem' : undefined}
+        aria-describedby={profileError ? 'profile-id-problem' : `${uid}-profiles-c`}
         bind:value={profile}
         oninput={() => (profileError = undefined)}
       />
@@ -137,6 +124,10 @@
 
   <fieldset>
     <legend>Variables</legend>
+    <Caption id="{uid}-vars-c">
+      Values your requests use as <code>{'${name}'}</code>; a profile may override them. Name a URL
+      <code>…Url</code> and an ID <code>…Id</code>.
+    </Caption>
     <ul class="rows">
       {#each Object.keys(form.draft.vars) as name (name)}
         <li>
@@ -187,7 +178,7 @@
         spellcheck="false"
         placeholder="ordersUrl"
         aria-invalid={varError !== undefined}
-        aria-describedby={varError ? 'var-name-problem' : undefined}
+        aria-describedby={varError ? 'var-name-problem' : `${uid}-vars-c`}
         bind:value={varName}
         oninput={() => (varError = undefined)}
       />
@@ -263,20 +254,21 @@
     padding: 0;
     border: 0;
   }
+  fieldset > :global(.vc-caption) {
+    margin: 0 12px 4px;
+  }
   legend {
     padding: 0 0 4px;
     font: var(--st-type-label);
     letter-spacing: var(--st-tracking-label);
     color: var(--st-text-tertiary);
   }
-  .field,
   .rows li,
   .add {
     position: relative;
     min-height: 44px;
     padding: 7px 12px;
   }
-  .field + .field::before,
   .rows + .add::before,
   .rows li + li::before {
     content: '';
@@ -290,14 +282,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  /* fields keep their own width (at most 320px) and never stretch across the card */
-  .field {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 320px);
-    gap: 8px;
-    align-items: center;
-    color: var(--st-text-secondary);
   }
   .rows li {
     justify-content: flex-start;

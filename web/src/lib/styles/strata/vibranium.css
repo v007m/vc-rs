@@ -549,20 +549,20 @@ input.st-input {
    Sarath's 1.1 rules on top of 1.0.0; each block names its rule. When upstream 1.1 ships its
    tokens, this part shrinks to whatever 1.1 still leaves out. */
 
-/* SHAPE (D610): concentric radii, inner = outer - gap: the window 20 minus its 8px inset is the
-   card's 12; an overlay 18 holds items of 12 at 6px padding, the palette 22 items of 14 at 8px;
-   a dialog is 28, and a well at its 24px padding takes the 4 left over (D659). A well on a
-   card's 24px padding would come out below zero, so it takes 8. */
+/* SHAPE (D610, D757): concentric radii, inner = outer - gap: the window 20 minus its 8px inset
+   is the card's 12. Every floating surface (menu, palette, dialog) is one overlay radius, 18:
+   a menu's items at 6px padding take 12, the palette's at 8px take 10. Anything nested deeper
+   than its outer radius (a well, a code block, a tree row) takes the one inner radius, 8. */
 :root {
   --st-radius-window: 20px;
   --st-window-inset: 8px;
   --st-radius-card: 12px;
   --st-radius-overlay: 18px;
   --vc-radius-overlay-item: 12px;
-  --vc-radius-palette: 22px;
-  --vc-radius-palette-item: 14px;
-  --vc-radius-dialog: 28px;
-  --vc-radius-dialog-inner: 4px;
+  --vc-radius-palette: var(--st-radius-overlay);
+  --vc-radius-palette-item: 10px;
+  --vc-radius-dialog: var(--st-radius-overlay);
+  --vc-radius-dialog-inner: var(--vc-radius-inner);
   --vc-radius-inner: 8px;
   /* HEIGHT (D611): one row, one height, border-box: 28, 32 (the default) or 40 */
   --st-size-control-sm: 28px;

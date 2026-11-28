@@ -83,7 +83,7 @@
     padding: 0;
   }
   [role='treeitem'] {
-    border-radius: 8px;
+    border-radius: var(--vc-radius-inner);
     cursor: pointer;
   }
   .row {
@@ -92,7 +92,7 @@
     gap: 8px;
     min-height: 30px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--vc-radius-inner);
   }
   .row:hover {
     background: var(--st-surface-wash);

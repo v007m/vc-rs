@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Caption from '#lib/ui/Caption.svelte';
   import AuthSection from './AuthSection.svelte';
   import type { AuthTest } from './authTest.svelte.ts';
   import ConfigFormSection from './ConfigForm.svelte';
@@ -23,6 +24,7 @@
     check?: SecretCheck;
     auth?: AuthTest;
   } = $props();
+  const uid = $props.id();
   const editorHref = `${resolve('/tests/editor')}?file=vibranium.config.yaml`;
   const maskedNote = ' (secret, masked)';
 </script>
@@ -50,6 +52,7 @@
       class="st-input"
       value={settings.profile}
       disabled={settings.profiles.length === 0}
+      aria-describedby="{uid}-settings-profile-c"
       onchange={(e) => void settings.choose(e.currentTarget.value)}
     >
       {#each settings.profiles as profile (profile)}
@@ -57,6 +60,10 @@
       {/each}
     </select>
   </label>
+  <Caption
+    id="{uid}-settings-profile-c"
+    text="The profile this page explains and tests auth under. Runs keep the profile the Env pill shows."
+  />
   {#if settings.error}
     <p class="error" role="alert">{settings.error}</p>
   {/if}

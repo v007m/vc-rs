@@ -71,13 +71,13 @@ describe('Shell', () => {
     expect(screen.getByRole('main').textContent).toContain('screen body');
   });
 
-  it('lists nothing in the sidebar while the project has no config (D743)', async () => {
-    const { props, rerender } = setup('/client/request');
-    const sidebar = () => screen.getByRole('complementary', { name: 'Client sidebar' });
-    expect(within(sidebar()).queryAllByRole('link').length).toBeGreaterThan(0);
+  it('keeps the sidebar and its views while the project has no config (D760)', async () => {
+    const { props, rerender } = setup('/tests');
     props.project.configured = false;
     await rerender(props);
-    expect(within(sidebar()).queryAllByRole('link')).toEqual([]);
+    const sidebar = screen.getByRole('complementary', { name: 'Tests sidebar' });
+    expect(within(sidebar).getByRole('link', { name: 'Editor' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy();
   });
 
   it('links each space to its last screen, and the current one to its home', async () => {
@@ -101,6 +101,15 @@ describe('Shell', () => {
     expect(navigate).toHaveBeenLastCalledWith('/settings');
     await user.keyboard('3');
     expect(navigate).toHaveBeenCalledTimes(3);
+  });
+
+  it('opens Help on ?, but not while typing in a field (D764)', async () => {
+    const { navigate, user } = setup('/client');
+    await user.keyboard('?');
+    expect(navigate).toHaveBeenLastCalledWith('/settings/help');
+    await user.click(screen.getByRole('button', { name: /Search or run/ }));
+    await user.keyboard('?');
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it('paints each space in its Strata preset (D591)', async () => {

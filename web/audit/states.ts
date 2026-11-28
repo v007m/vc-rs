@@ -184,6 +184,13 @@ export const states: State[] = [
   { name: 'live', path: '/runs/live' },
   { name: 'agents', path: '/agents' },
   { name: 'settings', path: '/settings' },
+  {
+    name: 'settings-profiles',
+    path: '/settings',
+    act: async (page) => {
+      await page.getByRole('group', { name: 'Profiles' }).scrollIntoViewIfNeeded();
+    },
+  },
   { name: 'settings-appearance', path: '/settings/appearance' },
   {
     name: 'settings-appearance-set',
@@ -194,6 +201,7 @@ export const states: State[] = [
       await page.getByRole('checkbox', { name: 'Reduce motion' }).check();
     },
   },
+  { name: 'help', path: '/settings/help' },
   ...schedules.states,
   ...usage.states,
   ...onboarding.states,

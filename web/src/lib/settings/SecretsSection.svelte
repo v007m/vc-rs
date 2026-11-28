@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Caption from '#lib/ui/Caption.svelte';
   import type { SecretCheck } from './secretCheck.svelte.ts';
   import type { SecretSchema } from './secrets.svelte.ts';
 
@@ -9,6 +10,7 @@
     check,
     profiles = [],
   }: { schema: SecretSchema; check?: SecretCheck; profiles?: readonly string[] } = $props();
+  const uid = $props.id();
   let columns = $derived(check ? profiles : []);
 
   let name = $state('');
@@ -88,10 +90,14 @@
         type="button"
         class="st-btn st-btn--sm"
         disabled={check.checking}
+        aria-describedby="{uid}-secret-check-c"
         onclick={() => void check.check(profiles)}
         >{check.checking ? 'Checking…' : 'Check secrets'}</button
       >
-      <p class="note">Values are never shown, only whether they resolve.</p>
+      <Caption
+        id="{uid}-secret-check-c"
+        text="Asks each profile whether every secret has a value. Values are never shown, only whether they resolve."
+      />
       {#if check.error}<p class="error" role="alert">{check.error}</p>{/if}
       {#each check.failures as failure (failure)}<p class="error">{failure}</p>{/each}
     </div>
@@ -105,12 +111,16 @@
       spellcheck="false"
       placeholder="SHOP_TOKEN"
       aria-invalid={problem !== undefined}
-      aria-describedby={problem ? 'secret-name-problem' : undefined}
+      aria-describedby={problem ? 'secret-name-problem' : `${uid}-secret-name-c`}
       bind:value={name}
       oninput={() => (problem = undefined)}
     />
     <button type="submit" class="st-btn" disabled={busy || !name.trim()}>Add</button>
     {#if problem}<p id="secret-name-problem" class="error">{problem}</p>{/if}
+    <Caption
+      id="{uid}-secret-name-c"
+      text="Letters, digits and underscores, as an environment variable is named. Saving adds it to .env.schema; set its value in .env."
+    />
   </form>
   <!-- the status, then Discard, then the primary last at the right (D616) -->
   <div class="actions">
@@ -147,7 +157,6 @@
   }
   .intro,
   .empty,
-  .note,
   .status {
     margin: 0;
     color: var(--st-text-secondary);
@@ -181,7 +190,8 @@
     flex: 1 1 200px;
   }
   .add .error,
-  .check .error {
+  .check .error,
+  .add > :global(.vc-caption) {
     flex-basis: 100%;
   }
   .state.resolved {

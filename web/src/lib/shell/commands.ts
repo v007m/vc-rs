@@ -19,8 +19,23 @@ export type CommandContext = Readonly<{
 
 const themes: readonly Theme[] = ['light', 'dark', 'system'];
 
+/** What each theme choice does, as the palette's caption (D763). */
+const themeCaptions: Readonly<Record<Theme, string>> = {
+  light: 'Light colours, whatever the system uses',
+  dark: 'Dark colours, whatever the system uses',
+  system: "Follow the system's light or dark setting (the default)",
+};
+
 function actions(ctx: CommandContext): PaletteItem[] {
-  return [{ id: 'do:run', label: 'Run tests…', group: 'Actions', href: ctx.runHref }];
+  return [
+    {
+      id: 'do:run',
+      label: 'Run tests…',
+      caption: 'Pick the tests and profile, then start a run',
+      group: 'Actions',
+      href: ctx.runHref,
+    },
+  ];
 }
 
 function profileItems(ctx: CommandContext): PaletteItem[] {
@@ -29,6 +44,7 @@ function profileItems(ctx: CommandContext): PaletteItem[] {
     .map((profile) => ({
       id: `profile:${profile}`,
       label: `Use profile ${profile}`,
+      caption: 'The Env pill and the Run dialog use it for this session',
       group: 'Profile',
       run: () => {
         ctx.useProfile(profile);
@@ -51,18 +67,27 @@ function appearanceItems(ctx: CommandContext): PaletteItem[] {
       .map((t) => ({
         id: `theme:${t}`,
         label: `Theme: ${choiceLabels[t] ?? t}`,
+        caption: themeCaptions[t],
         group: 'Appearance',
         run: set({ theme: t }, `Theme: ${choiceLabels[t] ?? t}.`),
       })),
     {
       id: `density:${dense}`,
       label: `Density: ${choiceLabels[dense] ?? dense}`,
+      caption:
+        dense === 'compact'
+          ? 'Fit more rows in lists, tables and menus'
+          : 'Roomier rows and controls (the default)',
       group: 'Appearance',
       run: set({ density: dense }, `Density: ${choiceLabels[dense] ?? dense}.`),
     },
     {
       id: `motion:${still}`,
       label: still === 'reduced' ? 'Reduce motion' : 'Motion: match the system',
+      caption:
+        still === 'reduced'
+          ? 'Turn off animations in this app'
+          : "Animate unless the system's reduce-motion setting is on (the default)",
       group: 'Appearance',
       run: set(
         { motion: still },
@@ -76,6 +101,7 @@ function fileItems(ctx: CommandContext): PaletteItem[] {
   return ctx.files.map((path) => ({
     id: `file:${path}`,
     label: path,
+    caption: 'Open in the editor',
     group: 'Files',
     href: ctx.fileHref(path),
     keywords: 'open file',

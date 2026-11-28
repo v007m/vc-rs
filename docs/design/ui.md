@@ -37,7 +37,7 @@ Each space sets `data-space` on the app, which picks the blobs and the accent (D
 
 ### Layout and shape
 - Cards sit 8 px from the window on the top, right and bottom (10 px above 1600 px wide), and 0 on the sidebar side. A split has an 8 px gap with its handle in the gap (D594).
-- Corners are concentric, inner = outer − gap: window 20 px, cards 12, overlays 18 with 12 px items, the palette 22 with 14 px items, dialogs 28; a surface on a card takes 8, a well in a dialog's 24 px padding takes 4, and a selected row follows the same rule (D610, D659).
+- Corners are concentric, inner = outer − gap: window 20 px, cards 12, and every floating surface (menus, the palette, dialogs) 18, with 12 px menu items and 10 px palette items; anything nested deeper than its outer radius, on a card or in a dialog, takes 8, and a selected row follows the same rule (D610, D659, D757).
 - Every single-line control is a capsule: fields, selects (with a gradient-drawn chevron, D621), the Env control and search. Multi-line fields are 8 px rounded rects. Controls are 28, 32 (default) or 40 px, border-box, and a row's items share one height; badges never sit in a control row (D611).
 - Empty panes show the empty state: icon, Title3 title, caption and at most one button, floating centred on the card with no box of its own (D609, D658).
 - Tabs inside a card are the segmented control: a 32 px capsule track inset by the card padding, with 28 px capsule tabs (D660).
@@ -84,7 +84,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
   - **Settings:** every setting, by scope.
 - **Space switcher** (D513): a left icon rail on the canvas by default, with the traffic lights on top, the five spaces with small labels (⌘1–⌘5) and Settings pinned at the bottom (⌘,). It stays when the sidebar is collapsed. Settings › This app › Appearance offers **Sidebar bottom** instead: the five icons in one row at the sidebar's foot.
 - **One bar** (D514): the 44 px top row is the only bar above the cards. Client shows its tab strip there; other spaces show the screen title (the crumbs without the project), at most one status and one primary action. The env pill and search sit at its right in every space. There is no header band or sub-nav: a space's views live in its sidebar.
-- **Sidebar sections** (D515): a sidebar stacks collapsible sections. A closed section keeps only its header; open sections share the height equally.
+- **Sidebar sections** (D515): a sidebar stacks collapsible sections. A closed section keeps only its header; an open section is as tall as its rows, and the last open one takes the height left and scrolls (D758).
 - **Pinned and temporary tabs.** Pinned tabs stay. Other tabs close themselves after 12 h idle; the time can be changed. A closed scratch request stays in history.
   - ⌘T opens a new scratch tab, ⌘W closes a tab, ⌃Tab cycles tabs.
   - Each open tab has a 1 px hairline border and no fill; the current tab has a stronger border and full-ink text (D524).
@@ -113,7 +113,7 @@ These colours are shared with the CLI, TUI and HTML report: pass, fail, blocked,
   - Each shows **Inherited**, read-only and labelled with its source (api, file, config or profile), apart from **This request**.
 - **Ad hoc requests:**
   - A new tab is a scratch request against the project's profiles, vars and auth.
-  - **Save as api** writes `services/<svc>/<svc>.api.yaml` through a diff preview.
+  - **Save as api…** (Send menu) writes `services/<svc>/<svc>.api.yaml` through a diff preview: the request is recorded as a one-entry HAR and merged by the HAR import. In a folder with no config it sets up the project first, prefilled from the request (D760).
   - **Save as test** prefills checks from the response.
 - **Body modes:** none, JSON, text, form, multipart (with `$file`), binary or `$base64`, and GraphQL.
   - GraphQL has a query editor, a variables pane, a schema explorer from introspection or a `.graphql` file, and an errors tab.
@@ -266,15 +266,17 @@ Five views in the sidebar, each opening with one sentence on what it is for:
 - Built: **Alerts** shows the rules as written with Send a test alert (D735); **Plugins** lists, adds (`npm:` or `path:` only) and removes, each previewed then written with the digest (D736), with each state in words and the next command in code style (D740).
 - **This app › Appearance** (built, D722): theme, accent (each space's own or one preset everywhere; the swatches sit under the label, D741), density and Reduce motion, saved in this browser and applied at once. Cards (glass or solid), transparency, the tab idle time and the space switcher come later.
 - Radios are Strata's own round `.vc-radio`; the style audit refuses the browser's (D721).
+- **Captions** (D763): every field and option on the settings screens has a one-line caption from the shared `Caption` component, saying what it controls and its default.
+- **This app › Help** (D764): every built screen, control and shortcut, grouped by the shell, each space and the keys, with what it does and how to reach it, and a filter field. The content is typed data in `web/src/lib/help/`; the palette lists it and `?` opens it when focus is not in a text field or a dialog.
 
 ## 8. Shared overlays
 
 ### Command palette (⌘K)
-Built so far (D620): ⌘K or the top row's search opens it, grown out of the search field; it lists every screen grouped by space, filtered by word prefix, with arrows, Enter and Esc. After the screens come actions (D723): **Run tests…**, **Use profile X**, the other themes, density and Reduce motion, each confirmed by a toast; typing also finds every project file, which opens in the editor. The rest of this list comes later.
+Built so far (D620): ⌘K or the top row's search opens it, grown out of the search field; it lists every screen grouped by space, filtered by word prefix, with arrows, Enter and Esc. After the screens come actions (D723): **Run tests…**, **Use profile X**, the other themes, density and Reduce motion, each confirmed by a toast; typing also finds every project file, which opens in the editor. Each item shows a one-line caption in secondary text beside its label (D763); captions are not searched. The rest of this list comes later.
 - Jump to any api, test, file, run or setting.
 - Run any `vc` command with typed arguments and a preview: check, run with a selector, plan, fmt, rename, import, sync, explain a code, and new.
 - Recent items come first.
-- Every action has a shortcut, and `?` opens a cheat sheet.
+- Every action has a shortcut. (`?` already opens Help, D764.)
 
 ### Toasts
 One stack at the bottom centre, at most three (D724): writes, palette actions, finished runs (with **Open**, D726) and errors. A done toast stays 3.2 s, an error 6 s and is read out assertively.
@@ -284,7 +286,7 @@ One stack at the bottom centre, at most three (D724): writes, palette actions, f
 - If there's no project, offer an **Init wizard**, which runs `vc init` (name, first service, base URL, profile) as a preview, then writes it with the preview's digest.
 - Or offer **Open the demo**: `vc demo`'s sample project, written the same way. The server says whether the demo service answers; if not, show `vc demo start --detach` to copy, since the server never starts a process (D717).
 - Or offer **Import**.
-- Built (D731, D732): **Get started** replaces the screen while the project is not configured, with Set up this folder (the Init wizard) and Try the demo; Import comes later. The sidebar lists nothing until then (D743).
+- Built (D731, D732, D760): **Get started** replaces the views that read the project while it is not configured, with Set up this folder (the Init wizard) and Try the demo; Import comes later. The Client, You, This app and Help work without a config, and Get started points to the Client. The sidebar shows as usual, and Get started is one centred column in the card.
 
 ## 9. Security
 - **Session cookie:** a launch link is exchanged for a cookie that is HttpOnly, SameSite=Strict and, new, **Secure**. This works on localhost.
@@ -380,7 +382,7 @@ Round 91 (the fifth mockup review: five spaces):
 | D512 | Five spaces: Client, Tests, Runs, Agents, Settings; opens in Client |
 | D513 | A left icon rail switches spaces; "Sidebar bottom" is the option |
 | D514 | The top row is the only bar; no header band or sub-nav |
-| D515 | Collapsible sidebar sections that share the height |
+| D515 | Collapsible sidebar sections; the last open one takes the height left (D758) |
 | D516 | Tests: kind filter, filter popover, one tree, full-width read view, Edit in place |
 | D517 | Check runs in Tests are not saved to Runs; load Quick check |
 | D518 | The git pane in Tests |

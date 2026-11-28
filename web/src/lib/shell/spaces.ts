@@ -143,7 +143,11 @@ export const spaces: readonly Space[] = [
         ],
       },
       { id: 'user', label: 'You only', views: [view('/settings/user', 'Your settings')] },
-      { id: 'app', label: 'This app', views: [view('/settings/appearance', 'Appearance')] },
+      {
+        id: 'app',
+        label: 'This app',
+        views: [view('/settings/appearance', 'Appearance'), view('/settings/help', 'Help')],
+      },
     ],
   },
 ];

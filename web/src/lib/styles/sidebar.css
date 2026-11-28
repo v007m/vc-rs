@@ -187,7 +187,8 @@
   overflow: hidden;
 }
 
-/* collapsible sections: quiet header rows on the canvas; open sections share the height */
+/* collapsible sections: quiet header rows on the canvas. An open section is as tall as its rows;
+   the last open one takes the height left and scrolls (D758). */
 .sb-secs {
   flex: 1 1 auto;
   min-height: 0;
@@ -202,7 +203,10 @@
   min-height: 0;
 }
 .sb-sec.is-open {
-  flex: 1 1 0;
+  flex: 0 1 auto;
+}
+.sb-sec.is-open:not(:has(~ .sb-sec.is-open)) {
+  flex: 1 1 auto;
 }
 .sb-sec + .sb-sec {
   border-top: 1px solid var(--st-chrome-separator);

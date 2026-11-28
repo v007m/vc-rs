@@ -1269,6 +1269,27 @@ Round 105 (27 November 2026; fixes from the final `/code-review` of the UI branc
 | D755 | Markdown line breaks | A lone CR, U+2028 and U+2029 end a line in rendered markdown, and a line no block takes becomes a paragraph, so parsing always ends | — |
 | D756 | Stream batching | Incoming stream frames are flushed into the view once per animation frame, held in raw state and cut to 1,000; each frame keeps its lower-case search text | — |
 
+Round 106 (28 November 2026; Sarath's review of the merged UI: dialog corners and empty-looking panes):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D757 | One overlay radius | Every floating surface (menu, palette, dialog) has the one overlay radius, 18 px; items inside take outer − padding (menu 12, palette 10). Anything nested deeper than its outer radius (a well, a code block, a tree row, a panel on a card) takes the one inner radius, 8 px, from a token, never a literal | D610's palette 22 and dialog 28; D659's 4 px dialog wells |
+| D758 | Sidebar section heights | An open sidebar section is as tall as its rows; the last open section takes the height left and scrolls. When the rows overflow, every open section shrinks in proportion | D515's equal share |
+| D759 | Onboarding without a sidebar | While `configured` is false the sidebar is hidden at every width and nothing offers to show it; Get started is one centred 600 px column in the card | D743 |
+
+Round 107 (28 November 2026; Sarath: the Client needs no project, and setup comes with the first save):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D760 | Client without a project | The Client, You, This app and Help open in a folder with no `vibranium.config.yaml`; only views that read the project show Get started, which points to the Client. The sidebar shows as usual. A scratch HTTP request to a full URL has **Save as api…** in the Send menu: it becomes a one-entry HAR recording that the HAR import merges into the api file for its host (no new RPC). With no config, Save as api and Import HAR open the project setup first, prefilled from the request (service from the host, its origin as the base URL, no sample), then carry on | D731's whole-screen gate, D743, D759 |
+
+Round 108 (28 November 2026; Sarath: captions and a help page):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D763 | Captions | One shared `Caption` component gives a one-line, plain-English caption in caption type and secondary text. Every command-palette item shows one beside its label: a screen takes its route's caption, an action its own. Captions are not searched, and an option's accessible name stays its label; the caption is its description. On the settings screens (Config, Secrets, Auth, Alerts, Plugins, Your settings, Appearance) each field or option has a caption saying what it controls and, where there is one, its default, linked by `aria-describedby` | — |
+| D764 | Help page | Settings › This app › Help (`/settings/help`) explains every built screen, control and shortcut, grouped as the shell, Client, Tests, Runs, Agents, Settings and Keyboard shortcuts; each entry gives its name, what it does and how to reach it. The content is typed data in `web/src/lib/help/`, and a filter field keeps the entries holding every word typed. The palette lists it, and `?` opens it unless focus is in a text field, a contenteditable or an open dialog | ui.md §8's later "`?` opens a cheat sheet" |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

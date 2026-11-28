@@ -1,7 +1,9 @@
 <script lang="ts">
+  import Caption from '#lib/ui/Caption.svelte';
   import { lifetime, type AuthTest } from './authTest.svelte.ts';
 
   let { auth, profile }: { auth: AuthTest; profile: string } = $props();
+  const uid = $props.id();
   const names = (list: readonly string[]) => (list.length > 0 ? list.join(', ') : '—');
 </script>
 
@@ -17,6 +19,10 @@
   {#if auth.auths.length === 0}
     <p class="empty">The config defines no auth.</p>
   {:else}
+    <Caption
+      id="{uid}-auths-c"
+      text="Test fetches one auth's credentials now. The result names the api that issued them, the headers, query parameters and cookies they fill in, and how long they last."
+    />
     <table class="vc-table">
       <caption class="vc-sr">Auths</caption>
       <thead>
@@ -52,13 +58,14 @@
                   </dd>
                 </dl>
               {/if}
-              {#if result}<p class="note">Under {result.profile || 'the default profile'}.</p>{/if}
+              {#if result}<Caption text="Under {result.profile || 'the default profile'}." />{/if}
             </td>
             <td class="act">
               <button
                 type="button"
                 class="st-btn st-btn--sm"
                 aria-label="Test {id}"
+                aria-describedby="{uid}-auths-c"
                 disabled={auth.testing !== undefined}
                 onclick={() => void auth.test(id, profile)}
                 >{auth.testing === id ? 'Testing…' : 'Test'}</button
@@ -78,8 +85,7 @@
   }
   .intro,
   .empty,
-  .idle,
-  .note {
+  .idle {
     margin: 0;
     color: var(--st-text-secondary);
   }
@@ -103,9 +109,6 @@
   }
   dd {
     margin: 0;
-  }
-  .note {
-    font-size: 13px;
   }
   .error {
     margin: 0;

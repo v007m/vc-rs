@@ -97,3 +97,27 @@ export function isPaletteKey(
   const mod = event.metaKey || event.ctrlKey;
   return mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k';
 }
+
+/** Where focus keeps its keys: an open dialog or popover, a menu, a list box or a combo box. */
+const keyOwners = 'dialog[open], [popover], [role="menu"], [role="listbox"], [role="combobox"]';
+
+/** Whether `target` takes typed text, or sits in something that owns its keys, so `?` is its. */
+function ownsKeys(target: EventTarget | null | undefined): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target.matches('input, textarea, select') ||
+    target.closest(keyOwners) !== null
+  );
+}
+
+/**
+ * `?`, which opens Help (D764), when focus is not in a text field, dialog, popover or menu. The innermost
+ * target counts, so the editor's text area inside its shadow root keeps the key for typing.
+ */
+export function isHelpKey(
+  event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'target' | 'composedPath'>,
+): boolean {
+  if (event.key !== '?' || event.metaKey || event.ctrlKey || event.altKey) return false;
+  return !ownsKeys(event.composedPath()[0] ?? event.target);
+}

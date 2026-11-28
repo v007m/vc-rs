@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import { untrack, type Snippet } from 'svelte';
-  import { cycleRegion, isPaletteKey, watchModifier } from './keys.ts';
+  import { cycleRegion, isHelpKey, isPaletteKey, watchModifier } from './keys.ts';
   import Palette from './Palette.svelte';
   import { paletteItems } from './palette.ts';
   import type { ProjectStatus } from './project.svelte.ts';
@@ -126,6 +126,11 @@
       event.preventDefault();
       return;
     }
+    if (!event.defaultPrevented && isHelpKey(event)) {
+      event.preventDefault();
+      navigate(resolve('/settings/help'));
+      return;
+    }
     const key = shortcutSpace(event);
     if (!key) return;
     event.preventDefault();
@@ -147,14 +152,7 @@
 >
   <div class="shell">
     <Rail {shell} {pathname} />
-    <Sidebar
-      {shell}
-      {space}
-      {pathname}
-      body={slots.sidebar}
-      bare={project.configured === false}
-      ontoggle={toggle}
-    />
+    <Sidebar {shell} {space} {pathname} body={slots.sidebar} ontoggle={toggle} />
     <div class="main">
       <TopBar
         {title}

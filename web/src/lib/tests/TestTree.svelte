@@ -101,7 +101,7 @@
     padding: 0;
   }
   [role='treeitem'] {
-    border-radius: 8px;
+    border-radius: var(--vc-radius-inner);
     cursor: pointer;
   }
   .row {
@@ -111,7 +111,7 @@
     min-width: 0;
     min-height: 32px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: var(--vc-radius-inner);
   }
   .row:hover {
     background: var(--st-surface-wash);

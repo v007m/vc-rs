@@ -220,3 +220,18 @@ fn the_ad_hoc_file_is_held_to_no_naming_or_url_convention() {
     assert_eq!(conventions(&placeholder, Some("services/other/other.api.yaml")), [Code::V4006], "in a user's file");
     assert_eq!(conventions(&placeholder, None), [], "not in the file nobody wrote (D545)");
 }
+
+#[tokio::test]
+async fn an_ad_hoc_call_needs_no_project_config() {
+    let (transport, recordings) = RecordingTransport::new(Arc::new(FakeTransport::new(|_, _| Ok(status(200)))));
+    let history = Arc::new(MemoryHistory::new());
+    let engine = builder(FakeVcs::default())
+        .sources(Arc::new(MemorySources::new(&[])))
+        .transport(Arc::new(transport))
+        .history(history.clone(), history)
+        .build()
+        .unwrap();
+    let call = AdhocCall { method: "GET".into(), url: "http://127.0.0.1:4010/users".into(), ..AdhocCall::default() };
+    assert_eq!(engine.call(&adhoc(call)).await.unwrap().exit, 0, "the Client works before vc init (D760)");
+    assert_eq!(recordings.take()[0].request.uri.to_string(), "http://127.0.0.1:4010/users");
+}

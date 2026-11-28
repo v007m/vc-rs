@@ -7,8 +7,14 @@
     har,
     onclose,
     onwritten,
-  }: { har: HarImport; onclose: () => void; onwritten: (titles: readonly string[]) => void } =
-    $props();
+    request,
+  }: {
+    har: HarImport;
+    onclose: () => void;
+    onwritten: (titles: readonly string[]) => void;
+    /** A request saved as an api (D760): its recording is made in the app, so no file is picked. */
+    request?: string;
+  } = $props();
 
   let open: string | undefined = $state();
 
@@ -23,26 +29,34 @@
   }
 </script>
 
-<Dialog title="Import a HAR file" {onclose}>
+<Dialog title={request ? 'Save as api' : 'Import a HAR file'} {onclose}>
   <div class="form">
-    <label class="field">
-      <span>HAR file</span>
-      <input class="st-input" type="file" accept=".har,application/json" onchange={chosen} />
-    </label>
-    <label class="field">
-      <span>Flow test</span>
-      <input
-        class="st-input vc-mono"
-        placeholder="users.recorded#replaysSession"
-        aria-describedby="har-flow-help"
-        value={har.flow}
-        oninput={(e) => har.setFlow(e.currentTarget.value)}
-      />
-    </label>
-    <p class="help" id="har-flow-help">
-      Optional: a test replaying the session in order, as <code>fileId#testId</code>. Static files,
-      third-party hosts and preflights are dropped, and secrets become <code>${'{'}secret.…}</code> references.
-    </p>
+    {#if request}
+      <p class="help">
+        Saves <span class="vc-mono">{request}</span> into the api file for its host, making one when there
+        is none. Auth headers are left out, since the file's auth sends them. Preview shows each change.
+      </p>
+    {:else}
+      <label class="field">
+        <span>HAR file</span>
+        <input class="st-input" type="file" accept=".har,application/json" onchange={chosen} />
+      </label>
+      <label class="field">
+        <span>Flow test</span>
+        <input
+          class="st-input vc-mono"
+          placeholder="users.recorded#replaysSession"
+          aria-describedby="har-flow-help"
+          value={har.flow}
+          oninput={(e) => har.setFlow(e.currentTarget.value)}
+        />
+      </label>
+      <p class="help" id="har-flow-help">
+        Optional: a test replaying the session in order, as <code>fileId#testId</code>. Static
+        files, third-party hosts and preflights are dropped, and secrets become
+        <code>${'{'}secret.…}</code> references.
+      </p>
+    {/if}
     {#if har.error}
       <p class="error" role="alert">{har.error}</p>
     {/if}

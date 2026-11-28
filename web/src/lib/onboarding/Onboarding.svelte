@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import Screen from '#lib/Screen.svelte';
   import { lens } from '#lib/ui/segmented.ts';
   import { getToasts, type Toasts } from '#lib/ui/toasts.svelte.ts';
@@ -8,9 +9,10 @@
   import type { Reload } from './steps.ts';
 
   /**
-   * What the stage shows while the folder `vc ui` serves has no `vibranium.config.yaml` (D716):
-   * set up a project of one's own, or try the demo. Once either is written the project loads
-   * again and the app takes its place.
+   * What a view that needs a project shows while the folder `vc ui` serves has no
+   * `vibranium.config.yaml` (D716, D760): set up a project of one's own, or try the demo. Once
+   * either is written the project loads again and the view takes its place. The Client needs no
+   * project, so the lead points there.
    */
   let {
     port,
@@ -32,6 +34,10 @@
       This folder has no <code>vibranium.config.yaml</code> yet. Set up a project of your own here, or
       try the demo to see Vibranium at work first.
     </p>
+    <p class="lead">
+      Just want to send requests? <a href={resolve('/client')}>The Client</a> works without a project;
+      it asks for one when you save a request.
+    </p>
     <div class="st-segmented" role="group" {@attach lens} aria-label="How to start">
       {#each choices as choice (choice.key)}
         <button
@@ -50,11 +56,14 @@
 </Screen>
 
 <style>
+  /* one centred column in the card */
   .onboarding {
     display: grid;
     gap: 16px;
     justify-items: stretch;
-    max-width: 760px;
+    width: 100%;
+    max-width: 600px;
+    margin: auto;
   }
   .lead {
     margin: 0;
