@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Caption from '#lib/ui/Caption.svelte';
   import AuthSection from './AuthSection.svelte';
   import type { AuthTest } from './authTest.svelte.ts';
   import ConfigFormSection from './ConfigForm.svelte';
@@ -50,6 +51,7 @@
       class="st-input"
       value={settings.profile}
       disabled={settings.profiles.length === 0}
+      aria-describedby="settings-profile-c"
       onchange={(e) => void settings.choose(e.currentTarget.value)}
     >
       {#each settings.profiles as profile (profile)}
@@ -57,6 +59,10 @@
       {/each}
     </select>
   </label>
+  <Caption
+    id="settings-profile-c"
+    text="The profile this page explains and tests auth under. Runs keep the profile the Env pill shows."
+  />
   {#if settings.error}
     <p class="error" role="alert">{settings.error}</p>
   {/if}

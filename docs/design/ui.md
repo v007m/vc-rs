@@ -266,15 +266,17 @@ Five views in the sidebar, each opening with one sentence on what it is for:
 - Built: **Alerts** shows the rules as written with Send a test alert (D735); **Plugins** lists, adds (`npm:` or `path:` only) and removes, each previewed then written with the digest (D736), with each state in words and the next command in code style (D740).
 - **This app › Appearance** (built, D722): theme, accent (each space's own or one preset everywhere; the swatches sit under the label, D741), density and Reduce motion, saved in this browser and applied at once. Cards (glass or solid), transparency, the tab idle time and the space switcher come later.
 - Radios are Strata's own round `.vc-radio`; the style audit refuses the browser's (D721).
+- **Captions** (D763): every field and option on the settings screens has a one-line caption from the shared `Caption` component, saying what it controls and its default.
+- **This app › Help** (D764): every built screen, control and shortcut, grouped by the shell, each space and the keys, with what it does and how to reach it, and a filter field. The content is typed data in `web/src/lib/help/`; the palette lists it and `?` opens it when focus is not in a text field or a dialog.
 
 ## 8. Shared overlays
 
 ### Command palette (⌘K)
-Built so far (D620): ⌘K or the top row's search opens it, grown out of the search field; it lists every screen grouped by space, filtered by word prefix, with arrows, Enter and Esc. After the screens come actions (D723): **Run tests…**, **Use profile X**, the other themes, density and Reduce motion, each confirmed by a toast; typing also finds every project file, which opens in the editor. The rest of this list comes later.
+Built so far (D620): ⌘K or the top row's search opens it, grown out of the search field; it lists every screen grouped by space, filtered by word prefix, with arrows, Enter and Esc. After the screens come actions (D723): **Run tests…**, **Use profile X**, the other themes, density and Reduce motion, each confirmed by a toast; typing also finds every project file, which opens in the editor. Each item shows a one-line caption in secondary text beside its label (D763); captions are not searched. The rest of this list comes later.
 - Jump to any api, test, file, run or setting.
 - Run any `vc` command with typed arguments and a preview: check, run with a selector, plan, fmt, rename, import, sync, explain a code, and new.
 - Recent items come first.
-- Every action has a shortcut, and `?` opens a cheat sheet.
+- Every action has a shortcut. (`?` already opens Help, D764.)
 
 ### Toasts
 One stack at the bottom centre, at most three (D724): writes, palette actions, finished runs (with **Open**, D726) and errors. A done toast stays 3.2 s, an error 6 s and is read out assertively.

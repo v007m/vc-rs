@@ -378,6 +378,18 @@ function inks(): Ink[] {
   return out;
 }
 
+/** Whether every side of `el` shows: a control cut off by a scroller's edge has a side that is
+ * painted over by whatever sits past that edge, so it cannot be judged in this frame. */
+function unclipped(el: Element): boolean {
+  const b = boxOf(el);
+  for (let up = el.parentElement; up; up = up.parentElement) {
+    if (getComputedStyle(up).overflow === 'visible') continue;
+    const r = up.getBoundingClientRect();
+    if (b.x < r.left || b.y < r.top || b.x + b.w > r.right || b.y + b.h > r.bottom) return false;
+  }
+  return b.x >= 0 && b.y >= 0 && b.x + b.w <= innerWidth && b.y + b.h <= innerHeight;
+}
+
 /** The unchecked, enabled checkboxes, radios and switches: WCAG 1.4.11 asks 3:1 of their
  * boundary against what is behind them (D738). A disabled control is exempt. */
 function edges(): Edge[] {
@@ -386,7 +398,7 @@ function edges(): Edge[] {
     'input:is([type=checkbox], [type=radio]):not(:checked, :disabled)',
   )) {
     // a closed <details> keeps its controls laid out but unpainted
-    if (!shown(el) || !el.checkVisibility()) continue;
+    if (!shown(el) || !el.checkVisibility() || !unclipped(el)) continue;
     out.push({ box: boxOf(el), what: describe(el) });
   }
   return out;
@@ -464,6 +476,7 @@ export function pageScript(): string {
     boxOf,
     opacityOf,
     shown,
+    unclipped,
     describe,
     px,
     outerCorners,

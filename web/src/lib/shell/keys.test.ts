@@ -3,6 +3,7 @@ import {
   cycleRegion,
   holdDelay,
   isApple,
+  isHelpKey,
   isPaletteKey,
   modAria,
   modHint,
@@ -30,6 +31,34 @@ describe('modifier hints', () => {
     expect(isPaletteKey({ ...key, ctrlKey: true, key: 'K' })).toBe(true);
     expect(isPaletteKey(key)).toBe(false);
     expect(isPaletteKey({ ...key, metaKey: true, shiftKey: true })).toBe(false);
+  });
+});
+
+describe('isHelpKey', () => {
+  function pressOn(target: HTMLElement, over: Partial<KeyboardEventInit> = {}): boolean {
+    let seen = false;
+    target.addEventListener('keydown', (event) => (seen = isHelpKey(event)), { once: true });
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, ...over }));
+    return seen;
+  }
+
+  it('opens Help on ? from the page, never with a modifier or another key (D764)', () => {
+    const button = document.body.appendChild(document.createElement('button'));
+    expect(pressOn(button)).toBe(true);
+    expect(pressOn(button, { metaKey: true })).toBe(false);
+    expect(pressOn(button, { key: '/' })).toBe(false);
+    button.remove();
+  });
+
+  it('leaves ? to a text field, an editable area or an open dialog', () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.setAttribute('open', '');
+    const inDialog = dialog.appendChild(document.createElement('button'));
+    expect(pressOn(input)).toBe(false);
+    expect(pressOn(inDialog)).toBe(false);
+    input.remove();
+    dialog.remove();
   });
 });
 

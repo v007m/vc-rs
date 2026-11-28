@@ -103,6 +103,15 @@ describe('Shell', () => {
     expect(navigate).toHaveBeenCalledTimes(3);
   });
 
+  it('opens Help on ?, but not while typing in a field (D764)', async () => {
+    const { navigate, user } = setup('/client');
+    await user.keyboard('?');
+    expect(navigate).toHaveBeenLastCalledWith('/settings/help');
+    await user.click(screen.getByRole('button', { name: /Search or run/ }));
+    await user.keyboard('?');
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
   it('paints each space in its Strata preset (D591)', async () => {
     const { container, rerender, props } = setup('/client');
     const app = () => container.querySelector('.app');

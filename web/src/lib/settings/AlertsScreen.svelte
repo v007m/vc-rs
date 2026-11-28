@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import Caption from '#lib/ui/Caption.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import { getToasts, type Toasts } from '#lib/ui/toasts.svelte.ts';
   import { sentText, type Alerts } from './alerts.svelte.ts';
@@ -36,6 +37,9 @@
     </p>
     {#if alerts.error}<p class="error" role="alert">{alerts.error}</p>{/if}
     {#if alerts.rules.length > 0}
+      <Caption
+        text="Each rule says which results send a notice (on: failure by default; also blocked, recovery, flaky and threshold), for which profiles and tags, and to which channels."
+      />
       <table class="vc-table">
         <caption class="vc-sr">Alert rules</caption>
         <thead>
@@ -73,9 +77,14 @@
           type="button"
           class="st-btn st-btn--primary"
           disabled={alerts.sending}
+          aria-describedby="{uid}-send-c"
           onclick={() => void send()}>{alerts.sending ? 'Sending…' : 'Send a test alert'}</button
         >
       </div>
+      <Caption
+        id="{uid}-send-c"
+        text="Each channel that took the message shows Sent; one that refused it shows why, so you can fix its address or secret."
+      />
       {#if alerts.sent?.length === 0}
         <p class="intro">No rule applies under {under}, so nothing was sent.</p>
       {:else if alerts.sent}

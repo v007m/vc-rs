@@ -33,6 +33,15 @@ describe('palette commands', () => {
     ]);
   });
 
+  it('captions every action with what it does (D763)', () => {
+    const items = commandItems(context());
+    for (const item of items) expect(item.caption, item.label).toMatch(/^[A-Z][^\n]{8,80}$/);
+    const caption = (id: string) => items.find((item) => item.id === id)?.caption;
+    expect(caption('do:run')).toBe('Pick the tests and profile, then start a run');
+    expect(caption('density:compact')).toBe('Fit more rows in lists, tables and menus');
+    expect(caption('motion:reduced')).toBe('Turn off animations in this app');
+  });
+
   it('switches the profile and says so', () => {
     const ctx = context();
     commandItems(ctx)

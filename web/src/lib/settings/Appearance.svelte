@@ -1,6 +1,7 @@
 <script lang="ts">
   import { choiceLabels, choices, type Accent } from '#lib/shell/appearance.ts';
   import type { ShellState } from '#lib/shell/state.svelte.ts';
+  import Caption from '#lib/ui/Caption.svelte';
   import { lens } from '#lib/ui/segmented.ts';
 
   /**
@@ -21,9 +22,18 @@
   <div class="row">
     <div class="what">
       <p class="name" id="{uid}-theme">Theme</p>
-      <p class="say">Light or dark, or follow the system's setting.</p>
+      <Caption
+        id="{uid}-theme-c"
+        text="Light or dark, or follow the system's setting. Default: Match the system."
+      />
     </div>
-    <div class="st-segmented" role="group" aria-labelledby="{uid}-theme" {@attach lens}>
+    <div
+      class="st-segmented"
+      role="group"
+      aria-labelledby="{uid}-theme"
+      aria-describedby="{uid}-theme-c"
+      {@attach lens}
+    >
       {#each choices.theme as theme (theme)}
         <button
           type="button"
@@ -37,9 +47,17 @@
   <div class="row stack">
     <div class="what">
       <p class="name" id="{uid}-accent">Accent</p>
-      <p class="say">Each space keeps its own colour, or one colour goes on every space.</p>
+      <Caption
+        id="{uid}-accent-c"
+        text="Each space keeps its own colour, or one colour goes on every space. Default: Each space’s own."
+      />
     </div>
-    <div class="swatches" role="radiogroup" aria-labelledby="{uid}-accent">
+    <div
+      class="swatches"
+      role="radiogroup"
+      aria-labelledby="{uid}-accent"
+      aria-describedby="{uid}-accent-c"
+    >
       {#each choices.accent as accent (accent)}
         <label class="swatch">
           <input
@@ -60,9 +78,18 @@
   <div class="row">
     <div class="what">
       <p class="name" id="{uid}-density">Density</p>
-      <p class="say">Compact fits more rows in lists, tables and menus.</p>
+      <Caption
+        id="{uid}-density-c"
+        text="Compact fits more rows in lists, tables and menus. Default: Comfortable."
+      />
     </div>
-    <div class="st-segmented" role="group" aria-labelledby="{uid}-density" {@attach lens}>
+    <div
+      class="st-segmented"
+      role="group"
+      aria-labelledby="{uid}-density"
+      aria-describedby="{uid}-density-c"
+      {@attach lens}
+    >
       {#each choices.density as density (density)}
         <button
           type="button"
@@ -76,15 +103,16 @@
   <div class="row">
     <div class="what">
       <label class="name" for="{uid}-motion">Reduce motion</label>
-      <p class="say">
-        Turns off springs, fades and the live pulse. Motion is also reduced while the system asks
-        for it.
-      </p>
+      <Caption
+        id="{uid}-motion-c"
+        text="Turns off springs, fades and the live pulse. Motion is also reduced while the system asks for it. Default: off."
+      />
     </div>
     <input
       id="{uid}-motion"
       type="checkbox"
       class="st-switch"
+      aria-describedby="{uid}-motion-c"
       checked={look.motion === 'reduced'}
       onchange={(event) =>
         shell.setAppearance({ motion: event.currentTarget.checked ? 'reduced' : 'system' })}
@@ -126,10 +154,6 @@
     margin: 0;
     font: var(--st-type-headline);
     color: var(--st-text-primary);
-  }
-  .say {
-    margin: 2px 0 0;
-    color: var(--st-text-secondary);
   }
   .swatches {
     display: flex;

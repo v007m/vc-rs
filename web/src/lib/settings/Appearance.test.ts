@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ShellState } from '#lib/shell/state.svelte.ts';
+import { description } from '#lib/testing/description.ts';
 import Appearance from './Appearance.svelte';
 
 describe('Appearance', () => {
@@ -22,5 +23,22 @@ describe('Appearance', () => {
       motion: 'reduced',
     });
     expect(screen.getByRole('radio', { name: 'Tide' })).toHaveProperty('checked', true);
+  });
+
+  it('captions each setting with what it does and its default (D763)', () => {
+    const shell = new ShellState({ getItem: () => null, setItem: () => undefined });
+    render(Appearance, { shell });
+    expect(description(screen.getByRole('group', { name: 'Theme' }))).toBe(
+      "Light or dark, or follow the system's setting. Default: Match the system.",
+    );
+    expect(description(screen.getByRole('radiogroup', { name: 'Accent' }))).toMatch(
+      /Default: Each space’s own\.$/,
+    );
+    expect(description(screen.getByRole('group', { name: 'Density' }))).toMatch(
+      /Default: Comfortable\.$/,
+    );
+    expect(description(screen.getByRole('checkbox', { name: 'Reduce motion' }))).toMatch(
+      /^Turns off springs.*Default: off\.$/,
+    );
   });
 });

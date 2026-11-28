@@ -1283,6 +1283,13 @@ Round 107 (28 November 2026; Sarath: the Client needs no project, and setup come
 | --- | --- | --- | --- |
 | D760 | Client without a project | The Client, You, This app and Help open in a folder with no `vibranium.config.yaml`; only views that read the project show Get started, which points to the Client. The sidebar shows as usual. A scratch HTTP request to a full URL has **Save as api…** in the Send menu: it becomes a one-entry HAR recording that the HAR import merges into the api file for its host (no new RPC). With no config, Save as api and Import HAR open the project setup first, prefilled from the request (service from the host, its origin as the base URL, no sample), then carry on | D731's whole-screen gate, D743, D759 |
 
+Round 108 (28 November 2026; Sarath: captions and a help page):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D763 | Captions | One shared `Caption` component gives a one-line, plain-English caption in caption type and secondary text. Every command-palette item shows one beside its label: a screen takes its route's caption, an action its own. Captions are not searched, and an option's accessible name stays its label; the caption is its description. On the settings screens (Config, Secrets, Auth, Alerts, Plugins, Your settings, Appearance) each field or option has a caption saying what it controls and, where there is one, its default, linked by `aria-describedby` | — |
+| D764 | Help page | Settings › This app › Help (`/settings/help`) explains every built screen, control and shortcut, grouped as the shell, Client, Tests, Runs, Agents, Settings and Keyboard shortcuts; each entry gives its name, what it does and how to reach it. The content is typed data in `web/src/lib/help/`, and a filter field keeps the entries holding every word typed. The palette lists it, and `?` opens it unless focus is in a text field, a contenteditable or an open dialog | ui.md §8's later "`?` opens a cheat sheet" |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
