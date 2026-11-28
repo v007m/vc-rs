@@ -1,0 +1,137 @@
+---
+title: "Web UI: agents and settings"
+description: "Connect an AI agent to vc ui, answer what it asks, read what it did, and change project, personal and app settings."
+sidebar: { order: 4.3, label: "Web UI: agents and settings" }
+---
+
+import { Aside, Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+The **Agents** space connects AI agents to your project and shows what they do. The **Settings** space holds the project's config, your own settings, and how the app looks. Open them from the rail, or press ⌘4 and ⌘,.
+
+## Agents
+
+**Agents** › **Activity** has three parts: requests waiting for you, how to connect an agent, and a log of what agents did. It refreshes every two seconds.
+
+<Screenshot
+  src="web/agents"
+  alt="Agents, Activity. Waiting for you says the agent is paused until you decide, and that with no browser open vc mcp asks in its terminal instead; nothing is waiting. Connect an agent offers Claude Code, Cursor, Other and HTTP, with the command claude mcp add vibranium -- vc mcp and a Copy button. Activity has an Agent filter set to All agents, a Filter activity field, and says no agent has called a tool yet."
+  caption="Agents, before any agent has connected."
+/>
+
+### Waiting for you
+
+When an agent calls a tool that its profile's policy holds for approval, the agent pauses and the request shows here, with its arguments. Choose:
+
+- **Approve once**: run this call.
+- **Always allow on &lt;profile&gt;**: keeps a rule in `.vibranium/history.db` on this machine, never in the YAML. Later calls of that tool on that profile that send only the same methods run without asking. Confirm with **Save rule and approve**. A write, or a run that reaches a `command:` or `function:` action, can't be covered by a rule and asks every time; for those the confirm button is **Approve this once**.
+- **Deny**: refuse the call.
+
+With no browser open, `vc mcp` asks in its terminal instead. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) for how the policy decides.
+
+### Connect an agent
+
+Pick your agent (**Claude Code**, **Cursor**, **Other** or **HTTP**) to get the setup to copy. For most agents, that is a stdio server that runs `vc mcp`, set up once per project. In Claude Code:
+
+```console
+$ claude mcp add vibranium -- vc mcp
+```
+
+The agent works under the default profile. Add `--profile <name>` to give it another; an agent cannot pick its own.
+
+The **HTTP** option uses the `/mcp` endpoint of the running `vc ui` instead. It shows the MCP URL, the agent token (masked until you click **Show token**) and a config to copy, such as this for Claude Code's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "vibranium": {
+      "type": "http",
+      "url": "http://127.0.0.1:7420/mcp",
+      "headers": { "Authorization": "Bearer <agent token>" }
+    }
+  }
+}
+```
+
+The agent token changes every time `vc ui` starts, and it opens only `/mcp`. Keep it out of the repo. More setups are in [MCP setup](/vc-rs/agents/mcp-setup/).
+
+### Activity and usage
+
+**Activity** logs every tool call an agent made, with its arguments and the result it got back. Filter it by agent, or by text with **Filter activity**.
+
+**Agents** › **Usage** counts calls per day for each agent over **7**, **30** or **90** days, then the totals **By agent** and the tools each agent used.
+
+<Aside>
+The policy and the log apply to agents only. What you do in the browser is not held for approval and not logged here.
+</Aside>
+
+## Settings
+
+The switch in the top bar picks the scope:
+
+- **Project**: settings in `vibranium.config.yaml`, shared in git. The sidebar has **Config**, **Alerts** and **Plugins**.
+- **You only**: your own settings, on this machine. The sidebar has **Your settings**.
+
+**This app** (**Appearance** and **Help**) is always there.
+
+### Config
+
+<Screenshot
+  src="web/settings"
+  alt="Settings, Project, Config. The Profile picker set to local, then Effective settings: a table of keys such as profile, defaults.concurrency, defaults.timeout, reports.formats and vars.usersUrl, each with its value and what set it, such as --profile over local in vibranium.config.yaml, or vibranium.config.yaml over 30s built-in. Below starts Project config, with the General section and the project name playground."
+  caption="Config: each setting's value and where it comes from."
+/>
+
+Pick a **Profile** to see its **Effective settings**, as [`vc config explain`](/vc-rs/reference/cli/config/) shows them. **Set by** says where each value comes from, and lists any values it replaced. Secrets always show masked. The profile you pick here only changes this page; runs keep the profile the Env pill shows.
+
+**Project config** is a form over `vibranium.config.yaml`: **General**, **Profiles** and **Variables**. It shows what the file itself sets, as written, not a profile's or `.env`'s value.
+
+<Steps>
+
+1. Change the values you want. Add or remove a profile or a variable.
+2. Click **Review changes** to see the diff of the file. Nothing is written yet. **Discard changes** drops your edits.
+3. Click **Save**. Only the lines you changed are rewritten, so the file keeps its comments.
+
+</Steps>
+
+If the file changed on disk since the page read it, nothing is written: click **Reload from disk** and make the change again.
+
+Two more sections sit under the form:
+
+- **Secrets** lists the names `.env.schema` declares. Add or remove a name. **Check secrets** says which ones have a value, without showing it. A secret's value goes in `.env` or your secrets provider, never on this page. See [Secrets](/vc-rs/guides/secrets/).
+- **Auth** lists the project's auths. **Test** fetches one auth's credentials now and shows what they fill in and how long they last.
+
+### Alerts
+
+**Alerts** shows the rules under `alerts` in `vibranium.config.yaml`, as written. To change them, click **Open it in the editor**. **Send a test alert** sends a test message on every channel the rules name under the profile. Nothing runs and nothing is recorded. Each channel shows **Sent**, or why it failed. See [alerts](/vc-rs/reference/plugins/alerts/).
+
+### Plugins
+
+**Plugins** lists the installed plugins: what each asks to reach, what you granted, and whether it is ready. **Add a plugin** takes an `npm:<package>[@<range>]` or `path:<folder>` source. **Remove** takes one out. See [plugin commands](/vc-rs/reference/plugins/commands/#from-the-web-ui).
+
+### Your settings
+
+**Your settings** edits your own config file, `~/.config/vibranium/config.yaml`, which applies to every project on this machine. You can set `profile`, `defaults.<name>`, `reports.<name>` and `vars.<name>`. Where the project's config sets the same key, the project wins, and the key is marked **Shadowed by the project**.
+
+<Steps>
+
+1. Type a **Key** and a **Value** and click **Set**, or **Edit** or **Remove** a row. **Undo** takes back one change.
+2. Click **Preview** to see the change to the file.
+3. Click **Save**.
+
+</Steps>
+
+See [user config](/vc-rs/reference/config/user-config/#from-the-web-ui).
+
+### Appearance
+
+**Appearance** sets the **Theme**, **Accent**, **Density** and **Reduce motion**. They are saved in this browser only and apply at once. The command palette can switch them too.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="Web UI" href="/vc-rs/guides/web-ui/" description="Start vc ui, sign in, and find your way around." />
+  <LinkCard title="AI agents" href="/vc-rs/agents/" />
+  <LinkCard title="Policy and approvals" href="/vc-rs/agents/policy-and-approvals/" />
+  <LinkCard title="Configuration" href="/vc-rs/reference/config/" />
+</CardGrid>

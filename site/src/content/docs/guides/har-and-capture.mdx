@@ -138,7 +138,7 @@ Importing a second flow with an ID that exists stops with `` error: `sample.sign
 A HAR file holds everything the browser sent and received, including tokens and cookies. `vc` does not copy them into your files, but the HAR file itself still has them. Delete it after the import, or keep it out of git.
 </Aside>
 
-The web UI does the same from its **API client** screen: **Import HAR** previews each file's diff before writing. See [Web UI](/vc-rs/guides/web-ui/#import-a-har-file).
+The web UI does the same from its **Client**: **Import HAR** previews each file's diff before writing. See [Import a HAR file](/vc-rs/guides/web-ui-client/#import-a-har-file).
 
 ## From curl, .http and Postman
 
@@ -184,7 +184,7 @@ tests:
           id: "1"
 ```
 
-The test expects the status that came back, plus each `--expect-field` at the value it had. It does not guess a schema; add one with [`body.schema`](/vc-rs/reference/matchers/body-schema/) if you want it. In the web UI, **Save as test** on the API client screen does the same.
+The test expects the status that came back, plus each `--expect-field` at the value it had. It does not guess a schema; add one with [`body.schema`](/vc-rs/reference/matchers/body-schema/) if you want it. In the web UI, **Save as test** on the Client's response does the same (see [Save as test](/vc-rs/guides/web-ui-client/#save-as-test)).
 
 ## Related
 

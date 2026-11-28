@@ -57,7 +57,7 @@ async function main() {
     const shoot = { browser, save };
     await renderTerminals(shoot, { cli, tui });
     if (wanted.has('report')) await captureReport(shoot, { vcBin, project, root });
-    if (wanted.has('web')) await withDemo(() => captureWebUi(shoot, { vcBin, project }));
+    if (wanted.has('web')) await withDemo(() => captureWebUi(shoot, { vcBin, project, root }));
   } finally {
     await browser.close();
     rmSync(root, { recursive: true, force: true });

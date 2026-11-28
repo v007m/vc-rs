@@ -1,0 +1,146 @@
+---
+title: "Web UI: the Client"
+description: "Send HTTP, SSE and WebSocket requests from vc ui, check the response, save requests as apis and tests, import a HAR file and edit flow tests."
+sidebar: { order: 4.1, label: "Web UI: Client" }
+---
+
+import { Aside, Steps, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+The Client sends one request at a time, with the project's auth and the active profile, the way `vc call` does. Open it from the rail or press ⌘1. It works without a project too (see [Without a project](/vc-rs/guides/web-ui/#without-a-project)).
+
+<Screenshot
+  src="web/client"
+  alt="The Client after sending the List users api. The sidebar lists Requests (echo, jobs and users) and Flows, with History folded. The request bar shows GET and the URL, with the tabs Params, Headers, Auth, Body, Vars, Expect and Options and the button Save changes to api. The response card shows 200 OK, the api's expect passed, Save as test, and the body as a tree with Ada Lovelace and Grace Hopper."
+  caption="The Client, after sending one of the project's apis."
+/>
+
+## The sidebar
+
+- **Requests.** The project's apis as a tree. Click one to open it in a tab. **Filter apis** narrows the tree. **New request** opens an empty tab. **Import HAR** turns a browser recording into apis.
+- **Flows.** The project's flow tests: chains of api calls that pass values to each other. Click one to edit its stages.
+- **History.** Every call you sent, grouped by day, with its method, path and status. Click one to open it again. **All history** opens the full list in Runs.
+
+Each open request has its own tab above the request. The × on a tab closes it.
+
+## Send a request
+
+<Steps>
+
+1. Pick an api under **Requests**, or click **New request** and type a URL.
+2. In the request bar, pick the request type (**HTTP**, **SSE** or **WebSocket**) and the method. `${name}` in the URL is filled in from the vars.
+3. Change what you need on the request tabs (see below). Untick a row to leave it out.
+4. Click **Send**, or press ⌘↵.
+
+</Steps>
+
+The ▾ beside **Send** (**More send options**) has:
+
+- **Send and keep**: sends without the api's cleanup step.
+- **Copy as cURL**: shows the request as a `curl` command, for the active profile, with your unsaved edits and vars. Auth is left out, since `vc` applies it; the first line names it. Use `vc call` to send it with auth.
+- **Save as api…**: on a new request with a full `http` or `https` URL (see [Save as api](#save-as-api)).
+
+### Request tabs
+
+| Tab | What it holds |
+| --- | --- |
+| **Params** | The query parameters |
+| **Headers** | The request headers |
+| **Auth** | The auth from the project's config that applies under the active profile. Change it there; secrets are never shown. |
+| **Body** | The request body |
+| **Vars** | The vars the api reads |
+| **Expect** | Checks for this request |
+| **Options** | **Keep what the call creates**, which skips the api's cleanup, like `--keep` |
+
+Values that come from the api, the config or a profile show as inherited. A value that reads a secret shows masked, and you can't edit it here; change it in the api file.
+
+Your edits are sent with the request, but the api file isn't changed. To keep them, click **Save changes to api**. It shows the change to the file, then **Save** writes it. If the file changed on disk since it was read, nothing is sent or saved: click **Reload from disk**.
+
+### The response
+
+The response card shows the status, the time, and whether the api's `expect` passed. Its tabs:
+
+| Tab | What it shows |
+| --- | --- |
+| **Body** | **Tree**, **Raw** or **Preview**, with a JSONPath filter. In the tree, click a value to add a check on its path to **Expect**. |
+| **Headers** | The response headers |
+| **Cookies** | The cookies the response set |
+| **Timing** | A waterfall of the call's phases |
+| **Checks** | Each check that ran, with what it expected and what came back |
+| **Saved** | Each value the api's `save` took |
+| **Output** | The text `vc call` would print. It also explains a call that got no response. |
+
+Secret values are masked on every tab.
+
+### Layout
+
+The **Layout** menu at the end of the request bar puts the request and response **Side by side**, **Stacked**, or **Follow the window**. You can drag the divider between them. When the divider has focus, the arrow keys move it and Home and End jump to either end.
+
+## Save as test
+
+**Save as test** on the response card writes a test from the response.
+
+<Steps>
+
+1. Give it a **Test ID** such as `users.crud#createsUser`: the file ID, `#`, and a third-person verb.
+2. Tick the body fields to expect at the values that came back. The test always expects the status.
+3. Click **Save**. The test file is created if there is none.
+
+</Steps>
+
+`vc call --save-as-test` does the same from the terminal (see [Capture one call as a test](/vc-rs/guides/har-and-capture/#capture-one-call-as-a-test)).
+
+## Save as api
+
+On a new request, **More send options** › **Save as api…** saves the request into the api file for its host. The file is made if there is none. Auth headers are left out, since the file's auth sends them. **Preview** shows each change before **Write files** writes it.
+
+In a folder with no project, the app first asks you to set one up, with the answers filled in from the request. See [Without a project](/vc-rs/guides/web-ui/#without-a-project).
+
+## Import a HAR file
+
+**Import HAR** reads a HAR file exported from your browser's dev tools.
+
+<Steps>
+
+1. Choose the `.har` file.
+2. Optionally name a **Flow test**, such as `users.recorded#replaysSession`, to get one test that replays the session in order.
+3. Click **Preview** to see each file as new or changed. Click a file to see its diff.
+4. Click **Write files**.
+
+</Steps>
+
+Static files, third-party hosts and preflight requests are dropped. Secrets become `${secret.…}` references. The [HAR and capture](/vc-rs/guides/har-and-capture/) guide covers the same import from the terminal.
+
+## SSE and WebSocket
+
+Set the request type to **SSE** or **WebSocket**, then click **Connect**. The **Messages** card shows the live messages.
+
+- Filter them, or show **All**, **In** or **Out**.
+- **Pause** holds the list; **Clear** empties it.
+- On a WebSocket, type a **Message** and click **Send message**.
+
+Click **Disconnect** to close the connection.
+
+## Edit a flow
+
+Click a flow under **Flows** to see its stages: the api each one calls, the vars it uses and saves, and how often it runs.
+
+- Pick another api for a stage, or click **Remove** to drop it. Choose an api under **Api to add** and click **Add stage** to add one at the end.
+- **Move up** and **Move down** change a stage's place. A stage moves with the comments above it.
+- Set how often a stage runs: **Once**, **Repeat ×N** (`repeat`), **For each** item of a list or a template such as `${var.ids}` (`forEach`), or **Poll until** a status, checking every so often until a timeout (`poll`).
+- Click **Save changes to flow** to see the change to the test file and save it, or **Discard** to drop your edits.
+
+A loop the form can't show, such as a poll that checks more than a status, shows as written in the file; change it in the editor. A flow with unsaved edits runs as saved.
+
+<Aside>
+A request you send from the Client is kept in the run history as an ad hoc run. It shows in **History** here and under **Ad hoc** in [All runs](/vc-rs/guides/web-ui-tests-and-runs/#all-runs).
+</Aside>
+
+## Related
+
+<CardGrid>
+  <LinkCard title="Web UI" href="/vc-rs/guides/web-ui/" description="Start vc ui, sign in, and find your way around." />
+  <LinkCard title="vc call" href="/vc-rs/reference/cli/call/" description="The same call from the terminal." />
+  <LinkCard title="HAR and capture" href="/vc-rs/guides/har-and-capture/" />
+  <LinkCard title="Tests and runs" href="/vc-rs/guides/web-ui-tests-and-runs/" />
+</CardGrid>
