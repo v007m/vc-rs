@@ -1,9 +1,10 @@
 // The browser pictures: the HTML report `vc report` writes and the web UI `vc ui` serves, each in
 // the light and the dark theme, which both pick from `prefers-color-scheme`.
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { agentCalls } from './agents.mjs';
 import { storedRuns } from './history.mjs';
 import { DEMO_PORT, FIRST_RUN_AT, vc, vcEnv } from './project.mjs';
 
@@ -118,7 +119,6 @@ async function open(page, origin, path, text) {
   await settle(page, typeof text === 'string' ? page.getByText(text) : text);
 }
 
-
 /**
  * Folds the Client's History: it lists each call with the wall-clock time it was sent, which no
  * fixed clock in the browser can hold still.
@@ -179,6 +179,70 @@ async function projectScreens(page, origin, shoot) {
   await shoot('client');
 }
 
+/** Schedules for the Schedules picture; the one that runs every hour is off, so it never starts. */
+const SCHEDULES = `
+schedules:
+  - id: nightlySmoke
+    name: Nightly smoke
+    cron: "0 2 * * 1-5"
+    selector: users.crud
+    profile: staging
+  - id: hourlyProfile
+    name: Profile every hour
+    cron: "30 * * * *"
+    selector: users.profile
+    enabled: false
+  - id: weeklyOnCi
+    name: Weekly on CI
+    cron: "0 6 * * 1"
+    runner: githubActions
+`;
+
+/**
+ * The screens that add to the history: a load run started here, its report, then a test run
+ * started here once the failing profile test is fixed, and its compare with stored run #3. The
+ * load chart and the run's times are measured, so they differ a little from one capture to the next.
+ */
+async function liveScreens(page, origin, shoot, { project }) {
+  await open(page, origin, '/runs/load', page.getByRole('button', { name: 'Start' }));
+  await page.getByRole('button', { name: 'Start' }).click();
+  await settle(page, page.getByRole('button', { name: 'Stop', exact: true }));
+  // Halfway through the 20 s run, at its peak of 20 users.
+  await page.waitForTimeout(11_000);
+  await shoot('load');
+  await page.getByRole('button', { name: 'Run again' }).waitFor({ timeout: 30_000 });
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Report' }).click();
+  await page.mouse.move(0, 0);
+  await shoot('load-report');
+  const profile = join(project, 'services/users/profile.test.yaml');
+  writeFileSync(profile, readFileSync(profile, 'utf8').replace('name: Ada Byron', 'name: Ada Lovelace'));
+  await page.getByRole('button', { name: /^Run…/ }).click();
+  await page.getByRole('dialog', { name: 'Run tests' }).getByRole('button', { name: 'Run', exact: true }).click();
+  await settle(page, page.getByRole('button', { name: 'Open report' }));
+  await shoot('live');
+  const run = /#(\d+)/.exec(await page.getByRole('heading', { name: /^Run #/ }).textContent())[1];
+  await open(page, origin, `/runs/compare/3/${run}`, page.getByRole('tablist', { name: `Changes from #3 to #${run}` }));
+  await page.getByRole('tab', { name: /^Fixed/ }).click();
+  await page.mouse.move(0, 0);
+  await shoot('compare');
+}
+
+/**
+ * Schedules and agents. The server counts schedules' next runs and agents' usage on its own clock,
+ * so the browser's clock is held at the real minute here, and these pictures carry the real dates.
+ */
+async function agentScreens(page, origin, shoot, { vcBin, project }) {
+  const now = Math.floor(Date.now() / 60_000) * 60_000;
+  await page.clock.setFixedTime(now);
+  await open(page, origin, '/runs/schedules', 'Nightly smoke');
+  await shoot('schedules');
+  await agentCalls(vcBin, project, now);
+  await open(page, origin, '/agents', page.getByRole('button', { name: 'run_tests' }));
+  await shoot('agent-activity');
+  await open(page, origin, '/agents/usage', page.getByRole('table', { name: 'By agent' }));
+  await shoot('usage');
+}
+
 /** A folder with no project: the Client sends a request, and Save as api asks to set one up. */
 async function setupScreen(page, origin, shoot) {
   await open(page, origin, '/client', 'No apis yet.');
@@ -194,11 +258,17 @@ async function setupScreen(page, origin, shoot) {
 
 /**
  * The web UI over the scratch project: tests, the editor, a stored run with its failure, all runs,
- * the overview, the command palette, agents, settings, help and the Client; then a folder with no
+ * the overview, the command palette, agents, settings, help and the Client; then, with schedules
+ * added, a load run, a live run and its compare, schedules and agents at work; last a folder with no
  * project, where saving a request first sets one up.
  */
 export async function captureWebUi(tools, { vcBin, project, root }) {
   await withUi(tools, vcBin, project, projectScreens);
+  appendFileSync(join(project, 'vibranium.config.yaml'), SCHEDULES);
+  await withUi(tools, vcBin, project, async (page, origin, shoot) => {
+    await liveScreens(page, origin, shoot, { project });
+    await agentScreens(page, origin, shoot, { vcBin, project });
+  });
   const empty = join(root, 'my-api');
   mkdirSync(empty);
   await withUi(tools, vcBin, empty, setupScreen);

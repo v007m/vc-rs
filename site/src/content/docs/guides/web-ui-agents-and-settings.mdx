@@ -57,9 +57,21 @@ The agent token changes every time `vc ui` starts, and it opens only `/mcp`. Kee
 
 ### Activity and usage
 
-**Activity** logs every tool call an agent made, with its arguments and the result it got back. Filter it by agent, or by text with **Filter activity**.
+**Activity** logs every tool call an agent made, with its arguments and the result it got back. Filter it by agent, or by text with **Filter activity**. Click a tool's name to see the call's arguments and its whole result.
 
-**Agents** › **Usage** counts calls per day for each agent over **7**, **30** or **90** days, then the totals **By agent** and the tools each agent used.
+<Screenshot
+  src="web/agent-activity"
+  alt="Agents, Activity, after two agents worked in the project: under Activity, the Agent filter and Filter activity, then a table of tool calls, newest first, with Tool, When, Agent, Profile and Approved by. cursor called check, get_definition and search minutes ago; before that claude-code called run_tests, get_definition, explain_failure, query_history and list_definitions, and the same again the day before."
+  caption="Activity after two agents worked in the project."
+/>
+
+**Agents** › **Usage** counts calls per day for each agent over **7**, **30** or **90** days, then the totals **By agent** and the tools each agent used, with how many calls ended `ok`, failed, were refused, or went ahead once a person approved them.
+
+<Screenshot
+  src="web/usage"
+  alt="Agents, Usage over the last 7 days: a stacked bar chart of calls per day for claude-code and cursor; By agent, with 30 calls for claude-code and 9 for cursor, the runs each started and the time each spent; then the tools each agent used, with Calls, OK, Failed, Refused and Approved. Every run_tests call of claude-code was refused, and every get_definition call of cursor failed."
+  caption="Usage over the last 7 days."
+/>
 
 <Aside>
 The policy and the log apply to agents only. What you do in the browser is not held for approval and not logged here.

@@ -83,6 +83,14 @@ Click **Run…** in the top bar, press ⌘R anywhere in Runs, or search for **Ru
 
 The live run opens when the run starts. It shows the running tests, the counts so far, and a log of run events, newest first. **Stop** lets the cleanups run; then **Stop now** ends the work in flight.
 
+<Screenshot
+  src="web/live"
+  alt="The live run of run #7, Failed, 20 of 20 tests done. Open report, Re-run failed and Run again in its header; counts of 16 passed, 1 failed, 1 blocked, 1 flaky and 1 skipped; a Tests table with each test's state and time in milliseconds; below it Events, 31 of 31, with All, Warnings and Errors and Filter events. A notice at the bottom says the run failed: 1 failed, 1 blocked of 20 tests, with Open."
+  caption="The live run, just after it ended."
+/>
+
+Once the run ends, **Open report** opens it as a stored run, **Re-run failed** runs its failures again, and **Run again** repeats it. **Live run** under **Recent** in the Runs sidebar brings you back to it.
+
 ## Stored runs
 
 Click a run in **All runs**, or under **Recent** in the Runs sidebar, to open it. The page shows the run's outcome, selector, profile, when it started and how long it took, its totals, and each test. Click a test to see why it failed, its checks, each request and response, and its last results.
@@ -111,6 +119,12 @@ A row's ⋯ menu has **Compare with previous**, **Run again…** and **Copy run 
 
 Tick two runs in **All runs** and click **Compare**, or use **Compare with previous** on a run. The page shows the tests newly failing, fixed, slower and faster, and the response shapes that changed. Pick other runs with **Base** and **Head**; **Swap base and head** flips them.
 
+<Screenshot
+  src="web/compare"
+  alt="Compare #3 and #7: Base #3 all tests and Head #7 all tests with the swap button between them, the summary 0 newly failing, 1 fixed, 0 slower, and the tabs Newly failing 0, Fixed 1, Slower 0, Faster 0 and Response shapes 0, with Fixed open on users.profile#getsAdaByName."
+  caption="Run #3 compared with run #7, after a fix."
+/>
+
 ## Overview
 
 **Runs** › **Overview** shows how the tests have been doing. Choose **Last 10**, **30** or **100 runs**, and narrow it with **Profile** and **Branch**.
@@ -128,11 +142,35 @@ Tick two runs in **All runs** and click **Compare**, or use **Compare with previ
 
 ## Load runs
 
-A load run shows requests per second, latency and errors as charts with their thresholds, and a **Hosts** panel. **Charts** and **Report** switch views; **Report** shows the whole run once it ends. **Stop** ends a load run, and **Run again** starts it again. See [Load testing](/vc-rs/walkthroughs/load-testing/).
+To start a load run, open `/runs/load` in `vc ui`, pick a scenario (a `*.load.yaml` file) and click **Start**. While it runs, it shows the virtual users, requests per second, latency and errors as figures and charts with their thresholds, and a **Hosts** panel. **Table** shows the figures as a table instead. **Stop** ends it.
+
+<Screenshot
+  src="web/load"
+  alt="A load run of the smoke scenario, Running, with a Table switch and Stop. Figures for 14 users, 63 requests a second, p95 7 ms, p99 13 ms and 0 % errors; line charts of latency (p50, p95 and p99) and throughput, an error rate chart flat at 0, and the Hosts panel with CPU, memory, connections and late starts of the load generator."
+  caption="A load run halfway through, at its peak of 20 users."
+/>
+
+Once the run ends, **Charts** and **Report** switch views. **Report** shows the whole run: its verdict, each threshold, the iterations that failed, and the figures per test. **Run again** starts the same scenario again.
+
+A load run opened later from **All runs** (filter by **Load**) shows only its verdict, under **No charts for this run**: the history keeps a load run's verdict, not its ticks. See [Load testing](/vc-rs/walkthroughs/load-testing/).
+
+<Screenshot
+  src="web/load-report"
+  alt="The report of load run #6 of the smoke scenario, Thresholds held, with Charts and Report and Run again. Whole run: 0:20 long, 946 iterations, 47 requests a second, 0 % errors, p50 3 ms, p95 6 ms, p99 12 ms, max 27 ms, and the seed to replay it. Thresholds: no threshold was breached. Failed iterations: none. Mix tests: users.crud#listsUsers and users.crud#getsCreatedUser, each with its iterations, rps, percentiles and errors."
+  caption="The report, once the load run has ended."
+/>
 
 ## Schedules
 
 **Runs** › **Schedules** lists runs that start on a cron while `vc ui` is up. They are kept in `vibranium.config.yaml` (see [schedules](/vc-rs/reference/config/schedules/)).
+
+<Screenshot
+  src="web/schedules"
+  alt="Schedules: three rows, each with an on or off switch, name and ID, the cron in words and as written, selector, profiles, where it runs, next run and last run. Nightly smoke runs users.crud on staging on weekdays at 02:00 UTC on the vc ui server, next in 18 h; Profile every hour is turned off; Weekly on CI runs all tests every Monday at 06:00 UTC on GitHub Actions. None has run yet. New schedule is at the top right."
+  caption="Three schedules, one of them turned off."
+/>
+
+Each row shows the cron in words, what it runs and under which profiles, where it runs, when it runs next, and its last run.
 
 <Steps>
 
