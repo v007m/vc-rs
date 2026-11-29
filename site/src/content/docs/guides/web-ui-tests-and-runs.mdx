@@ -142,7 +142,7 @@ Tick two runs in **All runs** and click **Compare**, or use **Compare with previ
 
 ## Load runs
 
-To start a load run, open `/runs/load` in `vc ui`, pick a scenario (a `*.load.yaml` file) and click **Start**. While it runs, it shows the virtual users, requests per second, latency and errors as figures and charts with their thresholds, and a **Hosts** panel. **Table** shows the figures as a table instead. **Stop** ends it.
+To start a load run, click **Runs** › **Load run** in the sidebar, pick a scenario (a `*.load.yaml` file) and click **Start**. While it runs, it shows the virtual users, requests per second, latency and errors as figures and charts with their thresholds, and a **Hosts** panel. **Table** shows the figures as a table instead. **Stop** ends it.
 
 <Screenshot
   src="web/load"
@@ -152,7 +152,7 @@ To start a load run, open `/runs/load` in `vc ui`, pick a scenario (a `*.load.ya
 
 Once the run ends, **Charts** and **Report** switch views. **Report** shows the whole run: its verdict, each threshold, the iterations that failed, and the figures per test. **Run again** starts the same scenario again.
 
-A load run opened later from **All runs** (filter by **Load**) shows only its verdict, under **No charts for this run**: the history keeps a load run's verdict, not its ticks. See [Load testing](/vc-rs/walkthroughs/load-testing/).
+A load run opened later from **All runs** (filter by **Load**) shows only its verdict, under **No charts for this run**: the history keeps a load run's verdict, not its ticks. **Run again** starts its scenario again and switches to **Load run** to show it live. See [Load testing](/vc-rs/walkthroughs/load-testing/).
 
 <Screenshot
   src="web/load-report"

@@ -20,9 +20,13 @@ export class LoadSession {
     return this.run?.phase === 'running';
   }
 
+  /** Shows stored run `id`, unless it is on screen already or a run is streaming. */
   async open(id: number): Promise<void> {
+    if (this.running || this.run?.id === id) return;
     await this.#guard(async () => {
       const stored = await this.#port.stored(id);
+      // A run started while this one loaded stays on screen.
+      if (this.running) return;
       if (stored.available) this.run = stored.value;
       else this.note = stored.reason;
     });

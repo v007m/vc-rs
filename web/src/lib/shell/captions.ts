@@ -10,6 +10,7 @@ export const screenCaptions: Readonly<Partial<Record<PlainRoute, string>>> = {
   '/tests/editor': 'Edit test, api and load files, checked as you type',
   '/runs/overview': 'Pass rate, flaky and slow tests, api coverage and skips ending soon',
   '/runs': 'Every stored run: filter them, compare two, or run one again',
+  '/runs/load': 'Start a load scenario and watch its charts while it runs',
   '/runs/schedules': 'Runs that start on a timetable, and their history',
   '/agents': 'Approve what agents ask for, connect an agent, see what agents did',
   '/agents/usage': 'How much each agent used the tools, over 7, 30 or 90 days',

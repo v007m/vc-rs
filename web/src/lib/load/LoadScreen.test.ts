@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
-import { beforeAll, expect, it } from 'vitest';
-import { available } from '#lib/api/maybe.ts';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { available, type Maybe } from '#lib/api/maybe.ts';
 import { stubResizeObserver } from '#lib/testing/layout.ts';
 import LoadScreen from './LoadScreen.svelte';
 import {
@@ -152,4 +152,36 @@ it('says a stored load run keeps no ticks', async () => {
   render(LoadScreen, { session });
   expect(screen.getByText(/keeps a load run's verdict, not its ticks/)).toBeTruthy();
   expect(screen.queryAllByRole('figure')).toEqual([]);
+});
+
+it('opens a stored load run once, however often it is asked', async () => {
+  let reads = 0;
+  const port = {
+    ...portOf([], false),
+    stored: () => {
+      reads += 1;
+      return Promise.resolve(available({ ...RUN, id: 12, phase: 'held' as const }));
+    },
+  };
+  const session = new LoadSession(port);
+  await session.open(12);
+  await session.open(12);
+  expect(reads).toBe(1);
+});
+
+it('keeps a run started while a stored one was still loading', async () => {
+  let loaded: (run: Maybe<LoadRun>) => void = () => undefined;
+  const port = {
+    ...portOf([TICK], true),
+    stored: () => new Promise<Maybe<LoadRun>>((resolve) => (loaded = resolve)),
+  };
+  const session = new LoadSession(port);
+  const opening = session.open(12);
+  const running = session.start('checkout.load');
+  await vi.waitFor(() => expect(session.running).toBe(true));
+  loaded(available({ ...RUN, id: 12, phase: 'held' }));
+  await opening;
+  expect(session.running).toBe(true);
+  session.stop();
+  await running;
 });

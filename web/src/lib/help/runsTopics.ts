@@ -48,7 +48,7 @@ export const runsTopics: HelpGroup = {
     entry(
       'Load runs',
       'Starts a load file and shows requests per second, latency and errors as charts with their thresholds, plus the Hosts panel. Report shows the whole run once it ends.',
-      'Runs → a load run, or Start on a load file. Charts and Report switch views; Stop and Run again.',
+      'Runs sidebar → Load run: pick a load scenario, then Start. Or open a load run from All runs. Charts and Report switch views; Stop, and Run again.',
     ),
     entry(
       'Schedules',
