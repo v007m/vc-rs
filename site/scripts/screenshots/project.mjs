@@ -38,10 +38,19 @@ export function createProject({ examples, fixture }) {
   return { root, project };
 }
 
-function edit(file, pattern, replacement) {
+/** Replaces `pattern` in `file`; throws if the file no longer has it, so a changed fixture is caught. */
+export function edit(file, pattern, replacement) {
   const text = readFileSync(file, 'utf8');
   if (!pattern.test(text)) throw new Error(`${file} no longer matches ${pattern}`);
   writeFileSync(file, text.replace(pattern, replacement));
+}
+
+/** Asks `child` to end with `ask`, kills it if it is still up 5 s later, and waits until it exits. */
+export async function stopChild(child, exited, ask) {
+  ask();
+  const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
+  await exited;
+  clearTimeout(timer);
 }
 
 function yamlFiles(dir) {

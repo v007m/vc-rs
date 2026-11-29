@@ -1,12 +1,12 @@
 // The browser pictures: the HTML report `vc report` writes and the web UI `vc ui` serves, each in
 // the light and the dark theme, which both pick from `prefers-color-scheme`.
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { agentCalls } from './agents.mjs';
 import { storedRuns } from './history.mjs';
-import { DEMO_PORT, FIRST_RUN_AT, vc, vcEnv } from './project.mjs';
+import { DEMO_PORT, FIRST_RUN_AT, edit, stopChild, vc, vcEnv } from './project.mjs';
 
 const THEMES = ['light', 'dark'];
 const VIEWPORT = { width: 1280, height: 800 };
@@ -72,12 +72,7 @@ export async function captureReport({ browser, save }, { vcBin, project, root })
 function startUi(vcBin, cwd) {
   const child = spawn(vcBin, ['ui', '--no-open', '--port', '0'], { cwd, env: vcEnv(), stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = new Promise((resolve) => child.on('exit', resolve));
-  const stop = async () => {
-    child.kill('SIGTERM');
-    const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
-    await exited;
-    clearTimeout(timer);
-  };
+  const stop = () => stopChild(child, exited, () => child.kill('SIGTERM'));
   return new Promise((resolve, reject) => {
     let output = '';
     child.stdout.on('data', (chunk) => {
@@ -179,7 +174,11 @@ async function projectScreens(page, origin, shoot) {
   await shoot('client');
 }
 
-/** Schedules for the Schedules picture; the one that runs every hour is off, so it never starts. */
+/**
+ * Schedules for the Schedules picture, added only for the last session on the project. The one that
+ * runs every hour is off. The two that are on start at 02:00 on weekdays and 06:00 on Mondays (UTC);
+ * should one start during that session, it adds a run that none of its pictures shows.
+ */
 const SCHEDULES = `
 schedules:
   - id: nightlySmoke
@@ -207,15 +206,14 @@ async function liveScreens(page, origin, shoot, { project }) {
   await open(page, origin, '/runs/load', page.getByRole('button', { name: 'Start' }));
   await page.getByRole('button', { name: 'Start' }).click();
   await settle(page, page.getByRole('button', { name: 'Stop', exact: true }));
-  // Halfway through the 20 s run, at its peak of 20 users.
+  // Halfway through the 20 s run, on the way up to its peak of 20 users at 15 s.
   await page.waitForTimeout(11_000);
   await shoot('load');
   await page.getByRole('button', { name: 'Run again' }).waitFor({ timeout: 30_000 });
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Report' }).click();
   await page.mouse.move(0, 0);
   await shoot('load-report');
-  const profile = join(project, 'services/users/profile.test.yaml');
-  writeFileSync(profile, readFileSync(profile, 'utf8').replace('name: Ada Byron', 'name: Ada Lovelace'));
+  edit(join(project, 'services/users/profile.test.yaml'), /name: Ada Byron/, 'name: Ada Lovelace');
   await page.getByRole('button', { name: /^Run…/ }).click();
   await page.getByRole('dialog', { name: 'Run tests' }).getByRole('button', { name: 'Run', exact: true }).click();
   await settle(page, page.getByRole('button', { name: 'Open report' }));
@@ -258,17 +256,15 @@ async function setupScreen(page, origin, shoot) {
 
 /**
  * The web UI over the scratch project: tests, the editor, a stored run with its failure, all runs,
- * the overview, the command palette, agents, settings, help and the Client; then, with schedules
- * added, a load run, a live run and its compare, schedules and agents at work; last a folder with no
+ * the overview, the command palette, agents, settings, help and the Client; then a load run, a live
+ * run and its compare; then, with schedules added, schedules and agents at work; last a folder with no
  * project, where saving a request first sets one up.
  */
 export async function captureWebUi(tools, { vcBin, project, root }) {
   await withUi(tools, vcBin, project, projectScreens);
+  await withUi(tools, vcBin, project, (page, origin, shoot) => liveScreens(page, origin, shoot, { project }));
   appendFileSync(join(project, 'vibranium.config.yaml'), SCHEDULES);
-  await withUi(tools, vcBin, project, async (page, origin, shoot) => {
-    await liveScreens(page, origin, shoot, { project });
-    await agentScreens(page, origin, shoot, { vcBin, project });
-  });
+  await withUi(tools, vcBin, project, (page, origin, shoot) => agentScreens(page, origin, shoot, { vcBin, project }));
   const empty = join(root, 'my-api');
   mkdirSync(empty);
   await withUi(tools, vcBin, empty, setupScreen);

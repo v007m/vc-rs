@@ -89,7 +89,7 @@ The live run opens when the run starts. It shows the running tests, the counts s
   caption="The live run, just after it ended."
 />
 
-Once the run ends, **Open report** opens it as a stored run, **Re-run failed** runs its failures again, and **Run again** repeats it. **Live run** under **Recent** in the Runs sidebar brings you back to it.
+Once the run ends, **Open report** opens it as a stored run, **Re-run failed** runs its failures again, and **Run again** repeats it. **Last live run** under **Recent** in the Runs sidebar brings you back to it.
 
 ## Stored runs
 
@@ -146,8 +146,8 @@ To start a load run, open `/runs/load` in `vc ui`, pick a scenario (a `*.load.ya
 
 <Screenshot
   src="web/load"
-  alt="A load run of the smoke scenario, Running, with a Table switch and Stop. Figures for 14 users, 63 requests a second, p95 7 ms, p99 13 ms and 0 % errors; line charts of latency (p50, p95 and p99) and throughput, an error rate chart flat at 0, and the Hosts panel with CPU, memory, connections and late starts of the load generator."
-  caption="A load run halfway through, at its peak of 20 users."
+  alt="A load run of the smoke scenario, Running, with a Table switch and Stop. Figures for the users running, requests a second, p95, p99 and errors (0 %); line charts of latency (p50, p95 and p99) and throughput, an error rate chart flat at 0, and the Hosts panel with CPU, memory, connections and late starts of the load generator."
+  caption="A load run halfway through, on its way up to 20 users."
 />
 
 Once the run ends, **Charts** and **Report** switch views. **Report** shows the whole run: its verdict, each threshold, the iterations that failed, and the figures per test. **Run again** starts the same scenario again.
@@ -156,7 +156,7 @@ A load run opened later from **All runs** (filter by **Load**) shows only its ve
 
 <Screenshot
   src="web/load-report"
-  alt="The report of load run #6 of the smoke scenario, Thresholds held, with Charts and Report and Run again. Whole run: 0:20 long, 946 iterations, 47 requests a second, 0 % errors, p50 3 ms, p95 6 ms, p99 12 ms, max 27 ms, and the seed to replay it. Thresholds: no threshold was breached. Failed iterations: none. Mix tests: users.crud#listsUsers and users.crud#getsCreatedUser, each with its iterations, rps, percentiles and errors."
+  alt="The report of load run #6 of the smoke scenario, Thresholds held, with Charts and Report and Run again. Whole run: its length of 0:20, iterations, requests a second, 0 % errors, p50, p95, p99 and max, and the seed to replay it. Thresholds: no threshold was breached. Failed iterations: none. Mix tests: users.crud#listsUsers and users.crud#getsCreatedUser, each with its iterations, rps, percentiles and errors."
   caption="The report, once the load run has ended."
 />
 
@@ -166,7 +166,7 @@ A load run opened later from **All runs** (filter by **Load**) shows only its ve
 
 <Screenshot
   src="web/schedules"
-  alt="Schedules: three rows, each with an on or off switch, name and ID, the cron in words and as written, selector, profiles, where it runs, next run and last run. Nightly smoke runs users.crud on staging on weekdays at 02:00 UTC on the vc ui server, next in 18 h; Profile every hour is turned off; Weekly on CI runs all tests every Monday at 06:00 UTC on GitHub Actions. None has run yet. New schedule is at the top right."
+  alt="Schedules: three rows, each with an on or off switch, name and ID, the cron in words and as written, selector, profiles, where it runs, next run and last run. Nightly smoke runs users.crud on staging on weekdays at 02:00 UTC on the vc ui server; Profile every hour is turned off; Weekly on CI runs all tests every Monday at 06:00 UTC on GitHub Actions. None has run yet. New schedule is at the top right."
   caption="Three schedules, one of them turned off."
 />
 
