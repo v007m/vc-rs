@@ -9,9 +9,14 @@
 
   /**
    * A load run (D639), live or stored: its header with Stop or Run again, the KPIs, the three
-   * charts with their thresholds and the Hosts panel; **Report** once it has finished.
+   * charts with their thresholds and the Hosts panel; **Report** once it has finished. `again`
+   * runs an ended run's file again (by default in `session`); **New run** shows once the
+   * session has listed its scenarios.
    */
-  let { session }: { session: LoadSession } = $props();
+  let {
+    session,
+    again = (file) => void session.start(file),
+  }: { session: LoadSession; again?: (file: string) => void } = $props();
 
   const uid = $props.id();
   let view = $state<'live' | 'report'>('live');
@@ -83,9 +88,10 @@
         >Stop</button
       >
     {:else}
-      <button type="button" class="st-btn" onclick={() => void session.start(run.file)}
-        >Run again</button
-      >
+      {#if session.scenarios.length}
+        <button type="button" class="st-btn" onclick={() => session.clear()}>New run</button>
+      {/if}
+      <button type="button" class="st-btn" onclick={() => again(run.file)}>Run again</button>
     {/if}
   </header>
   {#if session.note}<p class="st-secondary" role="status">{session.note}</p>{/if}

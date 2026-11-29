@@ -1290,6 +1290,12 @@ Round 108 (28 November 2026; Sarath: captions and a help page):
 | D763 | Captions | One shared `Caption` component gives a one-line, plain-English caption in caption type and secondary text. Every command-palette item shows one beside its label: a screen takes its route's caption, an action its own. Captions are not searched, and an option's accessible name stays its label; the caption is its description. On the settings screens (Config, Secrets, Auth, Alerts, Plugins, Your settings, Appearance) each field or option has a caption saying what it controls and, where there is one, its default, linked by `aria-describedby` | — |
 | D764 | Help page | Settings › This app › Help (`/settings/help`) explains every built screen, control and shortcut, grouped as the shell, Client, Tests, Runs, Agents, Settings and Keyboard shortcuts; each entry gives its name, what it does and how to reach it. The content is typed data in `web/src/lib/help/`, and a filter field keeps the entries holding every word typed. The palette lists it, and `?` opens it unless focus is in a text field, a contenteditable or an open dialog | ui.md §8's later "`?` opens a cheat sheet" |
 
+Round 109 (29 November 2026; fixing #150, Run again on a stored load run and a way to reach Load run):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D765 | Load run in the sidebar | The Runs sidebar is Overview, All runs, **Load run** (`/runs/load`) and Schedules, then Recent; `/runs/load` lights Load run, while `/runs/live` and a stored run light none. `/runs/load` shows the load run started in the Runs space (the one running or the last one), and always lists the load scenarios; once a run has ended, **New run** puts it away to start another. Each stored load run page (`/runs/load/<n>`) has a load session of its own, so a streaming run never replaces it and Back returns to it; its **Run again** starts the scenario in the Runs space and opens Load run. A stored run reply that comes after a newer request is dropped. | D631 (sidebar items), D639 (`/runs/load` shows the last one opened), D669 (`/runs/load` lights none) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

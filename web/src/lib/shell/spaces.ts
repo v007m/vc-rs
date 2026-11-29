@@ -102,6 +102,7 @@ export const spaces: readonly Space[] = [
         views: [
           view('/runs/overview', 'Overview', 'Runs overview'),
           view('/runs', 'All runs', 'All runs'),
+          view('/runs/load', 'Load run'),
           view('/runs/schedules', 'Schedules'),
         ],
       },
@@ -185,7 +186,7 @@ export function viewOf(pathname: string): View | undefined {
 
 /**
  * The sidebar item `pathname` lights (D669): the view whose route it is, exactly. A page under
- * a view that has no item of its own (the live run, a load run, a stored run) lights none.
+ * a view that has no item of its own (the live run, a stored load run, a stored run) lights none.
  */
 export function navOf(pathname: string): View | undefined {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;

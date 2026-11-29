@@ -25,7 +25,8 @@ describe('spaces', () => {
     expect(navOf('/runs/')?.label).toBe('All runs');
     expect(navOf('/runs/overview')?.label).toBe('Overview');
     expect(navOf('/runs/live')).toBeUndefined();
-    expect(navOf('/runs/load')).toBeUndefined();
+    expect(navOf('/runs/load')?.label).toBe('Load run');
+    expect(navOf('/runs/load/4')).toBeUndefined();
     expect(navOf('/runs/42')).toBeUndefined();
     expect(navOf('/tests/editor')?.label).toBe('Editor');
   });

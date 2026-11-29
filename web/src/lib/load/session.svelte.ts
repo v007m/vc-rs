@@ -1,7 +1,10 @@
 import { ConnectError } from '@connectrpc/connect';
 import type { LoadPort, LoadRun, LoadUpdate } from './port.ts';
 
-/** The load run on screen: one started here and streaming, or one opened from the history. */
+/**
+ * The load run on screen: one started here and streaming, or one opened from the history. The
+ * Runs space keeps one for the run started in it; each stored run's page has its own (D765).
+ */
 export class LoadSession {
   /** Replaced whole on every update. */
   run: LoadRun | undefined = $state.raw();
@@ -10,6 +13,8 @@ export class LoadSession {
   /** The project's load scenarios, to start one; empty until listed. */
   scenarios: readonly string[] = $state([]);
   #abort: AbortController | undefined;
+  /** The run `open` was last asked for, so a slower, older answer is dropped. */
+  #wanted: number | undefined;
   readonly #port: LoadPort;
 
   constructor(port: LoadPort) {
@@ -20,9 +25,23 @@ export class LoadSession {
     return this.run?.phase === 'running';
   }
 
+  /** A session of its own on the same port, to show a stored run beside a streaming one. */
+  viewer(): LoadSession {
+    return new LoadSession(this.#port);
+  }
+
+  /** Shows stored run `id`, unless it is on screen already or a run is streaming. */
   async open(id: number): Promise<void> {
+    if (this.running) return;
+    this.#wanted = id;
+    if (this.run?.id === id) {
+      this.note = undefined;
+      return;
+    }
     await this.#guard(async () => {
       const stored = await this.#port.stored(id);
+      // A run started meanwhile, or another run asked for since, stays on screen.
+      if (this.running || this.#wanted !== id) return;
       if (stored.available) this.run = stored.value;
       else this.note = stored.reason;
     });
@@ -52,6 +71,13 @@ export class LoadSession {
       for await (const update of started.value.updates) this.run = step(this.run, update);
     });
     if (this.running && this.run) this.run = { ...this.run, phase: 'stopped' };
+  }
+
+  /** Puts away an ended run, so the scenarios show to start another. */
+  clear(): void {
+    if (this.running) return;
+    this.run = undefined;
+    this.note = undefined;
   }
 
   /** Stops the running load run by closing its stream, which the engine takes as one Ctrl-C. */
