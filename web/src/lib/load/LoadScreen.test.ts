@@ -154,7 +154,7 @@ it('says a stored load run keeps no ticks', async () => {
   expect(screen.queryAllByRole('figure')).toEqual([]);
 });
 
-it('opens a stored load run once, however often it is asked', async () => {
+it('reads a stored load run once while it is on screen', async () => {
   let reads = 0;
   const port = {
     ...portOf([], false),
@@ -184,4 +184,45 @@ it('keeps a run started while a stored one was still loading', async () => {
   expect(session.running).toBe(true);
   session.stop();
   await running;
+});
+
+it('drops the answer for a stored run asked for before the last one', async () => {
+  const answers = new Map<number, (run: Maybe<LoadRun>) => void>();
+  const port = {
+    ...portOf([], false),
+    stored: (id: number) => new Promise<Maybe<LoadRun>>((done) => answers.set(id, done)),
+  };
+  const session = new LoadSession(port);
+  const first = session.open(12);
+  const second = session.open(13);
+  answers.get(13)?.(available({ ...RUN, id: 13, phase: 'held' }));
+  await second;
+  answers.get(12)?.(available({ ...RUN, id: 12, phase: 'held' }));
+  await first;
+  expect(session.run?.id).toBe(13);
+});
+
+it('puts an ended run away with New run, to start another scenario', async () => {
+  const finished: LoadUpdate = { finished: 'held', id: 12, report: REPORT };
+  const session = new LoadSession(portOf([finished], false));
+  await session.listScenarios();
+  await session.start('checkout.load');
+  render(LoadScreen, { session });
+  await userEvent.click(screen.getByRole('button', { name: 'New run' }));
+  expect(screen.getByLabelText('Load scenario')).toBeTruthy();
+});
+
+it('hands Run again on a stored run to `again`, not its own session', async () => {
+  const port = {
+    ...portOf([], false),
+    stored: () => Promise.resolve(available({ ...RUN, id: 12, phase: 'held' as const })),
+  };
+  const session = new LoadSession(port);
+  await session.open(12);
+  const again = vi.fn();
+  render(LoadScreen, { session, again });
+  await userEvent.click(screen.getByRole('button', { name: 'Run again' }));
+  expect(again).toHaveBeenCalledWith('checkout.load');
+  expect(port.stops).toEqual([]);
+  expect(screen.queryByRole('button', { name: 'New run' })).toBeNull();
 });

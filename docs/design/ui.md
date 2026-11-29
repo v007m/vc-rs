@@ -227,7 +227,7 @@ A wizard with six steps: Source (OpenAPI, HAR, Postman, Bruno, .http, cURL paste
 - The load editor (stages, ramp and hold, executors, thresholds and scenarios) lives in Tests; its runs open here.
 - **Live run:** RPS, latency p50/p95/p99 and the error rate as hand-built SVG charts, with threshold lines and breach markers. A **Hosts panel** shows the load generator's own CPU, memory, open connections and late starts (D677). Breaches are marked where a tick says a threshold is breaching (D648).
 - **Report** (D648): the whole run's figures and seed, the thresholds breached, failed iterations by kind, and the mix tests.
-- **RPC:** the `RunLoad` stream (D678). With no run open, `/runs/load` lists the load files to start.
+- **RPC:** the `RunLoad` stream (D678). **Load run** in the Runs sidebar opens `/runs/load`, which lists the load files to start; once a run has ended, **New run** puts it away. A stored load run (`/runs/load/<n>`) keeps its own session, and its Run again opens Load run (D765).
 
 ### Runs and reports
 - **Runs list:** filter by status, profile, branch, kind (test, load, adhoc) and agent.
