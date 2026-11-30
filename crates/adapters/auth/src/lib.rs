@@ -13,6 +13,9 @@
 #[cfg(not(target_family = "wasm"))]
 mod code;
 mod fixed;
+#[cfg(not(target_family = "wasm"))]
+#[cfg_attr(not(test), expect(dead_code, reason = "the jwt provider wires it in the next PR (#107 PR 3)"))]
+mod jwt;
 mod oauth;
 mod plugin;
 #[cfg(not(target_family = "wasm"))]

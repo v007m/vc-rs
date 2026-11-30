@@ -1,6 +1,6 @@
 # Signed JWTs: the `jwt` and `oauth2JwtBearer` auth types (#107)
 
-Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). PR 1 (shape, checks and codes) is built, with refinements D792–D794; the providers are not built yet.
+Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). PR 1 (shape, checks and codes) is built, with refinements D792–D794. PR 2 (key reading and minting in `vc-adapter-auth`'s `jwt` module, checked against the RFC 7515 appendix A and RFC 7520 section 4 examples in `crates/adapters/auth/tests/jwt/`) is built; the providers are not built yet.
 
 ## Goal and scope
 
