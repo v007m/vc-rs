@@ -132,8 +132,8 @@ tests:
       - receive: {data: {match: {type: joined}}}
       - send: {type: say, text: hello}
       - receive:
-          - {data: {match: {type: said}}}
-          - {data: {match: {type: ack}}}
+          - {data: {match: {type: message, text: hello}}}
+          - {data: {match: {type: seen}}}
       - send: bye
       - receive: {type: close, code: 1000, reason: bye}
     expect:

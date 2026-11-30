@@ -65,7 +65,7 @@ profiles:
 A refusal looks like this; it creates no approval request:
 
 ```json
-{ "kind": "refused", "reason": "refused: default: agents.run is false", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: staging: agents.run is false", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
 ```
 
 ### Approvals

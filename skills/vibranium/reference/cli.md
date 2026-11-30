@@ -114,7 +114,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .vibranium
-          key: vibranium-${{ github.ref }}
+          key: vibranium-${{ github.ref_name }}-${{ github.run_id }}   # a new key each run, so the cache is saved again
+          restore-keys: vibranium-${{ github.ref_name }}-
       - run: vc check
       - run: vc sync --check
       - run: vc run --profile ci --report junit,ctrf,html --out reports

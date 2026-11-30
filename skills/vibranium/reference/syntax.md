@@ -45,13 +45,13 @@ apis:
         userId: ${response.body.id}
 
   - id: tryCreateUser
-    name: Create a user, keeping the error when it is refused
+    name: Try to create a user without an email, keeping the error
     method: POST
     path: /users
     body:
       name: ${fake.person.fullName}
     expect:
-      status: [201, 400]
+      status: [400, 422]     # a refusal either way, so nothing is created to clean up
     saveOn: 400              # save only from a 400 response
     save:
       problem: ${response.body.error}
@@ -184,18 +184,19 @@ tests:
 | `contains`, `startsWith`, `endsWith`, `regex`, `format` | `{regex: "^ord_\\d+$"}`, `{format: email}` |
 | `in`, `notIn` | `{in: [pending, paid]}` |
 | `lt`, `lte`, `gt`, `gte`, `between` | `{gte: 1}`, `{between: [1, 10]}`, durations for `timing` (`{lt: 500ms}`) |
-| `length`, `size` | `{length: 2}`, `{length: {gte: 5}}`; `size` for byte sizes (`{lt: 10kb}`) |
+| `length` | `{length: 2}`, `{length: {gte: 5}}` |
 | `every`, `some`, `none` | Over a list path such as `"[*].name"` |
 | `allOf`, `anyOf`, `not` | Combine other matchers |
 | `body.equals` | The whole body, exactly |
+| `size` | The body's size, beside `body` under `expect`: `size: {lt: 10kb}` (not a matcher inside `match`) |
 | `body.schema` | A JSON Schema: `{$file: ../../schemas/user.json}` |
 | `cel` | Named CEL expressions over `response`, `request` and `var` |
 | `custom` | `- function: ../../hooks/checks.ts#name`, returning `true` or a message |
 
-Whole-body equality:
+A literal object must equal its field exactly; `expect: {body: {equals: …}}` does the same for the whole body. `equals` is not a matcher, so never put it under `match`:
 
 ```yaml title="services/users/equals.test.yaml"
-name: Whole bodies
+name: Exact objects
 tests:
   - id: echoesExactly
     name: Echoes exactly the body it gets
@@ -203,12 +204,10 @@ tests:
     vars:
       tags: []
     expect:
+      size: {lt: 10kb}
       body:
         match:
-          body:
-            equals:
-              ok: true
-              tags: []
+          body: {ok: true, tags: []}   # the echoed body, no more and no less
 ```
 
 ## Steps, saves and secrets

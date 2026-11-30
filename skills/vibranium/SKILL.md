@@ -12,15 +12,15 @@ Vibranium tests APIs from plain YAML files kept in git. One binary, `vc`, checks
 
 ## Read the reference files when you need them
 
-This file covers the everyday work. The details live next to it, in `reference/` (online under https://v007m.github.io/vc-rs/skill/reference/). Read one when the task reaches its subject:
+This file covers the everyday work. The details live next to it, in `reference/` (online, each at its own URL below). Read one when the task reaches its subject:
 
 | File | Read it when |
 | --- | --- |
-| `reference/syntax.md` | Writing tests beyond the basics: matchers, lifecycle blocks, datasets, `forEach`, `poll`, `retry`, `cache`, `saveOn`, CEL and function checks, `$extend` |
-| `reference/protocols.md` | The api is GraphQL, server-sent events (SSE) or a WebSocket |
-| `reference/auth.md` | The api needs credentials: `auth:` types, secrets, `.env.schema`, OAuth 2, flow logins, mTLS, AWS SigV4, redaction |
-| `reference/cli.md` | You need a command's flags, selectors, exit codes, `--set`, `VIB_*` variables, imports, reports or a CI recipe |
-| `reference/agents.md` | You work through MCP, hit a policy refusal or approval, parse `--json` output or the event stream, or triage a failed run |
+| [`reference/syntax.md`](https://v007m.github.io/vc-rs/skill/reference/syntax.md) | Writing tests beyond the basics: matchers, lifecycle blocks, datasets, `forEach`, `poll`, `retry`, `cache`, `saveOn`, CEL and function checks, `$extend` |
+| [`reference/protocols.md`](https://v007m.github.io/vc-rs/skill/reference/protocols.md) | The api is GraphQL, server-sent events (SSE) or a WebSocket |
+| [`reference/auth.md`](https://v007m.github.io/vc-rs/skill/reference/auth.md) | The api needs credentials: `auth:` types, secrets, `.env.schema`, OAuth 2, flow logins, mTLS, AWS SigV4, redaction |
+| [`reference/cli.md`](https://v007m.github.io/vc-rs/skill/reference/cli.md) | You need a command's flags, selectors, exit codes, `--set`, `VIB_*` variables, imports, reports or a CI recipe |
+| [`reference/agents.md`](https://v007m.github.io/vc-rs/skill/reference/agents.md) | You work through MCP, hit a policy refusal or approval, parse `--json` output or the event stream, or triage a failed run |
 
 ## File kinds
 
@@ -195,7 +195,7 @@ Key points:
 - A test's `expect` is merged over the api's `expect`, check by check: a test's `status` replaces the api's, other checks add up. `replace: true` drops every check the api states, keeping only the test's. `vc explain <test>` shows the merged result.
 - Template sources: `${var.x}`, `${secret.X}`, `${env.X}`, `${fake.person.fullName}`, `${response.body.id}` (in `save` and `cleanup`), `${<stepId>.body.id}`, `${example.name}`, `${item}` (in `forEach`), `${dataset.<id>}`. A `save:` in a `before` call makes the var available to the test.
 - `body.match` paths are dotted (`user.address.city`), quoted when they start with `[`: `"[0].id"`, `"[*].name"`. Do not prefix them with `$`. `body.equals` compares the whole body.
-- Matchers: a plain value (equals), `eq`/`ne`, `type`, `exists`, `empty`, `contains`, `startsWith`/`endsWith`, `regex`, `format`, `in`/`notIn`, `between`, `lt`/`lte`/`gt`/`gte`, `length`, `size`, `every`/`some`/`none`, `allOf`/`anyOf`/`not`; `body.equals`, `body.schema`, `cel` and `custom` for the whole response. See `reference/syntax.md`.
+- Matchers: a plain value (equals), `eq`/`ne`, `type`, `exists`, `empty`, `contains`, `startsWith`/`endsWith`, `regex`, `format`, `in`/`notIn`, `between`, `lt`/`lte`/`gt`/`gte`, `length`, `every`/`some`/`none`, `allOf`/`anyOf`/`not`; `body.equals`, `body.schema`, `size`, `cel` and `custom` for the whole response, beside `body` under `expect`. See `reference/syntax.md`.
 - `headers:` belongs on a test, a step, an api or `defaults.headers` in the config, never at the top of a test file (V1004).
 - `auth: <id>` names an auth defined in the config, on a file, api, test, step or action; `auth: none` sends none. See `reference/auth.md`.
 - A failed `before*` action marks the test **blocked**, not failed. `after*` actions and cleanups run even when something failed.
