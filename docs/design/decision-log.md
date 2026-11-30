@@ -1310,6 +1310,12 @@ Round 111 (30 November 2026; fixing #124, the nightly request-overhead budget; S
 | --- | --- | --- | --- |
 | D769 | What the overhead budget times | `request/overhead` runs unrecorded (`RunRequest::unrecorded`), so its D120 budget of 50 µs times what it names: render, checks and events. A new `request/recorded` runs the same project with the history and report files; `scripts/bench-budgets.sh` prints it as INFO, with no budget, because its cost grows with every check a request adds. There was no regression: the bench breached from its first nightly (CI runners read about 2.7 times the local time). History step 9 indexes `checks` and `exchanges` by test result and `load_intervals` by run, so pruning cascades without scanning whole tables; a test holds every foreign key to an index. `ctrf.json` is written from typed views instead of a `Value` tree (same content; keys follow CTRF's order, not alphabetical). | D120 (scope of the request budget) |
 
+Round 112 (30 November 2026; fixing #128, warnings lost in load runs; decided under the standing rule for in-design refinements):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D770 | Warnings in a load run | A load run counts the warnings its iterations raise (V5108, V5128, V5129 and any other `Event::Warned`) through its own bus subscriber, `EventBus::subscribe_to(capacity, wanted)`, which only takes the events `wanted` accepts, so the load hot path clones no other event. The tally keys each warning by code and masked message and keeps up to 100 distinct ones (any more only add to a count). After the stages end and the bus is flushed, the run adds them to `LoadReport.notices`, most frequent first: up to 10 named lines (`V5128: <message> (312 times)`, or `(once)`), then `N more warnings like these`, then `N warnings not counted: …` when the subscriber fell behind (1,024 queued). Messages are escaped like diagnostics (`vc_diagnostics::escape`) because they quote the server. Every surface that shows a load report's notices (CLI stderr as `warning[V5128]: …`, `--json`, MCP, server, TUI) shows them; a warning never fails the run. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

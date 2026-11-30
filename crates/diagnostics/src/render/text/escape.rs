@@ -10,7 +10,8 @@ const SUBSTITUTE: char = '\u{241a}';
 /// controls (except tab) their own (`ESC` → `␛`, `CR` → `␍`), `DEL` `␡`, and C1 controls and
 /// the bidi controls (U+202A–U+202E, U+2066–U+2069, U+200E, U+200F, U+061C) the substitute
 /// picture `␚`. One character in, one out, so columns still line up with the source.
-pub(super) fn escape(text: &str) -> Cow<'_, str> {
+#[must_use]
+pub fn escape(text: &str) -> Cow<'_, str> {
     if text.chars().any(is_unsafe) { Cow::Owned(text.chars().map(visible).collect()) } else { Cow::Borrowed(text) }
 }
 

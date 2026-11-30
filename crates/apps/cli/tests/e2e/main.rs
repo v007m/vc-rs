@@ -33,6 +33,7 @@ mod labels;
 mod layers;
 mod lifecycle;
 mod load;
+mod load_warnings;
 mod mcp;
 mod migrate;
 mod mtls;

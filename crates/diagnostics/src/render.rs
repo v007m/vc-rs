@@ -6,7 +6,7 @@ mod json;
 mod text;
 
 pub use json::JsonRenderer;
-pub use text::TextRenderer;
+pub use text::{TextRenderer, escape};
 
 /// Turns diagnostics into output for people or tools, in the order they are given.
 ///

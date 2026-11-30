@@ -28,5 +28,5 @@ pub use collection::{Diagnostics, Summary};
 pub use diagnostic::{Diagnostic, Label};
 pub use error::DiagnosticsError;
 pub use fix::{Fix, TextEdit};
-pub use render::{JsonRenderer, Render, TextRenderer};
+pub use render::{JsonRenderer, Render, TextRenderer, escape};
 pub use severity::Severity;
