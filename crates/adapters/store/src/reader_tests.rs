@@ -117,13 +117,26 @@ fn an_older_file_gains_only_the_findings_table_and_reads_its_load_run_as_finding
         assert_eq!(applied(&path), MIGRATIONS.len());
         assert!(has_later_columns(&path), "after {steps} steps");
         let after = objects(&path);
-        let added: Vec<&str> = after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect();
+        let added = past_step_9(after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect());
         let kept = before.iter().filter(|object| after.contains(object)).count();
         if steps == 4 {
             assert_eq!(kept, before.len() - 1, "only step 6 changed what was there, the exchanges: {after:?}");
             assert_steps_5_and_6_added(&added);
         }
     }
+}
+
+/// The indexes step 9 adds so pruning cascades without scanning whole tables.
+const STEP_9: [&str; 3] = [
+    "CREATE INDEX checks_by_test ON checks(test_result_id)",
+    "CREATE INDEX exchanges_by_test ON exchanges(test_result_id)",
+    "CREATE INDEX load_intervals_by_run ON load_intervals(run_id)",
+];
+
+/// `added` less step 9's indexes, each of which must be among it.
+fn past_step_9(added: Vec<&str>) -> Vec<&str> {
+    assert!(STEP_9.iter().all(|index| added.contains(index)), "step 9's indexes: {added:?}");
+    added.into_iter().filter(|object| !STEP_9.contains(object)).collect()
 }
 
 /// `added` is what steps 5 and 6 create: the sample column with its index, and the findings table with its.
@@ -155,7 +168,7 @@ fn a_file_with_findings_gains_only_the_sample_column_and_its_index_and_keeps_its
     assert_eq!(applied(&path), MIGRATIONS.len());
     assert!(has_later_columns(&path));
     let after = objects(&path);
-    let added: Vec<&str> = after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect();
+    let added = past_step_9(after.iter().filter(|object| !before.contains(object)).map(String::as_str).collect());
     let gone: Vec<&str> = before.iter().filter(|object| !after.contains(object)).map(String::as_str).collect();
     assert_eq!(added.len(), 2, "the exchanges with their new column, and its index: {added:?}");
     assert!(added[0].contains("load_finding_id INTEGER REFERENCES load_findings(id) ON DELETE SET NULL"));
