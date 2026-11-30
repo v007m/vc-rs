@@ -15,7 +15,7 @@ Out of scope: verifying or decoding JWTs a server returns (a check, later: `jwt`
 
 ## Syntax by example
 
-```yaml
+```yaml skip
 # vibranium.config.yaml
 auth:
   - id: partnerJwt

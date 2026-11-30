@@ -25,7 +25,7 @@ Out of scope for now:
 
 ## Syntax by example
 
-```yaml
+```yaml skip
 # vibranium.config.yaml
 grpc:
   protoRoots: [proto]                  # import paths, relative to the project root
