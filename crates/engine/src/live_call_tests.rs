@@ -181,7 +181,7 @@ async fn a_call_of_an_http_api_opens_no_live_stream() {
     })
     .await;
     let [LiveEvent::Ended { reason, failed: true, code: None }] = &seen[..] else { panic!("{seen:?}") };
-    assert!(reason.contains("`sse` or `websocket`"), "{reason}");
+    assert!(reason.contains("`sse`, `websocket` or streaming `grpc`"), "{reason}");
     let runs = history.runs(10, &RunFilter::default()).unwrap();
     assert_eq!(
         (runs[0].status, runs[0].call.clone()),

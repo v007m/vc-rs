@@ -142,18 +142,25 @@ struct FakeStream {
 #[async_trait]
 impl MessageStream for FakeStream {
     async fn send(&mut self, frame: OutgoingFrame) -> Result<(), TransportError> {
-        if self.mode == StreamMode::Body {
-            return Err(TransportError::InvalidRequest { reason: "a response body stream cannot send".to_owned() });
+        let refused = |reason: &str| Err(TransportError::InvalidRequest { reason: reason.to_owned() });
+        if matches!(self.mode, StreamMode::Body | StreamMode::Grpc { sends: false }) {
+            return refused("this stream only reads");
         }
         if self.ended || self.closing {
-            return Err(TransportError::InvalidRequest { reason: "the stream has ended".to_owned() });
+            return refused("the stream has ended");
         }
-        if self.echo {
-            self.closing = frame == OutgoingFrame::Text("bye".to_owned());
-            let reply =
-                if self.closing { StreamFrame::Close { code: 1000, reason: "bye".to_owned() } } else { frame.into() };
-            self.incoming.push_back(Ok(reply));
+        if !self.echo {
+            return Ok(());
         }
+        let reply = match (self.mode, frame) {
+            (StreamMode::Grpc { .. }, OutgoingFrame::Binary(bytes)) => StreamFrame::Chunk(bytes),
+            (StreamMode::Grpc { .. }, OutgoingFrame::Text(_)) => return refused("a gRPC stream sends binary messages"),
+            (_, frame) => {
+                self.closing = frame == OutgoingFrame::Text("bye".to_owned());
+                if self.closing { StreamFrame::Close { code: 1000, reason: "bye".to_owned() } } else { frame.into() }
+            }
+        };
+        self.incoming.push_back(Ok(reply));
         Ok(())
     }
 
@@ -162,7 +169,7 @@ impl MessageStream for FakeStream {
             return None;
         }
         let Some(frame) = self.incoming.pop_front() else {
-            if self.echo {
+            if self.echo && !self.closing {
                 return std::future::pending().await;
             }
             self.ended = true;
@@ -170,6 +177,15 @@ impl MessageStream for FakeStream {
         };
         self.ended = matches!(frame, Ok(StreamFrame::Close { .. }) | Err(_));
         Some(frame)
+    }
+
+    /// A gRPC echo half-closes: it answers its OK trailers, and its stream ends after them.
+    async fn finish(&mut self) -> Result<(), TransportError> {
+        if self.mode == (StreamMode::Grpc { sends: true }) && self.echo && !self.closing {
+            self.closing = true;
+            self.incoming.push_back(Ok(StreamFrame::Trailers(grpc_ok())));
+        }
+        Ok(())
     }
 
     async fn close(&mut self, _code: u16) -> Result<(), TransportError> {
@@ -186,8 +202,27 @@ fn contract(request: &RenderedRequest, mode: StreamMode) -> StreamAnswer {
     match (mode, path) {
         (StreamMode::Body, "/events") => events(request),
         (StreamMode::WebSocket, "/ws") => StreamAnswer::echo(),
+        (StreamMode::Grpc { sends }, "/grpc/echo") => grpc_echo(request, sends),
         _ => StreamAnswer::refused(status(404)),
     }
+}
+
+/// The contract's `/grpc/echo`: a 200 `application/grpc` answer whose stream gives back the
+/// request body, then, when the stream `sends`, each message sent; its OK trailers come once the
+/// client half-closed, or at once when it does not send.
+fn grpc_echo(request: &RenderedRequest, sends: bool) -> StreamAnswer {
+    let mut head = status(200);
+    head.headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/grpc"));
+    let body = (!request.body.is_empty()).then(|| Ok(StreamFrame::Chunk(request.body.clone())));
+    let ended = (!sends).then(|| Ok(StreamFrame::Trailers(grpc_ok())));
+    StreamAnswer { head, frames: Some(body.into_iter().chain(ended).collect()), echo: sends }
+}
+
+/// The trailers of a gRPC call that ended OK.
+fn grpc_ok() -> HeaderMap {
+    let mut trailers = HeaderMap::new();
+    trailers.insert("grpc-status", HeaderValue::from_static("0"));
+    trailers
 }
 
 /// The contract's `/status/{code}`: that status, with the code as a JSON body; 400 with no body

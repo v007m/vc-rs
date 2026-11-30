@@ -29,6 +29,6 @@ fn each_frame_is_one_message_with_its_type_and_its_data() {
 #[test]
 fn a_send_goes_out_as_its_text_or_as_json_text() {
     use vc_interfaces::OutgoingFrame;
-    assert_eq!(WebsocketRuntime.encode(&json!("ping")), OutgoingFrame::Text("ping".to_owned()));
-    assert_eq!(WebsocketRuntime.encode(&json!({"op": "sub"})), OutgoingFrame::Text("{\"op\":\"sub\"}".to_owned()));
+    assert_eq!(WebsocketRuntime.encode(&json!("ping")), Ok(OutgoingFrame::Text("ping".to_owned())));
+    assert_eq!(WebsocketRuntime.encode(&json!({"op": "sub"})), Ok(OutgoingFrame::Text("{\"op\":\"sub\"}".to_owned())));
 }

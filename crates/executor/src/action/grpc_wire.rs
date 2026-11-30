@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
+use bytes::{Buf, Bytes, BytesMut};
 use percent_encoding::percent_decode;
 use vc_model::Exchange;
 
@@ -24,6 +25,9 @@ const TIMEOUT_UNITS: [(u128, char); 4] = [(1, 'm'), (1000, 'S'), (60_000, 'M'), 
 
 /// gRPC's `UNKNOWN`, for a response that names no status its HTTP status maps from.
 const UNKNOWN: u8 = 2;
+
+/// Why a compressed message is not read.
+const COMPRESSED: &str = "a message is compressed (`grpc-encoding`), which vc does not read";
 
 /// The gRPC code an HTTP status maps to when a response carries no `grpc-status`, as gRPC's
 /// "HTTP to gRPC status code mapping" gives it; any other HTTP status is `UNKNOWN`.
@@ -57,7 +61,7 @@ pub fn unframed(body: &[u8]) -> Result<Vec<&[u8]>, String> {
             return Err(format!("the body ends inside a frame's 5-byte head ({} bytes left)", rest.len()));
         };
         if flag != 0 {
-            return Err("a message is compressed (`grpc-encoding`), which vc does not read".to_owned());
+            return Err(COMPRESSED.to_owned());
         }
         let length = usize::try_from(u32::from_be_bytes([a, b, c, d])).unwrap_or(usize::MAX);
         let Some((message, after)) = tail.split_at_checked(length) else {
@@ -67,6 +71,22 @@ pub fn unframed(body: &[u8]) -> Result<Vec<&[u8]>, String> {
         rest = after;
     }
     Ok(messages)
+}
+
+/// The message of the first whole frame at the front of `buffer`, taken from it as a stream's
+/// messages arrive (D829): `None` while the frame is not all there, an error for a compressed
+/// one, which leaves `buffer` as it was.
+pub fn take_frame(buffer: &mut BytesMut) -> Option<Result<Bytes, String>> {
+    let (&[flag, a, b, c, d], rest) = buffer.split_first_chunk::<HEAD>()?;
+    if flag != 0 {
+        return Some(Err(COMPRESSED.to_owned()));
+    }
+    let length = usize::try_from(u32::from_be_bytes([a, b, c, d])).unwrap_or(usize::MAX);
+    if rest.len() < length {
+        return None;
+    }
+    buffer.advance(HEAD);
+    Some(Ok(buffer.split_to(length).freeze()))
 }
 
 /// `timeout` as a `grpc-timeout` value: whole milliseconds rounded up, or the finest coarser

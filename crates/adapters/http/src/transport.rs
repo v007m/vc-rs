@@ -7,7 +7,8 @@ use bytes::Bytes;
 use http::header::{ACCEPT_ENCODING, PROXY_AUTHORIZATION};
 use http::uri::{Authority, Scheme, Uri};
 use http::{HeaderMap, Request, Response, Version};
-use http_body_util::Full;
+use http_body_util::channel::Channel;
+use http_body_util::{Either, Full};
 use hyper::body::Incoming;
 use hyper_util::client::legacy::Client;
 use hyper_util::client::proxy::matcher::Matcher;
@@ -55,8 +56,11 @@ pub struct TlsOptions {
     pub clients: Vec<ClientIdentity>,
 }
 
+/// A request body: the rendered one whole, or a gRPC stream's, sent as it is written (D829).
+pub type WireBody = Either<Full<Bytes>, Channel<Bytes>>;
+
 /// A pooled hyper client over the timed connector.
-type Pooled = Client<TimedConnector, Full<Bytes>>;
+type Pooled = Client<TimedConnector, WireBody>;
 
 /// A pooled client and the `id` of its identity, if any.
 type Picked<'pool> = (&'pool Pooled, &'pool Option<Arc<str>>);
@@ -143,7 +147,7 @@ impl HttpTransport {
     /// The pooled client for the identity `choice` picks for `request`, with that identity's `id`:
     /// its HTTP/1.1-only one when `request` is marked [`Upgrading`], its HTTP/2-only one for a
     /// gRPC call.
-    fn client(&self, request: &Request<Full<Bytes>>, choice: CertChoice) -> Result<Picked<'_>, TransportError> {
+    fn client(&self, request: &Request<WireBody>, choice: CertChoice) -> Result<Picked<'_>, TransportError> {
         let pool = self.clients.pick(request.uri(), choice);
         let pool = pool
             .ok_or_else(|| TransportError::InvalidRequest { reason: format!("no client identity for {choice:?}") })?;
@@ -161,11 +165,11 @@ impl HttpTransport {
     /// The request hyper sends: the rendered one with its authority written as [`wire_host`]
     /// (D456) plus, for plain HTTP through a proxy with credentials, `proxy-authorization`. A
     /// `grpc://` or `grpcs://` URL travels as `http://` or `https://`, marked as a gRPC call.
-    pub(crate) fn wire_request(&self, request: &RenderedRequest) -> Result<Request<Full<Bytes>>, TransportError> {
+    pub(crate) fn wire_request(&self, request: &RenderedRequest) -> Result<Request<WireBody>, TransportError> {
         let not_http = || TransportError::InvalidRequest { reason: format!("{} is not an http(s) URL", request.uri) };
         let scheme = SCHEMES.iter().find(|(name, ..)| request.uri.scheme_str() == Some(name));
         let &(_, tls, grpc) = scheme.filter(|_| request.uri.host().is_some()).ok_or_else(not_http)?;
-        let mut wire = Request::new(Full::new(request.body.clone()));
+        let mut wire = Request::new(Either::Left(Full::new(request.body.clone())));
         *wire.method_mut() = request.method.clone();
         *wire.uri_mut() = on_the_wire(&request.uri, tls)?;
         *wire.headers_mut() = request.headers.clone();
@@ -180,11 +184,7 @@ impl HttpTransport {
     }
 
     /// Sends `wire` and waits for the head of its answer, leaving the body to read.
-    pub(crate) async fn answer(
-        &self,
-        wire: Request<Full<Bytes>>,
-        ctx: &SendContext,
-    ) -> Result<Answered, TransportError> {
+    pub(crate) async fn answer(&self, wire: Request<WireBody>, ctx: &SendContext) -> Result<Answered, TransportError> {
         let (client, client_cert) = self.client(&wire, ctx.client_cert)?;
         let host = bare_host(wire.uri().host().unwrap_or_default()).to_owned();
         let h2c = wire.extensions().get::<Grpc>().is_some() && wire.uri().scheme() == Some(&Scheme::HTTP);

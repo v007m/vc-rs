@@ -19,6 +19,7 @@ use super::descriptors::Descriptors;
 use super::grpc_wire;
 use super::protocol::{Bound, ProtocolRuntime};
 use super::request;
+use super::stream::{self, StreamRuntime};
 use crate::Render;
 
 /// The content type of a gRPC request with protobuf messages.
@@ -56,8 +57,10 @@ impl ProtocolRuntime for GrpcRuntime {
         let method = self.method.as_ref().ok_or_else(|| Failure::new("the gRPC runtime is not bound to an rpc"))?;
         let mut request = request::rendered(render, api, call)?;
         request.uri = grpc_uri(request.uri)?;
-        let message = encoded(&method.input(), &request.body)?;
-        request.body = Bytes::from(grpc_wire::framed(&message).map_err(|error| request::rendering(&error))?);
+        if !(method.is_client_streaming() && request.body.is_empty()) {
+            let message = encoded(&method.input(), &request.body)?;
+            request.body = Bytes::from(grpc_wire::framed(&message).map_err(|error| request::rendering(&error))?);
+        }
         let deadline = grpc_wire::timeout_header(timeout(render.program(), api, call.1));
         let deadline = HeaderValue::try_from(deadline).map_err(|error| Failure::new(error.to_string()))?;
         drop(request.headers.insert(CONTENT_TYPE, GRPC));
@@ -67,9 +70,14 @@ impl ProtocolRuntime for GrpcRuntime {
     }
 
     fn response(&self, exchange: &Exchange) -> Value {
-        let mut root = request::received(exchange);
+        let streams = self.stream().is_some();
+        let mut root = if streams { stream::received(exchange) } else { request::received(exchange) };
         let code = grpc_wire::status(exchange);
-        let read = self.method.as_ref().map(|method| decoded(&method.output(), &exchange.response.body));
+        let read = match &self.method {
+            Some(_) if streams => Some(Value::Null),
+            Some(method) => Some(decoded(&method.output(), &exchange.response.body)),
+            None => None,
+        };
         if let Some(object) = root.as_object_mut() {
             drop(
                 object
@@ -92,6 +100,12 @@ impl ProtocolRuntime for GrpcRuntime {
             }
             _ => Ok(Vec::new()),
         }
+    }
+
+    /// Itself on a streaming rpc (D829); a unary one reads no stream.
+    fn stream(&self) -> Option<&dyn StreamRuntime> {
+        let streams = |method: &MethodDescriptor| method.is_client_streaming() || method.is_server_streaming();
+        self.method.as_ref().is_some_and(streams).then_some(self)
     }
 
     fn status(&self, exchange: &Exchange) -> u16 {
@@ -154,6 +168,9 @@ fn json_of(output: &MessageDescriptor, message: &[u8]) -> Result<Value, String> 
         .serialize_with_options(serde_json::value::Serializer, &options)
         .map_err(|error| format!("a `{named}` message has no JSON form: {error}"))
 }
+
+#[path = "grpc_stream.rs"]
+mod streaming;
 
 #[cfg(test)]
 #[path = "grpc_tests.rs"]

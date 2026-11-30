@@ -174,11 +174,21 @@ fn a_streaming_rpc_needs_an_exchange_and_a_unary_one_refuses_it() {
         found.contains(&(Code::V2321, "`GetOrder` is unary, so the api takes no `exchange`".to_owned())),
         "{found:?}"
     );
-    let streaming = "  - id: watch\n    rpc: Watch\n    exchange:\n      - receive: {id: o-1}\n";
+    let streaming = "  - id: watch\n    rpc: Watch\n    exchange:\n      - receive: {data: {match: {id: o-1}}}\n";
     let compiled = shop(&api_file(BLOCK, streaming));
     assert!(!codes(&compiled).iter().any(|(code, _)| *code == Code::V2321), "{:?}", compiled.diagnostics);
+    assert!(compiled.program.is_some(), "{:?}", compiled.diagnostics);
     let kind = compiled.program.as_ref().and_then(|program| program.apis.values().next()?.grpc.as_ref()?.kind);
     assert_eq!(kind, Some(RpcKind::ServerStream));
+}
+
+#[test]
+fn a_send_on_an_rpc_whose_client_does_not_stream_is_v2213_and_a_message_has_data_or_error() {
+    let api = "  - id: watch\n    rpc: Watch\n    exchange:\n      - send: {orderId: o-1}\n      - receive: {dta: {id: o-1}}\n";
+    let found = codes(&shop(&api_file(BLOCK, api)));
+    let refused = (Code::V2213, "`send` does not apply to `Watch`, which takes one request".to_owned());
+    let stray = (Code::V1004, "a `grpc` message has no field `dta`".to_owned());
+    assert_eq!(found, [stray, refused]);
 }
 
 #[test]

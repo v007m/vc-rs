@@ -1,6 +1,6 @@
 # gRPC: the `grpc` api type (#94, PRD R34)
 
-Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) the transport with the mock's unary `GetOrder` (stage 3, Round 119, D818–D823) and the executor's unary call (stage 4, Round 120, D824–D828) are in; streaming rpcs and reflection are not sent yet.
+Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) the transport with the mock's unary `GetOrder` (stage 3, Round 119, D818–D823) the executor's unary call (stage 4, Round 120, D824–D828) and streaming rpcs (stage 5, Round 121, D829–D835) are in; reflection is not sent yet.
 
 ## Goal and scope
 
@@ -87,6 +87,8 @@ tests:
   - **Client streaming and bidi:** `send` items are messages, and the client half-closes after the last `send`. A `receive` after the server has closed is V5130.
 
   `response.messages` lists every message received, and `response.status` and `response.trailers` are read after the stream ends.
+
+  As built (D829–D835): each message is `{data}`, the reply as proto3 JSON, or `{error}` for a frame that does not decode, after which nothing more is read; `response.body` is null. A client stream's `send` items ahead of its first `receive` go out in the request body, and the stream is always read to its trailers. A `send` on an rpc whose client does not stream is V2213 on the api's own `exchange`; on a test's or a step's it fails the call when sent. A live stream (`vc ui`, MCP) reads a server stream and reads and sends on a bidi one. A bidi server that sends no headers until it has a message works only because the leading `send` items are folded into the request (D835).
 - **Deadlines.** `timeout` (the call's effective one, 30 s by default) is always sent as `grpc-timeout`, in whole milliseconds rounded up, and also bounds the call locally. A local timeout is V5104. A `DEADLINE_EXCEEDED` sent by the server is a status the test can check.
 - **Auth and TLS.** Every auth type applies, as metadata (`authorization`). `mtls`, `clientCert`, host rules, the proxy and CA settings come with the HTTP transport. `awsSigV4` is V2213 on `grpc`.
 - **Limits.** A message larger than the body cap (`http.maxBodySize`) is V5107.

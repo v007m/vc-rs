@@ -92,5 +92,5 @@ async fn an_answer_that_opens_no_stream_ends_it_failed_at_the_first_read() {
 #[tokio::test]
 async fn only_a_streaming_api_opens_a_live_stream() {
     let refused = opened(Protocol::Http, "/users", FakeStreamTransport::contract()).await.unwrap_err();
-    assert!(refused.contains("`sse` or `websocket`"), "{refused}");
+    assert!(refused.contains("`sse`, `websocket` or streaming `grpc`"), "{refused}");
 }

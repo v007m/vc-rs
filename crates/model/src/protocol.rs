@@ -149,9 +149,13 @@ pub struct StreamShape {
 }
 
 /// Each stream type with its [`StreamShape`]; a type not listed has no stream.
-pub const STREAM_SHAPES: [(Protocol, StreamShape); 2] = [
+///
+/// A `grpc` message is one reply in proto3 JSON under `data`, or the reason a reply did not
+/// decode under `error`; whether its `send` items apply depends on the rpc (D829).
+pub const STREAM_SHAPES: [(Protocol, StreamShape); 3] = [
     (Protocol::Sse, StreamShape { sends: false, fields: &["event", "data", "id", "retry", "text"] }),
     (Protocol::Websocket, StreamShape { sends: true, fields: &["type", "data", "text", "code", "reason"] }),
+    (Protocol::Grpc, StreamShape { sends: true, fields: &["data", "error"] }),
 ];
 
 impl Protocol {
@@ -299,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn neither_http_nor_graphql_streams_and_only_a_websocket_sends() {
+    fn neither_http_nor_graphql_streams_and_a_websocket_sends() {
         let [(_, http), (_, graphql), ..] = PROTOCOL_KEYS;
         let (api, expect, call) =
             (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call);
@@ -316,6 +320,12 @@ mod tests {
         assert_eq!((sse.sends, websocket.sends), (false, true));
         assert_eq!(sse.fields, ["event", "data", "id", "retry", "text"]);
         assert_eq!(websocket.fields, ["type", "data", "text", "code", "reason"]);
+    }
+
+    #[test]
+    fn a_grpc_stream_sends_and_reads_data_or_error() {
+        let grpc = Protocol::Grpc.stream_shape().unwrap();
+        assert_eq!((grpc.sends, grpc.fields), (true, &["data", "error"][..]));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! The live stream RPCs (D543, D544). `CallStream` opens a call of an `sse` or `websocket` api,
+//! The live stream RPCs (D543, D544). `CallStream` opens a call of an `sse`, `websocket` or streaming `grpc` api (D833),
 //! or an ad hoc one, and streams what it reads as it reads it, masked, until it ends; closing
 //! `CallStream` closes the stream. `StreamSend` sends a text on an open WebSocket, or closes it;
 //! a text on an `sse` stream, which only reads, is refused and the stream stays open.

@@ -2030,6 +2030,7 @@ dependencies = [
  "http",
  "http-body",
  "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]
@@ -6300,6 +6301,7 @@ dependencies = [
  "blake3",
  "bytes",
  "globset",
+ "http",
  "indexmap 2.14.2",
  "serde_json",
  "thiserror 2.0.21",

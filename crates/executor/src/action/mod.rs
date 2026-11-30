@@ -141,7 +141,7 @@ pub trait ActionExecutor: Send + Sync {
     /// When the action opens no stream, or its open failed.
     async fn open_live(&self, request: ActionRequest) -> Result<LiveStream, Failure> {
         let _ = request;
-        Err(Failure::new("only a call of an `sse` or `websocket` api opens a live stream"))
+        Err(Failure::new("only a call of an `sse`, `websocket` or streaming `grpc` api opens a live stream"))
     }
 }
 

@@ -570,6 +570,7 @@ pub vc_interfaces::StreamFrame::Close
 pub vc_interfaces::StreamFrame::Close::code: u16
 pub vc_interfaces::StreamFrame::Close::reason: alloc::string::String
 pub vc_interfaces::StreamFrame::Text(alloc::string::String)
+pub vc_interfaces::StreamFrame::Trailers(http::header::map::HeaderMap)
 impl core::clone::Clone for vc_interfaces::StreamFrame
 pub fn vc_interfaces::StreamFrame::clone(&self) -> Self
 impl core::cmp::Eq for vc_interfaces::StreamFrame
@@ -582,6 +583,8 @@ pub fn vc_interfaces::StreamFrame::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::StructuralPartialEq for vc_interfaces::StreamFrame
 pub enum vc_interfaces::StreamMode
 pub vc_interfaces::StreamMode::Body
+pub vc_interfaces::StreamMode::Grpc
+pub vc_interfaces::StreamMode::Grpc::sends: bool
 pub vc_interfaces::StreamMode::WebSocket
 impl vc_interfaces::StreamMode
 pub const fn vc_interfaces::StreamMode::opens_on(self) -> vc_model::template::StatusPattern
@@ -2015,6 +2018,7 @@ pub fn vc_interfaces::Keychain::get(&self, &str, &str) -> core::result::Result<c
 pub fn vc_interfaces::Keychain::set(&self, &str, &str, &vc_interfaces::Secret) -> core::result::Result<(), vc_interfaces::KeychainError>
 pub trait vc_interfaces::MessageStream: core::marker::Send
 pub fn vc_interfaces::MessageStream::close<'life0, 'async_trait>(&'life0 mut self, u16) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::TransportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn vc_interfaces::MessageStream::finish<'life0, 'async_trait>(&'life0 mut self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::TransportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn vc_interfaces::MessageStream::next<'life0, 'async_trait>(&'life0 mut self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::option::Option<core::result::Result<vc_interfaces::StreamFrame, vc_interfaces::TransportError>>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn vc_interfaces::MessageStream::send<'life0, 'async_trait>(&'life0 mut self, vc_interfaces::OutgoingFrame) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::TransportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::Notifier: core::marker::Send + core::marker::Sync

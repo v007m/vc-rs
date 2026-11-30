@@ -149,5 +149,5 @@ async fn a_call_stream_that_cannot_open_ends_with_its_reason() {
     let mut body = opened(&router, &request).await;
     let (mut buffer, mut seen) = (BytesMut::new(), Vec::new());
     let Event::Ended(ended) = event(&mut body, (&mut buffer, &mut seen)).await else { panic!("only ended") };
-    assert!(ended.failed && ended.reason.contains("`sse` or `websocket`"), "{ended:?}");
+    assert!(ended.failed && ended.reason.contains("`sse`, `websocket` or streaming `grpc`"), "{ended:?}");
 }

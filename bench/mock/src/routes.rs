@@ -6,6 +6,7 @@ mod echo;
 mod events;
 mod graphql;
 mod grpc;
+mod grpc_stream;
 mod jwt;
 mod jwt_token;
 mod oauth;
@@ -41,6 +42,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(events::routes())
         .merge(graphql::routes())
         .merge(grpc::routes())
+        .merge(grpc_stream::routes())
         .merge(jwt::routes())
         .merge(jwt_token::routes())
         .merge(oauth::routes(store))

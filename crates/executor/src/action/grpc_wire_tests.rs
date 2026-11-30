@@ -3,7 +3,9 @@ use std::time::Duration;
 use http::{HeaderMap, HeaderValue, StatusCode};
 use vc_model::{ConnectionInfo, Exchange, HttpResponse, RenderedRequest, Timing};
 
-use super::{framed, status, status_message, timeout_header, unframed};
+use bytes::BytesMut;
+
+use super::{framed, status, status_message, take_frame, timeout_header, unframed};
 
 /// An exchange whose response has `status`, `headers` and `trailers`.
 fn answered(
@@ -91,4 +93,17 @@ fn the_status_message_is_percent_decoded_and_empty_when_absent() {
     assert_eq!(status_message(&answered(200, &[("grpc-message", "in%20headers")], &[])), "in headers");
     assert_eq!(status_message(&answered(200, &[("grpc-message", "bad%FF")], &[])), "bad%FF", "not UTF-8: as sent");
     assert_eq!(status_message(&answered(200, &[], &[])), "");
+}
+
+#[test]
+fn a_frame_is_taken_once_whole_and_what_follows_stays() {
+    let mut buffer = BytesMut::from(&[0, 0, 0, 0, 2, b'h'][..]);
+    assert_eq!(take_frame(&mut buffer), None, "the message is not all here");
+    assert_eq!(buffer.len(), 6, "nothing is taken from a part frame");
+    buffer.extend_from_slice(&[b'i', 0, 0]);
+    assert_eq!(take_frame(&mut buffer), Some(Ok(bytes::Bytes::from_static(b"hi"))));
+    assert_eq!(&buffer[..], [0, 0], "the next frame's start stays");
+    assert_eq!(take_frame(&mut BytesMut::from(&[0, 0, 0, 0, 0][..])), Some(Ok(bytes::Bytes::new())));
+    let compressed = take_frame(&mut BytesMut::from(&[1, 0, 0, 0, 0][..]));
+    assert!(compressed.is_some_and(|taken| taken.is_err_and(|why| why.contains("compressed"))));
 }

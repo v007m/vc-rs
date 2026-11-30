@@ -124,6 +124,12 @@ impl ExchangeCursor {
         self.at >= self.items.len()
     }
 
+    /// Whether a `send` item is still ahead, so the client has more to send (D829).
+    #[must_use]
+    pub fn sends_ahead(&self) -> bool {
+        self.items.get(self.at..).is_some_and(|ahead| ahead.contains(&Item::Send))
+    }
+
     /// Whether the exchange has no `receive` with an entry, so the call reads until the server
     /// closes.
     #[must_use]

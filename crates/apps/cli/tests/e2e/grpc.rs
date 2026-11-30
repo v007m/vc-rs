@@ -1,6 +1,7 @@
 //! `grpc` apis against the mock's `orders.v1.OrderService` over the real HTTP/2 transport (#94
 //! stage 4, D824, D825): the JSON body encoded by the rpc's descriptors, the reply decoded back,
-//! `expect.status` and `saveOn` read as gRPC codes, and the status message and trailers.
+//! `expect.status` and `saveOn` read as gRPC codes, and the status message and trailers; and its
+//! streaming rpcs (stage 5, D829–D835): a server stream, a client stream and a bidirectional one.
 
 use std::process::Output;
 
@@ -22,6 +23,12 @@ const ORDERS: (&str, &str) = (
         "    body: {orderId: '${var.orderId}'}\n",
         "  - id: findOrder\n    rpc: GetOrder\n    timeout: 5s\n    vars: {orderId: o-1}\n",
         "    body: {orderId: '${var.orderId}'}\n    save: {orderState: '${response.body.state}'}\n",
+        "  - id: watchOrder\n    rpc: WatchOrder\n    timeout: 5s\n    vars: {orderId: o-1}\n",
+        "    body: {orderId: '${var.orderId}'}\n    exchange:\n      - receive: {data: {match: {state: SHIPPED}}}\n",
+        "  - id: placeOrders\n    rpc: PlaceOrders\n    timeout: 5s\n",
+        "    exchange:\n      - send: {id: a, totalCents: '1'}\n      - receive: {data: {match: {count: 1}}}\n",
+        "  - id: trackOrders\n    rpc: TrackOrders\n    timeout: 5s\n",
+        "    exchange:\n      - send: {orderId: o-1}\n      - receive: {data: {match: {id: o-1}}}\n",
     ),
 );
 
@@ -90,4 +97,54 @@ async fn an_api_save_runs_on_the_ok_code_its_default_save_on_names() {
     );
     let (output, _server) = run(tests, "http", &[]).await;
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_stream_reads_each_message_to_its_trailers() {
+    let tests = concat!(
+        "tests:\n  - id: watchesAnOrderShip\n    call: orders#watchOrder\n    exchange:\n",
+        "      - receive: {data: {match: {state: PACKED}}}\n",
+        "    expect:\n      status: OK\n      cel:\n        all three: 'size(response.messages) == 3'\n",
+        "        last: \"response.messages[2].data.state == 'SHIPPED'\"\n",
+        "  - id: watchesAMissingOrder\n    call: orders#watchOrder\n    vars: {orderId: o-9}\n",
+        "    exchange: []\n    expect:\n      status: NOT_FOUND\n      cel:\n        none: 'size(response.messages) == 0'\n",
+    );
+    let (output, server) = run(tests, "http", &[]).await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    assert_eq!(server.stats().await.unwrap().count("POST /orders.v1.OrderService/WatchOrder"), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_stream_sends_each_message_and_reads_the_one_reply() {
+    let tests = concat!(
+        "tests:\n  - id: placesTwoOrders\n    call: orders#placeOrders\n    exchange:\n",
+        "      - send: {id: a, totalCents: '100'}\n      - send: {id: b, totalCents: '250'}\n",
+        "      - receive: {data: {match: {count: 2, totalCents: '350'}}}\n",
+        "    expect:\n      status: OK\n",
+    );
+    let (output, _server) = run(tests, "http", &[]).await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bidirectional_stream_answers_each_send_as_it_arrives() {
+    let tests = concat!(
+        "tests:\n  - id: tracksTwoOrders\n    call: orders#trackOrders\n    exchange:\n",
+        "      - send: {orderId: o-1}\n      - receive: {data: {match: {id: o-1, state: SHIPPED}}}\n",
+        "      - send: {orderId: o-2}\n      - receive: {data: {match: {id: o-2, state: PACKED}}}\n",
+        "    expect:\n      status: OK\n      cel:\n        two: 'size(response.messages) == 2'\n",
+    );
+    let (output, _server) = run(tests, "grpc", &[]).await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_send_on_an_rpc_whose_client_does_not_stream_fails_the_call() {
+    let tests = concat!(
+        "tests:\n  - id: sendsToAServerStream\n    call: orders#watchOrder\n    exchange:\n",
+        "      - send: {orderId: o-2}\n",
+    );
+    let (output, _server) = run(tests, "http", &[]).await;
+    assert_eq!(output.status.code(), Some(1), "{}", said(&output));
+    assert!(said(&output).contains("only reads"), "{}", said(&output));
 }

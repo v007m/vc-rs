@@ -9,7 +9,7 @@ use std::collections::{BTreeSet, HashSet};
 use prost_reflect::{DescriptorPool, MethodDescriptor, ServiceDescriptor};
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, Protocol, RpcKind, SourceFiles, SourcePath};
-use vc_parser::Node;
+use vc_parser::{Entry, Node};
 
 use super::data::Data;
 use super::grpc_body;
@@ -76,6 +76,7 @@ fn rpc(api: &Node, service: &ServiceDescriptor) -> Vec<Diagnostic> {
         return vec![undeclared(node, ("rpc", name), &names)];
     };
     let mut found: Vec<Diagnostic> = streaming(api, (node, &method)).into_iter().collect();
+    found.extend(sends(api, &method));
     found.extend(api.get("body").map(|body| grpc_body::check(body, &method.input())).unwrap_or_default());
     found
 }
@@ -102,6 +103,23 @@ fn streaming(api: &Node, (node, method): (&Node, &MethodDescriptor)) -> Option<D
         }
         _ => None,
     }
+}
+
+/// V2213 at each `send` of the `exchange` of a `method` whose client sends one message: its
+/// request is the `body` (D829). Dropping the message would change the test, so there is no fix.
+fn sends(api: &Node, method: &MethodDescriptor) -> Vec<Diagnostic> {
+    if method.is_client_streaming() {
+        return Vec::new();
+    }
+    let items = api.get("exchange").map(Node::items).unwrap_or_default();
+    let sent = items.iter().filter_map(|item| item.entry("send"));
+    let text = format!("`send` does not apply to `{}`, which takes one request", method.name());
+    let refused = |send: &Entry| {
+        Diagnostic::new(Code::V2213, send.key_span, text.clone())
+            .label("its client does not stream")
+            .help("send the request as the api's `body`, and write only `receive` items here")
+    };
+    sent.map(refused).collect()
 }
 
 /// V2319 for a `service` or `rpc` named `name` that is not among `names`.

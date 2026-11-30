@@ -1,4 +1,4 @@
-//! The web UI Client's live stream (D543, D544): a call of an `sse` or `websocket` api, an api
+//! The web UI Client's live stream (D543, D544): a call of an `sse`, `websocket` or streaming `grpc` api (D833), an api
 //! of the project's or an ad hoc one, opened as `vc call` opens it and kept open while its
 //! caller reads, sends and closes. Everything it tells the caller is masked, and it is recorded
 //! in the history as an `adhoc` run with its opening exchange.

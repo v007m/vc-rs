@@ -1,10 +1,12 @@
 use async_trait::async_trait;
 use bytes::Bytes;
+use http::HeaderMap;
 use vc_model::{Exchange, Protocol, RenderedRequest, StatusPattern};
 
 use crate::{SendContext, TransportError};
 
-/// Opens one streaming exchange: an SSE response body or a WebSocket (D382).
+/// Opens one streaming exchange: an SSE response body, a WebSocket (D382) or a gRPC call's
+/// HTTP/2 stream (D829).
 ///
 /// Like [`crate::Transport`] it knows nothing of auth, retries or per-host limits; the
 /// executor's request pipeline wraps the open. The HTTP adapter implements both ports;
@@ -37,6 +39,14 @@ pub enum StreamMode {
     Body,
     /// WebSocket frames after an HTTP/1.1 upgrade (`websocket`).
     WebSocket,
+    /// A gRPC call's HTTP/2 stream (`grpc`, D829): the response body as byte chunks, then its
+    /// trailers. With `sends`, the request body stays open after the rendered body, each
+    /// [`MessageStream::send`] adds to it, and [`MessageStream::finish`] ends it (a half-close);
+    /// without, the request is the rendered body alone.
+    Grpc {
+        /// Whether messages are sent after the stream opened.
+        sends: bool,
+    },
 }
 
 impl StreamMode {
@@ -46,6 +56,7 @@ impl StreamMode {
         let protocol = match self {
             Self::Body => Protocol::Sse,
             Self::WebSocket => Protocol::Websocket,
+            Self::Grpc { .. } => return StatusPattern::Code(200),
         };
         protocol.success_status()
     }
@@ -73,11 +84,13 @@ impl std::fmt::Debug for Opened {
 /// One open stream. The adapter answers pings itself; pings and pongs are never surfaced.
 #[async_trait]
 pub trait MessageStream: Send {
-    /// Sends `frame` on a WebSocket. A close is sent only by [`MessageStream::close`].
+    /// Sends `frame` on a WebSocket, or a [`OutgoingFrame::Binary`] as more of a gRPC request
+    /// body opened with `sends`. A close is sent only by [`MessageStream::close`].
     ///
     /// # Errors
     ///
-    /// [`TransportError::InvalidRequest`] on a body stream, which cannot send, a
+    /// [`TransportError::InvalidRequest`] on a stream that cannot send this frame (a body
+    /// stream, a gRPC stream without `sends` or after [`MessageStream::finish`]), a
     /// [`TransportError`], with nothing sent, once the stream ended (after [`MessageStream::close`],
     /// the server's `Close` or an `Err` from `next`), or one when the connection broke.
     async fn send(&mut self, frame: OutgoingFrame) -> Result<(), TransportError>;
@@ -91,6 +104,16 @@ pub trait MessageStream: Send {
     /// also waits on something else drops it. A partly read frame stays in the stream and the
     /// next call goes on with it.
     async fn next(&mut self) -> Option<Result<StreamFrame, TransportError>>;
+
+    /// Ends what the client sends and keeps reading: a gRPC stream half-closes its request
+    /// body. Nothing else sends a half-close, so the default does nothing.
+    ///
+    /// # Errors
+    ///
+    /// A [`TransportError`] when the half-close could not be sent.
+    async fn finish(&mut self) -> Result<(), TransportError> {
+        Ok(())
+    }
 
     /// Ends the stream: a WebSocket sends a close with `code` and waits for the server's; a body
     /// stream is dropped. Later calls to `next` return `None`, and to `send` an error.
@@ -137,6 +160,8 @@ pub enum StreamFrame {
     Text(String),
     /// A WebSocket binary frame.
     Binary(Bytes),
+    /// The trailers ending a response body, as a gRPC call's status arrives.
+    Trailers(HeaderMap),
     /// A WebSocket close.
     Close {
         /// The close code.
@@ -153,9 +178,11 @@ mod tests {
     use super::{OutgoingFrame, StreamFrame, StreamMode};
 
     #[test]
-    fn a_body_stream_opens_on_2xx_and_a_websocket_on_its_101_handshake() {
-        let opens_on = [StreamMode::Body, StreamMode::WebSocket].map(StreamMode::opens_on);
-        assert_eq!(opens_on, [StatusPattern::Class(2), StatusPattern::Code(101)]);
+    fn a_body_stream_opens_on_2xx_a_websocket_on_its_101_handshake_and_grpc_on_200() {
+        let modes = [StreamMode::Body, StreamMode::WebSocket, StreamMode::Grpc { sends: true }];
+        let codes = [StatusPattern::Class(2), StatusPattern::Code(101), StatusPattern::Code(200)];
+        assert_eq!(modes.map(StreamMode::opens_on), codes);
+        assert_eq!(StreamMode::Grpc { sends: false }.opens_on(), StatusPattern::Code(200));
     }
 
     #[test]

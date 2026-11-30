@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 use vc_interfaces::{OutgoingFrame, StreamFrame, StreamMode};
-use vc_model::{Exchange, StreamMessage};
+use vc_model::{Exchange, Failure, StreamMessage};
 
 use super::request;
 
@@ -22,11 +22,28 @@ pub trait StreamRuntime: fmt::Debug + Send + Sync {
 
     /// The frame a rendered `send` value goes out as: a string as its text, anything else as
     /// JSON text.
-    fn encode(&self, value: &Value) -> OutgoingFrame {
-        match value {
+    ///
+    /// # Errors
+    ///
+    /// When `value` is not one the type can send, as a render failure (V5111).
+    fn encode(&self, value: &Value) -> Result<OutgoingFrame, Failure> {
+        Ok(match value {
             Value::String(text) => OutgoingFrame::Text(text.clone()),
             other => OutgoingFrame::Text(other.to_string()),
-        }
+        })
+    }
+
+    /// Whether the `send` items ahead of the first `receive` go out in the opening request's
+    /// body rather than once the stream opened, as a gRPC server may answer only once it has a
+    /// message (D829).
+    fn folds(&self) -> bool {
+        false
+    }
+
+    /// Whether the stream is read to its end once the exchange is done, as a gRPC call's
+    /// status arrives in its trailers (D829).
+    fn drains(&self) -> bool {
+        false
     }
 
     /// Whether the opening response `head` is one this type reads, else why not (V5131).
