@@ -1,0 +1,172 @@
+# gRPC: the `grpc` api type (#94, PRD R34)
+
+Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Not built yet.
+
+## Goal and scope
+
+Test gRPC services the way HTTP apis are tested: plain YAML, request and response written as JSON (the protobuf JSON mapping), checks on status, metadata and messages, and the same lifecycle, auth, TLS, load and history.
+
+Core scope:
+
+- Descriptors from `.proto` files, compiled in-process, or from server reflection.
+- Unary calls, then server, client and bidi streaming on the shared `exchange` model (D377).
+- Metadata, deadlines, status codes and trailers.
+- `vc import grpc`.
+- Load runs.
+- A small gRPC service on the mock and on `vc demo`.
+
+Out of scope for now:
+
+- gRPC-Web and Connect.
+- Sending compressed messages. Receiving `gzip` works.
+- Custom codecs.
+- Retries driven by a gRPC service config.
+- Calling more than one service in one call.
+
+## Syntax by example
+
+```yaml
+# vibranium.config.yaml
+grpc:
+  protoRoots: [proto]                  # import paths, relative to the project root
+
+# services/orders/orders.api.yaml
+type: grpc
+baseUrl: ${var.ordersGrpc}             # grpcs://orders.internal:443, or grpc://localhost:50051 for h2c
+grpc:
+  proto: orders/v1/orders.proto        # under a proto root; or `reflection: true`
+  service: orders.v1.OrderService
+apis:
+  - id: getOrder
+    rpc: GetOrder
+    headers: {x-tenant: ${var.tenantId}}   # request metadata
+    body: {orderId: ${var.orderId}}
+    expect:
+      status: OK                       # a gRPC code by name, or 0–16
+      body.$.state: SHIPPED
+
+  - id: watchOrder                     # server streaming
+    rpc: WatchOrder
+    body: {orderId: ${var.orderId}}
+    exchange:
+      - receive: {expect: {body.$.state: PACKED}}
+      - receive: {expect: {body.$.state: SHIPPED}}
+
+# services/orders/orders.test.yaml
+tests:
+  - id: rejectsUnknownOrder
+    call: orders#getOrder
+    body: {orderId: does-not-exist}
+    expect:
+      status: NOT_FOUND
+      statusMessage: {contains: not found}
+      trailers.x-request-id: {exists: true}
+```
+
+## Semantics
+
+- **Type and keys (D342).** `type: grpc` takes these keys, written on the api or as file defaults: `rpc`, `body` (the request message as JSON), `headers` (metadata), `exchange` (for streaming rpcs), `timeout`, `auth` and `expect`. `method`, `query`, `path`, `poll` and `form` are V2213. A `-bin` metadata key takes base64 text.
+- **URL.** `grpcs://` (or `https://`) is TLS, with `h2` negotiated by ALPN. If the server does not pick `h2`, the call fails with V5134. `grpc://` (or `http://`) is cleartext HTTP/2 with prior knowledge (h2c). The request is `POST /<service>/<rpc>` with `content-type: application/grpc`, `te: trailers` and the 5-byte length-prefixed message.
+- **Descriptors.**
+  - With `proto:`, the engine reads every `*.proto` under `grpc.protoRoots`, and the pure compiler builds them with `protox`, which bundles the well-known types. A `.proto` that does not compile is V1018, at the `.proto`'s own span.
+  - `service` and `rpc` must exist (V2319, with a did-you-mean).
+  - Literal parts of `body` are checked against the input message: an unknown field or a wrong JSON type is V2320.
+  - The rpc's streaming kind decides whether `exchange` is required. A streaming rpc without `exchange`, or `exchange` on a unary rpc, is V2321.
+  - With `reflection: true`, the executor asks the server through `grpc.reflection.v1`, falling back to `v1alpha`, once per base URL per run (a shared slot). The checks above then run at call time as V5135. A server that does not support reflection is V5136.
+- **Response.** For a unary rpc:
+  - `response.status` is the code's name (`OK`, `NOT_FOUND`…). `expect.status` takes a name or a number.
+  - `response.statusMessage` is the decoded `grpc-message`.
+  - `response.headers` holds the initial metadata, and `response.trailers` is the new root D342 allows for this type.
+  - `response.body` is the reply message as JSON in the proto3 mapping: `int64` values as strings, enums by name, default values left out.
+
+  A call whose status is not `OK` does not fail by itself, just as an HTTP 4xx does not. `expect` decides. When `expect` has no `status`, the api defaults to `status: OK`, just as `http` apis default to 2xx (D123 merge rules).
+- **Streaming.** These use the `exchange` model unchanged:
+  - **Server streaming:** a single request `body`, then `receive` items.
+  - **Client streaming and bidi:** `send` items are messages, and the client half-closes after the last `send`. A `receive` after the server has closed is V5130.
+
+  `response.messages` lists every message received, and `response.status` and `response.trailers` are read after the stream ends.
+- **Deadlines.** `timeout` sends `grpc-timeout` and also bounds the call locally. A local timeout is V5104. A `DEADLINE_EXCEEDED` sent by the server is a status the test can check.
+- **Auth and TLS.** Every auth type applies, as metadata (`authorization`). `mtls`, `clientCert`, host rules, the proxy and CA settings come with the HTTP transport. `awsSigV4` is V2213 on `grpc`.
+- **Limits.** A message larger than the body cap (`http.maxBodySize`) is V5107.
+- **Redaction and history.** Redaction works as it does for HTTP. History keeps the JSON form of each message.
+- **Load runs.** Unary calls are ordinary iterations. Streaming rpcs count each exchange as one sample, as WebSocket calls do. The pool reuses connections, so many users share a few h2 connections.
+- **Import.**
+  - `vc import grpc <file.proto | grpc(s)://host:port>`, the second form using reflection, drafts one api file per service with one api per rpc.
+  - Each `body` is a skeleton of the input message, with fields set to zero values and enums set to their first value.
+  - Import notes each streaming rpc so its `exchange` can be filled in.
+
+## Architecture, by facet (D342)
+
+| Facet | Where | What |
+| --- | --- | --- |
+| Shape | `vc-model` | `Protocol::Grpc`. `GrpcCall { service, rpc, kind: Unary, ServerStream, ClientStream or Bidi }`. The `Program` holds a `DescriptorSet` as encoded `bytes::Bytes` (D111 allows `bytes`). |
+| Compile | `vc-compiler` (pure) | `protox` with a `FileResolver` over the proto texts the engine preloaded (D132). `prost-reflect` checks service, rpc, kind and literal body fields. |
+| Runtime | `vc-executor` | JSON → `DynamicMessage` → framed bytes, and back. The reflection client is about 60 lines of hand-written `prost` messages. It runs once per base URL in a shared slot. |
+| Checks | `vc-executor` matchers | `status` by name or number, `statusMessage`, the `trailers` root and `messages` (as for streams). |
+| Transport | `vc-adapter-http` | `Transport::send` gains response trailers: `HttpResponse.trailers`, empty for HTTP/1.1. `StreamTransport::open` gains a `Grpc` mode on an h2 stream that yields one frame per length-prefixed message and half-closes on `finish`. A cleartext `grpc://` uses h2 prior knowledge. |
+| Importer | `vc-adapter-importers` | The `grpc` importer reads a `.proto` through `SpecFetcher`, or a reflection answer the engine fetched. |
+| Mock and demo | `bench/mock`, `vc-demo` | `orders.v1.OrderService` (unary, server stream, client stream, bidi, and an error rpc) over h2c, plus reflection. Framing and trailers are hand-rolled on axum's HTTP/2 server. |
+
+**No new crate, so no arch-tests row.** Adapters never import each other, so a separate `vc-adapter-grpc` would have to copy the HTTP adapter's TLS, mTLS, proxy, host rules and connect timing, which is the same reason streams stayed in `vc-adapter-http` (D382). **No tonic:** gRPC over hyper's h2 client is framing plus trailers. Tonic would bring a second tower and axum stack and a codegen model that does not fit dynamic messages.
+
+**New dependencies (cargo-deny is checked in PR 1):**
+
+- `prost-reflect` 0.16 (MIT/Apache-2.0, with the `serde` feature) for dynamic messages and the JSON mapping.
+- `protox` 0.10 (MIT/Apache-2.0), which compiles `.proto` without `protoc`.
+
+Both use `prost` 0.14, which is already in the tree. `protox` adds `protox-parse`, `logos`, `miette` and `prost-types`. The crates that take them:
+
+| Crate | Takes |
+| --- | --- |
+| `vc-compiler` | both |
+| `vc-executor` | `prost-reflect` |
+| `vc-adapter-importers` | both |
+| `vc-mock-server` | both, for development and tests |
+| `vc-demo` | both |
+
+## Decisions (Round 114)
+
+| # | Decision |
+| --- | --- |
+| D780 | `type: grpc` with `rpc`, `body` (JSON), `headers` as metadata, `exchange` for streaming, `timeout`, `auth`, `expect`. `method`, `query`, `path`, `poll` and `form` are V2213. |
+| D781 | URLs: `grpcs://` and `https://` are TLS with ALPN h2. `grpc://` and `http://` are h2c with prior knowledge. |
+| D782 | Descriptors come from `.proto` files under `grpc.protoRoots`, compiled in the pure compiler with `protox`, or from `reflection: true` (v1, then v1alpha) at run time, once per base URL per run. |
+| D783 | Compile checks with a `.proto`: V1018 (the `.proto` does not compile), V2319 (unknown service or rpc), V2320 (a literal body field does not fit the message), V2321 (`exchange` does not match the rpc's streaming kind). With reflection, the same checks run at call time as V5135. A server without reflection is V5136. |
+| D784 | Response roots: `status` (the code name), `statusMessage`, `headers` (initial metadata), `trailers`, `body` (unary reply as proto3 JSON) and `messages` (streams). A non-`OK` status does not fail a call by itself, and the default expectation is `status: OK`. |
+| D785 | Streaming reuses `exchange` unchanged: `send` items are messages, the client half-closes after the last one, and `receive` reads one message. |
+| D786 | `timeout` sends `grpc-timeout` and bounds the call locally (V5104). A server-sent `DEADLINE_EXCEEDED` is a status. |
+| D787 | Transport: no new crate and no tonic. `vc-adapter-http` reads response trailers (`HttpResponse.trailers`), adds a `Grpc` `StreamTransport` mode, and supports h2 prior knowledge. ALPN without h2 on `grpcs` is V5134. |
+| D788 | Dependencies: `prost-reflect` 0.16 (serde) and `protox` 0.10, in compiler, executor (`prost-reflect` only), importers, mock and demo, subject to cargo-deny passing. |
+| D789 | Every auth type applies as metadata, except `awsSigV4` (V2213). TLS, mTLS, proxy and host rules come from the HTTP transport. |
+| D790 | `vc import grpc <proto or grpc(s) URL>` drafts one api file per service and one api per rpc with a zero-value body skeleton. |
+| D791 | Load runs: a unary call is an iteration, and a streaming exchange is one sample. |
+
+## Test plan
+
+- **Compiler goldens.** V1018, V2319, V2320 and V2321, each in text and JSON. A `.proto` that imports a well-known type and a sibling file.
+- **Executor units.** The JSON ↔ protobuf mapping for every scalar type, `int64` as a string, enums, `oneof`, `map`, `repeated`, `Any`, `Timestamp` and `Duration`. Framing, including a message split across DATA frames. `grpc-timeout` encoding. Status and trailers from a trailers-only response.
+- **Transport.** h2c and TLS against the mock. An HTTP/1.1-only TLS server gives V5134. Trailers are read. Half-close works for client streaming. The `stream_transport_suite` contract runs for the new mode.
+- **E2E (`vc run`) against the mock.**
+  - Unary pass and fail.
+  - `NOT_FOUND` with `statusMessage`.
+  - Metadata in both directions.
+  - Every streaming kind.
+  - A deadline.
+  - Reflection.
+  - Auth: `bearer`, `oauth2ClientCredentials` and `mtls`.
+  - Redaction.
+  - History.
+- **Other.**
+  - A load run with a gRPC unary mix.
+  - `vc import grpc` from a file and from reflection, checked against snapshots.
+  - Site examples are checked, per the exhaustive-tests rule.
+
+## PR split (each under about 400 changed lines of code; vendored protos are data)
+
+1. Dependencies plus cargo-deny. Model shape, `Protocol::Grpc`, codes. The syntax reference and this note.
+2. Compiler: proto loading through the engine, `protox`, V1018, V2319, V2320 and V2321.
+3. Transport: trailers, h2 prior knowledge, V5134. The mock's unary `OrderService`.
+4. Executor: unary runtime and checks. E2E unary.
+5. Streaming: the `Grpc` stream mode, `exchange` wiring, and the mock's streaming rpcs. E2E.
+6. Reflection: the executor client, V5135 and V5136, and mock reflection.
+7. Import, load, demo, site pages.
