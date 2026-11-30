@@ -115,6 +115,7 @@ landlock = "0.4.7"
 linux-keyutils-keyring-store = "1.0.0"
 # The Hosts panel's resident memory (D676): one call per platform, no unsafe code of ours.
 memory-stats = "1.2.0"
+miette = { version = "7.6.0", default-features = false }
 notify = "=8.2.1"
 oas3 = { version = "0.22.0", default-features = false }
 oxc_allocator = "0.155.0"
@@ -136,6 +137,8 @@ predicates = "3.1.4"
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 proptest = "1.12.0"
 prost = "0.14.4"
+prost-reflect = { version = "0.16.5", default-features = false, features = ["serde"] }
+protox = { version = "0.10.0", default-features = false }
 rand_core = "0.10.1"
 rcgen = { version = "0.14.10", default-features = false, features = ["pem", "ring"] }
 ratatui = "0.30.0"

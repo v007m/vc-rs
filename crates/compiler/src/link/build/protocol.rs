@@ -5,6 +5,7 @@ use vc_model::{BodySpec, Method, ModelError, Protocol, StreamSettings, Template}
 use vc_parser::Node;
 
 use super::graphql::GraphqlRules;
+use super::grpc::GrpcRules;
 use super::read;
 use super::stream::{SseRules, WebsocketRules};
 use crate::link::data::Data;
@@ -60,8 +61,13 @@ impl ProtocolRulesRegistry {
     /// The rules of every built-in type.
     #[must_use]
     pub fn builtin() -> Self {
-        let rules: Vec<Box<dyn ProtocolRules>> =
-            vec![Box::new(HttpRules), Box::new(GraphqlRules), Box::new(SseRules), Box::new(WebsocketRules)];
+        let rules: Vec<Box<dyn ProtocolRules>> = vec![
+            Box::new(HttpRules),
+            Box::new(GraphqlRules),
+            Box::new(SseRules),
+            Box::new(WebsocketRules),
+            Box::new(GrpcRules),
+        ];
         Self { rules }
     }
 

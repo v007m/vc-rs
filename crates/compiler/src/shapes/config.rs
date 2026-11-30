@@ -35,6 +35,7 @@ shape! {
         types::key("paths", Ty::Obj(paths)).doc("Where definition files are found"),
         types::key("defaults", Ty::Obj(defaults)).doc("Defaults for every request and test"),
         types::key("http", Ty::Obj(config_http)).doc("Transport settings"),
+        types::key("grpc", Ty::Obj(config_grpc)).doc("Where `grpc` api files find their `.proto` files"),
         types::key("vars", VARS).doc("Project-wide values"),
         types::key("profiles", Ty::List(&Ty::Obj(profile))).default("required, at least one (V3101)")
             .doc("Named sets of var overrides"),
@@ -51,6 +52,12 @@ shape! {
         types::key("redact", Ty::Obj(redact)).default("auth headers and secrets").doc("Extra values to mask"),
         types::key("beforeRun", ACTIONS).doc("Actions run once before any test starts"),
         types::key("afterRun", ACTIONS).doc("Actions run once after the last test"),
+    ])
+}
+
+shape! {
+    config_grpc = Shape::new("configGrpc", "Where `grpc` api files find their `.proto` files (D782)", &[
+        types::key("protoRoots", TEXTS).default("[proto]").doc("Import paths, relative to the project root").example("[proto, vendor/googleapis]"),
     ])
 }
 

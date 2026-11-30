@@ -13,6 +13,7 @@ mod exchange;
 mod exchange_tests;
 mod expect;
 mod graphql;
+mod grpc;
 mod http_retry;
 mod items;
 mod load;
@@ -107,6 +108,7 @@ impl<'a> Build<'_, 'a> {
             self.load_file(source)?;
         }
         self.schemas();
+        self.descriptors();
         self.datasets()
     }
 

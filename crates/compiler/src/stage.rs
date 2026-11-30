@@ -10,6 +10,7 @@ use vc_parser::{GraphqlDocument, Node, ScalarKind, Syntax, Value};
 
 use crate::graphql;
 use crate::graphql_schema::{self, Loaded};
+use crate::grpc;
 use crate::parts::{self, Cx, Piece, Tools};
 use crate::script::{self, Script};
 use crate::shape_check::{self, Walk};
@@ -58,6 +59,9 @@ pub fn unit(id: SourceFileId, source: &SourceFile, (tools, strings): (&Tools, &m
     if script::is_script(source.path.as_str()) {
         let (script, diagnostics) = script::strip(id, source);
         return FileUnit { script, ..FileUnit::bare(None, diagnostics) };
+    }
+    if grpc::is_proto(source.path.as_str()) {
+        return FileUnit::bare(None, Diagnostics::new());
     }
     if graphql::is_text(source.path.as_str()) {
         let (document, diagnostics) = graphql::read_file(id, source);

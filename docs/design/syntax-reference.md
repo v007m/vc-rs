@@ -132,6 +132,7 @@ Settings are layered, lowest to highest: built-in defaults < user config (`~/.co
 | `defaults.retry` | `attempts`, `delay` | none | Applied to every test unless overridden; re-runs the whole test instance (D126) |
 | `defaults.headers` | map | none | Sent with every request; each name an HTTP token, never a template (V2310) |
 | `http.retry` | `attempts`, `on`, `methods`, `backoff` | `attempts: 0` (off) | Transport retry of one request (D143). `on` defaults to `[connect, timeout, 502, 503, 504]`, `methods` to `[GET, HEAD, OPTIONS, PUT, DELETE]`, `backoff` to `{ base: 100ms, max: 2s, jitter: true }` (exponential). Each attempt gets the full `timeout` |
+| `grpc.protoRoots` | list of folders | `[proto]` | Where `.proto` files and their imports are looked up, relative to the project root (D782); see Api types |
 | `http.tls` | `ca`, `clients` | none | Trusted roots and client certificates (mTLS, D350); see Client certificates under Authentication. Config only: an api's `http` has only `retry` |
 | `vars` | map | — | Project-wide values |
 | `profiles` | list | required, at least one; `vc init` creates `default` | Each: `id`, `name`, `default`, `vars`, `agents` (see Vars and profiles). A profile's `name` follows its ID in the run summary (`profile dev "Local dev"`), in the json summary's `profileNames` and in CTRF's `results.extra.profileNames` |
@@ -308,9 +309,11 @@ File-level keys:
 | --- | --- | --- |
 | `id` | file ID, optional; must match the path (D139) | Prefix of every api in the file |
 | `name` | text | Shown in listings |
-| `type` | `http`, `graphql`, `sse`, `websocket` | What the file's apis speak, the default for each api (see Api types); `http` when left out (D342, D376) |
+| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc` | What the file's apis speak, the default for each api (see Api types); `http` when left out (D342, D376, D780) |
 | `graphql.path` | template | The `path` of each `graphql` api in the file that sets none; `/graphql` when left out. Only on a `type: graphql` file: on a file of another type it is V2213, with a certain fix that removes it (D343) |
 | `graphql.schema` | `$file` | The schema the file's documents are checked against (D347): an SDL file (`.graphql`, `.gql`, `.graphqls`) or an introspection result (`.json`), relative to the api file. See Api types |
+| `grpc.service` | text | The full name of the service the file's `grpc` apis call (`shop.v1.Orders`); required on a file with `grpc` apis (V1005, D782) |
+| `grpc.proto`, `grpc.reflection` | text; boolean | Where the service's descriptors come from, exactly one of them (V2201): a `.proto` under a `grpc.protoRoots` folder (`shop/v1/orders.proto`), or `reflection: true` to ask the server at run time. See Api types |
 | `sse.reconnect` | boolean | The `sse.reconnect` of each `sse` api in the file that sets none; `false` when left out (D385). Only on a `type: sse` file: on a file of another type it is V2213, with a certain fix that removes it |
 | `baseUrl` | template | Prefixed to every `path`; written without a trailing `/` (V4005) |
 | `auth` | auth ID, or `none` | Default auth for the file |
@@ -327,7 +330,8 @@ Each item in `apis`:
 | --- | --- | --- | --- |
 | `id` | camelCase, required | — | Reference, e.g. `create` → `users#create` |
 | `name` | text | — | Shown in listings |
-| `type` | `http`, `graphql`, `sse`, `websocket` | the file's, else `http` | What the api speaks; decides which keys apply to it (see Api types, D342, D376) |
+| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc` | the file's, else `http` | What the api speaks; decides which keys apply to it (see Api types, D342, D376, D780) |
+| `rpc` | text | required on `grpc` | The method of the file's `grpc.service` the api calls (`GetOrder`); only on a `grpc` api |
 | `method` | `GET` `POST` `PUT` `PATCH` `DELETE` `HEAD` `OPTIONS` | `GET` | HTTP method |
 | `path` | template | required, except on `graphql`: there the file's `graphql.path`, else `/graphql` | Appended to `baseUrl`, e.g. `/users/${var.id}`; starts with `/` unless it is a full URL or starts with a template (V4005); a path parameter is `${var.name}`, never `{name}` (V4006). Literal text is sent as written; each `${…}` value is percent-encoded as one segment, so a `/`, `?`, `#`, `%` or space in it stays data and `.` or `..` names no other path (D278). A value before the first `/` is sent as written only when it is an absolute `http(s)://` URL (`${var.usersUrl}/users`), and one after a literal `?` is encoded as a query value. The `urlEncode` pipe is not needed, and is not applied twice (V4007) |
 | `vars` | map | — | Defaults for this api; callers override them |
@@ -337,7 +341,7 @@ Each item in `apis`:
 | `auth` | auth ID, `none`, or `id` + `vars` | the file's | Overrides the file's auth |
 | `timeout` | duration | `defaults.timeout` | Per request attempt |
 | `http.retry` | as in config | config's `http.retry` | Transport retry for this api; keys given here replace the config's (D143) |
-| `exchange` | list of `send` and `receive` items | none: read until the server closes | What a stream call sends and waits for, in order; only on an `sse` or `websocket` api (see Streams, D377) |
+| `exchange` | list of `send` and `receive` items | none: read until the server closes | What a stream call sends and waits for, in order; only on an `sse` or `websocket` api, or a streaming `grpc` one (see Streams, D377, D785) |
 | `sse.reconnect` | boolean | the file's, else `false` | Open the stream once more when it ends early; only on an `sse` api (see Api types, D385) |
 | `expect` | checks | `status: 2xx` (`101` on `websocket`) | Checks that hold on every call; a test's `expect` adds to them and replaces matching keys |
 | `save` | map of templates over `response` | — | Values every caller gets as vars, when the status matches `saveOn` |
@@ -351,9 +355,9 @@ Each item in `apis`:
 
 An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.check` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix.
 
-Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `body.query`. One that leaves its key out is V1005.
+Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `body.query`, a `grpc` api needs `rpc`. One that leaves its key out is V1005.
 
-`http` takes every key above but `sse` and `expect.errors`. `jsonrpc` and `grpc` follow in their own issues.
+`http` takes every key above but `sse` and `expect.errors`. `jsonrpc` follows in its own issue.
 
 `graphql` (D343) sends one GraphQL operation as a JSON `POST` and reads the response as HTTP:
 
@@ -412,6 +416,36 @@ apis:
   - id: chat
     type: websocket
     path: /chat
+```
+
+`grpc` (D780–D791, #94; see `docs/design/grpc.md`) calls one rpc of the file's `grpc.service`. The request `body` and the reply are written as the proto3 JSON mapping, and the rpc's messages turn them into protobuf on the wire. The checks below are in place; calls are not sent yet, and a run fails a `grpc` call with "gRPC calls are not sent yet".
+
+- A `grpc` api takes `id`, `name`, `type`, `rpc`, `vars`, `headers` (sent as metadata), `body`, `auth`, `timeout`, `exchange`, `expect`, `save`, `saveOn`, `cleanup`, the hooks and `deprecated`; any other key, `method`, `path` and `query` among them, is V2213. It always posts to `/<service>/<rpc>`.
+- A file with `grpc` apis needs a `grpc` block (V1005) naming the `service` and exactly one of `proto` and `reflection: true` (V2201). `proto` is looked up under each `grpc.protoRoots` folder of the config, `[proto]` by default; one under none of them is V2004, with the close `.proto` as its fix when only one is close. Once an api file names a `.proto`, every `.proto` under the roots is read, so imports between them resolve; the well-known types (`google/protobuf/*.proto`) are built in.
+- A `.proto` that does not compile is V1018, underlined where the `.proto` compiler stopped, and reported once however many api files name it. A `service` or `rpc` the `.proto` does not declare is V2319, with the close name as its fix.
+- A streaming rpc (`stream` on its request, its reply or both) needs an `exchange`, and a unary one takes none (V2321).
+- Each literal value in `body` is checked against the rpc's input message (V2320): a key names a field by its JSON name (`customerId`) or its proto name (`customer_id`), with the close field as the fix; a value must be what the proto3 JSON mapping reads for that field: text, a boolean, a whole number (or digits as text, as for `int64`), a number (or `NaN`, `Infinity`, `-Infinity`), a list for `repeated`, a map for a `map` field or a message, and an enum value by name, with the close name as the fix, or by number. A value with a `${…}` in it, a map with a `$` key (`$file`, `$extend`) and a well-known type (`Timestamp`, `Struct`…) are left to the run.
+- With `reflection: true` none of this is checked before the run: the server is asked for its descriptors when the call is made.
+
+```yaml
+# services/orders/orders.api.yaml
+type: grpc
+baseUrl: ${var.ordersUrl}
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto        # proto/shop/v1/orders.proto
+apis:
+  - id: getOrder
+    rpc: GetOrder
+    body: {orderId: o-1}
+    expect:
+      body:
+        match: {status: PLACED}
+  - id: watchOrder
+    rpc: WatchOrder                  # returns (stream Order)
+    body: {orderId: o-1}
+    exchange:
+      - receive: {data: {match: {status: SHIPPED}}}
 ```
 
 #### Streams

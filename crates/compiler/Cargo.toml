@@ -27,6 +27,7 @@ hooks = [
 [dependencies]
 blake3.workspace = true
 indexmap.workspace = true
+miette.workspace = true
 oxc_allocator = { workspace = true, optional = true }
 oxc_ast = { workspace = true, optional = true }
 oxc_ast_visit = { workspace = true, optional = true }
@@ -38,6 +39,8 @@ oxc_span = { workspace = true, optional = true }
 oxc_syntax = { workspace = true, optional = true }
 oxc_transformer = { workspace = true, optional = true }
 postcard.workspace = true
+prost-reflect.workspace = true
+protox.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

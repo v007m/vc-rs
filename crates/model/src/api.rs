@@ -2,8 +2,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ActionId, ApiId, AuthRef, Duration, Expect, FileId, HttpRetry, Matcher, Method, Path, Protocol, RequestHooks,
-    SaveSpec, SourceSpan, StatusPattern, Template, TemplateValue, VarDefs,
+    ActionId, ApiId, AuthRef, Duration, Expect, FileId, GrpcCall, HttpRetry, Matcher, Method, Path, Protocol,
+    RequestHooks, SaveSpec, SourceSpan, StatusPattern, Template, TemplateValue, VarDefs,
 };
 
 /// One api file: what its apis share.
@@ -90,6 +90,8 @@ pub struct Api {
     /// `exchange`: what a stream call sends and waits for, in order; empty when none is written,
     /// and then the call reads until the server closes (D377, D381).
     pub exchange: Vec<ExchangeItem>,
+    /// What a `grpc` api calls; `None` on any other type (D780).
+    pub grpc: Option<GrpcCall>,
     /// `expect`; its status is [`Api::success_status`] when none is written.
     pub expect: Expect,
     /// `save`.

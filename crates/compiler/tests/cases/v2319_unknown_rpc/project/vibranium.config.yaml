@@ -1,0 +1,7 @@
+syntaxVersion: 2
+project: shop
+vars:
+  ordersUrl: grpc://localhost:50051
+profiles:
+  - id: dev
+    default: true

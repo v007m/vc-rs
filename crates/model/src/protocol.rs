@@ -23,11 +23,13 @@ pub enum Protocol {
     Sse,
     /// `websocket`: messages sent and received over one WebSocket connection (D376).
     Websocket,
+    /// `grpc`: one rpc of a gRPC service, its messages written as proto3 JSON (D780).
+    Grpc,
 }
 
 impl Protocol {
     /// Every type, in the order the docs list them.
-    pub const ALL: [Self; 4] = [Self::Http, Self::Graphql, Self::Sse, Self::Websocket];
+    pub const ALL: [Self; 5] = [Self::Http, Self::Graphql, Self::Sse, Self::Websocket, Self::Grpc];
 
     /// The `type` value it is written as: `http`.
     #[must_use]
@@ -37,6 +39,7 @@ impl Protocol {
             Self::Graphql => "graphql",
             Self::Sse => "sse",
             Self::Websocket => "websocket",
+            Self::Grpc => "grpc",
         }
     }
 
@@ -49,16 +52,19 @@ impl Protocol {
             Self::Graphql => "a `graphql`",
             Self::Sse => "an `sse`",
             Self::Websocket => "a `websocket`",
+            Self::Grpc => "a `grpc`",
         }
     }
 
     /// The status a call of this type succeeds on (D386): the one its `expect` checks, its
     /// `saveOn` defaults to and its `cleanup` registers on when the api writes no `expect.status`,
-    /// and the head a stream opens on. `101` for `websocket`, the handshake; `2xx` for the rest.
+    /// and the head a stream opens on. `101` for `websocket`, the handshake; `0`, gRPC's `OK`,
+    /// for `grpc` (D808); `2xx` for the rest.
     #[must_use]
     pub const fn success_status(self) -> StatusPattern {
         match self {
             Self::Websocket => StatusPattern::Code(101),
+            Self::Grpc => StatusPattern::Code(0),
             Self::Http | Self::Graphql | Self::Sse => StatusPattern::Class(2),
         }
     }
@@ -111,19 +117,21 @@ pub struct AllowedKeys {
 
 /// Each type with the keys it allows (see the syntax reference, "Api types"). The compiler's
 /// V2213 comes from this one table.
-pub const PROTOCOL_KEYS: [(Protocol, ProtocolKeys); 4] = [
+pub const PROTOCOL_KEYS: [(Protocol, ProtocolKeys); 5] = [
     (Protocol::Http, ProtocolKeys::Except(HTTP_NOT)),
     (Protocol::Graphql, ProtocolKeys::Only(GRAPHQL_KEYS)),
     (Protocol::Sse, ProtocolKeys::Except(SSE_NOT)),
     (Protocol::Websocket, ProtocolKeys::Except(WEBSOCKET_NOT)),
+    (Protocol::Grpc, ProtocolKeys::Only(GRPC_KEYS)),
 ];
 
 /// The keys an api of each type cannot do without, as dotted paths; a missing one is V1005.
-pub const PROTOCOL_NEEDS: [(Protocol, &[&str]); 4] = [
+pub const PROTOCOL_NEEDS: [(Protocol, &[&str]); 5] = [
     (Protocol::Http, &["path"]),
     (Protocol::Graphql, &["body.query"]),
     (Protocol::Sse, &["path"]),
     (Protocol::Websocket, &["path"]),
+    (Protocol::Grpc, &["rpc"]),
 ];
 
 /// What a stream type's `exchange` holds (D377, D379): whether it sends, and the fields of the
@@ -156,16 +164,23 @@ impl Protocol {
 
 /// An `http` api takes every key but `expect.errors`, a `graphql` response's (D345), and `sse`,
 /// an `sse` api's settings (D385), and the stream keys `exchange` and `expect.messages` (D377).
-const HTTP_NOT: AllowedKeys =
-    AllowedKeys { api: &["sse", "exchange"], expect: &["errors", "messages"], call: &["exchange"] };
+const HTTP_NOT: AllowedKeys = AllowedKeys {
+    api: &["sse", "exchange", "rpc"],
+    expect: &["errors", "messages", "statusMessage", "trailers"],
+    call: &["exchange"],
+};
 
 /// An `sse` api sends its request as an `http` one does, and reads a stream instead of polling
 /// it (D376).
-const SSE_NOT: AllowedKeys = AllowedKeys { api: &[], expect: &["errors"], call: &["poll"] };
+const SSE_NOT: AllowedKeys =
+    AllowedKeys { api: &["rpc"], expect: &["errors", "statusMessage", "trailers"], call: &["poll"] };
 
 /// A `websocket` api opens with a `GET` and no body: its messages are what it sends (D376).
-const WEBSOCKET_NOT: AllowedKeys =
-    AllowedKeys { api: &["method", "body", "sse"], expect: &["errors"], call: &["body", "poll"] };
+const WEBSOCKET_NOT: AllowedKeys = AllowedKeys {
+    api: &["method", "body", "sse", "rpc"],
+    expect: &["errors", "statusMessage", "trailers"],
+    call: &["body", "poll"],
+};
 
 /// A `graphql` api always sends `POST` with its `body` (D343): no `method`, and no `body` on a
 /// call.
@@ -193,6 +208,45 @@ const GRAPHQL_KEYS: AllowedKeys = AllowedKeys {
     ],
     expect: &["status", "headers", "body", "size", "timing", "cel", "custom", "errors", "replace"],
     call: &["vars", "auth", "headers", "query", "expect", "save", "poll", "retry", "timeout"],
+};
+
+/// A `grpc` api names an rpc of its file's service and sends one message, or a stream of them
+/// (D780): no `method`, `query` or `path`, and no polling. Its response adds `statusMessage` and
+/// `trailers` (D784).
+const GRPC_KEYS: AllowedKeys = AllowedKeys {
+    api: &[
+        "id",
+        "name",
+        "type",
+        "rpc",
+        "vars",
+        "headers",
+        "body",
+        "auth",
+        "timeout",
+        "exchange",
+        "expect",
+        "save",
+        "saveOn",
+        "cleanup",
+        "beforeRequest",
+        "afterResponse",
+        "deprecated",
+    ],
+    expect: &[
+        "status",
+        "statusMessage",
+        "headers",
+        "trailers",
+        "body",
+        "size",
+        "timing",
+        "cel",
+        "custom",
+        "messages",
+        "replace",
+    ],
+    call: &["vars", "auth", "headers", "body", "exchange", "expect", "save", "retry", "timeout"],
 };
 
 #[cfg(test)]
@@ -227,7 +281,7 @@ mod tests {
 
     #[test]
     fn sse_keeps_the_http_request_and_websocket_drops_method_and_body_and_neither_polls() {
-        let [(_, http), _, (sse, sse_keys), (websocket, ws_keys)] = PROTOCOL_KEYS;
+        let [(_, http), _, (sse, sse_keys), (websocket, ws_keys), _] = PROTOCOL_KEYS;
         assert_eq!((sse, websocket), (Protocol::Sse, Protocol::Websocket));
         let (api, expect, call) =
             (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call);
@@ -240,7 +294,7 @@ mod tests {
             ws_keys.takes(expect, "status") && !ws_keys.takes(expect, "errors") && !sse_keys.takes(expect, "errors")
         );
         assert!(!http.takes(api, "sse"));
-        let needs: Vec<_> = PROTOCOL_NEEDS[2..].iter().map(|(_, needs)| *needs).collect();
+        let needs: Vec<_> = PROTOCOL_NEEDS[2..4].iter().map(|(_, needs)| *needs).collect();
         assert_eq!(needs, [["path"], ["path"]]);
     }
 
@@ -254,7 +308,7 @@ mod tests {
             assert!(!keys.takes(expect, "messages"));
         }
         assert_eq!([Protocol::Http, Protocol::Graphql].map(Protocol::stream_shape), [None, None]);
-        let [.., (_, sse_keys), (_, ws_keys)] = PROTOCOL_KEYS;
+        let [.., (_, sse_keys), (_, ws_keys), _] = PROTOCOL_KEYS;
         for keys in [sse_keys, ws_keys] {
             assert!(keys.takes(api, "exchange") && keys.takes(call, "exchange") && keys.takes(expect, "messages"));
         }
@@ -276,13 +330,30 @@ mod tests {
     #[test]
     fn a_message_names_each_type_after_the_article_it_is_read_with() {
         let named = Protocol::ALL.map(Protocol::named);
-        assert_eq!(named, ["an `http`", "a `graphql`", "an `sse`", "a `websocket`"]);
+        assert_eq!(named, ["an `http`", "a `graphql`", "an `sse`", "a `websocket`", "a `grpc`"]);
     }
 
     #[test]
-    fn a_websocket_call_succeeds_on_its_101_handshake_and_every_other_type_on_2xx() {
+    fn a_websocket_call_succeeds_on_its_101_handshake_a_grpc_one_on_ok_and_the_rest_on_2xx() {
         let success = Protocol::ALL.map(Protocol::success_status);
         let ok = StatusPattern::Class(2);
-        assert_eq!(success, [ok, ok, ok, StatusPattern::Code(101)]);
+        assert_eq!(success, [ok, ok, ok, StatusPattern::Code(101), StatusPattern::Code(0)]);
+    }
+
+    #[test]
+    fn grpc_names_an_rpc_and_takes_no_http_request_keys_nor_polls() {
+        let [.., (grpc, keys)] = PROTOCOL_KEYS;
+        assert_eq!((grpc, Protocol::from_key("grpc")), (Protocol::Grpc, Some(Protocol::Grpc)));
+        let (api, expect, call) =
+            (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call);
+        let api_keys = ["rpc", "body", "headers", "exchange", "timeout", "auth", "expect"];
+        assert_eq!(api_keys.map(|key| keys.takes(api, key)), [true; 7]);
+        let refused = ["method", "query", "path", "http", "sse", "operationId"];
+        assert_eq!(refused.map(|key| keys.takes(api, key)), [false; 6]);
+        let checks = ["status", "statusMessage", "headers", "trailers", "body", "messages"];
+        assert_eq!(checks.map(|key| keys.takes(expect, key)), [true; 6]);
+        assert!(!keys.takes(expect, "errors"));
+        assert_eq!(["body", "exchange", "poll", "query"].map(|key| keys.takes(call, key)), [true, true, false, false]);
+        assert_eq!(PROTOCOL_NEEDS[4], (Protocol::Grpc, &["rpc"][..]));
     }
 }

@@ -38,6 +38,7 @@ code_table! {
     V1015 = 1015, Error, "GraphQL schema file is neither SDL nor an introspection result";
     V1016 = 1016, Error, "Client certificate given two ways, or not at all";
     V1017 = 1017, Error, "Not a host pattern";
+    V1018 = 1018, Error, "A `.proto` file does not compile";
     // V2xxx: references and types
     V2001 = 2001, Error, "Duplicate ID";
     V2002 = 2002, Error, "Unknown auth, profile, dataset or generator";
@@ -80,6 +81,9 @@ code_table! {
     V2316 = 2316, Error, "An AWS signing `region` or `service` is not a scope name";
     V2317 = 2317, Error, "A schedule's `cron` is not five cron fields";
     V2318 = 2318, Error, "A `clientAssertion` is set beside a `clientSecret`";
+    V2319 = 2319, Error, "Unknown gRPC service or rpc";
+    V2320 = 2320, Error, "A gRPC request field does not fit its message";
+    V2321 = 2321, Error, "An `exchange` does not fit the rpc's streaming kind";
     V2322 = 2322, Error, "A JWT's `headers` set `alg`";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
@@ -145,4 +149,7 @@ code_table! {
     V5131 = 5131, Error, "The stream did not open";
     V5132 = 5132, Error, "A client's report folder is not inside the project";
     V5133 = 5133, Error, "A signing key cannot be read or does not fit its algorithm";
+    V5134 = 5134, Error, "The server did not agree to HTTP/2, which gRPC needs";
+    V5135 = 5135, Error, "A gRPC call does not fit the descriptors the server reflected";
+    V5136 = 5136, Error, "The server does not support gRPC reflection";
 }

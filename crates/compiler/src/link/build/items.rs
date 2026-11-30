@@ -3,15 +3,15 @@
 use indexmap::IndexMap;
 use vc_diagnostics::Diagnostics;
 use vc_model::{
-    Api, ApiGroup, ApiId, Bodies, Config, Defaults, Examples, FileId, GeneratorDef, HistoryConfig, HooksConfig,
-    HttpRetry, Keep, Lifecycle, Origin, Owner, Profile, ProfileId, RequestHooks, RunBlocks, SaveSpec, Test, TestBody,
-    TestFile, TestId, VarDefs,
+    ActionId, Api, ApiGroup, ApiId, Bodies, Config, Defaults, Examples, FileId, GeneratorDef, HistoryConfig,
+    HooksConfig, HttpRetry, Keep, Lifecycle, Origin, Owner, Profile, ProfileId, RequestHooks, RunBlocks, SaveSpec,
+    Test, TestBody, TestFile, TestId, VarDefs,
 };
 use vc_parser::Node;
 use vc_template::FakeRegistry;
 
 use super::action::Place;
-use super::{Build, Built, auth, exchange, expect, http_retry, read};
+use super::{Build, Built, auth, exchange, expect, grpc, http_retry, read};
 use crate::link::fakes;
 use crate::link::project;
 use crate::link::project::Source;
@@ -130,10 +130,7 @@ impl<'a> Build<'_, 'a> {
         let rules = self.rules.get(project::protocol(source.root, node))?;
         let (Some(id), Some(path)) = (project::text(node, "id"), rules.path(source, node)) else { return Ok(None) };
         let id = ApiId::new(self.sym(&source.full(id))?);
-        let cleanup = match node.get("cleanup") {
-            Some(cleanup) => self.block(source, (std::slice::from_ref(cleanup), Owner::Instance))?.first().copied(),
-            None => None,
-        };
+        let cleanup = self.cleanup(source, node)?;
         let expect = self.api_expects.get(&id).cloned().unwrap_or_default();
         let stream = rules.stream(source, node);
         let success = rules.protocol().success_status();
@@ -153,6 +150,7 @@ impl<'a> Build<'_, 'a> {
             timeout: read::duration(source, node, "timeout"),
             http_retry: http_retry::over(source, node, &self.http_retry),
             stream,
+            grpc: grpc::call((source, self.data), node),
             exchange: node.get("exchange").map(|items| exchange::read(source, items)).unwrap_or_default(),
             expect,
             save: SaveSpec { values: self.values(source, node.get("save"))? },
@@ -164,6 +162,12 @@ impl<'a> Build<'_, 'a> {
             operation_id: read::owned(node, "operationId"),
             span: node.span,
         }))
+    }
+
+    /// The action the api's `cleanup` runs after an instance that used it.
+    fn cleanup(&mut self, source: &Source<'a>, node: &Node) -> Built<Option<ActionId>> {
+        let Some(cleanup) = node.get("cleanup") else { return Ok(None) };
+        Ok(self.block(source, (std::slice::from_ref(cleanup), Owner::Instance))?.first().copied())
     }
 
     /// A test file, its lifecycle blocks and its tests.

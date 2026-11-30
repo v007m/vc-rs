@@ -8,6 +8,7 @@ use serde_json::Value;
 use vc_model::{Action, ActionId, Api, Exchange, Failure, Protocol, RenderedRequest};
 
 use super::graphql::GraphqlRuntime;
+use super::grpc::GrpcRuntime;
 use super::request;
 use super::sse::SseRuntime;
 use super::stream::StreamRuntime;
@@ -67,8 +68,13 @@ impl ProtocolRuntimes {
     /// The runtime of every built-in type.
     #[must_use]
     pub fn standard() -> Self {
-        let runtimes: Vec<Arc<dyn ProtocolRuntime>> =
-            vec![Arc::new(HttpRuntime), Arc::new(GraphqlRuntime), Arc::new(SseRuntime), Arc::new(WebsocketRuntime)];
+        let runtimes: Vec<Arc<dyn ProtocolRuntime>> = vec![
+            Arc::new(HttpRuntime),
+            Arc::new(GraphqlRuntime),
+            Arc::new(SseRuntime),
+            Arc::new(WebsocketRuntime),
+            Arc::new(GrpcRuntime),
+        ];
         Self { runtimes }
     }
 

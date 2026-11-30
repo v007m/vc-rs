@@ -1,0 +1,35 @@
+syntax = "proto3";
+package shop.v1;
+
+import "google/protobuf/timestamp.proto";
+import "common/money.proto";
+
+service Orders {
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc WatchOrder (GetOrderRequest) returns (stream Order);
+  rpc PlaceOrder (PlaceOrderRequest) returns (Order);
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  PLACED = 1;
+  SHIPPED = 2;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message PlaceOrderRequest {
+  string customer_id = 1;
+  Money total = 2;
+  repeated string tags = 3;
+  Status status = 4;
+  google.protobuf.Timestamp deliver_by = 5;
+}
+
+message Order {
+  string id = 1;
+  Money total = 2;
+  Status status = 3;
+}

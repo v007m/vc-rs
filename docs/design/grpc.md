@@ -1,6 +1,6 @@
 # gRPC: the `grpc` api type (#94, PRD R34)
 
-Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Not built yet.
+Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) are in; calls are not sent yet.
 
 ## Goal and scope
 
@@ -43,14 +43,15 @@ apis:
     body: {orderId: ${var.orderId}}
     expect:
       status: OK                       # a gRPC code by name, or 0–16
-      body.$.state: SHIPPED
+      body:
+        match: {state: SHIPPED}
 
   - id: watchOrder                     # server streaming
     rpc: WatchOrder
     body: {orderId: ${var.orderId}}
     exchange:
-      - receive: {expect: {body.$.state: PACKED}}
-      - receive: {expect: {body.$.state: SHIPPED}}
+      - receive: {data: {match: {state: PACKED}}}
+      - receive: {data: {match: {state: SHIPPED}}}
 
 # services/orders/orders.test.yaml
 tests:
@@ -99,7 +100,7 @@ tests:
 
 | Facet | Where | What |
 | --- | --- | --- |
-| Shape | `vc-model` | `Protocol::Grpc`. `GrpcCall { service, rpc, kind: Unary, ServerStream, ClientStream or Bidi }`. The `Program` holds a `DescriptorSet` as encoded `bytes::Bytes` (D111 allows `bytes`). |
+| Shape | `vc-model` | `Protocol::Grpc`. `GrpcCall { service, rpc, proto, kind }`, `kind` one of `Unary`, `ServerStream`, `ClientStream` or `Bidi` (`proto` and `kind` are `None` under reflection). The `Program` holds each named `.proto`'s encoded `FileDescriptorSet`, imports included, as `Vec<u8>` keyed by its path (D811). |
 | Compile | `vc-compiler` (pure) | `protox` with a `FileResolver` over the proto texts the engine preloaded (D132). `prost-reflect` checks service, rpc, kind and literal body fields. |
 | Runtime | `vc-executor` | JSON → `DynamicMessage` → framed bytes, and back. The reflection client is about 60 lines of hand-written `prost` messages. It runs once per base URL in a shared slot. |
 | Checks | `vc-executor` matchers | `status` by name or number, `statusMessage`, the `trailers` root and `messages` (as for streams). |

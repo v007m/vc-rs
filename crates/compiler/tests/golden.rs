@@ -109,6 +109,11 @@ macro_rules! cases {
 
 cases!(
     clean_sample,
+    grpc_clean,
+    v1018_proto_unbuilt,
+    v2319_unknown_rpc,
+    v2320_body_field,
+    v2321_exchange_kind,
     v1001_invalid_yaml,
     v1002_structure,
     v1002_tls_broken_pem,

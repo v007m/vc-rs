@@ -1,5 +1,7 @@
 //! `*.api.yaml`.
 
+use vc_diagnostics::Code;
+
 use super::common;
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
 use super::types;
@@ -20,6 +22,7 @@ shape! {
         types::key("afterResponse", HOOKS).doc("Functions run after every response in the file"),
         types::key("graphql", Ty::Obj(graphql)).doc("Defaults for the file's `graphql` apis; only on a `type: graphql` file"),
         types::key("sse", Ty::Obj(sse)).doc("Defaults for the file's `sse` apis; only on a `type: sse` file"),
+        types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
         types::key("apis", Ty::List(&Ty::Obj(api))).doc("The apis"),
     ])
 }
@@ -49,11 +52,23 @@ shape! {
 }
 
 shape! {
+    /// `grpc`: where a `type: grpc` file's service is described (D782).
+    grpc = Shape::new("grpc", "The service of a `type: grpc` api file and where its descriptors come from (D782)", &[
+        types::key("service", Ty::Text).required().doc("The full name of the service its apis call").example("orders.v1.OrderService"),
+        types::key("proto", Ty::Text).doc("The `.proto` that declares the service, under a `grpc.protoRoots` folder")
+            .example("orders/v1/orders.proto"),
+        types::key("reflection", Ty::Bool).default("false").doc("Ask the server for its descriptors at run time instead"),
+    ])
+    .one_of(&["proto", "reflection"], Code::V2201)
+}
+
+shape! {
     api = Shape::new("apiEntry", "One api: a request and the checks that always hold for it", &[
         types::key("id", Ty::Id).required().doc("camelCase; `create` is referenced as `users#create`").example("create"),
         types::key("name", Ty::Text).doc("Shown in listings"),
         types::key("method", Ty::Enum(METHODS)).default("GET").doc("HTTP method"),
         types::key("path", Ty::Template).default("required, except on `graphql`: there the file's `graphql.path`").doc("Appended to `baseUrl`").example("/users/${var.userId}"),
+        types::key("rpc", Ty::Text).doc("The rpc of the file's service a `grpc` api calls").example("GetOrder"),
         types::key("type", Ty::Enum(PROTOCOLS)).default("the file's, else http").doc("What the api speaks; decides which keys apply"),
         types::key("vars", VARS).doc("Defaults for this api; callers override them"),
         types::key("query", TEMPLATES).doc("Query string"),
@@ -63,8 +78,8 @@ shape! {
         types::key("timeout", Ty::Duration).default("defaults.timeout").doc("Per request attempt"),
         types::key("http", Ty::Obj(common::http)).doc("Transport retry for this api; keys replace the config's"),
         types::key("sse", Ty::Obj(sse)).default("the file's").doc("Stream settings; only on an `sse` api"),
-        types::key("exchange", EXCHANGE).doc("What the stream sends and waits for, in order; only on `sse` and `websocket`"),
-        types::key("expect", Ty::Obj(common::expect)).default("a status check of 2xx, or 101 on `websocket` (D386)").scope(Scope::CALL).doc("Checks that hold on every call"),
+        types::key("exchange", EXCHANGE).doc("What the stream sends and waits for, in order; only on `sse`, `websocket` and a streaming `grpc` rpc"),
+        types::key("expect", Ty::Obj(common::expect)).default("a status check of 2xx, 101 on `websocket` (D386), `OK` on `grpc` (D784)").scope(Scope::CALL).doc("Checks that hold on every call"),
         types::key("save", VARS).scope(Scope::CALL).doc("Values every caller gets as vars"),
         types::key("saveOn", Ty::Status).default("expect.status, else 2xx, or 101 on `websocket` (D386)").scope(Scope::CALL).doc("The statuses on which `save` runs").example("201"),
         types::key("cleanup", Ty::Obj(common::cleanup)).scope(Scope::CALL).doc("How to undo a successful call"),

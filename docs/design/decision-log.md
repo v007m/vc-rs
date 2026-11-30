@@ -1378,6 +1378,21 @@ Round 117 (30 November 2026; #107 PR 4, `oauth2JwtBearer` and `clientAssertion`)
 | D806 | Mock token endpoint | The mock's `POST /jwt/token` takes the JWT bearer grant and a `client_assertion` on `client_credentials`, checks them with the shared test secret, and accepts `vc-mock` or its own URL as `aud`. It issues an `at+jwt` token that `/jwt/verify` accepts, with a `grant` claim naming which way it was earned. | — |
 | D807 | Review refinements | An `expiresIn` that is not whole seconds rounds up when sent to a step-less auth or a `clientAssertion` (`500ms` is 1), so a lifetime never becomes 0. An HS* secret of only whitespace is refused as empty (V5133). A setting missing inside `clientAssertion` is named under it (`clientAssertion.key`). V5133 with no signer says to run with `vc`. The builder's clock also sets each JWT's `iat`. | — |
 
+Round 118 (1 December 2026; #94 gRPC stages 1 and 2, the shape and the compile checks):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D808 | gRPC status | A `grpc` api's status shares the `status` space: `expect.status` and `saveOn` take a code from 0 to 16 or its name (`OK`, `NOT_FOUND`), and the default is `OK` (`Protocol::Grpc` succeeds on code 0). Checked and run from stage 4; until then a name is V2303. | D784 (refines) |
+| D809 | `unicode-width` twice | `deny.toml` skips `unicode-width@0.1`, which `protox`'s parser brings beside the 0.2 the rest uses (approved by Sarath). | — |
+| D810 | `miette` in the compiler | `vc-compiler` names `miette` directly, only to read the span of a `protox` error, so V1018 underlines the spot in the `.proto` where the compiler stopped. | — |
+| D811 | Descriptors as bytes | The `Program` holds, per named `.proto`, its encoded `FileDescriptorSet` with every import, as `Vec<u8>` keyed by the file's path, not `bytes::Bytes`: it is read once per run, so sharing buys nothing, and `Vec<u8>` keeps `vc-model` plain. | grpc.md (refines) |
+| D812 | `protox` always on | The compiler builds `.proto` files with `protox` unconditionally, with no cargo feature: a check that a feature can turn off is a check a user cannot count on. | — |
+| D813 | Which `.proto` files are read | The engine reads `.proto` files only once an api file names one in `grpc.proto`; then it reads every `.proto` under the `grpc.protoRoots` folders, so imports between them resolve. A `.proto` not given yet is not checked; one under no root is V2004, with the close name as its certain fix when only one is close. | D782 (refines) |
+| D814 | Building the call | `ProtocolRules` is at its 7-method cap, so a `grpc` api's `GrpcCall` is built by a free function beside `GrpcRules`; the rules give the method (`POST`) and the path (`/<service>/<rpc>`). | — |
+| D815 | Numbers written as text | V2320 reads a number as the proto3 JSON mapping does: a whole-number field takes an integer, or text that parses as one (so `int64` may be quoted); a `float` or `double` field takes any number, or text that is a finite number, `NaN`, `Infinity` or `-Infinity`. Enum values go by name or number, and the well-known types are left to the run. | — |
+| D816 | Before calls are sent | Until the transport lands (stage 4), the executor's `grpc` runtime fails a call with "gRPC calls are not sent yet (<path>)" and sends nothing, so a `grpc` api checks but cannot pass by accident. | — |
+| D817 | A gRPC message check | A `receive` on a streaming `grpc` api checks one message as a stream does: `data` with `match` or `equals` over the message as proto3 JSON. The design note's examples that wrote `expect: {body.$.x: …}` are written this way, and an api's reply check is `body: {match: …}`, as on `http`. Checked from stage 5. | D785 (refines) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

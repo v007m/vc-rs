@@ -1,0 +1,13 @@
+type: grpc
+baseUrl: ${var.ordersUrl}
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+apis:
+  - id: placeOrder
+    rpc: PlaceOrder
+    body:
+      customerID: c-1
+      total: {cents: 19.99}
+      tags: gift
+      status: SHIPED

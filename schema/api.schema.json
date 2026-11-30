@@ -42,7 +42,7 @@
           "type": "boolean"
         },
         "exchange": {
-          "description": "What the stream sends and waits for, in order; only on `sse` and `websocket`",
+          "description": "What the stream sends and waits for, in order; only on `sse`, `websocket` and a streaming `grpc` rpc",
           "items": {
             "$ref": "#/$defs/exchangeItem"
           },
@@ -105,6 +105,13 @@
           "description": "Query string",
           "type": "object"
         },
+        "rpc": {
+          "description": "The rpc of the file's service a `grpc` api calls",
+          "examples": [
+            "GetOrder"
+          ],
+          "type": "string"
+        },
         "save": {
           "additionalProperties": {},
           "description": "Values every caller gets as vars",
@@ -137,7 +144,8 @@
             "http",
             "graphql",
             "sse",
-            "websocket"
+            "websocket",
+            "grpc"
           ]
         },
         "vars": {
@@ -285,7 +293,7 @@
           ]
         },
         "send": {
-          "description": "A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket`",
+          "description": "A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket` and `grpc`",
           "examples": [
             {
               "type": "join"
@@ -382,7 +390,7 @@
           ]
         },
         "status": {
-          "description": "Code, list of codes, class (`2xx`) or matcher",
+          "description": "Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16",
           "examples": [
             [
               200,
@@ -396,6 +404,14 @@
             "object"
           ]
         },
+        "statusMessage": {
+          "description": "A `grpc` response's `grpc-message` (D784)",
+          "examples": [
+            {
+              "contains": "not found"
+            }
+          ]
+        },
         "timing": {
           "$ref": "#/$defs/timing",
           "description": "Matchers on the request phases",
@@ -406,6 +422,18 @@
               }
             }
           ]
+        },
+        "trailers": {
+          "additionalProperties": {},
+          "description": "Matcher per `grpc` trailer; names are case-insensitive (D784)",
+          "examples": [
+            {
+              "x-request-id": {
+                "exists": true
+              }
+            }
+          ],
+          "type": "object"
         }
       },
       "type": "object"
@@ -447,6 +475,47 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "grpc": {
+      "additionalProperties": false,
+      "description": "The service of a `type: grpc` api file and where its descriptors come from (D782)",
+      "oneOf": [
+        {
+          "required": [
+            "proto"
+          ]
+        },
+        {
+          "required": [
+            "reflection"
+          ]
+        }
+      ],
+      "properties": {
+        "proto": {
+          "description": "The `.proto` that declares the service, under a `grpc.protoRoots` folder",
+          "examples": [
+            "orders/v1/orders.proto"
+          ],
+          "type": "string"
+        },
+        "reflection": {
+          "default": false,
+          "description": "Ask the server for its descriptors at run time instead",
+          "type": "boolean"
+        },
+        "service": {
+          "description": "The full name of the service its apis call",
+          "examples": [
+            "orders.v1.OrderService"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "service"
+      ],
       "type": "object"
     },
     "http": {
@@ -680,6 +749,10 @@
       "$ref": "#/$defs/graphql",
       "description": "Defaults for the file's `graphql` apis; only on a `type: graphql` file"
     },
+    "grpc": {
+      "$ref": "#/$defs/grpc",
+      "description": "The service the file's `grpc` apis call; only on a `type: grpc` file"
+    },
     "headers": {
       "additionalProperties": {
         "type": "string"
@@ -720,7 +793,8 @@
         "http",
         "graphql",
         "sse",
-        "websocket"
+        "websocket",
+        "grpc"
       ]
     },
     "vars": {

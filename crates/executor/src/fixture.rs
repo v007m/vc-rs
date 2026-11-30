@@ -132,6 +132,7 @@ impl Fixture {
             timeout: None,
             http_retry: None,
             stream: None,
+            grpc: None,
             exchange: Vec::new(),
             expect,
             save,

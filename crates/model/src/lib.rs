@@ -27,6 +27,7 @@ mod exchange;
 mod expect;
 mod files;
 mod form;
+mod grpc;
 mod history;
 mod hooks;
 mod host_pattern;
@@ -74,6 +75,7 @@ pub use exchange::{
 pub use expect::{Check, CheckKind, CheckResult, Expect, Matcher, MatcherArg, MatcherCall, Origin};
 pub use files::SourceFiles;
 pub use form::{form_pairs, form_text};
+pub use grpc::{GrpcCall, RpcKind};
 pub use history::{Bodies, DEFAULT_KEEP, DEFAULT_MAX_BODY, HistoryConfig, Keep, cut_body};
 pub use hooks::{HookModule, HookModules, import_paths};
 pub use host_pattern::{HostPattern, HostPatternError};

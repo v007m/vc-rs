@@ -38,6 +38,7 @@ skip = [
   { crate = "rustc-hash@1", reason = "apollo-parser (GraphQL, D346, D356) via rowan 0.16; oxc is on rustc-hash 2" },
   { crate = "synstructure@0.13", reason = "p12-keystore 0.4 (PKCS#12, D352) via x509-parser 0.18 and asn1-rs-derive; zerovec/yoke are on 0.14" },
   { crate = "bitflags@1", reason = "apollo-compiler (GraphQL schema validation, D367) via ariadne -> concolor 0.1; the workspace is on bitflags 2" },
+  { crate = "unicode-width@0.1", reason = "protox 0.10 (gRPC .proto files, D782, D788) via miette 7; the workspace is on unicode-width 0.2" },
   { crate = "thiserror@1", reason = "apollo-compiler (GraphQL schema validation, D367) via serde_json_bytes -> jsonpath-rust 0.3; the workspace is on thiserror 2" },
   { crate = "thiserror-impl@1", reason = "apollo-compiler (GraphQL schema validation, D367) via serde_json_bytes -> jsonpath-rust 0.3; the workspace is on thiserror 2" },
   { crate = "windows-sys@0.45", reason = "apollo-compiler (GraphQL schema validation, D367) via ariadne -> concolor-query 0.3" },

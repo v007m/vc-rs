@@ -190,6 +190,7 @@ fn list(group: FileId, id: ApiId) -> Api {
         timeout: None,
         http_retry: None,
         stream: None,
+        grpc: None,
         exchange: Vec::new(),
         cleanup: None,
         deprecated: false,

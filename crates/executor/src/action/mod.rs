@@ -11,6 +11,7 @@ mod exchange;
 mod flight;
 mod function;
 mod graphql;
+mod grpc;
 mod held;
 mod hooks;
 mod http_retry;

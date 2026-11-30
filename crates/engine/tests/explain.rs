@@ -26,8 +26,8 @@ use support::Outcome;
 use vc_diagnostics::{Code, Diagnostic, Diagnostics, Severity};
 
 /// The languages an example block may be written in: `ts` is a hook's, `dotenv` is `.env.schema`'s,
-/// `graphql` is a GraphQL document's or schema's.
-const LANGUAGES: [&str; 5] = ["yaml", "json", "ts", "dotenv", "graphql"];
+/// `graphql` is a GraphQL document's or schema's, `proto` a Protocol Buffers file's.
+const LANGUAGES: [&str; 6] = ["yaml", "json", "ts", "dotenv", "graphql", "proto"];
 
 fn page_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../diagnostics/explain")

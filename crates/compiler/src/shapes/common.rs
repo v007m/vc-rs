@@ -9,8 +9,13 @@ use super::types::{Scope, Shape, Ty, Unit};
 /// The HTTP methods.
 pub const METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 /// The api types (D342), in [`Protocol::ALL`] order.
-pub const PROTOCOLS: &[&str] =
-    &[Protocol::Http.key(), Protocol::Graphql.key(), Protocol::Sse.key(), Protocol::Websocket.key()];
+pub const PROTOCOLS: &[&str] = &[
+    Protocol::Http.key(),
+    Protocol::Graphql.key(),
+    Protocol::Sse.key(),
+    Protocol::Websocket.key(),
+    Protocol::Grpc.key(),
+];
 
 /// `vars`: any values, templates allowed.
 pub const VARS: Ty = Ty::MapOf(&Ty::Value);
@@ -36,9 +41,13 @@ pub const EXCHANGE: Ty = Ty::List(&Ty::Obj(exchange_item));
 shape! {
     /// `expect`: the checks (D123).
     expect = Shape::new("expect", "Checks on a response; each value is a literal (equals) or a matcher", &[
-        types::key("status", Ty::Status).doc("Code, list of codes, class (`2xx`) or matcher").example("[200, 201]"),
+        types::key("status", Ty::Status).doc("Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16").example("[200, 201]"),
+        types::key("statusMessage", Ty::Matcher(Unit::Plain)).doc("A `grpc` response's `grpc-message` (D784)")
+            .example("{contains: not found}"),
         types::key("headers", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
             .doc("Matcher per header; names are case-insensitive").example("{content-type: {contains: json}}"),
+        types::key("trailers", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
+            .doc("Matcher per `grpc` trailer; names are case-insensitive (D784)").example("{x-request-id: {exists: true}}"),
         types::key("body", Ty::Obj(body_expect)).doc("Checks on the body: schema, match, equals"),
         types::key("size", Ty::Matcher(Unit::Size)).doc("Matcher on the body size").example("{lt: 100kb}"),
         types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {lt: 500ms}}"),
@@ -60,7 +69,7 @@ const ERRORS: Ty = Ty::Either(&[Ty::Enum(&["none", "any"]), Ty::Matcher(Unit::Er
 shape! {
     /// One item of an `exchange` (D377, D378).
     exchange_item = Shape::new("exchangeItem", "One step of a stream call: a message to send or one to wait for", &[
-        types::key("send", Ty::Value).doc("A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket`")
+        types::key("send", Ty::Value).doc("A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket` and `grpc`")
             .example("{type: join}"),
         types::key("receive", Ty::Either(&[Ty::List(&Ty::Matcher(Unit::Message)), Ty::Matcher(Unit::Message)]))
             .doc("Wait for the next message this check matches, skipping others; a list waits for each, in any order")

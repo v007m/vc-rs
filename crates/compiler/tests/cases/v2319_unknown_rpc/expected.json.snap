@@ -1,0 +1,51 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2319_unknown_rpc/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2319",
+      "severity": "error",
+      "message": "the `.proto` declares no rpc `GetOrdr`",
+      "primary": {
+        "span": {
+          "path": "services/orders/orders.api.yaml",
+          "line": 8,
+          "column": 10,
+          "endLine": 8,
+          "endColumn": 17
+        },
+        "text": "no such rpc"
+      },
+      "secondary": [],
+      "notes": [
+        "it declares: `GetOrder`, `WatchOrder`, `PlaceOrder`"
+      ],
+      "help": [
+        "did you mean `GetOrder`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with GetOrder",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/orders/orders.api.yaml",
+              "range": {
+                "start": 131,
+                "end": 138
+              },
+              "newText": "GetOrder"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

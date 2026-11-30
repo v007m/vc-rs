@@ -1,0 +1,125 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2320_body_field/project
+---
+{
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2320",
+      "severity": "error",
+      "message": "`customerID` is not a field of `shop.v1.PlaceOrderRequest`",
+      "primary": {
+        "span": {
+          "path": "services/orders/orders.api.yaml",
+          "line": 10,
+          "column": 7,
+          "endLine": 10,
+          "endColumn": 17
+        },
+        "text": "no such field"
+      },
+      "secondary": [],
+      "notes": [
+        "its fields: `customerId`, `total`, `tags`, `status`, `deliverBy`"
+      ],
+      "help": [
+        "did you mean `customerId`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with customerId",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/orders/orders.api.yaml",
+              "range": {
+                "start": 160,
+                "end": 170
+              },
+              "newText": "customerId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2320",
+      "severity": "error",
+      "message": "this value is a number, where the message takes a whole number",
+      "primary": {
+        "span": {
+          "path": "services/orders/orders.api.yaml",
+          "line": 11,
+          "column": 22,
+          "endLine": 11,
+          "endColumn": 27
+        },
+        "text": "a whole number expected"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": []
+    },
+    {
+      "code": "V2320",
+      "severity": "error",
+      "message": "this value is text, where the message takes a list",
+      "primary": {
+        "span": {
+          "path": "services/orders/orders.api.yaml",
+          "line": 12,
+          "column": 13,
+          "endLine": 12,
+          "endColumn": 17
+        },
+        "text": "a list expected"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": []
+    },
+    {
+      "code": "V2320",
+      "severity": "error",
+      "message": "this value is text, where the message takes a value of `shop.v1.Status`",
+      "primary": {
+        "span": {
+          "path": "services/orders/orders.api.yaml",
+          "line": 13,
+          "column": 15,
+          "endLine": 13,
+          "endColumn": 21
+        },
+        "text": "a value of `shop.v1.Status` expected"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "did you mean `SHIPPED`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with SHIPPED",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/orders/orders.api.yaml",
+              "range": {
+                "start": 235,
+                "end": 241
+              },
+              "newText": "SHIPPED"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

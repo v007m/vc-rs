@@ -13,6 +13,8 @@ mod examples;
 mod exchange_keys;
 mod fakes;
 mod flow;
+mod grpc;
+mod grpc_body;
 mod hooks;
 mod ids;
 mod jwt;
@@ -140,6 +142,7 @@ fn always(
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(protocol_needs::check(project));
     diagnostics.extend(protocol_checks::check(project, data.documents()));
+    diagnostics.extend(grpc::check(project, &grpc::Given { data, files, assets: world.assets }));
     diagnostics.extend(reports_dir::check(project));
     diagnostics.extend(schedules::check(project));
     diagnostics.extend(shared::profiles(project));

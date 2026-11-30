@@ -28,6 +28,7 @@ mod cursor;
 mod docs;
 mod graphql;
 mod graphql_schema;
+mod grpc;
 mod help;
 mod link;
 mod lint;

@@ -1,0 +1,45 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v1018_proto_unbuilt/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V1018",
+      "severity": "error",
+      "message": "shop/v1/orders.proto does not compile: name 'Money' is not defined",
+      "primary": {
+        "span": {
+          "path": "proto/shop/v1/orders.proto",
+          "line": 24,
+          "column": 3,
+          "endLine": 24,
+          "endColumn": 8
+        },
+        "text": "the `.proto` compiler stopped here"
+      },
+      "secondary": [
+        {
+          "span": {
+            "path": "services/orders/orders.api.yaml",
+            "line": 5,
+            "column": 10,
+            "endLine": 5,
+            "endColumn": 30
+          },
+          "text": "named here"
+        }
+      ],
+      "notes": [],
+      "help": [
+        "fix the `.proto`; imports are looked up under `grpc.protoRoots`, and the well-known types are built in"
+      ],
+      "fixes": []
+    }
+  ]
+}

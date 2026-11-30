@@ -1,0 +1,9 @@
+type: grpc
+baseUrl: ${var.ordersUrl}
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+apis:
+  - id: getOrder
+    rpc: GetOrder
+    body: {orderId: o-1}

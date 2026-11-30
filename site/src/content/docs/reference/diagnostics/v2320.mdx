@@ -1,0 +1,93 @@
+---
+title: "V2320 — A gRPC request field does not fit its message"
+description: "A grpc api's body is its request message written as the proto3 JSON mapping writes it: a map of the input message's fields, named by their JSON name (orderId) or their proto name (order_id)."
+sidebar:
+  label: "V2320 A gRPC request field does not fit its message"
+  order: 2320
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2320` |
+| Category | V2xxx: References and types |
+| Severity | error |
+
+A `grpc` api's `body` is its request message written as the proto3 JSON mapping writes it: a map of the input
+message's fields, named by their JSON name (`orderId`) or their proto name (`order_id`). A key that names no field,
+or a value of the wrong kind (text for a `bool`, a fraction for an `int32`, a map for a `string`, a single value for a
+`repeated` field), cannot be encoded, so it is an error. An enum takes one of its value names or a number; a 64-bit
+integer may be written as text. A value with a `${...}` template, a `$file`, and the well-known types such as
+`google.protobuf.Timestamp` are checked when the call is encoded. The fix for an unknown field or enum name is the
+close one.
+
+## Wrong
+
+```yaml wrong V2320 title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: http://localhost:50051
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+apis:
+  - id: getOrder
+    rpc: GetOrder
+    body: {orderID: o-1}
+```
+
+```proto wrong V2320 title="proto/shop/v1/orders.proto"
+syntax = "proto3";
+package shop.v1;
+service Orders {
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc WatchOrder (GetOrderRequest) returns (stream Order);
+}
+enum Status { STATUS_UNSPECIFIED = 0; PLACED = 1; SHIPPED = 2; }
+message GetOrderRequest { string order_id = 1; }
+message Order { string id = 1; Status status = 2; }
+```
+
+## Right
+
+```yaml title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: http://localhost:50051
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+apis:
+  - id: getOrder
+    rpc: GetOrder
+    body: {orderId: o-1}
+```
+
+```proto title="proto/shop/v1/orders.proto"
+syntax = "proto3";
+package shop.v1;
+service Orders {
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc WatchOrder (GetOrderRequest) returns (stream Order);
+}
+enum Status { STATUS_UNSPECIFIED = 0; PLACED = 1; SHIPPED = 2; }
+message GetOrderRequest { string order_id = 1; }
+message Order { string id = 1; Status status = 2; }
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2320
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

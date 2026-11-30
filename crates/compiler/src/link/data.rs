@@ -22,6 +22,7 @@ use super::project::{Project, Source};
 use super::uses;
 use crate::cache::CacheEntry;
 use crate::graphql::{self, Documents};
+use crate::grpc::{self, Protos};
 use crate::suggest;
 
 /// Where the datasets named by their path live.
@@ -53,6 +54,7 @@ pub struct Data<'a> {
     sets: BTreeMap<String, Set>,
     files: &'a SourceFiles,
     documents: Documents<'a>,
+    protos: Protos,
     /// Whether the project's other files were listed, so every dataset is known.
     pub complete: bool,
 }
@@ -82,7 +84,8 @@ impl<'a> Data<'a> {
                 Err(diagnostic) => diagnostics.push(*diagnostic),
             }
         }
-        let data = Self { given, sets, files, documents, complete: assets.is_some() };
+        let protos = Protos::new(project, files);
+        let data = Self { given, sets, files, documents, protos, complete: assets.is_some() };
         diagnostics.extend(data.sets.values().filter_map(|set| data.not_rows(set)));
         (data, diagnostics)
     }
@@ -120,6 +123,11 @@ impl<'a> Data<'a> {
         &self.documents
     }
 
+    /// The `.proto` files the compile was given (D782).
+    pub const fn protos(&self) -> &Protos {
+        &self.protos
+    }
+
     /// The data files the project names and the compile was not given.
     pub fn wanted(&self, project: &Project<'_>, assets: Option<&BTreeSet<SourcePath>>) -> Vec<DataWanted> {
         let mut wanted: BTreeMap<String, Option<SourcePath>> = BTreeMap::new();
@@ -135,7 +143,10 @@ impl<'a> Data<'a> {
             let known = known.filter(|path| assets.is_some_and(|assets| listed(assets, path)));
             wanted.extend(known.map(|path| (path, None)));
         }
-        let given = |path: &str| self.given.contains_key(path) || self.document(path).is_some();
+        let protos = assets.map(|assets| grpc::wanted(project, assets)).unwrap_or_default();
+        wanted.extend(protos.into_iter().map(|path| (path, None)));
+        let given =
+            |path: &str| self.given.contains_key(path) || self.document(path).is_some() || self.protos.has(path);
         let missing = wanted.into_iter().filter(|(path, _)| !given(path));
         missing.filter_map(|(path, root)| Some(DataWanted { path: SourcePath::data(&path).ok()?, root })).collect()
     }
