@@ -64,7 +64,7 @@ impl Protocol {
     pub const fn success_status(self) -> StatusPattern {
         match self {
             Self::Websocket => StatusPattern::Code(101),
-            Self::Grpc => StatusPattern::Code(0),
+            Self::Grpc => StatusPattern::Grpc(0),
             Self::Http | Self::Graphql | Self::Sse => StatusPattern::Class(2),
         }
     }
@@ -337,7 +337,7 @@ mod tests {
     fn a_websocket_call_succeeds_on_its_101_handshake_a_grpc_one_on_ok_and_the_rest_on_2xx() {
         let success = Protocol::ALL.map(Protocol::success_status);
         let ok = StatusPattern::Class(2);
-        assert_eq!(success, [ok, ok, ok, StatusPattern::Code(101), StatusPattern::Code(0)]);
+        assert_eq!(success, [ok, ok, ok, StatusPattern::Code(101), StatusPattern::Grpc(0)]);
     }
 
     #[test]

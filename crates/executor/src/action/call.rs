@@ -72,12 +72,6 @@ impl CallExecutor {
         Self { runtimes: Arc::new(runtimes), ..self }
     }
 
-    /// The runtime of `api`'s type; one the registry lacks fails the call.
-    fn runtime(&self, api: &Api) -> Result<Arc<dyn ProtocolRuntime>, Failure> {
-        let missing = || Failure::new(format!("no runtime for {} api", api.protocol.named()));
-        self.runtimes.get(api.protocol).ok_or_else(missing)
-    }
-
     /// What sending `request` needs: its action and api, the render of its scope, the call
     /// rendered for the api's runtime, and its flight, with the api's auth and hooks.
     pub(super) fn begin<'r>(&self, request: &'r ActionRequest) -> Result<Begun<'r>, Failure> {
@@ -87,7 +81,7 @@ impl CallExecutor {
             .ok_or_else(|| Failure::new("the action calls no api in the program"))?;
         let mut render = Render::new(request).map_err(request::failed)?;
         let timeout = timeout(render.program(), api, action);
-        let runtime = self.runtime(api)?;
+        let runtime = self.runtimes.bound(request.cx.descriptors(), api)?;
         let client_cert = auth::cert_choice(&request.cx.program, request.cx.client_certs(), (api, action))?;
         let call = Call {
             request: runtime.request(&render, api, (request.action, action))?,
@@ -112,7 +106,7 @@ impl CallExecutor {
         checks.extend(answer.checks.into_iter().map(|check| render.redactor().check(check)));
         let exchange = answer.exchange;
         let held = Held::new(runtime.errors(&response));
-        let answered = Answered { request, action, api, exchange: &exchange };
+        let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
         let warnings = masked(&request.cx.redactor, render.warnings().into_iter().chain(report.warnings)).await;
         Ok(ActionReport {
@@ -134,13 +128,13 @@ impl CallExecutor {
         answered: &Answered<'_>,
         (checks, held): (Vec<CheckResult>, &Held),
     ) -> Result<ActionReport, Failure> {
-        let Answered { request, action, api, exchange } = *answered;
-        let succeeded = api.success_status().matches(exchange.response.status.as_u16());
+        let Answered { request, action, api, status } = *answered;
+        let succeeded = api.success_status().matches(status);
         let registers = !action.keep && request.frame.given.is_none() && succeeded;
         let cleanups = if registers && held.clean() { cleanup(render, api)? } else { None };
         let checks = held.reported(checks, (Origin::Action(request.action), action.span));
         let failure = check::verdict(&checks);
-        let on_status = failure.is_none() && self.on_status(render, api, exchange);
+        let on_status = failure.is_none() && self.on_status(render, api, status);
         let api_saves = on_status && held.saves(api);
         let withheld = (registers && api.cleanup.is_some() && !held.clean())
             || (on_status && !api_saves && !api.save.values.is_empty());
@@ -157,9 +151,9 @@ impl CallExecutor {
         Ok(report)
     }
 
-    /// Whether the response's status matches the api's `saveOn` (D191).
-    fn on_status(&self, render: &Render<'_>, api: &Api, exchange: &Exchange) -> bool {
-        let status = Value::from(exchange.response.status.as_u16());
+    /// Whether the response's `status`, as its runtime reads it, matches the api's `saveOn` (D191).
+    fn on_status(&self, render: &Render<'_>, api: &Api, status: u16) -> bool {
+        let status = Value::from(status);
         let judge = Judge::new(&self.matchers, render);
         judge.matches(&api.save_on, Some(&status)) == Ok(true)
     }
@@ -199,7 +193,8 @@ struct Answered<'a> {
     request: &'a ActionRequest,
     action: &'a Action,
     api: &'a Api,
-    exchange: &'a Exchange,
+    /// The status the api's runtime read from the exchange (D824).
+    status: u16,
 }
 
 /// `warnings` with the run's masked values hidden from their messages, by the built-in masking
@@ -261,7 +256,7 @@ pub fn called<'p>(program: &'p Program, action: &Action) -> Option<&'p Api> {
 
 /// The per-attempt limit: the action's own `timeout` (D192), else the api's, else the config's
 /// `defaults.timeout`.
-fn timeout(program: &Program, api: &Api, action: &Action) -> Duration {
+pub(super) fn timeout(program: &Program, api: &Api, action: &Action) -> Duration {
     let limit = action.timeout.or(api.timeout).or(program.config.defaults.timeout);
     limit.map_or(DEFAULT_TIMEOUT, vc_model::Duration::get)
 }

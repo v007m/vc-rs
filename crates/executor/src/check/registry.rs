@@ -278,9 +278,11 @@ impl<'j> Judge<'j> {
     }
 }
 
-/// Whether `actual` is a status one of `patterns` matches.
+/// Whether `actual` is a status one of `patterns` matches: an HTTP status, or a gRPC code as its
+/// name (`NOT_FOUND`) or number.
 fn status_in(patterns: &[StatusPattern], actual: Option<&Value>) -> bool {
-    let status = actual.and_then(Value::as_u64).and_then(|status| u16::try_from(status).ok());
+    let named = actual.and_then(Value::as_str).and_then(vc_model::grpc_code).map(u64::from);
+    let status = named.or_else(|| actual.and_then(Value::as_u64)).and_then(|status| u16::try_from(status).ok());
     status.is_some_and(|status| patterns.iter().any(|pattern| pattern.matches(status)))
 }
 
@@ -301,13 +303,15 @@ fn statuses(rendered: &Value) -> Result<Vec<StatusPattern>, String> {
 }
 
 fn not_a_status(rendered: &Value) -> String {
-    format!("the status {rendered} is not a code from 100 to 599, a class from 1xx to 5xx or a list of them")
+    format!(
+        "the status {rendered} is not a code from 100 to 599, a class from 1xx to 5xx, a gRPC code or a list of them"
+    )
 }
 
-/// A status pattern as written: `201` or `"2xx"`.
+/// A status pattern as written: `201`, `"2xx"` or `"NOT_FOUND"`.
 fn status(pattern: StatusPattern) -> Value {
     match pattern {
         StatusPattern::Code(code) => json!(code),
-        StatusPattern::Class(class) => json!(format!("{class}xx")),
+        StatusPattern::Class(_) | StatusPattern::Grpc(_) => json!(pattern.to_string()),
     }
 }

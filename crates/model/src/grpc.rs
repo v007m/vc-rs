@@ -60,3 +60,52 @@ impl RpcKind {
         !matches!(self, Self::Unary)
     }
 }
+
+/// gRPC's status codes by name, each at its code: `OK` is 0, `UNAUTHENTICATED` 16.
+const CODE_NAMES: [&str; 17] = [
+    "OK",
+    "CANCELLED",
+    "UNKNOWN",
+    "INVALID_ARGUMENT",
+    "DEADLINE_EXCEEDED",
+    "NOT_FOUND",
+    "ALREADY_EXISTS",
+    "PERMISSION_DENIED",
+    "RESOURCE_EXHAUSTED",
+    "FAILED_PRECONDITION",
+    "ABORTED",
+    "OUT_OF_RANGE",
+    "UNIMPLEMENTED",
+    "INTERNAL",
+    "UNAVAILABLE",
+    "DATA_LOSS",
+    "UNAUTHENTICATED",
+];
+
+/// The gRPC status code named `name`, as written in capitals (`NOT_FOUND` is 5).
+#[must_use]
+pub fn grpc_code(name: &str) -> Option<u8> {
+    CODE_NAMES.iter().position(|known| *known == name).and_then(|code| u8::try_from(code).ok())
+}
+
+/// The name of the gRPC status code `code`; `None` past 16.
+#[must_use]
+pub fn grpc_code_name(code: u8) -> Option<&'static str> {
+    CODE_NAMES.get(usize::from(code)).copied()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{grpc_code, grpc_code_name};
+
+    #[test]
+    fn every_code_has_one_name_and_back() {
+        for code in 0..=16 {
+            let name = grpc_code_name(code).unwrap_or_default();
+            assert_eq!(grpc_code(name), Some(code), "{name}");
+        }
+        assert_eq!((grpc_code("NOT_FOUND"), grpc_code("UNAUTHENTICATED")), (Some(5), Some(16)));
+        assert_eq!((grpc_code("not_found"), grpc_code("")), (None, None));
+        assert_eq!(grpc_code_name(17), None);
+    }
+}

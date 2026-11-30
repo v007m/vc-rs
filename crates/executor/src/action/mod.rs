@@ -5,6 +5,7 @@ mod auth;
 mod cached;
 mod call;
 mod command;
+mod descriptors;
 mod encode;
 #[cfg_attr(not(test), expect(dead_code, reason = "the stream driver uses it from the next PR (#92, #93)"))]
 mod exchange;
@@ -12,6 +13,7 @@ mod flight;
 mod function;
 mod graphql;
 mod grpc;
+mod grpc_wire;
 mod held;
 mod hooks;
 mod http_retry;
@@ -54,6 +56,7 @@ pub use auth::{
 pub use cached::{CacheEvent, CachedExecutor, RunCache};
 pub use call::{CallExecutor, called};
 pub use command::{CommandExecutor, CommandShell};
+pub use descriptors::Descriptors;
 pub use function::FunctionExecutor;
 pub use inline::InlineExecutor;
 pub use live::{LiveEnd, LiveRead, LiveStream};
@@ -212,6 +215,8 @@ pub struct ActionCx {
     schemas: Schemas,
     /// The client certificates the run loaded, by `http.tls.clients` ID (D390).
     client_certs: Arc<ClientCerts>,
+    /// The descriptors of each `.proto` the program compiled, decoded once for the run (D825).
+    descriptors: Descriptors,
 }
 
 impl ActionCx {
@@ -224,7 +229,8 @@ impl ActionCx {
         let (auth, tokens) = (Arc::new(NoAuth), Arc::new(TokenCache::default()));
         let schemas = Schemas::compile(&program);
         let (redactor, client_certs) = (Arc::new(redactor), Arc::default());
-        Self { program, executors, values, redactor, auth, tokens, cache: None, schemas, client_certs }
+        let descriptors = Descriptors::decode(&program);
+        Self { program, executors, values, redactor, auth, tokens, cache: None, schemas, client_certs, descriptors }
     }
 
     /// The same context obtaining credentials through `provider` (the auth registry).
@@ -271,6 +277,12 @@ impl ActionCx {
     #[must_use]
     pub const fn schemas(&self) -> &Schemas {
         &self.schemas
+    }
+
+    /// The run's decoded `.proto` descriptors, by the file each `grpc` api names.
+    #[must_use]
+    pub const fn descriptors(&self) -> &Descriptors {
+        &self.descriptors
     }
 
     /// The action behind `id`.

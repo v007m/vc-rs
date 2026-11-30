@@ -54,3 +54,26 @@ fn status_patterns_match_codes_and_classes() {
         ("2xx".into(), "101".into())
     );
 }
+
+#[test]
+fn grpc_codes_read_by_name_or_number_and_never_as_http() {
+    let read = [
+        ("NOT_FOUND", Some(StatusPattern::Grpc(5))),
+        ("0", Some(StatusPattern::Grpc(0))),
+        ("16", Some(StatusPattern::Grpc(16))),
+    ];
+    let refused = ["17", "05", "-1", "ok", "Ok", "+5", "", "OK "].map(|text| (text, None));
+    for (text, pattern) in read.into_iter().chain(refused).chain([("200", Some(StatusPattern::Code(200)))]) {
+        assert_eq!(StatusPattern::parse(text), pattern, "{text}");
+    }
+}
+
+#[test]
+fn a_grpc_code_matches_only_its_own_number_and_shows_its_name() {
+    assert_eq!((StatusPattern::Grpc(5).matches(5), StatusPattern::Grpc(5).matches(500)), (true, false));
+    assert_eq!((StatusPattern::Grpc(0).is_grpc(), StatusPattern::Code(200).is_grpc()), (true, false));
+    assert_eq!(
+        (StatusPattern::Grpc(14).to_string(), StatusPattern::Grpc(40).to_string()),
+        ("UNAVAILABLE".to_owned(), "40".to_owned())
+    );
+}

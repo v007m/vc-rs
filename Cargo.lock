@@ -6273,6 +6273,8 @@ dependencies = [
  "indexmap 2.14.2",
  "percent-encoding",
  "proptest",
+ "prost",
+ "prost-reflect",
  "regex",
  "serde_json",
  "similar",

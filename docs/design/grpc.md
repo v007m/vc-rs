@@ -1,6 +1,6 @@
 # gRPC: the `grpc` api type (#94, PRD R34)
 
-Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) and the transport with the mock's unary `GetOrder` (stage 3, Round 119, D818–D823) are in; the executor does not send calls yet.
+Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) the transport with the mock's unary `GetOrder` (stage 3, Round 119, D818–D823) and the executor's unary call (stage 4, Round 120, D824–D828) are in; streaming rpcs and reflection are not sent yet.
 
 ## Goal and scope
 
@@ -78,7 +78,8 @@ tests:
   - `response.status` is the code's name (`OK`, `NOT_FOUND`…). `expect.status` takes a name or a number.
   - `response.statusMessage` is the decoded `grpc-message`.
   - `response.headers` holds the initial metadata, and `response.trailers` is the new root D342 allows for this type.
-  - `response.body` is the reply message as JSON in the proto3 mapping: `int64` values as strings, enums by name, default values left out.
+  - `response.body` is the reply message as JSON in the proto3 mapping: `int64` values as strings, enums by name, and every field shown, at its default when unset (D827); `null` when no message came. A body that is not whole uncompressed frames of the output message is V5124.
+  - The status is read from the `grpc-status` trailer, else from the headers of a trailers-only response, else mapped from the HTTP status as gRPC maps it (`UNKNOWN` when it has no mapping).
 
   A call whose status is not `OK` does not fail by itself, just as an HTTP 4xx does not. `expect` decides. When `expect` has no `status`, the api defaults to `status: OK`, just as `http` apis default to 2xx (D123 merge rules).
 - **Streaming.** These use the `exchange` model unchanged:
@@ -86,7 +87,7 @@ tests:
   - **Client streaming and bidi:** `send` items are messages, and the client half-closes after the last `send`. A `receive` after the server has closed is V5130.
 
   `response.messages` lists every message received, and `response.status` and `response.trailers` are read after the stream ends.
-- **Deadlines.** `timeout` sends `grpc-timeout` and also bounds the call locally. A local timeout is V5104. A `DEADLINE_EXCEEDED` sent by the server is a status the test can check.
+- **Deadlines.** `timeout` (the call's effective one, 30 s by default) is always sent as `grpc-timeout`, in whole milliseconds rounded up, and also bounds the call locally. A local timeout is V5104. A `DEADLINE_EXCEEDED` sent by the server is a status the test can check.
 - **Auth and TLS.** Every auth type applies, as metadata (`authorization`). `mtls`, `clientCert`, host rules, the proxy and CA settings come with the HTTP transport. `awsSigV4` is V2213 on `grpc`.
 - **Limits.** A message larger than the body cap (`http.maxBodySize`) is V5107.
 - **Redaction and history.** Redaction works as it does for HTTP. History keeps the JSON form of each message.

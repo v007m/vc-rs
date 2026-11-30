@@ -73,7 +73,8 @@ fn decimal(text: &str) -> Option<f64> {
     if plain { text.parse().ok() } else { None }
 }
 
-/// Parses an expected status: a code from 100 to 599 (`201`) or a class (`2xx`).
+/// Parses an expected status: a code from 100 to 599 (`201`), a class (`2xx`), or a gRPC code
+/// by name or number (`NOT_FOUND`, `5`), which only a `grpc` api answers with (D808).
 ///
 /// # Errors
 ///
@@ -82,7 +83,7 @@ pub fn parse_status(text: &str, span: SourceSpan) -> Result<StatusPattern, Box<D
     StatusPattern::parse(text).ok_or_else(|| {
         Box::new(
             Diagnostic::new(codes::STATUS, span, format!("invalid status `{text}`"))
-                .help("write a code from 100 to 599 or a class from 1xx to 5xx"),
+                .help("write a code from 100 to 599 or a class from 1xx to 5xx; on a `grpc` api, a gRPC code by name (`NOT_FOUND`) or from 0 to 16"),
         )
     })
 }

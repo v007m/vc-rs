@@ -139,7 +139,7 @@ code_table! {
     V5120 = 5120, Warning, "A run cannot use a plugin in the config";
     V5121 = 5121, Warning, "The project's report folder leads outside the project";
     V5123 = 5123, Error, "An `expect.errors` check failed";
-    V5124 = 5124, Error, "The response is not a GraphQL response";
+    V5124 = 5124, Error, "The response is not a GraphQL or gRPC response";
     V5125 = 5125, Error, "A client certificate or trusted root cannot be read";
     V5126 = 5126, Error, "A client certificate's parts do not fit together";
     V5127 = 5127, Error, "The server refused the client certificate";

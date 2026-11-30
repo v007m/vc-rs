@@ -7,6 +7,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use vc_model::{Action, ActionId, Api, Exchange, Failure, Protocol, RenderedRequest};
 
+use super::descriptors::Descriptors;
 use super::graphql::GraphqlRuntime;
 use super::grpc::GrpcRuntime;
 use super::request;
@@ -38,7 +39,25 @@ pub trait ProtocolRuntime: fmt::Debug + Send + Sync {
     fn stream(&self) -> Option<&dyn StreamRuntime> {
         None
     }
+    /// The status `exchange` answered with, as `expect.status` and `saveOn` match it: the HTTP
+    /// status, or for `grpc` its gRPC code (D824).
+    fn status(&self, exchange: &Exchange) -> u16 {
+        exchange.response.status.as_u16()
+    }
+    /// A runtime for calls to `api` that holds what it reads from the run's `descriptors`; `None`
+    /// for a type that needs none, whose calls this runtime serves as it is (D825).
+    ///
+    /// # Errors
+    ///
+    /// A failure when `api`'s call cannot be built: for `grpc`, its rpc's descriptors are missing.
+    fn bind(&self, descriptors: &Descriptors, api: &Api) -> Result<Option<Bound>, Failure> {
+        let _ = (descriptors, api);
+        Ok(None)
+    }
 }
+
+/// A runtime bound to one api (D825).
+pub type Bound = Arc<dyn ProtocolRuntime>;
 
 /// `http`: the api's method, URL, headers and body as written; the response as received.
 #[derive(Debug)]
@@ -73,9 +92,20 @@ impl ProtocolRuntimes {
             Arc::new(GraphqlRuntime),
             Arc::new(SseRuntime),
             Arc::new(WebsocketRuntime),
-            Arc::new(GrpcRuntime),
+            Arc::new(GrpcRuntime::default()),
         ];
         Self { runtimes }
+    }
+
+    /// The runtime for calls to `api`, bound to it (D825).
+    ///
+    /// # Errors
+    ///
+    /// A failure when the registry has no runtime for `api`'s type, or it cannot bind to `api`.
+    pub(crate) fn bound(&self, descriptors: &Descriptors, api: &Api) -> Result<Arc<dyn ProtocolRuntime>, Failure> {
+        let missing = || Failure::new(format!("no runtime for {} api", api.protocol.named()));
+        let runtime = self.get(api.protocol).ok_or_else(missing)?;
+        Ok(runtime.bind(descriptors, api)?.unwrap_or(runtime))
     }
 
     /// The runtime for `protocol`, if it has one.
@@ -83,11 +113,13 @@ impl ProtocolRuntimes {
         self.runtimes.iter().find(|runtime| runtime.protocol() == protocol).cloned()
     }
 
-    /// The `response` root an api of `protocol` gives for `exchange`: what its checks, saves and
-    /// later actions see. `None` for a type without a runtime.
+    /// The `response` root a call to `api` gives for `exchange`: what its checks, saves and later
+    /// actions see, read with the run's `descriptors`. `None` for a type without a runtime.
     #[must_use]
-    pub fn response(&self, protocol: Protocol, exchange: &Exchange) -> Option<Value> {
-        self.get(protocol).map(|runtime| runtime.response(exchange))
+    pub fn response(&self, (api, descriptors): (&Api, &Descriptors), exchange: &Exchange) -> Option<Value> {
+        let runtime = self.get(api.protocol)?;
+        let bound = runtime.bind(descriptors, api).ok().flatten();
+        Some(bound.unwrap_or(runtime).response(exchange))
     }
 
     /// The registry with `runtime` serving its type in place of the one there.

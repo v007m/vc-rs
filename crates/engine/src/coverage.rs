@@ -199,16 +199,11 @@ fn documented(mut patterns: Vec<StatusPattern>) -> Vec<String> {
     let key = |pattern: &StatusPattern| match *pattern {
         StatusPattern::Code(code) => (code, 1),
         StatusPattern::Class(class) => (u16::from(class).saturating_mul(100), 0),
+        StatusPattern::Grpc(code) => (u16::from(code), 2),
     };
     patterns.sort_by_key(key);
     patterns.dedup();
-    patterns
-        .into_iter()
-        .map(|pattern| match pattern {
-            StatusPattern::Code(code) => code.to_string(),
-            StatusPattern::Class(class) => format!("{class}xx"),
-        })
-        .collect()
+    patterns.into_iter().map(|pattern| pattern.to_string()).collect()
 }
 
 /// The methods an `OpenAPI` path item can hold.
@@ -258,7 +253,7 @@ fn operations(doc: &Value) -> Vec<Operation> {
 /// The statuses `operation`'s `responses` are keyed by; `default` names none.
 fn responses(operation: &Value) -> Vec<StatusPattern> {
     let keys = operation.get("responses").and_then(Value::as_object).into_iter().flat_map(|found| found.keys());
-    keys.filter_map(|key| StatusPattern::parse(&key.to_ascii_lowercase())).collect()
+    keys.filter_map(|key| StatusPattern::parse(&key.to_ascii_lowercase())).filter(|status| !status.is_grpc()).collect()
 }
 
 #[cfg(test)]

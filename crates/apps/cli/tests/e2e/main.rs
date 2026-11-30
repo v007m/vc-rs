@@ -1,7 +1,7 @@
 //! End-to-end runs of the real `vc` binary against an in-process mock server: auth, lifecycle
 //! blocks and cleanups, retries and backoff, polls, loops, the per-host limit, timing checks, load
 //! thresholds, the config layers, `--changed`, `command:` actions, hooks, computed bodies, file,
-//! form and multipart bodies, `graphql`, `sse` and `websocket` apis, client certificates and
+//! form and multipart bodies, `graphql`, `sse`, `websocket` and `grpc` apis, client certificates and
 //! `vc check` of their files, `awsSigV4` signatures and `jwt` tokens the mock checks, the report files, `vc call`,
 //! `vc explain`, the completion scripts, `vc ui`, `vc sync` with `source.headers`, and the docs
 //! playground printing what `vc run` prints.
@@ -26,6 +26,7 @@ mod generated;
 mod graphql;
 mod graphql_errors;
 mod graphql_saves;
+mod grpc;
 mod history;
 mod hooks;
 mod import;

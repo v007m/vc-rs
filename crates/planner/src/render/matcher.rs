@@ -74,10 +74,7 @@ fn size(size: Size) -> String {
 }
 
 fn status(pattern: StatusPattern) -> String {
-    match pattern {
-        StatusPattern::Code(code) => code.to_string(),
-        StatusPattern::Class(class) => format!("{class}xx"),
-    }
+    pattern.to_string()
 }
 
 #[cfg(test)]

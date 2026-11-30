@@ -773,7 +773,9 @@ pub fn vc_model::Segment::deserialize<__D>(__D) -> core::result::Result<Self, <_
 pub enum vc_model::StatusPattern
 pub vc_model::StatusPattern::Class(u8)
 pub vc_model::StatusPattern::Code(u16)
+pub vc_model::StatusPattern::Grpc(u8)
 impl vc_model::StatusPattern
+pub const fn vc_model::StatusPattern::is_grpc(self) -> bool
 pub fn vc_model::StatusPattern::matches(self, u16) -> bool
 pub fn vc_model::StatusPattern::parse(&str) -> core::option::Option<Self>
 impl core::clone::Clone for vc_model::StatusPattern
@@ -2971,6 +2973,8 @@ pub fn vc_model::file_parts(&vc_model::TemplateValue) -> alloc::vec::Vec<(alloc:
 pub fn vc_model::file_path(&serde_json::value::Value) -> core::option::Option<&str>
 pub fn vc_model::form_pairs<'p>(impl core::iter::traits::collect::IntoIterator<Item = (&'p str, &'p str)>) -> alloc::string::String
 pub fn vc_model::form_text(&str) -> alloc::string::String
+pub fn vc_model::grpc_code(&str) -> core::option::Option<u8>
+pub fn vc_model::grpc_code_name(u8) -> core::option::Option<&'static str>
 pub fn vc_model::hidden_part(&str) -> bool
 pub fn vc_model::import_paths(&str) -> alloc::vec::Vec<alloc::string::String>
 pub fn vc_model::inline_pem(&str) -> bool

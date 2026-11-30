@@ -1404,6 +1404,16 @@ Round 119 (1 December 2026; #94 gRPC stage 3, the transport):
 | D822 | gRPC through a proxy | A cleartext gRPC call through an HTTP proxy tunnels with `CONNECT`, as `https` does, because an h2c stream cannot be forwarded the way an HTTP/1.1 request is; it never sends `proxy-authorization` on the request itself. | — |
 | D823 | The mock's `OrderService` | `vc-mock-server` serves `orders.v1.OrderService/GetOrder` over h2c and TLS, framed and trailed by hand with `prost` messages: `o-1` and `o-2` answer, any other id is `NOT_FOUND` with a percent-encoded `grpc-message`, a body that is not one framed request is `INTERNAL`, and another rpc of the service is `UNIMPLEMENTED`. Every answer trails `x-request-id`. Its `.proto` is `bench/mock/proto/orders/v1/orders.proto`, exported as `GRPC_PROTO`. | — |
 
+Round 120 (1 December 2026; #94 gRPC stage 4, the unary call):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D824 | gRPC status codes | `StatusPattern::Grpc(u8)` holds a gRPC code: `expect.status` and `saveOn` on a `grpc` api take a code by name (`NOT_FOUND`) or by number (0–16), and its success status is `OK`. A gRPC name on another type, or an HTTP code or class on a `grpc` api, is V2303 (lint `StatusKinds`). The runtime gives the code the status check, `saveOn` and the cleanup read (`ProtocolRuntime::status`); OpenAPI coverage leaves gRPC codes out. | D816 |
+| D825 | Runtimes bound per api | `ProtocolRuntime::bind` gives a runtime holding what one api needs, here the rpc's `MethodDescriptor`. The run decodes each `.proto`'s descriptors once (`Descriptors`, held by `ActionCx`); a call whose rpc they lack, or whose api uses `reflection: true` (until stage 6), fails before anything is sent. | — |
+| D826 | The gRPC request | The rendered `body` is read as the rpc's input message by the proto3 JSON mapping, an unknown field refused (V5111, naming the message); no body sends the message with every field at its default. It goes as one uncompressed frame with `content-type: application/grpc`, `te: trailers` and `grpc-timeout`, always sent, set to the call's effective timeout (whole milliseconds rounded up, or the first coarser unit that fits 8 digits). An `http`/`https` base URL is sent as `grpc`/`grpcs`, so it takes the HTTP/2-only client. | — |
+| D827 | The gRPC response | `response.status` is the code's name (its number when unnamed), from the `grpc-status` trailer, else the header of a trailers-only response, else gRPC's mapping of the HTTP status (`UNKNOWN` when none). `statusMessage` is `grpc-message` percent-decoded, `trailers` the trailing metadata, and `body` the reply as proto3 JSON with every field shown (`int64` as text, enums by name), `null` when no message came. A body that is not whole uncompressed frames of the output message is V5124, whose title becomes "The response is not a GraphQL or gRPC response". | grpc.md (refines: default values are shown, not left out) |
+| D828 | `vc call` on gRPC | The `vc call` report reads its `response` through the same bound runtime (`ProtocolRuntimes::response` takes the api and the run's descriptors), so it shows the decoded reply the checks saw. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

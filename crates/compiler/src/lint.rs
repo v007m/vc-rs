@@ -30,6 +30,7 @@ mod sigv4_scopes;
 mod sigv4_secrets;
 mod skip_reasons;
 mod source_headers;
+mod status_kinds;
 mod test_cache;
 #[cfg(test)]
 mod tests;
@@ -99,6 +100,7 @@ impl LintRegistry {
             Box::new(graphql_values::GraphqlValues),
             Box::new(sigv4_scopes::Sigv4Scopes),
             Box::new(jwt_keys::ShortHmacKeys),
+            Box::new(status_kinds::StatusKinds),
         ];
         Self { lints }
     }
