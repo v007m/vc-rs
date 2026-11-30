@@ -212,7 +212,8 @@ fn events(request: &RenderedRequest) -> StreamAnswer {
     let chunk = |id: u32| Ok(StreamFrame::Chunk(Bytes::from(format!("id: {id}\ndata: {id}\n\n"))));
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/event-stream"));
-    let head = HttpResponse { status: StatusCode::OK, headers, body: Bytes::new(), wire_size: 0 };
+    let head =
+        HttpResponse { status: StatusCode::OK, headers, body: Bytes::new(), wire_size: 0, trailers: HeaderMap::new() };
     let mut frames: Vec<_> = (last + 1..=count).map(chunk).collect();
     if param("drop") == Some("true") {
         frames.push(Err(TransportError::Protocol { reason: "the connection dropped".to_owned() }));

@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use http::header::{ACCEPT_ENCODING, CONTENT_LENGTH, HOST};
-use http::{HeaderValue, Request, StatusCode, Uri};
+use http::{HeaderMap, HeaderValue, Request, StatusCode, Uri};
 use http_body_util::LengthLimitError;
 use tower::ServiceExt as _;
 use vc_interfaces::{SendContext, Transport, TransportError};
@@ -110,7 +110,7 @@ impl Transport for InProcessTransport {
             headers.remove(CONTENT_LENGTH);
         }
         let wire_size = u64::try_from(body.len()).unwrap_or(u64::MAX);
-        let response = HttpResponse { status: parts.status, headers, body, wire_size };
+        let response = HttpResponse { status: parts.status, headers, body, wire_size, trailers: HeaderMap::new() };
         Ok(Exchange { request, response, timing, connection: ConnectionInfo::default(), messages: Vec::new() })
     }
 }

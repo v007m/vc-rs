@@ -4,7 +4,7 @@ use rustls::pki_types::CertificateDer;
 use rustls::pki_types::ServerName;
 use rustls::pki_types::pem::PemObject;
 use rustls::sign::SingleCertAndKey;
-use rustls::{ClientConfig, RootCertStore};
+use rustls::{AlertDescription, ClientConfig, RootCertStore};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -90,6 +90,21 @@ pub fn http1_only(config: &Arc<ClientConfig>) -> Arc<ClientConfig> {
     Arc::new(config)
 }
 
+/// `config` offering only HTTP/2 by ALPN: gRPC runs over nothing else (D787).
+pub fn h2_only(config: &Arc<ClientConfig>) -> Arc<ClientConfig> {
+    let mut config = ClientConfig::clone(config);
+    config.alpn_protocols = vec![ALPN[0].to_vec()];
+    Arc::new(config)
+}
+
+/// `true` when the handshake failed because the server shares no ALPN protocol with the client:
+/// how a server without HTTP/2 answers a client that offers only `h2`.
+pub fn refused_alpn(error: &ConnectError) -> bool {
+    let ConnectError::Handshake(failed) = error else { return false };
+    let alert = failed.get_ref().and_then(|inner| inner.downcast_ref::<rustls::Error>());
+    matches!(alert, Some(rustls::Error::AlertReceived(AlertDescription::NoApplicationProtocol)))
+}
+
 /// `true` when the server picked HTTP/2 by ALPN.
 pub fn negotiated_h2(stream: &TlsStream<TcpStream>) -> bool {
     stream.get_ref().1.alpn_protocol() == Some(ALPN[0])
@@ -97,7 +112,7 @@ pub fn negotiated_h2(stream: &TlsStream<TcpStream>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{ALPN, client_config, http1_only, roots};
+    use super::{ALPN, client_config, h2_only, http1_only, roots};
     use crate::HttpAdapterError;
 
     const EC: &[u8] = include_bytes!("../tests/fixtures/ec.pem");
@@ -114,6 +129,7 @@ mod tests {
     fn an_upgrade_offers_only_http1() -> Result<(), HttpAdapterError> {
         let config = client_config(&roots(&[])?, None)?;
         assert_eq!(http1_only(&config).alpn_protocols, vec![b"http/1.1".to_vec()]);
+        assert_eq!(h2_only(&config).alpn_protocols, vec![b"h2".to_vec()]);
         assert_eq!(config.alpn_protocols.len(), 2, "the shared setup keeps HTTP/2");
         Ok(())
     }

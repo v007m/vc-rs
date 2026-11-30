@@ -34,7 +34,13 @@ fn forbidden() -> Value {
 fn answer(code: u16, body: &str) -> HttpResponse {
     let body = Bytes::from(body.to_owned());
     let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
+    HttpResponse {
+        status: StatusCode::from_u16(code).unwrap(),
+        headers,
+        wire_size: body.len() as u64,
+        body,
+        trailers: HeaderMap::new(),
+    }
 }
 
 /// A `graphql` api's call, saving `userId` from the response, whose cleanup is a call of its own.

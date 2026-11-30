@@ -5,6 +5,7 @@ mod crud;
 mod echo;
 mod events;
 mod graphql;
+mod grpc;
 mod jwt;
 mod jwt_token;
 mod oauth;
@@ -22,6 +23,7 @@ use tower_http::compression::CompressionLayer;
 use crate::store::Store;
 
 pub use aws::{ACCESS_KEY_ID as AWS_ACCESS_KEY_ID, SECRET_ACCESS_KEY as AWS_SECRET_ACCESS_KEY};
+pub use grpc::PROTO as GRPC_PROTO;
 pub use jwt::{AUDIENCE as JWT_AUDIENCE, SECRET as JWT_SECRET};
 pub use whoami::routes as whoami;
 
@@ -38,6 +40,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(echo::routes())
         .merge(events::routes())
         .merge(graphql::routes())
+        .merge(grpc::routes())
         .merge(jwt::routes())
         .merge(jwt_token::routes())
         .merge(oauth::routes(store))

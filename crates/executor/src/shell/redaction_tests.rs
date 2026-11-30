@@ -43,7 +43,13 @@ impl Transport for Echo {
         let mut response_headers = HeaderMap::new();
         response_headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         let wire_size = u64::try_from(body.len()).unwrap();
-        let response = HttpResponse { status: StatusCode::OK, headers: response_headers, wire_size, body };
+        let response = HttpResponse {
+            status: StatusCode::OK,
+            headers: response_headers,
+            wire_size,
+            body,
+            trailers: HeaderMap::new(),
+        };
         Ok(Exchange {
             request,
             response,

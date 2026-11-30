@@ -6355,6 +6355,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "percent-encoding",
+ "prost",
  "reqwest",
  "rustls",
  "serde",

@@ -1,0 +1,26 @@
+// The mock's gRPC service (D787), served over h2c by `vc-mock-server`.
+syntax = "proto3";
+
+package orders.v1;
+
+service OrderService {
+  // Answers the order `order_id` names, or NOT_FOUND.
+  rpc GetOrder(GetOrderRequest) returns (Order);
+}
+
+enum State {
+  STATE_UNSPECIFIED = 0;
+  PLACED = 1;
+  PACKED = 2;
+  SHIPPED = 3;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message Order {
+  string id = 1;
+  State state = 2;
+  int64 total_cents = 3;
+}

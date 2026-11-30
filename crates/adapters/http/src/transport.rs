@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use bytes::Bytes;
 use http::header::{ACCEPT_ENCODING, PROXY_AUTHORIZATION};
-use http::uri::{Authority, Uri};
-use http::{Request, Response, Version};
+use http::uri::{Authority, Scheme, Uri};
+use http::{HeaderMap, Request, Response, Version};
 use http_body_util::Full;
 use hyper::body::Incoming;
 use hyper_util::client::legacy::Client;
@@ -66,11 +66,22 @@ type Picked<'pool> = (&'pool Pooled, &'pool Option<Arc<str>>);
 #[derive(Clone, Copy, Debug)]
 pub struct Upgrading;
 
+/// Marks a wire request of a gRPC call, made from a `grpc://` or `grpcs://` URL, so it goes
+/// through the HTTP/2-only client (D787).
+#[derive(Clone, Copy, Debug)]
+struct Grpc;
+
+/// The URL schemes a request may use: whether each is TLS, and whether it is gRPC's (D781).
+const SCHEMES: [(&str, bool, bool); 4] =
+    [("http", false, false), ("https", true, false), ("grpc", false, true), ("grpcs", true, true)];
+
 /// The pooled clients of one identity, and its `id`, if any. `upgrades` offers only HTTP/1.1 by
-/// ALPN and carries the requests marked [`Upgrading`], a WebSocket's (D460).
+/// ALPN and carries the requests marked [`Upgrading`], a WebSocket's (D460); `grpc` speaks only
+/// HTTP/2, by ALPN over TLS and by prior knowledge in the clear, and carries gRPC calls (D787).
 struct Pool {
     client: Pooled,
     upgrades: Pooled,
+    grpc: Pooled,
     id: Option<Arc<str>>,
 }
 
@@ -112,41 +123,56 @@ impl HttpTransport {
         checked: HostRules,
     ) -> Result<Self, HttpAdapterError> {
         let proxy = Arc::new(options.proxy.matcher());
-        let build = |config| {
+        let build = |config, h2_only: bool| {
             let connector = TimedConnector::new(config, Arc::clone(&proxy), options.connections.clone());
+            let connector = if h2_only { connector.requiring_h2() } else { connector };
             let mut builder = Client::builder(TokioExecutor::new());
-            builder.pool_idle_timeout(options.pool_idle).pool_timer(TokioTimer::new()).build(connector)
+            builder.pool_idle_timeout(options.pool_idle).pool_timer(TokioTimer::new()).http2_only(h2_only);
+            builder.build(connector)
         };
         let pooled = |identity: Option<&ClientIdentity>| -> Result<Pool, HttpAdapterError> {
             let config = tls::client_config(roots, identity)?;
-            let upgrades = build(tls::http1_only(&config));
-            Ok(Pool { client: build(config), upgrades, id: identity.map(|identity| Arc::from(identity.id())) })
+            let (upgrades, grpc) = (build(tls::http1_only(&config), false), build(tls::h2_only(&config), true));
+            let id = identity.map(|identity| Arc::from(identity.id()));
+            Ok(Pool { client: build(config, false), upgrades, grpc, id })
         };
         let clients = ClientTable::new(checked, pooled(None)?, |identity| pooled(Some(identity)))?;
         Ok(Self { clients: Arc::new(clients), proxy })
     }
 
     /// The pooled client for the identity `choice` picks for `request`, with that identity's `id`:
-    /// its HTTP/1.1-only one when `request` is marked [`Upgrading`].
+    /// its HTTP/1.1-only one when `request` is marked [`Upgrading`], its HTTP/2-only one for a
+    /// gRPC call.
     fn client(&self, request: &Request<Full<Bytes>>, choice: CertChoice) -> Result<Picked<'_>, TransportError> {
         let pool = self.clients.pick(request.uri(), choice);
         let pool = pool
             .ok_or_else(|| TransportError::InvalidRequest { reason: format!("no client identity for {choice:?}") })?;
-        let client = if request.extensions().get::<Upgrading>().is_some() { &pool.upgrades } else { &pool.client };
+        let marked = request.extensions();
+        let client = if marked.get::<Upgrading>().is_some() {
+            &pool.upgrades
+        } else if marked.get::<Grpc>().is_some() {
+            &pool.grpc
+        } else {
+            &pool.client
+        };
         Ok((client, &pool.id))
     }
 
     /// The request hyper sends: the rendered one with its authority written as [`wire_host`]
-    /// (D456) plus, for plain HTTP through a proxy with credentials, `proxy-authorization`.
+    /// (D456) plus, for plain HTTP through a proxy with credentials, `proxy-authorization`. A
+    /// `grpc://` or `grpcs://` URL travels as `http://` or `https://`, marked as a gRPC call.
     pub(crate) fn wire_request(&self, request: &RenderedRequest) -> Result<Request<Full<Bytes>>, TransportError> {
-        if request.uri.host().is_none() || !matches!(request.uri.scheme_str(), Some("http" | "https")) {
-            return Err(TransportError::InvalidRequest { reason: format!("{} is not an http(s) URL", request.uri) });
-        }
+        let not_http = || TransportError::InvalidRequest { reason: format!("{} is not an http(s) URL", request.uri) };
+        let scheme = SCHEMES.iter().find(|(name, ..)| request.uri.scheme_str() == Some(name));
+        let &(_, tls, grpc) = scheme.filter(|_| request.uri.host().is_some()).ok_or_else(not_http)?;
         let mut wire = Request::new(Full::new(request.body.clone()));
         *wire.method_mut() = request.method.clone();
-        *wire.uri_mut() = on_the_wire(&request.uri)?;
+        *wire.uri_mut() = on_the_wire(&request.uri, tls)?;
         *wire.headers_mut() = request.headers.clone();
-        let proxy = self.proxy.intercept(&request.uri).filter(|_| request.uri.scheme_str() == Some("http"));
+        if grpc {
+            wire.extensions_mut().insert(Grpc);
+        }
+        let proxy = self.proxy.intercept(wire.uri()).filter(|_| !tls && !grpc);
         if let Some(auth) = proxy.as_ref().and_then(|found| found.basic_auth()) {
             wire.headers_mut().insert(PROXY_AUTHORIZATION, auth.clone());
         }
@@ -161,11 +187,12 @@ impl HttpTransport {
     ) -> Result<Answered, TransportError> {
         let (client, client_cert) = self.client(&wire, ctx.client_cert)?;
         let host = bare_host(wire.uri().host().unwrap_or_default()).to_owned();
+        let h2c = wire.extensions().get::<Grpc>().is_some() && wire.uri().scheme() == Some(&Scheme::HTTP);
         let started = Instant::now();
-        let response = client
-            .request(wire)
-            .await
-            .map_err(|error| transport_error(&error, &host, sent_cert(client_cert.as_deref(), ctx.client_cert)))?;
+        let response = client.request(wire).await.map_err(|error| {
+            let failed = transport_error(&error, &host, sent_cert(client_cert.as_deref(), ctx.client_cert));
+            if h2c { cleartext_hint(failed) } else { failed }
+        })?;
         let first_byte = started.elapsed();
         let (mut connection, record) = connection_of(&response);
         connection.client_cert.clone_from(client_cert);
@@ -191,30 +218,39 @@ impl Answered {
     /// The exchange, with the body read and decoded, each capped at `limit`.
     pub async fn read(self, request: RenderedRequest, limit: Size) -> Result<Exchange, TransportError> {
         let Self { parts, body: incoming, connection, mut timing, started } = self;
-        let wire_body = body::read(incoming, limit).await?;
+        let (wire_body, trailers) = body::read(incoming, limit).await?;
         let wire_size = wire_body.len() as u64;
         let decoded = body::decode(&parts.headers, wire_body, limit)?;
         timing.total = started.elapsed();
         timing.download = timing.total.saturating_sub(timing.first_byte);
-        let response = HttpResponse { status: parts.status, headers: parts.headers, body: decoded, wire_size };
+        let response =
+            HttpResponse { status: parts.status, headers: parts.headers, body: decoded, wire_size, trailers };
         Ok(Exchange { request, response, timing, connection, messages: Vec::new() })
     }
 
     /// The exchange of the head alone, with an empty body, and the body left to stream.
     pub fn streamed(self, request: RenderedRequest) -> (Exchange, Incoming) {
         let Self { parts, body, connection, timing, .. } = self;
-        let response = HttpResponse { status: parts.status, headers: parts.headers, body: Bytes::new(), wire_size: 0 };
+        let response = HttpResponse {
+            status: parts.status,
+            headers: parts.headers,
+            body: Bytes::new(),
+            wire_size: 0,
+            trailers: HeaderMap::new(),
+        };
         (Exchange { request, response, timing, connection, messages: Vec::new() }, body)
     }
 }
 
 /// `uri` with the authority a request signer signs (D438, D456): the host lowercased, the
 /// scheme's default port left out and any user info dropped. hyper derives the HTTP/1.1 `host`
-/// and the HTTP/2 `:authority` from it, so both match what was signed.
-fn on_the_wire(uri: &Uri) -> Result<Uri, TransportError> {
+/// and the HTTP/2 `:authority` from it, so both match what was signed. The scheme is `https`
+/// when `tls`, else `http`: a gRPC URL's as well.
+fn on_the_wire(uri: &Uri, tls: bool) -> Result<Uri, TransportError> {
     let invalid = |_| TransportError::InvalidRequest { reason: format!("{uri} has no usable host") };
     let host = wire_host(uri).unwrap_or_default();
     let mut parts = uri.clone().into_parts();
+    parts.scheme = Some(if tls { Scheme::HTTPS } else { Scheme::HTTP });
     parts.authority = Some(Authority::try_from(host).map_err(invalid)?);
     Uri::from_parts(parts).map_err(|_| TransportError::InvalidRequest { reason: format!("{uri} is not a valid URL") })
 }
@@ -244,6 +280,19 @@ fn connection_of(response: &Response<Incoming>) -> (ConnectionInfo, Option<Arc<C
 fn sent_cert(id: Option<&str>, choice: CertChoice) -> SentCert {
     let none = || if choice == CertChoice::Off { SentCert::Off } else { SentCert::Missing };
     id.map_or_else(none, |id| SentCert::Named(id.to_owned()))
+}
+
+/// A cleartext gRPC call's protocol error, saying what it most often means: the server does not
+/// speak HTTP/2 without TLS, which is told apart from a dropped connection only by its words.
+fn cleartext_hint(failed: TransportError) -> TransportError {
+    match failed {
+        TransportError::Protocol { reason } => TransportError::Protocol {
+            reason: format!(
+                "{reason} (a gRPC call in the clear speaks HTTP/2 from the first byte; does the server accept h2c?)"
+            ),
+        },
+        other => other,
+    }
 }
 
 /// Maps a client error: a client certificate refused in the handshake or on the first read

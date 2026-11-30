@@ -27,11 +27,20 @@ pub struct TimedConnector {
     tls: Arc<ClientConfig>,
     proxy: Arc<Matcher>,
     connections: Connections,
+    require_h2: bool,
 }
 
 impl TimedConnector {
     pub const fn new(tls: Arc<ClientConfig>, proxy: Arc<Matcher>, connections: Connections) -> Self {
-        Self { tls, proxy, connections }
+        Self { tls, proxy, connections, require_h2: false }
+    }
+
+    /// This connector, failing a TLS connection whose server does not pick `h2` by ALPN before
+    /// any request is sent, and tunnelling a cleartext one through a proxy by `CONNECT`, since
+    /// an h2c stream cannot be forwarded: gRPC's (D787, V5134).
+    pub const fn requiring_h2(mut self) -> Self {
+        self.require_h2 = true;
+        self
     }
 
     async fn connect(self, dst: Uri) -> Result<Conn, ConnectError> {
@@ -43,17 +52,26 @@ impl TimedConnector {
         };
         let (mut tcp, mut record) = open(&hop).await?;
         let counted = self.connections.open();
-        if !target.tls {
-            return Ok(Conn::new(Stream::Plain(tcp), record, proxy.is_some()).counted(counted));
-        }
-        if let Some(found) = &proxy {
+        let tunnelled = proxy.as_ref().filter(|_| target.tls || self.require_h2);
+        if let Some(found) = tunnelled {
             let started = Instant::now();
             tunnel(&mut tcp, &target, found.basic_auth()).await?;
             record.connect += started.elapsed();
         }
+        if !target.tls {
+            let forwarded = proxy.is_some() && tunnelled.is_none();
+            return Ok(Conn::new(Stream::Plain(tcp), record, forwarded).counted(counted));
+        }
         let started = Instant::now();
-        let stream = tls::handshake(self.tls, tcp, &target.host).await?;
+        let no_h2 = || HttpAdapterError::NoHttp2 { host: target.authority() }.into();
+        let stream = match tls::handshake(self.tls, tcp, &target.host).await {
+            Err(failed) if self.require_h2 && tls::refused_alpn(&failed) => return Err(no_h2()),
+            handshake => handshake?,
+        };
         record.tls = Some(started.elapsed());
+        if self.require_h2 && !tls::negotiated_h2(&stream) {
+            return Err(no_h2());
+        }
         Ok(Conn::new(Stream::Tls(Box::new(stream)), record, false).counted(counted))
     }
 }

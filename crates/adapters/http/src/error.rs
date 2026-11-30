@@ -70,6 +70,12 @@ pub enum HttpAdapterError {
         /// What went wrong.
         reason: String,
     },
+    /// A gRPC call's TLS handshake did not pick `h2` by ALPN (V5134).
+    #[error("{host} did not agree to HTTP/2, which gRPC needs")]
+    NoHttp2 {
+        /// The host, with its port.
+        host: String,
+    },
 }
 
 impl From<HttpAdapterError> for TransportError {
@@ -84,6 +90,7 @@ impl From<HttpAdapterError> for TransportError {
                 Self::Connect { host, reason }
             }
             HttpAdapterError::Tls { host, reason } => Self::Tls { host, reason },
+            HttpAdapterError::NoHttp2 { host } => Self::NoHttp2 { host },
         }
     }
 }

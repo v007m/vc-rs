@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration as StdDuration;
 
 use bytes::Bytes;
+use http::HeaderValue;
 use http::header::{AUTHORIZATION, CONTENT_TYPE};
-use http::{HeaderMap, HeaderValue, StatusCode};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use tokio::time::Instant;
@@ -15,17 +15,11 @@ use vc_model::{
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
 use crate::fixture;
-use crate::fixture::{Fixture, Server};
+use crate::fixture::{Fixture, Server, json_response};
 use crate::{
     ActionExecutors, ActionReport, ActionRequest, BodyFiles, Frame, HostLimits, MASKED, PendingCleanup, PipelineParts,
     Saved, Unread,
 };
-
-fn json_response(code: u16, body: &Value) -> HttpResponse {
-    let body = Bytes::from(body.to_string());
-    let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
-}
 
 /// Runs `action` in `frame` against a transport answering `answers` in turn, recording what
 /// was sent.

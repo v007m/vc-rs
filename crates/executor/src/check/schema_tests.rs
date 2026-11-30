@@ -131,7 +131,13 @@ fn only_schema_checks_in_calls_and_polls_are_compiled() {
 async fn send(fixture: Fixture, call: ActionId, body: &Value) -> ActionReport {
     let bytes = Bytes::from(body.to_string());
     let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    let response = HttpResponse { status: StatusCode::OK, headers, wire_size: bytes.len() as u64, body: bytes };
+    let response = HttpResponse {
+        status: StatusCode::OK,
+        headers,
+        wire_size: bytes.len() as u64,
+        body: bytes,
+        trailers: HeaderMap::new(),
+    };
     let transport = FakeTransport::scripted(vec![Ok(response)]);
     let executors = ActionExecutors::standard(PipelineParts::new(Arc::new(transport), HostLimits::spawn(8)));
     let cx = fixture.cx(executors);

@@ -176,6 +176,13 @@ pub enum TransportError {
     /// signing key).
     #[error("credentials could not be obtained: {0}")]
     Credentials(AuthError),
+    /// A gRPC call's server did not agree to HTTP/2: TLS picked another protocol by ALPN, or a
+    /// cleartext server did not answer the HTTP/2 preface (V5134).
+    #[error("{host} did not agree to HTTP/2, which gRPC needs; check that the base URL is the gRPC port")]
+    NoHttp2 {
+        /// The host, with its port.
+        host: String,
+    },
     /// The server refused the client certificate, or the lack of one, with a TLS alert (V5127).
     #[error("TLS handshake with {host} failed with {alert} ({reason}); {}", sent.advice(host))]
     ClientCertRejected {
@@ -192,13 +199,15 @@ pub enum TransportError {
 
 impl TransportError {
     /// The diagnostic code a failed step reports: V5104 for a timeout, the [`AuthError`]'s code
-    /// for credentials, V5127 for a refused client certificate and V5105 for the rest.
+    /// for credentials, V5127 for a refused client certificate, V5134 for a gRPC server without
+    /// HTTP/2 and V5105 for the rest.
     #[must_use]
     pub const fn code(&self) -> Code {
         match self {
             Self::Timeout { .. } => Code::V5104,
             Self::Credentials(error) => error.code(),
             Self::ClientCertRejected { .. } => Code::V5127,
+            Self::NoHttp2 { .. } => Code::V5134,
             _ => Code::V5105,
         }
     }
@@ -227,6 +236,16 @@ mod tests {
             TransportError::Decode { encoding: "gzip".into(), reason: "r".into() },
         ];
         assert!(others.iter().all(|e| e.code() == Code::V5105));
+    }
+
+    #[test]
+    fn a_grpc_server_without_http2_is_v5134_and_names_the_host() {
+        let error = TransportError::NoHttp2 { host: "orders:443".into() };
+        assert_eq!(error.code(), Code::V5134);
+        assert_eq!(
+            error.to_string(),
+            "orders:443 did not agree to HTTP/2, which gRPC needs; check that the base URL is the gRPC port"
+        );
     }
 
     #[test]

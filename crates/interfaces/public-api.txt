@@ -689,6 +689,8 @@ pub vc_interfaces::TransportError::Dns::host: alloc::string::String
 pub vc_interfaces::TransportError::Dns::reason: alloc::string::String
 pub vc_interfaces::TransportError::InvalidRequest
 pub vc_interfaces::TransportError::InvalidRequest::reason: alloc::string::String
+pub vc_interfaces::TransportError::NoHttp2
+pub vc_interfaces::TransportError::NoHttp2::host: alloc::string::String
 pub vc_interfaces::TransportError::Protocol
 pub vc_interfaces::TransportError::Protocol::reason: alloc::string::String
 pub vc_interfaces::TransportError::Timeout

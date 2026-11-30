@@ -2,9 +2,6 @@ use std::sync::Arc;
 use std::time::Duration as StdDuration;
 
 use async_trait::async_trait;
-use bytes::Bytes;
-use http::header::CONTENT_TYPE;
-use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use vc_interfaces::{CacheEntry, CacheStore, CachedCleanup, Clock};
@@ -12,17 +9,11 @@ use vc_model::{Action, ActionId, CacheSpec, Date, Duration, HttpResponse, OwnerK
 use vc_testkit::{CacheFault, FakeTransport, FaultyCacheStore, MemoryCacheStore, Recorded, RecordingTransport};
 
 use super::{CacheEvent, CachedExecutor, RunCache, key};
-use crate::fixture::{self, Fixture};
+use crate::fixture::{self, Fixture, json_response};
 use crate::{
     ActionCx, ActionExecutor, ActionExecutors, ActionKindTag, ActionReport, ActionRequest, Frame, HostLimits,
     PendingCleanup, PipelineParts, Saved, TestExecutor,
 };
-
-fn json_response(code: u16, body: &Value) -> HttpResponse {
-    let body = Bytes::from(body.to_string());
-    let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
-}
 
 fn saved(value: Value) -> Saved {
     let Value::Object(map) = value else { unreachable!("an object") };

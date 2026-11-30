@@ -29,19 +29,22 @@ fn take(reader: impl Read, cap: u64) -> std::io::Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Reads the body off the wire, refusing more than `limit` bytes.
-pub async fn read(mut body: Incoming, limit: Size) -> Result<Bytes, TransportError> {
+/// Reads the body off the wire, refusing more than `limit` bytes, and the trailers sent after
+/// it: an HTTP/2 answer's, a gRPC call's status among them (D787); none over HTTP/1.1.
+pub async fn read(mut body: Incoming, limit: Size) -> Result<(Bytes, HeaderMap), TransportError> {
     let mut wire = BytesMut::new();
+    let mut trailers = HeaderMap::new();
     while let Some(frame) = body.frame().await {
         let frame = frame.map_err(|error| TransportError::Protocol { reason: error.to_string() })?;
-        if let Ok(data) = frame.into_data() {
-            if (wire.len() + data.len()) as u64 > limit.bytes() {
+        match frame.into_data() {
+            Ok(data) if (wire.len() + data.len()) as u64 > limit.bytes() => {
                 return Err(TransportError::BodyTooLarge { limit });
             }
-            wire.extend_from_slice(&data);
+            Ok(data) => wire.extend_from_slice(&data),
+            Err(frame) => trailers.extend(frame.into_trailers().unwrap_or_default()),
         }
     }
-    Ok(wire.freeze())
+    Ok((wire.freeze(), trailers))
 }
 
 /// Undoes the response's content encodings, last applied first. The output is capped at

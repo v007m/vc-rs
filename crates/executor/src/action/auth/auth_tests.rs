@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use http::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE};
-use http::{HeaderMap, HeaderValue, StatusCode};
+use http::HeaderValue;
+use http::header::{AUTHORIZATION, COOKIE};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use vc_diagnostics::Code;
@@ -19,7 +19,7 @@ use vc_model::{
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
 use super::{NoAuth, chosen, flow::FlowRunner};
-use crate::fixture::{self, Fixture};
+use crate::fixture::{self, Fixture, json_response};
 use crate::{ActionCx, ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts, Saved};
 
 /// Issues `Bearer <token>-<n>` for the `n`th fetch; a `broken` auth is rejected, an `apiKey`
@@ -53,12 +53,6 @@ impl AuthProvider for Issuer {
         }
         Ok(Credentials::header("authorization", format!("Bearer {token}-{n}")))
     }
-}
-
-fn json_response(code: u16, body: &Value) -> HttpResponse {
-    let body = Bytes::from(body.to_string());
-    let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
 }
 
 /// Defines the auth `svc` of `kind`, whose `token` setting is its `token` var (default `t`).

@@ -1,6 +1,6 @@
 # gRPC: the `grpc` api type (#94, PRD R34)
 
-Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) are in; calls are not sent yet.
+Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) and the transport with the mock's unary `GetOrder` (stage 3, Round 119, D818–D823) are in; the executor does not send calls yet.
 
 ## Goal and scope
 
@@ -104,7 +104,7 @@ tests:
 | Compile | `vc-compiler` (pure) | `protox` with a `FileResolver` over the proto texts the engine preloaded (D132). `prost-reflect` checks service, rpc, kind and literal body fields. |
 | Runtime | `vc-executor` | JSON → `DynamicMessage` → framed bytes, and back. The reflection client is about 60 lines of hand-written `prost` messages. It runs once per base URL in a shared slot. |
 | Checks | `vc-executor` matchers | `status` by name or number, `statusMessage`, the `trailers` root and `messages` (as for streams). |
-| Transport | `vc-adapter-http` | `Transport::send` gains response trailers: `HttpResponse.trailers`, empty for HTTP/1.1. `StreamTransport::open` gains a `Grpc` mode on an h2 stream that yields one frame per length-prefixed message and half-closes on `finish`. A cleartext `grpc://` uses h2 prior knowledge. |
+| Transport | `vc-adapter-http` | `Transport::send` gains response trailers: `HttpResponse.trailers`, empty for HTTP/1.1. `StreamTransport::open` gains a `Grpc` mode on an h2 stream that yields one frame per length-prefixed message and half-closes on `finish`. A cleartext `grpc://` uses h2 prior knowledge, and tunnels through a proxy by `CONNECT` (D822); a `grpcs://` offers only `h2`, and a server that does not pick it is V5134 before any request (D820). |
 | Importer | `vc-adapter-importers` | The `grpc` importer reads a `.proto` through `SpecFetcher`, or a reflection answer the engine fetched. |
 | Mock and demo | `bench/mock`, `vc-demo` | `orders.v1.OrderService` (unary, server stream, client stream, bidi, and an error rpc) over h2c, plus reflection. Framing and trailers are hand-rolled on axum's HTTP/2 server. |
 

@@ -1757,6 +1757,7 @@ pub struct vc_model::HttpResponse
 pub vc_model::HttpResponse::body: bytes::bytes::Bytes
 pub vc_model::HttpResponse::headers: http::header::map::HeaderMap
 pub vc_model::HttpResponse::status: http::status::StatusCode
+pub vc_model::HttpResponse::trailers: http::header::map::HeaderMap
 pub vc_model::HttpResponse::wire_size: u64
 impl core::clone::Clone for vc_model::HttpResponse
 pub fn vc_model::HttpResponse::clone(&self) -> Self

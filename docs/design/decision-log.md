@@ -1393,6 +1393,17 @@ Round 118 (1 December 2026; #94 gRPC stages 1 and 2, the shape and the compile c
 | D816 | Before calls are sent | Until the transport lands (stage 4), the executor's `grpc` runtime fails a call with "gRPC calls are not sent yet (<path>)" and sends nothing, so a `grpc` api checks but cannot pass by accident. | — |
 | D817 | A gRPC message check | A `receive` on a streaming `grpc` api checks one message as a stream does: `data` with `match` or `equals` over the message as proto3 JSON. The design note's examples that wrote `expect: {body.$.x: …}` are written this way, and an api's reply check is `body: {match: …}`, as on `http`. Checked from stage 5. | D785 (refines) |
 
+Round 119 (1 December 2026; #94 gRPC stage 3, the transport):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D818 | Trailers | `HttpResponse.trailers` holds the trailers sent after the body: a gRPC call's `grpc-status`, `grpc-message` and any trailing metadata. It is empty for HTTP/1.1 and for a response that sends none, and secrets in it are masked as in headers. | grpc.md (refines) |
+| D819 | `grpc://` and `grpcs://` | The transport takes `grpc://` and `grpcs://` URLs and sends them as `http://` and `https://` on a third pooled client that speaks only HTTP/2: by prior knowledge (h2c) in the clear, and offering only `h2` by ALPN over TLS. Their default ports are 80 and 443, as for `http` and `https`, so a signer and the `:authority` agree. | — |
+| D820 | V5134 | A TLS server that does not pick `h2`, whether it picks HTTP/1.1 or refuses the ALPN offer with `no_application_protocol`, fails the call with V5134 ("did not agree to HTTP/2") before any request is sent. | — |
+| D821 | h2c against HTTP/1.1 | A cleartext server that answers the HTTP/2 preface in HTTP/1.1 cannot be told apart from a dropped connection reliably (the client may see a broken pipe or a bad frame), so it stays a protocol error (V5105) whose reason asks whether the server accepts h2c. | — |
+| D822 | gRPC through a proxy | A cleartext gRPC call through an HTTP proxy tunnels with `CONNECT`, as `https` does, because an h2c stream cannot be forwarded the way an HTTP/1.1 request is; it never sends `proxy-authorization` on the request itself. | — |
+| D823 | The mock's `OrderService` | `vc-mock-server` serves `orders.v1.OrderService/GetOrder` over h2c and TLS, framed and trailed by hand with `prost` messages: `o-1` and `o-2` answer, any other id is `NOT_FOUND` with a percent-encoded `grpc-message`, a body that is not one framed request is `INTERNAL`, and another rpc of the service is `UNIMPLEMENTED`. Every answer trails `x-request-id`. Its `.proto` is `bench/mock/proto/orders/v1/orders.proto`, exported as `GRPC_PROTO`. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
