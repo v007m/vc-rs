@@ -51,7 +51,7 @@ test('keeps a long test ID inside its column at 1280 px with the sidebar open', 
   await expect(detail).toBeVisible();
   // The seed's IDs are short; a 200-character one is what made the tree run under the detail.
   await tree
-    .locator('.vc-mono')
+    .locator('.row.test .vc-mono')
     .first()
     .evaluate((id) => {
       id.textContent = 'reconcilesEveryLedgerEntry'.repeat(8);

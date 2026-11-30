@@ -36,11 +36,14 @@ async fn a_warning_every_iteration_raises_is_listed_once_with_its_count() {
     assert_eq!(output.status.code(), Some(0), "a warning does not fail the run: {}", said(&output));
     let report: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", said(&output)));
     let notices: Vec<&str> = report["notices"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-    assert_eq!(notices.len(), 1, "one distinct warning: {notices:?}");
-    let count = notices[0].strip_prefix(WARNING).and_then(|rest| rest.strip_suffix(" times)"));
+    let (missed, named): (Vec<&str>, Vec<&str>) = notices.iter().partition(|notice| notice.contains(" not counted: "));
+    assert_eq!(named.len(), 1, "one distinct warning: {notices:?}");
+    let count = named[0].strip_prefix(WARNING).and_then(|rest| rest.strip_suffix(" times)"));
     let count: u64 = count.and_then(|count| count.parse().ok()).unwrap_or_else(|| panic!("{notices:?}"));
+    let missed: u64 = missed.iter().filter_map(|notice| notice.split(' ').next()?.parse::<u64>().ok()).sum();
     let iterations = report["iterations"].as_u64().unwrap();
-    assert!(iterations > 1 && count >= iterations, "every recorded iteration warned: {count} of {iterations}");
+    let total = count + missed;
+    assert!(iterations > 1 && total >= iterations, "every recorded iteration warned: {total} of {iterations}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     let printed = WARNING.replacen("V5128: ", "warning[V5128]: ", 1);
     assert_eq!(stderr.matches(&printed).count(), 1, "printed once, not once an iteration: {stderr}");

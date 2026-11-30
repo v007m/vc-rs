@@ -36,7 +36,7 @@ struct Tally {
 #[derive(Debug)]
 pub struct Watch {
     stop: oneshot::Sender<()>,
-    task: JoinHandle<Tally>,
+    task: JoinHandle<(Tally, Receiver<Feed>)>,
 }
 
 impl Watch {
@@ -49,15 +49,21 @@ impl Watch {
 
     /// Once everything published on `bus` so far is counted: one notice per distinct warning,
     /// `V5128: The response has GraphQL errors: … (312 times)`, most frequent first.
+    ///
+    /// The bus hands over a missed count only where the feed has room, so it is flushed again
+    /// once the tally has emptied the feed, and the count it was still owed is taken last.
     pub async fn notices(self, bus: &EventBus) -> Vec<String> {
         bus.flush().await;
         self.stop.send(()).ok();
-        self.task.await.map(Tally::notices).unwrap_or_default()
+        let Ok((mut tally, mut feed)) = self.task.await else { return Vec::new() };
+        bus.flush().await;
+        tally.drain(&mut feed);
+        tally.notices()
     }
 }
 
-/// Counts what `feed` brings until `stopped`, then what it still holds.
-async fn tally(mut feed: Receiver<Feed>, mut stopped: oneshot::Receiver<()>) -> Tally {
+/// Counts what `feed` brings until `stopped`, then what it still holds, and gives the feed back.
+async fn tally(mut feed: Receiver<Feed>, mut stopped: oneshot::Receiver<()>) -> (Tally, Receiver<Feed>) {
     let mut tally = Tally::default();
     loop {
         tokio::select! {
@@ -66,13 +72,18 @@ async fn tally(mut feed: Receiver<Feed>, mut stopped: oneshot::Receiver<()>) -> 
             _ = &mut stopped => break,
         }
     }
-    while let Ok(item) = feed.try_recv() {
-        tally.add(item);
-    }
-    tally
+    tally.drain(&mut feed);
+    (tally, feed)
 }
 
 impl Tally {
+    /// Counts what `feed` holds now, without waiting.
+    fn drain(&mut self, feed: &mut Receiver<Feed>) {
+        while let Ok(item) = feed.try_recv() {
+            self.add(item);
+        }
+    }
+
     fn add(&mut self, item: Feed) {
         match item {
             Feed::Event(sequenced) => {

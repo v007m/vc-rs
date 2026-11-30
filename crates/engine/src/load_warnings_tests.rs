@@ -1,7 +1,7 @@
 use vc_executor::EventBus;
 use vc_model::{ActionId, Event, Failure, Feed, OwnerKey, Sequenced};
 
-use super::{KEPT, SHOWN, Tally, Watch};
+use super::{KEPT, ROOM, SHOWN, Tally, Watch};
 
 fn warned(code: Option<&str>, message: &str) -> Event {
     let warning = Failure::new(message);
@@ -69,6 +69,20 @@ async fn a_watch_counts_every_warning_published_before_it_is_read() {
     (0..3).for_each(|_| bus.publish(warned(Some("V5128"), "errors")));
     bus.publish(Event::RunStarted { files: 1, instances: 1 });
     assert_eq!(watch.notices(&bus).await, ["V5128: errors (3 times)"]);
+}
+
+#[tokio::test]
+async fn a_watch_says_how_many_warnings_its_full_feed_dropped_when_none_came_after() {
+    let bus = EventBus::spawn();
+    let feed = bus.subscribe_to(ROOM, |event| matches!(event, Event::Warned { .. }));
+    (0..ROOM + 9).for_each(|_| bus.publish(warned(Some("V5128"), "errors")));
+    bus.flush().await;
+    let (stop, stopped) = tokio::sync::oneshot::channel();
+    let watch = Watch { stop, task: tokio::spawn(super::tally(feed, stopped)) };
+    let notices = watch.notices(&bus).await;
+    let counted = format!("V5128: errors ({ROOM} times)");
+    let missed = "9 warnings not counted: they came faster than the run could tally them";
+    assert_eq!(notices, [counted.as_str(), missed], "the bus still owed the count when the run ended");
 }
 
 #[tokio::test]
