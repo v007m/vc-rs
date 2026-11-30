@@ -1304,6 +1304,12 @@ Round 110 (30 November 2026; Sarath: an agent skill with full details, installab
 | D767 | What it holds | `SKILL.md` covers the everyday work: file kinds, IDs, a cheat sheet, the check, plan, run and explain loop, exit codes, diagnostics, writing good tests, guardrails for agents and the MCP tools. Five reference files, read on demand, hold the detail: `syntax.md` (every file format), `protocols.md` (GraphQL, SSE, WebSocket), `auth.md` (auth types, secrets, TLS), `cli.md` (commands, selectors, settings, CI) and `agents.md` (MCP tools, the `agents` policy, JSON output, triage). | |
 | D768 | Published and checked | The docs site serves every skill file byte for byte (`/vc-rs/skill.md`, `/vc-rs/skill/reference/<name>.md`) from one list in `site/src/lib/skill.ts`; the install box offers `npx skills`, then curl, then a prompt for agents that fetch URLs. The page at `/agents/claude-code-skill/` is retitled Agent skill and keeps its URL. The docs-examples test checks every YAML block under `skills/` like a docs page, so the skill cannot drift from the code. | |
 
+Round 111 (30 November 2026; fixing #124, the nightly request-overhead budget; Sarath: fix the bench scope and land the cheap recording wins):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D769 | What the overhead budget times | `request/overhead` runs unrecorded (`RunRequest::unrecorded`), so its D120 budget of 50 µs times what it names: render, checks and events. A new `request/recorded` runs the same project with the history and report files; `scripts/bench-budgets.sh` prints it as INFO, with no budget, because its cost grows with every check a request adds. There was no regression: the bench breached from its first nightly (CI runners read about 2.7 times the local time). History step 9 indexes `checks` and `exchanges` by test result and `load_intervals` by run, so pruning cascades without scanning whole tables; a test holds every foreign key to an index. `ctrf.json` is written from typed views instead of a `Value` tree (same content; keys follow CTRF's order, not alphabetical). | D120 (scope of the request budget) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

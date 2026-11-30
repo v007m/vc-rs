@@ -1,7 +1,10 @@
-//! Overhead per request outside the network (render, checks, events): `vc run` against the
-//! in-process mock server, less the time spent in the transport, per request. Runs of `REQUESTS`
-//! and twice that many are compared, so the run's fixed cost (compile, plan, reports) cancels
-//! out. `scripts/bench-budgets.sh` holds the median to the D120 budget of 50 µs.
+//! Overhead per request outside the network: `vc run` against the in-process mock server, less
+//! the time spent in the transport, per request. Runs of `REQUESTS` and twice that many are
+//! compared, so the run's fixed cost (compile, plan) cancels out.
+//!
+//! `request/overhead` runs unrecorded, so it times what D120 budgets (render, checks, events), and
+//! `scripts/bench-budgets.sh` holds its median to 50 µs. `request/recorded` keeps the history and
+//! the report files, whose cost grows with every check a request adds (D769); it is reported only.
 
 use std::fmt::Display;
 use std::sync::Arc;
@@ -59,17 +62,19 @@ impl Bench {
         Self { runtime, _server: server, spent, short, long }
     }
 
-    /// The time per request outside the network: the extra `REQUESTS` of the longer run.
-    fn per_request(&self) -> Duration {
-        let extra = self.outside(&self.long).saturating_sub(self.outside(&self.short));
+    /// The time per request outside the network: the extra `REQUESTS` of the longer run,
+    /// with the history and report files written when `recorded`.
+    fn per_request(&self, recorded: bool) -> Duration {
+        let extra = self.outside(&self.long, recorded).saturating_sub(self.outside(&self.short, recorded));
         extra / REQUESTS
     }
 
     /// How long a run of `engine` took, less the time its requests spent in the transport.
-    fn outside(&self, engine: &Engine) -> Duration {
+    fn outside(&self, engine: &Engine, recorded: bool) -> Duration {
         self.spent.store(0, Ordering::Relaxed);
         let (_interrupter, interrupts) = vc_engine::interrupts();
-        let request = RunRequest { seed: Some(1), concurrency: Some(1), ..RunRequest::default() };
+        let request =
+            RunRequest { seed: Some(1), concurrency: Some(1), unrecorded: !recorded, ..RunRequest::default() };
         let started = Instant::now();
         let report = or_exit(self.runtime.block_on(engine.run(&request, interrupts)));
         let total = started.elapsed();
@@ -106,10 +111,12 @@ fn engine(base: &str, requests: u32, spent: &Arc<AtomicU64>) -> Engine {
 
 fn overhead(c: &mut Criterion) {
     let bench = Bench::prepare();
-    bench.per_request();
+    bench.per_request(true);
     let mut group = c.benchmark_group("request");
     group.sample_size(10);
-    group.bench_function("overhead", |b| b.iter_custom(|iters| (0..iters).map(|_| bench.per_request()).sum()));
+    for (name, recorded) in [("overhead", false), ("recorded", true)] {
+        group.bench_function(name, |b| b.iter_custom(|iters| (0..iters).map(|_| bench.per_request(recorded)).sum()));
+    }
     group.finish();
 }
 
