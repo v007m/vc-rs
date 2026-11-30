@@ -9,6 +9,8 @@ mod escape;
 mod excerpt;
 mod mask;
 
+pub use escape::escape;
+
 /// Renders diagnostics for a terminal, in the style of rustc:
 ///
 /// ```text

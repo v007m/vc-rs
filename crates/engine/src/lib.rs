@@ -95,6 +95,7 @@ mod load_findings;
 mod load_gauges;
 mod load_live;
 mod load_report;
+mod load_warnings;
 mod migrate;
 mod notify;
 mod paths;

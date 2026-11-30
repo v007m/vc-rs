@@ -5,8 +5,11 @@ use tokio::sync::mpsc::{self, Receiver, Sender, UnboundedReceiver, UnboundedSend
 use tokio::sync::oneshot;
 use vc_model::{Event, Feed, Sequenced};
 
+/// Which events a subscriber takes.
+type Wanted = fn(&Event) -> bool;
+
 enum Message {
-    Subscribe(Sender<Feed>),
+    Subscribe(Sender<Feed>, Wanted),
     Publish(Event),
     Flush(oneshot::Sender<()>),
 }
@@ -41,8 +44,16 @@ impl EventBus {
     /// published after this call.
     #[must_use]
     pub fn subscribe(&self, capacity: usize) -> Receiver<Feed> {
+        self.subscribe_to(capacity, |_| true)
+    }
+
+    /// A subscriber to the events `wanted` takes, with room for `capacity` of them; the others
+    /// are neither copied nor counted as missed. It receives each wanted event published after
+    /// this call, still numbered run-wide.
+    #[must_use]
+    pub fn subscribe_to(&self, capacity: usize, wanted: fn(&Event) -> bool) -> Receiver<Feed> {
         let (feed, receiver) = mpsc::channel(capacity.max(1));
-        self.inbox.send(Message::Subscribe(feed)).ok();
+        self.inbox.send(Message::Subscribe(feed, wanted)).ok();
         receiver
     }
 
@@ -63,6 +74,7 @@ impl EventBus {
 
 struct Subscriber {
     feed: Sender<Feed>,
+    wanted: Wanted,
     missed: u64,
 }
 
@@ -76,8 +88,12 @@ impl Subscriber {
         self.feed.try_send(Feed::Missed { count }).map(|()| self.missed = 0).is_ok()
     }
 
-    /// Offers `event`, after any missed count; counts it as missed when there is no room.
+    /// Offers `event` when the subscriber wants it, after any missed count; counts it as
+    /// missed when there is no room.
     fn deliver(&mut self, event: &Sequenced) {
+        if !(self.wanted)(&event.event) {
+            return;
+        }
         let room =
             self.settle() && !matches!(self.feed.try_send(Feed::Event(event.clone())), Err(TrySendError::Full(_)));
         if !room {
@@ -91,7 +107,7 @@ async fn fan_out(mut messages: UnboundedReceiver<Message>) {
     let mut subscribers: Vec<Subscriber> = Vec::new();
     while let Some(message) = messages.recv().await {
         match message {
-            Message::Subscribe(feed) => subscribers.push(Subscriber { feed, missed: 0 }),
+            Message::Subscribe(feed, wanted) => subscribers.push(Subscriber { feed, wanted, missed: 0 }),
             Message::Publish(event) => {
                 seq += 1;
                 let event = Sequenced { seq, event };

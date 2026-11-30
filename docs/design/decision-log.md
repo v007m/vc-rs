@@ -1310,6 +1310,43 @@ Round 111 (30 November 2026; fixing #124, the nightly request-overhead budget; S
 | --- | --- | --- | --- |
 | D769 | What the overhead budget times | `request/overhead` runs unrecorded (`RunRequest::unrecorded`), so its D120 budget of 50 µs times what it names: render, checks and events. A new `request/recorded` runs the same project with the history and report files; `scripts/bench-budgets.sh` prints it as INFO, with no budget, because its cost grows with every check a request adds. There was no regression: the bench breached from its first nightly (CI runners read about 2.7 times the local time). History step 9 indexes `checks` and `exchanges` by test result and `load_intervals` by run, so pruning cascades without scanning whole tables; a test holds every foreign key to an index. `ctrf.json` is written from typed views instead of a `Value` tree (same content; keys follow CTRF's order, not alphabetical). | D120 (scope of the request budget) |
 
+Round 112 (30 November 2026; fixing #128, warnings lost in load runs; decided under the standing rule for in-design refinements):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D770 | Warnings in a load run | A load run counts the warnings its iterations raise (V5108, V5128, V5129 and any other `Event::Warned`) through its own bus subscriber, `EventBus::subscribe_to(capacity, wanted)`, which only takes the events `wanted` accepts, so the load hot path clones no other event. The tally keys each warning by code and masked message and keeps up to 100 distinct ones (any more only add to a count). After the stages end and the bus is flushed, the run adds them to `LoadReport.notices`, most frequent first: up to 10 named lines (`V5128: <message> (312 times)`, or `(once)`), then `N more warnings like these`, then `N warnings not counted: …` when the subscriber fell behind (1,024 queued). Messages are escaped like diagnostics (`vc_diagnostics::escape`) because they quote the server. The surfaces that show a load report's notices show them: CLI stderr as `warning[V5128]: …`, `--json` and the server's wire report. The TUI's load view shows the report text, which has no notices, and MCP has no load tool. A warning never fails the run. | — |
+
+Round 113 (30 November 2026; #107 signed JWTs, design note `jwt.md`; Sarath approved the shape and ring as the crypto crate):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D771 | JWT auth types | Two new auth types: `jwt` (mint a signed JWT and send it) and `oauth2JwtBearer` (the RFC 7523 section 2.1 assertion grant), plus `clientAssertion` (`private_key_jwt`, RFC 7523 section 2.2) on every `oauth2*` type. | — |
+| D772 | JWT algorithms | HS256/384/512, RS256/384/512, PS256/384/512, ES256 and ES384. EdDSA and ES512 are not supported yet; `none` is refused by name. | — |
+| D773 | Crypto crate | `ring` 0.17, already in the tree through rustls and rcgen, is a direct dependency of `vc-adapter-auth`. No `jsonwebtoken`, `rsa` (RUSTSEC-2023-0071), `p256` or `aws-lc-rs`. | — |
+| D774 | Signing key forms | PKCS#8 PEM (RSA and EC), PKCS#1 PEM (RSA), a JWK (`RSA`, `EC`, `oct`), and raw text for HS*. A SEC1 `EC PRIVATE KEY` is refused with an `openssl pkcs8 -topk8 -nocrypt` `fix:`. | — |
+| D775 | JWT claims | `claims` renders like any auth setting and keeps YAML types. vc sets `iat` (Clock), `exp` (`iat` + `expiresIn`, default 5m) and `jti` (UUID v4 from Random) unless written; writing `exp` or `iat` turns re-minting off. `keyId` sets the header's `kid`; `headers` adds header fields but never `alg`. | — |
+| D776 | Sending a JWT | `in: header` with `name` (default `Authorization`) and `prefix` (default `Bearer`, `none` for the bare token). The token cache mints again `refreshBefore` (default 1m, at most half the lifetime) ahead of `exp`. | — |
+| D777 | Client assertions | `clientAssertion` defaults follow RFC 7523 section 3: `iss` and `sub` are `clientId`, `aud` is `tokenUrl`, 1 minute, a fresh `jti` per token request; `claims` adds or replaces. Set together with `clientSecret` it is V2318. `oauth2JwtBearer` caches the access token it receives, not the assertion. | — |
+| D778 | JWT codes | V2318 (`clientAssertion` with `clientSecret`), V3210 (an HS* secret shorter than its hash), V4015 (a literal signing key outside secrets), V5133 (the key cannot be read or does not fit `alg`; names the key's form, never its bytes). | — |
+| D779 | JWT redaction | The rendered key and every minted token go to the redactor before they leave the provider. | — |
+
+Round 114 (30 November 2026; #94 gRPC, design note `grpc.md`; Sarath approved no new crate, no tonic, the `prost-reflect` and `protox` dependencies, and descriptors from both `.proto` files and reflection):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D780 | The grpc type | `type: grpc` takes `rpc`, `body` (the request as proto3 JSON), `headers` (metadata), `exchange` (streaming rpcs), `timeout`, `auth` and `expect`; `method`, `query`, `path`, `poll` and `form` are V2213. The file names the service in `grpc.service`. | — |
+| D781 | gRPC URLs | `grpcs://` and `https://` are TLS with ALPN h2; `grpc://` and `http://` are cleartext h2 with prior knowledge. | — |
+| D782 | Descriptors | From `.proto` files under the config's `grpc.protoRoots`, compiled by the pure compiler with `protox` from texts the engine preloads, or from `reflection: true` (`grpc.reflection.v1`, then `v1alpha`) once per base URL per run. | — |
+| D783 | gRPC checks | With a `.proto`: V1018 (it does not compile), V2319 (unknown service or rpc), V2320 (a literal body field does not fit the message), V2321 (`exchange` does not match the rpc's streaming kind). With reflection the same checks run at call time as V5135; a server without reflection is V5136. | — |
+| D784 | gRPC response | Roots `status` (code name), `statusMessage`, `headers` (initial metadata), `trailers`, `body` (unary reply as proto3 JSON) and `messages` (streams). A non-`OK` status does not fail a call by itself; the default expectation is `status: OK`. | — |
+| D785 | gRPC streaming | Reuses `exchange` (D377) unchanged: `send` items are messages, the client half-closes after the last `send`, `receive` reads one message. | — |
+| D786 | gRPC deadlines | `timeout` sends `grpc-timeout` and bounds the call locally (V5104); a server-sent `DEADLINE_EXCEEDED` is a status to check. | — |
+| D787 | gRPC transport | No new crate and no tonic: `vc-adapter-http` reads response trailers (`HttpResponse.trailers`), adds a `Grpc` stream mode and h2 prior knowledge; a `grpcs` server that does not pick h2 is V5134. | — |
+| D788 | gRPC dependencies | `prost-reflect` 0.16 (serde) and `protox` 0.10, in the compiler, executor (`prost-reflect` only), importers, mock and demo, after cargo-deny passes. | — |
+| D789 | gRPC auth and TLS | Every auth type applies as metadata except `awsSigV4` (V2213); TLS, mTLS, proxy and host rules come from the HTTP transport. | — |
+| D790 | gRPC import | `vc import grpc <file.proto or grpc(s) URL>` drafts one api file per service, one api per rpc, with a zero-value body skeleton. | — |
+| D791 | gRPC load | A unary call is a load iteration; a streaming exchange is one sample. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

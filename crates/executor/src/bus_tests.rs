@@ -71,3 +71,15 @@ async fn a_dropped_subscriber_does_not_disturb_the_others() {
     bus.flush().await;
     assert_eq!(drain(&mut kept), vec![event(1, 1), event(2, 2)]);
 }
+
+#[tokio::test]
+async fn a_filtered_subscriber_takes_only_the_events_it_wants_with_run_wide_numbers() {
+    let bus = EventBus::spawn();
+    let mut odd = bus.subscribe_to(2, |event| matches!(event, Event::RunStarted { files, .. } if files % 2 == 1));
+    (1..=6).for_each(|index| bus.publish(tagged(index)));
+    bus.flush().await;
+    assert_eq!(drain(&mut odd), vec![event(1, 1), event(3, 3)], "room for two; the even events take none");
+    bus.publish(tagged(7));
+    bus.flush().await;
+    assert_eq!(drain(&mut odd), vec![Feed::Missed { count: 1 }, event(7, 7)], "only event 5 was missed");
+}

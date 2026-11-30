@@ -12,6 +12,7 @@ use vc_model::{ActionId, ActionKind, LoadScenario, Names, Program, RunStatus, To
 use crate::load_findings;
 use crate::load_live::{self, Live};
 use crate::load_report::{self, LoadBreach, LoadEnding};
+use crate::load_warnings;
 use crate::notify::{self, Alerting};
 use crate::plan::{Extra, Prepared};
 use crate::plugin_hosts::Hosts;
@@ -86,7 +87,9 @@ impl Engine {
         let cx = Arc::new(self.action_cx(&session.prepared, (inputs, plugins, &secured)));
         session.redactor = Some(Arc::clone(&cx.redactor));
         let full_checks = session.scenario.full_checks;
-        let setup = IterationSetup { bus: EventBus::spawn(), cancel: session.root.clone(), full_checks };
+        let bus = EventBus::spawn();
+        let warnings = load_warnings::Watch::start(&bus);
+        let setup = IterationSetup { bus: bus.clone(), cancel: session.root.clone(), full_checks };
         let prepared = ProgramIterations::prepare(cx, Arc::clone(&session.prepared.plan), setup);
         let (outcome, live) = match load_live::forwarding(prepared, interrupts, &session.root).await {
             Ok(iterations) => {
@@ -100,6 +103,7 @@ impl Engine {
             }
             Err(error) => return Err(executor_error(&error)),
         };
+        session.report.notices.extend(warnings.notices(&bus).await);
         self.load_close(session, outcome, live).await
     }
 
