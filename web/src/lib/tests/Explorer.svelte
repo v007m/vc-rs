@@ -224,8 +224,10 @@
   .count {
     color: var(--st-text-tertiary);
   }
+  /* One shrinkable track: an implicit `auto` column grows to the longest test ID (#114). */
   .list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     min-width: 0;
   }

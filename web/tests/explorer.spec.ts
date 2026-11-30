@@ -39,3 +39,28 @@ test('filters by text and runs one test from its detail', async ({ page }) => {
   await page.getByRole('link', { name: 'See it in Runs' }).click();
   await expect(page.getByRole('status')).toHaveText(/Running|Passed|Failed/, { timeout: 30_000 });
 });
+
+test('keeps a long test ID inside its column at 1280 px with the sidebar open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/tests');
+  const tree = page.getByRole('tree', { name: 'Tests' });
+  await tree.getByText('Creates a user with the given email').click();
+  const detail = page.getByRole('heading', { name: 'Creates a user with the given email' });
+  await expect(detail).toBeVisible();
+  // The seed's IDs are short; a 200-character one is what made the tree run under the detail.
+  await tree
+    .locator('.vc-mono')
+    .first()
+    .evaluate((id) => {
+      id.textContent = 'reconcilesEveryLedgerEntry'.repeat(8);
+    });
+  const treeBox = await tree.boundingBox();
+  const detailBox = await detail.boundingBox();
+  expect(treeBox && detailBox && treeBox.x + treeBox.width <= detailBox.x).toBe(true);
+  const filter = await page
+    .getByRole('searchbox', { name: 'Filter tests with query syntax' })
+    .boundingBox();
+  expect(filter && detailBox && filter.x + filter.width <= detailBox.x).toBe(true);
+});
