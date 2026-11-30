@@ -374,7 +374,7 @@
           "description": "`plugin`: its settings"
         },
         "expiresIn": {
-          "description": "`flow`, `jwt`: a duration, when the credentials go stale; a template is fine",
+          "description": "`flow`, `jwt`: a duration, when the credentials go stale; `oauth2JwtBearer`: how long its assertion is good for; a template is fine",
           "type": "string"
         },
         "headers": {

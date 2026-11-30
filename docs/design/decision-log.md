@@ -1376,6 +1376,7 @@ Round 117 (30 November 2026; #107 PR 4, `oauth2JwtBearer` and `clientAssertion`)
 | D804 | `oauth2JwtBearer` defaults | The assertion's `aud` defaults to `tokenUrl` and it lasts 5 minutes; `sub` has no default, since `claims.iss` names the issuer and the subject may differ (RFC 7523 section 3). | — |
 | D805 | Registration | `AuthPorts` is a parameter object (transport, keychain, clock, random) for `AuthTypes::standard`, which registers `jwt` and `oauth2JwtBearer`. `oauth2JwtBearer` joins `AUTH_NEEDS` (`tokenUrl`, `alg`, `key`), so the compiler's own list of JWT keys is gone; `claims.iss` stays a compiler check. | D800 (completes) |
 | D806 | Mock token endpoint | The mock's `POST /jwt/token` takes the JWT bearer grant and a `client_assertion` on `client_credentials`, checks them with the shared test secret, and accepts `vc-mock` or its own URL as `aud`. It issues an `at+jwt` token that `/jwt/verify` accepts, with a `grant` claim naming which way it was earned. | — |
+| D807 | Review refinements | An `expiresIn` that is not whole seconds rounds up when sent to a step-less auth or a `clientAssertion` (`500ms` is 1), so a lifetime never becomes 0. An HS* secret of only whitespace is refused as empty (V5133). A setting missing inside `clientAssertion` is named under it (`clientAssertion.key`). V5133 with no signer says to run with `vc`. The builder's clock also sets each JWT's `iat`. | — |
 
 ## Open
 

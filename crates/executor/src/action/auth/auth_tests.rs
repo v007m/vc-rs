@@ -410,8 +410,6 @@ async fn credentials_that_cannot_go_on_a_request_fail_with_v5114() {
     assert_eq!(recordings.take().len(), 0);
 }
 
-/// A `flow` auth `svc` whose one inline step (`login`) posts the `user` var to `/login` and
-/// saves the token it answers with; `apply` puts it in `authorization`.
 /// Sends the `expiresIn` setting it was given as its token.
 struct Lifetime;
 
@@ -442,6 +440,8 @@ async fn lifetime_given(expires_in: Option<&str>) -> Option<String> {
 async fn an_auth_without_steps_is_given_its_expires_in_as_seconds_or_as_rendered() {
     assert_eq!(lifetime_given(Some("${var.name}")).await.as_deref(), Some("Bearer 120"));
     assert_eq!(lifetime_given(Some("1h")).await.as_deref(), Some("Bearer 3600"));
+    assert_eq!(lifetime_given(Some("500ms")).await.as_deref(), Some("Bearer 1"));
+    assert_eq!(lifetime_given(Some("1500ms")).await.as_deref(), Some("Bearer 2"));
     assert_eq!(lifetime_given(Some("soon")).await.as_deref(), Some("Bearer \"soon\""));
     assert_eq!(lifetime_given(None).await.as_deref(), Some("Bearer unset"));
 }
@@ -484,6 +484,8 @@ async fn a_client_assertion_is_given_its_expires_in_as_seconds_or_as_rendered() 
     assert_eq!(assertion_lifetime_given(None).await.as_deref(), Some("Bearer unset"));
 }
 
+/// A `flow` auth `svc` whose one inline step (`login`) posts the `user` var to `/login` and
+/// saves the token it answers with; `apply` puts it in `authorization`.
 fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {
     let id = AuthId::new(fixture.sym("svc"));
     let body = TemplateValue::Map([("user".to_owned(), fixture.value("${var.user}"))].into());

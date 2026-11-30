@@ -41,10 +41,10 @@ const ALGS: [Alg; 11] = [
     Alg { name: "ES384", family: Family::Ecdsa(&signature::ECDSA_P384_SHA384_FIXED_SIGNING, "P-384") },
 ];
 
-/// The algorithms refused by name, with why (D772).
 /// How a PEM key starts.
 const PEM_START: &str = "-----BEGIN";
 
+/// The algorithms refused by name, with why (D772).
 const REFUSED: [(&str, &str); 3] = [
     ("none", "a token is always signed"),
     ("EdDSA", "it is not offered yet; use ES256 or RS256"),
@@ -177,7 +177,7 @@ impl SigningKey {
 
 /// `text`'s UTF-8 bytes as an HS* secret; an empty one signs nothing a server should trust.
 fn secret(hmac: hmac::Algorithm, text: &str) -> Result<Pair, KeyError> {
-    if text.is_empty() {
+    if text.trim().is_empty() {
         return Err(KeyError::Invalid { form: "the secret", reason: "it is empty".to_owned() });
     }
     Ok(Pair::Hmac(hmac::Key::new(hmac, text.as_bytes())))

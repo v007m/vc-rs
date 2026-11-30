@@ -88,12 +88,14 @@ impl TokenEndpoint {
     }
 
     /// This endpoint, signing each `clientAssertion` with `signer`.
+    #[cfg(not(target_family = "wasm"))]
     #[must_use]
     pub fn signing(self, signer: Arc<dyn JwtSigner>) -> Self {
         Self { signer: Some(signer), ..self }
     }
 
     /// This endpoint, posting with no client at all when the definition names none.
+    #[cfg(not(target_family = "wasm"))]
     #[must_use]
     pub fn anonymous(self) -> Self {
         Self { anonymous: true, ..self }
@@ -162,13 +164,21 @@ impl TokenEndpoint {
             return Err(AuthError::Missing { auth: request.auth.clone(), key: format!("{ASSERTION}: a map") });
         };
         let Some(signer) = &self.signer else {
-            let reason = "this build cannot sign a JWT".to_owned();
+            let reason = "this build cannot sign a JWT; run it with `vc`".to_owned();
             return Err(AuthError::Key { auth: request.auth.clone(), reason });
         };
         let block = AuthRequest::new(request.auth.clone(), ASSERTION, settings.clone());
         let defaults = [("iss", client), ("sub", client), ("aud", url)];
         let defaults = defaults.into_iter().map(|(name, value)| (name.to_owned(), Value::from(value))).collect();
-        signer.sign(&block, &defaults, ASSERTION_LIFETIME)
+        signer.sign(&block, &defaults, ASSERTION_LIFETIME).map_err(nested)
+    }
+}
+
+/// `error` from signing the `clientAssertion` block, a setting missing there named under it.
+fn nested(error: AuthError) -> AuthError {
+    match error {
+        AuthError::Missing { auth, key } => AuthError::Missing { auth, key: format!("{ASSERTION}.{key}") },
+        other => other,
     }
 }
 

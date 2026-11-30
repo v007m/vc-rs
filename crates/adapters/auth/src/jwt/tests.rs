@@ -252,7 +252,13 @@ fn an_hs_secret_that_starts_with_a_brace_is_text_unless_it_is_a_jwk() {
 }
 
 #[test]
-fn an_empty_hs_secret_is_refused() {
-    let error = read("HS256", "").err();
-    assert_eq!(error, Some(KeyError::Invalid { form: "the secret", reason: "it is empty".to_owned() }));
+fn an_empty_or_blank_hs_secret_is_refused() {
+    for blank in ["", "   ", "\n\t"] {
+        let error = read("HS256", blank).err();
+        assert_eq!(
+            error,
+            Some(KeyError::Invalid { form: "the secret", reason: "it is empty".to_owned() }),
+            "{blank:?}"
+        );
+    }
 }

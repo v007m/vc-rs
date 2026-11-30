@@ -313,7 +313,9 @@ impl AuthError {
             Self::Browser { .. } => "sign in again; the browser must reach the localhost redirect",
             Self::Flow { .. } => "run the flow's steps on their own and check each one's response",
             Self::Plugin { .. } => "check `plugin` names an auth plugin in `plugins:` and run `vc plugin list`",
-            Self::Key { .. } => "give `key` as a PKCS#8 PEM, a PKCS#1 RSA PEM or a JWK that fits `alg`",
+            Self::Key { .. } => {
+                "give `key` as a PKCS#8 PEM, a PKCS#1 RSA PEM or a JWK that fits `alg`, or for HS* a secret that is not blank"
+            }
         }
     }
 }

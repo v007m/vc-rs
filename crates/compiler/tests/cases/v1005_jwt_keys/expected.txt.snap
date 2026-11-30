@@ -7,7 +7,7 @@ error[V1005]: a `jwt` auth needs `key`
   |
 8 |     type: jwt
   |           ^^^ `key` is missing
-  = help: add `key:`; a credential is written as a template such as `${secret.PARTNER_TOKEN}`
+  = help: add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`
 
 error[V1005]: a `jwt` auth needs `alg`
   --> vibranium.config.yaml:11:11

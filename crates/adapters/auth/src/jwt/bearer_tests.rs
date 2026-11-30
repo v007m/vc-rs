@@ -96,7 +96,7 @@ async fn an_assertion_that_cannot_be_made_fails_before_anything_is_sent() {
         (
             standard(transport.clone()),
             json!({"alg": "HS256"}),
-            AuthError::Missing { auth: "api".into(), key: "key".into() },
+            AuthError::Missing { auth: "api".into(), key: "clientAssertion.key".into() },
         ),
         (
             standard(transport.clone()),
@@ -106,7 +106,7 @@ async fn an_assertion_that_cannot_be_made_fails_before_anything_is_sent() {
         (
             AuthTypes::headless(transport),
             signed(&json!({})),
-            AuthError::Key { auth: "api".into(), reason: "this build cannot sign a JWT".into() },
+            AuthError::Key { auth: "api".into(), reason: "this build cannot sign a JWT; run it with `vc`".into() },
         ),
     ];
     for (types, block, error) in cases {

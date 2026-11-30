@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1005_jwt_keys/project
       "secondary": [],
       "notes": [],
       "help": [
-        "add `key:`; a credential is written as a template such as `${secret.PARTNER_TOKEN}`"
+        "add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`"
       ],
       "fixes": []
     },

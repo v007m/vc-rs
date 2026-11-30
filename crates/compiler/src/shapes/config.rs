@@ -143,7 +143,7 @@ shape! {
         types::key("cache", Ty::Bool).default("false").doc("Keep the credentials across runs, encrypted"),
         types::key("steps", Ty::List(&Ty::Obj(flow_step))).doc("`flow`: the requests that produce credentials"),
         types::key("apply", Ty::Obj(apply)).doc("`flow`: what is added to each request"),
-        types::key("expiresIn", Ty::Template).doc("`flow`, `jwt`: a duration, when the credentials go stale; a template is fine"),
+        types::key("expiresIn", Ty::Template).doc("`flow`, `jwt`: a duration, when the credentials go stale; `oauth2JwtBearer`: how long its assertion is good for; a template is fine"),
         types::key("refreshBefore", Ty::Duration).default("1m").doc("`flow`, `jwt`: re-run or re-mint this long before expiry"),
         types::key("refreshOn", Ty::List(&Ty::Int)).default("[401]").doc("`flow`: statuses that re-run the flow"),
         types::key("plugin", Ty::Ref).doc("`plugin`: the auth plugin"),
