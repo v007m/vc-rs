@@ -1,19 +1,24 @@
 ---
 /**
- * The two ways to give an agent the Vibranium skill: point it at the published `SKILL.md`, or
- * curl both files into the user skill folder. The URLs and the command come from `~/lib/skill`.
+ * The ways to give an agent the Vibranium skill: `npx skills add` from the repo, curl every file
+ * into the user skill folder, or point the agent at the published `SKILL.md`. The URLs and the
+ * commands come from `~/lib/skill`.
  */
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
-import { SKILL_DIR, SKILL_INSTALL, SKILL_PROMPT } from '~/lib/skill';
+import { SKILL_DIR, SKILL_INSTALL, SKILL_NPX, SKILL_PROMPT } from '~/lib/skill';
 ---
 
 <Tabs syncKey="skill-install">
-  <TabItem label="Install for Claude Code">
+  <TabItem label="npx skills">
+    <Code code={SKILL_NPX} lang="sh" wrap />
+    <p>Asks which agents to install it for (Claude Code, Codex, Cursor and others) and whether for this project or every one, then copies <code>skills/vibranium/</code> into each agent's skill folder. Add <code>-a claude-code -g -y</code> to answer for Claude Code, globally, without asking. Needs Node.</p>
+  </TabItem>
+  <TabItem label="curl">
     <Code code={SKILL_INSTALL} lang="sh" wrap />
-    <p>Writes <code>SKILL.md</code> and <code>reference/syntax.md</code> into <code>{SKILL_DIR}/</code>. Start a new Claude Code session and it loads the skill when a task touches Vibranium files.</p>
+    <p>Writes <code>SKILL.md</code> and its <code>reference/</code> files into <code>{SKILL_DIR}/</code>. Start a new Claude Code session and it loads the skill when a task touches Vibranium files.</p>
   </TabItem>
   <TabItem label="Point any agent at it">
     <Code code={SKILL_PROMPT} lang="text" wrap />
-    <p>Paste this into the chat of an agent that can fetch URLs (Codex, Cursor, Copilot and others), or into <code>AGENTS.md</code>.</p>
+    <p>Paste this into the chat of an agent that can fetch URLs, or into <code>AGENTS.md</code>. The skill links its reference files by URL.</p>
   </TabItem>
 </Tabs>

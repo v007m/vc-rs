@@ -1,0 +1,134 @@
+# The `vc` command line (for agents)
+
+Every command takes `--project <dir>` (default: the nearest folder above with a `vibranium.config.yaml`) and `--help`. The full reference, one page per command, is at https://v007m.github.io/vc-rs/reference/cli/.
+
+## Commands by job
+
+| Job | Commands |
+| --- | --- |
+| Start | `vc init` (config and a sample that runs offline; `--no-sample`), `vc demo start --detach` / `stop` (the users service on :7421), `vc migrate v1` (from Vibranium 1), `vc schema export` (JSON Schema for editors), `vc completion <shell>` |
+| Write | `vc new api\|test\|auth`, `vc call`, `vc import openapi\|har\|curl\|http\|postman\|bruno`, `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
+| Check | `vc check`, `vc plan`, `vc list`, `vc explain`, `vc config explain` |
+| Run | `vc run`, `vc watch` (reruns on save), `vc load` |
+| Look back | `vc history`, `vc report`, `vc cache list\|clear` |
+| Interfaces | `vc tui`, `vc ui` (web UI on port 7420, with MCP at `/mcp`), `vc mcp` (MCP over stdio), `vc approvals` / `vc approve`, `vc plugin` |
+
+## Exit codes
+
+| Code | Means |
+| --- | --- |
+| 0 | Everything selected passed (flaky passes and allowed failures included) |
+| 1 | A test failed or was blocked |
+| 2 | Nothing ran: check errors, an empty selection, a bad flag, a missing secret |
+| 3 | `vc load`: a threshold was breached |
+| 4 | `vc sync --check`: the spec and the api files have drifted |
+| 70 | Internal error. The message asks for a bug report |
+| 130 | Cancelled (Ctrl-C). Cleanups still ran |
+
+## Selectors
+
+`vc run`, `vc plan`, `vc list tests` and `vc watch` take any mix of:
+
+| Form | Picks |
+| --- | --- |
+| `users.crud#getsCreatedUser` | One test |
+| `users.crud#rejectsBadEmail:2` | One example row or repeat |
+| `users.crud`, `users` | A test file; a service's files (every file ID starting `users.`) |
+| `'users.*'`, `'*#rejects*'` | A glob on IDs (quote it for the shell) |
+| `services/users/` | Files under a path |
+| `-t smoke`, `-t 'users,!slow'` | A tag expression: `,` is or, `!` is not; repeat `-t` to require every one |
+| `-g email` | Tests whose ID or name contains the text |
+| `--changed [ref]` | Files changed since a git ref, or uncommitted changes |
+| `--changed-since 7d` | Files committed in the last hours, days or weeks |
+| `--failed` | What failed or was blocked in the last run |
+| `--include-skipped` | Also the tests marked `skip` |
+
+A selection that matches nothing exits 2. `vc plan <selector>` shows what it picks without sending anything.
+
+## `vc run`
+
+| Flag | Does |
+| --- | --- |
+| `--profile local,ci` | The active profiles, later ones win (default: the config's `default: true` one) |
+| `--set key=value` | One setting over every other layer (below) |
+| `--seed N` | Replays generated data; a failing run prints its seed |
+| `--repeat N` | Runs every selected test N times |
+| `--bail` | Stops at the first failure (cleanups still run) |
+| `--strict` | Allowed failures fail the run |
+| `--concurrency N` | Tests at once |
+| `--reporter spec\|json`, `--json` | Console output; `--json` prints one JSON event per line |
+| `--report ctrf,junit,html --out reports` | Report files; `--single-file` for one self-contained HTML |
+| `--no-cache` | Ignore cached `beforeAll`/`beforeRun` results |
+
+## Settings: layers, `--set` and `VIB_*`
+
+Lowest to highest: built-in defaults < user config (`~/.config/vibranium`) < `vibranium.config.yaml` < the active profiles, in order < `.env` < `VIB_*` variables < `--set`. `vc config explain <key>` says which layer a value came from.
+
+| `--set` key | Environment variable |
+| --- | --- |
+| `profile` | `VIB_PROFILE` |
+| `defaults.concurrency`, `defaults.perHost`, `defaults.timeout` | `VIB_DEFAULTS_CONCURRENCY`, … |
+| `defaults.retry.attempts`, `defaults.retry.delay` | `VIB_DEFAULTS_RETRY_ATTEMPTS`, … |
+| `reports.dir`, `reports.formats`, `reports.html.layout` | `VIB_REPORTS_DIR`, `VIB_REPORTS_FORMATS` |
+| `vars.<name>` | `VIB_VAR_<name>` |
+
+Also read: `VIB_CACHE_KEY` (signs the run cache, for CI), `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`, `NO_COLOR`.
+
+## Writing and checking
+
+| Command | Notes |
+| --- | --- |
+| `vc check [paths] [--json]` | Exit 0 clean, 2 errors. `--fix` shows certain fixes and asks; add `--yes` without a terminal |
+| `vc explain V2003` / `vc explain <test-or-api-id>` | A code's page; or the request as it would be sent, with where each value came from |
+| `vc plan [selector] [--json\|--dot]` | Order, lifecycle blocks, the instances, the profile |
+| `vc list tests\|apis\|files [selector] [--json]` | IDs and names; `vc list tests --skipped` shows skips and the ones that have ended |
+| `vc call <api> [--var k=v] [--keep]` | Sends one api and prints the response. Its cleanup runs unless `--keep`. `--save-as-test <fileId>#<id>` writes a test from it; `--expect-field body.id` adds checks |
+| `vc new api <fileId>#<id> --path /x [--method POST]` | `--from-curl '<curl>'` reads a copied command (credentials are left out) |
+| `vc new test <fileId>#<id> --from <api>` | `--negative` adds failing-input tests, `--auth` a no-auth test |
+| `vc new auth <id> --type bearer` | Adds an auth definition |
+| `vc import openapi <spec-or-url> --id <service>` | `--tests`, `--negative`, `--auth`, `--include <tag-or-path>`, `--only <operationId>`, `--header` (for a spec URL), `--dry-run`. Keeps a snapshot in `openapi/<service>.yaml` |
+| `vc import har\|curl\|http\|postman\|bruno <file>` | `--flow <fileId>#<testId>` also writes a test replaying the recording (har, postman, bruno); `--dry-run` |
+| `vc sync [service] [--check]` | Merges spec changes into the api files and keeps your edits; `--check` exits 4 on drift |
+| `vc rename <old> <new>` | Renames an ID and every reference |
+| `vc fmt [paths]` | House style, comments kept |
+| `vc skip <test> --reason "…" [--until date]` | `vc unskip` takes it back |
+
+## Looking back
+
+- `vc history [--limit N] [--json]` lists runs. `vc history show <run> --json` gives each test's status, message, diffs and timings. `vc history prune --keep N` drops older runs.
+- `vc report [run] --format html,junit,ctrf --out reports` writes report files for a past run (the last one by default).
+- `vc cache list` / `vc cache clear [id]` manage cached setup results.
+
+## A CI recipe
+
+```yaml skip
+# .github/workflows/api-tests.yml
+name: API tests
+on: [push, pull_request]
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli --locked
+      - uses: actions/cache@v4
+        with:
+          path: .vibranium
+          key: vibranium-${{ github.ref_name }}-${{ github.run_id }}   # a new key each run, so the cache is saved again
+          restore-keys: vibranium-${{ github.ref_name }}-
+      - run: vc check
+      - run: vc sync --check
+      - run: vc run --profile ci --report junit,ctrf,html --out reports
+        env:
+          VIB_CACHE_KEY: ${{ secrets.VIB_CACHE_KEY }}
+          USERS_TOKEN: ${{ secrets.USERS_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-reports
+          path: reports
+```
+
+- Put CI-only values in a `ci` profile; secrets come from the CI's secret store as environment variables with the names in `.env.schema`.
+- `vc check` and `vc sync --check` fail fast before any request. `vc run -t smoke` on every push and the full suite nightly keeps feedback quick.
+- Schedules in the config (`schedules:` with `cron`, `selector`, `profile`) run under `vc ui` or export to GitHub Actions.

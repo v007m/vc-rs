@@ -1,11 +1,20 @@
 # Vibranium syntax reference (for agents)
 
-Short, checked examples of the forms used most. Each block passed `vc check` and ran against `vc demo` (the users service on port 7421). The full reference is at https://v007m.github.io/vc-rs/ (`/vc-rs/llms-full.txt` has the whole site as text).
+Short examples of the forms used most. Every block on this page is checked with `vc check` in Vibranium's own test suite, and they run against `vc demo` (the users service on port 7421). The full reference is at https://v007m.github.io/vc-rs/reference/syntax/ (`/vc-rs/llms-full.txt` has the whole site as text).
 
 ## Api file
 
-```yaml
-# services/users/users.api.yaml  (file ID: users)
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+project: shop
+vars:
+  usersUrl: http://localhost:7421
+profiles:
+  - id: local
+    default: true
+```
+
+```yaml title="services/users/users.api.yaml"
 name: Users service
 baseUrl: ${var.usersUrl}
 
@@ -35,9 +44,25 @@ apis:
       vars:
         userId: ${response.body.id}
 
+  - id: tryCreateUser
+    name: Try to create a user without an email, keeping the error
+    method: POST
+    path: /users
+    body:
+      name: ${fake.person.fullName}
+    expect:
+      status: [400, 422]     # a refusal either way, so nothing is created to clean up
+    saveOn: 400              # save only from a 400 response
+    save:
+      problem: ${response.body.error}
+
   - id: getUser
     name: Get a user
     path: /users/${var.userId}
+    timeout: 2s              # this request only; defaults.timeout covers the rest
+    http:
+      retry:                 # re-send after a connection error, a timeout, 502, 503 or 504
+        attempts: 2
 
   - id: deleteUser
     name: Delete a user
@@ -49,15 +74,17 @@ apis:
   - id: echo
     name: Echo a body
     method: POST
-    path: /echo
+    path: /echo              # answers {method, path, query, headers, body}
+    vars:
+      tags: [a, b]
     body:
       ok: true
+      tags: ${var.tags}
 ```
 
 ## Test file
 
-```yaml
-# services/users/crud.test.yaml  (file ID: users.crud)
+```yaml title="services/users/crud.test.yaml"
 name: User CRUD
 tags: [users, smoke]         # every test in the file gets these
 
@@ -66,6 +93,9 @@ tests:
     name: Lists users
     call: users#listUsers
     expect:
+      headers:
+        content-type:
+          contains: application/json
       body:
         match:
           "[0].id":
@@ -86,6 +116,7 @@ tests:
       body:
         match:
           id: ${var.userId}
+          email: ada@example.com
       timing:
         total:
           lt: 500ms
@@ -102,37 +133,6 @@ tests:
       replace: true          # drop the api's `status: 201`
       status: 400
 
-  - id: echoesBody
-    name: Echoes the body it gets
-    call: users#echo
-    expect:
-      body:
-        match:
-          method: POST
-          body.ok: true      # dotted path into the JSON
-```
-
-More checks:
-
-```yaml
-# services/users/extra.test.yaml  (file ID: users.extra)
-name: Extra checks
-tags: [users]
-
-tests:
-  - id: returnsJson
-    name: Returns JSON
-    tags: [smoke]
-    call: users#listUsers
-    expect:
-      headers:
-        content-type:
-          contains: application/json
-      body:
-        match:
-          "[0].name":
-            contains: Ada
-
   - id: findsAdaByQuery
     name: Finds Ada by query
     call: users#listUsers
@@ -147,21 +147,76 @@ tests:
     call: users#listUsers
 ```
 
-Whole-body equality:
+## Matchers
 
-```yaml
-expect:
-  status: 200
-  body:
-    equals:
-      id: "2"
-      name: Grace Hopper
+A value in `body.match`, `headers` or `status` is either a literal (equality) or a map of matchers. Several matchers in one map must all hold.
+
+```yaml title="services/users/matchers.test.yaml"
+name: Matchers
+tests:
+  - id: echoesWhatItGets
+    name: Echoes the body it gets
+    call: users#echo
+    expect:
+      body:
+        match:
+          method: POST                    # a literal: equality
+          body.ok: true                   # a dotted path into the JSON
+          path: {startsWith: /ec}
+          body.tags: {length: 2}
+          "body.tags[0]": {in: [a, b, c]}
+          "body.tags[*]":
+            every:
+              type: string
+          headers:
+            exists: true
+          body.missing:
+            exists: false
+      cel:
+        echoes two tags: response.body.body.tags.size() == 2
 ```
 
-## Steps and secrets
+| Matcher | Example |
+| --- | --- |
+| Literal, `eq`, `ne` | `id: "2"`, `status: {ne: 500}` |
+| `type` | `{type: string}` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `null`) |
+| `exists`, `empty` | `{exists: false}`, `{empty: false}` |
+| `contains`, `startsWith`, `endsWith`, `regex`, `format` | `{regex: "^ord_\\d+$"}`, `{format: email}` |
+| `in`, `notIn` | `{in: [pending, paid]}` |
+| `lt`, `lte`, `gt`, `gte`, `between` | `{gte: 1}`, `{between: [1, 10]}`, durations for `timing` (`{lt: 500ms}`) |
+| `length` | `{length: 2}`, `{length: {gte: 5}}` |
+| `every`, `some`, `none` | Over a list path such as `"[*].name"` |
+| `allOf`, `anyOf`, `not` | Combine other matchers |
+| `body.equals` | The whole body, exactly |
+| `size` | The body's size, beside `body` under `expect`: `size: {lt: 10kb}` (not a matcher inside `match`) |
+| `body.schema` | A JSON Schema: `{$file: ../../schemas/user.json}` |
+| `cel` | Named CEL expressions over `response`, `request` and `var` |
+| `custom` | `- function: ../../hooks/checks.ts#name`, returning `true` or a message |
 
-```yaml
-# services/users/flow.test.yaml  (file ID: users.flow)
+A literal object must equal its field exactly; `expect: {body: {equals: …}}` does the same for the whole body. `equals` is not a matcher, so never put it under `match`:
+
+```yaml title="services/users/equals.test.yaml"
+name: Exact objects
+tests:
+  - id: echoesExactly
+    name: Echoes exactly the body it gets
+    call: users#echo
+    vars:
+      tags: []
+    expect:
+      size: {lt: 10kb}
+      body:
+        match:
+          body: {ok: true, tags: []}   # the echoed body, no more and no less
+```
+
+## Steps, saves and secrets
+
+```dotenv title=".env.schema"
+USERS_TOKEN=
+```
+
+```yaml title="services/users/flow.test.yaml"
 name: User flows
 tests:
   - id: createsThenReadsUser
@@ -181,24 +236,27 @@ tests:
           body:
             match:
               id: ${create.body.id}
-    save:
+    save:                    # a test-level save reads the last step's response
       readId: ${response.body.id}
 ```
 
-Secrets come from the provider in the config (`secrets.provider: env` reads the environment and `.env`). Declare each name in `.env.schema` (`USERS_TOKEN=`) and keep the value in `.env`, which is not committed. A name used but not declared in `.env.schema` is a check error (V2106). A declared name with no value stops `vc run` and `vc load` before anything is sent (V5114, exit 2).
+Test-level `auth`, `headers`, `query`, `body`, `poll` and `expect` are defaults for every step; a step's own value wins.
+
+Secrets come from the provider in the config (`secrets.provider: env` reads the environment and `.env`). Declare each name in `.env.schema` (`USERS_TOKEN=`) and keep the value in `.env`, which is not committed. A name used but not declared is a check error (V2106). A declared name with no value stops `vc run` and `vc load` before anything is sent (V5114, exit 2). More in `auth.md`.
 
 ## Lifecycle blocks
 
-```yaml
-# services/users/setup.test.yaml  (file ID: users.setup)
+```yaml title="services/users/setup.test.yaml"
 name: Setup blocks
 beforeAll:                   # once per file, before its first test
   - id: owner                # its saves are read as ${var.owner.<name>}
     call: users#createUser
     vars:
       name: File Owner
+    cache:
+      for: 1h                # reuse the result across runs for an hour
 beforeEach:                  # before every test instance in the file
-  - call: users#createUser
+  - call: users#listUsers
 tests:
   - id: readsSharedOwner
     name: Reads the user beforeAll made
@@ -211,7 +269,61 @@ tests:
           id: ${var.owner.userId}
 ```
 
-The order is: `beforeRun` (config) → `beforeAll` → per instance `beforeEach` → `before` → the call or steps → `after` → `afterEach` → that instance's cleanups → `afterAll` → `afterRun`. An entry is a `call:` (an api), a `test:` (another test's calls), a `function: <path>#<export>` (a TypeScript or JavaScript hook, path relative to the file) or a `command:` (a shell command, for example `vc demo start --detach`). `after`, `afterEach` and cleanups run even when something failed; a failed `before` or `beforeEach` marks the test blocked. `vc plan` lists the blocks a selection needs.
+The order is: `beforeRun` (config) → `beforeAll` → per instance `beforeEach` → `before` → the call or steps → `after` → `afterEach` → that instance's cleanups (newest first) → `afterAll` → `afterRun`.
+
+An entry is one action:
+
+| Action | Runs |
+| --- | --- |
+| `call: <fileId>#<apiId>` | An api, with optional `vars`, `body`, `expect`, `save` |
+| `test: <fileId>#<testId>` | Another test's calls, with their saves |
+| `function: <path>#<export>` | A TypeScript or JavaScript function, path relative to the file; its returned fields become vars (`provides: [a, b]` declares them) |
+| `command: <shell>` | A shell command, for example `vc demo start --detach`; non-zero exit fails it (V5110) |
+
+`after`, `afterEach` and cleanups run even when something failed; a failed `before` or `beforeEach` marks the test blocked. `cache` belongs on `beforeAll` or `beforeRun` actions only (V3202 elsewhere); `vc cache list` and `vc cache clear` manage it. `vc plan` lists the blocks a selection needs.
+
+## Loops, waits and retries
+
+```yaml title="services/users/loops.test.yaml"
+name: Loops and waits
+tests:
+  - id: createsSeveralUsers
+    name: Creates a user for each address
+    before:
+      - call: users#createUser
+        forEach: [ann@example.com, bob@example.com]   # ${item}, ${iteration.index}
+        vars:
+          email: ${item}
+      - call: users#createUser
+        repeat: 3
+        parallel: 3          # up to 3 at once
+    call: users#listUsers
+
+  - id: waitsForTheUser
+    name: Waits until the user can be read
+    before:
+      - call: users#createUser
+    call: users#getUser
+    poll:
+      until:
+        status: 200
+      every: 250ms
+      timeout: 5s            # past it, the call fails with V5104
+
+  - id: passesOnSecondTry
+    name: Passes on a retry (reported as flaky)
+    retry:
+      attempts: 2            # further attempts after the first
+      delay: 200ms
+    call: users#listUsers
+
+  - id: toleratesAKnownBug
+    name: A known failure that does not fail the run
+    allowFailure: true       # `vc run --strict` counts it again
+    call: users#listUsers
+```
+
+`retry` on a test re-runs the whole instance and marks a later pass flaky; on a step or action it re-runs just that one. `http.retry` (on an api) re-sends a request after a transport error. `repeat: n` on a test runs n instances (`:1` … `:n`).
 
 ## Datasets
 
@@ -223,8 +335,7 @@ Alan Turing,alan@example.com
 
 Saved as `datasets/signups.csv`:
 
-```yaml
-# services/users/data.test.yaml  (file ID: users.data)
+```yaml title="services/users/data.test.yaml"
 name: Data-driven tests
 tests:
   - id: createsEverySignup
@@ -240,10 +351,21 @@ tests:
           email: ${example.email}
 ```
 
-## Load scenario
+## Reshaping a body
+
+`$extend` starts from another body and changes it; `$remove` drops keys:
 
 ```yaml
-# load/users/browse.load.yaml  (scenario ID: users.browse)
+body:
+  $extend: ${original.body}
+  shipping:
+    city: Pune
+  $remove: [id, createdAt]
+```
+
+## Load scenario
+
+```yaml title="load/users/browse.load.yaml"
 name: Users browse mix
 mix:
   - test: users.crud#listsUsers
@@ -255,6 +377,9 @@ stages:
     users: 5
   - duration: 2s
     users: 0
+thinkTime:
+  min: 100ms
+  max: 300ms
 thresholds:
   p95:
     lt: 200ms
@@ -263,31 +388,24 @@ thresholds:
 abortOn: [errorRate]
 ```
 
-`vc load users.browse` exits 3 when a threshold is breached. `--json` prints one result object.
+- `mix` names existing tests; `weight` sets how often each is picked. A mix entry may have its own `thresholds`.
+- `stages` ramp virtual users to `users` over `duration`; the last stage to `0` ramps down.
+- `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate` and `rps`. `abortOn` stops the run as soon as one of them breaks.
+- `checks: api` (the default checks only each api's own `expect`) or `checks: full` (the tests' checks too).
+- `vc load users.browse` exits 3 when a threshold is breached. `--json` prints one result object.
 
 ## Template sources
 
 | Form | Value |
 | --- | --- |
-| `${var.name}` | A var. The most specific wins: the test's `vars`, then the api's, then the active profile's, then the config's |
+| `${var.name}` | A var. The most specific wins: the step's or test's `vars`, then the api's, then the active profile's, then the config's |
 | `${secret.NAME}` | A secret from the configured provider |
-| `${fake.person.fullName}`, `${fake.internet.email}`, `${fake.number.int(1, 100)}`, `${fake.lorem.word}` | Generated data, repeatable with `--seed` |
-| `${response.body.id}` | The current response, in `save` and `cleanup` |
-| `${<stepId>.body.id}` | An earlier step's response |
-| `${example.name}` | The current `examples` row |
-| `${dataset.signups}` | Every row of `datasets/signups.csv` (or `.json`, `.yaml`), for `examples` |
 | `${env.HOME}` | An environment variable |
-
-## Selectors
-
-| Selector | Picks |
-| --- | --- |
-| `users.crud` | Every test in a file |
-| `users.crud#getsCreatedUser` | One test |
-| `users.crud#rejectsBadEmail:2` | One example row (rows count from 1) |
-| `-t smoke` | Tests with a tag; `!` excludes, `,` means or |
-| `-g created` | Tests whose ID or name contains the text |
-| `--changed [ref]` | Tests in files changed since `ref`, or uncommitted; changing an api file picks every test that calls it |
-| `--failed` | Tests that failed or were blocked in the last run |
-
-They work with `vc run`, `vc plan` and `vc list tests`.
+| `${fake.person.fullName}`, `${fake.internet.email}`, `${fake.number.int(1, 100)}`, `${fake.lorem.word}` | Generated data, repeatable with `--seed`. A var set to a `${fake…}` is generated once per instance |
+| `${response.body.id}`, `${response.headers.location}`, `${response.status}` | The current response, in `save`, `cleanup` and checks |
+| `${<stepId>.body.id}` | An earlier step's response |
+| `${var.<actionId>.<name>}` | A save of a `beforeAll` or `beforeRun` action with an `id` |
+| `${example.name}` | The current `examples` row |
+| `${item}`, `${iteration.index}` | The current `forEach` element and its position (from 1) |
+| `${dataset.signups}` | Every row of `datasets/signups.csv` (or `.json`, `.yaml`), for `examples` or `forEach` |
+| `${x \| int}` | A pipe: converts or reshapes a value (`int`, `string`, `json`, `base64`, `upper`, …) |
