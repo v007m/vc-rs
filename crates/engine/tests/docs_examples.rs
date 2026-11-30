@@ -1,6 +1,6 @@
-//! The YAML examples in `docs/design/*.md`, on the docs site (`site/src/content/docs/**/*.mdx`)
-//! and in its example project (`site/src/examples`) are checked, so the docs cannot drift from
-//! the code.
+//! The YAML examples in `docs/design/*.md`, on the docs site (`site/src/content/docs/**/*.mdx`),
+//! in the agent skill (`skills/**/*.md`) and in the site's example project (`site/src/examples`)
+//! are checked, so the docs cannot drift from the code.
 //!
 //! **The example project** is checked as it stands, as one project: no errors at all (warnings
 //! are fine).
@@ -458,6 +458,11 @@ fn every_yaml_example_in_the_design_docs_checks() -> Outcome<()> {
 #[test]
 fn every_yaml_example_on_the_docs_site_checks() -> Outcome<()> {
     check_pages(&files_under(&root().join("site/src/content/docs"), "mdx")?)
+}
+
+#[test]
+fn every_yaml_example_in_the_agent_skill_checks() -> Outcome<()> {
+    check_pages(&files_under(&root().join("skills"), "md")?)
 }
 
 #[test]

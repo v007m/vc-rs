@@ -1296,6 +1296,14 @@ Round 109 (29 November 2026; fixing #150, Run again on a stored load run and a w
 | --- | --- | --- | --- |
 | D765 | Load run in the sidebar | The Runs sidebar is Overview, All runs, **Load run** (`/runs/load`) and Schedules, then Recent; `/runs/load` lights Load run, while `/runs/live` and a stored run light none. `/runs/load` shows the load run started in the Runs space (the one running or the last one), and always lists the load scenarios; once a run has ended, **New run** puts it away to start another. Each stored load run page (`/runs/load/<n>`) has a load session of its own, so a streaming run never replaces it and Back returns to it; its **Run again** starts the scenario in the Runs space and opens Load run. A stored run reply that comes after a newer request is dropped. | D631 (sidebar items), D639 (`/runs/load` shows the last one opened), D669 (`/runs/load` lights none) |
 
+Round 110 (30 November 2026; Sarath: an agent skill with full details, installable with `npx skills add`, in the docs):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D766 | Where the skill lives | The agent skill (PRD R26) stays in this repo at `skills/vibranium/`, the layout `npx skills` (vercel-labs/skills) discovers: `npx skills add v007m/vc-rs --skill vibranium` installs it for Claude Code (`.claude/skills/`), Codex, Cursor and other agents (`.agents/skills/`), per project or with `-g` for the user. No second repo: the skill changes in the same PR as the behaviour it describes. | |
+| D767 | What it holds | `SKILL.md` covers the everyday work: file kinds, IDs, a cheat sheet, the check, plan, run and explain loop, exit codes, diagnostics, writing good tests, guardrails for agents and the MCP tools. Five reference files, read on demand, hold the detail: `syntax.md` (every file format), `protocols.md` (GraphQL, SSE, WebSocket), `auth.md` (auth types, secrets, TLS), `cli.md` (commands, selectors, settings, CI) and `agents.md` (MCP tools, the `agents` policy, JSON output, triage). | |
+| D768 | Published and checked | The docs site serves every skill file byte for byte (`/vc-rs/skill.md`, `/vc-rs/skill/reference/<name>.md`) from one list in `site/src/lib/skill.ts`; the install box offers `npx skills`, then curl, then a prompt for agents that fetch URLs. The page at `/agents/claude-code-skill/` is retitled Agent skill and keeps its URL. The docs-examples test checks every YAML block under `skills/` like a docs page, so the skill cannot drift from the code. | |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

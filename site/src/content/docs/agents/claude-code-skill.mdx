@@ -1,55 +1,73 @@
 ---
-title: "Claude Code skill"
-description: "Install the Vibranium skill for Claude Code, and add short AGENTS.md or CLAUDE.md notes so any coding agent writes good vc tests."
+title: "Agent skill"
+description: "Install the Vibranium agent skill with npx skills add for Claude Code, Codex, Cursor and other agents, and add short AGENTS.md or CLAUDE.md notes so any coding agent writes good vc tests."
 sidebar: { order: 7 }
 ---
 
 import { Tabs, TabItem, Aside, Code } from '@astrojs/starlight/components';
 import SkillInstall from '~/components/SkillInstall.astro';
-import { skillInstall } from '~/lib/skill';
+import { SKILL_NPX, SKILL_REFERENCES, skillInstall, skillPath } from '~/lib/skill';
 
+export const PROJECT_NPX = `${SKILL_NPX} -a claude-code -y`;
 export const PROJECT_INSTALL = skillInstall('.claude/skills/vibranium');
 
-A [Claude Code skill](https://docs.claude.com/en/docs/claude-code/skills) is a folder with a `SKILL.md` file. Claude loads it when a task matches its description. The Vibranium skill teaches Claude the file kinds, the ID rules, a checked syntax cheat sheet, the check, plan, run and explain loop, how to act on diagnostics, how to use the MCP tools, and what not to do.
+An [agent skill](https://docs.claude.com/en/docs/claude-code/skills) is a folder with a `SKILL.md` file. An agent loads it when a task matches its description, and reads the files it links when it needs them. The Vibranium skill teaches the file kinds, the ID rules, a checked cheat sheet, the check, plan, run and explain loop, how to act on diagnostics, how to write tests that stay green for the right reasons, how to use the MCP tools, and the guardrails an agent keeps.
 
 It lives in the repository at [`skills/vibranium/`](https://github.com/v007m/vc-rs/tree/master/skills/vibranium):
 
 ```text
 skills/vibranium/
 ├── SKILL.md              # loaded when the task matches
-└── reference/
-    └── syntax.md         # longer examples, read on demand
+└── reference/            # read on demand
+    ├── syntax.md         # every file format
+    ├── protocols.md      # GraphQL, SSE and WebSocket
+    ├── auth.md           # auth types, secrets and TLS
+    ├── cli.md            # commands, selectors, settings and CI
+    └── agents.md         # MCP tools, the agents policy and JSON output
 ```
 
-The skill's description makes Claude load it for work on `*.test.yaml`, `*.api.yaml`, `*.load.yaml` or `vibranium.config.yaml` files, for `vc` commands, and for Vibranium diagnostic codes.
+The skill's description makes the agent load it for work on `*.test.yaml`, `*.api.yaml`, `*.load.yaml` or `vibranium.config.yaml` files, for `vc` commands, and for Vibranium diagnostic codes. Every YAML example in it is checked by `vc check` in Vibranium's own test suite, so the skill cannot drift from the code.
 
 ## Install
 
-The site publishes both files at stable URLs: [`/vc-rs/skill.md`](/vc-rs/skill.md) and [`/vc-rs/skill/reference/syntax.md`](/vc-rs/skill/reference/syntax.md). They are the same bytes as `skills/vibranium/` on `master`, rebuilt with every docs deploy.
+[`npx skills`](https://github.com/vercel-labs/skills) installs a skill from a GitHub repository into the skill folder of each agent you pick: `.claude/skills/` for Claude Code, `.agents/skills/` for Codex, Cursor and the others. Without Node, curl the files from this site instead.
 
 <SkillInstall />
 
-To share the skill with everyone on a project, put it in the project instead and commit it:
+The site publishes every file at a stable URL, the same bytes as `skills/vibranium/` on `master`, rebuilt with every docs deploy:
+
+<ul>
+  <li><a href={skillPath('skill.md')}><code>{skillPath('skill.md')}</code></a>: <code>SKILL.md</code></li>
+  {SKILL_REFERENCES.map(({ name, covers }) => (
+    <li><a href={skillPath(`skill/reference/${name}.md`)}><code>{skillPath(`skill/reference/${name}.md`)}</code></a>: {covers}</li>
+  ))}
+</ul>
+
+To share the skill with everyone on a project, install it into the project and commit it:
 
 <Tabs syncKey="skill-scope">
+  <TabItem label="npx skills">
+    <Code code={PROJECT_NPX} lang="console" wrap />
+    <p>Without <code>-g</code>, it installs into the project: <code>.claude/skills/vibranium/</code> for Claude Code. Leave out <code>-a claude-code</code> to pick more agents.</p>
+  </TabItem>
+  <TabItem label="curl">
+    <Code code={PROJECT_INSTALL} lang="console" wrap />
+  </TabItem>
   <TabItem label="From a clone">
     ```console
     mkdir -p .claude/skills
     cp -R /path/to/vc-rs/skills/vibranium .claude/skills/
     ```
   </TabItem>
-  <TabItem label="Without a clone">
-    <Code code={PROJECT_INSTALL} lang="console" wrap />
-  </TabItem>
 </Tabs>
 
-Start a new Claude Code session and ask, for example, "add a test that creates an order and checks it is pending". Claude reads the skill, writes the test, runs `vc check`, and runs the test.
+Start a new agent session and ask, for example, "add a test that creates an order and checks it is pending". The agent reads the skill, writes the test, runs `vc check`, and runs the test.
 
 <Aside type="tip">
-The skill and the MCP server work together. The skill says how to write good tests; the [MCP server](/vc-rs/agents/mcp-setup/) gives Claude tools to check, run and read results under your [agent rules](/vc-rs/agents/policy-and-approvals/). Set up both.
+The skill and the MCP server work together. The skill says how to write good tests; the [MCP server](/vc-rs/agents/mcp-setup/) gives the agent tools to check, run and read results under your [agent rules](/vc-rs/agents/policy-and-approvals/). Set up both.
 </Aside>
 
-## What the skill tells Claude
+## What the skill tells the agent
 
 - **File kinds and places**: `services/<service>/<service>.api.yaml`, `services/<service>/<area>.test.yaml`, `load/<service>/<name>.load.yaml`, and the one `vibranium.config.yaml`.
 - **IDs**: file IDs come from paths (`services/users/crud.test.yaml` is `users.crud`); full IDs are `<fileId>#<id>`; test IDs are camelCase third-person verbs (`rejectsBadEmail`).
@@ -57,10 +75,13 @@ The skill and the MCP server work together. The skill says how to write good tes
 - **Diagnostics**: read `help:` first, use `vc explain <code>`, and review `vc check --fix` diffs.
 - **MCP**: which tool to use for what, the exact `run_tests` arguments, and that refusals are not to be worked around.
 - **Rules**: no secrets in YAML (use `${secret.NAME}`, `.env.schema` and a gitignored `.env`), no edits to the `openapi/` snapshots, reuse apis, give created resources a `cleanup`.
+- **Writing good tests**: one behaviour per test, checks that name the field that matters, data that tests create and clean up, no sleeps (use `poll`), and no expectations bent to make a failing test pass.
+- **Guardrails**: check the active profile before sending anything, ask before mutating requests or load against a shared environment, and stop at a refusal or an approval request.
+- **The references**: every file format, GraphQL and streams, each auth type, every command and the MCP policy, read when a task needs them.
 
 ## AGENTS.md and CLAUDE.md snippets
 
-Agents that do not load skills (Codex, Cursor, Copilot and others) read a project file such as `AGENTS.md`. Claude Code reads `CLAUDE.md`. Paste this into either and adjust the service names:
+Agents that do not load skills read a project file such as `AGENTS.md`. Claude Code reads `CLAUDE.md`. Paste this into either and adjust the service names:
 
 ```markdown title="AGENTS.md"
 ## API tests (Vibranium)
@@ -87,7 +108,7 @@ For Claude Code with the MCP server connected, add:
 
 ## Keep it current
 
-The skill describes the `vc` version it was written for (0.1.0). When you update `vc`, run the install command again; the published files always match the docs you are reading.
+The skill describes the `vc` version it was written for (0.1.0). When you update `vc`, run the install command again; the files on `master` and on this site always match the docs you are reading.
 
 ## Related
 

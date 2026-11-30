@@ -181,7 +181,7 @@ $ vc run --profile ci --report junit,ctrf,html --out reports
 <Split>
 <div slot="start">
 
-- **An agent skill.** One command installs it for Claude Code; any other agent can read it from [/vc-rs/skill.md](/vc-rs/skill.md). It teaches the file kinds, the IDs and the check, run, fix loop.
+- **An agent skill.** `npx skills add v007m/vc-rs --skill vibranium` installs it for Claude Code, Codex, Cursor and others; any agent can also read it from [/vc-rs/skill.md](/vc-rs/skill.md). It teaches the file kinds, the IDs, the check, run, fix loop, good tests and the guardrails, with a reference for every format.
 - **Nine MCP tools** over stdio with `vc mcp`, or over HTTP at `/mcp` while `vc ui` runs.
 - **Rules and approvals.** Each profile's `agents` block says what an agent may run, call and write. Anything else is refused or waits for `vc approve`.
 - **Diagnostics with fixes.** Every problem has a code, a span and a `help:` line. `vc check --fix` applies the certain fixes.
