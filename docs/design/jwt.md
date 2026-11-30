@@ -106,7 +106,7 @@ auth:
   - RFC 7515 Appendix A.1 (HS256) and A.2 (RS256) give the exact signing input and signature; our minting must produce them byte for byte.
   - A.3 (ES256) and A.4 (ES512, used only as a negative test) are verified with the RFC's public key, because ECDSA signs with a random nonce.
   - RFC 7520 section 4 covers RS256, PS384 and ES512 examples. PS* are checked by verifying our signature with ring's verifier.
-  - The vectors are vendored as data in `crates/adapters/auth/tests/vectors/jwt/`.
+  - The vectors are vendored as data in `crates/adapters/auth/tests/jwt/`, with PEM forms of the RFC keys.
 - **Unit tests.** Each key form for each family, and every mismatch (V5133). Claim defaults and overrides. Type-preserving claims. `kid` and extra headers. A refusal of `alg` in `headers`.
 - **Integration tests.** The mock server gains `/jwt/verify`, which checks the signature with a test public key, `exp` and `aud`, and returns the claims. It also gains `/oauth/jwt-bearer`, an RFC 7523 token endpoint that verifies the assertion or `client_assertion`.
 - **E2E.** `vc run` with each new type against the mock. A fixed clock shows a token minted again after `exp` minus `refreshBefore`. The minted token never appears in `--reporter json` or history.
