@@ -31,6 +31,15 @@ const TLS_SECRETS: [&str; 3] =
 /// The AWS secret access key and session token the `awsSigV4` cases write as text (D440).
 const AWS_SECRETS: [&str; 2] = ["wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "IQoJb3JpZ2luX2VjEXAMPLETOKEN"];
 
+/// The signing keys and client secret the JWT cases write as text (D779).
+const JWT_SECRETS: [&str; 5] = [
+    "changeme-EXAMPLE",
+    "JWTexampleJWTexample",
+    "BEGIN PRIVATE KEY",
+    "3q2-7wEXAMPLEsecretXyZ",
+    "s3cr3t-client-EXAMPLE",
+];
+
 /// The text and JSON a case renders, or why it could not be read.
 type Rendered = Result<(String, String), Box<dyn Error>>;
 
@@ -133,6 +142,11 @@ cases!(
     v2317_schedule_cron,
     v2302_schedule_runner,
     v4014_literal_aws_key,
+    jwt_clean,
+    v1005_jwt_keys,
+    v2318_client_assertion,
+    v3210_short_hmac_key,
+    v4015_literal_jwt_key,
     v2201_one_of,
     v2301_bad_unit,
     v2301_templated_timeout,
@@ -224,6 +238,13 @@ fn tls_secrets_print_nowhere() -> Outcome {
 #[test]
 fn aws_secrets_print_nowhere() -> Outcome {
     print_nowhere(&["v1002_sigv4_secret", "v4014_literal_aws_key"], &AWS_SECRETS)
+}
+
+/// A JWT signing key or a client secret written in the config prints in no diagnostic (D779).
+#[test]
+fn jwt_secrets_print_nowhere() -> Outcome {
+    let cases = ["v2318_client_assertion", "v3210_short_hmac_key", "v4015_literal_jwt_key"];
+    print_nowhere(&cases, &JWT_SECRETS)
 }
 
 /// Each case masks something and prints none of `secrets`.

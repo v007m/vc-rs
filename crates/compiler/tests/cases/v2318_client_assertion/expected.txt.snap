@@ -1,0 +1,18 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2318_client_assertion/project
+---
+error[V2318]: `clientSecret` and `clientAssertion` are both set
+  --> vibranium.config.yaml:11:5
+   |
+11 |     clientSecret: •••
+   |     ^^^^^^^^^^^^ the client authenticates one way
+   = help: remove `clientSecret`: with `clientAssertion`, the client signs a JWT instead
+
+error[V2213]: `alg` does not apply to `headers`
+  --> vibranium.config.yaml:16:9
+   |
+16 |         alg: none
+   |         ^^^ the header's `alg` is always the signing `alg`
+   = help: take it out; the algorithm is written as `alg:` beside `key:`
+   = fix: Remove `alg` (certain)

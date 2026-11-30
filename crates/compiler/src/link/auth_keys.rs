@@ -42,7 +42,7 @@ fn plain_help(key: &str) -> Option<&'static str> {
 }
 
 /// V1005 at the entry's `type`, naming the key it needs.
-fn missing(kind: &Node, (name, key): (&str, &str), help: Option<&str>) -> Diagnostic {
+pub(super) fn missing(kind: &Node, (name, key): (&str, &str), help: Option<&str>) -> Diagnostic {
     let message = format!("a `{name}` auth needs `{key}`");
     let help = help.map_or_else(|| format!("add `{key}:`; {CREDENTIAL_HELP}"), str::to_owned);
     Diagnostic::new(Code::V1005, kind.span, message).label(format!("`{key}` is missing")).help(help)

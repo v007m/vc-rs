@@ -1,0 +1,70 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2318_client_assertion/project
+---
+{
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2318",
+      "severity": "error",
+      "message": "`clientSecret` and `clientAssertion` are both set",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 11,
+          "column": 5,
+          "endLine": 11,
+          "endColumn": 17
+        },
+        "text": "the client authenticates one way"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "remove `clientSecret`: with `clientAssertion`, the client signs a JWT instead"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2213",
+      "severity": "error",
+      "message": "`alg` does not apply to `headers`",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 16,
+          "column": 9,
+          "endLine": 16,
+          "endColumn": 12
+        },
+        "text": "the header's `alg` is always the signing `alg`"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "take it out; the algorithm is written as `alg:` beside `key:`"
+      ],
+      "fixes": [
+        {
+          "title": "Remove `alg`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "vibranium.config.yaml",
+              "range": {
+                "start": 346,
+                "end": 364
+              },
+              "newText": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

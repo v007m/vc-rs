@@ -1,0 +1,16 @@
+syntaxVersion: 2
+project: partner
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: oktaClient
+    type: oauth2ClientCredentials
+    tokenUrl: https://login.example.com/oauth2/v1/token
+    clientId: orders-tests
+    clientSecret: s3cr3t-client-EXAMPLE
+    clientAssertion:
+      alg: ES256
+      key: ${secret.OKTA_CLIENT_KEY}
+      headers:
+        alg: none

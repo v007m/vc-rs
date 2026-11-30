@@ -1,0 +1,14 @@
+syntaxVersion: 2
+project: partner
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerJwt
+    type: jwt
+    alg: HS256
+    key: changeme-EXAMPLE
+  - id: longEnough
+    type: jwt
+    alg: HS384
+    key: ${secret.PARTNER_SIGNING_KEY}

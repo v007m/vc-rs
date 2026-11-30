@@ -1,6 +1,6 @@
 # Signed JWTs: the `jwt` and `oauth2JwtBearer` auth types (#107)
 
-Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). Not built yet.
+Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). PR 1 (shape, checks and codes) is built, with refinements D792–D794; the providers are not built yet.
 
 ## Goal and scope
 
@@ -15,7 +15,7 @@ Out of scope: verifying or decoding JWTs a server returns (a check, later: `jwt`
 
 ## Syntax by example
 
-```yaml skip
+```yaml
 # vibranium.config.yaml
 auth:
   - id: partnerJwt

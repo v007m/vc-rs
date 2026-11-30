@@ -1,0 +1,32 @@
+syntaxVersion: 2
+project: partner
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerJwt
+    type: jwt
+    alg: RS256
+    key: ${secret.PARTNER_SIGNING_KEY}
+    keyId: partner-2026
+    claims:
+      iss: orders-tests
+      aud: https://partner.example.com
+    headers:
+      typ: JWT
+  - id: googleBearer
+    type: oauth2JwtBearer
+    tokenUrl: https://oauth2.example.com/token
+    alg: RS256
+    key: ${secret.PARTNER_SIGNING_KEY}
+    claims:
+      iss: tests@orders.iam.example.com
+      scope: https://www.example.com/auth/cloud-platform
+  - id: oktaClient
+    type: oauth2ClientCredentials
+    tokenUrl: https://login.example.com/oauth2/v1/token
+    clientId: orders-tests
+    clientAssertion:
+      alg: ES256
+      key: ${secret.OKTA_CLIENT_KEY}
+      expiresIn: 2m

@@ -1,11 +1,11 @@
 //! The text fallback for a config that does not parse (D353): with no tree to find the clients'
-//! keys and passphrases in, it masks every value written under a `key` or `passphrase` key, so
+//! keys and passphrases in, it masks every value written under one of [`SECRET_KEYS`], so
 //! the syntax error's excerpt prints none of them.
 
 use vc_model::{Pos, SourceFileId, SourceSpan};
 
 /// The keys whose values the fallback masks.
-const SECRET_KEYS: [&str; 4] = ["key", "passphrase", "secretAccessKey", "sessionToken"];
+const SECRET_KEYS: [&str; 5] = ["key", "passphrase", "secretAccessKey", "sessionToken", "clientSecret"];
 
 /// One line of the text, without its line break.
 struct Line<'t> {

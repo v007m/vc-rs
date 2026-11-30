@@ -1,0 +1,97 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v1005_jwt_keys/project
+---
+{
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V1005",
+      "severity": "error",
+      "message": "a `jwt` auth needs `key`",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 8,
+          "column": 11,
+          "endLine": 8,
+          "endColumn": 14
+        },
+        "text": "`key` is missing"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V1005",
+      "severity": "error",
+      "message": "a `jwt` auth needs `alg`",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 11,
+          "column": 11,
+          "endLine": 11,
+          "endColumn": 14
+        },
+        "text": "`alg` is missing"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "add `alg:` with the signing algorithm, such as `RS256`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V1005",
+      "severity": "error",
+      "message": "a `oauth2JwtBearer` auth needs `tokenUrl`",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 14,
+          "column": 11,
+          "endLine": 14,
+          "endColumn": 26
+        },
+        "text": "`tokenUrl` is missing"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "add `tokenUrl:` with the token endpoint's URL"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V1005",
+      "severity": "error",
+      "message": "a `oauth2JwtBearer` auth needs `claims.iss`",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 14,
+          "column": 11,
+          "endLine": 14,
+          "endColumn": 26
+        },
+        "text": "`claims.iss` is missing"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "add `iss:` under `claims:`, the issuer the token endpoint knows, such as a service account's email"
+      ],
+      "fixes": []
+    }
+  ]
+}

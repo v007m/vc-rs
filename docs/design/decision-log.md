@@ -1347,6 +1347,14 @@ Round 114 (30 November 2026; #94 gRPC, design note `grpc.md`; Sarath approved no
 | D790 | gRPC import | `vc import grpc <file.proto or grpc(s) URL>` drafts one api file per service, one api per rpc, with a zero-value body skeleton. | — |
 | D791 | gRPC load | A unary call is a load iteration; a streaming exchange is one sample. | — |
 
+Round 115 (30 November 2026; #107 PR 1, refinements made while building the JWT shape and checks):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D792 | JWT needed keys | `vc check` reports V1005 for a `jwt` auth without `alg` or `key`, and an `oauth2JwtBearer` auth without `tokenUrl`, `alg`, `key` or `claims.iss`, from a JWT rule in the compiler. The two types join `AUTH_NEEDS` (and `vc new auth`) with their providers in PR 3. | — |
+| D793 | Client secrets masked | A `clientSecret` written as text in any auth is masked in every excerpt, like a signing key, but not reported: it is how an `oauth2*` client authenticates. The text fallback for an unparsed config masks it too. | D779 (extends) |
+| D794 | Measuring an HS* key | V3210 measures the `key` text as written, in UTF-8 bytes, with `$${` counted as `${`. A key that starts with `{` is a JWK and is measured by the run, after its `k` is decoded. | D778 (refines) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
