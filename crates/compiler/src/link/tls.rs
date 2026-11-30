@@ -9,7 +9,7 @@ use vc_model::{FileKind, HostPattern, Pos, SourceFiles, SourceSpan, inline_pem};
 use vc_parser::{Entry, Node, ScalarKind};
 
 use super::project::Project;
-use super::{project, sigv4};
+use super::{jwt, project, sigv4};
 use crate::cache::CacheEntry;
 
 /// The help shared by every V1017.
@@ -26,12 +26,13 @@ pub fn literals(root: &Node) -> Vec<&Entry> {
     entries.flatten().filter(|entry| literal(entry)).collect()
 }
 
-/// Where the config writes a client key or passphrase (D353), or an AWS secret access key or
-/// session token (D440), as text. A config that does not parse has no tree to find them in, so
+/// Where the config writes a client key or passphrase (D353), an AWS secret access key or
+/// session token (D440), or a JWT signing key (D779), as text. A config that does not parse has no tree to find them in, so
 /// the text fallback masks the value of every key of those names in its `files` text instead.
 pub fn secrets(project: &Project<'_>, (entries, files): (&[CacheEntry], &SourceFiles)) -> Vec<SourceSpan> {
     let Some(config) = project.config() else { return unparsed(entries, files) };
     let written = literals(config.root).into_iter().chain(sigv4::secrets(config.root));
+    let written = written.chain(jwt::literal_keys(config.root)).chain(jwt::client_secrets(config.root));
     written.map(|entry| unindented(config.text, entry.value.span)).collect()
 }
 

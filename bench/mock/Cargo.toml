@@ -17,7 +17,9 @@ axum = { workspace = true, features = ["http1", "http2", "tokio"] }
 clap.workspace = true
 # `/events` streams its body, and `/ws` sends with `SinkExt`.
 futures-util = { workspace = true, features = ["sink"] }
-# `/aws/…` checks AWS Signature Version 4 server side (D457).
+# `/jwt/verify` decodes a JWT's base64url segments.
+base64.workspace = true
+# `/aws/…` checks AWS Signature Version 4 server side (D457); `/jwt/verify` an HS256 JWT.
 hmac.workspace = true
 # `/ws` upgrades the connection and echoes WebSocket frames.
 hyper.workspace = true

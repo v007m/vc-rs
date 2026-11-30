@@ -5,6 +5,8 @@ mod crud;
 mod echo;
 mod events;
 mod graphql;
+mod jwt;
+mod jwt_token;
 mod oauth;
 mod openapi;
 mod owned;
@@ -20,6 +22,7 @@ use tower_http::compression::CompressionLayer;
 use crate::store::Store;
 
 pub use aws::{ACCESS_KEY_ID as AWS_ACCESS_KEY_ID, SECRET_ACCESS_KEY as AWS_SECRET_ACCESS_KEY};
+pub use jwt::{AUDIENCE as JWT_AUDIENCE, SECRET as JWT_SECRET};
 pub use whoami::routes as whoami;
 
 /// Builds the app, with `extra` routes beside the usual ones. Every route except `/__stats`, `/__reset` and `/__openapi/…` is counted in
@@ -35,6 +38,8 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(echo::routes())
         .merge(events::routes())
         .merge(graphql::routes())
+        .merge(jwt::routes())
+        .merge(jwt_token::routes())
         .merge(oauth::routes(store))
         .merge(openapi::routes(store))
         .merge(scripted::routes(store))

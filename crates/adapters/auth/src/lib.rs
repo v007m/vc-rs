@@ -1,18 +1,22 @@
 //! Auth types: `basic`, `bearer`, `apiKey`, the OAuth 2.0 grants, `flow` (D106), `mtls`, which
 //! adds nothing because the HTTP client presents its certificate (D350), `awsSigV4`, whose
 //! credentials sign each request as it leaves ([`AwsSigV4`], D434), and `plugin`, the
-//! credentials an auth plugin returns ([`PluginAuth`]).
+//! credentials an auth plugin returns ([`PluginAuth`]), `jwt`, a token it mints and signs
+//! ([`JwtAuth`], D771), and `oauth2JwtBearer`, which trades such a token for an access token.
 //!
 //! Each type implements `vc_interfaces::AuthProvider` and is one entry in the [`AuthTypes`]
 //! registry, which is itself a provider handing each request to the entry for its `type`.
 //! Token endpoints are reached through the injected `Transport`; the authorization code type
 //! signs in through the `Browser` port and keeps refresh tokens through the `Keychain` port.
 //! Nothing here caches: the executor's token cache does. The WebAssembly build has no browser
-//! sign-in ([`AuthTypes::headless`]): it cannot listen for the redirect.
+//! sign-in and signs no JWT ([`AuthTypes::headless`]): it cannot listen for the redirect, and
+//! `ring` is not built for it.
 
 #[cfg(not(target_family = "wasm"))]
 mod code;
 mod fixed;
+#[cfg(not(target_family = "wasm"))]
+mod jwt;
 mod oauth;
 mod plugin;
 #[cfg(not(target_family = "wasm"))]
@@ -26,7 +30,11 @@ mod token;
 #[cfg(not(target_family = "wasm"))]
 pub use code::AuthorizationCode;
 pub use fixed::{ApiKey, Basic, Bearer, Flow, Mtls};
+#[cfg(not(target_family = "wasm"))]
+pub use jwt::JwtAuth;
 pub use oauth::{ClientCredentials, PasswordGrant, RefreshGrant};
 pub use plugin::PluginAuth;
+#[cfg(not(target_family = "wasm"))]
+pub use registry::AuthPorts;
 pub use registry::AuthTypes;
 pub use sigv4::AwsSigV4;

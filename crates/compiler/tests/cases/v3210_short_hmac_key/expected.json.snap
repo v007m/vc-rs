@@ -1,0 +1,55 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v3210_short_hmac_key/project
+---
+{
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V3210",
+      "severity": "warning",
+      "message": "the `HS256` key is 16 bytes, shorter than its hash",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 10,
+          "column": 5,
+          "endLine": 10,
+          "endColumn": 8
+        },
+        "text": "an `HS256` key needs at least 32 bytes"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "use a random secret of 32 bytes or more, such as `openssl rand -base64 32`, read from `.env`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V4015",
+      "severity": "warning",
+      "message": "`key` is a signing key written in the config",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 10,
+          "column": 5,
+          "endLine": 10,
+          "endColumn": 8
+        },
+        "text": "its value is kept in git with the file"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "read it from `.env`: `key: ${secret.NAME}`, with `NAME=` declared in `.env.schema`"
+      ],
+      "fixes": []
+    }
+  ]
+}

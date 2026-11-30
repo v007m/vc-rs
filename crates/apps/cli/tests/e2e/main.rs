@@ -2,7 +2,7 @@
 //! blocks and cleanups, retries and backoff, polls, loops, the per-host limit, timing checks, load
 //! thresholds, the config layers, `--changed`, `command:` actions, hooks, computed bodies, file,
 //! form and multipart bodies, `graphql`, `sse` and `websocket` apis, client certificates and
-//! `vc check` of their files, `awsSigV4` signatures the mock checks, the report files, `vc call`,
+//! `vc check` of their files, `awsSigV4` signatures and `jwt` tokens the mock checks, the report files, `vc call`,
 //! `vc explain`, the completion scripts, `vc ui`, `vc sync` with `source.headers`, and the docs
 //! playground printing what `vc run` prints.
 //! Each test gets its own project, home folder and server.
@@ -29,6 +29,7 @@ mod graphql_saves;
 mod history;
 mod hooks;
 mod import;
+mod jwt;
 mod labels;
 mod layers;
 mod lifecycle;

@@ -1,0 +1,73 @@
+---
+title: "V3210 — An HS* signing secret is shorter than its hash"
+description: "An HS256, HS384 or HS512 key is a shared secret, and RFC 7518 section 3.2 asks for one at least as long as the hash: 32, 48 or 64 bytes."
+sidebar:
+  label: "V3210 An HS* signing secret is shorter than its hash"
+  order: 3210
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="Lifecycle" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V3210` |
+| Category | V3xxx: Lifecycle |
+| Severity | warning |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An HS256, HS384 or HS512 key is a shared secret, and RFC 7518 section 3.2 asks for one at least
+as long as the hash: 32, 48 or 64 bytes. A shorter one can be guessed. This is checked where the
+`key` is written as text; a key read with `${secret.NAME}` is not known until the run, and a JWK's
+`k` is measured then. Use a longer random secret, such as `openssl rand -base64 48`, and read it
+from `.env`.
+
+## Wrong
+
+```yaml wrong V3210 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerJwt
+    type: jwt
+    alg: HS256
+    key: changeme
+```
+
+## Right
+
+```dotenv title=".env.schema"
+# @sensitive
+PARTNER_JWT_SECRET=
+```
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerJwt
+    type: jwt
+    alg: HS256
+    key: ${secret.PARTNER_JWT_SECRET}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V3210
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

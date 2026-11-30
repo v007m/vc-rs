@@ -79,6 +79,8 @@ code_table! {
     V2315 = 2315, Error, "GraphQL variable value does not fit its type";
     V2316 = 2316, Error, "An AWS signing `region` or `service` is not a scope name";
     V2317 = 2317, Error, "A schedule's `cron` is not five cron fields";
+    V2318 = 2318, Error, "A `clientAssertion` is set beside a `clientSecret`";
+    V2322 = 2322, Error, "A JWT's `headers` set `alg`";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";
@@ -94,6 +96,7 @@ code_table! {
     V3206 = 3206, Warning, "A test-level default that no step uses";
     V3207 = 3207, Warning, "A key a `test:` action ignores";
     V3208 = 3208, Warning, "A literal object whose one key is close to a matcher's name";
+    V3210 = 3210, Warning, "An HS* signing secret is shorter than its hash";
     // V4xxx: conventions
     V4001 = 4001, Warning, "Test ID breaks the convention";
     V4002 = 4002, Warning, "Api ID breaks the convention";
@@ -108,6 +111,7 @@ code_table! {
     V4012 = 4012, Warning, "A client key file can be read by other users";
     V4013 = 4013, Warning, "A client key or passphrase is written in the config";
     V4014 = 4014, Warning, "An AWS secret access key or session token is written in the config";
+    V4015 = 4015, Warning, "A JWT signing key is written in the config";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";
@@ -140,4 +144,5 @@ code_table! {
     V5130 = 5130, Error, "A `receive` was not met before the stream ended or the time ran out";
     V5131 = 5131, Error, "The stream did not open";
     V5132 = 5132, Error, "A client's report folder is not inside the project";
+    V5133 = 5133, Error, "A signing key cannot be read or does not fit its algorithm";
 }

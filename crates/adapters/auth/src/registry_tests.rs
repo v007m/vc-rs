@@ -1,16 +1,23 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use vc_interfaces::{AuthError, AuthProvider, Credentials, Keychain, Secret};
-use vc_testkit::{FixedFlow, MemoryKeychain, RecordingBrowser, auth_provider_suite};
+use vc_interfaces::{AuthError, AuthProvider, Credentials, Keychain, Secret, Transport};
+use vc_model::Date;
+use vc_testkit::{FixedClock, FixedFlow, MemoryKeychain, RecordingBrowser, ScriptedRandom, auth_provider_suite};
 
-use super::AuthTypes;
+use super::{AuthPorts, AuthTypes};
 use crate::testing::{TOKEN, field, form, request, token_server};
 
-fn types(keychain: Option<Arc<MemoryKeychain>>) -> AuthTypes {
-    let (transport, _) = token_server(TOKEN);
+fn standard(transport: Arc<dyn Transport>, keychain: Option<Arc<MemoryKeychain>>) -> AuthTypes {
     let (browser, _) = RecordingBrowser::new();
-    AuthTypes::standard(transport, Arc::new(browser), keychain.map(|keychain| keychain as _))
+    let clock = Arc::new(FixedClock(Date::parse("2027-01-15").unwrap()));
+    let keychain = keychain.map(|keychain| keychain as _);
+    let random = Arc::new(ScriptedRandom::new([1]));
+    AuthTypes::standard(AuthPorts { transport, browser: Arc::new(browser), keychain, clock, random })
+}
+
+fn types(keychain: Option<Arc<MemoryKeychain>>) -> AuthTypes {
+    standard(token_server(TOKEN).0, keychain)
 }
 
 fn oauth(url: &str, extra: &Value) -> Value {
@@ -135,15 +142,14 @@ async fn the_fixed_types_build_their_headers_and_query() {
     assert_eq!(missing, Some(AuthError::Missing { auth: "api".into(), key: "steps".into() }));
     let mtls = types.credentials(&request("mtls", &json!({"clientCert": "partner"}))).await;
     assert_eq!(mtls, Ok(Credentials::default()), "the client certificate is the HTTP client's to present");
-    assert_eq!(format!("{types:?}").matches(", ").count(), 9, "ten types: {types:?}");
+    assert_eq!(format!("{types:?}").matches(", ").count(), 11, "twelve types, the two JWT ones among them: {types:?}");
     assert!(format!("{types:?}").contains("oauth2AuthorizationCode"));
 }
 
 #[tokio::test]
 async fn each_grant_posts_its_fields_and_scopes() {
     let (transport, recordings) = token_server(TOKEN);
-    let (browser, _) = RecordingBrowser::new();
-    let types = AuthTypes::standard(transport, Arc::new(browser), None);
+    let types = standard(transport, None);
     let extra = json!({"username": "u", "password": "pw", "refreshToken": "rt", "scopes": ["a", "b"]});
     for kind in ["oauth2ClientCredentials", "oauth2Password", "oauth2Refresh"] {
         types.credentials(&request(kind, &oauth("https://id.test/token", &extra))).await.unwrap();

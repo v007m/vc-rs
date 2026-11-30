@@ -124,7 +124,8 @@ impl EngineBuilder {
         self
     }
 
-    /// Takes today's date from `clock` instead of the system clock.
+    /// Takes today's date, and the time each JWT is issued at, from `clock` instead of the system
+    /// clock.
     #[must_use]
     pub fn clock(mut self, clock: Arc<dyn Clock>) -> Self {
         self.clock = Some(clock);

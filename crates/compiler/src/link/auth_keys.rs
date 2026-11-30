@@ -9,12 +9,16 @@ use vc_parser::Node;
 use super::project;
 use super::project::Project;
 
-/// The help for each needed key that is not a credential: the [`vc_model::AUTH_OWN_NEEDS`] and
-/// an `awsSigV4` auth's scope.
-const PLAIN_HELP: [(&str, &str); 3] = [
+/// The help for each needed key that has its own: the [`vc_model::AUTH_OWN_NEEDS`], an
+/// `awsSigV4` auth's scope, a JWT's algorithm and signing key, and an `oauth2JwtBearer`'s token
+/// endpoint.
+const PLAIN_HELP: [(&str, &str); 6] = [
+    ("alg", "add `alg:` with the signing algorithm, such as `RS256`"),
     ("clientCert", "add `clientCert:` with the ID of an `http.tls.clients` entry"),
+    ("key", "add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`"),
     ("region", "add `region:` with the signing region, such as `us-east-1`"),
     ("service", "add `service:` with the signing name, such as `execute-api` or `s3`"),
+    ("tokenUrl", "add `tokenUrl:` with the token endpoint's URL"),
 ];
 
 /// The help for a credential the provider reads.

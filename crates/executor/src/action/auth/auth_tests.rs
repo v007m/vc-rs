@@ -410,6 +410,80 @@ async fn credentials_that_cannot_go_on_a_request_fail_with_v5114() {
     assert_eq!(recordings.take().len(), 0);
 }
 
+/// Sends the `expiresIn` setting it was given as its token.
+struct Lifetime;
+
+#[async_trait]
+impl AuthProvider for Lifetime {
+    async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
+        let given = request.settings.get("expiresIn").map_or_else(|| "unset".to_owned(), Value::to_string);
+        Ok(Credentials::header("authorization", format!("Bearer {given}")))
+    }
+}
+
+async fn lifetime_given(expires_in: Option<&str>) -> Option<String> {
+    let mut fixture = Fixture::new();
+    let id = define(&mut fixture, "jwt");
+    let def = fixture.program.auth.get(&id).cloned();
+    let mut def = def.unwrap();
+    def.vars.values = fixture.vars(&[("token", "t"), ("name", "2m")]);
+    def.expires_in = expires_in.map(|text| fixture.template(text));
+    fixture.program.auth.insert(id, def);
+    let call = fixture.call("/users");
+    fixture.api_mut(call).auth = uses(id, IndexMap::new());
+    let (cx, recordings) = context(fixture, Arc::new(Lifetime), vec![vc_testkit::status(200)]);
+    assert!(run(&cx, call).await.outcome.failure().is_none());
+    header(&recordings.take()[0], &AUTHORIZATION)
+}
+
+#[tokio::test]
+async fn an_auth_without_steps_is_given_its_expires_in_as_seconds_or_as_rendered() {
+    assert_eq!(lifetime_given(Some("${var.name}")).await.as_deref(), Some("Bearer 120"));
+    assert_eq!(lifetime_given(Some("1h")).await.as_deref(), Some("Bearer 3600"));
+    assert_eq!(lifetime_given(Some("500ms")).await.as_deref(), Some("Bearer 1"));
+    assert_eq!(lifetime_given(Some("1500ms")).await.as_deref(), Some("Bearer 2"));
+    assert_eq!(lifetime_given(Some("soon")).await.as_deref(), Some("Bearer \"soon\""));
+    assert_eq!(lifetime_given(None).await.as_deref(), Some("Bearer unset"));
+}
+
+/// Sends its `clientAssertion`'s `expiresIn` as its token.
+struct AssertionLifetime;
+
+#[async_trait]
+impl AuthProvider for AssertionLifetime {
+    async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
+        let given = request.settings.get("clientAssertion").and_then(|block| block.get("expiresIn"));
+        Ok(Credentials::header(
+            "authorization",
+            format!("Bearer {}", given.map_or_else(|| "unset".to_owned(), Value::to_string)),
+        ))
+    }
+}
+
+async fn assertion_lifetime_given(expires_in: Option<&str>) -> Option<String> {
+    let mut fixture = Fixture::new();
+    let id = define(&mut fixture, "oauth2ClientCredentials");
+    let mut def = fixture.program.auth.get(&id).cloned().unwrap();
+    def.vars.values = fixture.vars(&[("token", "t"), ("name", "2m")]);
+    let mut block = IndexMap::from([("alg".to_owned(), fixture.value("HS256"))]);
+    block.extend(expires_in.map(|text| ("expiresIn".to_owned(), fixture.value(text))));
+    def.settings.insert("clientAssertion".to_owned(), TemplateValue::Map(block));
+    fixture.program.auth.insert(id, def);
+    let call = fixture.call("/users");
+    fixture.api_mut(call).auth = uses(id, IndexMap::new());
+    let (cx, recordings) = context(fixture, Arc::new(AssertionLifetime), vec![vc_testkit::status(200)]);
+    assert!(run(&cx, call).await.outcome.failure().is_none());
+    header(&recordings.take()[0], &AUTHORIZATION)
+}
+
+#[tokio::test]
+async fn a_client_assertion_is_given_its_expires_in_as_seconds_or_as_rendered() {
+    assert_eq!(assertion_lifetime_given(Some("${var.name}")).await.as_deref(), Some("Bearer 120"));
+    assert_eq!(assertion_lifetime_given(Some("90s")).await.as_deref(), Some("Bearer 90"));
+    assert_eq!(assertion_lifetime_given(Some("soon")).await.as_deref(), Some("Bearer \"soon\""));
+    assert_eq!(assertion_lifetime_given(None).await.as_deref(), Some("Bearer unset"));
+}
+
 /// A `flow` auth `svc` whose one inline step (`login`) posts the `user` var to `/login` and
 /// saves the token it answers with; `apply` puts it in `authorization`.
 fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {

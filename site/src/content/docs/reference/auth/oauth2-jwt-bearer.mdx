@@ -1,0 +1,108 @@
+---
+title: "`oauth2JwtBearer`"
+description: "The oauth2JwtBearer auth type signs a JWT and trades it at the token endpoint for an access token (RFC 7523)."
+sidebar: { order: 7.6 }
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`type: oauth2JwtBearer` signs a JWT, posts it to the token endpoint as a JWT bearer grant (RFC 7523 section 2.1) and sends the access token it gets back as `Authorization: Bearer`. Service accounts use it, such as Google Cloud's.
+
+```yaml title="vibranium.config.yaml (excerpt)"
+auth:
+  - id: googleService
+    type: oauth2JwtBearer
+    tokenUrl: https://oauth2.googleapis.com/token
+    alg: RS256
+    key: ${secret.GOOGLE_SA_KEY}
+    claims:
+      iss: ${var.serviceAccountEmail}
+      scope: https://www.googleapis.com/auth/cloud-platform
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `type` | `oauth2JwtBearer` | — | yes | |
+| `tokenUrl` | URL template | — | yes | |
+| `alg` | as for [`jwt`](/vc-rs/reference/auth/jwt/) | — | yes | |
+| `key` | text or template | — | yes | As for `jwt` |
+| `keyId` | text or template | — | no | The header's `kid` |
+| `claims` | map | — | yes | `iss` is required; `aud` defaults to `tokenUrl` |
+| `headers` | map | — | no | More header fields; never `alg` |
+| `expiresIn` | duration | `5m` | no | The assertion's lifetime |
+| `scopes` | list of text | — | no | Sent space-separated as `scope` |
+| `audience` | text | — | no | Sent as `audience` |
+| `clientId` | text | — | no | Names a client; without it the grant names none |
+| `clientSecret` | text or template | — | no | The client in HTTP Basic; needs `clientId` |
+| `clientAssertion` | map | — | no | The client signs a JWT instead; see [`oauth2ClientCredentials`](/vc-rs/reference/auth/oauth2-client-credentials/) |
+| `refreshBefore` | duration | `1m` | no | Capped at half the access token's lifetime |
+
+## Examples
+
+With no client named, the token request the server received:
+
+```console
+POST /token
+grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.…
+```
+
+The assertion's claims, with `aud` left to default:
+
+```json
+{"iss": "tests@project.iam.gserviceaccount.com", "scope": "https://www.googleapis.com/auth/cloud-platform",
+ "aud": "https://oauth2.googleapis.com/token", "iat": 1800000000, "exp": 1800000300, "jti": "…"}
+```
+
+A token endpoint that also authenticates the client:
+
+```yaml
+auth:
+  - id: partnerGrant
+    type: oauth2JwtBearer
+    tokenUrl: ${var.partnerUrl}/oauth/token
+    alg: ES256
+    key: ${secret.PARTNER_SIGNING_KEY}
+    claims:
+      iss: reports@partner.example
+      sub: ${var.userId}
+    clientId: reports-app
+    clientSecret: ${secret.PARTNER_CLIENT_SECRET}
+    scopes: [reports:read]
+```
+
+<Playground client:visible kind="config" code={`syntaxVersion: 2
+profiles:
+  - id: default
+    default: true
+auth:
+  - id: googleService
+    type: oauth2JwtBearer
+    tokenUrl: https://oauth2.googleapis.com/token
+    alg: RS256
+    key: \${secret.GOOGLE_SA_KEY}
+    claims:
+      iss: tests@project.iam.gserviceaccount.com
+`} />
+
+## How it behaves
+
+- The assertion's `iat`, `exp` and `jti` are set as for [`jwt`](/vc-rs/reference/auth/jwt/); `aud` is `tokenUrl` unless `claims` names one.
+- The access token is cached and fetched again before it expires, as for the other `oauth2*` types, each time with a freshly signed assertion.
+- The key, the assertion and the access token are masked in output, reports and history.
+
+## Common errors
+
+- [V1005](/vc-rs/reference/diagnostics/v1005/): `tokenUrl`, `alg`, `key` or `claims.iss` is missing.
+- [V5133](/vc-rs/reference/diagnostics/v5133/): the key cannot be read or does not fit `alg`.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): the token endpoint refused the assertion, or a `clientSecret` or `clientAssertion` has no `clientId`.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="jwt" href="/vc-rs/reference/auth/jwt/" />
+  <LinkCard title="oauth2ClientCredentials" href="/vc-rs/reference/auth/oauth2-client-credentials/" />
+  <LinkCard title="Token cache and refresh" href="/vc-rs/reference/auth/token-cache-refresh/" />
+</CardGrid>

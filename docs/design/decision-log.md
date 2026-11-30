@@ -1347,6 +1347,37 @@ Round 114 (30 November 2026; #94 gRPC, design note `grpc.md`; Sarath approved no
 | D790 | gRPC import | `vc import grpc <file.proto or grpc(s) URL>` drafts one api file per service, one api per rpc, with a zero-value body skeleton. | — |
 | D791 | gRPC load | A unary call is a load iteration; a streaming exchange is one sample. | — |
 
+Round 115 (30 November 2026; #107 PR 1, refinements made while building the JWT shape and checks):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D792 | JWT needed keys | `vc check` reports V1005 for a `jwt` auth without `alg` or `key`, and an `oauth2JwtBearer` auth without `tokenUrl`, `alg`, `key` or `claims.iss`, from a JWT rule in the compiler. The two types join `AUTH_NEEDS` (and `vc new auth`) with their providers in PR 3. | — |
+| D793 | Client secrets masked | A `clientSecret` written as text in any auth is masked in every excerpt, like a signing key, but not reported: it is how an `oauth2*` client authenticates. The text fallback for an unparsed config masks it too. | D779 (extends) |
+| D794 | Measuring an HS* key | V3210 measures the `key` text as written, in UTF-8 bytes, with `$${` counted as `${`. A key that starts with `{` is a JWK and is measured by the run, after its `k` is decoded. | D778 (refines) |
+
+Round 116 (30 November 2026; #107 PR 3, the `jwt` provider, and the review of PR #159):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D795 | `jti` randomness | A minted `jti` comes from a fresh random source, never the run's `--seed`: a seeded run would otherwise send the same token ID twice, which a server may refuse as a replay. Tests inject a scripted source. | — |
+| D796 | `jwt` in a query | `in: query` sends the token as the `access_token` parameter (RFC 6750 section 2.3) unless `name` says otherwise. | — |
+| D797 | `alg` in `headers` | `alg` written in a `jwt`'s or a `clientAssertion`'s `headers` is V2322, its own code (an error, fix: remove the entry), not V2213: a code never takes on a new meaning. | D778 (refines) |
+| D798 | Telling a JWK from an HS* secret | An HS* `key` is a JWK only when it is a JSON object with `kty`, at check time (V3210) and at run time alike; any other text, one that starts with `{` included, is the secret as written. An empty secret is refused: V1005 at check time for a blank literal `key`, V5133 at run time. | D794 (refines) |
+| D799 | Run-time key errors | `AuthError::Key` is V5133 and names the key's form, never its bytes; a transport's credentials error passes the auth's own code through. The executor gives a step-less auth its `expiresIn` in seconds, or as rendered when it is not a duration. | — |
+| D800 | `jwt` registration | `jwt` joins `AUTH_NEEDS` (`alg`, `key`), so the registry test holds the provider to the compiler's V1005 list; `key` is a secret field for `vc new auth`. `oauth2JwtBearer` joins with its provider in PR 4, and PR #159 is merged once PR 4 is in it, so no type is checked but missing at run time. The mock's `/jwt/verify` checks HS256 tokens server side with a published test secret, written apart from the signer. | D792 (refines) |
+
+Round 117 (30 November 2026; #107 PR 4, `oauth2JwtBearer` and `clientAssertion`):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D801 | The signer seam | The token endpoint signs through a `JwtSigner` trait in `token.rs`, which the `jwt` provider implements; the WebAssembly build has none. A `clientAssertion` or `oauth2JwtBearer` with no signer fails with V5133 ("this build cannot sign a JWT"), and nothing is sent. Claims written in the block replace the defaults key by key. | — |
+| D802 | How the client authenticates | A `ClientAuth` strategy replaces the `clientSecret` `match`: a `clientAssertion` wins, then `clientSecret` (HTTP Basic), then `clientId` alone (a public client). Only `oauth2JwtBearer` may name no client at all; a `clientAssertion` or `clientSecret` without `clientId` is a missing `clientId` (V5114) on every type. | — |
+| D803 | `clientAssertion` defaults | `iss` and `sub` are `clientId`, `aud` is `tokenUrl`, the lifetime is 60 seconds, and each token request signs a fresh one. The executor turns its `expiresIn` into seconds, as it does for an auth's own. | D777 (refines) |
+| D804 | `oauth2JwtBearer` defaults | The assertion's `aud` defaults to `tokenUrl` and it lasts 5 minutes; `sub` has no default, since `claims.iss` names the issuer and the subject may differ (RFC 7523 section 3). | — |
+| D805 | Registration | `AuthPorts` is a parameter object (transport, keychain, clock, random) for `AuthTypes::standard`, which registers `jwt` and `oauth2JwtBearer`. `oauth2JwtBearer` joins `AUTH_NEEDS` (`tokenUrl`, `alg`, `key`), so the compiler's own list of JWT keys is gone; `claims.iss` stays a compiler check. | D800 (completes) |
+| D806 | Mock token endpoint | The mock's `POST /jwt/token` takes the JWT bearer grant and a `client_assertion` on `client_credentials`, checks them with the shared test secret, and accepts `vc-mock` or its own URL as `aud`. It issues an `at+jwt` token that `/jwt/verify` accepts, with a `grant` claim naming which way it was earned. | — |
+| D807 | Review refinements | An `expiresIn` that is not whole seconds rounds up when sent to a step-less auth or a `clientAssertion` (`500ms` is 1), so a lifetime never becomes 0. An HS* secret of only whitespace is refused as empty (V5133). A setting missing inside `clientAssertion` is named under it (`clientAssertion.key`). V5133 with no signer says to run with `vc`. The builder's clock also sets each JWT's `iat`. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

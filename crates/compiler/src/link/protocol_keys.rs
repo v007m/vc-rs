@@ -226,7 +226,7 @@ fn stray_block(source: &Source<'_>, (entry, block): (&Entry, Protocol), file: Pr
 }
 
 /// `diagnostic` with the certain fix that removes `entry`'s lines, when they are its own.
-fn remove_fix(diagnostic: Diagnostic, source: &Source<'_>, entry: &Entry) -> Diagnostic {
+pub(super) fn remove_fix(diagnostic: Diagnostic, source: &Source<'_>, entry: &Entry) -> Diagnostic {
     let Some(range) = project::whole_lines(source.text, entry) else { return diagnostic };
     let edit = TextEdit { file: source.file, range, new_text: String::new() };
     diagnostic.fix(Fix::certain(format!("Remove `{}`", entry.key), vec![edit]))

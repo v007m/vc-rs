@@ -8,7 +8,7 @@ use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use vc_adapter_auth::{AuthTypes, PluginAuth};
+use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
 use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
@@ -111,8 +111,9 @@ impl Engine {
 
     /// The auth types a run obtains credentials through (D106): the builder's, else the
     /// standard registry, its token endpoints reached through `transport`, a sign-in opened in
-    /// the system browser, refresh tokens kept in the keychain and `plugin` calling the auth
-    /// plugins of `plugins`, or failing with the reason one cannot be used.
+    /// the system browser, refresh tokens kept in the keychain, `jwt` minting at the engine's
+    /// time with a `jti` from a fresh random source, never the run's seed (D795), and `plugin`
+    /// calling the auth plugins of `plugins`, or failing with the reason one cannot be used.
     pub(crate) fn auth(&self, transport: Arc<dyn Transport>, plugins: &Hosts) -> Arc<dyn AuthProvider> {
         if let Some(auth) = &self.auth {
             return Arc::clone(auth);
@@ -120,7 +121,9 @@ impl Engine {
         let browser = self.browser.clone().unwrap_or_else(|| Arc::new(SystemBrowser::new(Arc::clone(&self.commands))));
         let plugin = plugins.of(PluginKind::Auth).fold(PluginAuth::new(), PluginAuth::with);
         let plugin = plugins.unusable().fold(plugin, PluginAuth::unusable);
-        Arc::new(AuthTypes::standard(transport, browser, self.keychain.clone()).with("plugin", Arc::new(plugin)))
+        let (clock, random) = (Arc::clone(&self.clock), random(None).1);
+        let ports = AuthPorts { transport, browser, keychain: self.keychain.clone(), clock, random };
+        Arc::new(AuthTypes::standard(ports).with("plugin", Arc::new(plugin)))
     }
 
     /// The alert channels (D106): the builder's, else the standard ones, posting through

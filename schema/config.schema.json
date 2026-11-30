@@ -310,6 +310,25 @@
           "description": "`awsSigV4`: the access key ID",
           "type": "string"
         },
+        "alg": {
+          "description": "`jwt`, `oauth2JwtBearer`: the signing algorithm",
+          "enum": [
+            "HS256",
+            "HS384",
+            "HS512",
+            "RS256",
+            "RS384",
+            "RS512",
+            "PS256",
+            "PS384",
+            "PS512",
+            "ES256",
+            "ES384"
+          ],
+          "examples": [
+            "RS256"
+          ]
+        },
         "apply": {
           "$ref": "#/$defs/apply",
           "description": "`flow`: what is added to each request"
@@ -327,6 +346,15 @@
           "description": "Keep the credentials across runs, encrypted",
           "type": "boolean"
         },
+        "claims": {
+          "additionalProperties": {},
+          "description": "`jwt`, `oauth2JwtBearer`: the claims; `iat`, `exp` and `jti` are set unless written",
+          "type": "object"
+        },
+        "clientAssertion": {
+          "$ref": "#/$defs/clientAssertion",
+          "description": "`oauth2*`: sign a JWT to authenticate the client instead of `clientSecret`"
+        },
         "clientCert": {
           "description": "An `http.tls.clients` ID sent with every request; `none` sends none",
           "examples": [
@@ -339,15 +367,20 @@
           "type": "string"
         },
         "clientSecret": {
-          "description": "`oauth2*`: client secret, where the server wants one",
+          "description": "`oauth2*`: client secret, where the server wants one (V2318)",
           "type": "string"
         },
         "config": {
           "description": "`plugin`: its settings"
         },
         "expiresIn": {
-          "description": "`flow`: a duration, when the credentials go stale; a template is fine",
+          "description": "`flow`, `jwt`: a duration, when the credentials go stale; `oauth2JwtBearer`: how long its assertion is good for; a template is fine",
           "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {},
+          "description": "`jwt`, `oauth2JwtBearer`: more header fields; not `alg`",
+          "type": "object"
         },
         "id": {
           "description": "Referenced as `auth: <id>`",
@@ -357,14 +390,22 @@
           "type": "string"
         },
         "in": {
-          "description": "`apiKey`: where the key goes",
+          "description": "`apiKey`, `jwt`: where the key or token goes",
           "enum": [
             "header",
             "query"
           ]
         },
+        "key": {
+          "description": "`jwt`, `oauth2JwtBearer`: the signing key, PEM or JWK, or an HS* secret (V4015)",
+          "type": "string"
+        },
+        "keyId": {
+          "description": "`jwt`, `oauth2JwtBearer`: the header's `kid`",
+          "type": "string"
+        },
         "name": {
-          "description": "Display name; for `apiKey`, the header or query name",
+          "description": "Display name; for `apiKey` and `jwt`, the header or query name",
           "type": "string"
         },
         "password": {
@@ -387,13 +428,17 @@
           "description": "`plugin`: the auth plugin",
           "type": "string"
         },
+        "prefix": {
+          "description": "`jwt`: written before the token; `none` writes none",
+          "type": "string"
+        },
         "redirectPort": {
           "description": "`oauth2AuthorizationCode`: local redirect port",
           "type": "integer"
         },
         "refreshBefore": {
           "default": "1m",
-          "description": "`flow`: re-run this long before expiry",
+          "description": "`flow`, `jwt`: re-run or re-mint this long before expiry",
           "pattern": "^[0-9]+(ms|s|m|h)$",
           "type": "string"
         },
@@ -452,7 +497,7 @@
           "type": "string"
         },
         "tokenUrl": {
-          "description": "`oauth2*`: token endpoint",
+          "description": "`oauth2*`, `oauth2JwtBearer`: token endpoint",
           "type": "string"
         },
         "type": {
@@ -468,7 +513,9 @@
             "flow",
             "plugin",
             "mtls",
-            "awsSigV4"
+            "awsSigV4",
+            "jwt",
+            "oauth2JwtBearer"
           ]
         },
         "username": {
@@ -583,6 +630,60 @@
       },
       "required": [
         "for"
+      ],
+      "type": "object"
+    },
+    "clientAssertion": {
+      "additionalProperties": false,
+      "description": "A JWT the client authenticates with (`private_key_jwt`)",
+      "properties": {
+        "alg": {
+          "description": "The signing algorithm",
+          "enum": [
+            "HS256",
+            "HS384",
+            "HS512",
+            "RS256",
+            "RS384",
+            "RS512",
+            "PS256",
+            "PS384",
+            "PS512",
+            "ES256",
+            "ES384"
+          ],
+          "examples": [
+            "ES256"
+          ]
+        },
+        "claims": {
+          "additionalProperties": {},
+          "description": "Claims added to `iss`, `sub`, `aud`, `exp` and `jti`, or written over them",
+          "type": "object"
+        },
+        "expiresIn": {
+          "default": "1m",
+          "description": "How long each assertion is good for",
+          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {},
+          "description": "More header fields; not `alg`",
+          "type": "object"
+        },
+        "key": {
+          "description": "The signing key, PEM or JWK, or an HS* secret (V4015)",
+          "type": "string"
+        },
+        "keyId": {
+          "description": "The header's `kid`",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alg",
+        "key"
       ],
       "type": "object"
     },

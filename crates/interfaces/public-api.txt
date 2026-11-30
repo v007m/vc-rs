@@ -39,6 +39,9 @@ pub vc_interfaces::AuthError::Browser::reason: alloc::string::String
 pub vc_interfaces::AuthError::Flow
 pub vc_interfaces::AuthError::Flow::auth: alloc::string::String
 pub vc_interfaces::AuthError::Flow::reason: alloc::string::String
+pub vc_interfaces::AuthError::Key
+pub vc_interfaces::AuthError::Key::auth: alloc::string::String
+pub vc_interfaces::AuthError::Key::reason: alloc::string::String
 pub vc_interfaces::AuthError::Malformed
 pub vc_interfaces::AuthError::Malformed::auth: alloc::string::String
 pub vc_interfaces::AuthError::Malformed::missing: alloc::string::String

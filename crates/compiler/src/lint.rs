@@ -17,6 +17,7 @@ mod graphql_values;
 mod graphql_variables;
 mod header_names;
 mod item_ids;
+mod jwt_keys;
 mod load_ranges;
 mod lone_keys;
 mod names;
@@ -97,6 +98,7 @@ impl LintRegistry {
             Box::new(graphql_schemas::GraphqlSchemas),
             Box::new(graphql_values::GraphqlValues),
             Box::new(sigv4_scopes::Sigv4Scopes),
+            Box::new(jwt_keys::ShortHmacKeys),
         ];
         Self { lints }
     }
@@ -115,6 +117,7 @@ impl LintRegistry {
             Box::new(source_headers::SourceHeaders),
             Box::new(tls_literals::TlsLiterals),
             Box::new(sigv4_secrets::Sigv4Secrets),
+            Box::new(jwt_keys::JwtKeys),
             Box::new(graphql_names::GraphqlNames),
         ];
         Self { lints }

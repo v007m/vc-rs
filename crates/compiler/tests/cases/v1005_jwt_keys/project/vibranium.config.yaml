@@ -1,0 +1,22 @@
+syntaxVersion: 2
+project: partner
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: noKey
+    type: jwt
+    alg: HS256
+  - id: noAlg
+    type: jwt
+    key: ${secret.PARTNER_SIGNING_KEY}
+  - id: bareBearer
+    type: oauth2JwtBearer
+    alg: RS256
+    key: ${secret.PARTNER_SIGNING_KEY}
+    claims:
+      sub: tests
+  - id: emptyKey
+    type: jwt
+    alg: HS256
+    key: ''

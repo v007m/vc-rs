@@ -1,0 +1,17 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v4015_literal_jwt_key/project
+---
+warning[V4015]: `key` is a signing key written in the config
+  --> vibranium.config.yaml:10:5
+   |
+10 |     key: |
+   |     ^^^ its value is kept in git with the file
+   = help: read it from `.env`: `key: ${secret.NAME}`, with `NAME=` declared in `.env.schema`
+
+warning[V4015]: `key` is a signing key written in the config
+  --> vibranium.config.yaml:20:7
+   |
+20 |       key: •••
+   |       ^^^ its value is kept in git with the file
+   = help: read it from `.env`: `key: ${secret.NAME}`, with `NAME=` declared in `.env.schema`

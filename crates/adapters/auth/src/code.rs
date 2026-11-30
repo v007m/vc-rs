@@ -13,7 +13,7 @@ use tokio::net::TcpListener;
 use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Browser, Credentials, Keychain, Secret, Transport};
 
 use crate::redirect;
-use crate::token::{TokenEndpoint, encode, required, scopes};
+use crate::token::{JwtSigner, TokenEndpoint, encode, required, scopes};
 
 /// The keychain service the refresh tokens are kept under.
 const SERVICE: &str = "vibranium";
@@ -40,6 +40,12 @@ impl AuthorizationCode {
     /// tokens in `keychain` when there is one.
     pub fn new(transport: Arc<dyn Transport>, browser: Arc<dyn Browser>, keychain: Option<Arc<dyn Keychain>>) -> Self {
         Self { endpoint: TokenEndpoint::new(transport), browser, keychain }
+    }
+
+    /// This sign-in, signing each `clientAssertion` with `signer`.
+    #[must_use]
+    pub(crate) fn signing(self, signer: Arc<dyn JwtSigner>) -> Self {
+        Self { endpoint: self.endpoint.signing(signer), ..self }
     }
 
     /// Credentials from the kept refresh token, or `None` when none is kept or the server
