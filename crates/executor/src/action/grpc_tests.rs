@@ -120,11 +120,10 @@ async fn a_body_that_is_not_the_input_message_fails_before_sending() {
 async fn a_call_whose_rpc_has_no_descriptors_fails_before_sending() {
     let (mut fixture, call) = get_order("o-1");
     if let Some(grpc) = fixture.api_mut(call).grpc.as_mut() {
-        grpc.proto = None;
+        grpc.proto = Some("other.proto".to_owned());
     }
     let (report, sent) = send((fixture, call), Vec::new()).await;
     let message = failure(&report).map(|(_, message)| message);
-    let why = "/orders.v1.OrderService/GetOrder reads its descriptors by reflection, which vc does not do yet";
-    assert_eq!(message.as_deref(), Some(why));
+    assert_eq!(message.as_deref(), Some("no descriptors were compiled for other.proto"));
     assert!(sent.is_empty(), "nothing is sent");
 }

@@ -1,6 +1,6 @@
 # gRPC: the `grpc` api type (#94, PRD R34)
 
-Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) the transport with the mock's unary `GetOrder` (stage 3, Round 119, D818–D823) the executor's unary call (stage 4, Round 120, D824–D828) and streaming rpcs (stage 5, Round 121, D829–D835) are in; reflection is not sent yet.
+Status: approved by Sarath on 30 November 2026 (Round 114, D780–D791). Building in stages (Round 118, D808–D817): the shape and the compile checks (stages 1 and 2) the transport with the mock's unary `GetOrder` (stage 3, Round 119, D818–D823) the executor's unary call (stage 4, Round 120, D824–D828) streaming rpcs (stage 5, Round 121, D829–D835) and server reflection (stage 6, Round 122, D836–D839) are in.
 
 ## Goal and scope
 
@@ -73,7 +73,7 @@ tests:
   - `service` and `rpc` must exist (V2319, with a did-you-mean).
   - Literal parts of `body` are checked against the input message: an unknown field or a wrong JSON type is V2320.
   - The rpc's streaming kind decides whether `exchange` is required. A streaming rpc without `exchange`, or `exchange` on a unary rpc, is V2321.
-  - With `reflection: true`, the executor asks the server through `grpc.reflection.v1`, falling back to `v1alpha`, once per base URL per run (a shared slot). The checks above then run at call time as V5135. A server that does not support reflection is V5136.
+  - With `reflection: true`, the executor asks the server through `grpc.reflection.v1`, falling back to `v1alpha`, once per service per run (a shared slot; a failed ask is not kept, so the next call asks again, D836, D837). The checks above then run at call time as V5135. A server that does not support reflection is V5136.
 - **Response.** For a unary rpc:
   - `response.status` is the code's name (`OK`, `NOT_FOUND`…). `expect.status` takes a name or a number.
   - `response.statusMessage` is the decoded `grpc-message`.
@@ -105,7 +105,7 @@ tests:
 | --- | --- | --- |
 | Shape | `vc-model` | `Protocol::Grpc`. `GrpcCall { service, rpc, proto, kind }`, `kind` one of `Unary`, `ServerStream`, `ClientStream` or `Bidi` (`proto` and `kind` are `None` under reflection). The `Program` holds each named `.proto`'s encoded `FileDescriptorSet`, imports included, as `Vec<u8>` keyed by its path (D811). |
 | Compile | `vc-compiler` (pure) | `protox` with a `FileResolver` over the proto texts the engine preloaded (D132). `prost-reflect` checks service, rpc, kind and literal body fields. |
-| Runtime | `vc-executor` | JSON → `DynamicMessage` → framed bytes, and back. The reflection client is about 60 lines of hand-written `prost` messages. It runs once per base URL in a shared slot. |
+| Runtime | `vc-executor` | JSON → `DynamicMessage` → framed bytes, and back. The reflection client (`action/reflection.rs`) is hand-written `prost` messages. It runs once per service in a shared slot (D836). |
 | Checks | `vc-executor` matchers | `status` by name or number, `statusMessage`, the `trailers` root and `messages` (as for streams). |
 | Transport | `vc-adapter-http` | `Transport::send` gains response trailers: `HttpResponse.trailers`, empty for HTTP/1.1. `StreamTransport::open` gains a `Grpc` mode on an h2 stream that yields one frame per length-prefixed message and half-closes on `finish`. A cleartext `grpc://` uses h2 prior knowledge, and tunnels through a proxy by `CONNECT` (D822); a `grpcs://` offers only `h2`, and a server that does not pick it is V5134 before any request (D820). |
 | Importer | `vc-adapter-importers` | The `grpc` importer reads a `.proto` through `SpecFetcher`, or a reflection answer the engine fetched. |

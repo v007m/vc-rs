@@ -10,7 +10,7 @@ use vc_model::{Exchange, Failure, StreamMessage};
 
 use super::super::request;
 use super::super::stream::{self, Decoder, StreamRuntime};
-use super::{GrpcRuntime, encoded, grpc_wire, json_of};
+use super::{GrpcRuntime, grpc_wire, json_of};
 
 /// The content type a gRPC answer is written in, `+proto` or another suffix after it.
 const GRPC: &str = "application/grpc";
@@ -28,11 +28,11 @@ impl StreamRuntime for GrpcRuntime {
         Box::new(Replies { output, buffer: BytesMut::new(), broken: false })
     }
 
-    /// `value` as one framed input message; one that does not fit it is V5111.
+    /// `value` as one framed input message; one that does not fit it is V5111 (V5135 when the
+    /// message came from the server's reflection).
     fn encode(&self, value: &Value) -> Result<OutgoingFrame, Failure> {
-        let method = self.method.as_ref().ok_or_else(|| Failure::new("the gRPC runtime is not bound to an rpc"))?;
         let json = serde_json::to_vec(value).map_err(|error| Failure::new(error.to_string()))?;
-        let message = encoded(&method.input(), &json)?;
+        let message = self.input(&json)?;
         let frame = grpc_wire::framed(&message).map_err(|error| request::rendering(&error))?;
         Ok(OutgoingFrame::Binary(Bytes::from(frame)))
     }

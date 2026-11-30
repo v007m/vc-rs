@@ -40,7 +40,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// its runtime cannot read fails (V5124, D345). Every warning is masked by the run's redactor.
 #[derive(Clone)]
 pub struct CallExecutor {
-    parts: PipelineParts,
+    pub(super) parts: PipelineParts,
     matchers: Arc<MatcherRegistry>,
     runtimes: Arc<ProtocolRuntimes>,
 }
@@ -93,6 +93,7 @@ impl CallExecutor {
     }
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
+        self.reflected(request).await?;
         let Begun { action, api, mut render, runtime, call, trip } = self.begin(request)?;
         let asked = Asked { action: (request.action, action), api };
         let answer = match (runtime.stream(), &action.poll) {

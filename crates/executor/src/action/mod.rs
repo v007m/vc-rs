@@ -25,6 +25,7 @@ mod multipart;
 mod path;
 mod protocol;
 mod provides;
+mod reflection;
 mod request;
 mod retrying;
 mod reuse;

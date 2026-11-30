@@ -6360,6 +6360,8 @@ dependencies = [
  "hyper-util",
  "percent-encoding",
  "prost",
+ "prost-reflect",
+ "protox",
  "reqwest",
  "rustls",
  "serde",

@@ -40,6 +40,9 @@ const SCHEMES: [(&str, &str); 2] = [("http", "grpc"), ("https", "grpcs")];
 #[derive(Default)]
 pub struct GrpcRuntime {
     method: Option<MethodDescriptor>,
+    /// The descriptors came from the server's reflection, so a body that does not fit them is
+    /// V5135 rather than V5111 (D838).
+    reflected: bool,
 }
 
 impl fmt::Debug for GrpcRuntime {
@@ -54,11 +57,11 @@ impl ProtocolRuntime for GrpcRuntime {
     }
 
     fn request(&self, render: &Render<'_>, api: &Api, call: (ActionId, &Action)) -> Result<RenderedRequest, Failure> {
-        let method = self.method.as_ref().ok_or_else(|| Failure::new("the gRPC runtime is not bound to an rpc"))?;
+        let method = self.bound()?;
         let mut request = request::rendered(render, api, call)?;
         request.uri = grpc_uri(request.uri)?;
         if !(method.is_client_streaming() && request.body.is_empty()) {
-            let message = encoded(&method.input(), &request.body)?;
+            let message = self.input(&request.body)?;
             request.body = Bytes::from(grpc_wire::framed(&message).map_err(|error| request::rendering(&error))?);
         }
         let deadline = grpc_wire::timeout_header(timeout(render.program(), api, call.1));
@@ -114,13 +117,32 @@ impl ProtocolRuntime for GrpcRuntime {
 
     fn bind(&self, descriptors: &Descriptors, api: &Api) -> Result<Option<Bound>, Failure> {
         let call = api.grpc.as_ref().ok_or_else(|| Failure::new("the `grpc` api names no rpc"))?;
-        let method = descriptors.method(call).map_err(Failure::new)?;
-        Ok(Some(Arc::new(Self { method: Some(method) })))
+        let reflected = call.proto.is_none();
+        let unfit =
+            |why| if reflected { Failure::new(why).with_code(Code::V5135.to_string()) } else { Failure::new(why) };
+        let method = descriptors.method(call).map_err(unfit)?;
+        Ok(Some(Arc::new(Self { method: Some(method), reflected })))
+    }
+}
+
+impl GrpcRuntime {
+    /// The rpc this runtime is bound to.
+    fn bound(&self) -> Result<&MethodDescriptor, Failure> {
+        self.method.as_ref().ok_or_else(|| Failure::new("the gRPC runtime is not bound to an rpc"))
+    }
+
+    /// The JSON `body` as the rpc's input message: V5111 when it does not fit, or V5135 when the
+    /// message came from the server's reflection (D838).
+    fn input(&self, body: &[u8]) -> Result<Vec<u8>, Failure> {
+        let unfit = |failure: Failure| {
+            if self.reflected { failure.with_code(Code::V5135.to_string()) } else { failure }
+        };
+        encoded(&self.bound()?.input(), body).map_err(unfit)
     }
 }
 
 /// `uri` with its scheme the gRPC one, so the transport sends it over HTTP/2 only.
-fn grpc_uri(uri: Uri) -> Result<Uri, Failure> {
+pub(super) fn grpc_uri(uri: Uri) -> Result<Uri, Failure> {
     let scheme = uri.scheme_str().unwrap_or_default();
     let Some(&(_, grpc)) = SCHEMES.iter().find(|&&(http, _)| http == scheme) else { return Ok(uri) };
     let mut parts = uri.into_parts();

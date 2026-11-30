@@ -18,7 +18,7 @@ fn bound(rpc: &str) -> GrpcRuntime {
     let method = pool
         .get_service_by_name("orders.v1.OrderService")
         .and_then(|service| service.methods().find(|method| method.name() == rpc));
-    GrpcRuntime { method }
+    GrpcRuntime { method, reflected: false }
 }
 
 /// `value` as a framed `orders.v1.Order`.

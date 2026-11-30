@@ -425,7 +425,7 @@ apis:
 - A `.proto` that does not compile is V1018, underlined where the `.proto` compiler stopped, and reported once however many api files name it. A `service` or `rpc` the `.proto` does not declare is V2319, with the close name as its fix.
 - A streaming rpc (`stream` on its request, its reply or both) needs an `exchange`, and a unary one takes none (V2321).
 - Each literal value in `body` is checked against the rpc's input message (V2320): a key names a field by its JSON name (`customerId`) or its proto name (`customer_id`), with the close field as the fix; a value must be what the proto3 JSON mapping reads for that field: text, a boolean, a whole number (or digits as text, as for `int64`), a number (or `NaN`, `Infinity`, `-Infinity`), a list for `repeated`, a map for a `map` field or a message, and an enum value by name, with the close name as the fix, or by number. A value with a `${…}` in it, a map with a `$` key (`$file`, `$extend`) and a well-known type (`Timestamp`, `Struct`…) are left to the run.
-- With `reflection: true` none of this is checked before the run: the server is asked for its descriptors when the call is made.
+- With `reflection: true` none of this is checked before the run: the server is asked for its descriptors (`grpc.reflection.v1`, then `v1alpha`) before the service's first call of the run, and the same checks run on each call as V5135. A server with neither is V5136 (D836–D838).
 
 ```yaml
 # services/orders/orders.api.yaml

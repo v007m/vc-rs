@@ -28,6 +28,9 @@ hyper-util.workspace = true
 http-body-util.workspace = true
 percent-encoding.workspace = true
 prost.workspace = true
+prost-reflect.workspace = true
+# `grpc.reflection.v1` answers the compiled `orders.proto` (D839).
+protox.workspace = true
 rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
