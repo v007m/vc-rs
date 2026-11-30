@@ -8,13 +8,13 @@ use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials, Transport
 use crate::token::{TokenEndpoint, required, scopes};
 
 /// `oauth2ClientCredentials`: `grant_type=client_credentials` with the definition's scopes.
-pub struct ClientCredentials(TokenEndpoint);
+pub struct ClientCredentials(pub(crate) TokenEndpoint);
 
 /// `oauth2Password`: `grant_type=password` with `username` and `password`.
-pub struct PasswordGrant(TokenEndpoint);
+pub struct PasswordGrant(pub(crate) TokenEndpoint);
 
 /// `oauth2Refresh`: `grant_type=refresh_token` with a long-lived `refreshToken`.
-pub struct RefreshGrant(TokenEndpoint);
+pub struct RefreshGrant(pub(crate) TokenEndpoint);
 
 impl ClientCredentials {
     /// The grant, posted through `transport`.

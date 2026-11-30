@@ -6,6 +6,7 @@ mod echo;
 mod events;
 mod graphql;
 mod jwt;
+mod jwt_token;
 mod oauth;
 mod openapi;
 mod owned;
@@ -38,6 +39,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(events::routes())
         .merge(graphql::routes())
         .merge(jwt::routes())
+        .merge(jwt_token::routes())
         .merge(oauth::routes(store))
         .merge(openapi::routes(store))
         .merge(scripted::routes(store))

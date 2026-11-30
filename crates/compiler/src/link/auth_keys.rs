@@ -10,12 +10,13 @@ use super::project;
 use super::project::Project;
 
 /// The help for each needed key that is not a credential: the [`vc_model::AUTH_OWN_NEEDS`], an
-/// `awsSigV4` auth's scope and a JWT's algorithm.
-const PLAIN_HELP: [(&str, &str); 4] = [
+/// `awsSigV4` auth's scope, a JWT's algorithm and an `oauth2JwtBearer`'s token endpoint.
+const PLAIN_HELP: [(&str, &str); 5] = [
     ("alg", "add `alg:` with the signing algorithm, such as `RS256`"),
     ("clientCert", "add `clientCert:` with the ID of an `http.tls.clients` entry"),
     ("region", "add `region:` with the signing region, such as `us-east-1`"),
     ("service", "add `service:` with the signing name, such as `execute-api` or `s3`"),
+    ("tokenUrl", "add `tokenUrl:` with the token endpoint's URL"),
 ];
 
 /// The help for a credential the provider reads.
@@ -43,7 +44,7 @@ fn plain_help(key: &str) -> Option<&'static str> {
 }
 
 /// V1005 at the entry's `type`, naming the key it needs.
-pub(super) fn missing(kind: &Node, (name, key): (&str, &str), help: Option<&str>) -> Diagnostic {
+fn missing(kind: &Node, (name, key): (&str, &str), help: Option<&str>) -> Diagnostic {
     let message = format!("a `{name}` auth needs `{key}`");
     let help = help.map_or_else(|| format!("add `{key}:`; {CREDENTIAL_HELP}"), str::to_owned);
     Diagnostic::new(Code::V1005, kind.span, message).label(format!("`{key}` is missing")).help(help)

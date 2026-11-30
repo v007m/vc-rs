@@ -8,7 +8,7 @@ use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use vc_adapter_auth::{AuthTypes, JwtAuth, PluginAuth};
+use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
 use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
@@ -121,9 +121,9 @@ impl Engine {
         let browser = self.browser.clone().unwrap_or_else(|| Arc::new(SystemBrowser::new(Arc::clone(&self.commands))));
         let plugin = plugins.of(PluginKind::Auth).fold(PluginAuth::new(), PluginAuth::with);
         let plugin = plugins.unusable().fold(plugin, PluginAuth::unusable);
-        let jwt = JwtAuth::new(Arc::clone(&self.clock), random(None).1);
-        let types = AuthTypes::standard(transport, browser, self.keychain.clone()).with("jwt", Arc::new(jwt));
-        Arc::new(types.with("plugin", Arc::new(plugin)))
+        let (clock, random) = (Arc::clone(&self.clock), random(None).1);
+        let ports = AuthPorts { transport, browser, keychain: self.keychain.clone(), clock, random };
+        Arc::new(AuthTypes::standard(ports).with("plugin", Arc::new(plugin)))
     }
 
     /// The alert channels (D106): the builder's, else the standard ones, posting through

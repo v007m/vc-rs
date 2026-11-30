@@ -7,11 +7,28 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials, Transport};
 #[cfg(not(target_family = "wasm"))]
-use vc_interfaces::{Browser, Keychain};
+use vc_interfaces::{Browser, Clock, Keychain, Random};
 
-#[cfg(not(target_family = "wasm"))]
-use crate::AuthorizationCode;
+use crate::token::TokenEndpoint;
 use crate::{ApiKey, AwsSigV4, Basic, Bearer, ClientCredentials, Flow, Mtls, PasswordGrant, RefreshGrant};
+#[cfg(not(target_family = "wasm"))]
+use crate::{AuthorizationCode, JwtAuth, jwt::JwtBearer};
+
+/// What the standard auth types reach the outside through.
+#[cfg(not(target_family = "wasm"))]
+#[expect(clippy::exhaustive_structs, reason = "parameter object the engine fills field by field (D805)")]
+pub struct AuthPorts {
+    /// How token endpoints are reached.
+    pub transport: Arc<dyn Transport>,
+    /// What the browser sign-in opens.
+    pub browser: Arc<dyn Browser>,
+    /// Where refresh tokens are kept, when there is a keychain.
+    pub keychain: Option<Arc<dyn Keychain>>,
+    /// The time a JWT is issued at.
+    pub clock: Arc<dyn Clock>,
+    /// Where a JWT's `jti` comes from: a fresh source, never the run's seed (D795).
+    pub random: Arc<dyn Random>,
+}
 
 /// Every auth type, by the name `type:` gives it. It is a provider too: it hands each request
 /// to the entry for its `kind`.
@@ -27,23 +44,30 @@ impl AuthTypes {
         Self::default()
     }
 
-    /// The standard types: token endpoints are reached through `transport`, the browser
-    /// sign-in opens `browser`, and refresh tokens are kept in `keychain` when there is one.
+    /// The standard types, reaching the outside through `ports`: `jwt` and `oauth2JwtBearer`
+    /// mint at `clock`'s time, and every `oauth2*` type signs its `clientAssertion` the same way.
     #[cfg(not(target_family = "wasm"))]
     #[must_use]
-    pub fn standard(
-        transport: Arc<dyn Transport>,
-        browser: Arc<dyn Browser>,
-        keychain: Option<Arc<dyn Keychain>>,
-    ) -> Self {
-        let code = AuthorizationCode::new(Arc::clone(&transport), browser, keychain);
-        Self::headless(transport).with("oauth2AuthorizationCode", Arc::new(code))
+    pub fn standard(ports: AuthPorts) -> Self {
+        let jwt = Arc::new(JwtAuth::new(ports.clock, ports.random));
+        let endpoint = TokenEndpoint::new(Arc::clone(&ports.transport)).signing(jwt.clone());
+        let code = AuthorizationCode::new(ports.transport, ports.browser, ports.keychain).signing(jwt.clone());
+        Self::grants(endpoint.clone())
+            .with("oauth2AuthorizationCode", Arc::new(code))
+            .with("oauth2JwtBearer", Arc::new(JwtBearer::new(endpoint, jwt.clone())))
+            .with("jwt", jwt)
     }
 
-    /// The standard types but the browser sign-in, `oauth2AuthorizationCode`: what a build with
-    /// no browser to open and no port to listen on (the playground) can run.
+    /// The standard types but those that sign or open a browser (`jwt`, `oauth2JwtBearer`,
+    /// `oauth2AuthorizationCode` and `clientAssertion`): what a build with no signer, no browser
+    /// to open and no port to listen on (the playground) can run.
     #[must_use]
     pub fn headless(transport: Arc<dyn Transport>) -> Self {
+        Self::grants(TokenEndpoint::new(transport))
+    }
+
+    /// The types every build has, the grants posting to `endpoint`.
+    fn grants(endpoint: TokenEndpoint) -> Self {
         Self::new()
             .with("basic", Arc::new(Basic))
             .with("bearer", Arc::new(Bearer))
@@ -51,9 +75,9 @@ impl AuthTypes {
             .with("flow", Arc::new(Flow))
             .with("mtls", Arc::new(Mtls))
             .with("awsSigV4", Arc::new(AwsSigV4))
-            .with("oauth2ClientCredentials", Arc::new(ClientCredentials::new(Arc::clone(&transport))))
-            .with("oauth2Password", Arc::new(PasswordGrant::new(Arc::clone(&transport))))
-            .with("oauth2Refresh", Arc::new(RefreshGrant::new(transport)))
+            .with("oauth2ClientCredentials", Arc::new(ClientCredentials(endpoint.clone())))
+            .with("oauth2Password", Arc::new(PasswordGrant(endpoint.clone())))
+            .with("oauth2Refresh", Arc::new(RefreshGrant(endpoint)))
     }
 
     /// These types, with `kind` added or replaced.

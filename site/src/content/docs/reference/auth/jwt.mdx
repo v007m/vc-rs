@@ -1,0 +1,102 @@
+---
+title: "`jwt`"
+description: "The jwt auth type signs a JWT for each request, with the claims you write, and mints a fresh one before it expires."
+sidebar: { order: 7.5 }
+---
+
+import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`type: jwt` signs a JSON Web Token itself and sends it as `Authorization: Bearer <jwt>`. Use it for an API that trusts tokens signed with a key you hold, so no token endpoint is involved.
+
+```yaml title="vibranium.config.yaml (excerpt)"
+auth:
+  - id: partnerJwt
+    type: jwt
+    alg: RS256
+    key: ${secret.PARTNER_SIGNING_KEY}
+    keyId: ${var.partnerKeyId}
+    claims:
+      iss: vibranium-tests
+      sub: ${var.userId}
+      aud: https://api.partner.example
+      tenant: ${var.tenantId}
+    expiresIn: 5m
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `type` | `jwt` | — | yes | |
+| `alg` | `HS256`, `HS384`, `HS512`, `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256` or `ES384` | — | yes | `none` is refused |
+| `key` | text or template | — | yes | A PEM (PKCS#8, or PKCS#1 for RSA), a JWK (a JSON object with `kty`), or for HS* the secret as written |
+| `keyId` | text or template | — | no | Sent as the header's `kid` |
+| `claims` | map | — | no | Rendered like any setting; values keep their YAML types |
+| `headers` | map | — | no | More header fields, such as `x5t`; never `alg` |
+| `expiresIn` | duration | `5m` | no | `exp` is `iat` plus this |
+| `in` | `header` or `query` | `header` | no | `query` sends it as `access_token` |
+| `name` | text | `Authorization` | no | The header, or the query parameter with `in: query` |
+| `prefix` | text, or `none` | `Bearer` | no | `none` sends the bare token |
+| `refreshBefore` | duration | `1m` | no | Mint again this long before `exp`, capped at half the lifetime |
+
+## Examples
+
+An HS256 token with a shared secret, in a header of its own and with no prefix:
+
+```yaml
+auth:
+  - id: gatewayJwt
+    type: jwt
+    alg: HS256
+    key: ${secret.GATEWAY_SECRET}
+    claims: {sub: ci, roles: [reader, writer]}
+    name: X-Gateway-Token
+    prefix: none
+```
+
+The header the server received:
+
+```console
+x-gateway-token: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJjaSIsInJvbGVzIjpbInJlYWRlciIsIndyaXRlciJdLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiLi4uIn0.…
+```
+
+<Playground client:visible kind="config" code={`syntaxVersion: 2
+profiles:
+  - id: default
+    default: true
+auth:
+  - id: partnerJwt
+    type: jwt
+    alg: ES256
+    key: \${secret.PARTNER_SIGNING_KEY}
+    claims:
+      iss: vibranium-tests
+      aud: https://api.partner.example
+    expiresIn: 2m
+`} />
+
+## How it behaves
+
+- vc sets `iat` (now), `exp` (`iat` plus `expiresIn`) and `jti` (a fresh UUID) unless `claims` names them.
+- The token is minted again, with a fresh signature and `jti`, `refreshBefore` ahead of `exp`. An `exp` or `iat` written in `claims` turns that off: the token is used as written for the whole run.
+- The header is `{"typ":"JWT","alg":…}`, plus `kid` from `keyId` and anything in `headers`.
+- The key and every token are masked in output, reports and history.
+
+<Aside type="caution">
+Keep signing keys in secrets. A `key` written as text is a [V4015](/vc-rs/reference/diagnostics/v4015/) warning, and an HS* secret shorter than its hash (32, 48 or 64 bytes) is [V3210](/vc-rs/reference/diagnostics/v3210/).
+</Aside>
+
+## Common errors
+
+- [V1005](/vc-rs/reference/diagnostics/v1005/): `alg` or `key` is missing, or `key` is blank.
+- [V2322](/vc-rs/reference/diagnostics/v2322/): `alg` is written in `headers`.
+- [V5133](/vc-rs/reference/diagnostics/v5133/): the key cannot be read or does not fit `alg`. The message names the key's form, never its bytes.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="oauth2JwtBearer" href="/vc-rs/reference/auth/oauth2-jwt-bearer/" />
+  <LinkCard title="Token cache and refresh" href="/vc-rs/reference/auth/token-cache-refresh/" />
+  <LinkCard title="Secrets" href="/vc-rs/reference/auth/secrets/" />
+</CardGrid>

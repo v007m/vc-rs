@@ -1366,6 +1366,17 @@ Round 116 (30 November 2026; #107 PR 3, the `jwt` provider, and the review of PR
 | D799 | Run-time key errors | `AuthError::Key` is V5133 and names the key's form, never its bytes; a transport's credentials error passes the auth's own code through. The executor gives a step-less auth its `expiresIn` in seconds, or as rendered when it is not a duration. | — |
 | D800 | `jwt` registration | `jwt` joins `AUTH_NEEDS` (`alg`, `key`), so the registry test holds the provider to the compiler's V1005 list; `key` is a secret field for `vc new auth`. `oauth2JwtBearer` joins with its provider in PR 4, and PR #159 is merged once PR 4 is in it, so no type is checked but missing at run time. The mock's `/jwt/verify` checks HS256 tokens server side with a published test secret, written apart from the signer. | D792 (refines) |
 
+Round 117 (30 November 2026; #107 PR 4, `oauth2JwtBearer` and `clientAssertion`):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D801 | The signer seam | The token endpoint signs through a `JwtSigner` trait in `token.rs`, which the `jwt` provider implements; the WebAssembly build has none. A `clientAssertion` or `oauth2JwtBearer` with no signer fails with V5133 ("this build cannot sign a JWT"), and nothing is sent. Claims written in the block replace the defaults key by key. | — |
+| D802 | How the client authenticates | A `ClientAuth` strategy replaces the `clientSecret` `match`: a `clientAssertion` wins, then `clientSecret` (HTTP Basic), then `clientId` alone (a public client). Only `oauth2JwtBearer` may name no client at all; a `clientAssertion` or `clientSecret` without `clientId` is a missing `clientId` (V5114) on every type. | — |
+| D803 | `clientAssertion` defaults | `iss` and `sub` are `clientId`, `aud` is `tokenUrl`, the lifetime is 60 seconds, and each token request signs a fresh one. The executor turns its `expiresIn` into seconds, as it does for an auth's own. | D777 (refines) |
+| D804 | `oauth2JwtBearer` defaults | The assertion's `aud` defaults to `tokenUrl` and it lasts 5 minutes; `sub` has no default, since `claims.iss` names the issuer and the subject may differ (RFC 7523 section 3). | — |
+| D805 | Registration | `AuthPorts` is a parameter object (transport, keychain, clock, random) for `AuthTypes::standard`, which registers `jwt` and `oauth2JwtBearer`. `oauth2JwtBearer` joins `AUTH_NEEDS` (`tokenUrl`, `alg`, `key`), so the compiler's own list of JWT keys is gone; `claims.iss` stays a compiler check. | D800 (completes) |
+| D806 | Mock token endpoint | The mock's `POST /jwt/token` takes the JWT bearer grant and a `client_assertion` on `client_credentials`, checks them with the shared test secret, and accepts `vc-mock` or its own URL as `aud`. It issues an `at+jwt` token that `/jwt/verify` accepts, with a `grant` claim naming which way it was earned. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

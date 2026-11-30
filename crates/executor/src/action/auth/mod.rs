@@ -33,6 +33,9 @@ const APPLY: &str = "apply";
 /// The setting a provider without steps reads its token's lifetime from, in seconds (`jwt`).
 const EXPIRES_IN: &str = "expiresIn";
 
+/// The setting whose own `expiresIn` is a lifetime too: the client's signed JWT (D777).
+const ASSERTION: &str = "clientAssertion";
+
 /// The provider a run has until the engine gives it one: it knows no auth type.
 #[derive(Clone, Copy, Debug, Default)]
 #[non_exhaustive]
@@ -158,9 +161,18 @@ fn settings(render: &mut Render<'_>, def: &AuthDef, given: &Arc<Saved>) -> Resul
             let lifetime = render.template(template).map_err(request::failed)?;
             settings.insert(EXPIRES_IN.to_owned(), flow::seconds(lifetime));
         }
+        assertion_seconds(&mut settings);
         Ok(settings)
     });
     settings
+}
+
+/// A `clientAssertion`'s `expiresIn` in whole seconds, as a step-less auth's own is.
+fn assertion_seconds(settings: &mut Map<String, Value>) {
+    let Some(Value::Object(block)) = settings.get_mut(ASSERTION) else { return };
+    if let Some(lifetime) = block.remove(EXPIRES_IN) {
+        block.insert(EXPIRES_IN.to_owned(), flow::seconds(lifetime));
+    }
 }
 
 #[cfg(test)]

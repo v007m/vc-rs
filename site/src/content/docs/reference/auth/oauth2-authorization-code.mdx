@@ -30,6 +30,7 @@ auth:
 | `tokenUrl` | URL template | — | yes | |
 | `clientId` | text | — | yes | |
 | `clientSecret` | text or template | — | no | Without it, the client is public |
+| `clientAssertion` | map | — | no | Sign a JWT instead of sending `clientSecret`; see [oauth2ClientCredentials](/vc-rs/reference/auth/oauth2-client-credentials/) |
 | `scopes` | list of text | — | no | |
 | `audience` | text | — | no | |
 | `pkce` | boolean | `true` | no | Sends an S256 code challenge; `false` turns it off |

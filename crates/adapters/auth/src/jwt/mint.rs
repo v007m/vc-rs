@@ -22,7 +22,7 @@ pub struct Stamp {
 }
 
 /// The header: `alg`, `typ: JWT`, `kid` from `key_id`, then the `extra` fields, which may
-/// replace `typ` but never `alg` (V2213 reports one written).
+/// replace `typ` but never `alg` (V2322 reports one written).
 pub fn header(alg: Alg, key_id: Option<&str>, extra: &Object) -> Object {
     let mut header = Object::new();
     header.insert("typ".to_owned(), Value::from("JWT"));

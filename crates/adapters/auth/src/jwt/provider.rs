@@ -12,7 +12,7 @@ use serde_json::Value;
 use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Clock, Credentials, Random};
 
 use super::{Alg, KeyError, Object, SigningKey, Stamp, claims, header, jti, mint};
-use crate::token::required;
+use crate::token::{JwtSigner, required};
 
 /// How long a token lasts when `expiresIn` is not set, in seconds (D775).
 const LIFETIME: u64 = 5 * 60;
@@ -40,6 +40,27 @@ impl JwtAuth {
         Self { clock, random }
     }
 
+    /// A token from `request`'s settings, its `claims` written over `defaults` and lasting
+    /// `lifetime` seconds unless `expiresIn` says otherwise; with how long it lasts when vc
+    /// stamped `exp`, so it is minted again before then.
+    fn token(
+        &self,
+        request: &AuthRequest,
+        defaults: &Object,
+        lifetime: u64,
+    ) -> Result<(String, Option<Duration>), AuthError> {
+        let key = signing_key(request)?;
+        let (written, lifetime) = (object(request, "claims")?, self::lifetime(request, lifetime)?);
+        let key_id = request.text("keyId").filter(|id| !id.is_empty());
+        let header = header(key.alg(), key_id, &object(request, "headers")?);
+        let mut merged = defaults.clone();
+        merged.extend(written.clone());
+        let token =
+            mint(&key, &header, &claims(&merged, &self.stamp(lifetime))).map_err(|error| key_error(request, &error))?;
+        let reminted = !written.contains_key("exp") && !written.contains_key("iat");
+        Ok((token, reminted.then(|| Duration::from_secs(lifetime))))
+    }
+
     /// What vc stamps on a token lasting `lifetime` seconds that is minted now.
     fn stamp(&self, lifetime: u64) -> Stamp {
         let jti = jti(self.random.next_u64(), self.random.next_u64());
@@ -56,14 +77,15 @@ impl fmt::Debug for JwtAuth {
 #[async_trait]
 impl AuthProvider for JwtAuth {
     async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
-        let key = signing_key(request)?;
-        let (written, lifetime) = (object(request, "claims")?, lifetime(request)?);
-        let key_id = request.text("keyId").filter(|id| !id.is_empty());
-        let header = header(key.alg(), key_id, &object(request, "headers")?);
-        let claims = claims(&written, &self.stamp(lifetime));
-        let token = mint(&key, &header, &claims).map_err(|error| key_error(request, &error))?;
-        let reminted = !written.contains_key("exp") && !written.contains_key("iat");
-        Ok(sent(request, token)?.expiring(reminted.then(|| Duration::from_secs(lifetime))))
+        let (token, lasts) = self.token(request, &Object::new(), LIFETIME)?;
+        Ok(sent(request, token)?.expiring(lasts))
+    }
+}
+
+/// The assertions the token endpoint sends: a `clientAssertion` and an `oauth2JwtBearer` grant.
+impl JwtSigner for JwtAuth {
+    fn sign(&self, block: &AuthRequest, defaults: &Object, lifetime: u64) -> Result<String, AuthError> {
+        self.token(block, defaults, lifetime).map(|(token, _)| token)
     }
 }
 
@@ -84,9 +106,9 @@ fn object(request: &AuthRequest, name: &str) -> Result<Object, AuthError> {
     }
 }
 
-/// `expiresIn` in seconds, as the executor renders it; [`LIFETIME`] when it is not set.
-fn lifetime(request: &AuthRequest) -> Result<u64, AuthError> {
-    let Some(value) = request.settings.get("expiresIn") else { return Ok(LIFETIME) };
+/// `expiresIn` in seconds, as the executor renders it; `unset` when it is not set.
+fn lifetime(request: &AuthRequest, unset: u64) -> Result<u64, AuthError> {
+    let Some(value) = request.settings.get("expiresIn") else { return Ok(unset) };
     let unread = || AuthError::Missing { auth: request.auth.clone(), key: "expiresIn: a duration".to_owned() };
     value.as_u64().ok_or_else(unread)
 }

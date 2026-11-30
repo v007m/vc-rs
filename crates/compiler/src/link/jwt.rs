@@ -1,12 +1,13 @@
-//! The JWT settings the config's auths write (D771–D778): an `oauth2JwtBearer` auth without a
-//! key it needs, `claims.iss` included, or a signer whose `key` is blank (V1005), a `clientAssertion` beside a
-//! `clientSecret` (V2318), and `alg` written in `headers` (V2322). The signing keys written as text are listed for V4015 and
-//! masked in every excerpt; the HS* ones shorter than their hash are listed for V3210.
+//! The JWT settings the config's auths write (D771–D778): an `oauth2JwtBearer` auth without
+//! `claims.iss` or a signer whose `key` is blank (V1005), a `clientAssertion` beside a
+//! `clientSecret` (V2318), and `alg` written in `headers` (V2322). The keys each type needs are
+//! in `vc_model::AUTH_NEEDS`, checked with every other type's. The signing keys written as text
+//! are listed for V4015 and masked in every excerpt; the HS* ones shorter than their hash are
+//! listed for V3210.
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_parser::{Entry, Node};
 
-use super::auth_keys::missing;
 use super::project::{self, Project, Source};
 use super::protocol_keys::remove_fix;
 use super::tls::written_text;
@@ -16,17 +17,6 @@ const BEARER: &str = "oauth2JwtBearer";
 
 /// The block that signs a JWT to authenticate an `oauth2*` client.
 const ASSERTION: &str = "clientAssertion";
-
-/// The keys an `oauth2JwtBearer` auth needs, with what to add; `claims.iss` is checked apart.
-/// A `jwt` auth's are in `vc_model::AUTH_NEEDS`; these join them with the bearer's provider.
-const NEEDS: [(&str, &[Need]); 1] = [(BEARER, &[TOKEN_URL, ALG, KEY])];
-
-/// A key an auth type needs, with the help that says what to add.
-type Need = (&'static str, &'static str);
-
-const ALG: Need = ("alg", "add `alg:` with the signing algorithm, such as `RS256`");
-const KEY: Need = ("key", "add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`");
-const TOKEN_URL: Need = ("tokenUrl", "add `tokenUrl:` with the token endpoint's URL");
 
 /// Each HS* algorithm with the size of its hash in bytes, the least key it takes (RFC 7518
 /// section 3.2).
@@ -49,8 +39,7 @@ pub struct ShortSecret<'n> {
 pub fn check(project: &Project<'_>) -> Diagnostics {
     let Some(config) = project.config() else { return Diagnostics::new() };
     let auths = project::list(config.root, "auth");
-    let mut diagnostics: Diagnostics = auths.iter().flat_map(needed).collect();
-    diagnostics.extend(auths.iter().filter_map(bearer_issuer));
+    let mut diagnostics: Diagnostics = auths.iter().filter_map(bearer_issuer).collect();
     diagnostics.extend(auths.iter().filter_map(both_client_auths));
     diagnostics.extend(signers(auths).filter_map(empty_key));
     diagnostics.extend(signers(auths).filter_map(|signer| header_alg(config, signer)));
@@ -81,14 +70,6 @@ pub fn short_secrets(root: &Node) -> Vec<ShortSecret<'_>> {
 /// The nodes that sign a JWT: each auth, and each auth's `clientAssertion`.
 fn signers(auths: &[Node]) -> impl Iterator<Item = &Node> {
     auths.iter().flat_map(|auth| std::iter::once(auth).chain(auth.get(ASSERTION)))
-}
-
-/// V1005 at the `type` of a JWT auth for each key it needs and leaves out.
-fn needed(auth: &Node) -> Vec<Diagnostic> {
-    let Some(kind) = auth.get("type") else { return Vec::new() };
-    let Some((name, needs)) = NEEDS.iter().find(|(name, _)| kind.as_str() == Some(name)) else { return Vec::new() };
-    let left = needs.iter().filter(|(key, _)| auth.get(key).is_none());
-    left.map(|(key, help)| missing(kind, (name, key), Some(help))).collect()
 }
 
 /// V1005 at a signer's `key` written as blank text: it would sign with no secret at all.
