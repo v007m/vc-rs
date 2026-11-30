@@ -31,7 +31,7 @@ input_file: crates/compiler/tests/cases/v2318_client_assertion/project
       "fixes": []
     },
     {
-      "code": "V2213",
+      "code": "V2322",
       "severity": "error",
       "message": "`alg` does not apply to `headers`",
       "primary": {

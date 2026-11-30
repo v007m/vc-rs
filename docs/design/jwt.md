@@ -1,6 +1,6 @@
 # Signed JWTs: the `jwt` and `oauth2JwtBearer` auth types (#107)
 
-Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). PR 1 (shape, checks and codes) is built, with refinements D792–D794. PR 2 (key reading and minting in `vc-adapter-auth`'s `jwt` module, checked against the RFC 7515 appendix A and RFC 7520 section 4 examples in `crates/adapters/auth/tests/jwt/`) is built; the providers are not built yet.
+Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). PR 1 (shape, checks and codes) is built, with refinements D792–D794. PR 2 (key reading and minting in `vc-adapter-auth`'s `jwt` module, checked against the RFC 7515 appendix A and RFC 7520 section 4 examples in `crates/adapters/auth/tests/jwt/`) is built. PR 3 (the `jwt` provider, registered in the engine, with the mock's `/jwt/verify` and an end-to-end run) is built, with refinements D795–D800 (Round 116). PR 4 (`oauth2JwtBearer` and `clientAssertion`) is not built yet.
 
 ## Goal and scope
 
@@ -55,7 +55,7 @@ auth:
 ## Semantics
 
 - **Claims.** `claims` is a map rendered like every other auth setting, so it reads vars and secrets. vc sets `iat` (now, from the `Clock` port), `exp` (`iat` + `expiresIn`) and `jti` (a fresh UUID v4 from the `Random` port) unless `claims` names them. An explicit `exp` or `iat` turns re-minting off; the token is then used as written until the run ends. Values keep their YAML type: a number stays a number and a list stays a list (`aud: [a, b]`).
-- **Header.** `{"alg": …, "typ": "JWT"}`, plus `kid` from `keyId`. `headers:` adds other header fields (`x5t`, `cty`), but `alg` cannot be overridden (V2213 on the key).
+- **Header.** `{"alg": …, "typ": "JWT"}`, plus `kid` from `keyId`. `headers:` adds other header fields (`x5t`, `cty`), but `alg` cannot be overridden (V2322 on the key, D797).
 - **For `clientAssertion`.** The defaults follow RFC 7523 section 3: `iss` and `sub` are `clientId`, `aud` is `tokenUrl`, `exp` is 1 minute, and a fresh `jti` is used on every token request. `claims` adds to or replaces them. The form carries `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer` and `client_assertion`, plus `client_id`. With `clientAssertion` set, `clientSecret` is V2318 (both set).
 - **For `oauth2JwtBearer`.** It posts `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` and `assertion`, plus `scope` from `scopes` when the definition has them. The client authenticates as the other `oauth2*` types do (Basic with `clientSecret`, `clientAssertion`, or no client at all, as Google expects). A refused request is V5114, as for the other grants.
 - **Re-minting.** A `jwt` returns credentials that expire at `exp`, so the token cache (D193) mints a new one `refreshBefore` (default `1m`, capped at half the lifetime) ahead of expiry. Each mint is a fresh signature with a fresh `jti`. `oauth2JwtBearer` caches the access token it receives, not the assertion.
@@ -80,10 +80,10 @@ auth:
 - **Files.** In `crates/adapters/auth/src/jwt/`:
   - `key.rs`: a key text becomes a `SigningKey` enum per family (ring key pair or HMAC key), checked against `alg`.
   - `mint.rs`: header plus claims become `base64url.base64url.signature`. This part is pure, apart from ring's `SystemRandom` for ECDSA and PSS.
-  - `jwt.rs`: the `JwtAuth` provider.
+  - `provider.rs`: the `JwtAuth` provider.
   - `bearer.rs`: the `oauth2JwtBearer` grant.
   - `token.rs`: grows a `ClientAuth` strategy (`Basic`, `Public`, `Assertion`) in place of today's `Option<clientSecret>` `match`.
-- **Injection.** `JwtAuth::new(transport, clock, random)`. The engine's `EngineBuilder` passes the run's `Clock` and `Random`, so tests mint at a fixed time with a fixed `jti`. No new port is needed: `Credentials::header(..).expiring(..)` and `CachingAuthProvider` already re-acquire before expiry.
+- **Injection.** `JwtAuth::new(clock, random)`; it sends nothing itself, so it takes no transport. The engine's `EngineBuilder` passes the run's `Clock` and a fresh random source (D795), so tests mint at a fixed time with a fixed `jti` by injecting their own. No new port is needed: `Credentials::header(..).expiring(..)` and `CachingAuthProvider` already re-acquire before expiry.
 - **Compiler.** The shape entries for the two types and for `clientAssertion` are added. V2318, V3210 and V4015 are compiler rules.
 
 ## Decisions (Round 113)

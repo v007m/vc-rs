@@ -240,3 +240,19 @@ fn rsa_tokens_repeat_and_ecdsa_tokens_verify() {
     assert_eq!(signature.len(), 64, "ES256 signs as r ‖ s");
     assert!(verifies("ES256", &jwk(P256), input.as_bytes(), &signature));
 }
+
+#[test]
+fn an_hs_secret_that_starts_with_a_brace_is_text_unless_it_is_a_jwk() {
+    let braced = read("HS256", "{not-json-but-a-secret-of-32-bytes}").unwrap();
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, b"{not-json-but-a-secret-of-32-bytes}");
+    assert_eq!(braced.sign(b"x").unwrap(), ring::hmac::sign(&key, b"x").as_ref());
+    let object = read("HS256", r#"{"secret": "an object with no kty"}"#);
+    assert!(object.is_ok(), "{:?}", object.err());
+    assert!(read("RS256", r#"{"secret": "no kty"}"#).is_err());
+}
+
+#[test]
+fn an_empty_hs_secret_is_refused() {
+    let error = read("HS256", "").err();
+    assert_eq!(error, Some(KeyError::Invalid { form: "the secret", reason: "it is empty".to_owned() }));
+}

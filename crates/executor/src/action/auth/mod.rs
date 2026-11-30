@@ -30,6 +30,9 @@ pub use token_cache::{AuthKey, Lease, TokenCache};
 /// The setting a `flow` keeps its `apply` in; it renders after the steps, not before.
 const APPLY: &str = "apply";
 
+/// The setting a provider without steps reads its token's lifetime from, in seconds (`jwt`).
+const EXPIRES_IN: &str = "expiresIn";
+
 /// The provider a run has until the engine gives it one: it knows no auth type.
 #[derive(Clone, Copy, Debug, Default)]
 #[non_exhaustive]
@@ -148,7 +151,14 @@ fn settings(render: &mut Render<'_>, def: &AuthDef, given: &Arc<Saved>) -> Resul
     let kept = def.settings.iter().filter(|(key, _)| key.as_str() != APPLY);
     let around = Around { given: Arc::clone(given), ..Around::default() };
     let (settings, _) = render.scoped(around, |render| {
-        kept.map(|(key, value)| Ok((key.clone(), render.value(value).map_err(request::failed)?))).collect()
+        let mut settings: Map<String, Value> = kept
+            .map(|(key, value)| Ok((key.clone(), render.value(value).map_err(request::failed)?)))
+            .collect::<Result<_, Failure>>()?;
+        if let Some(template) = def.expires_in.as_ref().filter(|_| def.steps.is_empty()) {
+            let lifetime = render.template(template).map_err(request::failed)?;
+            settings.insert(EXPIRES_IN.to_owned(), flow::seconds(lifetime));
+        }
+        Ok(settings)
     });
     settings
 }

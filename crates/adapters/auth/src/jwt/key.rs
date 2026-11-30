@@ -42,6 +42,9 @@ const ALGS: [Alg; 11] = [
 ];
 
 /// The algorithms refused by name, with why (D772).
+/// How a PEM key starts.
+const PEM_START: &str = "-----BEGIN";
+
 const REFUSED: [(&str, &str); 3] = [
     ("none", "a token is always signed"),
     ("EdDSA", "it is not offered yet; use ES256 or RS256"),
@@ -127,19 +130,23 @@ impl Alg {
 }
 
 impl SigningKey {
-    /// `text` as a key for `alg`: a PEM, a JWK (a JSON object), or for HS* the secret's bytes.
+    /// `text` as a key for `alg`: a PEM, a JWK (a JSON object with a `kty`), or for HS* the
+    /// secret's bytes as written, whitespace and all (D794), so an HS* secret may start with `{`.
     ///
     /// # Errors
     ///
-    /// A [`KeyError`] naming the form when the key is not well formed or does not fit `alg`.
+    /// A [`KeyError`] naming the form when the key is not well formed, is empty or does not
+    /// fit `alg`.
     pub fn read(alg: Alg, text: &str) -> Result<Self, KeyError> {
         let written = text.trim();
-        let pair = if written.starts_with('{') {
-            jwk::read(alg, written)?
-        } else if written.starts_with("-----BEGIN") {
-            pem::read(alg, written)?
-        } else {
-            secret(alg, text)?
+        let pair = match alg.family {
+            _ if written.starts_with(PEM_START) => pem::read(alg, written)?,
+            Family::Hmac(hmac) if !jwk::is_jwk(written) => secret(*hmac, text)?,
+            _ if written.starts_with('{') => jwk::read(alg, written)?,
+            Family::Hmac(_) | Family::Rsa(_) | Family::Ecdsa(..) => {
+                let reason = format!("{} signs with a PEM or a JWK", alg.name);
+                return Err(KeyError::Invalid { form: "the key text", reason });
+            }
         };
         Ok(Self { alg, pair })
     }
@@ -168,17 +175,17 @@ impl SigningKey {
     }
 }
 
-/// `text` as written, for HS*: its UTF-8 bytes are the secret.
-fn secret(alg: Alg, text: &str) -> Result<Pair, KeyError> {
-    match alg.family {
-        Family::Hmac(hmac) => Ok(Pair::Hmac(hmac::Key::new(*hmac, text.as_bytes()))),
-        Family::Rsa(_) | Family::Ecdsa(..) => {
-            Err(KeyError::Invalid { form: "the key text", reason: format!("{} signs with a PEM or a JWK", alg.name) })
-        }
+/// `text`'s UTF-8 bytes as an HS* secret; an empty one signs nothing a server should trust.
+fn secret(hmac: hmac::Algorithm, text: &str) -> Result<Pair, KeyError> {
+    if text.is_empty() {
+        return Err(KeyError::Invalid { form: "the secret", reason: "it is empty".to_owned() });
     }
+    Ok(Pair::Hmac(hmac::Key::new(hmac, text.as_bytes())))
 }
 
-/// `rejected` from ring as a [`KeyError`]: a key of the wrong algorithm is a mismatch.
+/// `rejected` from ring as a [`KeyError`]: a key of the wrong algorithm is a mismatch. ring's
+/// `WrongAlgorithm` text is pinned by the PKCS#8 cases of the mismatch test, so a ring update
+/// that renames it fails there rather than here.
 fn rejected(alg: Alg, form: &'static str, rejected: &ring::error::KeyRejected) -> KeyError {
     let reason = rejected.to_string();
     if reason == "WrongAlgorithm" {

@@ -673,7 +673,7 @@
           "type": "object"
         },
         "key": {
-          "description": "The signing key, PEM or JWK (V4015)",
+          "description": "The signing key, PEM or JWK, or an HS* secret (V4015)",
           "type": "string"
         },
         "keyId": {

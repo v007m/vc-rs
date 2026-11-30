@@ -172,7 +172,7 @@ shape! {
 shape! {
     client_assertion = Shape::new("clientAssertion", "A JWT the client authenticates with (`private_key_jwt`)", &[
         types::key("alg", Ty::Enum(JWT_ALGS)).required().doc("The signing algorithm").example("ES256"),
-        types::key("key", Ty::Template).required().doc("The signing key, PEM or JWK (V4015)"),
+        types::key("key", Ty::Template).required().doc("The signing key, PEM or JWK, or an HS* secret (V4015)"),
         types::key("keyId", Ty::Template).doc("The header's `kid`"),
         types::key("claims", VARS).doc("Claims added to `iss`, `sub`, `aud`, `exp` and `jti`, or written over them"),
         types::key("headers", VARS).doc("More header fields; not `alg`"),

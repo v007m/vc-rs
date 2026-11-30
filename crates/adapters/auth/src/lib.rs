@@ -1,7 +1,8 @@
 //! Auth types: `basic`, `bearer`, `apiKey`, the OAuth 2.0 grants, `flow` (D106), `mtls`, which
 //! adds nothing because the HTTP client presents its certificate (D350), `awsSigV4`, whose
 //! credentials sign each request as it leaves ([`AwsSigV4`], D434), and `plugin`, the
-//! credentials an auth plugin returns ([`PluginAuth`]).
+//! credentials an auth plugin returns ([`PluginAuth`]), and `jwt`, a token it mints and signs
+//! ([`JwtAuth`], D771).
 //!
 //! Each type implements `vc_interfaces::AuthProvider` and is one entry in the [`AuthTypes`]
 //! registry, which is itself a provider handing each request to the entry for its `type`.
@@ -14,7 +15,6 @@
 mod code;
 mod fixed;
 #[cfg(not(target_family = "wasm"))]
-#[cfg_attr(not(test), expect(dead_code, reason = "the jwt provider wires it in the next PR (#107 PR 3)"))]
 mod jwt;
 mod oauth;
 mod plugin;
@@ -29,6 +29,8 @@ mod token;
 #[cfg(not(target_family = "wasm"))]
 pub use code::AuthorizationCode;
 pub use fixed::{ApiKey, Basic, Bearer, Flow, Mtls};
+#[cfg(not(target_family = "wasm"))]
+pub use jwt::JwtAuth;
 pub use oauth::{ClientCredentials, PasswordGrant, RefreshGrant};
 pub use plugin::PluginAuth;
 pub use registry::AuthTypes;

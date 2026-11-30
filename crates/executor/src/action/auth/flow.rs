@@ -112,6 +112,12 @@ fn pairs(applied: &Value, key: &str) -> Vec<(String, Secret)> {
     set.map(|(name, value)| (name.clone(), Secret::new(vc_template::to_text(value)))).collect()
 }
 
+/// `value` in whole seconds when it is a lifetime, or as rendered when it is not, for the
+/// provider to refuse.
+pub(super) fn seconds(value: Value) -> Value {
+    lifetime(&value).map_or(value, |lifetime| Value::from(lifetime.as_secs()))
+}
+
 /// How long credentials hold: a number of seconds or a duration such as `3600s`.
 fn lifetime(value: &Value) -> Option<Duration> {
     match value {

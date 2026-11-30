@@ -4,7 +4,7 @@ input_file: crates/compiler/tests/cases/v1005_jwt_keys/project
 ---
 {
   "summary": {
-    "errors": 4,
+    "errors": 5,
     "warnings": 0,
     "infos": 0
   },
@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1005_jwt_keys/project
       "secondary": [],
       "notes": [],
       "help": [
-        "add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`"
+        "add `key:`; a credential is written as a template such as `${secret.PARTNER_TOKEN}`"
       ],
       "fixes": []
     },
@@ -90,6 +90,27 @@ input_file: crates/compiler/tests/cases/v1005_jwt_keys/project
       "notes": [],
       "help": [
         "add `iss:` under `claims:`, the issuer the token endpoint knows, such as a service account's email"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V1005",
+      "severity": "error",
+      "message": "`key` is empty",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 22,
+          "column": 5,
+          "endLine": 22,
+          "endColumn": 8
+        },
+        "text": "there is nothing to sign with"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "give `key:` a signing key, such as `${secret.PARTNER_SIGNING_KEY}`"
       ],
       "fixes": []
     }

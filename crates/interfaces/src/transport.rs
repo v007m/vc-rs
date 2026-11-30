@@ -172,7 +172,8 @@ pub enum TransportError {
         /// What went wrong.
         reason: String,
     },
-    /// The auth layer could not obtain credentials for the request (V5114).
+    /// The auth layer could not obtain credentials for the request (V5114, or V5133 for a
+    /// signing key).
     #[error("credentials could not be obtained: {0}")]
     Credentials(AuthError),
     /// The server refused the client certificate, or the lack of one, with a TLS alert (V5127).
@@ -190,13 +191,13 @@ pub enum TransportError {
 }
 
 impl TransportError {
-    /// The diagnostic code a failed step reports: V5104 for a timeout, V5114 for credentials,
-    /// V5127 for a refused client certificate and V5105 for the rest.
+    /// The diagnostic code a failed step reports: V5104 for a timeout, the [`AuthError`]'s code
+    /// for credentials, V5127 for a refused client certificate and V5105 for the rest.
     #[must_use]
     pub const fn code(&self) -> Code {
         match self {
             Self::Timeout { .. } => Code::V5104,
-            Self::Credentials(_) => Code::V5114,
+            Self::Credentials(error) => error.code(),
             Self::ClientCertRejected { .. } => Code::V5127,
             _ => Code::V5105,
         }

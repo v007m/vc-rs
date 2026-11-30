@@ -198,8 +198,8 @@ pub trait ActionRunner: Send + Sync {
     async fn run(&self) -> Result<Credentials, AuthError>;
 }
 
-/// Why credentials could not be obtained. All are V5114, each with its own help; no variant
-/// holds a secret value or a token response body.
+/// Why credentials could not be obtained: V5114, or V5133 for a signing key that cannot sign,
+/// each with its own help. No variant holds a secret value, a key or a token response body.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum AuthError {
@@ -265,13 +265,25 @@ pub enum AuthError {
         /// What went wrong.
         reason: String,
     },
+    /// A signing key cannot be read or does not fit `alg` (V5133).
+    #[error("the `{auth}` signing key cannot sign: {reason}")]
+    Key {
+        /// The definition's ID.
+        auth: String,
+        /// Why, naming the key's form and never its bytes.
+        reason: String,
+    },
 }
 
 impl AuthError {
-    /// The diagnostic code, V5114 for every cause.
+    /// The diagnostic code: V5133 for a signing key that cannot sign, V5114 for every other
+    /// cause.
     #[must_use]
     pub const fn code(&self) -> Code {
-        Code::V5114
+        match self {
+            Self::Key { .. } => Code::V5133,
+            _ => Code::V5114,
+        }
     }
 
     /// Whether the token endpoint refused the grant itself: 400 (RFC 6749 section 5.2, such as
@@ -301,6 +313,7 @@ impl AuthError {
             Self::Browser { .. } => "sign in again; the browser must reach the localhost redirect",
             Self::Flow { .. } => "run the flow's steps on their own and check each one's response",
             Self::Plugin { .. } => "check `plugin` names an auth plugin in `plugins:` and run `vc plugin list`",
+            Self::Key { .. } => "give `key` as a PKCS#8 PEM, a PKCS#1 RSA PEM or a JWK that fits `alg`",
         }
     }
 }

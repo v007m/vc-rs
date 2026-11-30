@@ -1,6 +1,6 @@
-//! The JWT settings the config's auths write (D771–D778): a `jwt` or `oauth2JwtBearer` auth
-//! without a key it needs, `claims.iss` included (V1005), a `clientAssertion` beside a
-//! `clientSecret` (V2318), and `alg` written in `headers` (V2213). The signing keys written as text are listed for V4015 and
+//! The JWT settings the config's auths write (D771–D778): an `oauth2JwtBearer` auth without a
+//! key it needs, `claims.iss` included, or a signer whose `key` is blank (V1005), a `clientAssertion` beside a
+//! `clientSecret` (V2318), and `alg` written in `headers` (V2322). The signing keys written as text are listed for V4015 and
 //! masked in every excerpt; the HS* ones shorter than their hash are listed for V3210.
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
@@ -17,9 +17,9 @@ const BEARER: &str = "oauth2JwtBearer";
 /// The block that signs a JWT to authenticate an `oauth2*` client.
 const ASSERTION: &str = "clientAssertion";
 
-/// The keys each JWT auth type needs, with what to add; `claims.iss` is checked apart. They
-/// join `vc_model::AUTH_NEEDS` with the providers, which `vc new auth` asks for.
-const NEEDS: [(&str, &[Need]); 2] = [("jwt", &[ALG, KEY]), (BEARER, &[TOKEN_URL, ALG, KEY])];
+/// The keys an `oauth2JwtBearer` auth needs, with what to add; `claims.iss` is checked apart.
+/// A `jwt` auth's are in `vc_model::AUTH_NEEDS`; these join them with the bearer's provider.
+const NEEDS: [(&str, &[Need]); 1] = [(BEARER, &[TOKEN_URL, ALG, KEY])];
 
 /// A key an auth type needs, with the help that says what to add.
 type Need = (&'static str, &'static str);
@@ -52,6 +52,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
     let mut diagnostics: Diagnostics = auths.iter().flat_map(needed).collect();
     diagnostics.extend(auths.iter().filter_map(bearer_issuer));
     diagnostics.extend(auths.iter().filter_map(both_client_auths));
+    diagnostics.extend(signers(auths).filter_map(empty_key));
     diagnostics.extend(signers(auths).filter_map(|signer| header_alg(config, signer)));
     diagnostics
 }
@@ -71,7 +72,8 @@ pub fn client_secrets(root: &Node) -> Vec<&Entry> {
 }
 
 /// Each HS* key written as text that is shorter than its algorithm's hash. A JWK is left out:
-/// its secret is the decoded `k`, which the run measures.
+/// its secret is the decoded `k`, which the run measures. A short secret that starts with `{`
+/// but is no JWK is counted.
 pub fn short_secrets(root: &Node) -> Vec<ShortSecret<'_>> {
     signers(project::list(root, "auth")).filter_map(short_secret).collect()
 }
@@ -87,6 +89,17 @@ fn needed(auth: &Node) -> Vec<Diagnostic> {
     let Some((name, needs)) = NEEDS.iter().find(|(name, _)| kind.as_str() == Some(name)) else { return Vec::new() };
     let left = needs.iter().filter(|(key, _)| auth.get(key).is_none());
     left.map(|(key, help)| missing(kind, (name, key), Some(help))).collect()
+}
+
+/// V1005 at a signer's `key` written as blank text: it would sign with no secret at all.
+fn empty_key(signer: &Node) -> Option<Diagnostic> {
+    signer.get("alg")?;
+    let entry = signer.entry("key")?;
+    written_text(entry).filter(|text| text.trim().is_empty())?;
+    let diagnostic = Diagnostic::new(Code::V1005, entry.key_span, "`key` is empty")
+        .label("there is nothing to sign with")
+        .help("give `key:` a signing key, such as `${secret.PARTNER_SIGNING_KEY}`");
+    Some(diagnostic)
 }
 
 /// V2318 at `clientSecret` when `auth` also has a `clientAssertion`; the secret is masked.
@@ -111,10 +124,10 @@ fn bearer_issuer(auth: &Node) -> Option<Diagnostic> {
     Some(diagnostic)
 }
 
-/// V2213 at an `alg` written in `signer`'s `headers`, with the fix that drops it.
+/// V2322 at an `alg` written in `signer`'s `headers`, with the fix that drops it.
 fn header_alg(source: &Source<'_>, signer: &Node) -> Option<Diagnostic> {
     let entry = signer.get("headers")?.entry("alg")?;
-    let diagnostic = Diagnostic::new(Code::V2213, entry.key_span, "`alg` does not apply to `headers`")
+    let diagnostic = Diagnostic::new(Code::V2322, entry.key_span, "`alg` does not apply to `headers`")
         .label("the header's `alg` is always the signing `alg`")
         .help("take it out; the algorithm is written as `alg:` beside `key:`");
     Some(remove_fix(diagnostic, source, entry))
@@ -127,7 +140,14 @@ fn short_secret(signer: &Node) -> Option<ShortSecret<'_>> {
     let entry = signer.entry("key")?;
     let text = written_text(entry)?;
     let length = text.replace("$${", "${").len();
-    (!text.trim_start().starts_with('{') && length < least).then_some(ShortSecret { entry, alg, length, least })
+    (!is_jwk(text) && length < least).then_some(ShortSecret { entry, alg, length, least })
+}
+
+/// Whether `text` is a JSON object with a `kty`, as the run tells a JWK from a secret that
+/// starts with `{` (D798).
+fn is_jwk(text: &str) -> bool {
+    let text = text.trim();
+    text.starts_with('{') && serde_json::from_str::<serde_json::Value>(text).is_ok_and(|jwk| jwk.get("kty").is_some())
 }
 
 #[cfg(test)]

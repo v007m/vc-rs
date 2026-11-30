@@ -80,6 +80,7 @@ code_table! {
     V2316 = 2316, Error, "An AWS signing `region` or `service` is not a scope name";
     V2317 = 2317, Error, "A schedule's `cron` is not five cron fields";
     V2318 = 2318, Error, "A `clientAssertion` is set beside a `clientSecret`";
+    V2322 = 2322, Error, "A JWT's `headers` set `alg`";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";
@@ -143,4 +144,5 @@ code_table! {
     V5130 = 5130, Error, "A `receive` was not met before the stream ended or the time ran out";
     V5131 = 5131, Error, "The stream did not open";
     V5132 = 5132, Error, "A client's report folder is not inside the project";
+    V5133 = 5133, Error, "A signing key cannot be read or does not fit its algorithm";
 }

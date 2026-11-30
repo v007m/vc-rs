@@ -8,7 +8,7 @@ use ring::rand::SystemRandom;
 use ring::rsa::{KeyPairComponents, PublicKeyComponents};
 use ring::signature::{EcdsaKeyPair, EcdsaSigningAlgorithm, RsaKeyPair};
 use serde_json::{Map, Value};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize as _, Zeroizing};
 
 use super::{Alg, Family, KeyError, Pair, rejected};
 
@@ -22,12 +22,42 @@ const KINDS: [(&str, &str); 3] = [("RSA", RSA_FORM), ("EC", EC_FORM), ("oct", OC
 /// The members an RSA JWK needs, in the order ring takes them.
 const RSA_MEMBERS: [&str; 8] = ["n", "e", "d", "p", "q", "dp", "dq", "qi"];
 
-type Jwk = Map<String, Value>;
 type Bytes = Zeroizing<Vec<u8>>;
+
+/// A parsed JWK whose text members, the private ones among them, are scrubbed when it drops.
+struct Jwk(Map<String, Value>);
+
+impl Jwk {
+    fn get(&self, name: &str) -> Option<&Value> {
+        self.0.get(name)
+    }
+}
+
+impl Drop for Jwk {
+    fn drop(&mut self) {
+        self.0
+            .values_mut()
+            .filter_map(|value| if let Value::String(text) = value { Some(text) } else { None })
+            .for_each(String::zeroize);
+    }
+}
+
+/// `text` as a JSON object, scrubbed when it drops.
+fn parsed(text: &str) -> Option<Jwk> {
+    match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(jwk)) => Some(Jwk(jwk)),
+        _ => None,
+    }
+}
+
+/// Whether `text` is a JSON object with a `kty`: a JWK, not a secret that starts with `{`.
+pub fn is_jwk(text: &str) -> bool {
+    text.starts_with('{') && parsed(text).is_some_and(|jwk| jwk.get("kty").is_some())
+}
 
 /// The JSON object `text` as a key for `alg`.
 pub fn read(alg: Alg, text: &str) -> Result<Pair, KeyError> {
-    let Ok(Value::Object(jwk)) = serde_json::from_str::<Value>(text) else {
+    let Some(jwk) = parsed(text) else {
         return Err(invalid("a JWK", "it is not a JSON object".to_owned()));
     };
     let kty = jwk.get("kty").and_then(Value::as_str).unwrap_or_default();

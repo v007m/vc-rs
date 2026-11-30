@@ -27,9 +27,18 @@ const OPTIONAL: [(&str, &[&str]); 3] = [
 const UNASKED: &str = "steps";
 
 /// The fields that hold a credential, so are written only as templates. An AWS access key ID is
-/// one, as the other half of its secret key (D444).
-const SECRET: [&str; 8] =
-    ["password", "token", "value", "clientSecret", "refreshToken", "accessKeyId", "secretAccessKey", "sessionToken"];
+/// one, as the other half of its secret key (D444); so is a JWT's signing `key`.
+const SECRET: [&str; 9] = [
+    "password",
+    "token",
+    "value",
+    "clientSecret",
+    "refreshToken",
+    "accessKeyId",
+    "secretAccessKey",
+    "sessionToken",
+    "key",
+];
 
 /// What `vc new auth` asks for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

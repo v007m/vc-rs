@@ -1355,6 +1355,17 @@ Round 115 (30 November 2026; #107 PR 1, refinements made while building the JWT 
 | D793 | Client secrets masked | A `clientSecret` written as text in any auth is masked in every excerpt, like a signing key, but not reported: it is how an `oauth2*` client authenticates. The text fallback for an unparsed config masks it too. | D779 (extends) |
 | D794 | Measuring an HS* key | V3210 measures the `key` text as written, in UTF-8 bytes, with `$${` counted as `${`. A key that starts with `{` is a JWK and is measured by the run, after its `k` is decoded. | D778 (refines) |
 
+Round 116 (30 November 2026; #107 PR 3, the `jwt` provider, and the review of PR #159):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D795 | `jti` randomness | A minted `jti` comes from a fresh random source, never the run's `--seed`: a seeded run would otherwise send the same token ID twice, which a server may refuse as a replay. Tests inject a scripted source. | — |
+| D796 | `jwt` in a query | `in: query` sends the token as the `access_token` parameter (RFC 6750 section 2.3) unless `name` says otherwise. | — |
+| D797 | `alg` in `headers` | `alg` written in a `jwt`'s or a `clientAssertion`'s `headers` is V2322, its own code (an error, fix: remove the entry), not V2213: a code never takes on a new meaning. | D778 (refines) |
+| D798 | Telling a JWK from an HS* secret | An HS* `key` is a JWK only when it is a JSON object with `kty`, at check time (V3210) and at run time alike; any other text, one that starts with `{` included, is the secret as written. An empty secret is refused: V1005 at check time for a blank literal `key`, V5133 at run time. | D794 (refines) |
+| D799 | Run-time key errors | `AuthError::Key` is V5133 and names the key's form, never its bytes; a transport's credentials error passes the auth's own code through. The executor gives a step-less auth its `expiresIn` in seconds, or as rendered when it is not a duration. | — |
+| D800 | `jwt` registration | `jwt` joins `AUTH_NEEDS` (`alg`, `key`), so the registry test holds the provider to the compiler's V1005 list; `key` is a secret field for `vc new auth`. `oauth2JwtBearer` joins with its provider in PR 4, and PR #159 is merged once PR 4 is in it, so no type is checked but missing at run time. The mock's `/jwt/verify` checks HS256 tokens server side with a published test secret, written apart from the signer. | D792 (refines) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

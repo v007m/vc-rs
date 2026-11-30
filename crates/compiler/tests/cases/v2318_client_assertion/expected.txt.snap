@@ -9,7 +9,7 @@ error[V2318]: `clientSecret` and `clientAssertion` are both set
    |     ^^^^^^^^^^^^ the client authenticates one way
    = help: remove `clientSecret`: with `clientAssertion`, the client signs a JWT instead
 
-error[V2213]: `alg` does not apply to `headers`
+error[V2322]: `alg` does not apply to `headers`
   --> vibranium.config.yaml:16:9
    |
 16 |         alg: none

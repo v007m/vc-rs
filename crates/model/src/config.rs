@@ -162,7 +162,7 @@ pub struct Profile {
 /// See the syntax reference, "Authentication". The compiler's V1005, the credentials `vc new auth`
 /// writes as secrets to declare, and the keys the auth adapters require all come from this one
 /// table; [`AUTH_OWN_NEEDS`] adds the keys a type needs that are not settings.
-pub const AUTH_NEEDS: [(&str, &[&str]); 11] = [
+pub const AUTH_NEEDS: [(&str, &[&str]); 12] = [
     ("basic", &["username", "password"]),
     ("bearer", &["token"]),
     ("apiKey", &["name", "value"]),
@@ -174,6 +174,7 @@ pub const AUTH_NEEDS: [(&str, &[&str]); 11] = [
     ("mtls", &[]),
     ("plugin", &["plugin"]),
     ("awsSigV4", &["region", "service", "accessKeyId", "secretAccessKey"]),
+    ("jwt", &["alg", "key"]),
 ];
 
 /// The keys a built-in auth type needs outside its `settings`, which its provider never reads.

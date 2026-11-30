@@ -16,3 +16,7 @@ auth:
     key: ${secret.PARTNER_SIGNING_KEY}
     claims:
       sub: tests
+  - id: emptyKey
+    type: jwt
+    alg: HS256
+    key: ''

@@ -34,10 +34,11 @@ fn an_hs_key_shorter_than_its_hash_is_measured_in_bytes() {
         "  - {type: jwt, alg: RS256, key: short}\n",
         "  - {type: jwt, alg: HS256, key: '${secret.KEY}'}\n",
         "  - {type: x, clientAssertion: {alg: HS384, key: '$${a}'}}\n",
+        "  - {type: jwt, alg: HS256, key: '{brace}'}\n",
     ));
     let found: Vec<_> = short_secrets(&root)
         .into_iter()
         .map(|short| (short.entry.key_span.start.line, short.alg, short.length, short.least))
         .collect();
-    assert_eq!(found, [(2, "HS256", 8, 32), (4, "HS512", 32, 64), (8, "HS384", 4, 48)]);
+    assert_eq!(found, [(2, "HS256", 8, 32), (4, "HS512", 32, 64), (8, "HS384", 4, 48), (9, "HS256", 7, 32)]);
 }

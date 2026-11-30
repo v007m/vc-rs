@@ -2,15 +2,19 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use vc_interfaces::{AuthError, AuthProvider, Credentials, Keychain, Secret};
-use vc_testkit::{FixedFlow, MemoryKeychain, RecordingBrowser, auth_provider_suite};
+use vc_model::Date;
+use vc_testkit::{FixedClock, FixedFlow, MemoryKeychain, RecordingBrowser, ScriptedRandom, auth_provider_suite};
 
 use super::AuthTypes;
+use crate::JwtAuth;
 use crate::testing::{TOKEN, field, form, request, token_server};
 
 fn types(keychain: Option<Arc<MemoryKeychain>>) -> AuthTypes {
     let (transport, _) = token_server(TOKEN);
     let (browser, _) = RecordingBrowser::new();
-    AuthTypes::standard(transport, Arc::new(browser), keychain.map(|keychain| keychain as _))
+    let jwt =
+        JwtAuth::new(Arc::new(FixedClock(Date::parse("2027-01-15").unwrap())), Arc::new(ScriptedRandom::new([1])));
+    AuthTypes::standard(transport, Arc::new(browser), keychain.map(|keychain| keychain as _)).with("jwt", Arc::new(jwt))
 }
 
 fn oauth(url: &str, extra: &Value) -> Value {
@@ -135,7 +139,7 @@ async fn the_fixed_types_build_their_headers_and_query() {
     assert_eq!(missing, Some(AuthError::Missing { auth: "api".into(), key: "steps".into() }));
     let mtls = types.credentials(&request("mtls", &json!({"clientCert": "partner"}))).await;
     assert_eq!(mtls, Ok(Credentials::default()), "the client certificate is the HTTP client's to present");
-    assert_eq!(format!("{types:?}").matches(", ").count(), 9, "ten types: {types:?}");
+    assert_eq!(format!("{types:?}").matches(", ").count(), 10, "eleven types, jwt among them: {types:?}");
     assert!(format!("{types:?}").contains("oauth2AuthorizationCode"));
 }
 

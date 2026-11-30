@@ -412,6 +412,40 @@ async fn credentials_that_cannot_go_on_a_request_fail_with_v5114() {
 
 /// A `flow` auth `svc` whose one inline step (`login`) posts the `user` var to `/login` and
 /// saves the token it answers with; `apply` puts it in `authorization`.
+/// Sends the `expiresIn` setting it was given as its token.
+struct Lifetime;
+
+#[async_trait]
+impl AuthProvider for Lifetime {
+    async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
+        let given = request.settings.get("expiresIn").map_or_else(|| "unset".to_owned(), Value::to_string);
+        Ok(Credentials::header("authorization", format!("Bearer {given}")))
+    }
+}
+
+async fn lifetime_given(expires_in: Option<&str>) -> Option<String> {
+    let mut fixture = Fixture::new();
+    let id = define(&mut fixture, "jwt");
+    let def = fixture.program.auth.get(&id).cloned();
+    let mut def = def.unwrap();
+    def.vars.values = fixture.vars(&[("token", "t"), ("name", "2m")]);
+    def.expires_in = expires_in.map(|text| fixture.template(text));
+    fixture.program.auth.insert(id, def);
+    let call = fixture.call("/users");
+    fixture.api_mut(call).auth = uses(id, IndexMap::new());
+    let (cx, recordings) = context(fixture, Arc::new(Lifetime), vec![vc_testkit::status(200)]);
+    assert!(run(&cx, call).await.outcome.failure().is_none());
+    header(&recordings.take()[0], &AUTHORIZATION)
+}
+
+#[tokio::test]
+async fn an_auth_without_steps_is_given_its_expires_in_as_seconds_or_as_rendered() {
+    assert_eq!(lifetime_given(Some("${var.name}")).await.as_deref(), Some("Bearer 120"));
+    assert_eq!(lifetime_given(Some("1h")).await.as_deref(), Some("Bearer 3600"));
+    assert_eq!(lifetime_given(Some("soon")).await.as_deref(), Some("Bearer \"soon\""));
+    assert_eq!(lifetime_given(None).await.as_deref(), Some("Bearer unset"));
+}
+
 fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {
     let id = AuthId::new(fixture.sym("svc"));
     let body = TemplateValue::Map([("user".to_owned(), fixture.value("${var.user}"))].into());

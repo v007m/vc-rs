@@ -1564,6 +1564,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2316 | error | An `awsSigV4` auth's `region` or `service` is written as text that is not lowercase letters, digits and `-`, or is empty (D440, D445); `vc check` does not check a value with a template | certain fix when lowercasing is enough |
 | V2317 | error | A schedule's `cron` is not five cron fields in UTC (minute, hour, day of the month, month, day of the week), each `*`, a number, a range, a step or a list of those within its field's values; the label names the field that is wrong (D700, D701) | — |
 | V2318 | error | An `oauth2*` auth sets both `clientAssertion` and `clientSecret`; the client authenticates one way (D777) | — |
+| V2322 | error | A `jwt` auth's or a `clientAssertion`'s `headers` set `alg`, which is always the signing `alg` (D797) | remove the entry |
 | V3101 | error | No profile defined, or no active profile for this run | add `default: true` to the only profile |
 | V3102 | error | More than one default profile | — |
 | V3103 | error | `skip` without a reason | — |
@@ -1624,6 +1625,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V5130 | error | A `receive` was not met before the stream ended (closed or dropped) or the call's time ran out; it shows what the item expected and the messages since the last match (D381, D424) |
 | V5131 | error | The stream did not open: a non-2xx SSE answer, a handshake that is not 101, or a 2xx SSE answer that is not `text/event-stream`; at the first `receive`, else at the step when the head succeeded (D422) |
 | V5132 | error | A client of `vc ui`'s server named a report folder (`RunRequest.out`, or `reports.dir` in a call's `sets`) that is absolute, has a `..` part, or leads outside the project through a link; the call is refused before a run starts (D671, D685). A `reports.dir` written into the user config through `WriteUserSettings` gets the same check (D712), and so does a `path:` plugin source sent to `PluginAdd` (D714) |
+| V5133 | error | A `jwt` auth's `key` cannot be read, or does not fit its `alg` (the family, or the curve for ES*), or `alg` renders to one vc does not sign with; also an empty HS* secret. The message names the key's form, never its bytes, and the request is not sent (D774, D778, D798) |
 | V5129 | warning | A `graphql` response with errors held back the api's default `save` (no `saveOn` written) or its `cleanup`; an explicit `saveOn` is status only (D345, D361) | — |
 V3204 is new: the skip-reason example that silently lost `see #212` showed that an unquoted `  # ` inside a value is an easy mistake, and the parser can see it (a comment that starts mid-value on a line whose value looks cut). The parser flags a one-line plain value that resolves to text, followed by `  #` when the `#` is directly followed by a non-space (`#212`) or the value ends with a comma; typed values (`retries: 3 #max`, `enabled: true #flag`) are never flagged. The fix double-quotes the value and the comment together; it is a suggestion, not a certain fix, because the `#` may really start a comment.
 

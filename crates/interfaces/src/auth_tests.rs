@@ -87,8 +87,12 @@ fn every_cause_is_v5114_with_its_own_help() {
         AuthError::Browser { auth: auth(), reason: "state mismatch".into() },
         AuthError::Flow { auth: auth(), reason: "step login failed".into() },
         AuthError::Plugin { auth: auth(), reason: "no auth plugin `acmeSso` is ready".into() },
+        AuthError::Key { auth: auth(), reason: "an EC JWK cannot sign RS256".into() },
     ];
-    assert!(causes.iter().all(|cause| cause.code() == Code::V5114));
+    let (key, others) = causes.split_last().unwrap();
+    assert!(others.iter().all(|cause| cause.code() == Code::V5114));
+    assert_eq!(key.code(), Code::V5133);
+    assert_eq!(key.to_string(), "the `svc` signing key cannot sign: an EC JWK cannot sign RS256");
     let mut helps: Vec<_> = causes.iter().map(AuthError::help).collect();
     helps.sort_unstable();
     helps.dedup();
