@@ -61,7 +61,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V2306 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -71,7 +70,6 @@ apis:
 ```
 
 ```yaml wrong V2306 title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: listsUsers
@@ -80,18 +78,18 @@ tests:
     expect:
       body:
         match:
-          id: {type: strng}
+          id: {$type: strng}
 ```
 
 ```console
 $ vc check
-error[V2306]: `type` does not know `strng`
-  --> services/users/crud.test.yaml:10:22
-   |
-10 |           id: {type: strng}
-   |                      ^^^^^
-   = help: did you mean `string`?
-   = fix: Replace with string (certain)
+error[V2306]: `$type` does not know `strng`
+ --> services/users/crud.test.yaml:9:23
+  |
+9 |           id: {$type: strng}
+  |                       ^^^^^
+  = help: did you mean `string`?
+  = fix: Replace with string (certain)
 
 1 error · 0 warnings · 3 files checked
 $ echo $?

@@ -105,9 +105,9 @@ http:
         pkcs12: ${secret.PARTNER_P12}
 ```
 
-`vc check` reads a file whose path the config writes as text. One that is not there is an error, with the close name in its folder as the fix:
+`vc check` reads a `{$file}` the config names. One that is not there is an error, with the close name in its folder as the fix (the example below is not run, since a page has no files on disk):
 
-```yaml wrong V2011 title="vibranium.config.yaml"
+```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
   - id: dev
@@ -117,8 +117,8 @@ http:
     clients:
       - id: paymentsClient
         hosts: [payments.internal.example]
-        cert: certs/payments-client.pem
-        key: certs/payments-clinet.key
+        cert: {$file: certs/payments-client.pem}
+        key: {$file: certs/payments-clinet.key}
 ```
 
 ## What `vc check` and a run read

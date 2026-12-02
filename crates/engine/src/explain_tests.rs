@@ -128,7 +128,7 @@ fn a_step_shows_its_headers_auth_and_the_values_its_checks_expect() {
         "  expect\n    status: 2xx  (default)\n",
         "    match name: a b  (step call sample#getUser)\n",
         "    equals: {id: 1}  (step call sample#getUser)\n",
-        "    timing total: lt 500ms  (step call sample#getUser)\n",
+        "    timing total: $lt 500ms  (step call sample#getUser)\n",
         "    cel echoes the path: response.body.path == '/users'  (step call sample#getUser)\n",
         "afterAll  command\n",
     );

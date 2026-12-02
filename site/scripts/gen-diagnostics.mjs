@@ -49,7 +49,7 @@ const PENDING = new Set([]);
  * a page's project cannot write the file out, so its wrong example reports only a missing file
  * (V2011, which the docs check forgives) and is not marked.
  */
-const ON_DISK = new Set(['V2012', 'V3107', 'V3108']);
+const ON_DISK = new Set(['V2011', 'V2012', 'V3107', 'V3108']);
 
 /**
  * The codes reserved before the check that reports them lands (`RESERVED` in
