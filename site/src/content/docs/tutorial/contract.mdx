@@ -1,0 +1,180 @@
+---
+title: "Hold the API to its contract"
+description: Check responses against the OpenAPI schema from the import, then follow a spec change with vc sync and fail CI when the spec drifts.
+sidebar: { order: 12, label: "12. Hold the API to its contract" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+The users team publishes an OpenAPI spec, and it changes. Your tests should notice when a response stops matching the spec, and when the spec moves under your api files.
+
+You will:
+
+- check a response against a schema from the spec
+- break the schema on purpose and read the error
+- follow a spec change with `vc sync`, and use `vc sync --check` as a CI gate
+
+This takes about eight minutes.
+
+## Build it
+
+<Steps>
+
+1. **Check the response against the spec.** In chapter 1 the import saved a snapshot of the spec to `openapi/users.yaml`. A `body.schema` points into it with `$file`, and the response must fit the `User` schema. Add the `schema` line to `getsAda`:
+
+   ```yaml title="services/users/crud.test.yaml (excerpt)"
+     - id: getsAda
+       name: Gets Ada by ID
+       call: users#getUser
+       vars:
+         id: "1"
+       expect:
+         body:
+           match:
+             name: {startsWith: Ada}
+           schema:
+             $file: ../../openapi/users.yaml#/components/schemas/User
+         cel:
+           has a first and last name: response.body.name.contains(' ')
+   ```
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 9 files checked
+
+   $ vc run users.crud#getsAda
+   plan  1 test in 1 file · profile default
+
+   ✓ users.crud#getsAda — Gets Ada by ID                             2ms
+
+   1 passed                                                     4ms · profile default
+   reports  ~/shop/.vibranium/reports/58/{ctrf.json,junit.xml,index.html}
+   ```
+
+2. **Break the schema on purpose.** The snapshot says "do not edit", because `vc sync` owns it. This one time, edit it anyway to see what a mismatch looks like. Under `components.schemas.User`, change the `id` type to `integer`:
+
+   ```yaml title="openapi/users.yaml (excerpt)"
+       User:
+         properties:
+           id:
+             type: integer
+   ```
+
+   The demo still answers `"1"`, a string, so the response no longer fits:
+
+   ```console
+   $ vc run users.crud#getsAda
+   plan  1 test in 1 file · profile default
+
+   ✕ users.crud#getsAda — Gets Ada by ID                             2ms
+     error[V5101]: expect.body.schema
+       --> services/users/crud.test.yaml:25:11
+        |
+     25 |           $file: ../../openapi/users.yaml#/components/schemas/User
+        |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /id: value is not of type "integer"
+
+   0 passed · 1 failed                                          3ms · profile default
+   reports  ~/shop/.vibranium/reports/59/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   seed 4599340022540646: pass `--seed 4599340022540646` to run with the same generated data
+   ```
+
+   The error points at the `$file` line in your test and names the path inside the response (`/id`) and the rule that failed. Put `type: string` back.
+
+3. **Ask whether the spec has moved.** The api file records where its spec came from, in `source.openapi`. Chapter 1 imported the first version of the users spec. The demo now serves a newer one at `/openapi/users.yaml`. First check against the old address, which has not changed:
+
+   ```console
+   $ vc sync --check
+   fetched http://localhost:7421/openapi/users-v1.yaml (4 operations)
+   ```
+
+   Then point the api file at the current spec:
+
+   ```yaml title="services/users/users.api.yaml (excerpt)"
+   source:
+     openapi: http://localhost:7421/openapi/users.yaml
+   ```
+
+   ```console
+   $ vc sync --check
+   fetched http://localhost:7421/openapi/users.yaml (6 operations)
+     ~ users#listUsers optional query limit added to the spec: not sent, add `query.limit` to send it
+   ```
+
+   The exit code is `4`, which means the files have drifted from the spec. The line says how: the new spec has an optional `limit` query parameter on `listUsers`, and your api doesn't send it. A new optional parameter is not an error, and vc never invents a value for you. It tells you, and you decide.
+
+4. **Look before you change anything.** `--dry-run` prints what `vc sync` would write, and writes nothing. Most of it is the new snapshot, which is long, so this is the start of it:
+
+   ```console
+   $ vc sync --dry-run
+   fetched http://localhost:7421/openapi/users.yaml (6 operations)
+     ~ users#listUsers optional query limit added to the spec: not sent, add `query.limit` to send it
+   --- a/openapi/users.yaml
+   +++ b/openapi/users.yaml
+   @@ -1,7 +1,27 @@
+   -# Snapshot of http://localhost:7421/openapi/users-v1.yaml as OpenAPI 3.1, written by `vc import` and `vc sync`.
+   +# Snapshot of http://localhost:7421/openapi/users.yaml as OpenAPI 3.1, written by `vc import` and `vc sync`.
+    # `vc sync users` merges against it: commit it, and do not edit it.
+    components:
+   +  responses:
+   +    Fixed:
+   +      content:
+   +        application/json:
+   +          schema:
+   +            $ref: "#/components/schemas/Error"
+   …
+   ```
+
+5. **Take the change.** `vc sync` merges the spec into the project, and keeps your own edits:
+
+   ```console
+   $ vc sync
+   fetched http://localhost:7421/openapi/users.yaml (6 operations)
+     ~ users#listUsers optional query limit added to the spec: not sent, add `query.limit` to send it
+   ✓ synced · snapshot openapi/users.yaml updated
+
+   $ vc sync --check
+   fetched http://localhost:7421/openapi/users.yaml (6 operations)
+
+   $ vc check
+   0 errors · 0 warnings · 9 files checked
+   ```
+
+   `--check` exits `0` now, and `vc check` is still clean. The new snapshot also has the `role` field and the `UserPatch` schema, so your `$file` pointer checks against the newer `User`.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+The snapshot is the spec as it was when you last synced. `vc sync` compares the live spec to the snapshot, and merges only what changed into your api files, so the edits you made (`save`, `cleanup`, `expect`) stay. It matches your apis to the spec's operations by `operationId`, which is why the apis you added by hand (`updateUser`, `replaceUser`) carry one. `vc sync --check` writes nothing and exits `4` when there is drift, so a CI job can fail on it. Chapter 17 puts that line in a workflow.
+</Aside>
+
+<Aside type="tip" title="Optional: a spec that drops an api">
+The demo also serves `users-v2.yaml`, a spec that has no `DELETE /users/{id}`. Pointing `source.openapi` at it shows what sync does with an operation that is gone: it keeps your api and marks it `deprecated: true`.
+
+```console
+$ vc sync --check
+fetched http://localhost:7421/openapi/users-v2.yaml (4 operations)
+  ~ users#listUsers optional query limit added to the spec: not sent, add `query.limit` to send it
+  - users#deleteUser removed from the spec: kept, marked deprecated
+```
+
+After `vc sync`, `vc check` warns V3203, because `createUser` still calls the deprecated `deleteUser` in its `cleanup`. Syncing onward to `users.yaml` does not remove the mark, so delete the `deprecated: true` line yourself, or skip this detour and stay on the path of the tutorial.
+</Aside>
+
+## Go deeper
+
+- [OpenAPI import and sync](/vc-rs/guides/openapi-import-and-sync/) is the guide.
+- [`source`](/vc-rs/reference/syntax/source/) explains the key that records the spec.
+- [Body schema](/vc-rs/reference/matchers/body-schema/) lists the schema forms.
+- [`vc sync`](/vc-rs/reference/cli/sync/) lists the flags, including `--take` for conflicts.
+- The [contract testing](/vc-rs/walkthroughs/contract-testing/) walkthrough does it for a larger spec.
+
+## Try it in the browser
+
+The schema check runs in the browser. Press **Run**, then change `name: {startsWith: Ada}` in `crud.test.yaml` and run it again. The browser holds `openapi/users.yaml` but its editor shows only definition files, so the schema break from step 2 needs vc on your machine. So does `vc sync`, which fetches the spec over the network.
+
+<PlaygroundFull client:visible project={tutorial} file="services/users/crud.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+Next, [chapter 13](/vc-rs/tutorial/polling-and-retries/) deals with endpoints that are slow or unreliable.

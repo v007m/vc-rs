@@ -1,0 +1,184 @@
+---
+title: "Run it in CI and read the history"
+description: Use exit codes, JUnit, CTRF and HTML reports and a GitHub Actions workflow to gate a pull request, then read the local run history and its flaky tests.
+sidebar: { order: 17, label: "17. Run it in CI and read the history" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+You have 21 tests, a spec to keep in step with, and a teammate who will break something on Friday. The suite should run on every pull request, and tell the reviewer what it found.
+
+You will:
+
+- read vc's exit codes, which are all a CI job needs
+- write reports in three formats
+- add a GitHub Actions workflow
+- read the history, where the flaky test from chapter 13 is marked
+
+This takes about nine minutes.
+
+<Aside type="note" title="Local only">
+The browser runner writes no report files and keeps no history. This chapter runs with `vc` on your machine, and the workflow runs on GitHub.
+</Aside>
+
+## Build it
+
+<Steps>
+
+1. **Learn the exit codes.** A CI job looks at the exit code and nothing else:
+
+   | Code | Meaning |
+   | --- | --- |
+   | `0` | Every test passed (a flaky or allowed-to-fail test doesn't change that) |
+   | `1` | A test failed, or was blocked |
+   | `2` | Nothing ran: a broken file, or a missing secret |
+   | `3` | A load threshold was breached |
+   | `4` | `vc sync --check` found drift |
+
+2. **Write reports.** `vc init` already put a `reports` block and a `history` block in your config. By default, each run writes its reports under `.vibranium/reports/<run>/`. For CI you want them in one folder you can upload:
+
+   ```yaml title="vibranium.config.yaml (excerpt)"
+   reports:
+     dir: .vibranium/reports
+     formats:
+       - ctrf
+       - junit
+       - html
+
+   history:
+     bodies: failures         # store request/response bodies for failures only
+     maxBodySize: 4kb         # cut longer bodies (default 64kb)
+     keep: 50                 # runs kept after each run, or `all`
+   ```
+
+   ```console
+   $ vc run --report junit,ctrf,html --out reports
+   plan  21 tests (26 instances) in 8 files · lifecycle: beforeAll shared · profile default
+
+   ✓ auth.session#rejectsMissingToken — Rejects a caller with no token    8ms
+   ✓ auth.session#readsCurrentUser — Reads the signed-in user       11ms
+   …
+   ~ jobs.async#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  111ms
+   ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail  202ms
+     error[V5104]: the test ran past its `timeout`
+        = at: call jobs#slow
+   ✓ jobs.async#waitsForJob — Waits until the job is done          414ms
+   ✓ jobs.async#buildsSlowReport — Builds a report that takes half a second  510ms
+
+   24 passed · 1 flaky · 1 allowed to fail                      514ms · profile default
+   reports  ~/shop/reports/{junit.xml,ctrf.json,index.html}
+   ```
+
+   That run has 21 tests and 26 instances, because the tests with `examples` run once per row. Read the summary: 24 passed, 1 flaky and 1 allowed to fail. The exit code is `0`, because those two are expected. `~` is the test from chapter 13 that only passed on its second attempt, and `⚠` is the one that was allowed to fail.
+
+   ```console
+   $ ls reports
+   ctrf.json
+   data
+   index.html
+   junit.xml
+   ```
+
+   `index.html` is the human report, `junit.xml` is for CI systems that understand JUnit, and `ctrf.json` is for CTRF tools. Add `reports/` to `.gitignore`, next to `.vibranium/` and `.env`:
+
+   ```text title=".gitignore"
+   .vibranium/
+   .env
+   reports/
+   ```
+
+3. **Read the history.** Every run is kept in `.vibranium/`, up to the `keep` limit, including load runs and runs of a single test:
+
+   ```console
+   $ vc history --limit 5
+      80  2026-12-02 18:58Z  passed     24 passed · 0 failed · 0 blocked · 0 skipped  profile default
+      79  2026-12-02 18:57Z  passed     load · 557 iterations · 0 errors  profile default  smoke
+      78  2026-12-02 18:57Z  passed     1 passed · 0 failed · 0 blocked · 0 skipped  profile default  jobs.async#buildsSlowReport
+      77  2026-12-02 18:57Z  passed     load · 557 iterations · 0 errors  profile default  smoke
+      76  2026-12-02 18:57Z  failed     load · 323 iterations · 0 errors  profile default  smoke
+   ```
+
+   `vc history show` opens the latest run and lists what didn't simply pass:
+
+   ```console
+   $ vc history show
+      80  2026-12-02 18:58Z  passed     24 passed · 0 failed · 0 blocked · 0 skipped  profile default
+     flaky    jobs.async#passesOnSecondTry
+              status: expected [200], got 503
+     allowedfailure jobs.async#failsFastOnSlowEndpoint
+              the test ran past its `timeout`
+   ```
+
+   This is where a flaky test shows up before it starts failing for real, with the failure that the retry hid. `vc report` prints where the HTML report of the last run is. With `--format` and `--out` it writes the report files of a stored run again, in another format or folder:
+
+   ```console
+   $ vc report
+   ~/shop/.vibranium/reports/80/index.html
+   ```
+
+4. **Write the workflow.** One job, with the steps you have just used. It installs vc, starts the demo, checks the files, runs the tests with all three reports, fails on spec drift, and uploads the reports even when the run failed. The client secret comes from a repository secret, and its value for the public demo is `vc-secret`.
+
+   ```yaml title=".github/workflows/api-tests.yml"
+   name: API tests
+
+   on:
+     push:
+       branches: [master]
+     pull_request:
+
+   jobs:
+     api-tests:
+       runs-on: ubuntu-latest
+       env:
+         DEMO_CLIENT_SECRET: ${{ secrets.DEMO_CLIENT_SECRET }}
+       steps:
+         - uses: actions/checkout@v4
+
+         - name: Install vc and the demo service
+           run: |
+             rustup toolchain install 1.99 --profile minimal
+             cargo +1.99 install --git https://github.com/v007m/vc-rs --branch master vc-cli vc-demo --locked
+
+         - name: Start the demo
+           run: vc demo start --detach
+
+         - name: Check the definitions
+           run: vc check
+
+         - name: Run the tests
+           run: vc run --report junit,ctrf,html --out reports
+
+         - name: Fail on spec drift
+           run: vc sync --check
+
+         - name: Upload the reports
+           if: always()
+           uses: actions/upload-artifact@v4
+           with:
+             name: api-test-reports
+             path: reports
+   ```
+
+   `vc sync --check` is the drift gate from chapter 12. It exits `0` when the spec hasn't moved:
+
+   ```console
+   $ vc sync --check
+   fetched http://localhost:7421/openapi/users.yaml (6 operations)
+   ```
+
+   There is no prebuilt binary yet, so the first step builds `vc` and `vc-demo` from source with `cargo install`. In a real project you would point `vc` at your own staging server and drop the demo steps.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+vc's exit codes carry the verdict, so the workflow needs no scripting: a failed step fails the job. The reports are the evidence, uploaded even when the run fails. History is local, in `.vibranium/`, which `vc init` keeps out of git, so each machine has its own, and a flaky mark means "this test needed a retry on this machine". CI runs get their own history on the runner, which is thrown away with it, so the uploaded report is what you keep.
+</Aside>
+
+## Go deeper
+
+- The [CI guide](/vc-rs/guides/ci/) covers the exit codes, running only the tests a pull request touches, other CI systems and caching between runs.
+- [Reporters and history](/vc-rs/guides/reporters-and-history/) describes each format and `vc history`.
+- [`reports`](/vc-rs/reference/config/reports/) and [`history`](/vc-rs/reference/config/history/) list the config keys.
+- The [CI pipeline](/vc-rs/walkthroughs/ci-pipeline/) walkthrough builds this workflow step by step.
+
+Next, [chapter 18](/vc-rs/tutorial/tui-web-ui-and-agents/) shows the same project from a terminal UI, a browser and an agent.
