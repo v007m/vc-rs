@@ -128,3 +128,22 @@ fn a_part_starting_with_a_dot_is_hidden_whichever_slash_splits_it() {
     assert!(SourcePath::new("services/.git/a.api.yaml").unwrap().is_hidden());
     assert!(!SourcePath::new("services/users/crud.test.yaml").unwrap().is_hidden());
 }
+
+#[test]
+fn json_files_have_the_same_kinds_and_ids() {
+    assert_eq!(kind("vibranium.config.json"), Some(FileKind::Config));
+    assert_eq!(kind("services/users/users.api.json"), Some(FileKind::Api));
+    assert_eq!(kind("services/users/crud.test.json"), Some(FileKind::Test));
+    assert_eq!(kind("load/checkout.load.json"), Some(FileKind::Load));
+    assert_eq!(kind("services/vibranium.config.json"), None, "only the root config is a config");
+    assert_eq!(kind("schemas/user.json"), None);
+}
+
+#[test]
+fn json_files_have_the_file_id_of_their_yaml_twin() {
+    let id = |path: &str| SourcePath::new(path).unwrap().file_id();
+    assert_eq!(id("services/users/users.api.json").as_deref(), Some("users"));
+    assert_eq!(id("services/payments/refunds/partial.test.json").as_deref(), Some("payments.refunds.partial"));
+    assert_eq!(id("load/checkout.load.json").as_deref(), Some("checkout"));
+    assert_eq!(id("services/users/crud.test.json"), id("services/users/crud.test.yaml"));
+}

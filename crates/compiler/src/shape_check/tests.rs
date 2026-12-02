@@ -173,3 +173,16 @@ fn adds_sibling_roots_only_when_the_sibling_is_written() {
     let sizes = walk_config("syntaxVersion: 2\nhistory: {maxBodySize: 1mb}\n");
     assert_eq!(sizes.leaves.iter().map(|leaf| leaf.ty).collect::<Vec<_>>(), [LeafTy::Size]);
 }
+
+#[test]
+fn a_top_level_dollar_schema_is_allowed_in_every_kind_and_ignored() {
+    for kind in FileKind::ALL {
+        let text = "$schema: https://example.com/x.schema.json\nnmae: 1\n";
+        let walk = walk(kind, text);
+        let unknown: Vec<_> = walk.diagnostics.iter().filter(|d| d.code == Code::V1004).collect();
+        assert_eq!(unknown.len(), 1, "{kind:?}: only `nmae` is unknown: {unknown:?}");
+        assert_eq!(unknown[0].primary.span.start.line, 2);
+    }
+    let nested = walk(FileKind::Api, "headers: {x: 1}\napis:\n  - id: a\n    $schema: x\n");
+    assert!(nested.diagnostics.iter().any(|d| d.code == Code::V1004), "only the top level is allowed");
+}

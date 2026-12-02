@@ -159,7 +159,7 @@ export function engineLoadPort(client: LoadClient, now: () => number = Date.now)
     scenarios: () =>
       unlessMissing(loadNotYet, async () => {
         const { definitions } = await client.listDefinitions({ kind: DefinitionKind.FILES });
-        return definitions.filter((d) => d.path.endsWith('.load.yaml')).map((d) => d.id);
+        return definitions.filter((d) => /\.load\.(yaml|json)$/.test(d.path)).map((d) => d.id);
       }),
   };
 }

@@ -74,7 +74,8 @@ impl Engine {
             let body = if start.base_url.is_some() { "baseUrl: ${var.baseUrl}\n" } else { "" };
             files.push(new_file(FileKind::Api, service, body)?);
         }
-        let existing = self.existing(files.iter().map(|file| file.path.as_str()))?;
+        let named = files.iter().map(|file| file.path.as_str()).chain(vc_model::CONFIG_FILES);
+        let existing = self.existing(named)?;
         if let Some(path) = existing.first() {
             let help = "`vc init` never overwrites a file; `vc check` checks the project that is here";
             return Err(refused(format!("{path} already exists"), help));

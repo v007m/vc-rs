@@ -1748,6 +1748,10 @@
   "additionalProperties": false,
   "description": "The project config, `vibranium.config.yaml`",
   "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
     "afterRun": {
       "description": "Actions run once after the last test",
       "items": {

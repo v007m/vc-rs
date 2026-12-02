@@ -145,7 +145,9 @@ fn moved_path(kind: FileKind, old: &SourcePath, to: &str) -> Result<SourcePath, 
     {
         words.push(last);
     }
-    let path = format!("{root}{}.{}.yaml", words.join("/"), kind.name());
+    let json = std::path::Path::new(old).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+    let extension = if json { "json" } else { "yaml" };
+    let path = format!("{root}{}.{}.{extension}", words.join("/"), kind.name());
     match SourcePath::new(&path) {
         Ok(path) if kind.file_id(path.as_str()) == to => Ok(path),
         _ => Err(refused(format!("`{to}` cannot be the ID of a {} file", kind.name()), "move the file by hand")),
@@ -198,6 +200,11 @@ mod tests {
         assert_eq!(
             moved(test, "services/users/crud.test.yaml", "users.accounts").as_deref(),
             Some("services/users/accounts.test.yaml")
+        );
+        assert_eq!(
+            moved(test, "services/users/crud.test.json", "users.accounts").as_deref(),
+            Some("services/users/accounts.test.json"),
+            "a JSON file stays JSON"
         );
         assert_eq!(
             moved(test, "services/users/crud.test.yaml", "billing").as_deref(),

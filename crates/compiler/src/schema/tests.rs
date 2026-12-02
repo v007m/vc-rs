@@ -100,3 +100,10 @@ fn the_committed_schemas_match_the_export() {
         assert!(committed == schema.schema, "{} is stale; run `vc schema export --out schema`", file.display());
     }
 }
+
+#[test]
+fn every_schema_allows_a_top_level_dollar_schema_string() {
+    for kind in FileKind::ALL {
+        assert_eq!(schema(kind)["properties"]["$schema"]["type"], "string", "{kind:?}");
+    }
+}

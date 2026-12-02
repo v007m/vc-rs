@@ -51,6 +51,10 @@ pub struct Walk {
     pub diagnostics: Diagnostics,
 }
 
+/// The top-level key editors read the schema's URL from (`"$schema": "…"`, common in JSON): it
+/// is allowed in every kind of file and ignored.
+const EDITOR_SCHEMA: &str = "$schema";
+
 /// The shape whose `id`s name steps.
 const STEP_SHAPE: &str = "action";
 
@@ -134,6 +138,9 @@ impl Walker {
             return self.push(Diagnostic::new(Code::V2302, node.span, message));
         };
         for (index, entry) in entries.iter().enumerate() {
+            if self.path.is_empty() && entry.key == EDITOR_SCHEMA {
+                continue;
+            }
             let Some(key) = shape.find(&entry.key) else {
                 self.push(unknown_key(entry, shape));
                 continue;

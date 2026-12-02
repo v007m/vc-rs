@@ -35,9 +35,9 @@ fn whole(text: &str, spec: impl Spec + 'static) -> Positional {
     Positional { text: text.to_owned(), spec: Box::new(spec), ordinal: None }
 }
 
-/// A folder or a file: has a `/` or a YAML extension.
+/// A folder or a file: has a `/` or a YAML or JSON extension.
 fn path(text: &str) -> Option<Result<Positional, PlanError>> {
-    let is_path = text.contains('/') || [".yaml", ".yml"].iter().any(|suffix| text.ends_with(suffix));
+    let is_path = text.contains('/') || [".yaml", ".yml", ".json"].iter().any(|suffix| text.ends_with(suffix));
     is_path.then(|| Ok(read_path(text)))
 }
 

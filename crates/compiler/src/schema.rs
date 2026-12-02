@@ -49,6 +49,10 @@ fn schema_of(kind: FileKind) -> Value {
         "title": format!("Vibranium {} file", kind.name()),
     });
     merge(&mut schema, object(root));
+    if let Some(Value::Object(properties)) = schema.get_mut("properties") {
+        let note = "The schema's URL, which an editor reads; vc ignores it.";
+        properties.insert("$schema".to_owned(), json!({ "type": "string", "description": note }));
+    }
     merge(&mut schema, json!({ "$defs": defs }));
     schema
 }

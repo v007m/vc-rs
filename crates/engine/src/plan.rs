@@ -22,9 +22,9 @@ use crate::{Engine, EngineError, PlanRequest, SelectRequest};
 /// What `--changed` compares against when no ref is given: the working tree's changes.
 const DEFAULT_BASE: &str = "HEAD";
 /// Files every test reads: a change to one selects every test.
-const SHARED: &[&str] = &["vibranium.config.yaml", ".env.schema"];
+const SHARED: &[&str] = &["vibranium.config.yaml", "vibranium.config.json", ".env.schema"];
 /// What a save in `vc watch` selects every test for: the shared files and the local `.env`.
-const SAVED_SHARED: &[&str] = &["vibranium.config.yaml", ".env.schema", ".env"];
+const SAVED_SHARED: &[&str] = &["vibranium.config.yaml", "vibranium.config.json", ".env.schema", ".env"];
 
 /// What a run would do, without sending a request.
 #[derive(Clone, Debug)]

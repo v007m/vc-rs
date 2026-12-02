@@ -32,6 +32,7 @@ mod grpc_reflection;
 mod history;
 mod hooks;
 mod import;
+mod json_files;
 mod jwt;
 mod labels;
 mod layers;

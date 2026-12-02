@@ -3,14 +3,18 @@ use std::path::{Path, PathBuf};
 /// The file that marks a project's root folder.
 pub const CONFIG_FILE: &str = "vibranium.config.yaml";
 
-/// The nearest folder at or above `start` that holds [`CONFIG_FILE`], with links resolved.
+/// The nearest folder at or above `start` that holds [`CONFIG_FILE`] or its JSON twin, with links
+/// resolved.
 ///
 /// `None` when there is none or `start` does not exist. Every path a run prints starts with it,
 /// so it is written as the user writes it: `C:\x` on Windows, not `\\?\C:\x`.
 #[must_use]
 pub fn find_project_root(start: &Path) -> Option<PathBuf> {
     let start = plain(std::fs::canonicalize(start).ok()?);
-    start.ancestors().find(|dir| dir.join(CONFIG_FILE).is_file()).map(Path::to_path_buf)
+    start
+        .ancestors()
+        .find(|dir| vc_model::CONFIG_FILES.iter().any(|name| dir.join(name).is_file()))
+        .map(Path::to_path_buf)
 }
 
 /// A resolved drive path without the `\\?\` Windows writes before it (`\\?\C:\x` is `C:\x`);

@@ -137,7 +137,8 @@ impl Engine {
     ///
     /// [`EngineError::Sources`] when the folder cannot be read or a glob does not parse.
     pub(crate) fn source_filter(&self) -> Result<SourceFilter, EngineError> {
-        let config: Vec<SourcePath> = SourcePath::new(crate::explain::CONFIG).into_iter().collect();
+        let config: Vec<SourcePath> =
+            vc_model::CONFIG_FILES.iter().filter_map(|name| SourcePath::new(name).ok()).collect();
         let read = self.sources.read(&config).map_err(sources_error)?;
         Ok(written_filter(&read)?.unwrap_or_default())
     }

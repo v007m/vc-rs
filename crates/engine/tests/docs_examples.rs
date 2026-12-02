@@ -48,6 +48,8 @@
 //! whole file. An example that passes `vc check` and fails only when sent, or gets only a
 //! warning, is not marked.
 
+#[path = "support/json_twin.rs"]
+mod json_twin;
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -195,6 +197,14 @@ fn parse_errors(text: &str) -> Outcome<Vec<Code>> {
     Ok(compiled.diagnostics.iter().map(|found| found.code).filter(|code| code.number() < 2000).collect())
 }
 
+/// The V1 codes a JSON fragment gets when parsed on its own.
+fn json_parse_errors(text: &str) -> Outcome<Vec<Code>> {
+    let path = SourcePath::new("fragment.json")?;
+    let file = SourceFile { path, text: text.to_owned(), hash: ContentHash::new([0; 32]) };
+    let compiled = vc_compiler::compile(CompileInput { files: vec![file], ..CompileInput::default() });
+    Ok(compiled.diagnostics.iter().map(|found| found.code).filter(|code| code.number() < 2000).collect())
+}
+
 /// A run of [`WRONG`] blocks under one heading: one wrong example.
 #[derive(Default)]
 struct Example {
@@ -231,6 +241,8 @@ impl Example {
 /// example being read, and the problems found.
 #[derive(Default)]
 struct Reading {
+    /// The paths of whole files whose block holds [`json_twin::NOJSON`].
+    plain: Vec<String>,
     versions: Vec<Files>,
     files: Files,
     example: Example,
@@ -283,25 +295,40 @@ impl Reading {
         Ok(())
     }
 
-    fn fragment(&mut self, name: &str, text: &str) -> Outcome<()> {
+    fn fragment(&mut self, name: &str, (text, json): (&str, bool)) -> Outcome<()> {
         let codes = parse_errors(text)?;
         if !codes.is_empty() {
             self.problems.push(format!("{name}: a fragment does not parse ({codes:?}):\n{text}"));
+        } else if let Some(twin) = json.then(|| json_twin::to_json(text)).flatten() {
+            let codes = json_parse_errors(&twin)?;
+            if !codes.is_empty() {
+                self.problems.push(format!("{name}: a fragment's JSON twin does not parse ({codes:?}):\n{twin}"));
+            }
         }
         Ok(())
     }
 
     /// The page's versions, the last one included, and its problems so far.
-    fn finish(mut self) -> Page {
+    fn finish(mut self) -> (Page, Vec<String>) {
         if !self.files.is_empty() {
             self.versions.push(self.files);
         }
-        (self.versions, self.problems)
+        ((self.versions, self.problems), self.plain)
     }
 }
 
 /// The versions of the project `doc` writes out, and the fragments that do not parse.
 fn read(name: &str, doc: &str) -> Outcome<Page> {
+    Ok(read_with_plain(name, doc)?.0)
+}
+
+/// Whether `block`'s info string holds [`json_twin::NOJSON`].
+fn plain(block: &Block) -> bool {
+    block.info.split_whitespace().any(|word| word == json_twin::NOJSON)
+}
+
+/// [`read`], and the paths of the files whose blocks are [`json_twin::NOJSON`].
+fn read_with_plain(name: &str, doc: &str) -> Outcome<(Page, Vec<String>)> {
     let mut reading = Reading::default();
     let mut seen = String::new();
     for (section, heading, block) in support::blocks(doc).into_iter().filter(|(_, _, block)| checked(block)) {
@@ -317,8 +344,13 @@ fn read(name: &str, doc: &str) -> Outcome<Page> {
         }
         reading.close_example()?;
         match path.filter(|_| !excerpt(&text)) {
-            Some(path) => reading.write(path, text),
-            None => reading.fragment(name, &text)?,
+            Some(path) => {
+                if plain(&block) {
+                    reading.plain.push(path.clone());
+                }
+                reading.write(path, text);
+            }
+            None => reading.fragment(name, (&text, !plain(&block)))?,
         }
     }
     reading.close_example()?;
@@ -428,13 +460,42 @@ fn describe(found: &Diagnostic, files: &SourceFiles) -> String {
 
 /// Every problem with the examples on the page `doc`, each once.
 fn problems(name: &str, doc: &str) -> Outcome<Vec<String>> {
-    let (versions, mut found) = read(name, doc)?;
+    let ((versions, mut found), plain) = read_with_plain(name, doc)?;
     for files in &versions {
         found.extend(errors(files, elsewhere)?.into_iter().map(|error| format!("{name}: {error}")));
+        found.extend(json_differs(files, &plain)?.into_iter().map(|error| format!("{name}: {error}")));
     }
     let mut seen = BTreeSet::new();
     found.retain(|problem| seen.insert(problem.clone()));
     Ok(found)
+}
+
+/// What `vc check` says of `files` (their config [`completed`]) as each diagnostic's code and
+/// message, sorted, with a JSON file's name written as the YAML one's.
+fn said(files: &[(String, String)]) -> Outcome<Vec<String>> {
+    let report = support::check(files)?;
+    let mut said: Vec<String> = report
+        .diagnostics
+        .iter()
+        .filter(|found| !elsewhere(found))
+        .map(|found| format!("{} {}", found.code, json_twin::untwin(&found.message)))
+        .collect();
+    said.sort();
+    Ok(said)
+}
+
+/// The problem, if any, of a page version's JSON twin: its definition files, but those marked
+/// [`json_twin::NOJSON`], written as JSON, must give the diagnostics the YAML ones do. A version
+/// with a file that has no twin (a `...` line) is not checked.
+fn json_differs(files: &Files, plain: &[String]) -> Outcome<Vec<String>> {
+    let yaml = with_config(files);
+    let Some(twin) = json_twin::twin_files(&yaml, plain) else { return Ok(Vec::new()) };
+    let (before, after) = (said(&yaml)?, said(&twin)?);
+    if before == after {
+        return Ok(Vec::new());
+    }
+    let shown = twin.iter().fold(String::new(), |shown, (path, text)| shown + "-- " + path + "\n" + text + "\n");
+    Ok(vec![format!("the JSON twin of a project gives other diagnostics:\nyaml: {before:?}\njson: {after:?}\n{shown}")])
 }
 
 /// Checks every page in `pages`, failing with all their problems.
@@ -474,9 +535,31 @@ fn the_site_example_project_checks_clean() -> Outcome<()> {
         files.insert(relative, fs::read_to_string(&path)?);
     }
     assert!(files.contains_key(support::CONFIG_PATH), "the example project has no config");
-    let errors = reported(&files.into_iter().collect::<Vec<_>>(), none)?;
+    let files: Vec<(String, String)> = files.into_iter().collect();
+    let errors = reported(&files, none)?;
     assert!(errors.is_empty(), "{}", errors.join("\n"));
+    let twin = json_twin::twin_files(&files, &[]).ok_or("an example file has no JSON twin")?;
+    assert_eq!(said(&files)?, said(&twin)?, "the JSON twin of the example project says other things");
     Ok(())
+}
+
+#[test]
+fn a_yaml_example_has_a_json_twin_that_reads_the_same() {
+    let twin = |yaml: &str| json_twin::to_json(yaml);
+    let yaml = "# a comment\nid: getsUser\nretry: {attempts: 2, backoff: 1.0}\nstatus: [200, 0x1F]\nnote: 'yes'\nurl: ${var.baseUrl}/u\nnone: ~\n";
+    let expected = r#"{"id":"getsUser","retry":{"attempts":2,"backoff":1},"status":[200,31],"note":"yes","url":"${var.baseUrl}/u","none":null}"#;
+    assert_eq!(twin(yaml).as_deref(), Some(expected));
+    assert_eq!(twin("  - id: a\n    n: 1.5\n").as_deref(), Some(r#"[{"id":"a","n":1.5}]"#), "an excerpt is dedented");
+    assert_eq!(twin("tests:\n  ...\n"), None, "a `...` line leaves lines out");
+    assert_eq!(twin("# only a comment\n"), None);
+    assert_eq!(twin("a: .inf\n"), None);
+    assert_eq!(json_twin::twin_path("services/a/a.test.yaml"), "services/a/a.test.json");
+    assert_eq!(json_twin::twin_path("vibranium.config.yaml"), "vibranium.config.json");
+    assert_eq!(json_twin::twin_path("specs/pets.yaml"), "specs/pets.yaml");
+    let files =
+        [("services/a/a.api.yaml".to_owned(), "apis: []\n".to_owned()), ("notes.yaml".to_owned(), "x".to_owned())];
+    let plain = ["services/a/a.api.yaml".to_owned()];
+    assert_eq!(json_twin::twin_files(&files, &plain).as_deref(), Some(&files[..]), "`nojson` keeps a file YAML");
 }
 
 #[test]

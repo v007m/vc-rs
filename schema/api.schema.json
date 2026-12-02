@@ -706,6 +706,10 @@
   "additionalProperties": false,
   "description": "An api file, `services/<service>/<service>.api.yaml`",
   "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
     "afterResponse": {
       "description": "Functions run after every response in the file",
       "items": {

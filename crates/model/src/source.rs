@@ -154,7 +154,7 @@ impl ContentHash {
     reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
 )]
 pub enum FileKind {
-    /// `vibranium.config.yaml`: project settings, vars, profiles, auth.
+    /// `vibranium.config.yaml` (or `.json`): project settings, vars, profiles, auth.
     Config,
     /// `*.api.yaml`: how to call endpoints.
     Api,
@@ -166,12 +166,22 @@ pub enum FileKind {
 
 /// Patterns for each kind. A leading `*` stands for a name of at least one character and matches
 /// the file name in any folder; a pattern without one is a file at the project root only.
-const KIND_PATTERNS: [(&str, FileKind); 4] = [
+const KIND_PATTERNS: [(&str, FileKind); 8] = [
     ("vibranium.config.yaml", FileKind::Config),
+    ("vibranium.config.json", FileKind::Config),
     ("*.api.yaml", FileKind::Api),
+    ("*.api.json", FileKind::Api),
     ("*.test.yaml", FileKind::Test),
+    ("*.test.json", FileKind::Test),
     ("*.load.yaml", FileKind::Load),
+    ("*.load.json", FileKind::Load),
 ];
+
+/// The extensions a definition file may carry: YAML or JSON (D18).
+const FILE_EXTENSIONS: [&str; 2] = ["yaml", "json"];
+
+/// The names the root config may have, in YAML and JSON (D18). A project has one of them.
+pub const CONFIG_FILES: [&str; 2] = ["vibranium.config.yaml", "vibranium.config.json"];
 
 impl FileKind {
     /// Every kind, in declaration order.
@@ -190,7 +200,7 @@ impl FileKind {
 
     /// The kind of the file at `path`, or `None` when it matches no kind.
     ///
-    /// Only the root `vibranium.config.yaml` is [`FileKind::Config`]; one in a folder has no kind,
+    /// Only the root `vibranium.config.yaml` or `.json` is [`FileKind::Config`]; one in a folder has no kind,
     /// and neither has a file outside the project.
     #[must_use]
     pub fn from_path(path: &SourcePath) -> Option<Self> {
@@ -205,8 +215,9 @@ impl FileKind {
     #[must_use]
     pub fn file_id(self, path: &str) -> String {
         let path = ["services/", "load/"].iter().find_map(|root| path.strip_prefix(root)).unwrap_or(path);
-        let suffix = format!(".{}.yaml", self.name());
-        let path = path.strip_suffix(&suffix).unwrap_or(path);
+        let name = self.name();
+        let stripped = FILE_EXTENSIONS.iter().find_map(|ext| path.strip_suffix(&format!(".{name}.{ext}")));
+        let path = stripped.unwrap_or(path);
         let mut words: Vec<&str> = path.split('/').collect();
         let collapses = self == Self::Api && words.len() > 1 && words[words.len() - 1] == words[words.len() - 2];
         if collapses {

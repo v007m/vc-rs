@@ -127,6 +127,10 @@
   "additionalProperties": false,
   "description": "A load file: existing tests as a traffic mix",
   "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
     "abortOn": {
       "default": [],
       "description": "Stop early when one of these is breached",

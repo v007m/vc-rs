@@ -43,9 +43,9 @@ impl Engine {
     /// [`EngineError::Edit`] when the project has a config already, the folder holds no v1
     /// project, or the guard refuses; [`EngineError::Sources`] when it cannot be read.
     pub fn migrate_v1(&self, folder: &str) -> Result<Changes, EngineError> {
-        if !self.existing(std::iter::once(CONFIG_PATH))?.is_empty() {
+        if !self.existing(vc_model::CONFIG_FILES.iter().copied())?.is_empty() {
             let help = "`vc migrate v1` writes a new project; run it in a folder without one";
-            return Err(refused(format!("{CONFIG_PATH} already exists"), help));
+            return Err(refused(format!("{CONFIG_PATH} (or its .json twin) already exists"), help));
         }
         let project = self.authoring()?;
         let migration = migrate_v1(&self.v1_files(folder)?).map_err(|error| refused(error.to_string(), READ_HELP))?;

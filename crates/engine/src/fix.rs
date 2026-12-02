@@ -1,6 +1,6 @@
 //! `vc check --fix`: the certain fixes of the selected diagnostics, as one guarded change.
 
-use vc_diagnostics::{Code, Diagnostics, TextEdit};
+use vc_diagnostics::{Code, Diagnostics, Fix, TextEdit};
 use vc_model::{SourceFileId, SourceFiles};
 use vc_parser::{Document, Syntax};
 
@@ -49,16 +49,17 @@ impl Engine {
 }
 
 /// The first certain fix of each diagnostic with a code in `codes` (any, when empty), skipping
-/// one that overlaps a fix already taken.
+/// one that overlaps a fix already taken, or that a JSON file cannot take ([`for_syntax`]).
 fn certain_fixes(diagnostics: &Diagnostics, files: &SourceFiles, codes: &[Code]) -> Result<Changes, EngineError> {
-    let mut taken: Vec<&TextEdit> = Vec::new();
+    let mut taken: Vec<TextEdit> = Vec::new();
     let mut titles = Vec::new();
     let wanted = diagnostics.iter().filter(|d| codes.is_empty() || codes.contains(&d.code));
     for fix in wanted.filter_map(|d| d.fixes.iter().find(|fix| fix.certain)) {
-        if fix.edits.iter().any(|edit| taken.iter().any(|done| overlaps(done, edit))) {
+        let Some(edits) = for_syntax(fix, files) else { continue };
+        if edits.iter().any(|edit| taken.iter().any(|done| overlaps(done, edit))) {
             continue;
         }
-        taken.extend(&fix.edits);
+        taken.extend(edits);
         titles.push(fix.title.clone());
     }
     let mut ids: Vec<SourceFileId> = taken.iter().map(|edit| edit.file).collect();
@@ -68,10 +69,49 @@ fn certain_fixes(diagnostics: &Diagnostics, files: &SourceFiles, codes: &[Code])
     Ok(Changes { files: changed.collect::<Result<_, _>>()?, titles })
 }
 
+/// The edits of `fix` as the files they touch take them: as they are for YAML, and for a JSON
+/// file only when every edit replaces one span of text with other text (a key or value renamed;
+/// text that is not a JSON value is written as a string) and the file still parses as JSON. A
+/// line delete, an insertion or anything else could corrupt JSON, so such a fix is left to be
+/// done by hand; it stays in the diagnostic as help.
+fn for_syntax(fix: &Fix, files: &SourceFiles) -> Option<Vec<TextEdit>> {
+    let mut edits = Vec::with_capacity(fix.edits.len());
+    for edit in &fix.edits {
+        let file = files.get(edit.file)?;
+        if Syntax::of(&file.path) == Syntax::Json {
+            edits.push(json_edit(file.text.as_str(), edit)?);
+        } else {
+            edits.push(edit.clone());
+        }
+    }
+    let mut ids: Vec<SourceFileId> = edits.iter().map(|edit| edit.file).collect();
+    ids.dedup();
+    let parses = |id: SourceFileId| {
+        let file = files.get(id).filter(|file| Syntax::of(&file.path) == Syntax::Json);
+        let mine: Vec<TextEdit> = edits.iter().filter(|edit| edit.file == id).cloned().collect();
+        file.is_none_or(|file| {
+            Document::parse(id, Syntax::Json, file.text.as_str()).and_then(|doc| doc.apply(&mine)).is_ok()
+        })
+    };
+    ids.into_iter().all(parses).then_some(edits)
+}
+
+/// `edit` for a JSON file: a replacement of some text by other text, the new text written as a
+/// JSON string unless it already is a JSON value; `None` for any other edit.
+fn json_edit(text: &str, edit: &TextEdit) -> Option<TextEdit> {
+    let replaced = text.get(edit.range.clone()).filter(|replaced| !replaced.is_empty())?;
+    if edit.new_text.is_empty() || replaced == edit.new_text {
+        return None;
+    }
+    let value = serde_json::from_str::<serde_json::Value>(&edit.new_text).is_ok();
+    let new_text = if value { edit.new_text.clone() } else { serde_json::to_string(&edit.new_text).ok()? };
+    Some(TextEdit { new_text, ..edit.clone() })
+}
+
 /// The file `id` with the edits in `taken` that touch it.
-fn changed_file(files: &SourceFiles, id: SourceFileId, taken: &[&TextEdit]) -> Result<FileChange, EngineError> {
+fn changed_file(files: &SourceFiles, id: SourceFileId, taken: &[TextEdit]) -> Result<FileChange, EngineError> {
     let file = files.get(id).ok_or_else(|| internal(format!("a fix edits file #{} that was not read", id.index())))?;
-    let edits: Vec<TextEdit> = taken.iter().filter(|edit| edit.file == id).map(|&edit| edit.clone()).collect();
+    let edits: Vec<TextEdit> = taken.iter().filter(|edit| edit.file == id).cloned().collect();
     let document = Document::parse(id, Syntax::of(&file.path), file.text.as_str()).map_err(internal)?;
     let after = document.apply(&edits).map_err(internal)?;
     Ok(FileChange {

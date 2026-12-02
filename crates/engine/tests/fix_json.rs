@@ -1,0 +1,62 @@
+//! `vc check --fix` on JSON files (D18): it applies only fixes that replace one piece of text,
+//! and leaves the rest as help, since a deleted line can leave a JSON file broken. A fix that
+//! writes text which is not a JSON value gets it written as a JSON string.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use vc_engine::{CheckRequest, Engine, EngineBuilder};
+use vc_model::Date;
+use vc_testkit::{FixedClock, MemoryCompileCache, MemorySources};
+
+const CONFIG: &str = r#"{"syntaxVersion": 2, "profiles": [{"id": "dev", "default": true}]}"#;
+const API: &str = r#"{"apis": [{"id": "get", "path": "/users/1"}]}"#;
+
+type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn engine(files: &[(&str, &str)]) -> Outcome<Engine> {
+    let owned: Vec<(&str, &[u8])> = files.iter().map(|(path, text)| (*path, text.as_bytes())).collect();
+    let today = Date::parse("2026-11-03").ok_or("not a date")?;
+    Ok(EngineBuilder::new(PathBuf::from("/project"))
+        .sources(Arc::new(MemorySources::new(&owned)))
+        .compile_cache(Arc::new(MemoryCompileCache::new()))
+        .clock(Arc::new(FixedClock(today)))
+        .build()?)
+}
+
+/// What `fix` changes in `tests` (a test file `services/users/crud.test.<extension>`).
+fn fixed(extension: &str, tests: &str) -> Outcome<(Vec<String>, Vec<String>)> {
+    let tests_path = format!("services/users/crud.test.{extension}");
+    let config =
+        if extension == "json" { CONFIG } else { "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n" };
+    let config_path = format!("vibranium.config.{extension}");
+    let api_path = format!("services/users/users.api.{extension}");
+    let api = if extension == "json" { API } else { "apis:\n  - id: get\n    path: /users/1\n" };
+    let engine = engine(&[(&config_path, config), (&api_path, api), (&tests_path, tests)])?;
+    let report = engine.fix(&CheckRequest::default())?;
+    let after = report.changes.files.iter().map(|file| file.after.clone()).collect();
+    Ok((report.changes.files.iter().map(|file| file.path.clone()).collect(), after))
+}
+
+const EXPIRED_JSON: &str = "{\n  \"tests\": [\n    {\n      \"id\": \"getsUser\",\n      \"call\": \"users#get\",\n      \"skip\": {\"reason\": \"flaky\", \"until\": \"2026-01-31\"}\n    }\n  ]\n}\n";
+const EXPIRED_YAML: &str =
+    "tests:\n  - id: getsUser\n    call: users#get\n    skip:\n      reason: flaky\n      until: 2026-01-31\n";
+
+#[test]
+fn a_fix_that_deletes_lines_is_applied_to_yaml_but_not_to_json() -> Outcome<()> {
+    let (paths, after) = fixed("yaml", EXPIRED_YAML)?;
+    assert_eq!(paths, ["services/users/crud.test.yaml"]);
+    assert!(!after[0].contains("skip"), "{}", after[0]);
+    let (paths, after) = fixed("json", EXPIRED_JSON)?;
+    assert!(paths.is_empty() && after.is_empty(), "a JSON file is left alone: {paths:?}");
+    Ok(())
+}
+
+#[test]
+fn a_fix_that_replaces_one_value_is_applied_to_json_as_json() -> Outcome<()> {
+    let tests = r#"{"tests": [{"id": "getsUser", "call": "users#get", "repeat": "3"}]}"#;
+    let (paths, after) = fixed("json", tests)?;
+    assert_eq!(paths, ["services/users/crud.test.json"]);
+    assert_eq!(after[0], r#"{"tests": [{"id": "getsUser", "call": "users#get", "repeat": 3}]}"#);
+    Ok(())
+}

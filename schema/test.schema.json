@@ -776,6 +776,10 @@
   "additionalProperties": false,
   "description": "A test file, `services/<service>/<area>.test.yaml`",
   "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
     "afterAll": {
       "description": "Run once after the file's tests",
       "items": {

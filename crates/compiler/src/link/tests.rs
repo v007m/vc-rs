@@ -330,3 +330,43 @@ fn report_formats_name_a_built_in_format_or_a_reporter_plugin() {
     let without = format!("{CONFIG}reports:\n  formats: [acmeReport]\n");
     assert_eq!(diagnostics(&without, APIS, &test).iter().map(|found| found.code).collect::<Vec<_>>(), [Code::V2302]);
 }
+
+fn project_codes(files: Vec<SourceFile>) -> Vec<Code> {
+    let compiled = crate::compile(CompileInput { files, ..CompileInput::default() });
+    compiled.diagnostics.iter().map(|found| found.code).collect()
+}
+
+const JSON_TESTS: &str = r#"{"tests": [{"id": "getsUser", "call": "users#get"}]}"#;
+const JSON_CONFIG: &str = r#"{"syntaxVersion": 2, "project": "shop", "vars": {"baseUrl": "http://x"}, "profiles": [{"id": "dev", "default": true}]}"#;
+
+#[test]
+fn a_json_file_and_a_yaml_file_with_one_file_id_are_a_duplicate() {
+    let yaml = tests("  - id: getsUser\n    call: users#get\n");
+    let files = |second: &str| {
+        vec![
+            file("vibranium.config.yaml", CONFIG),
+            file("services/users/users.api.yaml", APIS),
+            file("services/users/crud.test.yaml", &yaml),
+            file(second, JSON_TESTS),
+        ]
+    };
+    assert_eq!(project_codes(files("services/users/crud.test.json")), [Code::V2001]);
+    assert_eq!(project_codes(files("services/users/other.test.json")), []);
+}
+
+#[test]
+fn json_files_compile_like_yaml_ones() {
+    let api = r#"{"baseUrl": "${var.baseUrl}", "apis": [{"id": "get", "path": "/users/1"}]}"#;
+    let files = vec![
+        file("vibranium.config.json", JSON_CONFIG),
+        file("services/users/users.api.json", api),
+        file("services/users/crud.test.json", JSON_TESTS),
+    ];
+    assert_eq!(project_codes(files), []);
+}
+
+#[test]
+fn two_config_files_are_a_duplicate() {
+    let files = vec![file("vibranium.config.yaml", CONFIG), file("vibranium.config.json", JSON_CONFIG)];
+    assert_eq!(project_codes(files), [Code::V2001]);
+}

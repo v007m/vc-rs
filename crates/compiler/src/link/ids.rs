@@ -51,6 +51,7 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     let clients = project.config().map(|config| project::tls_clients(config.root)).unwrap_or_default();
     diagnostics.extend(clients.iter().filter_map(no_cert_id));
     let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
+    diagnostics.extend(second_config(project));
     for source in &project.sources {
         let Some(id) = source.id.as_deref() else { continue };
         let spot = file_spot(source);
@@ -66,6 +67,16 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
 }
 
 /// V2001 for an ID declared twice in one file and V2006 for a reserved one.
+/// V2001 for a second root config, such as a `vibranium.config.json` beside the `.yaml` one.
+fn second_config(project: &Project<'_>) -> Option<Diagnostic> {
+    let mut configs = project.sources.iter().filter(|source| source.kind == FileKind::Config);
+    let first = file_spot(configs.next()?);
+    let second = configs.next()?;
+    let diagnostic = Diagnostic::new(Code::V2001, file_spot(second), "the project has two config files");
+    let diagnostic = diagnostic.label("a second config").secondary(first, "the other config");
+    Some(diagnostic.help("keep one of `vibranium.config.yaml` and `vibranium.config.json`"))
+}
+
 fn within_file(source: &Source<'_>, diagnostics: &mut Diagnostics) {
     let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     for node in declared(source) {

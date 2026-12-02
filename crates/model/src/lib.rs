@@ -92,7 +92,7 @@ pub use secrets::{
     DEFAULT_SECRETS_PROVIDER, DEFAULT_SECRETS_SCHEMA, PROFILE_VARIABLE, RedactRule, SchemaNames, SecretsConfig,
     schema_names, secret_name,
 };
-pub use source::{ContentHash, FileKind, SourceFile, SourcePath, hidden_part, resolve_path};
+pub use source::{CONFIG_FILES, ContentHash, FileKind, SourceFile, SourcePath, hidden_part, resolve_path};
 pub use span::{Pos, SourceSpan};
 pub use strings::{StringTable, Sym};
 pub use template::{
