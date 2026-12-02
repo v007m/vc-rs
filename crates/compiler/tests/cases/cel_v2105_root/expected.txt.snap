@@ -7,4 +7,4 @@ error[V2105]: `secret` is not available in CEL
   |
 5 |     vars: {token: {$cel: 'secret.apiKey'}}
   |                           ^^^^^^^^^^^^^
-  = help: CEL reads response, request, var, env, run, dataset, item, iteration, example and step ids; set a var from a `${…}` template and read it as `var.<name>`
+  = help: CEL reads response, request, var, env, run, dataset, item, iteration, example and `step.<id>`; set a var from a `${…}` template and read it as `var.<name>`

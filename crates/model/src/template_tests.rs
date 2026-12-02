@@ -5,7 +5,15 @@ use crate::{Pos, SourceFileId, SourceSpan};
 
 fn reference() -> Reference {
     let span = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::START);
-    Reference { ns: Namespace::Var, path: Path::default(), args: Vec::new(), pipes: Vec::new(), span, root_span: span }
+    Reference {
+        ns: Namespace::Var,
+        path: Path::default(),
+        args: Vec::new(),
+        pipes: Vec::new(),
+        span,
+        root_span: span,
+        bare: false,
+    }
 }
 
 #[test]

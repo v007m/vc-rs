@@ -92,7 +92,7 @@ fn check_reads_step_ids_and_loop_roots_where_available() {
     let roots = Roots::new().with_step(login).in_for_each().with_examples();
     let compiler = CelCompiler::new();
     let program =
-        compiler.check(&source("login.body.token != '' && item.id == example.id"), &roots, &mut strings).unwrap();
+        compiler.check(&source("step.login.body.token != '' && item.id == example.id"), &roots, &mut strings).unwrap();
     let found: Vec<_> = program.refs.iter().map(|r| r.ns).collect();
     assert_eq!(found, [Namespace::Step(login), Namespace::Item, Namespace::Example]);
     assert_eq!(check_in(&Roots::new(), "item.id").unwrap_err().code, Code::V2102);
@@ -103,14 +103,9 @@ fn unavailable_roots_are_reported_as_for_templates() {
     let unavailable = check_in(&Roots::new(), "response.status == 200").unwrap_err();
     assert_eq!((unavailable.code, unavailable.primary.span.byte_range()), (Code::V2105, 0..15));
     let bare = check("body.id == 1").unwrap_err();
-    assert_eq!(
-        (bare.code, bare.message.as_str()),
-        (Code::V2105, "`body` is not a root; did you mean `response.body`?")
-    );
-    let [fix] = &bare.fixes[..] else { panic!("expected one fix") };
-    assert!(fix.certain);
-    assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), ("response.body", 0..4));
-    assert_eq!(error("1 == 1 && status == 200").1, "`status` is not a root; did you mean `response.status`?");
+    assert_eq!((bare.code, bare.message.as_str()), (Code::V2105, "`body` is not available here"));
+    assert_eq!(bare.fixes.len(), 0);
+    assert_eq!(error("1 == 1 && status == 200").1, "`status` is not available here");
 }
 
 #[test]
@@ -273,11 +268,13 @@ fn prepared_expressions_bind_each_root_once() {
     let login = strings.intern("login").unwrap();
     let roots = Roots::new().with_step(login).with_call();
     let compiler = CelCompiler::new();
-    let program =
-        compiler.check(&source("login.body.token + var.a + var.b + login.status"), &roots, &mut strings).unwrap();
+    let program = compiler
+        .check(&source("step.login.body.token + var.a + var.b + step.login.status"), &roots, &mut strings)
+        .unwrap();
     let expr = compiler.prepare(&program).unwrap();
     let debug = format!("{expr:?}");
-    assert!(debug.contains("\"_v_\", Var") && debug.contains("\"login\", Step"), "{debug}");
+    assert!(debug.contains("name: \"_v_\", root: Var"), "{debug}");
+    assert!(debug.contains("name: \"step\"") && debug.matches("Step(").count() == 1, "{debug}");
     let activation = Activation::new()
         .with(Namespace::Step(login), json!({"body": {"token": "t"}, "status": "!"}))
         .with(Namespace::Var, json!({"a": "-", "b": "+"}));
@@ -321,4 +318,25 @@ fn a_literal_header_key_is_lowercased_when_the_program_is_prepared() {
         assert_eq!(eval_with(text, &activation), Ok(json!(true)), "{text}");
     }
     assert_eq!(eval_with("response.body == null && response.headers['x-id'] == 'a1'", &activation), Ok(json!(true)));
+}
+
+#[test]
+fn a_step_is_read_under_the_step_root_or_bare_and_the_step_root_needs_an_id() {
+    let mut strings = StringTable::new();
+    let (login, other) = (strings.intern("login").unwrap(), strings.intern("other").unwrap());
+    let roots = Roots::new().with_step(login).with_step(other);
+    let compiler = CelCompiler::new();
+    let activation = Activation::new()
+        .with(Namespace::Step(login), json!({"body": {"id": 7}}))
+        .with(Namespace::Step(other), json!({"body": {"id": 1}}));
+    for (text, expected) in [("step.login.body.id + step.other.body.id", 8), ("login.body.id", 7)] {
+        let program = compiler.check(&source(text), &roots, &mut strings).unwrap();
+        assert_eq!(compiler.prepare(&program).unwrap().eval(&activation), Ok(json!(expected)), "{text}");
+    }
+    let program = compiler.check(&source("login.body.id"), &roots, &mut strings).unwrap();
+    assert!(program.refs.iter().all(|reference| reference.bare));
+    let program = compiler.check(&source("step.login.body.id"), &roots, &mut strings).unwrap();
+    assert!(program.refs.iter().all(|reference| !reference.bare));
+    let error = compiler.check(&source("step.size()"), &roots, &mut strings).unwrap_err();
+    assert!(error.to_string().contains("step"), "{error}");
 }

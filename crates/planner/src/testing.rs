@@ -163,6 +163,7 @@ pub fn read(name: &str) -> Template {
         pipes: Vec::new(),
         span: span(),
         root_span: span(),
+        bare: false,
     };
     Template { parts: vec![Part::Literal("Bearer ".to_owned()), Part::Ref(reference)] }
 }

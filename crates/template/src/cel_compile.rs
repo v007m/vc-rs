@@ -4,9 +4,9 @@ use std::sync::Arc;
 use cel::common::ast::{IdedExpr, SourceInfo};
 use cel::{Env, ParseError, ParseErrors};
 use vc_diagnostics::Diagnostic;
-use vc_model::{CelProgram, CelSource, Path, Reference, ScalarSource, StringTable};
+use vc_model::{CelProgram, CelSource, Namespace, Path, Reference, ScalarSource, Segment, StringTable};
 
-use crate::cel_eval::{self, CelExpr};
+use crate::cel_eval::{self, Binding, CelExpr};
 use crate::cel_lex::{self, VAR_ALIAS};
 use crate::cel_refs::{self, Problem, Root};
 use crate::cel_time;
@@ -90,9 +90,9 @@ impl CelCompiler {
         let found = cel_refs::roots(&expr, &info, &text).map_err(|problem| reject(problem, &map))?;
         let mut bindings: Vec<_> = Vec::with_capacity(found.len());
         for (root, reference) in found.into_iter().zip(&program.refs) {
-            let name = if root.name == "var" { VAR_ALIAS.to_owned() } else { root.name };
-            if !bindings.iter().any(|(bound, _)| *bound == name) {
-                bindings.push((name, reference.ns));
+            let binding = binding(root, reference.ns);
+            if !bindings.contains(&binding) {
+                bindings.push(binding);
             }
         }
         let mut expr = expr;
@@ -127,13 +127,33 @@ fn reference(root: Root, map: &SpanMap<'_>, strings: &mut StringTable) -> Result
     let span = map.span(root.range);
     if TEMPLATE_ONLY.contains(&root.name.as_str()) {
         let message = format!("`{}` is not available in CEL", root.name);
-        let help = "CEL reads response, request, var, env, run, dataset, item, iteration, example and step ids; \
+        let help = "CEL reads response, request, var, env, run, dataset, item, iteration, example and `step.<id>`; \
                     set a var from a `${…}` template and read it as `var.<name>`";
         return Err(syntax(Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message).help(help)));
     }
-    let ns = parse::namespace(&root.name, strings)?;
     let root_span = map.span(root.ident);
-    Ok(Reference { ns, path: Path { segments: root.path }, args: Vec::new(), pipes: Vec::new(), span, root_span })
+    let (ns, path, bare) = if root.name == parse::STEP_ROOT {
+        let mut path = root.path.into_iter();
+        let Some(Segment::Key(id)) = path.next() else {
+            let message = "`step` needs a step id after it, such as `step.login.body`";
+            return Err(syntax(Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message)));
+        };
+        (Namespace::Step(strings.intern(&id)?), path.collect(), false)
+    } else {
+        let ns = parse::namespace(&root.name, strings)?;
+        (ns, root.path, matches!(ns, Namespace::Step(_)))
+    };
+    Ok(Reference { ns, path: Path { segments: path }, args: Vec::new(), pipes: Vec::new(), span, root_span, bare })
+}
+
+/// What `root`, which the reference of namespace `ns` was made from, is bound to.
+fn binding(root: Root, ns: Namespace) -> Binding {
+    let step = match (root.name.as_str(), root.path.first()) {
+        (parse::STEP_ROOT, Some(Segment::Key(id))) => Some(id.clone()),
+        _ => None,
+    };
+    let name = if root.name == "var" { VAR_ALIAS.to_owned() } else { root.name };
+    Binding { name, root: ns, step }
 }
 
 fn reject(problem: Problem, map: &SpanMap<'_>) -> TemplateError {

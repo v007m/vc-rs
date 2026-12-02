@@ -57,7 +57,9 @@ impl<'p, 'a> Checker<'p, 'a> {
         for &reference in found {
             let diagnostic = match reference.ns {
                 Namespace::Var => self.var(spot, reference, scope),
-                Namespace::Step(id) => self.step((spot.source, reference), id, scope),
+                Namespace::Step(id) => {
+                    self.step((spot.source, reference), id, scope).or_else(|| self.bare(reference, id))
+                }
                 _ => None,
             };
             if let Some(diagnostic) = diagnostic {
@@ -103,7 +105,21 @@ impl<'p, 'a> Checker<'p, 'a> {
         if declared.any(|action| project::text(action, "id") == Some(name)) {
             return Some(unavailable);
         }
-        Some(Roots::undeclared(reference, name, &scope.steps).unwrap_or(unavailable))
+        Some(Roots::undeclared(reference, name, &scope.steps))
+    }
+
+    /// V1019 for a step id written without `step.` (D847); the fix inserts it when the id's
+    /// span is exact.
+    fn bare(&self, reference: &Reference, id: vc_model::Sym) -> Option<Diagnostic> {
+        let name = self.project.strings.resolve(id).filter(|_| reference.bare)?;
+        let message = format!("`{name}` is now read as `step.{name}`");
+        let diagnostic = Diagnostic::new(Code::V1019, reference.root_span, message).label("old spelling");
+        let diagnostic = diagnostic.help("a step's response is read under the `step` root (D847)");
+        if reference.root_span.byte_range().len() != name.len() {
+            return Some(diagnostic);
+        }
+        let edit = TextEdit::replace(reference.root_span, format!("step.{name}"));
+        Some(diagnostic.fix(Fix::certain(format!("Write step.{name}"), vec![edit])))
     }
 
     fn var(&self, spot: &Spot<'_, '_>, reference: &Reference, scope: &Scope<'_>) -> Option<Diagnostic> {

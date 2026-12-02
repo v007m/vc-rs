@@ -63,37 +63,37 @@ fn call_roots_need_a_call() {
 }
 
 #[test]
-fn bare_response_fields_are_v2105_with_a_certain_fix() {
+fn a_bare_response_field_is_a_step_id_that_did_not_run() {
     for roots in [Roots::new(), Roots::new().with_call()] {
         let diagnostic = *check(&roots, "${headers.etag}").unwrap_err();
         assert_eq!(diagnostic.code, Code::V2105);
-        assert_eq!(diagnostic.message, "`headers` is not a root; did you mean `response.headers`?");
-        assert_eq!(diagnostic.help, ["write `response.headers`"]);
-        let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix") };
-        assert!(fix.certain);
-        assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), ("response.headers", 2..9));
+        assert_eq!(diagnostic.message, "`headers` is not available here");
+        assert_eq!(diagnostic.fixes.len(), 0);
     }
-    let spaced = *check(&Roots::new(), "${ status }").unwrap_err();
-    assert_eq!(spaced.fixes[0].edits[0].range, 3..9);
     assert!(check(&Roots::new().with_call(), "${response.body}").is_ok());
 }
 
 #[test]
-fn a_step_named_like_a_response_field_is_that_step() {
+fn step_reads_name_the_step_under_the_step_root() {
     let mut strings = StringTable::new();
-    let body = reference("${body.id}", &mut strings);
-    let vc_model::Namespace::Step(id) = body.ns else { panic!("expected a step") };
-    assert!(Roots::new().with_step(id).check(&body, &strings).is_ok());
+    let read = reference("${step.original.body.items}", &mut strings);
+    let vc_model::Namespace::Step(id) = read.ns else { panic!("expected a step") };
+    assert_eq!((strings.resolve(id), read.bare, read.path.segments.len()), (Some("original"), false, 2));
+    assert_eq!(read.root_span.byte_range(), 7..15);
+    assert!(Roots::new().with_step(id).check(&read, &strings).is_ok());
+    let old = reference("${original.body.items}", &mut strings);
+    assert!(old.bare);
+    assert_eq!(old.ns, read.ns);
 }
 
 #[test]
-fn bare_response_fields_with_approximate_spans_get_no_fix() {
-    let text = "${body.id}";
-    let span = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::new(3, 1, 40));
+fn a_step_may_be_named_like_a_root_word_or_a_response_field() {
     let mut strings = StringTable::new();
-    let template = vc_template::parse(text, ScalarSource { span, style: ScalarStyle::Block }, &mut strings).unwrap();
-    let diagnostic = *Roots::new().check(template.single_ref().unwrap(), &strings).unwrap_err();
-    assert_eq!((diagnostic.code, diagnostic.primary.span, diagnostic.fixes.len()), (Code::V2105, span, 0));
+    for name in ["body", "status", "var2"] {
+        let read = reference(&format!("${{step.{name}.status}}"), &mut strings);
+        let vc_model::Namespace::Step(id) = read.ns else { panic!("expected a step") };
+        assert!(Roots::new().with_step(id).check(&read, &strings).is_ok());
+    }
 }
 
 #[test]
@@ -212,4 +212,12 @@ fn statuses_are_codes_or_classes() {
         let diagnostic = *vc_template::parse_status(text, span()).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.primary.span), (Code::V2303, span()), "{text}");
     }
+}
+
+#[test]
+fn the_step_root_needs_an_id() {
+    let span = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::new(1, 9, 8));
+    let source = ScalarSource { span, style: ScalarStyle::Plain };
+    let error = vc_template::parse("${step}", source, &mut StringTable::new()).unwrap_err();
+    assert!(error.to_string().contains("`step` needs a step id"), "{error}");
 }

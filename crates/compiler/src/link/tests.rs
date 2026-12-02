@@ -66,7 +66,28 @@ fn an_unset_var_in_an_api_names_every_call_that_reaches_it_once() {
 #[test]
 fn a_step_id_can_be_read_after_that_step_runs() {
     let text = tests(
+        "  - id: putsFetched\n    steps:\n      - id: fetch\n        call: users#get\n      - call: users#put\n        vars: {id: '${step.fetch.body.id}'}\n",
+    );
+    assert_eq!(found(&text), []);
+}
+
+#[test]
+fn a_step_id_read_without_the_step_root_is_v1019_with_a_certain_fix() {
+    let text = tests(
         "  - id: putsFetched\n    steps:\n      - id: fetch\n        call: users#get\n      - call: users#put\n        vars: {id: '${fetch.body.id}'}\n",
+    );
+    assert_eq!(found(&text), [(Code::V1019, 7)]);
+    let compiled = diagnostics(CONFIG, APIS, &text);
+    let old = compiled.iter().find(|found| found.code == Code::V1019).unwrap();
+    let [fix] = &old.fixes[..] else { panic!("one fix: {old:?}") };
+    assert!(fix.certain);
+    assert_eq!(fix.edits[0].new_text, "step.fetch");
+}
+
+#[test]
+fn an_action_id_that_looks_like_a_root_word_is_fine() {
+    let text = tests(
+        "  - id: getsRoot\n    steps:\n      - id: response\n        call: users#get\n      - id: var\n        call: users#put\n        vars: {id: '${step.response.body.id}'}\n",
     );
     assert_eq!(found(&text), []);
 }
@@ -175,7 +196,8 @@ fn a_client_certificate_id_is_in_the_config_files_id_table() {
     };
     assert_eq!(ids(&client("partnerCert")), []);
     assert_eq!(ids(&client("partner")), [(Code::V2001, 14)]);
-    assert_eq!(ids(&client("secret")), [(Code::V2006, 14)]);
+    assert_eq!(ids(&client("none")), [(Code::V2006, 14)]);
+    assert_eq!(ids(&client("secret")), []);
 }
 
 /// The new text of the fix for each diagnostic.

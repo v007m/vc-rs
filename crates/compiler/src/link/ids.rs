@@ -1,5 +1,5 @@
-//! The ID tables: duplicates (V2001), reserved IDs (V2006), including a client certificate
-//! named `none`, and the file `id:` key (V2007, V1019).
+//! The ID tables: duplicates (V2001), reserved IDs (V2006: a client certificate named `none`, a
+//! plugin named like a report format), and the file `id:` key (V2007, V1019).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -12,10 +12,6 @@ use super::build::NO_CLIENT_CERT;
 use super::project;
 use super::project::{Project, Source, whole_lines};
 use super::refs::REPORT_FORMATS;
-
-/// The root names no `id` may take (D128, D137).
-const RESERVED: [&str; 11] =
-    ["var", "env", "secret", "response", "request", "example", "item", "iteration", "fake", "dataset", "run"];
 
 /// The config's top-level lists whose items have IDs.
 const CONFIG_ITEMS: [&str; 5] = ["profiles", "auth", "generators", "plugins", "schedules"];
@@ -80,16 +76,11 @@ fn second_config(project: &Project<'_>) -> Option<Diagnostic> {
     Some(diagnostic.help("keep one of `vibranium.config.yaml` and `vibranium.config.json`"))
 }
 
-/// V2001 for an ID declared twice in one file and V2006 for a reserved one.
+/// V2001 for an ID declared twice in one file.
 fn within_file(source: &Source<'_>, diagnostics: &mut Diagnostics) {
     let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     for node in declared(source) {
         let Some(id) = node.as_scalar().map(|scalar| scalar.text.as_str()) else { continue };
-        if RESERVED.contains(&id) {
-            let message = format!("`{id}` is a reserved name and cannot be an ID");
-            let diagnostic = Diagnostic::new(Code::V2006, node.span, message).label("reserved");
-            diagnostics.push(diagnostic.help(format!("pick another ID; `{id}` is a template root")));
-        }
         match seen.get(id) {
             Some(first) => diagnostics.push(duplicate(id, node.span, *first)),
             None => {

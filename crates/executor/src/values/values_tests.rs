@@ -298,7 +298,11 @@ fn step_ids_and_shared_saves_are_read_by_name() {
     let action = fixture.call("/users");
     let shared = fixture.call("/token");
     fixture.action_mut(shared).id = Some(fixture.sym("user"));
-    let probe = TemplateValue::List(vec![fixture.value("${created.body.id}"), fixture.value("${var.user.token}")]);
+    let probe = TemplateValue::List(vec![
+        fixture.value("${step.created.body.id}"),
+        fixture.value("${created.body.id}"),
+        fixture.value("${var.user.token}"),
+    ]);
     let (created, unbound) = (fixture.sym("created"), fixture.value("${response.status}"));
     let cx = fixture.cx(ActionExecutors::new());
     let run = SharedSlots::new([shared]);
@@ -306,7 +310,7 @@ fn step_ids_and_shared_saves_are_read_by_name() {
     assert!(run.fill(shared, &report));
     let steps = BTreeMap::from([(created, Arc::new(json!({ "body": { "id": 7 } })))]);
     let frame = Frame { run: Arc::new(run), steps: Arc::new(steps), ..Frame::default() };
-    assert_eq!(render_one(&cx, action, frame, &probe), Ok(json!([7, "t"])));
+    assert_eq!(render_one(&cx, action, frame, &probe), Ok(json!([7, 7, "t"])));
     let error = run_level(&cx, action, &unbound).map_err(|error| error.message);
     assert_eq!(error, Err("`response` has no value here".to_owned()));
 }

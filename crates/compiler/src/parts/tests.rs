@@ -40,11 +40,11 @@ fn compiles_templates_and_checks_their_roots() {
 }
 
 #[test]
-fn leaves_step_roots_to_the_linker_except_bare_response_fields() {
-    let step = unit(FileKind::Test, &test("    vars: {a: '${login.body.token}'}\n"));
-    assert!(step.diagnostics.is_empty(), "{:?}", step.diagnostics);
-    let bare = unit(FileKind::Test, &test("    vars: {a: '${body.token}'}\n"));
-    assert_eq!(codes(&bare.diagnostics), [Code::V2105]);
+fn leaves_step_roots_to_the_linker() {
+    for read in ["${step.login.body.token}", "${login.body.token}", "${body.token}"] {
+        let step = unit(FileKind::Test, &test(&format!("    vars: {{a: '{read}'}}\n")));
+        assert!(step.diagnostics.is_empty(), "{read}: {:?}", step.diagnostics);
+    }
 }
 
 #[test]

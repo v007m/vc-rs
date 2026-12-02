@@ -2281,6 +2281,7 @@ impl core::fmt::Debug for vc_model::ProgramBuilder
 pub fn vc_model::ProgramBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct vc_model::Reference
 pub vc_model::Reference::args: alloc::vec::Vec<serde_json::value::Value>
+pub vc_model::Reference::bare: bool
 pub vc_model::Reference::ns: vc_model::Namespace
 pub vc_model::Reference::path: vc_model::Path
 pub vc_model::Reference::pipes: alloc::vec::Vec<vc_model::PipeCall>

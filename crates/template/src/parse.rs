@@ -1,11 +1,17 @@
+use std::ops::Range;
+
 use vc_diagnostics::Diagnostic;
-use vc_model::{Namespace, Part, Path, PipeCall, Reference, ScalarSource, StringTable, Template};
+use vc_model::{Namespace, Part, Path, PipeCall, Reference, ScalarSource, Segment, SourceSpan, StringTable, Template};
 
 use crate::grammar::{self, RawPart, RawPipe, RawRef};
 use crate::span_map::SpanMap;
 use crate::{TemplateError, codes, literals};
 
-/// The fixed roots by name (D125); any other root is an action or step id.
+/// The root that names a step: `${step.<id>.body}` (D847).
+pub const STEP_ROOT: &str = "step";
+
+/// The fixed roots by name (D125); any other root is a step id written without `step.`, which
+/// reads as that step but is V1019.
 const ROOTS: &[(&str, Namespace)] = &[
     ("var", Namespace::Var),
     ("env", Namespace::Env),
@@ -21,9 +27,9 @@ const ROOTS: &[(&str, Namespace)] = &[
     ("run", Namespace::Run),
 ];
 
-/// The fixed roots' names, in order.
+/// The roots' names, in order: the fixed ones, then `step`.
 pub fn root_names() -> impl Iterator<Item = &'static str> {
-    ROOTS.iter().map(|(name, _)| *name)
+    ROOTS.iter().map(|(name, _)| *name).chain(std::iter::once(STEP_ROOT))
 }
 
 /// The name a root is written with, or `None` for a step id.
@@ -79,11 +85,54 @@ fn reference(raw: RawRef, map: &SpanMap<'_>, strings: &mut StringTable) -> Resul
         let diagnostic = Diagnostic::new(codes::TEMPLATE_SYNTAX, span, message).help("remove the `(…)`");
         return Err(TemplateError::Syntax(Box::new(diagnostic)));
     }
-    let ns = namespace(&raw.root, strings)?;
+    let named = Named { root: &raw.root, range: raw.root_range, path: raw.path };
+    let Resolved { ns, path, root_span, bare } = resolve(named, (map, span), strings)?;
     let pipes = raw.pipes.into_iter().map(|pipe| pipe_call(pipe, map)).collect::<Result<_, _>>()?;
     let args = literals::values(raw.args.unwrap_or_default(), map)?;
-    let root_span = map.span(raw.root_range);
-    Ok(Reference { ns, path: Path { segments: raw.path }, args, pipes, span, root_span })
+    Ok(Reference { ns, path: Path { segments: path }, args, pipes, span, root_span, bare })
+}
+
+/// A reference's root as written, and the path after it.
+struct Named<'r> {
+    root: &'r str,
+    range: Range<usize>,
+    path: Vec<Segment>,
+}
+
+/// A reference's namespace, with the path after it and where its root is written.
+struct Resolved {
+    ns: Namespace,
+    path: Vec<Segment>,
+    root_span: SourceSpan,
+    bare: bool,
+}
+
+/// Reads `step.<id>` as the step `id`, and any other root as a fixed root or a bare step id.
+fn resolve(
+    named: Named<'_>,
+    (map, span): (&SpanMap<'_>, SourceSpan),
+    strings: &mut StringTable,
+) -> Result<Resolved, TemplateError> {
+    let Named { root, range, path } = named;
+    if root != STEP_ROOT {
+        let ns = namespace(root, strings)?;
+        return Ok(Resolved { ns, path, root_span: map.span(range), bare: matches!(ns, Namespace::Step(_)) });
+    }
+    let mut path = path.into_iter();
+    let Some(Segment::Key(id)) = path.next() else {
+        let message = "`step` needs a step id after it, such as `${step.login.body}`";
+        return Err(TemplateError::Syntax(Box::new(Diagnostic::new(codes::TEMPLATE_SYNTAX, span, message))));
+    };
+    let ns = Namespace::Step(strings.intern(&id)?);
+    let root_span = id_range(map.text(), &range, &id).map_or(span, |range| map.span(range));
+    Ok(Resolved { ns, path: path.collect(), root_span, bare: false })
+}
+
+/// The bytes of `id` in `step.<id>`, when it is written as a plain `.id`.
+fn id_range(text: &str, root: &Range<usize>, id: &str) -> Option<Range<usize>> {
+    let start = root.end + 1;
+    let end = start + id.len();
+    (text.get(root.end..start) == Some(".") && text.get(start..end) == Some(id)).then_some(start..end)
 }
 
 pub fn namespace(root: &str, strings: &mut StringTable) -> Result<Namespace, TemplateError> {

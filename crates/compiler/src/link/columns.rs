@@ -1,12 +1,15 @@
-//! Example columns: `${example.x}` in a test whose `examples` rows have no `x` (V2103). The rows
-//! are written inline, or come from a dataset or `$file` the compile was given (D173); rows from
-//! any other template are only known at run time, so they are not checked.
+//! Example columns: `${example.x}` in a test whose `examples` rows have no `x` (V2103), and a test
+//! var that hides a column, which every row's column is a var below (V4019, D850). The rows are
+//! written inline, or come from a dataset or `$file` the compile was given (D173); rows from any
+//! other template are only known at run time, so they are not checked.
 
 use std::collections::{BTreeSet, HashSet};
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics};
-use vc_model::{FileKind, Namespace, Reference, Segment, SourceSpan};
-use vc_parser::{Node, Value};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+use vc_model::{FileKind, Namespace, Reference, Segment, SourceSpan, TemplateValue};
+use vc_parser::{Entry, Node, Value};
+
+use crate::parts::Piece;
 
 use super::data::Data;
 use super::project;
@@ -28,9 +31,25 @@ pub fn check(project: &Project<'_>, data: &Data<'_>) -> Diagnostics {
             let Some(examples) = test.get("examples") else { continue };
             let Some(rows) = rows(examples, data.rows_at(source, examples).unwrap_or(examples)) else { continue };
             diagnostics.extend(unknown(source, test, &rows));
+            diagnostics.extend(hidden(source, test, &rows));
         }
     }
     diagnostics
+}
+
+/// The columns of a test's `examples`.
+pub enum Columns {
+    /// Every key any row has.
+    Known(Vec<String>),
+    /// The rows are only known at run time, so any name may be a column.
+    Open,
+}
+
+/// The columns the rows of `test` have; `None` when the test has no `examples`.
+pub fn known(source: &Source<'_>, test: &Node, data: &Data<'_>) -> Option<Columns> {
+    let examples = test.get("examples")?;
+    let rows = rows(examples, data.rows_at(source, examples).unwrap_or(examples));
+    Some(rows.map_or(Columns::Open, |rows| Columns::Known(rows.columns.into_iter().map(str::to_owned).collect())))
 }
 
 /// The rows, when `rows` is a list of maps; `examples` is where they are named.
@@ -71,3 +90,39 @@ fn column(source: &Source<'_>, reference: &Reference, rows: &Rows<'_>) -> Option
     let diagnostic = diagnostic.help(format!("the columns are {}", suggest::quoted(&known)));
     Some(uses::did_you_mean(diagnostic, (source, reference, name), &known))
 }
+
+/// V4019 for each test var named like a column: the var wins, so every row would run with it.
+fn hidden(source: &Source<'_>, test: &Node, rows: &Rows<'_>) -> Vec<Diagnostic> {
+    let Some(vars) = test.entry("vars") else { return Vec::new() };
+    let entries = vars.value.entries();
+    let found = entries.iter().filter(|entry| rows.columns.contains(entry.key.as_str()));
+    found.map(|entry| hides(source, (vars, entry), rows)).collect()
+}
+
+fn hides(source: &Source<'_>, (vars, entry): (&Entry, &Entry), rows: &Rows<'_>) -> Diagnostic {
+    let name = entry.key.as_str();
+    let message = format!("the test var `{name}` hides the example column `{name}`");
+    let diagnostic = Diagnostic::new(Code::V4019, entry.key_span, message).label("hides the column");
+    let diagnostic = diagnostic.secondary(rows.span, "the rows");
+    let diagnostic = diagnostic.help("a test var wins over a column; delete the var, or rename one of them");
+    if !repeats(source, entry) {
+        return diagnostic;
+    }
+    let only = vars.value.entries().len() == 1;
+    let lines = project::whole_lines(source.text, if only { vars } else { entry });
+    let Some(range) = lines else { return diagnostic };
+    let edit = TextEdit { file: source.file, range, new_text: String::new() };
+    diagnostic.fix(Fix::suggested(format!("Delete the var `{name}`"), vec![edit]))
+}
+
+/// Whether the var is `name: ${example.name}` and nothing more.
+fn repeats(source: &Source<'_>, entry: &Entry) -> bool {
+    let Some(Piece::Value(TemplateValue::String(template))) = source.piece(&entry.value) else { return false };
+    let Some(reference) = template.single_ref().filter(|reference| reference.pipes.is_empty()) else { return false };
+    let [Segment::Key(column)] = reference.path.segments.as_slice() else { return false };
+    reference.ns == Namespace::Example && *column == entry.key
+}
+
+#[cfg(test)]
+#[path = "columns_tests.rs"]
+mod tests;

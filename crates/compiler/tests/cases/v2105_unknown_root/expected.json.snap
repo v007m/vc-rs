@@ -12,14 +12,14 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`fecth` is not a root or a step id",
+      "message": "`step.fecth` is not the id of a step",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 7,
           "column": 21,
           "endLine": 7,
-          "endColumn": 37
+          "endColumn": 42
         },
         "text": "unknown root"
       },
@@ -28,7 +28,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
         "ran earlier here: fetch"
       ],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run) or the id of an action that ran earlier in the same test or block",
+        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
         "did you mean `fetch`?"
       ],
       "fixes": [
@@ -39,8 +39,8 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
             {
               "path": "services/users/crud.test.yaml",
               "range": {
-                "start": 149,
-                "end": 154
+                "start": 154,
+                "end": 159
               },
               "newText": "fetch"
             }
@@ -51,14 +51,14 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`nowhere` is not a root or a step id",
+      "message": "`step.nowhere` is not the id of a step",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 7,
-          "column": 47,
+          "column": 52,
           "endLine": 7,
-          "endColumn": 64
+          "endColumn": 74
         },
         "text": "unknown root"
       },
@@ -67,7 +67,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
         "ran earlier here: fetch"
       ],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run) or the id of an action that ran earlier in the same test or block"
+        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run, step); `step.<id>` reads the action that ran earlier with that id"
       ],
       "fixes": []
     }

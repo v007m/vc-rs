@@ -17,9 +17,9 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 10,
-          "column": 14,
+          "column": 13,
           "endLine": 10,
-          "endColumn": 30
+          "endColumn": 29
         },
         "text": "no row has `emial`"
       },
@@ -48,8 +48,8 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
             {
               "path": "services/users/crud.test.yaml",
               "range": {
-                "start": 184,
-                "end": 189
+                "start": 183,
+                "end": 188
               },
               "newText": "email"
             }
@@ -64,9 +64,9 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
-          "line": 20,
+          "line": 19,
           "column": 13,
-          "endLine": 20,
+          "endLine": 19,
           "endColumn": 29
         },
         "text": "no row has `title`"
@@ -75,9 +75,9 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
         {
           "span": {
             "path": "services/users/crud.test.yaml",
-            "line": 16,
+            "line": 15,
             "column": 7,
-            "endLine": 16,
+            "endLine": 15,
             "endColumn": 35
           },
           "text": "the rows"

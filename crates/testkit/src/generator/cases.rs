@@ -61,7 +61,7 @@ pub const CASES: &[&str] = &[
         call: %svc%#get
         expect:
           cel:
-            keeps the new label: response.body.label == renameStep.body.label
+            keeps the new label: response.body.label == step.renameStep.body.label
     save:
       finalLabel: ${response.body.label}
 ",
@@ -124,8 +124,6 @@ pub const CASES: &[&str] = &[
       - quantity: 0
       - quantity: -%qty%
     call: %svc%#create
-    vars:
-      quantity: ${example.quantity}
     expect:
       status: 400
       cel:

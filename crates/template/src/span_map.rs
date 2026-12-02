@@ -32,6 +32,11 @@ impl<'a> SpanMap<'a> {
         Self { text, scalar, style: source.style, shift }
     }
 
+    /// The text the ranges are into.
+    pub const fn text(&self) -> &str {
+        self.text
+    }
+
     /// The source span of `range`, a byte range of the text on char boundaries.
     pub fn span(&self, range: Range<usize>) -> SourceSpan {
         self.shift.map_or(self.scalar, |shift| {

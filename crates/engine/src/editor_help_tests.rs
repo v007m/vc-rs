@@ -43,6 +43,22 @@ fn completes_values_ids_matchers_and_var_names_never_their_values() {
 }
 
 #[test]
+fn completes_the_step_root_with_the_ids_of_actions() {
+    let config: (&str, &[u8]) =
+        ("vibranium.config.yaml", b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n");
+    let users: (&str, &[u8]) = ("services/users/users.api.yaml", b"apis:\n  - id: list\n    path: /users\n");
+    let crud: (&str, &[u8]) = (
+        "services/users/crud.test.yaml",
+        b"tests:\n  - id: listsUsers\n    steps:\n      - id: first\n        call: users#list\n      - id: second\n        call: users#list\n",
+    );
+    let sources: std::sync::Arc<dyn vc_interfaces::SourceProvider> =
+        std::sync::Arc::new(vc_testkit::MemorySources::new(&[config, users, crud]));
+    let engine = crate::sample::builder(FakeVcs::default()).sources(sources).build().unwrap();
+    let steps = engine.complete_at(&at(TESTS, "tests:\n  - id: a\n    path: /x/${step.f^\n"));
+    assert_eq!(labels(&steps), ["step.first"]);
+}
+
+#[test]
 fn hovers_a_keys_docs_and_names_the_reference_on_its_value() {
     let key = hover_at(&at(API, "apis:\n  - id: a\n    met^hod: GET\n")).unwrap();
     assert!(key.markdown.starts_with("**`method`** · one of") && key.markdown.contains("default `GET`"), "{key:?}");

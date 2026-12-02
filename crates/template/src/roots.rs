@@ -29,9 +29,6 @@ pub struct Roots {
     only: Option<(&'static [Namespace], &'static str)>,
 }
 
-/// Parts of `response` written without it; a bare one is a step id unless reported (D150).
-const RESPONSE_FIELDS: &[&str] = &["status", "headers", "body"];
-
 impl Roots {
     /// Only the roots available everywhere.
     #[must_use]
@@ -92,9 +89,7 @@ impl Roots {
     /// # Errors
     ///
     /// V2102 for `item`, `example` or `iteration` outside its block, V2105 for any other root
-    /// not available here. A bare `status`, `headers` or `body` that is not an available step
-    /// is V2105 with a certain fix to `response.…` (D150). Whether a step id names a step at all
-    /// is the linker's check.
+    /// not available here. Whether a step id names a step at all is the linker's check.
     pub fn check(&self, reference: &Reference, strings: &StringTable) -> Result<(), Box<Diagnostic>> {
         let ns = reference.ns;
         if let Some((roots, why)) = self.only {
@@ -104,9 +99,6 @@ impl Roots {
             return Ok(());
         }
         let step = step_name(ns, strings);
-        if let Some(name) = step.filter(|name| RESPONSE_FIELDS.contains(name)) {
-            return Err(Box::new(bare_response_field(reference, name)));
-        }
         let (code, needs) = LIMITED
             .iter()
             .find(|(root, ..)| *root == ns)
@@ -135,22 +127,24 @@ fn step_name(ns: Namespace, strings: &StringTable) -> Option<&str> {
 impl Roots {
     /// V2105 for a step id that no action in reach declares, where [`Roots::check`] says only
     /// that it is not available: the roots there are, the `steps` that ran earlier, and the close
-    /// names. `None` for a bare `status`, `headers` or `body`, which [`Roots::check`] reports.
+    /// names.
     #[must_use]
-    pub fn undeclared(reference: &Reference, name: &str, steps: &[&str]) -> Option<Diagnostic> {
-        if RESPONSE_FIELDS.contains(&name) {
-            return None;
-        }
+    pub fn undeclared(reference: &Reference, name: &str, steps: &[&str]) -> Diagnostic {
         let roots = parse::root_names().collect::<Vec<_>>().join(", ");
-        let message = format!("`{name}` is not a root or a step id");
-        let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message).label("unknown root").help(
-            format!("start it with a root ({roots}) or the id of an action that ran earlier in the same test or block"),
-        );
+        let message = if reference.bare {
+            format!("`{name}` is not a root or a step id")
+        } else {
+            format!("`step.{name}` is not the id of a step")
+        };
+        let help =
+            format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that id");
+        let diagnostic =
+            Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message).label("unknown root").help(help);
         let diagnostic = match steps {
             [] => diagnostic,
             some => diagnostic.note(format!("ran earlier here: {}", some.join(", "))),
         };
-        Some(closest(diagnostic, (reference, name), steps))
+        closest(diagnostic, (reference, name), steps)
     }
 }
 
@@ -159,7 +153,8 @@ impl Roots {
 fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps: &[&str]) -> Diagnostic {
     let limit = (name.chars().count() / 3).max(1);
     let distance = |known: &str| strsim::damerau_levenshtein(&name.to_lowercase(), &known.to_lowercase());
-    let roots = parse::root_names().map(|root| -> &str { root });
+    let roots =
+        parse::root_names().filter(|root| reference.bare && *root != parse::STEP_ROOT).map(|root| -> &str { root });
     let close: Vec<&str> = roots.chain(steps.iter().copied()).filter(|known| distance(known) <= limit).collect();
     let one = match close.as_slice() {
         [] => return diagnostic,
@@ -171,16 +166,4 @@ fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps:
         return diagnostic;
     }
     diagnostic.fix(Fix::certain(format!("Replace with {one}"), vec![TextEdit::replace(reference.root_span, one)]))
-}
-
-fn bare_response_field(reference: &Reference, name: &str) -> Diagnostic {
-    let message = format!("`{name}` is not a root; did you mean `response.{name}`?");
-    let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message);
-    let diagnostic = diagnostic.help(format!("write `response.{name}`"));
-    let root = reference.root_span;
-    if root.byte_range().len() != name.len() {
-        return diagnostic;
-    }
-    let edit = TextEdit::replace(root, format!("response.{name}"));
-    diagnostic.fix(Fix::certain(format!("Write response.{name}"), vec![edit]))
 }

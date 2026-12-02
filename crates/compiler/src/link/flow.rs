@@ -9,6 +9,8 @@ use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, Reference, SourceSpan};
 use vc_parser::Node;
 
+use super::columns;
+use super::data::Data;
 use super::layer::{Layer, Scope};
 use super::project;
 use super::project::{FILE_BLOCKS, Item, Project, RUN_BLOCKS, Source, TEST_BLOCKS};
@@ -18,11 +20,12 @@ use super::shadow;
 use super::uses::{Checker, Spot, spot_refs};
 
 /// Checks what every spot reads.
-pub fn check(project: &Project<'_>) -> Diagnostics {
+pub fn check<'p, 'a>(project: &'p Project<'a>, data: &'p Data<'a>) -> Diagnostics {
     let config = project.config();
     let profiles = config.map(|config| project::list(config.root, "profiles")).unwrap_or_default();
     let profiles = profiles.iter().filter_map(|profile| project::text(profile, "id")).map(str::to_owned).collect();
-    let mut flow = Flow { checker: Checker::new(project, profiles), saves: Saves::new(project), apis: HashMap::new() };
+    let (checker, saves) = (Checker::new(project, profiles), Saves::new(project));
+    let mut flow = Flow { checker, saves, data, apis: HashMap::new() };
     let run = config.map_or_else(Scope::default, |config| flow.config(config));
     for source in project.sources.iter().filter(|source| source.kind == FileKind::Test) {
         flow.test_file(source, &run);
@@ -58,6 +61,8 @@ enum Saved {
 struct Flow<'p, 'a> {
     checker: Checker<'p, 'a>,
     saves: Saves<'p, 'a>,
+    /// The rows of datasets and `$file`s the compile was given, for the example columns.
+    data: &'p Data<'a>,
     /// What each api called so far gives every call site, by the api's span.
     apis: HashMap<SourceSpan, Rc<Called<'a>>>,
 }
@@ -128,7 +133,9 @@ impl<'p, 'a> Flow<'p, 'a> {
 
     /// One test: its `examples`, `before`, its call or steps, then `after`.
     fn test(&mut self, source: &'p Source<'a>, test: &'a Node, scope: &Scope<'a>) {
-        let mut run = scope.with(Layer::vars(source, test));
+        let columns = columns::known(source, test, self.data);
+        let mut run = columns.map_or_else(|| scope.clone(), |columns| scope.with(Layer::columns(columns)));
+        run.push(Layer::vars(source, test));
         self.checker.examples(source, test, &run);
         self.block(source, project::list(test, "before"), (&mut run, Saved::Plain));
         if test.get("call").is_some() {

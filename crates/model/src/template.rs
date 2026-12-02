@@ -83,8 +83,12 @@ pub struct Reference {
     pub pipes: Vec<PipeCall>,
     /// The whole `${…}`.
     pub span: SourceSpan,
-    /// The root as written: `var` in `${ var.x }`; the whole scalar where spans are approximate.
+    /// The root as written: `var` in `${ var.x }`, the id in `${step.id.body}`; the whole scalar
+    /// where spans are approximate.
     pub root_span: SourceSpan,
+    /// A step id written without `step.`, the form before D847 (V1019).
+    #[serde(default)]
+    pub bare: bool,
 }
 
 /// How a YAML scalar is written, so positions in its decoded text can be mapped back to the file.

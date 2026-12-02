@@ -319,9 +319,6 @@ fn roots(scope: Scope) -> Roots {
     if scope.has(Scope::RUN_START) { roots.only(RUN_START_ROOTS, RUN_START_HELP) } else { roots }
 }
 
-/// Bare names that mean `response.<name>` unless a step has that id (D150).
-const BARE_FIELDS: &[&str] = &["status", "headers", "body"];
-
 impl Cx<'_> {
     /// Records a problem.
     pub fn push(&mut self, diagnostic: Diagnostic) {
@@ -344,7 +341,7 @@ impl Cx<'_> {
 
     fn check_reference(&mut self, reference: &Reference, roots: &Roots) {
         reference.pipes.iter().filter_map(PipeRegistry::old_spelling).for_each(|found| self.push(found));
-        if self.is_step(reference.ns) {
+        if matches!(reference.ns, Namespace::Step(_)) {
             return;
         }
         if let Err(diagnostic) = roots.check(reference, self.strings) {
@@ -352,13 +349,6 @@ impl Cx<'_> {
         }
         let chain = self.tools.pipes.check_chain(&reference.pipes, ValueType::Any);
         self.check(chain);
-    }
-
-    /// Whether `ns` is a step id the linker checks: any step but a bare field no action is named.
-    fn is_step(&self, ns: Namespace) -> bool {
-        let Namespace::Step(sym) = ns else { return false };
-        let bare = self.strings.resolve(sym).is_some_and(|name| BARE_FIELDS.contains(&name));
-        !bare || self.steps.contains(&sym)
     }
 
     /// How the scalar at `node` is written, for exact spans.

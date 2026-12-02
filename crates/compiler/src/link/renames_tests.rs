@@ -1,4 +1,5 @@
-//! V1019 for the renames P4 makes outside the migration pass (pipes, fakes and the file `id:`),
+//! V1019 for the renames made outside the migration pass (pipes, fakes, the file `id:` and a step
+//! read without `step.`),
 //! each fixed in every way a scalar is written, then V2215 and V4017.
 
 use vc_diagnostics::{Code, Diagnostic, TextEdit};
@@ -177,4 +178,53 @@ fn a_save_that_hides_an_api_default_is_v4017() {
     assert_eq!(codes(&compile(APIS, &own)), []);
     let renamed = tests.replace("save: {id:", "save: {madeId:");
     assert_eq!(codes(&compile(APIS, &renamed)), []);
+}
+
+/// A test whose second step reads `read`, written as `a`'s value.
+fn reading(read: &str) -> String {
+    format!(
+        "tests:\n  - id: reads\n    steps:\n      - id: first\n        call: users#get\n      - call: users#put\n        vars:\n          id: {read}\n"
+    )
+}
+
+#[test]
+fn a_bare_step_read_is_fixed_in_each_scalar_style() {
+    let cases = [
+        ("${first.body.id}", "${step.first.body.id}"),
+        ("'${first.body.id}'", "'${step.first.body.id}'"),
+        ("\"${first.body.id}\"", "\"${step.first.body.id}\""),
+        ("'a ${ first.body.id } b'", "'a ${ step.first.body.id } b'"),
+    ];
+    for (old, new) in cases {
+        assert_fixes(&reading(old), Code::V1019, &reading(new));
+    }
+    let block = "|-\n            ${first.body.id}";
+    let found = compile(APIS, &reading(block));
+    assert!(codes(&found).contains(&Code::V1019), "{:?}", codes(&found));
+    assert!(found.iter().all(|found| found.fixes.is_empty()), "a block scalar maps to the whole scalar, so no edit");
+}
+
+#[test]
+fn the_step_root_checks_clean_and_a_bare_unknown_root_is_still_v2105() {
+    assert_eq!(codes(&compile(APIS, &reading("${step.first.body.id}"))), []);
+    let found = compile(APIS, &reading("${nope.body.id}"));
+    assert_eq!(codes(&found), [Code::V2105]);
+    assert_eq!(found[0].message, "`nope` is not a root or a step id");
+}
+
+#[test]
+fn a_bare_step_read_in_cel_is_fixed_and_the_step_root_reads_in_cel() {
+    let cel = |read: &str| reading(&format!("{{$cel: \"{read}\"}}"));
+    assert_eq!(codes(&compile(APIS, &cel("step.first.body.id"))), []);
+    assert_fixes(&cel("first.body.id"), Code::V1019, &cel("step.first.body.id"));
+}
+
+#[test]
+fn an_action_id_that_is_not_a_root_word_compiles_and_so_does_one_that_is() {
+    for id in ["var2", "var", "response", "item"] {
+        let tests = format!(
+            "tests:\n  - id: reads\n    steps:\n      - id: {id}\n        call: users#get\n      - call: users#put\n        vars:\n          id: ${{step.{id}.body.id}}\n"
+        );
+        assert_eq!(codes(&compile(APIS, &tests)), [], "{id}");
+    }
 }

@@ -143,6 +143,7 @@ fn exported(render: &Render<'_>, action: &Action) -> Vec<(String, String)> {
             pipes: Vec::new(),
             span: action.span,
             root_span: action.span,
+            bare: false,
         };
         let value = render.text(&request::lone(reference)).ok()?;
         Some(VAR_PREFIXES.map(|prefix| (format!("{prefix}{name}"), value.clone())))

@@ -2,6 +2,6 @@ tests:
   - id: readsTooEarly
     steps:
       - call: users#getUser
-        vars: {id: "${fetch.body.id}"}
+        vars: {id: "${step.fetch.body.id}"}
       - id: fetch
         call: users#getUser

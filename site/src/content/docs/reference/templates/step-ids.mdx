@@ -1,13 +1,13 @@
 ---
 title: "Step ids"
-description: "Read an earlier action's last response by its id, as ${stepId.body...}, later in the same test or block."
+description: "Read an earlier action's last response by its id, as ${step.stepId.body...}, later in the same test or block."
 sidebar: { order: 6 }
 ---
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-Give an action or step an `id`, and later actions in the same test or block can read its last response as `${<id>.…}`.
+Give an action or step an `id`, and later actions in the same test or block can read its last response as `${step.<id>.…}`.
 
 Here `sample#createUser` is the `vc init` sample's `POST /users`, which answers with the new user's `id`, and `sample#getUser` is a `GET /users/${var.userId}`:
 
@@ -26,19 +26,21 @@ apis:
         call: sample#createUser
       - call: sample#getUser
         vars:
-          userId: ${created.body.id}
+          userId: ${step.created.body.id}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `<id>.status` | number | — | — | The status of that action's last response. |
-| `<id>.headers.<name>` | text | — | — | Lowercase header names. |
-| `<id>.body` | any value | — | — | The parsed body. |
-| `<id>.timing.<phase>` | number | — | — | Milliseconds, like [`response.timing`](/vc-rs/reference/templates/response/). |
+| `step.<id>.status` | number | — | — | The status of that action's last response. |
+| `step.<id>.headers.<name>` | text | — | — | Lowercase header names. |
+| `step.<id>.body` | any value | — | — | The parsed body. |
+| `step.<id>.timing.<phase>` | number | — | — | Milliseconds, like [`response.timing`](/vc-rs/reference/templates/response/). |
 
-The `id` is a camelCase name on the action. It cannot be a root name such as `run` or `item` (see [Reserved names](/vc-rs/reference/templates/reserved-names/)).
+The `id` is a camelCase name on the action. Any camelCase word will do, even one that is also a root name such as `run` or `item`, because `step.` always comes first (see [Reserved names](/vc-rs/reference/templates/reserved-names/)). The set of roots is closed: a name that is not a root is not a step id either, and is V1019 when it names a step (the form before `step.`) and V2105 when it names nothing. `vc check --fix` writes the `step.` for you.
+
+To read what an action *saved*, not its response, use `${var.<id>.<name>}` (see [var](/vc-rs/reference/templates/var/)).
 
 ## Examples
 
@@ -70,7 +72,7 @@ $ vc call sample#echo --var 'payload={"n":1}'
 }
 ```
 
-Read the first step from the second. The sent `n` is at `first.body.body.n`:
+Read the first step from the second. The sent `n` is at `step.first.body.body.n`:
 
 ```yaml title="services/tpl/flow.test.yaml"
 tests:
@@ -85,9 +87,9 @@ tests:
         call: sample#echo
         vars:
           payload:
-            fromStep: ${first.body.body.n}
-            stepStatus: ${first.status}
-            stepTiming: ${first.timing.total}
+            fromStep: ${step.first.body.body.n}
+            stepStatus: ${step.first.status}
+            stepTiming: ${step.first.timing.total}
 ```
 
 The second step sent:
@@ -101,10 +103,10 @@ Use a step id in a CEL check:
 ```yaml
       - call: sample#getUser
         vars:
-          userId: ${created.body.id}
+          userId: ${step.created.body.id}
         expect:
           cel:
-            same id: response.body.id == created.body.id
+            same id: response.body.id == step.created.body.id
 ```
 
 Step ids versus `save`. A step id gives you the whole last response, but only inside the same test or block. `save` names one value and keeps it for every later action in the test, and it is what other files see from `beforeAll` and `beforeRun`.
@@ -121,13 +123,14 @@ Step ids versus `save`. A step id gives you the whole last response, but only in
       - call: sample#echo
         vars:
           payload:
-            fromStep: \${first.body.body.n}
+            fromStep: \${step.first.body.body.n}
 `} />
 
 ## How it behaves
 
 - Only actions that ran earlier are visible. Reading a step before it runs, or from another test, is V2105.
 - `vc check` reads the ids of the whole test, so a typo in a step id is caught before the run.
+- The editor completes `step.<id>` inside `${`.
 
 ## Common errors
 
@@ -135,26 +138,41 @@ Reading a step before it runs:
 
 ```console
 error[V2105]: `later` is not available here
- --> services/tpl/bad.test.yaml:8:20
+ --> services/tpl/bad.test.yaml:6:20
   |
-8 |           payload: ${later.status}
-  |                    ^^^^^^^^^^^^^^^
+6 |           payload: ${step.later.status}
+  |                    ^^^^^^^^^^^^^^^^^^^^
   = help: `later` is available only after that action, in the same test or block
 ```
 
-A name that no action in the file or the config declares is neither a root nor a step id. The help lists the roots, a note lists the steps that ran earlier there, and a close name is offered as a fix (`${fecth.body.id}` gets "did you mean `fetch`?"):
+A `step.<id>` that no action in the file or the config declares. The help lists the roots, a note lists the steps that ran earlier there, and a close id is offered as a fix (`${step.fecth.body.id}` gets "did you mean `fetch`?"):
 
 ```console
-error[V2105]: `nowhere` is not a root or a step id
-  --> services/tpl/bad.test.yaml:14:16
+error[V2105]: `step.fecth` is not the id of a step
+  --> services/tpl/bad.test.yaml:15:20
    |
-14 |       payload: ${nowhere.status}
-   |                ^^^^^^^^^^^^^^^^^ unknown root
-   = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, dataset, run) or the id of an action that ran earlier in the same test or block
+15 |           payload: ${step.fecth.status}
+   |                    ^^^^^^^^^^^^^^^^^^^^ unknown root
+   = note: ran earlier here: fetch
+   = help: start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
+   = help: did you mean `fetch`?
+   = fix: Replace with fetch (certain)
+```
+
+The old form, without `step.`, still reads the step and warns. `vc check --fix` inserts `step.`:
+
+```console
+warning[V1019]: `fetch` is now read as `step.fetch`
+  --> services/tpl/bad.test.yaml:22:22
+   |
+22 |           payload: ${fetch.status}
+   |                      ^^^^^ old spelling
+   = help: a step's response is read under the `step` root (D847)
+   = fix: Write step.fetch (certain)
 ```
 
 - [V2105](/vc-rs/reference/diagnostics/v2105/): the step has not run yet here, or no step has that id.
-- [V2006](/vc-rs/reference/diagnostics/v2006/): the id is a reserved root name.
+- [V1019](/vc-rs/reference/diagnostics/v1019/): a step id written without `step.`.
 
 ## Related
 

@@ -16,7 +16,7 @@ async fn an_extended_body_keeps_the_original_with_the_changes_and_cel_computes_v
         "tests:\n  - id: resendsChangedOrder\n    vars:\n      price: 21\n      total: 150.5\n    steps:\n",
         "      - id: original\n        call: scripted#echo\n",
         "        body: {id: 7, items: [a, b], shipping: {city: Oslo, zip: '0150', geo: {lat: 1}}}\n",
-        "      - call: scripted#echo\n        body:\n          $extend: ${original.body.body}\n",
+        "      - call: scripted#echo\n        body:\n          $extend: ${step.original.body.body}\n",
         "          shipping:\n            city: Bergen\n          doubled:\n            $cel: var.price * 2\n",
         "          tier:\n            $cel: \"var.total > 100.0 ? 'gold' : 'standard'\"\n",
         "          $remove: [id, shipping.geo]\n",

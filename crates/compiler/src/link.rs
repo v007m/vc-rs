@@ -108,7 +108,7 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
     if !clean {
         return Linked { diagnostics, program: None, data_wanted, hooks_wanted, secrets };
     }
-    diagnostics.extend(flow::check(&project));
+    diagnostics.extend(flow::check(&project, &data));
     cycles::check(&project, &mut diagnostics);
     shared::check(&project, &mut diagnostics);
     let program = if diagnostics.has_errors() {

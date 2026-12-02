@@ -2,20 +2,20 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v2105_unknown_root/project
 ---
-error[V2105]: `fecth` is not a root or a step id
+error[V2105]: `step.fecth` is not the id of a step
  --> services/users/crud.test.yaml:7:21
   |
-7 |         vars: {id: "${fecth.body.id}", note: "${nowhere.status}"}
-  |                     ^^^^^^^^^^^^^^^^ unknown root
+7 |         vars: {id: "${step.fecth.body.id}", note: "${step.nowhere.status}"}
+  |                     ^^^^^^^^^^^^^^^^^^^^^ unknown root
   = note: ran earlier here: fetch
-  = help: start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run) or the id of an action that ran earlier in the same test or block
+  = help: start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
   = help: did you mean `fetch`?
   = fix: Replace with fetch (certain)
 
-error[V2105]: `nowhere` is not a root or a step id
- --> services/users/crud.test.yaml:7:47
+error[V2105]: `step.nowhere` is not the id of a step
+ --> services/users/crud.test.yaml:7:52
   |
-7 |         vars: {id: "${fecth.body.id}", note: "${nowhere.status}"}
-  |                                               ^^^^^^^^^^^^^^^^^ unknown root
+7 |         vars: {id: "${step.fecth.body.id}", note: "${step.nowhere.status}"}
+  |                                                    ^^^^^^^^^^^^^^^^^^^^^^ unknown root
   = note: ran earlier here: fetch
-  = help: start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run) or the id of an action that ran earlier in the same test or block
+  = help: start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run, step); `step.<id>` reads the action that ran earlier with that id

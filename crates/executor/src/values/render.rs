@@ -245,6 +245,9 @@ impl<'a> Render<'a> {
         );
         let Some(row) = instance.example_row else { return Ok(()) };
         let value = self.example(test, usize::try_from(row).unwrap_or(usize::MAX))?;
+        if let Value::Object(columns) = &value {
+            self.scope.row(Arc::new(columns.clone()));
+        }
         self.bind(Namespace::Example, value);
         Ok(())
     }

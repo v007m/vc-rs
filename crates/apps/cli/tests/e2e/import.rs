@@ -148,7 +148,9 @@ async fn a_recorded_session_imports_into_its_api_file_and_replays_green() {
     for text in texts.iter().chain([&said(&preview), &said(&output)]) {
         assert!(!text.contains(TOKEN), "{text}");
     }
-    project.vc(&["check"]).assert().code(0);
+    let checked = project.vc(&["check"]).output().unwrap();
+    assert_eq!(checked.status.code(), Some(0), "{}", said(&checked));
+    assert!(!said(&checked).contains("V1019"), "an importer writes the current spelling:\n{}", said(&checked));
     let run = project.vc(&["run", flow]).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}\n{}", said(&run), texts.join("\n"));
 }

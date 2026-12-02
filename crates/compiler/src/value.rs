@@ -15,7 +15,7 @@ use crate::parts::{At, Cx};
 /// The key of a computed value: `{ $cel: var.price * 2 }`.
 pub const CEL_KEY: &str = "$cel";
 
-/// The key of the value a map extends: `{ $extend: ${original.body}, city: Pune }`.
+/// The key of the value a map extends: `{ $extend: ${step.original.body}, city: Pune }`.
 pub const EXTEND_KEY: &str = "$extend";
 
 /// The key of the paths an extended map drops: `$remove: [id, shipping.geo]`.
@@ -85,7 +85,8 @@ fn based(cx: &mut Cx<'_>, at: At<'_>, base: &Entry) -> Option<Template> {
     let message = format!("expected a template that renders an object, found {}", found(&base.value));
     let diagnostic = Diagnostic::new(Code::V2302, base.value.span, message).label("never an object");
     cx.push(
-        diagnostic.help("start from an object you have: `$extend: ${original.body}` or `$extend: ${var.baseUser}`"),
+        diagnostic
+            .help("start from an object you have: `$extend: ${step.original.body}` or `$extend: ${var.baseUser}`"),
     );
     None
 }
