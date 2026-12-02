@@ -122,7 +122,7 @@ fn an_unset_var_names_the_profiles_that_miss_it() {
 #[test]
 fn vars_in_expected_matchers_are_checked() {
     let text = tests(
-        "  - id: a\n    call: users#get\n    expect:\n      headers:\n        x-a: '${var.one}'\n        x-b: {contains: '${var.two}'}\n",
+        "  - id: a\n    call: users#get\n    expect:\n      headers:\n        x-a: '${var.one}'\n        x-b: {$contains: '${var.two}'}\n",
     );
     assert_eq!(found(&text), [(Code::V2101, 6), (Code::V2101, 7)]);
 }
@@ -140,7 +140,7 @@ fn an_unset_var_read_through_default_is_not_reported_but_through_another_pipe_is
 fn a_flow_expiry_reads_what_its_steps_saved() {
     let flow = |expiry: &str| {
         format!(
-            "{CONFIG}auth:\n  - id: login\n    type: flow\n    steps:\n      - id: token\n        method: POST\n        url: http://x/token\n        save: {{ttl: '${{response.body.ttl}}'}}\n    apply: {{headers: {{authorization: 'Bearer ${{var.ttl}}'}}}}\n    expiresIn: '${{var.{expiry}}}s'\n"
+            "{CONFIG}auth:\n  - id: login\n    type: flow\n    requests:\n      - id: token\n        method: POST\n        url: http://x/token\n        save: {{ttl: '${{response.body.ttl}}'}}\n    apply: {{headers: {{authorization: 'Bearer ${{var.ttl}}'}}}}\n    expiresIn: '${{var.{expiry}}}s'\n"
         )
     };
     let unset = |config: &str| {

@@ -23,7 +23,7 @@ const DATA: [&str; 2] = ["match", "equals"];
 pub fn expected(cx: &mut Cx<'_>, at: At<'_>, unit: Unit) -> Option<Matcher> {
     if let Value::Map(entries) = &at.node.value
         && unit == Unit::Messages
-        && let Some(found) = keyed(cx, at, (entries, unit))
+        && let Ok(found) = keyed(cx, at, (entries, unit))
     {
         return found;
     }

@@ -154,7 +154,7 @@ async fn the_builder_auth_replaces_the_standard_types() {
 const SIGNED_IN: [(&str, &[u8]); 2] = [
     (
         "vibranium.config.yaml",
-        b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nauth:\n  - id: web\n    type: oauth2AuthorizationCode\n    authorizeUrl: http://id/authorize\n    tokenUrl: http://id/token\n    clientId: cli\n",
+        b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nauth:\n  - id: web\n    type: oauth2AuthorizationCode\n    authorizationUrl: http://id/authorize\n    tokenUrl: http://id/token\n    clientId: cli\n",
     ),
     ("services/users/users.api.yaml", b"baseUrl: ${var.baseUrl}\napis:\n  - id: me\n    path: /me\n    auth: web\n"),
 ];

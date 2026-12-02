@@ -159,7 +159,7 @@ pub fn matcher(cx: &mut Cx<'_>, at: At<'_>, unit: Unit) -> Option<Matcher> {
         return (listed.lower)(cx, at, unit);
     }
     let Value::Map(entries) = &at.node.value else { return literal(cx, at, unit) };
-    classify::keyed(cx, at, (entries, unit)).unwrap_or_else(|| value::lower(cx, at).map(Matcher::Equals))
+    classify::keyed(cx, at, (entries, unit)).unwrap_or_else(|_| value::lower(cx, at).map(Matcher::Equals))
 }
 
 /// A scalar literal: under a unit (`size: 32b`, `total: 200ms`) it is read in that unit and
@@ -182,7 +182,7 @@ pub fn status(cx: &mut Cx<'_>, at: At<'_>) -> Option<Matcher> {
     match classify::classify(entries) {
         Class::Bare => classify::old_status(cx, at, entries),
         Class::Literal => calls(cx, at, (entries, Unit::Plain)),
-        Class::Matcher | Class::Mixed(_) => classify::keyed(cx, at, (entries, Unit::Plain)).flatten(),
+        Class::Matcher | Class::Mixed(_) => classify::keyed(cx, at, (entries, Unit::Plain)).ok().flatten(),
     }
 }
 

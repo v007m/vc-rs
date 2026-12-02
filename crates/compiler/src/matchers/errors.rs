@@ -20,7 +20,7 @@ const KEYS: [&str; 4] = ["message", "path", "code", "extensions"];
 /// The matcher `at` holds under `expect.errors`: on the list (`Unit::Errors`) or on one error.
 pub fn expected(cx: &mut Cx<'_>, at: At<'_>, unit: Unit) -> Option<Matcher> {
     if let Value::Map(entries) = &at.node.value
-        && let Some(found) = keyed(cx, at, (entries, unit))
+        && let Ok(found) = keyed(cx, at, (entries, unit))
     {
         return found;
     }

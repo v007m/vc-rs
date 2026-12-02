@@ -9,7 +9,7 @@ use vc_interfaces::{Browser, BrowserError, CommandRunner, CommandSpec};
 const OPENER: &str = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
 
 /// A [`Browser`] that runs `open` (macOS) or `xdg-open` with the URL as its one argument. It
-/// opens only `http` and `https` URLs, so a hostile `authorizeUrl` cannot start a program or
+/// opens only `http` and `https` URLs, so a hostile `authorizationUrl` cannot start a program or
 /// read a file.
 #[derive(Clone)]
 pub struct SystemBrowser {

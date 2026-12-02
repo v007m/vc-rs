@@ -266,11 +266,13 @@ impl SourceFile {
     }
 }
 
-/// The project path `written` names from `folder` (its parts, outermost first): `.` and empty
-/// parts are dropped and `..` climbs; `None` when it climbs out of the project.
+/// The project path `written` names from `folder` (its parts, outermost first).
+///
+/// `.` and empty parts are dropped and `..` climbs; a path that starts with `/` is from the
+/// project root, not from `folder` (D875). `None` when it climbs out of the project.
 #[must_use]
 pub fn resolve_path(folder: &[&str], written: &str) -> Option<String> {
-    let mut parts = folder.to_vec();
+    let mut parts = if written.starts_with('/') { Vec::new() } else { folder.to_vec() };
     for part in written.split('/').filter(|part| !part.is_empty() && *part != ".") {
         if part == ".." {
             parts.pop()?;

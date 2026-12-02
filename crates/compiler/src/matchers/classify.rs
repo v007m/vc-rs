@@ -34,15 +34,18 @@ pub(super) fn classify(entries: &[Entry]) -> Class<'_> {
     Class::Literal
 }
 
-/// The matcher a map of matcher keys lowers to, or `None` for a literal object. A bare map is
+/// A map of plain keys, which is data and not a matcher.
+pub(super) struct Literal;
+
+/// The matcher a map of matcher keys lowers to, or [`Literal`] for a literal object. A bare map is
 /// the old spelling, read as the matcher with a V1019; where `fallback` is set, a bare map whose
 /// arguments do not fit its matchers is a literal object instead (`{type: card}`).
-pub(super) fn keyed(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Option<Option<Matcher>> {
+pub(super) fn keyed(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Result<Option<Matcher>, Literal> {
     match classify(entries) {
-        Class::Matcher => Some(calls(cx, at, (entries, unit))),
-        Class::Mixed(stray) => Some(mixed(cx, stray)),
-        Class::Bare => Some(old_spelling(cx, at, (entries, unit))),
-        Class::Literal => None,
+        Class::Matcher => Ok(calls(cx, at, (entries, unit))),
+        Class::Mixed(stray) => Ok(mixed(cx, stray)),
+        Class::Bare => Ok(old_spelling(cx, at, (entries, unit))),
+        Class::Literal => Err(Literal),
     }
 }
 

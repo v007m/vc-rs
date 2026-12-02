@@ -77,6 +77,7 @@ fn second_config(project: &Project<'_>) -> Option<Diagnostic> {
     Some(diagnostic.help("keep one of `vibranium.config.yaml` and `vibranium.config.json`"))
 }
 
+/// V2001 for an ID declared twice in one file and V2006 for a reserved one.
 fn within_file(source: &Source<'_>, diagnostics: &mut Diagnostics) {
     let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     for node in declared(source) {

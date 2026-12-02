@@ -173,7 +173,8 @@ fn the_old_flow_spelling_builds_the_same_flow_and_warns_once_per_key() {
     let files = vec![file("vibranium.config.yaml", &config), file("services/users/users.api.yaml", "apis:\n  - id: list\n    path: /users\n")];
     let compiled = crate::compile(CompileInput { files, secret_schema: Some(file(".env.schema", SCHEMA)), ..CompileInput::default() });
     assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
-    let old: Vec<_> = compiled.diagnostics.iter().filter(|d| d.code == Code::V1019).map(|d| d.message.clone()).collect();
+    let mut old: Vec<_> = compiled.diagnostics.iter().filter(|d| d.code == Code::V1019).map(|d| d.message.clone()).collect();
+    old.sort();
     assert_eq!(old, ["`cache` is no longer used", "`steps` is now `requests`"]);
     assert_eq!(def(&compiled.program.unwrap(), "login").requests.len(), 1);
 }
