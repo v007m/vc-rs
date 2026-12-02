@@ -26,6 +26,7 @@ mod path;
 mod protocol;
 mod provides;
 mod reflection;
+mod reflection_list;
 mod request;
 mod retrying;
 mod reuse;
@@ -62,6 +63,7 @@ pub use function::FunctionExecutor;
 pub use inline::InlineExecutor;
 pub use live::{LiveEnd, LiveRead, LiveStream};
 pub use protocol::ProtocolRuntimes;
+pub use reflection_list::reflected_descriptors;
 pub use reuse::{TestExecutor, body_actions};
 pub use sink::{CleanupCollector, CleanupSink};
 

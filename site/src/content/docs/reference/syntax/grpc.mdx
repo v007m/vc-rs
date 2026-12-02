@@ -1,0 +1,114 @@
+---
+title: "`grpc`"
+description: A gRPC api file, where its service's descriptors come from, and how a call's body, status and stream are written.
+sidebar: { order: 107, badge: { text: 'api', variant: 'note' } }
+---
+
+A file with [`type: grpc`](/vc-rs/reference/syntax/type/) holds gRPC apis, one per rpc of its service. The request `body` and the reply are written as the proto3 JSON mapping; the rpc's messages turn them into protobuf on the wire. The file's `grpc` block names the service and where its descriptors come from: a `.proto` in the project, or the server's own reflection.
+
+```proto title="proto/shop/v1/orders.proto"
+syntax = "proto3";
+
+package shop.v1;
+
+service Orders {
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc WatchOrder(GetOrderRequest) returns (stream Order);
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message Order {
+  string id = 1;
+  string status = 2;
+}
+```
+
+```yaml title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: ${var.ordersUrl}
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+vars:
+  ordersUrl: grpc://localhost:50051
+apis:
+  - id: getOrder
+    rpc: GetOrder
+    body: {orderId: o-1}
+    expect:
+      body:
+        match: {status: PLACED}
+  - id: watchOrder
+    rpc: WatchOrder
+    body: {orderId: o-1}
+    exchange:
+      - receive: {data: {match: {status: SHIPPED}}}
+```
+
+## Syntax
+
+On the api file:
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `grpc.service` | text | | yes, on a file with `grpc` apis | The service's full name, `shop.v1.Orders`; one the `.proto` does not declare is V2319 |
+| `grpc.proto` | text | | one of `proto` and `reflection` | The `.proto`, by its path under a `grpc.protoRoots` folder; one under none of them is V2004 |
+| `grpc.reflection` | boolean | `false` | one of `proto` and `reflection` | `true` asks the server for its descriptors at run time, through `grpc.reflection.v1`, else `v1alpha` |
+
+In the config:
+
+| Field | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `grpc.protoRoots` | list of folders | `[proto]` | Where `.proto` files and their imports are looked up, relative to the project root. The well-known types (`google/protobuf/*.proto`) are built in |
+
+On each api: `rpc`, the method's name as the `.proto` writes it. A `grpc` api always posts to `/<service>/<rpc>`, so `method`, `path` and `query` are V2213; `headers` are sent as metadata.
+
+## What a call reads
+
+- `baseUrl` is `grpc://host:port` for HTTP/2 without TLS, or `grpcs://` with it; an `http(s)://` one is read the same way.
+- `body` is the input message. A key names a field by its JSON name (`orderId`) or its proto name (`order_id`), and a value must be what proto3 JSON reads for that field; a wrong one is V2320, with the close field or enum value as its fix.
+- `response.status` is the gRPC code's name (`OK`, `NOT_FOUND`), `response.statusMessage` the decoded `grpc-message`, `response.trailers` the trailing metadata and `response.body` the reply, with every field shown (`int64` as text, enums by name).
+- `expect.status` and `saveOn` take a code by name or by number (`0`–`16`), and default to `OK`. An HTTP status on a `grpc` api is V2303.
+- `timeout` is sent as `grpc-timeout` too.
+- A streaming rpc needs an `exchange`, and a unary one takes none (V2321). Each `receive` matches the next message as `{data: …}`; a client or bidi stream sends its `send` items. See [read a stream](/vc-rs/reference/syntax/type/#read-a-stream).
+
+## Examples
+
+### A refused call
+
+A test checks the code by name and the message with CEL:
+
+```yaml title="services/orders/orders.test.yaml"
+tests:
+  - id: rejectsAnUnknownOrder
+    call: orders#getOrder
+    body: {orderId: does-not-exist}
+    expect:
+      status: NOT_FOUND
+      cel:
+        says why: 'response.statusMessage.contains("not found")'
+```
+
+### Reflection
+
+With `reflection: true` there is no `.proto` to read before the run, so the body and rpc names are checked on each call instead, as [V5135](/vc-rs/reference/diagnostics/v5135/). A server without reflection is [V5136](/vc-rs/reference/diagnostics/v5136/). [`vc demo start`](/vc-rs/reference/cli/demo/) serves `demo.v1.GreeterService` this way, and [`vc import grpc grpc://localhost:7421`](/vc-rs/reference/cli/import/#a-grpc-service) drafts this file from it:
+
+```yaml title="services/greeter/greeter.api.yaml"
+type: grpc
+baseUrl: ${var.greeterUrl}
+grpc:
+  service: demo.v1.GreeterService
+  reflection: true
+vars:
+  greeterUrl: grpc://localhost:7421
+apis:
+  - id: sayHello
+    rpc: SayHello
+    body: {name: Ada}
+    expect:
+      body:
+        equals: {message: 'Hello, Ada!'}
+```

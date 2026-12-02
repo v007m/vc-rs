@@ -80,6 +80,7 @@ mod fix;
 mod format;
 mod history;
 mod import;
+mod import_grpc;
 mod import_homes;
 mod import_recorded;
 mod import_titles;

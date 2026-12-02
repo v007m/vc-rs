@@ -27,6 +27,7 @@ mod graphql;
 mod graphql_errors;
 mod graphql_saves;
 mod grpc;
+mod grpc_import;
 mod grpc_reflection;
 mod history;
 mod hooks;

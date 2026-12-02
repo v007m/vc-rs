@@ -76,7 +76,7 @@ impl Reader<'_> {
             base_url: Some(base_url),
             config_vars,
             apis,
-            tests: Vec::new(),
+            ..DraftGroup::default()
         };
         (group, notes)
     }

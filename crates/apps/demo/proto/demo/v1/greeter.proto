@@ -1,0 +1,18 @@
+// The demo's gRPC service (D843): `vc demo start` serves it over h2c on the demo's port, with
+// server reflection, so `vc import grpc grpc://localhost:7421` drafts its api file.
+syntax = "proto3";
+
+package demo.v1;
+
+service GreeterService {
+  // Answers "Hello, <name>!"; an empty or overlong name is INVALID_ARGUMENT.
+  rpc SayHello(SayHelloRequest) returns (SayHelloResponse);
+}
+
+message SayHelloRequest {
+  string name = 1;
+}
+
+message SayHelloResponse {
+  string message = 1;
+}

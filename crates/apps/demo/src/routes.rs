@@ -1,5 +1,5 @@
 //! The demo's router: `/users`, kept in [`crate::users`], and `ANY /echo` here; the test routes
-//! in [`crate::scripted`], server-sent events in [`crate::events`], the binary's WebSocket in `crate::ws`, sign-in in [`crate::auth`] and the users specs in [`crate::openapi`].
+//! in [`crate::scripted`], server-sent events in [`crate::events`], the binary's WebSocket in `crate::ws` and its gRPC in `crate::grpc`, sign-in in [`crate::auth`] and the users specs in [`crate::openapi`].
 
 use std::collections::BTreeMap;
 
@@ -31,7 +31,7 @@ pub fn router() -> Router {
         .merge(auth::routes())
         .merge(openapi::routes());
     #[cfg(not(target_family = "wasm"))]
-    let router = router.merge(crate::ws::routes());
+    let router = router.merge(crate::ws::routes()).merge(crate::grpc::routes()).merge(crate::grpc_reflection::routes());
     router
 }
 

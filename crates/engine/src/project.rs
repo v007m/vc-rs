@@ -124,7 +124,7 @@ impl Engine {
 
     /// The project's files, found with the config's `paths` globs: discovery runs again with
     /// them only when the config writes some.
-    fn discover(&self) -> Result<Discovery, EngineError> {
+    pub(crate) fn discover(&self) -> Result<Discovery, EngineError> {
         let found = self.walk(&SourceFilter::default())?;
         written_filter(&found)?.map_or(Ok(found), |filter| self.walk(&filter))
     }

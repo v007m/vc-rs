@@ -148,3 +148,29 @@ async fn a_send_on_an_rpc_whose_client_does_not_stream_fails_the_call() {
     assert_eq!(output.status.code(), Some(1), "{}", said(&output));
     assert!(said(&output).contains("only reads"), "{}", said(&output));
 }
+
+/// `vc load` with a unary gRPC call in its mix (#94 stage 7): every iteration is a `GetOrder`
+/// on the shared HTTP/2 connection, none fails, and the thresholds hold.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_load_scenario_mixes_a_unary_grpc_call_and_its_thresholds_hold() {
+    let server = MockServer::start().await.unwrap();
+    let tests = "tests:\n  - id: readsAShippedOrder\n    call: orders#getOrder\n    expect: {status: OK, body: {match: {state: SHIPPED}}}\n";
+    let scenario = concat!(
+        "name: Reading orders\nmix:\n  - test: orders.reads#readsAShippedOrder\n    weight: 1\n",
+        "stages:\n  - {duration: 2s, users: 2}\nthresholds: {errorRate: {lt: 0.01}, p90: {lt: 5s}}\n",
+    );
+    let files = [
+        STREAM_CONFIG,
+        PROTO,
+        ORDERS,
+        ("services/orders/reads.test.yaml", tests),
+        ("load/orders/peak.load.yaml", scenario),
+    ];
+    let project = Project::new(&files);
+    let base = format!("vars.baseUrl={}", server.base_url());
+    let output = project.vc(&["load", "orders.peak", "--set", &base, "--json"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(report["breaches"].as_array().is_some_and(Vec::is_empty), "{report:#}");
+    assert!(server.stats().await.unwrap().count("POST /orders.v1.OrderService/GetOrder") > 2, "{report:#}");
+}

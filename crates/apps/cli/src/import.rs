@@ -14,9 +14,10 @@ use crate::{Outcome, changes, project};
 /// `vc import …`.
 #[derive(Args)]
 pub struct ImportArgs {
-    /// The kind of file: `openapi`, `curl`, `har`, `postman`, `bruno` or `http`.
+    /// The kind of file: `openapi`, `curl`, `har`, `postman`, `bruno`, `http` or `grpc`.
     kind: String,
-    /// The URL or path of the spec or recording, or the folder of a Bruno collection.
+    /// The URL or path of the spec or recording, the folder of a Bruno collection, or for
+    /// `grpc` a `.proto` in the project or a server's `grpc://host:port` to ask by reflection.
     source: String,
     /// The file ID of the api file to fill, such as `users`; derived from the spec when left
     /// out.

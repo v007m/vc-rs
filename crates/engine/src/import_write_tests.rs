@@ -113,6 +113,7 @@ fn group(tests: bool) -> DraftGroup {
         config_vars: std::iter::once(("draftUrl".to_owned(), json!("https://pets.test"))).collect(),
         apis: vec![list, create],
         tests: if tests { drafted_tests() } else { Vec::new() },
+        grpc: None,
     }
 }
 

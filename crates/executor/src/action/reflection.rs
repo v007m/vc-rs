@@ -1,6 +1,7 @@
 //! gRPC server reflection (D782, D836, D837): the descriptors of a `reflection: true` api's service,
 //! asked of the server through `grpc.reflection.v1`, else `v1alpha`, once per service per run.
-//! The messages are written by hand, with only the fields vc asks and reads.
+//! The messages are written by hand, with only the fields vc asks and reads. `vc import grpc`
+//! lists a server's services through the same service (see `reflection_list`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,11 +19,12 @@ use vc_model::{Action, Api, Exchange, Failure, GrpcCall, grpc_code_name};
 
 use super::call::{CallExecutor, called, timeout};
 use super::grpc::grpc_uri;
+use super::reflection_list::ListServiceResponse;
 use super::{ActionRequest, auth, grpc_wire, request};
 use crate::{Call, Pipeline, Render};
 
 /// The reflection services asked, newest first.
-const VERSIONS: [&str; 2] = ["v1", "v1alpha"];
+pub(super) const VERSIONS: [&str; 2] = ["v1", "v1alpha"];
 
 /// The most rounds of asks for the files the answers import.
 const ROUNDS: usize = 8;
@@ -30,43 +32,49 @@ const ROUNDS: usize = 8;
 /// gRPC's `UNIMPLEMENTED`, which an HTTP 404 also maps to.
 const UNIMPLEMENTED: u8 = 12;
 
-/// A `ServerReflectionRequest`. Its `message_request` oneof is written as the two optional
+/// A `ServerReflectionRequest`. Its `message_request` oneof is written as the three optional
 /// fields vc sets, one at a time, which is the same on the wire.
 #[derive(Clone, PartialEq, Eq, Message)]
-struct ReflectionRequest {
+pub(super) struct ReflectionRequest {
     #[prost(string, optional, tag = "3")]
-    file_by_filename: Option<String>,
+    pub(super) file_by_filename: Option<String>,
     #[prost(string, optional, tag = "4")]
-    file_containing_symbol: Option<String>,
+    pub(super) file_containing_symbol: Option<String>,
+    #[prost(string, optional, tag = "7")]
+    pub(super) list_services: Option<String>,
 }
 
 /// What a reflection request asks for.
-enum Ask {
+pub(super) enum Ask {
     FileByFilename(String),
     FileContainingSymbol(String),
+    ListServices,
 }
 
-/// A `ServerReflectionResponse`, with the two members of its `message_response` oneof vc reads.
+/// A `ServerReflectionResponse`, with the three members of its `message_response` oneof vc reads.
 #[derive(Clone, PartialEq, Eq, Message)]
-struct ReflectionResponse {
+#[expect(clippy::struct_field_names, reason = "the field names of the reflection proto")]
+pub(super) struct ReflectionResponse {
     #[prost(message, optional, tag = "4")]
-    file_descriptor_response: Option<FileDescriptorResponse>,
+    pub(super) file_descriptor_response: Option<FileDescriptorResponse>,
+    #[prost(message, optional, tag = "6")]
+    pub(super) list_services_response: Option<ListServiceResponse>,
     #[prost(message, optional, tag = "7")]
-    error_response: Option<ErrorResponse>,
+    pub(super) error_response: Option<ErrorResponse>,
 }
 
 #[derive(Clone, PartialEq, Eq, Message)]
-struct FileDescriptorResponse {
+pub(super) struct FileDescriptorResponse {
     #[prost(bytes = "vec", repeated, tag = "1")]
-    file_descriptor_proto: Vec<Vec<u8>>,
+    pub(super) file_descriptor_proto: Vec<Vec<u8>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Message)]
-struct ErrorResponse {
+pub(super) struct ErrorResponse {
     #[prost(int32, tag = "1")]
-    error_code: i32,
+    pub(super) error_code: i32,
     #[prost(string, tag = "2")]
-    error_message: String,
+    pub(super) error_message: String,
 }
 
 impl CallExecutor {
@@ -117,17 +125,22 @@ async fn reflect(pipeline: &Pipeline, base: Call, call: &GrpcCall) -> Result<Des
             return pooled(files, &call.service);
         }
     }
-    let server = base.request.uri.authority().map_or_else(String::new, ToString::to_string);
+    Err(unsupported(&base.request.uri, "name the `.proto` with `proto:` instead"))
+}
+
+/// V5136: the server `uri` goes to has no reflection service; `instead` says what to do.
+pub(super) fn unsupported(uri: &Uri, instead: &str) -> Failure {
+    let host = uri.host().unwrap_or_default();
+    let server = uri.port().map_or_else(|| host.to_owned(), |port| format!("{host}:{port}"));
     let why = format!(
-        "the server {server} does not support gRPC reflection (neither `grpc.reflection.v1` nor `v1alpha`); \
-         name the `.proto` with `proto:` instead"
+        "the server {server} does not support gRPC reflection (neither `grpc.reflection.v1` nor `v1alpha`); {instead}"
     );
-    Err(Failure::new(why).with_code(Code::V5136.to_string()))
+    Failure::new(why).with_code(Code::V5136.to_string())
 }
 
 /// The files the reflection service `asking` goes to sends for `service` and what they import;
 /// `None` when the server has no such reflection service.
-async fn files(
+pub(super) async fn files(
     pipeline: &Pipeline,
     mut asking: Call,
     service: &str,
@@ -153,15 +166,19 @@ async fn files(
 /// The URL of the reflection service `version` on the server `rpc` (an rpc's URL) is on: its
 /// path's `/<service>/<rpc>` replaced, any prefix before it kept.
 fn at(rpc: &Uri, call: &GrpcCall, version: &str) -> Result<Uri, Failure> {
-    let prefix = rpc.path().strip_suffix(&call.path()).unwrap_or_default();
+    reflection_uri(rpc, rpc.path().strip_suffix(&call.path()).unwrap_or_default(), version)
+}
+
+/// The URL of the reflection service `version` on the server `uri` is on, under the path `prefix`.
+pub(super) fn reflection_uri(uri: &Uri, prefix: &str, version: &str) -> Result<Uri, Failure> {
     let path = format!("{prefix}/grpc.reflection.{version}.ServerReflection/ServerReflectionInfo");
-    let mut parts = rpc.clone().into_parts();
+    let mut parts = uri.clone().into_parts();
     parts.path_and_query = Some(PathAndQuery::try_from(path).map_err(|error| Failure::new(error.to_string()))?);
     Uri::from_parts(parts).map_err(|error| Failure::new(format!("the reflection URL does not build: {error}")))
 }
 
 /// A body asking `asks`, one framed request each.
-fn asked(asks: Vec<Ask>) -> Result<Bytes, Failure> {
+pub(super) fn asked(asks: Vec<Ask>) -> Result<Bytes, Failure> {
     let mut body = Vec::new();
     for ask in asks {
         let request = match ask {
@@ -171,13 +188,16 @@ fn asked(asks: Vec<Ask>) -> Result<Bytes, Failure> {
             Ask::FileContainingSymbol(symbol) => {
                 ReflectionRequest { file_containing_symbol: Some(symbol), ..ReflectionRequest::default() }
             }
+            Ask::ListServices => {
+                ReflectionRequest { list_services: Some(String::new()), ..ReflectionRequest::default() }
+            }
         };
         body.extend(grpc_wire::framed(&request.encode_to_vec()).map_err(Failure::new)?);
     }
     Ok(Bytes::from(body))
 }
 
-async fn sent(pipeline: &Pipeline, call: Call) -> Result<Exchange, Failure> {
+pub(super) async fn sent(pipeline: &Pipeline, call: Call) -> Result<Exchange, Failure> {
     let delivery = match pipeline.clone().oneshot(call).await {
         Ok(delivery) => delivery,
         Err(never) => match never {},
@@ -191,6 +211,24 @@ async fn sent(pipeline: &Pipeline, call: Call) -> Result<Exchange, Failure> {
 ///
 /// Another status, a body that does not read, or an error answer (V5135 for the last two).
 fn told(exchange: &Exchange, service: &str) -> Result<Option<Vec<FileDescriptorProto>>, Failure> {
+    let Some(replies) = replies(exchange)? else { return Ok(None) };
+    let mut files = Vec::new();
+    for reply in replies {
+        if let Some(error) = reply.error_response {
+            let why = error.error_message;
+            return Err(mismatch(format!("the server's reflection could not describe {service}: {why}")));
+        }
+        files.extend(decoded(&reply.file_descriptor_response.unwrap_or_default())?);
+    }
+    Ok(Some(files))
+}
+
+/// The answers `exchange` sent; `None` when its status is UNIMPLEMENTED.
+///
+/// # Errors
+///
+/// Another status, or a body that does not read (V5135).
+pub(super) fn replies(exchange: &Exchange) -> Result<Option<Vec<ReflectionResponse>>, Failure> {
     match grpc_wire::status(exchange) {
         0 => {}
         UNIMPLEMENTED => return Ok(None),
@@ -202,16 +240,8 @@ fn told(exchange: &Exchange, service: &str) -> Result<Option<Vec<FileDescriptorP
         }
     }
     let frames = grpc_wire::unframed(&exchange.response.body).map_err(mismatch)?;
-    let mut files = Vec::new();
-    for frame in frames {
-        let reply = ReflectionResponse::decode(frame).map_err(|error| mismatch(error.to_string()))?;
-        if let Some(error) = reply.error_response {
-            let why = error.error_message;
-            return Err(mismatch(format!("the server's reflection could not describe {service}: {why}")));
-        }
-        files.extend(decoded(&reply.file_descriptor_response.unwrap_or_default())?);
-    }
-    Ok(Some(files))
+    let decode = |frame| ReflectionResponse::decode(frame).map_err(|error| mismatch(error.to_string()));
+    frames.into_iter().map(decode).collect::<Result<_, _>>().map(Some)
 }
 
 fn decoded(sent: &FileDescriptorResponse) -> Result<Vec<FileDescriptorProto>, Failure> {
@@ -226,14 +256,14 @@ fn missing(files: &BTreeMap<String, FileDescriptorProto>) -> Vec<Ask> {
     missing.into_iter().map(|import| Ask::FileByFilename(import.clone())).collect()
 }
 
-fn pooled(files: Vec<FileDescriptorProto>, service: &str) -> Result<DescriptorPool, Failure> {
+pub(super) fn pooled(files: Vec<FileDescriptorProto>, service: &str) -> Result<DescriptorPool, Failure> {
     let mut pool = DescriptorPool::new();
     let why = |error| mismatch(format!("the descriptors the server reflected for {service} do not load: {error}"));
     pool.add_file_descriptor_protos(files).map_err(why)?;
     Ok(pool)
 }
 
-fn mismatch(why: String) -> Failure {
+pub(super) fn mismatch(why: String) -> Failure {
     Failure::new(why).with_code(Code::V5135.to_string())
 }
 

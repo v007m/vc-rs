@@ -76,6 +76,7 @@ mod history_rows;
 mod hooks;
 mod host;
 mod import;
+mod import_grpc;
 mod keychain;
 mod notifier;
 mod plugin;
@@ -122,6 +123,7 @@ pub use import::{
     DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftFlow, DraftGroup, DraftStep, DraftTest, ImportDraft,
     ImportError, ImportNote, ImportOptions, ImportSource, Importer, RecordingFilter, SecretFinding,
 };
+pub use import_grpc::{DraftGrpc, DraftRpc};
 pub use keychain::{Keychain, KeychainError};
 pub use notifier::{Notice, NoticeFailure, Notifier, NotifierFactory, NotifyError};
 pub use plugin::{

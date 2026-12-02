@@ -53,6 +53,7 @@ pub use cache::CompileCache;
 pub use compile::{CompileInput, Compiled, compile};
 pub use cursor::{Cursor, Place, cursor};
 pub use docs::key_tables;
+pub use grpc::{import_name, is_proto, proto_descriptors, proto_roots};
 pub use help::{KeyHelp, key_help, keys_at, matcher_names, takes_matchers, value_words};
 pub use link::{DataWanted, ProtocolRulesRegistry, masked};
 pub use naming::{camel_id, file_id, is_camel_id, is_file_id};

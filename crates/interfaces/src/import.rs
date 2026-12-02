@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use serde_json::Value;
 use vc_model::Method;
 
-use crate::FetchError;
+use crate::{DraftGrpc, FetchError};
 
 /// Reads one kind of foreign file into an [`ImportDraft`].
 ///
@@ -48,6 +48,13 @@ pub trait Importer: Send + Sync {
     /// file syncs from, and checks again before it writes; a kind without one is never refused
     /// for what is at that path.
     fn keeps_snapshot(&self) -> bool {
+        false
+    }
+
+    /// Whether this kind reads protobuf descriptors (gRPC). The engine then hands it an encoded
+    /// `FileDescriptorSet`: the `.proto` at the source compiled under the project's proto roots,
+    /// its location the import name, or a server's reflection, its location the server's URL.
+    fn reads_descriptors(&self) -> bool {
         false
     }
 }
@@ -147,6 +154,8 @@ pub struct DraftGroup {
     pub apis: Vec<DraftApi>,
     /// The tests `--tests`, `--negative` and `--auth` asked for, in file `<fileId>.crud`.
     pub tests: Vec<DraftTest>,
+    /// A gRPC api file: its `grpc` block and rpcs, written in place of `apis`.
+    pub grpc: Option<DraftGrpc>,
 }
 
 /// One api of a draft.

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use vc_adapter_importers::ImporterRegistry;
 use vc_adapter_system::SystemEnvironment;
 use vc_interfaces::{
-    DraftGroup, FetchError, ImportDraft, ImportOptions, ImportSource, Importer, RecordingFilter, SpecFetcher,
+    DraftGroup, FetchError, ImportDraft, ImportOptions, ImportSource, Importer, RecordingFilter, SpecFetcher, Transport,
 };
 use vc_model::SourcePath;
 
@@ -26,7 +26,7 @@ use crate::{Changes, Engine, EngineError, import_write};
     reason = "built by the apps with `..Default::default()`; every user is in this repo (D160)"
 )]
 pub struct ImportRequest {
-    /// The importer: `openapi`, `har`, `postman`, `bruno`, `http`, `curl`.
+    /// The importer: `openapi`, `har`, `postman`, `bruno`, `http`, `curl`, `grpc`.
     pub kind: String,
     /// The URL, or the spec's path in the project; [`Engine::spec_location`] makes one from
     /// what the user typed. With `text`, only the name the text goes by: relative references
@@ -101,6 +101,9 @@ impl Engine {
         let importer = ImporterRegistry::builtin().create(&request.kind, fetcher.clone()).map_err(|error| {
             refused(error.to_string(), &format!("the importers are {}", Self::importers().join(", ")))
         })?;
+        if importer.reads_descriptors() {
+            return self.import_descriptors(&project, importer.as_ref(), request).await;
+        }
         let mut opts = options(request);
         let guard = SnapshotGuard::new(self.sources.as_ref(), &project);
         if importer.keeps_snapshot() {
@@ -159,13 +162,18 @@ impl Engine {
 
     /// Fetches specs through the project's sources and the run's transport.
     pub(crate) async fn fetcher(&self) -> Result<Arc<ProjectFetcher>, EngineError> {
-        let environment = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
-        let transport = self.transport(environment).await?;
         Ok(Arc::new(ProjectFetcher {
             sources: Arc::clone(&self.sources),
-            transport: Some(transport),
+            transport: Some(self.import_transport().await?),
             headers: SpecHeaders::default(),
         }))
+    }
+
+    /// The run's transport, under the engine's environment else the process's: what an import
+    /// fetches through.
+    pub(crate) async fn import_transport(&self) -> Result<Arc<dyn Transport>, EngineError> {
+        let environment = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
+        self.transport(environment).await
     }
 
     /// Fetches through the project's sources only: a pasted spec's `$ref`s never reach the

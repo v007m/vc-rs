@@ -4,6 +4,8 @@
 //! The engine reads every `.proto` under the roots when an api file names one ([`wanted`]);
 //! until then a named file is unknown and nothing about it is checked.
 
+#[cfg(test)]
+mod import_tests;
 mod tree;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -75,16 +77,42 @@ impl Protos {
 }
 
 /// Whether `path` is a protocol buffers file.
+#[must_use]
 pub fn is_proto(path: &str) -> bool {
     std::path::Path::new(path).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("proto"))
 }
 
 /// The config's `grpc.protoRoots`, else `[proto]`.
 pub fn roots(project: &Project<'_>) -> Vec<String> {
-    let set = project.config().and_then(|config| config.root.get("grpc")?.get("protoRoots"));
+    proto_roots(project.config().map(|config| config.root))
+}
+
+/// The `grpc.protoRoots` of the config file whose root is `config`, else `[proto]`.
+#[must_use]
+pub fn proto_roots(config: Option<&Node>) -> Vec<String> {
+    let set = config.and_then(|root| root.get("grpc")?.get("protoRoots"));
     let written: Option<Vec<String>> =
         set.map(|roots| roots.items().iter().filter_map(Node::as_str).map(str::to_owned).collect());
     written.unwrap_or_else(|| vec![DEFAULT_ROOT.to_owned()])
+}
+
+/// The import name of the `.proto` at project path `path`, and the encoded descriptors of it and
+/// everything it imports, built from `texts` (project path to text) under `roots`; for
+/// `vc import grpc`.
+///
+/// # Errors
+///
+/// What is wrong, when `path` is under no root or does not build.
+pub fn proto_descriptors(
+    texts: BTreeMap<String, String>,
+    roots: Vec<String>,
+    path: &str,
+) -> Result<(String, Vec<u8>), String> {
+    let Some(name) = import_name(&roots, path) else {
+        return Err(format!("it is under no proto root; `grpc.protoRoots` is {}", roots.join(", ")));
+    };
+    let pool = Arc::new(Tree::new(texts, roots)).build(&name).map_err(|broken| broken.message)?;
+    Ok((name, pool.encode_to_vec()))
 }
 
 /// The `grpc.proto` an api file names, and where.
@@ -106,6 +134,7 @@ pub fn wanted(project: &Project<'_>, assets: &BTreeSet<SourcePath>) -> Vec<Strin
 }
 
 /// The import name of the project path `path`: the part after the first root it is under.
+#[must_use]
 pub fn import_name(roots: &[String], path: &str) -> Option<String> {
     roots.iter().find_map(|root| tree::inside(root, path)).map(str::to_owned)
 }

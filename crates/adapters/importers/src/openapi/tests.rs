@@ -176,7 +176,7 @@ async fn every_version_of_the_petstore_gives_the_same_draft() -> Result<(), Impo
         base_url: Some("${var.petstoreUrl}/v1".to_owned()),
         config_vars: IndexMap::from([("petstoreUrl".to_owned(), json!("https://petstore.test"))]),
         apis: expected_apis(),
-        tests: Vec::new(),
+        ..DraftGroup::default()
     };
     for (location, text) in PETSTORE {
         let draft = read(location, text, &opts()).await?;

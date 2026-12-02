@@ -2,7 +2,9 @@
 //! the generated tests, the config's base-URL var and the spec snapshot `openapi/<fileId>.yaml`.
 
 use serde_json::{Map, Value, json};
-use vc_interfaces::{DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftGroup, DraftTest, ImportDraft};
+use vc_interfaces::{
+    DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftGroup, DraftGrpc, DraftRpc, DraftTest, ImportDraft,
+};
 use vc_model::{FileKind, Method};
 
 use crate::authoring::{Authoring, refused};
@@ -30,7 +32,8 @@ pub fn drafted(
         snapshots.extend(draft.snapshot.as_ref().map(|doc| snapshot(&group.file_id, &request.source, doc)));
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
-    let count: usize = draft.groups.iter().map(|group| group.apis.len()).sum();
+    let rpcs = |group: &DraftGroup| group.grpc.as_ref().map_or(0, |grpc| grpc.rpcs.len());
+    let count: usize = draft.groups.iter().map(|group| group.apis.len() + rpcs(group)).sum();
     let mut titles = vec![import_titles::heading(count, &request.source)];
     titles.extend(draft.notes.iter().map(|note| format!("{}: {}", note.at, note.message)));
     Ok((Changes { files, titles }, snapshots))
@@ -89,7 +92,11 @@ pub fn api_file(group: &DraftGroup, base: &str, synced: Option<&ImportRequest>) 
     if let Some(name) = &group.name {
         entry(&mut out, 0, ("name", &json!(name)));
     }
+    if group.grpc.is_some() {
+        entry(&mut out, 0, ("type", &json!("grpc")));
+    }
     entry(&mut out, 0, ("baseUrl", &json!(base)));
+    group.grpc.iter().for_each(|grpc| grpc_block(&mut out, grpc));
     if let Some(request) = synced {
         out.push_str("source:\n");
         entry(&mut out, 2, (&request.kind, &json!(request.source)));
@@ -105,7 +112,32 @@ pub fn api_file(group: &DraftGroup, base: &str, synced: Option<&ImportRequest>) 
     }
     out.push_str("\napis:\n");
     group.apis.iter().for_each(|item| api(&mut out, item));
+    group.grpc.iter().flat_map(|grpc| &grpc.rpcs).for_each(|rpc| fields_item(&mut out, 2, &rpc_fields(rpc)));
     out
+}
+
+/// The `grpc` block: the service, and the `.proto` it is in or `reflection: true`.
+fn grpc_block(out: &mut String, grpc: &DraftGrpc) {
+    out.push_str(
+        "grpc:
+",
+    );
+    entry(out, 2, ("service", &json!(grpc.service)));
+    match &grpc.proto {
+        Some(proto) => entry(out, 2, ("proto", &json!(proto))),
+        None => entry(out, 2, ("reflection", &json!(true))),
+    }
+}
+
+/// One rpc's api: `id`, `name`, `rpc`, `body` and `exchange`.
+fn rpc_fields(rpc: &DraftRpc) -> Vec<(&'static str, Value)> {
+    let name = rpc.name.clone().unwrap_or_else(|| sentence(&rpc.id));
+    let mut fields = vec![("id", json!(rpc.id)), ("name", json!(name)), ("rpc", json!(rpc.rpc))];
+    fields.extend(rpc.body.clone().map(|body| ("body", body)));
+    if !rpc.exchange.is_empty() {
+        fields.push(("exchange", json!(rpc.exchange)));
+    }
+    fields
 }
 
 /// One api in the house key order (D139): `id`, `name`, `method`, `path`, `vars`, `query`,
