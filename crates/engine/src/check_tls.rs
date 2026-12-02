@@ -95,8 +95,13 @@ fn tls_node(files: &SourceFiles) -> Option<Node> {
 
 /// The value `part` is about in `tls`: a `ca` entry, or a client's key (the entry without one);
 /// else the nearest node written out that holds it (`ca`, the client, or `tls`), so no finding
-/// is lost to a shape the parse does not spell out.
+/// is lost to a shape the parse does not spell out. A `{$file: path}` is the path inside it.
 fn node<'n>(tls: &'n Node, part: &TlsPart) -> &'n Node {
+    let found = value_node(tls, part);
+    found.get("$file").filter(|path| path.as_scalar().is_some()).unwrap_or(found)
+}
+
+fn value_node<'n>(tls: &'n Node, part: &TlsPart) -> &'n Node {
     match part {
         TlsPart::Ca(index) => {
             let Some(ca) = tls.get("ca") else { return tls };
