@@ -9,6 +9,7 @@ use vc_testkit::{
     MemoryTransports, TestPki, status,
 };
 
+use crate::check_tls_tests::named_files;
 use crate::plan::Extra;
 use crate::secured::Secured;
 use crate::{EngineBuilder, EngineError, PlanRequest};
@@ -18,18 +19,6 @@ const P12: &[u8] = include_bytes!("../../adapters/http/tests/fixtures/ec.p12");
 /// The config with `tls` under `http.tls`, and the profiles `dev` (the default) and `staging`.
 fn config(tls: &str) -> String {
     format!("syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nhttp:\n  tls:\n{tls}")
-}
-
-/// The paths of `certs/` the config names, as empty files, so the `$file` they migrate to (D875)
-/// is in the project; what the factory reads is scripted.
-fn named_files(config: &str) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    for word in config.split(|part: char| !(part.is_ascii_alphanumeric() || "/._-".contains(part))) {
-        if word.starts_with("certs/") && !found.iter().any(|known| known == word) {
-            found.push(word.to_owned());
-        }
-    }
-    found
 }
 
 /// A profile, and the environment's variables.

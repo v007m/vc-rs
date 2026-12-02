@@ -82,7 +82,7 @@ fn check(tls: &str, findings: Vec<TlsFinding>) -> (Vec<Found>, Receiver<Vec<Stri
 
 /// The paths of `certs/` the config names, as empty files, so the `$file` they migrate to (D875)
 /// is in the project; what the factory reads is scripted.
-fn named_files(config: &str) -> Vec<String> {
+pub(crate) fn named_files(config: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for word in config.split(|part: char| !(part.is_ascii_alphanumeric() || "/._-".contains(part))) {
         if word.starts_with("certs/") && !found.iter().any(|known| known == word) {
