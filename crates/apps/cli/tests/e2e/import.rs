@@ -408,8 +408,8 @@ fn sync_refuses_a_spec_kept_at_its_snapshot_path_in_another_case() {
     let at = |path: &str| project.path().join(path);
     std::fs::rename(at(SERVED.0), at("openapi/Users.yaml")).unwrap();
     let api = std::fs::read_to_string(at("services/users/users.api.yaml")).unwrap();
-    assert!(api.contains("openapi: specs/users.yaml"), "{api}");
-    let moved = api.replace("openapi: specs/users.yaml", "openapi: openapi/Users.yaml");
+    assert!(api.contains("openapi: /specs/users.yaml"), "{api}");
+    let moved = api.replace("openapi: /specs/users.yaml", "openapi: /openapi/Users.yaml");
     std::fs::write(at("services/users/users.api.yaml"), moved).unwrap();
     let output = project.vc(&["sync", "users"]).output().unwrap();
     assert_eq!(output.status.code(), Some(2), "{}", said(&output));

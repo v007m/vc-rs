@@ -5,7 +5,7 @@ tests:
     expect:
       status: 200
       messages:
-        length: 3
+        $length: 3
 
   - id: resumesAfterDrop
     name: Reconnects after a dropped connection and gets every tick
@@ -15,5 +15,5 @@ tests:
           id: "4"
     expect:
       messages:
-        some:
+        $some:
           id: "3"

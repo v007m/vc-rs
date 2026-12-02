@@ -37,10 +37,15 @@ fn the_old_auth_and_path_spellings_warn_and_check_still_passes() {
     let output = project.vc(&["check"]).output().unwrap();
     let shown = said(&output);
     assert_eq!(output.status.code(), Some(0), "an old spelling is a warning\n{shown}");
-    for old in ["`steps` is now `requests`", "`authorizeUrl` is now `authorizationUrl`", "`payload` is now `payloadSigning`"] {
+    for old in
+        ["`steps` is now `requests`", "`authorizeUrl` is now `authorizationUrl`", "`payload` is now `payloadSigning`"]
+    {
         assert!(shown.contains(old), "{old}\n{shown}");
     }
-    assert!(shown.contains("`cache` is no longer used") && shown.contains("`openapi` is written another way"), "{shown}");
+    assert!(
+        shown.contains("`cache` is no longer used") && shown.contains("`openapi` is written another way"),
+        "{shown}"
+    );
 }
 
 #[test]

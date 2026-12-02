@@ -15,4 +15,4 @@ tests:
     expect:
       status: 101
       messages:
-        length: 4
+        $length: 4

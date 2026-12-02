@@ -84,7 +84,8 @@ async fn var_beats_the_tests_own_vars_where_set_does_not() {
     project.write("services/scripted/own.test.yaml", &own_var("cli"));
     let var = project.run(&server.base_url(), &["--var", "d=cli"]).assert().get_output().clone();
     assert_eq!(var.status.code(), Some(0), "{}", crate::said(&var));
-    let both = project.run(&server.base_url(), &["--var", "d=cli", "--set", "vars.d=set"]).assert().get_output().clone();
+    let both =
+        project.run(&server.base_url(), &["--var", "d=cli", "--set", "vars.d=set"]).assert().get_output().clone();
     assert_eq!(both.status.code(), Some(0), "{}", crate::said(&both));
 }
 

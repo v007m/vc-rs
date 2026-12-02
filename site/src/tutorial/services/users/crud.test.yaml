@@ -8,8 +8,8 @@ tests:
       status: 200
       body:
         match:
-          '': {length: 2}
-          '[*].id': {every: {type: string}}
+          '': {$length: 2}
+          '[*].id': {$every: {$type: string}}
           '[0].name': Ada Lovelace
 
   - id: getsAda
@@ -20,7 +20,7 @@ tests:
     expect:
       body:
         match:
-          name: {startsWith: Ada}
+          name: {$startsWith: Ada}
         schema:
           $file: ../../openapi/users.yaml#/components/schemas/User
       cel:
@@ -32,7 +32,7 @@ tests:
     expect:
       body:
         match:
-          id: {type: string}
+          id: {$type: string}
           name: Katherine Johnson
           email: katherine@example.com
 

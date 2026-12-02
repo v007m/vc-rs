@@ -30,11 +30,11 @@ fn importer(tui: &Tui) -> String {
     name.unwrap_or_default().to_owned()
 }
 
-/// The UI on the Import tab, the curl importer chosen (back from openapi past http and har),
+/// The UI on the Import tab, the curl importer chosen (back from openapi past http, har and grpc),
 /// [`CURLS_URL`] typed as the source and `--tests` on.
 fn filled() -> Tui {
     let mut tui = tui();
-    press(&mut tui, &[KeyCode::Char('5'), KeyCode::Left, KeyCode::Left, KeyCode::Left]);
+    press(&mut tui, &[KeyCode::Char('5'), KeyCode::Left, KeyCode::Left, KeyCode::Left, KeyCode::Left]);
     press(&mut tui, &[KeyCode::Down, KeyCode::Enter]);
     type_text(&mut tui, CURLS_URL);
     press(&mut tui, &[KeyCode::Enter, KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')]);

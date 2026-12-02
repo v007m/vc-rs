@@ -1,5 +1,5 @@
-//! `vc check` reads the `http.tls` files the config writes as text (#105, D408–D411): a file that
-//! cannot be read is V2011, with the close name in its folder as a certain fix; material that does
+//! `vc check` reads the `http.tls` files the config writes as text (#105, D408–D411): a `$file` not
+//! in the project is V2004, with the close names, and one that cannot be read is V2011; material that does
 //! not load or whose key is another certificate's is V2012; a client certificate expiring within
 //! 30 days is V3107 and one past its end V3108; and a key file others can read is V4012.
 
@@ -35,9 +35,14 @@ fn private(project: &Project, path: &str) {
     let _ = (project, path);
 }
 
+/// A path as a `{$file}`, or a template as written.
+fn file(path: &str) -> String {
+    if path.starts_with("${") { path.to_owned() } else { format!("{{$file: {path}}}") }
+}
+
 /// The `clients` entry `id` with `cert` and `key`.
 fn entry(id: &str, cert: &str, key: &str) -> String {
-    format!("      - id: {id}\n        cert: {cert}\n        key: {key}\n")
+    format!("      - id: {id}\n        cert: {}\n        key: {}\n", file(cert), file(key))
 }
 
 /// What `vc check` said, and its exit code (2 on errors).
@@ -47,22 +52,17 @@ fn check(project: &Project) -> (String, Option<i32>) {
 }
 
 #[test]
-fn check_names_the_close_file_for_a_path_it_cannot_read() {
+fn check_names_the_close_file_for_a_path_that_is_not_in_the_project() {
     let pki = TestPki::new().unwrap();
     let project = project(&entry("good", "certs/god.pem", "certs/good.key"));
     good(&project, &pki);
     let (said, code) = check(&project);
-    assert!(
-        said.contains("error[V2011]: client certificate `good`, its `cert`: `certs/god.pem` cannot be read"),
-        "{said}"
-    );
-    assert!(said.contains("did you mean `certs/good.pem`?"), "{said}");
-    assert!(said.contains("fix: Replace with certs/good.pem (certain)"), "{said}");
+    assert!(said.contains("error[V2004]: `$file` names certs/god.pem, which is not in the project"), "{said}");
+    assert!(said.contains("did you mean one of `certs/good.pem`"), "{said}");
     assert_eq!(code, Some(2), "{said}");
-    let fixed = project.vc(&["check", "--fix", "--yes"]).output().unwrap();
     let config = std::fs::read_to_string(project.path().join("vibranium.config.yaml")).unwrap();
-    assert!(config.contains("        cert: certs/good.pem\n"), "{config}");
-    let (said, code) = (crate::said(&fixed), fixed.status.code());
+    project.write("vibranium.config.yaml", &config.replace("certs/god.pem", "certs/good.pem"));
+    let (said, code) = check(&project);
     assert!(!said.contains("error[") && !said.contains("warning["), "{said}");
     assert_eq!(code, Some(0), "{said}");
 }
