@@ -1,0 +1,151 @@
+---
+title: "Chain calls: create, read, update"
+description: Write a multi-step test with steps, give a step an id, and pass its response to the next step.
+sidebar: { order: 6, label: "6. Chain calls" }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+**A customer changes their email. The shop must store the new one and keep everything else. That takes three calls, and each needs the id from the first.**
+
+You will:
+
+- add an api that updates a user,
+- write a test with `steps` that creates, updates and reads back,
+- read what a wrong step id looks like.
+
+About 8 minutes.
+
+## Add the missing api
+
+The v1 spec has no update operation, so `users` has no api for it. `vc new api` adds one:
+
+```console
+$ vc new api users#updateUser --method PATCH --path '/users/{id}'
+✓ added users#updateUser to services/users/users.api.yaml:47
+```
+
+It writes a stub. Edit it so that it sends a merge patch, a PATCH that changes only the keys you send. Add the header, a body, a default for `email` and a status check:
+
+```yaml title="services/users/users.api.yaml (excerpt)"
+  - id: updateUser
+    name: Update user
+    method: PATCH
+    path: /users/${var.id}
+    vars:
+      id: ${fake.lorem.word}
+      email: ada@example.org
+    headers:
+      content-type: application/merge-patch+json
+    body:
+      email: ${var.email}
+    expect:
+      status: 200
+    operationId: updateUser
+```
+
+The `content-type` header and the `operationId` matter later. Chapter 12 uses the `operationId` to match this api to a spec operation. Without the header, `vc sync` would report that the spec and your file disagree about the content type.
+
+## Write the chain
+
+A test with `steps:` runs its calls in order, in one frame. A step with an `id` makes its response readable by the steps after it, as `${<step id>.body…}`. Add this to `crud.test.yaml`:
+
+```yaml title="services/users/crud.test.yaml (excerpt)"
+  - id: updatesUserEmail
+    name: Creates a user, changes the email, reads it back
+    steps:
+      - id: created
+        call: users#createUser
+      - call: users#updateUser
+        vars:
+          id: ${created.body.id}
+          email: katherine@nasa.example
+      - id: reread
+        call: users#getUser
+        vars:
+          id: ${created.body.id}
+        expect:
+          body:
+            match:
+              name: Katherine Johnson
+              email: katherine@nasa.example
+```
+
+Step by step:
+
+1. `created` creates a user, using the api's default name and email.
+2. The update step has no `id` of its own. It passes `${created.body.id}`, the id from the first response, and a new email.
+3. `reread` fetches the user again and checks that the name did not change and the email did.
+
+```console
+$ vc run
+plan  4 tests in 1 file · profile default
+
+✓ users.crud#listsSeedUsers — Lists the seed users                2ms
+✓ users.crud#createsUser — Creates a user                         2ms
+✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    3ms
+✓ users.crud#getsAda — Gets Ada by ID                             5ms
+
+4 passed                                                     6ms · profile default
+reports  ~/shop/.vibranium/reports/10/{ctrf.json,junit.xml,index.html}
+```
+
+The created user was deleted afterwards. The cleanup that `createUser` carries still runs, though the call was a step.
+
+## Misspell a step id
+
+Change `${created.body.id}` to `${creatd.body.id}` in the update step and in `reread`, and run `vc check`. It finds the mistake before anything is sent:
+
+```console
+$ vc check
+error[V2105]: `creatd` is not a root or a step id
+  --> services/users/crud.test.yaml:44:15
+   |
+44 |           id: ${creatd.body.id}
+   |               ^^^^^^^^^^^^^^^^^ unknown root
+   = note: ran earlier here: created
+   = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, dataset, run) or the id of an action that ran earlier in the same test or block
+   = help: did you mean `created`?
+   = fix: Replace with created (certain)
+
+error[V2105]: `creatd` is not a root or a step id
+  --> services/users/crud.test.yaml:49:15
+   |
+49 |           id: ${creatd.body.id}
+   |               ^^^^^^^^^^^^^^^^^ unknown root
+   = note: ran earlier here: created
+   = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, dataset, run) or the id of an action that ran earlier in the same test or block
+   = help: did you mean `created`?
+   = fix: Replace with created (certain)
+
+2 errors · 0 warnings · 3 files checked
+```
+
+The first word of `${…}` is a **root**: `var`, `response`, `secret` and so on, or the id of a step that ran earlier. The error lists the roots and offers the fix. `vc check --fix --yes` repairs both lines.
+
+<Aside type="note" title="What just happened">
+Steps run in order inside one test, and a step's response is readable by the steps after it through its `id`. Nothing outside the test sees those values. The `cleanup` of the user created in step one is still registered and still runs when the test ends.
+</Aside>
+
+## Try it in the page
+
+Change the new email, or the name the last step expects, and run it. The runner holds the finished project.
+
+<PlaygroundFull client:visible project={tutorial} file="services/users/crud.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+## You now have
+
+```text
+services/users/users.api.yaml    + updateUser (PATCH, merge-patch)
+services/users/crud.test.yaml    + updatesUserEmail (three steps)
+```
+
+Next: [run the same suite against a second environment](/vc-rs/tutorial/vars-and-profiles/).
+
+## Go deeper
+
+- [`steps`](/vc-rs/reference/syntax/steps/) and [step ids](/vc-rs/reference/templates/step-ids/)
+- [`saveOn`](/vc-rs/reference/syntax/save-on/)
+- The [REST CRUD walkthrough](/vc-rs/walkthroughs/rest-crud/) builds a longer chain

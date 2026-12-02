@@ -11,6 +11,10 @@ import LifecycleTimeline from '~/components/diagrams/LifecycleTimeline.astro';
 import DatasetFanout from '~/components/diagrams/DatasetFanout.astro';
 import LoadRamp from '~/components/diagrams/LoadRamp.astro';
 
+<Aside type="tip" title="Prefer to learn by doing?">
+The [tutorial](/vc-rs/tutorial/) builds a project step by step.
+</Aside>
+
 Vibranium tests HTTP APIs from plain YAML files in your repo. This page explains each idea once, on one running example: a small **shop** with three services, `users`, `orders` and `payments`. The YAML here is real. Every file on this page runs against the demo service's `users` endpoints (`vc demo start`), so you can copy any of it into a project and try it.
 
 ## A project at a glance
@@ -274,7 +278,7 @@ Every dynamic value is a **template**, `${namespace.path}`:
 | `${fake.internet.email}` | Generated data, a new value on every call |
 | `${example.email}` | The current row of `examples` |
 
-A **profile** is a named set of var overrides, such as `staging` or `public`, like an environment in Postman. Every run has one active profile: the one marked `default: true`, or the one you pass with `--profile`. The config's profiles override config vars, and any api or test file can carry its own `profiles` list for its own vars. `vc config explain vars.<name>` shows which value wins. The [Quickstart](/vc-rs/start/quickstart/#point-it-at-a-public-api) adds a profile step by step.
+A **profile** is a named set of var overrides, such as `staging` or `public`, like an environment in Postman. Every run has one active profile: the one marked `default: true`, or the one you pass with `--profile`. The config's profiles override config vars, and any api or test file can carry its own `profiles` list for its own vars. `vc config explain vars.<name>` shows which value wins. The [tutorial](/vc-rs/tutorial/vars-and-profiles/) adds a profile step by step.
 
 ## Load scenarios
 

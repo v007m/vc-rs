@@ -1,0 +1,177 @@
+---
+title: "Break it on purpose"
+description: Make two mistakes on purpose, a typo in an ID and a wrong expected value, and learn to read the diagnostic, apply its fix and rerun only what failed.
+sidebar: { order: 3, label: "3. Break it on purpose" }
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+**Tests that only ever pass teach you nothing. Make two mistakes now, so that the errors look familiar when you make them by accident.**
+
+You will:
+
+- fix a typo with `vc check --fix`,
+- read a failure that points at the line that set the check,
+- rerun only the test that failed.
+
+About 6 minutes. You need `crud.test.yaml` from [chapter 2](/vc-rs/tutorial/first-test/).
+
+## A typo in an ID
+
+In `crud.test.yaml`, change `getsAda`'s call from `users#getUser` to `users#getUsr`:
+
+```yaml wrong V2003 title="services/users/crud.test.yaml"
+tests:
+  - id: listsSeedUsers
+    name: Lists the seed users
+    call: users#listUsers
+    expect:
+      status: 200
+      body:
+        match:
+          '[0].name': Ada Lovelace
+
+  - id: getsAda
+    name: Gets Ada by ID
+    call: users#getUsr
+    vars:
+      id: "1"
+    expect:
+      body:
+        match:
+          name: Ada Lovelace
+```
+
+`vc check` finds it without sending anything:
+
+```console
+$ vc check
+error[V2003]: unknown api "users#getUsr"
+  --> services/users/crud.test.yaml:13:11
+   |
+13 |     call: users#getUsr
+   |           ^^^^^^^^^^^^ no api has this ID
+   = help: did you mean `users#getUser`?
+   = fix: Replace with users#getUser (certain)
+
+1 error · 0 warnings · 3 files checked
+```
+
+Every diagnostic has the same parts: a **code** (`V2003`), the file, line and column, the offending text underlined, a `help:` line, and, when `vc` is sure, a `fix:`. The exit code is 2, so a CI job stops here. When a fix is marked **certain**, `--fix` applies it. It shows the change first, and `--yes` skips the question.
+
+```console
+$ vc check --fix --yes
+--- a/services/users/crud.test.yaml
++++ b/services/users/crud.test.yaml
+@@ -10,7 +10,7 @@
+ 
+   - id: getsAda
+     name: Gets Ada by ID
+-    call: users#getUsr
++    call: users#getUser
+     vars:
+       id: "1"
+     expect:
+✓ applied 1 fix
+0 errors · 0 warnings · 3 files checked
+```
+
+## A wrong expected value
+
+Now change the expected name, `Ada Lovelace`, to `Ada Byron` in `getsAda`. The file is valid, so `vc check` stays quiet, and the mistake appears only when the test runs:
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: listsSeedUsers
+    name: Lists the seed users
+    call: users#listUsers
+    expect:
+      status: 200
+      body:
+        match:
+          '[0].name': Ada Lovelace
+
+  - id: getsAda
+    name: Gets Ada by ID
+    call: users#getUser
+    vars:
+      id: "1"
+    expect:
+      body:
+        match:
+          name: Ada Byron
+```
+
+```console
+$ vc run
+plan  2 tests in 1 file · profile default
+
+✓ users.crud#listsSeedUsers — Lists the seed users                3ms
+✕ users.crud#getsAda — Gets Ada by ID                             3ms
+  error[V5101]: expect.body.match.name
+    --> services/users/crud.test.yaml:19:17
+     |
+  19 |           name: Ada Byron
+     |                 ^^^^^^^^^ expected "Ada Byron", got "Ada Lovelace"
+
+1 passed · 1 failed                                          4ms · profile default
+reports  ~/shop/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
+seed 3685390375787918: pass `--seed 3685390375787918` to run with the same generated data
+```
+
+The failure names the check (`expect.body.match.name`), points at the YAML line that set it, and shows what it expected and what came back. The run exits with 1. Names beginning `V5` are run-time failures; `V1` to `V4` are found by `vc check`.
+
+Change it back to `Ada Lovelace`, then rerun only what failed:
+
+```console
+$ vc run --failed
+plan  1 test in 1 file · profile default
+
+✓ users.crud#getsAda — Gets Ada by ID                             4ms
+
+1 passed                                                     5ms · profile default
+reports  ~/shop/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+```
+
+The `seed` line is for generated data. A test that uses `${fake.…}` values gets different ones every run, and `--seed` replays a run with the same ones. These two tests use none, so you can ignore it for now.
+
+## Ask for an explanation
+
+Any code has a page with a wrong and a right example:
+
+```console
+$ vc explain V5101
+V5101: Expectation failed
+
+A check in `expect` did not hold for the response: a status, header, body match, schema or timing. The report shows
+the expected and the actual value side by side. Here the service answers `201 Created`, but the test expects `200`; a
+test's `status` replaces the api's.
+…
+```
+
+The text goes on with a wrong and a right example, as the [diagnostics index](/vc-rs/reference/diagnostics/) does for every code.
+
+<Aside type="note" title="What just happened">
+Codes are grouped by family: V1 is syntax, V2 is references and types, V3 is lifecycle, V4 is conventions and V5 is run time. The first four are caught by `vc check` before anything is sent. A fix marked **certain** is safe to apply by machine; one that is not certain is shown as a suggestion only. A failed test exits with 1 and a project that does not check exits with 2, so CI can tell the two apart.
+</Aside>
+
+## Try it in the page
+
+Edit a test in the runner and run it. The editor underlines a typo such as `users#getUsr` as you type, before you run anything.
+
+<PlaygroundFull client:visible project={tutorial} file="services/users/crud.test.yaml" command="check" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+## You now have
+
+The same files as chapter 2. `crud.test.yaml` is back to its working state. You have seen one error from each side of the line between `check` and `run`.
+
+Next: [say more with less](/vc-rs/tutorial/matchers/), by checking the shape of a response instead of one value.
+
+## Go deeper
+
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)
+- [Diagnostics](/vc-rs/reference/diagnostics/)
+- [`vc check`](/vc-rs/reference/cli/check/) and [`vc explain`](/vc-rs/reference/cli/explain/)

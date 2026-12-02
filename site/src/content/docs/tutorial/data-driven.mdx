@@ -1,0 +1,216 @@
+---
+title: "Ten cases, one test"
+description: Turn one test into many with examples rows, read a row with ${example.x}, move the rows into a CSV dataset, and run a single row with a :n selector.
+sidebar: { order: 9, label: "9. Ten cases, one test" }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+**The shop rejects a sign-up with no email, or with a role it does not know. That is many cases. Write one test, and give it the rows.**
+
+You will:
+
+- run one test once per row of `examples`,
+- label and select single rows,
+- load the rows from a CSV dataset.
+
+About 9 minutes.
+
+## Rows in the test
+
+The demo's `POST /users` answers `400` when the `email` key is missing, or when `role` is anything but `admin` or `member`. Create `services/users/validation.test.yaml`:
+
+```yaml title="services/users/validation.test.yaml"
+tests:
+  - id: rejectsBadUser
+    name: Rejects users the demo cannot accept
+    examples:
+      - name: no email
+        body: {name: Ada}
+        status: 400
+      - name: bad role
+        body: {name: Ada, email: ada@example.com, role: owner}
+        status: 400
+      - name: valid member
+        body: {name: Ada, email: ada@example.com, role: member}
+        status: 201
+    call: users#createUser
+    body: ${example.body}
+    expect:
+      status: ${example.status}
+```
+
+Each entry under `examples` is a row, a map of columns. The test runs once per row, and `${example.body}` and `${example.status}` read that row's columns. The test's own `body` replaces the api's. A row's `name`, when it is plain text, labels the instance.
+
+```console
+$ vc plan users.validation
+plan  1 test (3 instances) in 1 file · profile default
+users.validation
+  users.validation#rejectsBadUser › no email
+  users.validation#rejectsBadUser › bad role
+  users.validation#rejectsBadUser › valid member
+
+$ vc run users.validation
+plan  1 test (3 instances) in 1 file · profile default
+
+✓ users.validation#rejectsBadUser › no email — Rejects users the demo cannot accept   14ms
+✓ users.validation#rejectsBadUser › bad role — Rejects users the demo cannot accept   14ms
+✓ users.validation#rejectsBadUser › valid member — Rejects users the demo cannot accept   15ms
+
+3 passed                                                     21ms · profile default
+reports  ~/shop/.vibranium/reports/16/{ctrf.json,junit.xml,index.html}
+```
+
+The `valid member` row creates a real user, and the api's cleanup deletes it, as in chapter 5.
+
+## Run one row
+
+Add `:n` to a test's ID to run only row `n`, counting from 1:
+
+```console
+$ vc run users.validation#rejectsBadUser:2
+plan  1 test in 1 file · profile default
+
+✓ users.validation#rejectsBadUser › bad role — Rejects users the demo cannot accept    3ms
+
+1 passed                                                     4ms · profile default
+reports  ~/shop/.vibranium/reports/17/{ctrf.json,junit.xml,index.html}
+```
+
+## Make a row fail
+
+Change the `bad role` row's `status` from `400` to `201`, as if you believed `owner` was a valid role:
+
+```console
+$ vc run users.validation
+plan  1 test (3 instances) in 1 file · profile default
+
+✕ users.validation#rejectsBadUser › bad role — Rejects users the demo cannot accept   60ms
+  error[V5101]: expect.status
+    --> services/users/validation.test.yaml:17:15
+     |
+  17 |       status: ${example.status}
+     |               ^^^^^^^^^^^^^^^^^ expected [201], got 400
+✓ users.validation#rejectsBadUser › no email — Rejects users the demo cannot accept   61ms
+✓ users.validation#rejectsBadUser › valid member — Rejects users the demo cannot accept   64ms
+
+2 passed · 1 failed                                          65ms · profile default
+reports  ~/shop/.vibranium/reports/18/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
+seed 173684068569096: pass `--seed 173684068569096` to run with the same generated data
+```
+
+Only the one row fails, and its label says which. Change it back to `400`. Rows finish in any order, so the lines do not follow the file.
+
+## Rows in a file
+
+Rows in YAML are fine for three cases. For a long list, keep them in a CSV that a colleague can edit in a spreadsheet. Create `datasets/bad-users.csv`. Each row is a role the service must reject:
+
+```csv title="datasets/bad-users.csv"
+name,role
+empty,
+uppercase,ADMIN
+root,root
+guest,guest
+```
+
+A file in `datasets/` is a **dataset**, and its file name is its ID with the dashes camel-cased: `bad-users.csv` is `badUsers`. Use it as `${dataset.badUsers}`. Add a second test to `validation.test.yaml`:
+
+```yaml title="services/users/validation.test.yaml"
+tests:
+  - id: rejectsBadUser
+    name: Rejects users the demo cannot accept
+    examples:
+      - name: no email
+        body: {name: Ada}
+        status: 400
+      - name: bad role
+        body: {name: Ada, email: ada@example.com, role: owner}
+        status: 400
+      - name: valid member
+        body: {name: Ada, email: ada@example.com, role: member}
+        status: 201
+    call: users#createUser
+    body: ${example.body}
+    expect:
+      status: ${example.status}
+
+  - id: rejectsEveryBadRole
+    name: Rejects every role in the bad-users dataset
+    examples: ${dataset.badUsers}
+    call: users#createUser
+    body:
+      name: Ada
+      email: ada@example.com
+      role: ${example.role}
+    expect:
+      status: 400
+```
+
+Each CSV column becomes a column of the row, so `${example.role}` reads the `role` column. The `name` column labels the instance.
+
+```console
+$ vc run users.validation#rejectsEveryBadRole
+plan  1 test (4 instances) in 1 file · profile default
+
+✓ users.validation#rejectsEveryBadRole › uppercase — Rejects every role in the bad-users dataset   27ms
+✓ users.validation#rejectsEveryBadRole › empty — Rejects every role in the bad-users dataset   27ms
+✓ users.validation#rejectsEveryBadRole › guest — Rejects every role in the bad-users dataset   27ms
+✓ users.validation#rejectsEveryBadRole › root — Rejects every role in the bad-users dataset   28ms
+
+4 passed                                                     28ms · profile default
+reports  ~/shop/.vibranium/reports/19/{ctrf.json,junit.xml,index.html}
+```
+
+The `:n` selector works the same way: `vc run users.validation#rejectsEveryBadRole:3` runs row 3, `root`.
+
+Finally, run the whole project. Everything from this part, with its profile and shared setup, is one run:
+
+```console
+$ vc run
+plan  8 tests (13 instances) in 3 files · lifecycle: beforeAll shared · profile default
+
+✓ users.validation#rejectsEveryBadRole › empty — Rejects every role in the bad-users dataset    2ms
+✓ users.validation#rejectsBadUser › no email — Rejects users the demo cannot accept    2ms
+✓ users.validation#rejectsEveryBadRole › root — Rejects every role in the bad-users dataset    2ms
+✓ users.validation#rejectsBadUser › bad role — Rejects users the demo cannot accept    2ms
+✓ users.validation#rejectsEveryBadRole › guest — Rejects every role in the bad-users dataset    3ms
+✓ users.validation#rejectsEveryBadRole › uppercase — Rejects every role in the bad-users dataset    3ms
+✓ users.validation#rejectsBadUser › valid member — Rejects users the demo cannot accept    4ms
+✓ users.crud#listsSeedUsers — Lists the seed users                4ms
+✓ users.crud#createsUser — Creates a user                         5ms
+✓ users.crud#getsAda — Gets Ada by ID                             5ms
+✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    7ms
+✓ users.profile#getsSharedUser — Reads the user made once for the file    0ms
+✓ users.profile#replacesOwnUser — Replaces a user made just for this test    2ms
+
+13 passed                                                    9ms · profile default
+reports  ~/shop/.vibranium/reports/20/{ctrf.json,junit.xml,index.html}
+```
+
+<Aside type="note" title="What just happened">
+`examples` makes one **instance** of the test per row. In the output an instance is `<test ID> › <row name>`, and the same label shows in reports and history. `${example.x}` reads a column. A dataset is a file of rows that any test can load, and it can be CSV, JSON or YAML. The plan line counts both: `8 tests (13 instances)`.
+</Aside>
+
+## Try it in the page
+
+Add a row, such as a `role` of `superuser`, to the dataset or to the test, and run it.
+
+<PlaygroundFull client:visible project={tutorial} file="services/users/validation.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+## You now have
+
+```text
+services/users/validation.test.yaml   rejectsBadUser (3 rows), rejectsEveryBadRole (4 rows from a dataset)
+datasets/bad-users.csv
+```
+
+The basics are done. Part 3 is about real-world APIs, starting with [logging in](/vc-rs/tutorial/auth/).
+
+## Go deeper
+
+- [`examples`](/vc-rs/reference/syntax/examples/) and [`${example}`](/vc-rs/reference/templates/example/)
+- [Datasets](/vc-rs/reference/data/datasets/)
+- The [data-driven tests walkthrough](/vc-rs/walkthroughs/data-driven/)

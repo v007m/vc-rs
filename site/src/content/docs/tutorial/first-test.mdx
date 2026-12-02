@@ -1,0 +1,128 @@
+---
+title: "Write down what you saw"
+description: Turn the request you sent into a test that calls an api by ID and states what it expects, then run vc check and vc run.
+sidebar: { order: 2, label: "2. Write down what you saw" }
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+**You called the API by hand and it worked. Now write down what "worked" means, so a machine can check it every time.**
+
+You will:
+
+- write a test file with two tests,
+- run `vc check` and `vc run`,
+- read each line of the output.
+
+About 6 minutes. You need the project from [chapter 1](/vc-rs/tutorial/meet-the-shop/) and the demo still running.
+
+## Write the tests
+
+A **test** calls an api by its ID and states what it expects. Tests live next to the api file, in a file named after an area of the service. Create `services/users/crud.test.yaml`:
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: listsSeedUsers
+    name: Lists the seed users
+    call: users#listUsers
+    expect:
+      status: 200
+      body:
+        match:
+          '[0].name': Ada Lovelace
+
+  - id: getsAda
+    name: Gets Ada by ID
+    call: users#getUser
+    vars:
+      id: "1"
+    expect:
+      body:
+        match:
+          name: Ada Lovelace
+```
+
+Read it from the top:
+
+- `id` is the test's name for machines: a camelCase, third-person verb. `name` is free text for people.
+- `call` names an api, `users#listUsers`. You are not repeating the URL.
+- `vars` sets the `id` var that `getUser`'s path reads. It replaces the api's made-up default.
+- `expect.status` and `expect.body.match` are the checks. `'[0].name'` is a path into the body: the `name` of the first element. Fields you do not list are ignored.
+
+A test can also leave `status` out, as `getsAda` does. A call is expected to answer with a 2xx unless you say otherwise.
+
+## Check, then run
+
+<Steps>
+1. **Check the project.** Run this after every edit. It sends nothing.
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 3 files checked
+   ```
+
+2. **Run the tests.**
+
+   ```console
+   $ vc run
+   plan  2 tests in 1 file · profile default
+
+   ✓ users.crud#listsSeedUsers — Lists the seed users               18ms
+   ✓ users.crud#getsAda — Gets Ada by ID                            18ms
+
+   2 passed                                                     23ms · profile default
+   reports  ~/shop/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+   ```
+
+3. **Run just one.** A test's full ID is the file's ID, `#` and its own `id`. The file ID comes from the path: `services/users/crud.test.yaml` is `users.crud`.
+
+   ```console
+   $ vc run users.crud#getsAda
+   plan  1 test in 1 file · profile default
+
+   ✓ users.crud#getsAda — Gets Ada by ID                             3ms
+
+   1 passed                                                     3ms · profile default
+   reports  ~/shop/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+   ```
+</Steps>
+
+Here is what each line of a run says:
+
+| Line | Meaning |
+| --- | --- |
+| `plan  2 tests in 1 file · profile default` | What will run, and which **profile** (a named set of var overrides) is active. Chapter 7 adds a second profile |
+| `✓ users.crud#getsAda — Gets Ada by ID   18ms` | The test's full ID, its name and how long it took. Tests run at once, so the order differs between runs |
+| `2 passed   23ms` | The totals, and the wall-clock time of the whole run |
+| `reports  …` | Where the CTRF, JUnit and HTML reports went. Open `index.html` for the full report |
+
+`vc plan` shows what a selection would run, without sending anything.
+
+<Aside type="note" title="What just happened">
+The test named an api by `<fileId>#<id>`, and `vc` sent that api's request. Checks written on the api and checks written on the test both apply. `vc check` read and linked every file without sending a request, which is why it is safe to run constantly. `vc run` did the sending.
+</Aside>
+
+## Try it in the page
+
+The runner below runs `vc run` or `vc check` in your browser, against a copy of the demo. It holds the finished shop project, so it runs every test of it, not just this chapter's. Edit a file and run again.
+
+<PlaygroundFull client:visible project={tutorial} file="services/users/crud.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+## You now have
+
+```text
+shop/
+  services/users/
+    users.api.yaml
+    crud.test.yaml          listsSeedUsers, getsAda
+```
+
+Next: [break it on purpose](/vc-rs/tutorial/break-it/), so the errors are familiar.
+
+## Go deeper
+
+- [`tests`](/vc-rs/reference/syntax/tests/) and [`call`](/vc-rs/reference/syntax/call/)
+- [`expect`](/vc-rs/reference/syntax/expect/) and [`id`](/vc-rs/reference/syntax/id/)
+- [`vc run`](/vc-rs/reference/cli/run/) and [`vc check`](/vc-rs/reference/cli/check/)

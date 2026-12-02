@@ -1,0 +1,96 @@
+---
+title: "Build an API test suite, one step at a time"
+description: A story-based tutorial. Run a demo shop API, then grow a project of tests for it, one idea per chapter, until you have used every major feature.
+sidebar: { order: 0, label: "Overview" }
+---
+
+import { Aside, LinkCard } from '@astrojs/starlight/components';
+
+You are the new tester at a small online shop. The team keeps a users service, and nobody is sure it still does what it did last month. Your job is to write tests for it.
+
+You will not start from a blank page. Vibranium ships with a demo version of that service, so you can run it on your machine, see what it does, and write tests against it. Each chapter adds one idea to the same project, called `shop`. A chapter takes 5 to 10 minutes. You can stop after any chapter and still have a project that runs.
+
+## What you need
+
+- `vc` and `vc-demo` installed. See [Install](/vc-rs/start/install/). The Cargo install has no web UI, so chapter 18 needs the Homebrew build for that one part.
+- A terminal and a text editor.
+- If your shell already uses `vc` for something else, type `vibranium` wherever the tutorial says `vc`.
+
+## What you will build
+
+The finished `shop` project looks like this. Every file appears in a chapter, at the point where you need it.
+
+```text
+shop/
+  vibranium.config.yaml     project settings, vars, profiles, auth, agent rules
+  .env.schema               names of the secrets the project uses
+  openapi/users.yaml        a snapshot of the service's OpenAPI spec
+  datasets/bad-users.csv    rows for a data-driven test
+  services/
+    users/                  users.api.yaml, crud, profile and validation tests
+    auth/                   login and token tests
+    jobs/                   polling and retry tests
+    events/  chat/          SSE and WebSocket tests
+    greeter/                a gRPC service
+  load/smoke.load.yaml      a load scenario that reuses the tests
+  .github/workflows/        the CI pipeline
+```
+
+The finished project is also in the repository, at [`site/src/tutorial`](https://github.com/v007m/vc-rs/tree/master/site/src/tutorial). Its tests run in CI against the demo, so what you read here is what runs.
+
+## The chapters
+
+Each chapter shows a file, runs it and, in most, breaks something on purpose so that you can read the error. The pages say **Local only** where a chapter needs your machine, because the in-browser runner cannot do it.
+
+### Part 1: Basics
+
+| # | Chapter | You learn |
+| --- | --- | --- |
+| 1 | [Meet the demo shop](/vc-rs/tutorial/meet-the-shop/) | Start the demo, import its OpenAPI spec into an **api** file and send one request |
+| 2 | [Write down what you saw](/vc-rs/tutorial/first-test/) | Turn that request into a **test**, then `vc check` and `vc run` |
+| 3 | [Break it on purpose](/vc-rs/tutorial/break-it/) | Read a diagnostic, apply its fix, and rerun only what failed |
+| 4 | [Say more with less](/vc-rs/tutorial/matchers/) | Check the shape of a response with matchers and one CEL expression |
+
+### Part 2: Real data
+
+| # | Chapter | You learn |
+| --- | --- | --- |
+| 5 | [Create a user and leave no trace](/vc-rs/tutorial/create-and-clean-up/) | Send a body, `save` a value and `cleanup` after the test |
+| 6 | [Chain calls](/vc-rs/tutorial/chaining/) | Create, update and read back in one test with `steps` |
+| 7 | [One suite, two environments](/vc-rs/tutorial/vars-and-profiles/) | Vars, layering and profiles |
+| 8 | [Set up once, tidy up always](/vc-rs/tutorial/lifecycle/) | `beforeAll` and `before`, and what a failed setup blocks |
+| 9 | [Ten cases, one test](/vc-rs/tutorial/data-driven/) | `examples` rows, a CSV dataset and picking one row |
+
+### Part 3: Real-world APIs
+
+| # | Chapter | You learn |
+| --- | --- | --- |
+| 10 | [Log in with a token](/vc-rs/tutorial/auth/) | An auth flow that logs in once and refreshes on a 401 |
+| 11 | [Keep secrets out of git](/vc-rs/tutorial/secrets-and-oauth/) | `.env.schema`, `${secret.X}` and OAuth2 client credentials |
+| 12 | [Hold the API to its contract](/vc-rs/tutorial/contract/) | Schema checks, `vc sync` and drift in CI |
+| 13 | [Wait for slow jobs and flaky endpoints](/vc-rs/tutorial/polling-and-retries/) | `poll`, `retry` and `timeout` |
+| 14 | [Listen to a stream](/vc-rs/tutorial/streams/) | SSE and WebSocket |
+| 15 | [Call a gRPC service](/vc-rs/tutorial/grpc/) | Import by reflection and test a unary call |
+
+### Part 4: Ship it
+
+| # | Chapter | You learn |
+| --- | --- | --- |
+| 16 | [Put it under load](/vc-rs/tutorial/load/) | Reuse the tests as a load scenario with thresholds |
+| 17 | [Run it in CI and read the history](/vc-rs/tutorial/ci-and-history/) | Exit codes, reports and run history |
+| 18 | [Drive it from the TUI, the browser or an agent](/vc-rs/tutorial/tui-web-ui-and-agents/) | Four front ends on one engine, and agent rules |
+
+<Aside type="note" title="GraphQL">
+The demo has no GraphQL endpoint yet, so the tutorial has no GraphQL chapter. A `type: graphql` api works the same way as the others. The [`graphql`](/vc-rs/reference/syntax/graphql/) reference has the details.
+</Aside>
+
+## How each chapter works
+
+- Every YAML block with a file name is a whole file. A title ending in `(excerpt)` shows only part of one.
+- Console output is pasted from real runs. Timings, run numbers and the `seed` line differ on your machine, and tests that run at once finish in a different order.
+- **What just happened** boxes explain the idea in a few sentences. **Go deeper** lists the reference pages.
+- Where a chapter can run in your browser, it says what the embedded runner does.
+
+<LinkCard title="Start with chapter 1" description="Run the demo shop and send your first request." href="/vc-rs/tutorial/meet-the-shop/" />
+
+Short on time? The [quickstart](/vc-rs/start/quickstart/) runs sample tests in two minutes, and [Concepts](/vc-rs/start/concepts/) explains the whole model on one page.
