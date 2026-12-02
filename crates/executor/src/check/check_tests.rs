@@ -394,3 +394,35 @@ fn a_schema_check_without_the_run_s_schemas_fails_as_not_loaded() {
         (Some("no schema is loaded for `schemas/user.json`"), Some("V5101"))
     );
 }
+
+#[test]
+fn a_failed_length_names_the_matcher_and_the_length_it_measured() {
+    let results = results(&[check(CheckKind::Match, &["tags"], one("length", json!(3)))]);
+    assert_eq!(
+        (results[0].expected.clone(), results[0].actual.clone()),
+        (json!({"length": 3}), Some(json!({"length": 2})))
+    );
+    let failure = super::verdict(&results).unwrap();
+    assert_eq!(failure.message, "match.tags: expected {\"length\":3}, got {\"length\":2}");
+}
+
+#[test]
+fn status_message_and_trailer_checks_read_the_responses_own_parts_and_a_wrong_value_fails() {
+    let response = json!({"status": "NOT_FOUND", "statusMessage": "order o-9 not found", "trailers": {"x-id": "r-1"}});
+    let judged =
+        |checks: &[Check]| judge(|judge| super::evaluate(judge, checks, Subject { response: &response, size: 0 }));
+    let held = judged(&[
+        check(CheckKind::StatusMessage, &[], one("contains", json!("not found"))),
+        check(CheckKind::Trailer, &["x-id"], Matcher::Equals(template(json!("r-1")))),
+    ]);
+    assert!(held.iter().all(|result| result.passed), "{held:#?}");
+    let broken = judged(&[
+        check(CheckKind::StatusMessage, &[], one("contains", json!("no such order"))),
+        check(CheckKind::Trailer, &["x-id"], Matcher::Equals(template(json!("r-2")))),
+        check(CheckKind::Trailer, &["x-gone"], one("exists", json!(true))),
+    ]);
+    assert!(broken.iter().all(|result| !result.passed), "{broken:#?}");
+    assert_eq!(broken[0].actual, Some(json!("order o-9 not found")));
+    assert_eq!(broken[1].actual, Some(json!("r-1")));
+    assert!(broken.iter().all(|result| result.code.as_deref() == Some("V5101")));
+}

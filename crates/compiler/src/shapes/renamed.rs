@@ -18,7 +18,6 @@ pub enum Renamed {
     /// The same value under another key of the same map.
     Key(&'static str),
     /// The same value at `path` below the map the key is in: `&["body", "size"]`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the first package that moves a key uses it; it drops this"))]
     Path(&'static [&'static str]),
     /// The entry the function returns, for a value that changes with the key (an inversion, a split).
     Value(RewriteFn),

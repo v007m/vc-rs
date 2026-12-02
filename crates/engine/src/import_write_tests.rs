@@ -218,6 +218,6 @@ fn the_operations_an_import_took_by_id_are_kept_in_its_source_for_sync() {
     let only = ImportRequest { only: vec!["createPet".to_owned()], ..request() };
     let (changes, _) = drafted(&project, &draft(false), &only).unwrap();
     let api = changes.files.iter().find(|file| file.path == "services/pets/pets.api.yaml");
-    let source = "  include:\n    - pets\n  only:\n    - createPet\n\napis:";
+    let source = "  include:\n    - pets\n  operations:\n    - createPet\n\napis:";
     assert!(api.is_some_and(|api| api.after.contains(source)), "{api:?}");
 }

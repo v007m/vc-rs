@@ -127,23 +127,46 @@ fn an_unset_var_in_variables_is_v2101() {
 }
 
 #[test]
-fn errors_none_and_any_are_an_errors_check_that_the_list_is_empty_or_not() {
-    for (word, empty) in [("none", true), ("any", false)] {
-        let apis = APIS.replace(
-            "      operationName: GetUser\n",
-            &format!("      operationName: GetUser\n    expect:\n      errors: {word}\n"),
-        );
-        let program = compiled(&apis);
-        let [check] = api(&program, "getUser").expect.checks.as_slice() else { panic!("{word}") };
-        assert_eq!((check.kind, check.target.as_ref()), (CheckKind::Errors, None), "{word}");
+fn errors_an_empty_list_or_not_empty_is_an_errors_check_and_the_old_words_still_read_with_a_v1019() {
+    let read = |program: &Program| {
+        let [check] = api(program, "getUser").expect.checks.as_slice() else { panic!("one check") };
+        assert_eq!((check.kind, check.target.as_ref()), (CheckKind::Errors, None));
         let Matcher::All(calls) = &check.matcher else { panic!("{:?}", check.matcher) };
-        let [call] = calls.as_slice() else { panic!("{calls:?}") };
-        assert_eq!(
-            (call.name.as_str(), &call.arg),
-            ("empty", &MatcherArg::Value(TemplateValue::Bool(empty))),
-            "{word}"
-        );
+        (calls[0].name.clone(), calls[0].arg.clone())
+    };
+    let none = ("entries".to_owned(), MatcherArg::Matchers(Vec::new()));
+    let any = ("empty".to_owned(), MatcherArg::Value(TemplateValue::Bool(false)));
+    for (word, written, expected) in [("none", "[]", none), ("any", "{$empty: false}", any)] {
+        assert_eq!(read(&compiled(&with_errors_apis(written))), expected, "{written}");
+        let old = compile(&with_errors_apis(word), &format!("{CONFIG}    vars: {{userId: u1}}\n"));
+        assert_eq!(codes(&old).iter().map(|(code, _)| *code).collect::<Vec<_>>(), [Code::V1019], "{word}");
+        assert_eq!(read(&old.program.unwrap()), expected, "{word} reads as {written}");
     }
+}
+
+#[test]
+fn an_apis_effect_compiles_into_the_program_and_another_word_is_not_one() {
+    let apis = APIS
+        .replace("  - id: admin\n", "  - id: admin\n    effect: change\n")
+        .replace("  - id: health\n    type: http\n", "  - id: health\n    type: http\n    effect: delete\n")
+        .replace("  - id: getUser\n", "  - id: getUser\n    effect: read\n");
+    let program = compiled(&apis);
+    let effect = |id: &str| api(&program, id).effect;
+    assert_eq!(
+        (effect("getUser"), effect("admin"), effect("health")),
+        (Some(vc_model::Effect::Read), Some(vc_model::Effect::Change), Some(vc_model::Effect::Delete))
+    );
+    assert_eq!(api(&compiled(APIS), "getUser").effect, None, "left to be derived from the method or operation");
+    let wrong = compile(&APIS.replace("  - id: getUser\n", "  - id: getUser\n    effect: write\n"), CONFIG);
+    assert!(codes(&wrong).iter().any(|(code, _)| *code == Code::V2302), "{:?}", codes(&wrong));
+}
+
+/// The apis with `expect: {errors: <errors>}` on `getUser`.
+fn with_errors_apis(errors: &str) -> String {
+    APIS.replace(
+        "      operationName: GetUser\n",
+        &format!("      operationName: GetUser\n    expect:\n      errors: {errors}\n"),
+    )
 }
 
 /// The `getUser` api with `expect: {errors: <errors>}`, compiled.
@@ -227,9 +250,6 @@ fn a_value_that_is_no_check_on_the_list_or_no_entry_under_some_every_or_none_is_
     ] {
         let compiled = with_errors(errors);
         assert_eq!(codes(&compiled), [(Code::V2306, message)], "{errors}");
-    }
-    for word in ["none", "any"] {
-        assert_eq!(codes(&with_errors(word)), [], "{word}");
     }
 }
 

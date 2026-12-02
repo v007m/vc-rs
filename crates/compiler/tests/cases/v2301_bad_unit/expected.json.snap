@@ -38,9 +38,9 @@ input_file: crates/compiler/tests/cases/v2301_bad_unit/project
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 7,
-          "column": 19,
+          "column": 26,
           "endLine": 7,
-          "endColumn": 31
+          "endColumn": 38
         },
         "text": ""
       },

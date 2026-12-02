@@ -238,6 +238,14 @@
             "object",
             "string"
           ]
+        },
+        "size": {
+          "description": "Matcher on the body size",
+          "examples": [
+            {
+              "$lt": "100kb"
+            }
+          ]
         }
       },
       "type": "object"
@@ -319,7 +327,7 @@
       "properties": {
         "body": {
           "$ref": "#/$defs/bodyExpect",
-          "description": "Checks on the body: schema, match, equals"
+          "description": "Checks on the body: schema, match, equals, size"
         },
         "cel": {
           "additionalProperties": {
@@ -341,16 +349,7 @@
           "type": "array"
         },
         "errors": {
-          "anyOf": [
-            {
-              "enum": [
-                "none",
-                "any"
-              ]
-            },
-            {}
-          ],
-          "description": "A `graphql` response's errors: `none`, `any`, entries or a matcher (D345)",
+          "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any (D855)",
           "examples": [
             [
               {
@@ -390,14 +389,6 @@
           "default": false,
           "description": "Drop every inherited check and keep only these",
           "type": "boolean"
-        },
-        "size": {
-          "description": "Matcher on the body size",
-          "examples": [
-            {
-              "$lt": "100kb"
-            }
-          ]
         },
         "status": {
           "description": "Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16",

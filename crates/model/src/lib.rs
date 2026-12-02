@@ -21,6 +21,7 @@ mod credential;
 mod cron;
 mod date;
 mod defs;
+mod effect;
 mod error;
 mod event;
 mod exchange;
@@ -67,6 +68,7 @@ pub use defs::{
     AllowFailure, AuthRef, CacheSpec, Examples, HookRef, Lifecycle, Loop, Method, Owner, Poll, RequestHooks, Retry,
     RunBlocks, SaveSpec, Skip, Tag, VarDefs,
 };
+pub use effect::Effect;
 pub use error::ModelError;
 pub use event::{Event, Feed, HostStats, Sequenced};
 pub use exchange::{

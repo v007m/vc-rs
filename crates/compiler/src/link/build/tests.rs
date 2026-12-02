@@ -12,7 +12,7 @@ const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nvars: {baseUrl: 'http://x
 
 const APIS: &str = "name: Users\nbaseUrl: ${var.baseUrl}\nheaders: {accept: json}\nvars: {page: 1}\nprofiles:\n  - id: dev\n    vars: {page: 2}\napis:\n  - id: list\n    path: /users\n    expect: {status: 200}\n  - id: create\n    method: POST\n    path: /users\n    body: {name: Ada}\n    expect:\n      status: 201\n      headers: {Content-Type: {$contains: json}}\n      cel: {named: response.body.name == 'Ada'}\n    save: {userId: '${response.body.id}'}\n    cleanup: {call: remove, vars: {id: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.id}\n    saveOn: [200, 404]\n    deprecated: true\n";
 
-const TESTS: &str = "name: Crud\ntags: [smoke]\nbeforeAll:\n  - id: seed\n    call: users#create\nbeforeEach:\n  - function: hooks/a.ts#reset\ntests:\n  - id: listsUsers\n    call: users#list\n    vars: {limit: 2}\n    retry: {attempts: 2}\n    repeat: 3\n    expect: {status: 202}\n  - id: createsTwice\n    auth: admin\n    headers: {x-a: '1', x-b: '2'}\n    body: {name: Bo}\n    expect: {status: 299, size: {$lt: 1kb}}\n    save: {last: '${response.status}'}\n    steps:\n      - call: users#create\n        headers: {x-b: '3'}\n        expect: {status: 201, cel: {more: response.body.name == 'Bo'}}\n      - id: again\n        call: users#create\n        auth: none\n        body: {name: Cy}\n        expect: {replace: true, size: {$lt: 2kb}}\n        save: {last: '${response.body.id}'}\n      - function: hooks/a.ts#check\n";
+const TESTS: &str = "name: Crud\ntags: [smoke]\nbeforeAll:\n  - id: seed\n    call: users#create\nbeforeEach:\n  - function: hooks/a.ts#reset\ntests:\n  - id: listsUsers\n    call: users#list\n    vars: {limit: 2}\n    retry: {attempts: 2}\n    repeat: 3\n    expect: {status: 202}\n  - id: createsTwice\n    auth: admin\n    headers: {x-a: '1', x-b: '2'}\n    body: {name: Bo}\n    expect: {status: 299, body: {size: {$lt: 1kb}}}\n    save: {last: '${response.status}'}\n    steps:\n      - call: users#create\n        headers: {x-b: '3'}\n        expect: {status: 201, cel: {more: response.body.name == 'Bo'}}\n      - id: again\n        call: users#create\n        auth: none\n        body: {name: Cy}\n        expect: {replace: true, body: {size: {$lt: 2kb}}}\n        save: {last: '${response.body.id}'}\n      - function: hooks/a.ts#check\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
@@ -110,7 +110,7 @@ fn an_apis_cleanup_calls_another_api_with_its_vars() {
     assert_eq!(cleanup.vars.values.len(), 1);
     let remove = &program.apis[&group.apis[2]];
     assert_eq!(remove.save_on, Matcher::Status(vec![StatusPattern::Code(200), StatusPattern::Code(404)]), "saveOn");
-    assert_eq!(create.save_on, Matcher::Status(vec![StatusPattern::Code(201)]), "D191: its expect.status");
+    assert_eq!(create.save_on, Matcher::Status(vec![StatusPattern::Class(2)]), "D856: the type's success status");
     assert_eq!((remove.save_on_written, create.save_on_written), (true, false), "D345: whether saveOn is written");
 }
 
@@ -173,7 +173,7 @@ const MORE_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default
 
 const ORDERS: &str = "baseUrl: http://o\nbeforeRequest:\n  - function: ../../hooks/a.ts#sign\napis:\n  - id: upload\n    method: POST\n    path: /orders\n    body: {$file: data/o.json}\n    afterResponse:\n      - function: hooks/a.ts#log\n  - id: mixed\n    method: POST\n    path: /orders\n    body: {$file: data/o.json, name: x}\n";
 
-const FLOW: &str = "skip: {reason: later, until: 2026-12-01}\ntests:\n  - id: waitsForOrder\n    call: orders#upload\n    skip: flaky\n    timeout: 9s\n    poll:\n      until: {status: 200}\n      every: 2s\n      timeout: 30s\n    expect:\n      body: {equals: {ok: true}}\n      custom:\n        - function: hooks/a.ts#isSorted\n  - id: reusesTheWait\n    headers: {x-t: '1'}\n    expect: {status: 202}\n    steps:\n      - test: waitsForOrder\n        expect: {size: {$lt: 1kb}}\n        headers: {x-s: '2'}\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        timeout: 3s\n      - function: hooks/a.ts#check\n";
+const FLOW: &str = "skip: {reason: later, until: 2026-12-01}\ntests:\n  - id: waitsForOrder\n    call: orders#upload\n    skip: flaky\n    timeout: 9s\n    poll:\n      until: {status: 200}\n      every: 2s\n      timeout: 30s\n    expect:\n      body: {equals: {ok: true}}\n      custom:\n        - function: hooks/a.ts#isSorted\n  - id: reusesTheWait\n    headers: {x-t: '1'}\n    expect: {status: 202}\n    steps:\n      - test: waitsForOrder\n        expect: {body: {size: {$lt: 1kb}}}\n        headers: {x-s: '2'}\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        timeout: 3s\n      - function: hooks/a.ts#check\n";
 
 fn more() -> Arc<Program> {
     let files = vec![

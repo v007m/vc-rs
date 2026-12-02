@@ -2,6 +2,7 @@
 //! rule is a [`Lint`] in a file of its own, listed once in [`LintRegistry::builtin`].
 
 mod body_on_read;
+mod body_paths;
 mod body_schemas;
 #[cfg(test)]
 mod convention_tests;
@@ -115,6 +116,7 @@ impl LintRegistry {
             Box::new(urls::ApiUrls),
             Box::new(placeholders::PathPlaceholders),
             Box::new(path_encode::PathEncode),
+            Box::new(body_paths::JsonPaths),
             Box::new(expired::ALLOWED_FAILURES),
             Box::new(source_headers::SourceHeaders),
             Box::new(tls_literals::TlsLiterals),

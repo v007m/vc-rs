@@ -73,7 +73,9 @@ fn outcome(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> Outcome {
     };
     match check.kind {
         CheckKind::Status => matched(judge, check, at("status")),
+        CheckKind::StatusMessage => matched(judge, check, at("statusMessage")),
         CheckKind::Header => matched(judge, check, at("headers")),
+        CheckKind::Trailer => matched(judge, check, at("trailers")),
         CheckKind::Timing => matched(judge, check, at("timing")),
         CheckKind::Match | CheckKind::Equals => matched(judge, check, at("body")),
         CheckKind::Size => matched(judge, check, Some(Value::from(subject.size))),

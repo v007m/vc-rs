@@ -67,6 +67,47 @@ async fn a_grpc_error_is_its_status_by_name_with_its_message() {
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
 }
 
+/// `tests` with one `readsAMissingOrder` step on `api` whose `expect` is `expect`, run over `scheme`.
+async fn missing(api: &str, expect: &str, scheme: &str) -> Output {
+    let exchange = if api == "watchOrder" { "    exchange: []\n" } else { "" };
+    let tests = format!(
+        "tests:\n  - id: readsAMissingOrder\n    call: orders#{api}\n    vars: {{orderId: o-9}}\n{exchange}    expect:\n      status: NOT_FOUND\n{expect}"
+    );
+    run(&tests, scheme, &[]).await.0
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn expect_status_message_and_trailers_are_checked_on_a_unary_rpc_and_a_wrong_value_fails() {
+    let right = "      statusMessage: {$contains: not found}\n      trailers: {X-Request-Id: {$exists: true}}\n";
+    let output = missing("getOrder", right, "grpc").await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let wrong = missing("getOrder", "      statusMessage: {$contains: no such order}\n", "grpc").await;
+    assert_eq!(wrong.status.code(), Some(1), "a status message that does not match fails: {}", said(&wrong));
+    assert!(
+        said(&wrong).contains("expect.statusMessage") && said(&wrong).contains("order o-9 not found"),
+        "{}",
+        said(&wrong)
+    );
+    let wrong = missing("getOrder", "      trailers: {x-request-id: nope}\n", "grpc").await;
+    assert_eq!(wrong.status.code(), Some(1), "a trailer with another value fails: {}", said(&wrong));
+    assert!(said(&wrong).contains("expect.trailers"), "{}", said(&wrong));
+    let absent = missing("getOrder", "      trailers: {x-missing: {$exists: true}}\n", "grpc").await;
+    assert_eq!(absent.status.code(), Some(1), "a trailer that is not there fails: {}", said(&absent));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn expect_status_message_and_trailers_are_checked_on_a_streaming_rpc_and_a_wrong_value_fails() {
+    let right = "      statusMessage: {$contains: not found}\n";
+    let output = missing("watchOrder", right, "http").await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let wrong = missing("watchOrder", "      statusMessage: {$contains: no such order}\n", "http").await;
+    assert_eq!(wrong.status.code(), Some(1), "{}", said(&wrong));
+    assert!(said(&wrong).contains("expect.statusMessage"), "{}", said(&wrong));
+    let wrong = missing("watchOrder", "      trailers: {x-request-id: nope}\n", "http").await;
+    assert_eq!(wrong.status.code(), Some(1), "{}", said(&wrong));
+    assert!(said(&wrong).contains("expect.trailers"), "{}", said(&wrong));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_grpc_call_fails_its_default_status_check_on_a_non_ok_code() {
     let tests = "tests:\n  - id: readsAMissingOrder\n    call: orders#getOrder\n    vars: {orderId: o-9}\n";

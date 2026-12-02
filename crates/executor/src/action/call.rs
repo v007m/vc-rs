@@ -34,10 +34,10 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// `cleanup` with its vars rendered against the response, whatever the checks or its
 /// `expect.status` say (D71, D387), unless the action is `keep` or is itself a cleanup. Only when every
 /// check holds does it save the api's `save` values, when the status matches the api's `saveOn`
-/// (D191), and then the action's. A response with GraphQL errors registers no cleanup and, under
-/// the default `saveOn`, runs no api `save` (V5129); its errors are listed as V5128 when no
-/// errors check ran, the step's own or one it inherits from its api (D123, D365), and a 2xx one
-/// its runtime cannot read fails (V5124, D345). Every warning is masked by the run's redactor.
+/// (D191), and then the action's. A `graphql` call fails on a response with errors unless an
+/// `expect.errors` check judges them (V5123, D855); such a response registers no cleanup and,
+/// under the default `saveOn`, runs no api `save` (D345), and a 2xx one its runtime cannot read
+/// fails (V5124). Every warning is masked by the run's redactor.
 #[derive(Clone)]
 pub struct CallExecutor {
     pub(super) parts: PipelineParts,
@@ -120,9 +120,8 @@ impl CallExecutor {
     }
 
     /// The report of an `answered` call judged by `checks`: its cleanup and saves, each held back
-    /// by the response's errors as `held` says (D345), and the warnings that gives (D361). A
-    /// response its runtime could not read is the first failed check (V5124); a save held back
-    /// while a check failed was not going to run (no V5129).
+    /// by the response's errors as `held` says (D345). A response its runtime could not read is
+    /// the first failed check (V5124).
     fn settle(
         &self,
         render: &Render<'_>,
@@ -133,18 +132,15 @@ impl CallExecutor {
         let succeeded = api.success_status().matches(status);
         let registers = !action.keep && request.frame.given.is_none() && succeeded;
         let cleanups = if registers && held.clean() { cleanup(render, api)? } else { None };
-        let checks = held.reported(checks, (Origin::Action(request.action), action.span));
+        let mut checks = held.reported(checks, (Origin::Action(request.action), action.span));
+        let default = held.defaulted(&checks, (Origin::Api(api.id), api.span));
+        checks.extend(default.map(|check| render.redactor().check(check)));
         let failure = check::verdict(&checks);
         let on_status = failure.is_none() && self.on_status(render, api, status);
         let api_saves = on_status && held.saves(api);
-        let withheld = (registers && api.cleanup.is_some() && !held.clean())
-            || (on_status && !api_saves && !api.save.values.is_empty());
         let specs: Vec<_> = api_saves.then_some(&api.save).into_iter().chain([&action.save]).collect();
         let saved = failure.map_or_else(|| saves(render, &specs), Err);
-        let warnings = held.warnings(&checks, withheld).into_iter();
-        let warnings = warnings.map(|warning| warning.at(request.action)).collect();
-        let mut report =
-            ActionReport { cleanups: cleanups.into_iter().collect(), checks, warnings, ..ActionReport::passed() };
+        let mut report = ActionReport { cleanups: cleanups.into_iter().collect(), checks, ..ActionReport::passed() };
         match saved {
             Ok(saved) => report.saved = saved,
             Err(failure) => report.outcome = ActionOutcome::Failed(failure),
@@ -285,12 +281,12 @@ pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
 /// iteration only those from the api's own `expect`; either way after the api's default status
 /// check.
 fn judged<'a>(request: &ActionRequest, action: &'a Action, api: &Api) -> Cow<'a, [Check]> {
-    let (origin, success) = ((Origin::Api(api.id), api.span), api.success_status());
+    let origin = (Origin::Api(api.id), api.span);
     if !request.frame.api_checks_only {
-        return defaulted(Cow::Borrowed(&action.expect.checks), origin, success);
+        return defaulted(Cow::Borrowed(&action.expect.checks), origin, api.success_status());
     }
     let own = action.expect.checks.iter().filter(|check| matches!(check.origin, Origin::Api(_))).cloned().collect();
-    defaulted(Cow::Owned(own), origin, success)
+    defaulted(Cow::Owned(own), origin, api.success_status())
 }
 
 /// An inline request's merged checks, after its `http` success status from `origin` when none

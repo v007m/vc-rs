@@ -108,6 +108,13 @@ impl MatcherRegistry {
         self
     }
 
+    /// The registry with `matcher` under `name`, which reports its own actual value when it fails.
+    #[must_use]
+    pub(crate) fn reporting(mut self, name: &'static str, matcher: ReportingFn) -> Self {
+        self.by_name.insert(name, Entry::Reporting(matcher));
+        self
+    }
+
     /// The registry with `matcher` under `name`, as a matcher users cannot write: the compiler
     /// lowers a written form to it, and a report shows its argument, as written, not its name.
     #[must_use]

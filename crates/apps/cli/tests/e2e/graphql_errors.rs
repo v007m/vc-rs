@@ -1,6 +1,6 @@
 //! `expect.errors` on `graphql` apis (D345), against the mock's `/graphql/reply`, which answers
-//! with the `reply` its variables carry: no implicit errors check, the `none`, `any`, list and
-//! matcher forms, and a test's `errors` replacing the api's.
+//! with the `reply` its variables carry: errors fail a call unless `expect.errors` judges them
+//! (D855), the empty, not-empty, list and matcher forms, and a test's `errors` replacing the api's.
 
 use std::process::Output;
 
@@ -27,7 +27,7 @@ fn apis() -> String {
         "type: graphql\nbaseUrl: ${{var.baseUrl}}\ngraphql:\n  path: /graphql/reply\napis:\n{}{}{}",
         api("getSecretNote", forbidden, ""),
         api("getTwoNotes", &format!("{forbidden}, {timeout}"), ""),
-        api("getStrictly", forbidden, "    expect:\n      errors: none\n"),
+        api("getStrictly", forbidden, "    expect:\n      errors: []\n"),
     )
 }
 
@@ -47,13 +47,22 @@ fn verdict(output: &Output) -> (Option<i32>, bool) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_200_with_errors_passes_unless_expect_errors_says_otherwise() {
+async fn a_200_with_errors_fails_unless_expect_errors_says_otherwise() {
     let output = run("getSecretNote", "      status: 200\n").await;
-    assert_eq!(verdict(&output), (Some(0), false), "{}", said(&output));
-    let output = run("getSecretNote", "      errors: none\n").await;
+    assert_eq!(verdict(&output), (Some(1), true), "errors fail by default: {}", said(&output));
+    assert!(said(&output).contains("secretNote is not allowed"), "and are listed: {}", said(&output));
+    let output = run("getSecretNote", "      errors: []\n").await;
     assert_eq!(verdict(&output), (Some(1), true), "{}", said(&output));
-    let output = run("getSecretNote", "      errors: any\n").await;
+    let output = run("getSecretNote", "      errors: {$empty: false}\n").await;
     assert_eq!(verdict(&output), (Some(0), false), "{}", said(&output));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_old_words_none_and_any_still_mean_what_they_did() {
+    for (word, expected) in [("none", (Some(1), true)), ("any", (Some(0), false))] {
+        let output = run("getSecretNote", &format!("      errors: {word}\n")).await;
+        assert_eq!(verdict(&output), expected, "{word}: {}", said(&output));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -86,7 +95,7 @@ async fn a_matcher_map_holds_on_the_normalised_list() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tests_errors_replaces_the_apis() {
     let output = run("getStrictly", "      status: 200\n").await;
-    assert_eq!(verdict(&output), (Some(1), true), "the api's `errors: none` applies: {}", said(&output));
+    assert_eq!(verdict(&output), (Some(1), true), "the api's `errors: []` applies: {}", said(&output));
     let output = run("getStrictly", "      errors: [{code: FORBIDDEN}]\n").await;
     assert_eq!(verdict(&output), (Some(0), false), "{}", said(&output));
 }

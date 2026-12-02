@@ -222,7 +222,7 @@ tests:
 - `headers` and `query` merge per key with the api's (and the api file's) values. The call's value wins on a clash.
 - `body` replaces the api's body as a whole.
 - `vars` on the call replace the api's vars of the same name. Other api vars keep their defaults.
-- An api's `cleanup` is registered when the call passes and runs after the test. Set [`keep: true`](/vc-rs/reference/syntax/keep/) to skip it.
+- An api's `cleanup` is registered when the response has the api's success status (`2xx`; `101` on a `websocket` api; `OK` on a `grpc` api) and, on a `graphql` api, no errors, and runs after the test. Set [`keep: true`](/vc-rs/reference/syntax/keep/) to skip it.
 - `timeout` on a `call` step or action limits each request attempt. On a test entry with `call:` it limits the whole test, and the api's own request limit still applies. On a [`test`](/vc-rs/reference/syntax/test/) action it limits all its calls together.
 
 ## Common errors

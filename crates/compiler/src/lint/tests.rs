@@ -208,7 +208,7 @@ fn a_body_default_is_reported_at_each_read_step_without_its_own() {
 fn defaults_every_call_step_replaces_are_unused() {
     let text = tests(concat!(
         "  - id: a\n    auth: none\n    body: {n: 1}\n    headers: {x-a: '1', x-b: '2'}\n    query: {q: '1'}\n",
-        "    expect: {status: 201, size: {$lt: 1kb}}\n    steps:\n",
+        "    expect: {status: 201, body: {size: {$lt: 1kb}}}\n    steps:\n",
         "      - call: users#make\n        auth: none\n        body: {n: 2}\n        headers: {x-a: '3'}\n        expect: {status: 200}\n",
         "      - test: users.crud#b\n      - function: hooks/a.ts#check\n  - id: b\n    call: users#make\n",
     ));

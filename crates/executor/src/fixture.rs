@@ -138,6 +138,7 @@ impl Fixture {
             save,
             save_on: Matcher::Status(vec![StatusPattern::Class(2)]),
             save_on_written: false,
+            effect: None,
             cleanup,
             hooks,
             deprecated: false,

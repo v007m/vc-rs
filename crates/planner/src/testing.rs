@@ -186,6 +186,7 @@ fn list(group: FileId, id: ApiId) -> Api {
         save,
         save_on: Matcher::Status(vec![StatusPattern::Class(2)]),
         save_on_written: false,
+        effect: None,
         hooks,
         timeout: None,
         http_retry: None,

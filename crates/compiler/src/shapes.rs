@@ -17,6 +17,7 @@ mod api;
 mod auth;
 mod common;
 mod config;
+mod expect_words;
 mod load;
 mod paths;
 mod renamed;

@@ -24,7 +24,7 @@ apis:
     path: /users
     expect:
       status: 201
-      size: {$lt: 10kb}
+      timing: {total: {$lt: 2s}}
 ";
 
 const TESTS: &str = "\
@@ -37,7 +37,7 @@ tests:
     steps:
       - call: users#get
         expect:
-          size: {$lt: 1kb}
+          timing: {total: {$lt: 2s}}
 ";
 
 /// A shared action whose `poll.until` and nested `cache.check` call set keys RESTRICTED takes away.
@@ -47,7 +47,7 @@ beforeAll:
     call: users#make
     poll:
       until:
-        size: {$lt: 1kb}
+        timing: {total: {$lt: 2s}}
     cache:
       for: 1h
       check:
@@ -58,7 +58,7 @@ tests:
     call: users#get
 ";
 
-/// http with `method`, `size` and `poll` taken away, as a type that restricts keys would.
+/// http with `method`, `timing` and `poll` taken away, as a type that restricts keys would.
 const RESTRICTED: [(Protocol, ProtocolKeys); 1] = [(
     Protocol::Http,
     ProtocolKeys::Only(AllowedKeys {
@@ -141,7 +141,7 @@ fn http_allows_every_key_so_nothing_is_reported() {
 
 #[test]
 fn errors_on_an_http_api_or_a_call_that_reaches_one_is_reported_and_a_graphql_api_takes_it() {
-    let apis = "apis:\n  - id: get\n    path: http://x/users/1\n    expect:\n      errors: none\n";
+    let apis = "apis:\n  - id: get\n    path: http://x/users/1\n    expect:\n      errors: []\n";
     let tests = "tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      errors: [{code: FORBIDDEN}]\n";
     let compiled = compile(apis, tests);
     let stray: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2213).collect();
@@ -158,7 +158,7 @@ fn errors_on_an_http_api_or_a_call_that_reaches_one_is_reported_and_a_graphql_ap
 fn a_test_level_errors_check_that_reaches_an_http_step_is_reported_once_at_the_test() {
     let apis = "apis:\n  - id: get\n    path: http://x/users/1\n";
     let steps = "    steps:\n      - call: users#get\n      - call: users#get\n";
-    let tests = format!("tests:\n  - id: getsUser\n    expect:\n      errors: any\n{steps}");
+    let tests = format!("tests:\n  - id: getsUser\n    expect:\n      errors: {{$empty: false}}\n{steps}");
     let compiled = compile(apis, &tests);
     let stray: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2213).collect();
     let [found] = stray.as_slice() else { panic!("{stray:?}") };
@@ -169,7 +169,7 @@ fn a_test_level_errors_check_that_reaches_an_http_step_is_reported_once_at_the_t
     assert_eq!(found.primary.text, "a test-level default");
     assert!(found.help.iter().any(|help| help.contains("into the `expect` of the steps")), "{found:?}");
     assert_eq!(found.fixes, []);
-    let own = tests.replace("call: users#get\n", "call: users#get\n        expect: {errors: none}\n");
+    let own = tests.replace("call: users#get\n", "call: users#get\n        expect: {errors: []}\n");
     let lines: Vec<_> = compile(apis, &own)
         .diagnostics
         .iter()
@@ -178,7 +178,7 @@ fn a_test_level_errors_check_that_reaches_an_http_step_is_reported_once_at_the_t
         .collect();
     assert_eq!(lines, [7, 9], "each step's own, and not the default no step inherits");
     let graphql = "type: graphql\napis:\n  - id: get\n    path: http://x/graphql\n    body: {query: '{ me { id } }'}\n";
-    let typo = tests.replace("      errors: any\n", "      errors: any\n      statsu: 200\n");
+    let typo = tests.replace("      errors: {$empty: false}\n", "      errors: {$empty: false}\n      statsu: 200\n");
     let codes: Vec<_> = compile(graphql, &typo).diagnostics.iter().map(|found| found.code).collect();
     assert_eq!(codes, [Code::V1004], "a key no type knows is V1004 alone");
 }
@@ -188,7 +188,7 @@ fn a_step_whose_expect_replaces_inherits_no_errors_so_it_is_not_reported() {
     let apis = "type: graphql\napis:\n  - id: get\n    path: http://x/graphql\n    body: {query: 'query Me { me { id } }'}\n  \
                 - id: health\n    type: http\n    path: http://x/health\n";
     let steps = "    steps:\n      - call: users#get\n      - call: users#health\n        expect: {replace: true, status: 200}\n";
-    let tests = format!("tests:\n  - id: getsUser\n    expect:\n      errors: any\n{steps}");
+    let tests = format!("tests:\n  - id: getsUser\n    expect:\n      errors: {{$empty: false}}\n{steps}");
     let codes = |tests: &str| compile(apis, tests).diagnostics.iter().map(|found| found.code).collect::<Vec<_>>();
     assert_eq!(codes(&tests), []);
     assert_eq!(codes(&tests.replace("replace: true", "replace: false")), [Code::V2213]);
@@ -196,14 +196,15 @@ fn a_step_whose_expect_replaces_inherits_no_errors_so_it_is_not_reported() {
 
 #[test]
 fn errors_on_a_flow_auth_step_is_reported_with_its_removal_since_the_step_is_http() {
-    let step = "      - id: token\n        method: POST\n        url: http://x/token\n        expect:\n          errors: none\n";
+    let step =
+        "      - id: token\n        method: POST\n        url: http://x/token\n        expect:\n          errors: []\n";
     let auth = format!("auth:\n  - id: login\n    type: flow\n    requests:\n{step}    apply: {{headers: {{a: b}}}}\n");
     let config = format!("{CONFIG}{auth}");
     let compiled = compile_with(&config, APIS, "tests:\n  - id: getsUser\n    call: users#get\n");
     let stray: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2213).collect();
     let [found] = stray.as_slice() else { panic!("{:?}", compiled.diagnostics) };
     assert_eq!(found.message, "`errors` does not apply to an `http` api");
-    assert_eq!(&config[found.fixes[0].edits[0].range.clone()], "          errors: none\n");
+    assert_eq!(&config[found.fixes[0].edits[0].range.clone()], "          errors: []\n");
 }
 
 #[test]
@@ -238,7 +239,7 @@ fn a_poll_until_and_a_nested_cache_check_call_are_checked_too_unless_the_poll_it
         in_tests.map(|found| (found.message, found.primary.span.start.line)).collect::<Vec<_>>()
     };
     let stray = |key: &str, line| (format!("`{key}` does not apply to an `http` api"), line);
-    assert_eq!(keys(&POLLING), [stray("size", 6), stray("timeout", 11)]);
+    assert_eq!(keys(&POLLING), [stray("timing", 6), stray("timeout", 11)]);
     assert_eq!(keys(&RESTRICTED), [stray("poll", 4), stray("timeout", 11)], "one V2213 for a stray `poll`");
 }
 

@@ -3,8 +3,10 @@
 use vc_diagnostics::Code;
 use vc_model::Protocol;
 
+use super::expect_words;
 use super::types;
 use super::types::{Scope, Shape, Ty, Unit};
+use super::{Renamed, renamed};
 
 /// The HTTP methods.
 pub const METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -48,23 +50,24 @@ shape! {
             .doc("Matcher per header; names are case-insensitive").example("{content-type: {$contains: json}}"),
         types::key("trailers", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
             .doc("Matcher per `grpc` trailer; names are case-insensitive (D784)").example("{x-request-id: {$exists: true}}"),
-        types::key("body", Ty::Obj(body_expect)).doc("Checks on the body: schema, match, equals"),
-        types::key("size", Ty::Matcher(Unit::Size)).doc("Matcher on the body size").example("{$lt: 100kb}"),
+        types::key("body", Ty::Obj(body_expect)).doc("Checks on the body: schema, match, equals, size"),
         types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {$lt: 500ms}}"),
         types::key("cel", Ty::MapOf(&Ty::Cel)).doc("CEL expressions that must be true, by label")
             .example("{has items: size(response.body.items) > 0}"),
         types::key("custom", Ty::List(&Ty::Obj(function_ref))).doc("Functions that check the response"),
-        types::key("errors", ERRORS).doc("A `graphql` response's errors: `none`, `any`, entries or a matcher (D345)")
+        types::key("errors", Ty::Matcher(Unit::Errors))
+            .doc("A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any (D855)")
             .example("[{code: FORBIDDEN, path: user.secretNote}]"),
         types::key("messages", Ty::Matcher(Unit::Messages))
             .doc("A stream call's messages, in order: `every`, `some`, `none` or `length` (D380)")
             .example("{none: {data: {match: {type: error}}}}"),
         types::key("replace", Ty::Bool).default("false").doc("Drop every inherited check and keep only these"),
     ])
+    .renamed(&[
+        renamed("size", Renamed::Path(&["body", "size"]), "D860"),
+        renamed("errors", Renamed::Value(expect_words::errors), "D855"),
+    ])
 }
-
-/// `expect.errors`: `none`, `any`, the list of errors expected, or a matcher on them (D345).
-const ERRORS: Ty = Ty::Either(&[Ty::Enum(&["none", "any"]), Ty::Matcher(Unit::Errors)]);
 
 shape! {
     /// One item of an `exchange` (D377, D378).
@@ -85,6 +88,7 @@ shape! {
         types::key("match", Ty::MapOf(&Ty::Matcher(Unit::Plain))).doc("Matcher at a path in the body")
             .example("{items[*].price: {$every: {$gt: 0}}}"),
         types::key("equals", Ty::Value).doc("The whole body, compared deeply"),
+        types::key("size", Ty::Matcher(Unit::Size)).doc("Matcher on the body size").example("{$lt: 100kb}"),
     ])
 }
 

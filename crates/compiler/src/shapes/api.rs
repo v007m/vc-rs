@@ -1,6 +1,7 @@
 //! `*.api.yaml`.
 
 use vc_diagnostics::Code;
+use vc_model::Effect;
 
 use super::common;
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
@@ -8,6 +9,9 @@ use super::paths;
 use super::types;
 use super::types::{Scope, Shape, Ty};
 use super::{Renamed, renamed};
+
+/// The values of an api's `effect` (D849), in [`Effect::ALL`] order.
+const EFFECTS: &[&str] = &[Effect::Read.key(), Effect::Change.key(), Effect::Delete.key()];
 
 shape! {
     api_file = Shape::new("api", "An api file, `services/<service>/<service>.api.yaml`", &[
@@ -34,9 +38,9 @@ shape! {
         types::key("openapi", Ty::Text).required().doc("A URL, or a file from this file's folder or, starting with `/`, from the project root; JSON or YAML").example("/specs/users.yaml"),
         types::key("headers", TEMPLATES).doc("Headers for a protected URL"),
         types::key("include", TEXTS).doc("Take only operations with these tags or path prefixes"),
-        types::key("only", TEXTS).doc("Take only these operations, by operation ID"),
+        types::key("operations", TEXTS).doc("Take only these operations, by operation ID"),
     ])
-    .renamed(&[renamed("openapi", Renamed::Value(paths::rooted), "D875")])
+    .renamed(&[renamed("openapi", Renamed::Value(paths::rooted), "D875"), renamed("only", Renamed::Key("operations"), "D886")])
 }
 
 shape! {
@@ -84,7 +88,8 @@ shape! {
         types::key("exchange", EXCHANGE).doc("What the stream sends and waits for, in order; only on `sse`, `websocket` and a streaming `grpc` rpc"),
         types::key("expect", Ty::Obj(common::expect)).default("a status check of 2xx, 101 on `websocket` (D386), `OK` on `grpc` (D784)").scope(Scope::CALL).doc("Checks that hold on every call"),
         types::key("save", VARS).scope(Scope::CALL).doc("Values every caller gets as vars"),
-        types::key("saveOn", Ty::Status).default("expect.status, else 2xx, or 101 on `websocket` (D386)").scope(Scope::CALL).doc("The statuses on which `save` runs").example("201"),
+        types::key("saveOn", Ty::Status).default("2xx, 101 on `websocket`, `OK` on `grpc` (D386)").scope(Scope::CALL).doc("The statuses on which `save` runs, once every check holds").example("201"),
+        types::key("effect", Ty::Enum(EFFECTS)).default("from the method or operation (D849)").doc("What a call changes on the server: the agents policy asks per effect").example("read"),
         types::key("cleanup", Ty::Obj(common::cleanup)).scope(Scope::CALL).doc("How to undo a successful call"),
         types::key("operationId", Ty::Text).doc("Link to the OpenAPI operation, kept by sync"),
         types::key("beforeRequest", HOOKS).doc("Functions run before this api's requests, after the file's"),

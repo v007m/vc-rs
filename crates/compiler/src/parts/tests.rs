@@ -49,7 +49,7 @@ fn leaves_step_roots_to_the_linker_except_bare_response_fields() {
 
 #[test]
 fn reads_units_and_statuses() {
-    let text = test("    timeout: 2s\n    expect:\n      status: [200, 2xx]\n      size: {$lt: 10kb}\n");
+    let text = test("    timeout: 2s\n    expect:\n      status: [200, 2xx]\n      body: {size: {$lt: 10kb}}\n");
     let unit = unit(FileKind::Test, &text);
     assert!(unit.diagnostics.is_empty(), "{:?}", unit.diagnostics);
     let found = pieces(&unit);
@@ -251,7 +251,7 @@ fn reads_ranges_and_lengths_in_their_unit() {
 
 #[test]
 fn a_literal_or_eq_under_a_unit_is_read_in_that_unit() {
-    let sized = unit_with("    expect:\n      size: 32b\n      timing: {total: {$eq: 2s}, dns: {$ne: 1ms}}\n");
+    let sized = unit_with("    expect:\n      body: {size: 32b}\n      timing: {total: {$eq: 2s}, dns: {$ne: 1ms}}\n");
     assert!(sized.diagnostics.is_empty(), "{:?}", sized.diagnostics);
     let args: Vec<&MatcherArg> = pieces(&sized)
         .into_iter()
@@ -266,14 +266,15 @@ fn a_literal_or_eq_under_a_unit_is_read_in_that_unit() {
     let Piece::Matcher(Matcher::All(calls)) = pieces(&plain)[1] else { panic!("{:?}", pieces(&plain)) };
     assert!(matches!(pieces(&plain)[0], Piece::Matcher(Matcher::Equals(_))));
     assert!(matches!(calls[0].arg, MatcherArg::Value(_)), "{:?}", calls[0].arg);
-    let wrong = unit_with("    expect:\n      size: lots\n");
+    let wrong = unit_with("    expect:\n      body: {size: lots}\n");
     assert_eq!(codes(&wrong.diagnostics), [Code::V2301]);
 }
 
 #[test]
 fn a_bare_zero_is_zero_in_any_unit_and_other_bare_numbers_get_a_fix() {
-    let zero =
-        unit_with("    expect:\n      size: {$ne: 0}\n      timing: {connect: {$eq: 0}, dns: {$ne: 0}, tls: 0}\n");
+    let zero = unit_with(
+        "    expect:\n      body: {size: {$ne: 0}}\n      timing: {connect: {$eq: 0}, dns: {$ne: 0}, tls: 0}\n",
+    );
     assert!(zero.diagnostics.is_empty(), "{:?}", zero.diagnostics);
     let args: Vec<&MatcherArg> = pieces(&zero)
         .into_iter()
@@ -284,9 +285,9 @@ fn a_bare_zero_is_zero_in_any_unit_and_other_bare_numbers_get_a_fix() {
         .collect();
     assert!(matches!(args[0], MatcherArg::Size(size) if size.bytes() == 0), "{args:?}");
     assert!(args[1..].iter().all(|arg| matches!(arg, MatcherArg::Duration(wait) if wait.get().is_zero())), "{args:?}");
-    let quoted = unit_with("    expect:\n      size: {$ne: '0'}\n      timing: {total: {$gt: '0'}}\n");
+    let quoted = unit_with("    expect:\n      body: {size: {$ne: '0'}}\n      timing: {total: {$gt: '0'}}\n");
     assert!(quoted.diagnostics.is_empty(), "a quoted 0 is zero too: {:?}", quoted.diagnostics);
-    let bare = unit_with("    expect:\n      size: 1024\n      timing: {total: {$lt: 5}}\n");
+    let bare = unit_with("    expect:\n      body: {size: 1024}\n      timing: {total: {$lt: 5}}\n");
     let fixes: Vec<&str> = bare.diagnostics.iter().flat_map(|d| &d.fixes).map(|fix| fix.title.as_str()).collect();
     assert_eq!(codes(&bare.diagnostics), [Code::V2301, Code::V2301]);
     assert_eq!(fixes, ["Write 1024b", "Write 5ms"]);

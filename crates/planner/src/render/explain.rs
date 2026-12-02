@@ -66,6 +66,8 @@ const fn kind(kind: CheckKind) -> &'static str {
         CheckKind::Custom => "custom",
         CheckKind::Errors => "errors",
         CheckKind::Messages => "messages",
+        CheckKind::StatusMessage => "statusMessage",
+        CheckKind::Trailer => "trailer",
     }
 }
 

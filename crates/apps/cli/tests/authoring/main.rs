@@ -18,6 +18,7 @@ mod demo_walkthroughs;
 mod explain;
 mod fix;
 mod fix_auth;
+mod fix_expect;
 mod fmt;
 mod init;
 mod new;

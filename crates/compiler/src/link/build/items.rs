@@ -3,7 +3,7 @@
 use indexmap::IndexMap;
 use vc_diagnostics::Diagnostics;
 use vc_model::{
-    ActionId, Api, ApiGroup, ApiId, Bodies, Config, Defaults, Examples, FileId, GeneratorDef, HistoryConfig,
+    ActionId, Api, ApiGroup, ApiId, Bodies, Config, Defaults, Effect, Examples, FileId, GeneratorDef, HistoryConfig,
     HooksConfig, HttpRetry, Keep, Lifecycle, Origin, Owner, Profile, ProfileId, RequestHooks, RunBlocks, SaveSpec,
     Test, TestBody, TestFile, TestId, VarDefs,
 };
@@ -134,7 +134,7 @@ impl<'a> Build<'_, 'a> {
         let expect = self.api_expects.get(&id).cloned().unwrap_or_default();
         let stream = rules.stream(source, node);
         let success = rules.protocol().success_status();
-        let (save_on, save_on_written) = expect_status::save_on(source, node.get("saveOn"), (&expect, success));
+        let (save_on, save_on_written) = expect_status::save_on(source, node.get("saveOn"), success);
         Ok(Some(Api {
             id,
             name: read::owned(node, "name"),
@@ -156,6 +156,7 @@ impl<'a> Build<'_, 'a> {
             save: SaveSpec { values: self.values(source, node.get("save"))? },
             save_on,
             save_on_written,
+            effect: project::text(node, "effect").and_then(Effect::from_key),
             cleanup,
             hooks: hooks(source, node),
             deprecated: read::flag(shapes::api(), node, "deprecated"),

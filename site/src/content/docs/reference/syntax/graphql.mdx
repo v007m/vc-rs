@@ -42,7 +42,7 @@ In the `expect` of a `graphql` api, or of a test or step that calls one:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `errors` | `none`, `any`, a list of errors, or a matcher | not checked | no | The response's GraphQL `errors`. An expected error writes `message`, `path`, `code` (its `extensions.code`) or `extensions`, each a literal or a matcher. Elsewhere it is V2213 |
+| `errors` | a list of errors, or a matcher; `[]` for none | none allowed | no | The response's GraphQL `errors`. An expected error writes `message`, `path`, `code` (its `extensions.code`) or `extensions`, each a literal or a matcher. Elsewhere it is V2213 |
 
 A `graphql` api is always a `POST`, so it takes no `method`. A test or step that calls it takes no `body`, nor does a test whose `call` steps reach it inherit one; it changes the operation through `vars`. Any other `body` key is V2213.
 
@@ -123,7 +123,7 @@ apis:
 
 ### Checking the errors
 
-A GraphQL server answers `200` with partial `data` and an `errors` list when part of a query fails. Nothing checks `errors` unless `expect.errors` does, so this test pins down the one error it expects.
+A GraphQL server answers `200` with partial `data` and an `errors` list when part of a query fails. A call fails when the response has `errors`, unless `expect.errors` says what it expects (V5123). This test pins down the one error it expects.
 
 ```yaml title="services/accounts/accounts.api.yaml"
 type: graphql
@@ -151,7 +151,7 @@ tests:
           data.user.secretNote: null
 ```
 
-`errors: none` expects no errors and `errors: any` at least one. A matcher checks the list as a whole: `{some: {code: TIMEOUT}}` passes when one error has that code, and `{length: 2}` when there are two. Only `every`, `some` and `none` look at each error, so an expected error goes under one of them or in a list; `not`, `allOf` and `anyOf` still see the whole list, as in `{not: {some: {code: TIMEOUT}}}`. An expected error written straight on the list, such as `errors: {code: FORBIDDEN}`, is V2306, and so is a value that checks nothing (`errors: null`, `false`, `0`) or anything but an expected error under `every`, `some` or `none`.
+`errors: []` expects no errors, which is what a call with no `expect.errors` does, and `errors: {$empty: false}` at least one. The old words `none` and `any` still read, and `vc check --fix` rewrites them (V1019). A matcher checks the list as a whole: `{some: {code: TIMEOUT}}` passes when one error has that code, and `{length: 2}` when there are two. Only `every`, `some` and `none` look at each error, so an expected error goes under one of them or in a list; `not`, `allOf` and `anyOf` still see the whole list, as in `{not: {some: {code: TIMEOUT}}}`. An expected error written straight on the list, such as `errors: {code: FORBIDDEN}`, is V2306, and so is a value that checks nothing (`errors: null`, `false`, `0`) or anything but an expected error under `every`, `some` or `none`.
 
 ## Try it
 
@@ -178,8 +178,8 @@ apis:
 - `variables` is always sent, `{}` when unset. Its values are templates, so an unset var in it is V2101.
 - `content-type: application/json` and `accept: application/graphql-response+json, application/json;q=0.9` are added only when no level (config, api file, api, test or step) sets that header. A header you set is sent as written, so a test can send a wrong `content-type` on purpose to see how the server answers.
 - Auth, `headers`, `query`, `http.retry`, `timeout`, `expect`, `save`, `saveOn`, `cleanup` and request hooks work as they do on an `http` api.
-- A `200` with `errors` passes unless `expect.errors` says otherwise. In the list form, the response must have as many errors as the list has entries, and each expected error is paired with its own error, in any order: `[{code: FORBIDDEN}, {code: FORBIDDEN}]` needs two such errors, and one error never fills two entries. Use `some`, `every` or `none` to match loosely. The keys an expected error leaves out are not compared. A failed list shows the errors with their `count` when the counts differ, or with the expected errors no error was left for (`unpaired`). Errors are compared with `path` dotted (`["user", "notes", 0]` reads `user.notes[0]`; a key that is not a name is quoted, `["a.b"]`, or `['say "hi"']` when it holds `"`; quoted keys have no escapes, so a key holding both quotes does not read back) and `code` read from `extensions.code`. Write an expected `path` dotted too: a list is V2306, and `vc check --fix` rewrites it when every part is text or a whole number. A key other than `message`, `path`, `code` and `extensions` is V1004, and a failed check is V5123. A body that is not a JSON object, or whose `errors` is not a list, fails the check; a body without `errors`, or with `errors: null`, has none.
-- A response with `errors` holds back the api's default `save` and its `cleanup`. With no `saveOn` written, `save` runs only when the status matches and the response has no errors; an explicit `saveOn` is status only, so `saveOn: 200` saves whatever the errors. `cleanup` is registered only for a response without errors. Each such skip is warning V5129 (not one a failed check held back anyway), and when no errors check ran, the step's own or one it inherits from its api, its errors are listed in warning V5128, each as `CODE at path: message`. Under load with `checks: api`, the step's own `expect.errors` does not run, so the errors are listed. A passing `expect.errors` asserted them, so it is silent.
+- A `200` with `errors` fails (V5123) unless `expect.errors` says otherwise. In the list form, the response must have as many errors as the list has entries, and each expected error is paired with its own error, in any order: `[{code: FORBIDDEN}, {code: FORBIDDEN}]` needs two such errors, and one error never fills two entries. Use `some`, `every` or `none` to match loosely. The keys an expected error leaves out are not compared. A failed list shows the errors with their `count` when the counts differ, or with the expected errors no error was left for (`unpaired`). Errors are compared with `path` dotted (`["user", "notes", 0]` reads `user.notes[0]`; a key that is not a name is quoted, `["a.b"]`, or `['say "hi"']` when it holds `"`; quoted keys have no escapes, so a key holding both quotes does not read back) and `code` read from `extensions.code`. Write an expected `path` dotted too: a list is V2306, and `vc check --fix` rewrites it when every part is text or a whole number. A key other than `message`, `path`, `code` and `extensions` is V1004, and a failed check is V5123. A body that is not a JSON object, or whose `errors` is not a list, fails the check; a body without `errors`, or with `errors: null`, has none.
+- A response with `errors` holds back the api's default `save` and its `cleanup`, with no warning of their own: the call has already failed unless an `expect.errors` check judged the errors. With no `saveOn` written, `save` runs only when the status is the api's success status (`2xx`), every check holds and the response has no errors; an explicit `saveOn` is status only, so `saveOn: 200` saves an asserted error response. `cleanup` is registered only for a response without errors. Under load with `checks: api`, the step's own `expect.errors` does not run, so the api's default applies and a response with errors fails.
 - A `2xx` response whose body is not a JSON object with `data` or a non-null `errors` fails the step (V5124), even without `expect.errors`, and shows with any other check that failed, in place of an `expect.errors` that cannot be judged on that body; it usually means a wrong path. Another status is left to the status check, since a GraphQL server answers `400` to a document it cannot run.
 - `errors` is one check, so a test's `errors` replaces its api's, as `status` does. A test-level `errors` reaches each step, so it is V2213 when a step without its own calls an `http` api (a step whose `expect` has `replace: true` inherits nothing, so it does not count); so is `errors` in a `flow` auth step.
 
@@ -212,14 +212,12 @@ error[V2213]: `method` does not apply to a `graphql` api
 | [V2108](/vc-rs/reference/diagnostics/v2108/) | A non-null variable with no default is missing from `variables` |
 | [V2109](/vc-rs/reference/diagnostics/v2109/) | A value is given for a variable the operation does not declare (a warning) |
 | [V4010](/vc-rs/reference/diagnostics/v4010/) | The operation has no name (a warning) |
-| [V2302](/vc-rs/reference/diagnostics/v2302/) | A `query` that is neither text nor exactly a `$file` of a literal `.graphql` or `.gql` path; a `graphql.schema` that is not exactly a `$file` of a literal `.graphql`, `.gql`, `.graphqls` or `.json` path with no `${…}` or `#` in it; an `operationName` that is not text or holds a `${…}`; `errors` set to a word other than `none` and `any` |
+| [V2302](/vc-rs/reference/diagnostics/v2302/) | A `query` that is neither text nor exactly a `$file` of a literal `.graphql` or `.gql` path; a `graphql.schema` that is not exactly a `$file` of a literal `.graphql`, `.gql`, `.graphqls` or `.json` path with no `${…}` or `#` in it; an `operationName` that is not text or holds a `${…}`; `errors` set to a bare word |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | A var in `variables` that nothing sets |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | An expected error writes a key other than `message`, `path`, `code` and `extensions` |
 | [V2306](/vc-rs/reference/diagnostics/v2306/) | An expected error written straight on the list instead of under `every`, `some`, `none` or in a list; a value that checks nothing (`null`, `false`, `0`), or anything but an expected error under `every`, `some` or `none`; an expected `path` written as a list |
-| [V5123](/vc-rs/reference/diagnostics/v5123/) | The response's errors do not match `expect.errors`, or the body is not a GraphQL response |
+| [V5123](/vc-rs/reference/diagnostics/v5123/) | The response has errors and no `expect.errors` judged them, or they do not match `expect.errors`, or the body is not a GraphQL response |
 | [V5124](/vc-rs/reference/diagnostics/v5124/) | A 2xx response whose body is not a GraphQL response: the endpoint is likely wrong |
-| [V5128](/vc-rs/reference/diagnostics/v5128/) | Warning: the response has GraphQL errors and no errors check ran, the step's own or one inherited from its api |
-| [V5129](/vc-rs/reference/diagnostics/v5129/) | Warning: the errors held back the api's default `save` or its `cleanup` |
 
 ## Related
 

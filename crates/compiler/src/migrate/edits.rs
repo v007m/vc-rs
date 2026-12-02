@@ -59,6 +59,32 @@ pub fn remove(text: &str, entry: &Entry) -> Option<Vec<TextEdit>> {
     Some(vec![TextEdit { file: entry.key_span.file, range, new_text: String::new() }])
 }
 
+/// What a moved entry writes: its value after the key on one line, or a block of lines of its own.
+enum Moving<'t> {
+    Inline(&'t str),
+    Block(&'t str),
+}
+
+/// What `entry` writes for its value: a scalar or flow collection on the key's line, or the whole
+/// lines of a block map or list under it. `None` for a value over several lines in flow style.
+fn moving<'t>(text: &'t str, entry: &Entry) -> Option<Moving<'t>> {
+    if entry.value.span.start.line == entry.key_span.start.line {
+        return text.get(entry.value.span.byte_range()).filter(|written| !written.contains('\n')).map(Moving::Inline);
+    }
+    let from = line_end(text, entry.key_span.start.offset);
+    let to = line_end(text, entry.value.span.end.offset);
+    text.get(from..to).map(Moving::Block)
+}
+
+/// `block` with `by` more spaces before each line.
+fn shifted(block: &str, by: usize) -> String {
+    let pad = " ".repeat(by);
+    block
+        .split_inclusive('\n')
+        .map(|line| if line.trim().is_empty() { line.to_owned() } else { format!("{pad}{line}") })
+        .collect()
+}
+
 /// Deletes `entry` and writes it at `path` below `siblings`' map: a new block after its last entry
 /// when the path's first map is not written, else inside the written map. The second item is
 /// whether the fix is certain: it is, unless the entry goes into a block map someone wrote.
@@ -67,11 +93,11 @@ pub fn moved(
     (entry, siblings): (&Entry, &[Entry]),
     (target, path): (&Target<'_>, &[&str]),
 ) -> Option<(Vec<TextEdit>, bool)> {
-    let written = text.get(entry.value.span.byte_range()).filter(|written| !written.contains('\n'))?;
+    let written = moving(text, entry)?;
     let delete = remove(text, entry)?;
     let (mut place, certain) = match target {
-        Target::Absent => (append_block(text, siblings.last()?, (entry, path, written)), true),
-        Target::Map(map) => into_map(text, map, (entry, path, written))?,
+        Target::Absent => (append_block(text, siblings.last()?, (entry, path, &written)), true),
+        Target::Map(map) => into_map(text, map, (entry, path, &written))?,
         Target::Partial | Target::Blocked => return None,
     };
     if delete.iter().any(|gone| gone.range.end == place.range.start) {
@@ -82,13 +108,17 @@ pub fn moved(
 }
 
 /// A new block `path` holding `written`, after the lines of `last`.
-fn append_block(text: &str, last: &Entry, (entry, path, written): (&Entry, &[&str], &str)) -> TextEdit {
+fn append_block(text: &str, last: &Entry, (entry, path, written): (&Entry, &[&str], &Moving<'_>)) -> TextEdit {
     let at = line_end(text, last.value.span.end.offset);
     let indent = indent(entry);
     let depth = path.len();
     let lines = path.iter().enumerate().map(|(level, name)| {
-        let value = if level + 1 == depth { format!(" {written}") } else { String::new() };
-        format!("{indent}{}{name}:{value}\n", "  ".repeat(level))
+        let pad = format!("{indent}{}", "  ".repeat(level));
+        match (level + 1 == depth, written) {
+            (true, Moving::Inline(value)) => format!("{pad}{name}: {value}\n"),
+            (true, Moving::Block(block)) => format!("{pad}{name}:\n{}", shifted(block, 2 * (depth - 1))),
+            (false, _) => format!("{pad}{name}:\n"),
+        }
     });
     let new_text = format!("{}{}", newline_before(text, at), lines.collect::<String>());
     TextEdit { file: entry.key_span.file, range: at..at, new_text }
@@ -101,20 +131,31 @@ fn newline_before(text: &str, at: usize) -> &'static str {
 
 /// The entry `path`'s last key inside the written `map`: before its `}` when it is a flow map,
 /// else on a line after its last entry (suggested).
-fn into_map(text: &str, map: &Node, (entry, path, written): (&Entry, &[&str], &str)) -> Option<(TextEdit, bool)> {
+fn into_map(
+    text: &str,
+    map: &Node,
+    (entry, path, written): (&Entry, &[&str], &Moving<'_>),
+) -> Option<(TextEdit, bool)> {
     let name = path.last()?;
     let file = entry.key_span.file;
     let end = map.span.end.offset;
     let inner = map.entries();
     if text.get(map.span.byte_range())?.starts_with('{') {
+        let Moving::Inline(written) = written else { return None };
         let at = end.checked_sub(1).filter(|at| text.get(*at..end) == Some("}"))?;
         let comma = if inner.is_empty() { "" } else { ", " };
         return Some((TextEdit { file, range: at..at, new_text: format!("{comma}{name}: {written}") }, true));
     }
     let first = inner.first()?;
     let at = line_end(text, end);
-    let new_text = format!("{}{}{name}: {written}\n", newline_before(text, at), indent(first));
-    Some((TextEdit { file, range: at..at, new_text }, false))
+    let line = match written {
+        Moving::Inline(value) => format!("{}{name}: {value}\n", indent(first)),
+        Moving::Block(block) => {
+            let by = indent(first).len().checked_sub(indent(entry).len())?;
+            format!("{}{name}:\n{}", indent(first), shifted(block, by))
+        }
+    };
+    Some((TextEdit { file, range: at..at, new_text: format!("{}{line}", newline_before(text, at)) }, false))
 }
 
 /// The spaces before `entry`'s key.

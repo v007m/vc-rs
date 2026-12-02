@@ -96,7 +96,7 @@ impl Engine {
     }
 }
 
-const READ_HELP: &str = "fix the spec, or narrow it with `source.include` or `source.only`";
+const READ_HELP: &str = "fix the spec, or narrow it with `source.include` or `source.operations`";
 
 /// The api files named, or every one with a `source`.
 fn selected(project: &Authoring, files: &[String]) -> Result<Vec<String>, EngineError> {
@@ -229,7 +229,7 @@ const OUTSIDE: &str = "the spec changed outside what sync takes into the file: o
 
 const FETCH_HELP: &str = "check `source.openapi` in the api file: a URL, or a path inside the project";
 
-/// What an api file syncs from: `source.openapi`, and the `include` and `only` the import took
+/// What an api file syncs from: `source.openapi`, and the `include` and `operations` (once `only`) the import took
 /// (D277).
 struct Source {
     location: String,
@@ -249,7 +249,8 @@ fn source(opened: &Opened<'_>, file_id: &str) -> Result<Source, EngineError> {
     };
     let location = spec_path(opened.file.path.as_str(), location)
         .ok_or_else(|| refused(format!("`{file_id}` names a spec outside the project: {location}"), FETCH_HELP))?;
-    Ok(Source { location, include: texts("include"), only: texts("only") })
+    let only = Some(texts("operations")).filter(|written| !written.is_empty()).unwrap_or_else(|| texts("only"));
+    Ok(Source { location, include: texts("include"), only })
 }
 
 /// The conflicts settled in `file_id`, by api ID (`users#update` or `update`).

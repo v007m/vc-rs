@@ -118,6 +118,25 @@ async fn the_api_s_save_runs_only_on_a_status_its_save_on_matches() {
 }
 
 #[tokio::test]
+async fn the_api_s_save_is_skipped_on_a_200_whose_body_check_failed() {
+    for (body_matches, saved) in [(true, Some(200)), (false, None)] {
+        let mut fixture = Fixture::new();
+        let call = fixture.call("/users");
+        let wanted = if body_matches { "ok" } else { "other" };
+        let matcher = Matcher::Equals(vc_model::TemplateValue::String(crate::fixture::literal(wanted)));
+        let span = crate::fixture::span();
+        let check = Check { kind: CheckKind::Equals, target: None, matcher, origin: Origin::Action(call), span };
+        fixture.action_mut(call).expect.checks = vec![check];
+        fixture.api_mut(call).save.values = fixture.vars(&[("code", "${response.status}")]);
+        let response = vc_testkit::status(200);
+        let response = vc_model::HttpResponse { body: bytes::Bytes::from_static(b"\"ok\""), ..response };
+        let report = execute(fixture, standard(Arc::new(FakeTransport::scripted(vec![Ok(response)]))), call).await;
+        assert_eq!(report.saved.get("code").and_then(serde_json::Value::as_u64), saved, "{body_matches}: D856");
+        assert_eq!(failure(&report).is_none(), body_matches, "{body_matches}");
+    }
+}
+
+#[tokio::test]
 async fn a_transport_error_fails_the_call_with_its_code() {
     let mut fixture = Fixture::new();
     let get = fixture.call("/users");

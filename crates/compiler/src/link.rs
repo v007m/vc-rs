@@ -48,7 +48,7 @@ use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles,
 
 pub use assets::folder;
 pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as schema_nodes};
-pub use build::{ProtocolRulesRegistry, body_path, duration, flag};
+pub use build::{ProtocolRulesRegistry, body_path, duration, flag, root_free};
 pub use data::DataWanted;
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
 pub use project::{Project, Source, TEST_BLOCKS, actions, list, protocol, text, tls_clients, whole_lines};

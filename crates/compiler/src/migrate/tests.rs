@@ -131,6 +131,19 @@ fn removes_an_entry_by_value_or_by_name() {
 }
 
 #[test]
+fn moves_a_block_value_whole_into_a_block_that_is_absent_or_written() {
+    let cases = [
+        ("id: a\nsize:\n  $lt: 2\n", "id: a\nbody:\n  size:\n    $lt: 2\n", true),
+        ("id: a\nbody:\n  other: 1\nsize:\n  $lt: 2\n", "id: a\nbody:\n  other: 1\n  size:\n    $lt: 2\n", false),
+    ];
+    for (text, after, certain) in cases {
+        let (_, found) = migrate(text);
+        assert_eq!(only(&found).fixes[0].certain, certain, "{text}");
+        assert_eq!(applied(text, &found), after);
+    }
+}
+
+#[test]
 fn renames_an_enum_word_in_the_quotes_it_was_written_in() {
     for (text, after) in [("mode: quick\n", "mode: fast\n"), ("mode: \"quick\"\n", "mode: \"fast\"\n")] {
         let (root, found) = migrate(text);

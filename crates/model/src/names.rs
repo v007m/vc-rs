@@ -238,7 +238,10 @@ pub fn check_label(check: &CheckResult) -> String {
 #[must_use]
 pub fn check_parts(check: &CheckResult) -> (&'static str, Option<String>) {
     let target = check.target.as_ref().map(|path| path_text(&path.segments)).unwrap_or_default();
-    let with_target = matches!(check.kind, CheckKind::Header | CheckKind::Match | CheckKind::Timing | CheckKind::Cel);
+    let with_target = matches!(
+        check.kind,
+        CheckKind::Header | CheckKind::Trailer | CheckKind::Match | CheckKind::Timing | CheckKind::Cel
+    );
     (check.kind.key(), (with_target && !target.is_empty()).then_some(target))
 }
 

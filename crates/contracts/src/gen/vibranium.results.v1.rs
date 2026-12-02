@@ -320,6 +320,8 @@ pub enum CheckKind {
     Custom = 9,
     Errors = 10,
     Messages = 11,
+    StatusMessage = 12,
+    Trailer = 13,
 }
 impl CheckKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -340,6 +342,8 @@ impl CheckKind {
             Self::Custom => "CHECK_KIND_CUSTOM",
             Self::Errors => "CHECK_KIND_ERRORS",
             Self::Messages => "CHECK_KIND_MESSAGES",
+            Self::StatusMessage => "CHECK_KIND_STATUS_MESSAGE",
+            Self::Trailer => "CHECK_KIND_TRAILER",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -357,6 +361,8 @@ impl CheckKind {
             "CHECK_KIND_CUSTOM" => Some(Self::Custom),
             "CHECK_KIND_ERRORS" => Some(Self::Errors),
             "CHECK_KIND_MESSAGES" => Some(Self::Messages),
+            "CHECK_KIND_STATUS_MESSAGE" => Some(Self::StatusMessage),
+            "CHECK_KIND_TRAILER" => Some(Self::Trailer),
             _ => None,
         }
     }

@@ -61,8 +61,8 @@ apis:
         match:
           items:
             $type: array
-      size:
-        $lt: 1mb
+        size:
+          $lt: 1mb
       timing:
         total:
           $lt: 2s

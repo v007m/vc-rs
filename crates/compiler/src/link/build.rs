@@ -50,7 +50,7 @@ use super::project;
 use super::project::{Project, Source};
 use super::saves::Saves;
 use action::Place;
-pub use expect::path as body_path;
+pub use expect::{path as body_path, root_free};
 pub use protocol::ProtocolRulesRegistry;
 pub use read::{duration, flag};
 pub use tls::NO_CLIENT_CERT;
