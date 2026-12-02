@@ -108,7 +108,7 @@ async fn imported_curl_commands_compile_and_write_no_credential() {
 
 #[test]
 fn the_importers_are_listed_by_name() {
-    assert_eq!(Engine::importers(), ["bruno", "curl", "har", "http", "openapi", "postman"]);
+    assert_eq!(Engine::importers(), ["bruno", "curl", "grpc", "har", "http", "openapi", "postman"]);
 }
 
 #[tokio::test]
@@ -117,7 +117,7 @@ async fn what_cannot_be_imported_is_refused_with_help() {
     let missing = engine().import(&request("openapi", "https://specs.test/gone.json")).await;
     assert_eq!(help(missing).as_deref(), Some("give a URL, or a path inside the project"));
     let unknown = engine().import(&request("wsdl", "https://specs.test/petstore.json")).await;
-    assert_eq!(help(unknown).as_deref(), Some("the importers are bruno, curl, har, http, openapi, postman"));
+    assert_eq!(help(unknown).as_deref(), Some("the importers are bruno, curl, grpc, har, http, openapi, postman"));
     let folder = engine().import(&request("bruno", "https://specs.test/shop")).await;
     let export = "give the Bruno collection's folder (the one with its bruno.json) or the collection exported as JSON";
     assert_eq!(help(folder).as_deref(), Some(export));

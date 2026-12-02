@@ -1224,6 +1224,7 @@ pub vc_interfaces::DraftGroup::apis: alloc::vec::Vec<vc_interfaces::DraftApi>
 pub vc_interfaces::DraftGroup::base_url: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftGroup::config_vars: indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>
 pub vc_interfaces::DraftGroup::file_id: alloc::string::String
+pub vc_interfaces::DraftGroup::grpc: core::option::Option<vc_interfaces::DraftGrpc>
 pub vc_interfaces::DraftGroup::name: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftGroup::tests: alloc::vec::Vec<vc_interfaces::DraftTest>
 impl core::clone::Clone for vc_interfaces::DraftGroup
@@ -1236,6 +1237,36 @@ pub fn vc_interfaces::DraftGroup::default() -> Self
 impl core::fmt::Debug for vc_interfaces::DraftGroup
 pub fn vc_interfaces::DraftGroup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::DraftGroup
+pub struct vc_interfaces::DraftGrpc
+pub vc_interfaces::DraftGrpc::proto: core::option::Option<alloc::string::String>
+pub vc_interfaces::DraftGrpc::rpcs: alloc::vec::Vec<vc_interfaces::DraftRpc>
+pub vc_interfaces::DraftGrpc::service: alloc::string::String
+impl core::clone::Clone for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::DraftGrpc
+impl core::cmp::PartialEq for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::default() -> Self
+impl core::fmt::Debug for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::DraftGrpc
+pub struct vc_interfaces::DraftRpc
+pub vc_interfaces::DraftRpc::body: core::option::Option<serde_json::value::Value>
+pub vc_interfaces::DraftRpc::exchange: alloc::vec::Vec<serde_json::value::Value>
+pub vc_interfaces::DraftRpc::id: alloc::string::String
+pub vc_interfaces::DraftRpc::name: core::option::Option<alloc::string::String>
+pub vc_interfaces::DraftRpc::rpc: alloc::string::String
+impl core::clone::Clone for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::DraftRpc
+impl core::cmp::PartialEq for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::default() -> Self
+impl core::fmt::Debug for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::DraftRpc
 pub struct vc_interfaces::DraftStep
 pub vc_interfaces::DraftStep::call: alloc::string::String
 pub vc_interfaces::DraftStep::save: indexmap::map::IndexMap<alloc::string::String, alloc::string::String>
@@ -2010,6 +2041,7 @@ pub trait vc_interfaces::Importer: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::Importer::keeps_snapshot(&self) -> bool
 pub fn vc_interfaces::Importer::read<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 vc_interfaces::ImportSource, &'life2 vc_interfaces::ImportOptions) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::ImportDraft, vc_interfaces::ImportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn vc_interfaces::Importer::read_help(&self) -> core::option::Option<&'static str>
+pub fn vc_interfaces::Importer::reads_descriptors(&self) -> bool
 pub fn vc_interfaces::Importer::reads_folders(&self) -> bool
 pub fn vc_interfaces::Importer::source_help(&self) -> core::option::Option<&'static str>
 pub trait vc_interfaces::Keychain: core::marker::Send + core::marker::Sync
