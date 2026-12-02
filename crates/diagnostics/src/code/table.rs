@@ -39,6 +39,7 @@ code_table! {
     V1016 = 1016, Error, "Client certificate given two ways, or not at all";
     V1017 = 1017, Error, "Not a host pattern";
     V1018 = 1018, Error, "A `.proto` file does not compile";
+    V1019 = 1019, Warning, "Renamed or moved key";
     // V2xxx: references and types
     V2001 = 2001, Error, "Duplicate ID";
     V2002 = 2002, Error, "Unknown auth, profile, dataset or generator";
@@ -64,6 +65,8 @@ code_table! {
     V2210 = 2210, Error, "Shared action saves values but has no `id`";
     V2211 = 2211, Error, "A key that works only beside another one that is missing";
     V2213 = 2213, Error, "A key that does not apply to the api's `type`";
+    V2214 = 2214, Error, "Two keys that exclude each other";
+    V2215 = 2215, Error, "An action `id` equals a var name in scope";
     V2301 = 2301, Error, "Invalid duration or size";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
@@ -90,6 +93,7 @@ code_table! {
     V3102 = 3102, Error, "More than one default profile";
     V3103 = 3103, Error, "`skip` without a reason";
     V3104 = 3104, Warning, "Skip expired; the test runs again";
+    V3105 = 3105, Error, "`allowFailure` without a reason";
     V3107 = 3107, Warning, "A client certificate expires within 30 days";
     V3108 = 3108, Warning, "A client certificate has expired or is not valid yet";
     V3201 = 3201, Warning, "`PUT`, `PATCH` or `DELETE` uses a shared value from `beforeRun` or `beforeAll`";
@@ -116,6 +120,9 @@ code_table! {
     V4013 = 4013, Warning, "A client key or passphrase is written in the config";
     V4014 = 4014, Warning, "An AWS secret access key or session token is written in the config";
     V4015 = 4015, Warning, "A JWT signing key is written in the config";
+    V4016 = 4016, Warning, "A path starts with `$`";
+    V4017 = 4017, Warning, "A save shadows a later call's api default";
+    V4018 = 4018, Warning, "A `VIB_*` environment variable is set; the prefix is now `VC_`";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";

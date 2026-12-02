@@ -33,6 +33,7 @@ mod help;
 mod link;
 mod lint;
 mod matchers;
+mod migrate;
 mod naming;
 mod parts;
 mod paths;

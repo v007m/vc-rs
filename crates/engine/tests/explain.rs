@@ -46,6 +46,11 @@ fn paged() -> impl Iterator<Item = Code> {
 /// key, so V2213 is reported once `graphql` is. A code leaves the list when its example reports it.
 const PENDING: [Code; 0] = [];
 
+/// The codes reserved before the check that reports them lands (spec review P0): their pages show
+/// the planned wrong and right spelling and are not held to `check`. A code leaves the list when
+/// its package makes its wrong example report it.
+const RESERVED: [Code; 4] = [Code::V1019, Code::V2214, Code::V2215, Code::V3105];
+
 /// The codes about what an `http.tls` file holds, which a page's project cannot write out.
 const ON_DISK: [Code; 3] = [Code::V2012, Code::V3107, Code::V3108];
 
@@ -56,7 +61,9 @@ fn unheld(found: &Diagnostic) -> bool {
 
 /// The codes whose examples `check` can confirm.
 fn explained() -> impl Iterator<Item = Code> {
-    paged().filter(|code| code.number() < 4000 && !PENDING.contains(code) && !ON_DISK.contains(code))
+    paged().filter(|code| {
+        code.number() < 4000 && !PENDING.contains(code) && !ON_DISK.contains(code) && !RESERVED.contains(code)
+    })
 }
 
 /// The files of the section headed `## <section>`.

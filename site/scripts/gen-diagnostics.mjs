@@ -51,16 +51,24 @@ const PENDING = new Set([]);
  */
 const ON_DISK = new Set(['V2012', 'V3107', 'V3108']);
 
+/**
+ * The codes reserved before the check that reports them lands (`RESERVED` in
+ * `crates/engine/tests/explain.rs`): their examples show the planned spelling and are left out of
+ * the docs check.
+ */
+const RESERVED = new Set(['V1019', 'V2214', 'V2215', 'V3105']);
+
 /** A V1–V3 code is reported by `vc check`, so `explain.rs` holds its wrong example to it. */
 const checked = (code) =>
-  '123'.includes(code[1]) && !UNCHECKABLE.has(code) && !PENDING.has(code) && !ON_DISK.has(code);
+  '123'.includes(code[1]) && !UNCHECKABLE.has(code) && !PENDING.has(code) && !ON_DISK.has(code) && !RESERVED.has(code);
 
 /**
  * The info words that mark a block of a V1–V3 wrong example for the docs check
  * (`crates/engine/tests/docs_examples.rs`): `wrong <code>` keeps it out of the page's project
  * and makes the example report that code.
  */
-const wrongTag = (code) => (checked(code) ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : '');
+const wrongTag = (code) =>
+  checked(code) ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : RESERVED.has(code) ? ' skip' : '';
 
 /**
  * The codes whose right example uses config keys the parser does not read yet (`http.tls`,
@@ -69,7 +77,7 @@ const wrongTag = (code) => (checked(code) ? ` wrong ${code}` : PENDING.has(code)
 const UNPARSED = new Set(['V5127']);
 
 /** The info word for a block of a right example: a pending or unparsed code's is left out of the check. */
-const rightTag = (code) => (PENDING.has(code) || UNPARSED.has(code) ? ' skip' : '');
+const rightTag = (code) => (PENDING.has(code) || UNPARSED.has(code) || RESERVED.has(code) ? ' skip' : '');
 
 const readIf = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
 

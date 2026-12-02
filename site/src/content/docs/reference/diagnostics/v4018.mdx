@@ -1,0 +1,48 @@
+---
+title: "V4018 — A VIB_* environment variable is set; the prefix is now VC_"
+description: "Vibranium's own environment variables start with VC_, as the binary's name does."
+sidebar:
+  label: "V4018 A VIB_* environment variable is set; the prefix is now VC_"
+  order: 4018
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="Conventions" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V4018` |
+| Category | V4xxx: Conventions |
+| Severity | warning |
+
+Vibranium's own environment variables start with `VC_`, as the binary's name does. A variable that starts with `VIB_`
+is still read, so nothing breaks yet, but it will stop being read. Rename it in your shell, CI settings and `.env` files.
+
+## Wrong
+
+```dotenv title=".env"
+VIB_PROFILE=staging
+```
+
+## Right
+
+```dotenv title=".env"
+VC_PROFILE=staging
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V4018
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

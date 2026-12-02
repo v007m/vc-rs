@@ -1,0 +1,60 @@
+---
+title: "V4016 — A path starts with $"
+description: "A path into a body is written from its root, data.id, not as JSONPath, $.data.id."
+sidebar:
+  label: "V4016 A path starts with $"
+  order: 4016
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="Conventions" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V4016` |
+| Category | V4xxx: Conventions |
+| Severity | warning |
+
+A path into a body is written from its root, `data.id`, not as JSONPath, `$.data.id`. A leading `$` is read as the
+root, so the path works, but the shorter spelling is the one the docs use. The fix removes the `$`.
+
+## Wrong
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: getsUser
+    call: users#getUser
+    expect:
+      body:
+        match:
+          $.data.id: 1
+```
+
+## Right
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: getsUser
+    call: users#getUser
+    expect:
+      body:
+        match:
+          data.id: 1
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V4016
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

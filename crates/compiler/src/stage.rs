@@ -11,6 +11,7 @@ use vc_parser::{GraphqlDocument, Node, ScalarKind, Syntax, Value};
 use crate::graphql;
 use crate::graphql_schema::{self, Loaded};
 use crate::grpc;
+use crate::migrate;
 use crate::parts::{self, Cx, Piece, Tools};
 use crate::script::{self, Script};
 use crate::shape_check::{self, Walk};
@@ -74,7 +75,8 @@ pub fn unit(id: SourceFileId, source: &SourceFile, (tools, strings): (&Tools, &m
         let schema = root.as_ref().and_then(|root| graphql_schema::from_tree(root, &source.text));
         return FileUnit { root, schema, ..FileUnit::bare(kind, diagnostics) };
     };
-    let Some(root) = root.map(empty_as_map) else { return FileUnit::bare(kind, diagnostics) };
+    let Some(mut root) = root.map(empty_as_map) else { return FileUnit::bare(kind, diagnostics) };
+    let migrated = migrate::run(&mut root, shapes::root(file_kind), (&source.text, Syntax::of(&source.path)));
     let walk = shape(&root, file_kind);
     let steps = walk.steps.iter().filter_map(|step| strings.intern(step).ok()).collect();
     let mut cx = Cx { text: &source.text, strings, tools, steps, diagnostics: Diagnostics::new() };
@@ -82,6 +84,7 @@ pub fn unit(id: SourceFileId, source: &SourceFile, (tools, strings): (&Tools, &m
     let later = walk.diagnostics.into_iter().chain(cx.diagnostics);
     let fresh: Vec<Diagnostic> = later.filter(|later| !reported(&diagnostics, later)).collect();
     diagnostics.extend(fresh);
+    diagnostics.extend(migrated);
     FileUnit { root: Some(root), parts, ..FileUnit::bare(kind, diagnostics) }
 }
 

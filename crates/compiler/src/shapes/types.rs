@@ -235,13 +235,15 @@ pub struct Shape {
     pub one_of: Option<OneOf>,
     /// A key that, when written, adds roots to every sibling (`examples`, `forEach`).
     pub scopes: &'static [(&'static str, Scope)],
+    /// Old spellings of its keys, which the migration pass rewrites (V1019).
+    pub renames: &'static [super::Rename],
 }
 
 impl Shape {
     /// A shape with only keys.
     #[must_use]
     pub const fn new(title: &'static str, doc: &'static str, keys: &'static [Key]) -> Self {
-        Self { title, doc, keys, mixins: &[], one_of: None, scopes: &[] }
+        Self { title, doc, keys, mixins: &[], one_of: None, scopes: &[], renames: &[] }
     }
 
     /// Takes the keys of `mixins` too.
