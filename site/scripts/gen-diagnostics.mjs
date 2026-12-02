@@ -285,8 +285,8 @@ function main() {
   }
   const template = readFileSync(indexTemplate, 'utf8');
   const index = template
-    .replace('{/* CODE_COUNT */}', String(pages.length))
-    .replace('{/* CODE_TABLE */}', codeTable(pages, severities));
+    .replace('{/* CODE_COUNT */}', () => String(pages.length))
+    .replace('{/* CODE_TABLE */}', () => codeTable(pages, severities));
   writeFileSync(join(outDir, 'index.mdx'), index);
   const missing = Object.keys(examples).filter((c) => !pages.some((p) => p.code === c));
   if (missing.length) console.warn(`examples for unknown codes: ${missing.join(', ')}`);
