@@ -1,8 +1,8 @@
 //! `expect` blocks as checks, and the merge of the levels a call inherits (D123).
 
 use vc_model::{
-    Check, CheckKind, Expect, Matcher, MatcherArg, MatcherCall, Origin, Part, Path, Segment, SourceSpan, StatusPattern,
-    Template, TemplateValue,
+    Check, CheckKind, Expect, Matcher, MatcherArg, MatcherCall, Origin, Part, Path, Segment, SourceSpan, Template,
+    TemplateValue,
 };
 use vc_parser::Node;
 
@@ -174,22 +174,6 @@ fn quoted(text: &str) -> Option<(&str, &str)> {
     Some((&inner[..end], inner[end + 1..].strip_prefix(']')?))
 }
 
-/// When an api's `save` runs (D191): its `saveOn` at `node`, else the status its `expect`
-/// checks ([`Expect::status_or`]), else `success`, its type's (D386); and whether it is the
-/// written `saveOn`, which is status only on a `graphql` api (D345). A `saveOn` that did not
-/// compile to a matcher is not written.
-pub fn save_on(
-    source: &Source<'_>,
-    node: Option<&Node>,
-    (expect, success): (&Expect, StatusPattern),
-) -> (Matcher, bool) {
-    let written = node.and_then(|node| match source.piece(node) {
-        Some(Piece::Matcher(matcher)) => Some(matcher.clone()),
-        _ => None,
-    });
-    written.map_or_else(|| (expect.status_or(success), false), |matcher| (matcher, true))
-}
-
 /// The checks under `until`, for `poll`.
 pub fn until(source: &Source<'_>, node: &Node, origin: Origin) -> Expect {
     read(source, node.get("until"), origin)
@@ -201,7 +185,8 @@ mod tests {
         Check, CheckKind, Expect, Matcher, Origin, Path, Pos, Segment, SourceFileId, SourceSpan, TemplateValue, TestId,
     };
 
-    use super::{merge, path, read, save_on};
+    use super::super::expect_status::save_on;
+    use super::{merge, path, read};
     use crate::link::project::{self, Source};
     use vc_parser::Node;
 

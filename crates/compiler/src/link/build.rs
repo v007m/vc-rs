@@ -12,6 +12,7 @@ mod exchange;
 #[cfg(test)]
 mod exchange_tests;
 mod expect;
+mod expect_status;
 mod graphql;
 mod grpc;
 mod http_retry;

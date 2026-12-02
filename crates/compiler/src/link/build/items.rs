@@ -11,7 +11,7 @@ use vc_parser::Node;
 use vc_template::FakeRegistry;
 
 use super::action::Place;
-use super::{Build, Built, auth, exchange, expect, grpc, http_retry, read};
+use super::{Build, Built, auth, exchange, expect, expect_status, grpc, http_retry, read};
 use crate::link::fakes;
 use crate::link::project;
 use crate::link::project::Source;
@@ -134,7 +134,7 @@ impl<'a> Build<'_, 'a> {
         let expect = self.api_expects.get(&id).cloned().unwrap_or_default();
         let stream = rules.stream(source, node);
         let success = rules.protocol().success_status();
-        let (save_on, save_on_written) = expect::save_on(source, node.get("saveOn"), (&expect, success));
+        let (save_on, save_on_written) = expect_status::save_on(source, node.get("saveOn"), (&expect, success));
         Ok(Some(Api {
             id,
             name: read::owned(node, "name"),
