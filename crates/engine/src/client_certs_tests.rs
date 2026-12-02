@@ -9,7 +9,7 @@ use vc_testkit::{
     MemoryTransports, TestPki, status,
 };
 
-use crate::check_tls_tests::named_files;
+use crate::check_tls::tests::named_files;
 use crate::plan::Extra;
 use crate::secured::Secured;
 use crate::{EngineBuilder, EngineError, PlanRequest};

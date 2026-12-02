@@ -289,4 +289,4 @@ fn shell_word(path: &str) -> String {
 
 #[cfg(test)]
 #[path = "check_tls_tests.rs"]
-mod tests;
+pub(crate) mod tests;
