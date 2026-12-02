@@ -1,228 +1,179 @@
 ---
 title: "Vibranium"
-description: One Rust engine for functional, contract and load tests of HTTP APIs. Tests are plain YAML in git, run from a CLI, a terminal UI, a web UI or an AI agent.
+description: "API tests in a few lines of YAML: functional, contract and load tests of HTTP APIs from one Rust engine, with tests as plain files in git."
 template: splash
 tableOfContents: false
 editUrl: false
 lastUpdated: false
 hero:
-  title: Test HTTP APIs with <span class="lp-grad">plain YAML</span>
-  tagline: One Rust engine runs functional, contract and load tests from files in git. Drive it from the CLI, a terminal UI, a web UI or an AI agent.
+  title: API tests in a few lines of <span class="lp-grad">YAML</span>
+  tagline: Write the request and what you expect. vc runs it, and when a check fails it shows the line, what it expected and what it got.
   actions:
-    - text: Quickstart
-      link: /vc-rs/start/quickstart/
+    - text: Start the tutorial
+      link: /vc-rs/tutorial/
       variant: primary
+    - text: Try it in the browser
+      link: /vc-rs/playground/
+      variant: secondary
     - text: GitHub
       link: https://github.com/v007m/vc-rs
       icon: github
-      variant: secondary
-    - text: Playground
-      link: /vc-rs/playground/
       variant: minimal
 ---
 
 import Section from '~/components/landing/Section.astro';
-import Split from '~/components/landing/Split.astro';
 import Window from '~/components/landing/Window.astro';
 import WindowRow from '~/components/landing/WindowRow.astro';
-import SkillInstall from '~/components/SkillInstall.astro';
 import Grid from '~/components/landing/Grid.astro';
 import Feature from '~/components/landing/Feature.astro';
 import HowStep from '~/components/landing/HowStep.astro';
+import InstallTabs from '~/components/landing/InstallTabs.astro';
 import Cta from '~/components/landing/Cta.astro';
 import LandingFooter from '~/components/landing/LandingFooter.astro';
-import Screenshot from '~/components/Screenshot.astro';
 
-<Section id="a-test" eyebrow="API, test, output" title="Say what you expect. Get told exactly what broke." lead="An <strong>api</strong> says how to call an endpoint once. A <strong>test</strong> calls it by ID and states what it expects. When a check fails, the error points at the line of YAML that set it.">
+<Section id="compare" eyebrow="YAML or code" title="The same test, without the plumbing" lead="Both versions create a user, check the response and delete the user afterwards. In YAML you write the request and what you expect; the client, the async code and the teardown are vc's job.">
 <WindowRow>
-<Window title="services/users/users.api.yaml">
+<Window title="Vibranium">
 
-```yaml title="services/users/users.api.yaml (excerpt)"
-name: Users service
+```yaml title="services/users/users.api.yaml"
 baseUrl: ${var.usersUrl}
 apis:
-  - id: create
-    name: Create a user
+  - id: createUser
     method: POST
     path: /users
-    vars:
-      name: ${fake.person.fullName}
-      email: ${fake.internet.email}
     body:
       name: ${var.name}
       email: ${var.email}
     expect:
       status: 201
-    save:
-      userId: ${response.body.id}
     cleanup:
-      call: delete
+      call: deleteUser
       vars:
         userId: ${response.body.id}
+  - id: deleteUser
+    method: DELETE
+    path: /users/${var.userId}
 ```
 
-</Window>
-<Window title="services/users/signup.test.yaml">
-
-```yaml title="services/users/signup.test.yaml" {"8":8}
-name: Sign-up
+```yaml title="services/users/signup.test.yaml"
 tests:
   - id: createsUser
-    name: Creates a user with an email
-    call: users#create
-    vars: { email: ada@example.com }
+    name: Creates a user
+    call: users#createUser
+    vars:
+      name: Ada
+      email: ada@example.com
     expect:
-      status: 201
       body:
         match:
           email: ada@example.com
-          id: { type: string }
+          id:
+            type: string
 ```
 
 </Window>
-<Window title="with line 8 set to 200" badge="failed" tone="bad">
+<Window title="Jest + supertest">
 
-```console title="The same test with line 8 changed to status: 200"
-$ vc run users.signup
-plan  1 test in 1 file · profile local
+```js
+const request = require('supertest');
 
-Sign-up
-✕ users.signup#createsUser — Creates a user with an email         3ms
-  error[V5101]: expect.status
-   --> services/users/signup.test.yaml:8:15
-    |
-  8 |       status: 200
-    |               ^^^ expected [200], got 201
+const api = request(process.env.USERS_URL);
+const created = [];
 
-0 passed · 1 failed                                          4ms · profile local
-reports  /home/you/shop/.vibranium/reports/2/ctrf.json
-next     vc run --failed
-seed 3050924948966528: pass `--seed 3050924948966528` to run with the same generated data
+afterAll(async () => {
+  for (const id of created) {
+    await api.delete(`/users/${id}`);
+  }
+});
+
+test('creates a user', async () => {
+  const res = await api
+    .post('/users')
+    .send({ name: 'Ada', email: 'ada@example.com' });
+  if (res.body.id) created.push(res.body.id);
+
+  expect(res.status).toBe(201);
+  expect(res.body.email).toBe('ada@example.com');
+  expect(typeof res.body.id).toBe('string');
+});
+```
+
+</Window>
+<Window title="When a check fails" badge="failed" tone="bad">
+
+```console
+$ vc run
+✕ users.signup#createsUser — Creates a user                       2ms
+  error[V5101]: expect.body.match.email
+    --> services/users/signup.test.yaml:11:18
+     |
+  11 |           email: ada@example.org
+     |                  ^^^^^^^^^^^^^^^ expected "ada@example.org", got "ada@example.com"
+
+0 passed · 1 failed                                          3ms · profile default
 ```
 
 </Window>
 </WindowRow>
 
-<p class="lp-note">As written, the test passes: <code>POST /users</code> on the bundled <code>vc demo</code> service answers <code>201</code> with the new user, and the api's <code>cleanup</code> deletes it after the run. The last window is the same test with line 8 changed to <code>status: 200</code>, and the error names that line. The api window is an excerpt of the <a href="/vc-rs/start/cheatsheet/#an-api-file">cheatsheet's api file</a>, and the config sets <code>usersUrl</code> and a default profile <code>local</code>. The <a href="/vc-rs/start/quickstart/">quickstart</a> builds this with you.</p>
+<p class="lp-note">The api is written once and every test reuses it, so each new test is a few lines.</p>
 </Section>
 
-<Section id="features" eyebrow="What it does" title="One engine for every kind of API test" lead="Write a test once, then check it, run it, load it or hand it to an agent. Every front end runs the same engine.">
-<Grid>
-<Feature title="Functional tests" icon="check" href="/vc-rs/walkthroughs/rest-crud/">
-Call each endpoint from tests with matchers, data-driven examples, polling, setup and cleanup.
+<Section id="why" eyebrow="Why vc" title="Easy to write, the same every run">
+<Grid columns={4}>
+<Feature title="Declarative" icon="check" href="/vc-rs/start/concepts/">
+A test is data: what to send and what you expect. No client setup, no async code, no teardown list.
 </Feature>
-<Feature title="Contract and OpenAPI sync" icon="contract" href="/vc-rs/walkthroughs/contract-testing/">
-`vc import` builds api files from OpenAPI, HAR or another tool. `vc sync` merges spec changes and keeps your edits.
+<Feature title="Checked before it runs" icon="contract" href="/vc-rs/guides/errors-and-fixes/">
+`vc check` finds typos and broken references without sending a request, and fixes the certain ones.
 </Feature>
-<Feature title="Load tests" icon="load" href="/vc-rs/walkthroughs/load-testing/">
-Reuse tests as load scenarios with weighted mixes, stages and thresholds. A breach exits with code 3.
+<Feature title="Deterministic" icon="report" href="/vc-rs/reference/data/seeds/">
+Fixed inputs give the same result every run. Generated data prints its seed, so any failure replays exactly.
 </Feature>
-<Feature title="Terminal UI" icon="terminal" href="/vc-rs/guides/tui/">
-`vc tui` runs tests, explores apis, browses history and watches load runs without leaving the terminal.
-</Feature>
-<Feature title="Web UI" icon="browser" href="/vc-rs/guides/web-ui/">
-`vc ui` serves a local web UI on 127.0.0.1: send requests, edit and run tests, and follow every run.
-</Feature>
-<Feature title="MCP for AI agents" icon="agent" href="/vc-rs/agents/">
-`vc mcp` gives agents tools to check, run and author tests. Risky calls wait for a person's approval.
-</Feature>
-<Feature title="Plugins and alerts" icon="plug" href="/vc-rs/reference/plugins/">
-Reporter and auth plugins in any language. Alerts to webhooks, Slack, Teams or PagerDuty.
-</Feature>
-<Feature title="Plain YAML in git" icon="git" href="/vc-rs/reference/schemas/">
-Tests, apis and config are YAML with JSON Schemas for editor completion. Every change is a diff.
+<Feature title="One engine, every front end" icon="agent" href="/vc-rs/tutorial/">
+Functional, contract and load tests, from the CLI, a terminal UI, a web UI, CI or an AI agent.
 </Feature>
 </Grid>
-
-<Screenshot
-  src="web/run"
-  alt="The vc web UI on a stored run, #3, Failed: totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped, with the failed test users.profile#getsAdaByName opened to show its name check expecting Ada Byron and getting Ada Lovelace."
-  caption="The web UI, on a stored run with failed, blocked and flaky tests."
-/>
 </Section>
 
-<Section id="how-it-works" eyebrow="How it works" title="Write, check, run" lead="The same three steps on your laptop and in CI.">
+<Section id="try-it" eyebrow="Try it now" title="Running in two minutes" lead="Install vc, make a project, run it. The sample tests call the demo service that ships with vc, so nothing else is needed.">
 <Grid as="ol" columns={3}>
-<HowStep n={1} title="Write YAML" href="/vc-rs/start/concepts/" link="Concepts">
+<HowStep n={1} title="Install" href="/vc-rs/start/install/" link="Other ways to install">
 
-Describe each endpoint once in `services/<service>/<service>.api.yaml`, then write tests that call it.
+<InstallTabs />
 
-```yaml title="services/users/crud.test.yaml (excerpt)"
-tests:
-  - id: getsUser
-    call: users#get
-    expect: { status: 200 }
+</HowStep>
+<HowStep n={2} title="<code>vc init</code>" href="/vc-rs/start/quickstart/" link="What it makes">
+
+```console
+$ vc init
+✓ created a Vibranium project in ~/shop
+next: vc run
 ```
 
 </HowStep>
-<HowStep n={2} title="<code>vc check</code>" href="/vc-rs/guides/errors-and-fixes/" link="Errors and fixes">
+<HowStep n={3} title="<code>vc run</code>" href="/vc-rs/tutorial/" link="Start the tutorial">
 
-Parse and link every file without sending a request. Each problem has a code, a line and, where one is certain, a fix.
+```console
+$ vc run
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
 
-```console wrap
-$ vc check
-0 errors · 0 warnings · 3 files checked
-```
+Sample tests
+✓ sample.basics#listsUsers — Lists users                          4ms
+✓ sample.basics#rejectsMissingEmail — Rejects a user without an email    4ms
+✓ sample.basics#createsUser — Creates a user with the given email    5ms
+✓ sample.basics#getsCreatedUser — Returns the user that was just created    5ms
 
-</HowStep>
-<HowStep n={3} title="<code>vc run</code>, here or in CI" href="/vc-rs/guides/ci/" link="Run it in CI">
-
-Tests run in parallel. A failure exits with code 1, so CI needs no extra scripting.
-
-```console wrap
-$ vc run --profile ci --report junit,ctrf,html --out reports
+4 passed                                                     85ms · profile default
 ```
 
 </HowStep>
 </Grid>
 </Section>
 
-<Section id="agents" eyebrow="For AI agents" title="Built so an agent can write, run and fix tests" lead="Everything an agent needs is plain text with a stable shape, and every error says what to do next.">
-<Split>
-<div slot="start">
+<Cta title="Learn it step by step" primary={{ text: 'Start the tutorial', href: '/vc-rs/tutorial/' }} secondary={{ text: 'Open the playground', href: '/vc-rs/playground/' }}>
 
-- **An agent skill.** `npx skills add v007m/vc-rs --skill vibranium` installs it for Claude Code, Codex, Cursor and others; any agent can also read it from [/vc-rs/skill.md](/vc-rs/skill.md). It teaches the file kinds, the IDs, the check, run, fix loop, good tests and the guardrails, with a reference for every format.
-- **Nine MCP tools** over stdio with `vc mcp`, or over HTTP at `/mcp` while `vc ui` runs.
-- **Rules and approvals.** Each profile's `agents` block says what an agent may run, call and write. Anything else is refused or waits for `vc approve`.
-- **Diagnostics with fixes.** Every problem has a code, a span and a `help:` line. `vc check --fix` applies the certain fixes.
-- **JSON everywhere.** `--json` output, an NDJSON run stream and a hosted [llms.txt](/vc-rs/llms.txt) of the whole site.
-
-<p class="lp-links"><a href="/vc-rs/agents/claude-code-skill/">About the skill →</a> <a href="/vc-rs/agents/mcp-setup/">Set up MCP →</a></p>
-
-</div>
-<div slot="end">
-
-<p class="lp-pane-label"><span class="lp-pane-dot" aria-hidden="true"></span>1. Give your agent the skill</p>
-
-<SkillInstall />
-
-<p class="lp-pane-label"><span class="lp-pane-dot is-end" aria-hidden="true"></span>2. Connect the MCP server</p>
-
-```console title="Claude Code, in the project folder"
-claude mcp add vibranium -- vc mcp
-```
-
-</div>
-</Split>
-</Section>
-
-<Section id="reports" eyebrow="CI and reports" title="Reports your CI already reads" lead="Each run writes its reports to <code>.vibranium/reports/</code> and keeps an entry in local history. CTRF is on by default; add JUnit and HTML with <code>--report</code> or in config.">
-<Grid columns={3}>
-<Feature title="CTRF" icon="report" href="/vc-rs/guides/reporters-and-history/">
-`ctrf.json`, for tools that read CTRF and for your own scripts. Each check keeps what it expected and got.
-</Feature>
-<Feature title="JUnit" icon="report" href="/vc-rs/guides/reporters-and-history/">
-`junit.xml`, for CI test tabs: one test case per test, with its file and line.
-</Feature>
-<Feature title="HTML" icon="report" href="/vc-rs/guides/reporters-and-history/">
-`index.html`: every test with its steps, checks, requests and responses, with secrets masked.
-</Feature>
-</Grid>
-</Section>
-
-<Cta title="Write your first test" primary={{ text: 'Start the quickstart', href: '/vc-rs/start/quickstart/' }} secondary={{ text: 'Browse the walkthroughs', href: '/vc-rs/walkthroughs/rest-crud/' }}>
-
-`vc init` makes a working project and `vc demo` gives it a service to call on localhost. Everything runs on your machine.
+Eighteen short chapters build one test suite against the demo service, from a first request to load tests and CI.
 
 </Cta>
 

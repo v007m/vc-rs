@@ -1,34 +1,42 @@
 ---
 /**
  * Replaces Starlight's `Hero` (only the landing page has `hero:` frontmatter). The title, tagline
- * and actions still come from that frontmatter; the install commands come from `~/lib/install`
- * and the terminal session is the quickstart's. It also owns the landing page's one background
+ * and actions still come from that frontmatter; under them sit the one test the page shows and its
+ * real run (a captured `vc run`). It also owns the landing page's one background
  * (fixed behind every section, drifting with the scroll) and the scroll-reveal of its sections.
  */
 import { Icon } from '@astrojs/starlight/components';
-import { INSTALL, type InstallMethod } from '~/lib/install';
+import { Code } from '@astrojs/starlight/components';
 import LineIcon from './LineIcon.astro';
 import Terminal from './Terminal.astro';
+import Window from './Window.astro';
 
 const { data } = Astro.locals.starlightRoute.entry;
 const { title = data.title, tagline, actions = [] } = data.hero ?? {};
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const api = `baseUrl: \${var.usersUrl}
+apis:
+  - id: getUser
+    path: /users/\${var.userId}`;
+const test = `tests:
+  - id: getsAda
+    name: Gets Ada by id
+    call: users#getUser
+    vars:
+      userId: "1"
+    expect:
+      status: 200
+      body:
+        match:
+          name: Ada Lovelace`;
 
-const methods = Object.entries(INSTALL) as Array<[InstallMethod, (typeof INSTALL)[InstallMethod]]>;
-const noteHtml = (note: string) => note.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-/** Copied from the quickstart's `vc check` and `vc run` steps. */
+/** The output of \`vc run\` on exactly these two files, against the demo service. */
 const session = [
-  '$ vc check',
-  '0 errors · 0 warnings · 3 files checked',
   '$ vc run',
-  'plan  2 tests in 1 file · profile default',
+  'plan  1 test in 1 file · profile default',
   '',
-  '✓ users.accounts#listsSeedUsers — Lists the two seed users        4ms',
-  '✓ users.accounts#createsUser — Creates a user with the given email    7ms',
+  '✓ users.crud#getsAda — Gets Ada by id                             1ms',
   '',
-  '2 passed                                                     9ms · profile default',
-  'reports  /home/you/shop/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}',
+  '1 passed                                                     2ms · profile default',
 ];
 ---
 
@@ -47,11 +55,6 @@ const session = [
 </script>
 
 <section class="lp-hero not-content">
-  <a class="lp-pill lp-rise" href={`${base}/start/concepts/`} style="--lp-i:0">
-    <span class="lp-pill-tag">YAML</span>
-    <span>Functional, contract and load tests in one engine</span>
-    <LineIcon name="arrow" class="lp-pill-arrow" />
-  </a>
   <h1 id="_top" class="lp-rise" style="--lp-i:1" data-page-title set:html={title} />
   {tagline && <p class="lp-tagline lp-rise" style="--lp-i:2" set:html={tagline} />}
   {
@@ -67,79 +70,21 @@ const session = [
       </div>
     )
   }
-  <div class="lp-install-box lp-rise" style="--lp-i:4">
-    <div class="lp-install-tabs" role="tablist" aria-label="Install with">
-      {
-        methods.map(([id, { label }], i) => (
-          <button type="button" role="tab" id={`lp-tab-${id}`} aria-controls={`lp-install-${id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-method={id}>
-            {label}
-          </button>
-        ))
-      }
-    </div>
-    {
-      methods.map(([id, { command, note }], i) => (
-        <div class="lp-install-panel" role="tabpanel" id={`lp-install-${id}`} aria-labelledby={`lp-tab-${id}`} hidden={i !== 0}>
-          <div class="lp-install">
-            <code><span class="lp-install-prompt" aria-hidden="true">$</span>{command}</code>
-            <button type="button" class="lp-copy" data-copy={command} aria-label="Copy the install command">
-              <LineIcon name="copy" class="lp-copy-idle" />
-              <LineIcon name="done" class="lp-copy-done" />
-            </button>
-          </div>
-          <p class="lp-install-note" set:html={noteHtml(note)} />
-        </div>
-      ))
-    }
-    <p class="lp-install-more">
-      <a href={`${base}/start/install/`}>All install options</a>
-    </p>
+  <div class="lp-pair lp-rise" style="--lp-i:4">
+    <Window title="services/users/users.api.yaml">
+      <Code code={api} lang="yaml" />
+    </Window>
+    <Window title="services/users/crud.test.yaml">
+      <Code code={test} lang="yaml" />
+    </Window>
   </div>
   <div class="lp-term lp-rise" style="--lp-i:5">
     <Terminal title="~/shop" lines={session} />
   </div>
+  <p class="lp-hero-note lp-rise" style="--lp-i:6">Runs against the demo service that ships with vc: <code>vc demo start</code>.</p>
 </section>
 
 <script>
-  /* Copy buttons. */
-  for (const button of document.querySelectorAll<HTMLButtonElement>('.lp-copy')) {
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(button.dataset.copy ?? '');
-        button.dataset.copied = '';
-        button.setAttribute('aria-label', 'Copied');
-        setTimeout(() => {
-          delete button.dataset.copied;
-          button.setAttribute('aria-label', 'Copy the install command');
-        }, 1600);
-      } catch {
-        button.setAttribute('aria-label', 'Copy failed; select the command instead');
-      }
-    });
-  }
-
-  /* The install tabs: click or arrow keys switch the command shown. */
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.lp-install-tabs [role="tab"]')];
-  const select = (tab: HTMLButtonElement): void => {
-    for (const t of tabs) {
-      const on = t === tab;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      const panel = document.getElementById(t.getAttribute('aria-controls') ?? '');
-      if (panel) panel.hidden = !on;
-    }
-  };
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => select(tab));
-    tab.addEventListener('keydown', (e) => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!step) return;
-      const next = tabs[(i + step + tabs.length) % tabs.length];
-      select(next);
-      next.focus();
-    });
-  });
-
   /* Scroll-reveal and parallax, only when the reader has not asked for less motion. */
   if (document.documentElement.classList.contains('lp-motion')) {
     /** Once shown, an element drops out of the reveal so its own hover transitions apply again. */
@@ -271,44 +216,6 @@ const session = [
     text-align: center;
     padding-block: clamp(2rem, 1.5rem + 4vw, 5rem) 1rem;
   }
-  .lp-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    max-width: 100%;
-    padding: 0.3rem 0.85rem 0.3rem 0.35rem;
-    border: 1px solid var(--lp-border);
-    border-radius: 999px;
-    background: var(--lp-surface);
-    color: var(--sl-color-gray-2);
-    font-size: var(--sl-text-xs);
-    line-height: 1.3;
-    text-decoration: none;
-    backdrop-filter: blur(6px);
-    transition:
-      border-color 0.2s,
-      color 0.2s;
-  }
-  .lp-pill:hover {
-    border-color: var(--sl-color-accent);
-    color: var(--sl-color-white);
-  }
-  .lp-pill-tag {
-    flex: none;
-    padding: 0.15rem 0.5rem;
-    border-radius: 999px;
-    background: var(--lp-accent-solid);
-    color: #fff;
-    font-family: var(--__sl-font-mono);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-  }
-  .lp-pill :global(.lp-pill-arrow) {
-    flex: none;
-    width: 0.9rem;
-    height: 0.9rem;
-  }
   h1 {
     margin: 1.5rem 0 0;
     max-width: 15ch;
@@ -337,121 +244,35 @@ const session = [
     margin-top: 2rem;
   }
 
-  /* ---------- Install ---------- */
-  .lp-install-box {
-    width: min(100%, 40rem);
-    margin-top: 2.25rem;
-  }
-  .lp-install-tabs {
-    display: inline-flex;
-    gap: 0.25rem;
-    margin-bottom: 0.6rem;
-    padding: 0.2rem;
-    border: 1px solid var(--lp-border);
-    border-radius: 0.6rem;
-    background: var(--lp-surface);
-  }
-  .lp-install-tabs button {
-    padding: 0.3rem 0.8rem;
-    border: 0;
-    border-radius: 0.4rem;
-    background: transparent;
-    color: var(--sl-color-gray-2);
-    font: inherit;
-    font-size: var(--sl-text-xs);
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background-color 0.15s,
-      color 0.15s;
-  }
-  .lp-install-tabs button:hover {
-    color: var(--sl-color-white);
-  }
-  .lp-install-tabs button[aria-selected='true'] {
-    background: var(--lp-accent-solid);
-    color: #fff;
-  }
-  .lp-install {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.35rem 0.35rem 0.35rem 1rem;
-    border: 1px solid var(--lp-border);
-    border-radius: 0.75rem;
-    background: var(--lp-surface-strong);
-  }
-  .lp-install code {
-    flex: 1;
-    min-width: 0;
-    overflow-x: auto;
-    white-space: nowrap;
-    text-align: start;
-    font-family: var(--__sl-font-mono);
-    font-size: var(--sl-text-xs);
-    color: var(--sl-color-gray-1);
-    background: none;
-    padding: 0.5rem 0;
-    scrollbar-width: none;
-  }
-  .lp-install-prompt {
-    margin-inline-end: 0.75ch;
-    color: var(--sl-color-text-accent);
-    user-select: none;
-  }
-  .lp-copy {
-    flex: none;
+  /* ---------- The test and its run ---------- */
+  .lp-pair {
     display: grid;
-    place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 0;
-    border-radius: 0.5rem;
-    background: transparent;
-    color: var(--sl-color-gray-2);
-    cursor: pointer;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: stretch;
+    width: min(100%, 50rem);
+    margin-top: clamp(2.5rem, 2rem + 3vw, 4rem);
+    text-align: start;
   }
-  .lp-copy:hover {
-    background: var(--lp-surface);
-    color: var(--sl-color-white);
+  @media (min-width: 40rem) {
+    .lp-pair {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
   }
-  .lp-copy :global(svg) {
-    width: 1.1rem;
-    height: 1.1rem;
-    grid-area: 1 / 1;
-  }
-  .lp-copy :global(.lp-copy-done),
-  .lp-copy[data-copied] :global(.lp-copy-idle) {
-    visibility: hidden;
-  }
-  .lp-copy[data-copied] :global(.lp-copy-done) {
-    visibility: visible;
-    color: var(--lp-ok);
-  }
-  .lp-install-note,
-  .lp-install-more {
-    margin: 0.7rem 0 0;
+  .lp-hero-note {
+    margin: 0.9rem 0 0;
     font-size: var(--sl-text-xs);
-    line-height: 1.55;
     color: var(--sl-color-gray-3);
-    text-wrap: pretty;
   }
-  .lp-install-note :global(code) {
+  .lp-hero-note code {
     font-family: var(--__sl-font-mono);
-    font-size: 0.95em;
     background: none;
     padding: 0;
     color: var(--sl-color-gray-2);
   }
-  .lp-install-more {
-    margin-top: 0.35rem;
-  }
-  .lp-install-more a {
-    color: var(--sl-color-text-accent);
-  }
   .lp-term {
     width: min(100%, 50rem);
-    margin-top: clamp(2.5rem, 2rem + 3vw, 4rem);
+    margin-top: 1.25rem;
   }
 </style>
 

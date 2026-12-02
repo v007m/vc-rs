@@ -48,13 +48,10 @@ export function areaFor(pathname: string): DocsArea | undefined {
 
 /** The landing page's sections, by the `id` of each section's heading. */
 export const LANDING_SECTIONS: NavLink[] = [
-  { label: 'Example', href: '#a-test' },
-  { label: 'Features', href: '#features' },
-  { label: 'How it works', href: '#how-it-works' },
-  { label: 'AI agents', href: '#agents' },
-  { label: 'Reports', href: '#reports' },
-  { label: 'Get started', href: '#get-started' },
+  { label: 'Example', href: '#compare' },
+  { label: 'Why vc', href: '#why' },
+  { label: 'Try it', href: '#try-it' },
 ];
 
 /** Where the landing page's "Docs" link goes. */
-export const DOCS_HOME: NavLink = { label: 'Docs', href: `${BASE}/start/quickstart/` };
+export const DOCS_HOME: NavLink = { label: 'Docs', href: `${BASE}/tutorial/` };
