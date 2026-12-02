@@ -24,8 +24,11 @@ fn engine(files: &[(&str, &str)]) -> Outcome<Engine> {
         .build()?)
 }
 
+/// The paths `fix` changes and their text after.
+type Fixed = (Vec<String>, Vec<String>);
+
 /// What `fix` changes in `tests` (a test file `services/users/crud.test.<extension>`).
-fn fixed(extension: &str, tests: &str) -> Outcome<(Vec<String>, Vec<String>)> {
+fn fixed(extension: &str, tests: &str) -> Outcome<Fixed> {
     let tests_path = format!("services/users/crud.test.{extension}");
     let config =
         if extension == "json" { CONFIG } else { "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n" };

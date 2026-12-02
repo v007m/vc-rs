@@ -199,11 +199,12 @@ mod tests {
         for (name, _) in vc_model::AUTH_NEEDS {
             let given: Vec<(&str, &str)> = auth_fields(name).into_iter().map(|field| (field, "${var.x}")).collect();
             let (yaml, _) = auth_yaml(&request(name, &given)).unwrap();
-            let indented: String = yaml
-                .lines()
-                .enumerate()
-                .map(|(n, line)| format!("{}{line}\n", if n == 0 { "  - " } else { "    " }))
-                .collect();
+            let indented = yaml.lines().enumerate().fold(String::new(), |mut text, (n, line)| {
+                text.push_str(if n == 0 { "  - " } else { "    " });
+                text.push_str(line);
+                text.push('\n');
+                text
+            });
             let config = format!(
                 "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{x: y}}\nauth:\n{indented}"
             );

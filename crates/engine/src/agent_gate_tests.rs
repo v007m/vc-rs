@@ -208,7 +208,7 @@ const PROTOCOLS: [(&str, &str); 6] = [
 fn protocols() -> Program {
     let files: Vec<(&str, &[u8])> = PROTOCOLS.iter().map(|(path, text)| (*path, text.as_bytes())).collect();
     let prepared = engine_over(&files, &MemoryApprovals::new()).prepare(&PlanRequest::default(), Extra::default());
-    prepared.map(|prepared| (*prepared.program).clone()).unwrap_or_else(|error| panic!("{error:?}"))
+    prepared.map_or_else(|error| panic!("{error:?}"), |prepared| (*prepared.program).clone())
 }
 
 fn reached_by(program: &Program, api: &str) -> Vec<Method> {

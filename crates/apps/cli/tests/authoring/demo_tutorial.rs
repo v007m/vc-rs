@@ -1,6 +1,6 @@
 //! The story tutorial's finished project (`site/src/tutorial`), on the real `vc demo`: it checks
 //! clean, every test in it passes (one ends flaky and one is allowed to fail, by design), its load
-//! scenario holds its thresholds, and its OpenAPI snapshot has not drifted from the demo's spec.
+//! scenario holds its thresholds, and its `OpenAPI` snapshot has not drifted from the demo's spec.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -24,7 +24,9 @@ const INSTANCES: usize = 26;
 fn files(host: Option<&str>) -> BTreeMap<String, String> {
     let mut files = vc_testkit::read_folder(Path::new(TUTORIAL)).unwrap();
     if let Some(host) = host {
-        files.values_mut().for_each(|text| *text = text.replace(TUTORIAL_HOST, host));
+        for text in files.values_mut() {
+            *text = text.replace(TUTORIAL_HOST, host);
+        }
     }
     files
 }

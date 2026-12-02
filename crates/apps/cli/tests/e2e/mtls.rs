@@ -138,17 +138,13 @@ async fn material_that_will_not_load_stops_the_run_before_any_request() {
     let server = mock(&pki, ClientAuth::Optional).await;
     let project = project(&pki, (&good("'127.0.0.1'", ""), ""), "");
     let other = pki.other_ca().key_pem().to_owned();
-    for (key, code) in [("certs/other.key", "V5126")] {
-        project.write("certs/other.key", &other);
-        let config = std::fs::read_to_string(project.path().join("vibranium.config.yaml")).unwrap();
-        project
-            .write("vibranium.config.yaml", &config.replace("{$file: certs/good.key}", &format!("{{$file: {key}}}")));
-        let run = run(&project, &server, &[]);
-        assert_eq!(run.status.code(), Some(2), "{key}: {}", said(&run));
-        assert!(said(&run).contains(code) && said(&run).contains("`good`"), "{key}: {}", said(&run));
-        assert!(!said(&run).contains("PRIVATE KEY"), "{key}: {}", said(&run));
-        project.write("vibranium.config.yaml", &config);
-    }
+    project.write("certs/other.key", &other);
+    let config = std::fs::read_to_string(project.path().join("vibranium.config.yaml")).unwrap();
+    project.write("vibranium.config.yaml", &config.replace("{$file: certs/good.key}", "{$file: certs/other.key}"));
+    let run = run(&project, &server, &[]);
+    assert_eq!(run.status.code(), Some(2), "{}", said(&run));
+    assert!(said(&run).contains("V5126") && said(&run).contains("`good`"), "{}", said(&run));
+    assert!(!said(&run).contains("PRIVATE KEY"), "{}", said(&run));
     assert!(server.stats().await.unwrap().requests.is_empty(), "no request was sent");
 }
 
