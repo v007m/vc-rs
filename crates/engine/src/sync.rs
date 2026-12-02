@@ -15,7 +15,7 @@ use vc_parser::Node;
 use crate::authoring::{Authoring, Named, Opened, refused};
 use crate::edit::{FileChange, internal};
 use crate::fetch::ProjectFetcher;
-use crate::snapshot_guard::{SnapshotGuard, snapshot_path};
+use crate::snapshot_guard::{SnapshotGuard, snapshot_path, spec_path};
 use crate::spec_headers::SpecHeaders;
 use crate::sync_plan::{Mine, SyncSide, Versions, plan};
 use crate::sync_snapshot::kept;
@@ -171,7 +171,7 @@ impl<'p> Syncing<'p> {
     async fn file(&self, file_id: &'p str) -> Result<Synced, EngineError> {
         let found = self.project.find(FileKind::Api, file_id).ok_or_else(|| internal("the file went away"))?;
         let opened = Authoring::open(found)?;
-        let Source { location, include, only } = source(opened.document.root(), file_id)?;
+        let Source { location, include, only } = source(&opened, file_id)?;
         self.guard.check(&location, file_id)?;
         let opts = ImportOptions { file_id: file_id.to_owned(), include, only, ..ImportOptions::default() };
         let fetcher = Arc::new(self.fetcher.sending(self.headers.get(file_id).cloned().unwrap_or_default()));
@@ -238,8 +238,8 @@ struct Source {
 }
 
 /// The [`Source`] of the api file `file_id`.
-fn source(root: &Node, file_id: &str) -> Result<Source, EngineError> {
-    let source = root.get("source");
+fn source(opened: &Opened<'_>, file_id: &str) -> Result<Source, EngineError> {
+    let source = opened.document.root().get("source");
     let location = source.and_then(|source| source.get("openapi")).and_then(Node::as_str).ok_or_else(|| {
         refused(format!("`{file_id}` has no `source.openapi`"), "add one, or import the spec with `vc import openapi`")
     })?;
@@ -247,7 +247,10 @@ fn source(root: &Node, file_id: &str) -> Result<Source, EngineError> {
         let items = source.and_then(|source| source.get(key)).map(Node::items).unwrap_or_default();
         items.iter().filter_map(Node::as_str).map(str::to_owned).collect()
     };
-    Ok(Source { location: location.to_owned(), include: texts("include"), only: texts("only") })
+    let location = spec_path(opened.file.path.as_str(), location).ok_or_else(|| {
+        refused(format!("`{file_id}` names a spec outside the project: {location}"), FETCH_HELP)
+    })?;
+    Ok(Source { location, include: texts("include"), only: texts("only") })
 }
 
 /// The conflicts settled in `file_id`, by api ID (`users#update` or `update`).

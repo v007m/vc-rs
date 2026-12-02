@@ -181,7 +181,7 @@ fn unfetched_error(unfetched: Unfetched, source: &str) -> EngineError {
             let help = if source.starts_with("npm:") {
                 "check the package name and range, and that `npm` is on the path and can reach its registry"
             } else {
-                "check that the folder holds vibranium-plugin.yaml"
+                "check that the folder holds vibranium.plugin.yaml"
             };
             refused(reason, help)
         }

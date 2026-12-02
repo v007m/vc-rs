@@ -18,6 +18,7 @@ mod auth;
 mod common;
 mod config;
 mod load;
+mod paths;
 mod renamed;
 mod test;
 mod types;
@@ -29,14 +30,9 @@ pub use types::key;
 pub use types::{Key, Scope, Shape, ShapeFn, Ty, Unit};
 
 pub use renamed::{Rename, Renamed, Written};
-#[cfg_attr(
-    not(test),
-    expect(unused_imports, reason = "the first package that declares a rename uses them; it drops this")
-)]
 pub use renamed::{renamed, renamed_value};
 
 pub use api::{api, sse};
-pub use auth::auth;
 pub use common::{action, expect, request};
 pub use config::{agents, generator, profile};
 pub use test::test;

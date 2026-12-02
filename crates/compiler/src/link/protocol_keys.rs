@@ -94,7 +94,7 @@ pub fn check(project: &Project<'_>, table: &Table) -> Diagnostics {
 /// The requests `source` writes in place, by `url`: the steps of its `flow` auths.
 fn in_place<'n>(source: &Source<'n>) -> impl Iterator<Item = &'n Node> {
     let flows = project::list(source.root, "auth").iter().filter(|_| source.kind == FileKind::Config);
-    flows.flat_map(|auth| project::list(auth, "steps"))
+    flows.flat_map(|auth| project::list(auth, "requests"))
 }
 
 /// The keys `protocol` takes; `None` when it is not listed.

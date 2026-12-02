@@ -36,8 +36,8 @@ input_file: crates/compiler/tests/cases/v1017_host_pattern/project
             {
               "path": "vibranium.config.yaml",
               "range": {
-                "start": 216,
-                "end": 246
+                "start": 234,
+                "end": 264
               },
               "newText": "api.partner.example"
             }
@@ -72,8 +72,8 @@ input_file: crates/compiler/tests/cases/v1017_host_pattern/project
             {
               "path": "vibranium.config.yaml",
               "range": {
-                "start": 259,
-                "end": 302
+                "start": 277,
+                "end": 320
               },
               "newText": "api.partner.example:8443"
             }
@@ -108,8 +108,8 @@ input_file: crates/compiler/tests/cases/v1017_host_pattern/project
             {
               "path": "vibranium.config.yaml",
               "range": {
-                "start": 315,
-                "end": 341
+                "start": 333,
+                "end": 359
               },
               "newText": "'*.partner.example'"
             }
@@ -144,8 +144,8 @@ input_file: crates/compiler/tests/cases/v1017_host_pattern/project
             {
               "path": "vibranium.config.yaml",
               "range": {
-                "start": 354,
-                "end": 376
+                "start": 372,
+                "end": 394
               },
               "newText": "api.partner.example"
             }
@@ -264,8 +264,8 @@ input_file: crates/compiler/tests/cases/v1017_host_pattern/project
             {
               "path": "vibranium.config.yaml",
               "range": {
-                "start": 493,
-                "end": 512
+                "start": 511,
+                "end": 530
               },
               "newText": "'[::1]:8443'"
             }

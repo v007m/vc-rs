@@ -1,10 +1,10 @@
-//! The config's `auth` definitions, with a `flow`'s steps as run-owned actions, and the
+//! The config's `auth` definitions, with a `flow`'s requests as run-owned actions, and the
 //! `secrets` and `redact` settings.
 
 use indexmap::IndexMap;
 use serde_json::Number;
 use vc_model::{
-    ActionId, AuthDef, AuthId, Config, InlineRequest, Owner, Part, RedactRule, SchemaNames, SecretsConfig, Template,
+    ActionId, AuthDef, AuthId, Config, InlineRequest, Matcher, Owner, Part, RedactRule, SchemaNames, SecretsConfig, Template,
     TemplateValue,
 };
 use vc_parser::{Node, ScalarKind, Value};
@@ -14,11 +14,10 @@ use super::{Build, Built, read};
 use crate::link::project;
 use crate::link::project::Source;
 use crate::parts::Piece;
-use crate::shapes;
 
 /// The keys an [`AuthDef`] holds in its own fields; every other key is a setting of its type.
-const OWN_KEYS: [&str; 9] =
-    ["id", "type", "vars", "steps", "expiresIn", "refreshBefore", "refreshOn", "cache", "clientCert"];
+const OWN_KEYS: [&str; 8] =
+    ["id", "type", "vars", "requests", "expiresIn", "refreshBefore", "refreshOn", "clientCert"];
 
 impl<'a> Build<'_, 'a> {
     /// Adds every entry of the config's `auth`.
@@ -38,30 +37,28 @@ impl<'a> Build<'_, 'a> {
         def.name = read::owned(node, "name");
         def.vars = self.vars(source, node)?;
         def.settings = settings(source, node);
-        def.steps = self.flow_steps(source, node)?;
+        def.requests = self.flow_requests(source, node)?;
         def.expires_in = node.get("expiresIn").and_then(|at| duration_text(source, at));
         def.refresh_before = read::duration(source, node, "refreshBefore").unwrap_or(def.refresh_before);
-        if let Some(statuses) = node.get("refreshOn") {
-            def.refresh_on =
-                statuses.items().iter().filter_map(|status| status.as_scalar()?.text.parse().ok()).collect();
+        if let Some(Piece::Matcher(Matcher::Status(statuses))) = node.get("refreshOn").and_then(|at| source.piece(at)) {
+            def.refresh_on.clone_from(statuses);
         }
-        def.cache = read::flag(shapes::auth(), node, "cache");
         def.client_cert = self.client_cert(node)?;
         Ok(Some(def))
     }
 
-    fn flow_steps(&mut self, source: &Source<'a>, node: &Node) -> Built<Vec<ActionId>> {
+    fn flow_requests(&mut self, source: &Source<'a>, node: &Node) -> Built<Vec<ActionId>> {
         let place = Place { owner: Owner::Run, defaults: None, test: None };
         let mut ids = Vec::new();
-        for step in project::list(node, "steps") {
-            let Some(action) = self.action(source, step, &place)? else { continue };
+        for request in project::list(node, "requests") {
+            let Some(action) = self.action(source, request, &place)? else { continue };
             ids.push(self.builder.action(action)?);
         }
         Ok(ids)
     }
 }
 
-/// A flow step's request written in place: `url` with its method, headers and body.
+/// A flow request written in place: `url` with its method, headers and body.
 pub fn inline(source: &Source<'_>, node: &Node) -> Option<InlineRequest> {
     let url = read::template(source, node.get("url")?)?;
     let body = node.get("body").and_then(|body| read::body(source, body)).unwrap_or_default();

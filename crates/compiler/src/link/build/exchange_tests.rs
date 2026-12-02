@@ -17,8 +17,8 @@ apis:
           event: tick
           data:
             match:
-              price: {gt: 0}
-              items[*].sku: {every: {startsWith: SKU-}}
+              price: {$gt: 0}
+              items[*].sku: {$every: {$startsWith: SKU-}}
   - id: chat
     type: websocket
     path: /chat
@@ -38,20 +38,20 @@ tests:
     exchange:
       - receive: {event: closed}
     expect:
-      messages: {some: {event: tick}, length: {gt: 1}}
+      messages: {$some: {event: tick}, $length: {$gt: 1}}
   - id: chatsInTurn
     exchange:
       - send: hello
-      - receive: {text: {startsWith: hi}}
+      - receive: {text: {$startsWith: hi}}
     expect:
-      messages: {none: {type: error}}
+      messages: {$none: {type: error}}
     steps:
       - call: feed#chat
       - call: feed#chat
         exchange:
           - receive: {code: 1000, reason: done}
         expect:
-          messages: {every: {type: {in: [text, ping]}}}
+          messages: {$every: {type: {$in: [text, ping]}}}
 ";
 
 fn compiled() -> std::sync::Arc<Program> {

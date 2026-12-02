@@ -19,7 +19,7 @@ auth:
     vars:
       user: ada
       ttl: 3600
-    steps:
+    requests:
       - id: login
         method: POST
         url: ${var.labUrl}/login
@@ -55,17 +55,16 @@ auth:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `steps` | list of steps | — | yes | Each step has `id`, `method`, `url`, `query`, `headers`, `body`, `expect`, `save` and `timeout` |
+| `requests` | list of requests | — | yes | Each request has `id`, `method`, `url`, `query`, `headers`, `body`, `expect`, `save` and `timeout` |
 | `apply.headers` | map of templates | — | no | Added to each request |
 | `apply.query` | map of templates | — | no | Added to each request's query string |
 | `apply.cookies` | map of templates | — | no | Sent as a `Cookie` header |
 | `expiresIn` | duration (a template is fine) | never | no | When the credentials go stale |
 | `refreshBefore` | duration | `1m` | no | Run the flow again this long before expiry, capped at half the lifetime |
-| `refreshOn` | list of status codes | `[401]` | no | Run the flow again once and retry the request on these statuses |
-| `cache` | boolean | `false` | no | Not built yet: today credentials last one run |
+| `refreshOn` | status, class or list of them | `[401]` | no | Run the flow again once and retry the request on these statuses; `4xx` is a class |
 | `vars` | map | — | no | The starting values of the flow's frame |
 
-A step describes its request inline. A step that calls an api by ID is not supported yet.
+A request is written inline. A request that calls an api by ID is not supported yet. Before D853 the key was `steps`; `vc check --fix` renames it.
 
 ## Examples
 
@@ -126,7 +125,7 @@ auth:
     vars:
       user: ada
       ttl: 3600
-    steps:
+    requests:
       - id: login
         method: POST
         url: \${var.labUrl}/login

@@ -24,11 +24,11 @@ use crate::{Engine, EngineError};
 /// The sources `vc plugin add` takes, each with the help for one it cannot fetch.
 const SCHEMES: [(&str, &str); 2] = [
     ("npm:", "check the package name and range, and that `npm` is on the path and can reach its registry"),
-    ("path:", "check the folder: a `path:` source is a folder, from the project root, holding vibranium-plugin.yaml"),
+    ("path:", "check the folder: a `path:` source is a folder, from the project root, holding vibranium.plugin.yaml"),
 ];
 
 /// What a plugin's manifest needs, for a refusal's help.
-pub const MANIFEST_HELP: &str = "a plugin's vibranium-plugin.yaml has id, version, kind, entry.command and permissions";
+pub const MANIFEST_HELP: &str = "a plugin's vibranium.plugin.yaml has id, version, type, entry.command and permissions";
 
 /// Why a source gave no offer.
 pub enum Unfetched {

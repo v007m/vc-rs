@@ -4,6 +4,8 @@ use vc_diagnostics::Code;
 
 use super::auth::auth;
 use super::common;
+use super::paths;
+use super::{Renamed, renamed};
 use super::common::{ACTIONS, METHODS, TEMPLATES, TEXTS, VARS};
 use super::types;
 use super::types::{Scope, Shape, Ty};
@@ -50,10 +52,11 @@ shape! {
 
 shape! {
     tls = Shape::new("tls", "Trusted roots and client certificates", &[
-        types::key("ca", Ty::Either(&[Ty::Template, Ty::List(&Ty::Template)]))
-            .doc("Roots trusted on top of the OS store: a path or inline PEM, or a list").example("certs/internal-ca.pem"),
+        types::key("ca", Ty::Value)
+            .doc("Roots trusted on top of the OS store: PEM text or `{$file: path}`, or a list").example("{$file: certs/internal-ca.pem}"),
         types::key("clients", Ty::List(&Ty::Obj(tls_client))).doc("Client certificates, for mTLS"),
     ])
+    .renamed(&[renamed("ca", Renamed::Value(paths::ca_file), "D875")])
 }
 
 shape! {
@@ -62,11 +65,15 @@ shape! {
         types::key("name", Ty::Text).doc("Shown in reports"),
         types::key("hosts", TEXTS).doc("Sent to these: `host`, `host:port` or `*.domain`").example("[api.partner.example]"),
         types::key("profiles", TEXTS).default("every profile").doc("Only under these profiles"),
-        types::key("cert", Ty::Template).doc("The certificate chain, leaf first: a path or inline PEM")
-            .example("certs/partner.crt"),
-        types::key("key", Ty::Template).doc("Its private key: a path or inline PEM").example("${secret.PARTNER_KEY}"),
+        types::key("cert", Ty::Value).doc("The certificate chain, leaf first: PEM text or `{$file: path}`")
+            .example("{$file: certs/partner.crt}"),
+        types::key("key", Ty::Value).doc("Its private key: PEM text or `{$file: path}`").example("${secret.PARTNER_KEY}"),
         types::key("pkcs12", Ty::Template).doc("A PKCS#12 bundle (`.p12`, `.pfx`): a path").example("certs/partner.p12"),
         types::key("passphrase", Ty::Template).default("empty").doc("`pkcs12`: its passphrase"),
+    ])
+    .renamed(&[
+        renamed("cert", Renamed::Value(paths::cert_file), "D875"),
+        renamed("key", Renamed::Value(paths::key_file), "D875"),
     ])
 }
 

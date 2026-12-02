@@ -130,7 +130,9 @@ pub use plugin::{
     CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, PERMISSION_DENIED, PluginError, PluginHost, PluginKind,
     PluginManifest, PluginPermissions, PluginStderr,
 };
-pub use plugin_store::{Fetched, LOCK_FILE, MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError};
+pub use plugin_store::{
+    Fetched, LOCK_FILE, MANIFEST_FILE, OLD_MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError,
+};
 pub use random::Random;
 pub use reporter::{Artifact, ReportError, Reporter, RunSummary};
 pub use run_filter::RunFilter;

@@ -17,6 +17,7 @@ mod demo_tutorial;
 mod demo_walkthroughs;
 mod explain;
 mod fix;
+mod fix_auth;
 mod fmt;
 mod init;
 mod new;

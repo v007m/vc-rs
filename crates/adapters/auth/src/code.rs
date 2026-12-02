@@ -110,7 +110,7 @@ fn pkce_on(request: &AuthRequest) -> bool {
 }
 
 fn authorize_url(request: &AuthRequest, redirect_uri: &str, pkce: &Pkce) -> Result<String, AuthError> {
-    let base = required(request, "authorizeUrl")?;
+    let base = required(request, "authorizationUrl")?;
     let scope = scopes(request);
     let mut pairs = vec![
         ("response_type", "code"),

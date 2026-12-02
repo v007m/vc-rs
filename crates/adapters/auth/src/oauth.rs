@@ -13,7 +13,7 @@ pub struct ClientCredentials(pub(crate) TokenEndpoint);
 /// `oauth2Password`: `grant_type=password` with `username` and `password`.
 pub struct PasswordGrant(pub(crate) TokenEndpoint);
 
-/// `oauth2Refresh`: `grant_type=refresh_token` with a long-lived `refreshToken`.
+/// `oauth2RefreshToken`: `grant_type=refresh_token` with a long-lived `refreshToken`.
 pub struct RefreshGrant(pub(crate) TokenEndpoint);
 
 impl ClientCredentials {

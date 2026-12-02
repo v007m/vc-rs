@@ -14,7 +14,7 @@ const APIS: &str = "baseUrl: ${var.baseUrl}\nsource:\n  openapi: specs/users.yam
 
 const TESTS: &str = "tests:\n  - id: listsUsers\n    call: users#list\n  - id: getsUser\n    call: users#get\n";
 
-const LOAD: &str = "name: Peak\nmix:\n  - test: users.crud#listsUsers\n    weight: 3\n    thresholds: {p95: {lt: 200ms}}\n  - {test: users.crud#getsUser, weight: 1}\nstages:\n  - {duration: 1m, users: 10}\n  - {duration: 30s, users: 0}\nthinkTime: {min: 1s, max: 3s}\nchecks: full\nthresholds: {errorRate: {lt: 0.01}, p99: {lt: 1s}}\nabortOn: [errorRate]\n";
+const LOAD: &str = "name: Peak\nmix:\n  - test: users.crud#listsUsers\n    weight: 3\n    thresholds: {p95: {$lt: 200ms}}\n  - {test: users.crud#getsUser, weight: 1}\nstages:\n  - {duration: 1m, users: 10}\n  - {duration: 30s, users: 0}\nthinkTime: {min: 1s, max: 3s}\nchecks: full\nthresholds: {errorRate: {$lt: 0.01}, p99: {$lt: 1s}}\nabortOn: [errorRate]\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
@@ -91,9 +91,9 @@ fn an_error_rate_takes_a_percentage_or_a_share() {
         share.clone()
     };
     let share = |value| serde_json::Number::from_f64(value).unwrap();
-    assert_eq!([rate("{lt: 1%}"), rate("{lt: 0.01}"), rate("{gte: 100%}")], [share(0.01), share(0.01), share(1.0)]);
+    assert_eq!([rate("{$lt: 1%}"), rate("{$lt: 0.01}"), rate("{$gte: 100%}")], [share(0.01), share(0.01), share(1.0)]);
     let compiled =
-        compile("mix:\n  - {test: users.crud#getsUser, weight: 1}\nstages: []\nthresholds: {errorRate: {lt: 150%}}\n");
+        compile("mix:\n  - {test: users.crud#getsUser, weight: 1}\nstages: []\nthresholds: {errorRate: {$lt: 150%}}\n");
     let codes: Vec<_> = compiled.diagnostics.iter().map(|found| found.code).collect();
     assert_eq!(codes, [Code::V2301]);
 }

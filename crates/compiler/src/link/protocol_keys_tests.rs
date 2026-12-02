@@ -24,7 +24,7 @@ apis:
     path: /users
     expect:
       status: 201
-      size: {lt: 10kb}
+      size: {$lt: 10kb}
 ";
 
 const TESTS: &str = "\
@@ -37,7 +37,7 @@ tests:
     steps:
       - call: users#get
         expect:
-          size: {lt: 1kb}
+          size: {$lt: 1kb}
 ";
 
 /// A shared action whose `poll.until` and nested `cache.check` call set keys RESTRICTED takes away.
@@ -47,7 +47,7 @@ beforeAll:
     call: users#make
     poll:
       until:
-        size: {lt: 1kb}
+        size: {$lt: 1kb}
     cache:
       for: 1h
       check:
@@ -197,7 +197,7 @@ fn a_step_whose_expect_replaces_inherits_no_errors_so_it_is_not_reported() {
 #[test]
 fn errors_on_a_flow_auth_step_is_reported_with_its_removal_since_the_step_is_http() {
     let step = "      - id: token\n        method: POST\n        url: http://x/token\n        expect:\n          errors: none\n";
-    let auth = format!("auth:\n  - id: login\n    type: flow\n    steps:\n{step}    apply: {{headers: {{a: b}}}}\n");
+    let auth = format!("auth:\n  - id: login\n    type: flow\n    requests:\n{step}    apply: {{headers: {{a: b}}}}\n");
     let config = format!("{CONFIG}{auth}");
     let compiled = compile_with(&config, APIS, "tests:\n  - id: getsUser\n    call: users#get\n");
     let stray: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2213).collect();

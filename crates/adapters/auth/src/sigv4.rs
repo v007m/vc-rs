@@ -33,7 +33,7 @@ const CONTENT: &str = "x-amz-content-sha256";
 const TOKEN: &str = "x-amz-security-token";
 const KEY_ID_RULE: &str = "accessKeyId: printable ASCII with no spaces, /, comma or =";
 const TOKEN_RULE: &str = "sessionToken: a header value, with no line breaks";
-const PAYLOAD_RULE: &str = "payload: signed or unsigned";
+const PAYLOAD_RULE: &str = "payloadSigning: signed or unsigned";
 /// The signing names that follow S3's path rules (D436, D454).
 const S3_SERVICES: [&str; 4] = ["s3", "s3express", "s3-outposts", "s3-object-lambda"];
 
@@ -59,7 +59,7 @@ impl AuthProvider for AwsSigV4 {
     }
 }
 
-/// What the canonical request holds for the body (`payload`).
+/// What the canonical request holds for the body (`payloadSigning`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Payload {
     /// The body's SHA-256, in hex.
@@ -83,7 +83,7 @@ pub struct SigV4 {
 
 impl SigV4 {
     /// The signer for `request`'s settings: `region`, `service`, `accessKeyId`,
-    /// `secretAccessKey`, `sessionToken` (none when it renders empty) and `payload`.
+    /// `secretAccessKey`, `sessionToken` (none when it renders empty) and `payloadSigning`.
     ///
     /// # Errors
     ///
@@ -91,7 +91,7 @@ impl SigV4 {
     /// `secretAccessKey`, an `accessKeyId` holding whitespace, `/`, `,` or `=` (which would
     /// break the `authorization` value), a `region` or `service` that is not lowercase letters,
     /// digits and `-`, a `sessionToken` that is not text or cannot be a header value, or a
-    /// `payload` other than `signed` or `unsigned`.
+    /// `payloadSigning` other than `signed` or `unsigned`.
     pub fn from_request(request: &AuthRequest) -> Result<Self, AuthError> {
         let key_id = filled(request, "accessKeyId")?;
         if !key_id.bytes().all(|byte| byte.is_ascii_graphic() && !b"/,=".contains(&byte)) {
@@ -217,7 +217,7 @@ fn token(request: &AuthRequest) -> Result<Option<Secret>, AuthError> {
 
 /// `payload`: `signed` when it is absent.
 fn payload(request: &AuthRequest) -> Result<Payload, AuthError> {
-    match optional(request, "payload", PAYLOAD_RULE)? {
+    match optional(request, "payloadSigning", PAYLOAD_RULE)? {
         None | Some("signed") => Ok(Payload::Signed),
         Some("unsigned") => Ok(Payload::Unsigned),
         Some(_) => Err(missing(request, PAYLOAD_RULE)),

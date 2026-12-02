@@ -14,11 +14,11 @@ pub type Written = Vec<(String, String)>;
 
 /// What an old key becomes.
 #[derive(Clone, Copy, Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the first package that declares a rename uses it; it drops this"))]
 pub enum Renamed {
     /// The same value under another key of the same map.
     Key(&'static str),
     /// The same value at `path` below the map the key is in: `&["body", "size"]`.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the first package that moves a key uses it; it drops this"))]
     Path(&'static [&'static str]),
     /// The entry the function returns, for a value that changes with the key (an inversion, a split).
     Value(RewriteFn),
@@ -41,14 +41,12 @@ pub struct Rename {
 
 /// The old key `old`, now `to`, by `decision`.
 #[must_use]
-#[cfg_attr(not(test), expect(dead_code, reason = "the first package that declares a rename uses it; it drops this"))]
 pub const fn renamed(old: &'static str, to: Renamed, decision: &'static str) -> Rename {
     Rename { old, to, decision }
 }
 
 /// The enum word `old` of `key`, now `new`, by `decision`: `renamed_value("mode", ("quick", "fast"), "D1")`.
 #[must_use]
-#[cfg_attr(not(test), expect(dead_code, reason = "the first package that declares a rename uses it; it drops this"))]
 pub const fn renamed_value(
     key: &'static str,
     (old, new): (&'static str, &'static str),
@@ -60,10 +58,6 @@ pub const fn renamed_value(
 impl Shape {
     /// The old spellings of its keys, as `&[renamed("keep", Renamed::Key("cleanup"), "D857")]`.
     #[must_use]
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the first package that declares a rename uses it; it drops this")
-    )]
     pub const fn renamed(mut self, renames: &'static [Rename]) -> Self {
         self.renames = renames;
         self

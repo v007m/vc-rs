@@ -80,12 +80,26 @@ fn check(tls: &str, findings: Vec<TlsFinding>) -> (Vec<Found>, Receiver<Vec<Stri
     (found.map(|found| (found.clone(), span(found))).collect(), told)
 }
 
+/// The paths of `certs/` the config names, as empty files, so the `$file` they migrate to (D875)
+/// is in the project; what the factory reads is scripted.
+fn named_files(config: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for word in config.split(|part: char| !(part.is_ascii_alphanumeric() || "/._-".contains(part))) {
+        if word.starts_with("certs/") && !found.iter().any(|known| known == word) {
+            found.push(word.to_owned());
+        }
+    }
+    found
+}
+
 /// An engine on a project of `config` and an api file, with a factory finding `findings`.
 fn engine(config: &str, findings: Vec<TlsFinding>) -> (Engine, Receiver<Vec<String>>) {
-    let files = [
+    let named = named_files(config);
+    let mut files = vec![
         ("vibranium.config.yaml", config.as_bytes()),
         (API, b"baseUrl: http://x\napis:\n  - id: list\n    method: GET\n    path: /users\n".as_slice()),
     ];
+    files.extend(named.iter().map(|path| (path.as_str(), b"".as_slice())));
     let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
     let (asked, told) = channel();
     let env = [("CA", "x"), ("KEY", "x"), ("P12", "x"), ("PASS", "x")];
@@ -367,8 +381,8 @@ fn a_fix_gathers_the_close_name_for_a_file_that_cannot_be_read() {
     let (engine, told) = engine(&config(GOOD), vec![unreadable(client("good", "cert"), &["good.pem"])]);
     let fixes = engine.fix(&CheckRequest::default()).unwrap();
     assert!(told.try_recv().is_ok(), "the fix reads the files as the check does");
-    assert_eq!(fixes.changes.titles, ["Replace with certs/good.pem"]);
-    let [change] = fixes.changes.files.as_slice() else { panic!("{:?}", fixes.changes.files) };
-    assert!(change.after.contains("        cert: certs/good.pem\n"), "{}", change.after);
+    // The old spelling's V1019 fix covers the same span, so it goes first (D875); the close name
+    // is offered again once the path is a `{$file}` (V2004).
+    assert_eq!(fixes.changes.titles, ["Write `cert: {$file: certs/god.pem}`", "Write `key: {$file: certs/good.key}`"]);
     assert!(fixes.report.diagnostics.iter().any(|found| found.code == Code::V2011), "the check as it is now");
 }

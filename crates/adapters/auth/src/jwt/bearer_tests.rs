@@ -74,7 +74,7 @@ async fn a_client_assertion_replaces_basic_with_a_signed_jwt_for_the_client() {
 async fn an_assertions_claims_and_lifetime_replace_the_defaults() {
     let block = signed(&json!({"claims": {"aud": "https://id.test", "tenant": 7}, "expiresIn": 30, "keyId": "k1"}));
     let settings = json!({"tokenUrl": URL, "clientId": "cli", "clientAssertion": block});
-    for kind in ["oauth2ClientCredentials", "oauth2Password", "oauth2Refresh"] {
+    for kind in ["oauth2ClientCredentials", "oauth2Password", "oauth2RefreshToken"] {
         let extra = json!({"username": "u", "password": "pw", "refreshToken": "rt"});
         let mut settings = settings.clone();
         settings.as_object_mut().unwrap().extend(extra.as_object().cloned().unwrap());

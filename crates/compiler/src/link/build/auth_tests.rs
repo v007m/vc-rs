@@ -1,11 +1,11 @@
 use vc_diagnostics::Code;
 use vc_model::{
-    ActionKind, ContentHash, Method, Owner, Program, RedactRule, SourceFile, SourcePath, Template, TemplateValue,
+    ActionKind, ContentHash, Method, Owner, Program, RedactRule, SourceFile, SourcePath, StatusPattern, Template, TemplateValue,
 };
 
 use crate::{CompileInput, Compiled};
 
-const CONFIG: &str = "syntaxVersion: 2\nvars: {idUrl: https://id.test, ttl: 60}\nprofiles:\n  - id: dev\n    default: true\nsecrets: {provider: varlock}\nredact:\n  rules:\n    - regex: '\\d{3}-\\d{4}'\n    - cel: item.name == 'ssn'\nauth:\n  - id: svc\n    type: oauth2ClientCredentials\n    tokenUrl: ${var.idUrl}/token\n    clientId: shop\n    clientSecret: ${secret.CLIENT_SECRET}\n    scopes: [read, write]\n    refreshBefore: 30s\n    refreshOn: [401, 419]\n  - id: login\n    type: flow\n    name: Partner login\n    vars: {user: ada}\n    expiresIn: ${var.ttl}s\n    cache: true\n    steps:\n      - id: token\n        method: POST\n        url: ${var.idUrl}/login\n        query: {as: '${var.user}'}\n        headers: {content-type: application/json}\n        body: {user: '${var.user}'}\n        save: {accessToken: '${response.body.token}'}\n        timeout: 5s\n    apply:\n      headers: {authorization: 'Bearer ${var.accessToken}'}\n  - id: key\n    type: apiKey\n    in: header\n    name: x-api-key\n    value: k\n    pkce: true\n    redirectPort: 8123\n";
+const CONFIG: &str = "syntaxVersion: 2\nvars: {idUrl: https://id.test, ttl: 60}\nprofiles:\n  - id: dev\n    default: true\nsecrets: {provider: varlock}\nredact:\n  rules:\n    - regex: '\\d{3}-\\d{4}'\n    - cel: item.name == 'ssn'\nauth:\n  - id: svc\n    type: oauth2ClientCredentials\n    tokenUrl: ${var.idUrl}/token\n    clientId: shop\n    clientSecret: ${secret.CLIENT_SECRET}\n    scopes: [read, write]\n    refreshBefore: 30s\n    refreshOn: [401, 419]\n  - id: login\n    type: flow\n    name: Partner login\n    vars: {user: ada}\n    expiresIn: ${var.ttl}s\n    requests:\n      - id: token\n        method: POST\n        url: ${var.idUrl}/login\n        query: {as: '${var.user}'}\n        headers: {content-type: application/json}\n        body: {user: '${var.user}'}\n        save: {accessToken: '${response.body.token}'}\n        timeout: 5s\n    apply:\n      headers: {authorization: 'Bearer ${var.accessToken}'}\n  - id: key\n    type: apiKey\n    in: header\n    name: x-api-key\n    value: k\n    pkce: true\n    redirectPort: 8123\n";
 
 const SCHEMA: &str = "# @sensitive\nCLIENT_SECRET=\nAPI_TOKEN=\n";
 
@@ -38,7 +38,7 @@ fn oauth_settings_keep_their_types_and_the_refresh_rules() {
     let program = program();
     let svc = def(&program, "svc");
     assert_eq!(svc.kind, "oauth2ClientCredentials");
-    assert_eq!(svc.refresh_on, [401, 419]);
+    assert_eq!(svc.refresh_on, [StatusPattern::Code(401), StatusPattern::Code(419)]);
     assert_eq!(svc.refresh_before.get(), std::time::Duration::from_secs(30));
     assert_eq!(svc.settings["clientId"], literal("shop"));
     assert_eq!(svc.settings["scopes"], TemplateValue::List(vec![literal("read"), literal("write")]));
@@ -50,7 +50,7 @@ fn oauth_settings_drop_the_keys_the_def_holds_itself() {
     let program = program();
     let svc = def(&program, "svc");
     assert!(!svc.settings.contains_key("refreshOn") && !svc.settings.contains_key("type"));
-    assert!(svc.steps.is_empty() && svc.expires_in.is_none() && !svc.cache);
+    assert!(svc.requests.is_empty() && svc.expires_in.is_none());
 }
 
 #[test]
@@ -60,19 +60,19 @@ fn an_api_key_keeps_flags_numbers_and_its_name() {
     assert_eq!(key.settings["pkce"], TemplateValue::Bool(true));
     assert_eq!(key.settings["redirectPort"], TemplateValue::Number(8123.into()));
     assert_eq!(key.settings["name"], literal("x-api-key"));
-    assert_eq!(key.refresh_on, [401]);
+    assert_eq!(key.refresh_on, [StatusPattern::Code(401)]);
     assert_eq!(key.refresh_before.get(), std::time::Duration::from_secs(60));
 }
 
 #[test]
-fn a_flow_builds_its_steps_as_inline_run_actions() {
+fn a_flow_builds_its_requests_as_inline_run_actions() {
     let program = program();
     let login = def(&program, "login");
-    assert_eq!((login.name.as_deref(), login.cache), (Some("Partner login"), true));
+    assert_eq!(login.name.as_deref(), Some("Partner login"));
     assert_eq!(login.vars.values.len(), 1);
     assert!(login.expires_in.as_ref().is_some_and(|template| template.parts.len() == 2));
     assert!(login.settings.contains_key("apply"));
-    let [step] = login.steps[..] else { panic!("one step: {:?}", login.steps) };
+    let [step] = login.requests[..] else { panic!("one request: {:?}", login.requests) };
     let action = &program.actions[usize::try_from(step.index()).unwrap()];
     let ActionKind::Inline(request) = &action.kind else { panic!("inline: {:?}", action.kind) };
     assert_eq!((request.method, action.owner), (Method::Post, Owner::Run));
@@ -82,9 +82,9 @@ fn a_flow_builds_its_steps_as_inline_run_actions() {
 }
 
 #[test]
-fn a_flow_step_keeps_its_query_and_timeout() {
+fn a_flow_request_keeps_its_query_and_timeout() {
     let program = program();
-    let step = def(&program, "login").steps[0];
+    let step = def(&program, "login").requests[0];
     let action = &program.actions[usize::try_from(step.index()).unwrap()];
     let ActionKind::Inline(request) = &action.kind else { panic!("inline: {:?}", action.kind) };
     assert_eq!(request.query.keys().collect::<Vec<_>>(), ["as"]);
@@ -155,4 +155,25 @@ fn an_optional_secret_is_declared_and_kept_apart_in_the_config() {
     let program = compiled.program.unwrap();
     assert_eq!(program.config.secrets.declared, ["CLIENT_SECRET", "API_TOKEN"]);
     assert_eq!(program.config.secrets.optional, ["API_TOKEN"]);
+}
+
+#[test]
+fn refresh_on_takes_codes_and_classes_like_save_on() {
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: svc\n    type: bearer\n    token: t\n    refreshOn: [401, 4xx]\n  - id: one\n    type: bearer\n    token: t\n    refreshOn: 5xx\n";
+    let compiled = crate::compile(CompileInput { files: vec![file("vibranium.config.yaml", config)], ..CompileInput::default() });
+    assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
+    let program = compiled.program.unwrap();
+    assert_eq!(def(&program, "svc").refresh_on, [StatusPattern::Code(401), StatusPattern::Class(4)]);
+    assert_eq!(def(&program, "one").refresh_on, [StatusPattern::Class(5)]);
+}
+
+#[test]
+fn the_old_flow_spelling_builds_the_same_flow_and_warns_once_per_key() {
+    let config = CONFIG.replace("    requests:\n", "    cache: true\n    steps:\n");
+    let files = vec![file("vibranium.config.yaml", &config), file("services/users/users.api.yaml", "apis:\n  - id: list\n    path: /users\n")];
+    let compiled = crate::compile(CompileInput { files, secret_schema: Some(file(".env.schema", SCHEMA)), ..CompileInput::default() });
+    assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
+    let old: Vec<_> = compiled.diagnostics.iter().filter(|d| d.code == Code::V1019).map(|d| d.message.clone()).collect();
+    assert_eq!(old, ["`cache` is no longer used", "`steps` is now `requests`"]);
+    assert_eq!(def(&compiled.program.unwrap(), "login").requests.len(), 1);
 }

@@ -1,8 +1,11 @@
 //! The agent policy's gate on what an agent sends (D178, D195): the methods a call or a run
-//! would send, its cleanups and the steps of the `flow` auths it uses included, and the
+//! would send, by protocol (D849, option A), its cleanups and the requests of the `flow` auths
+//! it uses included, and the
 //! `command:` and `function:` actions it would run (D202), judged and, where the policy asks,
 //! approved before anything goes out; and the log entry once it is done, or once it fails
 //! before the gate (D204).
+
+mod sends;
 
 use std::collections::BTreeSet;
 
@@ -124,7 +127,7 @@ pub fn call_reach(program: &Program, action: ActionId, keep: bool) -> Reached {
     let mut reach = Reach::new(program, program.str(api.sym()).unwrap_or_default());
     if keep {
         reach.seen.insert(Seen::Api(*api));
-        reach.method(program.apis.get(api).map_or(Method::Get, |api| api.method));
+        reach.api_methods(*api);
     }
     reach.action(action);
     reach.reached
@@ -217,6 +220,10 @@ impl<'p> Reach<'p> {
         }
     }
 
+    fn shown(&self, id: ApiId) -> &str {
+        self.program.str(id.sym()).unwrap_or_default()
+    }
+
     fn code(&mut self, what: &str) {
         let named = format!("{}: {what}", self.place);
         if !self.reached.code.contains(&named) {
@@ -229,9 +236,19 @@ impl<'p> Reach<'p> {
         if !self.seen.insert(Seen::Api(id)) {
             return;
         }
-        self.method(api.method);
+        self.api_methods(id);
         if let Some(cleanup) = api.cleanup {
             self.action(cleanup);
+        }
+    }
+
+    /// What the api `id` sends: its protocol's methods, or, for a protocol no rule classifies,
+    /// code, which always asks.
+    fn api_methods(&mut self, id: ApiId) {
+        let Some(api) = self.program.apis.get(&id) else { return };
+        match sends::sends(api) {
+            Some(methods) => methods.into_iter().for_each(|method| self.method(method)),
+            None => self.code(&format!("a `{}` api `{}` that no rule classifies", api.protocol.key(), self.shown(id))),
         }
     }
 

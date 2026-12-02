@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use vc_interfaces::{Approvals as _, Verdict};
-use vc_model::{ActionId, ActionKind, Method, Program};
+use vc_model::{ActionId, ActionKind, Method, Program, Protocol};
 use vc_testkit::{FakeVcs, MemoryApprovals, MemoryHistory, MemorySources};
 
+use super::sends::{SENDS, sends_by};
 use super::{call_reach, plan_reach};
 use crate::plan::Extra;
 use crate::policy::AgentCall;
@@ -33,7 +34,7 @@ const SEED: (&str, &[u8]) = (
 const LOGIN: [(&str, &[u8]); 3] = [
     (
         "vibranium.config.yaml",
-        b"syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: login\n    type: flow\n    steps:\n      - id: token\n        method: PUT\n        url: http://id/login\n      - id: confirm\n        method: POST\n        url: http://id/confirm\n    apply:\n      headers: {authorization: 'Bearer x'}\n",
+        b"syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: login\n    type: flow\n    requests:\n      - id: token\n        method: PUT\n        url: http://id/login\n      - id: confirm\n        method: POST\n        url: http://id/confirm\n    apply:\n      headers: {authorization: 'Bearer x'}\n",
     ),
     ("services/users/users.api.yaml", b"baseUrl: ${var.baseUrl}\napis:\n  - id: me\n    path: /me\n    auth: login\n"),
     ("services/users/me.test.yaml", b"tests:\n  - id: readsMe\n    call: users#me\n"),
@@ -176,4 +177,63 @@ async fn a_gated_call_is_logged_with_how_long_it_took_and_that_it_ran_and_a_refu
     let logged = queue.actions();
     assert_eq!((logged[0].result.as_str(), logged[0].took_ms, logged[0].ran), ("ok", Some(0), true));
     assert_eq!((logged[1].took_ms, logged[1].ran), (None, false), "{:?}", logged[1]);
+}
+
+/// One api of each non-HTTP protocol: a socket that only listens and one that sends, a GraphQL
+/// mutation, an SSE stream and a gRPC call.
+const PROTOCOLS: [(&str, &str); 6] = [
+    ("vibranium.config.yaml", "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: true, call: [GET], approve: [POST]}\n"),
+    (
+        "services/feed/feed.api.yaml",
+        "baseUrl: ${var.baseUrl}\napis:\n  - id: listens\n    type: websocket\n    path: /ws\n    exchange:\n      - receive: {type: close}\n  - id: chats\n    type: websocket\n    path: /ws\n    exchange:\n      - send: hi\n      - receive: {type: close}\n  - id: events\n    type: sse\n    path: /e\n",
+    ),
+    (
+        "services/shop/shop.api.yaml",
+        "type: graphql\nbaseUrl: ${var.baseUrl}\ngraphql:\n  path: /graphql\napis:\n  - id: drops\n    body: {query: 'mutation { dropAll }'}\n",
+    ),
+    (
+        "services/order/order.api.yaml",
+        "type: grpc\nbaseUrl: ${var.baseUrl}\ngrpc:\n  service: orders.v1.OrderService\n  proto: orders/v1/orders.proto\napis:\n  - id: getOrder\n    rpc: GetOrder\n    body: {orderId: x}\n",
+    ),
+    (
+        "services/feed/feed.test.yaml",
+        "tests:\n  - id: listens\n    call: feed#listens\n  - id: chats\n    call: feed#chats\n",
+    ),
+    ("proto/orders/v1/orders.proto", include_str!("../../../bench/mock/proto/orders/v1/orders.proto")),
+];
+
+fn protocols() -> Program {
+    let files: Vec<(&str, &[u8])> = PROTOCOLS.iter().map(|(path, text)| (*path, text.as_bytes())).collect();
+    let prepared = engine_over(&files, &MemoryApprovals::new()).prepare(&PlanRequest::default(), Extra::default());
+    prepared.map(|prepared| (*prepared.program).clone()).unwrap_or_else(|error| panic!("{error:?}"))
+}
+
+fn reached_by(program: &Program, api: &str) -> Vec<Method> {
+    let found = program.apis.iter().find(|(id, _)| program.str(id.sym()) == Some(api)).map(|(_, api)| api).unwrap();
+    sends_by(&SENDS, found).unwrap()
+}
+
+#[test]
+fn each_protocol_sends_the_methods_its_rule_names() {
+    let program = protocols();
+    assert_eq!(reached_by(&program, "feed#listens"), [Method::Get]);
+    assert_eq!(reached_by(&program, "feed#chats"), [Method::Get, Method::Post], "an exchange send is a POST");
+    assert_eq!(reached_by(&program, "feed#events"), [Method::Get]);
+    assert_eq!(reached_by(&program, "shop#drops"), [Method::Post], "a GraphQL mutation is a POST");
+    assert_eq!(reached_by(&program, "order#getOrder"), [Method::Post], "a gRPC call counts as a POST");
+}
+
+#[test]
+fn a_protocol_with_no_rule_is_not_classified_so_the_gate_has_none_to_trust() {
+    let program = protocols();
+    let order = program.apis.values().find(|api| api.protocol == Protocol::Grpc).unwrap();
+    assert_eq!(sends_by(&SENDS[..1], order), None);
+}
+
+#[test]
+fn an_agent_may_listen_on_a_socket_with_get_alone_but_its_sends_ask() {
+    let program = protocols();
+    let listens = call_reach(&program, calling(&program, "feed#listens"), true);
+    let chats = call_reach(&program, calling(&program, "feed#chats"), true);
+    assert_eq!((listens.methods, chats.methods), (vec![Method::Get], vec![Method::Get, Method::Post]));
 }

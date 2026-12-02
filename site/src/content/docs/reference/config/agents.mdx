@@ -31,6 +31,8 @@ profiles:
 
 Methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and `OPTIONS`. A method in neither list is refused.
 
+The policy fails closed by protocol. A `graphql` or `grpc` api counts as `POST`, whatever the api file says. A `websocket` api counts as its own method, and as `POST` as well when its `exchange` sends. A protocol the policy has no rule for always asks.
+
 ## Examples
 
 A safe dev profile and a read-only prod profile:

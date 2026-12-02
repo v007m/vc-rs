@@ -20,6 +20,18 @@ fn config(tls: &str) -> String {
     format!("syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nhttp:\n  tls:\n{tls}")
 }
 
+/// The paths of `certs/` the config names, as empty files, so the `$file` they migrate to (D875)
+/// is in the project; what the factory reads is scripted.
+fn named_files(config: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for word in config.split(|part: char| !(part.is_ascii_alphanumeric() || "/._-".contains(part))) {
+        if word.starts_with("certs/") && !found.iter().any(|known| known == word) {
+            found.push(word.to_owned());
+        }
+    }
+    found
+}
+
 /// A profile, and the environment's variables.
 type Under<'a> = (&'a str, &'a [(&'a str, &'a str)]);
 
@@ -31,8 +43,10 @@ async fn run_tls(root: &Path, tls: &str, under: Under<'_>) -> Result<Secured, En
 /// `http.tls` of the project `builder` builds, whose config holds `tls`, under `profile`, with `env`.
 async fn run_with(builder: EngineBuilder, tls: &str, (profile, env): Under<'_>) -> Result<Secured, EngineError> {
     let config = config(tls);
-    let sources: Arc<dyn SourceProvider> =
-        Arc::new(MemorySources::new(&[("vibranium.config.yaml", config.as_bytes())]));
+    let named = named_files(&config);
+    let mut files = vec![("vibranium.config.yaml", config.as_bytes())];
+    files.extend(named.iter().map(|path| (path.as_str(), b"".as_slice())));
+    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
     let engine = builder
         .sources(sources)
         .compile_cache(Arc::new(MemoryCompileCache::new()))

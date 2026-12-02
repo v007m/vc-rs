@@ -1,7 +1,7 @@
 //! Every auth type a run can use without a browser, composed by the engine (D106): fixed
 //! credentials (`bearer` from a secret, `basic`, `apiKey` in a header and the query), a token
 //! endpoint shared by every test (`oauth2ClientCredentials`), a short-lived token that is still
-//! fetched once (D193), a client-credentials `audience`, an `oauth2Refresh` `refreshToken`, a
+//! fetched once (D193), a client-credentials `audience`, an `oauth2RefreshToken` `refreshToken`, a
 //! `refreshOn` 401 that fetches the token again once, and a `flow` of requests with its headers
 //! and cookies, whose step gives up after its own `timeout`. `oauth2AuthorizationCode` needs a
 //! browser, so the engine's unit tests sign in through a fake one instead. Last, which declared
@@ -120,7 +120,7 @@ async fn a_401_fetches_the_token_again_once() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_flow_logs_in_once_and_applies_what_it_saved() {
     let server = MockServer::start().await.unwrap();
-    let auth = "  - id: svc\n    type: flow\n    steps:\n      - id: token\n        method: POST\n\
+    let auth = "  - id: svc\n    type: flow\n    requests:\n      - id: token\n        method: POST\n\
                 \x20       url: ${var.baseUrl}/auth/token\n        expect: {status: 200}\n\
                 \x20       save: {accessToken: '${response.body.access_token}'}\n\
                 \x20   apply:\n      headers: {authorization: 'Bearer ${var.accessToken}'}\n";
@@ -135,7 +135,7 @@ async fn a_flow_logs_in_once_and_applies_what_it_saved() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_flow_step_gives_up_after_its_own_timeout() {
     let server = MockServer::start().await.unwrap();
-    let auth = "  - id: svc\n    type: flow\n    steps:\n      - id: token\n\
+    let auth = "  - id: svc\n    type: flow\n    requests:\n      - id: token\n\
                 \x20       url: ${var.baseUrl}/slow?ms=20000\n        timeout: 300ms\n\
                 \x20   apply:\n      headers: {authorization: 'Bearer x'}\n";
     let started = std::time::Instant::now();
@@ -162,8 +162,8 @@ async fn a_client_credentials_audience_is_sent_with_the_token_request() {
     assert_eq!((stats.logins, stats.count("GET /auth/me")), (1, 2), "the wrong audience got no token");
 }
 
-/// `oauth2Refresh` trading the long-lived `refreshToken` from a secret.
-const REFRESH: &str = "  - id: svc\n    type: oauth2Refresh\n    tokenUrl: ${var.baseUrl}/oauth/token\n\
+/// `oauth2RefreshToken` trading the long-lived `refreshToken` from a secret.
+const REFRESH: &str = "  - id: svc\n    type: oauth2RefreshToken\n    tokenUrl: ${var.baseUrl}/oauth/token\n\
                        \x20   clientId: vc-client\n    clientSecret: vc-secret\n    refreshToken: ${secret.API_TOKEN}\n";
 
 /// The run trades the refresh token once for every test. The mock rotates a refresh token out
@@ -187,7 +187,7 @@ async fn a_refresh_token_from_a_secret_is_traded_once_for_every_test() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_flow_applies_its_cookies_after_the_requests_own() {
     let server = MockServer::start().await.unwrap();
-    let auth = "  - id: svc\n    type: flow\n    steps:\n      - id: token\n        method: POST\n\
+    let auth = "  - id: svc\n    type: flow\n    requests:\n      - id: token\n        method: POST\n\
                 \x20       url: ${var.baseUrl}/auth/token\n        save: {accessToken: '${response.body.access_token}'}\n\
                 \x20   apply:\n      cookies: {session: '${var.accessToken}', tenant: eu}\n";
     let api = "  - id: Cookies\n    path: /echo\n    auth: svc\n    headers: {cookie: theme=dark}\n\

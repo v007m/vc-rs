@@ -1,5 +1,6 @@
 //! `source.openapi` paths (V2004): the spec file an api file syncs from must be in the project.
-//! The path is relative to the project root; a URL, or a path holding a template, is not checked.
+//! The path is relative to the api file, and `/` starts at the project root (D875); a URL, or a
+//! path holding a template, is not checked.
 
 use std::collections::BTreeSet;
 
@@ -21,7 +22,7 @@ pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<Sourc
 /// V2004 when the spec at `node`, a path rather than a URL, names no file in the project.
 fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagnostic> {
     let written = node.as_str().filter(|text| !text.contains("${") && !text.contains("://"))?;
-    let target = assets::resolve(&[], written);
+    let target = assets::resolve(&assets::folder(source.path), written);
     if target.as_deref().is_some_and(|target| known.paths.contains(target)) {
         return None;
     }

@@ -15,7 +15,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials};
-use vc_model::{Action, ActionId, Api, AuthDef, AuthId, AuthRef, Failure, Program, VarDefs};
+use vc_model::{Action, ActionId, Api, AuthDef, AuthId, AuthRef, Failure, Program, StatusPattern, VarDefs};
 
 use super::request;
 use crate::{ActionCx, ActionRequest, Around, PipelineParts, Render, RequestStage, Saved};
@@ -53,7 +53,7 @@ pub struct Prepared {
     key: AuthKey,
     request: AuthRequest,
     refresh_before: Duration,
-    refresh_on: Vec<u16>,
+    refresh_on: Vec<StatusPattern>,
 }
 
 /// The auth the call `request` makes uses, if any, with its vars and settings rendered.
@@ -74,7 +74,7 @@ pub fn prepare(
     let key = request.cx.tokens.key(name, &Value::Object(Saved::clone(&given)), &Value::Object(settings.clone()));
     let client_cert = cert_choice(program, request.cx.client_certs(), call)?;
     let mut auth = AuthRequest::new(name, def.kind.clone(), settings).with_client_cert(client_cert);
-    if !def.steps.is_empty() {
+    if !def.requests.is_empty() {
         auth = auth.with_flow(Arc::new(FlowRunner::new(Arc::clone(&request.cx), def, given)));
     }
     let (refresh_before, refresh_on) = (def.refresh_before.get(), def.refresh_on.clone());
@@ -101,7 +101,7 @@ pub fn added(parts: PipelineParts, cx: &ActionCx, prepared: Option<Prepared>) ->
 /// reach them.
 #[must_use]
 pub fn steps(program: &Program, call: (&Api, &Action)) -> Vec<ActionId> {
-    chosen(program, call).map(|(def, _)| def.steps.clone()).unwrap_or_default()
+    chosen(program, call).map(|(def, _)| def.requests.clone()).unwrap_or_default()
 }
 
 /// The auth a call uses: its action's own, else its api's, else its group's; `None` without one.
@@ -157,7 +157,7 @@ fn settings(render: &mut Render<'_>, def: &AuthDef, given: &Arc<Saved>) -> Resul
         let mut settings: Map<String, Value> = kept
             .map(|(key, value)| Ok((key.clone(), render.value(value).map_err(request::failed)?)))
             .collect::<Result<_, Failure>>()?;
-        if let Some(template) = def.expires_in.as_ref().filter(|_| def.steps.is_empty()) {
+        if let Some(template) = def.expires_in.as_ref().filter(|_| def.requests.is_empty()) {
             let lifetime = render.template(template).map_err(request::failed)?;
             settings.insert(EXPIRES_IN.to_owned(), flow::seconds(lifetime));
         }

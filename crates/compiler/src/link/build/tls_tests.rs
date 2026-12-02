@@ -33,6 +33,17 @@ fn lowers_the_roots_and_each_client_in_written_order() {
 }
 
 #[test]
+fn a_file_ref_is_a_project_path_and_a_leading_slash_starts_at_the_root() {
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nhttp:\n  tls:\n    ca: [{$file: certs/ca.pem}, {$file: /certs/other.pem}]\n    clients:\n      - id: partnerClient\n        cert: {$file: ./certs/partner.crt}\n        key: ${secret.PARTNER_KEY}\n";
+    let program = program(config);
+    let tls = &program.config.http_tls;
+    let want = [text(&literal("certs/ca.pem")), text(&literal("certs/other.pem"))];
+    assert_eq!(tls.ca.iter().map(text).collect::<Vec<_>>(), want);
+    let ClientMaterial::Pem { cert, .. } = &client(&program, "partnerClient").material else { panic!() };
+    assert_eq!(text(cert), text(&literal("certs/partner.crt")));
+}
+
+#[test]
 fn a_pem_client_keeps_its_name_hosts_profiles_and_templates() {
     let program = program(CONFIG);
     let partner = client(&program, "partnerClient");

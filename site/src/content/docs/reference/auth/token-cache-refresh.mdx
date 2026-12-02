@@ -25,8 +25,7 @@ auth:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `refreshBefore` | duration | `1m` | no | Fetch again this long before expiry, capped at half the credential's lifetime |
-| `refreshOn` | list of status codes | `[401]` | no | Fetch again once and retry the request when a response has one of these |
-| `cache` | boolean | `false` | no | `flow` only. Not built yet: credentials last one run |
+| `refreshOn` | status, class or list of them | `[401]` | no | Fetch again once and retry the request when a response has one of these; `4xx` is a class |
 
 Both refresh keys work on every auth type that expires: the `oauth2*` types, `flow` and `plugin`.
 
@@ -64,11 +63,11 @@ auth:
   - id: labLogin
     type: flow
     refreshOn: [401, 419]
-    # steps and apply as on the flow page
+    # requests and apply as on the flow page
 ```
 
 <Aside type="note">
-`cache: true` on a `flow` is accepted but not built yet. The flow logs in again on every run, and `vc cache list` stays empty.
+Credentials are not kept between runs: a `flow` logs in again on every run, and `vc cache list` stays empty. The `cache` key of an auth was removed (D874); `vc check --fix` drops it.
 </Aside>
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2

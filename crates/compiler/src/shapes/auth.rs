@@ -3,6 +3,7 @@
 use super::common;
 use super::common::{METHODS, TEMPLATES, TEXTS, VARS};
 use super::types;
+use super::{Renamed, renamed, renamed_value};
 use super::types::{Scope, Shape, Ty};
 
 /// The auth types (see Authentication).
@@ -13,7 +14,7 @@ const AUTH_TYPES: &[&str] = &[
     "oauth2ClientCredentials",
     "oauth2Password",
     "oauth2AuthorizationCode",
-    "oauth2Refresh",
+    "oauth2RefreshToken",
     "flow",
     "plugin",
     "mtls",
@@ -38,20 +39,19 @@ shape! {
         types::key("in", Ty::Enum(&["header", "query"])).doc("`apiKey`, `jwt`: where the key or token goes"),
         types::key("value", Ty::Template).doc("`apiKey`: the key"),
         types::key("tokenUrl", Ty::Template).doc("`oauth2*`, `oauth2JwtBearer`: token endpoint"),
-        types::key("authorizeUrl", Ty::Template).doc("`oauth2AuthorizationCode`: authorize endpoint"),
+        types::key("authorizationUrl", Ty::Template).doc("`oauth2AuthorizationCode`: authorization endpoint"),
         types::key("clientId", Ty::Template).doc("`oauth2*`: client ID"),
         types::key("clientSecret", Ty::Template).doc("`oauth2*`: client secret, where the server wants one (V2318)"),
-        types::key("refreshToken", Ty::Template).doc("`oauth2Refresh`: long-lived refresh token"),
+        types::key("refreshToken", Ty::Template).doc("`oauth2RefreshToken`: long-lived refresh token"),
         types::key("scopes", TEXTS).doc("`oauth2*`: scopes requested"),
         types::key("audience", Ty::Template).doc("`oauth2ClientCredentials`: audience"),
         types::key("pkce", Ty::Bool).doc("`oauth2AuthorizationCode`: use PKCE"),
         types::key("redirectPort", Ty::Int).doc("`oauth2AuthorizationCode`: local redirect port"),
-        types::key("cache", Ty::Bool).default("false").doc("Keep the credentials across runs, encrypted"),
-        types::key("steps", Ty::List(&Ty::Obj(flow_step))).doc("`flow`: the requests that produce credentials"),
+        types::key("requests", Ty::List(&Ty::Obj(flow_step))).doc("`flow`: the requests that produce credentials"),
         types::key("apply", Ty::Obj(apply)).doc("`flow`: what is added to each request"),
         types::key("expiresIn", Ty::Template).doc("`flow`, `jwt`: a duration, when the credentials go stale; `oauth2JwtBearer`: how long its assertion is good for; a template is fine"),
         types::key("refreshBefore", Ty::Duration).default("1m").doc("`flow`, `jwt`: re-run or re-mint this long before expiry"),
-        types::key("refreshOn", Ty::List(&Ty::Int)).default("[401]").doc("`flow`: statuses that re-run the flow"),
+        types::key("refreshOn", Ty::Status).default("401").doc("`flow`: statuses that re-run the flow: codes or classes such as `4xx`"),
         types::key("plugin", Ty::Ref).doc("`plugin`: the auth plugin"),
         types::key("config", Ty::Value).doc("`plugin`: its settings"),
         types::key("region", Ty::Template).doc("`awsSigV4`: the signing region").example("us-east-1"),
@@ -59,7 +59,7 @@ shape! {
         types::key("accessKeyId", Ty::Template).doc("`awsSigV4`: the access key ID"),
         types::key("secretAccessKey", Ty::Template).doc("`awsSigV4`: the secret access key"),
         types::key("sessionToken", Ty::Template).doc("`awsSigV4`: a temporary credential's token; empty sends none"),
-        types::key("payload", Ty::Enum(&["signed", "unsigned"])).default("signed")
+        types::key("payloadSigning", Ty::Enum(&["signed", "unsigned"])).default("signed")
             .doc("`awsSigV4`: `unsigned` signs `UNSIGNED-PAYLOAD` instead of the body's hash"),
         types::key("alg", Ty::Enum(JWT_ALGS)).doc("`jwt`, `oauth2JwtBearer`: the signing algorithm").example("RS256"),
         types::key("key", Ty::Template)
@@ -72,6 +72,13 @@ shape! {
             .doc("`oauth2*`: sign a JWT to authenticate the client instead of `clientSecret`"),
         types::key("clientCert", Ty::Ref).doc("An `http.tls.clients` ID sent with every request; `none` sends none")
             .example("partnerCert"),
+    ])
+    .renamed(&[
+        renamed("steps", Renamed::Key("requests"), "D853"),
+        renamed("authorizeUrl", Renamed::Key("authorizationUrl"), "D884"),
+        renamed_value("type", ("oauth2Refresh", "oauth2RefreshToken"), "D884"),
+        renamed("cache", Renamed::Removed, "D874"),
+        renamed("payload", Renamed::Key("payloadSigning"), "D883"),
     ])
 }
 
@@ -107,3 +114,7 @@ shape! {
         types::key("cookies", TEMPLATES).doc("Cookies"),
     ])
 }
+
+#[cfg(test)]
+#[path = "auth_tests.rs"]
+mod tests;

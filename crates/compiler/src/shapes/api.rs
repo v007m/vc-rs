@@ -3,6 +3,8 @@
 use vc_diagnostics::Code;
 
 use super::common;
+use super::paths;
+use super::{Renamed, renamed};
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
 use super::types;
 use super::types::{Scope, Shape, Ty};
@@ -29,11 +31,12 @@ shape! {
 
 shape! {
     source = Shape::new("source", "The OpenAPI spec an api file syncs from", &[
-        types::key("openapi", Ty::Text).required().doc("A URL or a file, JSON or YAML").example("specs/users.yaml"),
+        types::key("openapi", Ty::Text).required().doc("A URL, or a file from this file's folder or, starting with `/`, from the project root; JSON or YAML").example("/specs/users.yaml"),
         types::key("headers", TEMPLATES).doc("Headers for a protected URL"),
         types::key("include", TEXTS).doc("Take only operations with these tags or path prefixes"),
         types::key("only", TEXTS).doc("Take only these operations, by operation ID"),
     ])
+    .renamed(&[renamed("openapi", Renamed::Value(paths::rooted), "D875")])
 }
 
 shape! {

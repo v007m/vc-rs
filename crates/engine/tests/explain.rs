@@ -14,7 +14,7 @@
 //! example is held to having an error until it reports the code.
 //!
 //! A page's project has no files on disk, so every `http.tls` file it names is missing: a V2011
-//! is never held against a right example, and the [`ON_DISK`] codes, about what such a file
+//! and a V2004 for one is never held against a right example, and the [`ON_DISK`] codes, about what such a file
 //! holds, are confirmed by the engine's `check_tls` tests and the CLI's `mtls_check` tests.
 
 mod support;
@@ -49,14 +49,15 @@ const PENDING: [Code; 0] = [];
 /// The codes reserved before the check that reports them lands (spec review P0): their pages show
 /// the planned wrong and right spelling and are not held to `check`. A code leaves the list when
 /// its package makes its wrong example report it.
-const RESERVED: [Code; 4] = [Code::V1019, Code::V2214, Code::V2215, Code::V3105];
+const RESERVED: [Code; 3] = [Code::V1019, Code::V2214, Code::V3105];
 
 /// The codes about what an `http.tls` file holds, which a page's project cannot write out.
-const ON_DISK: [Code; 3] = [Code::V2012, Code::V3107, Code::V3108];
+const ON_DISK: [Code; 4] = [Code::V2011, Code::V2012, Code::V3107, Code::V3108];
 
-/// Whether `found` is about an `http.tls` file a page's project cannot hold.
+/// Whether `found` is about an `http.tls` file a page's project cannot hold: a `{$file}` that is
+/// not in the project (V2004, D875), or one the run cannot read (V2011).
 fn unheld(found: &Diagnostic) -> bool {
-    found.code == Code::V2011
+    matches!(found.code, Code::V2011 | Code::V2004)
 }
 
 /// The codes whose examples `check` can confirm.

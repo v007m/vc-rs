@@ -33,7 +33,7 @@ $ vc call slow#hdr
     "authorization": "••••",
 ```
 
-The types are `basic`, `bearer`, `apiKey`, `oauth2ClientCredentials`, `oauth2Password`, `oauth2AuthorizationCode`, `oauth2Refresh`, `flow` and `plugin`. A typo gets a certain fix:
+The types are `basic`, `bearer`, `apiKey`, `oauth2ClientCredentials`, `oauth2Password`, `oauth2AuthorizationCode`, `oauth2RefreshToken`, `flow` and `plugin`. A typo gets a certain fix:
 
 ```yaml wrong V2302 title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -48,7 +48,7 @@ auth:
 
 ```console
 $ vc check
-error[V2302]: expected one of basic, bearer, apiKey, oauth2ClientCredentials, oauth2Password, oauth2AuthorizationCode, oauth2Refresh, flow, plugin, found `bearr`
+error[V2302]: expected one of basic, bearer, apiKey, oauth2ClientCredentials, oauth2Password, oauth2AuthorizationCode, oauth2RefreshToken, flow, plugin, found `bearr`
  --> vibranium.config.yaml:7:11
   |
 7 |     type: bearr

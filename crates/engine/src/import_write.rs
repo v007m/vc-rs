@@ -78,7 +78,7 @@ fn tests_file(project: &Authoring, group: &DraftGroup, snapshotted: bool) -> Res
     let path = derived_path(FileKind::Test, &tests_id)?.to_string();
     let up = "../".repeat(path.matches('/').count());
     let spec = snapshotted.then(|| format!("{up}{}", snapshot_path(&group.file_id)));
-    new_file(FileKind::Test, &tests_id, &test_file(&tests_id, &group.tests, spec.as_deref()))
+    new_file(FileKind::Test, &tests_id, &test_file(&group.tests, spec.as_deref()))
 }
 
 pub fn new_file(kind: FileKind, id: &str, text: &str) -> Result<FileChange, EngineError> {
@@ -88,7 +88,6 @@ pub fn new_file(kind: FileKind, id: &str, text: &str) -> Result<FileChange, Engi
 
 pub fn api_file(group: &DraftGroup, base: &str, synced: Option<&ImportRequest>) -> String {
     let mut out = String::new();
-    entry(&mut out, 0, ("id", &json!(group.file_id)));
     if let Some(name) = &group.name {
         entry(&mut out, 0, ("name", &json!(name)));
     }
@@ -99,7 +98,9 @@ pub fn api_file(group: &DraftGroup, base: &str, synced: Option<&ImportRequest>) 
     group.grpc.iter().for_each(|grpc| grpc_block(&mut out, grpc));
     if let Some(request) = synced {
         out.push_str("source:\n");
-        entry(&mut out, 2, (&request.kind, &json!(request.source)));
+        let from_root = !request.source.contains("://") && !request.source.starts_with('/');
+        let written = if from_root { format!("/{}", request.source) } else { request.source.clone() };
+        entry(&mut out, 2, (&request.kind, &json!(written)));
         if !request.headers.is_empty() {
             out.push_str("  headers:\n");
             request.headers.iter().for_each(|(name, value)| entry(&mut out, 4, (name, &json!(value))));
@@ -183,10 +184,9 @@ fn cleanup(cleanup: &DraftCleanup) -> Value {
 }
 
 /// `spec` is the spec snapshot's path from the test file, for the tests' schemas.
-fn test_file(id: &str, tests: &[DraftTest], spec: Option<&str>) -> String {
+fn test_file(tests: &[DraftTest], spec: Option<&str>) -> String {
     let mut out = String::new();
-    entry(&mut out, 0, ("id", &json!(id)));
-    out.push_str("\ntests:\n");
+    out.push_str("tests:\n");
     for item in tests {
         test(&mut out, item, spec);
     }

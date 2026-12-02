@@ -32,7 +32,7 @@ fn project() -> Project {
                   \x20   sessionToken: ${secret.AWS_SESSION_TOKEN}\n\
                   \x20 - id: reportsBucket\n    type: awsSigV4\n    region: us-east-1\n    service: s3\n\
                   \x20   accessKeyId: ${secret.AWS_ACCESS_KEY_ID}\n    secretAccessKey: ${secret.AWS_SECRET_ACCESS_KEY}\n\
-                  \x20   payload: unsigned\n";
+                  \x20   payloadSigning: unsigned\n";
     let schema = "AWS_ACCESS_KEY_ID=\n# @sensitive\nAWS_SECRET_ACCESS_KEY=\n# @sensitive\nAWS_SESSION_TOKEN=\n";
     Project::new(&[
         ("vibranium.config.yaml", config),

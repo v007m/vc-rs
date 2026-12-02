@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 auth:
   - id: labBrowser
     type: oauth2AuthorizationCode
-    authorizeUrl: ${var.labUrl}/authorize
+    authorizationUrl: ${var.labUrl}/authorize
     tokenUrl: ${var.labUrl}/token
     clientId: desk-app
     scopes: [openid, items:read]
@@ -26,7 +26,7 @@ auth:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `type` | `oauth2AuthorizationCode` | — | yes | |
-| `authorizeUrl` | URL template | — | yes | Where the browser goes to sign in |
+| `authorizationUrl` | URL template | — | yes | Where the browser goes to sign in |
 | `tokenUrl` | URL template | — | yes | |
 | `clientId` | text | — | yes | |
 | `clientSecret` | text or template | — | no | Without it, the client is public |
@@ -80,7 +80,7 @@ vars:
 auth:
   - id: labBrowser
     type: oauth2AuthorizationCode
-    authorizeUrl: \${var.labUrl}/authorize
+    authorizationUrl: \${var.labUrl}/authorize
     tokenUrl: \${var.labUrl}/token
     clientId: desk-app
     scopes: [openid, items:read]
@@ -93,7 +93,7 @@ auth:
 - vc opens the URL with the system browser (`open` on macOS, `xdg-open` on Linux) and waits up to 5 minutes for the redirect.
 - The `state` value is checked on the redirect.
 - The refresh token is kept in the OS keychain under the service `vibranium` and the account `<authId>@<clientId>`. When the keychain refresh fails, the entry is removed and the browser sign-in runs again.
-- For CI, where no one can sign in, use [oauth2Refresh](/vc-rs/reference/auth/oauth2-refresh/) with a refresh token from your secret store.
+- For CI, where no one can sign in, use [oauth2RefreshToken](/vc-rs/reference/auth/oauth2-refresh/) with a refresh token from your secret store.
 
 <Aside type="caution">
 The sign-in waits for you, so do not use this type in unattended runs.
@@ -106,7 +106,7 @@ The sign-in waits for you, so do not use this type in unattended runs.
 ## Related
 
 <CardGrid>
-  <LinkCard title="oauth2Refresh" href="/vc-rs/reference/auth/oauth2-refresh/" />
+  <LinkCard title="oauth2RefreshToken" href="/vc-rs/reference/auth/oauth2-refresh/" />
   <LinkCard title="Token cache and refresh" href="/vc-rs/reference/auth/token-cache-refresh/" />
   <LinkCard title="Using auth" href="/vc-rs/reference/auth/using-auth/" />
 </CardGrid>

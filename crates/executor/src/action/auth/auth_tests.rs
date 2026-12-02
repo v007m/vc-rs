@@ -23,7 +23,7 @@ use crate::fixture::{self, Fixture, json_response};
 use crate::{ActionCx, ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts, Saved};
 
 /// Issues `Bearer <token>-<n>` for the `n`th fetch; a `broken` auth is rejected, an `apiKey`
-/// one puts a query parameter and a cookie on the request, and a `flow` runs its steps.
+/// one puts a query parameter and a cookie on the request, and a `flow` runs its requests.
 #[derive(Default)]
 struct Issuer {
     fetched: AtomicUsize,
@@ -302,6 +302,22 @@ async fn a_refresh_on_status_fetches_again_and_retries_once() {
     assert_eq!(issuer.fetched(), 3);
 }
 
+#[tokio::test]
+async fn a_refresh_on_class_fetches_again_on_any_status_in_it() {
+    let mut fixture = Fixture::new();
+    let id = define(&mut fixture, "bearer");
+    fixture.program.auth.get_mut(&id).unwrap().refresh_on = vec![vc_model::StatusPattern::Class(4)];
+    let call = fixture.call("/users");
+    fixture.api_mut(call).auth = uses(id, IndexMap::new());
+    let issuer = Arc::new(Issuer::default());
+    let answers = vec![vc_testkit::status(403), vc_testkit::status(200)];
+    let (cx, recordings) = context(fixture, Arc::clone(&issuer) as Arc<dyn AuthProvider>, answers);
+    assert!(run(&cx, call).await.outcome.failure().is_none());
+    let sent: Vec<_> = recordings.take().iter().map(|recorded| header(recorded, &AUTHORIZATION)).collect();
+    assert_eq!(sent, [Some("Bearer t-1".to_owned()), Some("Bearer t-2".to_owned())]);
+    assert_eq!(issuer.fetched(), 2);
+}
+
 /// Holds each request carrying `Bearer t-1` until all have come, then answers them 401 one
 /// at a time, each once the one before has been retried with a new token, which gets 200.
 struct RejectedInTurn {
@@ -431,7 +447,7 @@ async fn lifetime_given(expires_in: Option<&str>) -> Option<String> {
 }
 
 #[tokio::test]
-async fn an_auth_without_steps_is_given_its_expires_in_as_seconds_or_as_rendered() {
+async fn an_auth_without_requests_is_given_its_expires_in_as_seconds_or_as_rendered() {
     assert_eq!(lifetime_given(Some("${var.name}")).await.as_deref(), Some("Bearer 120"));
     assert_eq!(lifetime_given(Some("1h")).await.as_deref(), Some("Bearer 3600"));
     assert_eq!(lifetime_given(Some("500ms")).await.as_deref(), Some("Bearer 1"));
@@ -494,7 +510,7 @@ fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {
     fixture.action_mut(login).id = Some(fixture.sym("login"));
     fixture.action_mut(login).save.values = fixture.vars(&[("token", "${response.body.access_token}")]);
     let mut def = AuthDef::new(id, "flow");
-    def.steps = vec![login];
+    def.requests = vec![login];
     def.vars.values = fixture.vars(&[("user", "ada")]);
     let headers = TemplateValue::Map([("authorization".to_owned(), fixture.value("Bearer ${var.token}"))].into());
     def.settings = [("apply".to_owned(), TemplateValue::Map([("headers".to_owned(), headers)].into()))].into();
@@ -504,7 +520,7 @@ fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {
 }
 
 #[tokio::test]
-async fn a_flow_runs_its_steps_and_applies_what_they_saved() {
+async fn a_flow_runs_its_requests_and_applies_what_they_saved() {
     let mut fixture = Fixture::new();
     let id = flow(&mut fixture, None);
     let call = fixture.call("/users");
@@ -531,7 +547,7 @@ async fn a_failing_flow_step_fails_the_call_naming_the_step_but_not_its_response
     let report = run(&cx, call).await;
     assert_eq!(code(&report), Some(Code::V5114.to_string()));
     let message = &report.outcome.failure().unwrap().message;
-    assert!(message.contains("step `login` failed") && !message.contains("hunter22"), "{message}");
+    assert!(message.contains("request `login` failed") && !message.contains("hunter22"), "{message}");
     assert_eq!(recordings.take().len(), 1);
 }
 
@@ -581,7 +597,7 @@ async fn a_flow_s_expiry_past_a_year_is_held_for_a_year_and_then_fetched_again()
 }
 
 #[tokio::test]
-async fn a_flow_fails_on_an_expiry_that_is_no_duration_or_an_empty_list_of_steps() {
+async fn a_flow_fails_on_an_expiry_that_is_no_duration_or_an_empty_list_of_requests() {
     let mut fixture = Fixture::new();
     let id = flow(&mut fixture, Some("soon"));
     let mut def = fixture.program.auth[&id].clone();
@@ -590,19 +606,19 @@ async fn a_flow_fails_on_an_expiry_that_is_no_duration_or_an_empty_list_of_steps
     let runner = FlowRunner::new(Arc::clone(&cx), &def, ada());
     let error = vc_interfaces::ActionRunner::run(&runner).await.unwrap_err();
     assert!(matches!(&error, AuthError::Flow { reason, .. } if reason.contains("expiresIn")), "{error}");
-    def.steps.clear();
+    def.requests.clear();
     let runner = FlowRunner::new(cx, &def, ada());
     let error = vc_interfaces::ActionRunner::run(&runner).await.unwrap_err();
-    assert!(matches!(&error, AuthError::Flow { reason, .. } if reason.contains("no steps")), "{error}");
+    assert!(matches!(&error, AuthError::Flow { reason, .. } if reason.contains("no requests")), "{error}");
 }
 
 #[tokio::test]
-async fn the_start_up_check_reaches_a_flow_s_steps() {
+async fn the_start_up_check_reaches_a_flow_s_requests() {
     let mut fixture = Fixture::new();
     let id = flow(&mut fixture, None);
     let call = fixture.call("/users");
     fixture.api_mut(call).auth = uses(id, IndexMap::new());
-    let login = fixture.program.auth[&id].steps[0];
+    let login = fixture.program.auth[&id].requests[0];
     let parts = PipelineParts::new(Arc::new(FakeTransport::scripted(Vec::new())), HostLimits::spawn(1));
     let calls_only = ActionExecutors::new().with(crate::ActionKindTag::Call, Arc::new(crate::CallExecutor::new(parts)));
     let error = calls_only.check(&fixture.program, vec![call]).unwrap_err();

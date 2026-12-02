@@ -168,9 +168,9 @@ pub const AUTH_NEEDS: [(&str, &[&str]); 13] = [
     ("apiKey", &["name", "value"]),
     ("oauth2ClientCredentials", &["tokenUrl", "clientId"]),
     ("oauth2Password", &["tokenUrl", "clientId", "username", "password"]),
-    ("oauth2AuthorizationCode", &["authorizeUrl", "tokenUrl", "clientId"]),
-    ("oauth2Refresh", &["tokenUrl", "clientId", "refreshToken"]),
-    ("flow", &["steps"]),
+    ("oauth2AuthorizationCode", &["authorizationUrl", "tokenUrl", "clientId"]),
+    ("oauth2RefreshToken", &["tokenUrl", "clientId", "refreshToken"]),
+    ("flow", &["requests"]),
     ("mtls", &[]),
     ("plugin", &["plugin"]),
     ("awsSigV4", &["region", "service", "accessKeyId", "secretAccessKey"]),
@@ -214,23 +214,22 @@ pub struct AuthDef {
     pub settings: IndexMap<String, TemplateValue>,
     /// `vars`.
     pub vars: VarDefs,
-    /// `steps` of a `flow`, in order; each is an action owned by the run.
-    pub steps: Vec<ActionId>,
+    /// `requests` of a `flow`, in order; each is an action owned by the run.
+    pub requests: Vec<ActionId>,
     /// `expiresIn`: when the credentials go stale; `None` keeps them for the run unless the
     /// token response says otherwise.
     pub expires_in: Option<Template>,
     /// `refreshBefore`: fetch again this long before expiry.
     pub refresh_before: Duration,
-    /// `refreshOn`: statuses that fetch the credentials again and retry the request once.
-    pub refresh_on: Vec<u16>,
-    /// `cache`: keep the credentials across runs, encrypted (not in M3).
-    pub cache: bool,
+    /// `refreshOn`: statuses (codes or classes) that fetch the credentials again and retry the
+    /// request once.
+    pub refresh_on: Vec<StatusPattern>,
     /// `clientCert` (D350): the identity every request under this auth presents.
     pub client_cert: Option<ClientCert>,
 }
 
 impl AuthDef {
-    /// A definition of `kind` with no settings, vars or steps, and the default refresh rules.
+    /// A definition of `kind` with no settings, vars or requests, and the default refresh rules.
     #[must_use]
     pub fn new(id: AuthId, kind: impl Into<String>) -> Self {
         Self {
@@ -239,11 +238,10 @@ impl AuthDef {
             kind: kind.into(),
             settings: IndexMap::new(),
             vars: VarDefs::default(),
-            steps: Vec::new(),
+            requests: Vec::new(),
             expires_in: None,
             refresh_before: Duration::new(REFRESH_BEFORE),
-            refresh_on: vec![401],
-            cache: false,
+            refresh_on: vec![StatusPattern::Code(401)],
             client_cert: None,
         }
     }

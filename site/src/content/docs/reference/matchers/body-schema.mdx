@@ -243,7 +243,7 @@ next     vc run --failed
 ```yaml title="services/sample/bodyschemaerrors.test.yaml"
 tests:
   - id: wrongPath
-    name: Path from the project root
+    name: A path from the file
     call: sample#echoOrder
     expect:
       body:

@@ -11,7 +11,7 @@ http:
   retry:
     attempts: 1
   tls:
-    ca: [certs/internal-ca.pem, '${secret.EXTRA_CA_PEM}']
+    ca: [{$file: certs/internal-ca.pem}, '${secret.EXTRA_CA_PEM}']
     clients:
       - id: partnerClient
         name: Partner client certificate

@@ -93,7 +93,9 @@ pub fn hint(
     (source, node, written): (&Source<'_>, &Node, &str),
     known: &Known<'_>,
 ) -> Diagnostic {
-    let candidates: Vec<String> = known.paths.iter().map(|path| relative(&known.folder, path)).collect();
+    let rooted = written.starts_with('/');
+    let candidates: Vec<String> =
+        known.paths.iter().map(|path| if rooted { format!("/{path}") } else { relative(&known.folder, path) }).collect();
     let mut close = suggest::close(written, candidates.iter().map(String::as_str));
     close.truncate(MAX_SUGGESTIONS);
     match close.as_slice() {
@@ -135,6 +137,15 @@ mod tests {
         assert_eq!(resolve(&here, "./../../openapi//u.yaml").as_deref(), Some("openapi/u.yaml"));
         assert_eq!(resolve(&here, "../../../u.json"), None);
         assert_eq!(resolve(&folder("x.api.yaml"), "u.json").as_deref(), Some("u.json"));
+    }
+
+    #[test]
+    fn a_leading_slash_starts_at_the_project_root() {
+        let deep = folder("services/users/sub/crud.test.yaml");
+        assert_eq!(resolve(&deep, "/schemas/user.json").as_deref(), Some("schemas/user.json"));
+        assert_eq!(resolve(&deep, "/./a//b.json").as_deref(), Some("a/b.json"));
+        assert_eq!(resolve(&deep, "/../u.json"), None);
+        assert_eq!(resolve(&deep, "schemas/user.json").as_deref(), Some("services/users/sub/schemas/user.json"));
     }
 
     #[test]

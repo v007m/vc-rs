@@ -183,16 +183,16 @@ const ON_THE_LIST: &str = "an expected error here would be matched against the w
 
 #[test]
 fn a_bare_error_on_the_list_is_v2306_without_a_fix_and_some_every_and_none_take_one() {
-    for bare in ["{code: FORBIDDEN}", "{not: {code: FORBIDDEN}}", "{anyOf: [{code: A}, {length: 2}]}"] {
+    for bare in ["{code: FORBIDDEN}", "{$not: {code: FORBIDDEN}}", "{$anyOf: [{code: A}, {$length: 2}]}"] {
         let compiled = with_errors(bare);
         assert_eq!(codes(&compiled), [(Code::V2306, ON_THE_LIST)], "{bare}");
         assert!(compiled.diagnostics.iter().all(|found| found.fixes.is_empty()), "{bare}");
     }
-    assert_eq!(lowered("{some: {code: FORBIDDEN}}"), ["some", "fields"]);
-    assert_eq!(lowered("{not: {some: {code: FORBIDDEN}}}"), ["not", "some", "fields"]);
-    assert_eq!(lowered("{allOf: [{none: {code: A}}, {length: 1}]}"), ["allOf", "none", "fields"]);
-    assert_eq!(lowered("{every: {not: {code: A}}}"), ["every", "not", "fields"]);
-    assert_eq!(lowered("[{code: A}, {message: {startsWith: x}}]"), ["entries", "fields"]);
+    assert_eq!(lowered("{$some: {code: FORBIDDEN}}"), ["some", "fields"]);
+    assert_eq!(lowered("{$not: {$some: {code: FORBIDDEN}}}"), ["not", "some", "fields"]);
+    assert_eq!(lowered("{$allOf: [{$none: {code: A}}, {$length: 1}]}"), ["allOf", "none", "fields"]);
+    assert_eq!(lowered("{$every: {$not: {code: A}}}"), ["every", "not", "fields"]);
+    assert_eq!(lowered("[{code: A}, {message: {$startsWith: x}}]"), ["entries", "fields"]);
 }
 
 #[test]
@@ -218,12 +218,12 @@ fn a_value_that_is_no_check_on_the_list_or_no_entry_under_some_every_or_none_is_
         ("false", NO_CHECK),
         ("0", NO_CHECK),
         ("1.5", NO_CHECK),
-        ("{not: null}", NO_CHECK),
-        ("{some: [{code: FORBIDDEN}]}", NO_ENTRY),
-        ("{some: FORBIDDEN}", NO_ENTRY),
-        ("{every: null}", NO_ENTRY),
-        ("{none: 3}", NO_ENTRY),
-        ("{some: {not: true}}", NO_ENTRY),
+        ("{$not: null}", NO_CHECK),
+        ("{$some: [{code: FORBIDDEN}]}", NO_ENTRY),
+        ("{$some: FORBIDDEN}", NO_ENTRY),
+        ("{$every: null}", NO_ENTRY),
+        ("{$none: 3}", NO_ENTRY),
+        ("{$some: {$not: true}}", NO_ENTRY),
     ] {
         let compiled = with_errors(errors);
         assert_eq!(codes(&compiled), [(Code::V2306, message)], "{errors}");

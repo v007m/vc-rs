@@ -20,11 +20,11 @@ use crate::{Added, Engine, EngineError};
 const OPTIONAL: [(&str, &[&str]); 3] = [
     ("apiKey", &["in"]),
     ("oauth2ClientCredentials", &["clientSecret", "audience"]),
-    ("awsSigV4", &["sessionToken", "payload"]),
+    ("awsSigV4", &["sessionToken", "payloadSigning"]),
 ];
 
-/// The key no prompt asks for: a flow's `steps` are a list.
-const UNASKED: &str = "steps";
+/// The key no prompt asks for: a flow's `requests` are a list.
+const UNASKED: &str = "requests";
 
 /// The fields that hold a credential, so are written only as templates. An AWS access key ID is
 /// one, as the other half of its secret key (D444); so is a JWT's signing `key`.
@@ -58,7 +58,7 @@ pub struct NewAuth {
 /// The fields `vc new auth` asks for, for `auth_type`, in order; none for an unknown type.
 ///
 /// They are every key the type needs ([`vc_model::AUTH_NEEDS`] and [`vc_model::AUTH_OWN_NEEDS`],
-/// such as an `mtls` auth's `clientCert`) but a flow's `steps`, then the optional ones worth
+/// such as an `mtls` auth's `clientCert`) but a flow's `requests`, then the optional ones worth
 /// asking for.
 #[must_use]
 pub fn auth_fields(auth_type: &str) -> Vec<&'static str> {
@@ -191,6 +191,23 @@ mod tests {
         NewAuth { id: "partnerToken".to_owned(), auth_type: auth_type.to_owned(), fields }
     }
 
+    /// `vc new auth` writes no old spelling, for any type and any field it asks for (D844).
+    #[test]
+    fn a_written_auth_has_no_old_spelling_for_any_type() {
+        use vc_diagnostics::Code;
+        use vc_model::{ContentHash, SourceFile, SourcePath};
+        for (name, _) in vc_model::AUTH_NEEDS {
+            let given: Vec<(&str, &str)> = auth_fields(name).into_iter().map(|field| (field, "${var.x}")).collect();
+            let (yaml, _) = auth_yaml(&request(name, &given)).unwrap();
+            let indented: String = yaml.lines().enumerate().map(|(n, line)| format!("{}{line}\n", if n == 0 { "  - " } else { "    " })).collect();
+            let config = format!("syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{x: y}}\nauth:\n{indented}");
+            let file = SourceFile { path: SourcePath::new("vibranium.config.yaml").unwrap(), text: config, hash: ContentHash::new([0; 32]) };
+            let compiled = vc_compiler::compile(vc_compiler::CompileInput { files: vec![file], ..Default::default() });
+            let old: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V1019).collect();
+            assert!(old.is_empty(), "{name}: {old:?}");
+        }
+    }
+
     #[test]
     fn each_type_asks_for_its_own_fields() {
         assert_eq!(auth_fields("bearer"), ["token"]);
@@ -199,7 +216,7 @@ mod tests {
         assert_eq!(auth_fields("oauth2ClientCredentials"), ["tokenUrl", "clientId", "clientSecret", "audience"]);
         assert_eq!(auth_fields("flow"), [""; 0]);
         assert_eq!(auth_fields("mtls"), ["clientCert"]);
-        let sigv4 = ["region", "service", "accessKeyId", "secretAccessKey", "sessionToken", "payload"];
+        let sigv4 = ["region", "service", "accessKeyId", "secretAccessKey", "sessionToken", "payloadSigning"];
         assert_eq!(auth_fields("awsSigV4"), sigv4);
         assert_eq!(auth_fields("nope"), [""; 0]);
     }
@@ -226,19 +243,19 @@ mod tests {
         assert_eq!(yaml(&request("oauth2ClientCredentials", &[])).map(|(_, missing)| missing), Some(0));
         let mtls = yaml(&request("mtls", &[("clientCert", "partnerCert")]));
         assert_eq!(mtls, Some(("id: partnerToken\ntype: mtls\nclientCert: partnerCert".into(), 0)));
-        let sigv4 = auth_yaml(&request("awsSigV4", &[("region", "us-east-1"), ("payload", "unsigned")])).ok();
+        let sigv4 = auth_yaml(&request("awsSigV4", &[("region", "us-east-1"), ("payloadSigning", "unsigned")])).ok();
         let keys = "accessKeyId: ${secret.PARTNER_TOKEN_ACCESS_KEY_ID}\n\
                     secretAccessKey: ${secret.PARTNER_TOKEN_SECRET_ACCESS_KEY}";
-        let written = format!("id: partnerToken\ntype: awsSigV4\nregion: us-east-1\npayload: unsigned\n{keys}");
+        let written = format!("id: partnerToken\ntype: awsSigV4\nregion: us-east-1\npayloadSigning: unsigned\n{keys}");
         assert_eq!(sigv4.map(|(yaml, missing)| (yaml, missing.len())), Some((written, 2)), "`service` is the author's");
     }
 
     #[test]
-    fn each_type_asks_for_every_key_it_needs_but_a_flow_s_steps() {
+    fn each_type_asks_for_every_key_it_needs_but_a_flow_s_requests() {
         for (name, needs) in vc_model::AUTH_NEEDS.into_iter().chain(vc_model::AUTH_OWN_NEEDS) {
             let asked = auth_fields(name);
             let left: Vec<&&str> = needs.iter().filter(|key| !asked.contains(key)).collect();
-            assert_eq!(left, if name == "flow" { vec![&"steps"] } else { vec![] }, "{name}");
+            assert_eq!(left, if name == "flow" { vec![&"requests"] } else { vec![] }, "{name}");
         }
     }
 

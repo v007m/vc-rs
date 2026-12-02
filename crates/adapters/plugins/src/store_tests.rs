@@ -8,13 +8,13 @@ use vc_testkit::plugin_store_suite;
 
 use super::FsPluginStore;
 
-const MANIFEST: &str = "id: report\nversion: 1.0.0\nkind: reporter\nentry: {command: python3}\n";
+const MANIFEST: &str = "id: report\nversion: 1.0.0\ntype: reporter\nentry: {command: python3}\n";
 
 /// A project with a plugin folder `plugin/` holding a manifest and a script.
 fn project() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("plugin")).unwrap();
-    fs::write(root.path().join("plugin/vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(root.path().join("plugin/vibranium.plugin.yaml"), MANIFEST).unwrap();
     fs::write(root.path().join("plugin/report.py"), "print()\n").unwrap();
     root
 }
@@ -77,13 +77,24 @@ fn a_declined_plugin_is_discarded() {
 }
 
 #[test]
+fn a_folder_with_the_old_manifest_name_is_told_to_rename_it() {
+    let root = project();
+    let plugin = root.path().join("plugin");
+    fs::rename(plugin.join("vibranium.plugin.yaml"), plugin.join("vibranium-plugin.yaml")).unwrap();
+    let store = FsPluginStore::new(root.path());
+    let Err(PluginStoreError::Fetch { reason, .. }) = store.fetch("path:plugin") else { panic!("fetched") };
+    assert!(reason.contains("`vibranium-plugin.yaml`, which is now `vibranium.plugin.yaml`"), "{reason}");
+    assert_eq!(staged_count(root.path()), 0);
+}
+
+#[test]
 fn a_folder_without_a_manifest_leaves_nothing_behind() {
     let root = project();
-    fs::remove_file(root.path().join("plugin/vibranium-plugin.yaml")).unwrap();
+    fs::remove_file(root.path().join("plugin/vibranium.plugin.yaml")).unwrap();
     let store = FsPluginStore::new(root.path());
     let Err(PluginStoreError::Fetch { spec, reason }) = store.fetch("path:plugin") else { panic!("fetched") };
     assert_eq!(spec, "path:plugin");
-    assert!(reason.contains("no `vibranium-plugin.yaml`"), "{reason}");
+    assert!(reason.contains("no `vibranium.plugin.yaml`"), "{reason}");
     assert_eq!(staged_count(root.path()), 0);
     assert!(store.fetch("git:x").is_err_and(|error| error.to_string().contains("`npm:` or `path:`")));
     assert!(store.fetch("npm:--global").is_err());
@@ -132,7 +143,7 @@ fn fake_npm(root: &Path, fail: bool) -> PathBuf {
     use std::os::unix::fs::PermissionsExt as _;
     let package = root.join("work/package");
     fs::create_dir_all(&package).unwrap();
-    fs::write(package.join("vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(package.join("vibranium.plugin.yaml"), MANIFEST).unwrap();
     let script = format!(
         concat!(
             "#!/bin/sh\n",

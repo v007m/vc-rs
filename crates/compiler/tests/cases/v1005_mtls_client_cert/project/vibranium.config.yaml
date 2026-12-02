@@ -7,8 +7,8 @@ http:
   tls:
     clients:
       - id: partnerClient
-        cert: certs/partner.crt
-        key: certs/partner.key
+        cert: {$file: certs/partner.crt}
+        key: {$file: certs/partner.key}
 auth:
   - id: partnerCert
     type: mtls

@@ -16,7 +16,7 @@ use crate::testing::{TOKEN, field, form, request, token_server};
 
 fn settings(extra: &Value) -> Value {
     let mut settings = json!({
-        "authorizeUrl": "https://id.test/authorize",
+        "authorizationUrl": "https://id.test/authorize",
         "tokenUrl": "https://id.test/token",
         "clientId": "cli",
         "scopes": ["openid", "profile"],
@@ -112,9 +112,9 @@ async fn a_refused_refresh_token_is_forgotten() {
     let keychain = Arc::new(MemoryKeychain::new());
     keychain.set("vibranium", "api@cli", &Secret::new("stale")).unwrap();
     let code = AuthorizationCode::new(transport, Arc::new(browser), Some(Arc::clone(&keychain) as _));
-    let refusing = settings(&json!({"tokenUrl": "https://id.test/refuse", "authorizeUrl": null}));
+    let refusing = settings(&json!({"tokenUrl": "https://id.test/refuse", "authorizationUrl": null}));
     let got = code.credentials(&request("oauth2AuthorizationCode", &refusing)).await;
-    assert_eq!(got.err(), Some(AuthError::Missing { auth: "api".into(), key: "authorizeUrl".into() }));
+    assert_eq!(got.err(), Some(AuthError::Missing { auth: "api".into(), key: "authorizationUrl".into() }));
     assert_eq!(keychain.get("vibranium", "api@cli").unwrap(), None);
 }
 
@@ -174,7 +174,7 @@ async fn without_pkce_neither_challenge_nor_verifier_is_sent() {
     let (transport, recordings) = token_server(TOKEN);
     let (browser, urls) = RecordingBrowser::new();
     let code = AuthorizationCode::new(transport, Arc::new(browser), None);
-    let extra = json!({"pkce": false, "authorizeUrl": "https://id.test/authorize?tenant=t", "scopes": null});
+    let extra = json!({"pkce": false, "authorizationUrl": "https://id.test/authorize?tenant=t", "scopes": null});
     let auth = request("oauth2AuthorizationCode", &settings(&extra));
     let (got, pairs) = tokio::join!(code.credentials(&auth), sign_in(urls, None));
     assert!(got.is_ok());

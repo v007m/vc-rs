@@ -115,7 +115,7 @@ fn an_empty_or_null_session_token_sends_no_token() {
 fn an_unsigned_payload_signs_the_literal_and_not_the_body() {
     let mut request = RenderedRequest::new(Method::PUT, Uri::from_static("https://e.example/o"));
     request.body = "hello".into();
-    let unsigned = signer(&json!({"payload": "unsigned"}));
+    let unsigned = signer(&json!({"payloadSigning": "unsigned"}));
     let sent = unsigned.sign(request, NOW).unwrap();
     assert_eq!(sent.headers[CONTENT], "UNSIGNED-PAYLOAD");
     assert!(canonical_text(&unsigned, &sent).ends_with("\nUNSIGNED-PAYLOAD"));
@@ -125,7 +125,7 @@ fn an_unsigned_payload_signs_the_literal_and_not_the_body() {
 fn the_body_hash_is_the_last_line_of_the_canonical_request() {
     let mut request = RenderedRequest::new(Method::POST, Uri::from_static("https://e.example/"));
     request.body = "hello".into();
-    let text = canonical_text(&signer(&json!({"payload": "signed"})), &request);
+    let text = canonical_text(&signer(&json!({"payloadSigning": "signed"})), &request);
     assert!(text.ends_with("\n2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"));
 }
 
@@ -220,8 +220,8 @@ fn each_bad_setting_names_its_key_and_never_its_value() {
         (json!({"service": "s3/x"}), "service: lowercase letters, digits and -"),
         (json!({"sessionToken": "a\nb"}), TOKEN_RULE),
         (json!({"sessionToken": 12}), TOKEN_RULE),
-        (json!({"payload": "streaming"}), "payload: signed or unsigned"),
-        (json!({"payload": false}), "payload: signed or unsigned"),
+        (json!({"payloadSigning": "streaming"}), "payloadSigning: signed or unsigned"),
+        (json!({"payloadSigning": false}), "payloadSigning: signed or unsigned"),
     ];
     for (extra, key) in cases {
         assert_eq!(missing(&extra), key, "{extra}");

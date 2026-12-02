@@ -4,10 +4,10 @@ use vc_interfaces::{Fetched, PluginStore, PluginStoreError};
 pub type MakePluginStore<'a> = dyn FnMut(&[(&str, &str)]) -> Box<dyn PluginStore> + 'a;
 
 /// The manifest of the plugin folder `plugin/` the suite fetches.
-const MANIFEST: &str = "id: suite\nversion: 1.0.0\nkind: reporter\nentry: {command: python3}\n";
+const MANIFEST: &str = "id: suite\nversion: 1.0.0\ntype: reporter\nentry: {command: python3}\n";
 
 /// A project with a plugin folder `plugin/`.
-const PROJECT: &[(&str, &str)] = &[("plugin/vibranium-plugin.yaml", MANIFEST), ("plugin/report.py", "print()\n")];
+const PROJECT: &[(&str, &str)] = &[("plugin/vibranium.plugin.yaml", MANIFEST), ("plugin/report.py", "print()\n")];
 
 /// The contract every [`PluginStore`] meets (D112). `make` builds a store over a project with
 /// the given files.

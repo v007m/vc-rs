@@ -185,7 +185,7 @@ async fn a_confined_plugin_whose_entry_cannot_be_found_never_starts_and_says_why
     let refused = host.call("suite/echo", json!({}), CALL_DEADLINE).await.unwrap_err();
     let PluginError::Start { reason, .. } = refused else { panic!("{refused:?}") };
     let expected = "cannot run `no-such-plugin-program`: it cannot be found: install it, or fix `entry.command` \
-                    in its vibranium-plugin.yaml";
+                    in its vibranium.plugin.yaml";
     assert_eq!(reason, expected);
     assert!(heard.try_recv().is_err(), "nothing started, so nothing ran unconfined");
 }

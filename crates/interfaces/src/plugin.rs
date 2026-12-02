@@ -1,5 +1,5 @@
 //! Talking to a plugin: a separate program that speaks JSON-RPC 2.0, declared by its manifest
-//! (`vibranium-plugin.yaml`) and approved in `vibranium.lock`.
+//! (`vibranium.plugin.yaml`) and approved in `vibranium.lock`.
 
 use std::time::Duration;
 
@@ -93,7 +93,7 @@ impl PluginKind {
     }
 }
 
-/// A plugin's `vibranium-plugin.yaml`.
+/// A plugin's `vibranium.plugin.yaml`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
     clippy::exhaustive_structs,

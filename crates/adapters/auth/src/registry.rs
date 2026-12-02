@@ -77,7 +77,7 @@ impl AuthTypes {
             .with("awsSigV4", Arc::new(AwsSigV4))
             .with("oauth2ClientCredentials", Arc::new(ClientCredentials(endpoint.clone())))
             .with("oauth2Password", Arc::new(PasswordGrant(endpoint.clone())))
-            .with("oauth2Refresh", Arc::new(RefreshGrant(endpoint)))
+            .with("oauth2RefreshToken", Arc::new(RefreshGrant(endpoint)))
     }
 
     /// These types, with `kind` added or replaced.

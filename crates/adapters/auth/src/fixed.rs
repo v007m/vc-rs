@@ -69,7 +69,7 @@ impl AuthProvider for ApiKey {
 #[async_trait]
 impl AuthProvider for Flow {
     async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
-        let missing = || AuthError::Missing { auth: request.auth.clone(), key: "steps".to_owned() };
+        let missing = || AuthError::Missing { auth: request.auth.clone(), key: "requests".to_owned() };
         request.flow.as_ref().ok_or_else(missing)?.run().await
     }
 }

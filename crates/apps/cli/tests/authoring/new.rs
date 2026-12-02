@@ -268,7 +268,7 @@ fn new_auth_without_a_terminal_leaves_a_key_it_cannot_write_to_vc_check() {
         assert!(config.contains(&format!("id: {id}")) && config.contains(&format!("type: {kind}")), "{config}");
     }
     let check = said(&project.vc(&["check"]).output().unwrap());
-    for missing in ["a `flow` auth needs `steps`", "a `oauth2ClientCredentials` auth needs `tokenUrl`"] {
+    for missing in ["a `flow` auth needs `requests`", "a `oauth2ClientCredentials` auth needs `tokenUrl`"] {
         assert!(check.contains("V1005") && check.contains(missing), "{missing}:\n{check}");
     }
 }
