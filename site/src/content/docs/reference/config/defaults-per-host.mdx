@@ -1,5 +1,5 @@
 ---
-title: "`defaults.perHost`"
+title: "`limits.connectionsPerHost`"
 description: "How many connections vc opens to one host at a time."
 sidebar: { order: 23 }
 ---
@@ -7,18 +7,18 @@ sidebar: { order: 23 }
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`defaults.perHost` caps the connections open to one host at a time. Use it to stay gentle with a small server.
+`limits.connectionsPerHost` caps the connections open to one host at a time. Use it to stay gentle with a small server.
 
 ```yaml title="vibranium.config.yaml"
-defaults:
-  perHost: 2
+limits:
+  connectionsPerHost: 2
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `defaults.perHost` | integer | `8` | no | A whole number above 0. |
+| `limits.connectionsPerHost` | integer | `8` | no | A whole number above 0. |
 
 ## Examples
 
@@ -27,7 +27,7 @@ In [the project these pages use](/vc-rs/reference/config/#the-project-these-page
 One connection at a time:
 
 ```console
-$ vc run slow.par --set defaults.perHost=1
+$ vc run slow.par --set limits.connectionsPerHost=1
 4 passed                                                     2.0s · profile default
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
@@ -35,7 +35,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 Two at a time:
 
 ```console
-$ vc run slow.par --set defaults.perHost=2
+$ vc run slow.par --set limits.connectionsPerHost=2
 4 passed                                                     1.0s · profile default
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
@@ -43,9 +43,9 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ## Try it
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
-defaults:
+limits:
   concurrency: 16
-  perHost: 2
+  connectionsPerHost: 2
 profiles:
   - id: dev
     default: true
@@ -53,13 +53,13 @@ profiles:
 
 ## How it behaves
 
-- It works with [`defaults.concurrency`](/vc-rs/reference/config/defaults-concurrency/). Tests may be ready to run, but they wait for a free connection to their host.
-- Override it with `--set defaults.perHost=2`, `VIB_DEFAULTS_PER_HOST=2` or the user config.
-- A number below 1 in a file is an error, `V2302`: `defaults.perHost` takes a whole number of at least 1.
+- It works with [`limits.concurrency`](/vc-rs/reference/config/defaults-concurrency/). Tests may be ready to run, but they wait for a free connection to their host.
+- Override it with `--set limits.connectionsPerHost=2`, `VC_LIMITS_CONNECTIONS_PER_HOST=2` or the user config.
+- A number below 1 in a file is an error, `V2302`: `limits.connectionsPerHost` takes a whole number of at least 1.
 
 ## Related
 
 <CardGrid>
-  <LinkCard title="defaults.concurrency" href="/vc-rs/reference/config/defaults-concurrency/" />
+  <LinkCard title="limits.concurrency" href="/vc-rs/reference/config/defaults-concurrency/" />
   <LinkCard title="defaults" href="/vc-rs/reference/config/defaults/" />
 </CardGrid>

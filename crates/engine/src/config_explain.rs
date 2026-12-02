@@ -26,9 +26,9 @@ type Setting = (&'static str, Option<&'static str>, Written);
 
 /// Each key with its built-in value and what the project's config sets it to.
 const SETTINGS: &[Setting] = &[
-    ("profile", None, default_profiles),
-    ("defaults.concurrency", Some("16"), concurrency),
-    ("defaults.perHost", Some("8"), per_host),
+    ("profiles", None, default_profiles),
+    ("limits.concurrency", Some("16"), concurrency),
+    ("limits.connectionsPerHost", Some("8"), per_host),
     ("defaults.timeout", Some(TIMEOUT), timeout),
     ("defaults.retry.attempts", Some("0"), retry_attempts),
     ("defaults.retry.delay", Some("0s"), retry_delay),
@@ -130,7 +130,7 @@ fn var<'v>(
 
 /// The values the layers above the files set `key` to, lowest first.
 fn entries(explainer: &Explainer<'_>, key: &str) -> Vec<Layer> {
-    let matching = explainer.entries.iter().filter(|entry| entry.key == key);
+    let matching = explainer.entries.iter().filter(|entry| crate::settings::current_key(&entry.key) == key);
     matching.map(|entry| (entry.value.trim().to_owned(), entry.origin.clone())).collect()
 }
 

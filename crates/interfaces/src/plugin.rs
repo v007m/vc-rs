@@ -206,7 +206,7 @@ pub enum PluginError {
     /// unconfined is not allowed (D260).
     #[error(
         "plugin `{plugin}` cannot be confined to its permissions: {reason}; to run it unconfined, set \
-         `plugins.allowUnconfined: true` in your user config or VIB_PLUGINS_ALLOW_UNCONFINED=1"
+         `plugins.allowUnconfined: true` in your user config or VC_PLUGINS_ALLOW_UNCONFINED=1"
     )]
     Unconfined {
         /// The plugin's ID.
@@ -291,6 +291,6 @@ mod tests {
         let message = unconfined.to_string();
         assert!(message.starts_with("plugin `p` cannot be confined to its permissions: `sandbox-exec`"), "{message}");
         assert!(message.contains("`plugins.allowUnconfined: true` in your user config"), "{message}");
-        assert!(message.ends_with("VIB_PLUGINS_ALLOW_UNCONFINED=1"), "{message}");
+        assert!(message.ends_with("VC_PLUGINS_ALLOW_UNCONFINED=1"), "{message}");
     }
 }

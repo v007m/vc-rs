@@ -66,10 +66,24 @@ async fn a_failed_run_sends_its_notice_with_the_secret_filled_in() {
 }
 
 #[tokio::test]
+async fn an_alert_with_enabled_false_is_never_sent_and_its_id_is_optional() {
+    let (notifiers, log) = FakeNotifiers::new(&["webhook"]);
+    let alerts = concat!(
+        "  - id: loud\n    enabled: false\n    notify:\n      - webhook: {url: '${secret.HOOK}'}\n",
+        "  - id: quiet\n    notify:\n      - webhook: {url: 'http://other.example/hook'}\n",
+    );
+    let report = run(&engine(alerts, notifiers, failing_once())).await;
+    assert_eq!((report.exit, unsent(&report)), (1, Vec::<&str>::new()), "{:?}", report.notices);
+    let sent = log.take();
+    let [only] = sent.as_slice() else { panic!("{sent:?}") };
+    assert_eq!(only.settings, json!({"url": "http://other.example/hook"}), "the disabled alert sends nothing");
+}
+
+#[tokio::test]
 async fn a_pass_after_a_failure_recovers_and_a_channel_that_fails_never_changes_the_exit_code() {
     let (notifiers, log) = FakeNotifiers::new(&["webhook", "slack"]);
     let alerts = concat!(
-        "  - on: [failure, recovery]\n    notify:\n",
+        "  - on: [failed, recovered]\n    notify:\n",
         "      - slack: {channel: '${env.CHANNEL}'}\n      - webhook: {url: '${secret.HOOK}'}\n",
     );
     let engine = engine(alerts, notifiers.failing("slack"), failing_once());

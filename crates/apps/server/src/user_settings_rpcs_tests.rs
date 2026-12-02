@@ -29,11 +29,11 @@ async fn a_setting_is_previewed_then_written_with_the_digest_then_read_back_mask
     let (_dir, user, api) = project();
     fs::create_dir_all(user.parent().unwrap()).unwrap();
     fs::write(&user, format!("vars:\n  token: {SECRET}\n")).unwrap();
-    let edits = vec![setting("defaults.timeout", Some("12s")), setting("profile", Some("bare"))];
+    let edits = vec![setting("defaults.timeout", Some("12s")), setting("profiles", Some("bare"))];
     let request = wire::WriteUserSettingsRequest { edits: edits.clone(), ..Default::default() };
     let preview = write_user_settings(api.clone(), request).await.unwrap();
     assert!(!format!("{preview:?}").contains(SECRET), "{preview:?}");
-    assert!(preview.after.ends_with("defaults:\n  timeout: 12s\nprofile: bare\n"), "{preview:?}");
+    assert!(preview.after.ends_with("defaults:\n  timeout: 12s\nprofiles: bare\n"), "{preview:?}");
     let request = wire::WriteUserSettingsRequest { edits, write: true, expected_digest: Some(preview.digest) };
     let written = write_user_settings(api.clone(), request).await.unwrap();
     assert!(fs::read_to_string(&user).unwrap().contains(SECRET), "the file keeps the value; only the answer masks it");
@@ -41,7 +41,7 @@ async fn a_setting_is_previewed_then_written_with_the_digest_then_read_back_mask
     assert_eq!(read.digest, written.digest);
     let keys: Vec<(&str, bool)> =
         read.settings.iter().map(|setting| (setting.key.as_str(), setting.shadowed)).collect();
-    assert_eq!(keys, [("vars.token", false), ("defaults.timeout", false), ("profile", true)], "`dev` is the default");
+    assert_eq!(keys, [("vars.token", false), ("defaults.timeout", false), ("profiles", true)], "`dev` is the default");
     assert!(!format!("{read:?}").contains(SECRET), "{read:?}");
 }
 
@@ -49,7 +49,7 @@ async fn a_setting_is_previewed_then_written_with_the_digest_then_read_back_mask
 async fn a_write_without_the_digest_is_aborted_and_a_bad_key_is_an_invalid_argument() {
     let (_dir, user, api) = project();
     let request = wire::WriteUserSettingsRequest {
-        edits: vec![setting("profile", Some("dev"))],
+        edits: vec![setting("profiles", Some("dev"))],
         write: true,
         expected_digest: None,
     };

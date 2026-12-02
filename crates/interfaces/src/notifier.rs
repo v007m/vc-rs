@@ -113,7 +113,7 @@ impl Notice {
     }
 
     /// The profiles joined by `+`, or `default` when the run named none: the key alerts about
-    /// the same profiles share (a `PagerDuty` `dedup_key` is `<project>#<profiles>`).
+    /// the same profiles share (a `PagerDuty` `dedup_key` is `<project>/<profiles>`).
     #[must_use]
     pub fn profile_key(&self) -> String {
         if self.summary.profiles.is_empty() { "default".to_owned() } else { self.summary.profiles.join("+") }

@@ -13,8 +13,8 @@ const SCHEMA: (&str, &[u8]) = (".env.schema", b"# @sensitive\nHOOK=\n");
 const HOOK: &str = "https://hooks.example/s3cr3t";
 const ALERTS: &str = concat!(
     "alerts:\n",
-    "  - on: [recovery]\n    tags: [smoke]\n    notify:\n      - webhook: {url: '${secret.HOOK}'}\n",
-    "  - profiles: [prod]\n    notify:\n      - slack: {webhook: x}\n      - teams: {webhook: x}\n",
+    "  - on: [recovered]\n    tags: [smoke]\n    notify:\n      - webhook: {url: '${secret.HOOK}'}\n",
+    "  - profiles: [prod]\n    notify:\n      - slack: {url: x}\n      - teams: {url: x}\n",
 );
 
 /// The project with `alerts`, sending to `notifiers`; its history records every run.
@@ -69,7 +69,7 @@ async fn a_rule_for_other_profiles_is_left_out_and_no_match_sends_nothing() {
     let (engine, _) = project(ALERTS, notifiers.clone());
     let sent = engine.test_alerts(&profiles(&[])).await.unwrap();
     assert_eq!(shown(&sent), [(1, "webhook", true)], "the default profile is dev");
-    let prod_only = ALERTS.replace("  - on: [recovery]\n    tags: [smoke]\n", "  - profiles: [prod]\n");
+    let prod_only = ALERTS.replace("  - on: [recovered]\n    tags: [smoke]\n", "  - profiles: [prod]\n");
     let (engine, _) = project(&prod_only, notifiers);
     assert_eq!(engine.test_alerts(&profiles(&["dev"])).await.unwrap(), []);
     assert_eq!(log.take().len(), 1, "only the first sample was sent");

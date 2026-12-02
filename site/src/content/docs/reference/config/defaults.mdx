@@ -1,6 +1,6 @@
 ---
 title: "`defaults`"
-description: "Project-wide defaults for every request and test: timeout, concurrency, perHost, retry and headers."
+description: "Project-wide defaults for every request and test: timeout, retry and headers."
 sidebar: { order: 20 }
 ---
 
@@ -12,7 +12,6 @@ import Playground from '~/components/Playground.svelte';
 ```yaml title="vibranium.config.yaml"
 defaults:
   timeout: 10s
-  concurrency: 8
   headers:
     accept: application/json
 ```
@@ -22,8 +21,6 @@ defaults:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | [`timeout`](/vc-rs/reference/config/defaults-timeout/) | duration | `30s` | no | Limit for each request. |
-| [`concurrency`](/vc-rs/reference/config/defaults-concurrency/) | integer | `16` | no | Test instances running at once. |
-| [`perHost`](/vc-rs/reference/config/defaults-per-host/) | integer | `8` | no | Connections per host. |
 | [`retry`](/vc-rs/reference/config/defaults-retry/) | `attempts`, `delay` | none | no | Re-runs a failed test. |
 | [`headers`](/vc-rs/reference/config/defaults-headers/) | map of text | none | no | Sent with every request. |
 
@@ -47,9 +44,9 @@ next     vc run --failed
 See where a default came from:
 
 ```console
-$ vc config explain defaults.concurrency
-defaults.concurrency = 8  (vibranium.config.yaml)
-  over 16  (built-in)
+$ vc config explain defaults.timeout
+defaults.timeout = 10s  (vibranium.config.yaml)
+  over 30s  (built-in)
 ```
 
 ## Try it
@@ -57,8 +54,6 @@ defaults.concurrency = 8  (vibranium.config.yaml)
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 defaults:
   timeout: 10s
-  concurrency: 8
-  perHost: 4
   retry:
     attempts: 1
     delay: 500ms
@@ -72,7 +67,7 @@ profiles:
 
 ## How it behaves
 
-- `timeout`, `concurrency`, `perHost`, `retry.attempts` and `retry.delay` can be set from outside the file with `--set`, `VIB_*` or the user config. `headers` cannot.
+- `timeout`, `retry.attempts` and `retry.delay` can be set from outside the file with `--set`, `VC_*` or the user config. `headers` cannot.
 - An unknown key under `defaults` is [V1004](/vc-rs/reference/diagnostics/v1004/).
 
 ## Common errors

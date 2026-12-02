@@ -62,7 +62,8 @@ async fn runs_the_line_in_the_root_with_values_quoted_and_vars_exported() {
     let line = format!("seed --user {} && echo done", word("it's; exit 7").unwrap_or_default());
     assert_eq!((spec.program.as_str(), spec.args.clone()), (program, vec![flag.to_owned(), line]));
     assert_eq!(spec.cwd, Some(PathBuf::from("/project")));
-    let env = [("FROM_DOTENV", "yes"), ("VIB_VAR_userId", "it's; exit 7")].map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let env = [("FROM_DOTENV", "yes"), ("VC_VAR_userId", "it's; exit 7"), ("VIB_VAR_userId", "it's; exit 7")]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()));
     assert_eq!(spec.env, env, "a var that does not render here is left out");
     assert_eq!((spec.timeout, spec.output_cap), (Duration::from_secs(30), 64 * 1024));
 }

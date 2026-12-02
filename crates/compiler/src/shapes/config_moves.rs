@@ -1,0 +1,97 @@
+//! Value rewrites for the config renames of D877 and D881: the run-wide caps move to `limits`, and
+//! an alert's `on` words are participles.
+
+use vc_parser::{Entry, Node, ScalarKind, Value, write_text};
+
+use super::Written;
+
+/// The words of an alert's `on` that changed, old to new (D881).
+const ON_WORDS: &[(&str, &str)] =
+    &[("failure", "failed"), ("recovery", "recovered"), ("threshold", "thresholdBreached")];
+
+/// `defaults: {concurrency, perHost}` is `limits: {concurrency, connectionsPerHost}`; what else
+/// `defaults` holds stays.
+pub fn limits_from_defaults(node: &Node) -> Option<Written> {
+    let (moved, kept): (Vec<&Entry>, Vec<&Entry>) =
+        node.entries().iter().partition(|entry| matches!(entry.key.as_str(), "concurrency" | "perHost"));
+    if moved.is_empty() {
+        return None;
+    }
+    let limit = |entry: &&Entry| {
+        let key = if entry.key == "perHost" { "connectionsPerHost" } else { entry.key.as_str() };
+        format!("{key}: {}", flow(&entry.value))
+    };
+    let limits = ("limits".to_owned(), format!("{{{}}}", moved.iter().map(limit).collect::<Vec<_>>().join(", ")));
+    if kept.is_empty() {
+        return Some(vec![limits]);
+    }
+    let rest = kept.iter().map(|entry| format!("{}: {}", key(&entry.key), flow(&entry.value))).collect::<Vec<_>>();
+    Some(vec![("defaults".to_owned(), format!("{{{}}}", rest.join(", "))), limits])
+}
+
+/// `hooks: {threads: 4}` is `limits: {hookThreads: 4}`.
+pub fn limits_from_hooks(node: &Node) -> Option<Written> {
+    let Value::Map(_) = &node.value else { return None };
+    let threads = node.get("threads").map(flow);
+    Some(threads.map(|threads| vec![("limits".to_owned(), format!("{{hookThreads: {threads}}}"))]).unwrap_or_default())
+}
+
+/// An alert's `on` with `failure`, `recovery` and `threshold` written as `failed`, `recovered` and
+/// `thresholdBreached`; `None` when none is old.
+pub fn alert_words(node: &Node) -> Option<Written> {
+    let words: Vec<&str> = node.items().iter().filter_map(Node::as_str).collect();
+    if words.len() != node.items().len() || !words.iter().any(|word| ON_WORDS.iter().any(|(old, _)| old == word)) {
+        return None;
+    }
+    let renamed = |word: &&str| -> String {
+        ON_WORDS.iter().find(|(old, _)| old == word).map_or(*word, |(_, new)| new).to_owned()
+    };
+    let list = words.iter().map(renamed).collect::<Vec<_>>().join(", ");
+    Some(vec![("on".to_owned(), format!("[{list}]"))])
+}
+
+/// A `notify` list with `webhook` written as `url` inside each `slack` and `teams` channel (D879);
+/// `None` when none is old. The list is written again as flow text.
+pub fn notify_urls(node: &Node) -> Option<Written> {
+    let mut changed = false;
+    let mut notify = node.clone();
+    let Value::Seq(items) = &mut notify.value else { return None };
+    for channel in items.iter_mut().filter_map(|item| match &mut item.value {
+        Value::Map(entries) => Some(entries),
+        _ => None,
+    }) {
+        for entry in channel.iter_mut().filter(|entry| matches!(entry.key.as_str(), "slack" | "teams")) {
+            changed |= webhook_to_url(&mut entry.value);
+        }
+    }
+    changed.then(|| vec![("notify".to_owned(), flow(&notify))])
+}
+
+/// Renames the `webhook` key of the map `settings` to `url`, unless it has a `url`.
+fn webhook_to_url(settings: &mut Node) -> bool {
+    let Value::Map(entries) = &mut settings.value else { return false };
+    if entries.iter().any(|entry| entry.key == "url") {
+        return false;
+    }
+    entries.iter_mut().find(|entry| entry.key == "webhook").is_some_and(|entry| {
+        "url".clone_into(&mut entry.key);
+        true
+    })
+}
+
+/// `node` as one line of YAML flow text.
+fn flow(node: &Node) -> String {
+    match &node.value {
+        Value::Scalar(scalar) if scalar.kind == ScalarKind::String => write_text(&scalar.text, true),
+        Value::Scalar(scalar) => scalar.text.clone(),
+        Value::Seq(items) => format!("[{}]", items.iter().map(flow).collect::<Vec<_>>().join(", ")),
+        Value::Map(entries) => {
+            let one = |entry: &Entry| format!("{}: {}", key(&entry.key), flow(&entry.value));
+            format!("{{{}}}", entries.iter().map(one).collect::<Vec<_>>().join(", "))
+        }
+    }
+}
+
+fn key(text: &str) -> String {
+    write_text(text, true)
+}

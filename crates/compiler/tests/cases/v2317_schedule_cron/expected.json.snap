@@ -59,9 +59,9 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
         "span": {
           "path": "vibranium.config.yaml",
           "line": 13,
-          "column": 24,
+          "column": 25,
           "endLine": 13,
-          "endColumn": 28
+          "endColumn": 29
         },
         "text": "the config has no such profile"
       },
@@ -133,9 +133,9 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
         "span": {
           "path": "vibranium.config.yaml",
           "line": 18,
-          "column": 14,
+          "column": 15,
           "endLine": 18,
-          "endColumn": 20
+          "endColumn": 21
         },
         "text": "the config has no such profile"
       },
@@ -152,8 +152,8 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
             {
               "path": "vibranium.config.yaml",
               "range": {
-                "start": 334,
-                "end": 340
+                "start": 337,
+                "end": 343
               },
               "newText": "staging"
             }

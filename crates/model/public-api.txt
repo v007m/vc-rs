@@ -988,6 +988,8 @@ pub fn vc_model::AgentPolicy::serialize<__S>(&self, __S) -> core::result::Result
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::AgentPolicy
 pub fn vc_model::AgentPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Alert
+pub vc_model::Alert::enabled: bool
+pub vc_model::Alert::id: core::option::Option<alloc::string::String>
 pub vc_model::Alert::notify: alloc::vec::Vec<vc_model::AlertChannel>
 pub vc_model::Alert::on: alloc::vec::Vec<vc_model::AlertTrigger>
 pub vc_model::Alert::profiles: alloc::vec::Vec<alloc::string::String>

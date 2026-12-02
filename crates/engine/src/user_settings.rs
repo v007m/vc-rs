@@ -4,7 +4,7 @@
 //! preview with the file's digest, written only with that digest and only while the file still
 //! hashes to it. Only the settings `--set` takes may be changed (not `plugins.allowUnconfined`),
 //! each value is checked as `--set` checks it, a `reports.dir` must be a folder inside the
-//! project (V5132) and a `profile` one of the project's. A refusal never echoes a client's value.
+//! project (V5132) and `profiles` ones of the project's. A refusal never echoes a client's value.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,9 +28,9 @@ const ORIGIN: &str = "the user config";
 
 /// What a value of each key looks like, for a refusal's help.
 const SHAPES: &[(&str, &str)] = &[
-    ("profile", "a profile ID of this project, or several joined with `,`"),
-    ("defaults.concurrency", "a whole number above 0"),
-    ("defaults.perHost", "a whole number above 0"),
+    ("profiles", "a profile ID of this project, or several joined with `,`"),
+    ("limits.concurrency", "a whole number above 0"),
+    ("limits.connectionsPerHost", "a whole number above 0"),
     ("defaults.timeout", "a duration such as `250ms`, `2s` or `1m`"),
     ("defaults.retry.attempts", "a whole number"),
     ("defaults.retry.delay", "a duration such as `250ms`, `2s` or `1m`"),
@@ -194,7 +194,7 @@ impl Engine {
         Settings::applied(std::slice::from_ref(&entry)).map_err(|_| misfit())?;
         match *key {
             "reports.dir" => self.client_sets(&[format!("reports.dir={value}")]),
-            "profile" => self.known_profiles(value).map_err(|_| misfit()),
+            "profiles" => self.known_profiles(value).map_err(|_| misfit()),
             _ => Ok(()),
         }
     }

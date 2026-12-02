@@ -123,7 +123,7 @@ pub(crate) const SCRIPTED: (&str, &str) = (
 );
 
 impl Project {
-    /// `vc <args>` in the project, with no colour, its own home and no `VIB_*` from outside.
+    /// `vc <args>` in the project, with no colour, its own home and no `VC_*` or `VIB_*` from outside.
     pub(crate) fn vc(&self, args: &[&str]) -> Command {
         let mut vc = cargo_bin_cmd!("vc");
         vc.current_dir(self.path()).args(args).env("NO_COLOR", "1");
@@ -143,7 +143,7 @@ impl Project {
 fn isolate(vc: &mut Command, home: &Path) {
     vc.env("HOME", home).env("XDG_CONFIG_HOME", home).env_remove("APPDATA");
     for (name, _) in std::env::vars_os() {
-        if name.to_string_lossy().starts_with("VIB_") {
+        if name.to_string_lossy().starts_with("VIB_") || name.to_string_lossy().starts_with("VC_") {
             vc.env_remove(name);
         }
     }

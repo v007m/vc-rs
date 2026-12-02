@@ -18,8 +18,8 @@ const KEPT: usize = 64 * 1024;
 /// How many lines of output a failure shows.
 const SHOWN_LINES: usize = 20;
 
-/// The prefix the run's vars are exported under: `VIB_VAR_userId` (D182).
-const VAR_PREFIX: &str = "VIB_VAR_";
+/// The prefixes the run's vars are exported under: `VC_VAR_userId`, and the old `VIB_VAR_userId` (D182, D876).
+const VAR_PREFIXES: [&str; 2] = ["VC_VAR_", "VIB_VAR_"];
 
 /// What `cmd` acts on inside a double-quoted word; a value holding one is refused.
 const CMD_SPECIAL: &[char] = &['&', '|', '<', '>', '^', '%', '!', '"', '(', ')', '\n', '\r'];
@@ -60,7 +60,7 @@ impl CommandShell {
 /// The line runs in the project root through the host's shell ([`CommandShell::HOST`]) unless
 /// [`CommandExecutor::with_shell`] names another. Literal text goes to the shell
 /// as written; each `${…}` is rendered and quoted as one word. The child gets `env` (the
-/// `.env` values the process does not set) and the run's config vars as `VIB_VAR_<name>`, over
+/// `.env` values the process does not set) and the run's config vars as `VC_VAR_<name>` (and `VIB_VAR_<name>`), over
 /// the process environment. A non-zero exit fails the action (V5110) with the exit code and the
 /// last lines of output; the limit is the action's own `timeout`, else the config's `defaults.timeout` (V5104).
 #[derive(Clone)]
@@ -130,7 +130,7 @@ impl ActionExecutor for CommandExecutor {
     }
 }
 
-/// The run's config vars that render in the action's scope, as `VIB_VAR_<name>`; a var that
+/// The run's config vars that render in the action's scope, as `VC_VAR_<name>` and `VIB_VAR_<name>`; a var that
 /// does not render here, such as one reading a response, is left out.
 fn exported(render: &Render<'_>, action: &Action) -> Vec<(String, String)> {
     let mut names: Vec<String> = render.values().config().keys().cloned().collect();
@@ -144,9 +144,10 @@ fn exported(render: &Render<'_>, action: &Action) -> Vec<(String, String)> {
             span: action.span,
             root_span: action.span,
         };
-        Some((format!("{VAR_PREFIX}{name}"), render.text(&request::lone(reference)).ok()?))
+        let value = render.text(&request::lone(reference)).ok()?;
+        Some(VAR_PREFIXES.map(|prefix| (format!("{prefix}{name}"), value.clone())))
     };
-    names.into_iter().filter_map(var).collect()
+    names.into_iter().filter_map(var).flatten().collect()
 }
 
 /// One POSIX shell word: single quotes, with `'` written as `'\''`.

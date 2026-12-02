@@ -7,12 +7,12 @@ sidebar: { order: 62 }
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-Hooks (a [`function:`](/vc-rs/reference/syntax/function/) step, a [request hook](/vc-rs/reference/syntax/request-hooks/) or a [custom matcher](/vc-rs/reference/syntax/custom/)) run in QuickJS runtimes inside `vc`. With `hooks.threads`, several runtimes run at once, each on its own thread.
+Hooks (a [`function:`](/vc-rs/reference/syntax/function/) step, a [request hook](/vc-rs/reference/syntax/request-hooks/) or a [custom matcher](/vc-rs/reference/syntax/custom/)) run in QuickJS runtimes inside `vc`. With `limits.hookThreads`, several runtimes run at once, each on its own thread.
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
-hooks:
-  threads: 4
+limits:
+  hookThreads: 4
 profiles:
   - id: dev
     default: true
@@ -22,7 +22,7 @@ profiles:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `hooks.threads` | integer, 1 to 64 | `1` | no | How many runtimes run hooks. Each one has its own thread. |
+| `limits.hookThreads` | integer, 1 to 64 | `1` | no | How many runtimes run hooks. Each one has its own thread. |
 
 ## Examples
 
@@ -30,9 +30,8 @@ With the default of one runtime, hooks take turns. A test that runs a slow hook 
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
-hooks:
-  threads: 2
-defaults:
+limits:
+  hookThreads: 2
   concurrency: 4
 profiles:
   - id: dev
@@ -46,8 +45,8 @@ syntaxVersion: 2
 profiles:
   - id: dev
     default: true
-hooks:
-  threads: 65
+limits:
+  hookThreads: 65
 ```
 
 ```console

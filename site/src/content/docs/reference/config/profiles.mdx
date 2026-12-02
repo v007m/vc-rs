@@ -31,16 +31,16 @@ profiles:
 
 ## Examples
 
-These run in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), with `VIB_VAR_region=dotenv` in `.env`.
+These run in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), with `VC_VAR_region=dotenv` in `.env`.
 
 Which profile is active, and why:
 
 ```console
-$ vc config explain profile
-profile = default  (vibranium.config.yaml)
+$ vc config explain profiles
+profiles = default  (vibranium.config.yaml)
 
-$ VIB_PROFILE=staging vc config explain profile
-profile = staging  (VIB_PROFILE)
+$ VC_PROFILES=staging vc config explain profiles
+profiles = staging  (VC_PROFILES)
   over default  (vibranium.config.yaml)
 ```
 
@@ -142,14 +142,14 @@ profiles:
 
 ## How it behaves
 
-- Name a profile with `--profile staging` or `VIB_PROFILE=staging`. Otherwise the one marked `default: true` applies.
+- Name a profile with `--profile staging` or `VC_PROFILES=staging`. Otherwise the one marked `default: true` applies.
 - A profile changes values, never logic.
 - A var a profile sets replaces the config's value whole. A map is not merged.
 - Api and test files may have their own `profiles` list, to change that file's `vars`. Each ID there must exist in the config.
 
 ## Common errors
 
-- [V3101](/vc-rs/reference/diagnostics/v3101/): no profiles, or none marked `default: true` while neither the user config, `.env` nor `VIB_PROFILE` names one. A run without `--profile` would have none active.
+- [V3101](/vc-rs/reference/diagnostics/v3101/): no profiles, or none marked `default: true` while neither the user config, `.env` nor `VC_PROFILES` names one. A run without `--profile` would have none active.
 - [V3102](/vc-rs/reference/diagnostics/v3102/): a second default profile.
 - [V4004](/vc-rs/reference/diagnostics/v4004/): a profile ID that is not a lower-case word.
 

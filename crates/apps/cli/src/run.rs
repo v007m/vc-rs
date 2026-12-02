@@ -25,7 +25,7 @@ pub struct RunArgs {
     /// Starts no more tests after the first failure.
     #[arg(long)]
     bail: bool,
-    /// Test instances at once, over `defaults.concurrency`.
+    /// Test instances at once, over `limits.concurrency`.
     #[arg(long, value_name = "N")]
     concurrency: Option<u32>,
     /// The console format: `spec` (the default) or `json`.

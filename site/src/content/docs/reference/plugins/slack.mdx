@@ -10,10 +10,10 @@ The `slack` channel posts to a Slack [incoming webhook](https://api.slack.com/me
 
 ```yaml title="vibranium.config.yaml"
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.slackWebhook}
           channel: "#qa-alerts"
 ```
 
@@ -21,7 +21,7 @@ alerts:
 
 | Setting | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `webhook` | http or https URL | — | yes | The incoming webhook URL |
+| `url` | http or https URL | — | yes | The incoming webhook URL |
 | `channel` | text | the webhook's own channel | no | Sent as `channel` in the message |
 
 The message has a plain-text `text` (for notifications) and these blocks, in order:
@@ -52,17 +52,17 @@ The message has a plain-text `text` (for notifications) and these blocks, in ord
 
 ```yaml
 alerts:
-  - on: [failure, flaky]
+  - on: [failed, flaky]
     profiles: [nightly]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.slackWebhook}
 ```
 
 **A missing webhook.**
 
 ```console
-warning: V5117: the `slack` alert channel needs `webhook`
+warning: V5117: the `slack` alert channel needs `url`
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
@@ -74,10 +74,10 @@ profiles:
   - id: dev
     default: true
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: \${secret.slackWebhook}
+          url: \${secret.slackWebhook}
           channel: "#qa-alerts"
 `} />
 

@@ -1,17 +1,17 @@
 ---
-title: "`VIB_*` variables"
-description: "Override settings from the environment with VIB_PROFILE, VIB_DEFAULTS_*, VIB_REPORTS_* and VIB_VAR_<name>."
+title: "`VC_*` variables"
+description: "Override settings from the environment with VC_PROFILES, VC_LIMITS_*, VC_DEFAULTS_*, VC_REPORTS_* and VC_VAR_<name>."
 sidebar: { order: 6 }
 ---
 
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-A `VIB_*` environment variable sets one config value. It beats the config file, the profiles and `.env`, and loses only to `--set`.
+A `VC_*` environment variable sets one config value. It beats the config file, the profiles and `.env`, and loses only to `--set`.
 
 ```console
-$ VIB_DEFAULTS_TIMEOUT=5s vc config explain defaults.timeout
-defaults.timeout = 5s  (VIB_DEFAULTS_TIMEOUT)
+$ VC_DEFAULTS_TIMEOUT=5s vc config explain defaults.timeout
+defaults.timeout = 5s  (VC_DEFAULTS_TIMEOUT)
   over 30s  (built-in)
 ```
 
@@ -21,35 +21,35 @@ A variable's name is its `--set` key in upper snake case.
 
 | Variable | Sets | Value | Example |
 | --- | --- | --- | --- |
-| `VIB_PROFILE` | `profile` | profile IDs | `VIB_PROFILE=staging` |
-| `VIB_DEFAULTS_CONCURRENCY` | `defaults.concurrency` | whole number above 0 | `VIB_DEFAULTS_CONCURRENCY=4` |
-| `VIB_DEFAULTS_PER_HOST` | `defaults.perHost` | whole number above 0 | `VIB_DEFAULTS_PER_HOST=2` |
-| `VIB_DEFAULTS_TIMEOUT` | `defaults.timeout` | duration | `VIB_DEFAULTS_TIMEOUT=5s` |
-| `VIB_DEFAULTS_RETRY_ATTEMPTS` | `defaults.retry.attempts` | whole number, `0` or more | `VIB_DEFAULTS_RETRY_ATTEMPTS=1` |
-| `VIB_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay` | duration | `VIB_DEFAULTS_RETRY_DELAY=100ms` |
-| `VIB_REPORTS_DIR` | `reports.dir` | folder | `VIB_REPORTS_DIR=out` |
-| `VIB_REPORTS_FORMATS` | `reports.formats` | comma list | `VIB_REPORTS_FORMATS=junit,html` |
-| `VIB_VAR_<name>` | `vars.<name>` | text | `VIB_VAR_userId=7` |
+| `VC_PROFILES` | `profiles` | profile IDs | `VC_PROFILES=staging` |
+| `VC_LIMITS_CONCURRENCY` | `limits.concurrency` | whole number above 0 | `VC_LIMITS_CONCURRENCY=4` |
+| `VC_LIMITS_CONNECTIONS_PER_HOST` | `limits.connectionsPerHost` | whole number above 0 | `VC_LIMITS_CONNECTIONS_PER_HOST=2` |
+| `VC_DEFAULTS_TIMEOUT` | `defaults.timeout` | duration | `VC_DEFAULTS_TIMEOUT=5s` |
+| `VC_DEFAULTS_RETRY_ATTEMPTS` | `defaults.retry.attempts` | whole number, `0` or more | `VC_DEFAULTS_RETRY_ATTEMPTS=1` |
+| `VC_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay` | duration | `VC_DEFAULTS_RETRY_DELAY=100ms` |
+| `VC_REPORTS_DIR` | `reports.dir` | folder | `VC_REPORTS_DIR=out` |
+| `VC_REPORTS_FORMATS` | `reports.formats` | comma list | `VC_REPORTS_FORMATS=junit,html` |
+| `VC_VAR_<name>` | `vars.<name>` | text | `VC_VAR_userId=7` |
 
-For a var, write the name exactly as in the config, case and all: `VIB_VAR_userId`, not `VIB_VAR_USERID`.
+For a var, write the name exactly as in the config, case and all: `VC_VAR_userId`, not `VC_VAR_USERID`.
 
 ## Examples
 
-These run in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), with `VIB_VAR_region=dotenv` in `.env`.
+These run in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), with `VC_VAR_region=dotenv` in `.env`.
 
 Pick a profile in CI:
 
 ```console
-$ VIB_PROFILE=eu vc config explain profile
-profile = eu  (VIB_PROFILE)
+$ VC_PROFILES=eu vc config explain profiles
+profiles = eu  (VC_PROFILES)
   over default  (vibranium.config.yaml)
 ```
 
 Override a var:
 
 ```console
-$ VIB_VAR_region=envvar vc config explain vars.region
-vars.region = envvar  (VIB_VAR_region)
+$ VC_VAR_region=envvar vc config explain vars.region
+vars.region = envvar  (VC_VAR_region)
   over dotenv  (.env)
   over local  (vibranium.config.yaml)
 ```
@@ -57,7 +57,7 @@ vars.region = envvar  (VIB_VAR_region)
 Change the report formats for one run:
 
 ```console
-$ VIB_REPORTS_FORMATS=junit,html vc run
+$ VC_REPORTS_FORMATS=junit,html vc run
 ...
 reports  …/.vibranium/reports/6/{junit.xml,index.html}
 ```
@@ -65,7 +65,7 @@ reports  …/.vibranium/reports/6/{junit.xml,index.html}
 Write the reports somewhere else:
 
 ```console
-$ VIB_REPORTS_DIR=elsewhere vc run
+$ VC_REPORTS_DIR=elsewhere vc run
 ...
 reports  …/elsewhere/7/{ctrf.json,junit.xml,index.html}
 ```
@@ -73,21 +73,23 @@ reports  …/elsewhere/7/{ctrf.json,junit.xml,index.html}
 A bad value stops the command with exit code 2:
 
 ```console
-$ VIB_DEFAULTS_TIMEOUT=abc vc run
-error: VIB_DEFAULTS_TIMEOUT: `defaults.timeout`: `abc` is not a duration such as `250ms`, `2s` or `1m`
-$ VIB_PROFILE=nope vc run
-error: VIB_PROFILE: no profile `nope`
+$ VC_DEFAULTS_TIMEOUT=abc vc run
+error: VC_DEFAULTS_TIMEOUT: `defaults.timeout`: `abc` is not a duration such as `250ms`, `2s` or `1m`
+$ VC_PROFILES=nope vc run
+error: VC_PROFILES: no profile `nope`
   = help: the profiles are default, staging, eu
 ```
 
 ## Try it
 
-Each `VIB_*` variable overrides a key you can also write here.
+Each `VC_*` variable overrides a key you can also write here.
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 
 defaults:
   timeout: 30s
+
+limits:
   concurrency: 16
 
 reports:
@@ -104,8 +106,10 @@ profiles:
 
 ## How it behaves
 
-- A `VIB_*` line in [`.env`](/vc-rs/reference/config/dotenv/) sets the same value one layer lower.
-- `--set` beats every `VIB_*` variable.
+- The old `VIB_*` names are still read, below the `VC_*` ones, and `vc` warns with [V4018](/vc-rs/reference/diagnostics/v4018/) naming the `VC_` spelling. `VIB_PROFILE` is now `VC_PROFILES`, `VIB_DEFAULTS_CONCURRENCY` is `VC_LIMITS_CONCURRENCY` and `VIB_DEFAULTS_PER_HOST` is `VC_LIMITS_CONNECTIONS_PER_HOST`.
+- A command run from a `command:` action gets each var as `VC_VAR_<name>` and, for now, `VIB_VAR_<name>`.
+- A `VC_*` line in [`.env`](/vc-rs/reference/config/dotenv/) sets the same value one layer lower.
+- `--set` beats every `VC_*` variable.
 - Values are checked the same way as `--set` values.
 - Only the keys in the table can be set this way.
 

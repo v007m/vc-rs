@@ -11,6 +11,7 @@ use vc_parser::Node;
 use super::build::NO_CLIENT_CERT;
 use super::project;
 use super::project::{Project, Source, whole_lines};
+use super::refs::REPORT_FORMATS;
 
 /// The root names no `id` may take (D128, D137).
 const RESERVED: [&str; 11] =
@@ -51,6 +52,8 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     }
     let clients = project.config().map(|config| project::tls_clients(config.root)).unwrap_or_default();
     diagnostics.extend(clients.iter().filter_map(no_cert_id));
+    let plugins = project.config().map(|config| project::list(config.root, "plugins")).unwrap_or_default();
+    diagnostics.extend(plugins.iter().filter_map(|plugin| format_id(plugin.get("id")?)));
     diagnostics.extend(second_config(project));
     let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     for source in &project.sources {
@@ -103,6 +106,15 @@ fn no_cert_id(client: &Node) -> Option<Diagnostic> {
     let message = format!("`{NO_CLIENT_CERT}` is a reserved name and cannot be a client certificate ID");
     let diagnostic = Diagnostic::new(Code::V2006, id.span, message).label("reserved");
     Some(diagnostic.help(format!("pick another ID; `clientCert: {NO_CLIENT_CERT}` sends no certificate")))
+}
+
+/// V2006 for a plugin whose ID is a built-in report format: `formats: [junit]` would name both
+/// (D879).
+fn format_id(id: &Node) -> Option<Diagnostic> {
+    let name = id.as_str().filter(|name| REPORT_FORMATS.contains(name))?;
+    let message = format!("`{name}` is a built-in report format and cannot be a plugin ID");
+    let diagnostic = Diagnostic::new(Code::V2006, id.span, message).label("reserved");
+    Some(diagnostic.help(format!("pick another ID; `reports.formats: [{name}]` names the built-in one")))
 }
 
 fn duplicate(id: &str, span: SourceSpan, first: SourceSpan) -> Diagnostic {

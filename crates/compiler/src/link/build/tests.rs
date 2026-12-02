@@ -8,7 +8,7 @@ use vc_model::{
 
 use crate::CompileInput;
 
-const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    vars: {region: eu}\nauth:\n  - id: admin\n    type: bearer\n    token: t\nbeforeRun:\n  - id: warm\n    call: users#list\nreports: {dir: out, formats: [ctrf], html: {layout: single}}\nredact: {headers: [x-key], fields: [password]}\nhistory: {bodies: all, maxBodySize: 1kb, keep: 7}\n";
+const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    vars: {region: eu}\nauth:\n  - id: admin\n    type: bearer\n    token: t\nbeforeRun:\n  - id: warm\n    call: users#list\nreports: {dir: out, formats: [ctrf], html: {layout: single}}\nredact: {headers: [x-key], fields: [password]}\nhistory: {bodies: all, maxBodySize: 1kb, keepRuns: 7}\n";
 
 const APIS: &str = "name: Users\nbaseUrl: ${var.baseUrl}\nheaders: {accept: json}\nvars: {page: 1}\nprofiles:\n  - id: dev\n    vars: {page: 2}\napis:\n  - id: list\n    path: /users\n    expect: {status: 200}\n  - id: create\n    method: POST\n    path: /users\n    body: {name: Ada}\n    expect:\n      status: 201\n      headers: {Content-Type: {$contains: json}}\n      cel: {named: response.body.name == 'Ada'}\n    save: {userId: '${response.body.id}'}\n    cleanup: {call: remove, vars: {id: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.id}\n    saveOn: [200, 404]\n    deprecated: true\n";
 
@@ -169,7 +169,7 @@ fn step_checks_merge_api_then_test_then_step() {
     assert_eq!(twice.expect.checks.len(), 2);
 }
 
-const MORE_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\ndefaults: {timeout: 5s, concurrency: 4, perHost: 2, retry: {attempts: 3, delay: 1s}, headers: {x-d: '1'}}\nhooks: {threads: 64}\nafterRun:\n  - function: hooks/a.ts#report\n";
+const MORE_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\ndefaults: {timeout: 5s, retry: {attempts: 3, delay: 1s}, headers: {x-d: '1'}}\nlimits: {concurrency: 4, connectionsPerHost: 2, hookThreads: 64}\nafterRun:\n  - function: hooks/a.ts#report\n";
 
 const ORDERS: &str = "baseUrl: http://o\nbeforeRequest:\n  - function: ../../hooks/a.ts#sign\napis:\n  - id: upload\n    method: POST\n    path: /orders\n    body: {$file: data/o.json}\n    afterResponse:\n      - function: hooks/a.ts#log\n  - id: mixed\n    method: POST\n    path: /orders\n    body: {$file: data/o.json, name: x}\n";
 
@@ -263,7 +263,7 @@ fn config_with(extra: &str) -> Arc<Program> {
 
 #[test]
 fn history_keeps_every_run_or_falls_back_to_the_defaults() {
-    let all = config_with("history: {keep: all}\nreports: {html: {layout: folder}}\n");
+    let all = config_with("history: {keepRuns: all}\nreports: {html: {layout: folder}}\n");
     assert_eq!(all.config.history.keep, Keep::All);
     assert_eq!(all.config.history.bodies, Bodies::Failures, "unwritten keys keep their defaults");
     assert!(!all.config.html_single_file);

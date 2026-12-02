@@ -48,7 +48,7 @@ fn the_config_has_a_default_profile_and_the_sample_url() {
     let project = Project::empty();
     project.vc(&["init"]).assert().code(0);
     let config = project.read("vibranium.config.yaml");
-    for line in ["syntaxVersion: 2", "  - id: default", "  sampleUrl: http://localhost:7421"] {
+    for line in ["syntaxVersion: 2", "  - id: dev", "  sampleUrl: http://localhost:7421"] {
         assert!(config.lines().any(|l| l.trim_end().starts_with(line)), "missing `{line}`:\n{config}");
     }
 }

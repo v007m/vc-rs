@@ -7,6 +7,8 @@ const ALL: &[AlertTrigger] = &AlertTrigger::ALL;
 
 fn rule(on: &[AlertTrigger], profiles: &[&str], tags: &[&str]) -> Alert {
     Alert {
+        id: None,
+        enabled: true,
         on: on.to_vec(),
         profiles: profiles.iter().map(|profile| (*profile).to_owned()).collect(),
         tags: tags.iter().map(|tag| Tag((*tag).to_owned())).collect(),

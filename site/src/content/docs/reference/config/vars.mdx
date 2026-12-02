@@ -43,19 +43,19 @@ vars.region = eu  (profile eu)
   over local  (vibranium.config.yaml)
 ```
 
-So do `--set`, `VIB_VAR_<name>` and `.env`:
+So do `--set`, `VC_VAR_<name>` and `.env`:
 
 ```console
 $ vc config explain vars.region --set vars.region=ap
 vars.region = ap  (--set)
   over local  (vibranium.config.yaml)
 
-$ VIB_VAR_region=xx vc config explain vars.region
-vars.region = xx  (VIB_VAR_region)
+$ VC_VAR_region=xx vc config explain vars.region
+vars.region = xx  (VC_VAR_region)
   over local  (vibranium.config.yaml)
 ```
 
-With `VIB_VAR_region=dotenv` in `.env`:
+With `VC_VAR_region=dotenv` in `.env`:
 
 ```console
 $ vc config explain vars.region
@@ -131,7 +131,7 @@ profiles:
 ## How it behaves
 
 - Closest wins. A call's `vars`, saved values, the test file's `vars`, the api's and the api file's all beat these.
-- Above the file, the [layers](/vc-rs/reference/config/layering/) apply: profiles, then `.env`, then `VIB_VAR_*`, then `--set`.
+- Above the file, the [layers](/vc-rs/reference/config/layering/) apply: profiles, then `.env`, then `VC_VAR_*`, then `--set`.
 - A var set by a profile replaces the whole value. A profile that sets `owner: {team: edge}` drops `owner.name`.
 - Never put secrets in vars. Use [`${secret.NAME}`](/vc-rs/reference/config/secrets/).
 

@@ -11,18 +11,18 @@ Every run is saved in `.vibranium/history.db`. `history` sets how many runs to k
 
 ```yaml title="vibranium.config.yaml"
 history:
-  bodies: failures
+  bodies: failed
   maxBodySize: 64kb
-  keep: 50
+  keepRuns: 50
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `history.bodies` | `none`, `failures` or `all` | `failures` | no | Which exchanges keep their request and response bodies. |
+| `history.bodies` | `none`, `failed` or `all` | `failed` | no | Which exchanges keep their request and response bodies. |
 | `history.maxBodySize` | size | `64kb` | no | A longer body is cut. Units: `b`, `kb`, `mb`, `gb`. |
-| `history.keep` | integer or `all` | `50` | no | Runs kept after each run. A dropped run's report folder goes with it, and only a folder `vc` made for a run, which holds an empty `.vc-run` file: a folder of your own under `reports.dir` stays, even one named by a number. With `0`, a run still keeps the folder it just wrote. |
+| `history.keepRuns` | integer or `all` | `50` | no | Runs kept after each run. A dropped run's report folder goes with it, and only a folder `vc` made for a run, which holds an empty `.vc-run` file: a folder of your own under `reports.dir` stays, even one named by a number. With `0`, a run still keeps the folder it just wrote. |
 
 ## Examples
 
@@ -35,7 +35,7 @@ $ vc history
    70  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile default  slow.par
 ```
 
-With `keep: 3`, only three runs are listed however many you have made.
+With `keepRuns: 3`, only three runs are listed however many you have made.
 
 One run as JSON:
 
@@ -84,7 +84,7 @@ What each `bodies` value stored, for one passing and one failing test:
 | `bodies` | Passing test | Failing test |
 | --- | --- | --- |
 | `all` | body kept | body kept |
-| `failures` | no body | body kept |
+| `failed` | no body | body kept |
 | `none` | no body | no body |
 
 With `maxBodySize: 20b`, a body is cut short and marked as truncated.
@@ -103,12 +103,12 @@ history:
 
 ```console
 $ vc check
-error[V2302]: expected one of none, failures, all, found `some`
+error[V2302]: expected one of none, failed, all, found `some`
  --> vibranium.config.yaml:6:11
   |
 6 |   bodies: some
   |           ^^^^ not a known value
-  = help: expected one of `none`, `failures`, `all`
+  = help: expected one of `none`, `failed`, `all`
 
 error[V2301]: invalid size `lots`
  --> vibranium.config.yaml:7:16
@@ -124,7 +124,7 @@ error[V2301]: invalid size `lots`
 history:
   bodies: all
   maxBodySize: 1mb
-  keep: 100
+  keepRuns: 100
 profiles:
   - id: dev
     default: true
@@ -134,7 +134,7 @@ profiles:
 
 - Bodies are masked by [secrets](/vc-rs/reference/config/secrets/) and [`redact`](/vc-rs/reference/config/redact/) before they are stored, and cut only after masking.
 - `bodies` also decides whether bodies appear in [reports](/vc-rs/reference/config/reports/).
-- Old runs are dropped after each run, once there are more than `keep`. Each dropped run's report folder, `.vibranium/reports/<run>/`, goes with it. Other files and folders under `.vibranium/reports/` stay.
+- Old runs are dropped after each run, once there are more than `keepRuns`. Each dropped run's report folder, `.vibranium/reports/<run>/`, goes with it. Other files and folders under `.vibranium/reports/` stay.
 - `--set` can't change `history`.
 - Add `.vibranium/` to `.gitignore`. `vc init` does this for you.
 

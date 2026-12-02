@@ -12,7 +12,7 @@ use crate::naming;
 /// file named after its service instead of an area (`services/users/users.test.yaml`).
 pub struct FileNames;
 
-/// V4004: a tag that is not lower kebab-case, or a profile that is not a lower-case word.
+/// V4004: a tag that is not lower kebab-case, or a profile that is not camelCase (D886).
 pub struct Labels;
 
 impl Lint for FileNames {
@@ -91,12 +91,12 @@ impl Labels {
 
     fn profile(&self, node: &Node) -> Option<Diagnostic> {
         let written = node.as_str()?;
-        if naming::is_lower_word(written, false) {
+        if naming::is_camel_id(written) {
             return None;
         }
-        let message = format!("profile `{written}` is not a lower-case word");
+        let message = format!("profile `{written}` is not camelCase");
         let diagnostic = Diagnostic::new(self.code(), node.span, message).label("rename it");
-        let better = naming::tag(written).replace('-', "");
-        Some(diagnostic.help(format!("profiles are lower-case single words: `{better}`, also where it is used")))
+        let better = naming::camel_id(written);
+        Some(diagnostic.help(format!("profiles are camelCase, like every ID: `{better}`, also where it is used")))
     }
 }

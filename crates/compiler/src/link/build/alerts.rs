@@ -34,6 +34,8 @@ fn alert(source: &Source<'_>, node: &Node) -> Alert {
     let named = |name: &String| AlertTrigger::ALL.into_iter().find(|trigger| trigger.name() == name);
     let on = if node.get("on").is_some() { written.iter().filter_map(named).collect() } else { DEFAULT_ON.to_vec() };
     Alert {
+        id: read::owned(node, "id"),
+        enabled: project::text(node, "enabled").is_none_or(|enabled| !enabled.eq_ignore_ascii_case("false")),
         on,
         profiles: read::texts(node, "profiles"),
         tags: read::tags(node),
@@ -51,8 +53,8 @@ fn schedule(source: &Source<'_>, node: &Node) -> Option<Schedule> {
         id: read::owned(node, "id")?,
         name: read::owned(node, "name"),
         cron: Cron::parse(project::text(node, "cron")?).ok()?,
-        selector: texts("selector"),
-        profiles: texts("profile"),
+        selector: texts("selectors"),
+        profiles: texts("profiles"),
         notify: project::list(node, "notify").iter().flat_map(|entry| channels(source, entry)).collect(),
         runner: project::text(node, "runner").and_then(ScheduleRunner::named).unwrap_or_default(),
         enabled: project::text(node, "enabled").is_none_or(|enabled| !enabled.eq_ignore_ascii_case("false")),

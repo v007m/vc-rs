@@ -36,7 +36,7 @@
     { key: 'name', label: 'Project name', hint: 'This folder’s name', mono: false },
     { key: 'service', label: 'First service', hint: 'users', mono: true },
     { key: 'baseUrl', label: 'Base URL', hint: 'http://localhost:8080', mono: true },
-    { key: 'profile', label: 'Default profile', hint: 'default', mono: true },
+    { key: 'profile', label: 'Default profile', hint: 'dev', mono: true },
   ] as const;
 
   /** An edit makes the preview stale, so it goes. */

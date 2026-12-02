@@ -18,10 +18,10 @@ const SCHEDULES: &str = concat!(
     "  - id: nightly\n",
     "    name: Nightly smoke\n",
     "    cron: 0 2 * * *\n",
-    "    selector: [users.crud, '#listsUsers']\n",
-    "    profile: staging\n",
+    "    selectors: [users.crud, '#listsUsers']\n",
+    "    profiles: staging\n",
     "    notify:\n",
-    "      - slack: {channel: '#qa', webhook: '${secret.SLACK_HOOK}'}\n",
+    "      - slack: {channel: '#qa', url: '${secret.SLACK_HOOK}'}\n",
     "  - id: weekly\n",
     "    cron: 0 6 * * 1\n",
     "    runner: githubActions\n",
@@ -62,7 +62,7 @@ fn nightly() -> ScheduleSpec {
         profiles: vec!["staging".into()],
         notify: vec![NotifyChannel {
             kind: "slack".into(),
-            settings: vec![("channel".into(), "#qa".into()), ("webhook".into(), "${secret.SLACK_HOOK}".into())],
+            settings: vec![("channel".into(), "#qa".into()), ("url".into(), "${secret.SLACK_HOOK}".into())],
         }],
         runner: ScheduleRunner::VcServer,
         enabled: true,
@@ -128,12 +128,12 @@ fn a_new_schedule_is_added_under_its_comment_and_reads_back_the_same() {
         "  - id: nightly\n",
         "    name: Nightly smoke\n",
         "    cron: 0 2 * * *\n",
-        "    selector: [users.crud, \"#listsUsers\"]\n",
-        "    profile: staging\n",
+        "    selectors: [users.crud, \"#listsUsers\"]\n",
+        "    profiles: staging\n",
         "    notify:\n",
         "      - slack:\n",
         "          channel: \"#qa\"\n",
-        "          webhook: ${secret.SLACK_HOOK}\n",
+        "          url: ${secret.SLACK_HOOK}\n",
     );
     let comment = format!("schedules:\n  # nightly · schedule · keys: {DOCS}#schedules\n");
     assert_eq!(written, format!("{PROFILES}{comment}{expected}"));
@@ -164,8 +164,8 @@ const KEPT: &str = concat!(
     "  - id: nightly\n",
     "    name: Nightly smoke  # shown in the Runs space\n",
     "    cron: '0 2 * * *'\n",
-    "    selector: [users.crud, '#listsUsers']\n",
-    "    profile: staging\n",
+    "    selectors: [users.crud, '#listsUsers']\n",
+    "    profiles: staging\n",
     "    notify:\n",
     "      - webhook:\n",
     "          url: https://hooks.example/qa\n",
@@ -236,9 +236,9 @@ fn a_flow_channel_and_lists_are_changed_in_place() {
         spec.profiles = vec!["staging".into(), "dev".into()];
     });
     let expected = SCHEDULES
-        .replace("'#qa', webhook: '${secret.SLACK_HOOK}'}", "'#ops', webhook: '${secret.SLACK_HOOK}', mention: here}")
+        .replace("'#qa', url: '${secret.SLACK_HOOK}'}", "'#ops', url: '${secret.SLACK_HOOK}', mention: here}")
         .replace("'#listsUsers']", "\"#listsUsers\", orders]")
-        .replace("    profile: staging\n", "    profile: [staging, dev]\n");
+        .replace("    profiles: staging\n", "    profiles: [staging, dev]\n");
     assert_eq!(changed, expected);
 }
 
@@ -314,7 +314,7 @@ fn a_text_yaml_would_read_otherwise_is_quoted() {
     let written = config(dir.path());
     assert!(
         written.ends_with(concat!(
-            "  - id: odd\n    name: \"true\"\n    cron: \"*/15 * * * *\"\n    selector: \"#a, b\"\n",
+            "  - id: odd\n    name: \"true\"\n    cron: \"*/15 * * * *\"\n    selectors: \"#a, b\"\n",
             "    notify:\n      - webhook: {}\n    enabled: false\n"
         )),
         "{written}"
@@ -337,7 +337,7 @@ fn the_due_schedules_are_the_enabled_ones_the_server_runs_in_that_minute() {
 #[test]
 fn a_selector_word_with_a_slash_is_a_project_path() {
     let config = format!(
-        "{PROFILES}schedules:\n  - id: all\n    cron: '* * * * *'\n    selector: [services/users/, users.crud]\n"
+        "{PROFILES}schedules:\n  - id: all\n    cron: '* * * * *'\n    selectors: [services/users/, users.crud]\n"
     );
     let (_dir, engine, _) = project(&config);
     let due = engine.due_schedules(0).unwrap();

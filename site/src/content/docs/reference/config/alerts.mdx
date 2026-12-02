@@ -10,17 +10,19 @@ import { Aside, LinkCard } from '@astrojs/starlight/components';
 
 ```yaml title="vibranium.config.yaml"
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     profiles: [staging, prod]
     tags: [smoke]
     notify:
       - slack:
-          webhook: ${secret.SLACK_WEBHOOK}
+          url: ${secret.SLACK_WEBHOOK}
 ```
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `alerts[].on` | list | `failure`, `blocked`, `recovery`, `flaky`, `threshold`. |
+| `alerts[].id` | camelCase ID | Names the alert in messages. Optional. |
+| `alerts[].enabled` | boolean | `false` keeps the alert from sending. Default `true`. |
+| `alerts[].on` | list | `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`. |
 | `alerts[].profiles` | list | Only runs under these profiles. |
 | `alerts[].tags` | list | Only tests with these tags. |
 | `alerts[].notify` | list | Channels: `slack`, `teams`, `pagerduty`, `webhook`. |
@@ -36,17 +38,17 @@ alerts:
   - on: [boom]
     notify:
       - slack:
-          webhook: ${secret.SLACK_WEBHOOK}
+          url: ${secret.SLACK_WEBHOOK}
 ```
 
 ```console
 $ vc check
-error[V2302]: expected one of failure, blocked, recovery, flaky, threshold, found `boom`
+error[V2302]: expected one of failed, blocked, recovered, flaky, thresholdBreached, found `boom`
  --> vibranium.config.yaml:6:10
   |
 6 |   - on: [boom]
   |          ^^^^ not a known value
-  = help: expected one of `failure`, `blocked`, `recovery`, `flaky`, `threshold`
+  = help: expected one of `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`
 ```
 
 <Aside type="caution">

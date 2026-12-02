@@ -281,7 +281,7 @@ fn alert_settings_a_notifier_refuses_are_a_warning_unless_templated() {
         concat!(
             "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nalerts:\n  - notify:\n",
             "      - slack: {channel: '#qa'}\n      - pagerduty: {routingKey: abc, severity: fatal}\n",
-            "      - teams: {webhook: '${secret.TEAMS_HOOK}'}\n      - webhook: {url: 'https://hooks.example.com/qa'}\n",
+            "      - teams: {url: '${secret.TEAMS_HOOK}'}\n      - webhook: {url: 'https://hooks.example.com/qa'}\n",
         )
         .as_bytes(),
     );
@@ -291,7 +291,7 @@ fn alert_settings_a_notifier_refuses_are_a_warning_unless_templated() {
         found.iter().map(|found| (found.code, found.primary.span.start.line, found.message.as_str())).collect();
     assert_eq!(shown.len(), 2, "{found:?}");
     assert_eq!((shown[0].0, shown[0].1), (Code::V5117, 7));
-    assert!(shown[0].2.starts_with("the `slack` alert channel ") && shown[0].2.contains("webhook"), "{shown:?}");
+    assert!(shown[0].2.starts_with("the `slack` alert channel ") && shown[0].2.contains("`url`"), "{shown:?}");
     assert_eq!((shown[1].0, shown[1].1), (Code::V5117, 8));
     assert!(shown[1].2.contains("severity"), "{shown:?}");
     assert!(found.iter().all(|found| !found.is_error()), "an alert never fails a check");

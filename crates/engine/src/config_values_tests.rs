@@ -62,7 +62,7 @@ async fn a_secret_value_leaves_masked_in_every_layer_and_a_var_named_like_a_secr
 async fn no_keys_gives_every_setting_then_every_var_something_sets() {
     let found = values(&project(CONFIG), &[], &[]).await;
     let keys: Vec<&str> = found.values.iter().map(|value| value.key.as_str()).collect();
-    assert_eq!(keys.first(), Some(&"profile"));
+    assert_eq!(keys.first(), Some(&"profiles"));
     assert!(keys.contains(&"defaults.timeout") && keys.contains(&"vars.region"), "{keys:?}");
     assert_eq!(layers(&found, "defaults.timeout"), [("30s".to_owned(), "built-in".to_owned())]);
     assert!(!format!("{found:?}").contains(SECRET));
@@ -73,7 +73,7 @@ async fn an_unknown_key_is_refused_with_the_closest_ones() {
     let keys = ["defaults.timout".to_owned()];
     let error = project(CONFIG).config_values(&keys, &ExplainRequest::default()).await.unwrap_err();
     assert!(matches!(&error, EngineError::Selection { .. }), "{error:?}");
-    assert_eq!(error.help().as_deref(), Some("did you mean `defaults.timeout` or `defaults.perHost`?"));
+    assert_eq!(error.help().as_deref(), Some("did you mean `defaults.timeout`?"));
 }
 
 #[tokio::test]

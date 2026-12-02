@@ -8,7 +8,7 @@ use zeroize::Zeroizing;
 /// The bytes of a nonce, which lead every sealed value.
 const NONCE_LEN: usize = 12;
 
-/// The cache's encryption key: 32 bytes, from the OS keychain or `VIB_CACHE_KEY`. It is wiped
+/// The cache's encryption key: 32 bytes, from the OS keychain or `VC_CACHE_KEY`. It is wiped
 /// when dropped and never printed.
 #[derive(Clone)]
 pub struct CacheSecret(Zeroizing<[u8; 32]>);
@@ -28,7 +28,7 @@ impl CacheSecret {
         Some(Self::new(key.into()))
     }
 
-    /// The key written as 64 hex digits, as `VIB_CACHE_KEY` and the keychain hold it; `None`
+    /// The key written as 64 hex digits, as `VC_CACHE_KEY` and the keychain hold it; `None`
     /// for anything else.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {

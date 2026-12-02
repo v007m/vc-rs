@@ -18,6 +18,7 @@ mod api;
 mod auth;
 mod common;
 mod config;
+mod config_moves;
 mod expect_words;
 mod generators;
 mod load;

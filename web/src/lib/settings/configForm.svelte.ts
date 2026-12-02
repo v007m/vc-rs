@@ -70,7 +70,7 @@ export type FormState = 'loading' | 'idle' | 'reviewing' | 'saving' | 'conflict'
 function empty(): ConfigDraft {
   return {
     project: '',
-    fields: { 'defaults.timeout': '', 'defaults.concurrency': '', 'defaults.perHost': '' },
+    fields: { 'defaults.timeout': '', 'limits.concurrency': '', 'limits.connectionsPerHost': '' },
     vars: {},
     resolved: [],
     profiles: [],

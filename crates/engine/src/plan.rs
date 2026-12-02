@@ -207,7 +207,7 @@ fn affected(paths: &[SourcePath], shared: &[&str]) -> Option<BTreeSet<String>> {
 
 /// `--profile`'s entry, when profiles are named: a comma list of them all, in order.
 pub fn profile_flag(profiles: &[String]) -> Option<ConfigEntry> {
-    (!profiles.is_empty()).then(|| ConfigEntry::new("profile", profiles.join(","), "--profile"))
+    (!profiles.is_empty()).then(|| ConfigEntry::new("profiles", profiles.join(","), "--profile"))
 }
 
 /// The active profiles, by ID and by name: those `named`, else the ones marked `default: true`

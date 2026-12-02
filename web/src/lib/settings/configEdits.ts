@@ -15,14 +15,14 @@ export const FIELDS = [
     caption: 'How long one request may take before it fails. Default 30s.',
   },
   {
-    key: 'defaults.concurrency',
+    key: 'limits.concurrency',
     label: 'Concurrency',
     kind: 'number',
     hint: '1 or more',
     caption: 'How many tests run at the same time. Default 16.',
   },
   {
-    key: 'defaults.perHost',
+    key: 'limits.connectionsPerHost',
     label: 'Per host',
     kind: 'number',
     hint: '1 or more',
@@ -207,7 +207,7 @@ export function editsBetween(base: ConfigDraft, draft: ConfigDraft): PointerEdit
 
 /** Why `id` cannot name a new profile next to `profiles`, if it cannot. */
 export function profileProblem(id: string, profiles: readonly DraftProfile[]): string | undefined {
-  if (!/^[a-z][a-z0-9-]*$/.test(id)) return 'Use a lowercase word, such as staging or eu.';
+  if (!/^[a-z][A-Za-z0-9]*$/.test(id)) return 'Use a camelCase word, such as staging or euWest.';
   if (profiles.some((p) => p.id === id)) return `There is a profile ${id} already.`;
   return undefined;
 }

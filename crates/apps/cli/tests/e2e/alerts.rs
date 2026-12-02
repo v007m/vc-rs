@@ -11,7 +11,7 @@ use crate::{CONFIG, Project, said};
 
 /// A project whose one alert rule sends to `{base}/echo`, which takes every notice.
 fn echoing(base: &str) -> Project {
-    let alerts = format!("alerts:\n  - on: [recovery]\n    notify:\n      - webhook: {{url: '{base}/echo'}}\n");
+    let alerts = format!("alerts:\n  - on: [recovered]\n    notify:\n      - webhook: {{url: '{base}/echo'}}\n");
     let project = Project::new(&[]);
     project.write(CONFIG.0, &format!("{}{alerts}", CONFIG.1));
     project
@@ -22,7 +22,7 @@ async fn sends_the_sample_to_each_channel_and_exits_1_when_one_refuses() {
     let server = MockServer::start().await.unwrap();
     let base = server.base_url();
     let alerts = format!(
-        "alerts:\n  - on: [recovery]\n    notify:\n      - webhook: {{url: '{base}/echo'}}\n      - slack: {{webhook: '{base}/status/500'}}\n"
+        "alerts:\n  - on: [recovered]\n    notify:\n      - webhook: {{url: '{base}/echo'}}\n      - slack: {{url: '{base}/status/500'}}\n"
     );
     let project = Project::new(&[]);
     project.write(CONFIG.0, &format!("{}{alerts}", CONFIG.1));

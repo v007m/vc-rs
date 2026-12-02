@@ -310,7 +310,7 @@ async fn the_history_lists_a_load_run_by_its_iterations() {
 #[tokio::test(start_paused = true)]
 async fn a_breached_threshold_sends_the_threshold_alert_naming_it_and_is_kept_in_the_history() {
     let (notifiers, log) = FakeNotifiers::new(&["webhook"]);
-    let alerts = "alerts:\n  - on: [threshold]\n    notify:\n      - webhook: {url: 'http://hook'}\n";
+    let alerts = "alerts:\n  - on: [thresholdBreached]\n    notify:\n      - webhook: {url: 'http://hook'}\n";
     let config = format!("{}{alerts}", String::from_utf8_lossy(CONFIG.1));
     let peak = scenario("breaksUsers", "{duration: 3s, users: 2}");
     let sources = [(CONFIG.0, config.as_bytes()), USERS, CRUD, ("load/users/peak.load.yaml", peak.as_slice())];

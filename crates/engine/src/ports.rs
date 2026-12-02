@@ -12,7 +12,7 @@ use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
 use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
-use vc_adapter_system::{DotEnv, SetFlags, SystemBrowser, SystemEnvironment, UserConfig, VibVars};
+use vc_adapter_system::{DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig, old_names};
 use vc_diagnostics::Code;
 use vc_executor::MAX_FRESH_SEED;
 use vc_interfaces::{
@@ -74,10 +74,13 @@ impl Engine {
         let dot_env = DotEnv::read(self.root()).map_err(|error| settings::source_error(&error))?;
         let process = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
         let user = self.user_layer(process.as_ref())?;
-        let vib = VibVars::new(Arc::clone(&process));
+        let vib = EnvVars::new(Arc::clone(&process));
         let set = SetFlags::new(sets.to_vec());
         let entries = settings::ordered(&[&UnderProject::new(&user, &program), &dot_env, &vib, &set], flags)?;
         let settings = Settings::applied(&entries)?;
+        let mut notices = notices;
+        notices.extend(old_prefix_notices(&process.names(), &dot_env));
+        notices.extend(old_key_notices(&entries));
         let unset = |(name, _): &&(String, String)| process.var(name).is_none();
         let dot_env: Vec<(String, String)> = dot_env.vars().iter().filter(unset).cloned().collect();
         let environment = SystemEnvironment::snapshot(process.as_ref()).with_fallback(dot_env.clone());
@@ -179,6 +182,46 @@ impl Engine {
         let loaded = provider.load(&SecretQuery::new(config.declared.iter().cloned())).await;
         Ok(without_blanks(&loaded.map_err(|error| secret_error(&error))?))
     }
+}
+
+/// V4018 for each old `VIB_*` variable the process environment or `.env` sets: its name only, never
+/// its value, and the `VC_` name to write instead.
+fn old_prefix_notices(process: &[String], dot_env: &DotEnv) -> Vec<String> {
+    let dotted = dot_env.vars().iter().map(|(name, _)| name.as_str());
+    let named = process.iter().map(String::as_str).chain(dotted);
+    old_names(named)
+        .into_iter()
+        .map(|name| {
+            let new = name.replacen("VIB_", "VC_", 1);
+            format!("V4018: `{name}` is set; the prefix is now `VC_`: rename it `{}`", renamed_env(&new))
+        })
+        .collect()
+}
+
+/// V1019 for each setting a layer writes by its old key (D877, D878), naming the layer and never
+/// the value.
+fn old_key_notices(entries: &[ConfigEntry]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for entry in entries {
+        let new = settings::current_key(&entry.key);
+        let notice = format!("V1019: `{}` from {} is now `{new}`", entry.key, entry.origin);
+        if new != entry.key && !found.contains(&notice) {
+            found.push(notice);
+        }
+    }
+    found
+}
+
+/// The old variables whose `VC_` name is not the old one with the prefix swapped.
+const MOVED_ENV: &[(&str, &str)] = &[
+    ("VC_PROFILE", "VC_PROFILES"),
+    ("VC_DEFAULTS_CONCURRENCY", "VC_LIMITS_CONCURRENCY"),
+    ("VC_DEFAULTS_PER_HOST", "VC_LIMITS_CONNECTIONS_PER_HOST"),
+];
+
+/// The new spelling of an old variable's `VC_` form: the settings that moved, else the same.
+fn renamed_env(new: &str) -> &str {
+    MOVED_ENV.iter().find(|(old, _)| *old == new).map_or(new, |(_, moved)| moved)
 }
 
 /// The secrets a run of `prepared` reads (D280): what it runs under its active profiles, the

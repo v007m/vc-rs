@@ -10,17 +10,17 @@ The `teams` channel posts an Adaptive Card to a Microsoft Teams incoming webhook
 
 ```yaml title="vibranium.config.yaml"
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - teams:
-          webhook: ${secret.teamsWebhook}
+          url: ${secret.teamsWebhook}
 ```
 
 ## Syntax
 
 | Setting | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `webhook` | http or https URL | — | yes | The Teams webhook URL |
+| `url` | http or https URL | — | yes | The Teams webhook URL |
 
 The message is a `message` with one Adaptive Card (version 1.4) attachment. The card body, in order:
 
@@ -45,18 +45,18 @@ The message is a `message` with one Adaptive Card (version 1.4) attachment. The 
 
 ```yaml
 alerts:
-  - on: [failure]
+  - on: [failed]
     notify:
       - teams:
-          webhook: ${secret.teamsWebhook}
+          url: ${secret.teamsWebhook}
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.slackWebhook}
 ```
 
 **A URL that is not http or https.**
 
 ```console
-warning: V5117: the `teams` alert channel `webhook` is not an http or https URL
+warning: V5117: the `teams` alert channel `url` is not an http or https URL
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
@@ -68,10 +68,10 @@ profiles:
   - id: dev
     default: true
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - teams:
-          webhook: \${secret.teamsWebhook}
+          url: \${secret.teamsWebhook}
 `} />
 
 ## How it behaves

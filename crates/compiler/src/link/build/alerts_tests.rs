@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use vc_model::{Alert, AlertChannel, AlertTrigger, Program, ScheduleRunner, Tag, TemplateValue};
 
-const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: staging\n    default: true\nplugins:\n  - id: acmeAuth\n    source: npm:@acme/vibranium-auth@2\n    config: {realm: partners, retries: 2}\n  - id: localReport\n    source: path:plugins/report\nalerts:\n  - on: [failure, recovery]\n    profiles: [staging, prod]\n    tags: [smoke]\n    notify:\n      - webhook: {url: https://hooks.example/vibranium}\n      - pagerduty: {routingKey: '${secret.PD_KEY}'}\n  - notify:\n      - slack: {channel: '#qa', webhook: '${secret.SLACK_HOOK}'}\n";
+const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: staging\n    default: true\nplugins:\n  - id: acmeAuth\n    source: npm:@acme/vibranium-auth@2\n    config: {realm: partners, retries: 2}\n  - id: localReport\n    source: path:plugins/report\nalerts:\n  - on: [failed, recovered]\n    profiles: [staging, prod]\n    tags: [smoke]\n    notify:\n      - webhook: {url: https://hooks.example/vibranium}\n      - pagerduty: {routingKey: '${secret.PD_KEY}'}\n  - notify:\n      - slack: {channel: '#qa', url: '${secret.SLACK_HOOK}'}\n";
 
 const SCHEMA: &str = "# @sensitive\nPD_KEY=\nSLACK_HOOK=\n";
 
@@ -33,7 +33,7 @@ fn lowers_an_alert_with_the_defaults(second: &Alert) {
     assert!(second.profiles.is_empty() && second.tags.is_empty());
     let [AlertChannel { kind, settings }] = second.notify.as_slice() else { panic!("{:?}", second.notify) };
     assert_eq!(kind, "slack");
-    assert!(matches!(settings, TemplateValue::Map(map) if map.contains_key("channel") && map.contains_key("webhook")));
+    assert!(matches!(settings, TemplateValue::Map(map) if map.contains_key("channel") && map.contains_key("url")));
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn a_config_without_alerts_or_plugins_has_none() {
     assert!(program.config.alerts.is_empty() && program.config.plugins.is_empty());
 }
 
-const SCHEDULES: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nschedules:\n  - id: nightlySmoke\n    name: Nightly smoke\n    cron: \"0 2 * * 1-5\"\n    selector: [users, payments.refunds]\n    profile: staging\n    notify:\n      - slack: {channel: '#qa', webhook: '${secret.SLACK_HOOK}'}\n    runner: githubActions\n    enabled: false\n  - id: hourly\n    cron: \"0 * * * *\"\n    selector: users.crud#listsUsers\n";
+const SCHEDULES: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nschedules:\n  - id: nightlySmoke\n    name: Nightly smoke\n    cron: \"0 2 * * 1-5\"\n    selectors: [users, payments.refunds]\n    profiles: staging\n    notify:\n      - slack: {channel: '#qa', url: '${secret.SLACK_HOOK}'}\n    runner: githubActions\n    enabled: false\n  - id: hourly\n    cron: \"0 * * * *\"\n    selectors: users.crud#listsUsers\n";
 
 #[test]
 fn lowers_each_schedule_with_its_cron_selection_and_channels() {

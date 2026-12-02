@@ -106,7 +106,7 @@ describe('ConfigForm', () => {
   it('adds and removes profiles and vars, saying why a name will not do', async () => {
     const { form, user } = await rendered();
     await user.type(screen.getByRole('textbox', { name: 'New profile' }), 'Dev{Enter}');
-    expect(screen.getByText(/Use a lowercase word/)).toBeTruthy();
+    expect(screen.getByText(/Use a camelCase word/)).toBeTruthy();
     await user.clear(screen.getByRole('textbox', { name: 'New profile' }));
     await user.type(screen.getByRole('textbox', { name: 'New profile' }), 'eu{Enter}');
     await user.click(screen.getByRole('button', { name: 'Remove profile staging' }));

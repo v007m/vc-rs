@@ -1,5 +1,5 @@
 //! `vc init`: a new project that checks clean and runs green offline (D89, D175): the config
-//! with a `default` profile, the sample api and test files against the built-in demo service,
+//! with a `dev` profile, the sample api and test files against the built-in demo service,
 //! `.env.schema`, and `.vibranium/` and `.env` in `.gitignore` (D263, D286). It never overwrites a definition file.
 
 use vc_compiler::schema_line;
@@ -39,7 +39,7 @@ pub struct Start<'a> {
     pub sample: bool,
     /// The project's name; the folder's when `None`.
     pub name: Option<&'a str>,
-    /// The default profile's ID; `default` when `None`.
+    /// The default profile's ID; `dev` when `None`.
     pub profile: Option<&'a str>,
     /// The first service, as a file ID word, given its own api file.
     pub service: Option<&'a str>,
@@ -147,10 +147,10 @@ fn sampled(text: &str, start: &Start<'_>) -> String {
     let base = start.base_url.map(|url| format!("  baseUrl: {}\n", write_text(url, false))).unwrap_or_default();
     let vars = format!("{sample}{base}");
     let vars = if vars.is_empty() { vars } else { format!("vars:\n{vars}\n") };
-    let profile = format!("- id: {}\n", start.profile.unwrap_or("default"));
+    let profile = format!("- id: {}\n", start.profile.unwrap_or("dev"));
     let profile_var = PROFILE_VAR[usize::from(!start.sample)];
     text.replacen("{sampleVars}", &vars, 1).replacen("{profileVar}", profile_var, 1).replacen(
-        "- id: default\n",
+        "- id: dev\n",
         &profile,
         1,
     )

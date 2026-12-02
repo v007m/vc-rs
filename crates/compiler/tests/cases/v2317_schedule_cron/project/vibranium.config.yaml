@@ -7,12 +7,12 @@ profiles:
 schedules:
   - id: nightlySmoke
     cron: "0 25 * * MON-FRI"
-    selector: users
+    selectors: users
   - id: weekly
     cron: "0 3 * *"
-    profile: [staging, prod]
+    profiles: [staging, prod]
   - id: weekly
     cron: "*/0 * * * *"
   - id: everyQuarterHour
     cron: "*/15 * * * *"
-    profile: stagin
+    profiles: stagin

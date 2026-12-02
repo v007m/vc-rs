@@ -69,15 +69,15 @@ profile: staging
 ```
 
 ```console
-$ vc config explain profile
-profile = staging  (/home/ana/.config/vibranium/config.yaml)
+$ vc config explain profiles
+profiles = staging  (/home/ana/.config/vibranium/config.yaml)
 ```
 
 When the project marks a default profile, that one wins:
 
 ```console
-$ vc config explain profile
-profile = default  (vibranium.config.yaml)
+$ vc config explain profiles
+profiles = default  (vibranium.config.yaml)
 ```
 
 A file that is not YAML stops every command, with exit code 2:
@@ -113,7 +113,7 @@ profiles:
 
 - It is layer 2, just above the built-in defaults. See [Layering and precedence](/vc-rs/reference/config/layering/).
 - A value counts only where `vibranium.config.yaml` and its profiles leave it unset. `vc config explain` does not list a user value the project overrides.
-- `.env`, `VIB_*` and `--set` still beat it.
+- `.env`, `VC_*` and `--set` still beat it.
 - It is never read for `auth`, `secrets`, `history`, `redact` or other project keys.
 
 ## From the web UI

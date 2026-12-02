@@ -38,7 +38,10 @@ const HEARD: usize = 64;
 
 /// The process environment variable that lets plugins run unconfined where they cannot be
 /// confined, when `1` or `true` (D260). It is never read from `.env`, which the project writes.
-pub const ALLOW_UNCONFINED_ENV: &str = "VIB_PLUGINS_ALLOW_UNCONFINED";
+pub const ALLOW_UNCONFINED_ENV: &str = "VC_PLUGINS_ALLOW_UNCONFINED";
+
+/// The old name of [`ALLOW_UNCONFINED_ENV`], still read (D876).
+const OLD_ALLOW_UNCONFINED_ENV: &str = "VIB_PLUGINS_ALLOW_UNCONFINED";
 
 /// Why a plugin's `config` cannot read a template value.
 const LITERAL_ONLY: &str = "a plugin's `config` takes literal values; the plugin reads a secret with `secrets/get`";
@@ -154,7 +157,8 @@ impl Engine {
     /// cannot switch confinement off; a user config that cannot be read allows nothing.
     pub(crate) fn unconfined_allowed(&self) -> bool {
         let process = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
-        let set = process.var(ALLOW_UNCONFINED_ENV).is_some_and(|value| value == "1" || value == "true");
+        let on = |name: &str| process.var(name).is_some_and(|value| value == "1" || value == "true");
+        let set = on(ALLOW_UNCONFINED_ENV) || on(OLD_ALLOW_UNCONFINED_ENV);
         set || self.user_layer(process.as_ref()).is_ok_and(|user| user.allows_unconfined_plugins())
     }
 

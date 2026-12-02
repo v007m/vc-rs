@@ -32,7 +32,7 @@ expression: "serde_json::to_string_pretty(&body).unwrap()"
         "afterRun"
       ],
       "test": false,
-      "trigger": "failure"
+      "trigger": "failed"
     },
     "summary": {
       "failed": 2,

@@ -17,10 +17,10 @@ const SEVERITIES: [&str; 4] = ["critical", "error", "warning", "info"];
 /// `webhook: {url}`: the run's CTRF summary, with the notice under `extra`.
 pub struct Webhook;
 
-/// `slack: {webhook, channel}`: a Block Kit message to an incoming webhook.
+/// `slack: {url, channel}`: a Block Kit message to an incoming webhook.
 pub struct Slack;
 
-/// `teams: {webhook}`: an Adaptive Card to a Teams workflow webhook.
+/// `teams: {url}`: an Adaptive Card to a Teams workflow webhook.
 pub struct Teams;
 
 /// `pagerduty: {routingKey, severity, url}`: an Events API v2 event that a recovery resolves.
@@ -46,7 +46,7 @@ impl Payload for Webhook {
 
 impl Payload for Slack {
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String> {
-        url(settings, "webhook")
+        url(settings, "url")
     }
 
     fn body(&self, notice: &Notice, settings: &Map<String, Value>) -> Value {
@@ -70,7 +70,7 @@ impl Payload for Slack {
 
 impl Payload for Teams {
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String> {
-        url(settings, "webhook")
+        url(settings, "url")
     }
 
     fn body(&self, notice: &Notice, _: &Map<String, Value>) -> Value {
@@ -117,7 +117,7 @@ impl Payload for PagerDuty {
         json!({
             "routing_key": text_at(settings, "routingKey").unwrap_or_default(),
             "event_action": if resolve { "resolve" } else { "trigger" },
-            "dedup_key": format!("{}#{key}", notice.project),
+            "dedup_key": format!("{}/{key}", notice.project),
             "payload": payload,
         })
     }

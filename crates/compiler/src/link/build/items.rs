@@ -28,7 +28,7 @@ impl<'a> Build<'_, 'a> {
         let config = Config {
             syntax_version: read::number(root, "syntaxVersion").unwrap_or_default(),
             project: read::owned(root, "project"),
-            defaults: defaults.map(|defaults| Self::defaults(source, defaults)).unwrap_or_default(),
+            defaults: Self::defaults(source, defaults, root.get("limits")),
             http_retry: self.http_retry.clone(),
             vars: VarDefs { values: self.values(source, root.get("vars"))?, by_profile: IndexMap::new() },
             reports_dir: reports.and_then(|reports| read::owned(reports, "dir")),
@@ -39,7 +39,7 @@ impl<'a> Build<'_, 'a> {
             redact_headers: redact.map(|redact| read::texts(redact, "headers")).unwrap_or_default(),
             redact_fields: redact.map(|redact| read::texts(redact, "fields")).unwrap_or_default(),
             history: root.get("history").map(|history| Self::history(source, history)).unwrap_or_default(),
-            hooks: root.get("hooks").map(Self::hooks).unwrap_or_default(),
+            hooks: root.get("limits").map(Self::hooks).unwrap_or_default(),
             ..Config::default()
         };
         let config = self.alerts_and_plugins(source, config)?;
@@ -80,23 +80,25 @@ impl<'a> Build<'_, 'a> {
         Ok(())
     }
 
-    fn defaults(source: &Source<'_>, node: &Node) -> Defaults {
-        Defaults {
+    fn defaults(source: &Source<'_>, node: Option<&Node>, limits: Option<&Node>) -> Defaults {
+        let mut defaults = node.map_or_else(Defaults::default, |node| Defaults {
             timeout: read::duration(source, node, "timeout"),
-            concurrency: read::number(node, "concurrency"),
-            per_host: read::number(node, "perHost"),
             retry: read::retry(source, node),
             headers: read::templates(source, node, "headers"),
-        }
+            ..Defaults::default()
+        });
+        defaults.concurrency = limits.and_then(|limits| read::number(limits, "concurrency"));
+        defaults.per_host = limits.and_then(|limits| read::number(limits, "connectionsPerHost"));
+        defaults
     }
 
     fn hooks(node: &Node) -> HooksConfig {
-        HooksConfig { threads: read::number(node, "threads").unwrap_or_else(|| HooksConfig::default().threads) }
+        HooksConfig { threads: read::number(node, "hookThreads").unwrap_or_else(|| HooksConfig::default().threads) }
     }
 
     fn history(source: &Source<'_>, node: &Node) -> HistoryConfig {
         let defaults = HistoryConfig::default();
-        let keep = match project::text(node, "keep") {
+        let keep = match project::text(node, "keepRuns") {
             Some("all") => Keep::All,
             written => written.and_then(|text| text.parse().ok()).map_or(defaults.keep, Keep::Runs),
         };

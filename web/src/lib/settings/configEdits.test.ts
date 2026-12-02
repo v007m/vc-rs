@@ -14,7 +14,7 @@ const layer = (value: string, source = CONFIG_PATH) => ({ value, source });
 
 const VALUES: ConfigValue[] = [
   { key: 'defaults.timeout', layers: [layer('5s', 'profile dev'), layer('10s')] },
-  { key: 'defaults.concurrency', layers: [layer('8', 'built-in')] },
+  { key: 'limits.concurrency', layers: [layer('8', 'built-in')] },
   { key: 'vars.usersUrl', layers: [layer('http://localhost:8080')] },
   { key: 'vars.token', layers: [layer(MASKED)] },
   { key: 'vars.fromEnv', layers: [layer('x', '.env')] },
@@ -31,7 +31,7 @@ describe('draftOf', () => {
   it('keeps only what the config file itself sets, and the profiles in file order', () => {
     expect(base()).toEqual({
       project: 'shop',
-      fields: { 'defaults.timeout': '10s', 'defaults.concurrency': '', 'defaults.perHost': '' },
+      fields: { 'defaults.timeout': '10s', 'limits.concurrency': '', 'limits.connectionsPerHost': '' },
       vars: { usersUrl: 'http://localhost:8080', token: MASKED },
       resolved: ['usersUrl'],
       profiles: [
@@ -73,13 +73,13 @@ describe('editsBetween', () => {
     const draft = base();
     draft.project = ' store ';
     draft.fields['defaults.timeout'] = '';
-    draft.fields['defaults.concurrency'] = '16';
-    draft.fields['defaults.perHost'] = 'four';
+    draft.fields['limits.concurrency'] = '16';
+    draft.fields['limits.connectionsPerHost'] = 'four';
     expect(editsBetween(base(), draft)).toEqual([
       { pointer: '/project', op: 'set', value: 'store' },
       { pointer: '/defaults/timeout', op: 'remove' },
-      { pointer: '/defaults/concurrency', op: 'set', value: 16 },
-      { pointer: '/defaults/perHost', op: 'set', value: 'four' },
+      { pointer: '/limits/concurrency', op: 'set', value: 16 },
+      { pointer: '/limits/connectionsPerHost', op: 'set', value: 'four' },
     ]);
   });
 
@@ -125,8 +125,8 @@ describe('names', () => {
 
   it('says why a profile or var name will not do', () => {
     const profiles = base().profiles;
-    expect(profileProblem('eu-west', profiles)).toBeUndefined();
-    expect(profileProblem('Staging', profiles)).toContain('lowercase');
+    expect(profileProblem('euWest', profiles)).toBeUndefined();
+    expect(profileProblem('Staging', profiles)).toContain('camelCase');
     expect(profileProblem('dev', profiles)).toBe('There is a profile dev already.');
     expect(varProblem('ordersUrl', base().vars)).toBeUndefined();
     expect(varProblem('orders url', base().vars)).toContain('letters, digits');

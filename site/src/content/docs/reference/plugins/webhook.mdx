@@ -10,7 +10,7 @@ The `webhook` channel POSTs a JSON summary of the run to a URL you choose. Use i
 
 ```yaml title="vibranium.config.yaml"
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - webhook:
           url: https://hooks.example.com/vibranium
@@ -34,7 +34,7 @@ The fields under `results.extra`:
 
 | Field | Notes |
 | --- | --- |
-| `trigger` | `failure`, `blocked`, `recovery`, `flaky` or `threshold` |
+| `trigger` | `failed`, `blocked`, `recovered`, `flaky` or `thresholdBreached` |
 | `project` | The project name from `vibranium.config.yaml` |
 | `profiles` | The run's profiles |
 | `failures` | Up to ten `{test, message}` items |
@@ -49,7 +49,7 @@ In `results.summary`, `passed` counts flaky tests as passed.
 **A failed run.**
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/15/ctrf.json","teardownFailed":[],"trigger":"failure"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1794332027009,"stop":1794332027017,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/15/ctrf.json","teardownFailed":[],"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1794332027009,"stop":1794332027017,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **The URL from the environment.** `${env.X}` and `${secret.X}` are rendered when the run ends.
@@ -88,7 +88,7 @@ profiles:
   - id: dev
     default: true
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - webhook:
           url: https://hooks.example.com/vibranium

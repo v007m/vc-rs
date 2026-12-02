@@ -9,10 +9,12 @@ project: generated
 
 defaults:
   timeout: 10s
-  concurrency: 32
-  perHost: 16
   headers:
     accept: application/json
+
+limits:
+  concurrency: 32
+  connectionsPerHost: 16
 
 http:
   retry:

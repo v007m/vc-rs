@@ -133,7 +133,7 @@ fn a_file_id_tag_or_profile_that_breaks_the_conventions_is_reported() {
         messages,
         [
             (Code::V4003, "the file ID `users.CRUD` is not lower case", 0),
-            (Code::V4004, "profile `Dev` is not a lower-case word", 0),
+            (Code::V4004, "profile `Dev` is not camelCase", 0),
             (Code::V4004, "tag `Big Data` is not lower kebab-case", 0),
             (Code::V4004, "tag `SlowNetwork` is not lower kebab-case", 1),
         ]

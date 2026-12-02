@@ -162,3 +162,23 @@ async fn a_report_of_a_load_run_says_how_to_get_one() {
     assert!(!stderr.contains("snapshot"), "{stderr}");
     assert!(reported.stdout.is_empty(), "no file is written: {}", said(&reported));
 }
+
+/// `limits.connectionsPerHost` caps a load run's connections to one host too (D877): four users
+/// call the same slow endpoint, and the mock sees one in flight at a time.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_load_run_keeps_to_the_configs_connections_per_host() {
+    let server = MockServer::start().await.unwrap();
+    let config = (
+        "vibranium.config.yaml",
+        "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\n\
+         limits:\n  connectionsPerHost: 1\n",
+    );
+    let peak = "mix:\n  - test: scripted.sleep#sleeps\n    weight: 1\nstages:\n  - {duration: 3s, users: 4}\n";
+    let project = Project::new(&[config, SCRIPTED, SLEEPS, ("load/scripted/peak.load.yaml", peak)]);
+    let base = format!("vars.baseUrl={}", server.base_url());
+    let output = project.vc(&["load", "scripted.peak", "--set", &base, "--json"]).output().unwrap();
+    assert!(output.status.code().is_some_and(|code| code == 0 || code == 3), "{}", said(&output));
+    let stats = server.stats().await.unwrap();
+    assert!(stats.count("GET /slow") > 0, "the scenario ran: {}", said(&output));
+    assert_eq!(stats.max_in_flight_total, 1, "{stats:?}");
+}

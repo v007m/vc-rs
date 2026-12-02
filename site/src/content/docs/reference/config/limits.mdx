@@ -1,0 +1,50 @@
+---
+title: "`limits`"
+description: "How many tests, connections and hook runtimes run at once."
+sidebar: { order: 21 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`limits` caps what runs at once. They apply to `vc run` and to `vc load` alike.
+
+```yaml title="vibranium.config.yaml"
+limits:
+  concurrency: 4
+  connectionsPerHost: 2
+  hookThreads: 2
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| [`concurrency`](/vc-rs/reference/config/defaults-concurrency/) | integer | `16` | no | Test instances running at once. A whole number above 0. |
+| [`connectionsPerHost`](/vc-rs/reference/config/defaults-per-host/) | integer | `8` | no | Connections open to one host at a time, in test runs and load runs. |
+| [`hookThreads`](/vc-rs/reference/config/hooks/) | integer, 1 to 64 | `1` | no | Hook runtimes, each on its own thread. |
+
+## Try it
+
+<Playground client:visible kind="config" code={`syntaxVersion: 2
+limits:
+  concurrency: 4
+  connectionsPerHost: 2
+profiles:
+  - id: dev
+    default: true
+`} />
+
+## How it behaves
+
+- `concurrency` and `connectionsPerHost` can be set from outside the file: `--set limits.concurrency=4`, `VC_LIMITS_CONCURRENCY=4`, `VC_LIMITS_CONNECTIONS_PER_HOST=2` or the user config.
+- A load run keeps to `connectionsPerHost` too; the lower of it and the load's users decides how many requests are in flight to one host.
+- These keys were `defaults.concurrency`, `defaults.perHost` and `hooks.threads`. The old spellings still read, `vc check` warns with [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` writes the new ones.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="limits.concurrency" href="/vc-rs/reference/config/defaults-concurrency/" />
+  <LinkCard title="limits.connectionsPerHost" href="/vc-rs/reference/config/defaults-per-host/" />
+  <LinkCard title="limits.hookThreads" href="/vc-rs/reference/config/hooks/" />
+</CardGrid>

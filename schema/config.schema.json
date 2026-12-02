@@ -236,8 +236,20 @@
       "additionalProperties": false,
       "description": "A notification rule",
       "properties": {
+        "enabled": {
+          "default": true,
+          "description": "`false`: it never sends",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Names the alert in messages",
+          "examples": [
+            "nightlyFailures"
+          ],
+          "type": "string"
+        },
         "notify": {
-          "description": "Channels: webhook, slack, teams, pagerduty, email",
+          "description": "Channels: webhook, slack, teams, pagerduty",
           "items": {
             "additionalProperties": {},
             "type": "object"
@@ -245,14 +257,17 @@
           "type": "array"
         },
         "on": {
+          "default": [
+            "failed"
+          ],
           "description": "Events that notify",
           "items": {
             "enum": [
-              "failure",
+              "failed",
               "blocked",
-              "recovery",
+              "recovered",
               "flaky",
-              "threshold"
+              "thresholdBreached"
             ]
           },
           "type": "array"
@@ -782,24 +797,12 @@
       "additionalProperties": false,
       "description": "Defaults for every request and test",
       "properties": {
-        "concurrency": {
-          "default": 16,
-          "description": "Test instances in flight",
-          "minimum": 1,
-          "type": "integer"
-        },
         "headers": {
           "additionalProperties": {
             "type": "string"
           },
           "description": "Sent with every request",
           "type": "object"
-        },
-        "perHost": {
-          "default": 8,
-          "description": "Connections per host",
-          "minimum": 1,
-          "type": "integer"
         },
         "retry": {
           "$ref": "#/$defs/retry",
@@ -1117,15 +1120,15 @@
       "description": "Run history and retention",
       "properties": {
         "bodies": {
-          "default": "failures",
+          "default": "failed",
           "description": "Which exchanges keep their bodies",
           "enum": [
             "none",
-            "failures",
+            "failed",
             "all"
           ]
         },
-        "keep": {
+        "keepRuns": {
           "anyOf": [
             {
               "type": "integer"
@@ -1147,23 +1150,6 @@
           ],
           "pattern": "^[0-9]+(b|kb|mb|gb)$",
           "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "hooks": {
-      "additionalProperties": false,
-      "description": "How TypeScript and JavaScript hooks run",
-      "properties": {
-        "threads": {
-          "default": 1,
-          "description": "Hook runtimes, each on its own thread, so that many hooks run at once (D325)",
-          "examples": [
-            4
-          ],
-          "maximum": 64,
-          "minimum": 1,
-          "type": "integer"
         }
       },
       "type": "object"
@@ -1259,6 +1245,35 @@
         },
         "min": {
           "description": "Smallest value",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "limits": {
+      "additionalProperties": false,
+      "description": "How much runs at once",
+      "properties": {
+        "concurrency": {
+          "default": 16,
+          "description": "Test instances in flight",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "connectionsPerHost": {
+          "default": 8,
+          "description": "Connections open to one host at a time, in test runs and load runs",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "hookThreads": {
+          "default": 1,
+          "description": "Hook runtimes, each on its own thread, so that many hooks run at once (D325)",
+          "examples": [
+            4
+          ],
+          "maximum": 64,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -1375,7 +1390,7 @@
           "type": "boolean"
         },
         "id": {
-          "description": "Lowercase profile name",
+          "description": "The profile name, camelCase",
           "examples": [
             "staging"
           ],
@@ -1533,7 +1548,7 @@
           },
           "type": "array"
         },
-        "profile": {
+        "profiles": {
           "anyOf": [
             {
               "type": "string"
@@ -1555,7 +1570,7 @@
             "githubActions"
           ]
         },
-        "selector": {
+        "selectors": {
           "anyOf": [
             {
               "type": "string"
@@ -1779,13 +1794,13 @@
       "$ref": "#/$defs/history",
       "description": "Run history and retention"
     },
-    "hooks": {
-      "$ref": "#/$defs/hooks",
-      "description": "How TypeScript and JavaScript hooks run"
-    },
     "http": {
       "$ref": "#/$defs/configHttp",
       "description": "Transport settings"
+    },
+    "limits": {
+      "$ref": "#/$defs/limits",
+      "description": "How much runs at once"
     },
     "paths": {
       "$ref": "#/$defs/paths",

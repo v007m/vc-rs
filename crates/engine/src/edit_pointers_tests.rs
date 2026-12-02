@@ -17,6 +17,9 @@ project: shop
 
 defaults:
   timeout: 10s  # per request
+  headers: {accept: application/json}
+
+limits:
   concurrency: 32
 
 vars:
@@ -78,7 +81,7 @@ async fn a_set_replaces_a_value_in_place_keeping_comments_and_writes_nothing_unt
 #[tokio::test]
 async fn a_write_saves_the_file_and_returns_its_new_digest_and_check() {
     let (dir, engine) = project();
-    let mut request = edits(&engine, CONFIG_PATH, vec![edit("/defaults/concurrency", EditOp::Set, "8")]);
+    let mut request = edits(&engine, CONFIG_PATH, vec![edit("/limits/concurrency", EditOp::Set, "8")]);
     request.write = true;
     let edited = engine.edit_by_pointer(&request).await.unwrap();
     assert_eq!(fs::read_to_string(dir.path().join(CONFIG_PATH)).unwrap(), CONFIG.replace("32", "8"));
@@ -93,13 +96,13 @@ async fn a_set_adds_a_missing_key_with_the_maps_above_it() {
         &engine,
         CONFIG_PATH,
         vec![
-            edit("/defaults/perHost", EditOp::Set, "4"),
+            edit("/limits/connectionsPerHost", EditOp::Set, "4"),
             edit("/reports/html/layout", EditOp::Set, "\"single\""),
             edit("/profiles/0/default", EditOp::Set, "false"),
         ],
     );
     let text = engine.edit_by_pointer(&request).await.unwrap().text;
-    assert!(text.contains("  concurrency: 32\n  perHost: 4\n"), "{text}");
+    assert!(text.contains("  concurrency: 32\n  connectionsPerHost: 4\n"), "{text}");
     assert!(text.ends_with("reports:\n  html:\n    layout: single\n"), "{text}");
     assert!(text.contains("  - id: dev\n    default: false\n"), "{text}");
 }
@@ -122,7 +125,7 @@ async fn inserts_and_removes_list_items_and_keys_one_after_another() {
         ],
     );
     let text = engine.edit_by_pointer(&request).await.unwrap().text;
-    let expected = "# vibranium.config.yaml\nsyntaxVersion: 2\nproject: shop\n\ndefaults:\n  concurrency: 32\n\n\
+    let expected = "# vibranium.config.yaml\nsyntaxVersion: 2\nproject: shop\n\ndefaults:\n  headers: {accept: application/json}\n\nlimits:\n  concurrency: 32\n\n\
         vars:\n  usersUrl: http://localhost:8080\n  ordersUrl: http://localhost:8081\n\n\
         profiles:\n  - id: dev\n    default: true\n  - id: qa\n    vars:\n      usersUrl: https://users.qa.shop.example\n";
     assert_eq!(text, expected);

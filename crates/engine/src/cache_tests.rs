@@ -96,7 +96,7 @@ fn a_keychain_that_cannot_be_used_is_v5113() {
     let error = keyed(Arc::new(LockedKeychain)).cache_secret(&MemoryEnvironment::new(&[])).unwrap_err();
     let text = error.to_string();
     assert!(text.starts_with("cache: V5113") && text.contains("the keychain is locked"), "{text}");
-    assert!(error.help().unwrap_or_default().contains("VIB_CACHE_KEY"));
+    assert!(error.help().unwrap_or_default().contains("VC_CACHE_KEY"));
     assert!(super::off(&error).contains("`cache:` actions run every time this run"));
 }
 

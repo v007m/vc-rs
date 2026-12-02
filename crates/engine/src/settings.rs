@@ -27,11 +27,11 @@ pub struct Sourced {
 /// What the layers set; `None` leaves the project's config in force.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
-    /// `profile`: the active profiles, in order.
+    /// `profiles`: the active profiles, in order.
     pub profiles: Option<Named>,
-    /// `defaults.concurrency`.
+    /// `limits.concurrency`.
     pub concurrency: Option<u32>,
-    /// `defaults.perHost`.
+    /// `limits.connectionsPerHost`.
     pub per_host: Option<u32>,
     /// `defaults.timeout`.
     pub timeout: Option<Duration>,
@@ -58,9 +58,9 @@ type Apply = fn(&mut Settings, &ConfigEntry) -> Result<(), String>;
 
 /// Every key a layer may set, but the `vars.` ones.
 pub const KEYS: &[(&str, Apply)] = &[
-    ("profile", profile),
-    ("defaults.concurrency", concurrency),
-    ("defaults.perHost", per_host),
+    ("profiles", profile),
+    ("limits.concurrency", concurrency),
+    ("limits.connectionsPerHost", per_host),
     ("defaults.timeout", timeout),
     ("defaults.retry.attempts", retry_attempts),
     ("defaults.retry.delay", retry_delay),
@@ -68,6 +68,20 @@ pub const KEYS: &[(&str, Apply)] = &[
     ("reports.formats", formats),
     ("reports.html.layout", html_layout),
 ];
+
+/// The keys a setting was called before, and what it is called now (D877, D878): a layer that
+/// still writes the old one is read as the new.
+pub const OLD_KEYS: &[(&str, &str)] = &[
+    ("profile", "profiles"),
+    ("defaults.concurrency", "limits.concurrency"),
+    ("defaults.perHost", "limits.connectionsPerHost"),
+];
+
+/// `key` as it is called now.
+#[must_use]
+pub fn current_key(key: &str) -> &str {
+    OLD_KEYS.iter().find(|(old, _)| *old == key).map_or(key, |(_, new)| new)
+}
 
 /// The prefix of the keys that set config vars.
 const VARS: &str = "vars.";
@@ -132,6 +146,7 @@ impl Settings {
     }
 
     fn apply_entry(&mut self, entry: &ConfigEntry) -> Result<(), EngineError> {
+        let entry = &ConfigEntry::new(current_key(&entry.key), entry.value.clone(), entry.origin.clone());
         let setting = |reason: String, help: Option<String>| EngineError::Setting {
             origin: entry.origin.clone(),
             reason: format!("`{}`: {reason}", entry.key),

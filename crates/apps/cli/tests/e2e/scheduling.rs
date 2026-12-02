@@ -120,20 +120,24 @@ async fn the_per_host_limit_caps_requests_in_flight() {
         .concat();
     let file = format!("tests:\n{tests}");
     let project = Project::new(&[CONFIG, SCRIPTED, ("services/scripted/hosts.test.yaml", &file)]);
-    project.run(&server.base_url(), &["--concurrency", "12"]).env("VIB_DEFAULTS_PER_HOST", "2").assert().code(0);
+    project
+        .run(&server.base_url(), &["--concurrency", "12"])
+        .env("VC_LIMITS_CONNECTIONS_PER_HOST", "2")
+        .assert()
+        .code(0);
     let stats = server.stats().await.unwrap();
     assert_eq!(stats.count("GET /slow"), 12);
     assert_eq!(stats.max_in_flight_total, 2, "{stats:?}");
 }
 
-/// `defaults.perHost` in the config caps the connections to one host, whatever `--concurrency`.
+/// `limits.connectionsPerHost` in the config caps the connections to one host, whatever `--concurrency`.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_configs_per_host_caps_requests_in_flight() {
     let server = MockServer::start().await.unwrap();
     let config = (
         "vibranium.config.yaml",
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\n\
-         defaults:\n  concurrency: 12\n  perHost: 3\n",
+         limits:\n  concurrency: 12\n  connectionsPerHost: 3\n",
     );
     let tests = (1..=12)
         .map(|n| format!("  - id: sleeps{n}\n    call: scripted#slow\n    vars: {{ms: 60}}\n"))

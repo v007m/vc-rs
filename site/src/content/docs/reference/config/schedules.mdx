@@ -19,10 +19,10 @@ schedules:
   - id: nightlySmoke
     name: Nightly smoke
     cron: "0 2 * * 1-5"
-    profile: staging
+    profiles: staging
     notify:
       - slack:
-          webhook: ${secret.SLACK_WEBHOOK}
+          url: ${secret.SLACK_WEBHOOK}
   - id: hourlyOnCi
     cron: "30 * * * *"
     runner: githubActions
@@ -33,7 +33,7 @@ schedules:
 | `schedules[].id` | text | Required. camelCase, unique among the schedules. |
 | `schedules[].name` | text | Free text. |
 | `schedules[].cron` | text | Required. Five fields, in UTC: minute, hour, day of the month, month, day of the week. |
-| `schedules[].selector` | text or list | `vc run`'s selector words: IDs, file IDs, `#id`, globs, or a path with a `/`. Every test when absent. |
+| `schedules[].selectors` | text or list | `vc run`'s selector words: IDs, file IDs, `#id`, globs, or a path with a `/`. Every test when absent. |
 | `schedules[].profile` | text or list | Profiles to run under. The default profiles when absent. |
 | `schedules[].notify` | list | Channels told when a scheduled run fails or is blocked, as in `alerts`. |
 | `schedules[].runner` | text | `vcServer` (the default) or `githubActions`. |

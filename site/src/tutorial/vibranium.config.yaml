@@ -10,11 +10,13 @@ project: shop
 
 defaults:
   timeout: 30s            # per request
-  concurrency: 16         # test instances running at once
-  perHost: 8              # open connections per host
   headers:
     accept: application/json
     user-agent: vibranium/2
+
+limits:
+  concurrency: 16         # test instances running at once
+  connectionsPerHost: 8   # open connections per host
 
 profiles:
   - id: default
@@ -72,9 +74,9 @@ reports:
     - html
 
 history:
-  bodies: failures         # store request/response bodies for failures only
+  bodies: failed           # store request/response bodies for failures only
   maxBodySize: 4kb         # cut longer bodies (default 64kb)
-  keep: 50                 # runs kept after each run, or `all`
+  keepRuns: 50             # runs kept after each run, or `all`
 vars:
   usersUrl: http://localhost:7421
   greeterUrl: grpc://localhost:7421

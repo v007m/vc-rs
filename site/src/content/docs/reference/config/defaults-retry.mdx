@@ -74,7 +74,7 @@ A test that fails every attempt, such as `failsAfterThree503s` from [`http.retry
      |               ^^^ expected [200], got 503
 ```
 
-`--set`, `VIB_DEFAULTS_RETRY_ATTEMPTS` and `VIB_DEFAULTS_RETRY_DELAY` set either field for one run, over the file's. `vc config explain defaults.retry` shows both and where each came from:
+`--set`, `VC_DEFAULTS_RETRY_ATTEMPTS` and `VC_DEFAULTS_RETRY_DELAY` set either field for one run, over the file's. `vc config explain defaults.retry` shows both and where each came from:
 
 ```console
 $ vc config explain defaults.retry --set defaults.retry.attempts=3

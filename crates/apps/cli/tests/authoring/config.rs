@@ -38,6 +38,32 @@ fn an_environment_variable_wins_and_is_named() {
 }
 
 #[test]
+fn vc_variables_are_read_and_the_old_vib_ones_still_work_with_a_v4018_warning() {
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: ci\n";
+    let project = Project::new(&[(CONFIG.0, config)]);
+    let text = explain(&project, "profiles", Some(("VC_PROFILES", "ci")));
+    assert!(text.starts_with("profiles = ci  (VC_PROFILES)"), "{text}");
+    let output = project.vc(&["config", "explain", "profiles"]).env("VIB_PROFILE", "ci").output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.starts_with("profiles = ci  (VIB_PROFILE)"), "{stdout}");
+    let shown = said(&output);
+    assert!(shown.contains("V4018") && shown.contains("`VIB_PROFILE`") && shown.contains("VC_PROFILES"), "{shown}");
+    assert!(!shown.contains("ci\n  over"), "the value is not echoed in the warning: {shown}");
+}
+
+#[test]
+fn the_old_setting_names_are_read_as_the_new_ones_and_reported() {
+    let project = Project::new(&[CONFIG]);
+    let set = ["config", "explain", "limits.concurrency", "--set", "defaults.concurrency=3"];
+    let output = project.vc(&set).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.starts_with("limits.concurrency = 3  (--set)"), "{text}");
+    assert!(said(&output).contains("V1019") && said(&output).contains("limits.concurrency"), "{}", said(&output));
+}
+
+#[test]
 fn a_profile_var_names_its_profile() {
     let config = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    vars: {baseUrl: 'http://dev'}\n";
     let project = Project::new(&[(CONFIG.0, config)]);

@@ -173,7 +173,7 @@ impl Engine {
     }
 
     /// Sends the alerts of the load run `report` describes, which ended as `status`: `threshold`
-    /// with the thresholds breached; `recovery` once a run that recorded iterations breaches none.
+    /// with the thresholds breached; `recovered` once a run that recorded iterations breaches none.
     async fn load_alerts(&self, session: &mut Session, report: &LoadReport, status: RunStatus) -> Vec<String> {
         let elapsed = Duration::from_millis(self.clock.now_ms().saturating_sub(session.started_ms));
         let run = RunSummary::new(status, iterations(report)).timed(session.started_ms, elapsed);

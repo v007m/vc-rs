@@ -50,10 +50,10 @@ async fn a_missing_user_config_is_shown_under_home_with_no_settings() {
 #[tokio::test]
 async fn a_change_is_previewed_then_written_with_its_digest_then_read_back() {
     let fixture = fixture();
-    let edits = [set("defaults.timeout", "12s"), set("profile", "qa"), set("vars.owner", "sam")];
+    let edits = [set("defaults.timeout", "12s"), set("profiles", "qa"), set("vars.owner", "sam")];
     let preview = fixture.engine.user_settings_write(&edits, None).await.unwrap();
     assert_eq!((preview.before.as_deref(), preview.digest.as_str()), (None, NEW_FILE));
-    assert!(preview.after.ends_with("defaults:\n  timeout: 12s\nprofile: qa\nvars:\n  owner: sam\n"), "{preview:?}");
+    assert!(preview.after.ends_with("defaults:\n  timeout: 12s\nprofiles: qa\nvars:\n  owner: sam\n"), "{preview:?}");
     assert!(!fixture.user.exists(), "a preview writes nothing");
     let written = fixture.engine.user_settings_write(&edits, Some(&preview.digest)).await.unwrap();
     assert_eq!(fs::read_to_string(&fixture.user).unwrap(), preview.after);
@@ -61,20 +61,20 @@ async fn a_change_is_previewed_then_written_with_its_digest_then_read_back() {
     assert_eq!(read.digest, written.digest);
     let expected = [
         setting("defaults.timeout", "12s", true),
-        setting("profile", "qa", false),
+        setting("profiles", "qa", false),
         setting("vars.owner", "sam", false),
     ];
     assert_eq!(read.entries, expected, "the project sets defaults.timeout, so the user's does not count here");
     let removing = [UserSettingEdit { key: "defaults.timeout".into(), value: None }];
     let preview = fixture.engine.user_settings_write(&removing, None).await.unwrap();
     fixture.engine.user_settings_write(&removing, Some(&preview.digest)).await.unwrap();
-    assert!(fs::read_to_string(&fixture.user).unwrap().ends_with("\nprofile: qa\nvars:\n  owner: sam\n"));
+    assert!(fs::read_to_string(&fixture.user).unwrap().ends_with("\nprofiles: qa\nvars:\n  owner: sam\n"));
 }
 
 #[tokio::test]
 async fn a_write_without_the_previews_digest_or_after_the_file_changed_is_stale() {
     let fixture = fixture();
-    let edits = [set("defaults.perHost", "2")];
+    let edits = [set("limits.connectionsPerHost", "2")];
     let refused = fixture.engine.user_settings_write(&edits, Some("")).await.unwrap_err();
     assert!(matches!(refused, EngineError::Stale { .. }), "{refused:?}");
     let preview = fixture.engine.user_settings_write(&edits, None).await.unwrap();
@@ -93,9 +93,9 @@ async fn a_key_or_value_the_user_config_does_not_take_is_refused_without_echoing
         set("auth.sekrit", "x"),
         set("vars.sekrit-name", "x"),
         set("defaults.timeout", "sekrit"),
-        set("defaults.concurrency", "0"),
+        set("limits.concurrency", "0"),
         set("reports.html.layout", "sekrit"),
-        set("profile", "sekrit"),
+        set("profiles", "sekrit"),
         set("reports.dir", "../sekrit"),
         set("reports.dir", "/tmp/sekrit"),
     ];
@@ -115,6 +115,6 @@ async fn a_secrets_value_in_the_user_config_is_masked_in_the_read_and_the_previe
     fs::write(&fixture.user, format!("vars:\n  token: {SECRET}\n")).unwrap();
     let read = fixture.engine.user_settings().await.unwrap();
     assert!(!format!("{read:?}").contains(SECRET), "{read:?}");
-    let preview = fixture.engine.user_settings_write(&[set("profile", "dev")], None).await.unwrap();
+    let preview = fixture.engine.user_settings_write(&[set("profiles", "dev")], None).await.unwrap();
     assert!(!format!("{preview:?}").contains(SECRET), "{preview:?}");
 }

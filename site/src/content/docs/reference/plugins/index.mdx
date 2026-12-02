@@ -18,10 +18,10 @@ reports:
   formats: [ctrf, summary]       # run the reporter plugin after each run
 
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.slackWebhook}
           channel: "#qa-alerts"
 ```
 
@@ -87,7 +87,7 @@ plugins:
 reports:
   formats: [ctrf, summary]
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - webhook:
           url: https://hooks.example.com/vibranium
