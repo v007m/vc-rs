@@ -39,6 +39,14 @@ A project is the folder with `vibranium.config.yaml`. Every `vc` command looks f
 
 Folders under `services/` are for people. Group them however you like. Each extra folder adds a word to the ID.
 
+## YAML or JSON
+
+Every file in the table is also read as JSON. Swap the `.yaml` ending for `.json`: `vibranium.config.json`, `users.api.json`, `crud.test.json` and `peak.load.json`. The two forms say the same thing, and the file's ID is the same either way. Each YAML example in these docs has a JSON tab.
+
+A folder may mix them, so one test file can be YAML while its api file is JSON. A YAML file and a JSON file with the same ID (`crud.test.yaml` and `crud.test.json`), or both `vibranium.config.yaml` and `vibranium.config.json`, are an error (V2001): keep one.
+
+JSON has no comments, so a JSON file cannot carry the `# ...` notes a YAML one can. A top-level `"$schema"` key is allowed in both forms and ignored, which is how a JSON file points an editor at its [JSON Schema](/vc-rs/reference/schemas/). `vc fmt` leaves JSON files as they are, and `vc check --fix` changes one only with fixes that replace a single piece of text, such as a key renamed to its close match.
+
 ## IDs come from paths
 
 A file's ID is its path below `services/`, `load/` or `datasets/`, with the folders joined by dots and the file's own name last. When the file name repeats the folder name, as in an api file, the repeat is dropped. These IDs come from a real project:
@@ -120,7 +128,7 @@ You can delete the whole folder at any time. You lose only past reports and hist
 
 Commit everything except `.vibranium/`:
 
-- `vibranium.config.yaml`, all `*.api.yaml`, `*.test.yaml` and `*.load.yaml` files
+- `vibranium.config.yaml`, all `*.api.yaml`, `*.test.yaml` and `*.load.yaml` files (or their `.json` forms)
 - `.env.schema`, which lists secret **names** only
 - `schemas/`, `datasets/`, `hooks/` and `openapi/`
 

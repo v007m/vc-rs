@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import svelte from '@astrojs/svelte';
+import remarkYamlJsonTabs from './plugins/remark-yaml-json-tabs.mjs';
 
 /** The Pages path; llms.txt, the schema URLs and every link derive from it and `site`. */
 const base = '/vc-rs';
@@ -13,6 +14,7 @@ export default defineConfig({
   site: 'https://v007m.github.io',
   base,
   trailingSlash: 'always',
+  markdown: { remarkPlugins: [remarkYamlJsonTabs] },
   redirects: { '/reference/data/fromregexp/': `${base}/reference/data/from-reg-exp/` },
   integrations: [
     svelte(),

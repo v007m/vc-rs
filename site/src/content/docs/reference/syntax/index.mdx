@@ -12,6 +12,8 @@ A Vibranium project has two kinds of files you write by hand:
 - **Api files** (`services/<service>/<service>.api.yaml`) describe the requests a service accepts and the checks that always hold for them.
 - **Test files** (`services/<service>/<area>.test.yaml`) call those apis, change what they need, and add checks.
 
+Every file can be written as YAML or JSON (`users.api.json`, `crud.test.json`); this reference shows each example in both. See [project layout](/vc-rs/start/project-layout/#yaml-or-json).
+
 A test never repeats a URL or a method. It names an api with `call`, and the api supplies the rest. The project config (`vibranium.config.yaml`) holds profiles, project-wide vars and auth; it has its own [reference](/vc-rs/reference/config/).
 
 ## An api file

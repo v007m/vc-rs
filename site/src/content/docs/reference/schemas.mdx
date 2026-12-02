@@ -11,10 +11,10 @@ Every kind of Vibranium file has a JSON Schema (draft 2020-12). Editors use it f
 
 | Kind | Schema URL | Files it describes |
 | --- | --- | --- |
-| config | [`https://v007m.github.io/vc-rs/schema/config.schema.json`](/vc-rs/schema/config.schema.json) | `vibranium.config.yaml` |
-| api | [`https://v007m.github.io/vc-rs/schema/api.schema.json`](/vc-rs/schema/api.schema.json) | `*.api.yaml` |
-| test | [`https://v007m.github.io/vc-rs/schema/test.schema.json`](/vc-rs/schema/test.schema.json) | `*.test.yaml` |
-| load | [`https://v007m.github.io/vc-rs/schema/load.schema.json`](/vc-rs/schema/load.schema.json) | `*.load.yaml` |
+| config | [`https://v007m.github.io/vc-rs/schema/config.schema.json`](/vc-rs/schema/config.schema.json) | `vibranium.config.yaml`, `vibranium.config.json` |
+| api | [`https://v007m.github.io/vc-rs/schema/api.schema.json`](/vc-rs/schema/api.schema.json) | `*.api.yaml`, `*.api.json` |
+| test | [`https://v007m.github.io/vc-rs/schema/test.schema.json`](/vc-rs/schema/test.schema.json) | `*.test.yaml`, `*.test.json` |
+| load | [`https://v007m.github.io/vc-rs/schema/load.schema.json`](/vc-rs/schema/load.schema.json) | `*.load.yaml`, `*.load.json` |
 
 A catalog in the [SchemaStore](https://www.schemastore.org/) format lists all four with their file patterns:
 
@@ -42,6 +42,15 @@ Put a `yaml-language-server` line at the top of a file and any editor that uses 
 
 ```yaml title="load/smoke.load.yaml (excerpt)"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/load.schema.json
+```
+
+A JSON file has no comment to hold that line. Put the URL in a top-level `"$schema"` key instead; `vc` accepts the key in YAML and JSON files and ignores it:
+
+```json title="services/users/audit.test.json"
+{
+  "$schema": "https://v007m.github.io/vc-rs/schema/test.schema.json",
+  "tests": []
+}
 ```
 
 ## Map the schemas by file pattern
