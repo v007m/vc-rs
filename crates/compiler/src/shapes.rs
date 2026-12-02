@@ -14,6 +14,7 @@ macro_rules! shape {
 }
 
 mod api;
+mod auth;
 mod common;
 mod config;
 mod load;
@@ -35,8 +36,9 @@ pub use renamed::{Rename, Renamed, Written};
 pub use renamed::{renamed, renamed_value};
 
 pub use api::{api, sse};
+pub use auth::auth;
 pub use common::{action, expect, request};
-pub use config::{agents, auth, generator, profile};
+pub use config::{agents, generator, profile};
 pub use test::test;
 
 /// The root shape of each file kind, in [`FileKind::ALL`] order.

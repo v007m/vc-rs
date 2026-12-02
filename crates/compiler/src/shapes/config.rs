@@ -2,31 +2,11 @@
 
 use vc_diagnostics::Code;
 
+use super::auth::auth;
 use super::common;
 use super::common::{ACTIONS, METHODS, TEMPLATES, TEXTS, VARS};
 use super::types;
 use super::types::{Scope, Shape, Ty};
-
-/// The auth types (see Authentication).
-const AUTH_TYPES: &[&str] = &[
-    "basic",
-    "bearer",
-    "apiKey",
-    "oauth2ClientCredentials",
-    "oauth2Password",
-    "oauth2AuthorizationCode",
-    "oauth2Refresh",
-    "flow",
-    "plugin",
-    "mtls",
-    "awsSigV4",
-    "jwt",
-    "oauth2JwtBearer",
-];
-
-/// The algorithms a `jwt` signs with (D772); `none` is not one.
-const JWT_ALGS: &[&str] =
-    &["HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384"];
 
 shape! {
     config = Shape::new("config", "The project config, `vibranium.config.yaml`", &[
@@ -124,88 +104,6 @@ shape! {
         types::key("approve", Ty::List(&Ty::Enum(METHODS))).default("[]").doc("Methods sent once a person approves"),
         types::key("writeDefinitions", Ty::Either(&[Ty::Bool, Ty::Enum(&["ask"])])).default("false")
             .doc("Change definition files: `true`, `false` or `ask`"),
-    ])
-}
-
-shape! {
-    auth = Shape::new("auth", "An auth definition; the keys used depend on `type`", &[
-        types::key("id", Ty::Id).required().doc("Referenced as `auth: <id>`").example("shopOauth"),
-        types::key("name", Ty::Template).doc("Display name; for `apiKey` and `jwt`, the header or query name"),
-        types::key("type", Ty::Enum(AUTH_TYPES)).required().doc("The scheme"),
-        types::key("vars", VARS).doc("Values for the auth's templates"),
-        types::key("username", Ty::Template).doc("`basic`, `oauth2Password`"),
-        types::key("password", Ty::Template).doc("`basic`, `oauth2Password`"),
-        types::key("token", Ty::Template).doc("`bearer`: a fixed token"),
-        types::key("in", Ty::Enum(&["header", "query"])).doc("`apiKey`, `jwt`: where the key or token goes"),
-        types::key("value", Ty::Template).doc("`apiKey`: the key"),
-        types::key("tokenUrl", Ty::Template).doc("`oauth2*`, `oauth2JwtBearer`: token endpoint"),
-        types::key("authorizeUrl", Ty::Template).doc("`oauth2AuthorizationCode`: authorize endpoint"),
-        types::key("clientId", Ty::Template).doc("`oauth2*`: client ID"),
-        types::key("clientSecret", Ty::Template).doc("`oauth2*`: client secret, where the server wants one (V2318)"),
-        types::key("refreshToken", Ty::Template).doc("`oauth2Refresh`: long-lived refresh token"),
-        types::key("scopes", TEXTS).doc("`oauth2*`: scopes requested"),
-        types::key("audience", Ty::Template).doc("`oauth2ClientCredentials`: audience"),
-        types::key("pkce", Ty::Bool).doc("`oauth2AuthorizationCode`: use PKCE"),
-        types::key("redirectPort", Ty::Int).doc("`oauth2AuthorizationCode`: local redirect port"),
-        types::key("cache", Ty::Bool).default("false").doc("Keep the credentials across runs, encrypted"),
-        types::key("steps", Ty::List(&Ty::Obj(flow_step))).doc("`flow`: the requests that produce credentials"),
-        types::key("apply", Ty::Obj(apply)).doc("`flow`: what is added to each request"),
-        types::key("expiresIn", Ty::Template).doc("`flow`, `jwt`: a duration, when the credentials go stale; `oauth2JwtBearer`: how long its assertion is good for; a template is fine"),
-        types::key("refreshBefore", Ty::Duration).default("1m").doc("`flow`, `jwt`: re-run or re-mint this long before expiry"),
-        types::key("refreshOn", Ty::List(&Ty::Int)).default("[401]").doc("`flow`: statuses that re-run the flow"),
-        types::key("plugin", Ty::Ref).doc("`plugin`: the auth plugin"),
-        types::key("config", Ty::Value).doc("`plugin`: its settings"),
-        types::key("region", Ty::Template).doc("`awsSigV4`: the signing region").example("us-east-1"),
-        types::key("service", Ty::Template).doc("`awsSigV4`: the signing name").example("execute-api"),
-        types::key("accessKeyId", Ty::Template).doc("`awsSigV4`: the access key ID"),
-        types::key("secretAccessKey", Ty::Template).doc("`awsSigV4`: the secret access key"),
-        types::key("sessionToken", Ty::Template).doc("`awsSigV4`: a temporary credential's token; empty sends none"),
-        types::key("payload", Ty::Enum(&["signed", "unsigned"])).default("signed")
-            .doc("`awsSigV4`: `unsigned` signs `UNSIGNED-PAYLOAD` instead of the body's hash"),
-        types::key("alg", Ty::Enum(JWT_ALGS)).doc("`jwt`, `oauth2JwtBearer`: the signing algorithm").example("RS256"),
-        types::key("key", Ty::Template)
-            .doc("`jwt`, `oauth2JwtBearer`: the signing key, PEM or JWK, or an HS* secret (V4015)"),
-        types::key("keyId", Ty::Template).doc("`jwt`, `oauth2JwtBearer`: the header's `kid`"),
-        types::key("claims", VARS).doc("`jwt`, `oauth2JwtBearer`: the claims; `iat`, `exp` and `jti` are set unless written"),
-        types::key("headers", VARS).doc("`jwt`, `oauth2JwtBearer`: more header fields; not `alg`"),
-        types::key("prefix", Ty::Template).default("Bearer").doc("`jwt`: written before the token; `none` writes none"),
-        types::key("clientAssertion", Ty::Obj(client_assertion))
-            .doc("`oauth2*`: sign a JWT to authenticate the client instead of `clientSecret`"),
-        types::key("clientCert", Ty::Ref).doc("An `http.tls.clients` ID sent with every request; `none` sends none")
-            .example("partnerCert"),
-    ])
-}
-
-shape! {
-    client_assertion = Shape::new("clientAssertion", "A JWT the client authenticates with (`private_key_jwt`)", &[
-        types::key("alg", Ty::Enum(JWT_ALGS)).required().doc("The signing algorithm").example("ES256"),
-        types::key("key", Ty::Template).required().doc("The signing key, PEM or JWK, or an HS* secret (V4015)"),
-        types::key("keyId", Ty::Template).doc("The header's `kid`"),
-        types::key("claims", VARS).doc("Claims added to `iss`, `sub`, `aud`, `exp` and `jti`, or written over them"),
-        types::key("headers", VARS).doc("More header fields; not `alg`"),
-        types::key("expiresIn", Ty::Duration).default("1m").doc("How long each assertion is good for"),
-    ])
-}
-
-shape! {
-    flow_step = Shape::new("flowStep", "One request of a flow auth", &[
-        types::key("id", Ty::Id).doc("Names the step").example("login"),
-        types::key("method", Ty::Enum(METHODS)).default("GET").doc("HTTP method"),
-        types::key("url", Ty::Template).required().doc("The whole URL").example("${var.identityUrl}/login"),
-        types::key("headers", TEMPLATES).doc("Request headers"),
-        types::key("query", TEMPLATES).doc("Query string"),
-        types::key("body", Ty::Value).doc("Request body"),
-        types::key("expect", Ty::Obj(common::expect)).scope(Scope::CALL).doc("Checks on the response"),
-        types::key("save", VARS).scope(Scope::CALL).doc("Values for later steps and `apply`"),
-        types::key("timeout", Ty::Duration).default("defaults.timeout").doc("Per request attempt").example("5s"),
-    ])
-}
-
-shape! {
-    apply = Shape::new("apply", "What a flow auth adds to each request", &[
-        types::key("headers", TEMPLATES).doc("Headers"),
-        types::key("query", TEMPLATES).doc("Query parameters"),
-        types::key("cookies", TEMPLATES).doc("Cookies"),
     ])
 }
 
