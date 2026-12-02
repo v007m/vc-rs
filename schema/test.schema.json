@@ -294,7 +294,7 @@
               "data": {
                 "match": {
                   "total": {
-                    "gt": 0
+                    "$gt": 0
                   }
                 }
               },
@@ -366,7 +366,7 @@
           "examples": [
             {
               "content-type": {
-                "contains": "json"
+                "$contains": "json"
               }
             }
           ],
@@ -395,7 +395,7 @@
           "description": "Matcher on the body size",
           "examples": [
             {
-              "lt": "100kb"
+              "$lt": "100kb"
             }
           ]
         },
@@ -418,7 +418,7 @@
           "description": "A `grpc` response's `grpc-message` (D784)",
           "examples": [
             {
-              "contains": "not found"
+              "$contains": "not found"
             }
           ]
         },
@@ -428,7 +428,7 @@
           "examples": [
             {
               "total": {
-                "lt": "500ms"
+                "$lt": "500ms"
               }
             }
           ]
@@ -439,7 +439,7 @@
           "examples": [
             {
               "x-request-id": {
-                "exists": true
+                "$exists": true
               }
             }
           ],
@@ -763,7 +763,7 @@
           "description": "The whole request",
           "examples": [
             {
-              "lt": "500ms"
+              "$lt": "500ms"
             }
           ]
         }

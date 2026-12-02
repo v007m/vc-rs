@@ -337,14 +337,9 @@
           "description": "`oauth2ClientCredentials`: audience",
           "type": "string"
         },
-        "authorizeUrl": {
-          "description": "`oauth2AuthorizationCode`: authorize endpoint",
+        "authorizationUrl": {
+          "description": "`oauth2AuthorizationCode`: authorization endpoint",
           "type": "string"
-        },
-        "cache": {
-          "default": false,
-          "description": "Keep the credentials across runs, encrypted",
-          "type": "boolean"
         },
         "claims": {
           "additionalProperties": {},
@@ -412,7 +407,7 @@
           "description": "`basic`, `oauth2Password`",
           "type": "string"
         },
-        "payload": {
+        "payloadSigning": {
           "default": "signed",
           "description": "`awsSigV4`: `unsigned` signs `UNSIGNED-PAYLOAD` instead of the body's hash",
           "enum": [
@@ -443,17 +438,16 @@
           "type": "string"
         },
         "refreshOn": {
-          "default": [
-            401
-          ],
-          "description": "`flow`: statuses that re-run the flow",
-          "items": {
-            "type": "integer"
-          },
-          "type": "array"
+          "description": "`flow`: statuses that re-run the flow: codes or classes such as `4xx`",
+          "type": [
+            "integer",
+            "string",
+            "array",
+            "object"
+          ]
         },
         "refreshToken": {
-          "description": "`oauth2Refresh`: long-lived refresh token",
+          "description": "`oauth2RefreshToken`: long-lived refresh token",
           "type": "string"
         },
         "region": {
@@ -462,6 +456,13 @@
             "us-east-1"
           ],
           "type": "string"
+        },
+        "requests": {
+          "description": "`flow`: the requests that produce credentials",
+          "items": {
+            "$ref": "#/$defs/flowStep"
+          },
+          "type": "array"
         },
         "scopes": {
           "description": "`oauth2*`: scopes requested",
@@ -485,13 +486,6 @@
           "description": "`awsSigV4`: a temporary credential's token; empty sends none",
           "type": "string"
         },
-        "steps": {
-          "description": "`flow`: the requests that produce credentials",
-          "items": {
-            "$ref": "#/$defs/flowStep"
-          },
-          "type": "array"
-        },
         "token": {
           "description": "`bearer`: a fixed token",
           "type": "string"
@@ -509,7 +503,7 @@
             "oauth2ClientCredentials",
             "oauth2Password",
             "oauth2AuthorizationCode",
-            "oauth2Refresh",
+            "oauth2RefreshToken",
             "flow",
             "plugin",
             "mtls",
@@ -842,7 +836,7 @@
               "data": {
                 "match": {
                   "total": {
-                    "gt": 0
+                    "$gt": 0
                   }
                 }
               },
@@ -914,7 +908,7 @@
           "examples": [
             {
               "content-type": {
-                "contains": "json"
+                "$contains": "json"
               }
             }
           ],
@@ -943,7 +937,7 @@
           "description": "Matcher on the body size",
           "examples": [
             {
-              "lt": "100kb"
+              "$lt": "100kb"
             }
           ]
         },
@@ -966,7 +960,7 @@
           "description": "A `grpc` response's `grpc-message` (D784)",
           "examples": [
             {
-              "contains": "not found"
+              "$contains": "not found"
             }
           ]
         },
@@ -976,7 +970,7 @@
           "examples": [
             {
               "total": {
-                "lt": "500ms"
+                "$lt": "500ms"
               }
             }
           ]
@@ -987,7 +981,7 @@
           "examples": [
             {
               "x-request-id": {
-                "exists": true
+                "$exists": true
               }
             }
           ],
@@ -1444,9 +1438,9 @@
       "description": "One masking rule; write `regex`, `cel` or `function`",
       "properties": {
         "cel": {
-          "description": "Masks a JSON field when true; `item.name` and `item.value` are the field",
+          "description": "Masks a JSON field when true; `field.name` and `field.value` are the field",
           "examples": [
-            "item.name == 'ssn'"
+            "field.name == 'ssn'"
           ],
           "type": "string"
         },
@@ -1639,7 +1633,7 @@
           "description": "The whole request",
           "examples": [
             {
-              "lt": "500ms"
+              "$lt": "500ms"
             }
           ]
         }
@@ -1651,20 +1645,11 @@
       "description": "Trusted roots and client certificates",
       "properties": {
         "ca": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          ],
-          "description": "Roots trusted on top of the OS store: a path or inline PEM, or a list",
+          "description": "Roots trusted on top of the OS store: PEM text or `{$file: path}`, or a list",
           "examples": [
-            "certs/internal-ca.pem"
+            {
+              "$file": "certs/internal-ca.pem"
+            }
           ]
         },
         "clients": {
@@ -1682,11 +1667,12 @@
       "description": "A client certificate; give `cert` and `key`, or `pkcs12`",
       "properties": {
         "cert": {
-          "description": "The certificate chain, leaf first: a path or inline PEM",
+          "description": "The certificate chain, leaf first: PEM text or `{$file: path}`",
           "examples": [
-            "certs/partner.crt"
-          ],
-          "type": "string"
+            {
+              "$file": "certs/partner.crt"
+            }
+          ]
         },
         "hosts": {
           "description": "Sent to these: `host`, `host:port` or `*.domain`",
@@ -1708,11 +1694,10 @@
           "type": "string"
         },
         "key": {
-          "description": "Its private key: a path or inline PEM",
+          "description": "Its private key: PEM text or `{$file: path}`",
           "examples": [
             "${secret.PARTNER_KEY}"
-          ],
-          "type": "string"
+          ]
         },
         "name": {
           "description": "Shown in reports",

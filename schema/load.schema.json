@@ -86,7 +86,7 @@
           "description": "Share of failed iterations",
           "examples": [
             {
-              "lt": "1%"
+              "$lt": "1%"
             }
           ]
         },
@@ -97,7 +97,7 @@
           "description": "Median latency",
           "examples": [
             {
-              "lt": "200ms"
+              "$lt": "200ms"
             }
           ]
         },
@@ -114,7 +114,7 @@
           "description": "Requests per second",
           "examples": [
             {
-              "gte": 100
+              "$gte": 100
             }
           ]
         }

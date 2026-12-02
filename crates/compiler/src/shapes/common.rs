@@ -43,14 +43,14 @@ shape! {
     expect = Shape::new("expect", "Checks on a response; each value is a literal (equals) or a matcher", &[
         types::key("status", Ty::Status).doc("Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16").example("[200, 201]"),
         types::key("statusMessage", Ty::Matcher(Unit::Plain)).doc("A `grpc` response's `grpc-message` (D784)")
-            .example("{contains: not found}"),
+            .example("{$contains: not found}"),
         types::key("headers", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
-            .doc("Matcher per header; names are case-insensitive").example("{content-type: {contains: json}}"),
+            .doc("Matcher per header; names are case-insensitive").example("{content-type: {$contains: json}}"),
         types::key("trailers", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
-            .doc("Matcher per `grpc` trailer; names are case-insensitive (D784)").example("{x-request-id: {exists: true}}"),
+            .doc("Matcher per `grpc` trailer; names are case-insensitive (D784)").example("{x-request-id: {$exists: true}}"),
         types::key("body", Ty::Obj(body_expect)).doc("Checks on the body: schema, match, equals"),
-        types::key("size", Ty::Matcher(Unit::Size)).doc("Matcher on the body size").example("{lt: 100kb}"),
-        types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {lt: 500ms}}"),
+        types::key("size", Ty::Matcher(Unit::Size)).doc("Matcher on the body size").example("{$lt: 100kb}"),
+        types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {$lt: 500ms}}"),
         types::key("cel", Ty::MapOf(&Ty::Cel)).doc("CEL expressions that must be true, by label")
             .example("{has items: size(response.body.items) > 0}"),
         types::key("custom", Ty::List(&Ty::Obj(function_ref))).doc("Functions that check the response"),
@@ -73,7 +73,7 @@ shape! {
             .example("{type: join}"),
         types::key("receive", Ty::Either(&[Ty::List(&Ty::Matcher(Unit::Message)), Ty::Matcher(Unit::Message)]))
             .doc("Wait for the next message this check matches, skipping others; a list waits for each, in any order")
-            .example("{event: paid, data: {match: {total: {gt: 0}}}}"),
+            .example("{event: paid, data: {match: {total: {$gt: 0}}}}"),
     ])
     .one_of(&["send", "receive"], Code::V2201)
 }
@@ -83,7 +83,7 @@ shape! {
         types::key("schema", Ty::Schema).doc("JSON Schema the body must match, usually `$file`")
             .example("{$file: schemas/user.json}"),
         types::key("match", Ty::MapOf(&Ty::Matcher(Unit::Plain))).doc("Matcher at a path in the body")
-            .example("{items[*].price: {every: {gt: 0}}}"),
+            .example("{items[*].price: {$every: {$gt: 0}}}"),
         types::key("equals", Ty::Value).doc("The whole body, compared deeply"),
     ])
 }
@@ -95,7 +95,7 @@ shape! {
         types::key("tls", Ty::Matcher(Unit::Duration)).doc("TLS handshake"),
         types::key("firstByte", Ty::Matcher(Unit::Duration)).doc("Until the first response byte"),
         types::key("download", Ty::Matcher(Unit::Duration)).doc("Reading the body"),
-        types::key("total", Ty::Matcher(Unit::Duration)).doc("The whole request").example("{lt: 500ms}"),
+        types::key("total", Ty::Matcher(Unit::Duration)).doc("The whole request").example("{$lt: 500ms}"),
     ])
 }
 

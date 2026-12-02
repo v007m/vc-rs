@@ -89,7 +89,7 @@ impl LoneKeys {
             .label("never breached")
             .note("a run stops early only when a threshold on the metric is breached")
             .help(format!(
-                "add a threshold such as `thresholds: {{{metric}: {{lt: …}}}}`, or remove `{metric}` from `abortOn`"
+                "add a threshold such as `thresholds: {{{metric}: {{$lt: …}}}}`, or remove `{metric}` from `abortOn`"
             ))
     }
 }

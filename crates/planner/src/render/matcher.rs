@@ -6,7 +6,7 @@ use vc_model::{Check, CheckKind, Duration, Matcher, MatcherArg, MatcherCall, Siz
 /// How a value is shown; with none, only the matchers' names are.
 pub type Show<'a> = Option<&'a dyn Fn(&TemplateValue) -> String>;
 
-/// A check's matcher: `lt 500ms`, a CEL check's expression, or a value it equals as written
+/// A check's matcher: `$lt 500ms`, a CEL check's expression, or a value it equals as written
 /// (`{id: 1}`), which reads `equals` when values are not shown.
 pub fn text(check: &Check, show: Show<'_>) -> String {
     match (&check.kind, &check.matcher) {
@@ -25,10 +25,10 @@ fn matcher(matcher: &Matcher, show: Show<'_>) -> String {
 }
 
 fn call(call: &MatcherCall, show: Show<'_>) -> String {
-    named(&call.name, show.map(|show| arg(&call.arg, show)))
+    named(&format!("${}", call.name), show.map(|show| arg(&call.arg, show)))
 }
 
-/// A matcher's argument as written: `500ms`, `4kb`, `[1, 10]`, `{gt: 0}`.
+/// A matcher's argument as written: `500ms`, `4kb`, `[1, 10]`, `{$gt: 0}`.
 fn arg(arg: &MatcherArg, show: &dyn Fn(&TemplateValue) -> String) -> String {
     match arg {
         MatcherArg::Value(value) => show(value),
@@ -48,7 +48,7 @@ fn arg(arg: &MatcherArg, show: &dyn Fn(&TemplateValue) -> String) -> String {
     }
 }
 
-/// Matchers by field name or path, as `{name: {gt 0}, items[*].id: {…}}`.
+/// Matchers by field name or path, as `{name: {$gt 0}, items[*].id: {…}}`.
 fn keyed<'m>(entries: impl Iterator<Item = (String, &'m Matcher)>, show: &dyn Fn(&TemplateValue) -> String) -> String {
     let entries: Vec<String> =
         entries.map(|(key, inner)| format!("{key}: {{{}}}", matcher(inner, Some(show)))).collect();

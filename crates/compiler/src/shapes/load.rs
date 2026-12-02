@@ -44,12 +44,12 @@ shape! {
 
 shape! {
     thresholds = Shape::new("thresholds", "Matchers on load metrics", &[
-        types::key("p50", Ty::Matcher(Unit::Duration)).doc("Median latency").example("{lt: 200ms}"),
+        types::key("p50", Ty::Matcher(Unit::Duration)).doc("Median latency").example("{$lt: 200ms}"),
         types::key("p90", Ty::Matcher(Unit::Duration)).doc("90th percentile latency"),
         types::key("p95", Ty::Matcher(Unit::Duration)).doc("95th percentile latency"),
         types::key("p99", Ty::Matcher(Unit::Duration)).doc("99th percentile latency"),
         types::key("max", Ty::Matcher(Unit::Duration)).doc("Slowest request"),
-        types::key("errorRate", Ty::Matcher(Unit::Rate)).doc("Share of failed iterations").example("{lt: 1%}"),
-        types::key("rps", Ty::Matcher(Unit::Plain)).doc("Requests per second").example("{gte: 100}"),
+        types::key("errorRate", Ty::Matcher(Unit::Rate)).doc("Share of failed iterations").example("{$lt: 1%}"),
+        types::key("rps", Ty::Matcher(Unit::Plain)).doc("Requests per second").example("{$gte: 100}"),
     ])
 }
