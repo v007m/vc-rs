@@ -70,12 +70,24 @@ impl Frame {
         Arc::make_mut(&mut self.saved).extend(report.saved.clone());
         Arc::make_mut(&mut self.fakes).extend(report.fakes.clone());
         let saver = program.actions.get(usize::try_from(action.index()).unwrap_or(usize::MAX));
+        self.publish_under_id(program, saver, &report.saved);
         if let (Some(id), Some(response)) = (saver.and_then(|saver| saver.id), &report.response) {
             Arc::make_mut(&mut self.steps).insert(id, Arc::clone(response));
         }
         if !report.saved.is_empty() {
             self.trace(program, (action, saver), &report.saved);
         }
+    }
+
+    /// Also keeps what an action with an `id` saved as one object under that id, so
+    /// `${var.<id>.<name>}` reads it as it does in a shared block (D869); a plain save of the same
+    /// name stays.
+    fn publish_under_id(&mut self, program: &Program, saver: Option<&Action>, left: &Saved) {
+        let Some(name) = saver.and_then(|saver| saver.id).and_then(|id| program.str(id)) else { return };
+        if left.is_empty() || left.contains_key(name) {
+            return;
+        }
+        Arc::make_mut(&mut self.saved).insert(name.to_owned(), Value::Object(left.clone()));
     }
 
     /// Notes which of `saved` its saving action (`step`) left undeclared; a name saved again by

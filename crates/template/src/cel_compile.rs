@@ -15,8 +15,9 @@ use crate::parse;
 use crate::span_map::SpanMap;
 use crate::{Roots, TemplateError, codes};
 
-/// Roots of `${…}` templates that CEL cannot read (D125: CEL's activation has no such roots).
-const TEMPLATE_ONLY: &[&str] = &["secret", "fake", "dataset", "run"];
+/// Roots of `${…}` templates that CEL cannot read: a secret must not reach an expression a
+/// report may show, and a fake is drawn once per use, so it is not repeatable in a check (D125, D873).
+const TEMPLATE_ONLY: &[&str] = &["secret", "fake"];
 
 /// Checks CEL expressions at compile time and prepares them for evaluation.
 ///
@@ -57,7 +58,7 @@ impl CelCompiler {
     /// [`TemplateError::Syntax`] with V2305 when the expression does not parse or gives
     /// `timestamp()` or `duration()` a literal that is not a timestamp or a duration; V2306 for a literal regex
     /// given to `matches()` that does not compile; V2105 or V2102 for a root not available
-    /// here, as for templates, and V2105 for `secret`, `fake`, `dataset` and `run`, which CEL
+    /// here, as for templates, and V2105 for `secret` and `fake`, which CEL
     /// cannot read. [`TemplateError::Internal`] when `strings` is full.
     pub fn check(
         &self,
@@ -126,7 +127,7 @@ fn reference(root: Root, map: &SpanMap<'_>, strings: &mut StringTable) -> Result
     let span = map.span(root.range);
     if TEMPLATE_ONLY.contains(&root.name.as_str()) {
         let message = format!("`{}` is not available in CEL", root.name);
-        let help = "CEL reads response, request, var, env, item, iteration, example and step ids; \
+        let help = "CEL reads response, request, var, env, run, dataset, item, iteration, example and step ids; \
                     set a var from a `${…}` template and read it as `var.<name>`";
         return Err(syntax(Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message).help(help)));
     }

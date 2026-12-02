@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use serde_json::Value;
-use vc_diagnostics::{Diagnostic, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
 use vc_model::PipeCall;
 
 use crate::pipe_fns::PipeFn;
@@ -166,7 +166,19 @@ impl PipeRegistry {
     #[must_use]
     pub fn builtin() -> Self {
         let pipes = crate::builtin_pipes::BUILTIN.iter();
-        Self { pipes: pipes.map(|(name, def)| ((*name).to_owned(), *def)).collect() }
+        let mut pipes: HashMap<String, PipeDef> = pipes.map(|(name, def)| ((*name).to_owned(), *def)).collect();
+        for (old, new) in crate::builtin_pipes::RENAMED {
+            if let Some(def) = pipes.get(*new).copied() {
+                pipes.insert((*old).to_owned(), def);
+            }
+        }
+        Self { pipes }
+    }
+
+    /// The current name of an old pipe name (`json` is `fromJson`), for V1019.
+    #[must_use]
+    pub fn renamed_to(name: &str) -> Option<&'static str> {
+        crate::builtin_pipes::RENAMED.iter().find(|(old, _)| *old == name).map(|(_, new)| *new)
     }
 
     /// Adds a plugin pipe, named under its plugin's prefix: `acme.mask`.
@@ -229,11 +241,27 @@ impl PipeRegistry {
         })
     }
 
+    /// V1019 when `call` names a pipe by its old spelling; the fix writes the new name when the
+    /// name's span is exact.
+    #[must_use]
+    pub fn old_spelling(call: &PipeCall) -> Option<Diagnostic> {
+        let new = Self::renamed_to(&call.name)?;
+        let message = format!("pipe `{}` is now `{new}`", call.name);
+        let diagnostic = Diagnostic::new(Code::V1019, call.name_span, message).label("old spelling");
+        let diagnostic = diagnostic.help(format!("write `{new}` (D870)"));
+        if call.name_span.byte_range().len() != call.name.len() {
+            return Some(diagnostic);
+        }
+        let edit = TextEdit::replace(call.name_span, new);
+        Some(diagnostic.fix(Fix::certain(format!("Rename `{}` to `{new}`", call.name), vec![edit])))
+    }
+
     fn unknown(&self, call: &PipeCall) -> Diagnostic {
         let diagnostic = Diagnostic::new(codes::PIPE_CALL, call.name_span, format!("unknown pipe `{}`", call.name));
         let closest = self
             .pipes
             .keys()
+            .filter(|name| Self::renamed_to(name).is_none())
             .map(|name| (strsim::damerau_levenshtein(name, &call.name), name))
             .filter(|(distance, _)| *distance <= 2)
             .min();

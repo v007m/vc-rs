@@ -23,6 +23,10 @@ pub struct LoadArgs {
     scenario: String,
     #[command(flatten)]
     layers: LayerArgs,
+    /// Sets one var for this run (`--var userId=7`); repeat it for more. It beats every other
+    /// level: the config's, a file's, a test's and saved values.
+    #[arg(long = "var", value_name = "NAME=VALUE")]
+    vars: Vec<String>,
     /// Prints the final report as JSON on stdout, with no live line.
     #[arg(long)]
     json: bool,
@@ -37,8 +41,8 @@ pub fn run(args: &LoadArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
         Err(outcome) => return Ok(outcome),
     };
     let layers = args.layers.request();
-    let request =
-        LoadRequest { scenario: args.scenario.clone(), profiles: layers.profiles, sets: layers.sets, seed: None };
+    let sets = layers.sets.into_iter().chain(crate::run::var_settings(&args.vars)).collect();
+    let request = LoadRequest { scenario: args.scenario.clone(), profiles: layers.profiles, sets, seed: None };
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let (stop, mut stops) = crate::run::stops();
     let report = runtime.block_on(async {

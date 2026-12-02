@@ -144,7 +144,7 @@ These gave `"2024-05-01T12:00:00Z"`, `"2s"` and `true`. A duration under a secon
 
 - `vc check` checks every expression before the run: its syntax, every root it reads, and literal `timestamp('…')` and `duration('…')` text.
 - An evaluation that walks more than 1,000,000 elements in all is stopped, so a runaway `map` inside a `map` cannot hang a run.
-- In `$cel`, `secret`, `fake`, `dataset` and `run` are not available. In checks, the same roots as in `expect` are there, including `response` and `request`.
+- In `$cel`, `secret` and `fake` are not available (a secret must stay out of what a report shows, and a fake is drawn anew each time it is read). `run` and `dataset` are. A literal header key is matched in lowercase, so `response.headers['X-Id']` reads `x-id`. In checks, the same roots as in `expect` are there, including `response` and `request`.
 
 ## Common errors
 

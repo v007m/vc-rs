@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/cel_v2105_root/project
       "secondary": [],
       "notes": [],
       "help": [
-        "CEL reads response, request, var, env, item, iteration, example and step ids; set a var from a `${…}` template and read it as `var.<name>`"
+        "CEL reads response, request, var, env, run, dataset, item, iteration, example and step ids; set a var from a `${…}` template and read it as `var.<name>`"
       ],
       "fixes": []
     }

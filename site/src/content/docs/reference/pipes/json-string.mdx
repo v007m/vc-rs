@@ -1,5 +1,5 @@
 ---
-title: "`jsonString`"
+title: "`toJson`"
 description: "Encode any value as compact JSON text."
 sidebar: { order: 6 }
 ---
@@ -7,10 +7,10 @@ sidebar: { order: 6 }
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`jsonString` encodes any value as compact JSON text. Use it when a field must hold JSON as a string, such as a form field or a header.
+`toJson` encodes any value as compact JSON text. Use it when a field must hold JSON as a string, such as a form field or a header.
 
 ```yaml
-      metadata: ${var.order | jsonString}
+      metadata: ${var.order | toJson}
 ```
 
 ## Syntax
@@ -60,12 +60,12 @@ vars:
 
 | Template | Result |
 | --- | --- |
-| `${var.order \| jsonString}` | `"{\"id\":7,\"items\":[\"a\",\"b\"]}"` |
-| `${var.cities \| jsonString}` | `"[\"Tokyo\",\"Delhi\",\"Paris\",\"Lima\"]"` |
-| `"hi"` piped to `jsonString` | `"\"hi\""` |
-| `${var.nothing \| jsonString}` | `"null"` |
+| `${var.order \| toJson}` | `"{\"id\":7,\"items\":[\"a\",\"b\"]}"` |
+| `${var.cities \| toJson}` | `"[\"Tokyo\",\"Delhi\",\"Paris\",\"Lima\"]"` |
+| `"hi"` piped to `toJson` | `"\"hi\""` |
+| `${var.nothing \| toJson}` | `"null"` |
 
-Unlike [`string`](/vc-rs/reference/pipes/string/), text gets JSON quotes: `string` gives `hi`, `jsonString` gives `"hi"`.
+Unlike [`string`](/vc-rs/reference/pipes/string/), text gets JSON quotes: `string` gives `hi`, `toJson` gives `"hi"`.
 
 ## Try it
 
@@ -77,13 +77,13 @@ Unlike [`string`](/vc-rs/reference/pipes/string/), text gets JSON quotes: `strin
         id: 7
         items: [a, b]
       payload:
-        metadata: \${var.order | jsonString}
+        metadata: \${var.order | toJson}
 `} />
 
 ## How it behaves
 
 - It never fails.
-- The reverse is [`json`](/vc-rs/reference/pipes/json/).
+- The reverse is [`fromJson`](/vc-rs/reference/pipes/json/).
 
 ## Common errors
 
@@ -93,7 +93,7 @@ Unlike [`string`](/vc-rs/reference/pipes/string/), text gets JSON quotes: `strin
 ## Related
 
 <CardGrid>
-  <LinkCard title="json" href="/vc-rs/reference/pipes/json/" />
+  <LinkCard title="fromJson" href="/vc-rs/reference/pipes/json/" />
   <LinkCard title="string" href="/vc-rs/reference/pipes/string/" />
   <LinkCard title="Pipes" href="/vc-rs/reference/pipes/" />
 </CardGrid>

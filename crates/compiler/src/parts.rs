@@ -329,6 +329,7 @@ impl Cx<'_> {
     }
 
     fn check_reference(&mut self, reference: &Reference, roots: &Roots) {
+        reference.pipes.iter().filter_map(PipeRegistry::old_spelling).for_each(|found| self.push(found));
         if self.is_step(reference.ns) {
             return;
         }

@@ -15,6 +15,10 @@ use crate::select::PlanArgs;
 pub struct RunArgs {
     #[command(flatten)]
     plan: PlanArgs,
+    /// Sets one var for this run (`--var userId=7`); repeat it for more. It beats every other
+    /// level: the config's, a file's, a test's, a step's and saved values.
+    #[arg(long = "var", value_name = "NAME=VALUE")]
+    vars: Vec<String>,
     /// The seed for generated data; a failing run prints its seed to pass here.
     #[arg(long, value_name = "N")]
     seed: Option<u64>,
@@ -78,10 +82,11 @@ pub fn run(args: &RunArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
 impl RunArgs {
     /// What these flags ask of the engine; `Ok(Err(reason))` when a selector cannot be read.
     pub fn request(&self, located: &Located) -> anyhow::Result<Result<RunRequest, String>> {
-        let plan = match self.plan.request(located) {
+        let mut plan = match self.plan.request(located) {
             Ok(plan) => plan,
             Err(reason) => return Ok(Err(reason)),
         };
+        plan.sets.extend(var_settings(&self.vars));
         let out = self.out.as_ref().map(|out| std::env::current_dir().map(|cwd| cwd.join(out))).transpose()?;
         Ok(Ok(RunRequest {
             plan,
@@ -100,6 +105,12 @@ impl RunArgs {
             schedule: None,
         }))
     }
+}
+
+/// `--var name=value` as the settings that carry it to the run: `var.<name>=<value>`, which the
+/// engine layers above every level of vars.
+pub fn var_settings(vars: &[String]) -> Vec<String> {
+    vars.iter().map(|var| format!("var.{var}")).collect()
 }
 
 /// The Ctrl-Cs a command hears, and whether it has heard one.

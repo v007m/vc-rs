@@ -47,6 +47,10 @@ pub struct Settings {
     pub html_single_file: Option<bool>,
     /// `vars.<name>`, in the order set.
     pub vars: Vec<(String, String)>,
+    /// `var.<name>`, from `--var name=value`: closer than any file's own vars.
+    pub overrides: Vec<(String, String)>,
+    /// `--repeat`, which `${iteration.count}` reads; set by the plan, not by a layer.
+    pub repeat: Option<u32>,
 }
 
 /// How one key changes the settings, or why its value does not fit.
@@ -67,6 +71,9 @@ pub const KEYS: &[(&str, Apply)] = &[
 
 /// The prefix of the keys that set config vars.
 const VARS: &str = "vars.";
+
+/// The prefix of the keys `--var` sets: vars that win over every level of the run.
+const OVERRIDES: &str = "var.";
 
 impl Settings {
     /// The `reports.dir` a layer set.
@@ -132,6 +139,10 @@ impl Settings {
         };
         if let Some(name) = entry.key.strip_prefix(VARS).filter(|name| !name.is_empty()) {
             self.vars.push((name.to_owned(), entry.value.clone()));
+            return Ok(());
+        }
+        if let Some(name) = entry.key.strip_prefix(OVERRIDES).filter(|name| !name.is_empty()) {
+            self.overrides.push((name.to_owned(), entry.value.clone()));
             return Ok(());
         }
         let Some((_, apply)) = KEYS.iter().find(|(key, _)| *key == entry.key) else {

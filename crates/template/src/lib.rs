@@ -29,6 +29,7 @@
 mod builtin_pipes;
 mod cel_compile;
 mod cel_eval;
+mod cel_headers;
 mod cel_lex;
 mod cel_refs;
 mod cel_time;

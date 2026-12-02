@@ -28,12 +28,15 @@ mod reports_dir;
 mod saves;
 mod schedules;
 mod secrets;
+mod shadow;
 mod shared;
 mod sigv4;
 mod spec_files;
 mod tls;
 mod uses;
 
+#[cfg(test)]
+mod renames_tests;
 #[cfg(test)]
 mod tests;
 

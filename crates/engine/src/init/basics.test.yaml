@@ -3,7 +3,6 @@
 # Run this file: vc run sample.basics    One test: vc run sample.basics#createsUser
 # Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#tests
 # ─────────────────────────────────────────────────────────────
-id: sample.basics
 name: Sample tests
 tags:
   - sample

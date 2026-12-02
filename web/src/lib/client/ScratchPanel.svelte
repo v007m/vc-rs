@@ -64,7 +64,7 @@
           class="st-input st-input--rect vc-mono"
           rows="10"
           spellcheck="false"
-          placeholder={'{ "name": "${userName}" }'}
+          placeholder={'{ "name": "${var.userName}" }'}
           bind:value={tab.body}></textarea>
         <p class="st-secondary">
           Templates like <code>${'{var.name}'}</code> resolve at send time.

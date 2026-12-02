@@ -21,7 +21,7 @@ Where a value needs arithmetic or a choice, write a map with one key, `$cel`, ho
 | --- | --- | --- | --- | --- |
 | `$cel` | CEL expression (text) | — | yes | Used in place of any value: a var, a save, a body field. |
 
-Variables in the expression: `var`, `env`, `response`, `request`, `example`, `item`, `iteration` and step ids, each where it is available. `secret`, `fake`, `dataset` and `run` are not available in CEL (V2105). Set a var from a template and read it as `var.<name>`.
+Variables in the expression: `var`, `env`, `run`, `dataset`, `response`, `request`, `example`, `item`, `iteration` and step ids, each where it is available. `secret` and `fake` are not available in CEL (V2105): a secret must stay out of what a report shows, and a fake is drawn anew each time it is read. Set a var from a template and read it as `var.<name>`. Header names are stored in lowercase, so a literal key such as `response.headers['X-Id']` is matched as `x-id`.
 
 ## Examples
 

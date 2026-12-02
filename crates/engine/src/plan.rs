@@ -137,9 +137,10 @@ impl Engine {
     pub(crate) fn prepare(&self, request: &PlanRequest, extra: Extra) -> Result<Prepared, EngineError> {
         let Extra { mut flags, rerun, seed, strict } = extra;
         flags.splice(0..0, profile_flag(&request.profiles));
-        let Layered { mut program, notices, settings, environment, dot_env, .. } =
+        let Layered { mut program, notices, mut settings, environment, dot_env, .. } =
             self.layered(&request.sets, &flags)?;
         settings.apply(&mut program);
+        settings.repeat = request.repeat;
         let (profiles, names) = profiles(&program, settings.profiles.as_ref())?;
         let mut selection = self.selection(&request.select)?;
         if !rerun.is_empty() {
@@ -148,6 +149,7 @@ impl Engine {
         let mut draw = Draw::new(seed);
         let inputs = RunInputs::new(Arc::clone(&draw.random), Arc::clone(&environment));
         let inputs = inputs.with_profiles(profiles.clone()).with_vars(run::vars(&settings.vars));
+        let inputs = inputs.with_overrides(run::vars(&settings.overrides)).with_repeat(settings.repeat);
         let today = Some(self.clock.today().to_string());
         let options = PlanOptions { repeat: request.repeat, today, strict, ..PlanOptions::default() };
         let plan = examples::planned(&program, &selection, (inputs, &mut draw, options))?;
@@ -156,6 +158,7 @@ impl Engine {
         }
         let mut notices = notices;
         notices.extend(vc_planner::no_rows_notices(&program, &plan));
+        notices.extend(crate::var_shadow::notices(&program, &settings));
         Ok(Prepared { program, plan: Arc::new(plan), settings, profiles, names, notices, environment, dot_env, draw })
     }
 

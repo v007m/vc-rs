@@ -120,3 +120,12 @@ fn a_layer_that_cannot_be_read_stops_the_run() {
     let error = Settings::resolve(&[&Broken, &layer("--set", &[])], &[]).unwrap_err();
     assert_eq!(error.to_string(), ".env: `oops` is not key=value");
 }
+
+#[test]
+fn var_entries_are_overrides_apart_from_the_config_vars() {
+    let set = layer("--set", &[("vars.region", "eu"), ("var.region", "ap"), ("var.page", "3")]);
+    let settings = Settings::resolve(&[&set], &[]).unwrap();
+    assert_eq!(settings.vars, [("region".to_owned(), "eu".to_owned())]);
+    assert_eq!(settings.overrides, [("region".to_owned(), "ap".to_owned()), ("page".to_owned(), "3".to_owned())]);
+    assert_eq!(settings.repeat, None);
+}

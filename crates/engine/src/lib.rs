@@ -145,6 +145,7 @@ mod test_history;
 mod user;
 mod user_settings;
 mod user_settings_text;
+mod var_shadow;
 mod vcs_pane;
 mod wanted;
 mod watch;

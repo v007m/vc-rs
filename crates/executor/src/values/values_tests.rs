@@ -418,3 +418,64 @@ fn a_scoped_level_reads_first_and_is_gone_afterwards() {
     assert!(render.var_value("token").is_err(), "the given level is dropped too");
     assert!(render.var_value("region").is_err(), "and so is the fallback");
 }
+
+#[test]
+fn command_line_vars_win_over_every_level_and_over_saved_values() {
+    let mut fixture = Fixture::new();
+    let action = fixture.call("/users");
+    fixture.program.config.vars.values = fixture.vars(&[("page", "config"), ("region", "config")]);
+    fixture.action_mut(action).vars.values = fixture.vars(&[("page", "call")]);
+    let probe = TemplateValue::List(vec![fixture.value("${var.page}"), fixture.value("${var.region}")]);
+    let over = [("page", "7"), ("region", "9")]
+        .map(|(name, value)| (name.to_owned(), TemplateValue::String(fixture::literal(value))))
+        .into();
+    let inputs = fixture::inputs(&[]).with_overrides(over);
+    let cx = Arc::new(ActionCx::new(Arc::new(fixture.program), Arc::new(ActionExecutors::new()), inputs));
+    let frame = Frame { saved: saved(&[("page", json!("saved"))]), ..Frame::default() };
+    assert_eq!(render_one(&cx, action, frame, &probe), Ok(json!(["7", "9"])));
+    assert_eq!(run_level(&cx, action, &probe), Ok(json!(["7", "9"])));
+}
+
+#[test]
+fn iteration_count_follows_repeat_from_the_command_line() {
+    for (repeat, expected) in [(None, "3/2"), (Some(3), "3/3")] {
+        let mut fixture = Fixture::new();
+        let action = fixture.call("/users");
+        let test = fixture.test(vec![action], None);
+        fixture.test_mut(test).repeat = 2;
+        let probe = fixture.value("${iteration.index}/${iteration.count}");
+        let instance =
+            Instance { id: InstanceId::new(0), test, example_row: None, repeat_index: 2, needs: Needs::default() };
+        let owner = OwnerKey::Instance(InstanceId::new(0));
+        let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
+        let cx = fixture.cx_with(ActionExecutors::new(), fixture::inputs(&[]).with_repeat(repeat));
+        assert_eq!(render(&cx, (action, owner), frame, &probe), Ok(json!(expected)));
+    }
+}
+
+#[test]
+fn an_action_with_an_id_saves_under_it_and_under_plain_names() {
+    let mut fixture = Fixture::new();
+    let made = fixture.call("/users");
+    fixture.action_mut(made).id = Some(fixture.sym("created"));
+    let later = fixture.call("/users");
+    let probe = fixture.value("${var.created.userId}-${var.userId}");
+    let cx = fixture.cx(ActionExecutors::new());
+    let mut frame = Frame::default();
+    let report = ActionReport { saved: Saved::clone(&saved(&[("userId", json!("u7"))])), ..ActionReport::passed() };
+    frame.absorb(&cx.program, made, &report);
+    assert_eq!(render_one(&cx, later, frame, &probe), Ok(json!("u7-u7")));
+}
+
+#[test]
+fn a_plain_save_named_like_the_action_id_is_not_replaced() {
+    let mut fixture = Fixture::new();
+    let made = fixture.call("/users");
+    fixture.action_mut(made).id = Some(fixture.sym("userId"));
+    let probe = fixture.value("${var.userId}");
+    let cx = fixture.cx(ActionExecutors::new());
+    let mut frame = Frame::default();
+    let report = ActionReport { saved: Saved::clone(&saved(&[("userId", json!("u7"))])), ..ActionReport::passed() };
+    frame.absorb(&cx.program, made, &report);
+    assert_eq!(render_one(&cx, made, frame, &probe), Ok(json!("u7")));
+}

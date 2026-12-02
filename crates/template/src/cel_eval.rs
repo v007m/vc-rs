@@ -92,7 +92,10 @@ pub fn instrument(expr: &mut IdedExpr) {
             ];
             parts.into_iter().for_each(instrument);
         }
-        Node::Call(call) => call.target.iter_mut().map(AsMut::as_mut).chain(&mut call.args).for_each(instrument),
+        Node::Call(call) => {
+            crate::cel_headers::lowercase_key(call);
+            call.target.iter_mut().map(AsMut::as_mut).chain(&mut call.args).for_each(instrument);
+        }
         Node::Select(select) => instrument(&mut select.operand),
         Node::List(list) => list.elements.iter_mut().for_each(instrument),
         Node::Map(map) => map.entries.iter_mut().for_each(|entry| instrument_entry(&mut entry.expr)),

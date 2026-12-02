@@ -1,5 +1,5 @@
 ---
-title: "`base64`"
+title: "`toBase64`"
 description: "Encode text as standard base64."
 sidebar: { order: 7 }
 ---
@@ -7,10 +7,10 @@ sidebar: { order: 7 }
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`base64` encodes text as standard base64, with `=` padding. The text is encoded as UTF-8 bytes.
+`toBase64` encodes text as standard base64, with `=` padding. The text is encoded as UTF-8 bytes.
 
 ```yaml
-      authorization: Basic ${var.credentials | base64}
+      authorization: Basic ${var.credentials | toBase64}
 ```
 
 ## Syntax
@@ -61,9 +61,9 @@ vars:
   credentials: ada:s3cr3t
 ```
 
-`${var.credentials | base64}` gives `YWRhOnMzY3IzdA==`.
+`${var.credentials | toBase64}` gives `YWRhOnMzY3IzdA==`.
 
-`${var.word | base64 | fromBase64}` gives back the original text.
+`${var.word | toBase64 | fromBase64}` gives back the original text.
 
 ## Try it
 
@@ -73,7 +73,7 @@ vars:
     vars:
       plain: hello
       payload:
-        encoded: \${var.plain | base64}
+        encoded: \${var.plain | toBase64}
 `} />
 
 ## How it behaves
@@ -84,7 +84,7 @@ vars:
 ## Common errors
 
 ```console
-error[V2304]: pipe `base64` takes text, not a number
+error[V2304]: pipe `toBase64` takes text, not a number
 ```
 
 - [V2304](/vc-rs/reference/diagnostics/v2304/): the input is known not to be text.

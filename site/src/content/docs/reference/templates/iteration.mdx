@@ -56,7 +56,7 @@ $ vc call sample#createUser --var 'name=User 1'
 | `iteration.index` | number | — | — | 1 for the first pass. |
 | `iteration.count` | number | — | — | Total passes. |
 
-Available inside `repeat` and `forEach` on an action, and in a test with `repeat` (anything else is V2102).
+Available inside `repeat` and `forEach` on an action, and in a test with `repeat` (anything else is V2102). With `vc run --repeat N`, `iteration.count` is `N`, the number of passes that run makes.
 
 ## Examples
 

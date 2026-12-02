@@ -113,13 +113,13 @@ impl Scope {
         scope.levels.push(Level::Run(Arc::clone(&frame.run)));
         scope.api_levels(values, &cx.program, action);
         scope.levels.push(Level::Config(values.config()));
-        scope
+        scope.over(values)
     }
 
     /// The scope a config value renders in before the run, such as `http.tls`: the config's
     /// vars alone.
     pub fn of_config(values: &RunValues) -> Self {
-        Self { levels: smallvec::smallvec![Level::Config(values.config())] }
+        Self { levels: smallvec::smallvec![Level::Config(values.config())] }.over(values)
     }
 
     /// The scope `test`'s example rows render in before the run: the test's vars, its file's and
@@ -129,7 +129,16 @@ impl Scope {
         scope.push(values.test(test.id).map(Level::Call));
         scope.push(values.test_file(test.file).map(Level::TestFile));
         scope.levels.push(Level::Config(values.config()));
-        scope
+        scope.over(values)
+    }
+
+    /// Puts the command line's `--var` values in front of every other level.
+    fn over(mut self, values: &RunValues) -> Self {
+        let overrides = values.overrides();
+        if !overrides.is_empty() {
+            self.define(overrides);
+        }
+        self
     }
 
     fn api_levels(&mut self, values: &RunValues, program: &Program, action: Option<&Action>) {

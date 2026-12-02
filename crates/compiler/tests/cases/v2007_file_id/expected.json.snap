@@ -26,20 +26,20 @@ input_file: crates/compiler/tests/cases/v2007_file_id/project
       "secondary": [],
       "notes": [],
       "help": [
-        "remove the `id:` key, or move the file to match it"
+        "remove the `id:` key; rename the file to change its ID"
       ],
       "fixes": [
         {
-          "title": "Write users",
+          "title": "Remove `id:`",
           "certain": true,
           "edits": [
             {
               "path": "services/users/users.api.yaml",
               "range": {
-                "start": 4,
-                "end": 8
+                "start": 0,
+                "end": 9
               },
-              "newText": "users"
+              "newText": ""
             }
           ]
         }

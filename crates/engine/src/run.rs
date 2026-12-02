@@ -268,6 +268,8 @@ pub fn config_inputs(prepared: &Prepared, random: Arc<dyn Random>) -> RunInputs 
     RunInputs::new(random, Arc::clone(&prepared.environment))
         .with_profiles(prepared.profiles.clone())
         .with_vars(vars(&prepared.settings.vars))
+        .with_overrides(vars(&prepared.settings.overrides))
+        .with_repeat(prepared.settings.repeat)
 }
 
 /// How the history starts recording `request`'s run of `prepared` with `seed`, at `started_ms`.

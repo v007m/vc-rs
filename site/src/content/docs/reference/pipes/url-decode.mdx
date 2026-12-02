@@ -1,0 +1,62 @@
+---
+title: "`urlDecode`"
+description: "Decode percent-encoded text, such as a value read from a redirect URL."
+sidebar: { order: 12 }
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`urlDecode` turns percent-encoded text back into text. Use it on a value you read out of a URL, such as a `location` header or a callback's `code`.
+
+```yaml
+      code: ${var.callback | urlDecode}
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| input | text | — | yes | The decoded bytes must be UTF-8. |
+| output | text | — | — |  |
+| arguments | none | — | — |  |
+
+## Examples
+
+| Input | Result |
+| --- | --- |
+| `a%20b%26c%3Dd%2F%C3%A9` | `a b&c=d/é` |
+| `plain` | `plain` |
+
+A `+` stays a `+`: it is a space only in a form body, and [`urlEncode`](/vc-rs/reference/pipes/url-encode/) writes a space as `%20`.
+
+## Try it
+
+<Playground client:visible kind="test" code={`tests:
+  - id: decodesUrlText
+    call: sample#echo
+    vars:
+      query: "a%20b%26c%3Dd%2F%C3%A9"
+      payload:
+        decoded: \${var.query | urlDecode}
+`} />
+
+## How it behaves
+
+- Text with no `%` escapes comes back as it was.
+- A `%` not followed by two hex digits is kept as written.
+
+## Common errors
+
+At run time, `%FF` gives ``pipe `urlDecode` cannot take "%FF": the decoded bytes are not UTF-8 text``.
+
+- [V2304](/vc-rs/reference/diagnostics/v2304/): the input is known not to be text.
+- [V2308](/vc-rs/reference/diagnostics/v2308/): an unknown pipe name, or the wrong number of arguments.
+- [V5111](/vc-rs/reference/diagnostics/v5111/): the value is not text at run time, or the decoded bytes are not UTF-8.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="urlEncode" href="/vc-rs/reference/pipes/url-encode/" />
+  <LinkCard title="Pipes" href="/vc-rs/reference/pipes/" />
+</CardGrid>

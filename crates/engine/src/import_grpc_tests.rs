@@ -13,8 +13,7 @@ const PROTO: &str = include_str!("../../../bench/mock/proto/orders/v1/orders.pro
 const AT: &str = "proto/orders/v1/orders.proto";
 
 /// What `vc import grpc proto/orders/v1/orders.proto` writes to `services/order/order.api.yaml`.
-const WRITTEN: &str = r#"id: order
-name: orders.v1.OrderService
+const WRITTEN: &str = r#"name: orders.v1.OrderService
 type: grpc
 baseUrl: ${var.orderUrl}
 grpc:
@@ -96,7 +95,8 @@ async fn a_proto_becomes_an_api_file_of_its_rpcs_that_passes_the_compile_guard()
 async fn an_id_names_the_api_file() {
     let given = ImportRequest { file_id: Some("orders".to_owned()), ..request(AT) };
     let changes = engine(&[("vibranium.config.yaml", CONFIG), (AT, PROTO)], vec![]).import(&given).await.unwrap();
-    assert!(file(&changes, "services/orders/orders.api.yaml").contains("id: orders\n"));
+    let api = file(&changes, "services/orders/orders.api.yaml");
+    assert!(api.starts_with("# ") && !api.contains("\nid: orders\n"), "{api}");
 }
 
 #[tokio::test]

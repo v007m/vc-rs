@@ -116,7 +116,7 @@ fn unavailable_roots_are_reported_as_for_templates() {
 #[test]
 fn template_only_roots_are_not_available_in_cel() {
     for (text, root) in
-        [("secret.key", "secret"), ("fake.uuid", "fake"), ("dataset.users", "dataset"), ("run.id", "run")]
+        [("secret.key", "secret"), ("fake.uuid", "fake")]
     {
         let diagnostic = check(&format!("1 + {text}")).unwrap_err();
         assert_eq!(diagnostic.code, Code::V2105, "{text}");
@@ -294,4 +294,33 @@ fn prepare_rejects_programs_check_would_reject() {
     assert!(matches!(CelCompiler::default().prepare(&program), Err(TemplateError::Syntax(_))));
     let program = CelProgram { source: source("timestamp('x')"), refs: Vec::new() };
     assert!(matches!(CelCompiler::new().prepare(&program), Err(TemplateError::Syntax(_))));
+}
+
+#[test]
+fn run_and_dataset_are_readable_in_cel() {
+    let roots = Roots::new().with_call();
+    for text in ["run.id == 7", "dataset.users.size() == 2"] {
+        assert!(check_in(&roots, text).is_ok(), "{text}");
+    }
+    let activation = Activation::new()
+        .with(Namespace::Run, json!({"id": 7}))
+        .with(Namespace::Dataset, json!({"users": [{"n": 1}, {"n": 2}]}));
+    assert_eq!(eval_with("run.id == 7 && dataset.users.size() == 2", &activation), Ok(json!(true)));
+}
+
+#[test]
+fn a_literal_header_key_is_lowercased_when_the_program_is_prepared() {
+    let headers = json!({"x-id": "a1"});
+    let body = json!(null);
+    let activation = Activation::new()
+        .with(Namespace::Response, json!({"status": 200, "headers": headers, "body": body}))
+        .with(Namespace::Request, json!({"headers": {"content-type": "text/plain"}}));
+    for text in [
+        "response.headers['X-Id'] == 'a1'",
+        "response.headers[\"X-ID\"] == 'a1'",
+        "request.headers['Content-Type'] == 'text/plain'",
+    ] {
+        assert_eq!(eval_with(text, &activation), Ok(json!(true)), "{text}");
+    }
+    assert_eq!(eval_with("response.body == null && response.headers['x-id'] == 'a1'", &activation), Ok(json!(true)));
 }

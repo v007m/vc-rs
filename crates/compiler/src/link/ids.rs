@@ -1,7 +1,8 @@
 //! The ID tables: duplicates (V2001), reserved IDs (V2006), including a client certificate
-//! named `none`, and file IDs (V2007).
+//! named `none`, and the file `id:` key (V2007, V1019).
 
 use std::collections::HashMap;
+use std::path::Path;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
 use vc_model::{FileKind, SourceSpan};
@@ -9,7 +10,7 @@ use vc_parser::Node;
 
 use super::build::NO_CLIENT_CERT;
 use super::project;
-use super::project::{Project, Source};
+use super::project::{Project, Source, whole_lines};
 
 /// The root names no `id` may take (D128, D137).
 const RESERVED: [&str; 11] =
@@ -50,8 +51,8 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     }
     let clients = project.config().map(|config| project::tls_clients(config.root)).unwrap_or_default();
     diagnostics.extend(clients.iter().filter_map(no_cert_id));
-    let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     diagnostics.extend(second_config(project));
+    let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     for source in &project.sources {
         let Some(id) = source.id.as_deref() else { continue };
         let spot = file_spot(source);
@@ -66,7 +67,6 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     }
 }
 
-/// V2001 for an ID declared twice in one file and V2006 for a reserved one.
 /// V2001 for a second root config, such as a `vibranium.config.json` beside the `.yaml` one.
 fn second_config(project: &Project<'_>) -> Option<Diagnostic> {
     let mut configs = project.sources.iter().filter(|source| source.kind == FileKind::Config);
@@ -110,22 +110,25 @@ fn duplicate(id: &str, span: SourceSpan, first: SourceSpan) -> Diagnostic {
     diagnostic.help("IDs are unique within a file across every kind; rename one")
 }
 
-/// V2007 for an `id:` that is not the ID the path gives.
+/// The file's `id:` key, which the path makes redundant (D886): V2007 when it does not match the
+/// path, else V1019. Either way the fix deletes the line.
 fn explicit_id(source: &Source<'_>) -> Option<Diagnostic> {
     let derived = source.id.as_deref()?;
-    let node = source.root.get("id")?;
-    let written = node.as_scalar()?.text.as_str();
-    if written == derived {
-        return None;
-    }
-    let message = format!("the file ID is `{derived}` from its path, not `{written}`");
-    let diagnostic = Diagnostic::new(Code::V2007, node.span, message).label("does not match the path");
-    let diagnostic = diagnostic.help("remove the `id:` key, or move the file to match it");
-    if node.span.byte_range().len() != written.len() {
-        return Some(diagnostic);
-    }
-    let edit = TextEdit::replace(node.span, derived);
-    Some(diagnostic.fix(Fix::certain(format!("Write {derived}"), vec![edit])))
+    let entry = source.root.entry("id")?;
+    let written = entry.value.as_scalar()?.text.as_str();
+    let diagnostic = if written == derived {
+        let message = "the file ID comes from the path; `id:` is no longer used";
+        Diagnostic::new(Code::V1019, entry.key_span, message).label("old spelling").help("remove it (D886)")
+    } else {
+        let message = format!("the file ID is `{derived}` from its path, not `{written}`");
+        let found = Diagnostic::new(Code::V2007, entry.value.span, message).label("does not match the path");
+        found.help("remove the `id:` key; rename the file to change its ID")
+    };
+    let json = Path::new(source.path).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+    let lines = (!json).then(|| whole_lines(source.text, entry)).flatten();
+    let Some(range) = lines else { return Some(diagnostic) };
+    let edit = TextEdit { file: source.file, range, new_text: String::new() };
+    Some(diagnostic.fix(Fix::certain("Remove `id:`", vec![edit])))
 }
 
 /// Where a whole-file problem is shown: its `id:`, else its first key, else its start.

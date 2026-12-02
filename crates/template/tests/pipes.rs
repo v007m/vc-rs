@@ -47,8 +47,8 @@ fn builtin_pipes_chain_their_types() {
     assert_eq!(chain("trim | number", ValueType::Text).unwrap(), ValueType::Number);
     assert_eq!(chain("take(2) | random", ValueType::List).unwrap(), ValueType::Any);
     assert_eq!(chain("default('x') | upper", ValueType::Any).unwrap(), ValueType::Text);
-    assert_eq!(chain("int | string | bool | string | json | jsonString", ValueType::Number).unwrap(), ValueType::Text);
-    assert_eq!(chain("base64 | fromBase64 | lower | urlEncode", ValueType::Text).unwrap(), ValueType::Text);
+    assert_eq!(chain("int | string | bool | string | fromJson | toJson", ValueType::Number).unwrap(), ValueType::Text);
+    assert_eq!(chain("toBase64 | fromBase64 | lower | urlEncode | urlDecode", ValueType::Text).unwrap(), ValueType::Text);
     assert_eq!(chain("shuffle", ValueType::List).unwrap(), ValueType::List);
     assert_eq!(PipeRegistry::builtin().check_chain(&[], ValueType::Object).unwrap(), ValueType::Object);
 }
@@ -191,4 +191,16 @@ fn escaped_quoted_scalars_never_get_a_fix() {
         assert_eq!(diagnostic.primary.span, span, "{style:?}");
         assert!(diagnostic.fixes.is_empty() && diagnostic.help == ["did you mean `upper`?"], "{style:?}");
     }
+}
+
+#[test]
+fn old_pipe_names_still_run_and_name_their_new_spelling() {
+    let registry = PipeRegistry::builtin();
+    for (old, new) in [("json", "fromJson"), ("jsonString", "toJson"), ("base64", "toBase64")] {
+        assert_eq!(PipeRegistry::renamed_to(old), Some(new));
+        assert_eq!(registry.get(old).map(|def| def.signature), registry.get(new).map(|def| def.signature));
+    }
+    assert_eq!(PipeRegistry::renamed_to("fromBase64"), None);
+    let close = registry.check(&calls("jsn")[0]).unwrap_err();
+    assert!(!close.help.iter().any(|help| help.contains("`json`")), "{:?}", close.help);
 }

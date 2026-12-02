@@ -65,7 +65,9 @@ tests:
 | --- | --- | --- | --- |
 | `beforeRun` | every test in the run | `${var.<id>.<name>}` | no |
 | `beforeAll` | every test in the file | `${var.<id>.<name>}` | no |
-| `beforeEach`, `before`, steps | one test instance | `${var.<name>}` | yes |
+| `beforeEach`, `before`, steps | one test instance | `${var.<name>}`, and `${var.<id>.<name>}` when the action has an `id` | yes |
+
+In a per-test block or a step, an action with an `id` also publishes what it saved under that `id`, so moving the action to `beforeAll` changes where it sits and not how you read it. Give an action an `id` that is not the name of a var in scope: `id: userId` next to `vars: {userId: 1}` is [V2215](/vc-rs/reference/diagnostics/v2215/).
 
 Within one test, actions and steps run in order. Different tests run at the same time.
 

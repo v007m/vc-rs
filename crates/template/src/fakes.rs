@@ -103,7 +103,7 @@ const BUILTIN: &[(&str, FakeDef)] = &[
     ("person.firstName", text(run::no_args, run::first_name)),
     ("person.jobTitle", text(run::no_args, run::job_title)),
     ("internet.email", text(run::no_args, run::email)),
-    ("internet.userName", text(run::no_args, run::user_name)),
+    ("internet.username", text(run::no_args, run::user_name)),
     ("phone.number", text(run::no_args, run::phone)),
     ("location.streetAddress", text(run::no_args, run::street_address)),
     ("location.city", text(run::no_args, run::city)),
@@ -125,6 +125,9 @@ const BUILTIN: &[(&str, FakeDef)] = &[
     ("date.recent", text(run::no_args, run::recent)),
     ("helpers.arrayElement", FakeDef::new(run::choices, ValueType::Any, run::array_element)),
 ];
+
+/// Old generator names, each still generating as its new name and reported as V1019 (D886).
+const RENAMED: &[(&str, &str)] = &[("internet.userName", "internet.username")];
 
 /// Turns a named generator's settings into the built-in's arguments.
 type Lower = fn(&Value) -> Option<Vec<Value>>;
@@ -168,7 +171,19 @@ impl FakeRegistry {
     /// A registry holding the built-in generators.
     #[must_use]
     pub fn builtin() -> Self {
-        Self { fakes: BUILTIN.iter().map(|(name, def)| ((*name).to_owned(), *def)).collect() }
+        let mut fakes: HashMap<String, FakeDef> = BUILTIN.iter().map(|(name, def)| ((*name).to_owned(), *def)).collect();
+        for (old, new) in RENAMED {
+            if let Some(def) = fakes.get(*new).copied() {
+                fakes.insert((*old).to_owned(), def);
+            }
+        }
+        Self { fakes }
+    }
+
+    /// The current name of an old generator name (`internet.userName` is `internet.username`).
+    #[must_use]
+    pub fn renamed_to(name: &str) -> Option<&'static str> {
+        RENAMED.iter().find(|(old, _)| *old == name).map(|(_, new)| *new)
     }
 
     /// The registry with `def` under `name`, replacing any earlier one.
@@ -187,7 +202,8 @@ impl FakeRegistry {
     /// Every generator's name, sorted.
     #[must_use]
     pub fn names(&self) -> Vec<&str> {
-        let mut names: Vec<&str> = self.fakes.keys().map(String::as_str).collect();
+        let mut names: Vec<&str> =
+            self.fakes.keys().map(String::as_str).filter(|name| Self::renamed_to(name).is_none()).collect();
         names.sort_unstable();
         names
     }

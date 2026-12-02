@@ -12,8 +12,7 @@ use crate::create::header;
 use crate::sample::{builder, engine};
 use crate::{EngineError, ImportRequest};
 
-const API: &str = "id: pets
-name: Pets
+const API: &str = "name: Pets
 baseUrl: ${var.petsUrl}/v1
 source:
   openapi: https://pets.test/openapi.json
@@ -45,9 +44,7 @@ apis:
     operationId: createPet
 ";
 
-const TESTS: &str = "id: pets.openapi
-
-tests:
+const TESTS: &str = "tests:
   - id: listsPets
     name: List
     before:

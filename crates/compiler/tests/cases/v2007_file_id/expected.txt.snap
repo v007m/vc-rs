@@ -7,5 +7,5 @@ error[V2007]: the file ID is `users` from its path, not `user`
   |
 1 | id: user
   |     ^^^^ does not match the path
-  = help: remove the `id:` key, or move the file to match it
-  = fix: Write users (certain)
+  = help: remove the `id:` key; rename the file to change its ID
+  = fix: Remove `id:` (certain)

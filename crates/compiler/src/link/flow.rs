@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, Reference, SourceSpan};
 use vc_parser::Node;
 
@@ -13,6 +13,7 @@ use super::layer::{Layer, Scope};
 use super::project;
 use super::project::{FILE_BLOCKS, Item, Project, RUN_BLOCKS, Source, TEST_BLOCKS};
 use super::saves;
+use super::shadow;
 use super::saves::Saves;
 use super::uses::{Checker, Spot, spot_refs};
 
@@ -35,6 +36,17 @@ const ACTION_PARTS: [&str; 4] = ["before", "steps", "after", "cache"];
 
 /// The parts of a `flow` auth entry that run after its steps and see their saves.
 const AFTER_STEPS: [&str; 2] = ["apply", "expiresIn"];
+
+/// The names an action adds to what follows it: in a shared block only its `id`; elsewhere its
+/// saves, and its `id` too when it saved something, for `${var.<id>.<name>}` (D869).
+fn published(saved: Saved, id: Option<&str>, names: Vec<String>) -> Vec<String> {
+    let id = id.map(str::to_owned);
+    match saved {
+        Saved::Shared => id.into_iter().collect(),
+        Saved::Plain if names.is_empty() => names,
+        Saved::Plain => names.into_iter().chain(id).collect(),
+    }
+}
 
 /// Whether a block's saves are shared under the action's `id` or kept as plain names.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -81,15 +93,15 @@ impl<'p, 'a> Flow<'p, 'a> {
         run
     }
 
-    /// Each `auth` entry with its own vars; its `steps` run in order and `apply` and
+    /// Each `auth` entry with its own vars; its `requests` run in order and `apply` and
     /// `expiresIn` see their saves.
     fn auth(&mut self, source: &'p Source<'a>, base: &Scope<'a>) {
         for entry in project::list(source.root, "auth") {
             let mut scope = base.with(Layer::vars(source, entry));
-            let mut keys = vec!["steps"];
+            let mut keys = vec!["requests"];
             keys.extend(AFTER_STEPS);
             self.spot(source, (entry, &project::holes(entry, &keys)), &scope);
-            self.block(source, project::list(entry, "steps"), (&mut scope, Saved::Plain));
+            self.block(source, project::list(entry, "requests"), (&mut scope, Saved::Plain));
             for part in AFTER_STEPS.iter().filter_map(|key| entry.get(key)) {
                 self.spot(source, (part, &[]), &scope);
             }
@@ -137,13 +149,27 @@ impl<'p, 'a> Flow<'p, 'a> {
         for action in actions {
             let names = self.action(source, action, scope);
             let id = project::text(action, "id");
-            let names = if saved == Saved::Shared { id.map(str::to_owned).into_iter().collect() } else { names };
+            self.clash(action, scope);
+            let names = published(saved, id, names);
             let layer = Layer::names(names);
             added.absorb(&layer);
             scope.push(layer);
             scope.ran_now(id);
         }
         added
+    }
+
+    /// V2215 when the action's `id` is also the name of a var in `scope`, for any profile.
+    fn clash(&mut self, action: &Node, scope: &Scope<'a>) {
+        let Some(node) = action.get("id") else { return };
+        let Some(id) = node.as_str() else { return };
+        if !self.checker.profiles.iter().any(|profile| scope.sets(id, profile)) {
+            return;
+        }
+        let message = format!("the action `id` `{id}` is also a var name in scope");
+        let found = Diagnostic::new(Code::V2215, node.span, message).label("also a var");
+        let found = found.help(format!("`${{var.{id}}}` would mean two things; rename the action or the var"));
+        self.checker.diagnostics.push(found);
     }
 
     /// One action, or a test with `call`: its own values, then the api it calls; gives its saves.
@@ -153,6 +179,7 @@ impl<'p, 'a> Flow<'p, 'a> {
         let inner = api.map_or_else(|| own.clone(), |api| own.with_shared(self.called(api).layer.clone()));
         self.spot(source, (node, &project::holes(node, &ACTION_PARTS)), &inner);
         if let Some(api) = api {
+            self.checker.diagnostics.extend(shadow::check(node, api.node, scope));
             self.api(api, &inner, call_site(node));
         }
         let saved = self.saves.action(source, node);

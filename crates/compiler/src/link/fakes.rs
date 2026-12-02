@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
 use vc_model::{Namespace, Reference, Segment};
 use vc_parser::Node;
 use vc_template::{FakeCall, FakeError, FakeRegistry, PipeRegistry, ValueType};
@@ -99,6 +99,9 @@ fn name(reference: &Reference) -> String {
 /// The problem with one `${fake.…}`, if any.
 fn reference(source: &Source<'_>, reference: &Reference, known: &Known) -> Option<Diagnostic> {
     let name = self::name(reference);
+    if let Some(new) = FakeRegistry::renamed_to(&name) {
+        return Some(old_name(source, reference, (&name, new)));
+    }
     let checked = match known.named.get(&name) {
         Some(output) if reference.args.is_empty() => Ok(*output),
         Some(_) => Err(FakeError::new(Code::V2302, "is a named generator and takes no arguments")),
@@ -114,6 +117,19 @@ fn reference(source: &Source<'_>, reference: &Reference, known: &Known) -> Optio
         }
     }
     .map(|diagnostic| *diagnostic)
+}
+
+/// V1019 for a generator written by its old name; the fix writes the new one when the name's span is
+/// exact.
+fn old_name(source: &Source<'_>, reference: &Reference, (name, new): (&str, &str)) -> Diagnostic {
+    let message = format!("`fake.{name}` is now `fake.{new}`");
+    let diagnostic = Diagnostic::new(Code::V1019, reference.span, message).label("old spelling");
+    let diagnostic = diagnostic.help(format!("write `{new}` (D886)"));
+    let at = reference.root_span.end.offset;
+    let exact = source.text.get(at..=at) == Some(".");
+    let Some(range) = source.word_at(at + 1, name).filter(|_| exact) else { return diagnostic };
+    let edit = TextEdit { file: source.file, range, new_text: new.to_owned() };
+    diagnostic.fix(Fix::certain(format!("Rename `{name}` to `{new}`"), vec![edit]))
 }
 
 /// V2002 for a name that is no generator, with the close names and the full list.

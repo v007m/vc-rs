@@ -161,6 +161,24 @@ async fn each_body_kind_sets_its_content_type_unless_one_is_given() {
 }
 
 #[tokio::test]
+async fn a_body_that_is_one_template_for_an_object_or_list_is_sent_as_json() {
+    for (payload, sent) in [
+        (object(&[("a", 1), ("b", 2)]), r#"{"a":1,"b":2}"#),
+        (TemplateValue::List(vec![TemplateValue::Number(1.into())]), "[1]"),
+    ] {
+        let body = sent_body(
+            |fixture| {
+                fixture.program.config.vars.values = [(fixture.var("token"), payload)].into();
+                BodySpec::Text(fixture.template("${var.token}"))
+            },
+            &[],
+        )
+        .await;
+        assert_eq!(body, Ok((Bytes::from(sent), "application/json".to_owned())));
+    }
+}
+
+#[tokio::test]
 async fn a_file_body_sends_the_bytes_read_before_the_run_with_its_extensions_type() {
     let logo = Bytes::from_static(&[0x89, b'P', 0xff, 0]);
     let file = |path: &'static str| {

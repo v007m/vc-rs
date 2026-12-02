@@ -4,7 +4,6 @@
 # Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
 # Try one: vc call sample#listUsers
 # ─────────────────────────────────────────────────────────────
-id: sample
 name: Demo service built into Vibranium
 baseUrl: ${var.sampleUrl}
 # auth: myOauth            # an auth ID from vibranium.config.yaml, or none
