@@ -93,3 +93,23 @@ export const examples: Example[] = [
     code: smokeLoad,
   },
 ];
+
+/** The schema kind a project file is edited as, or none for a file the editor has no schema for. */
+export function kindOf(path: string): Kind | undefined {
+  if (path === 'vibranium.config.yaml') return 'config';
+  if (path.endsWith('.api.yaml')) return 'api';
+  if (path.endsWith('.test.yaml')) return 'test';
+  if (path.endsWith('.load.yaml')) return 'load';
+  return undefined;
+}
+
+/** A tab for each definition file of `project`: the config first, then the rest by path. */
+export function examplesOf(project: Record<string, string>): Example[] {
+  const tabs: Example[] = [];
+  for (const [file, code] of Object.entries(project)) {
+    const kind = kindOf(file);
+    if (kind) tabs.push({ id: file, label: file.replace(/^services\//, ''), kind, file, blurb: '', code });
+  }
+  const rank = (e: Example) => (e.kind === 'config' ? 0 : 1);
+  return tabs.sort((a, b) => rank(a) - rank(b) || a.file.localeCompare(b.file));
+}
