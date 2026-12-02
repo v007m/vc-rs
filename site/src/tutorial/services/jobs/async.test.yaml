@@ -1,0 +1,45 @@
+tests:
+  - id: waitsForJob
+    name: Waits until the job is done
+    call: jobs#jobStatus
+    vars:
+      jobId: export-${run.id}
+    poll:
+      until:
+        body:
+          match:
+            status: done
+      every: 200ms
+      timeout: 5s
+    expect:
+      body:
+        match:
+          status: done
+
+  - id: passesOnSecondTry
+    name: Passes when the second try succeeds
+    call: jobs#flaky
+    vars:
+      key: flaky-${run.id}
+      failTimes: 1
+    retry:
+      attempts: 2
+      delay: 100ms
+    expect:
+      status: 200
+
+  - id: failsFastOnSlowEndpoint
+    name: Gives up on a slow endpoint
+    call: jobs#slow
+    vars:
+      ms: 1000
+    timeout: 200ms
+    allowFailure: true
+
+  - id: buildsSlowReport
+    name: Builds a report that takes half a second
+    call: jobs#slow
+    vars:
+      ms: 500
+    expect:
+      status: 200

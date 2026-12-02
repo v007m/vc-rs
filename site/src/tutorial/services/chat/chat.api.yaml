@@ -1,0 +1,9 @@
+type: websocket
+name: The demo's chat room
+baseUrl: ${var.usersUrl}
+
+apis:
+  - id: room
+    name: Open the room
+    path: /ws
+    timeout: 5s

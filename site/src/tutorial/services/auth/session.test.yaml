@@ -1,0 +1,36 @@
+tests:
+  - id: readsCurrentUser
+    name: Reads the signed-in user
+    call: auth#me
+    expect:
+      body:
+        match:
+          user: demo
+
+  - id: rejectsMissingToken
+    name: Rejects a caller with no token
+    call: auth#me
+    auth: none
+    expect:
+      status: 401
+      body:
+        match:
+          error: a valid bearer token is needed
+
+  - id: signsInAgainAfterLogout
+    name: Signs in again once the token is revoked
+    steps:
+      - call: auth#me
+      - call: auth#logout
+      - call: auth#me
+        expect:
+          status: 200
+
+  - id: readsMeWithClientToken
+    name: Reads the signed-in user with a client-credentials token
+    call: auth#me
+    auth: demoClient
+    expect:
+      body:
+        match:
+          user: demo

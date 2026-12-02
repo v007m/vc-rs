@@ -13,6 +13,7 @@ mod config;
 mod demo;
 mod demo_grpc;
 mod demo_routes;
+mod demo_tutorial;
 mod demo_walkthroughs;
 mod explain;
 mod fix;

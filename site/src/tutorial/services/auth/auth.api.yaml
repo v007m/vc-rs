@@ -1,0 +1,17 @@
+name: The demo's signed-in routes
+baseUrl: ${var.usersUrl}
+auth: demoLogin
+
+apis:
+  - id: me
+    name: Who am I
+    path: /auth/me
+    expect:
+      status: 200
+
+  - id: logout
+    name: Signs out, which revokes the token
+    method: POST
+    path: /auth/logout
+    expect:
+      status: 204

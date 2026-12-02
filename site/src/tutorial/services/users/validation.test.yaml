@@ -1,0 +1,28 @@
+tests:
+  - id: rejectsBadUser
+    name: Rejects users the demo cannot accept
+    examples:
+      - name: no email
+        body: {name: Ada}
+        status: 400
+      - name: bad role
+        body: {name: Ada, email: ada@example.com, role: owner}
+        status: 400
+      - name: valid member
+        body: {name: Ada, email: ada@example.com, role: member}
+        status: 201
+    call: users#createUser
+    body: ${example.body}
+    expect:
+      status: ${example.status}
+
+  - id: rejectsEveryBadRole
+    name: Rejects every role in the bad-users dataset
+    examples: ${dataset.badUsers}
+    call: users#createUser
+    body:
+      name: Ada
+      email: ada@example.com
+      role: ${example.role}
+    expect:
+      status: 400

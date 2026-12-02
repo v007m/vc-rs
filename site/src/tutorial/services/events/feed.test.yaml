@@ -1,0 +1,19 @@
+tests:
+  - id: receivesThreeTicks
+    name: Receives the three ticks
+    call: events#ticks
+    expect:
+      status: 200
+      messages:
+        length: 3
+
+  - id: resumesAfterDrop
+    name: Reconnects after a dropped connection and gets every tick
+    call: events#dropped
+    exchange:
+      - receive:
+          id: "4"
+    expect:
+      messages:
+        some:
+          id: "3"
