@@ -35,7 +35,7 @@ import LandingFooter from '~/components/landing/LandingFooter.astro';
 <WindowRow>
 <Window title="Vibranium">
 
-```yaml title="services/users/users.api.yaml"
+```yaml title="services/users/users.api.yaml" nojson
 baseUrl: ${var.usersUrl}
 apis:
   - id: createUser
@@ -55,7 +55,7 @@ apis:
     path: /users/${var.userId}
 ```
 
-```yaml title="services/users/signup.test.yaml"
+```yaml title="services/users/signup.test.yaml" nojson
 tests:
   - id: createsUser
     name: Creates a user

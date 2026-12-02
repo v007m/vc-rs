@@ -58,6 +58,7 @@ export default defineConfig({
       ],
       sidebar: [
         dir('Start here', 'start'),
+        dir('Tutorial', 'tutorial'),
         { label: 'Playground', link: '/playground/' },
         dir('Walkthroughs', 'walkthroughs'),
         {
