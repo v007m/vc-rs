@@ -85,6 +85,8 @@ impl Scope {
     pub const LOOP: Self = Self(1 << 2);
     /// `item` and `iteration`: `forEach`.
     pub const FOR_EACH: Self = Self(1 << 3);
+    /// `field`: a redact `cel` rule (D883).
+    pub const FIELD: Self = Self(1 << 6);
     /// Only the roots a row source reads before the run starts: `examples` written as one
     /// template or a `$file` map, not inline rows.
     pub const ROWS: Self = Self(1 << 4);

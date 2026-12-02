@@ -13,6 +13,7 @@ const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Response, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Request, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Item, codes::LOOP_ROOT, "only inside forEach"),
+    (Namespace::Field, codes::LOOP_ROOT, "only in a redact `cel` rule"),
     (Namespace::Iteration, codes::LOOP_ROOT, "only inside repeat, forEach or a repeated test"),
     (Namespace::Example, codes::LOOP_ROOT, "only in a test with examples"),
 ];
@@ -48,6 +49,12 @@ impl Roots {
     #[must_use]
     pub fn in_for_each(self) -> Self {
         self.with(&[Namespace::Item, Namespace::Iteration])
+    }
+
+    /// In a redact `cel` rule: `field`, and the older `item` it was called before D883.
+    #[must_use]
+    pub fn in_redact_rule(self) -> Self {
+        self.with(&[Namespace::Field, Namespace::Item])
     }
 
     /// Inside `repeat` or a repeated test: `iteration`.

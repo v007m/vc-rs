@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn gives_each_scope_its_own_root() {
-        let all = [Scope::CALL, Scope::EXAMPLES, Scope::LOOP, Scope::FOR_EACH, Scope::ROWS];
+        let all = [Scope::CALL, Scope::EXAMPLES, Scope::LOOP, Scope::FOR_EACH, Scope::ROWS, Scope::FIELD];
         for (index, scope) in all.iter().enumerate() {
             assert!(!Scope::NONE.has(*scope));
             assert_eq!(scope.with(*scope), *scope);

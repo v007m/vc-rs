@@ -169,7 +169,7 @@ fn matchers_beside_plain_keys_are_v2216() {
     let mixed = unit_with("    expect:\n      body:\n        match:\n          user: {$gt: 1, name: x}\n");
     let [found] = &mixed.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", mixed.diagnostics) };
     assert_eq!((found.code, found.severity), (Code::V2216, Severity::Error));
-    assert!(found.fixes.is_empty());
+    assert_eq!(found.fixes.len(), 0);
     let status = unit_with("    expect:\n      status: {$in: [200], x: 1}\n");
     assert_eq!(codes(&status.diagnostics), [Code::V2216]);
 }

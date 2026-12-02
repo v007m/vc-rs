@@ -14,6 +14,7 @@ const ROOTS: &[(&str, Namespace)] = &[
     ("request", Namespace::Request),
     ("example", Namespace::Example),
     ("item", Namespace::Item),
+    ("field", Namespace::Field),
     ("iteration", Namespace::Iteration),
     ("fake", Namespace::Fake),
     ("dataset", Namespace::Dataset),

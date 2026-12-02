@@ -11,7 +11,7 @@ use crate::fixture::span;
 fn cel_program(text: &str) -> vc_model::CelProgram {
     let source = CelSource { text: text.to_owned(), span: span(), style: ScalarStyle::Plain };
     let mut strings = vc_model::StringTable::new();
-    let roots = Roots::new().in_for_each();
+    let roots = Roots::new().in_redact_rule();
     CelCompiler::new().check(&source, &roots, &mut strings).unwrap()
 }
 
@@ -67,6 +67,14 @@ async fn cel_rules_mask_fields_they_hold_for_and_fail_closed() {
     let failing = cel("item.value.size() > 2");
     assert_eq!(failing.value(json!({"n": 5, "s": "a"})).await, json!({"n": MASKED, "s": "a"}));
     assert_eq!(CelRule(None).value(json!({"n": null})).await, json!({"n": MASKED}));
+}
+
+#[tokio::test]
+async fn cel_rules_read_the_field_as_field_and_still_as_item() {
+    let value = json!({"ssn": "1", "plan": "top"});
+    let by_field = cel("field.name == 'ssn' || field.value == 'top'");
+    assert_eq!(by_field.value(value.clone()).await, json!({"ssn": MASKED, "plan": MASKED}));
+    assert_eq!(cel("item.name == 'ssn'").value(value).await, json!({"ssn": MASKED, "plan": "top"}));
 }
 
 /// Remembers every text it was given, and masks nothing.

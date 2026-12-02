@@ -143,6 +143,8 @@ pub enum Namespace {
     Example,
     /// `item`: the current element of a `forEach` loop.
     Item,
+    /// `field`: the JSON field a redact `cel` rule is asked about (`name`, `value`).
+    Field,
     /// `iteration`: `index` and `count` in a loop or repeated test.
     Iteration,
     /// `fake`: generated data.

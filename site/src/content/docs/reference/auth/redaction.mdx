@@ -15,7 +15,7 @@ redact:
   fields: [password]
   rules:
     - regex: '\d{3}-\d{2}-\d{4}'
-    - cel: item.name == 'ssn'
+    - cel: field.name == 'ssn'
 ```
 
 ## Syntax
@@ -31,7 +31,7 @@ Each rule has exactly one of these keys:
 | Rule | Masks |
 | --- | --- |
 | `regex: <pattern>` | Every match, in any text |
-| `cel: <expression>` | A JSON field whose expression is true. The field is `item` (`item.name`, `item.value`) |
+| `cel: <expression>` | A JSON field whose expression is true. The field is `field` (`field.name`, `field.value`) |
 | `function: <path#export>` | Whatever a hook returns. The hook gets each piece as `{ text }` or `{ json }` and returns it masked |
 
 Masked with no setup:
@@ -97,7 +97,7 @@ redact:
   fields: [password]
   rules:
     - regex: '\\d{3}-\\d{2}-\\d{4}'
-    - cel: item.name == 'ssn'
+    - cel: field.name == 'ssn'
 `} />
 
 ## How it behaves
