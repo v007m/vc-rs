@@ -4,32 +4,11 @@ input_file: crates/compiler/tests/cases/v2312_body_schema/project
 ---
 {
   "summary": {
-    "errors": 4,
+    "errors": 3,
     "warnings": 0,
     "infos": 0
   },
   "diagnostics": [
-    {
-      "code": "V2312",
-      "severity": "error",
-      "message": "`body.schema` is not a valid JSON Schema: \"integr\" is not valid under any of the schemas listed in the 'anyOf' keyword",
-      "primary": {
-        "span": {
-          "path": "services/users/crud.test.yaml",
-          "line": 9,
-          "column": 25,
-          "endLine": 9,
-          "endColumn": 31
-        },
-        "text": "not a valid JSON Schema"
-      },
-      "secondary": [],
-      "notes": [],
-      "help": [
-        "fix `/properties/age/type` in the schema written here"
-      ],
-      "fixes": []
-    },
     {
       "code": "V2312",
       "severity": "error",

@@ -16,7 +16,7 @@ fn errors_check(matcher: Matcher) -> Check {
     Check { kind: CheckKind::Errors, target: None, matcher, origin: Origin::Action(ActionId::new(0)), span: span() }
 }
 
-/// `{ some: <an entry of these fields> }`.
+/// `{ $some: <an entry of these fields> }`.
 fn some(fields: &[(&str, &str)]) -> Check {
     errors_check(call("some", MatcherArg::Matcher(Box::new(entry(fields)))))
 }

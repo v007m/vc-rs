@@ -106,7 +106,9 @@ fn equality_is_deep_and_numbers_compare_by_value() {
         (one("ne", json!(null)), Some(json!(0)), Some(true)),
         (one("ne", json!(2)), Some(json!(2)), Some(false)),
         (one("eq", json!(null)), None, Some(false)),
-        (one("ne", json!(null)), None, Some(true)),
+        (one("ne", json!(null)), None, Some(false)),
+        (one("notIn", json!(["a"])), None, Some(false)),
+        (nested("not", one("exists", json!(true))), None, Some(true)),
         (Matcher::Equals(template(json!([1, "x"]))), Some(json!([1, "x"])), Some(true)),
     ]);
 }

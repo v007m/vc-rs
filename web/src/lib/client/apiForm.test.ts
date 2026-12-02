@@ -172,9 +172,9 @@ describe('added checks', () => {
       { pointer: '/apis/1/expect/status', op: 'remove' },
       { pointer: '/apis/1/expect/status', op: 'set', value: 201 },
       { pointer: '/apis/1/expect/body/match/$.id', op: 'remove' },
-      { pointer: '/apis/1/expect/body/match/$.id', op: 'set', value: { exists: false } },
-      { pointer: '/apis/1/expect/body/match/$.name', op: 'set', value: { contains: 'Ada' } },
-      { pointer: '/apis/1/expect/timing/total', op: 'set', value: { lt: '500ms' } },
+      { pointer: '/apis/1/expect/body/match/$.id', op: 'set', value: { $exists: false } },
+      { pointer: '/apis/1/expect/body/match/$.name', op: 'set', value: { $contains: 'Ada' } },
+      { pointer: '/apis/1/expect/timing/total', op: 'set', value: { $lt: '500ms' } },
     ]);
     expect(checks.map(checkText)).toEqual([
       'status equals 201',
@@ -197,7 +197,7 @@ describe('added checks', () => {
       {
         pointer: '/apis/1/expect/body/match/$.age',
         op: 'set',
-        value: { gt: 17, lt: 40, eq: 30 },
+        value: { $gt: 17, $lt: 40, $eq: 30 },
       },
       { pointer: '/apis/1/expect/status', op: 'remove' },
       { pointer: '/apis/1/expect/status', op: 'set', value: 202 },

@@ -27,7 +27,9 @@ async fn an_imported_spec_compiles_and_its_tests_run() {
     }
     let config = std::fs::read_to_string(project.path().join(CONFIG.0)).unwrap();
     assert!(config.contains(&format!("usersUrl: {}", server.base_url())), "{config}");
-    project.vc(&["check"]).assert().code(0);
+    let checked = project.vc(&["check"]).output().unwrap();
+    assert_eq!(checked.status.code(), Some(0), "{}", said(&checked));
+    assert!(!said(&checked).contains("V1019"), "an importer writes the current spelling:\n{}", said(&checked));
     let run = project.vc(&["run", "users.openapi#listsUsers", "users.openapi#createsUser"]).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}", said(&run));
     let again = project.vc(&["import", "openapi", &spec, "--id", "users"]).output().unwrap();
@@ -230,6 +232,25 @@ async fn a_bruno_export_imports_into_its_api_file_and_its_flow_runs_green() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bruno_collection_folder_imports_into_its_api_file_and_its_flow_runs_green() {
     imports_and_runs_green(&BRUNO_FOLDER).await;
+}
+
+#[test]
+fn an_imported_dynamic_variable_uses_the_current_generator_name() {
+    let collection = r#"{
+      "info": {"name": "Mock", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+      "item": [{"name": "Sign up", "request": {"method": "POST", "url": "{{baseUrl}}/users",
+        "body": {"mode": "raw", "raw": "{\"name\": \"{{$randomUserName}}\"}"}}}]
+    }"#;
+    let project = Project::new(&[CONFIG, USERS]);
+    project.write("mock.postman.json", collection);
+    project.vc(&["import", "postman", "mock.postman.json"]).assert().code(0);
+    let mut written = Vec::new();
+    files(&project.path().join("services"), &mut written);
+    let written: String = written.into_iter().map(|(_, text)| text).collect();
+    assert!(written.contains("fake.internet.username") && !written.contains("userName"), "{written}");
+    let checked = project.vc(&["check"]).output().unwrap();
+    assert_eq!(checked.status.code(), Some(0), "{}", said(&checked));
+    assert!(!said(&checked).contains("V1019"), "{}", said(&checked));
 }
 
 #[test]

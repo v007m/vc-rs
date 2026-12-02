@@ -18,7 +18,7 @@ pub fn register(registry: MatcherRegistry) -> MatcherRegistry {
         .with("lte", |judge, actual, arg| ordered(judge, actual, (arg, Ordering::is_le)))
         .with("between", between)
         .with("in", one_of)
-        .with("notIn", |judge, actual, arg| one_of(judge, actual, arg).map(|found| !found))
+        .with("notIn", |judge, actual, arg| one_of(judge, actual, arg).map(|found| actual.is_some() && !found))
 }
 
 /// Deep equality, with numbers equal by value: `1` equals `1.0`.
@@ -50,8 +50,10 @@ fn eq(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<boo
     Ok(actual.is_some_and(|actual| same(actual, &expected)))
 }
 
+/// `ne` needs a value: a missing path fails it (D857), where `not` passes.
 fn ne(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<bool, String> {
-    eq(judge, actual, arg).map(|equal| !equal)
+    let equal = eq(judge, actual, arg)?;
+    Ok(actual.is_some() && !equal)
 }
 
 /// Whether an ordering is the one a matcher wants.

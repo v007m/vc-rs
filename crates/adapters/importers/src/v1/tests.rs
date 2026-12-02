@@ -112,7 +112,7 @@ fn every_scenario_is_a_test_file_whose_dependencies_are_calls_made_first() {
     let update = test(crud, "updatesUser");
     let saved = json!({"userId": "${response.body.id}", "oldName": "${response.body.name}"});
     assert_eq!(update["before"], json!([{"call": "users#createUser", "save": saved}]));
-    assert_eq!(update["expect"]["body"]["match"], json!({"name": {"ne": "${var.oldName}"}}));
+    assert_eq!(update["expect"]["body"]["match"], json!({"name": {"$ne": "${var.oldName}"}}));
     assert_eq!(test(crud, "createsUser")["repeat"], 3);
     let checkout = doc(&migration, "services/orders/checkout.test.yaml");
     assert_eq!(checkout["vars"], json!({"tenant": "acme"}));

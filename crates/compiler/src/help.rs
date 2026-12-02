@@ -108,6 +108,6 @@ mod tests {
         assert_eq!(value_words(FileKind::Test, &["tests", "-", "name"]), Vec::<&str>::new());
         assert!(takes_matchers(FileKind::Api, &["apis", "-", "expect", "status"]));
         assert!(!takes_matchers(FileKind::Api, &["apis", "-", "method"]));
-        assert!(matcher_names().contains(&"between"));
+        assert!(matcher_names().contains(&"$between"));
     }
 }

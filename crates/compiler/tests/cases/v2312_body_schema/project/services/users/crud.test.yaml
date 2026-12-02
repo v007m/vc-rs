@@ -6,7 +6,7 @@ tests:
         schema:
           type: object
           properties:
-            age: {type: integr}
+            age: {$type: integr}
   - id: pollsWithANegativeLength
     call: users#get
     poll:

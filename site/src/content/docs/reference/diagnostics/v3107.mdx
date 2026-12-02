@@ -36,8 +36,8 @@ http:
     clients:
       - id: paymentsClient
         hosts: [payments.internal.example]
-        cert: certs/payments-client-2026.pem
-        key: certs/payments-client-2026.key
+        cert: {$file: certs/payments-client-2026.pem}
+        key: {$file: certs/payments-client-2026.key}
 ```
 
 ## Right
@@ -52,8 +52,8 @@ http:
     clients:
       - id: paymentsClient
         hosts: [payments.internal.example]
-        cert: certs/payments-client-2027.pem
-        key: certs/payments-client-2027.key
+        cert: {$file: certs/payments-client-2027.pem}
+        key: {$file: certs/payments-client-2027.key}
 ```
 
 

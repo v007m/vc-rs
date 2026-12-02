@@ -35,8 +35,8 @@ fn completes_values_ids_matchers_and_var_names_never_their_values() {
     assert_eq!(calls[0].kind, CompletionKind::Reference);
     let methods = engine.complete_at(&at(API, "apis:\n  - id: a\n    method: PO^\n"));
     assert_eq!(labels(&methods), ["POST"]);
-    let matchers = engine.complete_at(&at(API, "apis:\n  - id: a\n    expect:\n      status:\n        bet^\n"));
-    assert_eq!((labels(&matchers), matchers[0].kind), (vec!["between"], CompletionKind::Matcher));
+    let matchers = engine.complete_at(&at(API, "apis:\n  - id: a\n    expect:\n      status:\n        $bet^\n"));
+    assert_eq!((labels(&matchers), matchers[0].kind), (vec!["$between"], CompletionKind::Matcher));
     let vars = engine.complete_at(&at(API, "apis:\n  - id: a\n    path: /x/${var.^\n"));
     let [var] = vars.as_slice() else { panic!("{vars:?}") };
     assert!(var.label == "var.baseUrl" && var.detail == "config" && !format!("{var:?}").contains("http"), "{var:?}");

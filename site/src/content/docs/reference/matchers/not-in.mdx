@@ -107,9 +107,9 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-### A missing path passes
+### A missing path fails
 
-Nothing is in the list, so a missing path passes. Add `exists: true` when the field is required.
+A missing path has no value to look up, so `$notIn` fails: a check never passes because the field went missing. To allow absence, write `$not: {$in: [...]}`.
 
 ```yaml title="services/sample/notin.test.yaml"
 tests:
@@ -149,7 +149,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 ## How it behaves
 
 - The value must deeply equal no element of the list.
-- A missing path passes. Pair it with `exists: true` when the field is required.
+- A missing path fails. Use `$not: {$in: …}` to pass on one.
 - The argument must be a list.
 
 ## Common errors

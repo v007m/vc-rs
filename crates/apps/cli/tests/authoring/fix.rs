@@ -110,3 +110,31 @@ fn fix_leaves_a_problem_with_two_answers_as_help() {
     project.vc(&["check", "--fix"]).write_stdin("y\n").assert().code(2);
     assert_eq!(project.read(test.0), test.1, "no certain fix, so nothing written");
 }
+
+/// A test written with bare matchers, beside a literal object that only looks like one.
+const BARE_MATCHERS: (&str, &str) = (
+    "services/users/crud.test.yaml",
+    "tests:\n  - id: listsUsers\n    call: users#list\n    expect:\n      status: {in: [200, 201]}\n      body:\n        match:\n          total: {gt: 0}\n          payment: {type: card, last4: \"4242\"}\n",
+);
+
+#[test]
+fn fix_writes_bare_matchers_with_their_dollar_and_leaves_literal_objects() {
+    let project = Project::new(&[CONFIG, USERS, BARE_MATCHERS]);
+    let output = project.vc(&["check"]).output().unwrap();
+    assert!(said(&output).contains("warning[V1019]"), "{}", said(&output));
+    assert_eq!(output.status.code(), Some(0), "an old spelling is a warning");
+    project.vc(&["check", "--fix"]).write_stdin("y\n").assert().code(0);
+    let fixed = project.read(BARE_MATCHERS.0);
+    assert!(fixed.contains("status: {$in: [200, 201]}") && fixed.contains("total: {$gt: 0}"), "{fixed}");
+    assert!(fixed.contains("payment: {type: card, last4: \"4242\"}"), "a literal object is untouched:\n{fixed}");
+    checks_clean(&project);
+}
+
+#[test]
+fn matchers_beside_plain_keys_are_an_error_with_no_fix() {
+    let mixed = BARE_MATCHERS.1.replace("total: {gt: 0}", "total: {$gt: 0, name: x}");
+    let project = Project::new(&[CONFIG, USERS, (BARE_MATCHERS.0, &mixed)]);
+    let output = project.vc(&["check"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(2), "{}", said(&output));
+    assert!(said(&output).contains("error[V2216]"), "{}", said(&output));
+}

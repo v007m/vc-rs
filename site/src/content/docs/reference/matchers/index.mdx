@@ -132,12 +132,12 @@ Every value in `expect` is either a literal or a matcher.
 - A **literal** is a plain value: `body.status: active`, `body.tags: [new, vip]`. The check passes when the response value equals it, deeply. See [literal equality](/vc-rs/reference/matchers/literal/).
 - A **matcher** is a map whose keys are matcher names: `body.total: {gt: 40}`.
 
-A map counts as a matcher when at least one of its keys is a matcher name. Otherwise the whole map is a literal object.
+A map is a matcher when its keys start with `$`: `{$gt: 40}`, `{$type: string, $length: 9}`. A map of plain keys is always a literal object, whatever the keys are called, so `payment: {type: card, last4: "4242"}` compares the object. Plain keys are your data and `$` keys are Vibranium's. To compare an object whose keys are all matcher names, write it under [eq](/vc-rs/reference/matchers/eq/): `{$eq: {type: string}}`.
 
-<Aside type="caution" title="Spell matcher names carefully">
-A map whose one key is close to a matcher name, such as `{startWith: A}`, `{lenght: 3}` or `{Length: 3}`, is most likely a misspelled matcher. It is still compared as a literal object, but `vc check` warns [V3208](/vc-rs/reference/diagnostics/v3208/) and suggests the right name. To compare with an object that really has such a key, put it under [eq](/vc-rs/reference/matchers/eq/): `{eq: {startWith: A}}`.
+<Aside type="caution" title="One map is one kind">
+A map with both kinds of key, such as `{$gt: 1, name: x}`, is [V2216](/vc-rs/reference/diagnostics/v2216/): `vc` cannot tell whether `name` was data or a matcher. A misspelled `$` key, such as `{$gtt: 40}`, is [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix.
 
-Keys shorter than five characters are not read this way, because names like `id` and `note` are one letter away from `in` and `not`. So a short misspelling on its own, such as `{gtt: 40}`, is compared as a literal with no warning and fails at run time with `expected {"gtt":40}`. A misspelled name next to a real matcher, as in `{gt: 1, gtt: 2}`, is always [V1004](/vc-rs/reference/diagnostics/v1004/).
+Before this change matchers had no `$`: `{gt: 40}`. A map whose keys are all bare matcher names still reads as that matcher, with the warning [V1019](/vc-rs/reference/diagnostics/v1019/) and a fix that writes the `$`; `vc check --fix` applies it.
 
 A map at a [status](/vc-rs/reference/matchers/status/) is never a literal, so any key there that is not a matcher, such as `status: {oneOf: [200, 201]}`, is V1004, and an empty one, `status: {}`, is V2303.
 </Aside>
@@ -164,7 +164,7 @@ A `body.match` path starts at the root of the response body.
 
 A `[*]` path gives a list, so it takes a list matcher: [every](/vc-rs/reference/matchers/every/), [some](/vc-rs/reference/matchers/some/), [none](/vc-rs/reference/matchers/none/), [length](/vc-rs/reference/matchers/length/), [contains](/vc-rs/reference/matchers/contains/) or a literal list. A scalar matcher (`gt`, `gte`, `lt`, `lte`, `between`, `startsWith`, `endsWith`, `regex`, `format`) on a `[*]` path would compare the whole list, so `vc check` reports it as [V2306](/vc-rs/reference/diagnostics/v2306/), even inside `not`, `allOf` or `anyOf`. Write `{every: {gt: 0}}` instead.
 
-A path that is not in the body has no value. Most matchers fail on it and report `got nothing`. `ne`, `notIn` and `not` pass on it, and `exists: false` checks for it.
+A path that is not in the body has no value. Most matchers fail on it and report `got nothing`. `not` passes on it, and `$exists: false` checks for it. `$ne` and `$notIn` need a value, so they fail on it too.
 
 ## Merging
 
@@ -213,7 +213,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 ## Common errors
 
 - [V1004](/vc-rs/reference/diagnostics/v1004/): an unknown key, such as a misspelled matcher next to a real one (`{gt: 1, gtt: 2}`) or in a status map, or an unknown timing phase.
-- [V3208](/vc-rs/reference/diagnostics/v3208/): a warning for a lone key close to a matcher name (`{startWith: A}`), which is still compared as a literal.
+- [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V2301](/vc-rs/reference/diagnostics/v2301/): a duration or size with no unit, such as `500` instead of `500ms`.
 - [V2303](/vc-rs/reference/diagnostics/v2303/): a status that is not a code from 100 to 599 or a class from `1xx` to `5xx`.
 - [V2306](/vc-rs/reference/diagnostics/v2306/): a matcher argument it does not accept, such as `{type: int}` or `{between: 5}`.

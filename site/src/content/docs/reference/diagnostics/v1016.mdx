@@ -34,8 +34,8 @@ http:
     clients:
       - id: partnerClient
         hosts: [api.partner.example]
-        cert: certs/partner.crt
-        key: certs/partner.key
+        cert: {$file: certs/partner.crt}
+        key: {$file: certs/partner.key}
         pkcs12: certs/partner.p12
 ```
 
@@ -51,8 +51,8 @@ http:
     clients:
       - id: partnerClient
         hosts: [api.partner.example]
-        cert: certs/partner.crt
-        key: certs/partner.key
+        cert: {$file: certs/partner.crt}
+        key: {$file: certs/partner.key}
 ```
 
 

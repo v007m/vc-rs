@@ -35,8 +35,8 @@ http:
     clients:
       - id: paymentsClient
         hosts: [payments.internal.example]
-        cert: certs/payments-client.pem
-        key: certs/orders-client.key
+        cert: {$file: certs/payments-client.pem}
+        key: {$file: certs/orders-client.key}
 ```
 
 ## Right
@@ -51,8 +51,8 @@ http:
     clients:
       - id: paymentsClient
         hosts: [payments.internal.example]
-        cert: certs/payments-client.pem
-        key: certs/payments-client.key
+        cert: {$file: certs/payments-client.pem}
+        key: {$file: certs/payments-client.key}
 ```
 
 

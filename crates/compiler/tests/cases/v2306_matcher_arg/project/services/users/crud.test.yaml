@@ -5,6 +5,6 @@ tests:
     expect:
       body:
         match:
-          id: {type: strng}
-          name: {regex: '('}
-          age: {between: [1]}
+          id: {$type: strng}
+          name: {$regex: '('}
+          age: {$between: [1]}

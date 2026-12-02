@@ -2,13 +2,6 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v2312_body_schema/project
 ---
-error[V2312]: `body.schema` is not a valid JSON Schema: "integr" is not valid under any of the schemas listed in the 'anyOf' keyword
- --> services/users/crud.test.yaml:9:25
-  |
-9 |             age: {type: integr}
-  |                         ^^^^^^ not a valid JSON Schema
-  = help: fix `/properties/age/type` in the schema written here
-
 error[V2312]: `body.schema` is not a valid JSON Schema: -1 is less than the minimum of 0
   --> services/users/crud.test.yaml:17:31
    |

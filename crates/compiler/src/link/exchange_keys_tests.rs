@@ -57,7 +57,7 @@ fn a_field_the_types_messages_lack_is_v1004_with_the_close_name_as_its_fix() {
 
 #[test]
 fn expect_messages_checks_each_message_check_under_every_some_and_none_through_not_and_all_of() {
-    let keys = "    expect:\n      messages:\n        length: {gt: 1}\n        not: {some: {type: ping}}\n        allOf:\n          - {every: {event: tick}}\n          - {none: {code: 1}}\n";
+    let keys = "    expect:\n      messages:\n        $length: {$gt: 1}\n        $not: {$some: {type: ping}}\n        $allOf:\n          - {$every: {event: tick}}\n          - {$none: {code: 1}}\n";
     let compiled = compile(&apis("", ""), &calling("ticks", keys));
     assert_eq!(
         found(&compiled),
@@ -66,7 +66,7 @@ fn expect_messages_checks_each_message_check_under_every_some_and_none_through_n
             row(Code::V1004, 10, "an `sse` message has no field `code`", None),
         ]
     );
-    let compiled = compile(&apis("", ""), &calling("chat", "    expect:\n      messages: {some: {event: tick}}\n"));
+    let compiled = compile(&apis("", ""), &calling("chat", "    expect:\n      messages: {$some: {event: tick}}\n"));
     assert_eq!(found(&compiled), [row(Code::V1004, 5, "a `websocket` message has no field `event`", None)]);
 }
 
@@ -95,7 +95,7 @@ tests:
       - send: hi
       - receive: {kind: joined}
     expect:
-      messages: {every: {reason: done}}
+      messages: {$every: {reason: done}}
     steps:
       - call: feed#ticks
       - call: feed#chat
@@ -103,7 +103,7 @@ tests:
         exchange:
           - receive: {event: tick}
         expect:
-          messages: {some: {event: tick}}
+          messages: {$some: {event: tick}}
 ";
 
 #[test]
@@ -144,10 +144,10 @@ fn messages_take_a_matcher_on_the_list_and_a_path_through_a_list_takes_list_matc
     let on_the_list = "`messages` takes a matcher on the list of messages";
     assert_eq!(found(&compile(&apis("", ""), &messages("{event: tick}"))), [row(Code::V2306, 5, on_the_list, None)]);
     let not_a_map = "a message check is a map of the message's fields";
-    assert_eq!(found(&compile(&apis("", ""), &messages("{some: tick}"))), [row(Code::V2306, 5, not_a_map, None)]);
-    let scalar = "{some: {data: {match: {'items[*].id': {gt: 1}}}}}";
+    assert_eq!(found(&compile(&apis("", ""), &messages("{$some: tick}"))), [row(Code::V2306, 5, not_a_map, None)]);
+    let scalar = "{$some: {data: {match: {'items[*].id': {$gt: 1}}}}}";
     let found = found(&compile(&apis("", ""), &messages(scalar)));
-    assert_eq!(found, [row(Code::V2306, 5, "`gt` compares one value, but `items[*].id` is a list", None)]);
+    assert_eq!(found, [row(Code::V2306, 5, "`$gt` compares one value, but `items[*].id` is a list", None)]);
 }
 
 #[test]

@@ -134,9 +134,9 @@ reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-### A missing path passes
+### A missing path fails
 
-A path that is not in the body is not equal to anything, so `ne` passes. Add `exists: true` when the field must be there.
+A path that is not in the body has no value to compare, so `$ne` fails: a check never passes because the field went missing. To allow absence, write `$not: {$eq: closed}`, which passes on a missing path.
 
 ```yaml title="services/sample/ne.test.yaml"
 tests:
@@ -192,13 +192,13 @@ Edit the test below. The editor checks it against the real schema as you type.
 ## How it behaves
 
 - `ne` is the opposite of [eq](/vc-rs/reference/matchers/eq/): deep comparison, numbers by value.
-- A missing path passes `ne`. Pair it with `exists: true` when the field is required.
+- A missing path fails `$ne`. Use `$not: {$eq: …}` to pass on one.
 - To rule out several values, use [notIn](/vc-rs/reference/matchers/not-in/).
 
 ## Common errors
 
 - [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
-- [V3208](/vc-rs/reference/diagnostics/v3208/): a warning for a misspelled matcher on its own when its name has five or more letters, such as `{startWith: A}`. It is still compared as a literal object; fix the name, or put the object under `eq:` to keep it.
+- [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related

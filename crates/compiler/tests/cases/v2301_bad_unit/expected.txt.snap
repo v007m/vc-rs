@@ -10,8 +10,8 @@ error[V2301]: invalid duration `soon`
   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
 
 error[V2301]: invalid size `10 kilobytes`
- --> services/users/crud.test.yaml:7:18
+ --> services/users/crud.test.yaml:7:19
   |
-7 |       size: {lt: 10 kilobytes}
-  |                  ^^^^^^^^^^^^
+7 |       size: {$lt: 10 kilobytes}
+  |                   ^^^^^^^^^^^^
   = help: write a whole number and a unit: `512b`, `4kb`, `1mb` or `2gb`

@@ -21,6 +21,14 @@ pub const EXTEND_KEY: &str = "$extend";
 /// The key of the paths an extended map drops: `$remove: [id, shipping.geo]`.
 pub const REMOVE_KEY: &str = "$remove";
 
+/// Every key that is a directive: with the matchers (`$gt`), the `$` keys Vibranium reads in your data.
+const DIRECTIVES: [&str; 5] = [CEL_KEY, EXTEND_KEY, REMOVE_KEY, "$file", "$base64"];
+
+/// Whether `key` is a directive, not a matcher.
+pub fn is_directive(key: &str) -> bool {
+    DIRECTIVES.contains(&key)
+}
+
 /// The value at `at`, or `None` when part of it does not compile (the reasons are recorded).
 pub fn lower(cx: &mut Cx<'_>, at: At<'_>) -> Option<TemplateValue> {
     match &at.node.value {

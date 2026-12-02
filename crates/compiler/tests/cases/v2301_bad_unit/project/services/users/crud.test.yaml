@@ -4,4 +4,4 @@ tests:
     call: users#getUser
     timeout: soon
     expect:
-      size: {lt: 10 kilobytes}
+      size: {$lt: 10 kilobytes}

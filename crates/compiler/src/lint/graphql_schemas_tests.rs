@@ -166,7 +166,7 @@ fn a_value_with_a_cel_or_an_extend_in_it_is_not_checked() {
             "{in: {$cel: '{\"name\": \"x\"}'}}",
             "{in: {name: {$cel: '\"x\"'}}}",
             "{in: {$extend: {name: x}, nick: ADMIN}}",
-            "{in: [{$extend: {name: x}}]}",
+            "{$in: [{$extend: {name: x}}]}",
             "{in: {$remove: [role]}}",
         ] {
             let found = given(variables);

@@ -175,7 +175,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 - Only presence counts. A key whose value is `null` exists.
 - Most matchers fail on a missing path, so `exists: true` is often implied. Write it when you want a clear failure message.
-- `ne`, `notIn` and `not` pass on a missing path. Add `exists: true` next to them when the field is required.
+- `not` passes on a missing path; `ne` and `notIn` fail on it. Add `exists: true` next to `not` when the field is required.
 
 ## Common errors
 

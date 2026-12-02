@@ -1,0 +1,76 @@
+---
+title: "V2216 — Matcher and literal keys in one map"
+description: "A map in a check is either a matcher or a literal object, never both."
+sidebar:
+  label: "V2216 Matcher and literal keys in one map"
+  order: 2216
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2216` |
+| Category | V2xxx: References and types |
+| Severity | error |
+
+A map in a check is either a matcher or a literal object, never both. Keys that start with `$` (`$gt`, `$type`, `$in`)
+are Vibranium's matchers, and every other key is your data. When one map has both, `vc` cannot tell whether the data key
+was meant to be compared or was a matcher with a typo, so it reports it instead of choosing. Put the matchers in one map
+and the data keys in another, or write the object under `$eq:` to compare it whole. A map with only plain keys is always
+a literal object, so `{type: card, last4: "4242"}` needs no escape.
+
+## Wrong
+
+```yaml wrong V2216 title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
+```yaml wrong V2216 title="services/users/crud.test.yaml"
+tests:
+  - id: getsUser
+    call: users#getUser
+    expect:
+      body:
+        match:
+          user: {$type: object, name: Ana}
+```
+
+## Right
+
+```yaml title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: getsUser
+    call: users#getUser
+    expect:
+      body:
+        match:
+          user: {$type: object}
+          user.name: Ana
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2216
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

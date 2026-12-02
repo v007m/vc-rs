@@ -67,6 +67,7 @@ code_table! {
     V2213 = 2213, Error, "A key that does not apply to the api's `type`";
     V2214 = 2214, Error, "Two keys that exclude each other";
     V2215 = 2215, Error, "An action `id` equals a var name in scope";
+    V2216 = 2216, Error, "Matcher and literal keys in one map";
     V2301 = 2301, Error, "Invalid duration or size";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
@@ -103,7 +104,6 @@ code_table! {
     V3205 = 3205, Warning, "A test-level `body` default reaches a GET or HEAD step";
     V3206 = 3206, Warning, "A test-level default that no step uses";
     V3207 = 3207, Warning, "A key a `test:` action ignores";
-    V3208 = 3208, Warning, "A literal object whose one key is close to a matcher's name";
     V3210 = 3210, Warning, "An HS* signing secret is shorter than its hash";
     // V4xxx: conventions
     V4001 = 4001, Warning, "Test ID breaks the convention";
@@ -123,6 +123,7 @@ code_table! {
     V4016 = 4016, Warning, "A path starts with `$`";
     V4017 = 4017, Warning, "A save shadows a later call's api default";
     V4018 = 4018, Warning, "A `VIB_*` environment variable is set; the prefix is now `VC_`";
+    V4019 = 4019, Warning, "An example column is hidden by a test var";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";
