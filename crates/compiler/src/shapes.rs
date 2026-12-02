@@ -13,11 +13,13 @@ macro_rules! shape {
     };
 }
 
+mod agents;
 mod api;
 mod auth;
 mod common;
 mod config;
 mod expect_words;
+mod generators;
 mod load;
 mod paths;
 mod renamed;
@@ -33,9 +35,11 @@ pub use types::{Key, Scope, Shape, ShapeFn, Ty, Unit};
 pub use renamed::{Rename, Renamed, Written};
 pub use renamed::{renamed, renamed_value};
 
+pub use agents::agents;
 pub use api::{api, sse};
 pub use common::{action, expect, request};
-pub use config::{agents, generator, profile};
+pub use config::profile;
+pub use generators::generator;
 pub use test::test;
 
 /// The root shape of each file kind, in [`FileKind::ALL`] order.

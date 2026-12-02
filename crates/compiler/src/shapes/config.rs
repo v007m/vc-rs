@@ -2,9 +2,11 @@
 
 use vc_diagnostics::Code;
 
+use super::agents::agents;
 use super::auth::auth;
 use super::common;
-use super::common::{ACTIONS, METHODS, TEMPLATES, TEXTS, VARS};
+use super::common::{ACTIONS, TEMPLATES, TEXTS, VARS};
+use super::generators::generator;
 use super::paths;
 use super::types;
 use super::types::{Scope, Shape, Ty};
@@ -105,41 +107,10 @@ shape! {
 }
 
 shape! {
-    agents = Shape::new("agents", "What an agent may do under a profile", &[
-        types::key("run", Ty::Bool).default("false").doc("Run tests, within `call` and `approve`"),
-        types::key("call", Ty::List(&Ty::Enum(METHODS))).default("[]").doc("Methods sent without asking").example("[GET, POST]"),
-        types::key("approve", Ty::List(&Ty::Enum(METHODS))).default("[]").doc("Methods sent once a person approves"),
-        types::key("writeDefinitions", Ty::Either(&[Ty::Bool, Ty::Enum(&["ask"])])).default("false")
-            .doc("Change definition files: `true`, `false` or `ask`"),
-    ])
-}
-
-shape! {
     secrets = Shape::new("secrets", "Where secrets come from", &[
         types::key("provider", Ty::Enum(&["env", "varlock"])).default("env").doc("The secrets provider"),
         types::key("schema", Ty::Text).default(".env.schema").doc("The file that declares the secret names"),
     ])
-}
-
-shape! {
-    generator = Shape::new("generator", "A named fake-data generator; write one kind key", &[
-        types::key("id", Ty::Id).required().doc("Used as `${fake.<id>}`").example("teamName"),
-        types::key("fromRegExp", Ty::Text).doc("Text matching a pattern").example("\"[A-Z][a-z]{4,12} Team\""),
-        types::key("oneOf", Ty::List(&Ty::Value)).doc("One of the values").example("[PRIVATE, PUBLIC]"),
-        types::key("int", Ty::Obj(int_range)).doc("A whole number in a range"),
-        types::key("lorem", Ty::Obj(lorem)).doc("Placeholder text"),
-    ])
-}
-
-shape! {
-    int_range = Shape::new("intRange", "A range of whole numbers", &[
-        types::key("min", Ty::Int).doc("Smallest value"),
-        types::key("max", Ty::Int).doc("Largest value"),
-    ])
-}
-
-shape! {
-    lorem = Shape::new("lorem", "Placeholder text", &[types::key("words", Ty::Int).doc("How many words")])
 }
 
 shape! {
