@@ -59,7 +59,8 @@ fn the_new_auth_spellings_report_nothing() {
     let text = "syntaxVersion: 2\nauth:\n  - id: login\n    type: flow\n    refreshOn: [401, 4xx]\n    requests:\n      - url: http://id/login\n  - id: again\n    type: oauth2RefreshToken\n    payloadSigning: signed\n";
     let (root, found) = migrated(FileKind::Config, text);
     assert!(found.is_empty(), "{found:?}");
-    let left: Vec<_> = shape_check::check(&root, shapes::root(FileKind::Config)).diagnostics.iter().map(|d| d.code).collect();
+    let left: Vec<_> =
+        shape_check::check(&root, shapes::root(FileKind::Config)).diagnostics.iter().map(|d| d.code).collect();
     assert!(!left.contains(&Code::V1004) && !left.contains(&Code::V2302), "{left:?}");
 }
 

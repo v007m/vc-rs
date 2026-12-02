@@ -36,7 +36,8 @@ impl FlowRunner {
     #[must_use]
     pub fn new(cx: Arc<ActionCx>, def: &AuthDef, given: Arc<Saved>) -> Self {
         let auth = cx.program.str(def.id.sym()).unwrap_or_default().to_owned();
-        let (requests, apply, expires_in) = (def.requests.clone(), def.settings.get(APPLY).cloned(), def.expires_in.clone());
+        let (requests, apply, expires_in) =
+            (def.requests.clone(), def.settings.get(APPLY).cloned(), def.expires_in.clone());
         Self { cx, auth, requests, given, apply, expires_in }
     }
 
@@ -48,7 +49,8 @@ impl FlowRunner {
     /// may hold what a step sent or received.
     fn failed(&self, step: ActionId, code: Option<&str>) -> AuthError {
         let id = self.cx.action(step).and_then(|action| action.id).and_then(|id| self.cx.program.str(id));
-        let named = id.map_or_else(|| format!("request {}", step.index().saturating_add(1)), |id| format!("request `{id}`"));
+        let named =
+            id.map_or_else(|| format!("request {}", step.index().saturating_add(1)), |id| format!("request `{id}`"));
         let reason = code.map_or_else(|| format!("{named} failed"), |code| format!("{named} failed ({code})"));
         AuthError::Flow { auth: self.auth.clone(), reason }
     }

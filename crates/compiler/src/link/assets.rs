@@ -94,8 +94,11 @@ pub fn hint(
     known: &Known<'_>,
 ) -> Diagnostic {
     let rooted = written.starts_with('/');
-    let candidates: Vec<String> =
-        known.paths.iter().map(|path| if rooted { format!("/{path}") } else { relative(&known.folder, path) }).collect();
+    let candidates: Vec<String> = known
+        .paths
+        .iter()
+        .map(|path| if rooted { format!("/{path}") } else { relative(&known.folder, path) })
+        .collect();
     let mut close = suggest::close(written, candidates.iter().map(String::as_str));
     close.truncate(MAX_SUGGESTIONS);
     match close.as_slice() {

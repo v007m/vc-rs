@@ -40,7 +40,11 @@ pub(super) struct Literal;
 /// The matcher a map of matcher keys lowers to, or [`Literal`] for a literal object. A bare map is
 /// the old spelling, read as the matcher with a V1019; where `fallback` is set, a bare map whose
 /// arguments do not fit its matchers is a literal object instead (`{type: card}`).
-pub(super) fn keyed(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Result<Option<Matcher>, Literal> {
+pub(super) fn keyed(
+    cx: &mut Cx<'_>,
+    at: At<'_>,
+    (entries, unit): (&[Entry], Unit),
+) -> Result<Option<Matcher>, Literal> {
     match classify(entries) {
         Class::Matcher => Ok(calls(cx, at, (entries, unit))),
         Class::Mixed(stray) => Ok(mixed(cx, stray)),

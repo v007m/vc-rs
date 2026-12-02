@@ -151,7 +151,9 @@ impl RefreshOn {
 impl RetryPolicy for RefreshOn {
     fn delay(&self, attempt: &Attempted<'_>) -> Option<Duration> {
         let status = attempt.result.as_ref().ok().map(|exchange| exchange.response.status.as_u16());
-        if status.is_some_and(|status| self.statuses.iter().any(|pattern| pattern.matches(status))) && !self.fired.swap(true, Ordering::SeqCst) {
+        if status.is_some_and(|status| self.statuses.iter().any(|pattern| pattern.matches(status)))
+            && !self.fired.swap(true, Ordering::SeqCst)
+        {
             self.tokens.invalidate(&self.lease);
             return Some(Duration::ZERO);
         }

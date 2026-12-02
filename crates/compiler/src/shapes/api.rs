@@ -3,11 +3,11 @@
 use vc_diagnostics::Code;
 
 use super::common;
-use super::paths;
-use super::{Renamed, renamed};
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
+use super::paths;
 use super::types;
 use super::types::{Scope, Shape, Ty};
+use super::{Renamed, renamed};
 
 shape! {
     api_file = Shape::new("api", "An api file, `services/<service>/<service>.api.yaml`", &[

@@ -3,8 +3,8 @@
 use super::common;
 use super::common::{METHODS, TEMPLATES, TEXTS, VARS};
 use super::types;
-use super::{Renamed, renamed, renamed_value};
 use super::types::{Scope, Shape, Ty};
+use super::{Renamed, renamed, renamed_value};
 
 /// The auth types (see Authentication).
 const AUTH_TYPES: &[&str] = &[

@@ -65,7 +65,11 @@ fn ca(source: &Source<'_>, tls: &Node) -> Vec<Template> {
         Some(Piece::Value(TemplateValue::List(items))) => items.as_slice(),
         _ => &[],
     };
-    ca.items().iter().enumerate().filter_map(|(at, item)| file_ref(source, item).or_else(|| text(lowered.get(at)?))).collect()
+    ca.items()
+        .iter()
+        .enumerate()
+        .filter_map(|(at, item)| file_ref(source, item).or_else(|| text(lowered.get(at)?)))
+        .collect()
 }
 
 /// The template a lowered `ca` item is, when it is text.

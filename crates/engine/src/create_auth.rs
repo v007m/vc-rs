@@ -199,9 +199,19 @@ mod tests {
         for (name, _) in vc_model::AUTH_NEEDS {
             let given: Vec<(&str, &str)> = auth_fields(name).into_iter().map(|field| (field, "${var.x}")).collect();
             let (yaml, _) = auth_yaml(&request(name, &given)).unwrap();
-            let indented: String = yaml.lines().enumerate().map(|(n, line)| format!("{}{line}\n", if n == 0 { "  - " } else { "    " })).collect();
-            let config = format!("syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{x: y}}\nauth:\n{indented}");
-            let file = SourceFile { path: SourcePath::new("vibranium.config.yaml").unwrap(), text: config, hash: ContentHash::new([0; 32]) };
+            let indented: String = yaml
+                .lines()
+                .enumerate()
+                .map(|(n, line)| format!("{}{line}\n", if n == 0 { "  - " } else { "    " }))
+                .collect();
+            let config = format!(
+                "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{x: y}}\nauth:\n{indented}"
+            );
+            let file = SourceFile {
+                path: SourcePath::new("vibranium.config.yaml").unwrap(),
+                text: config,
+                hash: ContentHash::new([0; 32]),
+            };
             let compiled = vc_compiler::compile(vc_compiler::CompileInput { files: vec![file], ..Default::default() });
             let old: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V1019).collect();
             assert!(old.is_empty(), "{name}: {old:?}");

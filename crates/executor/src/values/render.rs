@@ -239,7 +239,10 @@ impl<'a> Render<'a> {
         let Some(instance) = &frame.instance else { return Ok(()) };
         let Some(test) = self.program.tests.get(&instance.test) else { return Ok(()) };
         let index = u64::from(instance.repeat_index) + 1;
-        self.bind(Namespace::Iteration, json!({ "index": index, "count": self.values.inputs().repeat.unwrap_or(test.repeat) }));
+        self.bind(
+            Namespace::Iteration,
+            json!({ "index": index, "count": self.values.inputs().repeat.unwrap_or(test.repeat) }),
+        );
         let Some(row) = instance.example_row else { return Ok(()) };
         let value = self.example(test, usize::try_from(row).unwrap_or(usize::MAX))?;
         self.bind(Namespace::Example, value);

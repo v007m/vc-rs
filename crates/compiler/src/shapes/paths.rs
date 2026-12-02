@@ -57,14 +57,17 @@ fn list(items: &[Node]) -> Option<String> {
     if written.iter().all(Option::is_none) {
         return None;
     }
-    let items: Vec<String> =
-        items.iter().zip(written).map(|(item, file)| file.unwrap_or_else(|| json(item.as_str().unwrap_or_default()))).collect();
+    let items: Vec<String> = items
+        .iter()
+        .zip(written)
+        .map(|(item, file)| file.unwrap_or_else(|| json(item.as_str().unwrap_or_default())))
+        .collect();
     Some(format!("[{}]", items.join(", ")))
 }
 
 /// `text` as a YAML scalar: plain when it is a simple path, else double-quoted.
 fn json(text: &str) -> String {
-    let plain = text.chars().all(|part| part.is_ascii_alphanumeric() || "_./-".contains(part))
-        && !text.starts_with('-');
+    let plain =
+        text.chars().all(|part| part.is_ascii_alphanumeric() || "_./-".contains(part)) && !text.starts_with('-');
     if plain { text.to_owned() } else { serde_json::to_string(text).unwrap_or_default() }
 }

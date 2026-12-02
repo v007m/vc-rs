@@ -13,8 +13,8 @@ use super::layer::{Layer, Scope};
 use super::project;
 use super::project::{FILE_BLOCKS, Item, Project, RUN_BLOCKS, Source, TEST_BLOCKS};
 use super::saves;
-use super::shadow;
 use super::saves::Saves;
+use super::shadow;
 use super::uses::{Checker, Spot, spot_refs};
 
 /// Checks what every spot reads.

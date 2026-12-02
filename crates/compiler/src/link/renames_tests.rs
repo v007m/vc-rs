@@ -9,7 +9,8 @@ use crate::CompileInput;
 
 const CONFIG: &str =
     "syntaxVersion: 2\nproject: shop\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n";
-const APIS: &str = "apis:\n  - id: get\n    path: /users/1\n  - id: put\n    path: /users/${var.id}\n    vars:\n      id: u1\n";
+const APIS: &str =
+    "apis:\n  - id: get\n    path: /users/1\n  - id: put\n    path: /users/${var.id}\n    vars:\n      id: u1\n";
 const TESTS: &str = "services/users/crud.test.yaml";
 
 fn file(path: &str, text: &str) -> SourceFile {
@@ -17,7 +18,8 @@ fn file(path: &str, text: &str) -> SourceFile {
 }
 
 fn compile(apis: &str, tests: &str) -> Vec<Diagnostic> {
-    let files = vec![file("vibranium.config.yaml", CONFIG), file("services/users/users.api.yaml", apis), file(TESTS, tests)];
+    let files =
+        vec![file("vibranium.config.yaml", CONFIG), file("services/users/users.api.yaml", apis), file(TESTS, tests)];
     crate::compile(CompileInput { files, ..CompileInput::default() }).diagnostics.iter().cloned().collect()
 }
 
@@ -27,8 +29,11 @@ fn codes(found: &[Diagnostic]) -> Vec<Code> {
 
 /// `tests` with every certain fix of `found` applied, as `vc check --fix` does.
 fn fixed(tests: &str, found: &[Diagnostic]) -> String {
-    let edits: Vec<TextEdit> =
-        found.iter().flat_map(|found| found.fixes.iter().filter(|fix| fix.certain)).flat_map(|fix| fix.edits.clone()).collect();
+    let edits: Vec<TextEdit> = found
+        .iter()
+        .flat_map(|found| found.fixes.iter().filter(|fix| fix.certain))
+        .flat_map(|fix| fix.edits.clone())
+        .collect();
     let document = Document::parse(SourceFileId::new(0), Syntax::Yaml, tests).unwrap();
     document.apply(&edits).unwrap().text().to_owned()
 }
@@ -150,7 +155,8 @@ fn a_step_id_is_a_var_name_for_the_values_it_saved() {
 
 #[test]
 fn a_step_id_equal_to_a_var_in_scope_is_v2215() {
-    let tests = "tests:\n  - id: reads\n    vars: {userId: 1}\n    steps:\n      - id: userId\n        call: users#get\n";
+    let tests =
+        "tests:\n  - id: reads\n    vars: {userId: 1}\n    steps:\n      - id: userId\n        call: users#get\n";
     let found = compile(APIS, tests);
     assert_eq!(codes(&found), [Code::V2215]);
     assert_eq!(&tests[found[0].primary.span.byte_range()], "userId");

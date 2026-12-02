@@ -1,6 +1,7 @@
 use vc_diagnostics::Code;
 use vc_model::{
-    ActionKind, ContentHash, Method, Owner, Program, RedactRule, SourceFile, SourcePath, StatusPattern, Template, TemplateValue,
+    ActionKind, ContentHash, Method, Owner, Program, RedactRule, SourceFile, SourcePath, StatusPattern, Template,
+    TemplateValue,
 };
 
 use crate::{CompileInput, Compiled};
@@ -160,7 +161,8 @@ fn an_optional_secret_is_declared_and_kept_apart_in_the_config() {
 #[test]
 fn refresh_on_takes_codes_and_classes_like_save_on() {
     let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: svc\n    type: bearer\n    token: t\n    refreshOn: [401, 4xx]\n  - id: one\n    type: bearer\n    token: t\n    refreshOn: 5xx\n";
-    let compiled = crate::compile(CompileInput { files: vec![file("vibranium.config.yaml", config)], ..CompileInput::default() });
+    let compiled =
+        crate::compile(CompileInput { files: vec![file("vibranium.config.yaml", config)], ..CompileInput::default() });
     assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
     let program = compiled.program.unwrap();
     assert_eq!(def(&program, "svc").refresh_on, [StatusPattern::Code(401), StatusPattern::Class(4)]);
@@ -168,12 +170,29 @@ fn refresh_on_takes_codes_and_classes_like_save_on() {
 }
 
 #[test]
+fn an_empty_refresh_on_turns_the_retry_off_and_is_not_a_status_error() {
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: svc\n    type: bearer\n    token: t\n    refreshOn: []\n";
+    let compiled =
+        crate::compile(CompileInput { files: vec![file("vibranium.config.yaml", config)], ..CompileInput::default() });
+    assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
+    assert_eq!(def(&compiled.program.unwrap(), "svc").refresh_on, []);
+}
+
+#[test]
 fn the_old_flow_spelling_builds_the_same_flow_and_warns_once_per_key() {
     let config = CONFIG.replace("    requests:\n", "    cache: true\n    steps:\n");
-    let files = vec![file("vibranium.config.yaml", &config), file("services/users/users.api.yaml", "apis:\n  - id: list\n    path: /users\n")];
-    let compiled = crate::compile(CompileInput { files, secret_schema: Some(file(".env.schema", SCHEMA)), ..CompileInput::default() });
+    let files = vec![
+        file("vibranium.config.yaml", &config),
+        file("services/users/users.api.yaml", "apis:\n  - id: list\n    path: /users\n"),
+    ];
+    let compiled = crate::compile(CompileInput {
+        files,
+        secret_schema: Some(file(".env.schema", SCHEMA)),
+        ..CompileInput::default()
+    });
     assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
-    let mut old: Vec<_> = compiled.diagnostics.iter().filter(|d| d.code == Code::V1019).map(|d| d.message.clone()).collect();
+    let mut old: Vec<_> =
+        compiled.diagnostics.iter().filter(|d| d.code == Code::V1019).map(|d| d.message.clone()).collect();
     old.sort();
     assert_eq!(old, ["`cache` is no longer used", "`steps` is now `requests`"]);
     assert_eq!(def(&compiled.program.unwrap(), "login").requests.len(), 1);

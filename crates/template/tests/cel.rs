@@ -115,9 +115,7 @@ fn unavailable_roots_are_reported_as_for_templates() {
 
 #[test]
 fn template_only_roots_are_not_available_in_cel() {
-    for (text, root) in
-        [("secret.key", "secret"), ("fake.uuid", "fake")]
-    {
+    for (text, root) in [("secret.key", "secret"), ("fake.uuid", "fake")] {
         let diagnostic = check(&format!("1 + {text}")).unwrap_err();
         assert_eq!(diagnostic.code, Code::V2105, "{text}");
         assert_eq!(diagnostic.message, format!("`{root}` is not available in CEL"));

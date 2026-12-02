@@ -76,11 +76,7 @@ pub fn required(node: &Node, key: &str) -> Result<String, String> {
 ///
 /// When one is not a list of text.
 pub fn permissions(node: Option<&Node>) -> Result<PluginPermissions, String> {
-    Ok(PluginPermissions {
-        network: hosts(node)?,
-        secrets: texts(node, "secrets")?,
-        files: texts(node, "files")?,
-    })
+    Ok(PluginPermissions { network: hosts(node)?, secrets: texts(node, "secrets")?, files: texts(node, "files")? })
 }
 
 /// `hosts`; a lock written before D885 holds the same list as `network`.

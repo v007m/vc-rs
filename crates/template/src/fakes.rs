@@ -171,7 +171,8 @@ impl FakeRegistry {
     /// A registry holding the built-in generators.
     #[must_use]
     pub fn builtin() -> Self {
-        let mut fakes: HashMap<String, FakeDef> = BUILTIN.iter().map(|(name, def)| ((*name).to_owned(), *def)).collect();
+        let mut fakes: HashMap<String, FakeDef> =
+            BUILTIN.iter().map(|(name, def)| ((*name).to_owned(), *def)).collect();
         for (old, new) in RENAMED {
             if let Some(def) = fakes.get(*new).copied() {
                 fakes.insert((*old).to_owned(), def);

@@ -4,8 +4,8 @@
 use indexmap::IndexMap;
 use serde_json::Number;
 use vc_model::{
-    ActionId, AuthDef, AuthId, Config, InlineRequest, Matcher, Owner, Part, RedactRule, SchemaNames, SecretsConfig, Template,
-    TemplateValue,
+    ActionId, AuthDef, AuthId, Config, InlineRequest, Matcher, Owner, Part, RedactRule, SchemaNames, SecretsConfig,
+    Template, TemplateValue,
 };
 use vc_parser::{Node, ScalarKind, Value};
 
@@ -16,8 +16,7 @@ use crate::link::project::Source;
 use crate::parts::Piece;
 
 /// The keys an [`AuthDef`] holds in its own fields; every other key is a setting of its type.
-const OWN_KEYS: [&str; 8] =
-    ["id", "type", "vars", "requests", "expiresIn", "refreshBefore", "refreshOn", "clientCert"];
+const OWN_KEYS: [&str; 8] = ["id", "type", "vars", "requests", "expiresIn", "refreshBefore", "refreshOn", "clientCert"];
 
 impl<'a> Build<'_, 'a> {
     /// Adds every entry of the config's `auth`.

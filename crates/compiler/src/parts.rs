@@ -110,6 +110,9 @@ pub fn compile(root: &Node, walk: &Walk, cx: &mut Cx<'_>) -> IndexMap<SourceSpan
 /// The piece `node`, a part of `leaf`, compiles to.
 fn lower(cx: &mut Cx<'_>, (root, leaf): (&Node, &Leaf), node: &Node) -> Option<Piece> {
     let at = At { node, scope: leaf.scope };
+    if leaf.ty == LeafTy::Status && is_empty_list(node) && is_refresh_on(root, &leaf.path) {
+        return Some(Piece::Matcher(Matcher::Status(Vec::new())));
+    }
     let timeout = leaf.ty == LeafTy::Duration && is_timeout(root, &leaf.path);
     let piece = if timeout { unit(cx, at, &TIMEOUT) } else { piece(cx, at, leaf) }?;
     if let (Piece::Matcher(matcher), Some(key)) = (&piece, list_key(root, leaf)) {
@@ -186,6 +189,16 @@ fn unit(cx: &mut Cx<'_>, at: At<'_>, kind: &UnitKind) -> Option<Piece> {
         return None;
     }
     cx.check((kind.parse)(text, at.node.span))
+}
+
+/// Whether `node` is `[]`.
+const fn is_empty_list(node: &Node) -> bool {
+    matches!(&node.value, Value::Seq(items) if items.is_empty())
+}
+
+/// Whether the leaf at `path` is an auth's `refreshOn:`, where `[]` turns the retry off.
+fn is_refresh_on(root: &Node, path: &[usize]) -> bool {
+    path.split_last().is_some_and(|(&last, parent)| key(root, parent, last) == Some("refreshOn"))
 }
 
 /// Whether the leaf at `path` is a request's `timeout:`, which `defaults.timeout` stands in for:

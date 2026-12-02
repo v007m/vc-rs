@@ -182,7 +182,10 @@ async fn a_gated_call_is_logged_with_how_long_it_took_and_that_it_ran_and_a_refu
 /// One api of each non-HTTP protocol: a socket that only listens and one that sends, a GraphQL
 /// mutation, an SSE stream and a gRPC call.
 const PROTOCOLS: [(&str, &str); 6] = [
-    ("vibranium.config.yaml", "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: true, call: [GET], approve: [POST]}\n"),
+    (
+        "vibranium.config.yaml",
+        "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: true, call: [GET], approve: [POST]}\n",
+    ),
     (
         "services/feed/feed.api.yaml",
         "baseUrl: ${var.baseUrl}\napis:\n  - id: listens\n    type: websocket\n    path: /ws\n    exchange:\n      - receive: {type: close}\n  - id: chats\n    type: websocket\n    path: /ws\n    exchange:\n      - send: hi\n      - receive: {type: close}\n  - id: events\n    type: sse\n    path: /e\n",

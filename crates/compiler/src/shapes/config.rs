@@ -4,11 +4,11 @@ use vc_diagnostics::Code;
 
 use super::auth::auth;
 use super::common;
-use super::paths;
-use super::{Renamed, renamed};
 use super::common::{ACTIONS, METHODS, TEMPLATES, TEXTS, VARS};
+use super::paths;
 use super::types;
 use super::types::{Scope, Shape, Ty};
+use super::{Renamed, renamed};
 
 shape! {
     config = Shape::new("config", "The project config, `vibranium.config.yaml`", &[

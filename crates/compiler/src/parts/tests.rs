@@ -145,7 +145,8 @@ fn checks_matcher_arguments() {
 
 #[test]
 fn type_takes_int_and_bool_with_a_certain_fix_to_the_full_word() {
-    let spelt = unit_with("    expect:\n      body:\n        match:\n          a: {$type: int}\n          b: {$type: bool}\n");
+    let spelt =
+        unit_with("    expect:\n      body:\n        match:\n          a: {$type: int}\n          b: {$type: bool}\n");
     assert_eq!(codes(&spelt.diagnostics), [Code::V2306; 2]);
     let texts: Vec<_> = spelt.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
     assert_eq!(texts, ["integer", "boolean"]);
@@ -176,7 +177,9 @@ fn matchers_beside_plain_keys_are_v2216() {
 
 #[test]
 fn a_bare_matcher_map_keeps_its_meaning_with_a_certain_v1019() {
-    let old = unit_with("    expect:\n      body:\n        match:\n          n: {gt: 1, lt: 5}\n          t: {type: string}\n");
+    let old = unit_with(
+        "    expect:\n      body:\n        match:\n          n: {gt: 1, lt: 5}\n          t: {type: string}\n",
+    );
     assert_eq!(codes(&old.diagnostics), [Code::V1019; 2]);
     assert!(pieces(&old).iter().all(|piece| matches!(piece, Piece::Matcher(Matcher::All(_)))));
     let first = old.diagnostics.iter().next().unwrap();
@@ -269,7 +272,8 @@ fn a_literal_or_eq_under_a_unit_is_read_in_that_unit() {
 
 #[test]
 fn a_bare_zero_is_zero_in_any_unit_and_other_bare_numbers_get_a_fix() {
-    let zero = unit_with("    expect:\n      size: {$ne: 0}\n      timing: {connect: {$eq: 0}, dns: {$ne: 0}, tls: 0}\n");
+    let zero =
+        unit_with("    expect:\n      size: {$ne: 0}\n      timing: {connect: {$eq: 0}, dns: {$ne: 0}, tls: 0}\n");
     assert!(zero.diagnostics.is_empty(), "{:?}", zero.diagnostics);
     let args: Vec<&MatcherArg> = pieces(&zero)
         .into_iter()

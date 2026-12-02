@@ -31,9 +31,17 @@ fn shadowing(program: &Program, name: &str) -> Option<String> {
         defs.values.keys().any(named) || defs.by_profile.values().any(|vars| vars.keys().any(named))
     };
     let label = |kind: &str, sym| program.str(sym).map(|id| format!("{kind} `{id}`"));
-    let files = program.test_files.values().filter(|file| defines(&file.vars)).map(|file| label("the test file", file.id.sym()));
+    let files = program
+        .test_files
+        .values()
+        .filter(|file| defines(&file.vars))
+        .map(|file| label("the test file", file.id.sym()));
     let tests = program.tests.values().filter(|test| defines(&test.vars)).map(|test| label("the test", test.id.sym()));
     let apis = program.apis.values().filter(|api| defines(&api.vars)).map(|api| label("the api", api.id.sym()));
-    let groups = program.api_groups.values().filter(|group| defines(&group.vars)).map(|group| label("the api file", group.id.sym()));
+    let groups = program
+        .api_groups
+        .values()
+        .filter(|group| defines(&group.vars))
+        .map(|group| label("the api file", group.id.sym()));
     files.chain(tests).chain(apis).chain(groups).flatten().next()
 }

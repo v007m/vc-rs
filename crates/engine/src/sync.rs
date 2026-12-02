@@ -247,9 +247,8 @@ fn source(opened: &Opened<'_>, file_id: &str) -> Result<Source, EngineError> {
         let items = source.and_then(|source| source.get(key)).map(Node::items).unwrap_or_default();
         items.iter().filter_map(Node::as_str).map(str::to_owned).collect()
     };
-    let location = spec_path(opened.file.path.as_str(), location).ok_or_else(|| {
-        refused(format!("`{file_id}` names a spec outside the project: {location}"), FETCH_HELP)
-    })?;
+    let location = spec_path(opened.file.path.as_str(), location)
+        .ok_or_else(|| refused(format!("`{file_id}` names a spec outside the project: {location}"), FETCH_HELP))?;
     Ok(Source { location, include: texts("include"), only: texts("only") })
 }
 
