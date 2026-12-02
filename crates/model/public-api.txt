@@ -489,6 +489,7 @@ pub vc_model::Namespace::Dataset
 pub vc_model::Namespace::Env
 pub vc_model::Namespace::Example
 pub vc_model::Namespace::Fake
+pub vc_model::Namespace::Field
 pub vc_model::Namespace::Item
 pub vc_model::Namespace::Iteration
 pub vc_model::Namespace::Request
@@ -1123,16 +1124,15 @@ pub fn vc_model::ApiSource::serialize<__S>(&self, __S) -> core::result::Result<<
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::ApiSource
 pub fn vc_model::ApiSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::AuthDef
-pub vc_model::AuthDef::cache: bool
 pub vc_model::AuthDef::client_cert: core::option::Option<vc_model::ClientCert>
 pub vc_model::AuthDef::expires_in: core::option::Option<vc_model::Template>
 pub vc_model::AuthDef::id: vc_model::AuthId
 pub vc_model::AuthDef::kind: alloc::string::String
 pub vc_model::AuthDef::name: core::option::Option<alloc::string::String>
 pub vc_model::AuthDef::refresh_before: vc_model::Duration
-pub vc_model::AuthDef::refresh_on: alloc::vec::Vec<u16>
+pub vc_model::AuthDef::refresh_on: alloc::vec::Vec<vc_model::StatusPattern>
+pub vc_model::AuthDef::requests: alloc::vec::Vec<vc_model::ActionId>
 pub vc_model::AuthDef::settings: indexmap::map::IndexMap<alloc::string::String, vc_model::TemplateValue>
-pub vc_model::AuthDef::steps: alloc::vec::Vec<vc_model::ActionId>
 pub vc_model::AuthDef::vars: vc_model::VarDefs
 impl vc_model::AuthDef
 pub fn vc_model::AuthDef::new(vc_model::AuthId, impl core::convert::Into<alloc::string::String>) -> Self

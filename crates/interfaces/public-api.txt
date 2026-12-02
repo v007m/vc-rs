@@ -1975,6 +1975,7 @@ pub const vc_interfaces::INITIALIZE_DEADLINE: core::time::Duration
 pub const vc_interfaces::LOCK_FILE: &str
 pub const vc_interfaces::MANIFEST_FILE: &str
 pub const vc_interfaces::NEAR_NAMES: usize
+pub const vc_interfaces::OLD_MANIFEST_FILE: &str
 pub const vc_interfaces::PERMISSION_DENIED: i64
 pub const vc_interfaces::PLUGINS_DIR: &str
 pub trait vc_interfaces::ActionRunner: core::marker::Send + core::marker::Sync
