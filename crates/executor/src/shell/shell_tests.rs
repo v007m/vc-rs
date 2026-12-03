@@ -129,7 +129,7 @@ async fn cleanups_run_newest_first_when_the_test_fails() {
     assert_eq!(outcome.summary.totals, totals([0, 1, 0, 0, 0]));
     assert_eq!(outcome.cleaned(), [second, first]);
     let failure = outcome.results()[0].failure.clone().map(|failure| failure.message);
-    assert_eq!(failure.as_deref(), Some("status: expected [\"2xx\"], got 500"));
+    assert_eq!(failure.as_deref(), Some("expect.status: expected [\"2xx\"], got 500"));
 }
 
 #[tokio::test(start_paused = true)]

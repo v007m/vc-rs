@@ -82,15 +82,15 @@ async fn allowed_failures_are_reported_apart_and_keep_the_run_passing() {
     let junit = fs::read_to_string(project.path().join("out/junit.xml")).unwrap();
     assert!(junit.contains(r#"<testsuites name="vibranium" tests="4" failures="0" errors="0" skipped="3""#), "{junit}");
     assert!(
-        junit.contains(r#"<skipped message="allowed to fail (upstream sandbox): status: expected [500], got 200">"#),
+        junit.contains(r#"<skipped message="allowed to fail (upstream sandbox): expect.status: expected [500], got 200">"#),
         "{junit}"
     );
     assert!(
-        junit.contains(r#"<skipped message="allowed to fail (see #212): status: expected [404], got 200">"#),
+        junit.contains(r#"<skipped message="allowed to fail (see #212): expect.status: expected [404], got 200">"#),
         "{junit}"
     );
     assert!(
-        junit.contains(r#"<skipped message="allowed to fail (tolerated): status: expected [500], got 200">"#),
+        junit.contains(r#"<skipped message="allowed to fail (tolerated): expect.status: expected [500], got 200">"#),
         "{junit}"
     );
 }

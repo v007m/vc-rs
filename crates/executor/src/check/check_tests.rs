@@ -348,10 +348,10 @@ fn a_failed_check_reports_expected_actual_a_diff_and_its_code() {
     assert!(diff.contains("-  \"id\": \"u2\"") && diff.contains("+  \"id\": \"u1\""), "{diff}");
     let failure = super::verdict(&results).unwrap();
     assert_eq!(failure.code.as_deref(), Some("V5101"));
-    assert_eq!(failure.message, "body.match.missing: expected {\"$exists\":true}, got nothing");
+    assert_eq!(failure.message, "expect.body.match.missing: expected {\"$exists\":true}, got nothing");
     let second = super::verdict(&results[1..]).unwrap();
     assert!(
-        second.message.starts_with("body.equals: expected {\"id\":\"u2\"}, got {") && second.message.contains(&diff)
+        second.message.starts_with("expect.body.equals: expected {\"id\":\"u2\"}, got {") && second.message.contains(&diff)
     );
 }
 
@@ -369,7 +369,7 @@ fn cel_and_custom_checks_fail_with_their_own_codes() {
     assert_eq!(codes, ["V5102", "V5103", "V5101", "V5102", "V5101"]);
     assert_eq!((results[0].expected.clone(), results[0].actual.clone()), (json!(true), Some(json!(false))));
     let failure = super::verdict(&results[1..]).unwrap();
-    assert_eq!(failure.message, "custom[\"hooks/checks.ts#isSorted\"]: the custom check's function did not run");
+    assert_eq!(failure.message, "expect.custom[\"hooks/checks.ts#isSorted\"]: the custom check's function did not run");
     assert!(results[4].error.as_deref().is_some_and(|error| error.contains("missing")));
 }
 
@@ -405,7 +405,7 @@ fn a_failed_length_names_the_matcher_and_the_length_it_measured() {
         (json!({"$length": 3}), Some(json!({"$length": 2})))
     );
     let failure = super::verdict(&results).unwrap();
-    assert_eq!(failure.message, "body.match.tags: expected {\"$length\":3}, got {\"$length\":2}");
+    assert_eq!(failure.message, "expect.body.match.tags: expected {\"$length\":3}, got {\"$length\":2}");
 }
 
 #[test]
@@ -436,7 +436,7 @@ fn timing_shows_ms_with_two_decimals_and_the_written_limit() {
     let checks = [check(CheckKind::Timing, &["total"], all(vec![("lt", limit)]))];
     let results = judge(|judge| super::evaluate(judge, &checks, Subject { response: &response, size: 0 }));
     let failure = super::verdict(&results).unwrap();
-    assert_eq!(failure.message, r#"timing.total: expected {"$lt":"1ms"}, got 1.24ms"#);
+    assert_eq!(failure.message, r#"expect.timing.total: expected {"$lt":"1ms"}, got 1.24ms"#);
 }
 
 #[test]
@@ -448,5 +448,5 @@ fn history_label_equals_run_label() {
     let label = vc_model::check_label(&results[0]);
     let message = super::verdict(&results).unwrap().message;
     assert_eq!(label, "body.match[0].name");
-    assert!(message.starts_with(&format!("{label}: expected")), "{message}");
+    assert!(message.starts_with(&format!("expect.{label}: expected")), "{message}");
 }

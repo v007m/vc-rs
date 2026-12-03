@@ -241,7 +241,7 @@ async fn a_stream_larger_than_the_body_limit_fails_with_v5105() {
         let report = run(fixture, call, parts(FakeStreamTransport::scripted(vec![Ok(answer)]))).await;
         let failure = report.outcome.failure().map(|failure| (failure.code.clone(), failure.message.clone()));
         let failure = failure.filter(|(code, _)| code.as_deref() == Some("V5105"));
-        let message = format!("messages: the stream's messages are larger than {limit} bytes");
+        let message = format!("expect.messages: the stream's messages are larger than {limit} bytes");
         assert_eq!(
             failure,
             (code == "V5105").then(|| (Some(code.to_owned()), message)),
@@ -315,7 +315,7 @@ async fn a_send_that_does_not_go_out_is_a_failed_check_and_the_cleanup_still_reg
         api.timeout = Some(vc_model::Duration::new(Duration::from_secs(2)));
         let report = run(fixture, call, Stuck::new(FakeStreamTransport::contract(), hang).parts()).await;
         let failure = report.outcome.failure().map(|failure| (failure.code.clone(), failure.message.clone()));
-        assert_eq!(failure, Some((Some(code.to_owned()), format!("messages: {error}"))));
+        assert_eq!(failure, Some((Some(code.to_owned()), format!("expect.messages: {error}"))));
         assert_eq!(
             root(&report, "exchange"),
             json!([null]),

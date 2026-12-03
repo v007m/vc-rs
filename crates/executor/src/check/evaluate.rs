@@ -166,9 +166,9 @@ fn check_label(result: &CheckResult) -> String {
     }
 }
 
-/// `status: expected ["2xx"], got 404`, with the diff or the reason it could not be evaluated.
+/// `expect.status: expected ["2xx"], got 404`, with the diff or the reason it could not be evaluated.
 fn message(result: &CheckResult) -> String {
-    let label = check_label(result);
+    let label = format!("expect.{}", check_label(result));
     if let Some(error) = &result.error {
         return format!("{label}: {error}");
     }

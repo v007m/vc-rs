@@ -78,7 +78,7 @@ async fn a_failed_expect_exits_1_and_says_why() {
     let report = engine.call(&call("users#teapot")).await.unwrap();
     assert_eq!(report.exit, 1);
     assert!(report.text.starts_with("200 OK · 0 ms · api expect failed\n"), "{}", report.text);
-    assert!(report.text.contains("✗ status: expected [418], got 200"), "{}", report.text);
+    assert!(report.text.contains("✗ expect.status: expected [418], got 200"), "{}", report.text);
     let runs = history.runs(10, &RunFilter::default()).unwrap();
     assert_eq!(runs.len(), 1);
     assert_eq!((runs[0].start.kind.as_str(), runs[0].status), ("adhoc", Some(RunStatus::Failed)));

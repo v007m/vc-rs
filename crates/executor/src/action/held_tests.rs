@@ -208,7 +208,7 @@ async fn a_2xx_body_that_is_not_graphql_fails_with_v5124_and_registers_no_cleanu
     let failure = report.outcome.failure().map(|failure| failure.message.clone());
     assert_eq!(
         failure.as_deref(),
-        Some("errors: The response is not a GraphQL response: the body is not a JSON object with `data` or `errors`")
+        Some("expect.errors: The response is not a GraphQL response: the body is not a JSON object with `data` or `errors`")
     );
 }
 
