@@ -40,14 +40,14 @@ These use the `stamp` and `summary` plugins from [Write a plugin](/vc-rs/referen
 $ vc plugin add path:plugins/summary
 summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
-  asks to reach: secret reportToken
+  asks to reach: secret REPORT_TOKEN
 error: cannot ask for approval: stdin is not a terminal
   = help: pass --yes to approve what it asks to reach
 
 $ vc plugin add path:plugins/summary --yes
 summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
-  asks to reach: secret reportToken
+  asks to reach: secret REPORT_TOKEN
 ✓ added plugin summary from path:plugins/summary
 ```
 
@@ -56,14 +56,14 @@ summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
 ```console
 $ vc plugin list
 stamp  auth 0.1.0  path:plugins/stamp  ready  may reach: secret stampKey
-summary  reporter 1.0.0  path:plugins/summary  ready  may reach: secret reportToken
+summary  reporter 1.0.0  path:plugins/summary  ready  may reach: secret REPORT_TOKEN
 ```
 
 **Spot a plugin that needs approving again.** Here the manifest asks for a secret the lock does not grant.
 
 ```console
 $ vc plugin list
-summary  reporter 1.0.0  path:plugins/summary  asks for more: secret reportToken; `vc plugin add` it again  may reach: nothing
+summary  reporter 1.0.0  path:plugins/summary  asks for more: secret REPORT_TOKEN; `vc plugin add` it again  may reach: nothing
 ```
 
 **Spot a plugin a run cannot start.** Its installed files changed since the lock approved them, or its entry program is not installed. Here `.vibranium/plugins/stamp/stamp.py` was edited after `vc plugin add`, and `summary` was added again with `entry.command: python3.99`.
@@ -71,7 +71,7 @@ summary  reporter 1.0.0  path:plugins/summary  asks for more: secret reportToken
 ```console
 $ vc plugin list
 stamp  auth 0.1.0  path:plugins/stamp  V5118: its installed files changed since vibranium.lock approved them; `vc plugin add` it again  may reach: secret stampKey
-summary  reporter 1.0.0  path:plugins/summary  its entry program `python3.99` cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml  may reach: secret reportToken
+summary  reporter 1.0.0  path:plugins/summary  its entry program `python3.99` cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml  may reach: secret REPORT_TOKEN
 ```
 
 **Remove a plugin.** `vc` refuses when the config still uses it, and writes nothing.

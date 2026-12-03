@@ -35,7 +35,7 @@ id: acmeReport
 version: 1.0.0
 type: reporter
 entry: {command: python3, args: [report.py]}
-permissions: {secrets: [reportToken]}
+permissions: {secrets: [REPORT_TOKEN]}
 ```
 
 ```python title=".vibranium/plugins/acmeReport/report.py"
@@ -49,11 +49,11 @@ id: acmeReport
 version: 1.0.0
 type: reporter
 entry: {command: python3, args: [report.py]}
-permissions: {secrets: [reportToken]}
+permissions: {secrets: [REPORT_TOKEN]}
 ```
 
 ```python title=".vibranium/plugins/acmeReport/report.py"
-token = rpc.request("secrets/get", {"name": "reportToken"})
+token = rpc.request("secrets/get", {"name": "REPORT_TOKEN"})
 ```
 
 

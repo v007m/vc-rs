@@ -16,7 +16,7 @@ entry:
   command: python3
   args: [report.py]
 permissions:
-  secrets: [reportToken]
+  secrets: [REPORT_TOKEN]
 ```
 
 ## Syntax
@@ -44,7 +44,7 @@ entry:
   command: python3
   args: [report.py]
 permissions:
-  secrets: [reportToken]
+  secrets: [REPORT_TOKEN]
 ```
 
 **An auth plugin.**
@@ -71,7 +71,7 @@ entry:
   args: [dist/index.js]
 permissions:
   hosts: [reports.acme.io]
-  secrets: [reportToken]
+  secrets: [REPORT_TOKEN]
   files: [reports/]
 ```
 
@@ -81,7 +81,7 @@ permissions:
 $ vc plugin add path:plugins/summary --yes
 summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
-  asks to reach: secret reportToken
+  asks to reach: secret REPORT_TOKEN
 ✓ added plugin summary from path:plugins/summary
 ```
 

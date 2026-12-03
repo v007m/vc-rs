@@ -23,7 +23,7 @@ entry:
   args: [report.py]
 permissions:
   network: [api.acme.dev]   # hosts it may reach
-  secrets: [reportToken]    # secrets it may ask for with secrets/get
+  secrets: [REPORT_TOKEN]    # secrets it may ask for with secrets/get
   files: [reports/]         # project paths it may read or write
 ```
 

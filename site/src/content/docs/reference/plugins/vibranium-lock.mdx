@@ -20,7 +20,7 @@ plugins:
     integrity: blake3-a11084702bbbbdcc343769f53f65a837ba6bdb6cec8505937e79a93b3082b386
     permissions:
       hosts: []
-      secrets: [reportToken]
+      secrets: [REPORT_TOKEN]
       files: []
 ```
 
@@ -58,7 +58,7 @@ plugins:
     integrity: blake3-a11084702bbbbdcc343769f53f65a837ba6bdb6cec8505937e79a93b3082b386
     permissions:
       hosts: []
-      secrets: [reportToken]
+      secrets: [REPORT_TOKEN]
       files: []
 ```
 
@@ -72,7 +72,7 @@ warning[V5118]: cannot write the `summary` report: plugin `summary` could not st
 
 ```console
 $ vc plugin list
-summary  reporter 1.0.0  path:plugins/summary  asks for more: secret reportToken; `vc plugin add` it again  may reach: nothing
+summary  reporter 1.0.0  path:plugins/summary  asks for more: secret REPORT_TOKEN; `vc plugin add` it again  may reach: nothing
 ```
 
 Run `vc plugin add path:plugins/summary` again to approve it.
