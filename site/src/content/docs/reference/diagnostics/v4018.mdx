@@ -18,7 +18,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | rename it |
 
 Vibranium's own environment variables start with `VC_`, as the binary's name does. A variable that starts with `VIB_`
-is still read, so nothing breaks yet, but it will stop being read. Rename it in your shell, CI settings and `.env` files.
+is still read, so nothing breaks yet, but it will stop being read. `vc check` reports it for the process
+environment and for the project's `.env`. Rename it in your shell, CI settings and `.env` files.
 
 ## Wrong
 

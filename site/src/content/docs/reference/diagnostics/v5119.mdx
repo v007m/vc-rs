@@ -32,6 +32,10 @@ naming it, and the run's report records it.
 confinement off in the project has no effect: `plugins` there is the list of plugins, not a setting.
 
 ```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
 plugins:
   - id: acmeAuth
     source: path:./plugins/acme-auth

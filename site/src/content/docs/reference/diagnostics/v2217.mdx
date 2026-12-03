@@ -18,8 +18,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
 A map of plain keys is a literal object: the whole object is compared for equality, so a `$` key inside it would be
-compared as data and never runs as a matcher. A matcher goes on the field itself. Name the field by its path
-(`body.payment.amount: {$gt: 0}`), or, for each item of a list, write the path with `[*]` and put the check under
+compared as data and never runs as a matcher. A matcher goes on the field itself. Under `body.match`, name the field by its path
+(`payment.amount: {$gt: 0}`), or, for each item of a list, write the path with `[*]` and put the check under
 `$every` (`items[*].price: {$every: {$gt: 0}}`). To compare an object whole, write it under `$eq:`, where `$` keys are
 data too. `vc` offers no fix, because splitting the object changes what it compares.
 

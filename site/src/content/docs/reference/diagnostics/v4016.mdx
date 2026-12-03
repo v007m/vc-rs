@@ -23,6 +23,12 @@ whole body and is not reported; `$[0].id` is `[0].id`.
 
 ## Wrong
 
+```yaml title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
 ```yaml title="services/users/crud.test.yaml"
 tests:
   - id: getsUser
@@ -34,6 +40,12 @@ tests:
 ```
 
 ## Right
+
+```yaml title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
 
 ```yaml title="services/users/crud.test.yaml"
 tests:

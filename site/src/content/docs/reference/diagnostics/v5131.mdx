@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5131` |
 | Category | V5xxx: Run time |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 A stream call opened no stream it can read: an `sse` answer that is not 2xx or whose `content-type` is not
 `text/event-stream`, or a `websocket` handshake answered with a status other than `101`. The step fails at its first

@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2321` |
 | Category | V2xxx: References and types |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 A unary rpc takes one request and gives one response: its api sends `body` and checks the response with `expect`. A
 streaming rpc (`stream` on its request, its response or both) sends and receives messages in turn, so its api writes

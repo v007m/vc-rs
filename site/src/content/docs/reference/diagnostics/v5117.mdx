@@ -22,6 +22,14 @@ results and exit code are unchanged: an alert is a notice about the run, never p
 channel and the HTTP status or the network error, never the webhook URL or a routing key, which are secrets. Check
 the channel's settings, and that the secret it reads is set in the profile the run used.
 
+Each channel takes a mapping of settings:
+
+- `webhook`: `url`, an http or https URL. It receives the run's CTRF summary.
+- `slack`: `url`, an incoming-webhook URL, and `channel`, optional.
+- `teams`: `url`, a Teams workflow webhook.
+- `pagerduty`: `routingKey`, and optionally `severity` (`critical`, `error`, `warning` or `info`; the default is
+  `error`) and `url`, which replaces PagerDuty's own events address.
+
 `vc check` gives the same warning before any run for a channel name the engine does not know, and for settings
 the channel refuses, such as a missing `url` or an unknown PagerDuty `severity`. A setting written as a
 `${…}` template is checked only when the run ends.
@@ -29,6 +37,10 @@ the channel refuses, such as a missing `url` or an unknown PagerDuty `severity`.
 ## Wrong
 
 ```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
 alerts:
   - on: [failed]
     notify:
@@ -38,6 +50,10 @@ alerts:
 ## Right
 
 ```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
 alerts:
   - on: [failed]
     notify:

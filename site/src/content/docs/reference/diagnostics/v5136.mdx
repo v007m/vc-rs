@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5136` |
 | Category | V5xxx: Run time |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 With `grpc.reflection: true` the run asks the server for its descriptors through the `grpc.reflection.v1` service,
 then `grpc.reflection.v1alpha`. A server that answers `UNIMPLEMENTED` to both has no reflection, so the api file's

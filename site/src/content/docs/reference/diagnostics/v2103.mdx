@@ -17,8 +17,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | close column |
 
-A `${example.x}` names a column that no row of the test's `examples` has. Only inline rows are checked; rows from a
-`$file` or a dataset are known only when the test runs.
+A `${example.x}` names a column that no row of the test's `examples` has. Every source of rows is checked: inline
+rows, a `{$file: rows.yaml}` and a `${dataset.name}`. The help lists the columns the rows do have.
 
 ## Wrong
 

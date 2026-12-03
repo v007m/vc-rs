@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5133` |
 | Category | V5xxx: Run time |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 A `jwt` auth mints and signs a token each time it needs one, with the `key` its definition renders for `alg`. The key
 is read when the first request needs it: a PKCS#8 PEM (`BEGIN PRIVATE KEY`), a PKCS#1 RSA PEM (`BEGIN RSA PRIVATE

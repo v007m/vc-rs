@@ -1,6 +1,6 @@
 ---
 title: "V4020 — A VC_* environment variable is set that vc does not read"
-description: "vc reads only the VC_* names listed on the variables page: a setting's name (VC_PROFILES, VC_DEFAULTS_RETRY_MAX), VC_VAR_<name>, and a few more."
+description: "vc reads only the VC_* names listed on the \"VC_* variables\" page of the reference (reference/config/vc-variables; vc config explain shows each setting's variable): a setting's name (VC_PROFILES, VC_DEFAULTS_RETRY_MAX), VC_VAR_<name>, and a few more."
 sidebar:
   label: "V4020 A VC_* environment variable is set that vc does not read"
   order: 4020
@@ -17,9 +17,10 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | warning |
 | Certain fix | write the name it reads |
 
-vc reads only the `VC_*` names listed on the variables page: a setting's name (`VC_PROFILES`, `VC_DEFAULTS_RETRY_MAX`),
+vc reads only the `VC_*` names listed on the "`VC_*` variables" page of the reference (`reference/config/vc-variables`; `vc config explain` shows each setting's variable): a setting's name (`VC_PROFILES`, `VC_DEFAULTS_RETRY_MAX`),
 `VC_VAR_<name>`, and a few more. Any other name that starts with `VC_` does nothing, so a typo means the setting you
-meant is not set and nothing else says so. The help names the closest variable vc reads.
+meant is not set and nothing else says so. `vc check`, `vc run` and `vc plan` report it for the process environment and
+for the project's `.env`. The help names the closest variable vc reads.
 
 `VC_PROFILE` is the common one. It is what vc gives Varlock, so the run's profile reaches `.env.schema`; it does not
 choose a profile. To choose one, set `VC_PROFILES`.

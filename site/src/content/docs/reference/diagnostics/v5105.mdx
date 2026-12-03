@@ -81,14 +81,14 @@ tests:
 
 ```console
 $ vc run
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 Users CRUD
 ✕ users.crud#listsUsers — Lists users                             4ms
   error[V5105]: cannot connect to localhost:7499: Connection refused (os error 61)
      = at: call users#listUsers
 
-0 passed · 1 failed                                          6ms · profile default
+0 passed · 1 failed                                          6ms · profile dev
 reports  …/.vibranium/reports/1/ctrf.json
 next     vc run --failed
 $ echo $?

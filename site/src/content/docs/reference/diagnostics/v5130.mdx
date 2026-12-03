@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5130` |
 | Category | V5xxx: Run time |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 A stream call waits at each `receive` item for a message its check matches, skipping the ones that do not. When the
 server closes the stream, the connection drops or the call's `timeout` passes while a `receive` is still waiting, the

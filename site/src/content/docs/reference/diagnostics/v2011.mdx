@@ -21,10 +21,13 @@ import { Badge } from '@astrojs/starlight/components';
 of every `clients` entry, whatever its `profiles`. A file that is missing, cannot be opened, is not a regular file
 (a FIFO, a device, a folder) or is over 1 MiB is this error, which a run would stop on (V5125). A relative path is
 read from the project root. A `{$file}` that is not in the project is V2004 first, so this error is for a file
-that is there and cannot be read. When the file is missing and one name in its folder is close, the fix is to use it. A
-value with a `${…}` is left to the run, which renders it first.
+that is there and cannot be read, and for a `pkcs12` bundle, which is written as a bare path. When the file is
+missing and one name in its folder is close, the help offers it. A value with a `${…}` is left to the run, which
+renders it first.
 
 ## Wrong
+
+The bundle `certs/partner.p12` is not in the project.
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -34,14 +37,15 @@ profiles:
 http:
   tls:
     clients:
-      - id: paymentsClient
-        hosts: [payments.internal.example]
-        cert: {$file: certs/payments-client.pem}
-        key: {$file: certs/payments-clinet.key}
+      - id: partnerCert
+        hosts: [partner.example.com]
+        pkcs12: certs/partner.p12
 ```
 
 ## Right
 
+The bundle is in `certs/`, and this page's project holds no files, so `vc check` on it still reports V2011.
+
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
@@ -50,10 +54,9 @@ profiles:
 http:
   tls:
     clients:
-      - id: paymentsClient
-        hosts: [payments.internal.example]
-        cert: {$file: certs/payments-client.pem}
-        key: {$file: certs/payments-client.key}
+      - id: partnerCert
+        hosts: [partner.example.com]
+        pkcs12: certs/partner.p12  # the file is in certs/
 ```
 
 

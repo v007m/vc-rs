@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5134` |
 | Category | V5xxx: Run time |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 gRPC runs only over HTTP/2. On a `grpcs://` (or `https://`) base URL the call asks for `h2` while the TLS handshake
 runs; a server that picks HTTP/1.1, or picks nothing, cannot take the call, so it fails before any request is sent. A

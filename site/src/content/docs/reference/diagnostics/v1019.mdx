@@ -19,11 +19,16 @@ import { Badge } from '@astrojs/starlight/components';
 
 A key or a value is written the way an older Vibranium spelled it. `vc` still reads the old
 spelling as the new one, so the fix is always known, but the old spelling is an error: nothing runs until it is
-rewritten. The `help:` line names the new spelling and the
-decision that made the change. `vc check --fix` rewrites the file; when a key moves into a map that is already written,
+rewritten. The `help:` line names the new spelling. `vc check --fix` rewrites the file; when a key moves into a map that is already written,
 the fix is only suggested, so it asks first.
 
 ## Wrong
+
+```yaml skip title="services/users/users.api.yaml"
+apis:
+  - id: createUser
+    path: /users
+```
 
 ```yaml skip title="services/users/crud.test.yaml"
 tests:
@@ -34,6 +39,12 @@ tests:
 ```
 
 ## Right
+
+```yaml skip title="services/users/users.api.yaml"
+apis:
+  - id: createUser
+    path: /users
+```
 
 ```yaml skip title="services/users/crud.test.yaml"
 tests:

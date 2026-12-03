@@ -20,7 +20,8 @@ import { Badge } from '@astrojs/starlight/components';
 An `http.tls.clients` entry holds its private key as inline PEM, or its PKCS#12 `passphrase` as text, so the
 secret is committed to git with `vibranium.config.yaml`. Read it with `${secret.NAME}` instead and declare the name
 in `.env.schema`: the value then comes from `.env` (or the secrets provider) and is masked in every output. A path
-to a key file is fine; keep the file out of git.
+to a key file is fine (`{$file: certs/client.key}`, or a bare path for `pkcs12`); keep the file out of git. A path
+is read from the folder of the file that writes it, and one that starts with `/` from the project root.
 
 ## Wrong
 
