@@ -141,7 +141,7 @@ DEBUG_TOKEN=
 
 - A name used but not declared in `.env.schema` is V2106. A declared name without a value stops `vc run` and `vc load` before anything is sent (V5114, exit 2), unless it is marked `# @optional`.
 - Secret values are masked everywhere `vc` prints or stores them: console, `--json`, reports, history. So are `authorization`, cookie and token headers. Do not undo that by echoing a value yourself.
-- The secret file is `.env`. Never read it aloud, `cat` it, or commit it. To check a secret is set without revealing it, run `vc check` or `vc plan`; they report missing values by name.
+- The secret file is `.env`. Never read it aloud, `cat` it, or commit it. To check a secret is set without revealing it, run `vc run` on one test that needs it: a missing value stops the run with V5114 naming the secret. `vc check` and `vc plan` do not report missing values.
 
 ## Using an auth
 

@@ -33,8 +33,8 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | --- | --- |
 | `users.crud#getsCreatedUser` | One test |
 | `users.crud#rejectsBadEmail:2` | One example row or repeat |
-| `users.crud`, `users` | A test file; a service's files (every file ID starting `users.`) |
-| `'users.*'`, `'*#rejects*'` | A glob on IDs (quote it for the shell) |
+| `users.crud` | A test file |
+| `'users.*'`, `'*#rejects*'` | A glob on IDs, such as every file of a service (quote it for the shell) |
 | `services/users/` | Files under a path |
 | `-t smoke`, `-t 'users,!slow'` | A tag expression: `,` is or, `!` is not; repeat `-t` to require every one |
 | `-g email` | Tests whose ID or name contains the text |
@@ -73,7 +73,7 @@ Lowest to highest: built-in defaults < user config (`~/.config/vibranium`) < `vi
 | `reports.dir`, `reports.formats`, `reports.html.layout` | `VC_REPORTS_DIR`, `VC_REPORTS_FORMATS` |
 | `vars.<name>` | `VC_VAR_<name>` |
 
-Also read: `VC_CACHE_KEY` (signs the run cache, for CI), `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`, `NO_COLOR`.
+Also read: `VC_CACHE_KEY` (encrypts the run cache, for CI), `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`, `NO_COLOR`.
 
 ## Writing and checking
 
@@ -87,7 +87,7 @@ Also read: `VC_CACHE_KEY` (signs the run cache, for CI), `HTTPS_PROXY`/`HTTP_PRO
 | `vc new api <fileId>#<id> --path /x [--method POST]` | `--from-curl '<curl>'` reads a copied command (credentials are left out) |
 | `vc new test <fileId>#<id> --from <api>` | `--negative` adds failing-input tests, `--auth` a no-auth test |
 | `vc new auth <id> --type bearer` | Adds an auth definition |
-| `vc import openapi <spec-or-url> --id <service>` | `--tests`, `--negative`, `--auth`, `--include <tag-or-path>`, `--only <operationId>`, `--header` (for a spec URL), `--dry-run`. Keeps a snapshot in `openapi/<service>.yaml` |
+| `vc import openapi <spec-or-url> --id <service>` | `--tests`, `--negative`, `--auth`, `--include <tag-or-path>`, `--operation <operationId>` (repeat for more), `--header` (for a spec URL), `--dry-run`. Keeps a snapshot in `openapi/<service>.yaml` |
 | `vc import grpc <file.proto \| grpc(s)://host:port> [--id <fileId>]` | Writes an api file per service: the `grpc` block (`service` and `proto` or `reflection: true`), one api per rpc with a zero-value `body`, an `exchange` stub for streaming rpcs. A `.proto` must sit under a `grpc.protoRoots` folder (default `proto/`); a server is asked by reflection. No tests are written; a `.proto` of several services needs `--id` |
 | `vc import har\|curl\|http\|postman\|bruno <file>` | `--flow <fileId>#<testId>` also writes a test replaying the recording (har, postman, bruno); `--dry-run` |
 | `vc sync [service] [--check]` | Merges spec changes into the api files and keeps your edits; `--check` exits 4 on drift |

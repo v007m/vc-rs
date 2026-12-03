@@ -20,11 +20,11 @@ The full pages are at https://v007m.github.io/vc-rs/agents/.
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `list_definitions` | `kind` (`tests`, `apis`, `files`; tests by default), `ids`, `tags` | IDs, names, tags, files |
-| `search` | `query` (required) | Definitions whose ID, name or text matches |
-| `get_definition` | `id` (required): `users.crud#getsUser` or `users#getUser` | The definition as compiled, with its source |
+| `search` | `query` (required) | Tests and apis whose ID or name contains the query (case ignored) |
+| `get_definition` | `id` (required): `users.crud#getsUser` or `users#getUser` | The test or api resolved: request, vars, auth, checks and where each comes from (the `vc explain` text) |
 | `check` | `paths` | Diagnostics, as `vc check --json` |
 | `query_history` | `limit` (20), `run` (a number or `last`) | Runs, or one run with its tests |
-| `explain_failure` | `test` (required), `run` | Why the test failed: the failed checks, the request and response, diffs |
+| `explain_failure` | `test` (required), `run` | How the test ended in the run: status, failure message (with the diff) and what blocked it, beside its resolved definition |
 | `run_tests` | `ids`, `tags`, `grep` | The run's result. With no selection it runs every test, so always pass one |
 | `call_api` | `api` (required), `vars` (`{"userId": 7}`), `cleanup` | The response; its cleanup runs unless `cleanup: false` |
 | `write_definition` | `path`, `text` (both required; the whole file) | Writes after compiling the project with the change |

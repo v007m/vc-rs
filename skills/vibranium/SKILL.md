@@ -32,7 +32,7 @@ This file covers the everyday work. The details live next to it, in `reference/`
 | `*.load.yaml` | `load/<service>/<name>.load.yaml` | A `mix` of existing tests, `stages`, `thresholds` |
 | `.env.schema` / `.env` | Project root | Secret names (committed) and their values (never committed) |
 | `datasets/*.csv`, `*.json`, `*.yaml` | `datasets/` | Rows for data-driven tests: `examples: ${dataset.<id>}` |
-| `hooks/*.ts`, `*.js` | Anywhere, often `hooks/` | Functions that `function:` actions, `custom` checks and request hooks run |
+| `hooks/*.ts`, `*.js` | Anywhere, often `hooks/` | Functions that `function:` actions, `custom` checks and request hooks run; hook types come from `@v007m/vibranium-sdk` |
 
 A "collection" from Postman, Insomnia or Bruno maps to one service folder: an api file (the requests) plus the test files that call it. `vc import postman <file>` (also `bruno`, `har`, `curl`, `http`, `openapi`) writes the api file for you.
 
@@ -41,7 +41,7 @@ A new project: `vc init` writes a config and a sample that runs green offline (`
 ## IDs
 
 - Every item has a camelCase `id` and a free-text `name`.
-- A file's ID comes from its path: `services/users/crud.test.yaml` is `users.crud`, `services/users/users.api.yaml` is `users`, `load/users/browse.load.yaml` is `users.browse`. Deeper folders add words (`services/payments/refunds/partial.test.yaml` is `payments.refunds.partial`). A file has no `id:` key of its own: do not write one (an `id:` that does not match the path is V2007).
+- A file's ID comes from its path: `services/users/crud.test.yaml` is `users.crud`, `services/users/users.api.yaml` is `users`, `load/users/browse.load.yaml` is `users.browse`. Deeper folders add words (`services/payments/refunds/partial.test.yaml` is `payments.refunds.partial`). A file has no `id:` key of its own: do not write one (an `id:` key is V1019 with a certain fix that removes it).
 - A full item ID is `<fileId>#<id>`: `users.crud#getsCreatedUser`, `users#createUser`. A bare dotted word is always a file ID. Inside one api file, `cleanup: {call: deleteUser}` names a sibling api without the file ID.
 - One example row or repeat: `users.crud#rejectsBadEmail:2` (rows count from 1).
 - Test IDs are third-person verbs: `getsCreatedUser`, `rejectsBadEmail`, `listsUsers`. Api IDs are imperative: `createUser`, `getUser`.
@@ -163,8 +163,7 @@ tests:
     body:                            # replaces the api's body
       name: ${example.name}
     expect:
-      replace: true                  # drop the api's `status: 201`
-      status: 400
+      status: 400                    # replaces the api's `status: 201`
 ```
 
 ```yaml title="services/users/flow.test.yaml"
@@ -191,9 +190,9 @@ tests:
 Key points:
 
 - A test's `expect` is merged over the api's `expect`, check by check: a test's `status` replaces the api's, other checks add up. `replace: true` drops every check the api states, keeping only the test's. `vc explain <test>` shows the merged result.
-- Template sources (a root is always spelled out: a step is `${step.<id>.…}`, never `${<id>.…}`, which is V1019): `${var.x}`, `${secret.X}`, `${env.X}`, `${fake.person.fullName}`, `${response.body.id}` (in `save` and `cleanup`), `${step.<stepId>.body.id}` (an earlier step's response), `${var.<actionId>.<name>}` (what an action saved), `${generator.<name>}` (a named generator from `generators:`), `${example.name}` (a column is also `${var.name}`, so a test can read `${var.name}` with no mapping), `${item}` (in `forEach`), `${dataset.<id>}`. A `save:` in a `before` call makes the var available to the test.
+- Template roots (a root is always spelled out: a step is `${step.<id>.…}`, never `${<id>.…}`, which is V1019): `${var.x}`, `${secret.X}`, `${env.X}`, `${fake.person.fullName}`, `${response.body.id}` (in `save` and `cleanup`), `${step.<stepId>.body.id}` (an earlier step's response), `${var.<actionId>.<name>}` (what an action saved), `${generator.<name>}` (a named generator from `generators:`), `${example.name}` (a column is also `${var.name}`, so a test can read `${var.name}` with no mapping), `${item}` (in `forEach`), `${dataset.<id>}`. A `save:` in a `before` call makes the var available to the test.
 - `body.match` paths are dotted (`user.address.city`), quoted when they start with `[`: `"[0].id"`, `"[*].name"`. Do not prefix them with `$`. `body.equals` compares the whole body.
-- Matchers start with `$`: a plain value (equals), `$eq`/`$ne`, `$type`, `$exists`, `$empty`, `$contains`, `$startsWith`/`$endsWith`, `$regex`, `$format`, `$in`/`$notIn`, `$between`, `$lt`/`$lte`/`$gt`/`$gte`, `$length`, `$every`/`$some`/`$none`, `$allOf`/`$anyOf`/`$not`. A map of plain keys is a literal object; mixing plain and `$` keys is V2216, and a `$` matcher nested under a plain key inside an expected map is V2217: write path keys instead (`body.payment.amount: {$gt: 0}`, not `payment: {amount: {$gt: 0}}`). `body.equals`, `body.schema`, `body.size`, `cel` and `custom` check the whole response. See `reference/syntax.md`.
+- Matchers start with `$`: a plain value (equals), `$eq`/`$ne`, `$type`, `$exists`, `$empty`, `$contains`, `$startsWith`/`$endsWith`, `$regex`, `$format`, `$in`/`$notIn`, `$between`, `$lt`/`$lte`/`$gt`/`$gte`, `$length`, `$every`/`$some`/`$none`, `$allOf`/`$anyOf`/`$not`. A map of plain keys is a literal object; mixing plain and `$` keys is V2216, and a `$` matcher nested under a plain key inside an expected map is V2217: under `body.match`, name the field by its path (`payment.amount: {$gt: 0}`, not `payment: {amount: {$gt: 0}}`). `body.equals` is data, so a `$` key there is a literal key. `body.schema`, `body.size`, `cel` and `custom` check the whole response. See `reference/syntax.md`.
 - `headers:` belongs on a test, a step, an api or `defaults.headers` in the config. At the top of a test file it is V1004; beside `steps` the shared `headers`, `query`, `auth` and `expect` go in the test's `defaults:` (V1019 otherwise).
 - `auth: <id>` names an auth defined in the config, on a file, api, test, step or action; `auth: none` sends none. See `reference/auth.md`.
 - A failed `before*` action marks the test **blocked**, not failed. `after*` actions and cleanups run even when something failed.
@@ -239,14 +238,14 @@ Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown ap
 ## Writing good tests
 
 - **One api per endpoint, many tests per api.** Tests `call:` an api and override `vars`, `query`, `headers`, `body` and `expect`. Add a new api only for a new endpoint or a materially different request.
-- **Assert what the test is about.** A status plus the fields that prove the behaviour (`body.match` with `type`, `exists`, `contains`), not the whole body. Use `body.equals` only for small, stable bodies. Leave timestamps and generated IDs to `type`/`regex`, or compare them with a saved var.
+- **Assert what the test is about.** A status plus the fields that prove the behaviour (`body.match` with `$type`, `$exists`, `$contains`), not the whole body. Use `body.equals` only for small, stable bodies. Leave timestamps and generated IDs to `$type`/`$regex`, or compare them with a saved var.
 - **Name the behaviour.** `id: rejectsExpiredCoupon`, `name: Rejects a coupon past its end date`. One behaviour per test; put variants in `examples` rows.
 - **Each test stands alone.** Create what it needs in `before` or `steps`, read it back, and let cleanups remove it. Never rely on another test having run first or on data someone left in the environment. Share an expensive setup with `beforeAll` (its saves read as `${var.<actionId>.<name>}`), and `cache: {for: 1h}` it across runs when it is slow.
 - **Every create gets a cleanup** on the api that creates it, so every caller cleans up. `vc call --no-cleanup` and `cleanup: false` leave data on purpose; say so when you use them.
 - **Generated data, not fixed data.** `${fake.internet.email}` keeps runs from colliding; `--seed` replays a failure. Fixed values belong where the value is the point of the test.
 - **Wait for state, do not sleep.** Use `poll: {until: …, every, timeout}` for eventual consistency. `retry: {max: 2}` (or `retry: 2`) on a test is a last resort and marks a pass after a fail as flaky; `http: {retry: 2}` (short for `http.retry.max`) re-sends one request after a transport error. Never add retries to hide a real bug.
 - **Environments live in profiles.** URLs, tenants and IDs that differ between dev, CI and staging go in profile `vars`, never in tests. `baseUrl: ${var.<service>Url}`.
-- **Negative and auth cases are tests too.** Bad input as `examples` rows with `replace: true` and the error status; `auth: none` expecting 401; a second auth expecting 403.
+- **Negative and auth cases are tests too.** Bad input as `examples` rows with the error `status` (it replaces the api's); `auth: none` expecting 401; a second auth expecting 403.
 - **Tag for selection.** `smoke` for the fast critical path, plus area tags (`users`, `billing`); kebab-case. CI can then run `vc run -t smoke` on every push and everything nightly.
 - **Keep files small and focused**: one area per test file, a few hundred lines at most. A file's tests share its lifecycle blocks.
 - **Load scenarios reuse functional tests.** A `*.load.yaml` `mix` names existing tests by ID; it never redefines requests. Set `thresholds` and start with a short, small stage.
@@ -266,7 +265,7 @@ When the `vibranium` MCP server is connected (`claude mcp add vibranium -- vc mc
 
 | Tool | Use it to |
 | --- | --- |
-| `list_definitions`, `search`, `get_definition` | Find tests and apis and read how one resolves |
+| `list_definitions`, `search`, `get_definition` | Find tests and apis (`search` matches an ID or name) and read how one resolves |
 | `check` | Check the project or some paths |
 | `run_tests` | Run tests, selected with `ids` (`["users.crud"]`), `tags` or `grep`. With no selection it runs every test |
 | `call_api` | Send one api, with `vars` (and `cleanup`) |

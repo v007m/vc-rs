@@ -130,8 +130,7 @@ tests:
     body:                    # replaces the api's body
       name: ${example.name}
     expect:
-      replace: true          # drop the api's `status: 201`
-      status: 400
+      status: 400            # replaces the api's `status: 201`
 
   - id: findsAdaByQuery
     name: Finds Ada by query
@@ -193,7 +192,7 @@ tests:
 | `cel` | Named CEL expressions over `response`, `request` and `var` |
 | `custom` | `- function: ../../hooks/checks.ts#name`, returning `true` or a message |
 
-A map of plain keys is a literal object and must equal its field exactly. Do not nest a `$` matcher under a plain key inside it (V2217): write a path key instead (`body.payment.amount: {$gt: 0}`).
+A map of plain keys is a literal object and must equal its field exactly. Do not nest a `$` matcher under a plain key inside it (V2217): under `body.match`, name the field by its path (`payment.amount: {$gt: 0}`). `body.equals` is data, so a `$` key there is a literal key.
 
 A literal object must equal its field exactly; `expect: {body: {equals: …}}` does the same for the whole body. `equals` is not a matcher, so never put it under `match`; `size` is not one either:
 
@@ -396,11 +395,11 @@ abortOn: [errorRate]
 
 - `mix` names existing tests; `weight` sets how often each is picked. A mix entry may have its own `thresholds`.
 - `stages` ramp virtual users to `users` over `duration`; the last stage to `0` ramps down.
-- `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate` and `rps`. `abortOn` stops the run as soon as one of them breaks.
+- `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps` and `iterations`. `abortOn` stops the run as soon as one of them breaks.
 - `expect: api` (the default: only each api's own `expect` counts) or `expect: all` (the tests' checks too). `rps` is requests per second and `iterations` is iterations per second. `vc load --seed <n>` replays the data.
 - `vc load users.browse` exits 3 when a threshold is breached. `--json` prints one result object.
 
-## Template sources
+## Template roots
 
 | Form | Value |
 | --- | --- |
@@ -415,4 +414,4 @@ abortOn: [errorRate]
 | `${example.name}` | The current `examples` row |
 | `${item}`, `${iteration.index}` | The current `forEach` element and its position (from 1) |
 | `${dataset.signups}` | Every row of `datasets/signups.csv` (or `.json`, `.yaml`), for `examples` or `forEach` |
-| `${x \| int}` | A pipe: converts or reshapes a value (`number`, `int`, `bool`, `string`, `fromJson`, `toJson`, `toBase64`, `fromBase64`, `lower`, `upper`, `trim`, `urlEncode`, `default('x')`, `random`, `take(n)`, …; the old `json`, `jsonString`, `base64` are V1019). A pipe takes no path: save a value parsed first (`${response.body.payload | fromJson}`), then read `${var.payload.orderId}` |
+| `${var.x \| int}` | A pipe: converts or reshapes a value (`number`, `int`, `bool`, `string`, `fromJson`, `toJson`, `toBase64`, `fromBase64`, `lower`, `upper`, `trim`, `urlEncode`, `default('x')`, `random`, `take(n)`, …; the old `json`, `jsonString`, `base64` are V1019). A pipe takes no path: save a value parsed first (`${response.body.payload | fromJson}`), then read `${var.payload.orderId}` |
