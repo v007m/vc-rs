@@ -1541,7 +1541,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V1018 | error | A `.proto` file that a `grpc.proto` names does not compile: it does not parse, imports a file that is not there, or names a type nothing declares; underlined where the compiler stopped, and once at the `proto:` that names it | — |
 | V1019 | error | A key, value or word written the way an older Vibranium spelled it (a renamed, moved or removed key, a bare matcher name or step id, an old pipe, a file `id:`, a graphql `body`); it still loads as the new spelling, so the fix is known, but it is an error. Declared per shape (`Renamed`) or emitted where the value is read (D844) | the new spelling; certain for a rename, a rewrite, a removal and a move into an absent parent, suggested when it has to guess |
 | V2001 | error | Duplicate ID | — |
-| V2002 | error | Unknown auth, profile (also in an `http.tls.clients` entry's `profiles`, D373), dataset, generator or client certificate (an auth's `clientCert`; `none` is not one) | close match |
+| V2002 | error | Unknown auth, profile (also in an `http.tls.clients` entry's, a schedule's and an alert's `profiles`, D373, D957), dataset, generator or client certificate (an auth's `clientCert`; `none` is not one) | close match |
 | V2003 | error | Unknown api or test | one close match in the named file, or by whole ID for a bare ID; a moved file's new ID (D139) |
 | V2004 | error | `$file`, `function:`, `source.openapi` spec or snapshot reference not found | a certain `/…` fix when the path exists from the project root, else a close file name in the same folder and extension (suggested, D955) |
 | V2005 | error | Hook export not found | close export |
@@ -1553,7 +1553,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2101 | error | Var used but never set for some profile | close var name |
 | V2102 | error | `${item}` outside `forEach`, `${example}` without `examples`, `${iteration}` outside a loop (D137) | — |
 | V2103 | error | Unknown example or dataset column | close column |
-| V2105 | error | Template or CEL root not available at that spot (D125, D137); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | — |
+| V2105 | error | Template or CEL root not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | — |
 | V2106 | error | `${secret.X}` names a secret `.env.schema` does not declare | the closest declared name, when one is close |
 | V2107 | error | `${env.X}` reads a secret declared in `.env.schema`, around the redactor | `${secret.X}` |
 | V2108 | error | A `graphql` operation's non-null variable with no default is missing from `graphql.variables` (D358) | — |
@@ -1567,12 +1567,12 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2215 | error | An action `id` equals a var name in scope, so `${var.<id>.…}` is ambiguous (D869) | — |
 | V2216 | error | A map mixes `$` matcher keys with plain keys (D846) | — |
 | V2217 | error | A `$` matcher key below a plain map or list in a matcher position; `$eq` arguments and field-wise positions (`expect.errors`, `messages`) are exempt (D896) | — |
-| V2301 | error | Invalid duration, size or rate (`500` instead of `500ms`; `0.01` instead of `1%`) | a size gets its unit; a duration offers `ms` and `s` to choose from; a share written as a rate becomes a percentage (D887) |
-| V2302 | error | Wrong value type (`"3"` for an integer; one text where a list of text goes, with a certain wrap fix, D954); also wrong generator arguments or settings, a named generator given arguments (D174), an `$extend` base that is no template, and a `reports.formats` name that is an installed plugin other than a reporter (from `vc check`, which reads the manifest) | convert |
+| V2301 | error | Invalid duration, size or rate (`500` instead of `500ms`; `0.01` instead of `1%`); a unit on a load threshold of `rps` or `iterations`, which count per second (D959) | a size gets its unit; a duration offers `ms` and `s` to choose from; a share written as a rate becomes a percentage (D887) |
+| V2302 | error | Wrong value type (`"3"` for an integer; one text where a list of text goes, with a certain wrap fix, D954); also wrong generator arguments or settings, a named generator given arguments (D174), an `$extend` base that is no template, and a `reports.formats` name that is an installed plugin other than a reporter (from `vc check`, which reads the manifest); a load file with `mix: []` (D959) | convert |
 | V2303 | error | Invalid status code or class, or an empty status map or list; or a status of the wrong kind for the api's type: a gRPC code (`NOT_FOUND`) on another type, or an HTTP code or class on a `grpc` api (D824, lint `StatusKinds`) | an upper-case class (`2XX`) is written `2xx` (D861) |
 | V2304 | error | Pipe or path cannot apply to that value's type | — |
 | V2305 | error | Template or CEL does not parse (unclosed `${`, empty `${}`, bad path segment, malformed pipe arguments; D144) | — |
-| V2306 | error | Matcher argument invalid (bad regex, `$between` with one value, `$type: int`); also a literal regex given to CEL `matches()` | `$type: int` and `bool` become `integer` and `boolean` (D859) |
+| V2306 | error | Matcher argument invalid (bad regex, `$between` with one value, `$type: int`); also a literal regex given to CEL `matches()`; a load threshold that is a bare value or not `$lt`, `$lte`, `$gt` or `$gte` (D959) | `$type: int` and `bool` become `integer` and `boolean` (D859) |
 | V2308 | error | Unknown pipe or wrong pipe arguments (arity, argument type; D145) | the closest pipe name, when one is close |
 | V2309 | error | A `fromRegExp` pattern the generator cannot make text for: lookarounds, backreferences, `\b`, named groups, Unicode classes, `^`/`$` inside the pattern, a count over 256 or text over 10,000 characters (D174) | — |
 | V2310 | error | A `headers` key that is not an HTTP header name (RFC 9110 token): a space, a colon, another character outside the token, or a `${…}` template, since a name is never rendered | — |

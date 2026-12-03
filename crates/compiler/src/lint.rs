@@ -20,6 +20,7 @@ mod header_names;
 mod item_ids;
 mod jwt_keys;
 mod load_ranges;
+mod load_thresholds;
 mod lone_keys;
 mod names;
 mod path_encode;
@@ -87,6 +88,8 @@ impl LintRegistry {
             Box::new(deprecated_calls::DeprecatedCalls),
             Box::new(lone_keys::LoneKeys),
             Box::new(load_ranges::LoadRanges),
+            Box::new(load_thresholds::ThresholdMatchers),
+            Box::new(load_thresholds::ThresholdUnits),
             Box::new(header_names::HeaderNames),
             Box::new(redact_rules::RedactRules),
             Box::new(body_schemas::BodySchemas),

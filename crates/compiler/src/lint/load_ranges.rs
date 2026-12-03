@@ -1,5 +1,5 @@
-//! V2302: load values that are each well formed but do not fit together: no stages, or a
-//! `thinkTime` whose `min` is longer than its `max`.
+//! V2302: load values that are each well formed but do not fit together: no mix entry or stage,
+//! or a `thinkTime` whose `min` is longer than its `max`.
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_model::FileKind;
@@ -8,7 +8,7 @@ use super::{Lint, LintCx};
 use crate::link;
 use crate::link::Source;
 
-/// Reports load files with no stage, or a pause range that runs backwards.
+/// Reports load files with no mix entry or stage, or a pause range that runs backwards.
 pub struct LoadRanges;
 
 impl Lint for LoadRanges {
@@ -18,11 +18,21 @@ impl Lint for LoadRanges {
 
     fn check(&self, cx: &LintCx<'_, '_>) -> Vec<Diagnostic> {
         let loads = cx.project.sources.iter().filter(|source| source.kind == FileKind::Load);
-        loads.flat_map(|source| self.stages(source).into_iter().chain(self.think_time(source))).collect()
+        loads
+            .flat_map(|source| self.mix(source).into_iter().chain(self.stages(source)).chain(self.think_time(source)))
+            .collect()
     }
 }
 
 impl LoadRanges {
+    /// `mix: []`: there is no test to run.
+    fn mix(&self, source: &Source<'_>) -> Option<Diagnostic> {
+        let mix = source.root.get("mix").filter(|mix| mix.items().is_empty())?;
+        let diagnostic = Diagnostic::new(self.code(), mix.span, "`mix` needs at least one entry");
+        let diagnostic = diagnostic.label("no test");
+        Some(diagnostic.help("add a test: `mix: [{test: users.crud#listsUsers, weight: 1}]`"))
+    }
+
     /// `stages: []`: the run would send no traffic.
     fn stages(&self, source: &Source<'_>) -> Option<Diagnostic> {
         let stages = source.root.get("stages").filter(|stages| stages.items().is_empty())?;

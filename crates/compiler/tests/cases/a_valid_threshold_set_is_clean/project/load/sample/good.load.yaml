@@ -1,0 +1,14 @@
+name: Good thresholds
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+    thresholds:
+      p95: {$lt: 300ms}
+stages:
+  - duration: 5s
+    users: 5
+thresholds:
+  p99: {$lt: 200ms}
+  rps: {$gte: 10}
+  iterations: {$gt: 5}
+  errorRate: {$lt: 1%}
