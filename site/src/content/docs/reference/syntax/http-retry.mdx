@@ -161,11 +161,11 @@ http:
 
 ```yaml title="services/slow/retry.test.yaml"
 tests:
-  - id: configRetryApplies
+  - id: retriesFromConfig
     call: slow#flakyOff
   - id: methodsOverrideKeepsAttempts
     call: slow#postRetried
-  - id: timeoutRetried
+  - id: retriesTimeouts
     call: slow#slowRetry
 ```
 
@@ -187,8 +187,8 @@ tests:
 $ vc run slow.retry
 plan  3 tests in 1 file · profile dev
 
-✓ slow.retry#configRetryApplies                                  90ms
-✕ slow.retry#methodsOverrideKeepsAttempts                       203ms
+✓ slow.retry#retriesFromConfig                                   56ms
+✕ slow.retry#methodsOverrideKeepsAttempts                       206ms
   error[V5101]: expect.status
     --> services/slow/slow.api.yaml:29:5
      |
@@ -200,17 +200,17 @@ plan  3 tests in 1 file · profile dev
   34 |         methods: [POST]
      |         ^^^^^^^^^^^^^^^ expected ["2xx"], got 503
      = note: expected by api slow#postRetried
-✕ slow.retry#timeoutRetried                                     703ms
-  error[V5104]: no response within 300ms
+✕ slow.retry#retriesTimeouts                                    662ms
+  error[V5104]: request timeout 300ms (api `slow#slowRetry`, attempt 2/2)
      = at: call slow#slowRetry
 
-1 passed · 2 failed                                              705ms · profile dev
+1 passed · 2 failed                                          663ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 6088530227387890: pass `--seed 6088530227387890` to run with the same generated data
+seed 7858363004662365: pass `--seed 7858363004662365` to run with the same generated data
 ```
 
-`flakyOff` now passes, thanks to the config. `postRetried` still fails, after three sends: `/status/503` always answers 503. `timeoutRetried` took about 700 ms: two attempts of 300 ms each, plus the backoff. The api's `max: 1` replaced the config's `2`.
+`flakyOff` now passes, thanks to the config. `postRetried` still fails, after three sends: `/status/503` always answers 503. `retriesTimeouts` took about 700 ms: two attempts of 300 ms each, plus the backoff. The api's `max: 1` replaced the config's `2`.
 
 ## Try it
 

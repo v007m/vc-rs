@@ -38,7 +38,7 @@ Units work in `$gt`, `$gte`, `$lt`, `$lte`, `$between`, `$eq` and `$ne`. A bare 
 
 ```yaml title="services/sz/size.test.yaml (excerpt)"
 tests:
-  - id: tooBig
+  - id: limitsListSize
     call: users#list
     query: {limit: 2}
     expect:
@@ -48,7 +48,7 @@ tests:
 ```
 
 ```console
-✕ sz.size#tooBig                                                  3ms
+✕ sz.size#limitsListSize                                          1ms
   error[V5101]: expect.body.size
    --> services/sz/size.test.yaml:8:11
     |
@@ -86,7 +86,7 @@ $ vc call users#delete --var userId=15
 ```
 
 ```yaml
-- id: emptyBody
+- id: returnsEmptyBody
   before:
     - call: users#create
       cleanup: false
@@ -117,7 +117,7 @@ $ vc call users#delete --var userId=15
 
 | Code | When |
 | --- | --- |
-| [V2301](/vc-rs/reference/diagnostics/v2301/) | The size is not a whole number and a unit, such as `10 kb` with a space. The help reads: write a whole number and a unit, `512b`, `4kb`, `1mb` or `2gb`. |
+| [V2301](/vc-rs/reference/diagnostics/v2301/) | The size is not a whole number and a unit, such as `10 kb` with a space. The help reads: write a whole number and a unit: `512b`, `4kb`, `1mb` or `2gb`. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | The body size did not match. |
 
 ## Related

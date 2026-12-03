@@ -46,12 +46,12 @@ $ vc call sample#getUser --var userId=1
 }
 ```
 
-`shared.flows#memberWithEcho` is the flow from [test](/vc-rs/reference/syntax/test/#a-shared-flow), which also calls [`echo#json`](/vc-rs/reference/syntax/#the-project-these-pages-use):
+`shared.flows#createsMemberWithEcho` is the flow from [test](/vc-rs/reference/syntax/test/#a-shared-flow), which also calls [`echo#json`](/vc-rs/reference/syntax/#the-project-these-pages-use):
 
 ```yaml title="services/flow/reuse.test.yaml"
 beforeAll:
   - id: shared
-    test: shared.flows#memberWithEcho
+    test: shared.flows#createsMemberWithEcho
 tests:
   - id: readsSharedMember
     call: sample#getUser

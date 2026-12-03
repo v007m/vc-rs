@@ -64,7 +64,7 @@ apis:
 tests:
   - id: reusesInSteps
     steps:
-      - test: shared.flows#memberWithEcho
+      - test: shared.flows#createsMemberWithEcho
       - call: sample#getUser
 ```
 
@@ -92,7 +92,7 @@ Put the flow in its own file and mark it `reuseOnly: true`, so it only runs when
 ```yaml title="services/shared/flows.test.yaml"
 name: Reusable flows
 tests:
-  - id: memberWithEcho
+  - id: createsMemberWithEcho
     name: Create a member, then echo its id
     reuseOnly: true
     steps:
@@ -114,7 +114,7 @@ The values the flow saves are visible to the later steps. `vc check` sees what i
 tests:
   - id: readsDeclared
     steps:
-      - test: shared.flows#memberWithEcho
+      - test: shared.flows#createsMemberWithEcho
       - call: echo#json
         vars:
           name: ${var.echoedName}
@@ -147,7 +147,7 @@ In `beforeAll`, the flow runs once for the whole file. Give it an `id`; its valu
 ```yaml title="services/flow/reuse.test.yaml"
 beforeAll:
   - id: shared
-    test: shared.flows#memberWithEcho
+    test: shared.flows#createsMemberWithEcho
 tests:
   - id: readsSharedMember
     call: sample#getUser
@@ -157,7 +157,7 @@ tests:
       status: 200
   - id: reusesInSteps
     steps:
-      - test: shared.flows#memberWithEcho
+      - test: shared.flows#createsMemberWithEcho
       - call: sample#getUser
 ```
 
@@ -184,7 +184,7 @@ If the shared flow fails, only the tests that read it are blocked, with the flow
 <Playground client:visible kind="test" code={`
 beforeAll:
   - id: shared
-    test: shared.flows#memberWithEcho
+    test: shared.flows#createsMemberWithEcho
 tests:
   - id: readsSharedMember
     call: sample#getUser

@@ -23,7 +23,7 @@ apis:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `query` | map of name to template | — | no | On an api, a test, a step or a `call`/`test` action. |
+| `query` | map of name to template | — | no | On an api, a test, a step or a `call` action. |
 | value | string, number, boolean, list or template | — | — | Numbers and booleans are sent as text. A list repeats the name. A value that renders `null` is left out. |
 
 ## Examples
@@ -223,7 +223,7 @@ A var no level sets fails `vc check` with [V2101](/vc-rs/reference/diagnostics/v
 
 ## Related
 
-- [path](/vc-rs/reference/syntax/path/): path values are not encoded, so they do need `urlEncode`
+- [path](/vc-rs/reference/syntax/path/): each `${…}` value in a path is percent-encoded as one segment, so it needs no `urlEncode`
 - [headers](/vc-rs/reference/syntax/headers/): merged the same way
 - [vars](/vc-rs/reference/syntax/vars/)
 - [Pipes](/vc-rs/reference/pipes/)

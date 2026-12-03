@@ -109,14 +109,14 @@ plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
   error[V5110]: the command exited with 1:
   ls: no-such-dir: No such file or directory
      = at: command
-✓ flow.cmd#seesConfigVars                                        45ms
-✓ flow.cmd#quotesValues                                          45ms
+✓ flow.cmd#seesConfigVars                                        15ms
+✓ flow.cmd#quotesValues                                          15ms
 ⊘ flow.cmd#timesOut blocked                                      1.0s
-  error[V5104]: `sh` did not finish within 1000ms
+  error[V5104]: command timeout 1s: `sh` did not finish
      = at: command
 
-2 passed · 2 blocked                                             1.0s · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+2 passed · 2 blocked                                         1.0s · profile dev
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 

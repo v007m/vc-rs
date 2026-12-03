@@ -125,7 +125,7 @@ tests:
     vars:
       flakyKey: retry-${run.startedAt}
 
-  - id: neverPasses
+  - id: failsEveryAttempt
     name: Fails on every attempt
     retry:
       max: 2
@@ -133,7 +133,7 @@ tests:
     vars:
       userId: "999"
 
-  - id: blockedNotRetried
+  - id: blocksWithoutRetry
     name: Is blocked by its before, so is not retried
     retry:
       max: 3
@@ -142,32 +142,32 @@ tests:
     call: sample#listUsers
 ```
 
-`passesOnSecondTry` gets a 503 on its first attempt and a 200 on its second. `neverPasses` gets a 404 on all three attempts. `blockedNotRetried` fails in `before`, so it is blocked and runs only once:
+`passesOnSecondTry` gets a 503 on its first attempt and a 200 on its second. `failsEveryAttempt` gets a 404 on all three attempts. `blocksWithoutRetry` fails in `before`, so it is blocked and runs only once:
 
 ```console
 $ vc run sample.retry
 plan  3 tests in 1 file · profile dev
 
 Retry
-⊘ sample.retry#blockedNotRetried — Is blocked by its before, so is not retried blocked   12ms
+⊘ sample.retry#blocksWithoutRetry — Is blocked by its before, so is not retried blocked    5ms
   error[V5110]: the command exited with 1
      = at: command
-✕ sample.retry#neverPasses — Fails on every attempt (3 attempts)   23ms
+✕ sample.retry#failsEveryAttempt — Fails on every attempt (3 attempts)    9ms
   attempts 1, 2 and 3 of 3:
   error[V5101]: expect.status
-    --> services/sample/sample.api.yaml:43:5
+    --> services/sample/sample.api.yaml:42:5
      |
-  43 |   - id: getUser
+  42 |   - id: getUser
      |     ^^^^^^^^^^^
-  44 |     name: Get a user
+  43 |     name: Get a user
      |     ^^^^^^^^^^^^^^^^
-  45 |     path: /users/${var.userId}
+  44 |     path: /users/${var.userId}
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected ["2xx"], got 404
      = note: expected by api sample#getUser
-~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  212ms
+~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  209ms
 
-0 passed · 1 failed · 1 blocked · 1 flaky                        213ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+0 passed · 1 failed · 1 blocked · 1 flaky                    209ms · profile dev
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -182,10 +182,10 @@ $ vc run 'sample.retry#passesOnSecondTry'
 plan  1 test in 1 file · profile dev
 
 Retry
-~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  244ms
+~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  207ms
 
-0 passed · 1 flaky                                               246ms · profile dev
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+0 passed · 1 flaky                                           208ms · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
 ### Retry one step
@@ -193,7 +193,7 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 A `retry` on a step re-runs only that step. Here the second step fails twice before it passes:
 
 ```yaml
-  - id: stepRetry
+  - id: retriesOneStep
     steps:
       - call: sample#listUsers
       - call: demo#flaky

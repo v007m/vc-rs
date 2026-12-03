@@ -60,7 +60,7 @@ apis:
 
 ```yaml title="services/shared/flows.test.yaml"
 tests:
-  - id: memberWithEcho
+  - id: createsMemberWithEcho
     reuseOnly: true
     steps:
       - call: sample#createUser
@@ -80,7 +80,7 @@ tests:
 ```yaml title="services/shared/flows.test.yaml"
 name: Reusable flows
 tests:
-  - id: memberWithEcho
+  - id: createsMemberWithEcho
     name: Create a member, then echo its id
     reuseOnly: true
     steps:
@@ -99,7 +99,7 @@ Selecting the file, or the test by its full ID, when it picks only such tests, i
 ```console
 $ vc run shared.flows
 error: `shared.flows` picks only tests with `reuseOnly: true`, which run only when a `test:` action reuses them
-  = help: run a test that has a `test: shared.flows#memberWithEcho` action, or remove `reuseOnly: true`
+  = help: run a test that has a `test: shared.flows#createsMemberWithEcho` action, or remove `reuseOnly: true`
 ```
 
 A file that also holds standalone tests runs those and leaves this one out. `vc list tests` does not list the test either.
@@ -110,7 +110,7 @@ A file that also holds standalone tests runs those and leaves this one out. `vc 
 tests:
   - id: readsDeclared
     steps:
-      - test: shared.flows#memberWithEcho
+      - test: shared.flows#createsMemberWithEcho
         saves: [echoedName, userId]
       - call: echo#json
         vars:
@@ -121,17 +121,17 @@ tests:
 $ vc run flow.reuse2
 plan  1 test in 1 file · profile dev
 
-✓ flow.reuse2#readsDeclared                                       4ms
+✓ flow.reuse2#readsDeclared                                       6ms
 
-1 passed                                                         5ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed                                                     7ms · profile dev
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
 ## Try it
 
 <Playground client:visible kind="test" code={`
 tests:
-  - id: memberWithEcho
+  - id: createsMemberWithEcho
     reuseOnly: true
     steps:
       - call: sample#createUser

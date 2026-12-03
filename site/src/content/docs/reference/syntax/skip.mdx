@@ -152,9 +152,9 @@ skip: search service is being rebuilt
 beforeAll:
   - command: echo should-not-run > tmp/beforeall
 tests:
-  - id: one
+  - id: skipsFirst
     call: sample#listUsers
-  - id: two
+  - id: skipsSecond
     call: sample#listUsers
 ```
 
@@ -162,11 +162,11 @@ tests:
 $ vc run lab.skipfile
 plan  0 tests in 0 files · 2 skipped · profile dev
 
-- lab.skipfile#one skipped: search service is being rebuilt
-- lab.skipfile#two skipped: search service is being rebuilt
+- lab.skipfile#skipsFirst skipped: search service is being rebuilt
+- lab.skipfile#skipsSecond skipped: search service is being rebuilt
 
-0 passed · 2 skipped                                             0ms · profile dev
-reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
+0 passed · 2 skipped                                         3ms · profile dev
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
 A run where every test is skipped exits with 0.

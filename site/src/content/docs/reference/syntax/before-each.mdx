@@ -85,13 +85,13 @@ beforeEach:
 afterEach:
   - command: echo afterEach-after-block >> build/each2.txt
 tests:
-  - id: blockedByBeforeEach
+  - id: blocksOnBeforeEach
     call: sample#listUsers
 ```
 
 ```console
 $ vc run flow.each2
-⊘ flow.each2#blockedByBeforeEach blocked                         45ms
+⊘ flow.each2#blocksOnBeforeEach blocked                          11ms
   error[V5110]: the command exited with 4
      = at: command
 ```

@@ -19,7 +19,7 @@ expect:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `replace` | boolean | `false` | no | `true` drops every inherited `status`, `headers`, `body`, `size`, `timing`, `cel` and `custom` check. |
+| `replace` | boolean | `false` | no | `true` drops every inherited `status`, `headers`, `body` (with its `size`), `timing`, `cel` and `custom` check. |
 
 ## Examples
 
@@ -97,7 +97,7 @@ $ vc explain lab.expect#overridesOne
 ...
   expect
     status: 200, 201  (test lab.expect#overridesOne)
-    header content-type: contains json  (api checked#post)
+    header content-type: $contains json  (api checked#post)
     match method: POST  (api checked#post)
     match body.word: hello  (api checked#post)
     cel echoes the path: response.body.path == "/echo"  (api checked#post)
@@ -132,10 +132,10 @@ $ vc explain lab.expect#replacesAll
     status: 4xx
 ```
 
-**On a test with steps.** A test-level `expect` is a default for every `call` step, and `replace: true` goes with it. Each step drops its api's checks and starts from the test's. A step's own checks then merge over that as usual.
+**On a test with steps.** The test's `defaults.expect` is the starting point for every `call` step, and `replace: true` goes with it. Each step drops its api's checks and starts from the test's. A step's own checks then merge over that as usual.
 
 ```yaml
-- id: testReplace
+- id: replacesInSteps
   defaults: {expect: {replace: true, status: 200}}
   steps:
     - call: checked#post
@@ -147,16 +147,16 @@ $ vc explain lab.expect#replacesAll
 ```
 
 ```console
-$ vc explain lab.merge#testReplace
+$ vc explain lab.merge#replacesInSteps
 call checked#post
   ...
   expect
-    status: 200  (test lab.merge#testReplace)
+    status: 200  (test lab.merge#replacesInSteps)
 call checked#post
   ...
   expect
-    status: 200  (test lab.merge#testReplace)
-    header content-type: contains json  (step call checked#post)
+    status: 200  (test lab.merge#replacesInSteps)
+    header content-type: $contains json  (step call checked#post)
 ```
 
 ## Try it

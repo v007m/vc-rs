@@ -152,7 +152,7 @@ When no level writes `status`, `vc explain` lists the default as `status: 2xx  (
 
 | Code | When |
 | --- | --- |
-| [V2303](/vc-rs/reference/diagnostics/v2303/) | Not a valid code, class or matcher. The message reads `invalid status 6xx` with `help: write a code from 100 to 599 or a class from 1xx to 5xx`. |
+| [V2303](/vc-rs/reference/diagnostics/v2303/) | Not a valid code, class or matcher. The message reads ``invalid status `6xx` `` with `help: write a code from 100 to 599 or a class from 1xx to 5xx; on a `grpc` api, a gRPC code by name (`NOT_FOUND`) or from 0 to 16`. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | The response had another status. |
 
 ## Related

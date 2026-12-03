@@ -110,10 +110,10 @@ plan  1 test in 1 file · profile dev
 
 ! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "second"
 ! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "first"
-✓ prec.order#undoesNewestFirst                                    6ms
+✓ prec.order#undoesNewestFirst                                    3ms
 
-1 passed                                                         8ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed                                                     4ms · profile dev
+reports  …/.vibranium/reports/8/{ctrf.json,junit.xml,index.html}
 ```
 
 Three things show here:
@@ -126,8 +126,8 @@ The JSON reporter emits one `cleanupFinished` event per cleanup:
 
 ```console
 $ vc run prec.order --reporter json | grep cleanupFinished
-{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"match.query.label: expected \"never\", got \"second\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
-{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"match.query.label: expected \"never\", got \"first\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
+{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"body.match.query.label: expected \"never\", got \"second\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
+{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"body.match.query.label: expected \"never\", got \"first\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
 ```
 
 ### Cleanups run even when the test fails
@@ -141,7 +141,7 @@ beforeAll:
     vars:
       label: from-before-all
 tests:
-  - id: stillCleansUp
+  - id: cleansUpAfterFailure
     steps:
       - call: prec.clean#make
         vars:
@@ -156,7 +156,7 @@ $ vc run prec.fails
 plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
 
 ! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "before-failure"
-✕ prec.fails#stillCleansUp                                        2ms
+✕ prec.fails#cleansUpAfterFailure                                 1ms
   error[V5101]: expect.status
     --> services/prec/fails.test.yaml:14:19
      |
@@ -164,8 +164,8 @@ plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
      |                   ^^^ expected [500], got 200
 ! cleanup call prec.clean#undo (file prec.fails) failed: body.match.query.label: expected "never", got "from-before-all"
 
-0 passed · 1 failed                                              7ms · profile dev
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+0 passed · 1 failed                                          4ms · profile dev
+reports  …/.vibranium/reports/9/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 

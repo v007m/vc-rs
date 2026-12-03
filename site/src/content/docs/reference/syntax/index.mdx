@@ -4,7 +4,6 @@ description: Every keyword of api files (*.api.yaml) and test files (*.test.yaml
 sidebar: { order: 0, label: "Overview" }
 ---
 
-import { Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
 A Vibranium project has two kinds of files you write by hand:
@@ -345,9 +344,3 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 - **Merging.** A test starts from the api it calls. Vars, query, headers and checks merge key by key, and the more specific level wins. `body` is replaced whole unless it uses [`$extend`](/vc-rs/reference/syntax/extend/).
 - **Templates.** Most values can use `${…}` templates: `${var.x}`, `${response.body.id}`, `${fake.person.fullName}`. See [Templates](/vc-rs/reference/templates/).
 - **Check first.** `vc check` parses and links every file without sending a request. Run it after every edit.
-
-<Aside type="caution">
-These parts of the syntax pass `vc check` but are not built yet, and fail at run time or send the wrong thing:
-
-- A request `body` with `$file`, or sent as `application/x-www-form-urlencoded` or `multipart/form-data`. See [body](/vc-rs/reference/syntax/body/).
-</Aside>

@@ -198,7 +198,7 @@ apis:
 - Names are case-insensitive: `X-Team` and `x-team` are the same header.
 - A value is a template, rendered for each request. A template that renders `null` removes the header, even one set by a lower level.
 - The [auth](/vc-rs/reference/syntax/auth/) in effect adds its own header (`authorization`, or the `apiKey` name). Use `auth:` rather than writing that header by hand.
-- `vc explain` does not list headers. Call the api against an echo endpoint, such as the demo's `/echo`, to see what is sent.
+- `vc explain` lists the merged headers, with the level each came from. To see what is sent, call an echo endpoint such as the demo's `/echo`.
 - Credentials that auth adds are masked as `••••` in `vc call` output.
 
 ## Common errors

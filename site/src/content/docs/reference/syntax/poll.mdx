@@ -117,13 +117,15 @@ $ vc run sample.poll
 plan  2 tests in 1 file · profile dev
 
 Poll
-✓ sample.poll#waitsForJob — Waits for a job to finish           777ms
-✕ sample.poll#givesUp — Gives up on a user that never appears   829ms
-  error[V5104]: `poll.until` did not hold within 1s: status: expected [200], got 404
+✓ sample.poll#waitsForJob — Waits for a job to finish           766ms
+✕ sample.poll#givesUp — Gives up on a user that never appears   818ms
+  error[V5104]: poll timeout 1s: `poll.until` did not hold: status: expected [200], got 404
      = at: call sample#getUser
 
-1 passed · 1 failed                                              831ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed · 1 failed                                          819ms · profile dev
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
+seed 7953418541669319: pass `--seed 7953418541669319` to run with the same generated data
 ```
 
 ### Wait for a body field, then save it

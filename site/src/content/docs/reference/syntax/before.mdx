@@ -123,7 +123,7 @@ afterAll
 afterEach:
   - command: echo afterEach-ran >> build/order2.txt
 tests:
-  - id: blockedByBefore
+  - id: blocksOnBefore
     before:
       - command: exit 3
     after:
@@ -135,11 +135,11 @@ tests:
 $ vc run flow.order2
 plan  1 test in 1 file · profile dev
 
-⊘ flow.order2#blockedByBefore blocked                            82ms
+⊘ flow.order2#blocksOnBefore blocked                             17ms
   error[V5110]: the command exited with 3
      = at: command
 
-0 passed · 1 blocked                                             99ms · profile dev
+0 passed · 1 blocked                                         17ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -164,7 +164,7 @@ tests:
 - `before` runs again for every instance. A test with two example rows and `repeat: 2` runs its `before` four times.
 - A failed `before` action blocks the instance. A blocked test is not retried.
 - `after` and `afterEach` run even when the test failed or was blocked.
-- Test-level `headers`, `query`, `body` and `expect` are defaults for `steps` only. They do not reach `before` or `after` actions.
+- The test's `defaults` (`auth`, `headers`, `query`, `expect`) apply to `call` steps only. They do not reach `before` or `after` actions.
 - Prefer an api's [`cleanup`](/vc-rs/reference/syntax/cleanup/) to an `after` that deletes. It is tied to the call that made the data, and [`cleanup: false`](/vc-rs/reference/syntax/cleanup-false/) can turn it off.
 
 ## Common errors

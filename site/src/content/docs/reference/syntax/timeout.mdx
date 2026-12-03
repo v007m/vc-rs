@@ -23,13 +23,15 @@ apis:
 | config `defaults.timeout` | each request, project-wide | `30s` |
 | api `timeout` | each request attempt of that api | `defaults.timeout` |
 | `call` step or action `timeout` | each request attempt of that call; wins over the api's | the api's |
+| auth flow request `timeout` | each attempt of that request; wins over `defaults.timeout` | `defaults.timeout` |
+| `poll` `timeout` | the whole wait for `until`, not one request | — (required) |
 | test `timeout` | the whole test, all its calls together | none beyond the requests' own limits |
 | `test:` action `timeout` | all calls of the reused test together | — |
 | `function` / `command` action `timeout` | the run budget or process time | see [function](/vc-rs/reference/syntax/function/), [command](/vc-rs/reference/syntax/command/) |
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `timeout` | duration | see above | no | A whole number and a unit: `250ms`, `2s`, `1m`, `12h`. Write it literally; a template is not applied (see below). |
+| `timeout` | duration | see above | no | A whole number and a unit: `250ms`, `2s`, `1m`, `12h`, `2d`, or several from the largest to the smallest, `1m30s`. Write it literally; a template is not applied (see below). |
 
 ## Examples
 
@@ -51,13 +53,13 @@ apis:
 
 ```yaml title="services/slow/time.test.yaml"
 tests:
-  - id: apiTimeoutHits
+  - id: timesOutOnApi
     call: slow#wait
-  - id: stepTimeoutWins
+  - id: overridesTimeoutPerStep
     steps:
       - call: slow#wait
         timeout: 3s
-  - id: testTimeout
+  - id: limitsWholeTest
     timeout: 1500ms
     steps:
       - call: slow#wait
@@ -71,25 +73,25 @@ tests:
 ```
 
 ```console
-$ vc run slow.time#apiTimeoutHits slow.time#stepTimeoutWins slow.time#testTimeout
+$ vc run slow.time#timesOutOnApi slow.time#overridesTimeoutPerStep slow.time#limitsWholeTest
 plan  3 tests in 1 file · profile dev
 
-✕ slow.time#apiTimeoutHits                                      981ms
+✕ slow.time#timesOutOnApi                                        1.0s
   error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
-✕ slow.time#testTimeout                                          1.4s
+✕ slow.time#limitsWholeTest                                      1.5s
   error[V5104]: test timeout 1500ms: the test did not finish
      = at: call slow#wait
-✓ slow.time#stepTimeoutWins                                      1.9s
+✓ slow.time#overridesTimeoutPerStep                              2.0s
 
-1 passed · 2 failed                                              2.0s · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed · 2 failed                                          2.0s · profile dev
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-- `apiTimeoutHits` fails: the server needs 2 s and the api allows 1 s.
-- `stepTimeoutWins` passes: the step's `3s` replaces the api's `1s` for that call.
-- `testTimeout` fails: each call takes 1 s and is allowed 5 s, but the test as a whole is allowed 1.5 s.
+- `timesOutOnApi` fails: the server needs 2 s and the api allows 1 s.
+- `overridesTimeoutPerStep` passes: the step's `3s` replaces the api's `1s` for that call.
+- `limitsWholeTest` fails: each call takes 1 s and is allowed 5 s, but the test as a whole is allowed 1.5 s.
 
 ### A test timeout does not lift a request timeout
 
@@ -106,7 +108,7 @@ On a test with `call:`, `timeout` is the whole-test limit. The api's per-request
 
 ```yaml title="services/slow/t2.test.yaml"
 tests:
-  - id: testTimeoutDoesNotLiftApiTimeout
+  - id: keepsApiTimeout
     call: slow#wait
     timeout: 3s
   - id: usesDefaultsTimeout
@@ -117,17 +119,17 @@ tests:
 $ vc run slow.t2
 plan  2 tests in 1 file · profile dev
 
-✕ slow.t2#testTimeoutDoesNotLiftApiTimeout                      978ms
+✕ slow.t2#keepsApiTimeout                                        1.0s
   error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
-✓ slow.t2#usesDefaultsTimeout                                   983ms
+✓ slow.t2#usesDefaultsTimeout                                    1.0s
 
-1 passed · 1 failed                                              1.0s · profile dev
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+1 passed · 1 failed                                          1.0s · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-To give one call more time, put `timeout` on a step inside `steps`, as in `stepTimeoutWins`.
+To give one call more time, put `timeout` on a step inside `steps`, as in `overridesTimeoutPerStep`.
 
 ### The project default
 
@@ -137,15 +139,15 @@ To give one call more time, put `timeout` on a step inside `steps`, as in `stepT
 $ vc run slow.t2 --set defaults.timeout=500ms
 plan  2 tests in 1 file · profile dev
 
-✕ slow.t2#usesDefaultsTimeout                                   502ms
+✕ slow.t2#usesDefaultsTimeout                                   503ms
   error[V5104]: request timeout 500ms (api `slow#waitDefault`, attempt 1/1)
      = at: call slow#waitDefault
-✕ slow.t2#testTimeoutDoesNotLiftApiTimeout                       1.0s
+✕ slow.t2#keepsApiTimeout                                        1.0s
   error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 
-0 passed · 2 failed                                              1.0s · profile dev
-reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
+0 passed · 2 failed                                          1.0s · profile dev
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -157,11 +159,11 @@ On a `test:` action, `timeout` limits all of the reused test's calls together. A
 
 ```yaml title="services/slow/t3.test.yaml"
 tests:
-  - id: reusedTestTimeout
+  - id: limitsReusedTest
     steps:
       - test: slow.t2#usesDefaultsTimeout
         timeout: 500ms
-  - id: afterOutsideTimeout
+  - id: runsAfterOutsideTimeout
     timeout: 500ms
     call: slow#count
     after:
@@ -175,13 +177,13 @@ tests:
 $ vc run slow.t3
 plan  2 tests in 1 file · profile dev
 
-✕ slow.t3#reusedTestTimeout                                     499ms
+✕ slow.t3#limitsReusedTest                                      503ms
   error[V5104]: test timeout 500ms: the reused test did not finish
      = at: test slow.t2#usesDefaultsTimeout
-✓ slow.t3#afterOutsideTimeout                                    1.0s
+✓ slow.t3#runsAfterOutsideTimeout                                1.0s
 
-1 passed · 1 failed                                              1.0s · profile dev
-reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+1 passed · 1 failed                                          1.0s · profile dev
+reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -189,7 +191,7 @@ next     vc run --failed
 
 <Playground client:visible kind="test" code={`
 tests:
-  - id: stepTimeoutWins
+  - id: overridesTimeoutPerStep
     timeout: 10s
     steps:
       - call: slow#wait
@@ -202,7 +204,7 @@ tests:
 - A request limit applies to each attempt. With [`http.retry`](/vc-rs/reference/syntax/http-retry/), every retry gets the full limit again.
 - A test's `timeout` covers the whole test. When it runs out, the call in flight fails with V5104, "test timeout 1500ms". A request that runs out says "request timeout 1s (api `slow#wait`, attempt 2/3)": the limit, the api, and which of the `http.retry` attempts it was. A `poll` that runs out says "poll timeout 1m".
 - `after` and `afterEach` actions are outside a test's `timeout`. Their own `timeout` means what it means on any action: on a call it limits each attempt, so the call's `http.retry` and `poll` still run in full.
-- Durations are a whole number and a unit: `ms`, `s`, `m` or `h`. Decimals and words are rejected.
+- Durations are a whole number and a unit: `ms`, `s`, `m`, `h` or `d`, or several from the largest to the smallest, `1m30s`. Decimals and words are rejected.
 
 - A `timeout` is written out; a template such as `timeout: ${var.t}` is V2301. To change the default per run, use `--set defaults.timeout=10s` or `VC_DEFAULTS_TIMEOUT`.
 
