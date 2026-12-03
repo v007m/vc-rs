@@ -276,12 +276,12 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    Three of ten failed: the test is flaky. The ten runs share one key, so the first three requests to reach the demo got 503s. The runs go in parallel, so they finish in any order. Add `--concurrency 1` to run them one after another.
 
-6. **Retry single requests with `http.retry`.** Sometimes the test is fine and the network is not. `http.retry` re-sends one request, without re-running the test, when the request fails to connect, times out, or gets one of the listed statuses. It is off by default (`attempts: 0`). Add it to the config:
+6. **Retry single requests with `http.retry`.** Sometimes the test is fine and the network is not. `http.retry` re-sends one request, without re-running the test, when the request fails to connect, times out, or gets one of the listed statuses. It is off by default (`max: 0`). Add it to the config:
 
    ```yaml title="vibranium.config.yaml (add)"
    http:
      retry:
-       attempts: 2
+       max: 2
        on: [connect, timeout, 503]
        backoff:
          delay: 100ms
@@ -343,7 +343,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
          failTimes: ${var.failTimes}
        http:
          retry:
-           attempts: 0
+           max: 0
    ```
 
    ```console
@@ -437,7 +437,7 @@ defaults:
   timeout: 5s
 http:
   retry:
-    attempts: 2
+    max: 2
     on: [connect, timeout, 503]
     backoff:
       delay: 100ms
@@ -474,7 +474,7 @@ apis:
       failTimes: ${var.failTimes}
     http:
       retry:
-        attempts: 0
+        max: 0
 ```
 
 ```yaml title="services/jobs/polling.test.yaml"

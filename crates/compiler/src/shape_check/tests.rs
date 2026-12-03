@@ -93,8 +93,7 @@ fn a_word_no_alternative_takes_is_named_with_every_alternative() {
     assert_eq!(flag.help, ["expected one of `allow`, `ask`, `deny`"]);
     let close = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: true, agents: {write: aks}}]\n");
     assert_eq!(only(&close).help, ["did you mean `ask`?"]);
-    let retry =
-        walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {attempts: 2, on: [timeout, teapot, 503]}}}]\n");
+    let retry = walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {max: 2, on: [timeout, teapot, 503]}}}]\n");
     assert_eq!(
         only(&retry).message,
         "expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found `teapot`"

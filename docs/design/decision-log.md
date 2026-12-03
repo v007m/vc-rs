@@ -1545,3 +1545,7 @@ The items carried to milestone kick-offs in Round 15 are settled: the default se
 - UI testing through HTML/XML parsing: later (D4).
 - Distributed load generation beyond one machine: not in v2 (D8).
 - OpenTelemetry spans, OpenAPI-driven fuzzing, traffic-recording to tests: v2.3+.
+| D926 | `http.retry.max` | `http.retry.max` replaces `attempts`: a count of further attempts after the first, counted exactly as a test's `retry.max` is, so the old number carries over unchanged. `attempts` is V1019 with a certain rename to `max` (`backoff.max` stays a duration). `http: {retry: 2}` is the short form of `{max: 2}`. `HttpRetry.attempts` stays the internal field name. Function and command actions get no retry. | D862 (its "`http.retry` keeps its `attempts`"), D143 |
+| D927 | `timeout` scopes, command message | A `command` action's timeout reads `command timeout 300ms: `sh` did not finish`, naming the key like the request, poll and test messages do. | D848 (message wording) |
+| D928 | Load output shows the rate | The load summary and each test line print `N iterations (x/s)`; `thresholds.iterations` keeps its name and is "iterations per second", as its schema description says. The TUI history line (`load · N iterations · M errors`) has no duration and is unchanged. | D882 |
+| D929 | Timing failures round | A failed `timing` check prints the measured value in ms with two decimals (`got 1.24ms`), not the raw float. | |

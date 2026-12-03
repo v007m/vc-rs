@@ -39,6 +39,8 @@ pub const FILE_ID: Rename =
     renamed("id", Renamed::Removed("the file ID comes from its path, so the key had no effect"), "D886");
 /// `retry`: a count, or `max` and `delay` (D862).
 pub const RETRY: Ty = Ty::Either(&[Ty::Int, Ty::Obj(retry)]);
+/// `http.retry`: a count of further attempts, or `max` and the rest (D926).
+pub const HTTP_RETRY: Ty = Ty::Either(&[Ty::Int, Ty::Obj(http_retry)]);
 /// `cache`: how long, or `for` and `verify` (D886).
 pub const CACHE: Ty = Ty::Either(&[Ty::Duration, Ty::Obj(cache)]);
 /// A list of actions.
@@ -224,13 +226,13 @@ shape! {
 
 shape! {
     http = Shape::new("http", "Transport settings", &[
-        types::key("retry", Ty::Obj(http_retry)).default("attempts: 0").doc("Retry one request on a transport failure"),
+        types::key("retry", HTTP_RETRY).default("max: 0").doc("Retry one request on a transport failure"),
     ])
 }
 
 shape! {
     http_retry = Shape::new("httpRetry", "Transport retry of one request", &[
-        types::key("attempts", Ty::Int).default("0").min(0).doc("Further attempts; 0 is off").example("2"),
+        types::key("max", Ty::Int).default("0").min(0).doc("Further attempts after the first; 0 is off").example("2"),
         types::key("on", Ty::List(&Ty::Either(&[Ty::Int, Ty::Enum(RETRY_ON)])))
             .default("[connect, timeout, 502, 503, 504]")
             .doc("Failures, and statuses as a code or a class, that are retried").example("[connect, 5xx]"),
@@ -238,6 +240,7 @@ shape! {
             .doc("Methods that are retried"),
         types::key("backoff", Ty::Obj(backoff)).doc("Pause between attempts"),
     ])
+    .renamed(&[renamed("attempts", Renamed::Key("max"), "D926")])
 }
 
 shape! {

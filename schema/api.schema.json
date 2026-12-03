@@ -601,9 +601,16 @@
       "description": "Transport settings",
       "properties": {
         "retry": {
-          "$ref": "#/$defs/httpRetry",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/httpRetry"
+            }
+          ],
           "default": {
-            "attempts": 0
+            "max": 0
           },
           "description": "Retry one request on a transport failure"
         }
@@ -614,18 +621,18 @@
       "additionalProperties": false,
       "description": "Transport retry of one request",
       "properties": {
-        "attempts": {
+        "backoff": {
+          "$ref": "#/$defs/backoff",
+          "description": "Pause between attempts"
+        },
+        "max": {
           "default": 0,
-          "description": "Further attempts; 0 is off",
+          "description": "Further attempts after the first; 0 is off",
           "examples": [
             2
           ],
           "minimum": 0,
           "type": "integer"
-        },
-        "backoff": {
-          "$ref": "#/$defs/backoff",
-          "description": "Pause between attempts"
         },
         "methods": {
           "default": [

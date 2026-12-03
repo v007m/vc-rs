@@ -76,8 +76,27 @@ fn retry_takes_a_number_as_its_shorthand() {
 }
 
 #[test]
+fn http_retry_attempts_is_v1019_to_max_certain() {
+    let old = "apis:\n  - id: get\n    path: /users/1\n    http:\n      retry: {attempts: 2, on: [connect]}\n";
+    let found = compile(project(old, "tests: []\n"));
+    assert_eq!(codes(&found), [Code::V1019], "{found:?}");
+    assert_eq!(fixed(old, &found), old.replace("attempts", "max"));
+    assert_eq!(codes(&compile(project(&old.replace("attempts", "max"), "tests: []\n"))), []);
+}
+
+#[test]
+fn http_retry_short_form_is_max() {
+    let api = "apis:\n  - id: get\n    path: /users/1\n    http: {retry: 3}\n";
+    assert_eq!(codes(&compile(project(api, "tests: []\n"))), []);
+    let program =
+        crate::compile(CompileInput { files: project(api, "tests: []\n"), ..CompileInput::default() }).program;
+    let retry = program.unwrap().apis.values().next().unwrap().http_retry.clone().unwrap();
+    assert_eq!(retry.attempts, 3);
+}
+
+#[test]
 fn http_retry_backoff_base_is_delay_and_on_takes_status_classes() {
-    let old = "apis:\n  - id: get\n    path: /users/1\n    http:\n      retry: {attempts: 2, on: [connect, 5xx], backoff: {base: 50ms}}\n";
+    let old = "apis:\n  - id: get\n    path: /users/1\n    http:\n      retry: {max: 2, on: [connect, 5xx], backoff: {base: 50ms}}\n";
     let new = old.replace("base: 50ms", "delay: 50ms");
     let found = compile(project(old, "tests: []\n"));
     assert_eq!(codes(&found), [Code::V1019], "{found:?}");

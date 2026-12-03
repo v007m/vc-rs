@@ -5,7 +5,7 @@ tests:
   - id: retriesBusyWorker
     name: Passes once the worker stops answering 503
     retry:
-      attempts: 2
+      max: 2
     call: jobs#flaky
     vars:
       key: busy-worker

@@ -12,14 +12,14 @@ import Playground from '~/components/Playground.svelte';
 ```yaml title="vibranium.config.yaml"
 http:
   retry:
-    attempts: 2
+    max: 2
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `http.retry.attempts` | integer | `0` (off) | yes | Further attempts after the first. |
+| `http.retry.max` | integer | `0` (off) | yes | Further attempts after the first. |
 | `http.retry.on` | list | `[connect, timeout, 502, 503, 504]` | no | `connect`, `timeout` or a status code. |
 | `http.retry.methods` | list | `[GET, HEAD, OPTIONS, PUT, DELETE]` | no | Only these methods are re-sent. |
 | `http.retry.backoff.base` | duration | `100ms` | no | First wait. It doubles each attempt. |
@@ -30,7 +30,7 @@ http:
 
 ## Examples
 
-These tests call the `slow` service in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use). `slow#flaky` answers 503 for the first `failTimes` calls with a given key. With `attempts: 2`, four tests run:
+These tests call the `slow` service in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use). `slow#flaky` answers 503 for the first `failTimes` calls with a given key. With `max: 2`, four tests run:
 
 ```yaml title="services/slow/retry.test.yaml"
 tests:
@@ -95,7 +95,7 @@ Widen what is retried and shorten the waits:
 ```yaml title="vibranium.config.yaml"
 http:
   retry:
-    attempts: 2
+    max: 2
     on: [timeout, 429, 503]
     methods: [GET, POST]
     backoff:
@@ -121,7 +121,7 @@ An api turns it off for itself. Its `http.retry` keys replace the config's:
     path: /flaky
     http:
       retry:
-        attempts: 0
+        max: 0
 ```
 
 With that, the test that survived two 503s fails on the first one.
@@ -135,7 +135,7 @@ profiles:
     default: true
 http:
   retry:
-    attempts: 2
+    max: 2
     on: [timeout, teapot]
 ```
 
@@ -176,7 +176,7 @@ error[V1004]: unknown key `proxy` in configHttp
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 http:
   retry:
-    attempts: 2
+    max: 2
     on: [connect, timeout, 503]
     methods: [GET, PUT]
     backoff:

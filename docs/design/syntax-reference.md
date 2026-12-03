@@ -135,7 +135,7 @@ Settings are layered, lowest to highest: built-in defaults < user config (`~/.co
 | `limits.hookThreads` | integer, 1 to 64 | `1` | How many QuickJS runtimes run TypeScript and JavaScript hooks, each on its own thread: a call goes to a free runtime and never waits behind a busy one while another is free. Each runtime keeps its own module state, so a hook must not rely on module-level state across calls. The cap holds because each runtime costs memory and an OS thread (D325, `hooks.threads` before) |
 | `defaults.retry` | a count, or `max` and `delay` | none | Applied to every test unless overridden; re-runs the whole test instance (D126, D862) |
 | `defaults.headers` | map | none | Sent with every request; each name an HTTP token, never a template (V2310) |
-| `http.retry` | `attempts`, `on`, `methods`, `backoff` | `attempts: 0` (off) | Transport retry of one request (D143), not the test `retry` below. `on` defaults to `[connect, timeout, 502, 503, 504]` and takes `connect`, `timeout`, status codes and status classes (`5xx`); `methods` defaults to `[GET, HEAD, OPTIONS, PUT, DELETE]`; `backoff` to `{ delay: 100ms, max: 2s, jitter: true }` (exponential; `base` is the old name for `delay`, V1019). Each attempt gets the full `timeout` |
+| `http.retry` | a count, or `max`, `on`, `methods`, `backoff` | `max: 0` (off) | Transport retry of one request (D143), not the test `retry` below. `max` is the number of further attempts after the first, as `retry.max` is (`http: {retry: 2}` is `retry: {max: 2}`; `attempts` is the old name, V1019, D926). `on` defaults to `[connect, timeout, 502, 503, 504]` and takes `connect`, `timeout`, status codes and status classes (`5xx`); `methods` defaults to `[GET, HEAD, OPTIONS, PUT, DELETE]`; `backoff` to `{ delay: 100ms, max: 2s, jitter: true }` (exponential; `base` is the old name for `delay`, V1019). Each attempt gets the full `timeout` |
 | `grpc.protoRoots` | list of folders | `[proto]` | Where `.proto` files and their imports are looked up, relative to the project root (D782); see Api types |
 | `http.tls` | `ca`, `clients` | none | Trusted roots and client certificates (mTLS, D350); see Client certificates under Authentication. Config only: an api's `http` has only `retry` |
 | `vars` | map | — | Project-wide values |
@@ -1128,7 +1128,7 @@ The metrics count one sample per iteration of a mix test, timed from its schedul
 | `max` | Slowest iteration, in ms |
 | `errorRate` | Failed iterations ÷ iterations, written as a percentage: `1%` |
 | `rps` | Requests per second: every request an iteration sent, cleanups included (D882). Before D882 it counted iterations; a stored load run keeps that meaning |
-| `iterations` | Iterations per second (D882) |
+| `iterations` | Iterations per second (D882); the summary prints the count with the rate, `4139 iterations (827.8/s)` (D928) |
 
 `vc load --seed <n>` repeats the mix picks and the generated data (D882). `thinkTime` and `stages` take the compound durations of the units rule (`1m30s`).
 

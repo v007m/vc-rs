@@ -345,7 +345,7 @@ fn rows_from_a_given_dataset_or_file_are_built_as_literal_rows() {
     assert_eq!(cities.rows[1]["city"], "Köln");
 }
 
-const RETRY_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nhttp:\n  retry:\n    attempts: 2\n    on: [connect, 503, 4xx]\n    backoff: {delay: 50ms, jitter: false}\n";
+const RETRY_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nhttp:\n  retry:\n    max: 2\n    on: [connect, 503, 4xx]\n    backoff: {delay: 50ms, jitter: false}\n";
 
 const RETRY_APIS: &str = "apis:\n  - id: list\n    path: /users\n  - id: put\n    method: PUT\n    path: /users\n    http:\n      retry: {methods: [PUT, PATCH], backoff: {max: 1s}}\n";
 

@@ -7,7 +7,7 @@ sidebar: { order: 119, badge: { text: 'api', variant: 'note' } }
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`http.retry` resends a single request when the network or a gateway fails. It is off until you set `attempts`. It is not a test retry: the test's checks run once, on the last response.
+`http.retry` resends a single request when the network or a gateway fails. It is off until you set `max`; `http: {retry: 2}` is the short form of `retry: {max: 2}`. It is not a test retry: the test's checks run once, on the last response.
 
 ```yaml title="services/slow/slow.api.yaml"
 apis:
@@ -15,7 +15,7 @@ apis:
     path: /flaky
     http:
       retry:
-        attempts: 2
+        max: 2
 ```
 
 ## Syntax
@@ -24,7 +24,7 @@ apis:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `attempts` | whole number | `0` | no | Extra tries after the first. `0` is off. `2` means up to 3 requests. |
+| `max` | whole number | `0` | no | Extra tries after the first. `0` is off. `2` means up to 3 requests. |
 | `on` | list of `connect`, `timeout` and status codes | `[connect, timeout, 502, 503, 504]` | no | What counts as a failure worth retrying. |
 | `methods` | list of methods | `[GET, HEAD, OPTIONS, PUT, DELETE]` | no | Only these methods are retried. `POST` and `PATCH` are left out because they may not be safe to repeat. |
 | `backoff.base` | duration | `100ms` | no | Wait before the first retry. It doubles each time. |
@@ -60,7 +60,7 @@ $ vc call slow#flakyOff
 
 ### Retry an api
 
-With `attempts: 2`, a request that gets 503 twice succeeds on the third try:
+With `max: 2`, a request that gets 503 twice succeeds on the third try:
 
 ```yaml title="services/slow/slow.api.yaml"
   - id: flaky
@@ -70,7 +70,7 @@ With `attempts: 2`, a request that gets 503 twice succeeds on the third try:
       failTimes: "2"
     http:
       retry:
-        attempts: 2
+        max: 2
         backoff:
           delay: 100ms
           max: 1s
@@ -103,8 +103,8 @@ plan  3 tests in 1 file · profile default
   24 |     method: POST
      |     ^^^^^^^^^^^^
   ...
-  28 |         attempts: 3
-     |         ^^^^^^^^^^^ expected ["2xx"], got 503
+  28 |         max: 3
+     |         ^^^^^^ expected ["2xx"], got 503
      = note: expected by api slow#flakyPost
 ✕ slow.time#noRetryByDefault                                      2ms
   error[V5101]: expect.status
@@ -132,7 +132,7 @@ The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep 
 
 ### POST is not retried unless you say so
 
-`flakyPost` sets `attempts: 3`, but `POST` is not in the default `methods`, so it is sent once. List the method to retry it:
+`flakyPost` sets `max: 3`, but `POST` is not in the default `methods`, so it is sent once. List the method to retry it:
 
 ```yaml title="services/slow/slow.api.yaml"
   - id: flakyPost
@@ -140,7 +140,7 @@ The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep 
     path: /status/503
     http:
       retry:
-        attempts: 3
+        max: 3
   - id: postRetried
     method: POST
     path: /status/503
@@ -151,12 +151,12 @@ The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep 
 
 ### Project-wide, with per-api changes
 
-Set the default in the config. `postRetried` above sets only `methods`, so it keeps the config's `attempts: 2` and is sent three times:
+Set the default in the config. `postRetried` above sets only `methods`, so it keeps the config's `max: 2` and is sent three times:
 
 ```yaml title="vibranium.config.yaml"
 http:
   retry:
-    attempts: 2
+    max: 2
 ```
 
 ```yaml title="services/slow/retry.test.yaml"
@@ -179,7 +179,7 @@ tests:
       ms: "500"
     http:
       retry:
-        attempts: 1
+        max: 1
         on: [timeout]
 ```
 
@@ -210,7 +210,7 @@ next     vc run --failed
 seed 6088530227387890: pass `--seed 6088530227387890` to run with the same generated data
 ```
 
-`flakyOff` now passes, thanks to the config. `postRetried` still fails, after three sends: `/status/503` always answers 503. `timeoutRetried` took about 700 ms: two attempts of 300 ms each, plus the backoff. The api's `attempts: 1` replaced the config's `2`.
+`flakyOff` now passes, thanks to the config. `postRetried` still fails, after three sends: `/status/503` always answers 503. `timeoutRetried` took about 700 ms: two attempts of 300 ms each, plus the backoff. The api's `max: 1` replaced the config's `2`.
 
 ## Try it
 
@@ -221,7 +221,7 @@ apis:
     path: /flaky
     http:
       retry:
-        attempts: 2
+        max: 2
         on: [connect, timeout, 503]
         backoff:
           delay: 100ms

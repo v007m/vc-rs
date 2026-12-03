@@ -1,4 +1,4 @@
-//! `http.retry` (D143): the config's keys over the defaults, and an api's keys over the config's.
+//! `http.retry` (D143, D926): the config's keys over the defaults, and an api's keys over the config's.
 
 use vc_model::{HttpRetry, Method, StatusPattern};
 use vc_parser::Node;
@@ -12,7 +12,11 @@ use crate::link::project::Source;
 pub fn over(source: &Source<'_>, node: &Node, base: &HttpRetry) -> Option<HttpRetry> {
     let retry = node.get("http")?.get("retry")?;
     let mut merged = base.clone();
-    if let Some(attempts) = read::number(retry, "attempts") {
+    if let Some(count) = retry.as_scalar() {
+        merged.attempts = count.text.parse().unwrap_or(merged.attempts);
+        return Some(merged);
+    }
+    if let Some(attempts) = read::number(retry, "max") {
         merged.attempts = attempts;
     }
     if retry.get("on").is_some() {

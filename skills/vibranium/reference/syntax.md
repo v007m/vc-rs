@@ -324,7 +324,7 @@ tests:
     call: users#listUsers
 ```
 
-`retry` on a test re-runs the whole instance and marks a later pass flaky; on a step or action it re-runs just that one (`attempts` is the old name for `max`, V1019). `http.retry` (on an api or in the config) re-sends one request after a transport error: `http: {retry: 2}`, or `max`, `on`, `methods`, `backoff: {delay, max, jitter}`. `skip: <reason>` skips a test; `allowFailure` needs a reason (a bare `true` is V3105). `repeat: n` on a test runs n instances (`:1` … `:n`).
+`retry` on a test re-runs the whole instance and marks a later pass flaky; on a step or action it re-runs just that one (`attempts` is the old name for `max` in both, V1019). `http.retry` (on an api or in the config) re-sends one request after a transport error: `http: {retry: 2}`, or `max`, `on`, `methods`, `backoff: {delay, max, jitter}`. `skip: <reason>` skips a test; `allowFailure` needs a reason (a bare `true` is V3105). `repeat: n` on a test runs n instances (`:1` … `:n`).
 
 ## Datasets
 

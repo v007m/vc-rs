@@ -18,7 +18,7 @@ limits:
 
 http:
   retry:
-    attempts: 2
+    max: 2
 
 vars:
   pageSize: 20
