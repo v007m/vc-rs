@@ -60,7 +60,7 @@ These are programs on your machine, so there is nothing to run in the browser he
      - id: dev
        default: true
        agents:
-         call: {read: allow, change: allow, delete: ask}
+         call: {read: allow, change: ask, delete: ask}
          run: allow
          write: ask
      - id: staging
@@ -107,11 +107,6 @@ These are programs on your machine, so there is nothing to run in the browser he
 
    $ vc approvals
    no requests waiting
-   [exit 0]
-
-   Note: tool arguments are `ids`/`grep`/`tags` (run_tests), `path`/`text` (write_definition), `api`/`vars`/`cleanup` (call_api).
-
-   Screenshots available for ch18 (site/src/assets/screenshots): web/{run,runs,client,editor,agents,agent-activity,load,live,overview}-{dark,light}.webp, tui/{explore,history,help,import}-dark.webp, cli/run-*.webp. `vc ui` and `vc tui` are interactive and were not run (a ui sign-in URL carries a token).
    ```
 
    Approving lets the write through. Denying drops it. Either way you decided, and the agent didn't.
@@ -119,7 +114,7 @@ These are programs on your machine, so there is nothing to run in the browser he
 </Steps>
 
 <Aside type="note" title="What just happened">
-vc is one engine with four front ends: the CLI, the terminal UI, the web UI and the MCP server. They share the files, the runs and the history. `agents` is the rule book for the last one. Each profile has its own, so an agent can be given more room against a local server than against staging. A method in neither `call` nor `approve` is refused, and a write you didn't allow never happens.
+vc is one engine with four front ends: the CLI, the terminal UI, the web UI and the MCP server. They share the files, the runs and the history. `agents` is the rule book for the last one. Each profile has its own, so an agent can be given more room against a local server than against staging. An effect set to `ask` waits for a person, one set to `deny` is refused, and a write you didn't allow never happens.
 </Aside>
 
 ## Go deeper

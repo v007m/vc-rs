@@ -52,7 +52,7 @@ tests:
     expect:
       status: 201
       body:
-        match: { email: ada@example.com, id: { type: string } }
+        match: { email: ada@example.com, id: { $type: string } }
 ```
 
 Make a project with `vc init`, save the test there as `services/sample/landing.test.yaml`, start the built-in demo service and run it:
@@ -60,12 +60,12 @@ Make a project with `vc init`, save the test there as `services/sample/landing.t
 ```console
 $ vc init && vc demo start --detach
 $ vc run sample.landing
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 User accounts
-✓ sample.landing#createsUser — Creates a user with the given email    5ms
+✓ sample.landing#createsUser — Creates a user with the given email    2ms
 
-1 passed                                                     6ms · profile default
+1 passed                                                     4ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 

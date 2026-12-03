@@ -64,14 +64,14 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
     --> services/users/users.api.yaml:3:1
      |
    3 | name: Users
-     | ^^^^ this file's ID
+     | ^^^^ this file's ID `users`, from its path
     ::: load/users.load.yaml:1:1
      |
    1 | name: Users load
      | ---- the other file with that ID
      = help: rename or move one of the files
 
-   1 error · 0 warnings · 19 files checked
+   1 error · 0 warnings · 18 files checked
    error: the project has 1 error(s); nothing ran
    ```
 
@@ -116,10 +116,10 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
    0 errors · 0 warnings · 18 files checked
 
    $ vc load smoke
-   smoke — Shop smoke load · finished after 10 s · 542 iterations (54.2/s) · 66.1 rps · 0 errors
-   latency p50 4.9 ms · p90 7.5 ms · p95 8.1 ms · p99 12.3 ms · max 16.8 ms
-   test users.crud#getsAda · 423 iterations (42.3/s) · 42.3 rps · 0 errors · p50 4.9 ms · p90 7.4 ms · p95 8.1 ms · p99 12.3 ms · max 16.8 ms
-   test users.crud#createsUser · 119 iterations (11.9/s) · 23.8 rps · 0 errors · p50 5.2 ms · p90 7.5 ms · p95 8.3 ms · p99 10.9 ms · max 13.8 ms
+   smoke — Shop smoke load · finished after 10 s · 564 iterations (56.4/s) · 70.7 rps · 0 errors
+   latency p50 4.1 ms · p90 6.0 ms · p95 6.4 ms · p99 7.2 ms · max 8.2 ms
+   test users.crud#getsAda · 421 iterations (42.1/s) · 42.1 rps · 0 errors · p50 4.1 ms · p90 5.9 ms · p95 6.3 ms · p99 6.9 ms · max 7.4 ms
+   test users.crud#createsUser · 143 iterations (14.3/s) · 28.6 rps · 0 errors · p50 4.3 ms · p90 6.2 ms · p95 6.9 ms · p99 8.1 ms · max 8.2 ms
    ```
 
    The first lines are one per second: the number of virtual users, requests per second, the 50th, 95th and 99th percentile latency, and errors. Then the summary, the latency of the whole run and a line for each test in the mix. No threshold was breached, so nothing more is printed and the exit code is `0`.
@@ -140,9 +140,9 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
    $ vc run jobs.async#buildsSlowReport
    plan  1 test in 1 file · profile dev
 
-   ✓ jobs.async#buildsSlowReport — Builds a report that takes half a second  506ms
+   ✓ jobs.async#buildsSlowReport — Builds a report that takes half a second  504ms
 
-   1 passed                                                     507ms · profile dev
+   1 passed                                                     505ms · profile dev
    reports  ~/shop/.vibranium/reports/78/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -163,12 +163,12 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
    0 errors · 0 warnings · 18 files checked
 
    $ vc load smoke
-   smoke — Shop smoke load · finished after 10 s · 327 iterations (32.7/s) · 40.5 rps · 0 errors
-   latency p50 6.2 ms · p90 506.6 ms · p95 508.2 ms · p99 509.4 ms · max 510.0 ms
-   breached p95 at 508.159 ms ($lt 200 ms)
-   test jobs.async#buildsSlowReport · 62 iterations (6.2/s) · 6.2 rps · 0 errors · p50 506.9 ms · p90 508.9 ms · p95 509.4 ms · p99 510.0 ms · max 510.0 ms
-   test users.crud#getsAda · 187 iterations (18.7/s) · 18.7 rps · 0 errors · p50 5.6 ms · p90 7.3 ms · p95 7.9 ms · p99 10.0 ms · max 19.6 ms
-   test users.crud#createsUser · 78 iterations (7.8/s) · 15.6 rps · 0 errors · p50 5.7 ms · p90 8.0 ms · p95 9.1 ms · p99 17.6 ms · max 17.6 ms
+   smoke — Shop smoke load · finished after 10 s · 336 iterations (33.6/s) · 41.6 rps · 0 errors
+   latency p50 4.8 ms · p90 505.9 ms · p95 507.1 ms · p99 508.7 ms · max 510.2 ms
+   breached p95 at 507.135 ms ($lt 200 ms)
+   test jobs.async#buildsSlowReport · 57 iterations (5.7/s) · 5.7 rps · 0 errors · p50 506.1 ms · p90 508.7 ms · p95 508.9 ms · p99 510.2 ms · max 510.2 ms
+   test users.crud#getsAda · 199 iterations (19.9/s) · 19.9 rps · 0 errors · p50 4.4 ms · p90 5.9 ms · p95 6.7 ms · p99 7.5 ms · max 7.9 ms
+   test users.crud#createsUser · 80 iterations (8.0/s) · 16.0 rps · 0 errors · p50 5.0 ms · p90 6.6 ms · p95 7.2 ms · p99 8.3 ms · max 8.3 ms
    ```
 
    The live lines say `breaching: p95` as soon as the percentile crosses the line. The summary names the threshold, and the exit code is `3`, which is what a CI job looks at. Take the slow test out of the mix again. The test stays in `async.test.yaml`, where chapter 17 will run it.

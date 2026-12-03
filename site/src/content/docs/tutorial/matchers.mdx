@@ -53,7 +53,7 @@ tests:
 What changed:
 
 - **`'': {$length: 2}`**: an empty path means the whole body. Its length, the number of items in a list, must be 2.
-- **`'[*].id': {$every: {$type: string}}`**: `[*]` is every element. `every` requires its matcher, here `type: string`, to hold for each of them. Matchers nest.
+- **`'[*].id': {$every: {$type: string}}`**: `[*]` is every element. `$every` requires its matcher, here `$type: string`, to hold for each of them. Matchers nest.
 - **`name: {$startsWith: Ada}`**: the name starts with `Ada` and may continue.
 - **`cel:`**: a [CEL](/vc-rs/reference/templates/cel-in-one-minute/) expression, for what no matcher says. Its key is a label that appears in a failure, and it can contain spaces. `response.body.name` is the parsed body. The expression must be true.
 
@@ -116,6 +116,6 @@ Everything so far has only read data. In [chapter 5](/vc-rs/tutorial/create-and-
 
 ## Go deeper
 
-- [Matchers](/vc-rs/reference/matchers/), including [`type`](/vc-rs/reference/matchers/type/), [`starts-with`](/vc-rs/reference/matchers/starts-with/), [`every`](/vc-rs/reference/matchers/every/) and [`length`](/vc-rs/reference/matchers/length/)
+- [Matchers](/vc-rs/reference/matchers/), including [`$type`](/vc-rs/reference/matchers/type/), [`$startsWith`](/vc-rs/reference/matchers/starts-with/), [`$every`](/vc-rs/reference/matchers/every/) and [`$length`](/vc-rs/reference/matchers/length/)
 - [`cel`](/vc-rs/reference/matchers/cel/) and [CEL in one minute](/vc-rs/reference/templates/cel-in-one-minute/)
 - [`expect.body`](/vc-rs/reference/syntax/expect-body/)

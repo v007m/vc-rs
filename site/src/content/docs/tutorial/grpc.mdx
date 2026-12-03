@@ -62,7 +62,7 @@ The browser runner can't open a gRPC connection, so this chapter runs with `vc` 
 
    A `type: grpc` file names the service and says to use reflection. Each api is one rpc, and its `body` is a request message written as proto3 JSON, which is plain JSON with the field names from the service.
 
-2. **Test both outcomes.** `status` is the gRPC status, by name. A reply is checked like any body. The error test also reads the message the server sent with the status: a CEL check, because `response.statusMessage` is a value, not a body.
+2. **Test both outcomes.** `status` is the gRPC status, by name. A reply is checked like any body. The error test also reads the message the server sent with the status. It uses a CEL check, so the check can carry a label; `statusMessage: name is required` beside `status` says the same without one.
 
    ```yaml title="services/greeter/hello.test.yaml"
    tests:
@@ -157,7 +157,7 @@ A gRPC api is an api like the others: the file says how to call it, the test say
 </Aside>
 
 <Aside type="tip" title="GraphQL">
-`vc demo` has no GraphQL endpoint yet, so the tutorial can't call one. A GraphQL api is a `type: graphql` file whose `body.query` holds the query, and its checks work like the ones you have used. The [`graphql`](/vc-rs/reference/syntax/graphql/) reference has a full example, and the [index of this tutorial](/vc-rs/tutorial/) says where it fits.
+`vc demo` has no GraphQL endpoint yet, so the tutorial can't call one. A GraphQL api is a `type: graphql` file whose `graphql.document` holds the query, and its checks work like the ones you have used. The [`graphql`](/vc-rs/reference/syntax/graphql/) reference has a full example, and the [index of this tutorial](/vc-rs/tutorial/) says where it fits.
 </Aside>
 
 ## Go deeper

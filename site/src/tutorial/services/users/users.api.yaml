@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-# users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+# users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
 name: Users
 baseUrl: ${var.usersUrl}
 source:
@@ -42,7 +42,7 @@ apis:
     vars:
       id: ${fake.lorem.word}
     operationId: deleteUser
-  # users#updateUser · PATCH /users/{id} · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+  # users#updateUser · PATCH /users/{id} · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
   - id: updateUser
     name: Update user
     method: PATCH
@@ -57,7 +57,7 @@ apis:
     expect:
       status: 200
     operationId: updateUser
-  # users#replaceUser · PUT /users/{id} · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+  # users#replaceUser · PUT /users/{id} · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
   - id: replaceUser
     name: Replace user
     method: PUT

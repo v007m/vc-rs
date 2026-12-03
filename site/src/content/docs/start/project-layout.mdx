@@ -49,7 +49,7 @@ JSON has no comments, so a JSON file cannot carry the `# ...` notes a YAML one c
 
 ## IDs come from paths
 
-A file's ID is its path below `services/`, `load/` or `datasets/`, with the folders joined by dots and the file's own name last. When the file name repeats the folder name, as in an api file, the repeat is dropped. These IDs come from a real project:
+A file's ID is its path below `services/`, `load/` or `datasets/`, with the folders joined by dots and the file's own name last. When an api file's name repeats the folder name, the repeat is dropped. A test file does not collapse: `orders/orders.test.yaml` is `orders.orders`, with a warning. These IDs come from a real project:
 
 | Path | File ID |
 | --- | --- |
