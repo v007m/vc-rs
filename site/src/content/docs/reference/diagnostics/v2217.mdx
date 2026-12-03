@@ -1,0 +1,77 @@
+---
+title: "V2217 — A matcher inside a literal object"
+description: "A map of plain keys is a literal object: the whole object is compared for equality, so a $ key inside it would be compared as data and never runs as a matcher."
+sidebar:
+  label: "V2217 A matcher inside a literal object"
+  order: 2217
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2217` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A map of plain keys is a literal object: the whole object is compared for equality, so a `$` key inside it would be
+compared as data and never runs as a matcher. A matcher goes on the field itself. Name the field by its path
+(`body.payment.amount: {$gt: 0}`), or, for each item of a list, write the path with `[*]` and put the check under
+`$every` (`items[*].price: {$every: {$gt: 0}}`). To compare an object whole, write it under `$eq:`, where `$` keys are
+data too. `vc` offers no fix, because splitting the object changes what it compares.
+
+## Wrong
+
+```yaml wrong V2217 title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
+```yaml wrong V2217 title="services/users/crud.test.yaml"
+tests:
+  - id: getsUser
+    call: users#getUser
+    expect:
+      body:
+        match:
+          user: {name: Ana, age: {$gt: 0}}
+```
+
+## Right
+
+```yaml title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: getsUser
+    call: users#getUser
+    expect:
+      body:
+        match:
+          user.name: Ana
+          user.age: {$gt: 0}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2217
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

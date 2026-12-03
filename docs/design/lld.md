@@ -1564,6 +1564,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2214 | error | Two keys that exclude each other: `repeat` with `forEach` on a test, step or action (D863) | — |
 | V2215 | error | An action `id` equals a var name in scope, so `${var.<id>.…}` is ambiguous (D869) | — |
 | V2216 | error | A map mixes `$` matcher keys with plain keys (D846) | — |
+| V2217 | error | A `$` matcher key below a plain map or list in a matcher position; `$eq` arguments and field-wise positions (`expect.errors`, `messages`) are exempt (D896) | — |
 | V2301 | error | Invalid duration, size or rate (`500` instead of `500ms`; `0.01` instead of `1%`) | a size gets its unit; a duration offers `ms` and `s` to choose from; a share written as a rate becomes a percentage (D887) |
 | V2302 | error | Wrong value type (`"3"` for an integer); also wrong generator arguments or settings, a named generator given arguments (D174), an `$extend` base that is no template, and a `reports.formats` name that is an installed plugin other than a reporter (from `vc check`, which reads the manifest) | convert |
 | V2303 | error | Invalid status code or class, or an empty status map or list; or a status of the wrong kind for the api's type: a gRPC code (`NOT_FOUND`) on another type, or an HTTP code or class on a `grpc` api (D824, lint `StatusKinds`) | an upper-case class (`2XX`) is written `2xx` (D861) |

@@ -175,9 +175,9 @@ next     vc run --failed
 
 ### Use a list path for fields
 
-Inside `$every`, the matcher applies to the element itself. A map whose keys are not matcher names is a literal object, so this compares each item to the object `{price: {$gt: 0}}`.
+Inside `$every`, the matcher applies to the element itself. A matcher below a plain key is not compared field by field, so `vc check` reports it as V2217 instead of letting the test fail at run time.
 
-```yaml title="services/sample/every.test.yaml"
+```yaml wrong V2217 title="services/sample/every.test.yaml"
 tests:
   - id: failsOnFieldMap
     name: Every item has a positive price
@@ -189,19 +189,16 @@ tests:
 ```
 
 ```console
-$ vc run sample.every#failsOnFieldMap
-plan  1 test in 1 file · profile dev
+$ vc check
+error[V2217]: `$gt` is inside a literal object, where it is compared as data
+ --> services/sample/every.test.yaml:8:41
+  |
+8 |           body.items: {$every: {price: {$gt: 0}}}
+  |                                         ^^^ not a matcher here
+  = note: a map of plain keys is compared whole, so a matcher in it never runs
+  = help: match the field by its path, as in `body.payment.amount: {$gt: 0}`, or each item of a list as in `items[*].price: {$every: {$gt: 0}}`; to compare the object whole, write it under `$eq: {…}`
 
-✕ sample.every#failsOnFieldMap — Every item has a positive price    5ms
-  error[V5101]: expect.body.match.body.items
-    --> services/sample/every.test.yaml:36:23
-     |
-  36 |           body.items: {$every: {price: {$gt: 0}}}
-     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$every":{"price":{"$gt":0}}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
-
-0 passed · 1 failed                                          7ms · profile dev
-reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
-next     vc run --failed
+1 error · 0 warnings · 41 files checked
 ```
 
 Write `body.items[*].price: {$every: {$gt: 0}}` instead.

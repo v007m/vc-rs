@@ -18,6 +18,7 @@ mod args;
 mod classify;
 mod errors;
 mod messages;
+mod nested;
 
 pub use messages::checks as message_checks;
 
@@ -159,13 +160,22 @@ pub fn matcher(cx: &mut Cx<'_>, at: At<'_>, unit: Unit) -> Option<Matcher> {
         return (listed.lower)(cx, at, unit);
     }
     let Value::Map(entries) = &at.node.value else { return literal(cx, at, unit) };
-    classify::keyed(cx, at, (entries, unit)).unwrap_or_else(|_| value::lower(cx, at).map(Matcher::Equals))
+    classify::keyed(cx, at, (entries, unit)).unwrap_or_else(|_| plain(cx, at))
+}
+
+/// A literal object or list: its value, once no matcher is found below it (V2217).
+fn plain(cx: &mut Cx<'_>, at: At<'_>) -> Option<Matcher> {
+    nested::check(cx, at.node);
+    value::lower(cx, at).map(Matcher::Equals)
 }
 
 /// A scalar literal: under a unit (`size: 32b`, `total: 200ms`) it is read in that unit and
 /// compared as `eq`, so it meets the measured number; anywhere else it is compared as written.
 fn literal(cx: &mut Cx<'_>, at: At<'_>, unit: Unit) -> Option<Matcher> {
-    if unit == Unit::Plain || at.node.as_scalar().is_none() {
+    if at.node.as_scalar().is_none() {
+        return plain(cx, at);
+    }
+    if unit == Unit::Plain {
         return value::lower(cx, at).map(Matcher::Equals);
     }
     let arg = args::ordered(cx, Spot { at, unit, name: "eq" })?;

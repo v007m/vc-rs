@@ -68,6 +68,7 @@ code_table! {
     V2214 = 2214, Error, "Two keys that exclude each other";
     V2215 = 2215, Error, "An action `id` equals a var name in scope";
     V2216 = 2216, Error, "Matcher and literal keys in one map";
+    V2217 = 2217, Error, "A matcher inside a literal object";
     V2301 = 2301, Error, "Invalid duration or size";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";

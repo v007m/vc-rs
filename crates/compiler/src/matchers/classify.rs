@@ -97,14 +97,22 @@ fn tried(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Trie
 /// and a literal is a possible value there (no unit).
 fn old_spelling(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Option<Matcher> {
     let read = tried(cx, at, (entries, unit));
-    if unit == Unit::Plain
-        && (read.found.is_none() || read.diagnostics.iter().any(|found| found.is_error() && found.code != Code::V1019))
-    {
-        return value::lower(cx, at).map(Matcher::Equals);
+    if unit == Unit::Plain && cannot_be_a_matcher(&read) {
+        return super::plain(cx, at);
     }
     cx.diagnostics.extend(read.diagnostics);
     cx.diagnostics.extend(prefix_matchers(cx.text, entries));
     read.found
+}
+
+/// Whether the bare map read as matchers is data after all: it failed, or an argument is wrong
+/// with no certain fix. An error that has one (`int`, `bool`, `2XX`) is a near miss, so it stays
+/// the old spelling and both fixes are offered (D897).
+fn cannot_be_a_matcher(read: &Tried) -> bool {
+    let certain = |found: &Diagnostic| found.fixes.iter().any(|fix| fix.certain);
+    let errors: Vec<_> =
+        read.diagnostics.iter().filter(|found| found.is_error() && found.code != Code::V1019).collect();
+    errors.iter().any(|found| !certain(found)) || (read.found.is_none() && errors.is_empty())
 }
 
 /// A status map of bare matcher names: always matchers, so its problems are reported as they are.

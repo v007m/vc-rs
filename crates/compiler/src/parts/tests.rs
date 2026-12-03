@@ -360,3 +360,52 @@ fn maps_scalar_styles_for_exact_spans() {
     assert_eq!(super::style(Parsed::Literal, "|\n a"), ScalarStyle::Block);
     assert_eq!(super::style(Parsed::Folded, ">\n a"), ScalarStyle::Block);
 }
+
+fn matching(line: &str) -> FileUnit {
+    unit_with(&format!("    expect:\n      body:\n        match:\n          {line}\n"))
+}
+
+#[test]
+fn a_matcher_under_a_plain_key_is_v2217() {
+    let nested = matching("payment: {type: card, amount: {$gt: 0}}");
+    let [found] = &nested.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", nested.diagnostics) };
+    assert_eq!((found.code, found.severity, found.fixes.len()), (Code::V2217, Severity::Error, 0));
+    assert!(found.help.iter().any(|help| help.contains("body.payment.amount: {$gt: 0}")), "{:?}", found.help);
+    let every = matching("body.items: {$every: {price: {$gt: 0}}}");
+    assert_eq!(codes(&every.diagnostics), [Code::V2217]);
+}
+
+#[test]
+fn a_matcher_in_a_list_item_is_v2217() {
+    let listed = matching("items: [{price: {$gt: 0}}, {price: 2}]");
+    assert_eq!(codes(&listed.diagnostics), [Code::V2217]);
+}
+
+#[test]
+fn a_matcher_under_eq_stays_literal() {
+    let escaped = matching("shape: {$eq: {amount: {$gt: 0}}}");
+    assert!(escaped.diagnostics.is_empty(), "{:?}", escaped.diagnostics);
+    assert!(matches!(pieces(&escaped)[..], [Piece::Matcher(Matcher::All(_))]));
+}
+
+#[test]
+fn a_directive_under_a_plain_key_is_not_v2217() {
+    let directive = matching("user: {name: {$cel: \"size(response.body.user.name) > 0\"}}");
+    assert!(!codes(&directive.diagnostics).contains(&Code::V2217), "{:?}", directive.diagnostics);
+}
+
+#[test]
+fn messages_fields_take_nested_matchers() {
+    let errors =
+        unit_with("    expect:\n      errors:\n        $some: {code: {$ne: TIMEOUT}, message: {$contains: slow}}\n");
+    assert!(errors.diagnostics.is_empty(), "{:?}", errors.diagnostics);
+}
+
+#[test]
+fn type_int_without_dollar_is_v1019_with_integer_fix() {
+    let near = matching("id: {type: int}\n          flag: {type: bool}");
+    assert_eq!(codes(&near.diagnostics), [Code::V2306, Code::V1019, Code::V2306, Code::V1019]);
+    assert!(near.diagnostics.iter().all(|found| found.fixes.iter().all(|fix| fix.certain)));
+    let texts: Vec<_> = near.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
+    assert_eq!(texts, ["integer", "$type", "boolean", "$type"]);
+}

@@ -1506,6 +1506,13 @@ Round 125 (3 December 2026; JSON definition files, D18 implemented; decided unde
 | D894 | JSON on the docs site | Every YAML code block shows as a `YAML \| JSON` tab pair, the JSON generated from the YAML at build time (`site/plugins/remark-yaml-json-tabs.mjs`); a block stays YAML-only when its meta holds `nojson`, its title names a file that is not one of the four kinds, it has a line of just `...`, or it is not one YAML document that is a map or list. | — |
 | D895 | JSON twins in tests | The docs-examples test compiles the JSON twin of every whole-file example and parses the JSON twin of every fragment; the diagnostics (code and message) must equal the YAML's. `nojson` opts a block out. | — |
 
+Round 126 (3 December 2026; round-3 spec review fixes; decided under the standing rule for in-design refinements):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D896 | Matcher below a literal | A known `$` matcher key (not a directive) below a plain map or list in a matcher position is V2217 (error, no certain fix, since splitting the object changes what it compares). `$eq` arguments and the field-wise positions (`expect.errors`, a stream call's `messages`) are exempt. The help names the path form (`body.payment.amount: {$gt: 0}`) and `items[*].price: {$every: {$gt: 0}}`. Matching nested `$` keys inside an object is left for a later round. | D846 (nested case) |
+| D897 | Near-miss bare maps | A bare map of matcher names whose only errors carry a certain fix (`{type: int}`, `{type: bool}`, a `2XX` class) is no longer read as a literal object: it is V1019 and the argument's own fix is offered beside it. | D846 (the literal fallback) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
