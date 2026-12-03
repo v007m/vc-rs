@@ -4,7 +4,7 @@ use vc_diagnostics::{Code, Diagnostics, TextEdit};
 use vc_model::{SourceFileId, SourceFiles};
 use vc_parser::{Document, Syntax};
 
-use crate::edit::{Changes, FileChange, internal};
+use crate::edit::{Changes, FileChange, Uncovering, internal};
 use crate::fix_json::for_syntax;
 use crate::{CheckReport, CheckRequest, Engine, EngineError};
 
@@ -29,7 +29,10 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// As [`Engine::check`]; [`EngineError::Edit`] when the fixes together would add an error.
+    /// As [`Engine::check`]; [`EngineError::Edit`] when the fixes together would add an error: one
+    /// that a check before them could have reported, or one at a place they edit. An error the
+    /// fixes only uncover, because a later check was waiting on the ones they fix, is left for
+    /// the next pass (D934).
     pub fn fix(&self, request: &CheckRequest) -> Result<FixReport, EngineError> {
         self.fix_codes(request, &[])
     }
@@ -42,30 +45,33 @@ impl Engine {
     /// As [`Engine::fix`].
     pub fn fix_codes(&self, request: &CheckRequest, codes: &[Code]) -> Result<FixReport, EngineError> {
         let compiled = self.with_check_findings(self.compiled()?, &request.paths);
-        let before = compiled.diagnostics.clone();
+        let (before, stages) = (compiled.diagnostics.clone(), compiled.stages.clone());
         let report = Self::selected(compiled, request)?;
-        let (changes, not_applied) = certain_fixes(&report.diagnostics, &report.files, codes)?;
+        let (changes, not_applied, taken) = certain_fixes(&report.diagnostics, &report.files, codes)?;
         if !changes.is_empty() {
-            self.guard(&before, &changes)?;
+            let uncovering = Uncovering::new(stages, &taken, &report.files);
+            self.guard_expecting(&before, (&changes, &|new, path| uncovering.takes(new, path)))?;
         }
         Ok(FixReport { report, changes, not_applied })
     }
 }
 
+/// The changes of the certain fixes, the titles of those not applied and the edits taken.
+type Picked = (Changes, Vec<String>, Vec<TextEdit>);
+
 /// The first certain fix of each diagnostic with a code in `codes` (any, when empty), skipping
-/// one that overlaps a fix already taken, or that a JSON file cannot take ([`for_syntax`]). A fix
-/// that would leave its file unparsable, or with a key twice, is not applied; its title is the
-/// second item (D908).
-fn certain_fixes(
-    diagnostics: &Diagnostics,
-    files: &SourceFiles,
-    codes: &[Code],
-) -> Result<(Changes, Vec<String>), EngineError> {
+/// one that overlaps a fix already taken. A fix that a JSON file cannot take ([`for_syntax`]), or
+/// that would leave its file unparsable or with a key twice, is not applied; its title is the
+/// second item (D908, D935). The third is the edits taken.
+fn certain_fixes(diagnostics: &Diagnostics, files: &SourceFiles, codes: &[Code]) -> Result<Picked, EngineError> {
     let mut taken: Vec<TextEdit> = Vec::new();
     let (mut titles, mut not_applied) = (Vec::new(), Vec::new());
     let wanted = diagnostics.iter().filter(|d| codes.is_empty() || codes.contains(&d.code));
     for fix in wanted.filter_map(|d| d.fixes.iter().find(|fix| fix.certain)) {
-        let Some(edits) = for_syntax(fix, files) else { continue };
+        let Some(edits) = for_syntax(fix, files) else {
+            not_applied.push(fix.title.clone());
+            continue;
+        };
         if edits.iter().any(|edit| taken.iter().any(|done| overlaps(done, edit))) {
             continue;
         }
@@ -80,7 +86,8 @@ fn certain_fixes(
     ids.sort();
     ids.dedup();
     let changed = ids.into_iter().map(|id| changed_file(files, id, &taken));
-    Ok((Changes { files: changed.collect::<Result<_, _>>()?, titles }, not_applied))
+    let files = changed.collect::<Result<_, _>>()?;
+    Ok((Changes { files, titles }, not_applied, taken))
 }
 
 /// Whether every file `edits` touch still parses, with no key twice, once `taken` and `edits` are
@@ -138,7 +145,7 @@ mod tests {
         let unquote = Fix::certain("Write 3", vec![TextEdit::replace(span(25, 28), "3")]);
         let found: Diagnostics =
             [rename, unquote].into_iter().map(|fix| Diagnostic::new(Code::V1004, span(8, 13), "x").fix(fix)).collect();
-        let (changes, skipped) = certain_fixes(&found, &files, &[]).unwrap();
+        let (changes, skipped, _) = certain_fixes(&found, &files, &[]).unwrap();
         assert_eq!(skipped, ["Replace with vars"]);
         assert_eq!(changes.titles, ["Write 3"]);
         assert_eq!(changes.files[0].after, "vars: 1\nvars2: 2\nrepeat: 3\n");

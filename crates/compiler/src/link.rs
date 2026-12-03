@@ -48,7 +48,7 @@ mod wording_tests;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
-use vc_diagnostics::{Code, Diagnostics};
+use vc_diagnostics::{Code, Diagnostics, Stage, Stages};
 use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles, SourcePath, SourceSpan, StringTable};
 
 pub use assets::folder;
@@ -77,6 +77,9 @@ pub struct Linked {
     pub hooks_wanted: Vec<SourcePath>,
     /// Where the config writes a client key or passphrase as text, for [`masked`] (D353).
     pub secrets: Vec<SourceSpan>,
+    /// The steps that ran: [`Stage::Unit`] and [`Stage::Link`] always, [`Stage::Follow`] when every file was clean
+    /// enough, [`Stage::Lint`] when the program was built.
+    pub stages: Stages,
 }
 
 /// What linking is told besides the units: the names they share, and what the files cannot say.
@@ -110,12 +113,13 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
     diagnostics.extend(hooks.diagnostics);
     always(&project, (&data, files, world), &mut diagnostics);
     let secrets = tls::secrets(&project, (entries, files));
+    diagnostics.stamp(Stage::Link);
+    let mut stages = Stages::from([Stage::Unit, Stage::Link]);
     if !clean {
-        return Linked { diagnostics, program: None, data_wanted, hooks_wanted, secrets };
+        return Linked { diagnostics, program: None, data_wanted, hooks_wanted, secrets, stages };
     }
-    diagnostics.extend(flow::check(&project, &data));
-    cycles::check(&project, &mut diagnostics);
-    shared::check(&project, &mut diagnostics);
+    stages.insert(Stage::Follow);
+    follow(&project, &data, &mut diagnostics);
     let program = if diagnostics.has_errors() || !all_error_free(entries) {
         None
     } else {
@@ -124,9 +128,18 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
     };
     if let Some(program) = &program {
         diagnostics.extend(lints((&project, data.documents()), program, world.today));
+        stages.insert(Stage::Lint);
     }
     let program = program.filter(|_| !diagnostics.has_errors());
-    Linked { diagnostics, program, data_wanted, hooks_wanted, secrets }
+    Linked { diagnostics, program, data_wanted, hooks_wanted, secrets, stages }
+}
+
+/// The checks that follow vars, `test:` references and reuse through the project.
+fn follow(project: &Project<'_>, data: &Data<'_>, diagnostics: &mut Diagnostics) {
+    diagnostics.extend(flow::check(project, data));
+    cycles::check(project, diagnostics);
+    shared::check(project, diagnostics);
+    diagnostics.stamp(Stage::Follow);
 }
 
 /// The ID, reference, asset, data, key and profile checks, which run whether or not a file has
@@ -182,6 +195,7 @@ fn lints((project, documents): (&Project<'_>, &Documents<'_>), program: &Program
     let cx = LintCx { project, program, rules: &rules, documents, operations: &operations, today };
     let mut diagnostics = LintRegistry::builtin().run(&cx);
     diagnostics.extend(LintRegistry::conventions().run(&cx));
+    diagnostics.stamp(Stage::Lint);
     diagnostics
 }
 

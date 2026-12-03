@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, Severity};
+use crate::{Diagnostic, Severity, Stage};
 
 /// How many diagnostics there are of each severity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -43,6 +43,18 @@ impl Diagnostics {
     /// Adds one diagnostic.
     pub fn push(&mut self, diagnostic: Diagnostic) {
         self.0.push(diagnostic);
+    }
+
+    /// Marks every diagnostic that has no stage yet as reported by `stage`.
+    pub fn stamp(&mut self, stage: Stage) {
+        for diagnostic in self.0.iter_mut().filter(|diagnostic| diagnostic.stage.is_none()) {
+            diagnostic.stage = Some(stage);
+        }
+    }
+
+    /// The diagnostics, to change in place.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Diagnostic> {
+        self.0.iter_mut()
     }
 
     /// Whether any diagnostic is an error.

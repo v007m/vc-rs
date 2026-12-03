@@ -1,4 +1,4 @@
-use vc_diagnostics::{Category, Code, Diagnostic};
+use vc_diagnostics::{Category, Code, Diagnostic, Stage};
 use vc_model::{ContentHash, FileKind, SourceFile, SourcePath};
 
 use super::project;
@@ -404,4 +404,36 @@ fn a_step_root_v1019_shows_with_a_key_v1019_in_one_pass() {
     let old = compiled.iter().filter(|found| found.code == Code::V1019).count();
     assert!(old >= 2, "key and step root together: {compiled:?}");
     assert!(compiled.iter().all(|found| found.code == Code::V1019), "only the old spellings: {compiled:?}");
+}
+
+fn stages_of(config: &str, tests: &str) -> Vec<Stage> {
+    let files = vec![
+        file("vibranium.config.yaml", config),
+        file("services/users/users.api.yaml", APIS),
+        file("services/users/crud.test.yaml", tests),
+    ];
+    crate::compile(CompileInput { files, ..CompileInput::default() }).stages.into_iter().collect()
+}
+
+#[test]
+fn link_records_the_stages_it_ran() {
+    let clean = tests("  - id: getsUser\n    call: users#get\n");
+    assert_eq!(stages_of(CONFIG, &clean), [Stage::Unit, Stage::Link, Stage::Follow, Stage::Lint]);
+    let old = tests("  - id: getsUser\n    call: users#get\n    expect: {status: 2XX}\n");
+    assert_eq!(stages_of(CONFIG, &old), [Stage::Unit, Stage::Link], "a file error keeps the follow-up checks out");
+    let skipped = tests(
+        "  - id: getsUser\n    skip: true\n    call: users#get\n    expect: {body: {match: {id: {type: string}}}}\n",
+    );
+    assert_eq!(
+        stages_of(CONFIG, &skipped),
+        [Stage::Unit, Stage::Link, Stage::Follow],
+        "an old spelling builds no program"
+    );
+    let found = diagnostics(CONFIG, APIS, &skipped);
+    assert!(
+        found.iter().all(|found| found.stage == Some(Stage::Unit)
+            || found.stage == Some(Stage::Link)
+            || found.stage == Some(Stage::Follow)),
+        "{found:?}"
+    );
 }

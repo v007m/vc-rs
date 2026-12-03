@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use vc_compiler::{CompileCache, CompileInput, SourceGlobs};
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_interfaces::{Discovery, SourceError, SourceFilter};
 use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
 
@@ -21,6 +21,8 @@ pub struct Compiled {
     pub files: SourceFiles,
     pub notices: Vec<String>,
     pub secrets: Vec<SourceSpan>,
+    /// The steps that ran, as [`vc_compiler::Compiled::stages`].
+    pub stages: Stages,
 }
 
 impl Compiled {
@@ -72,7 +74,9 @@ impl Engine {
         let mut diagnostics = adhoc::unlinted(diagnostics, (&files, changes));
         vc_interfaces::add_problems(&found.problems, &mut diagnostics, &mut files);
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
-        Ok(Compiled { program: compiled.program, diagnostics, files, notices, secrets: compiled.secrets })
+        diagnostics.stamp(Stage::Unit);
+        let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
+        Ok(Compiled { program, diagnostics, files, notices, secrets, stages })
     }
 
     /// The config, `.env.schema` and the api files `file_ids` name, compiled without the rest
@@ -97,7 +101,9 @@ impl Engine {
         let (compiled, unread) = self.compile_wanted(input)?;
         let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
-        Ok(Compiled { program: compiled.program, diagnostics, files, notices: Vec::new(), secrets: compiled.secrets })
+        diagnostics.stamp(Stage::Unit);
+        let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
+        Ok(Compiled { program, diagnostics, files, notices: Vec::new(), secrets, stages })
     }
 
     /// The compiled program, for the commands that need one, and the compile's notices.

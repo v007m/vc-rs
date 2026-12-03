@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use vc_diagnostics::{Fix, TextEdit};
+use vc_diagnostics::{Diagnostics, Fix, TextEdit};
 use vc_model::SourceFiles;
 use vc_parser::Syntax;
 
@@ -23,6 +23,14 @@ pub fn for_syntax(fix: &Fix, files: &SourceFiles) -> Option<Vec<TextEdit>> {
         }
     }
     Some(edits)
+}
+
+/// Marks each certain fix in `diagnostics` that [`for_syntax`] cannot take as suggested, so a check
+/// does not print as certain what `--fix` leaves undone (D935).
+pub fn demote_untakable(diagnostics: &mut Diagnostics, files: &SourceFiles) {
+    for fix in diagnostics.iter_mut().flat_map(|found| found.fixes.iter_mut()) {
+        fix.certain = fix.certain && for_syntax(fix, files).is_some();
+    }
 }
 
 /// Where a span of a JSON text lies.

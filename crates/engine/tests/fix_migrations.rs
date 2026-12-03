@@ -130,3 +130,59 @@ fn one_fix_clears_a_project_with_every_kind_of_old_spelling() -> Outcome<()> {
     assert_eq!(left, [], "one run must clear every old spelling:\n{config}\n{tests}");
     Ok(())
 }
+
+/// Applies `--fix` pass after pass, as the CLI does, and returns the files then and the codes a
+/// check still reports.
+fn fixed_in_passes(tests: &str) -> Outcome<(String, Vec<Code>)> {
+    let mut tests = tests.to_owned();
+    for _ in 0..8 {
+        let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, API), (TESTS_PATH, &tests)])?;
+        let report = engine.fix(&CheckRequest::default())?;
+        let Some(change) = report.changes.files.iter().find(|file| file.path == TESTS_PATH) else { break };
+        tests.clone_from(&change.after);
+    }
+    let left = engine_codes(CONFIG, &tests)?;
+    Ok((tests, left))
+}
+
+#[test]
+fn allow_failure_true_beside_a_certain_fix_applies_and_leaves_v3105() -> Outcome<()> {
+    let tests = "tests:\n  - id: getsUser\n    allowFailure: true\n    call: users#get\n    expect: {body: {match: {id: {type: string}}}}\n";
+    let (after, left) = fixed(CONFIG, tests)?;
+    let file = text_of(&after, TESTS_PATH);
+    assert!(file.contains("$type") && file.contains("allowFailure"), "{file}");
+    assert_eq!(left, [Code::V3105], "{file}");
+    Ok(())
+}
+
+#[test]
+fn skip_true_beside_a_certain_fix_applies_and_leaves_v3103() -> Outcome<()> {
+    let tests = "tests:\n  - id: getsUser\n    skip: true\n    call: users#get\n    expect: {body: {match: {id: {type: string}}}}\n";
+    let (after, left) = fixed(CONFIG, tests)?;
+    let file = text_of(&after, TESTS_PATH);
+    assert!(file.contains("$type"), "{file}");
+    assert_eq!(left, [Code::V3103], "{file}");
+    Ok(())
+}
+
+#[test]
+fn a_step_root_beside_a_2xx_status_clears_in_repeated_passes() -> Outcome<()> {
+    let tests = concat!(
+        "tests:\n  - id: createsUser\n    steps:\n      - id: make\n        call: users#get\n",
+        "        expect: {status: 2XX}\n      - call: users#get\n        vars: {a: '${make.status}'}\n",
+    );
+    let (file, left) = fixed_in_passes(tests)?;
+    assert!(file.contains("${step.make.status}") && !file.contains("2XX"), "{file}");
+    assert_eq!(left, [], "{file}");
+    Ok(())
+}
+
+#[test]
+fn a_fix_that_adds_an_error_a_ran_check_reports_is_refused() -> Outcome<()> {
+    let api = "apis:\n  - id: put\n    method: PUT\n    path: /users/${var.userId}\n";
+    let tests = "tests:\n  - id: putsUser\n    call: users#putt\n";
+    let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, api), (TESTS_PATH, tests)])?;
+    let refused = engine.fix(&CheckRequest::default()).err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(refused.contains("nothing was written") && refused.contains("V2101"), "{refused}");
+    Ok(())
+}

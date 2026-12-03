@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
-use vc_diagnostics::{Diagnostics, Summary};
+use vc_diagnostics::{Diagnostics, Stage, Summary};
 use vc_model::SourceFiles;
 
 use crate::check_alerts;
 use crate::edit::FileChange;
+use crate::fix_json;
 use crate::project::Compiled;
 use crate::selection::Selection;
 use crate::{Engine, EngineError};
@@ -83,7 +84,8 @@ impl Engine {
     pub fn check(&self, request: &CheckRequest) -> Result<CheckReport, EngineError> {
         let overlay = request.overlay.iter().map(|(path, text)| self.unsaved(path, text));
         let overlay = overlay.collect::<Result<Vec<_>, _>>()?;
-        let compiled = self.with_check_findings(self.compiled_with(&overlay)?, &request.paths);
+        let mut compiled = self.with_check_findings(self.compiled_with(&overlay)?, &request.paths);
+        fix_json::demote_untakable(&mut compiled.diagnostics, &compiled.files);
         Self::selected(compiled, request)
     }
 
@@ -93,6 +95,7 @@ impl Engine {
     pub(crate) fn with_check_findings(&self, mut compiled: Compiled, paths: &[String]) -> Compiled {
         compiled.diagnostics.extend(check_alerts::unknown_channels(&compiled.files, &self.channels()));
         if let Some(program) = compiled.program.clone() {
+            compiled.stages.insert(Stage::Engine);
             compiled.diagnostics.extend(self.channel_settings(&program, &compiled.files));
             compiled.diagnostics.extend(self.no_active_profile(&program, &compiled.files));
             compiled.diagnostics.extend(self.plugin_problems(&program, &compiled.files));
@@ -100,6 +103,7 @@ impl Engine {
                 compiled.diagnostics.extend(self.tls_problems(&program, &compiled.files));
             }
         }
+        compiled.diagnostics.stamp(Stage::Engine);
         compiled
     }
 

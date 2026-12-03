@@ -89,3 +89,22 @@ fn a_non_token_json_fix_is_shown_as_help() -> Outcome<()> {
     assert!(report.not_applied.is_empty(), "{:?}", report.not_applied);
     Ok(())
 }
+
+#[test]
+fn a_json_fix_the_run_cannot_apply_is_shown_as_suggested() -> Outcome<()> {
+    let tests_path = "services/users/crud.test.json";
+    let engine = engine(&[
+        ("vibranium.config.json", CONFIG),
+        ("services/users/users.api.json", API),
+        (tests_path, EXPIRED_JSON),
+    ])?;
+    let certain_of = |report: &vc_engine::CheckReport| -> Vec<bool> {
+        report.diagnostics.iter().flat_map(|found| &found.fixes).map(|fix| fix.certain).collect()
+    };
+    let checked = engine.check(&CheckRequest::default())?;
+    assert_eq!(certain_of(&checked), [false], "a fix --fix cannot take is not printed as certain");
+    let applied = engine.fix(&CheckRequest::default())?;
+    assert!(applied.changes.is_empty(), "{:?}", applied.changes);
+    assert_eq!(applied.not_applied.len(), 1, "{:?}", applied.not_applied);
+    Ok(())
+}

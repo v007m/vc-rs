@@ -22,6 +22,7 @@ mod error;
 mod fix;
 mod render;
 mod severity;
+mod stage;
 
 pub use code::{Category, Code};
 pub use collection::{Diagnostics, Summary};
@@ -30,3 +31,4 @@ pub use error::DiagnosticsError;
 pub use fix::{Fix, TextEdit};
 pub use render::{JsonRenderer, Render, TextRenderer, escape};
 pub use severity::Severity;
+pub use stage::{Stage, Stages};
