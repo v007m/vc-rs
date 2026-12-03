@@ -5,13 +5,8 @@ The design was worked out between Sarath and Claude in one long claude.ai conver
 ## State on handover
 
 - **Done:** PRD, technical design, Rust LLD, syntax reference, CLI and workflow spec, and a decision log with D1–D95. The implementation kick-off grill (Round 15, D96–D137, plus D138–D140 in Round 16 and D141–D143 in Round 17) then settled the toolchain, repo layout, crate names, engineering rules and the open semantics for M0–M2. Also done: a Rust feasibility spike (passed) and clickable mockups of every CLI, TUI, web UI and report screen.
-- **Not started:** engine code. The first task is M0 (see below).
-- **Not yet written:**
-  - the `.proto` contracts (`vibranium.{ir,engine,plugin,results}.v1`);
-  - the plugin protocol spec (JSON-RPC method mapping and handshake);
-  - the v1 → v2 migrator mapping.
-
-  Each one is written when its milestone needs it, as part of that milestone.
+- **Built since:** the engine, the CLI, TUI, MCP server and web UI, the plugin host, the `.proto` contracts and the docs site. The decision log runs to Round 125; the milestones are in the LLD.
+- **Round 124 (D844–D888) is the YAML language review.** It renamed many keys and reworked a few blocks: `$` matchers, `${step.<id>}`, test `defaults:`, `graphql:` and `grpc: {rpc}` api blocks, `limits`, `VC_` env names, agents by effect (`run`, `write`, `call: {read, change, delete}`), `cleanup: false`, `reuseOnly`, `saves`, `retry: n`. The old spellings still load: each is warning V1019 with a fix, and `vc check --fix` rewrites them (D844). Read the syntax reference for the current spellings; the older decision rows keep the words they used.
 
 ## The documents
 
@@ -49,11 +44,11 @@ These changed during the conversation. The older wording may still appear in an 
 
   Where a block sits decides how long its data lives.
 - **Lifecycle actions call apis.** `call: <api>` is the normal action. `test: <test>` exists only to reuse a multi-step flow and runs only that flow's calls, never its checks. `function:` and `command:` run code.
-- **Cleanup is declared once, on the api.** Every call answered with the success status (2xx; 101 for websocket) registers its cleanup, whatever its `expect.status` says (D387). Cleanups run newest first when the owning block ends, including on Ctrl-C. `keep: true` opts out.
+- **Cleanup is declared once, on the api.** Every call answered with the success status (2xx; 101 for websocket) registers its cleanup, whatever its `expect.status` says (D387). Cleanups run newest first when the owning block ends, including on Ctrl-C. `cleanup: false` opts out (`keep: true` before D866).
 - **Shared saves** from `beforeRun` and `beforeAll` are read-only and live under the action's `id` (`${var.admin.userId}`). `beforeRun` and `beforeAll` actions run eagerly: they are planned when their run or file has a selected instance, and finish before any instance starts (D122). The token cache and cache-store hits are still lazy.
-- **Profiles are mandatory.** `vc init` creates `default`. "Environment" now means OS environment variables only.
+- **Profiles are mandatory.** `vc init` creates `dev`. "Environment" now means OS environment variables only.
 - **Each api routes to its own file's `baseUrl` and `auth`**, so one test can span several services.
-- **Full IDs use `#`:** `<fileId>#<id>` (`users.crud#getsCreatedUser`) in YAML, selectors and output (D138). A bare dotted word is always a file ID. File IDs are derived from paths, and an explicit `id:` must match (D139); example rows are selected with `:n` (D140).
+- **Full IDs use `#`:** `<fileId>#<id>` (`users.crud#getsCreatedUser`) in YAML, selectors and output (D138). A bare dotted word is always a file ID. File IDs are derived from paths, and a file has no `id:` key (D139, D886); example rows are selected with `:n` (D140).
 - **Language:** Rust. Hooks are TypeScript, type-checked by the user with `tsc` against the types-only `@vibranium/sdk`. At load time oxc strips the types and the hook runs in QuickJS (rquickjs), not V8.
 - **Web UI:**
   - Svelte/SvelteKit (D95, Sarath's own edit).
@@ -70,7 +65,7 @@ Each item has a default the plan assumes. Ask before relying on it past the mile
 | --- | --- | --- |
 | Sample project target: a demo service built into the binary (`vc demo`, localhost:7421) or a public echo API? | Built-in `vc demo` (D89) | M5 |
 | Docs and JSON Schema hosting | The docs site on GitHub Pages publishes the committed `schema/` at `https://v007m.github.io/vc-rs/schema/<kind>.schema.json`, the `$id` and modeline (D258); the raw `master` URLs keep working. SchemaStore entries to follow | v2.0 release |
-| Staging agent policy: should PATCH and definition edits also need approval? | `approve: [PUT, PATCH, DELETE]`, `writeDefinitions: ask` | M7 |
+| Staging agent policy: should PATCH and definition edits also need approval? | `call: {read: allow, change: ask, delete: ask}`, `write: ask` (D849) | M7 |
 | Review of the LLD and a click-through of the mockups in Play mode | Treat both as accepted | Before M2 and M9 |
 | Default secrets provider: Varlock or plain env | Decided: plain env, Varlock opt-in (D163) | M3 kick-off |
 | Notifiers: v2.0 (PRD) or M8 (LLD) | Decided: M8 (D164) | M3 kick-off |

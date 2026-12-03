@@ -50,7 +50,7 @@ auth:
     scopes: [orders.read]
 ```
 
-`jwt` also takes `in: header` (the default) with `name` (default `Authorization`) and `prefix` (default `Bearer`; `prefix: none` sends the bare token).
+`jwt` also takes `in: header` (the default) with `name` (default `authorization`) and `prefix` (default `Bearer`; `prefix: none` sends the bare token).
 
 ## Semantics
 
@@ -95,7 +95,7 @@ auth:
 | D773 | Crypto crate: `ring` 0.17, already in the tree, as a direct dependency of `vc-adapter-auth`. No `jsonwebtoken`, `rsa`, `p256` or `aws-lc-rs`. |
 | D774 | Key forms: PKCS#8 PEM, PKCS#1 PEM for RSA, JWK (`RSA`, `EC`, `oct`), and raw text for HS*. SEC1 is refused with a conversion `fix:`. |
 | D775 | Claims: `iat`, `exp` (`expiresIn`, default 5m) and `jti` (UUID v4) are set unless written. Writing `exp` or `iat` turns re-minting off. Claim values keep their YAML types. |
-| D776 | Sending: `in: header`, `name` (default `Authorization`) and `prefix` (default `Bearer`, `none` for bare). Minted again through the token cache, `refreshBefore` ahead of `exp`. |
+| D776 | Sending: `in: header`, `name` (default `authorization`) and `prefix` (default `Bearer`, `none` for bare). Minted again through the token cache, `refreshBefore` ahead of `exp`. |
 | D777 | `clientAssertion` defaults per RFC 7523 section 3 (`iss` and `sub` = `clientId`, `aud` = `tokenUrl`, 1 minute, fresh `jti` per request). Setting it with `clientSecret` is V2318. |
 | D778 | New codes: V2318 (`clientAssertion` with `clientSecret`), V3210 (HS* secret shorter than its hash), V4015 (a literal signing key outside secrets), V5133 (the key cannot be read or does not fit `alg`; names the form, never the bytes). |
 | D779 | Redaction: the rendered key and every minted token go to the redactor before they leave the provider. |

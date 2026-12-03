@@ -33,7 +33,7 @@ apis:
       - receive: { event: created }
       - receive:
           event: paid
-          data: { match: { total: { gt: 0 } } }
+          data: { match: { total: { $gt: 0 } } }
 ```
 
 A WebSocket api, and a test that overrides its exchange:
@@ -63,7 +63,7 @@ tests:
           - data: { match: { type: message, text: hi } }
           - data: { match: { type: seen } }
     expect:
-      messages: { none: { data: { match: { type: error } } } }
+      messages: { $none: { data: { match: { type: error } } } }
     save:
       memberId: ${response.exchange[1].data.memberId}
 ```
@@ -105,7 +105,7 @@ What a call's checks and saves read (the `response` root):
 
 `expect.messages`:
 
-- It is a matcher on the whole `response.messages` list: `{ length: 3 }`, `{ every: … }`, `{ some: … }`, `{ none: … }`.
+- It is a matcher on the whole `response.messages` list: `{ $length: 3 }`, `{ $every: … }`, `{ $some: … }`, `{ $none: … }`.
 - Its D123 merge key is `messages`.
 - It is checked after the exchange ends.
 
