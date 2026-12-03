@@ -99,7 +99,7 @@ tests:
 - **Import.**
   - `vc import grpc <file.proto | grpc(s)://host:port>`, the second form using reflection, drafts one api file per service with one api per rpc, each with `grpc: {rpc}` (D840–D843).
   - A `.proto` source is one under a `grpc.protoRoots` folder of the project. A server is asked for its service list and the files they import (`grpc.reflection.v1`, then `v1alpha`), and its own reflection service is left out (D841).
-  - A pasted text, `--header`, `--include` and `--only` are refused, and no tests are written.
+  - A pasted text, `--header`, `--include` and `--operation` are refused, and no tests are written.
   - Each `body` is a skeleton of the input message, with fields set to zero values and enums set to their first value.
   - Import notes each streaming rpc so its `exchange` can be filled in.
 

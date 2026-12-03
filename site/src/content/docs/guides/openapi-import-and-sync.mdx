@@ -87,7 +87,7 @@ components:
    - `--negative` writes one test per operation with a JSON body. Each example row breaks one field (missing, wrong type, outside its enum), and the test expects 400, or 422 when that is what the spec lists.
    - `--auth` writes a test per secured operation that sends no auth and expects 401.
 
-   To take part of a spec, use `--include <tag-or-path>` or `--only <operationId>`, and `--id` to name the file.
+   To take part of a spec, use `--include <tag-or-path>` or `--operation <operationId>`, and `--id` to name the file.
 
 3. **Check what it wrote.** Three things change:
 
@@ -220,7 +220,7 @@ $ echo $?
 Put it before `vc run` so drift fails the build early. To fix it, run `vc sync` locally and commit the api file and the snapshot. See [CI](/vc-rs/guides/ci/).
 
 <Aside type="note">
-A file you imported with `--include` or `--only` keeps them in `source.include` and `source.operations`, and `vc sync` takes only those operations. A new operation outside them is not added; edit the keys to take it.
+A file you imported with `--include` or `--operation` keeps them in `source.include` and `source.operations`, and `vc sync` takes only those operations. A new operation outside them is not added; edit the keys to take it.
 </Aside>
 
 ## Related

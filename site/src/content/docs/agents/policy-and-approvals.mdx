@@ -204,7 +204,7 @@ Four rows from a real session:
 1794331730587|docs-agent|run_tests|ok|ada
 ```
 
-`at` is milliseconds since the Unix epoch. `approved_by` is the operating-system user who approved the call (here `ada`).
+`at` is milliseconds since the Unix epoch. `approved_by` is the name the approval was decided under: the `USER` (or, on Windows, `USERNAME`) environment variable of the process that decided it, or `someone` when neither is set. It is not checked against the operating system. It is empty when the rules allowed the call without asking; `run_tests` above was approved by `ada`.
 
 ## People and agents
 
