@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 /// A length of time written in a definition file (`250ms`, `2s`, `1m`).
@@ -17,6 +19,27 @@ impl Duration {
     #[must_use]
     pub const fn get(self) -> std::time::Duration {
         self.0
+    }
+}
+
+/// The duration as one whole number of its largest unit, as a file writes it: `300ms`, `1s`,
+/// `90s`, `2m`, `1h` (D945). A fraction of a millisecond reads as `1.50ms`.
+impl fmt::Display for Duration {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.0.subsec_nanos().is_multiple_of(1_000_000) {
+            return write!(out, "{:.2}ms", self.0.as_secs_f64() * 1000.0);
+        }
+        let millis = self.0.as_millis();
+        let secs = millis / 1000;
+        if secs == 0 || !millis.is_multiple_of(1000) {
+            write!(out, "{millis}ms")
+        } else if secs.is_multiple_of(3600) {
+            write!(out, "{}h", secs / 3600)
+        } else if secs.is_multiple_of(60) {
+            write!(out, "{}m", secs / 60)
+        } else {
+            write!(out, "{secs}s")
+        }
     }
 }
 
@@ -50,5 +73,15 @@ mod tests {
         assert_eq!(Duration::new(std).get(), std);
         assert_eq!(Size::from_bytes(4096).bytes(), 4096);
         assert!(Size::from_bytes(1) < Size::from_bytes(2));
+    }
+
+    #[test]
+    fn a_duration_reads_as_its_largest_whole_unit() {
+        let text = |millis: u64| Duration::new(std::time::Duration::from_millis(millis)).to_string();
+        assert_eq!(
+            [0, 1, 300, 1000, 1500, 90_000, 120_000, 7_200_000].map(text),
+            ["0ms", "1ms", "300ms", "1s", "1500ms", "90s", "2m", "2h"]
+        );
+        assert_eq!(Duration::new(std::time::Duration::from_micros(1500)).to_string(), "1.50ms");
     }
 }

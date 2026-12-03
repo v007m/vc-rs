@@ -32,7 +32,7 @@ pub enum EngineError {
         reason: String,
     },
     /// The definitions have errors, so nothing can be planned or run; the report holds them.
-    #[error("the project has {} error(s); nothing ran", .0.summary().errors)]
+    #[error("the project has {}; nothing ran", .0.summary().errors_text())]
     Invalid(Box<CheckReport>),
     /// The selectors or flags select nothing that can run.
     #[error("{reason}")]

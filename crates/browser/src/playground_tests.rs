@@ -59,7 +59,7 @@ async fn a_broken_reference_is_a_diagnostic_and_nothing_runs() {
     let (exit, out, err) = play(files, Command::Run).await;
     assert_eq!(exit, 2, "{out}{err}");
     assert!(out.contains("error[V2"), "{out}");
-    assert!(err.contains("nothing ran"), "{err}");
+    assert!(err.contains("has 1 error; nothing ran"), "{err}");
 }
 
 #[tokio::test]

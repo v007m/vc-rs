@@ -165,7 +165,7 @@ pub enum CommandError {
         reason: String,
     },
     /// The program ran past its timeout and was killed.
-    #[error("command timeout {}ms: `{program}` did not finish", after.as_millis())]
+    #[error("command timeout {}: `{program}` did not finish", vc_model::Duration::new(*after))]
     TimedOut {
         /// The program as named.
         program: String,
@@ -214,5 +214,11 @@ mod tests {
     fn command_timeout_message_names_timeout() {
         let error = CommandError::TimedOut { program: "sh".into(), after: Duration::from_millis(300) };
         assert_eq!(error.to_string(), "command timeout 300ms: `sh` did not finish");
+    }
+
+    #[test]
+    fn command_timeout_prints_1s_for_1000ms() {
+        let error = CommandError::TimedOut { program: "sh".into(), after: Duration::from_millis(1000) };
+        assert_eq!(error.to_string(), "command timeout 1s: `sh` did not finish");
     }
 }

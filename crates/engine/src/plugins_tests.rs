@@ -270,7 +270,7 @@ async fn a_plugin_s_files_are_checked_on_its_first_call_and_it_keeps_its_own_in_
     assert_eq!(hosts.notices(&[]), Vec::<String>::new(), "a changed plugin is only refused when used");
     let PluginError::Start { reason, .. } = call(hosts).await else { panic!("a changed plugin does not start") };
     assert!(reason.starts_with("V5118: its installed files changed since vibranium.lock approved them"), "{reason}");
-    assert!(reason.contains("$VIB_PLUGIN_DATA"), "{reason}");
+    assert!(reason.contains("$VC_PLUGIN_DATA") && !reason.contains("VIB_"), "{reason}");
 }
 
 /// Starts the plugin `report` among `hosts` with a call; what the hosts said meanwhile, but for

@@ -40,7 +40,7 @@ impl Intact {
             return Ok(());
         }
         Err(format!(
-            "{}: its installed files changed since {LOCK_FILE} approved them: write state to $VIB_PLUGIN_DATA; \
+            "{}: its installed files changed since {LOCK_FILE} approved them: write state to $VC_PLUGIN_DATA; \
              re-approve with `vc plugin add` if the change was intended",
             Code::V5118
         ))

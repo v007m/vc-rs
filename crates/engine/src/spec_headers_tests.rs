@@ -137,7 +137,7 @@ async fn a_header_that_does_not_render_is_refused_by_name_before_any_fetch() {
     let (engine, mut sent) = synced(&api("    authorization: Bearer ${env.SPEC_TOKEN}\n"), None);
     let error = engine.sync(&staging()).await.unwrap_err().to_string();
     assert!(
-        error.contains("1 error(s)") && sent.try_recv().is_err(),
+        error.contains("the project has 1 error; nothing ran") && sent.try_recv().is_err(),
         "V2107 refuses a declared secret read as env: {error}"
     );
 }

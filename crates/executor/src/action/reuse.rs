@@ -81,7 +81,7 @@ async fn within(
 ) -> ActionReport {
     let Some((deadline, limit)) = deadline else { return work.await };
     time::timeout_at(deadline, work).await.unwrap_or_else(|_| {
-        let message = format!("test timeout {limit:?} passed: the reused test did not finish in time");
+        let message = format!("test timeout {}: the reused test did not finish", vc_model::Duration::new(limit));
         let failure = Failure::new(message).with_code(Code::V5104.to_string());
         ActionReport::failed(failure.at(id))
     })

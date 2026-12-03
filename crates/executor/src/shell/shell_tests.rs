@@ -304,7 +304,10 @@ async fn a_test_past_its_timeout_fails_and_each_attempt_gets_the_whole_timeout()
     let code = result.failure.as_ref().and_then(|failure| failure.code.clone());
     assert_eq!((result.attempts, code), (2, Some(Code::V5104.to_string())));
     let message = result.failure.as_ref().map(|failure| failure.message.as_str()).unwrap_or_default();
-    assert!(message.starts_with("test timeout 2s passed"), "the run output names the limit that expired: {message}");
+    assert!(
+        message.starts_with("test timeout 2s: the test did not finish"),
+        "the run output names the limit that expired: {message}"
+    );
     assert_eq!((outcome.sent("/slow"), outcome.elapsed), (2, 5 * SECOND), "2 s, the 1 s delay, then 2 s");
     assert_eq!(result.duration, 5 * SECOND, "both attempts and the delay, on the executor's clock (D305)");
 }

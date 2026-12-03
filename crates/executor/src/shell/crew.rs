@@ -59,7 +59,7 @@ impl Deadline {
 
     /// What the V5104 failure of a job that ran past it says.
     fn past(self) -> String {
-        format!("test timeout {:?} passed: the test did not finish in time", self.limit)
+        format!("test timeout {}: the test did not finish", vc_model::Duration::new(self.limit))
     }
 }
 

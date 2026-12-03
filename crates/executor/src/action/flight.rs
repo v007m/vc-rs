@@ -193,8 +193,7 @@ impl Flight {
             let results = self.judge(render, (poll.until.checks.as_slice(), subject(&response, &exchange))).await;
             let Some(failure) = check::verdict(&results) else { return Ok(exchange) };
             if Instant::now() + poll.every.get() > deadline {
-                let limit = poll.timeout.get();
-                let message = format!("poll timeout {limit:?}: `poll.until` did not hold: {}", failure.message);
+                let message = format!("poll timeout {}: `poll.until` did not hold: {}", poll.timeout, failure.message);
                 let failure = Failure::new(message).with_code(Code::V5104.to_string());
                 return Err(Halted { failure, exchanges: vec![exchange] });
             }
@@ -245,7 +244,7 @@ impl Flight {
     fn said(&self, error: &TransportError, attempt: u32) -> String {
         match (error, &self.named) {
             (TransportError::Timeout { after }, Some(Named { api, tries })) => {
-                format!("request timeout {after:?} (api `{api}`, attempt {attempt}/{tries})")
+                format!("request timeout {} (api `{api}`, attempt {attempt}/{tries})", vc_model::Duration::new(*after))
             }
             _ => error.to_string(),
         }
