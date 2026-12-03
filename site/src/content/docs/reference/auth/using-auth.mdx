@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 auth: labBearer            # by ID
 auth: none                 # no auth
 auth:                      # by ID, with values
-  id: labLogin
+  use: labLogin
   vars:
     user: bob
 ```
@@ -24,7 +24,7 @@ auth:                      # by ID, with values
 | --- | --- |
 | `auth: <id>` | Use the definition with that `id` |
 | `auth: none` | Send no auth, even if a wider level sets one |
-| `auth: {id, vars}` | Use the definition with these values over its own `vars` |
+| `auth: {use, vars}` | Use the definition `use` names, with these values over its own `vars` |
 
 | Written on | Applies to |
 | --- | --- |
@@ -61,7 +61,7 @@ tests:
   - id: logsInAsBob
     call: lab#whoami
     auth:
-      id: labLogin
+      use: labLogin
       vars:
         user: bob
 ```

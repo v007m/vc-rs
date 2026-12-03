@@ -95,7 +95,7 @@ defaults:
   headers:
     x-team: ${var.regoin}
 profiles:
-  - id: default
+  - id: dev
     default: true
 ```
 
@@ -105,7 +105,7 @@ error[V2101]: ${var.regoin} is used but never set
  --> vibranium.config.yaml:6:13
   |
 6 |     x-team: ${var.regoin}
-  |             ^^^^^^^^^^^^^ no level sets regoin for profile default
+  |             ^^^^^^^^^^^^^ no level sets regoin for profile dev
   = help: set it in this test's vars, in the file's vars, or in the config's vars
   = help: did you mean `region`?
   = fix: Replace with region (certain)

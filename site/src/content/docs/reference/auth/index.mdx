@@ -37,6 +37,7 @@ auth: labBearer
 | `flow` | whatever your own login steps produce | [flow](/vc-rs/reference/auth/flow/) |
 | `plugin` | whatever an auth plugin returns | [plugin](/vc-rs/reference/auth/plugin/) |
 | `mtls` | only a client certificate | [mtls](/vc-rs/reference/auth/mtls/) |
+| `awsSigV4` | an AWS Signature Version 4 signature | [awsSigV4](/vc-rs/reference/auth/aws-sig-v4/) |
 
 ## Fields every definition has
 
@@ -46,8 +47,8 @@ auth: labBearer
 | `name` | text | — | no | Shown in output |
 | `type` | one of the types above | — | yes | |
 | `vars` | map | — | no | Defaults for the templates in this definition |
-| `refreshBefore` | duration | `1m` | no | Fetch again this long before expiry, capped at half the lifetime |
-| `refreshOn` | list of status codes | `[401]` | no | Fetch again once and retry when a response has one of these |
+| `refreshBefore` | duration | `1m` | no | `flow` and `jwt` only: fetch or mint again this long before expiry, capped at half the lifetime |
+| `refreshOn` | list of status codes | `[401]` | no | `flow` only: run the flow again once and retry when a response has one of these |
 | `clientCert` | an `http.tls.clients` ID, or `none` | the host's | no | The [client certificate](/vc-rs/reference/auth/mtls/) every request under this definition presents; `none` presents none |
 
 ## Examples
@@ -73,7 +74,7 @@ One test per built-in scheme, in a `lab.auth` suite of your own (not shown here)
 
 ```console
 $ vc run lab.auth
-plan  8 tests in 1 file · profile default
+plan  8 tests in 1 file · profile dev
 
 ✓ lab.auth#sendsQueryKey                                          0ms
 ✓ lab.auth#sendsHeaderKey                                         0ms
@@ -84,13 +85,13 @@ plan  8 tests in 1 file · profile default
 ✓ lab.auth#getsPublicClientToken                                  0ms
 ✓ lab.auth#sendsBasic                                             1ms
 
-8 passed                                                     35ms · profile default
+8 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 vars:
   labUrl: http://127.0.0.1:7486

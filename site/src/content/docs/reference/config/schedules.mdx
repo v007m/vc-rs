@@ -34,7 +34,7 @@ schedules:
 | `schedules[].name` | text | Free text. |
 | `schedules[].cron` | text | Required. Five fields, in UTC: minute, hour, day of the month, month, day of the week. |
 | `schedules[].selectors` | text or list | `vc run`'s selector words: IDs, file IDs, `#id`, globs, or a path with a `/`. Every test when absent. |
-| `schedules[].profile` | text or list | Profiles to run under. The default profiles when absent. |
+| `schedules[].profiles` | text or list | Profiles to run under. The default profiles when absent. |
 | `schedules[].notify` | list | Channels told when a scheduled run fails or is blocked, as in `alerts`. |
 | `schedules[].runner` | text | `vcServer` (the default) or `githubActions`. |
 | `schedules[].enabled` | boolean | `true` by default. `false` keeps the schedule but never starts it. |

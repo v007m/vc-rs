@@ -124,10 +124,10 @@ profiles:
 - Tests may be ready to run, but they wait for a free connection to their host. The lower of `concurrency` and `connectionsPerHost` decides how many run at once against one host.
 - A load run keeps to `connectionsPerHost` too; the lower of it and the load's users decides how many requests are in flight to one host.
 - A number below 1 in a file is an error, [V2302](/vc-rs/reference/diagnostics/v2302/). So is a `hookThreads` above 64: each runtime costs memory and an OS thread.
-- A hook goes to a runtime that is free. Each runtime keeps its own module state, so a hook must not rely on module-level state across calls. Return values instead, and save them with [`saves`](/vc-rs/reference/syntax/provides/).
+- A hook goes to a runtime that is free. Each runtime keeps its own module state, so a hook must not rely on module-level state across calls. Return values instead, and save them with [`saves`](/vc-rs/reference/syntax/saves/).
 - A hook that runs past its budget is stopped ([V5116](/vc-rs/reference/diagnostics/v5116/)). If its runtime can't be stopped, it is replaced. The other runtimes keep serving in the meantime.
 - More runtimes help only when hooks run at the same time, for example when `concurrency` is above 1, or in a load test.
-- These keys were `defaults.concurrency`, `defaults.perHost` and `hooks.threads`. The old spellings still read, `vc check` warns with [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` writes the new ones.
+- These keys were `defaults.concurrency`, `defaults.perHost` and `hooks.threads`. The old spellings are an error, [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` writes the new ones.
 
 ## Related
 

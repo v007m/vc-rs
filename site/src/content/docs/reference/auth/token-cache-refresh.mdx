@@ -7,17 +7,15 @@ sidebar: { order: 11 }
 import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-vc fetches credentials before the first request that needs them and shares them with every test that uses the same auth and vars. `refreshBefore` and `refreshOn` decide when they are fetched again.
+vc fetches credentials before the first request that needs them and shares them with every test that uses the same auth and vars. On a `flow`, `refreshBefore` and `refreshOn` decide when they are fetched again.
 
 ```yaml
 auth:
-  - id: labClient
-    type: oauth2ClientCredentials
-    tokenUrl: ${var.labUrl}/token
-    clientId: ci-runner
-    clientSecret: ${secret.LAB_CLIENT_SECRET}
+  - id: labLogin
+    type: flow
     refreshBefore: 30s
     refreshOn: [401, 419]
+    # requests and apply as on the flow page
 ```
 
 ## Syntax
@@ -25,9 +23,9 @@ auth:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `refreshBefore` | duration | `1m` | no | Fetch again this long before expiry, capped at half the credential's lifetime |
-| `refreshOn` | status, class or list of them | `[401]` | no | Fetch again once and retry the request when a response has one of these; `4xx` is a class |
+| `refreshOn` | status, class, `$` matcher or list of them | `[401]` | no | Fetch again once and retry the request when a response has one of these; `4xx` is a class; `[]` turns it off |
 
-Both refresh keys work on every auth type that expires: the `oauth2*` types, `flow` and `plugin`.
+A `flow` takes both keys; a `jwt` takes `refreshBefore` (it mints again that long before `exp`). The `oauth2*` types follow the same rules with the defaults: they fetch again `1m` before expiry (capped at half the lifetime) and once after a `401`.
 
 ## Examples
 
@@ -54,7 +52,7 @@ auth:
     clientSecret: ${secret.LAB_CLIENT_SECRET}
 ```
 
-Set `refreshBefore: 1s` and the same token is reused at 2.5 seconds.
+
 
 Refresh after a rejected token. With the default `refreshOn: [401]`, a 401 runs the login once more and retries the request. A flow that also treats 419 as expired:
 
@@ -72,7 +70,7 @@ Credentials are not kept between runs: a `flow` logs in again on every run, and 
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 vars:
   labUrl: http://127.0.0.1:7486
@@ -82,8 +80,6 @@ auth:
     tokenUrl: \${var.labUrl}/token
     clientId: ci-runner
     clientSecret: \${secret.LAB_CLIENT_SECRET}
-    refreshBefore: 30s
-    refreshOn: [401, 419]
 `} />
 
 ## How it behaves

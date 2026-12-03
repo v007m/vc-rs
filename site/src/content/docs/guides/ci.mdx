@@ -67,7 +67,7 @@ Here in a git checkout of a `vc init` project whose `basics.test.yaml` changed s
 
 ```console
 $ vc plan --changed origin/master
-plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 ...
 ```
 
@@ -218,7 +218,7 @@ With a good key, the second run takes the cached result and skips the call. `vc 
 
 ```console
 $ vc cache list
-sample#createUser  expires 2026-11-11 06:19Z  profile default
+sample#createUser  expires 2026-11-11 06:19Z  profile dev
 ```
 
 Pass `--no-cache` to ignore the cache for one run.

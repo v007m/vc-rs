@@ -1,13 +1,13 @@
 ---
 title: "User config"
-description: "Your personal ~/.config/vibranium/config.yaml, which fills profile, defaults, reports and vars where a project leaves them unset."
+description: "Your personal ~/.config/vibranium/config.yaml, which fills profiles, defaults, limits, reports and vars where a project leaves them unset."
 sidebar: { order: 3 }
 ---
 
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-The user config is a file in your home folder that applies to every project. It sets `profile`, `defaults`, `reports` and `vars`, but only where a project leaves them unset.
+The user config is a file in your home folder that applies to every project. It sets `profiles`, `defaults`, `limits`, `reports` and `vars`, but only where a project leaves them unset.
 
 ```yaml title="~/.config/vibranium/config.yaml"
 defaults:
@@ -26,12 +26,13 @@ defaults:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `profile` | text | — | no | A profile ID. Used only when no project profile has `default: true`. |
+| `profiles` | text or list | — | no | Profile IDs. Used only when no project profile has `default: true`. `profile` is the old name (V1019). |
 | `defaults` | map | — | no | Same keys as the project's [`defaults`](/vc-rs/reference/config/defaults/). |
+| `limits` | map | — | no | Same keys as the project's [`limits`](/vc-rs/reference/config/limits/). |
 | `reports` | map | — | no | Same keys as the project's [`reports`](/vc-rs/reference/config/reports/). |
 | `vars` | map | — | no | Vars the project does not define. |
 
-Other keys are ignored. A missing file is fine.
+Other keys are preferences that commands read, such as `plugins.allowUnconfined: true` (see [V5119](/vc-rs/reference/diagnostics/v5119/)); the rest are ignored. A missing file is fine.
 
 ## Examples
 
@@ -65,7 +66,7 @@ vars.region = local  (vibranium.config.yaml)
 A personal profile, for a project whose profiles have no `default: true`:
 
 ```yaml title="~/.config/vibranium/config.yaml"
-profile: staging
+profiles: staging
 ```
 
 ```console
@@ -77,7 +78,7 @@ When the project marks a default profile, that one wins:
 
 ```console
 $ vc config explain profiles
-profiles = default  (vibranium.config.yaml)
+profiles = dev  (vibranium.config.yaml)
 ```
 
 A file that is not YAML stops every command, with exit code 2:
@@ -123,8 +124,8 @@ with its value masked as a run's values are, and marks the ones this project ove
 shows the file before and after, and is written only if the file has not changed since. The
 comments you wrote are kept.
 
-The web UI can change `profile`, the `defaults` and `reports` keys that `--set` takes, and `vars`.
-Each value is checked as `--set` checks it. A `profile` must be one of the project's, and a
+The web UI can change `profiles`, the `defaults` and `reports` keys that `--set` takes, and `vars`.
+Each value is checked as `--set` checks it. A profile must be one of the project's, and a
 `reports.dir` must be a folder inside the project (V5132). `plugins.allowUnconfined` can only be
 set by editing the file yourself. The web UI always uses the path in the table above, never one a
 browser sends.

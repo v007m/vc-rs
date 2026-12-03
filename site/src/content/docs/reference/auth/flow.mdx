@@ -4,7 +4,7 @@ description: "The flow auth type runs your own login requests and applies what t
 sidebar: { order: 8 }
 ---
 
-import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
 `type: flow` runs a list of requests that end in credentials, then adds what they saved to every request that uses it. Use it for any login the built-in types do not cover.
@@ -61,10 +61,10 @@ auth:
 | `apply.cookies` | map of templates | — | no | Sent as a `Cookie` header |
 | `expiresIn` | duration (a template is fine) | never | no | When the credentials go stale |
 | `refreshBefore` | duration | `1m` | no | Run the flow again this long before expiry, capped at half the lifetime |
-| `refreshOn` | status, class or list of them | `[401]` | no | Run the flow again once and retry the request on these statuses; `4xx` is a class |
+| `refreshOn` | status, class, `$` matcher or list of them | `[401]` | no | Run the flow again once and retry the request on these statuses; `4xx` is a class |
 | `vars` | map | — | no | The starting values of the flow's frame |
 
-A request is written inline. A request that calls an api by ID is not supported yet. Before D853 the key was `steps`; `vc check --fix` renames it.
+A request is written inline. A request that calls an api by ID is not supported yet. The old key was `steps`; `vc check --fix` renames it.
 
 ## Examples
 
@@ -107,15 +107,11 @@ A failing step fails every call that uses the flow. The message names the step a
 
 The server saw a single `POST /status/403`: a failed login is kept for the run, so tests do not each retry it and lock the account.
 
-<Aside type="caution">
-A limit in this version:
-
-- A map `body` is sent as JSON even when the step sets `content-type: application/x-www-form-urlencoded`. For a login that needs a form body, write the body as one text value and encode each value with [`urlEncode`](/vc-rs/reference/pipes/url-encode/): `body: grant_type=session&session_id=${var.sessionId | urlEncode}`.
-</Aside>
+A map `body` is encoded as an api's is: JSON by default, and a URL-encoded form when the request sets `content-type: application/x-www-form-urlencoded`. Set the header on the request to post a form.
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 vars:
   labUrl: http://127.0.0.1:7486

@@ -21,7 +21,7 @@ Every `vc run` produces three kinds of output:
 
 ```console
 $ vc run sample.extra --include-skipped
-plan  3 tests (4 instances) in 1 file · profile default
+plan  3 tests (4 instances) in 1 file · profile dev
 
 ✓ sample.extra#echoesBody — Echoes the body back                  0ms
 ✕ sample.extra#findsAda — Finds Ada first                         0ms
@@ -33,7 +33,7 @@ plan  3 tests (4 instances) in 1 file · profile default
 ✓ sample.extra#rejectsBadEmail › empty — Rejects a bad email      4ms
 ✓ sample.extra#rejectsBadEmail › no at sign — Rejects a bad email    5ms
 
-3 passed · 1 failed                                          12ms · profile default
+3 passed · 1 failed                                          12ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/35/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 3637539704535115: pass `--seed 3637539704535115` to run with the same generated data
@@ -138,11 +138,11 @@ Every run (and every `vc load` run) is stored in `.vibranium/history.db`.
 
 ```console
 $ vc history --limit 3
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
-   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile default  sample.strict
-   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile default  sample.strict
+   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
+   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile dev  sample.strict
+   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile dev  sample.strict
 $ vc history show 80
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
+   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
   failed   sample.extra#findsAda
            match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```

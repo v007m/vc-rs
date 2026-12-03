@@ -7,7 +7,7 @@ sidebar: { order: 42 }
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`agents` sits inside a profile. It says what an AI agent connected through `vc mcp` may do under that profile. Left out, an agent may only read.
+`agents` sits inside a profile. It says what an AI agent connected through `vc mcp`, or working in the web UI, may do under that profile. Left out, an agent may only read: list, search, get, check and query history.
 
 ```yaml title="vibranium.config.yaml"
 profiles:
@@ -123,7 +123,7 @@ profiles:
 
 ## How it behaves
 
-- Each profile has its own block. Under a profile without one, agents can list, read and check, but not send requests or change files.
+- Each profile has its own block. Under a profile without one, agents can list, search, get, check and query history, but not run tests, send requests or change files.
 - Approvals wait in a queue. A person lists them with `vc approvals` and allows one with `vc approve <id>`.
 - These limits apply to agents only. You can still run anything yourself.
 

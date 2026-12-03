@@ -33,7 +33,7 @@ $ vc run slow.timing --set defaults.timeout=1s
 plan  1 test in 1 file · profile dev
 
 ✕ slow.timing#waitsTwoSeconds                                    1.0s
-  error[V5104]: no response within 1000ms
+  error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 
 0 passed · 1 failed                                          1.0s · profile dev

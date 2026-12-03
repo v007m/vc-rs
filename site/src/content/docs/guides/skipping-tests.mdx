@@ -79,13 +79,13 @@ tests:
 
    ```console
    $ vc run sample.parked
-   plan  1 test in 1 file · 2 skipped · profile default
+   plan  1 test in 1 file · 2 skipped · profile dev
 
    - sample.parked#searchesUsers — Searches users by name skipped: demo service has no search yet
    - sample.parked#getsUser — Gets a user skipped: flaky upstream, see #7
    ✓ sample.parked#listsUsers                                        8ms
 
-   1 passed · 2 skipped                                         15ms · profile default
+   1 passed · 2 skipped                                         15ms · profile dev
    reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -125,7 +125,7 @@ A file skip and a test skip are separate: `vc unskip users.crud` leaves a skip o
 
 ```console
 $ vc plan sample.parked
-plan  1 test in 1 file · 2 skipped · profile default
+plan  1 test in 1 file · 2 skipped · profile dev
 sample.parked
   sample.parked#listsUsers
 skipped
@@ -197,7 +197,7 @@ To check whether a skipped test passes now, run it with `--include-skipped`. It 
 
 ```console
 $ vc run sample.skip --include-skipped
-plan  4 tests in 1 file · profile default
+plan  4 tests in 1 file · profile dev
 
 Skip
 ✓ sample.skip#listsUsers — Lists users                            3ms
@@ -205,7 +205,7 @@ Skip
 ✓ sample.skip#searchesUsers — Searches users by name              3ms
 ✓ sample.skip#listsUsersPaged — Lists users a page at a time      3ms
 
-4 passed                                                     5ms · profile default
+4 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -234,12 +234,12 @@ A skip says "this test is broken for now". To leave tests out of one run for oth
 
 ```console
 $ vc run sample.parked -t '!slow'
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✓ sample.parked#getsUser — Gets a user                           13ms
 ✓ sample.parked#listsUsers                                        1ms
 
-2 passed                                                     16ms · profile default
+2 passed                                                     16ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 

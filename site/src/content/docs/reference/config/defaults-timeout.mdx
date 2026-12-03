@@ -18,7 +18,7 @@ defaults:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `defaults.timeout` | duration | `30s` | no | A whole number and a unit: `250ms`, `2s`, `1m`, `12h`. |
+| `defaults.timeout` | duration | `30s` | no | A whole number and a unit: `250ms`, `2s`, `1m`, `12h`, `2d`, or several: `1m30s`. |
 
 ## Examples
 
@@ -29,7 +29,7 @@ $ vc run slow.timing --set defaults.timeout=1s
 plan  1 test in 1 file · profile dev
 
 ✕ slow.timing#waitsTwoSeconds                                    1.0s
-  error[V5104]: no response within 1000ms
+  error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 
 0 passed · 1 failed                                          1.0s · profile dev
@@ -57,7 +57,7 @@ With [`http.retry`](/vc-rs/reference/config/http-retry/) on (`max: 2`) and no `t
 ```console
 $ vc run slow.timing --set defaults.timeout=500ms
 ✕ slow.timing#waitsTwoSeconds                                    1.6s
-  error[V5104]: no response within 500ms
+  error[V5104]: request timeout 500ms (api `slow#wait`, attempt 3/3)
      = at: call slow#wait
 ```
 
@@ -79,7 +79,7 @@ error[V2301]: invalid duration `abc`
   |
 6 |   timeout: abc
   |            ^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 ```
 
 ## Try it
@@ -102,7 +102,7 @@ profiles:
 ## Common errors
 
 - [V2301](/vc-rs/reference/diagnostics/v2301/): not a duration.
-- [V5104](/vc-rs/reference/diagnostics/v5104/): no response within the limit.
+- [V5104](/vc-rs/reference/diagnostics/v5104/): a request got no response within the limit (`request timeout 500ms`), a test ran past its `timeout` (`test timeout 1s passed`) or a command did not finish (`command timeout 1000ms`).
 
 ## Related
 

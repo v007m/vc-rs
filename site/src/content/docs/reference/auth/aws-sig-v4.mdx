@@ -1,0 +1,92 @@
+---
+title: "`awsSigV4`"
+description: "The awsSigV4 auth type signs each request with AWS Signature Version 4, for API Gateway with IAM auth, OpenSearch, Lambda function URLs and S3."
+sidebar: { order: 7.7 }
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+`type: awsSigV4` signs every request that uses it with AWS Signature Version 4 (`AWS4-HMAC-SHA256`) and sends the result in the `authorization` header. Use it for an API behind AWS IAM: API Gateway, OpenSearch, Lambda function URLs, S3 and stores that speak S3.
+
+```yaml title="vibranium.config.yaml (excerpt)"
+vars:
+  awsRegion: eu-west-1
+auth:
+  - id: ordersIam
+    type: awsSigV4
+    region: ${var.awsRegion}
+    service: execute-api
+    accessKeyId: ${secret.AWS_ACCESS_KEY_ID}
+    secretAccessKey: ${secret.AWS_SECRET_ACCESS_KEY}
+    sessionToken: ${secret.AWS_SESSION_TOKEN}
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `type` | `awsSigV4` | — | yes | |
+| `region` | text or template | — | yes | The signing region, such as `eu-west-1`. Lower-case letters, digits and `-` |
+| `service` | text or template | — | yes | The signing name: `execute-api`, `es`, `aoss`, `lambda`, `s3` and so on. Lower-case letters, digits and `-` |
+| `accessKeyId` | text or template | — | yes | The access key ID |
+| `secretAccessKey` | text or template | — | yes | Use `${secret.X}` |
+| `sessionToken` | text or template | — | no | A temporary credential's token. When it renders empty, none is sent, so one definition serves long-term and temporary keys |
+| `payloadSigning` | `signed` or `unsigned` | `signed` | no | `signed` hashes the body as sent. `unsigned` signs the literal `UNSIGNED-PAYLOAD`, which S3 accepts and most other services refuse |
+| `vars` | map | — | no | Defaults for the templates here |
+
+## Examples
+
+Credentials come only from the definition: vc reads no AWS environment variable, `~/.aws/credentials` or instance profile on its own. `${secret.AWS_ACCESS_KEY_ID}` reads the standard variable through the secrets provider, and keeps it masked. Declare the names in the secret schema:
+
+```dotenv title=".env.schema"
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_SESSION_TOKEN=
+```
+
+Use the definition by ID, as any other:
+
+```yaml title="services/orders/orders.api.yaml"
+baseUrl: https://a1b2c3d4e5.execute-api.eu-west-1.amazonaws.com/prod
+auth: ordersIam
+apis:
+  - id: getOrder
+    path: /orders/42
+```
+
+An S3 bucket, with an unsigned payload for uploads:
+
+```yaml title="vibranium.config.yaml (excerpt)"
+auth:
+  - id: reportsBucket
+    type: awsSigV4
+    region: ${var.awsRegion}
+    service: s3
+    accessKeyId: ${secret.AWS_ACCESS_KEY_ID}
+    secretAccessKey: ${secret.AWS_SECRET_ACCESS_KEY}
+    payloadSigning: unsigned
+```
+
+## How it behaves
+
+- The signature is made as each attempt leaves, after the `beforeRequest` hooks and any wait for the per-host limit. A retry carries a new date and signature.
+- vc sets `x-amz-date`, `x-amz-content-sha256`, `x-amz-security-token` (with a session token) and `authorization`. Each replaces a header of that name the request already has.
+- `s3`, `s3express`, `s3-outposts` and `s3-object-lambda` follow S3's path rules: no path normalising, and single encoding.
+- A `+` in the query is a space, sent and signed as `%20`. Write a literal plus as `%2B`.
+
+- A `secretAccessKey` or `sessionToken` written as text, not as `${secret.X}`, is a [V4014](/vc-rs/reference/diagnostics/v4014/) warning, and is masked in output.
+
+## Common errors
+
+- [V1005](/vc-rs/reference/diagnostics/v1005/): a definition leaves out `region`, `service`, `accessKeyId` or `secretAccessKey`.
+- [V2316](/vc-rs/reference/diagnostics/v2316/): a `region` or `service` is not lower-case letters, digits and `-`. Lower-casing is the fix when that is enough.
+- [V4014](/vc-rs/reference/diagnostics/v4014/): a secret written as text.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): a setting renders unusable, or the host has no clock.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="Authentication" href="/vc-rs/reference/auth/" />
+  <LinkCard title="Secrets" href="/vc-rs/reference/auth/secrets/" />
+  <LinkCard title="Using auth" href="/vc-rs/reference/auth/using-auth/" />
+</CardGrid>
