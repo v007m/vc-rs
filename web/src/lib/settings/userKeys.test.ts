@@ -8,7 +8,7 @@ describe('userKeyProblem', () => {
     for (const key of [
       'profiles',
       'defaults.timeout',
-      'defaults.retry.attempts',
+      'defaults.retry.max',
       'reports.dir',
       'reports.html.layout',
       'vars.region',
