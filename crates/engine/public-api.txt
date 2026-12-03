@@ -335,6 +335,7 @@ impl core::marker::StructuralPartialEq for vc_engine::SyncSide
 pub vc_engine::Added::changes: vc_engine::Changes
 pub vc_engine::Added::id: alloc::string::String
 pub vc_engine::Added::line: usize
+pub vc_engine::Added::missing: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::Added::path: alloc::string::String
 impl vc_engine::Added
 pub fn vc_engine::Added::json(&self) -> alloc::string::String

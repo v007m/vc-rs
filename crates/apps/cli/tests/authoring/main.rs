@@ -25,6 +25,7 @@ mod fix_grpc;
 mod fmt;
 mod init;
 mod new;
+mod new_auth;
 mod new_vars;
 mod rename;
 mod skip;

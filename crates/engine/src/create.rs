@@ -43,6 +43,9 @@ pub struct Added {
     pub path: String,
     /// The line of its `- id:`, from 1; 1 for a new empty file.
     pub line: usize,
+    /// The keys the new item needs that nobody gave and that are not credentials: `vc check`
+    /// reports each until it is added. Only `vc new auth` has any.
+    pub missing: Vec<String>,
 }
 
 /// What `vc new test` asks for.
@@ -90,10 +93,11 @@ impl<'t> NewItem<'t> {
 }
 
 impl Added {
-    /// What was added, as one JSON object: `{"added": …, "path": …, "line": …}`.
+    /// What was added, as one JSON object: `{"added": …, "path": …, "line": …, "missing": […]}`.
     #[must_use]
     pub fn json(&self) -> String {
-        serde_json::json!({ "added": self.id, "path": self.path, "line": self.line }).to_string()
+        let (id, path, line, missing) = (&self.id, &self.path, self.line, &self.missing);
+        serde_json::json!({ "added": id, "path": path, "line": line, "missing": missing }).to_string()
     }
 }
 
@@ -160,7 +164,7 @@ impl Engine {
         let change = FileChange { path: path.clone(), before: None, after, moved_from: None };
         let changes =
             self.guarded(&project, Changes { files: vec![change], titles: vec![format!("Create {path}")] })?;
-        Ok(Added { changes, id: id.to_owned(), path, line: 1 })
+        Ok(Added { changes, id: id.to_owned(), path, line: 1, missing: Vec::new() })
     }
 
     /// `new` added to its file, with the command's other changes, through the guard.
@@ -178,7 +182,7 @@ impl Engine {
         files.push(change);
         files.sort_by(|a, b| a.path.cmp(&b.path));
         let changes = self.guarded(project, Changes { files, titles: vec![format!("Add {id}")] })?;
-        Ok(Added { changes, id, path, line })
+        Ok(Added { changes, id, path, line, missing: Vec::new() })
     }
 }
 

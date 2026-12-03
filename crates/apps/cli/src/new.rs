@@ -68,9 +68,21 @@ struct AuthArgs {
     /// Its type: `bearer`, `basic`, `apiKey`, `oauth2ClientCredentials`, …
     #[arg(long = "type", value_name = "TYPE")]
     auth_type: Option<String>,
+    /// Sets one key of the auth (`--field username=${var.user}`); repeat it for more. A credential
+    /// is written only as a template.
+    #[arg(long = "field", value_name = "KEY=VALUE", value_parser = field_pair)]
+    fields: Vec<(String, String)>,
     /// Prints what was added as JSON, and never asks.
     #[arg(long)]
     json: bool,
+}
+
+/// One `--field key=value`.
+fn field_pair(text: &str) -> Result<(String, String), String> {
+    match text.split_once('=') {
+        Some((key, value)) if !key.trim().is_empty() => Ok((key.trim().to_owned(), value.to_owned())),
+        _ => Err("`--field` takes `key=value`, such as `--field username=${var.user}`".to_owned()),
+    }
 }
 
 #[derive(Args)]
@@ -130,9 +142,10 @@ fn auth(engine: &Engine, args: AuthArgs) -> anyhow::Result<Outcome> {
             return Ok(Outcome::Helped("`vc new auth` needs `--type` when it cannot ask".to_owned(), help));
         }
     };
-    let mut fields = Vec::new();
-    for field in auth_fields(&auth_type).iter().filter(|_| asks) {
-        fields.push(((*field).to_owned(), ask(&format!("{field} (Enter to leave it out):"))?));
+    let mut fields = args.fields;
+    let given: Vec<String> = fields.iter().map(|(key, _)| key.clone()).collect();
+    for field in auth_fields(&auth_type).into_iter().filter(|field| asks && !given.iter().any(|key| key == field)) {
+        fields.push((field.to_owned(), ask(&format!("{field} (Enter to leave it out):"))?));
     }
     noted(engine, engine.new_auth(&NewAuth { id: args.id, auth_type, fields }), args.json)
 }

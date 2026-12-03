@@ -2,7 +2,8 @@
 //! written only as a template (`${secret.PARTNER_TOKEN}`), never as itself; one the type needs
 //! and the author left out is a `${secret.…}` placeholder, declared in `.env.schema`, with a
 //! note that it needs a value before a run. Any other key the type needs and the author left
-//! out is theirs to add: the guard lets its V1005 pass, and `vc check` reports it.
+//! out is theirs to add (D961): the guard lets its V1005 pass, [`Added::missing`] and a note list it,
+//! `--field key=value` gives it, and `vc check` reports it until it is set.
 
 use std::ops::Range;
 
@@ -85,7 +86,8 @@ impl Engine {
             let help = format!("did you mean `{}`? Auth IDs are camelCase nouns", camel_id(id));
             return Err(refused(format!("`{id}` breaks the ID convention"), &help));
         }
-        let (yaml, missing) = auth_yaml(request)?;
+        let (yaml, placeholders) = auth_yaml(request)?;
+        let missing = unset(request);
         let project = self.authoring()?;
         let config = project.entries().find(|(_, found)| found.kind() == Some(FileKind::Config));
         let opened = Authoring::open(config.ok_or_else(|| internal("a project without its config"))?)?;
@@ -96,11 +98,14 @@ impl Engine {
         let (change, line) = commented_item(&opened, &ListItem { list: "auth", yaml: &yaml, comment: &comment })?;
         let path = change.path.clone();
         let mut changes = Changes { files: vec![change], titles: vec![format!("Add auth {id}")] };
-        self.declare_placeholders(&missing, &mut changes)?;
+        self.declare_placeholders(&placeholders, &mut changes)?;
+        changes.titles.extend(
+            missing.iter().map(|key| format!("`{key}` is not set: add it, or run again with `--field {key}=…`")),
+        );
         let entry = Entry { path: &path, lines: line..line + yaml.lines().count() };
         let changes =
             self.guarded_expecting(&project, (changes, &|new: &Diagnostic, at: &str| entry.leaves(new, at)))?;
-        Ok(Added { changes, id: id.to_owned(), path, line })
+        Ok(Added { changes, id: id.to_owned(), path, line, missing })
     }
 
     /// Declares in `.env.schema` each of the `missing` placeholder secrets, or says where to when
@@ -174,6 +179,15 @@ fn auth_yaml(request: &NewAuth) -> Result<(String, Placeholders), EngineError> {
     Ok((lines.join("\n"), missing))
 }
 
+/// The keys the type needs that were not given and are not credentials, so nothing is written for
+/// them: `vc check` reports each as V1005.
+fn unset(request: &NewAuth) -> Vec<String> {
+    let kind = request.auth_type.as_str();
+    let needs = auth_needs(kind).unwrap_or_default().iter().chain(auth_own_needs(kind));
+    let given = |field: &str| request.fields.iter().any(|(name, value)| name == field && !value.trim().is_empty());
+    needs.filter(|field| !SECRET.contains(field) && !given(field)).map(|field| (*field).to_owned()).collect()
+}
+
 /// Each credential the type needs that was not given, with the secret written for it, named
 /// after the auth and the field (`partnerToken`'s `token` is `PARTNER_TOKEN_TOKEN`).
 fn placeholders(request: &NewAuth, needs: &[&'static str]) -> Placeholders {
@@ -184,7 +198,7 @@ fn placeholders(request: &NewAuth, needs: &[&'static str]) -> Placeholders {
 
 #[cfg(test)]
 mod tests {
-    use super::{NewAuth, auth_fields, auth_yaml};
+    use super::{NewAuth, auth_fields, auth_yaml, unset};
 
     fn request(auth_type: &str, fields: &[(&str, &str)]) -> NewAuth {
         let fields = fields.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
@@ -217,6 +231,24 @@ mod tests {
             let old: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V1019).collect();
             assert!(old.is_empty(), "{name}: {old:?}");
         }
+    }
+
+    #[test]
+    fn a_basic_auth_without_username_lists_it_as_missing() {
+        let basic = NewAuth { id: "myBasic".to_owned(), auth_type: "basic".to_owned(), fields: Vec::new() };
+        assert_eq!(unset(&basic), ["username"]);
+    }
+
+    #[test]
+    fn a_field_given_is_written_and_not_missing() {
+        let given = request("basic", &[("username", "${var.user}")]);
+        assert!(unset(&given).is_empty(), "{:?}", unset(&given));
+        let (yaml, _) = auth_yaml(&given).unwrap();
+        assert!(yaml.contains("username: ${var.user}"), "{yaml}");
+        let blank = request("oauth2ClientCredentials", &[("clientId", " ")]);
+        assert_eq!(unset(&blank), ["tokenUrl", "clientId"], "a blank answer is not given");
+        assert_eq!(unset(&request("flow", &[])), ["requests"]);
+        assert!(unset(&request("bearer", &[])).is_empty(), "a credential gets a placeholder, not a miss");
     }
 
     #[test]
