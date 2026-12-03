@@ -87,11 +87,12 @@ A pipe after the path converts or tidies the value: `${response.body.count | num
 | `bool` | `"true"`, `"false"` | `true`, `false` | `${var.enabled \| bool}` |
 | `string` | any value | its text; objects and lists become compact JSON | `${var.id \| string}` |
 | `fromJson` | a string holding JSON | the parsed object or list | `${response.body.payload \| fromJson}` |
-| `toJson` | an object or list | a JSON string | `${var.order \| toJson}` |
-| `toBase64`, `fromBase64` | text or bytes | encoded or decoded | `${var.csv \| toBase64}` |
+| `toJson` | any value | a JSON string | `${var.order \| toJson}` |
+| `toBase64` | text only; any other type is V2304 | the standard base64 text | `${var.csv \| toBase64}` |
+| `fromBase64` | base64 text | the decoded text | `${var.encoded \| fromBase64}` |
 | `lower`, `upper`, `trim` | a string | the changed text | `${var.email \| lower}` |
 | `urlEncode`, `urlDecode` | a string | percent-encoded or decoded text | `${var.query \| urlEncode}` |
-| `default('x')` | a missing or null value; as the first pipe, a var no level sets is not V2101 | the fallback, any literal | `${var.note \| default('none')}` |
+| `default('x')` | a missing or null value; as the first pipe, a var no level sets is not V2101 | the fallback: text, a number or a bool; a list or `null` is V2305 | `${var.note \| default('none')}` |
 | `random` | a list | one element, chosen at random (follows `--seed`) | `${dataset.capitals \| random}` |
 | `shuffle` | a list | the list in random order | `${dataset.capitals \| shuffle}` |
 | `take(n)` | a list | its first `n` elements | `${dataset.capitals \| take(10)}` |
@@ -1087,7 +1088,7 @@ Matchers (D846). Every matcher name starts with `$`: plain keys in a map are you
 | --- | --- | --- |
 | literal | value equals it (deep for objects) | `role: admin` |
 | `$eq`, `$ne` | equal, not equal; `$ne` and `$notIn` fail on a path that is missing (D857) | `{ $ne: null }` |
-| `$gt`, `$gte`, `$lt`, `$lte` | numeric, duration or size comparison | `{ $gte: 1 }` |
+| `$gt`, `$gte`, `$lt`, `$lte` | numeric, duration or size comparison; two strings compare by character code (byte order), so ISO dates sort correctly; a number against a string fails | `{ $gte: 1 }` |
 | `$between` | inclusive range `[low, high]` | `{ $between: [1, 10] }` |
 | `$in`, `$notIn` | value is (not) one of a list | `{ $in: [active, pending] }` |
 | `$type` | `string`, `number`, `integer`, `boolean`, `object`, `array`, `null` (`int` and `bool` get a certain fix, D859) | `{ $type: string }` |
@@ -1102,7 +1103,7 @@ Matchers (D846). Every matcher name starts with `$`: plain keys in a map are you
 | `$not` | inverts a matcher | `{ $not: { $contains: test } }` |
 | `$allOf`, `$anyOf` | combines matchers | `{ $anyOf: [{ $eq: 0 }, { $gt: 10 }] }` |
 
-Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. A map with only plain keys is a literal object, compared for equality, so `payment: {type: card, last4: "4242"}` just works. A map with only `$` keys is a matcher. A map that mixes the two (`{ $gt: 1, name: x }`) is V2216. A `$` matcher below a plain map or list (`payment: {amount: {$gt: 0}}`, `{$every: {price: {$gt: 0}}}`) is V2217, with no fix: name the field by its path (`body.payment.amount: {$gt: 0}`, `items[*].price: {$every: {$gt: 0}}`) or write the object under `$eq:`; the arguments of `$eq` and the fields of `expect.errors` and `messages`, which are matched field by field, are exempt. An unknown `$` key is V1004, with the close matcher as a certain fix when there is exactly one (`$containss` is `$contains`); two close names (`$gtt`: `$gt`, `$gte`) are only a help. To compare against a literal object whose keys are all matcher names, write it under `$eq:` (`$eq: {type: string}`). The old spelling, a map whose keys are all bare matcher names (`{ gt: 1 }`), still reads as that matcher and is V1019 with a certain fix that adds the `$`; D276's near-miss lint (V3208) is retired. The keys of `expect.body` (`match`, `equals`, `schema`, `size`) are Vibranium's own shape and stay plain. A map at a status (`expect.status`, `saveOn`) takes only matchers, so any other key there is V1004, and it needs at least one (`status: {}` is V2303). A path with `[*]` yields a list, so it takes a list matcher (`$every`, `$some`, `$none`, `$length`, `$contains`); a scalar matcher there (`$gt`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`), even inside `$not`, `$allOf` or `$anyOf`, is V2306 with a help to put it under `$every:`. A matcher that fails names itself and the measured value (`expected {"$length":3}, got …`).
+Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. A map with only plain keys is a literal object, compared for equality, so `payment: {type: card, last4: "4242"}` just works. A map with only `$` keys is a matcher. A map that mixes the two (`{ $gt: 1, name: x }`) is V2216. A `$` matcher below a plain map or list (`payment: {amount: {$gt: 0}}`, `{$every: {price: {$gt: 0}}}`) is V2217, with no fix: name the field by its path (`body.payment.amount: {$gt: 0}`, `items[*].price: {$every: {$gt: 0}}`) or write the object under `$eq:`; the arguments of `$eq` and the fields of `expect.errors` and `messages`, which are matched field by field, are exempt. An unknown `$` key is V1004, with the close matcher as a certain fix when there is exactly one (`$containss` is `$contains`); two close names (`$gtt`: `$gt`, `$gte`) are only a help. To compare against a literal object whose keys are all matcher names, write it under `$eq:` (`$eq: {type: string}`). The old spelling, a map whose keys are all bare matcher names (`{ gt: 1 }`), still reads as that matcher and is V1019 with a certain fix that adds the `$`; D276's near-miss lint (V3208) is retired. The keys of `expect.body` (`match`, `equals`, `schema`, `size`) are Vibranium's own shape and stay plain. A map at a status (`expect.status`, `saveOn`) takes only matchers, so any other key there is V1004, and it needs at least one (`status: {}` is V2303). A path with `[*]` yields a list, so it takes a list matcher (`$every`, `$some`, `$none`, `$length`, `$contains`); a scalar matcher there (all 12: `$gt`, `$gte`, `$lt`, `$lte`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`), even inside `$not`, `$allOf` or `$anyOf`, is V2306 with a help to put it under `$every:`. A matcher that fails names itself and the measured value (`expected {"$length":3}, got …`).
 
 Every evaluated check is reported on its own, with its source line, expected value, actual value and a diff for objects.
 
