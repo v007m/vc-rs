@@ -59,7 +59,7 @@ impl Importer for OpenApiImporter {
     }
 
     fn read_help(&self) -> Option<&'static str> {
-        Some("fix the spec, or import part of it with `--include` or `--only`")
+        Some("fix the spec, or import part of it with `--include` or `--operation`")
     }
 
     fn keeps_snapshot(&self) -> bool {

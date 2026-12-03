@@ -24,7 +24,7 @@ impl Importer for GrpcImporter {
     async fn read(&self, source: &ImportSource, opts: &ImportOptions) -> Result<ImportDraft, ImportError> {
         let invalid = |reason: String| ImportError::Invalid { location: source.location.clone(), reason };
         if !opts.include.is_empty() || !opts.only.is_empty() {
-            return Err(invalid("a gRPC import takes no `--include` or `--only`: it drafts every rpc".to_owned()));
+            return Err(invalid("a gRPC import takes no `--include` or `--operation`: it drafts every rpc".to_owned()));
         }
         let pool = DescriptorPool::decode(source.bytes.as_slice())
             .map_err(|error| invalid(format!("its descriptors do not load: {error}")))?;

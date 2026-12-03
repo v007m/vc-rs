@@ -123,7 +123,7 @@ async fn include_and_only_are_refused() {
         ImportOptions { include: vec!["GetOrder".to_owned()], ..ImportOptions::default() },
         ImportOptions { only: vec!["GetOrder".to_owned()], ..ImportOptions::default() },
     ] {
-        assert!(reason(read(&source, &opts).await).contains("`--include` or `--only`"));
+        assert!(reason(read(&source, &opts).await).contains("`--include` or `--operation`"));
     }
 }
 

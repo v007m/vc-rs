@@ -44,7 +44,7 @@ pub struct ImportRequest {
     pub auth: bool,
     /// `--include`: only operations with these tags or path prefixes.
     pub include: Vec<String>,
-    /// `--only`: only these operation IDs.
+    /// `--operation`: only these operation IDs.
     pub only: Vec<String>,
     /// `--profile`, in order: the profiles whose vars render the `--header`s, and, for a
     /// recording, the base URLs its hosts are matched against.
@@ -229,7 +229,7 @@ fn one_origin<'id>(file_id: Option<&'id str>, groups: &[DraftGroup]) -> Result<O
     ))
 }
 
-/// Refuses a spec import whose `--include` or `--only` keeps no operation, naming the filter,
+/// Refuses a spec import whose `--include` or `--operation` keeps no operation, naming the filter,
 /// so nothing is written.
 fn matched(draft: &ImportDraft, request: &ImportRequest) -> Result<(), EngineError> {
     let filtered = !request.include.is_empty() || !request.only.is_empty();
@@ -237,9 +237,9 @@ fn matched(draft: &ImportDraft, request: &ImportRequest) -> Result<(), EngineErr
         return Ok(());
     }
     let include = request.include.iter().map(|value| format!("--include {value}"));
-    let filter: Vec<String> = include.chain(request.only.iter().map(|value| format!("--only {value}"))).collect();
+    let filter: Vec<String> = include.chain(request.only.iter().map(|value| format!("--operation {value}"))).collect();
     let reason = format!("no operation in {} matches the filter `{}`", request.source, filter.join(" "));
-    Err(refused(reason, "--include takes a tag or a path prefix, --only an operation ID, as the spec writes them"))
+    Err(refused(reason, "--include takes a tag or a path prefix, --operation an operation ID, as the spec writes them"))
 }
 
 const FETCH_HELP: &str = "give a URL, or a path inside the project";

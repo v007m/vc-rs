@@ -29,8 +29,8 @@ pub struct ImportArgs {
     #[arg(long, value_name = "TAG_OR_PATH")]
     include: Vec<String>,
     /// Only the operation with this operation ID; repeat for more.
-    #[arg(long, value_name = "OPERATION_ID")]
-    only: Vec<String>,
+    #[arg(long, alias = "only", value_name = "OPERATION_ID")]
+    operation: Vec<String>,
     /// The active profiles whose vars fill the `--header`s, and whose base URLs a recording's
     /// hosts are matched against, as a comma list or repeated.
     #[arg(long = "profile", value_name = "IDS")]
@@ -122,7 +122,7 @@ pub fn import(args: &ImportArgs, project: Option<&Path>) -> anyhow::Result<Outco
         negative: args.tests.negative,
         auth: args.tests.auth,
         include: args.include.clone(),
-        only: args.only.clone(),
+        only: args.operation.clone(),
         profiles: args.profiles.clone(),
         headers,
         flow: args.recording.flow.clone(),

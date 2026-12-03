@@ -303,7 +303,7 @@ async fn bytes_that_do_not_decode_are_invalid_at_their_location() {
 
 #[test]
 fn a_spec_that_cannot_be_read_says_how_to_fix_or_narrow_it() {
-    let help = "fix the spec, or import part of it with `--include` or `--only`";
+    let help = "fix the spec, or import part of it with `--include` or `--operation`";
     assert_eq!(importer().read_help(), Some(help));
 }
 

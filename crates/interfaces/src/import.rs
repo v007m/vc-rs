@@ -90,7 +90,7 @@ pub struct ImportOptions {
     pub auth: bool,
     /// `--include`: only operations with one of these tags or path prefixes; all when empty.
     pub include: Vec<String>,
-    /// `--only`: only these operation IDs; all when empty.
+    /// `--operation`: only these operation IDs; all when empty.
     pub only: Vec<String>,
     /// HAR `--flow`: the test replaying the recording, `<fileId>#<testId>`; none when not asked.
     pub flow: Option<String>,

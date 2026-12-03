@@ -33,7 +33,7 @@ pub struct SelectArgs {
     /// or untracked.
     #[arg(long, value_name = "DURATION", value_parser = window, conflicts_with = "changed")]
     changed_since: Option<Duration>,
-    /// Also plans the tests marked `skip`.
+    /// Also runs (or plans) the tests marked `skip`.
     #[arg(long)]
     include_skipped: bool,
 }

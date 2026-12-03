@@ -73,7 +73,7 @@ impl Tool for CallApi {
     }
 
     fn description(&self) -> &'static str {
-        "Sends one api with its auth and checks, then runs its cleanup unless `cleanup` is false (`keep: true` is the old spelling). \
+        "Sends one api with its auth and checks, then runs its cleanup unless `cleanup` is false. \
          The project's agent rules may refuse the call or wait for a person to approve it."
     }
 

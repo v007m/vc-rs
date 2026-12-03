@@ -397,7 +397,7 @@ async fn a_filter_that_keeps_no_operation_is_refused_naming_it() {
     };
     assert_eq!(
         reason,
-        "no operation in https://specs.test/petstore.json matches the filter `--include nope --only missingOp`"
+        "no operation in https://specs.test/petstore.json matches the filter `--include nope --operation missingOp`"
     );
     assert!(help.is_some_and(|help| help.contains("operation ID")));
 }

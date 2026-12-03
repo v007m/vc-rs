@@ -15,7 +15,7 @@ fn group(doc: &Value, source: &str) -> Result<(DraftGroup, Vec<ImportNote>), ser
     Ok(reader.group(source, &routes))
 }
 
-/// The IDs of the apis drafted from `doc` with these `--include` and `--only` values.
+/// The IDs of the apis drafted from `doc` with these `--include` and `--operation` values.
 fn drafted(doc: &Value, (include, only): (&[&str], &[&str])) -> Result<Vec<String>, serde_json::Error> {
     let spec: oas3::Spec = serde_json::from_value(doc.clone())?;
     let owned = |ids: &[&str]| -> Vec<String> { ids.iter().map(|&id| id.to_owned()).collect() };
