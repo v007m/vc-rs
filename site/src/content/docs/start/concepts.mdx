@@ -335,6 +335,18 @@ These IDs are what you pass to `vc run`, `vc call` and `vc explain`. See [Projec
 `vc explain` takes a diagnostic code (`vc explain V2003`) or an ID (`vc explain users.accounts#createsUser`). For an ID, it shows the resolved request, where each var comes from, and the checks that apply.
 </Aside>
 
+## Words that mean one thing here
+
+A few common words are kept because everyone knows them. Each has one meaning in its place:
+
+- **`timeout`** limits one request attempt on a config default, an api or a `call`, and a `poll` attempt. On a test or a `test:` action it limits the whole run of that test. There is no deadline on a test unless you set one. The run output says which limit expired, such as `request timeout 5s (api users#get, attempt 2/3)`, `poll timeout 30s` or `test timeout 60s`.
+- **`retry`** re-runs a test or a step. [`http.retry`](/vc-rs/reference/syntax/http-retry/) re-sends one request after a transport failure.
+- **`exchange`** is the list of messages a streaming call sends and waits for.
+- **`apiKey` `in` and `name`** are spelled as in OpenAPI's `apiKey` security scheme: `in` is `header` or `query`, and `name` is the header or parameter name.
+- **`headers` on a `jwt` auth** are the JOSE header of the token, as JWT libraries call it, not the headers of a request.
+- **`command`** on a plugin's `entry` is a program started directly, with no shell, as in Docker and Kubernetes. A `command:` action in a test runs through `sh -c`.
+- **`vc report --format` and `--out`** keep the flag names other tools use.
+
 ## Where to go next
 
 <CardGrid>
