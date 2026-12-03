@@ -54,7 +54,7 @@ The UI mockups are in `design/mockups/`. The Rust feasibility spike is in `spike
 - IDs:
   - Every item has a camelCase `id` and a free-text `name`; the full ID is `<fileId>#<id>` (`users.crud#getsCreatedUser`, D138). A bare dotted word is always a file ID. A file's ID is derived from its path; deeper folders add words (`services/payments/refunds/partial.test.yaml` → `payments.refunds.partial`). A file has no `id:` key: writing one is V1019, with a certain "remove" fix (V2007 is retired, D921). Select one example row with `:n` (`users.crud#rejectsBadEmail:2`).
   - Test IDs are third-person verbs, such as `rejectsDeclinedCard`.
-  - Var names end in `Id` or `Url` where that applies. Profiles are lowercase. Tags are kebab-case.
+  - Var names end in `Id` or `Url` where that applies. Profiles are camelCase (`dev`, `euWest`; V4004). Tags are kebab-case.
 - Diagnostics:
   - Codes: V1 syntax, V2 references and types, V3 lifecycle, V4 conventions, V5 run time.
   - Each diagnostic carries a code, a span, an underlined excerpt, `help:` and, where possible, a certain `fix:`.

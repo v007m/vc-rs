@@ -45,7 +45,7 @@ A new project: `vc init` writes a config and a sample that runs green offline (`
 - A full item ID is `<fileId>#<id>`: `users.crud#getsCreatedUser`, `users#createUser`. A bare dotted word is always a file ID. Inside one api file, `cleanup: {call: deleteUser}` names a sibling api without the file ID.
 - One example row or repeat: `users.crud#rejectsBadEmail:2` (rows count from 1).
 - Test IDs are third-person verbs: `getsCreatedUser`, `rejectsBadEmail`, `listsUsers`. Api IDs are imperative: `createUser`, `getUser`.
-- Var names end in `Id` or `Url` where that applies (`userId`, `usersUrl`). Profiles are lowercase. Tags are kebab-case.
+- Var names end in `Id` or `Url` where that applies (`userId`, `usersUrl`). Profiles are camelCase (`dev`, `euWest`; V4004). Tags are kebab-case.
 
 ## Cheat sheet
 
