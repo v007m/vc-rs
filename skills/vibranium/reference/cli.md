@@ -7,7 +7,7 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | Job | Commands |
 | --- | --- |
 | Start | `vc init` (config and a sample that runs offline; `--no-sample`), `vc demo start --detach` / `stop` (the users service on :7421), `vc migrate v1` (from Vibranium 1), `vc schema export` (JSON Schema for editors), `vc completion <shell>` |
-| Write | `vc new api\|test\|auth`, `vc call`, `vc import openapi\|har\|curl\|http\|postman\|bruno`, `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
+| Write | `vc new api\|test\|auth`, `vc call`, `vc import openapi\|grpc\|har\|curl\|http\|postman\|bruno`, `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
 | Check | `vc check`, `vc plan`, `vc list`, `vc explain`, `vc config explain` |
 | Run | `vc run`, `vc watch` (reruns on save), `vc load` |
 | Look back | `vc history`, `vc report`, `vc cache list\|clear` |
@@ -49,8 +49,9 @@ A selection that matches nothing exits 2. `vc plan <selector>` shows what it pic
 
 | Flag | Does |
 | --- | --- |
-| `--profile local,ci` | The active profiles, later ones win (default: the config's `default: true` one) |
-| `--set key=value` | One setting over every other layer (below) |
+| `--profile dev,ci` | The active profiles, later ones win (default: the config's `default: true` one, `dev` after `vc init`) |
+| `--set key=value` | One config setting over every other config layer (below) |
+| `--var name=value` | One var, beating every other level (config, file, test, step, saved values); repeat for more. `vc load` takes it too |
 | `--seed N` | Replays generated data; a failing run prints its seed |
 | `--repeat N` | Runs every selected test N times |
 | `--bail` | Stops at the first failure (cleanups still run) |
@@ -66,7 +67,7 @@ Lowest to highest: built-in defaults < user config (`~/.config/vibranium`) < `vi
 
 | `--set` key | Environment variable |
 | --- | --- |
-| `profile` | `VC_PROFILES` |
+| `profiles` | `VC_PROFILES` |
 | `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout` | `VC_LIMITS_CONCURRENCY`, … |
 | `defaults.retry.max`, `defaults.retry.delay` | `VC_DEFAULTS_RETRY_MAX`, … |
 | `reports.dir`, `reports.formats`, `reports.html.layout` | `VC_REPORTS_DIR`, `VC_REPORTS_FORMATS` |
@@ -87,6 +88,7 @@ Also read: `VC_CACHE_KEY` (signs the run cache, for CI), `HTTPS_PROXY`/`HTTP_PRO
 | `vc new test <fileId>#<id> --from <api>` | `--negative` adds failing-input tests, `--auth` a no-auth test |
 | `vc new auth <id> --type bearer` | Adds an auth definition |
 | `vc import openapi <spec-or-url> --id <service>` | `--tests`, `--negative`, `--auth`, `--include <tag-or-path>`, `--only <operationId>`, `--header` (for a spec URL), `--dry-run`. Keeps a snapshot in `openapi/<service>.yaml` |
+| `vc import grpc <file.proto \| grpc(s)://host:port> [--id <fileId>]` | Writes an api file per service: the `grpc` block (`service` and `proto` or `reflection: true`), one api per rpc with a zero-value `body`, an `exchange` stub for streaming rpcs. A `.proto` must sit under a `grpc.protoRoots` folder (default `proto/`); a server is asked by reflection. No tests are written; a `.proto` of several services needs `--id` |
 | `vc import har\|curl\|http\|postman\|bruno <file>` | `--flow <fileId>#<testId>` also writes a test replaying the recording (har, postman, bruno); `--dry-run` |
 | `vc sync [service] [--check]` | Merges spec changes into the api files and keeps your edits; `--check` exits 4 on drift |
 | `vc rename <old> <new>` | Renames an ID and every reference |
@@ -131,4 +133,4 @@ jobs:
 
 - Put CI-only values in a `ci` profile; secrets come from the CI's secret store as environment variables with the names in `.env.schema`.
 - `vc check` and `vc sync --check` fail fast before any request. `vc run -t smoke` on every push and the full suite nightly keeps feedback quick.
-- Schedules in the config (`schedules:` with `cron`, `selector`, `profile`) run under `vc ui` or export to GitHub Actions.
+- Schedules in the config (`schedules:` with `cron`, `selectors`, `profiles`) run under `vc ui` or export to GitHub Actions.

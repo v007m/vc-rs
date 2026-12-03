@@ -44,14 +44,14 @@ project: shop
 vars:
   usersUrl: http://localhost:7421
 profiles:
-  - id: local
+  - id: dev
     default: true
     agents:
       run: allow                        # run_tests: allow, ask or deny
       call:                             # what a request does: read, change or delete
         read: allow                     # GET, HEAD, OPTIONS, a GraphQL query
         change: ask                     # POST, PUT, PATCH, a GraphQL mutation, a gRPC call
-        delete: ask                     # DELETE; an api's `effect:` overrides
+        delete: ask                     # DELETE; an api's `effect: read|change|delete` overrides
       write: ask                        # write_definition: allow, ask or deny
   - id: staging                         # no agents block: read only
     vars:
@@ -75,7 +75,7 @@ A refusal looks like this; it creates no approval request:
 When a call needs a person, it waits in a queue for up to 10 minutes. Tell the user what you asked for and why, then:
 
 - `vc approvals` lists the waiting requests (`--all` adds decided and expired ones);
-- `vc approve <id>` lets one through; `--always` also saves a standing rule for the same profile, tool and method; `--deny` refuses it;
+- `vc approve <id>` lets one through; `--always` also saves a standing rule for the same profile, tool and effect (a `change` rule covers every change; it never turns a `run` or `write` that asks into an allow); `--deny` refuses it;
 - the web UI's Agents page shows the same queue.
 
 Never run `vc approve` yourself, edit the `agents` block, or switch to a wider profile to get past a refusal. Those are the user's decisions.

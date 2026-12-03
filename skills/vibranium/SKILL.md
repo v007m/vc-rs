@@ -1,6 +1,6 @@
 ---
 name: vibranium
-description: Write, run, check, debug and load-test HTTP, GraphQL, SSE and WebSocket API tests with Vibranium (the `vc` CLI, its MCP server and its web UI). Use when the task involves `vibranium.config.yaml`, `*.api.yaml`, `*.test.yaml` or `*.load.yaml` files, `vc` commands (init, check, plan, run, explain, call, new, import, sync, load, history, mcp, ui), Vibranium diagnostic codes such as V2003, API auth (bearer, OAuth 2, mTLS, AWS SigV4) in those files, importing OpenAPI, Postman, HAR or curl into API tests, or adding, fixing, triaging or load-testing API tests in a project that has a `vibranium.config.yaml`.
+description: Write, run, check, debug and load-test HTTP, GraphQL, gRPC, SSE and WebSocket API tests with Vibranium (the `vc` CLI, its MCP server and its web UI). Use when the task involves `vibranium.config.yaml`, `*.api.yaml`, `*.test.yaml` or `*.load.yaml` files, `vc` commands (init, check, plan, run, explain, call, new, import, sync, load, history, mcp, ui), Vibranium diagnostic codes such as V2003, API auth (bearer, OAuth 2, mTLS, AWS SigV4) in those files, importing OpenAPI, Postman, HAR or curl into API tests, or adding, fixing, triaging or load-testing API tests in a project that has a `vibranium.config.yaml`.
 ---
 
 # Vibranium (`vc`)
@@ -17,7 +17,7 @@ This file covers the everyday work. The details live next to it, in `reference/`
 | File | Read it when |
 | --- | --- |
 | [`reference/syntax.md`](https://v007m.github.io/vc-rs/skill/reference/syntax.md) | Writing tests beyond the basics: matchers, lifecycle blocks, datasets, `forEach`, `poll`, `retry`, `cache`, `saveOn`, CEL and function checks, `$extend` |
-| [`reference/protocols.md`](https://v007m.github.io/vc-rs/skill/reference/protocols.md) | The api is GraphQL, server-sent events (SSE) or a WebSocket |
+| [`reference/protocols.md`](https://v007m.github.io/vc-rs/skill/reference/protocols.md) | The api is GraphQL, gRPC, server-sent events (SSE) or a WebSocket |
 | [`reference/auth.md`](https://v007m.github.io/vc-rs/skill/reference/auth.md) | The api needs credentials: `auth:` types, secrets, `.env.schema`, OAuth 2, flow logins, mTLS, AWS SigV4, redaction |
 | [`reference/cli.md`](https://v007m.github.io/vc-rs/skill/reference/cli.md) | You need a command's flags, selectors, exit codes, `--set`, `VC_*` variables, imports, reports or a CI recipe |
 | [`reference/agents.md`](https://v007m.github.io/vc-rs/skill/reference/agents.md) | You work through MCP, hit a policy refusal or approval, parse `--json` output or the event stream, or triage a failed run |
@@ -26,8 +26,8 @@ This file covers the everyday work. The details live next to it, in `reference/`
 
 | File | Where | Holds |
 | --- | --- | --- |
-| `vibranium.config.yaml` | Project root, one per project | `syntaxVersion: 2`, `project`, `vars`, `profiles` (each may have an `agents` block), `auth`, `secrets`, `defaults`, `http`, `reports`, `history`, `schedules`, `plugins`, `beforeRun`/`afterRun` |
-| `*.api.yaml` | `services/<service>/<service>.api.yaml` | `type` (http by default), `baseUrl`, `auth` and `apis:`, the requests: method, path, query, headers, body, vars, `expect`, `save`, `cleanup` |
+| `vibranium.config.yaml` | Project root, one per project | `syntaxVersion: 2`, `project`, `vars`, `profiles` (each may have an `agents` block), `auth`, `secrets`, `defaults`, `limits`, `http`, `generators`, `datasets`, `reports`, `history`, `schedules`, `plugins`, `beforeRun`/`afterRun` |
+| `*.api.yaml` | `services/<service>/<service>.api.yaml` | `type` (`http` by default; also `graphql`, `grpc`, `sse`, `websocket`), `baseUrl`, `auth` and `apis:`, the requests: method, path, query, headers, body (or a `graphql:`/`grpc:` block), vars, `expect`, `save`, `cleanup` |
 | `*.test.yaml` | `services/<service>/<area>.test.yaml` | `tests:` that `call:` apis and add `expect`, `before`, `steps`, `examples`; lifecycle blocks for the file |
 | `*.load.yaml` | `load/<service>/<name>.load.yaml` | A `mix` of existing tests, `stages`, `thresholds` |
 | `.env.schema` / `.env` | Project root | Secret names (committed) and their values (never committed) |
@@ -36,12 +36,12 @@ This file covers the everyday work. The details live next to it, in `reference/`
 
 A "collection" from Postman, Insomnia or Bruno maps to one service folder: an api file (the requests) plus the test files that call it. `vc import postman <file>` (also `bruno`, `har`, `curl`, `http`, `openapi`) writes the api file for you.
 
-A new project: `vc init` writes a config and a sample that runs green offline (`vc init --no-sample` for the config and folders only). `vc demo start --detach` starts a small users service on http://localhost:7421 (`GET`/`POST /users`, `GET`/`DELETE /users/{id}`, `ANY /echo`, SSE at `/events`, a WebSocket at `/ws`) to try things against; `vc demo stop` stops it.
+A new project: `vc init` writes a config and a sample that runs green offline (`vc init --no-sample` for the config and folders only). `vc demo start --detach` starts a small users service on http://localhost:7421 (`GET`/`POST /users`, `GET`/`DELETE /users/{id}`, `ANY /echo`, SSE at `/events`, a WebSocket at `/ws`, a gRPC `demo.v1.GreeterService` with reflection) to try things against; `vc demo stop` stops it.
 
 ## IDs
 
 - Every item has a camelCase `id` and a free-text `name`.
-- A file's ID comes from its path: `services/users/crud.test.yaml` is `users.crud`, `services/users/users.api.yaml` is `users`, `load/users/browse.load.yaml` is `users.browse`. Deeper folders add words (`services/payments/refunds/partial.test.yaml` is `payments.refunds.partial`). Do not add an `id:` key to a file; if one is there, it must match the path (V2007).
+- A file's ID comes from its path: `services/users/crud.test.yaml` is `users.crud`, `services/users/users.api.yaml` is `users`, `load/users/browse.load.yaml` is `users.browse`. Deeper folders add words (`services/payments/refunds/partial.test.yaml` is `payments.refunds.partial`). A file has no `id:` key of its own: do not write one (an `id:` that does not match the path is V2007).
 - A full item ID is `<fileId>#<id>`: `users.crud#getsCreatedUser`, `users#createUser`. A bare dotted word is always a file ID. Inside one api file, `cleanup: {call: deleteUser}` names a sibling api without the file ID.
 - One example row or repeat: `users.crud#rejectsBadEmail:2` (rows count from 1).
 - Test IDs are third-person verbs: `getsCreatedUser`, `rejectsBadEmail`, `listsUsers`. Api IDs are imperative: `createUser`, `getUser`.
@@ -59,7 +59,7 @@ vars:
   usersUrl: http://localhost:7421   # the `vc demo` service
 
 profiles:
-  - id: local
+  - id: dev
     default: true
     agents:                          # what an agent may do under this profile
       run: allow
@@ -191,10 +191,10 @@ tests:
 Key points:
 
 - A test's `expect` is merged over the api's `expect`, check by check: a test's `status` replaces the api's, other checks add up. `replace: true` drops every check the api states, keeping only the test's. `vc explain <test>` shows the merged result.
-- Template sources: `${var.x}`, `${secret.X}`, `${env.X}`, `${fake.person.fullName}`, `${response.body.id}` (in `save` and `cleanup`), `${step.<stepId>.body.id}` (an earlier step's response), `${var.<actionId>.<name>}` (what an action saved), `${generator.<id>}` (a named generator), `${example.name}` (a column is also `${var.name}`), `${item}` (in `forEach`), `${dataset.<id>}`. A `save:` in a `before` call makes the var available to the test.
+- Template sources (a root is always spelled out: a step is `${step.<id>.…}`, never `${<id>.…}`, which is V1019): `${var.x}`, `${secret.X}`, `${env.X}`, `${fake.person.fullName}`, `${response.body.id}` (in `save` and `cleanup`), `${step.<stepId>.body.id}` (an earlier step's response), `${var.<actionId>.<name>}` (what an action saved), `${generator.<name>}` (a named generator from `generators:`), `${example.name}` (a column is also `${var.name}`, so a test can read `${var.name}` with no mapping), `${item}` (in `forEach`), `${dataset.<id>}`. A `save:` in a `before` call makes the var available to the test.
 - `body.match` paths are dotted (`user.address.city`), quoted when they start with `[`: `"[0].id"`, `"[*].name"`. Do not prefix them with `$`. `body.equals` compares the whole body.
-- Matchers start with `$`: a plain value (equals), `$eq`/`$ne`, `$type`, `$exists`, `$empty`, `$contains`, `$startsWith`/`$endsWith`, `$regex`, `$format`, `$in`/`$notIn`, `$between`, `$lt`/`$lte`/`$gt`/`$gte`, `$length`, `$every`/`$some`/`$none`, `$allOf`/`$anyOf`/`$not`. A map of plain keys is a literal object; mixing plain and `$` keys is V2216. `body.equals`, `body.schema`, `body.size`, `cel` and `custom` check the whole response. See `reference/syntax.md`.
-- `headers:` belongs on a test, a step, an api or `defaults.headers` in the config, never at the top of a test file (V1004).
+- Matchers start with `$`: a plain value (equals), `$eq`/`$ne`, `$type`, `$exists`, `$empty`, `$contains`, `$startsWith`/`$endsWith`, `$regex`, `$format`, `$in`/`$notIn`, `$between`, `$lt`/`$lte`/`$gt`/`$gte`, `$length`, `$every`/`$some`/`$none`, `$allOf`/`$anyOf`/`$not`. A map of plain keys is a literal object; mixing plain and `$` keys is V2216, and a `$` matcher nested under a plain key inside an expected map is V2217: write path keys instead (`body.payment.amount: {$gt: 0}`, not `payment: {amount: {$gt: 0}}`). `body.equals`, `body.schema`, `body.size`, `cel` and `custom` check the whole response. See `reference/syntax.md`.
+- `headers:` belongs on a test, a step, an api or `defaults.headers` in the config. At the top of a test file it is V1004; beside `steps` the shared `headers`, `query`, `auth` and `expect` go in the test's `defaults:` (V1019 otherwise).
 - `auth: <id>` names an auth defined in the config, on a file, api, test, step or action; `auth: none` sends none. See `reference/auth.md`.
 - A failed `before*` action marks the test **blocked**, not failed. `after*` actions and cleanups run even when something failed.
 
@@ -234,7 +234,7 @@ Every problem has a code (V1 syntax, V2 references and types, V3 lifecycle, V4 c
 - `vc check --json` gives each fix as byte-range `edits`, if you prefer to apply them yourself.
 - V4 warnings (conventions, such as V4001 for an ID that is not camelCase) appear only once there are no errors. Fix them too; they are cheap.
 
-Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown api or test ID), V2101 (a var nothing sets), V2106 (a secret not declared in `.env.schema`), V2007 (a file `id:` that does not match its path), V2213 (a key this api type does not take), V5114 (credentials or a secret value missing at run time).
+Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown api or test ID), V2101 (a var nothing sets), V2106 (a secret not declared in `.env.schema`), V2007 (a file `id:` that does not match its path, so leave it out), V2213 (a key this api type does not take), V5114 (credentials or a secret value missing at run time).
 
 ## Writing good tests
 
@@ -244,8 +244,8 @@ Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown ap
 - **Each test stands alone.** Create what it needs in `before` or `steps`, read it back, and let cleanups remove it. Never rely on another test having run first or on data someone left in the environment. Share an expensive setup with `beforeAll` (its saves read as `${var.<actionId>.<name>}`), and `cache: {for: 1h}` it across runs when it is slow.
 - **Every create gets a cleanup** on the api that creates it, so every caller cleans up. `vc call --no-cleanup` and `cleanup: false` leave data on purpose; say so when you use them.
 - **Generated data, not fixed data.** `${fake.internet.email}` keeps runs from colliding; `--seed` replays a failure. Fixed values belong where the value is the point of the test.
-- **Wait for state, do not sleep.** Use `poll: {until: …, every, timeout}` for eventual consistency. `retry:` on a test is a last resort and marks a pass after a fail as flaky; `http.retry` is for transport errors. Never add retries to hide a real bug.
-- **Environments live in profiles.** URLs, tenants and IDs that differ between local, CI and staging go in profile `vars`, never in tests. `baseUrl: ${var.<service>Url}`.
+- **Wait for state, do not sleep.** Use `poll: {until: …, every, timeout}` for eventual consistency. `retry: {max: 2}` (or `retry: 2`) on a test is a last resort and marks a pass after a fail as flaky; `http: {retry: 2}` (short for `http.retry.max`) re-sends one request after a transport error. Never add retries to hide a real bug.
+- **Environments live in profiles.** URLs, tenants and IDs that differ between dev, CI and staging go in profile `vars`, never in tests. `baseUrl: ${var.<service>Url}`.
 - **Negative and auth cases are tests too.** Bad input as `examples` rows with `replace: true` and the error status; `auth: none` expecting 401; a second auth expecting 403.
 - **Tag for selection.** `smoke` for the fast critical path, plus area tags (`users`, `billing`); kebab-case. CI can then run `vc run -t smoke` on every push and everything nightly.
 - **Keep files small and focused**: one area per test file, a few hundred lines at most. A file's tests share its lifecycle blocks.
@@ -253,7 +253,7 @@ Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown ap
 
 ## Guardrails for agents
 
-- **Know where requests go.** Before `vc run`, `vc call` or `vc load`, check the active profile (`vc plan` ends its first line with it, as `profile local`; `vc config explain profile` says where it came from). Ask the user before sending anything to a non-local environment, and always before mutating requests (POST, PUT, PATCH, DELETE) or a load test against a shared one. Never load-test production unless the user says so in this conversation.
+- **Know where requests go.** Before `vc run`, `vc call` or `vc load`, check the active profile (`vc plan` ends its first line with it, as `profile dev`; `vc config explain profiles` says where it came from). Ask the user before sending anything to a non-local environment, and always before mutating requests (POST, PUT, PATCH, DELETE) or a load test against a shared one. Never load-test production unless the user says so in this conversation.
 - **Respect the `agents` policy.** Under MCP, the profile's `agents` block decides what you may run, call and write. A refusal names the rule; do not work around it with the shell, a wider block or another profile. When a request waits for approval, tell the user to run `vc approvals` and `vc approve <id>`. Never approve your own requests.
 - **Secrets never appear in files or output.** Declare names in `.env.schema`, keep values in `.env` (gitignored) or the CI's secret store, and write `${secret.NAME}`. Do not `cat .env`, echo tokens, or paste them into tests, commits or chat. `vc` redacts secret values in its output and reports; keep it that way.
 - **Code runs only with consent.** `command:` and `function:` actions run local code. Add them only when the user wants that, and expect a run that reaches them through MCP to ask a person every time.

@@ -7,7 +7,7 @@ Every block on this page is checked with `vc check` in Vibranium's own test suit
 - Auths are defined once, in the config's `auth:` list, each with an `id` and a `type`.
 - Anything that sends a request names one: `auth: <id>` on an api file (all its apis), an api, a test, a step or an action. The most specific wins. `auth: none` sends none, which is how a test checks for 401.
 - Credentials come from `${secret.NAME}`, never literal text. A literal `secretAccessKey` or `sessionToken` is V4014; a literal token or password works but is committed to git with the config, so don't write one.
-- Tokens are fetched once per run and shared (the token cache). `refreshOn: [401]` fetches a new one and retries once when the server rejects it.
+- Tokens are fetched once per run and shared (the token cache). A `flow` auth's `refreshOn: [401]` (the default) runs the login again and retries once when the server rejects the token.
 - `vc explain <test>` shows which auth a request uses and where that came from. When credentials cannot be obtained at run time, the test fails with V5114 and the message says why.
 
 ## Secrets
@@ -21,7 +21,7 @@ vars:
   idpUrl: https://login.local.example
 
 profiles:
-  - id: local
+  - id: dev
     default: true
 
 secrets:
@@ -209,6 +209,6 @@ auth:
 | V2106 at check time | Add the name to `.env.schema` |
 | V5114 at run time | The secret has no value in this environment, or the token endpoint refused. The message names which |
 | 401 on every test | `vc explain <test>` for the auth in effect; `vc call <api>` to see the raw response |
-| 401 only after a while | The token expired: set `refreshOn: [401]`, or `expiresIn`/`refreshBefore` on a `flow` |
+| 401 only after a while | The token expired: on a `flow` check `refreshOn`, `expiresIn` and `refreshBefore` |
 | TLS errors (V5105) | `http.tls.ca` for a private CA; a client certificate in `http.tls.clients` with the right `hosts` |
 | V5125, V5126, V5127 | A certificate or key cannot be read, its parts do not match, or the server refused it |

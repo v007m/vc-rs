@@ -1,15 +1,16 @@
-# GraphQL, SSE and WebSocket (for agents)
+# GraphQL, gRPC, SSE and WebSocket (for agents)
 
-An api file's `type` sets how its apis talk to the server: `http` (the default), `graphql`, `sse` or `websocket`. Tests call them the same way and use the same `expect`, `save` and lifecycle blocks; each type adds a few keys and rejects keys it does not take (V2213, or V2302 for an unknown type). Every block on this page is checked with `vc check` in Vibranium's own test suite.
+An api file's `type` sets how its apis talk to the server: `http` (the default), `graphql`, `grpc`, `sse` or `websocket`. A file's `type` is the default for its apis; one api may set its own. Tests call them the same way and use the same `expect`, `save` and lifecycle blocks; each type adds a few keys and rejects keys it does not take (V2213, or V2302 for an unknown type). Every block on this page is checked with `vc check` in Vibranium's own test suite.
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
 project: shop
 vars:
   accountsUrl: http://localhost:7422
+  ordersUrl: http://localhost:50051   # your gRPC server
   baseUrl: http://localhost:7421      # `vc demo`: SSE at /events, a WebSocket at /ws
 profiles:
-  - id: local
+  - id: dev
     default: true
 ```
 
@@ -71,9 +72,9 @@ tests:
           data.user.secretNote: null
 ```
 
-- The body is `query` (text, or `{$file: getUser.graphql}` next to the api file), `variables` and `operationName`. There is no `method`; the request is always a POST to `graphql.path` (an api's own `path` overrides it).
-- `graphql.schema: {$file: schema.graphql}` lets `vc check` check each query against the schema.
-- `expect.errors`: `none`, `any`, a list of expected errors (`message`, `path`, `code`, `extensions`), or a matcher over the whole list such as `{$some: {code: TIMEOUT}}` or `{$length: 2}`. A `200` with errors passes unless `errors` says otherwise, so state it.
+- An api's `graphql:` block holds `document` (text, or `{$file: getUser.graphql}` next to the api file; literal, no `${}`), `variables` (templates go here) and `operationName`. `body: {query, …}` is the old form (V1019). There is no `method` and no `body` (V2213): the request is always a POST to `graphql.path` (an api's own `path` overrides it). A test changes the operation through `vars`.
+- `graphql.schema: {$file: schema.graphql}` (file level) lets `vc check` check each document and its literal variables against the schema (V2314, V2315). Name every operation (V4010).
+- `expect.errors`: `[]` (none), `{$empty: false}` (at least one), a list of expected errors (`message`, `path` dotted, `code` from `extensions.code`, `extensions`; each pairs with one error, in any order), or a matcher over the whole list such as `{$some: {code: TIMEOUT}}` or `{$length: 2}`. `none` and `any` are the old words (V1019). Unwritten, a response with `errors` fails (V5123), so write `errors: []` only to be explicit; a test's `errors` replaces the api's.
 
 ## Server-sent events (SSE)
 
@@ -146,3 +147,89 @@ tests:
 - `send` takes JSON (sent as text) or a string, and only on a `websocket` api. `receive` takes one check, or a list (a group) whose entries each pair with their own message, in any order. `{type: close, code, reason}` waits for the close frame.
 - `expect.status` is `101` for a successful upgrade. `messages` checks every message received.
 - A `receive` still unmet when the stream ends or the `timeout` passes fails the call with V5130, showing the messages received since the last match. A failed upgrade or a non-stream answer is V5131.
+
+## gRPC
+
+A `grpc` api calls one rpc of a service. The file names the service and where its descriptors come from; each api names its rpc. The request `body` and the reply are proto3 JSON (`int64` as text, enums by name). The `.proto` goes under a `grpc.protoRoots` folder of the config (default `[proto]`).
+
+```protobuf title="proto/shop/v1/orders.proto"
+syntax = "proto3";
+package shop.v1;
+
+service Orders {
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc WatchOrder(GetOrderRequest) returns (stream Order);
+}
+
+message GetOrderRequest { string order_id = 1; }
+
+message Order {
+  string id = 1;
+  string status = 2;
+}
+```
+
+```yaml title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: ${var.ordersUrl}
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto        # or `reflection: true` to ask the server (exactly one)
+apis:
+  - id: getOrder
+    name: Get an order
+    grpc: {rpc: GetOrder}
+    vars:
+      orderId: o-1
+    headers:                         # sent as metadata
+      x-tenant: acme
+    body:
+      orderId: ${var.orderId}        # JSON name or proto name (`order_id`)
+    expect:
+      status: OK                     # the default; a code by name or number
+      body:
+        match:
+          status: PLACED
+
+  - id: watchOrder
+    name: Watch an order
+    grpc: {rpc: WatchOrder}          # returns (stream Order)
+    body:
+      orderId: o-1
+    exchange:                        # a streaming rpc needs one; a unary rpc takes none
+      - receive: {data: {match: {status: SHIPPED}}}
+```
+
+```yaml title="services/orders/lookup.test.yaml"
+name: Orders
+tests:
+  - id: getsOrder
+    name: Gets an order
+    call: orders#getOrder
+
+  - id: reportsMissingOrder
+    name: Reports a missing order as NOT_FOUND
+    call: orders#getOrder
+    vars:
+      orderId: missing
+    expect:
+      replace: true
+      status: NOT_FOUND
+      statusMessage: {$contains: not found}
+      trailers:
+        x-request-id: {$exists: true}
+
+  - id: watchesShipment
+    name: Sees the order shipped
+    call: orders#watchOrder
+    expect:
+      messages: {$length: {$gte: 1}}
+```
+
+- A `grpc` api takes only `id`, `name`, `type`, `grpc`, `vars`, `headers`, `body`, `auth`, `timeout`, `exchange`, `expect`, `save`, `saveOn`, `cleanup`, hooks and `deprecated`. `method`, `path` and `query` are V2213. The call always posts to `/<service>/<rpc>`; an `http(s)` `baseUrl` goes over HTTP/2.
+- A file with `grpc` apis needs `grpc.service` and exactly one of `grpc.proto` and `grpc.reflection: true` (V1005, V2201). `rpc:` beside `grpc` keys is the old spelling (V1019): write `grpc: {rpc: GetOrder}`.
+- `response.status` is the code name (`OK`, `NOT_FOUND`), `response.statusMessage` the `grpc-message`, `response.trailers` the trailing metadata, `response.body` the reply. `expect.status` and `saveOn` take a name or number and default to `OK`; an HTTP status on a `grpc` api, or a code name on another type, is V2303. `statusMessage` and `trailers.<name>` take matchers.
+- With a `.proto`, `vc check` checks the service and rpc (V2319), the `body` fields and values (V2320) and that streaming rpcs have an `exchange` (V2321). With `reflection: true` those checks wait for the run (V5135), and a server without reflection is V5136.
+- Streams: each `receive` matches the next message as `{data: …}` (or `{error: …}` for a frame that does not decode). A client or bidi stream lists its `send` items first. `response.body` is null; `messages`, `status`, `statusMessage` and `trailers` cover the whole stream.
+- `vc import grpc shop/v1/orders.proto --id orders` (or `grpc://host:50051`, which asks by reflection) drafts the api file: one api per rpc with a zero-value `body`, and an `exchange` stub for a streaming rpc. Fill them in. `vc demo start` serves `demo.v1.GreeterService` with reflection on :7421.
+- Agents policy: a gRPC call is a `change` unless the api sets `effect:`.
