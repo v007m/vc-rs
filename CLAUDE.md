@@ -52,7 +52,7 @@ The UI mockups are in `design/mockups/`. The Rust feasibility spike is in `spike
   - `services/<service>/<service>.api.yaml` for apis.
   - `services/<service>/<area>.test.yaml` for tests, with file ID `<service>.<area>`.
 - IDs:
-  - Every item has a camelCase `id` and a free-text `name`; the full ID is `<fileId>#<id>` (`users.crud#getsCreatedUser`, D138). A bare dotted word is always a file ID. A file's ID is derived from its path; deeper folders add words (`services/payments/refunds/partial.test.yaml` → `payments.refunds.partial`). An `id:` key is optional, and must match the path (error V2007, D139). Select one example row with `:n` (`users.crud#rejectsBadEmail:2`).
+  - Every item has a camelCase `id` and a free-text `name`; the full ID is `<fileId>#<id>` (`users.crud#getsCreatedUser`, D138). A bare dotted word is always a file ID. A file's ID is derived from its path; deeper folders add words (`services/payments/refunds/partial.test.yaml` → `payments.refunds.partial`). A file has no `id:` key: writing one is V1019, with a certain "remove" fix (V2007 is retired, D921). Select one example row with `:n` (`users.crud#rejectsBadEmail:2`).
   - Test IDs are third-person verbs, such as `rejectsDeclinedCard`.
   - Var names end in `Id` or `Url` where that applies. Profiles are lowercase. Tags are kebab-case.
 - Diagnostics:
