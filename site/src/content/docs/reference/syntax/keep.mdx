@@ -1,5 +1,5 @@
 ---
-title: "`keep`"
+title: "`cleanup: false`"
 description: Skip the api's cleanup for one call, so the data it made is left in place.
 sidebar: { order: 230, badge: { text: 'step', variant: 'note' } }
 ---
@@ -7,7 +7,7 @@ sidebar: { order: 230, badge: { text: 'step', variant: 'note' } }
 import { Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`keep: true` on a call turns off the cleanup its api would register. The data it creates stays after the test.
+`cleanup: false` on a call turns off the cleanup its api would register. The data it creates stays after the test.
 
 The examples call `sample#createUser` from the sample api file that [`vc init`](/vc-rs/reference/cli/init/) writes. Its cleanup calls `sample#deleteUser`:
 
@@ -54,14 +54,14 @@ $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.co
 
 ```yaml title="services/flow/keep.test.yaml"
 - call: sample#createUser
-  keep: true
+  cleanup: false
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `keep` | boolean | `false` | no | `true`: do not register this call's `cleanup`. Valid on `call` and `test` actions. |
+| `cleanup` | boolean | `true` | no | `false`: do not register this call's `cleanup`. On a `test` action it keeps what every call of the reused test makes. `keep: true` is the old spelling. |
 
 ## Examples
 
@@ -73,7 +73,7 @@ tests:
   - id: keepsUser
     steps:
       - call: sample#createUser
-        keep: true
+        cleanup: false
       - call: sample#createUser
 ```
 
@@ -101,7 +101,7 @@ tests:
   - id: keepsUser
     steps:
       - call: sample#createUser
-        keep: true
+        cleanup: false
       - call: sample#getUser
         expect:
           status: 200
@@ -109,11 +109,11 @@ tests:
 
 ## How it behaves
 
-- `keep` affects only the call it is on. Other calls to the same api still clean up.
+- `cleanup: false` affects only the call it is on (or, on a `test` action, the calls of that reuse). Other calls to the same api still clean up.
 - Nothing removes kept data later. Use it for data you want to look at by hand, or that another system owns.
 - To reuse setup data across runs and still clean it up in the end, use [`cache`](/vc-rs/reference/syntax/cache/) instead.
 
 ## Related
 
-- [cleanup](/vc-rs/reference/syntax/cleanup/): what `keep` turns off
+- [cleanup](/vc-rs/reference/syntax/cleanup/): what `cleanup: false` turns off
 - [cache](/vc-rs/reference/syntax/cache/): keep data across runs and clean it up later

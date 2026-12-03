@@ -234,7 +234,7 @@ apis:
 - An api's own `save` also collects a list when its call runs in a loop.
 - A `forEach` over an empty list sends nothing and passes; each name it saves is an empty list, `[]`.
 - If an iteration fails, the step fails once the iterations in flight finish. Iterations that have not started don't run. The cleanups of the iterations that passed still run.
-- With both `forEach` and [`repeat`](/vc-rs/reference/syntax/repeat/) on one step, `forEach` wins.
+- `forEach` and [`repeat`](/vc-rs/reference/syntax/repeat/) on one step are V2214: write one of them.
 - `forEach` is not a test key. Use [`examples`](/vc-rs/reference/syntax/examples/) to run a whole test per row.
 
 <Aside type="caution">
@@ -282,7 +282,7 @@ error[V1004]: unknown key `forEach` in testEntry
    |
 11 |     forEach: [a, b]
    |     ^^^^^^^ not a known key
-   = help: expected one of `id`, `name`, `tags`, `before`, `after`, `call`, `steps`, `examples`, `repeat`, `skip`, `standalone`, `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `retry`, `timeout`
+   = help: expected one of `id`, `name`, `tags`, `before`, `after`, `call`, `steps`, `examples`, `repeat`, `skip`, `reuseOnly`, `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `retry`, `timeout`
 ```
 
 - [V5111](/vc-rs/reference/diagnostics/v5111/): the value is not a list, or a saved name is not set.

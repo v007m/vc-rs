@@ -1,31 +1,31 @@
 ---
-title: "`provides`"
-description: "provides declares the names a function or test action saves, so vc check can count them as set."
+title: "`saves`"
+description: "saves declares the names a function or test action saves, so vc check can count them as set."
 sidebar: { order: 13 }
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`vc check` cannot always see what a `function:` or `test:` action saves. `provides: [name, …]` declares those names, so a var read later counts as set.
+`vc check` cannot always see what a `function:` or `test:` action saves. `saves: [name, …]` declares those names, so a var read later counts as set.
 
 ```yaml
 before:
   - function: ../../hooks/seed.ts#seedTenant
     vars:
       name: acme
-    provides: [tenantId, profiles]
+    saves: [tenantId, profiles]
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `provides` | list of names | — | no | On `function:` and `test:` actions only |
+| `saves` | list of names | — | no | On `function:` and `test:` actions only |
 
 ## Examples
 
-Without `provides`, `vc check` reports the var as never set. The call, `demo#whoami`, is a `GET /echo` on the demo server (`vc demo start`):
+Without `saves`, `vc check` reports the var as never set. The call, `demo#whoami`, is a `GET /echo` on the demo server (`vc demo start`):
 
 ```yaml
 before:
@@ -42,20 +42,20 @@ query:
 error[V2101]: ${var.profiles} is used but never set
 ```
 
-The check reports that no level sets `profiles` for the active profile. Add the names to `provides` and the check passes.
+The check reports that no level sets `profiles` for the active profile. Add the names to `saves` and the check passes.
 
-A reused test needs `provides` only for a name `vc check` can't see it save, one that a `function:` step inside it returns. What its calls save is already known. If `makesAnItem` also ran a function that returned `sessionId`:
+A reused test needs `saves` only for a name `vc check` can't see it save, one that a `function:` step inside it returns. What its calls save is already known. If `makesAnItem` also ran a function that returned `sessionId`:
 
 ```yaml
 before:
   - test: demo.reuse#makesAnItem
-    provides: [sessionId]
+    saves: [sessionId]
 ```
 
 Using a name that an action saved without declaring it is a warning. The run goes on:
 
 ```console
-! V5108: `var.profiles` was saved by a `function:` step that does not declare it; add `provides: [profiles]` to that step
+! V5108: `var.profiles` was saved by a `function:` step that does not declare it; add `saves: [profiles]` to that step
 ```
 
 Declaring a name the action did not save fails the action. This function returns `42`, so nothing is saved:
@@ -63,12 +63,12 @@ Declaring a name the action did not save fails the action. This function returns
 ```yaml
 before:
   - function: ../../hooks/seed.ts#returnsNothing
-    provides: [tenantId]
+    saves: [tenantId]
 ```
 
 ```console
 ⊘ demo.fails#missesAProvidedName blocked                        238ms
-  error[V5109]: declared in `provides` but not saved: `tenantId`
+  error[V5109]: declared in `saves` but not saved: `tenantId`
      = at: function hooks/seed.ts#returnsNothing
 ```
 
@@ -79,7 +79,7 @@ before:
       - function: ../../hooks/seed.ts#seedTenant
         vars:
           name: acme
-        provides: [tenantId, profiles]
+        saves: [tenantId, profiles]
     call: demo#whoami
     query:
       tenant: \${var.tenantId}
@@ -88,13 +88,13 @@ before:
 
 ## How it behaves
 
-- `provides` only tells `vc check` and the run what to expect. The values themselves come from what the action returns or saves.
+- `saves` only tells `vc check` and the run what to expect. The values themselves come from what the action returns or saves.
 - In `beforeRun` and `beforeAll`, the provided names live under the action's `id`, as with any shared save.
-- `call:` actions do not need `provides`: vc reads the api's `save`.
+- `call:` actions do not need `saves`: vc reads the api's `save`.
 
 ## Common errors
 
-- [V2101](/vc-rs/reference/diagnostics/v2101/): a var is used but never set. Add it to `provides`.
+- [V2101](/vc-rs/reference/diagnostics/v2101/): a var is used but never set. Add it to `saves`.
 - [V5108](/vc-rs/reference/diagnostics/v5108/): a saved name is read but not declared (warning).
 - [V5109](/vc-rs/reference/diagnostics/v5109/): a declared name was not saved.
 

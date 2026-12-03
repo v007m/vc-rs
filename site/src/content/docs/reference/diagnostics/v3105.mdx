@@ -21,6 +21,12 @@ reason record none. Write the reason as text, or as `{reason, until}` with an en
 
 ## Wrong
 
+```yaml skip title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
 ```yaml skip title="services/users/crud.test.yaml"
 tests:
   - id: getsUser
@@ -29,6 +35,12 @@ tests:
 ```
 
 ## Right
+
+```yaml skip title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
 
 ```yaml skip title="services/users/crud.test.yaml"
 tests:

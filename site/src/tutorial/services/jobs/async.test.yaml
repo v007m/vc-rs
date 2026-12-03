@@ -23,7 +23,7 @@ tests:
       key: flaky-${run.id}
       failTimes: 1
     retry:
-      attempts: 2
+      max: 2
       delay: 100ms
     expect:
       status: 200
@@ -34,7 +34,7 @@ tests:
     vars:
       ms: 1000
     timeout: 200ms
-    allowFailure: true
+    allowFailure: the slow endpoint is slower than the limit on purpose
 
   - id: buildsSlowReport
     name: Builds a report that takes half a second

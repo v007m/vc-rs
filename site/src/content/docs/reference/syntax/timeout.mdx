@@ -75,10 +75,10 @@ $ vc run slow.time#apiTimeoutHits slow.time#stepTimeoutWins slow.time#testTimeou
 plan  3 tests in 1 file · profile default
 
 ✕ slow.time#apiTimeoutHits                                      981ms
-  error[V5104]: no response within 1000ms
+  error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 ✕ slow.time#testTimeout                                          1.4s
-  error[V5104]: the test ran past its `timeout`
+  error[V5104]: test timeout 1.5s passed: the test did not finish in time
      = at: call slow#wait
 ✓ slow.time#stepTimeoutWins                                      1.9s
 
@@ -118,7 +118,7 @@ $ vc run slow.t2
 plan  2 tests in 1 file · profile default
 
 ✕ slow.t2#testTimeoutDoesNotLiftApiTimeout                      978ms
-  error[V5104]: no response within 1000ms
+  error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 ✓ slow.t2#usesDefaultsTimeout                                   983ms
 
@@ -138,10 +138,10 @@ $ vc run slow.t2 --set defaults.timeout=500ms
 plan  2 tests in 1 file · profile default
 
 ✕ slow.t2#usesDefaultsTimeout                                   502ms
-  error[V5104]: no response within 500ms
+  error[V5104]: request timeout 500ms (api `slow#waitDefault`, attempt 1/1)
      = at: call slow#waitDefault
 ✕ slow.t2#testTimeoutDoesNotLiftApiTimeout                       1.0s
-  error[V5104]: no response within 1000ms
+  error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 
 0 passed · 2 failed                                          1.0s · profile default
@@ -176,7 +176,7 @@ $ vc run slow.t3
 plan  2 tests in 1 file · profile default
 
 ✕ slow.t3#reusedTestTimeout                                     499ms
-  error[V5104]: the reused test ran past its `timeout`
+  error[V5104]: test timeout 500ms passed: the reused test did not finish in time
      = at: test slow.t2#usesDefaultsTimeout
 ✓ slow.t3#afterOutsideTimeout                                    1.0s
 
@@ -200,7 +200,7 @@ tests:
 
 - Per-request limits, most specific first: the `call` step or action, the api, `defaults.timeout`.
 - A request limit applies to each attempt. With [`http.retry`](/vc-rs/reference/syntax/http-retry/), every retry gets the full limit again.
-- A test's `timeout` covers the whole test. When it runs out, the call in flight fails with V5104, "the test ran past its `timeout`".
+- A test's `timeout` covers the whole test. When it runs out, the call in flight fails with V5104, "test timeout 1.5s passed". A request that runs out says "request timeout 1s (api `slow#wait`, attempt 2/3)": the limit, the api, and which of the `http.retry` attempts it was. A `poll` that runs out says "poll timeout 1m".
 - `after` and `afterEach` actions are outside a test's `timeout`. Their own `timeout` means what it means on any action: on a call it limits each attempt, so the call's `http.retry` and `poll` still run in full.
 - Durations are a whole number and a unit: `ms`, `s`, `m` or `h`. Decimals and words are rejected.
 

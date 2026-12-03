@@ -1,5 +1,5 @@
 ---
-title: "`provides`"
+title: "`saves`"
 description: Declare the values a function or reused test saves, so later steps can read them and the run checks they were set.
 sidebar: { order: 232, badge: { text: 'step', variant: 'note' } }
 ---
@@ -7,19 +7,19 @@ sidebar: { order: 232, badge: { text: 'step', variant: 'note' } }
 import { Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`provides` lists the var names a [`function`](/vc-rs/reference/syntax/function/) or [`test`](/vc-rs/reference/syntax/test/) action saves. `vc check` treats them as set, and the run fails the action if one is missing.
+`saves` lists the var names a [`function`](/vc-rs/reference/syntax/function/) or [`test`](/vc-rs/reference/syntax/test/) action saves. `vc check` treats them as set, and the run fails the action if one is missing.
 
 ```yaml title="services/flow/fn.test.yaml (excerpt)"
 before:
   - function: ../../hooks/seed.ts#seedUser
-    provides: [userId, userEmail]
+    saves: [userId, userEmail]
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `provides` | list of var names | — | no | Names this action saves. Each must be saved, or the action fails with V5109. |
+| `saves` | list of var names | — | no | Names this action saves. Each must be saved, or the action fails with V5109. |
 
 ## Examples
 
@@ -71,7 +71,7 @@ apis:
 
 ### A function's return values
 
-`vc check` cannot read what a function returns. Without `provides`, a later read of a name that nothing else sets is an error:
+`vc check` cannot read what a function returns. Without `saves`, a later read of a name that nothing else sets is an error:
 
 ```ts title="hooks/seed.ts"
 export function seedUser(input: unknown) {
@@ -99,7 +99,7 @@ error[V2101]: ${var.userEmail} is used but never set
   = help: set it in this test's vars, in the file's vars, or in the config's vars
 ```
 
-Add `provides: [userEmail]` to the function and the check passes. The same works for `userId` below:
+Add `saves: [userEmail]` to the function and the check passes. The same works for `userId` below:
 
 ```yaml title="services/flow/fn.test.yaml"
 id: flow.fn
@@ -107,7 +107,7 @@ tests:
   - id: getsSeededUser
     before:
       - function: ../../hooks/seed.ts#seedUser
-        provides: [userId, userEmail]
+        saves: [userId, userEmail]
     call: sample#getUser
     expect:
       status: 200
@@ -125,7 +125,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ### A reused test's saves
 
-`vc check` sees what `memberWithEcho`'s calls save (the flow from [`standalone`](/vc-rs/reference/syntax/standalone/#a-flow-that-only-runs-when-reused)), so the `test:` step declares `echoedName` and `userId` without a `provides`:
+`vc check` sees what `memberWithEcho`'s calls save (the flow from [`standalone`](/vc-rs/reference/syntax/standalone/#a-flow-that-only-runs-when-reused)), so the `test:` step declares `echoedName` and `userId` without a `saves`:
 
 ```yaml title="services/flow/reuse2.test.yaml"
 id: flow.reuse2
@@ -140,17 +140,17 @@ tests:
 
 ### Missing and undeclared names
 
-A name in `provides` that the action did not save fails it. In `before`, that blocks the test:
+A name in `saves` that the action did not save fails it. In `before`, that blocks the test:
 
 ```console
 ⊘ flow.fn3#declaresMissing blocked
-  error[V5109]: declared in `provides` but not saved: `orderId`
+  error[V5109]: declared in `saves` but not saved: `orderId`
 ```
 
-A saved name that `provides` does not list is a warning. The run goes on, and the value is still set:
+A saved name that `saves` does not list is a warning. The run goes on, and the value is still set:
 
 ```console
-! V5108: `var.userId` was saved by a `function:` step that does not declare it; add `provides: [userId]` to that step
+! V5108: `var.userId` was saved by a `function:` step that does not declare it; add `saves: [userId]` to that step
 ```
 
 ## Try it
@@ -160,13 +160,13 @@ tests:
   - id: getsSeededUser
     before:
       - function: ../../hooks/seed.ts#seedUser
-        provides: [userId, userEmail]
+        saves: [userId, userEmail]
     call: sample#getUser
 `} />
 
 ## How it behaves
 
-- `provides` matters for `function` and `test` actions. A `call` already declares its saves in the api and the test.
+- `saves` matters for `function` and `test` actions. A `call` already declares its saves in the api and the test.
 - The names are plain var names, without `var.`.
 - Values from a `function` win over the test file's vars of the same name.
 - For a `test:` action, `vc check` already knows what the reused test's calls save, and counts those names as declared. List only the names a `function:` step inside it returns; reading one that is not listed is V5108.
@@ -175,9 +175,9 @@ tests:
 
 | Code | When |
 | --- | --- |
-| [V2101](/vc-rs/reference/diagnostics/v2101/) | A var is read, but no api, test, action or `provides` sets it. |
-| [V5108](/vc-rs/reference/diagnostics/v5108/) | An action saved a name it does not list in `provides` (warning). |
-| [V5109](/vc-rs/reference/diagnostics/v5109/) | A name in `provides` was not saved. |
+| [V2101](/vc-rs/reference/diagnostics/v2101/) | A var is read, but no api, test, action or `saves` sets it. |
+| [V5108](/vc-rs/reference/diagnostics/v5108/) | An action saved a name it does not list in `saves` (warning). |
+| [V5109](/vc-rs/reference/diagnostics/v5109/) | A name in `saves` was not saved. |
 
 ## Related
 

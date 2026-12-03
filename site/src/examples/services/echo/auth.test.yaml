@@ -14,7 +14,7 @@ tests:
     name: Uses the same flow with other vars
     call: echo#whoAmI
     auth:
-      id: demoLogin
+      use: demoLogin
       vars:
         username: grace
     expect:

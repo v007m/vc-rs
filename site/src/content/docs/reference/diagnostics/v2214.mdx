@@ -16,27 +16,41 @@ import { Badge } from '@astrojs/starlight/components';
 | Category | V2xxx: References and types |
 | Severity | error |
 
-Two keys of one map are written, and only one of them can apply. `repeat` runs a test a fixed number of times and
-`forEach` runs it once per row, so a test cannot take both. Keep the one you mean, or move the other to an outer or an
-inner test.
+Two keys of one map are written, and only one of them can apply. `repeat` runs a step a fixed number of times and
+`forEach` runs it once per element, so a step cannot take both. Keep the one you mean, or put the other on an outer or
+an inner step.
 
 ## Wrong
 
+```yaml skip title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
 ```yaml skip title="services/users/crud.test.yaml"
 tests:
-  - id: listsUsers
-    call: users#list
-    repeat: 3
-    forEach: ${dataset.users}
+  - id: getsUsers
+    steps:
+      - call: users#getUser
+        repeat: 3
+        forEach: [1, 2, 3]
 ```
 
 ## Right
 
+```yaml skip title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
 ```yaml skip title="services/users/crud.test.yaml"
 tests:
-  - id: listsUsers
-    call: users#list
-    forEach: ${dataset.users}
+  - id: getsUsers
+    steps:
+      - call: users#getUser
+        forEach: [1, 2, 3]
 ```
 
 

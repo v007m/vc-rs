@@ -12,21 +12,24 @@ import Playground from '~/components/Playground.svelte';
 ```yaml
   - id: passesOnSecondTry
     retry:
-      attempts: 2
+      max: 2
       delay: 200ms
 ```
+
+`retry: 2` is the short form of `retry: {max: 2}`.
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `retry.attempts` | integer | — | yes | Further attempts after the first. `attempts: 2` means up to 3 runs in all. `0` turns retry off. |
+| `retry` | integer | — | no | The short form: `retry: 2` is `retry: {max: 2}`. |
+| `retry.max` | integer | — | yes | Further attempts after the first. `max: 2` means up to 3 runs in all. `0` turns retry off. |
 | `retry.delay` | duration | — | no | The pause before each further attempt. |
 
 Where it can go:
 
 - **On a test**: re-runs the whole instance, from `beforeEach` to cleanups. A later pass is reported as flaky.
-- **On a step or action**: re-runs only that step. A later pass counts as a plain pass.
+- **On a step or action**: re-runs only that step. A test whose step passed only after a retry is reported as flaky.
 - **In the config** as `defaults.retry`: applies to every test that sets no `retry` of its own.
 
 `retry` is not [`http.retry`](/vc-rs/reference/syntax/http-retry/). `http.retry` re-sends one request after a connection error, a timeout or a 502, 503 or 504, before any check runs. It is off by default. `retry` re-runs after a failed check.
@@ -117,7 +120,7 @@ tests:
   - id: passesOnSecondTry
     name: Passes on the second attempt
     retry:
-      attempts: 2
+      max: 2
       delay: 200ms
     call: demo#flaky
     vars:
@@ -126,7 +129,7 @@ tests:
   - id: neverPasses
     name: Fails on every attempt
     retry:
-      attempts: 2
+      max: 2
     call: sample#getUser
     vars:
       userId: "999"
@@ -134,7 +137,7 @@ tests:
   - id: blockedNotRetried
     name: Is blocked by its before, so is not retried
     retry:
-      attempts: 3
+      max: 3
     before:
       - command: exit 1
     call: sample#listUsers
@@ -199,21 +202,21 @@ A `retry` on a step re-runs only that step. Here the second step fails twice bef
           flakyKey: step-${run.startedAt}
           failTimes: "2"
         retry:
-          attempts: 5
+          max: 5
           delay: 300ms
 ```
 
-The server sees `GET /users` once and `GET /flaky` three times: two 503s, then a 200. The test is reported as passed, not flaky. To wait for a state like this, [`poll`](/vc-rs/reference/syntax/poll/) is usually clearer.
+The server sees `GET /users` once and `GET /flaky` three times: two 503s, then a 200. The test is reported as flaky, because its step passed only after a retry. To wait for a state like this, [`poll`](/vc-rs/reference/syntax/poll/) is usually clearer.
 
 ### A default for every test
 
 ```yaml title="vibranium.config.yaml"
 defaults:
   retry:
-    attempts: 1
+    max: 1
 ```
 
-Every test then gets one more attempt. A test opts out with `retry: { attempts: 0 }`.
+Every test then gets one more attempt. A test opts out with `retry: 0`.
 
 ## Try it
 
@@ -221,7 +224,7 @@ Every test then gets one more attempt. A test opts out with `retry: { attempts: 
   - id: getsUser
     name: Gets a user, with one retry
     retry:
-      attempts: 1
+      max: 1
       delay: 200ms
     call: sample#getUser
     vars:
@@ -236,20 +239,20 @@ Every test then gets one more attempt. A test opts out with `retry: { attempts: 
 - A pass after a failure is **flaky**. The summary counts flaky tests on their own. For the exit code, flaky counts as passed.
 
 <Aside type="caution">
-`vc config explain defaults.retry` answers ``no setting `defaults.retry` ``, and `--set defaults.retry.attempts=1` is rejected, even though `defaults.retry` in the config file works.
+`vc config explain defaults.retry` answers ``no setting `defaults.retry` ``, and `--set defaults.retry.max=1` is rejected, even though `defaults.retry` in the config file works.
 </Aside>
 
 ## Common errors
 
-`retry` without `attempts`:
+`retry` without `max`:
 
 ```console
-error[V1005]: a retry needs `attempts`
+error[V1005]: a retry needs `max`
   --> services/sample/pollbad.test.yaml:18:7
    |
 18 |       delay: 1s
-   |       ^^^^^ `attempts` is missing
-   = help: add `attempts: 2`: Further attempts after the first
+   |       ^^^^^ `max` is missing
+   = help: add `max: 2`: Further attempts after the first
 ```
 
 - [V1005](/vc-rs/reference/diagnostics/v1005/): a required key is missing.

@@ -11,14 +11,14 @@ import Playground from '~/components/Playground.svelte';
 
 ```yaml
   - id: searchesUsers
-    allowFailure: true
+    allowFailure: search is broken upstream, see issue 12
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `allowFailure` | `true` | the file's | no | Short form, with no reason. `false` turns it off; on a test it also turns off the file's. |
+| `allowFailure` | string | the file's | no | Short form: the reason itself. `false` turns it off; on a test it also turns off the file's. `true` and a blank reason give V3105. |
 | `allowFailure.reason` | string | — | yes | The reason, in the map form. It shows next to the ⚠ in every report. |
 | `allowFailure.until` | date `YYYY-MM-DD` | — | no | The last day it applies, in UTC. After that, a failure fails the run again and `vc check` warns (V4008). |
 
@@ -62,7 +62,7 @@ tests:
 
   - id: searchesUsers
     name: Searches users by name
-    allowFailure: true
+    allowFailure: search is broken upstream, see issue 12
     call: sample#listUsers
     expect:
       status: 404
@@ -230,12 +230,13 @@ $ vc run payments.refunds --reporter json
 
 ## Common errors
 
-As with `skip`, an unquoted `#` in a reason starts a YAML comment (V3204), an `until` that is not a date is V2302, and a map without `reason` is V1005: ``an allowFailure needs `reason` ``.
+As with `skip`, an unquoted `#` in a reason starts a YAML comment (V3204), an `until` that is not a date is V2302, and a map without `reason` is V1005. `allowFailure: true` or a blank reason is V3105: ``` `allowFailure` needs a reason ```.
 
 - [V4008](/vc-rs/reference/diagnostics/v4008/): the allowFailure has expired.
 - [V3204](/vc-rs/reference/diagnostics/v3204/): a `#` cut the value short.
 - [V2302](/vc-rs/reference/diagnostics/v2302/): the date is not `YYYY-MM-DD`.
 - [V1005](/vc-rs/reference/diagnostics/v1005/): `reason` is missing.
+- [V3105](/vc-rs/reference/diagnostics/v3105/): `allowFailure` has no reason.
 
 ## Related
 
