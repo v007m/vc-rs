@@ -1,11 +1,9 @@
 //! What an authoring command would write, and the compile guard every such write passes (D107):
 //! a change that would add an error `vc check` reports is refused, so nothing is written.
 
-use std::ops::Range;
-
-use vc_diagnostics::{Diagnostic, Diagnostics, Stages, TextEdit};
+use vc_diagnostics::{Diagnostic, Diagnostics};
 use vc_interfaces::{SourceError, SourceWriter, content_hash};
-use vc_model::{SourceFile, SourceFiles, SourcePath, schema_names};
+use vc_model::{SourceFile, SourcePath, schema_names};
 
 use crate::editor_files::hex;
 use crate::project::sources_error;
@@ -144,15 +142,30 @@ impl Engine {
         before: &Diagnostics,
         (changes, expected): (&Changes, Expected<'_>),
     ) -> Result<(), EngineError> {
+        match self.first_added(before, (changes, expected))? {
+            None => Ok(()),
+            Some((new, path)) => Err(refusal(&new, &path)),
+        }
+    }
+
+    /// The first error the project would have after `changes` that is not in `before` and that
+    /// `expected` does not take, with the path of its file; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::check`] when the project cannot be read.
+    pub(crate) fn first_added(
+        &self,
+        before: &Diagnostics,
+        (changes, expected): (&Changes, Expected<'_>),
+    ) -> Result<Added, EngineError> {
         let after = self.compiled_with(&changes.files)?;
         let path = |new: &Diagnostic| after.files.get(new.primary.span.file).map(|file| file.path.to_string());
         let known = |new: &&Diagnostic| {
             before.iter().any(|old| same_error(old, new)) || expected(new, &path(new).unwrap_or_default())
         };
-        match after.diagnostics.iter().filter(|d| d.is_error()).find(|new| !known(new)) {
-            None => Ok(()),
-            Some(new) => Err(refusal(new, &after.files)),
-        }
+        let added = after.diagnostics.iter().filter(|d| d.is_error()).find(|new| !known(new));
+        Ok(added.map(|new| (new.clone(), path(new).unwrap_or_default())))
     }
 }
 
@@ -171,6 +184,9 @@ fn written(
     let was = change.before.as_deref().map(|before| vc_interfaces::content_hash(before.as_bytes()));
     writer.write_unchanged(path, &change.after, was)
 }
+
+/// The first new error a change would add, with the path of its file; `None` when there is none.
+pub type Added = Option<(Diagnostic, String)>;
 
 /// Whether a new error, in the file at the path given, is one a change means to leave.
 pub type Expected<'e> = &'e dyn Fn(&Diagnostic, &str) -> bool;
@@ -208,55 +224,16 @@ pub fn declaring<'n>(schema: &SourceFile, names: &[&'n str]) -> Option<(FileChan
     Some((FileChange { path, before: Some(schema.text.clone()), after, moved_from: None }, missing))
 }
 
-/// What `vc check --fix` knows of the project before its fixes, to tell an error the fixes add
-/// from one they uncover (D934): a check runs only once the checks before it are clean enough,
-/// so fixing the errors of the earlier ones lets the later ones report.
-pub struct Uncovering {
-    stages: Stages,
-    /// Where each applied edit's new text lies in the fixed file, by path.
-    regions: Vec<(String, Range<usize>)>,
-}
-
-impl Uncovering {
-    /// The state before `edits` were applied to `files`, where the checks in `stages` ran.
-    pub(crate) fn new(stages: Stages, edits: &[TextEdit], files: &SourceFiles) -> Self {
-        let mut sorted: Vec<&TextEdit> = edits.iter().collect();
-        sorted.sort_by_key(|edit| (edit.file, edit.range.start));
-        let (mut regions, mut file, mut shift) = (Vec::with_capacity(sorted.len()), None, 0_isize);
-        for edit in sorted {
-            if file != Some(edit.file) {
-                (file, shift) = (Some(edit.file), 0);
-            }
-            let start = edit.range.start.saturating_add_signed(shift);
-            shift += edit.new_text.len().cast_signed() - edit.range.len().cast_signed();
-            let path = files.get(edit.file).map(|source| source.path.to_string()).unwrap_or_default();
-            regions.push((path, start..start + edit.new_text.len()));
-        }
-        Self { stages, regions }
-    }
-
-    /// Whether the new error `new`, in the file at `path`, is one the fixes leave for the author:
-    /// its check did not run before them, and it is not at text they wrote.
-    pub(crate) fn takes(&self, new: &Diagnostic, path: &str) -> bool {
-        let hidden = new.stage.is_some_and(|stage| !self.stages.contains(&stage));
-        let (start, end) = (new.primary.span.start.offset, new.primary.span.end.offset);
-        let meets = |at: &Range<usize>| start < at.end.max(at.start + 1) && at.start < end.max(start + 1);
-        hidden && !self.regions.iter().any(|(file, at)| file == path && meets(at))
-    }
-}
-
 /// Whether `old` and `new` are the same error, wherever each is.
 fn same_error(old: &Diagnostic, new: &Diagnostic) -> bool {
     old.is_error() && old.code == new.code && old.message == new.message
 }
 
-/// The refusal for a change that would add `error`.
-fn refusal(error: &Diagnostic, files: &SourceFiles) -> EngineError {
-    let span = error.primary.span;
-    let path = files.get(span.file).map_or_else(String::new, |file| file.path.to_string());
+/// The refusal for a change that would add `error`, in the file at `path`.
+fn refusal(error: &Diagnostic, path: &str) -> EngineError {
     let reason = format!(
         "nothing was written: the change would add error[{}] at {path}:{}: {}",
-        error.code, span.start.line, error.message
+        error.code, error.primary.span.start.line, error.message
     );
     let help = error.help.first().cloned().or_else(|| Some("run `vc check` to see the project's problems".to_owned()));
     EngineError::Edit { reason, help }
@@ -292,10 +269,9 @@ fn changed(path: &str) -> EngineError {
 
 #[cfg(test)]
 mod tests {
-    use vc_diagnostics::{Code, Diagnostic, Stage, Stages, TextEdit};
-    use vc_model::{ContentHash, Pos, SourceFile, SourceFileId, SourceFiles, SourcePath, SourceSpan};
+    use vc_model::{ContentHash, SourceFile, SourcePath};
 
-    use super::{Changes, FileChange, Uncovering, declaring};
+    use super::{Changes, FileChange, declaring};
 
     fn change(before: Option<&str>, after: &str) -> FileChange {
         let (path, before, after) = ("services/a/b.test.yaml".to_owned(), before.map(str::to_owned), after.to_owned());
@@ -338,29 +314,6 @@ mod tests {
         let (change, _) = declaring(&schema("A_TOKEN=\r\nB_KEY="), &["C_KEY", "D_KEY"]).unwrap();
         assert_eq!(change.after, "A_TOKEN=\r\nB_KEY=\r\nC_KEY=\r\nD_KEY=\r\n");
         assert!(declaring(&schema("A_TOKEN=\r\n"), &["A_TOKEN"]).is_none());
-    }
-
-    fn error_at(stage: Option<Stage>, start: usize, end: usize) -> Diagnostic {
-        let span = SourceSpan::new(SourceFileId::new(0), Pos::new(1, 1, start), Pos::new(1, 1, end));
-        Diagnostic { stage, ..Diagnostic::new(Code::V3105, span, "x") }
-    }
-
-    #[test]
-    fn a_new_error_from_a_stage_that_ran_before_is_refused() {
-        let mut files = SourceFiles::new();
-        let path = SourcePath::new("a.test.yaml").unwrap();
-        files.push(SourceFile { path, text: String::new(), hash: ContentHash::new([0; 32]) }).unwrap();
-        let edit = TextEdit { file: SourceFileId::new(0), range: 10..13, new_text: "{gte: 200}".to_owned() };
-        let ran = Stages::from([Stage::Unit, Stage::Link]);
-        let before = Uncovering::new(ran, &[edit], &files);
-        let at = "a.test.yaml";
-        assert!(before.takes(&error_at(Some(Stage::Lint), 40, 44), at), "a later check was waiting");
-        assert!(!before.takes(&error_at(Some(Stage::Link), 40, 44), at), "its check ran before");
-        assert!(!before.takes(&error_at(None, 40, 44), at), "an unrecorded stage stays strict");
-        assert!(!before.takes(&error_at(Some(Stage::Lint), 15, 18), at), "it is inside the new text");
-        assert!(before.takes(&error_at(Some(Stage::Lint), 20, 24), at), "the new text ends at 20");
-        assert!(!before.takes(&error_at(Some(Stage::Lint), 5, 11), "a.test.yaml"), "it meets the edit's start");
-        assert!(before.takes(&error_at(Some(Stage::Lint), 15, 18), "b.test.yaml"), "another file");
     }
 
     #[test]

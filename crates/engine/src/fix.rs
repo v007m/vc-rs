@@ -4,8 +4,10 @@ use vc_diagnostics::{Code, Diagnostics, TextEdit};
 use vc_model::{SourceFileId, SourceFiles};
 use vc_parser::{Document, Syntax};
 
-use crate::edit::{Changes, FileChange, Uncovering, internal};
+use crate::edit::Changes;
 use crate::fix_json::for_syntax;
+use crate::fix_settle::{Pick, settle};
+use crate::uncovering::Uncovering;
 use crate::{CheckReport, CheckRequest, Engine, EngineError};
 
 /// What `vc check --fix` found and would change.
@@ -16,23 +18,35 @@ pub struct FixReport {
     pub report: CheckReport,
     /// The certain fixes, applied to the files they touch; empty when there are none.
     pub changes: Changes,
-    /// The title of each certain fix left out because it would break its file (its text would
-    /// not parse, or a key would be written twice); the rest are still applied (D908).
-    pub not_applied: Vec<String>,
+    /// Each certain fix left out, with why: it would break its file (its text would not parse, or
+    /// a key would be written twice), a JSON file cannot take it, or it would add an error; the
+    /// rest are still applied (D908, D953).
+    pub not_applied: Vec<NotApplied>,
+}
+
+/// A certain fix `vc check --fix` did not apply.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct NotApplied {
+    /// The fix's title.
+    pub title: String,
+    /// Why it was left out.
+    pub reason: String,
 }
 
 impl Engine {
     /// Checks the project as [`Engine::check`] does and gathers the certain fix of each selected
     /// diagnostic that has one, such as the close name for an `http.tls` file (V2011).
     /// A fix whose edits overlap an earlier one's is left for the next run, and nothing is
-    /// written: the app shows the changes and writes them.
+    /// written: the app shows the changes and writes them. A fix whose new text meets an error
+    /// that a check before it could have reported, or that lies at text it writes, is left out
+    /// and listed in [`FixReport::not_applied`]; the rest apply. An error the fixes only
+    /// uncover, because a later check was waiting on the ones they fix, is left for the next
+    /// pass (D934, D953).
     ///
     /// # Errors
     ///
-    /// As [`Engine::check`]; [`EngineError::Edit`] when the fixes together would add an error: one
-    /// that a check before them could have reported, or one at a place they edit. An error the
-    /// fixes only uncover, because a later check was waiting on the ones they fix, is left for
-    /// the next pass (D934).
+    /// As [`Engine::check`].
     pub fn fix(&self, request: &CheckRequest) -> Result<FixReport, EngineError> {
         self.fix_codes(request, &[])
     }
@@ -47,47 +61,40 @@ impl Engine {
         let compiled = self.with_check_findings(self.compiled()?, &request.paths);
         let (before, stages) = (compiled.diagnostics.clone(), compiled.stages.clone());
         let report = Self::selected(compiled, request)?;
-        let (changes, not_applied, taken) = certain_fixes(&report.diagnostics, &report.files, codes)?;
-        if !changes.is_empty() {
-            let uncovering = Uncovering::new(stages, &taken, &report.files);
-            self.guard_expecting(&before, (&changes, &|new, path| uncovering.takes(new, path)))?;
-        }
+        let (picks, mut not_applied) = certain_fixes(&report.diagnostics, &report.files, codes);
+        let check = |changes: &Changes, uncovering: &Uncovering| {
+            self.first_added(&before, (changes, &|new, path| uncovering.takes(new, path)))
+        };
+        let (changes, dropped) = settle(picks, (&report.files, stages), &check)?;
+        not_applied.extend(dropped);
         Ok(FixReport { report, changes, not_applied })
     }
 }
 
-/// The changes of the certain fixes, the titles of those not applied and the edits taken.
-type Picked = (Changes, Vec<String>, Vec<TextEdit>);
-
 /// The first certain fix of each diagnostic with a code in `codes` (any, when empty), skipping
 /// one that overlaps a fix already taken. A fix that a JSON file cannot take ([`for_syntax`]), or
-/// that would leave its file unparsable or with a key twice, is not applied; its title is the
-/// second item (D908, D935). The third is the edits taken.
-fn certain_fixes(diagnostics: &Diagnostics, files: &SourceFiles, codes: &[Code]) -> Result<Picked, EngineError> {
-    let mut taken: Vec<TextEdit> = Vec::new();
-    let (mut titles, mut not_applied) = (Vec::new(), Vec::new());
+/// that would leave its file unparsable or with a key twice, is not applied (D908, D935): the
+/// second item lists those.
+fn certain_fixes(diagnostics: &Diagnostics, files: &SourceFiles, codes: &[Code]) -> (Vec<Pick>, Vec<NotApplied>) {
+    let (mut picks, mut not_applied): (Vec<Pick>, Vec<NotApplied>) = (Vec::new(), Vec::new());
     let wanted = diagnostics.iter().filter(|d| codes.is_empty() || codes.contains(&d.code));
     for fix in wanted.filter_map(|d| d.fixes.iter().find(|fix| fix.certain)) {
+        let left = |reason: &str| NotApplied { title: fix.title.clone(), reason: reason.to_owned() };
         let Some(edits) = for_syntax(fix, files) else {
-            not_applied.push(fix.title.clone());
+            not_applied.push(left("a JSON file cannot take it"));
             continue;
         };
+        let taken: Vec<TextEdit> = picks.iter().flat_map(|pick| pick.edits.iter().cloned()).collect();
         if edits.iter().any(|edit| taken.iter().any(|done| overlaps(done, edit))) {
             continue;
         }
         if !keeps_files_valid(files, &taken, &edits) {
-            not_applied.push(fix.title.clone());
+            not_applied.push(left("it would break the file"));
             continue;
         }
-        taken.extend(edits);
-        titles.push(fix.title.clone());
+        picks.push(Pick { title: fix.title.clone(), edits });
     }
-    let mut ids: Vec<SourceFileId> = taken.iter().map(|edit| edit.file).collect();
-    ids.sort();
-    ids.dedup();
-    let changed = ids.into_iter().map(|id| changed_file(files, id, &taken));
-    let files = changed.collect::<Result<_, _>>()?;
-    Ok((Changes { files, titles }, not_applied, taken))
+    (picks, not_applied)
 }
 
 /// Whether every file `edits` touch still parses, with no key twice, once `taken` and `edits` are
@@ -100,20 +107,6 @@ fn keeps_files_valid(files: &SourceFiles, taken: &[TextEdit], edits: &[TextEdit]
         let Some(file) = files.get(id) else { return false };
         let mine: Vec<TextEdit> = taken.iter().chain(edits).filter(|edit| edit.file == id).cloned().collect();
         Document::parse(id, Syntax::of(&file.path), file.text.as_str()).and_then(|doc| doc.apply(&mine)).is_ok()
-    })
-}
-
-/// The file `id` with the edits in `taken` that touch it.
-fn changed_file(files: &SourceFiles, id: SourceFileId, taken: &[TextEdit]) -> Result<FileChange, EngineError> {
-    let file = files.get(id).ok_or_else(|| internal(format!("a fix edits file #{} that was not read", id.index())))?;
-    let edits: Vec<TextEdit> = taken.iter().filter(|edit| edit.file == id).cloned().collect();
-    let document = Document::parse(id, Syntax::of(&file.path), file.text.as_str()).map_err(internal)?;
-    let after = document.apply(&edits).map_err(internal)?;
-    Ok(FileChange {
-        path: file.path.to_string(),
-        before: Some(file.text.clone()),
-        after: after.text().to_owned(),
-        moved_from: None,
     })
 }
 
@@ -145,10 +138,10 @@ mod tests {
         let unquote = Fix::certain("Write 3", vec![TextEdit::replace(span(25, 28), "3")]);
         let found: Diagnostics =
             [rename, unquote].into_iter().map(|fix| Diagnostic::new(Code::V1004, span(8, 13), "x").fix(fix)).collect();
-        let (changes, skipped, _) = certain_fixes(&found, &files, &[]).unwrap();
-        assert_eq!(skipped, ["Replace with vars"]);
-        assert_eq!(changes.titles, ["Write 3"]);
-        assert_eq!(changes.files[0].after, "vars: 1\nvars2: 2\nrepeat: 3\n");
+        let (picks, skipped) = certain_fixes(&found, &files, &[]);
+        assert_eq!(skipped.iter().map(|left| left.title.as_str()).collect::<Vec<_>>(), ["Replace with vars"]);
+        assert_eq!(skipped[0].reason, "it would break the file");
+        assert_eq!(picks.iter().map(|pick| pick.title.as_str()).collect::<Vec<_>>(), ["Write 3"]);
     }
 
     #[test]

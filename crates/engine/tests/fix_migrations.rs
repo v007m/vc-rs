@@ -178,12 +178,29 @@ fn a_step_root_beside_a_2xx_status_clears_in_repeated_passes() -> Outcome<()> {
 }
 
 #[test]
-fn a_fix_that_adds_an_error_a_ran_check_reports_is_refused() -> Outcome<()> {
-    let api = "apis:\n  - id: put\n    method: PUT\n    path: /users/${var.userId}\n";
-    let tests = "tests:\n  - id: putsUser\n    call: users#Put\n";
+fn a_fix_that_adds_an_error_a_ran_check_reports_is_dropped_with_its_reason() -> Outcome<()> {
+    let api = "apis:\n  - id: put\n    method: PUT\n    path: /users/${var.userId}\n  - id: get\n    path: /users/1\n";
+    let tests = "tests:\n  - id: putsUser\n    call: users#Put\n  - id: getsUser\n    call: users#Get\n";
     let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, api), (TESTS_PATH, tests)])?;
-    let refused = engine.fix(&CheckRequest::default()).err().map(|error| error.to_string()).unwrap_or_default();
-    assert!(refused.contains("nothing was written") && refused.contains("V2101"), "{refused}");
+    let report = engine.fix(&CheckRequest::default())?;
+    assert_eq!(report.changes.titles, ["Replace with users#get"], "the other fix still applies");
+    let left = report.not_applied.first().ok_or("the fix should be listed")?;
+    assert!(left.reason.contains("V2101"), "{left:?}");
+    Ok(())
+}
+
+#[test]
+fn several_slips_in_one_test_apply_every_certain_fix() -> Outcome<()> {
+    let tests = concat!(
+        "tests:\n  - id: getsUser\n    call: users#get\n    tag: smoke\n",
+        "    expects: {status: 200}\n    var: {id: 1}\n",
+    );
+    let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, API), (TESTS_PATH, tests)])?;
+    let report = engine.fix(&CheckRequest::default())?;
+    let after = report.changes.files.iter().find(|file| file.path == TESTS_PATH).map(|file| file.after.as_str());
+    let after = after.ok_or("the test file should be fixed")?;
+    assert!(after.contains("tags: [smoke]") && after.contains("expect:") && after.contains("vars:"), "{after}");
+    assert!(report.not_applied.is_empty(), "{:?}", report.not_applied);
     Ok(())
 }
 
