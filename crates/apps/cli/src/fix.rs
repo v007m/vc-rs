@@ -19,10 +19,12 @@ pub fn run(engine: &Engine, request: &CheckRequest, yes: bool) -> anyhow::Result
     };
     if fixed.changes.is_empty() {
         check::print(&fixed.report, false)?;
+        report_not_applied(&fixed);
         eprintln!("no certain fixes to apply");
         return Ok(check::outcome(&fixed.report));
     }
     changes::preview(&fixed.changes)?;
+    report_not_applied(&fixed);
     let wording = fixes(fixed.changes.titles.len());
     if !yes && !changes::confirm(&format!("Apply {wording}?"))? {
         eprintln!("nothing changed");
@@ -64,6 +66,13 @@ fn apply_all(engine: &Engine, request: &CheckRequest, first: FixReport) -> anyho
     let message = format!("{MAX_PASSES} passes of fixes left certain fixes to apply");
     let help = "a fix undoes another; run `vc check` and fix the file by hand";
     Ok(Err(Outcome::Helped(message, Some(help.to_owned()))))
+}
+
+/// One line for each fix left out because it would break its file (D908).
+fn report_not_applied(fixed: &FixReport) {
+    for title in &fixed.not_applied {
+        eprintln!("not applied: {title} (it would break the file; make the change by hand)");
+    }
 }
 
 fn fixes(count: usize) -> String {

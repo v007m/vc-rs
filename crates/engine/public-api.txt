@@ -1006,6 +1006,7 @@ pub fn vc_engine::FileReferences::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::marker::StructuralPartialEq for vc_engine::FileReferences
 #[non_exhaustive] pub struct vc_engine::FixReport
 pub vc_engine::FixReport::changes: vc_engine::Changes
+pub vc_engine::FixReport::not_applied: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::FixReport::report: vc_engine::CheckReport
 impl core::clone::Clone for vc_engine::FixReport
 pub fn vc_engine::FixReport::clone(&self) -> Self

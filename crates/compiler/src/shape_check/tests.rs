@@ -30,6 +30,14 @@ fn reports_an_unknown_key_with_a_certain_fix_for_one_close_key() {
 }
 
 #[test]
+fn a_close_key_the_map_already_writes_is_not_offered_as_a_rename() {
+    let walk = walk(FileKind::Api, "nmae: users\nname: users\n");
+    let unknown = only(&walk);
+    assert_eq!(unknown.code, Code::V1004);
+    assert_eq!(unknown.fixes, []);
+}
+
+#[test]
 fn lists_the_keys_when_nothing_is_close() {
     let walk = walk(FileKind::Load, "mix: []\nstages: []\nzzz: 1\n");
     let unknown = only(&walk);

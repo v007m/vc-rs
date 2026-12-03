@@ -81,6 +81,14 @@ fn history_words_and_alert_triggers_are_participles_now() {
 }
 
 #[test]
+fn alert_words_are_not_repeated() {
+    let old = format!("{HEAD}alerts:\n  - on: [failed, failure, blocked, failure]\n    notify: []\n");
+    let (text, left) = fixed(&old);
+    assert!(left.is_empty(), "{left:?}\n{text}");
+    assert!(text.contains("on: [failed, blocked]"), "{text}");
+}
+
+#[test]
 fn slack_and_teams_take_url_and_other_channels_stay() {
     let old = format!(
         "{HEAD}alerts:\n  - notify:\n      - slack: {{channel: '#qa', webhook: '${{secret.HOOK}}'}}\n      - teams: {{webhook: 'https://t.example/x'}}\n      - webhook: {{url: 'https://h.example/x'}}\n"

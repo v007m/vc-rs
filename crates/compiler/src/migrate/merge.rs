@@ -7,7 +7,7 @@ use vc_parser::Entry;
 
 use super::Cx;
 use super::apply::{Plan, Tree, read};
-use super::edits;
+use super::{block, edits};
 use crate::shapes::Written;
 
 /// What a value rewrite wrote, kept so a later sibling can add to it.
@@ -20,11 +20,15 @@ pub(super) struct Product {
     pairs: Written,
     /// Edits of the siblings folded into it.
     extra: Vec<TextEdit>,
+    /// Whether the entry or a sibling folded into it is a block, so the merged value is too.
+    block: bool,
 }
 
 impl Product {
     pub(super) fn new(old: Option<&Entry>, (diagnostic, pairs): (usize, Written)) -> Option<Self> {
-        Some(Self { old: old?.clone(), diagnostics: vec![diagnostic], pairs, extra: Vec::new() })
+        let old = old?.clone();
+        let block = block::is_block(&old);
+        Some(Self { old, diagnostics: vec![diagnostic], pairs, extra: Vec::new(), block })
     }
 
     /// Whether `entry` is what this wrote under `key`.
@@ -34,7 +38,7 @@ impl Product {
 
     /// The fix that writes the merged pairs and the folded siblings' edits.
     fn fix(&self, text: &str) -> Option<Fix> {
-        let mut edits = edits::rewrite(text, &self.old, &self.pairs)?;
+        let mut edits = edits::rewrite_in(text, (&self.old, self.block), &self.pairs)?;
         edits.extend(self.extra.clone());
         let written = self.pairs.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
         Some(Fix::certain(format!("Write `{written}`"), edits))
@@ -73,6 +77,7 @@ fn merge(site: Site<'_>, (at, slot): (usize, usize), cx: &mut Cx<'_>) -> bool {
     let Some(pair) = product.pairs.iter_mut().find(|(written, _)| *written == key) else { return false };
     let Some(merged) = join(&pair.1, &new) else { return false };
     pair.1.clone_from(&merged);
+    product.block |= block::is_block(&own);
     let more =
         if plan.pairs.is_empty() { edits::remove(cx.text, &own) } else { edits::rewrite(cx.text, &own, &plan.pairs) };
     product.extra.extend(more.filter(|_| !cx.json).unwrap_or_default());

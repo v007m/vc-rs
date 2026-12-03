@@ -142,7 +142,7 @@ impl Walker {
                 continue;
             }
             let Some(key) = shape.find(&entry.key) else {
-                self.push(unknown_key(entry, shape));
+                self.push(unknown_key(entry, (entries, shape)));
                 continue;
             };
             self.path.push(index);
@@ -334,11 +334,18 @@ fn unquoted(node: &Node, ty: Ty) -> Option<String> {
     wanted.then_some(plain.text)
 }
 
-fn unknown_key(entry: &Entry, shape: &'static Shape) -> Diagnostic {
+/// V1004 for `entry`, a key of `shape` that is not known. A key the map already writes is never
+/// the target of a fix: renaming into it would write it twice (D908).
+fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> Diagnostic {
     let message = format!("unknown key `{}` in {}", entry.key, shape.title);
     let diagnostic = Diagnostic::new(Code::V1004, entry.key_span, message).label("not a known key");
     let known: Vec<&str> = shape.all_keys().map(|key| key.name).collect();
-    suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: &known })
+    let mut hinted = suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: &known });
+    let writes_a_sibling = |fix: &vc_diagnostics::Fix| {
+        fix.edits.iter().any(|edit| siblings.iter().any(|sibling| sibling.key == edit.new_text))
+    };
+    hinted.fixes.retain(|fix| !writes_a_sibling(fix));
+    hinted
 }
 
 /// The key `name` missing from `node`, at its first key: V1005, or the code `shape` gives the

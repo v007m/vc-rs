@@ -94,3 +94,23 @@ fn old_generator_kinds_and_their_fake_reads_are_fixed_together() -> Outcome<()> 
     assert_eq!(left, [], "{config}\n{tests}");
     Ok(())
 }
+
+#[test]
+fn a_rename_into_an_existing_key_is_not_certain() -> Outcome<()> {
+    let tests = "tests:\n  - id: getsUser\n    call: users#get\n    vars:\n      a: 1\n    vars2:\n      b: 2\n";
+    let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, API), (TESTS_PATH, tests)])?;
+    let report = engine.check(&CheckRequest::default())?;
+    let unknown: Vec<_> = report.diagnostics.iter().filter(|d| d.code == Code::V1004).collect();
+    assert_eq!(unknown.len(), 1, "{unknown:?}");
+    assert!(unknown[0].fixes.iter().all(|fix| !fix.certain), "{:?}", unknown[0].fixes);
+    Ok(())
+}
+
+#[test]
+fn a_fix_that_duplicates_a_key_is_skipped_not_fatal() -> Outcome<()> {
+    let tests = "tests:\n  - id: getsUser\n    call: users#get\n    vars:\n      a: 1\n    vars2:\n      b: 2\n    repeat: '3'\n";
+    let (after, _) = fixed(CONFIG, tests)?;
+    let file = text_of(&after, TESTS_PATH);
+    assert!(file.contains("repeat: 3") && file.contains("vars2:"), "the other fix applies:\n{file}");
+    Ok(())
+}

@@ -16,6 +16,9 @@ pub struct FixReport {
     pub report: CheckReport,
     /// The certain fixes, applied to the files they touch; empty when there are none.
     pub changes: Changes,
+    /// The title of each certain fix left out because it would break its file (its text would
+    /// not parse, or a key would be written twice); the rest are still applied (D908).
+    pub not_applied: Vec<String>,
 }
 
 impl Engine {
@@ -41,23 +44,33 @@ impl Engine {
         let compiled = self.with_check_findings(self.compiled()?, &request.paths);
         let before = compiled.diagnostics.clone();
         let report = Self::selected(compiled, request)?;
-        let changes = certain_fixes(&report.diagnostics, &report.files, codes)?;
+        let (changes, not_applied) = certain_fixes(&report.diagnostics, &report.files, codes)?;
         if !changes.is_empty() {
             self.guard(&before, &changes)?;
         }
-        Ok(FixReport { report, changes })
+        Ok(FixReport { report, changes, not_applied })
     }
 }
 
 /// The first certain fix of each diagnostic with a code in `codes` (any, when empty), skipping
-/// one that overlaps a fix already taken, or that a JSON file cannot take ([`for_syntax`]).
-fn certain_fixes(diagnostics: &Diagnostics, files: &SourceFiles, codes: &[Code]) -> Result<Changes, EngineError> {
+/// one that overlaps a fix already taken, or that a JSON file cannot take ([`for_syntax`]). A fix
+/// that would leave its file unparsable, or with a key twice, is not applied; its title is the
+/// second item (D908).
+fn certain_fixes(
+    diagnostics: &Diagnostics,
+    files: &SourceFiles,
+    codes: &[Code],
+) -> Result<(Changes, Vec<String>), EngineError> {
     let mut taken: Vec<TextEdit> = Vec::new();
-    let mut titles = Vec::new();
+    let (mut titles, mut not_applied) = (Vec::new(), Vec::new());
     let wanted = diagnostics.iter().filter(|d| codes.is_empty() || codes.contains(&d.code));
     for fix in wanted.filter_map(|d| d.fixes.iter().find(|fix| fix.certain)) {
         let Some(edits) = for_syntax(fix, files) else { continue };
         if edits.iter().any(|edit| taken.iter().any(|done| overlaps(done, edit))) {
+            continue;
+        }
+        if !keeps_files_valid(files, &taken, &edits) {
+            not_applied.push(fix.title.clone());
             continue;
         }
         taken.extend(edits);
@@ -67,7 +80,20 @@ fn certain_fixes(diagnostics: &Diagnostics, files: &SourceFiles, codes: &[Code])
     ids.sort();
     ids.dedup();
     let changed = ids.into_iter().map(|id| changed_file(files, id, &taken));
-    Ok(Changes { files: changed.collect::<Result<_, _>>()?, titles })
+    Ok((Changes { files: changed.collect::<Result<_, _>>()?, titles }, not_applied))
+}
+
+/// Whether every file `edits` touch still parses, with no key twice, once `taken` and `edits` are
+/// applied.
+fn keeps_files_valid(files: &SourceFiles, taken: &[TextEdit], edits: &[TextEdit]) -> bool {
+    let mut ids: Vec<SourceFileId> = edits.iter().map(|edit| edit.file).collect();
+    ids.sort();
+    ids.dedup();
+    ids.into_iter().all(|id| {
+        let Some(file) = files.get(id) else { return false };
+        let mine: Vec<TextEdit> = taken.iter().chain(edits).filter(|edit| edit.file == id).cloned().collect();
+        Document::parse(id, Syntax::of(&file.path), file.text.as_str()).and_then(|doc| doc.apply(&mine)).is_ok()
+    })
 }
 
 /// The file `id` with the edits in `taken` that touch it.
@@ -92,13 +118,30 @@ fn overlaps(a: &TextEdit, b: &TextEdit) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use vc_diagnostics::TextEdit;
-    use vc_model::SourceFileId;
+    use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+    use vc_model::{ContentHash, Pos, SourceFile, SourceFileId, SourceFiles, SourcePath, SourceSpan};
 
-    use super::overlaps;
+    use super::{certain_fixes, overlaps};
 
     fn edit(file: u32, start: usize, end: usize) -> TextEdit {
         TextEdit { file: SourceFileId::new(file), range: start..end, new_text: String::new() }
+    }
+
+    #[test]
+    fn a_fix_that_duplicates_a_key_is_skipped_and_reported_and_the_rest_apply() {
+        let text = "vars: 1\nvars2: 2\nrepeat: '3'\n";
+        let mut files = SourceFiles::new();
+        let path = SourcePath::new("a.test.yaml").unwrap();
+        let id = files.push(SourceFile { path, text: text.to_owned(), hash: ContentHash::new([0; 32]) }).unwrap();
+        let span = |start: usize, end: usize| SourceSpan::new(id, Pos::new(1, 1, start), Pos::new(1, 1, end));
+        let rename = Fix::certain("Replace with vars", vec![TextEdit::replace(span(8, 13), "vars")]);
+        let unquote = Fix::certain("Write 3", vec![TextEdit::replace(span(25, 28), "3")]);
+        let found: Diagnostics =
+            [rename, unquote].into_iter().map(|fix| Diagnostic::new(Code::V1004, span(8, 13), "x").fix(fix)).collect();
+        let (changes, skipped) = certain_fixes(&found, &files, &[]).unwrap();
+        assert_eq!(skipped, ["Replace with vars"]);
+        assert_eq!(changes.titles, ["Write 3"]);
+        assert_eq!(changes.files[0].after, "vars: 1\nvars2: 2\nrepeat: 3\n");
     }
 
     #[test]

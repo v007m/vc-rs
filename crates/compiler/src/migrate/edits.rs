@@ -40,7 +40,11 @@ pub fn word(text: &str, value: &Node, to: &str) -> Vec<TextEdit> {
 /// Writes `pairs` in place of `entry`: on its own line each when there are several. A value of a
 /// block entry is written in block style.
 pub fn rewrite(text: &str, entry: &Entry, pairs: &[(String, String)]) -> Option<Vec<TextEdit>> {
-    let block = block::is_block(entry);
+    rewrite_in(text, (entry, block::is_block(entry)), pairs)
+}
+
+/// As [`rewrite`], with the style given: `block` writes block style whatever `entry` is.
+pub fn rewrite_in(text: &str, (entry, block): (&Entry, bool), pairs: &[(String, String)]) -> Option<Vec<TextEdit>> {
     let indent = indent(entry);
     if let [(key, value)] = pairs {
         let span = SourceSpan::new(entry.key_span.file, entry.key_span.start, entry.value.span.end);
@@ -97,7 +101,8 @@ fn shifted(block: &str, by: usize) -> String {
 
 /// Deletes `entry` and writes it at `path` below `siblings`' map: a new block after its last entry
 /// when the path's first map is not written, else inside the written map. The second item is
-/// whether the fix is certain: it is, unless the entry goes into a block map someone wrote.
+/// whether the fix is certain: it is, unless the block map it goes into has entries at different
+/// indents, which no line could follow safely.
 pub fn moved(
     text: &str,
     (entry, siblings): (&Entry, &[Entry]),
@@ -157,6 +162,7 @@ fn into_map(
         return Some((TextEdit { file, range: at..at, new_text: format!("{comma}{name}: {written}") }, true));
     }
     let first = inner.first()?;
+    let same_indent = inner.iter().all(|other| other.key_span.start.column == first.key_span.start.column);
     let at = line_end(text, end);
     let line = match written {
         Moving::Inline(value) => format!("{}{name}: {value}\n", indent(first)),
@@ -165,7 +171,7 @@ fn into_map(
             format!("{}{name}:\n{}", indent(first), shifted(block, by))
         }
     };
-    Some((TextEdit { file, range: at..at, new_text: format!("{}{line}", newline_before(text, at)) }, false))
+    Some((TextEdit { file, range: at..at, new_text: format!("{}{line}", newline_before(text, at)) }, same_indent))
 }
 
 /// The spaces before `entry`'s key.

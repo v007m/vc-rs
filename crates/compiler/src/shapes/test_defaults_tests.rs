@@ -25,7 +25,9 @@ fn the_four_keys_fold_into_one_defaults_in_any_order() {
     let (text, left) = fixed(FileKind::Test, &tests(head));
     assert!(left.is_empty(), "{left:?}\n{text}");
     assert_eq!(text.matches("defaults:").count(), 1, "{text}");
-    for part in ["expect: {status: 201}", "auth: admin", "query: {page: 2}", "headers: {x-a: \"1\"}"] {
+    let parts =
+        ["expect:\n        status: 201", "auth: admin", "query:\n        page: 2", "headers:\n        x-a: \"1\""];
+    for part in parts {
         assert!(text.contains(part), "{part}\n{text}");
     }
     assert!(!text.contains("\n    auth:") && !text.contains("\n    headers:"), "{text}");
@@ -39,6 +41,15 @@ fn a_block_of_checks_moves_whole() {
     let block =
         "    defaults:\n      expect:\n        status: 201\n        body:\n          match:\n            id: 1\n";
     assert!(text.contains(block), "a block moved stays a block:\n{text}");
+}
+
+#[test]
+fn defaults_move_keeps_block_style() {
+    let head = "    auth: {use: partnerLogin}\n    headers:\n      x-a: b\n    expect:\n      status: 201\n";
+    let (text, left) = fixed(FileKind::Test, &tests(head));
+    assert!(left.is_empty(), "{left:?}\n{text}");
+    let block = "    defaults:\n      auth:\n        use: partnerLogin\n      headers:\n        x-a: b\n      expect:\n        status: 201\n";
+    assert!(text.contains(block), "block sources give a block:\n{text}");
 }
 
 #[test]

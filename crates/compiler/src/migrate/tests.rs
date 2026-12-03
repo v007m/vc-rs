@@ -134,7 +134,7 @@ fn removes_an_entry_by_value_or_by_name() {
 fn moves_a_block_value_whole_into_a_block_that_is_absent_or_written() {
     let cases = [
         ("id: a\nsize:\n  $lt: 2\n", "id: a\nbody:\n  size:\n    $lt: 2\n", true),
-        ("id: a\nbody:\n  other: 1\nsize:\n  $lt: 2\n", "id: a\nbody:\n  other: 1\n  size:\n    $lt: 2\n", false),
+        ("id: a\nbody:\n  other: 1\nsize:\n  $lt: 2\n", "id: a\nbody:\n  other: 1\n  size:\n    $lt: 2\n", true),
     ];
     for (text, after, certain) in cases {
         let (_, found) = migrate(text);
@@ -176,11 +176,11 @@ fn moves_the_last_line_of_a_file_without_a_final_newline() {
 }
 
 #[test]
-fn moves_a_key_into_a_written_block_map_with_a_suggested_fix() {
+fn size_moves_into_body_with_a_certain_fix() {
     let text = "size: 5\nbody:\n  other: 1\n";
     let (root, found) = migrate(text);
     let found = only(&found);
-    assert!(!found.fixes[0].certain);
+    assert!(found.fixes[0].certain);
     assert_eq!(root.get("body").map(|body| body.entries().len()), Some(2));
     assert_eq!(applied(text, &Diagnostics::from_iter([found.clone()])), "body:\n  other: 1\n  size: 5\n");
 }

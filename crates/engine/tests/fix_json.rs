@@ -63,3 +63,29 @@ fn a_fix_that_replaces_one_value_is_applied_to_json_as_json() -> Outcome<()> {
     assert_eq!(after[0], r#"{"tests": [{"id": "getsUser", "call": "users#get", "repeat": 3}]}"#);
     Ok(())
 }
+
+#[test]
+fn a_pipe_rename_inside_a_json_string_applies() -> Outcome<()> {
+    let tests = r#"{"tests": [{"id": "getsUser", "call": "users#get", "vars": {"x": "1", "a": "${var.x | json}"}}]}"#;
+    let (paths, after) = fixed("json", tests)?;
+    assert_eq!(paths, ["services/users/crud.test.json"]);
+    assert!(after[0].contains(r#""${var.x | fromJson}""#), "{}", after[0]);
+    Ok(())
+}
+
+#[test]
+fn a_non_token_json_fix_is_shown_as_help() -> Outcome<()> {
+    let tests = r#"{"tests": [{"id": "getsUser", "call": "users#get", "repeat": "3"}]}"#;
+    let config =
+        r#"{"syntaxVersion": 2, "profiles": [{"id": "dev", "default": true}], "defaults": {"concurrency": 4}}"#;
+    let engine = engine(&[
+        ("vibranium.config.json", config),
+        ("services/users/users.api.json", API),
+        ("services/users/crud.test.json", tests),
+    ])?;
+    let report = engine.fix(&CheckRequest::default())?;
+    let paths: Vec<&str> = report.changes.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["services/users/crud.test.json"], "the config's defaults move is help only");
+    assert!(report.not_applied.is_empty(), "{:?}", report.not_applied);
+    Ok(())
+}

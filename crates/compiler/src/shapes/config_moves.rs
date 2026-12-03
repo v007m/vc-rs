@@ -46,7 +46,13 @@ pub fn alert_words(node: &Node) -> Option<Written> {
     let renamed = |word: &&str| -> String {
         ON_WORDS.iter().find(|(old, _)| old == word).map_or(*word, |(_, new)| new).to_owned()
     };
-    let list = words.iter().map(renamed).collect::<Vec<_>>().join(", ");
+    let mut seen: Vec<String> = Vec::new();
+    for word in words.iter().map(renamed) {
+        if !seen.contains(&word) {
+            seen.push(word);
+        }
+    }
+    let list = seen.join(", ");
     Some(vec![("on".to_owned(), format!("[{list}]"))])
 }
 
