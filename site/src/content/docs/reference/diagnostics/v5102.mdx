@@ -91,9 +91,9 @@ plan  1 test in 1 file · profile default
 Users CRUD
 ✕ users.crud#countsUsers — Counts users                           7ms
   error[V5102]: expect.cel.returns users
-    --> services/users/crud.test.yaml:14:24
+    --> services/users/crud.test.yaml:13:24
      |
-  14 |         returns users: response.body.users.size() > 0
+  13 |         returns users: response.body.users.size() > 0
      |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ found no matching overload for '_._' applied to '(list, string)'
 
 0 passed · 1 failed                                          8ms · profile default
