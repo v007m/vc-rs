@@ -23,8 +23,11 @@ use crate::{Engine, EngineError, RunRequest, history};
 /// The tool an agent's run is judged and logged as.
 pub const RUN_TOOL: &str = "run_tests";
 
-/// What a person can do about a refused agent call.
+/// What a person can do about an agent call that was asked about and not approved.
 pub const REFUSED_HELP: &str = "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`";
+
+/// What a person can do about a call a `deny` rule refused: no request exists to approve.
+pub const DENIED_HELP: &str = "a person can widen the profile's `agents` block in vibranium.config.yaml";
 
 /// An admitted agent call, and who approved it.
 pub type Gated = (AgentCall, Option<String>);
@@ -41,7 +44,10 @@ impl Engine {
             Admission::Allowed { approved_by } => {
                 Ok((AgentCall { started_ms: Some(self.clock.now_ms()), ..call }, approved_by))
             }
-            Admission::Refused { reason } => Err(EngineError::Refused { reason, help: Some(REFUSED_HELP.to_owned()) }),
+            Admission::Refused { reason, by_rule } => {
+                let help = if by_rule { DENIED_HELP } else { REFUSED_HELP };
+                Err(EngineError::Refused { reason, help: Some(help.to_owned()) })
+            }
         }
     }
 

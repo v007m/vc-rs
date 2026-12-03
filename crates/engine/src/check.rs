@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use vc_diagnostics::{Diagnostics, Stage, Summary};
+use vc_diagnostics::{Diagnostics, DiagnosticsError, JsonRenderer, Render as _, Stage, Summary};
 use vc_model::SourceFiles;
 
 use crate::check_alerts;
@@ -48,6 +48,16 @@ impl CheckReport {
     #[must_use]
     pub fn summary(&self) -> Summary {
         self.diagnostics.summary()
+    }
+
+    /// The `runRefused` line a `--reporter json` run prints in place of its events when these
+    /// errors stop it: one line holding this report as `vc check --json` writes it.
+    ///
+    /// # Errors
+    ///
+    /// [`DiagnosticsError`] when a span names a file the report does not hold.
+    pub fn refused_event(&self) -> Result<String, DiagnosticsError> {
+        Ok(vc_adapter_reporters::run_refused(&JsonRenderer.render(&self.diagnostics, &self.files)?))
     }
 
     /// Whether any diagnostic is an error.

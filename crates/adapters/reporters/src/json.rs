@@ -121,6 +121,13 @@ impl Reporter for JsonReporter {
     }
 }
 
+/// The `runRefused` line of a run the project's errors stopped: `check` is the `vc check --json`
+/// report of the project, as text, and the line is one line of it.
+pub fn run_refused(check: &str) -> String {
+    let check = serde_json::from_str::<Value>(check).unwrap_or(Value::Null);
+    json!({"event": "runRefused", "check": check}).to_string()
+}
+
 /// The `summary` line: how the run ended, its totals, its profiles with the `name` of each that
 /// gives one, and the files its reporters wrote.
 pub fn summary(names: &Names, run: &RunSummary) -> Value {

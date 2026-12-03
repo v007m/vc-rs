@@ -35,7 +35,7 @@ async fn a_refused_call_is_logged_and_never_queued() {
     let queue = MemoryApprovals::new();
     let admitted = agent_engine(&queue).admit(&delete("bare"), Duration::from_secs(1)).await.unwrap();
     let reason = "bare: agents.call.delete is deny".to_owned();
-    assert_eq!(admitted, Admission::Refused { reason: reason.clone() });
+    assert_eq!(admitted, Admission::Refused { reason: reason.clone(), by_rule: true });
     assert_eq!(queue.list(false).unwrap(), Vec::new());
     let logged = queue.actions();
     assert_eq!(logged.len(), 1);
@@ -72,10 +72,10 @@ async fn an_approved_call_goes_ahead_and_names_who_approved_it() {
 async fn a_denied_or_unanswered_call_is_refused() {
     let engine = agent_engine(&MemoryApprovals::answering(Verdict::Deny));
     let denied = engine.admit(&delete("staging"), Duration::from_secs(5)).await;
-    assert_eq!(denied, Ok(Admission::Refused { reason: "request 1 was denied".into() }));
+    assert_eq!(denied, Ok(Admission::Refused { reason: "request 1 was denied".into(), by_rule: false }));
     let queue = MemoryApprovals::new();
     let unanswered = agent_engine(&queue).admit(&delete("staging"), Duration::from_millis(30)).await;
-    assert_eq!(unanswered, Ok(Admission::Refused { reason: "no one approved request 1 within 0 seconds".into() }));
+    assert_eq!(unanswered, Ok(Admission::Refused { reason: "no one approved request 1 within 0 seconds".into(), by_rule: false }));
     assert_eq!(queue.list(false).unwrap()[0].status, ApprovalStatus::Expired);
 }
 

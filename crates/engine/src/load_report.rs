@@ -81,6 +81,9 @@ pub struct LoadBreach {
     pub unit: String,
     /// The threshold, as its matcher renders it in `unit`: `{"$lt": 30.0}` for `lt: 30ms`.
     pub limit: Value,
+    /// The threshold with each number in `unit`: `{"$gt": 1.0}` for `$gt: 1ms`, which `limit`
+    /// keeps as written, so a script can compare it with `actual`.
+    pub limit_value: Value,
     /// The measured value and the threshold as the summary shows them: `45.5 ms ($lt 30 ms)`.
     pub shown: String,
 }
@@ -298,7 +301,7 @@ impl LoadReport {
     pub fn json(&self) -> Value {
         let breach = |breach: &LoadBreach| {
             json!({"metric": breach.metric, "test": breach.test, "actual": breach.actual, "unit": breach.unit,
-                   "limit": breach.limit})
+                   "limit": breach.limit, "limitValue": breach.limit_value})
         };
         let kind = |kind: &ErrorKind| {
             json!({"api": kind.api, "test": kind.test, "status": kind.status, "code": kind.code,
@@ -357,7 +360,8 @@ fn breach(program: &Program, breach: &Breach) -> LoadBreach {
     let test = breach.test.and_then(|test| program.str(test.sym())).map(str::to_owned);
     let (unit, limit) = (breach.unit, breach.limit.clone());
     let (shown, actual) = (unit.breach(breach.actual, &limit), breach.actual);
-    LoadBreach { metric: breach.metric.clone(), test, actual, unit: unit.name().to_owned(), limit, shown }
+    let limit_value = crate::load_limit::in_unit(unit, &limit);
+    LoadBreach { metric: breach.metric.clone(), test, actual, unit: unit.name().to_owned(), limit, limit_value, shown }
 }
 
 /// The p50, p90, p95 and p99 of `latencies` and their max, in ms.

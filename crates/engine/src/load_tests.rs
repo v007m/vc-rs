@@ -181,7 +181,7 @@ async fn a_failing_api_breaches_the_error_rate_and_is_counted_by_kind() {
     );
     let json = report.json();
     assert_eq!((json["exit"].as_u64(), json["ending"].as_str()), (Some(3), Some("finished")));
-    let breach = json!({"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.5}});
+    let breach = json!({"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.5}, "limitValue": {"$lt": 0.5}});
     assert_eq!(json["breaches"], json!([breach]));
     assert!(json["p90Ms"].is_number(), "{json:#}");
     let failing = "users.crud#breaksUsers";
@@ -202,6 +202,18 @@ async fn a_breach_s_json_actual_is_the_measured_value_not_rounded() {
     assert!(report.errors > 0 && report.errors < report.iterations, "{report:?}");
     assert_eq!(report.json()["breaches"][0]["actual"].as_f64(), Some(measured), "{report:?}");
     assert!(report.text().contains("\nbreached errorRate at "), "{}", report.text());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_duration_limit_has_a_value_in_ms() {
+    let file = String::from_utf8_lossy(&scenario("listsUsers", "{duration: 3s, users: 2}"))
+        .replace("errorRate: {$lt: 50%}", "p95: {$gt: 1ms}, errorRate: {$lt: 50%}");
+    let (engine, _seen) = engine(CONFIG, file.as_bytes());
+    let (_interrupter, interrupts) = interrupts();
+    let json = load(&engine, interrupts, None).await.json();
+    let breach = json["breaches"].as_array().unwrap().iter().find(|breach| breach["metric"] == "p95").unwrap();
+    assert_eq!(breach["unit"], "ms", "{breach}");
+    assert_eq!(breach["limitValue"], serde_json::json!({"$gt": 1.0}), "{breach}");
 }
 
 /// No error kind yet: `report`'s errors, all of one kind, in `users.crud`'s test `test`.

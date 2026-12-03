@@ -97,6 +97,7 @@ mod live_call;
 mod load;
 mod load_findings;
 mod load_gauges;
+mod load_limit;
 mod load_live;
 mod load_report;
 mod load_warnings;

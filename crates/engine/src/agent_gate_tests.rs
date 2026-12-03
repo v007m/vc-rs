@@ -180,6 +180,22 @@ async fn a_gated_call_is_logged_with_how_long_it_took_and_that_it_ran_and_a_refu
     assert_eq!((logged[1].took_ms, logged[1].ran), (None, false), "{:?}", logged[1]);
 }
 
+#[tokio::test]
+async fn a_denied_call_has_no_approve_help() {
+    let queue = MemoryApprovals::new();
+    let engine = engine(&queue);
+    let call = AgentCall {
+        agent: "claude".into(),
+        tool: "run_tests".into(),
+        profiles: vec!["bare".to_owned()],
+        runs: true,
+        ..AgentCall::default()
+    };
+    let Err(EngineError::Refused { help: Some(help), .. }) = engine.gated(call).await else { panic!("refused") };
+    assert!(help.contains("widen the profile's `agents` block"), "{help}");
+    assert!(!help.contains("approve"), "no request exists to approve: {help}");
+}
+
 /// One api of each non-HTTP protocol: a socket that only listens and one that sends, a GraphQL
 /// mutation, an SSE stream and a gRPC call.
 const PROTOCOLS: [(&str, &str); 6] = [

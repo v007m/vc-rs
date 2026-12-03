@@ -225,3 +225,22 @@ fn a_project_with_no_tests_is_refused_by_run_and_noted_by_list() {
     vc(dir.path(), &["run"]).assert().code(2).stderr(str::contains("the project has no tests"));
     vc(dir.path(), &["list", "tests"]).assert().code(0).stderr(str::contains("the project has no tests"));
 }
+
+#[test]
+fn a_refused_json_run_prints_one_json_event() {
+    let calls_nothing: (&str, &str) =
+        ("services/users/bad.test.yaml", "tests:\n  - id: getsUser\n    call: sample#nope\n");
+    let dir = project(&[CONFIG, USERS, calls_nothing]).unwrap();
+    for flag in [&["--json"][..], &["--reporter", "json"]] {
+        let mut args = vec!["run"];
+        args.extend_from_slice(flag);
+        let output = vc(dir.path(), &args).output().unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        let out = String::from_utf8_lossy(&output.stdout);
+        let event: serde_json::Value = serde_json::from_str(out.trim()).unwrap_or_else(|error| panic!("{error}: {out}"));
+        assert_eq!(event["event"], "runRefused", "{out}");
+        assert_eq!(event["check"]["summary"]["errors"], 1, "{out}");
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(said.contains("error[V2003]") && said.contains("nothing ran"), "{said}");
+    }
+}

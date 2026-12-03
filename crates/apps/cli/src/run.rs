@@ -1,13 +1,15 @@
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use clap::Args;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
-use vc_engine::{Engine, EngineError, ReportFlags, RunReport, RunRequest};
+use vc_engine::{CheckReport, Engine, EngineError, Render as _, ReportFlags, RunReport, RunRequest, TextRenderer};
 
 use crate::Outcome;
 use crate::check::use_color;
 use crate::project::{self, Located};
+use crate::stdout;
 use crate::select::PlanArgs;
 
 #[derive(Args)]
@@ -76,7 +78,19 @@ pub fn run(args: &RunArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
         report
     });
     close(runtime, stops.interrupted());
-    Ok(report.map_or_else(Outcome::Engine, |report| finished(&report)))
+    match report {
+        Err(EngineError::Invalid(check)) if request.console.as_deref() == Some("json") => refused_as_event(&check),
+        report => Ok(report.map_or_else(Outcome::Engine, |report| finished(&report))),
+    }
+}
+
+/// A JSON run the project's errors refuse: the check report as one `runRefused` line on stdout,
+/// so a script reads one JSON stream, and the diagnostics as text on stderr.
+fn refused_as_event(check: &CheckReport) -> anyhow::Result<Outcome> {
+    writeln!(stdout::out(), "{}", check.refused_event()?)?;
+    let renderer = TextRenderer::default().color(use_color(&std::io::stderr()));
+    eprint!("{}", renderer.render(&check.diagnostics, &check.files)?);
+    Ok(Outcome::Refused(format!("the project has {}; nothing ran", check.summary().errors_text())))
 }
 
 impl RunArgs {
