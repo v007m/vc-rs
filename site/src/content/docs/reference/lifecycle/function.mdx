@@ -53,7 +53,7 @@ The server received `GET /echo?tenant=t-822b33ad&profiles=dev`.
 | `function` | `<path>#<export>` | — | yes | The path is relative to the file that holds the action |
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` when it saves | Shared values live under it |
 | `vars` | map | — | no | Values passed to the function, over every other level |
-| `saves` | list of names | — | no | The names it saves; see [saves](/vc-rs/reference/lifecycle/provides/) |
+| `saves` | list of names | — | no | The names it saves; see [saves](/vc-rs/reference/lifecycle/saves/) |
 | `timeout` | duration | `200ms` | no | The function's run budget |
 | `repeat`, `forEach`, `parallel` | number, list, number | — | no | Runs the function several times; see [loops](/vc-rs/reference/lifecycle/loops/) |
 
@@ -155,7 +155,7 @@ A function that runs past its budget is stopped:
 ## Related
 
 <CardGrid>
-  <LinkCard title="saves" href="/vc-rs/reference/lifecycle/provides/" />
+  <LinkCard title="saves" href="/vc-rs/reference/lifecycle/saves/" />
   <LinkCard title="command action" href="/vc-rs/reference/lifecycle/command/" />
   <LinkCard title="Action timeout" href="/vc-rs/reference/lifecycle/timeout/" />
   <LinkCard title="Functions and hooks" href="/vc-rs/reference/data/functions-and-hooks/" />

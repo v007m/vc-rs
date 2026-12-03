@@ -36,12 +36,12 @@ thresholds:
 
 | Key | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| file ID | from the path | — | no | `load/sample/smoke.load.yaml` is `sample.smoke`. There is no `id:` key; a written one is [V1019](/vc-rs/reference/load/id/). |
+| file ID | from the path | — | no | `load/sample/smoke.load.yaml` is `sample.smoke`. There is no `id:` key; a written one is [V1019](/vc-rs/reference/diagnostics/v1019/). |
 | [`name`](/vc-rs/reference/load/name/) | text | — | no | Free text for people. |
 | [`mix`](/vc-rs/reference/load/mix/) | list of `test`, `weight`, `thresholds` | — | yes | The tests and their relative shares. |
 | [`stages`](/vc-rs/reference/load/stages/) | list of `duration`, `users` | — | yes | Users ramp from the previous stage's count. |
 | [`thinkTime`](/vc-rs/reference/load/thinktime/) | duration, or `min` and `max` | `0s` | no | Pause after each iteration. |
-| [`expect`](/vc-rs/reference/load/checks/) | `api` or `all` | `api` | no | `all` also runs each test's own `expect`. |
+| [`expect`](/vc-rs/reference/load/expect/) | `api` or `all` | `api` | no | `all` also runs each test's own `expect`. |
 | [`thresholds`](/vc-rs/reference/load/thresholds/) | metric → matcher | — | no | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations`. |
 | [`abortOn`](/vc-rs/reference/load/abort-on/) | list of metrics | `[]` | no | Stop early when one of these thresholds is breached. |
 
@@ -104,7 +104,7 @@ The examples on these pages run in a `vc init` project against the demo server, 
 
 - `load/sample/smoke.load.yaml`: at the top of this page.
 - `load/sample/strict.load.yaml`: [thresholds](/vc-rs/reference/load/thresholds/#a-deliberate-breach-exit-code-3).
-- `services/sample/wrong.test.yaml`, `load/sample/checks.load.yaml` and `load/sample/full.load.yaml`: [expect](/vc-rs/reference/load/checks/#examples).
+- `services/sample/wrong.test.yaml`, `load/sample/checks.load.yaml` and `load/sample/full.load.yaml`: [expect](/vc-rs/reference/load/expect/#examples).
 - `load/sample/abort.load.yaml`: [abortOn](/vc-rs/reference/load/abort-on/#stop-when-everything-fails).
 - `services/sample/life.test.yaml` and `load/sample/lifecycle.load.yaml`: [Lifecycle in load runs](/vc-rs/reference/load/lifecycle/#create-once-read-many-times).
 

@@ -81,7 +81,7 @@ export function seedUser(input: unknown) {
 
 ```yaml wrong V2101 title="services/flow/prov.test.yaml"
 tests:
-  - id: needsProvides
+  - id: readsUnsavedName
     before:
       - function: ../../hooks/seed.ts#seedUser
     call: echo#json

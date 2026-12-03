@@ -49,7 +49,7 @@ tests:
     vars:
       label: reused
 
-  - id: reusesWithProvides
+  - id: reusesWithSaves
     before:
       - test: demo.reuse#makesAnItem
         saves: [itemId]
@@ -64,7 +64,7 @@ tests:
 | --- | --- | --- | --- | --- |
 | `test` | test ID | — | yes | `<fileId>#<testId>` |
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` | Shared saves live under it |
-| `saves` | list of names | — | no | The names it saves; see [saves](/vc-rs/reference/lifecycle/provides/) |
+| `saves` | list of names | — | no | The names it saves; see [saves](/vc-rs/reference/lifecycle/saves/) |
 | `timeout` | duration | — | no | Limit on all the reused test's calls together |
 | `vars`, `retry`, `cleanup`, `cache` | | | no | Same meaning as on a `call` action |
 | `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `exchange` | | | not allowed | The reused test runs as written, so each is [V2213](/vc-rs/reference/diagnostics/v2213/). Set it in the reused test, or on a step of the test that holds this action |
@@ -74,13 +74,13 @@ On the reused test, `reuseOnly: true` keeps it out of runs and reports.
 
 ## Examples
 
-A reuse-only test. `vc run demo.reuse` runs only `reusesWithProvides`; selecting the reuse-only test itself runs nothing (exit 2):
+A reuse-only test. `vc run demo.reuse` runs only `reusesWithSaves`; selecting the reuse-only test itself runs nothing (exit 2):
 
 ```console
 $ vc run demo.reuse
 plan  1 test in 1 file · profile dev
 
-✓ demo.reuse#reusesWithProvides                                  15ms
+✓ demo.reuse#reusesWithSaves                                     15ms
 ```
 
 The reused calls registered their cleanup as usual. The server saw:
@@ -170,7 +170,7 @@ error[V2205]: `test:` reuse forms a cycle: demo.cyc#one → demo.cyc#two → dem
 ## Related
 
 <CardGrid>
-  <LinkCard title="saves" href="/vc-rs/reference/lifecycle/provides/" />
+  <LinkCard title="saves" href="/vc-rs/reference/lifecycle/saves/" />
   <LinkCard title="call action" href="/vc-rs/reference/lifecycle/call/" />
   <LinkCard title="Loops on actions" href="/vc-rs/reference/lifecycle/loops/" />
   <LinkCard title="Action timeout" href="/vc-rs/reference/lifecycle/timeout/" />

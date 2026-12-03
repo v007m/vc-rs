@@ -26,7 +26,7 @@ expect:
 | `body.match.<path>` | A literal or matcher at a path in the body | This page, and one page per matcher below |
 | `body.equals` | The whole body, compared deeply | [body.equals](/vc-rs/reference/matchers/body-equals/) |
 | `body.schema` | A JSON Schema, usually from `$file` | [body.schema](/vc-rs/reference/matchers/body-schema/) |
-| `body.size` | A matcher on the body size, such as `{$lt: 100kb}` | [body.size](/vc-rs/reference/matchers/size/) |
+| `body.size` | A matcher on the body size, such as `{$lt: 100kb}` | [body.size](/vc-rs/reference/matchers/body-size/) |
 | `statusMessage` | A matcher on a `grpc` response's `grpc-message` | [expect](/vc-rs/reference/syntax/expect/) |
 | `trailers.<name>` | A literal or matcher on a `grpc` response's trailer | [expect](/vc-rs/reference/syntax/expect/) |
 | `errors` | `[]`, `{$empty: false}`, a list of expected errors or a matcher, on a `graphql` api | [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors) |
