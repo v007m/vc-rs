@@ -32,11 +32,11 @@ apis:
 tests:
   - id: getsUser
     examples:
-      - userId: 1
-      - userId: 2
+      - id: 1
+      - id: 2
     call: users#getUser
     vars:
-      userId: ${example.usrId}
+      userId: ${example.idd}
 ```
 
 ## Right
@@ -51,9 +51,11 @@ apis:
 tests:
   - id: getsUser
     examples:
-      - userId: 1
-      - userId: 2
+      - id: 1
+      - id: 2
     call: users#getUser
+    vars:
+      userId: ${example.id}
 ```
 
 

@@ -1,6 +1,6 @@
 ---
 title: "V2306 — Matcher argument invalid"
-description: "A matcher's argument is not one it accepts: an unknown type, a regex that does not compile, or a between without exactly two values."
+description: "A matcher's argument is not one it accepts: an unknown $type, a $regex that does not compile, or a $between without exactly two values."
 sidebar:
   label: "V2306 Matcher argument invalid"
   order: 2306
@@ -17,7 +17,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | `$type: int` and `bool` become `integer` and `boolean` |
 
-A matcher's argument is not one it accepts: an unknown `type`, a `regex` that does not compile, or a `between` without
+A matcher's argument is not one it accepts: an unknown `$type`, a `$regex` that does not compile, or a `$between` without
 exactly two values. The diagnostic says what the matcher needs.
 
 ## Wrong

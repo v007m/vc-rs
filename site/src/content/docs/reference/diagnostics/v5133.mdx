@@ -27,24 +27,40 @@ never its bytes (D774).
 
 ## Wrong
 
-An EC key for an RSA algorithm.
+The key is an EC key (secret `EC_SIGNING_KEY`), and `alg` asks for RSA.
 
-```yaml
+```dotenv title=".env.schema"
+EC_SIGNING_KEY=
+```
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
 auth:
-  serviceToken:
+  - id: serviceToken
     type: jwt
     alg: RS256
-    key: ${secrets.ecSigningKey}
+    key: ${secret.EC_SIGNING_KEY}
 ```
 
 ## Right
 
-```yaml
+```dotenv title=".env.schema"
+EC_SIGNING_KEY=
+```
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
 auth:
-  serviceToken:
+  - id: serviceToken
     type: jwt
     alg: ES256
-    key: ${secrets.ecSigningKey}
+    key: ${secret.EC_SIGNING_KEY}
 ```
 
 

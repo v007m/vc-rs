@@ -1,6 +1,6 @@
 ---
 title: "V4004 — Tag, profile or dataset name breaks the convention"
-description: "Tags are lowercase, kebab-case for two words (smoke, slow-network); profiles are lowercase single words (dev, staging); a dataset's ID is its file stem in camelCase."
+description: "Tags are lowercase, kebab-case for two words (smoke, slow-network); profiles are camelCase words (dev, staging, euWest); a dataset's ID is its file stem in camelCase words joined by dots."
 sidebar:
   label: "V4004 Tag, profile or dataset name breaks the convention"
   order: 4004
@@ -17,8 +17,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | warning |
 | Certain fix | rename with references |
 
-Tags are lowercase, kebab-case for two words (`smoke`, `slow-network`); profiles are lowercase single words (`dev`,
-`staging`); a dataset's ID is its file stem in camelCase. `vc check --fix` renames it and updates every reference.
+Tags are lowercase, kebab-case for two words (`smoke`, `slow-network`); profiles are camelCase words (`dev`,
+`staging`, `euWest`); a dataset's ID is its file stem in camelCase words joined by dots. `vc check --fix` renames it and updates every reference.
 
 ## Wrong
 

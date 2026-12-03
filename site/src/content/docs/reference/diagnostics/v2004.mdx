@@ -21,7 +21,7 @@ A `$file` names a file that is not in the project. The path is relative to the f
 `#/pointer` after it points inside the file. When exactly one file has a close name, the fix rewrites the path.
 
 An api file's `source.openapi` that is a path, not a URL, must name a file in the project too. That path is relative
-to the project root.
+to the file that holds it, as a `$file` is, unless it starts with `/`, which is relative to the project root.
 
 ## Wrong
 
