@@ -41,15 +41,7 @@ Every file Vibranium creates (`vc init`, `vc new`, imports, and the TUI and web 
 - **Description.** A short block says what the file is for and how its items are referenced.
 - **Links and commands.** The reference section for that file kind, and the commands to try it.
 
-How much more is written is a personal preference in `~/.config/vibranium/config.yaml` (`new.comments`), or per command with `--comments`:
-
-| Level | Writes | Default for |
-| --- | --- | --- |
-| `full` | Header, a comment above each item, every optional key shown commented out | `vc init` samples |
-| `brief` | Header (when the file is new) and one comment line per new item | `vc new`, imports, UI creators |
-| `none` | The schema line only | — |
-
-`vc fmt` keeps comments; `vc fmt --strip-comments` removes the generated ones and keeps yours.
+`vc init` writes an annotated sample and `vc new` writes one comment line above each new item. There is no setting for how much is written (D90's comment levels are dropped). `vc fmt` keeps comments; `vc fmt --strip-comments` removes the one-line comments `vc new` wrote and keeps yours.
 
 ### `vibranium.config.yaml`
 
@@ -236,11 +228,12 @@ tests:
 
 `rejectsMissingEmail` expects 400 although `sample#createUser` expects 201: expect checks merge by kind and leaf path, and the more specific level replaces the other (D123).
 
-With `brief` comments, `vc new api users#deactivate` adds a single line above the new item:
+`vc new api users#deactivate` adds a single comment line above the new item:
 
 ```yaml
   # users#deactivate · POST /users/{id}/deactivate · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
   - id: deactivate
+    name: Deactivate
     method: POST
     path: /users/${var.id}/deactivate
 ```
@@ -294,7 +287,7 @@ One service per folder keeps an api file next to the tests that use it, and test
 
 ## Commands
 
-Commands are grouped by the job they do. `vc help <command>` shows every flag with an example; `--json` prints structured output instead of text where a command takes it, and `vc run --reporter json` (or its alias `--json`) streams JSON events. `vc import` reads `openapi`, `curl`, `har`, `http`, `postman` and `bruno`; another kind exits 2, naming the importers there are.
+Commands are grouped by the job they do. `vc help <command>` shows every flag with an example; `--json` prints structured output instead of text where a command takes it, and `vc run --reporter json` (or its alias `--json`) streams JSON events. `vc import` reads `openapi`, `grpc`, `curl`, `har`, `http`, `postman` and `bruno`; another kind exits 2, naming the importers there are.
 
 **Start and author**
 
@@ -320,8 +313,8 @@ Commands are grouped by the job they do. `vc help <command>` shows every flag wi
 
 | Command | Does |
 | --- | --- |
-| `vc check [--json \| --fix [--yes]] [paths...]` | Compiles and links everything; prints errors and warnings with file, line and column, then a summary (`1 error · 0 warnings · 3 files checked`); exits 2 on errors, 0 otherwise. With paths (files or folders, relative to the working folder), reports only on the files under them and on problems elsewhere that point into them, such as a var left unset in an api that a test there calls (V2101); the whole project is still compiled, so references into other files are checked. `--json` prints the diagnostics as JSON on stdout instead. With `--fix`, prints each certain fix as a unified diff, asks `Apply N fixes? [y/N]` (`--yes` skips the question, for scripts and agents) and on yes writes them in passes (a fix can make another certain, so it fixes again, up to 8 passes, previewing each later pass; a pair of fixes that undo each other stops it with an error saying so) and checks again; the exit code is that of the final check. **Old spellings migrate here (D844):** a key, value or word an older Vibranium wrote differently still loads, and is warning V1019 whose certain fix writes the new spelling (`keep: true` to `cleanup: false`, a bare `{gt: 1}` to `{$gt: 1}`, `${create.body.id}` to `${step.create.body.id}`, `rpc:` to `grpc: {rpc:}`), so `vc check --fix --yes` brings a project up to date; a rewrite that has to guess is only suggested. A JSON file is fixed only where the edit replaces one whole JSON token, or text inside one string, and the rest stay as help (D892, D908). A typo is never renamed into a key the map already has, and a fix that would break its file (the text would not parse, or a key would be written twice) is skipped and listed as `not applied: <fix> (it would break the file; make the change by hand)` while the others are applied, and the run never exits 70 for it (D908). A fix to a JSON file is certain only when it replaces a whole JSON token (or text inside one string), so a rewrite that spans tokens, such as moving a block, stays a `help:` there. In a JSON file, a certain fix that cannot be written is shown by `vc check` as suggested and listed as not applied by `--fix` (D935). Nothing is written when you decline, when there are no certain fixes, or when the fixes would add an error that a check before them could have reported or that lies on text they write; an error that an earlier check was hiding (a later `allowFailure` or `skip: true` lint, a step root read once a `status: 2XX` is fixed) is left, and the next pass applies the certain fixes it brings (D934). Run anywhere inside a project: it looks up from the working folder for `vibranium.config.yaml` |
-| `vc list apis\|tests\|files [selector] [--skipped] [--tag] [--json]` | Lists definitions: one line per item (full ID, name, tags, `(skipped: <reason>, until <date>)`, or `(skip ended <date>: <reason>)` for a skip past its `until`, which runs again), or `--json` (`id`, `name`, `path`, `tags`, `skipped`, `skipExpired`, `skipReason`, `skipUntil`) for scripts and agents (D130). `tests` takes the selectors and flags of `vc run` and lists the skipped tests too; `--skipped` lists only those, and the tests whose skip has ended, so a stale `skip` can be found and removed. `apis` take the same positional selectors, `--grep` and `--changed` (an api file ID such as `users` names its apis; `-t` is refused, as apis have no tags), and `files` take them all, a file's tags being its test file's |
+| `vc check [--json \| --fix [--yes]] [paths...]` | Compiles and links everything; prints errors and warnings with file, line and column, then a summary (`1 error · 0 warnings · 3 files checked`); exits 2 on errors, 0 otherwise. With paths (files or folders, relative to the working folder), reports only on the files under them and on problems elsewhere that point into them, such as a var left unset in an api that a test there calls (V2101); the whole project is still compiled, so references into other files are checked. `--json` prints the diagnostics as JSON on stdout instead. With `--fix`, prints each certain fix as a unified diff, asks `Apply N fixes? [y/N]` (`--yes` skips the question, for scripts and agents) and on yes writes them in passes (a fix can make another certain, so it fixes again, up to 8 passes, previewing each later pass; a pair of fixes that undo each other stops it with an error saying so) and checks again; the exit code is that of the final check. **Old spellings migrate here (D844):** a key, value or word an older Vibranium wrote differently is error V1019 (nothing runs until it is fixed), whose certain fix writes the new spelling (`keep: true` to `cleanup: false`, a bare `{gt: 1}` to `{$gt: 1}`, `${create.body.id}` to `${step.create.body.id}`, `rpc:` to `grpc: {rpc:}`), so `vc check --fix --yes` brings a project up to date; a rewrite that has to guess is only suggested. A typo is never renamed into a key the map already has, and a fix that would break its file (the text would not parse, or a key would be written twice) is skipped and listed as `not applied: <fix> (it would break the file; make the change by hand)` while the others are applied, and the run never exits 70 for it (D908). A fix to a JSON file is certain only when it replaces one whole JSON token, or text inside one string (D892, D908), so a rewrite that spans tokens, such as moving a block, stays a `help:` there. In a JSON file, a certain fix that cannot be written is shown by `vc check` as suggested and listed as not applied by `--fix` (D935). Nothing is written when you decline, when there are no certain fixes, or when the fixes would add an error that a check before them could have reported or that lies on text they write; an error that an earlier check was hiding (a later `allowFailure` or `skip: true` lint, a step root read once a `status: 2XX` is fixed) is left, and the next pass applies the certain fixes it brings (D934). Run anywhere inside a project: it looks up from the working folder for `vibranium.config.yaml` |
+| `vc list apis\|tests\|files [selector] [--skipped] [--tag] [--json]` | Lists definitions: one line per item (full ID, name, tags, `(skipped: <reason>, until <date>)`, or `(skip ended <date>: <reason>)` for a skip past its `until`, which runs again), or `--json` (`id`, `name`, `path`, `tags`, `skipped`, `skipExpired`, `reason`, `skipUntil`) for scripts and agents (D130). `tests` takes the selectors and flags of `vc run` and lists the skipped tests too; `--skipped` lists only those, and the tests whose skip has ended, so a stale `skip` can be found and removed. `apis` take the same positional selectors, `--grep` and `--changed` (an api file ID such as `users` names its apis; `-t` is refused, as apis have no tags), and `files` take them all, a file's tags being its test file's |
 | `vc explain <id> [--profile] [--set]` | Shows one api or test fully resolved for the active profile: final URL with known vars piped, vars, merged headers and auth with where each came from, merged `expect` with the values it checks (and `status: 2xx  (default)` when none checks the status), values earlier calls save, the lifecycle actions it triggers and the cleanups it registers. An unknown ID exits 2 and names the closest |
 | `vc plan [selector] [--dot] [--json]` | Shows what a run would do, in order, without sending a request: the plan line (`4 tests (6 instances) in 2 files · …`, the instances named only when rows or repeats make more), then a tree of lifecycle blocks and test instances, each labelled as `vc run` labels it (`users.pages#listsEachPage › first page`; a row a template draws by its number, D316). Takes the selectors, `--profile`, `--set` and `--repeat` of `vc run`; `--json` for scripts and agents (D130), `--dot` for a Graphviz graph: a cluster per file, a node per lifecycle action and instance, dashed edges for the order they run in and solid ones from a node to each `beforeRun` or `beforeAll` action whose saved values it reads |
 | `vc explain <code>` | Explains a diagnostic code (V2003, V2101, …; a lowercase `v2101` too) with a wrong and a right example. The pages are built into the binary, so it works outside a project; an unknown code exits 2 |
@@ -341,7 +334,6 @@ Commands are grouped by the job they do. `vc help <command>` shows every flag wi
 | --- | --- |
 | `vc sync [fileId...] [--dry-run] [--check] [--take spec\|mine <apiId>]… [--resolved <apiId>]… [--profile <ids>]` | Merges OpenAPI changes into api files (see OpenAPI import and sync). Files are named by file ID; a path (`services/users/users.api.yaml`) is refused with the file ID to use instead. `--profile` picks the profiles whose vars render `source.headers` (D313) |
 | `vc sync <fileId> --take spec\|mine <apiId>`, `--resolved <apiId>` | Settles a sync conflict |
-| `vc migrate` | Upgrades files to a newer `syntaxVersion` |
 | `vc migrate v1 <path>` | Converts the Vibranium v1 project in a folder inside the project into v2 files in the project root (D194, D200): the config, an api file per collection, a test file per scenario and the secret names in `.env.schema`, passed by the compile guard. It prints each file, each `TODO(vc migrate) <path> <item>: <v1 text>` it left as a comment above the item, and each note. Exit 2, writing nothing, when the project has a config already, the folder holds no `config.json`, or it is not inside the folder the v2 project is written to |
 
 **Results and housekeeping**
@@ -411,7 +403,7 @@ Code tests (`*.vc.ts`, `test_*.py`) run through Vitest, Jest or pytest; `vc run`
 
 A full ID joins the file ID and the item ID with `#` (`users.crud#getsCreatedUser`); a bare dotted word is always a file ID (D138). A `#` inside a word is not a comment in bash, zsh, fish or PowerShell, so selectors work unquoted; quote them only under zsh's `extendedglob` option. Web UI URLs percent-encode it (`%23`).
 
-Useful run flags: `--profile staging,eu` (profiles, as a comma list or repeated; later wins), `--bail` (start no more tests after the first failure), `--repeat 20` (run every selected test this many times instead of its own `repeat`, to hunt flakiness; each instance is labelled `[repeat n]`, as with `repeat:`), `--concurrency 4`, `--var userId=7` (one var for this run, beating every other level; also on `vc load`, and a notice when a test's own `vars` hide it, D871), `--seed 42` (repeatable generated data; a failing run prints the seed it used), `--set key=value` (override one config value for this run, D129), `--no-cache` (`cache:` actions run every time; the cache is neither read nor written, and no expired entry is cleaned up), `--reporter spec|json` (console format; `dots` comes later; `--json` is `--reporter json`, D264), `--strict` (an `allowFailure` test that fails fails the run, D248), `--report ctrf,junit,html` (files to write, as a comma list or repeated, over the config's `reports.formats`; `ctrf` when neither names any), `--out <dir>` (where the report files go, as they are, over the config's `reports.dir`; without it each run's files go in `<reports.dir>/<run>/`, named by the run's number in the history), `--single-file` (the HTML report as one self-contained `report.html`, over `reports.html.layout`). Every run is stored in `.vibranium/history.db` (D170); a history that cannot be opened leaves the run unrecorded with a warning and its files straight in `reports.dir`. `plan`, `run` and `list` exit 2 when they refuse to start: errors in the definitions, an empty selection, a selector that picks only `reuseOnly: true` tests (the error says they run only when reused), or an unknown flag value.
+Useful run flags: `--profile staging,eu` (profiles, as a comma list or repeated; later wins), `--bail` (start no more tests after the first failure), `--repeat 20` (run every selected test this many times instead of its own `repeat`, to hunt flakiness; each instance is labelled `[repeat n]`, as with `repeat:`), `--concurrency 4`, `--var userId=7` (one var for this run, beating every other level; also on `vc load`, and a notice when a test's own `vars` hide it, D871), `--seed 42` (repeatable generated data; a failing run prints the seed it used), `--set key=value` (override one config value for this run, D129), `--no-cache` (`cache:` actions run every time; the cache is neither read nor written, and no expired entry is cleaned up), `--reporter spec|json` (console format; `--json` is `--reporter json`, D264), `--strict` (an `allowFailure` test that fails fails the run, D248), `--report ctrf,junit,html` (files to write, as a comma list or repeated, over the config's `reports.formats`; `ctrf` when neither names any), `--out <dir>` (where the report files go, as they are, over the config's `reports.dir`; without it each run's files go in `<reports.dir>/<run>/`, named by the run's number in the history), `--single-file` (the HTML report as one self-contained `report.html`, over `reports.html.layout`). Every run is stored in `.vibranium/history.db` (D170); a history that cannot be opened leaves the run unrecorded with a warning and its files straight in `reports.dir`. `plan`, `run` and `list` exit 2 when they refuse to start: errors in the definitions, an empty selection, a selector that picks only `reuseOnly: true` tests (the error says they run only when reused), or an unknown flag value.
 
 `--set` takes `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout` and `vars.<name>`; any other key exits 2 and lists these. A `reports.dir` from `--set`, `--out`, `VC_REPORTS_DIR` in the environment or the user config may be outside the project; the project config's may not (V2313), and neither may a `VC_REPORTS_DIR` line in the project's `.env`, which is a project file (V5121, D327).
 
@@ -419,7 +411,7 @@ Selecting a few tests never runs other files' setup. Running one checkout test r
 
 ```
 $ vc run orders.checkout#placesOrder --profile staging
-plan  1 test · lifecycle: beforeAll catalog (cached, 3h left) · beforeEach ×3 actions · profile staging
+plan  1 test in 1 file · lifecycle: beforeAll catalog (cached, 3h left) · beforeEach ×3 actions · profile staging
 ```
 
 ## Creating apis and tests
@@ -774,12 +766,12 @@ error[V2101]: ${var.couponCode} is used but never set
 
 ```
 ✕ orders.checkout#placesOrder — A cart with two items becomes a paid order   6.4s
-  error: expect.body.match.total
+  error[V5101]: expect.body.match.total
     --> services/orders/checkout.test.yaml:33:11
      |
   33 |           total: ${var.orderTotal}
      |                  ^^^^^^^^^^^^^^^^^ expected 59.98 (saved by orders#place), got 64.78
-  error: expect.cel “total equals sum of lines”  → 64.78 == 59.98 is false
+  error[V5102]: expect.cel.total equals sum of lines
     --> services/orders/checkout.test.yaml:35:9
 
 9 passed · 1 failed · 1 blocked · 1 skipped · 1 flaky        14.2s · profile staging
@@ -791,7 +783,7 @@ Every test instance ends as `passed`, `failed`, `blocked` (a setup it needs fail
 
 A failed check or action in an `afterAll` or `afterRun` leaves every test's verdict as it was, but the run fails (exit 1) and the summary adds a line under the counts naming each block that failed, once: `teardown failed: afterAll in users.crud, afterRun` (D279). An action of either block cut off before it reports (its worker panicked or was aborted) counts as failed, unless the run was cancelled, which exits 130. `--reporter json`'s `summary` line and the HTML report carry `teardownFailures: [{block, file, message}]` (`file` is null for `afterRun`), CTRF the same list under `results.extra.teardownFailures`, and JUnit one `<system-err>` on `<testsuites>` per block; messages are masked and no count changes (D304).
 
-Console formats: `spec` (above, the default in a terminal), `dots` (compact), `json` (one event per line, for tools). In CI, where there is no terminal, colour and progress bars switch off and output stays line-based. When the reader of stdout goes away (`vc run | head -1`), the rest of the output is dropped quietly and the command ends with the exit code it would have had.
+Console formats: `spec` (above, the default in a terminal), `json` (one event per line, for tools). In CI, where there is no terminal, colour and progress bars switch off and output stays line-based. When the reader of stdout goes away (`vc run | head -1`), the rest of the output is dropped quietly and the command ends with the exit code it would have had.
 
 | Exit code | Means |
 | --- | --- |
