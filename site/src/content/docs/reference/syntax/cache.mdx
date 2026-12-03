@@ -92,10 +92,10 @@ The first run sends the `POST` and stores the result. The user's cleanup is not 
 
 ```console
 $ vc run flow.cache
-plan  1 test in 1 file · lifecycle: beforeAll admin · profile default
+plan  1 test in 1 file · lifecycle: beforeAll admin · profile dev
 ...
 $ vc cache list
-sample#createUser  expires 2026-11-10 18:42Z  profile default
+sample#createUser  expires 2026-11-10 18:42Z  profile dev
 ```
 
 On the next run, the `POST` is not sent. The test still reads `${var.admin.userId}`. With `--reporter json`, there are two `exchanged` events: the `verify` call's `GET`, then the test's own.
@@ -123,7 +123,7 @@ the cache is empty
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.cache
+<Playground client:visible kind="test" code={`
 beforeAll:
   - id: admin
     call: sample#createUser
@@ -168,16 +168,17 @@ A duration needs a unit:
 
 ```console
 error[V2301]: invalid duration `12`
-   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
-   = fix: Write 12ms (certain)
+   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
+   = fix: Write 12ms
+   = fix: Write 12s
 ```
 
-Check the suggested unit before you accept that fix: `12` meant as hours should be `12h`.
+Neither suggested fix is applied by `--fix`. `12` meant as hours should be `12h`.
 
 See [V3202](/vc-rs/reference/diagnostics/v3202/), [V2301](/vc-rs/reference/diagnostics/v2301/) and [V5113](/vc-rs/reference/diagnostics/v5113/).
 
 ## Related
 
 - [beforeAll](/vc-rs/reference/syntax/before-all/)
-- [cleanup](/vc-rs/reference/syntax/cleanup/) and [cleanup: false](/vc-rs/reference/syntax/keep/)
+- [cleanup](/vc-rs/reference/syntax/cleanup/) and [cleanup: false](/vc-rs/reference/syntax/cleanup-false/)
 - [vc cache](/vc-rs/reference/cli/)

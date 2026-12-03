@@ -43,7 +43,7 @@ apis:
       body:
         match:
           id:
-            type: string
+            $type: string
     save:                              # values for later steps
       userId: ${response.body.id}
     cleanup:                           # runs after the test, even when it fails
@@ -86,11 +86,11 @@ tests:
           email: ada@example.com       # overrides the api's default
       - call: users#get
         vars:
-          userId: ${created.body.id}   # a step id reads that step's response
+          userId: ${step.created.body.id}   # step.<id> reads that step's response
         expect:
           body:
             match:
-              id: ${created.body.id}
+              id: ${step.created.body.id}
 
   - id: rejectsMissingEmail
     name: Rejects a user with no email
@@ -103,7 +103,7 @@ tests:
       body:
         match:
           error:
-            contains: email
+            $contains: email
 
   - id: findsCannedUsers
     name: Finds each canned user
@@ -121,7 +121,7 @@ tests:
 
 ```console
 $ vc run users.crud
-plan  3 tests (4 instances) in 1 file · profile default
+plan  3 tests (4 instances) in 1 file · profile dev
 
 User CRUD
 ✓ users.crud#findsCannedUsers › Grace Hopper — Finds each canned user   13ms
@@ -129,7 +129,7 @@ User CRUD
 ✓ users.crud#rejectsMissingEmail — Rejects a user with no email    1ms
 ✓ users.crud#createsMember — Creates a member and reads it back    1ms
 
-4 passed                                                     19ms · profile default
+4 passed                                                         19ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -224,10 +224,10 @@ Top level of an `*.api.yaml` file:
 
 | Key | Purpose | Page |
 | --- | --- | --- |
-| `id` | File ID; optional, must match the path | [id](/vc-rs/reference/syntax/id/) |
 | `name` | Free text for reports | [name](/vc-rs/reference/syntax/name/) |
 | `type` | What the file's apis speak, default `http` | [type](/vc-rs/reference/syntax/type/) |
 | `graphql` | Defaults for a `type: graphql` file's apis: `path` | [graphql](/vc-rs/reference/syntax/graphql/) |
+| `grpc` | The `service`, and the `proto` or `reflection`, of a `type: grpc` file's apis | [grpc](/vc-rs/reference/syntax/grpc/) |
 | `sse` | Defaults for a `type: sse` file's apis: `reconnect` | [type](/vc-rs/reference/syntax/type/) |
 | `source` | The OpenAPI document the file was imported from | [source](/vc-rs/reference/syntax/source/) |
 | `baseUrl` | Prefix for every path | [baseUrl](/vc-rs/reference/syntax/base-url/) |
@@ -252,6 +252,8 @@ Each entry in `apis`:
 | `auth` | Auth for this api | [auth](/vc-rs/reference/syntax/auth/) |
 | `vars` | Defaults a caller can override | [vars](/vc-rs/reference/syntax/vars/) |
 | `timeout` | Request timeout | [timeout](/vc-rs/reference/syntax/timeout/) |
+| `graphql` | The query, variables and operation of a `graphql` api | [graphql](/vc-rs/reference/syntax/graphql/) |
+| `grpc` | The `rpc` of a `grpc` api | [grpc](/vc-rs/reference/syntax/grpc/) |
 | `http` | Transport settings: `http.retry` | [http.retry](/vc-rs/reference/syntax/http-retry/) |
 | `sse` | Stream settings of an `sse` api: `reconnect` | [type](/vc-rs/reference/syntax/type/) |
 | `expect` | Checks every caller inherits | [expect](/vc-rs/reference/syntax/expect/) |
@@ -268,7 +270,7 @@ Top level of a `*.test.yaml` file:
 
 | Key | Purpose | Page |
 | --- | --- | --- |
-| `id`, `name` | File ID and label | [id](/vc-rs/reference/syntax/id/), [name](/vc-rs/reference/syntax/name/) |
+| `name` | Free text for reports | [name](/vc-rs/reference/syntax/name/) |
 | `tags` | Tags for every test in the file | [tags](/vc-rs/reference/syntax/tags/) |
 | `skip` | Skip the whole file | [skip](/vc-rs/reference/syntax/skip/) |
 | `allowFailure` | Let every test in the file fail without failing the run | [allowFailure](/vc-rs/reference/syntax/allow-failure/) |
@@ -285,7 +287,7 @@ Each entry in `tests`:
 | `id`, `name` | Reference and label | [id](/vc-rs/reference/syntax/id/), [name](/vc-rs/reference/syntax/name/) |
 | `tags` | Tags for selection | [tags](/vc-rs/reference/syntax/tags/) |
 | `call` | The api to call | [call](/vc-rs/reference/syntax/call/) |
-| `steps` | Several actions in order, with test-level defaults | [steps](/vc-rs/reference/syntax/steps/) |
+| `steps` | Several actions in order; `defaults` holds what every `call` step starts from | [steps](/vc-rs/reference/syntax/steps/) |
 | `vars` | Override the api's vars | [vars](/vc-rs/reference/syntax/vars/) |
 | `query`, `headers`, `body`, `auth`, `timeout` | Override the api's request | [query](/vc-rs/reference/syntax/query/), [headers](/vc-rs/reference/syntax/headers/), [body](/vc-rs/reference/syntax/body/), [auth](/vc-rs/reference/syntax/auth/), [timeout](/vc-rs/reference/syntax/timeout/) |
 | `expect` | Checks, merged over the api's | [expect](/vc-rs/reference/syntax/expect/) |
@@ -297,7 +299,7 @@ Each entry in `tests`:
 | `skip` | Skip, with a reason and an end date | [skip](/vc-rs/reference/syntax/skip/) |
 | `allowFailure` | Fail without failing the run, with a reason and an end date | [allowFailure](/vc-rs/reference/syntax/allow-failure/) |
 | `before`, `after` | Actions around this test | [before](/vc-rs/reference/syntax/before/) |
-| `reuseOnly` | Run only when another test reuses it with `test:` | [reuseOnly](/vc-rs/reference/syntax/standalone/) |
+| `reuseOnly` | Run only when another test reuses it with `test:` | [reuseOnly](/vc-rs/reference/syntax/reuse-only/) |
 
 ### Actions
 
@@ -317,8 +319,8 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 | `parallel` | Run loop iterations at once | [parallel](/vc-rs/reference/syntax/parallel/) |
 | `poll`, `retry` | Wait for a state, or retry on failure | [poll](/vc-rs/reference/syntax/poll/), [retry](/vc-rs/reference/syntax/retry/) |
 | `cache` | Reuse the result across runs | [cache](/vc-rs/reference/syntax/cache/) |
-| `cleanup: false` | Skip the api's cleanup for this call | [cleanup: false](/vc-rs/reference/syntax/keep/) |
-| `saves` | Declare the values a `function` or reused test saves | [saves](/vc-rs/reference/syntax/provides/) |
+| `cleanup: false` | Skip the api's cleanup for this call | [cleanup: false](/vc-rs/reference/syntax/cleanup-false/) |
+| `saves` | Declare the values a `function` or reused test saves | [saves](/vc-rs/reference/syntax/saves/) |
 
 ### Checks
 
@@ -328,8 +330,9 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 | --- | --- | --- |
 | `status` | The HTTP status | [status](/vc-rs/reference/syntax/status/) |
 | `headers` | Response headers | [expect.headers](/vc-rs/reference/syntax/expect-headers/) |
-| `body` | `match`, `equals` and `schema` on the body | [expect.body](/vc-rs/reference/syntax/expect-body/) |
-| `size` | Body size | [expect.size](/vc-rs/reference/syntax/size/) |
+| `body` | `match`, `equals`, `schema` and `size` on the body | [expect.body](/vc-rs/reference/syntax/expect-body/), [body.size](/vc-rs/reference/syntax/body-size/) |
+| `statusMessage`, `trailers` | A `grpc` response's message and trailers | [grpc](/vc-rs/reference/syntax/grpc/) |
+| `errors`, `messages` | GraphQL errors, and the messages of a stream call | [graphql](/vc-rs/reference/syntax/graphql/), [type](/vc-rs/reference/syntax/type/) |
 | `timing` | Time per phase | [expect.timing](/vc-rs/reference/syntax/timing/) |
 | `cel` | Named CEL expressions | [expect.cel](/vc-rs/reference/syntax/cel/) |
 | `custom` | Your own functions | [expect.custom](/vc-rs/reference/syntax/custom/) |
@@ -340,7 +343,7 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 - **camelCase keys.** `saveOn`, `firstByte`, `beforeAll`. Never `save-on` or `save_on`. An unknown key is [V1004](/vc-rs/reference/diagnostics/v1004/), usually with a fix.
 - **IDs.** Every item has a camelCase `id`. The full ID is `<fileId>#<id>`, such as `users.crud#createsMember`. The file ID comes from the path. Inside one file the short `id` works.
 - **Merging.** A test starts from the api it calls. Vars, query, headers and checks merge key by key, and the more specific level wins. `body` is replaced whole unless it uses [`$extend`](/vc-rs/reference/syntax/extend/).
-- **Templates.** Most values can use `${…}` templates: `${var.x}`, `${response.body.id}`, `${fake.person.fullName}`. See [Templates](/vc-rs/reference/templates/). `status` cannot.
+- **Templates.** Most values can use `${…}` templates: `${var.x}`, `${response.body.id}`, `${fake.person.fullName}`. See [Templates](/vc-rs/reference/templates/).
 - **Check first.** `vc check` parses and links every file without sending a request. Run it after every edit.
 
 <Aside type="caution">

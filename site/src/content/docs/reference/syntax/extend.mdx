@@ -11,7 +11,7 @@ import Playground from '~/components/Playground.svelte';
 
 ```yaml
 body:
-  $extend: ${original.body}
+  $extend: ${step.original.body}
   shipping:
     city: Pune
   $remove: [id, createdAt]
@@ -111,15 +111,15 @@ tests:
               headers.content-type: application/json
 ```
 
-The demo returns what it was sent under `body`, so `${original.body.body}` is the object the first step sent.
+The demo returns what it was sent under `body`, so `${step.original.body.body}` is the object the first step sent.
 
 ```console
 $ vc run bodylab.extend
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ bodylab.extend#extendsResponse                                  5ms
 
-1 passed                                                     6ms · profile default
+1 passed                                                         6ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -209,19 +209,19 @@ When a value is a JSON string, convert it with the [`json`](/vc-rs/reference/pip
 
 ```console
 $ vc run bodylab.extend2
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✓ bodylab.extend2#extendsVar                                      6ms
 ✓ bodylab.extend2#extendsSave                                    10ms
 ✓ bodylab.extend2#extendsParsedText                              11ms
 
-3 passed                                                     13ms · profile default
+3 passed                                                         13ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: bodylab.extend
+<Playground client:visible kind="test" code={`
 tests:
   - id: extendsResponse
     steps:
@@ -262,7 +262,7 @@ error[V2101]: ${var.nope} is used but never set
  --> services/m/m.api.yaml:7:16
   |
 7 |       $extend: ${var.nope}
-  |                ^^^^^^^^^^^ no level sets nope for profile default
+  |                ^^^^^^^^^^^ no level sets nope for profile dev
  ::: services/m/t.test.yaml:3:11
   |
 3 |     call: m#extendMissing
@@ -291,7 +291,7 @@ error[V2302]: expected a template that renders an object, found a number
   |
 6 |         $extend: 5
   |                  ^ never an object
-  = help: start from an object you have: `$extend: ${original.body}` or `$extend: ${var.baseUser}`
+  = help: start from an object you have: `$extend: ${step.original.body}` or `$extend: ${var.baseUser}`
 
 error[V2211]: `$remove` in a map without `$extend`
  --> services/m/w.test.yaml:10:9

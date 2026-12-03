@@ -61,7 +61,7 @@ $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.co
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `cleanup` | boolean | `true` | no | `false`: do not register this call's `cleanup`. On a `test` action it keeps what every call of the reused test makes. `cleanup: false` is the old spelling. |
+| `cleanup` | boolean | `true` | no | `false`: do not register this call's `cleanup`. On a `test` action it keeps what every call of the reused test makes. `keep: true` is the old spelling, V1019. |
 
 ## Examples
 
@@ -78,11 +78,11 @@ tests:
 
 ```console
 $ vc run flow.keep
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ flow.keep#keepsUser                                             3ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                         5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -95,7 +95,7 @@ $ vc run flow.keep --reporter json | grep cleanupFinished
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.keep
+<Playground client:visible kind="test" code={`
 tests:
   - id: keepsUser
     steps:

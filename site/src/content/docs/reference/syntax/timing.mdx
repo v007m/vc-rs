@@ -74,7 +74,7 @@ apis:
       status: 200
       timing:
         total:
-          lt: 300ms
+          $lt: 300ms
 ```
 
 ```yaml
@@ -84,7 +84,7 @@ tests:
     expect:
       timing:
         total:
-          lt: 2s
+          $lt: 2s
 ```
 
 **In CEL.** `response.timing.total` is a number of milliseconds, so it can be combined with other values.
@@ -129,6 +129,6 @@ expect:
 ## Related
 
 - [expect](/vc-rs/reference/syntax/expect/)
-- [size](/vc-rs/reference/syntax/size/)
+- [size](/vc-rs/reference/syntax/body-size/)
 - [timeout](/vc-rs/reference/syntax/timeout/), which stops a request instead of checking it afterward
 - [cel](/vc-rs/reference/syntax/cel/)

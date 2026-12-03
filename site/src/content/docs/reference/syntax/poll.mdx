@@ -29,7 +29,7 @@ All three keys are required. There are no defaults.
 
 A poll reports one exchange, its last: the response that held, or the one it gave up on.
 
-`poll` can be written on a step, an action or a test. On a test, it applies to the test's call, and to each of its steps that has no `poll` of its own.
+`poll` can be written on a step, an action or a test with `call`. It is not a step default: beside `steps` it is [V2211](/vc-rs/reference/diagnostics/v2211/), so write it on the step that needs it.
 
 ## Examples
 
@@ -114,7 +114,7 @@ The first three responses are `pending`, so `waitsForJob` passes after three wai
 
 ```console
 $ vc run sample.poll
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 Poll
 ✓ sample.poll#waitsForJob — Waits for a job to finish           777ms
@@ -122,7 +122,7 @@ Poll
   error[V5104]: `poll.until` did not hold within 1s: status: expected [200], got 404
      = at: call sample#getUser
 
-1 passed · 1 failed                                          831ms · profile default
+1 passed · 1 failed                                              831ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -224,12 +224,13 @@ error[V2301]: invalid duration `2`
    |
 13 |       every: 2
    |              ^
-   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
-   = fix: Write 2ms (certain)
+   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
+   = fix: Write 2ms
+   = fix: Write 2s
 ```
 
 <Aside type="caution">
-The fix offered for a bare number writes milliseconds (`2ms`). Check that this is what you meant. `every: 2` most likely means `2s`.
+A bare number has two suggested fixes, `2ms` and `2s`, and neither is applied by `--fix`. `every: 2` most likely means `2s`, so pick the unit you meant.
 </Aside>
 
 - [V1005](/vc-rs/reference/diagnostics/v1005/): a required key is missing.

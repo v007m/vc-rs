@@ -103,7 +103,7 @@ With `createsFromDataset` and `createsFromFile` from the [next](#rows-from-a-dat
 
 ```console
 $ vc plan sample.rows
-plan  4 tests (8 instances) in 1 file · profile default
+plan  4 tests (8 instances) in 1 file · profile dev
 sample.rows
   sample.rows#rejectsBadEmail [row 1]
   sample.rows#rejectsBadEmail [row 2]
@@ -119,7 +119,7 @@ The header counts tests, then the instances their rows make. The list shows the 
 
 ```console
 $ vc run sample.rows
-plan  4 tests (8 instances) in 1 file · profile default
+plan  4 tests (8 instances) in 1 file · profile dev
 
 Example rows
 ✓ sample.rows#rejectsBadEmail [row 2] — Rejects a user without a usable email    4ms
@@ -131,7 +131,7 @@ Example rows
 ✓ sample.rows#createsUsers › Bob — Creates a user from each row    4ms
 ✓ sample.rows#createsFromFile › Ann — Creates a user from each row of a file    4ms
 
-8 passed                                                     7ms · profile default
+8 passed                                                         7ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -177,12 +177,12 @@ Add `:n` to a test ID to run only that row:
 
 ```console
 $ vc run 'sample.rows#createsUsers:2'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 Example rows
 ✓ sample.rows#createsUsers › Bob — Creates a user from each row    3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                         4ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 

@@ -48,10 +48,10 @@ tests:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `function` | `path#export` | — | yes | A `./` or `../` path. The file ends in `.ts`, `.mts`, `.js` or `.mjs`. |
-| `id` | camelCase | — | in `beforeAll` | Shares the returned values as `${var.<id>.<name>}`. |
+| `id` | camelCase | — | in `beforeAll` and `beforeRun` | Shares the returned values as `${var.<id>.<name>}`. |
 | `vars` | map | — | no | Extra vars passed in as `input.vars`. |
 | `timeout` | duration | `200ms` | no | The function's run budget. It is stopped when the budget runs out. |
-| `saves` | list | — | no | The names it returns that later steps read. See [saves](/vc-rs/reference/syntax/provides/). |
+| `saves` | list | — | no | The names it returns that later steps read. See [saves](/vc-rs/reference/syntax/saves/). |
 
 A `function` step takes no `auth`, `headers`, `query`, `body`, `expect` or `poll`, and no test-level defaults.
 
@@ -81,11 +81,11 @@ tests:
 
 ```console
 $ vc run flow.fn
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ flow.fn#getsSeededUser                                          3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                         4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -143,7 +143,7 @@ Set `timeout: 1s` on the action to give it more time. A function that throws is 
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.fn
+<Playground client:visible kind="test" code={`
 tests:
   - id: getsSeededUser
     before:
@@ -200,6 +200,6 @@ See [V2004](/vc-rs/reference/diagnostics/v2004/), [V2005](/vc-rs/reference/diagn
 ## Related
 
 - [command](/vc-rs/reference/syntax/command/): run a shell command instead
-- [saves](/vc-rs/reference/syntax/provides/)
+- [saves](/vc-rs/reference/syntax/saves/)
 - [before](/vc-rs/reference/syntax/before/) and [steps](/vc-rs/reference/syntax/steps/)
 - [request-hooks](/vc-rs/reference/syntax/request-hooks/) and [custom](/vc-rs/reference/syntax/custom/): other places hooks run

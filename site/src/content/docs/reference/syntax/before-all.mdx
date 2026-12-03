@@ -75,7 +75,7 @@ tests:
 
 ```console
 $ vc plan flow.reuse
-plan  1 test in 1 file · lifecycle: beforeAll shared · profile default
+plan  1 test in 1 file · lifecycle: beforeAll shared · profile dev
 flow.reuse
   beforeAll
     shared
@@ -102,7 +102,7 @@ See [V2210](/vc-rs/reference/diagnostics/v2210/).
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.reuse
+<Playground client:visible kind="test" code={`
 beforeAll:
   - id: admin
     call: sample#createUser

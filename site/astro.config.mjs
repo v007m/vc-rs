@@ -21,6 +21,10 @@ export default defineConfig({
     '/reference/config/defaults-concurrency/': `${base}/reference/config/limits/`,
     '/reference/config/defaults-per-host/': `${base}/reference/config/limits/`,
     '/reference/config/hooks/': `${base}/reference/config/limits/`,
+    '/reference/syntax/keep/': `${base}/reference/syntax/cleanup-false/`,
+    '/reference/syntax/standalone/': `${base}/reference/syntax/reuse-only/`,
+    '/reference/syntax/provides/': `${base}/reference/syntax/saves/`,
+    '/reference/syntax/size/': `${base}/reference/syntax/body-size/`,
   },
   integrations: [
     svelte(),

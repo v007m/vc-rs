@@ -103,7 +103,7 @@ No file named `hacked` is created. The text reached `echo` as one argument.
 
 ```console
 $ vc run flow.cmd
-plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 
 ⊘ flow.cmd#failsOnExit blocked                                   14ms
   error[V5110]: the command exited with 1:
@@ -115,7 +115,7 @@ plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
   error[V5104]: `sh` did not finish within 1000ms
      = at: command
 
-2 passed · 2 blocked                                         1.0s · profile default
+2 passed · 2 blocked                                             1.0s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -124,7 +124,7 @@ A failed command in `before` blocks the test; the call never runs. A V5110 error
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.cmd
+<Playground client:visible kind="test" code={`
 vars:
   word: "it's; touch hacked"
 tests:

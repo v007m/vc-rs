@@ -22,21 +22,23 @@ apis:
       body:
         match:
           id:
-            type: string
+            $type: string
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `status` | code, class, list or matcher | `2xx` when no level sets it | no | See [status](/vc-rs/reference/syntax/status/). Cannot be templated. |
+| `status` | code, class, list or matcher | `2xx` when no level sets it | no | See [status](/vc-rs/reference/syntax/status/). A template is read at run time as a written status. |
+| `statusMessage` | matcher | none | no | A `grpc` response's `grpc-message`. See [grpc](/vc-rs/reference/syntax/grpc/). |
 | `headers` | map of header name to literal or matcher | none | no | Names are case-insensitive. See [headers](/vc-rs/reference/syntax/expect-headers/). |
-| `body` | map with `match`, `equals`, `schema` | none | no | See [body](/vc-rs/reference/syntax/expect-body/). |
-| `size` | matcher on the body size | none | no | Sizes such as `2kb`. See [size](/vc-rs/reference/syntax/size/). |
+| `trailers` | map of trailer name to literal or matcher | none | no | A `grpc` response's trailers. Names are case-insensitive. See [grpc](/vc-rs/reference/syntax/grpc/). |
+| `body` | map with `match`, `equals`, `schema`, `size` | none | no | See [body](/vc-rs/reference/syntax/expect-body/). `body.size` is a matcher on the body size, such as `$lt: 2kb`; see [size](/vc-rs/reference/syntax/body-size/). |
 | `timing` | map of phase to matcher | none | no | `dns`, `connect`, `tls`, `firstByte`, `download`, `total`. See [timing](/vc-rs/reference/syntax/timing/). |
 | `cel` | map of label to CEL expression | none | no | Each must be true. See [cel](/vc-rs/reference/syntax/cel/). |
 | `custom` | list of `function: path#export` | none | no | A hook function decides. See [custom](/vc-rs/reference/syntax/custom/). |
-| `errors` | `none`, `any`, list or matcher | not checked | no | A `graphql` api's GraphQL errors; V2213 on an `http` one. See [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors). |
+| `errors` | `[]`, `{$empty: false}`, list or matcher | any error fails the call | no | A `graphql` api's GraphQL errors; V2213 on an `http` one. See [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors). |
+| `messages` | matcher on the list of messages | none | no | The messages a stream call received; only on an `sse`, `websocket` or streaming `grpc` api (else V2213). |
 | `replace` | boolean | `false` | no | Drop every inherited check. See [replace](/vc-rs/reference/syntax/replace/). |
 
 Any other key is error [V1004](/vc-rs/reference/diagnostics/v1004/).
@@ -146,8 +148,8 @@ expect:
       tags:
         $length:
           $gte: 1
-  size:
-    $lt: 100kb
+    size:
+      $lt: 100kb
   timing:
     total:
       $lt: 500ms
@@ -184,12 +186,12 @@ expect:
 - **Keys.** Each check has a key made of its kind and its path: `status`, `header content-type`, `match body.word`, `match body`. A check with the same key at a more specific level replaces the inherited one. Every other inherited check still applies.
 - **Header names** are compared without case, so a test's `Content-Type` replaces an api's `content-type`.
 - **Paths are compared as written.** A nested map `body: { word: hi }` is the path `body`, which is not the same key as the dotted path `body.word`. Both checks run.
-- **`cel` and `custom` checks are only added.** A test's `cel` check with the same label as the api's does not replace it; both run.
+- **`cel` and `custom` checks.** A test's `cel` check with the same label as the api's replaces it, and a different label is added. `custom` checks are only added.
 - **`replace: true`** drops every inherited check. See [replace](/vc-rs/reference/syntax/replace/).
 - **Default status.** When no level writes `status`, the call must return `2xx`. This holds even when the api has other checks, and even under `replace: true`. A failing call reports `expected ["2xx"], got 404` with the note `expected by api dflt#bare`. To accept another status, write `status` at some level.
-- **Steps.** A test-level `expect` on a test with `steps` is a default for every `call` step. A step's own `expect` merges over it in the same way. `test:`, `function` and `command` steps take no defaults: a reused test runs as written, with its own test-level `expect`.
+- **Steps.** A test with `steps` writes shared checks in [`defaults`](/vc-rs/reference/syntax/steps/): a `defaults.expect` is a default for every `call` step, and a step's own `expect` merges over it in the same way. An `expect` written beside `steps` is [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` moves it into `defaults`. `test:`, `function` and `command` steps take no defaults: a reused test runs as written, with its own test-level `expect`.
 - **All checks run.** A failing check does not stop the others for the same response. A failing step does stop the test.
-- **Templates.** Literal values in `headers`, `body.match` and `body.equals` can use `${…}` templates, such as `body.word: ${var.word}`. `status` cannot be templated ([V2303](/vc-rs/reference/diagnostics/v2303/)). `cel` uses CEL roots instead of templates.
+- **Templates.** Literal values in `headers`, `body.match` and `body.equals` can use `${…}` templates, such as `body.word: ${var.word}`. `status` may be a template; it is read at run time as a written status ([status](/vc-rs/reference/syntax/status/)). `cel` uses CEL roots instead of templates.
 
 `vc explain <testId>` prints the merged checks for a test, with the level each came from.
 
@@ -202,17 +204,17 @@ When no level writes `status`, `vc explain` lists the default as `status: 2xx  (
 | Code | When |
 | --- | --- |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown key under `expect`, or an unknown matcher name. |
-| [V2303](/vc-rs/reference/diagnostics/v2303/) | `status` is not a code, a class or a matcher, or is a template. |
+| [V2303](/vc-rs/reference/diagnostics/v2303/) | `status` is not a code, a class or a matcher. |
 | [V2301](/vc-rs/reference/diagnostics/v2301/) | A `size` or `timing` value is not a valid size or duration. |
 | [V2305](/vc-rs/reference/diagnostics/v2305/) | A CEL expression does not parse. |
-| [V2211](/vc-rs/reference/diagnostics/v2211/) | A test-level `expect` beside `steps` that could not move into `defaults`. |
+| [V1019](/vc-rs/reference/diagnostics/v1019/) | A test-level `expect` beside `steps`; it belongs in `defaults`. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A check failed at run time. |
 | [V5102](/vc-rs/reference/diagnostics/v5102/) | A CEL check was false or could not be evaluated. |
 | [V5103](/vc-rs/reference/diagnostics/v5103/) | A custom check failed. |
 
 ## Related
 
-- [status](/vc-rs/reference/syntax/status/), [headers](/vc-rs/reference/syntax/expect-headers/), [body](/vc-rs/reference/syntax/expect-body/), [size](/vc-rs/reference/syntax/size/), [timing](/vc-rs/reference/syntax/timing/), [cel](/vc-rs/reference/syntax/cel/), [custom](/vc-rs/reference/syntax/custom/), [replace](/vc-rs/reference/syntax/replace/)
+- [status](/vc-rs/reference/syntax/status/), [headers](/vc-rs/reference/syntax/expect-headers/), [body](/vc-rs/reference/syntax/expect-body/), [size](/vc-rs/reference/syntax/body-size/), [timing](/vc-rs/reference/syntax/timing/), [cel](/vc-rs/reference/syntax/cel/), [custom](/vc-rs/reference/syntax/custom/), [replace](/vc-rs/reference/syntax/replace/)
 - [Matchers](/vc-rs/reference/matchers/)
-- [steps](/vc-rs/reference/syntax/steps/) for test-level defaults
+- [steps](/vc-rs/reference/syntax/steps/) for step defaults
 - [poll](/vc-rs/reference/syntax/poll/), whose `until` takes the same shape

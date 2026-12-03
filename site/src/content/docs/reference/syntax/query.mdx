@@ -167,11 +167,11 @@ tests:
 
 ```console
 $ vc run req.shape
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ req.shape#mergesQuery                                           3ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                         3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -179,7 +179,7 @@ To remove one of the api's parameters for one call, set it to a var that holds `
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: req.shape
+<Playground client:visible kind="test" code={`
 tests:
   - id: mergesQuery
     call: req#search

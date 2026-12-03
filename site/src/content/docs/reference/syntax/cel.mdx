@@ -33,9 +33,9 @@ CEL reads like a one-line JavaScript expression. It has no loops, network or fil
 | `env` | environment variables |
 | `item`, `iteration` | the current `forEach` item and `repeat` index |
 | `example` | the current `examples` row |
-| a step `id` | the response of an earlier step, such as `created.body.id` |
+| `step` | the response of an earlier step, such as `step.created.body.id` |
 
-`secret`, `fake`, `dataset` and `run` are not available in CEL. Set a var from a template and read it as `var.<name>`.
+`secret`, `fake` and `generator` are not available in CEL (V2105). Set a var from a template and read it as `var.<name>`.
 
 ### Useful functions
 
@@ -128,7 +128,7 @@ apis:
       fast: response.timing.total < 1000.0
 ```
 
-**Compare with an earlier step.** A step's `id` is a root that holds its response.
+**Compare with an earlier step.** `step.<id>` holds that step's response.
 
 ```yaml
 - id: acrossSteps
@@ -197,7 +197,7 @@ expect:
 
 ## How it behaves
 
-- **Merging.** CEL checks are only added, never replaced. A test's check with the same label as the api's does not replace it: both run. Only `replace: true` removes inherited CEL checks.
+- **Merging.** A test's check with the same label as the api's replaces it, and a different label is added. `replace: true` removes every inherited CEL check.
 - **Order.** Every CEL check runs, even after another check fails.
 - **Templates.** Expressions do not use `${…}`. Read values through the roots instead: `var.userId`, not `${var.userId}`.
 - **Numbers.** `response.timing.total` is a double, so compare it with `1000.0`.

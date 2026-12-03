@@ -26,7 +26,7 @@ profiles:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `profiles[].id` | profile ID | — | yes | Must be a profile the config declares (V2002) |
+| `profiles[].profile` | profile ID | — | yes | Must be a profile the config declares (V2002). `id` is the old key, V1019 |
 | `profiles[].vars` | map | — | no | Overrides the file's `vars` while this profile is active |
 
 Pick the active profile with `--profile <id>` (or `VC_PROFILES`). Without it, the config profile marked `default: true` applies. Several profiles apply in order, later ones winning: `--profile staging,eu`.

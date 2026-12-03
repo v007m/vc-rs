@@ -19,7 +19,7 @@ before:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `saves` | list of var names | — | no | Names this action saves. Each must be saved, or the action fails with V5109. |
+| `saves` | list of var names | — | no | Names this action saves. Each must be saved, or the action fails with V5109. `provides` is the old spelling, V1019. |
 
 ## Examples
 
@@ -94,7 +94,7 @@ error[V2101]: ${var.userEmail} is used but never set
  --> services/flow/prov.test.yaml:8:13
   |
 8 |       name: ${var.userEmail}
-  |             ^^^^^^^^^^^^^^^^ no level sets userEmail for profile default
+  |             ^^^^^^^^^^^^^^^^ no level sets userEmail for profile dev
   = help: set it in this test's vars, in the file's vars, or in the config's vars
 ```
 
@@ -113,17 +113,17 @@ tests:
 
 ```console
 $ vc run flow.fn
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ flow.fn#getsSeededUser                                          3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                         4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
 ### A reused test's saves
 
-`vc check` sees what `memberWithEcho`'s calls save (the flow from [`reuseOnly`](/vc-rs/reference/syntax/standalone/#a-flow-that-only-runs-when-reused)), so the `test:` step declares `echoedName` and `userId` without a `saves`:
+`vc check` sees what `memberWithEcho`'s calls save (the flow from [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/#a-flow-that-only-runs-when-reused)), so the `test:` step declares `echoedName` and `userId` without a `saves`:
 
 ```yaml title="services/flow/reuse2.test.yaml"
 tests:
@@ -152,7 +152,7 @@ A saved name that `saves` does not list is a warning. The run goes on, and the v
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.fn
+<Playground client:visible kind="test" code={`
 tests:
   - id: getsSeededUser
     before:

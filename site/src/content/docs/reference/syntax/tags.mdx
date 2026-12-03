@@ -87,7 +87,7 @@ tagged.flows#listsNightly  [users, smoke, nightly]
 
 ```console
 $ vc plan -t slow-network
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 tagged.flows
   tagged.flows#listsSlowly
 ```
@@ -97,7 +97,7 @@ tagged.flows
 
 ```console
 $ vc plan -t smoke -t '!nightly'
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 tagged.flows
   tagged.flows#listsUsers
   tagged.flows#listsSlowly
@@ -108,7 +108,7 @@ tagged.flows
 
 ```console
 $ vc plan -t 'nightly,slow-network'
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 tagged.flows
   tagged.flows#listsSlowly
   tagged.flows#listsNightly

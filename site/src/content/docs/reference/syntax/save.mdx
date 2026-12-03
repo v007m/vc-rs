@@ -217,7 +217,7 @@ tests:
 
 ## How it behaves
 
-- **An api's `save` runs only on a matching status.** It follows [`saveOn`](/vc-rs/reference/syntax/save-on/), which defaults to the api's `expect.status`. A test that expects a 400 skips the api's save.
+- **An api's `save` runs only on a matching status.** It follows [`saveOn`](/vc-rs/reference/syntax/save-on/), which defaults to the api type's success status, not to the api's `expect.status`. A test that expects a 400 skips the api's save.
 - **A test's or step's `save` runs whatever the status**, once its checks hold.
 - **The latest save wins.** Two steps that save `userId` leave the second value.
 - **Saved values beat the test file's `vars`** and the api's defaults, but a call's own `vars` beat them.

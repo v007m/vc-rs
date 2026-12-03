@@ -74,12 +74,14 @@ tests:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `test` | test ID | — | yes | The test to run. Usually one marked [`reuseOnly: true`](/vc-rs/reference/syntax/standalone/). |
+| `test` | test ID | — | yes | The test to run. Usually one marked [`reuseOnly: true`](/vc-rs/reference/syntax/reuse-only/). |
 | `id` | camelCase | — | in `beforeAll` | Shares the saved values as `${var.<id>.<name>}`. Required in `beforeAll` and `beforeRun` when the test saves values. |
 | `vars` | map | — | no | Vars passed into the reused test. |
-| `saves` | list | — | no | The names the reused test saves that later steps read. See [saves](/vc-rs/reference/syntax/provides/). |
+| `saves` | list | — | no | The names the reused test saves that later steps read. See [saves](/vc-rs/reference/syntax/saves/). |
 | `timeout` | duration | — | no | The limit on all of its calls together. |
-| `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `retry`, `cleanup`, `cache`, `repeat`, `forEach`, `parallel` | | | no | As on [`call`](/vc-rs/reference/syntax/call/). |
+| `retry`, `cleanup`, `cache`, `repeat`, `forEach`, `parallel` | | | no | As on [`call`](/vc-rs/reference/syntax/call/). |
+
+A `test:` action runs the reused test as written, so `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll` and `exchange` are [V2213](/vc-rs/reference/diagnostics/v2213/). Set them in the reused test, or on a step of the test that holds the action.
 
 ## Examples
 
@@ -124,11 +126,11 @@ tests:
 
 ```console
 $ vc run flow.reuse2
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ flow.reuse2#readsDeclared                                       4ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                         5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -163,7 +165,7 @@ tests:
 
 ```console
 $ vc plan flow.reuse
-plan  2 tests in 1 file · lifecycle: beforeAll shared · profile default
+plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
 flow.reuse
   beforeAll
     shared
@@ -179,7 +181,7 @@ If the shared flow fails, only the tests that read it are blocked, with the flow
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.reuse
+<Playground client:visible kind="test" code={`
 beforeAll:
   - id: shared
     test: shared.flows#memberWithEcho
@@ -237,6 +239,6 @@ See [V2003](/vc-rs/reference/diagnostics/v2003/), [V2205](/vc-rs/reference/diagn
 
 ## Related
 
-- [reuseOnly](/vc-rs/reference/syntax/standalone/): tests that run only when reused
-- [saves](/vc-rs/reference/syntax/provides/): declare what a reused test saves
+- [reuseOnly](/vc-rs/reference/syntax/reuse-only/): tests that run only when reused
+- [saves](/vc-rs/reference/syntax/saves/): declare what a reused test saves
 - [steps](/vc-rs/reference/syntax/steps/) and [beforeAll](/vc-rs/reference/syntax/before-all/)

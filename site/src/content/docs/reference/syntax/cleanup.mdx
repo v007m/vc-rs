@@ -29,7 +29,7 @@ apis:
 | `cleanup.call` | api ID | — | yes | Short ID in the same file (`deleteUser`), or a full ID (`users#deleteUser`) |
 | `cleanup.vars` | map of templates | — | no | Vars for the cleanup call. `response` is the original call's response |
 
-`cleanup` is written on an `apis` entry. A step can opt out with [`cleanup: false`](/vc-rs/reference/syntax/keep/).
+`cleanup` is written on an `apis` entry. A step can opt out with [`cleanup: false`](/vc-rs/reference/syntax/cleanup-false/).
 
 ## Examples
 
@@ -106,13 +106,13 @@ tests:
 
 ```console
 $ vc run prec.order
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "second"
 ! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "first"
 ✓ prec.order#undoesNewestFirst                                    6ms
 
-1 passed                                                     8ms · profile default
+1 passed                                                         8ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -153,7 +153,7 @@ tests:
 
 ```console
 $ vc run prec.fails
-plan  1 test in 1 file · lifecycle: beforeAll seed · profile default
+plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
 
 ! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "before-failure"
 ✕ prec.fails#stillCleansUp                                        2ms
@@ -164,7 +164,7 @@ plan  1 test in 1 file · lifecycle: beforeAll seed · profile default
      |                   ^^^ expected [500], got 200
 ! cleanup call prec.clean#undo (file prec.fails) failed: match.query.label: expected "never", got "from-before-all"
 
-0 passed · 1 failed                                          7ms · profile default
+0 passed · 1 failed                                              7ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -247,5 +247,5 @@ error[V2003]: unknown api "errs#undoIt"
 
 ## Related
 
-- [`cleanup: false`](/vc-rs/reference/syntax/keep/), [`save`](/vc-rs/reference/syntax/save/), [`saveOn`](/vc-rs/reference/syntax/save-on/)
+- [`cleanup: false`](/vc-rs/reference/syntax/cleanup-false/), [`save`](/vc-rs/reference/syntax/save/), [`saveOn`](/vc-rs/reference/syntax/save-on/)
 - [Lifecycle](/vc-rs/reference/lifecycle/)

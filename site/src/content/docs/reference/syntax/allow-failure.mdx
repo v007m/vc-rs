@@ -89,7 +89,7 @@ tests:
 
 ```console
 $ vc run sample.allow
-plan  4 tests in 1 file · profile default
+plan  4 tests in 1 file · profile dev
 
 Allow failure
 ✓ sample.allow#listsUsers — Lists users                           6ms
@@ -112,7 +112,7 @@ Allow failure
   31 |       status: 418
      |               ^^^ expected [418], got 200
 
-1 passed · 1 failed · 2 allowed to fail                      10ms · profile default
+1 passed · 1 failed · 2 allowed to fail                          10ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -165,7 +165,7 @@ tests:
 
 ```console
 $ vc run payments.refunds
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ⚠ payments.refunds#refundsInFull allowed to fail: refunds sandbox is down, see #340    2ms
   error[V5101]: expect.status
@@ -175,7 +175,7 @@ plan  2 tests in 1 file · profile default
      |               ^^^ expected [201], got 200
 ✓ payments.refunds#listsRefunds                                   3ms
 
-1 passed · 1 allowed to fail                                 4ms · profile default
+1 passed · 1 allowed to fail                                     4ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 $ echo $?
 0
@@ -188,7 +188,7 @@ $ echo $?
 ```console
 $ vc run sample.allow --strict
 ...
-1 passed · 3 failed                                          5ms · profile default
+1 passed · 3 failed                                              5ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

@@ -133,14 +133,14 @@ tests:
 
 ```console
 $ vc run sample.loops
-plan  3 tests in 1 file · lifecycle: beforeAll team · profile default
+plan  3 tests in 1 file · lifecycle: beforeAll team · profile dev
 
 Loops
 ✓ sample.loops#readsTheSharedTeam — Reads a user the file's beforeAll made    1ms
 ✓ sample.loops#createsOneUserPerEmail — Creates one user per email    5ms
 ✓ sample.loops#keepsEveryCreatedUser — Saves one entry per iteration, in order    5ms
 
-3 passed                                                     46ms · profile default
+3 passed                                                         46ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -236,8 +236,8 @@ apis:
 - `forEach` and [`repeat`](/vc-rs/reference/syntax/repeat/) on one step are V2214: write one of them.
 - `forEach` is not a test key. Use [`examples`](/vc-rs/reference/syntax/examples/) to run a whole test per row.
 
-<Aside type="caution">
-An empty list runs no iterations and leaves the saved name unset. A later `${var.made}` then fails with V5111: `` `var.made` is not set ``.
+<Aside type="note">
+An empty list runs no iterations, and each name it saves is an empty list, so a later `${var.made}` reads `[]` and is not unset.
 </Aside>
 
 ## Common errors

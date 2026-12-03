@@ -71,7 +71,7 @@ tests:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `reuseOnly` | boolean | `false` | no | `true`: the test is left out of every selection and runs only when reused with `test:`. |
+| `reuseOnly` | boolean | `false` | no | `true`: the test is left out of every selection and runs only when reused with `test:`. `standalone: false` is the old spelling, V1019. |
 
 ## Examples
 
@@ -119,17 +119,17 @@ tests:
 
 ```console
 $ vc run flow.reuse2
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ flow.reuse2#readsDeclared                                       4ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                         5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: shared.flows
+<Playground client:visible kind="test" code={`
 tests:
   - id: memberWithEcho
     reuseOnly: true
@@ -153,5 +153,5 @@ tests:
 ## Related
 
 - [test](/vc-rs/reference/syntax/test/): the action that runs it
-- [saves](/vc-rs/reference/syntax/provides/)
+- [saves](/vc-rs/reference/syntax/saves/)
 - [skip](/vc-rs/reference/syntax/skip/): leave a test out for a reason, but keep it in reports

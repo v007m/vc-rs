@@ -73,21 +73,24 @@ A test file lives at `services/<service>/<area>.test.yaml`. Its file ID is `<ser
 | [`name`](/vc-rs/reference/syntax/name/) | string | — | no | Free text for people |
 | [`tags`](/vc-rs/reference/syntax/tags/) | list | — | no | Added to the file's tags |
 | [`vars`](/vc-rs/reference/syntax/vars/) | map | — | no | Values for this call |
+| [`defaults`](/vc-rs/reference/syntax/steps/) | map | — | no | With `steps` only: the `auth`, `headers`, `query` and `expect` every `call` step starts from |
 | [`query`](/vc-rs/reference/syntax/query/), [`headers`](/vc-rs/reference/syntax/headers/) | map | — | no | Merged over the api's |
 | [`body`](/vc-rs/reference/syntax/body/) | any | — | no | Replaces the api's body |
-| [`auth`](/vc-rs/reference/syntax/auth/) | auth ID, `none`, or `id` + `vars` | the api's | no | |
+| [`auth`](/vc-rs/reference/syntax/auth/) | auth ID, `none`, or `use` + `vars` | the api's | no | With `steps`, write it in `defaults` or on a step |
+| `exchange` | list of `send` and `receive` items | the api's | no | Replaces the api's `exchange` whole. Only on a stream call |
 | [`expect`](/vc-rs/reference/syntax/expect/) | expect block | — | no | Merged with the api's checks |
 | [`save`](/vc-rs/reference/syntax/save/) | map | — | no | Values for later steps, or for a test that reuses this one |
 | [`before`](/vc-rs/reference/syntax/before/), `after` | list of actions | — | no | Run around this test, inside `beforeEach` and `afterEach` |
 | [`examples`](/vc-rs/reference/syntax/examples/) | list, `$file` or template | — | no | One test instance per row |
 | [`repeat`](/vc-rs/reference/syntax/repeat/) | integer | `1` | no | Run the whole test this many times |
 | [`poll`](/vc-rs/reference/syntax/poll/) | object | — | no | `until`, `every`, `timeout` |
-| [`retry`](/vc-rs/reference/syntax/retry/) | object | — | no | `max`, `delay`; `retry: 2` is the short form |
+| [`retry`](/vc-rs/reference/syntax/retry/) | object | `defaults.retry` | no | `max`, `delay`; `retry: 2` is the short form |
 | [`timeout`](/vc-rs/reference/syntax/timeout/) | duration | — | no | Time limit |
 | [`skip`](/vc-rs/reference/syntax/skip/) | reason, or reason + `until` | — | no | Skip with a reason |
-| [`reuseOnly`](/vc-rs/reference/syntax/standalone/) | boolean | `false` | no | `true`: runs only when reused with `test:` |
+| [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) | reason, or reason + `until` | the file's | no | Run it, but a failure does not fail the run |
+| [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/) | boolean | `false` | no | `true`: runs only when reused with `test:` |
 
-Around `tests`, the file can set `name`, `tags`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`skip`](/vc-rs/reference/syntax/skip/) and the lifecycle blocks [`beforeAll`](/vc-rs/reference/syntax/before-all/), `afterAll`, [`beforeEach`](/vc-rs/reference/syntax/before-each/) and `afterEach`.
+Around `tests`, the file can set `name`, `tags`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`skip`](/vc-rs/reference/syntax/skip/), [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) and the lifecycle blocks [`beforeAll`](/vc-rs/reference/syntax/before-all/), `afterAll`, [`beforeEach`](/vc-rs/reference/syntax/before-each/) and `afterEach`.
 
 ## Examples
 
@@ -159,13 +162,13 @@ tests:
 
 ```console
 $ vc run flows.signup
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 Sign-up flows
 ✓ flows.signup#rejectsMissingEmail                               81ms
 ✓ flows.signup#getsMember — Gets the member it just created      81ms
 
-2 passed                                                     129ms · profile default
+2 passed                                                         129ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -251,5 +254,5 @@ error[V2201]: a test needs one of `call`, `steps`
 ## Related
 
 - [`apis`](/vc-rs/reference/syntax/apis/), [`call`](/vc-rs/reference/syntax/call/), [`steps`](/vc-rs/reference/syntax/steps/), [`test`](/vc-rs/reference/syntax/test/)
-- [`expect`](/vc-rs/reference/syntax/expect/), [`tags`](/vc-rs/reference/syntax/tags/), [`reuseOnly`](/vc-rs/reference/syntax/standalone/)
+- [`expect`](/vc-rs/reference/syntax/expect/), [`tags`](/vc-rs/reference/syntax/tags/), [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/)
 - [Lifecycle](/vc-rs/reference/lifecycle/)

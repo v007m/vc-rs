@@ -104,11 +104,11 @@ tests:
 
 ```console
 $ vc run req.shape
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ req.shape#overridesHeaders                                      3ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                         3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -180,7 +180,7 @@ The first step sends `x-a: 2` and `x-b: 1`; the second sends both defaults. `hea
 
 ## Try it
 
-<Playground client:visible kind="api" code={`id: req
+<Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 headers:
   x-team: payments

@@ -104,7 +104,7 @@ warning[V3104]: this skip expired after 2026-01-31
 
 ```console
 $ vc plan sample.skip
-plan  2 tests in 1 file · 2 skipped · profile default
+plan  2 tests in 1 file · 2 skipped · profile dev
 sample.skip
   sample.skip#listsUsers
   sample.skip#getsUser
@@ -115,7 +115,7 @@ skipped
 
 ```console
 $ vc run sample.skip
-plan  2 tests in 1 file · 2 skipped · profile default
+plan  2 tests in 1 file · 2 skipped · profile dev
 
 Skip
 - sample.skip#searchesUsers — Searches users by name skipped: demo service has no search yet
@@ -123,7 +123,7 @@ Skip
 ✓ sample.skip#getsUser — Gets a user                              0ms
 ✓ sample.skip#listsUsers — Lists users                            0ms
 
-2 passed · 2 skipped                                         4ms · profile default
+2 passed · 2 skipped                                             4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -131,7 +131,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ```console
 $ vc run sample.skip --include-skipped
-plan  4 tests in 1 file · profile default
+plan  4 tests in 1 file · profile dev
 
 Skip
 ✓ sample.skip#listsUsers — Lists users                            3ms
@@ -139,7 +139,7 @@ Skip
 ✓ sample.skip#searchesUsers — Searches users by name              3ms
 ✓ sample.skip#listsUsersPaged — Lists users a page at a time      3ms
 
-4 passed                                                     5ms · profile default
+4 passed                                                         5ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -160,12 +160,12 @@ tests:
 
 ```console
 $ vc run lab.skipfile
-plan  0 tests in 0 files · 2 skipped · profile default
+plan  0 tests in 0 files · 2 skipped · profile dev
 
 - lab.skipfile#one skipped: search service is being rebuilt
 - lab.skipfile#two skipped: search service is being rebuilt
 
-0 passed · 2 skipped                                         0ms · profile default
+0 passed · 2 skipped                                             0ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -264,9 +264,16 @@ error[V2302]: expected date (YYYY-MM-DD), found text
 
 A map without `reason` is V1005: ``a skip needs `reason` ``.
 
-<Aside type="caution">
-An empty reason, `skip: ""`, is accepted without a diagnostic. Always give a reason someone can act on.
-</Aside>
+An empty reason, `skip: ""`, is [V3103](/vc-rs/reference/diagnostics/v3103/):
+
+```console
+error[V3103]: `skip` needs a reason
+ --> services/sample/skipbad.test.yaml:4:11
+  |
+4 |     skip: ""
+  |           ^^ no reason given
+  = help: say why, for the report: `skip: flaky upstream, see issue 123`
+```
 
 - [V3104](/vc-rs/reference/diagnostics/v3104/): the skip has expired.
 - [V3204](/vc-rs/reference/diagnostics/v3204/): a `#` cut the value short.

@@ -27,7 +27,7 @@ This page covers choosing an auth. The definitions themselves (`apiKey`, `basic`
 | --- | --- | --- |
 | auth ID | `auth: adminBasic` | Use that definition from the config. |
 | `none` | `auth: none` | Send no credential, even if a lower level set one. |
-| `id` + `vars` | `auth: { id: simpleKey, vars: { apiKey: from-auth-use } }` | Use that definition with some of its vars changed. |
+| `use` + `vars` | `auth: { use: simpleKey, vars: { apiKey: from-auth-use } }` | Use that definition with some of its vars changed. |
 
 | Where | Applies to | Default |
 | --- | --- | --- |
@@ -186,7 +186,7 @@ tests:
 
 ### Steps take the test's auth
 
-A test-level `auth` is the default for each `call` step. A step's own `auth` wins, even over an api with `auth: none`:
+A test with `steps` writes `defaults.auth`, the default for each `call` step. A step's own `auth` wins, even over an api with `auth: none`.:
 
 ```yaml title="services/authlab/who.test.yaml"
   - id: stepDefaults
@@ -207,7 +207,7 @@ A test-level `auth` is the default for each `call` step. A step's own `auth` win
 
 ### Change an auth's vars
 
-An auth definition can declare `vars` with defaults. Pass `id` and `vars` to change them for one api or call. A var the calling test sets reaches the auth's templates too, unless the definition sets that var itself: a test's `who: caller` leaves `demoKey` sending `key-for-service`, so pass such a var in the use site's `vars`:
+An auth definition can declare `vars` with defaults. Pass `use` and `vars` to change them for one api or call. A var the calling test sets reaches the auth's templates too, unless the definition sets that var itself: a test's `who: caller` leaves `demoKey` sending `key-for-service`, so pass such a var in the use site's `vars`:
 
 ```yaml title="services/authlab/authlab.api.yaml"
   - id: simpleWithVars
@@ -248,7 +248,7 @@ tests:
 
 ```console
 $ vc run authlab.who#testOverride authlab.who#testNone authlab.who#stepDefaults authlab.who#queryAuth authlab.who#callVarsReachAuth authlab.simple
-plan  7 tests in 2 files · profile default
+plan  7 tests in 2 files · profile dev
 
 ✓ authlab.simple#authUseVar                                       0ms
 ✓ authlab.simple#authDefaultVar                                   3ms
@@ -258,14 +258,14 @@ plan  7 tests in 2 files · profile default
 ✓ authlab.who#testOverride                                       47ms
 ✓ authlab.who#stepDefaults                                       11ms
 
-7 passed                                                     51ms · profile default
+7 passed                                                         51ms · profile dev
 ```
 
 An auth's var defaults can read each other and the vars the use site passes, as `demoKey` does above (`apiKey: key-for-${var.who}` with `who: service`). A use site's `vars` win over the definition's. A use-site var reads its sibling use-site vars first, then the caller's vars, then the definition's as the last fallback, so `token: ${var.token}-v2` builds on the definition's `token`, or on the caller's when the caller has a `token` of its own.
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: authlab.who
+<Playground client:visible kind="test" code={`
 tests:
   - id: testOverride
     call: authlab#fromFile
@@ -278,10 +278,11 @@ tests:
 
 ## How it behaves
 
-- The most specific level wins: step or action, then test, then api, then file. `none` at any level turns auth off for that call.
+- The most specific level wins: step or action, then test, then api, then file. `none` at a level turns auth off for that call, unless a more specific level sets one.
+- An `auth` written beside `steps` is [V1019](/vc-rs/reference/diagnostics/v1019/); `vc check --fix` moves it into `defaults`.
 - Each api takes its default from its own file. A test that calls two services sends each one's credentials without saying so.
 - Credentials are masked as `••••` in `vc call` output. Matchers in `expect` still see the real values.
-- An auth's `vars` are defaults. `auth: { id, vars }` replaces some of them. A var set in the calling test's `vars` also reaches the auth's templates, unless the auth sets that var itself.
+- An auth's `vars` are defaults. `auth: { use, vars }` replaces some of them. A var set in the calling test's `vars` also reaches the auth's templates, unless the auth sets that var itself.
 - `vc explain` does not show which auth a call uses. Call an echo endpoint, as above, to check.
 
 ## Common errors

@@ -26,7 +26,7 @@ source:
 | --- | --- | --- | --- | --- |
 | `source.openapi` | path or URL | — | yes | The spec. A path is relative to the project root |
 | `source.include` | list of tags or path prefixes | every operation | no | Only operations with one of these tags or under one of these paths are imported and synced |
-| `source.only` | list of operation IDs | every operation | no | Only these operations are imported and synced. `vc import --only` writes it |
+| `source.operations` | list of operation IDs | every operation | no | Only these operations are imported and synced. `vc import --only` writes it |
 | `source.headers` | map of templates | — | no | Headers sent when fetching a protected spec URL, such as an auth token. They read `${var.…}`, `${env.…}` and `${secret.…}`, and go only to the spec URL's own scheme, host and port |
 
 Each api that came from the spec also carries an [`operationId`](/vc-rs/reference/syntax/operation-id/). That is how `vc sync` matches an api to its operation.
@@ -55,14 +55,14 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: { $type: object }
+            schema: { type: object }
   /pets/{petId}:
     get:
       operationId: getPet
       summary: Get pet
       tags: [pets]
       parameters:
-        - { name: petId, $in: path, required: true, schema: { $type: string } }
+        - { name: petId, in: path, required: true, schema: { type: string } }
   /admin/stats:
     get:
       operationId: getStats
@@ -144,12 +144,12 @@ source:
     - pets
 ```
 
-`only` takes operation IDs. `vc import openapi specs/pets.yaml --only listPets --only getPet` writes it, and `vc sync` then leaves out an operation the spec adds later. With both keys, an operation must match both.
+`operations` takes operation IDs. `vc import openapi specs/pets.yaml --only listPets --only getPet` writes it, and `vc sync` then leaves out an operation the spec adds later. With both keys, an operation must match both.
 
 ```yaml title="services/pets/pets.api.yaml (excerpt)"
 source:
   openapi: specs/pets.yaml
-  only:
+  operations:
     - listPets
     - getPet
 ```

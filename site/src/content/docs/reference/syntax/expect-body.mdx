@@ -44,9 +44,9 @@ The three can be used together. All of them run, and each failure is reported on
 
 ### Literal or matcher
 
-A value is a **matcher** when it is a map and at least one of its keys is a matcher name, such as `type`, `contains` or `every` (see [Matchers](/vc-rs/reference/matchers/)). Several matchers in one map must all pass.
+A value is a **matcher** when it is a map whose keys all start with `$`, such as `$type`, `$contains` or `$every` (see [Matchers](/vc-rs/reference/matchers/)). Several matchers in one map must all pass.
 
-Anything else is a **literal**, and the value at the path must equal it exactly. That includes a map with no matcher key: it is compared deeply, so the object at that path must have exactly those fields.
+Anything else is a **literal**, and the value at the path must equal it exactly. That includes a map of plain keys: it is compared deeply, so the object at that path must have exactly those fields. A map that mixes plain and `$` keys is [V2216](/vc-rs/reference/diagnostics/v2216/), and a `$` matcher inside a literal object is [V2217](/vc-rs/reference/diagnostics/v2217/): name the field by its path instead (`payment.amount: {$gt: 0}`), or write the object whole under `$eq:`.
 
 ## Examples
 
@@ -255,12 +255,12 @@ A failure names the JSON pointer and the rule that failed:
 - **Templates.** `match` and `equals` values can use `${…}`. Schema files are read as written.
 
 <Aside type="caution">
-Some mistakes are not caught by `vc check` yet and only fail at run time:
+Mistakes to watch for:
 
-- A misspelt `$` matcher, such as `{ $startWith: A }`, is the error [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix; a plain key such as `{ startWith: A }` is a literal map.
-- A scalar matcher on a `[*]` path, such as `tags[*]: { $gt: 1 }`, is the error [V2306](/vc-rs/reference/diagnostics/v2306/); wrap it in `every` or `some`.
+- A misspelt `$` matcher, such as `{ $startWith: A }`, is the error [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix; a bare name such as `{ startWith: A }` is a literal map.
+- A scalar matcher on a `[*]` path, such as `tags[*]: { $gt: 1 }`, is the error [V2306](/vc-rs/reference/diagnostics/v2306/); wrap it in `$every` or `$some`.
 - A schema file that is not a valid JSON Schema fails with `is not a valid JSON Schema`.
-- A JSONPath-style `$.id` is read as a field named `$` and reports `got nothing`. Write `id`.
+- A JSONPath-style `$.id` is the warning [V4016](/vc-rs/reference/diagnostics/v4016/), with `id` as a certain fix.
 </Aside>
 
 ## Common errors

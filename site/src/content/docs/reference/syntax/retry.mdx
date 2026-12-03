@@ -146,7 +146,7 @@ tests:
 
 ```console
 $ vc run sample.retry
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 Retry
 ⊘ sample.retry#blockedNotRetried — Is blocked by its before, so is not retried blocked   12ms
@@ -166,7 +166,7 @@ Retry
      = note: expected by api sample#getUser
 ~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  212ms
 
-0 passed · 1 failed · 1 blocked · 1 flaky                    213ms · profile default
+0 passed · 1 failed · 1 blocked · 1 flaky                        213ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -179,12 +179,12 @@ A run whose only result is flaky exits with 0. A new run means a new key, so the
 
 ```console
 $ vc run 'sample.retry#passesOnSecondTry'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 Retry
 ~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  244ms
 
-0 passed · 1 flaky                                           246ms · profile default
+0 passed · 1 flaky                                               246ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -237,8 +237,8 @@ Every test then gets one more attempt. A test opts out with `retry: 0`.
 - A **blocked** test is never retried. A test is blocked when its `before`, `beforeEach` or a shared action it needs fails.
 - A pass after a failure is **flaky**. The summary counts flaky tests on their own. For the exit code, flaky counts as passed.
 
-<Aside type="caution">
-`vc config explain defaults.retry` answers ``no setting `defaults.retry` ``, and `--set defaults.retry.max=1` is rejected, even though `defaults.retry` in the config file works.
+<Aside type="note">
+The project default is `defaults.retry`. `vc config explain defaults.retry` shows `max` and `delay` with the layer that set each, and `--set defaults.retry.max=1` sets one for a run.
 </Aside>
 
 ## Common errors

@@ -70,9 +70,9 @@ These keys sit next to `call` and override or extend the api for this one call:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `call` | api ID | — | yes | The full `fileId#id`. Inside the same file the short `id` works too. |
-| `id` | camelCase | — | no | Names the call so a later step can read its response, such as `${created.body.id}`. Required on a `beforeAll` or `beforeRun` action that saves values. |
+| `id` | camelCase | — | no | Names the call so a later step can read its response, such as `${step.created.body.id}`. Required on a `beforeAll` or `beforeRun` action that saves values. |
 | `vars` | map | — | no | Replaces the api's vars of the same name. See [vars](/vc-rs/reference/syntax/vars/). |
-| `auth` | string or map | api, then config | no | An auth name from the config, or `none`. See [auth](/vc-rs/reference/syntax/auth/). |
+| `auth` | string or map | api, then config | no | An auth name from the config, `none`, or `use` and `vars`. See [auth](/vc-rs/reference/syntax/auth/). |
 | `headers` | map | — | no | Merged per key over the api's headers. |
 | `query` | map | — | no | Merged per key over the api's query. |
 | `body` | any | api body | no | Replaces the api's body. |
@@ -80,7 +80,7 @@ These keys sit next to `call` and override or extend the api for this one call:
 | `expect` | map | — | no | Added to the api's own `expect`. See [expect](/vc-rs/reference/syntax/expect/). |
 | `save` | map | — | no | Values to keep for later steps. See [save](/vc-rs/reference/syntax/save/). |
 | `poll`, `retry`, `repeat`, `forEach`, `parallel` | | | no | See [poll](/vc-rs/reference/syntax/poll/), [retry](/vc-rs/reference/syntax/retry/), [repeat](/vc-rs/reference/syntax/repeat/), [forEach](/vc-rs/reference/syntax/for-each/), [parallel](/vc-rs/reference/syntax/parallel/). |
-| `cleanup`, `cache`, `saves` | | | no | See [cleanup: false](/vc-rs/reference/syntax/keep/), [cache](/vc-rs/reference/syntax/cache/), [saves](/vc-rs/reference/syntax/provides/). |
+| `cleanup`, `cache` | | | no | See [cleanup: false](/vc-rs/reference/syntax/cleanup-false/), [cache](/vc-rs/reference/syntax/cache/). |
 
 ## Examples
 
@@ -164,12 +164,12 @@ The api sends `{name, tags}` with the var `name` set to `Ada`. The test below ch
 
 ```console
 $ vc run flow.call
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✓ flow.call#listsUsers                                            2ms
 ✓ flow.call#sendsOverrides                                        2ms
 
-2 passed                                                     3ms · profile default
+2 passed                                                         3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -198,7 +198,7 @@ Inside [`steps`](/vc-rs/reference/syntax/steps/), each `call` is one request. Gi
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.call
+<Playground client:visible kind="test" code={`
 tests:
   - id: sendsOverrides
     call: echo#json
@@ -221,7 +221,7 @@ tests:
 - `headers` and `query` merge per key with the api's (and the api file's) values. The call's value wins on a clash.
 - `body` replaces the api's body as a whole.
 - `vars` on the call replace the api's vars of the same name. Other api vars keep their defaults.
-- An api's `cleanup` is registered when the response has the api's success status (`2xx`; `101` on a `websocket` api; `OK` on a `grpc` api) and, on a `graphql` api, no errors, and runs after the test. Set [`cleanup: false`](/vc-rs/reference/syntax/keep/) to skip it.
+- An api's `cleanup` is registered when the response has the api's success status (`2xx`; `101` on a `websocket` api; `OK` on a `grpc` api) and, on a `graphql` api, no errors, and runs after the test. Set [`cleanup: false`](/vc-rs/reference/syntax/cleanup-false/) to skip it.
 - `timeout` on a `call` step or action limits each request attempt. On a test entry with `call:` it limits the whole test, and the api's own request limit still applies. On a [`test`](/vc-rs/reference/syntax/test/) action it limits all its calls together.
 
 ## Common errors

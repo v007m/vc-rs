@@ -128,13 +128,13 @@ tests:
 
 ```console
 $ vc run prec.status
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✓ prec.status#skipsOn201                                         26ms
 ✓ prec.status#skipsSaveOn400                                     30ms
 ✓ prec.status#savesOn400                                         30ms
 
-3 passed                                                     35ms · profile default
+3 passed                                                         35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -230,7 +230,7 @@ apis:
 - Test and step `save` blocks ignore `saveOn`.
 
 <Aside type="caution">
-A map with a key that is not a matcher, such as `saveOn: {oneOf: [400, 409]}`, is not reported by `vc check` today. It never matches, so the save silently never runs. Use `in`.
+A map with a key that is not a matcher, such as `saveOn: {oneOf: [400, 409]}`, is [V1004](/vc-rs/reference/diagnostics/v1004/): ``unknown matcher `oneOf` ``, with `$anyOf` as the close name. To save on several statuses write a list or `$in`: `saveOn: {$in: [400, 409]}`.
 </Aside>
 
 ## Common errors

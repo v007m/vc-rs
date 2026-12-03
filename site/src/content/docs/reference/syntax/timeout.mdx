@@ -72,7 +72,7 @@ tests:
 
 ```console
 $ vc run slow.time#apiTimeoutHits slow.time#stepTimeoutWins slow.time#testTimeout
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✕ slow.time#apiTimeoutHits                                      981ms
   error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
@@ -82,7 +82,7 @@ plan  3 tests in 1 file · profile default
      = at: call slow#wait
 ✓ slow.time#stepTimeoutWins                                      1.9s
 
-1 passed · 2 failed                                          2.0s · profile default
+1 passed · 2 failed                                              2.0s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -115,14 +115,14 @@ tests:
 
 ```console
 $ vc run slow.t2
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✕ slow.t2#testTimeoutDoesNotLiftApiTimeout                      978ms
   error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 ✓ slow.t2#usesDefaultsTimeout                                   983ms
 
-1 passed · 1 failed                                          1.0s · profile default
+1 passed · 1 failed                                              1.0s · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -135,7 +135,7 @@ To give one call more time, put `timeout` on a step inside `steps`, as in `stepT
 
 ```console
 $ vc run slow.t2 --set defaults.timeout=500ms
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✕ slow.t2#usesDefaultsTimeout                                   502ms
   error[V5104]: request timeout 500ms (api `slow#waitDefault`, attempt 1/1)
@@ -144,7 +144,7 @@ plan  2 tests in 1 file · profile default
   error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 
-0 passed · 2 failed                                          1.0s · profile default
+0 passed · 2 failed                                              1.0s · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -173,21 +173,21 @@ tests:
 
 ```console
 $ vc run slow.t3
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✕ slow.t3#reusedTestTimeout                                     499ms
   error[V5104]: test timeout 500ms passed: the reused test did not finish in time
      = at: test slow.t2#usesDefaultsTimeout
 ✓ slow.t3#afterOutsideTimeout                                    1.0s
 
-1 passed · 1 failed                                          1.0s · profile default
+1 passed · 1 failed                                              1.0s · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: slow.time
+<Playground client:visible kind="test" code={`
 tests:
   - id: stepTimeoutWins
     timeout: 10s
@@ -208,7 +208,7 @@ tests:
 
 ## Common errors
 
-A bare number has no unit. `vc check` offers a certain fix:
+A bare number has no unit. `vc check` suggests two fixes, milliseconds and seconds, and applies neither: pick the unit you meant.
 
 ```console
 error[V2301]: invalid duration `500`
@@ -216,8 +216,9 @@ error[V2301]: invalid duration `500`
   |
 4 |     timeout: 500
   |              ^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
-  = fix: Write 500ms (certain)
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
+  = fix: Write 500ms
+  = fix: Write 500s
 ```
 
 Decimals and words are not durations:
@@ -228,14 +229,14 @@ error[V2301]: invalid duration `1.5s`
    |
 20 |     timeout: 1.5s
    |              ^^^^
-   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 
 error[V2301]: invalid duration `2 seconds`
  --> services/bad/t.test.yaml:7:14
   |
 7 |     timeout: 2 seconds
   |              ^^^^^^^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 ```
 
 Write `1500ms` instead of `1.5s`. See [V2301](/vc-rs/reference/diagnostics/v2301/) and [V5104](/vc-rs/reference/diagnostics/v5104/).

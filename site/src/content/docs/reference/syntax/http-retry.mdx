@@ -25,9 +25,9 @@ apis:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `max` | whole number | `0` | no | Extra tries after the first. `0` is off. `2` means up to 3 requests. |
-| `on` | list of `connect`, `timeout` and status codes | `[connect, timeout, 502, 503, 504]` | no | What counts as a failure worth retrying. |
+| `on` | list of `connect`, `timeout`, status codes and classes such as `5xx` | `[connect, timeout, 502, 503, 504]` | no | What counts as a failure worth retrying. |
 | `methods` | list of methods | `[GET, HEAD, OPTIONS, PUT, DELETE]` | no | Only these methods are retried. `POST` and `PATCH` are left out because they may not be safe to repeat. |
-| `backoff.base` | duration | `100ms` | no | Wait before the first retry. It doubles each time. |
+| `backoff.delay` | duration | `100ms` | no | Wait before the first retry. It doubles each time. |
 | `backoff.max` | duration | `2s` | no | Longest wait between tries. |
 | `backoff.jitter` | boolean | `true` | no | Randomize each wait. |
 
@@ -92,7 +92,7 @@ The body shows the 200 came on the third request for that key.
 
 ```console
 $ vc run slow.time#retriesTransport slow.time#noRetryByDefault slow.time#postNotRetried
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✕ slow.time#postNotRetried                                        3ms
   error[V5101]: expect.status
@@ -120,7 +120,7 @@ plan  3 tests in 1 file · profile default
     = note: expected by api slow#flakyOff
 ✓ slow.time#retriesTransport                                    271ms
 
-1 passed · 2 failed                                          274ms · profile default
+1 passed · 2 failed                                              274ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 8386810112310141: pass `--seed 8386810112310141` to run with the same generated data
@@ -185,7 +185,7 @@ tests:
 
 ```console
 $ vc run slow.retry
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✓ slow.retry#configRetryApplies                                  90ms
 ✕ slow.retry#methodsOverrideKeepsAttempts                       203ms
@@ -204,7 +204,7 @@ plan  3 tests in 1 file · profile default
   error[V5104]: no response within 300ms
      = at: call slow#slowRetry
 
-1 passed · 2 failed                                          705ms · profile default
+1 passed · 2 failed                                              705ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 6088530227387890: pass `--seed 6088530227387890` to run with the same generated data
@@ -214,7 +214,7 @@ seed 6088530227387890: pass `--seed 6088530227387890` to run with the same gener
 
 ## Try it
 
-<Playground client:visible kind="api" code={`id: slow
+<Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 apis:
   - id: flaky
@@ -238,13 +238,13 @@ apis:
 
 ## Common errors
 
-`on` takes `connect`, `timeout` and status codes only:
+`on` takes `connect`, `timeout`, status codes and status classes only:
 
 ```console
-error[V2302]: expected an integer or one of connect, timeout, found `reset`
-  --> services/bad/bad.api.yaml:24:28
+error[V2302]: expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found `reset`
+  --> services/bad/bad.api.yaml:21:28
    |
-24 |         on: [connect, 500, reset]
+21 |         on: [connect, 500, reset]
    |                            ^^^^^ not a known value
 ```
 
@@ -252,11 +252,11 @@ Backoff values are durations:
 
 ```console
 error[V2301]: invalid duration `fast`
-  --> services/bad/bad.api.yaml:26:17
+  --> services/bad/bad.api.yaml:28:18
    |
-26 |           base: fast
-   |                 ^^^^
-   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+28 |           delay: fast
+   |                  ^^^^
+   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 ```
 
 See [V2302](/vc-rs/reference/diagnostics/v2302/), [V2301](/vc-rs/reference/diagnostics/v2301/) and [V5104](/vc-rs/reference/diagnostics/v5104/).
