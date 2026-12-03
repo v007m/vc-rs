@@ -5,7 +5,7 @@ use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
 use vc_model::Matcher;
 use vc_parser::Entry;
 
-use super::{bare, calls};
+use super::{OnList, bare, calls};
 use crate::parts::{At, Cx};
 use crate::shapes::Unit;
 use crate::value;
@@ -46,11 +46,20 @@ pub(super) fn keyed(
     (entries, unit): (&[Entry], Unit),
 ) -> Result<Option<Matcher>, Literal> {
     match classify(entries) {
+        Class::Bare if fields_of_a_list_item(entries, unit) => Err(Literal),
         Class::Matcher => Ok(calls(cx, at, (entries, unit))),
         Class::Mixed(stray) => Ok(mixed(cx, stray)),
         Class::Bare => Ok(old_spelling(cx, at, (entries, unit))),
         Class::Literal => Err(Literal),
     }
+}
+
+/// Whether a bare map on a list of messages or errors names a matcher that compares one value
+/// (`type`, `gt`): on a list those are an item's fields (`{type: join}`), not the old spelling of a
+/// matcher, so nothing is migrated and the map is V2306 for naming no list matcher.
+fn fields_of_a_list_item(entries: &[Entry], unit: Unit) -> bool {
+    matches!(unit, Unit::Messages | Unit::Errors)
+        && entries.iter().any(|entry| bare(&entry.key).is_some_and(|kind| kind.list == OnList::Scalar))
 }
 
 /// V2216 at `stray`, a plain key beside `$` matchers.

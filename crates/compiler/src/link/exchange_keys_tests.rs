@@ -145,6 +145,20 @@ fn messages_take_a_matcher_on_the_list_and_a_path_through_a_list_takes_list_matc
     assert_eq!(found, [row(Code::V2306, 5, "`$gt` compares one value, but `items[*].id` is a list", None)]);
 }
 
+/// `type` and `gt` are matcher names, but on the list of messages a map of them is a message's
+/// fields (`{type: join}`), so it is never rewritten to `$type`: it is V2306 only.
+#[test]
+fn a_message_field_named_like_a_matcher_on_the_list_is_not_migrated() {
+    let messages = |value: &str| calling("ticks", &format!("    expect:\n      messages: {value}\n"));
+    let on_the_list = "`messages` takes a matcher on the list of messages";
+    for value in ["{type: join}", "{type: string}", "{gt: 1}"] {
+        let result = found(&compile(&apis("", ""), &messages(value)));
+        assert_eq!(result, [row(Code::V2306, 5, on_the_list, None)], "{value}");
+    }
+    let old = found(&compile(&apis("", ""), &messages("{length: 4}")));
+    assert_eq!(old.iter().map(|row| row.0).collect::<Vec<_>>(), [Code::V1019], "a list matcher still migrates");
+}
+
 #[test]
 fn an_exchange_item_writes_one_of_send_and_receive() {
     let both = apis("", "    exchange:\n      - {send: hi, receive: {type: joined}}\n");
