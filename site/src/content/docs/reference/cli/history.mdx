@@ -58,7 +58,7 @@ The columns are the run number, when it started (UTC), the status, the totals, t
 $ vc history show
    80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
   failed   sample.extra#findsAda
-           match[0].name: expected "Grace Hopper", got "Ada Lovelace"
+           body.match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```
 
 Only the tests that did not pass are listed, with their failure message. Pass a run number to see an older run: `vc history show 78`.

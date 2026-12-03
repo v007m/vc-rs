@@ -779,6 +779,8 @@ reports  …/.vibranium/reports/483/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
+A failed check reads the same on every surface (D945): the console, `vc history show`, the JSON and the TUI. A `timing` check prints the measured value in milliseconds with two decimals and its limit as a duration, `expected {"$lt":"1ms"}, got 3.87ms`, and its label is the `expect` key, `body.match[0].name`, with no dot before an index. A timeout reads `<scope> timeout <duration>: <what> did not finish`, such as `test timeout 1s: the test did not finish`.
+
 Every test instance ends as `passed`, `failed`, `blocked` (a setup it needs failed; never retried), `skipped`, `flaky` (failed, then passed when its `retry` re-ran the whole test) (D126) or `allowedFailure` (failed under `allowFailure`; shown as `⚠ … allowed to fail: <reason>` with its failure block, and counted as `N allowed to fail`) (D248).
 
 A failed check or action in an `afterAll` or `afterRun` leaves every test's verdict as it was, but the run fails (exit 1) and the summary adds a line under the counts naming each block that failed, once: `teardown failed: afterAll in users.crud, afterRun` (D279). An action of either block cut off before it reports (its worker panicked or was aborted) counts as failed, unless the run was cancelled, which exits 130. `--reporter json`'s `summary` line and the HTML report carry `teardownFailures: [{block, file, message}]` (`file` is null for `afterRun`), CTRF the same list under `results.extra.teardownFailures`, and JUnit one `<system-err>` on `<testsuites>` per block; messages are masked and no count changes (D304).

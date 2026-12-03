@@ -153,7 +153,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
    Polling
    ✓ jobs.polling#waitsForJobToFinish — Waits until the job is done  408ms
    ✕ jobs.polling#givesUpOnStuckJob — Gives up when the job never finishes  757ms
-     error[V5104]: poll timeout 1s: `poll.until` did not hold: match.status: expected "done", got "pending"
+     error[V5104]: poll timeout 1s: `poll.until` did not hold: body.match.status: expected "done", got "pending"
         = at: call jobs#jobStatus
 
    1 passed · 1 failed                                          758ms · profile dev
@@ -396,7 +396,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    Timeouts
    ✕ jobs.timeouts#finishesReportInTime — Builds the report within a second   1.0s
-     error[V5104]: test timeout 1s passed: the test did not finish in time
+     error[V5104]: test timeout 1s: the test did not finish
         = at: call jobs#slow
    ✕ jobs.timeouts#answersHealthCheckQuickly — Answers a quick check within 300ms   1.2s
      error[V5104]: request timeout 300ms (api `jobs#slow`, attempt 3/3)

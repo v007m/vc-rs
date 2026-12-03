@@ -48,7 +48,7 @@ A failure shows both sides in milliseconds:
     --> services/tm/timing.test.yaml:23:11
      |
   23 |           gt: 1s
-     |           ^^^^^^ expected {"$gt":1000.0}, got 2.7995
+     |           ^^^^^^ expected {"$gt":"1s"}, got 2.80ms
 ```
 
 **Several phases.** Each phase is its own check.
@@ -111,7 +111,7 @@ expect:
 ## How it behaves
 
 - **Merging.** Each phase is its own check. A more specific level replaces the check for that phase only.
-- **Phases that did not happen** report `got nothing` and fail. A `tls` check on an `http` URL fails with `expected {"$lt":1000.0}, got nothing`.
+- **Phases that did not happen** report `got nothing` and fail. A `tls` check on an `http` URL fails with `expected {"$lt":"1s"}, got nothing`.
 - **Timing is noisy.** Keep functional budgets generous. For latency targets under load, use thresholds in a load file instead.
 
 <Aside type="caution">

@@ -108,8 +108,8 @@ tests:
 $ vc run prec.order
 plan  1 test in 1 file · profile dev
 
-! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "second"
-! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "first"
+! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "second"
+! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "first"
 ✓ prec.order#undoesNewestFirst                                    6ms
 
 1 passed                                                         8ms · profile dev
@@ -155,14 +155,14 @@ tests:
 $ vc run prec.fails
 plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
 
-! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "before-failure"
+! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "before-failure"
 ✕ prec.fails#stillCleansUp                                        2ms
   error[V5101]: expect.status
     --> services/prec/fails.test.yaml:14:19
      |
   14 |           status: 500
      |                   ^^^ expected [500], got 200
-! cleanup call prec.clean#undo (file prec.fails) failed: match.query.label: expected "never", got "from-before-all"
+! cleanup call prec.clean#undo (file prec.fails) failed: body.match.query.label: expected "never", got "from-before-all"
 
 0 passed · 1 failed                                              7ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}

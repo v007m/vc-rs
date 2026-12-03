@@ -472,9 +472,9 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    $ vc history show last
        5  2026-11-18 09:57Z  failed     0 passed · 2 failed · 0 blocked · 0 skipped  profile dev  demo.leak
      failed   demo.leak#echoesBearerToken
-              match.headers.authorization: expected "Bearer nope", got "••••"
+              body.match.headers.authorization: expected "Bearer nope", got "••••"
      failed   demo.leak#echoesQueryKey
-              match.query.api_key: expected "nothing", got "••••"
+              body.match.query.api_key: expected "nothing", got "••••"
    ```
 
    Delete `leak.test.yaml` when you are done.

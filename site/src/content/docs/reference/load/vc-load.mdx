@@ -186,7 +186,7 @@ thresholds:
 
 ## How it behaves
 
-- `vc load` checks the whole project first. Any error, even in another file, stops it before a request is sent: `error: the project has 1 error(s); nothing ran`, exit code 2.
+- `vc load` checks the whole project first. Any error, even in another file, stops it before a request is sent: `error: the project has 1 error; nothing ran`, exit code 2.
 - `--profile` and `--set` work as for `vc run`.
 - `vc load` has no `--seed` flag; the seed it used is in the JSON report. See [Generation and seeds](/vc-rs/reference/data/seeds/).
 - Every load run gets a run ID (`runId`), like a functional run.

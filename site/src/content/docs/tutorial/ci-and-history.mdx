@@ -60,7 +60,7 @@ The browser runner writes no report files and keeps no history. This chapter run
    …
    ~ jobs.async#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  111ms
    ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail: the slow endpoint is slower than the limit on purpose  202ms
-     error[V5104]: test timeout 200ms passed: the test did not finish in time
+     error[V5104]: test timeout 200ms: the test did not finish
         = at: call jobs#slow
    ✓ jobs.async#waitsForJob — Waits until the job is done          414ms
    ✓ jobs.async#buildsSlowReport — Builds a report that takes half a second  510ms
@@ -105,8 +105,8 @@ The browser runner writes no report files and keeps no history. This chapter run
       80  2026-12-02 18:58Z  passed     24 passed · 0 failed · 0 blocked · 0 skipped  profile dev
      flaky    jobs.async#passesOnSecondTry
               status: expected [200], got 503
-     allowedfailure jobs.async#failsFastOnSlowEndpoint
-              test timeout 200ms passed: the test did not finish in time
+     allowedFailure jobs.async#failsFastOnSlowEndpoint
+              test timeout 200ms: the test did not finish
    ```
 
    This is where a flaky test shows up before it starts failing for real, with the failure that the retry hid. `vc report` prints where the HTML report of the last run is. With `--format` and `--out` it writes the report files of a stored run again, in another format or folder:

@@ -67,7 +67,7 @@ before:
 
 ```console
 ⊘ demo.fails#timesOutACommand blocked                            1.0s
-  error[V5104]: command timeout 1000ms: `sh` did not finish
+  error[V5104]: command timeout 1s: `sh` did not finish
      = at: command
 ```
 
@@ -81,7 +81,7 @@ before:
 
 ```console
 ⊘ demo.slowreuse#budgetsTheFlow blocked                          1.0s
-  error[V5104]: test timeout 1s passed: the reused test did not finish in time
+  error[V5104]: test timeout 1s: the reused test did not finish
      = at: test demo.slowreuse#slowFlow
 ```
 

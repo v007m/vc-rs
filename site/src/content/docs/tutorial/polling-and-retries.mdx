@@ -171,7 +171,7 @@ This takes about nine minutes.
 
    ~ jobs.async#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  154ms
    ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail: the slow endpoint is slower than the limit on purpose  201ms
-     error[V5104]: test timeout 200ms passed: the test did not finish in time
+     error[V5104]: test timeout 200ms: the test did not finish
         = at: call jobs#slow
    ✓ jobs.async#waitsForJob — Waits until the job is done          456ms
 
@@ -197,7 +197,7 @@ This takes about nine minutes.
    plan  1 test in 1 file · profile dev
 
    ✕ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint  201ms
-     error[V5104]: test timeout 200ms passed: the test did not finish in time
+     error[V5104]: test timeout 200ms: the test did not finish
         = at: call jobs#slow
 
    0 passed · 1 failed                                          202ms · profile dev

@@ -25,7 +25,7 @@ plan  3 tests (4 instances) in 1 file · profile dev
 
 ✓ sample.extra#echoesBody — Echoes the body back                  0ms
 ✕ sample.extra#findsAda — Finds Ada first                         0ms
-  error[V5101]: expect.body.match.[0].name
+  error[V5101]: expect.body.match[0].name
     --> services/sample/extra.test.yaml:35:23
      |
   35 |           "[0].name": Grace Hopper
@@ -144,7 +144,7 @@ $ vc history --limit 3
 $ vc history show 80
    80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
   failed   sample.extra#findsAda
-           match[0].name: expected "Grace Hopper", got "Ada Lovelace"
+           body.match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```
 
 For a load run, `vc history show` lists the thresholds it breached and its errors under each test, as `vc load` printed them. `--json` lists the same lines as `findings`:

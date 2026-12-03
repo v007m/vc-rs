@@ -70,7 +70,7 @@ plan  3 tests (4 instances) in 1 file · profile dev
 
 ✓ sample.extra#echoesBody — Echoes the body back                  0ms
 ✕ sample.extra#findsAda — Finds Ada first                         0ms
-  error[V5101]: expect.body.match.[0].name
+  error[V5101]: expect.body.match[0].name
     --> services/sample/extra.test.yaml:35:23
      |
   35 |           "[0].name": Grace Hopper
@@ -129,7 +129,7 @@ plan  3 tests (8 instances) in 1 file · profile dev
 ✓ sample.extra#rejectsBadEmail › no at sign [repeat 1] — Rejects a bad email    0ms
 ✓ sample.extra#rejectsBadEmail › no at sign [repeat 2] — Rejects a bad email    0ms
 ✕ sample.extra#findsAda [repeat 1] — Finds Ada first              0ms
-  error[V5101]: expect.body.match.[0].name
+  error[V5101]: expect.body.match[0].name
     --> services/sample/extra.test.yaml:35:23
      |
   35 |           "[0].name": Grace Hopper
