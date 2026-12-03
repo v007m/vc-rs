@@ -85,7 +85,7 @@ pub fn parse(text: &str, source: ScalarSource, strings: &mut StringTable) -> Res
 /// The help for a `-` after `headers.<word>`, such as `${response.headers.Content-Length}`: a
 /// name with a dash is written in brackets.
 fn dashed_header(text: &str, offset: usize) -> Option<String> {
-    if text.get(offset..)?.chars().next() != Some('-') {
+    if !text.get(offset..)?.starts_with('-') {
         return None;
     }
     let open = text.get(..offset)?.rfind("${")?;
