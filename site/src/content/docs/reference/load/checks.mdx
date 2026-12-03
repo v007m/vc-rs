@@ -89,11 +89,21 @@ The indented `errors` line, under the test that failed, groups its failures by a
 
 ### A wrong value
 
+```yaml wrong V2302 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 5s
+    users: 5
+expect: some
+```
+
 ```console
 error[V2302]: expected one of api, all, found `some`
- --> load/bad/one.load.yaml:8:9
+ --> load/bad/one.load.yaml:7:9
   |
-8 | expect: some
+7 | expect: some
   |         ^^^^ not a known value
   = help: expected one of `api`, `all`
 ```

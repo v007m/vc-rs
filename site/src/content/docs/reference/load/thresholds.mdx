@@ -128,19 +128,33 @@ thresholds:
 
 ## Common errors
 
+```yaml wrong V1004 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 5s
+    users: 5
+thresholds:
+  p98:
+    $lt: 200ms
+  errorRate:
+    $lt: 200%
+```
+
 ```console
 error[V1004]: unknown key `p98` in thresholds
-  --> load/bad/one.load.yaml:10:3
-   |
-10 |   p98:
-   |   ^^^ not a known key
-   = help: did you mean one of `p90`, `p95`, `p99`?
+ --> load/bad/one.load.yaml:8:3
+  |
+8 |   p98:
+  |   ^^^ not a known key
+  = help: did you mean one of `p90`, `p95`, `p99`?
 
 error[V2301]: invalid rate `200%`
-  --> load/bad/one.load.yaml:13:9
+  --> load/bad/one.load.yaml:11:10
    |
-13 |     lt: 200%
-   |         ^^^^
+11 |     $lt: 200%
+   |          ^^^^
    = help: write a percentage from 0% to 100%: `1%`
 ```
 

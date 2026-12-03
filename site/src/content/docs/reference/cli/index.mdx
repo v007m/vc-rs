@@ -163,9 +163,10 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 | --- | --- | --- | --- |
 | `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, mcp, tui, ui, config explain | The active profiles, as a comma list or repeated; later ones win |
 | `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, config explain | Sets one config value over every other config layer |
+| `--var` | `<NAME=VALUE>` | run, watch, load, call | Sets one var for this run, over every other level; repeat it for more |
 | `--json` | | check, plan, list, history, cache list, load, new auth | Prints JSON instead of text |
 
-`--set` accepts these keys: `profile`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
+`--set` accepts these keys: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
 
 ```console
 $ vc run --set defaults.foo=1
@@ -195,7 +196,7 @@ With no selector, every test in the project is picked.
 
 ```console
 $ vc plan 'sample.extra#rejectsBadEmail:2'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 sample.extra
   sample.extra#rejectsBadEmail › no at sign
 $ vc list tests -t '!sample' -t extra
@@ -255,7 +256,7 @@ A `VC_*` variable can also go in `.env` at the project root. An unknown profile 
 ```console
 $ VC_PROFILES=nope vc plan
 error: VC_PROFILES: no profile `nope`
-  = help: the profiles are default
+  = help: the profiles are dev
 ```
 
 <Aside type="tip">

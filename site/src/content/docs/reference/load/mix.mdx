@@ -72,12 +72,21 @@ breached sample.basics#getsCreatedUser: p95 at 4.799 ms ($lt 2 ms)
 
 ### A test that doesn't exist
 
+```yaml wrong V2003 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listUser
+    weight: 1
+stages:
+  - duration: 5s
+    users: 5
+```
+
 ```console
 $ vc check
 error[V2003]: unknown test "sample.basics#listUser"
- --> load/bad/one.load.yaml:3:11
+ --> load/bad/one.load.yaml:2:11
   |
-3 |   - test: sample.basics#listUser
+2 |   - test: sample.basics#listUser
   |           ^^^^^^^^^^^^^^^^^^^^^^ no test has this ID
   = help: did you mean `sample.basics#listsUsers`?
   = fix: Replace with sample.basics#listsUsers (certain)

@@ -63,7 +63,7 @@ tests:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `repeat` | number | — | no | Runs the action that many times |
-| `forEach` | list, list template, or `$file` | — | no | Runs it once per element. Wins when both are written |
+| `forEach` | list, list template, or `$file` | — | no | Runs it once per element. With `repeat` on the same action it is V2214 |
 | `parallel` | number | `1` | no | How many iterations may run at once |
 
 Inside the action:
@@ -177,6 +177,7 @@ GET /status/500
 
 ## Common errors
 
+- [V2214](/vc-rs/reference/diagnostics/v2214/): `repeat` and `forEach` written on the same action. Keep one.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): an iteration's check failed.
 
 ## Related

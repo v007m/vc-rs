@@ -66,13 +66,13 @@ tests:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `cache.for` | duration | — | yes | How long the result is reused |
-| `cache.check` | an action | — | no | A quick call that confirms the data still exists. If it fails, the action runs again |
+| `cache.verify` | an action | — | no | A quick call that confirms the data still exists. If it fails, the action runs again |
 
 `cache` works on `call` and `test` actions.
 
 ## Examples
 
-The first run creates the item. The second run only runs the check, then the test:
+The first run creates the item. The second run only runs the verify call, then the test:
 
 ```console
 # run 1
@@ -80,7 +80,7 @@ POST /users body={"email":"demo@example.com","name":"slow-to-make"}
 GET /echo?item=8
 
 # run 2
-GET /echo?item=8          ← cache.check
+GET /echo?item=8          ← cache.verify
 GET /echo?item=8          ← the test
 ```
 
@@ -88,7 +88,7 @@ After those two `vc run demo.cached` runs (with a cache key, see below), list th
 
 ```console
 $ vc cache list
-demo#createItem  expires 2026-11-11 05:56Z  profile default
+demo#createItem  expires 2026-11-11 05:56Z  profile dev
 ```
 
 ```console
@@ -99,7 +99,7 @@ $ vc cache list --json
     "expiresMs": 1794376589355,
     "label": "demo#createItem",
     "profiles": [
-      "default"
+      "dev"
     ]
   }
 ]
@@ -157,7 +157,7 @@ tests:
 
 - **Where.** Entries live in `.vibranium/cache.db`, per profile.
 - **Key.** The api (or test), the action's resolved `vars` and the active profiles. `role: admin` and `role: member` are cached separately. Vars that read `fake.*` are left out of the key.
-- **Hit.** A hit returns only what the action saved. No request is made and nothing is checked, except `cache.check`. The check sees the cached values by name and under the action's `id`.
+- **Hit.** A hit returns only what the action saved. No request is made and nothing is checked, except `cache.verify`. The verify call sees the cached values by name and under the action's `id`.
 - **Miss after a failed check.** The action runs again and its result replaces the entry. The old entry's cleanup runs at the end of that run, after every test.
 - **What is stored.** Only a result that passed, and only when each cleanup it registered is its api's own `cleanup`.
 - **Cleanup.** A cached action's cleanup does not run at the end of the run. It runs when the entry expires (at the start of the next run that finds it expired), when a fresh result replaces it, or on `vc cache clear`. A failing cleanup is a warning.

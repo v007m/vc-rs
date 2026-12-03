@@ -7,7 +7,7 @@ sidebar: { order: 1 }
 import { Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`${fake.<module>.<name>}` makes a realistic value, such as a name, an email or a date, each time the template is rendered.
+`${fake.<module>.<name>}` makes a realistic value, such as a name, an email or a date. A var made from it holds one value for the whole test instance; written straight into a body or a header, it makes a new value at each spot.
 
 The example calls the `vc init` sample's `sample#createUser`, a `POST /users` on the demo that answers 201 with the new user. Its vars default to fake values:
 
@@ -63,7 +63,7 @@ Every sample below is real output from `vc run --seed 42` against the demo servi
 | `fake.person.firstName` | none | — | `Duncan` |
 | `fake.person.jobTitle` | none | — | `National Marketing Facilitator` |
 | `fake.internet.email` | none | — | `cyrus@example.org` |
-| `fake.internet.userName` | none | — | `libbie_quia` |
+| `fake.internet.username` | none | — | `libbie_quia` |
 | `fake.phone.number` | none | — | `1-556-214-0690` |
 | `fake.location.streetAddress` | none | — | `6027 Trycia Ridge` |
 | `fake.location.city` | none | — | `Spencerfurt` |

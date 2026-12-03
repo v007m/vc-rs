@@ -6,7 +6,7 @@ sidebar: { order: 21 }
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-When a profile's [`agents`](/vc-rs/reference/config/agents/) block puts a method under `approve`, an agent's call with that method waits for a person. `vc approvals` shows what is waiting; [`vc approve`](/vc-rs/reference/cli/approve/) decides it.
+When a profile's [`agents`](/vc-rs/reference/config/agents/) block sets `run`, `write` or an effect of `call` to `ask`, that call by an agent waits for a person. `vc approvals` shows what is waiting; [`vc approve`](/vc-rs/reference/cli/approve/) decides it.
 
 ```console
 $ vc approvals [OPTIONS]

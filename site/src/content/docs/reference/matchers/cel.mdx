@@ -220,7 +220,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 - Roots are the same as in templates: `response`, `var` and the others available at that spot. A bare `body` is not a root.
 - Useful functions: `size`, `all`, `exists`, `map`, `filter`, `sum`, `has`, `matches`, `timestamp`, `duration`.
 - `vc check` parses every expression and checks each root before the run.
-- CEL checks are never replaced by merging; each level adds its own. See [merging](/vc-rs/reference/matchers/merging/).
+- A `cel` check replaces the inherited one with the same label; a different label is added. See [merging](/vc-rs/reference/matchers/merging/).
 
 ## Common errors
 

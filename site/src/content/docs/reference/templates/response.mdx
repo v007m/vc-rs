@@ -21,7 +21,7 @@ import Playground from '~/components/Playground.svelte';
 | `response.status` | number | — | — | The HTTP status code, such as `200`. |
 | `response.headers.<name>` | text | — | — | Header names are lowercase. Use quotes for names with dashes: `response.headers["content-type"]`. |
 | `response.body` | any value | — | — | The parsed JSON body, or the text. Read inside it with a [path](/vc-rs/reference/templates/paths/). |
-| `response.timing.<phase>` | number | — | — | Milliseconds, with decimals: `dns`, `connect`, `tls`, `firstByte`, `download`, `total`. `tls` appears only for HTTPS. |
+| `response.timing.<phase>` | number | — | — | Milliseconds, with decimals: `dns`, `connect`, `tls`, `firstByte`, `download`, `total`. A phase that did not happen reads 0, so `tls` is 0 over plain HTTP. |
 
 Available in: `expect`, `save`, `poll`, and an api's `cleanup`. Anywhere else it is V2105.
 

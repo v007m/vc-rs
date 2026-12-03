@@ -66,7 +66,7 @@ Codes work outside a project. Write them in upper case: `vc explain v2003` looks
 ```console
 $ vc explain sample.basics#getsCreatedUser
 sample.basics#getsCreatedUser  Returns the user that was just created
-profile  default
+profile  dev
 beforeAll  command
 before  call sample#createUser (cleanup sample#deleteUser)
 call sample#getUser
@@ -80,7 +80,7 @@ call sample#getUser
   expect
     status: 200  (test sample.basics#getsCreatedUser)
     match id: ${var.userId}  (test sample.basics#getsCreatedUser)
-    timing total: lt 500ms  (test sample.basics#getsCreatedUser)
+    timing total: $lt 500ms  (test sample.basics#getsCreatedUser)
 afterAll  command
 ```
 
@@ -91,7 +91,7 @@ The lifecycle blocks a run of the test triggers come before and after its steps,
 ```console
 $ vc explain sample#getUser --set vars.userId=7
 sample#getUser  Get a user
-profile  default
+profile  dev
   GET http://localhost:7421/users/7
   vars
     sampleUrl  http://localhost:7421  (vibranium.config.yaml)
@@ -110,7 +110,7 @@ An api that checks no status is judged by `status: 2xx`, as a run would judge it
 ```console
 $ vc explain sample#createUser
 sample#createUser  Create a user
-profile  default
+profile  dev
   POST http://localhost:7421/users
   vars
     sampleUrl  http://localhost:7421  (vibranium.config.yaml)
@@ -140,7 +140,7 @@ $ vc explain sample#nope
 error: no test or api `sample#nope`
 $ vc explain sample#getUser --profile nope
 error: --profile: no profile `nope`
-  = help: the profiles are default
+  = help: the profiles are dev
 ```
 
 `vc explain` takes a whole test ID, not one instance: `sample.extra#rejectsBadEmail:2` is not found.

@@ -71,13 +71,22 @@ stages:
 
 ### A bad duration
 
+```yaml wrong V2301 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 5 seconds
+    users: 5
+```
+
 ```console
 error[V2301]: invalid duration `5 seconds`
- --> load/bad/one.load.yaml:6:15
+ --> load/bad/one.load.yaml:5:15
   |
-6 |   - duration: 5 seconds
+5 |   - duration: 5 seconds
   |               ^^^^^^^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 ```
 
 ## Try it

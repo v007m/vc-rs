@@ -136,12 +136,12 @@ Ctrl-C cancels the run, and the cleanups still run before vc exits with code 130
 
 ```console
 $ vc run demo.cleanup#cleansUpOnCtrlC
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ^C
 - demo.cleanup#cleansUpOnCtrlC skipped: cancelled                7.4s
 
-0 passed · 1 skipped · cancelled                             7.4s · profile default
+0 passed · 1 skipped · cancelled                             7.4s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -174,8 +174,7 @@ A cleanup that fails is a warning. The test keeps its result:
 ✓ demo.cfail#warnsOnFailedCleanup                                 6ms
 ```
 
-<Playground client:visible kind="api" code={`id: demo
-name: Demo server
+<Playground client:visible kind="api" code={`name: Demo server
 baseUrl: \${var.sampleUrl}
 apis:
   - id: createItem

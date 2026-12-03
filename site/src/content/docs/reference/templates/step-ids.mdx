@@ -159,10 +159,10 @@ error[V2105]: `step.fecth` is not the id of a step
    = fix: Replace with fetch (certain)
 ```
 
-The old form, without `step.`, still reads the step and warns. `vc check --fix` inserts `step.`:
+The old form, without `step.`, is [V1019](/vc-rs/reference/diagnostics/v1019/), an error with a certain fix. `vc check --fix` inserts `step.`:
 
 ```console
-warning[V1019]: `fetch` is now read as `step.fetch`
+error[V1019]: `fetch` is now read as `step.fetch`
   --> services/tpl/bad.test.yaml:22:22
    |
 22 |           payload: ${fetch.status}

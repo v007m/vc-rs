@@ -67,7 +67,7 @@ vars:
 
 Text passes through unchanged, so `string` is safe to add when you are not sure of the type.
 
-To embed a value in JSON text, prefer [`jsonString`](/vc-rs/reference/pipes/json-string/): it quotes text, while `string` does not.
+To embed a value in JSON text, prefer [`toJson`](/vc-rs/reference/pipes/json-string/): it quotes text, while `string` does not.
 
 ## Try it
 
@@ -84,7 +84,7 @@ To embed a value in JSON text, prefer [`jsonString`](/vc-rs/reference/pipes/json
 ## How it behaves
 
 - It never fails.
-- Text is returned as is. For a list or object, the result is the same as `jsonString`.
+- Text is returned as is. For a list or object, the result is the same as `toJson`.
 - A template inside other text already gives text, so `id-${var.order.id}` needs no `string`.
 
 ## Common errors

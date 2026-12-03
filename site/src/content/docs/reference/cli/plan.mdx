@@ -38,7 +38,7 @@ These examples use the [sample project](/vc-rs/reference/cli/#the-project-these-
 
 ```console
 $ vc plan sample.basics
-plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 sample.basics
   beforeAll
     command
@@ -54,7 +54,7 @@ sample.basics
 
 ```console
 $ vc plan sample.extra
-plan  2 tests (3 instances) in 1 file · 1 skipped · profile default
+plan  2 tests (3 instances) in 1 file · 1 skipped · profile dev
 sample.extra
   sample.extra#echoesBody
   sample.extra#rejectsBadEmail › empty
@@ -69,7 +69,7 @@ A test with example rows plans one instance per row, labeled as `vc run` labels 
 
 ```console
 $ vc plan 'sample.extra#rejectsBadEmail:2'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 sample.extra
   sample.extra#rejectsBadEmail › no at sign
 ```
@@ -78,7 +78,7 @@ With `--repeat 3`, each test plans three instances, one line each:
 
 ```console
 $ vc plan 'sample.extra#echoesBody' --repeat 3
-plan  1 test (3 instances) in 1 file · profile default
+plan  1 test (3 instances) in 1 file · profile dev
 sample.extra
   sample.extra#echoesBody [repeat 1]
   sample.extra#echoesBody [repeat 2]

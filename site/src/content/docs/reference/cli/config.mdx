@@ -54,8 +54,8 @@ vars.sampleUrl = http://localhost:7421  (vibranium.config.yaml)
 $ vc config explain reports.formats
 reports.formats = ctrf,junit,html  (vibranium.config.yaml)
   over ctrf  (built-in)
-$ vc config explain profile
-profile = default  (vibranium.config.yaml)
+$ vc config explain profiles
+profiles = dev  (vibranium.config.yaml)
 ```
 
 ## Exit codes
@@ -68,13 +68,13 @@ profile = default  (vibranium.config.yaml)
 ```console
 $ vc config explain defaults.timeoot
 error: no setting `defaults.timeoot`
-  = help: did you mean `defaults.timeout` or `limits.connectionsPerHost`?
+  = help: did you mean `defaults.timeout`?
 $ vc config explain history.keepRuns
 error: no setting `history.keepRuns`
   = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, vars.sampleUrl and vars.<name>
 $ vc config explain reports.dir --profile nope
 error: --profile: no profile `nope`
-  = help: the profiles are default
+  = help: the profiles are dev
 ```
 
 Only the keys listed above can be explained. Other settings, such as `history.keepRuns`, are not covered yet; read them in `vibranium.config.yaml`.

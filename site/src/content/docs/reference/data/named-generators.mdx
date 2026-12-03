@@ -31,7 +31,7 @@ Each entry has an `id` and a `fake` call.
 
 A pattern for `string.fromRegExp` follows the same subset as [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/), and cannot contain a single quote.
 
-Older versions wrote the call as one of four kinds (`fromRegExp`, `oneOf`, `int`, `lorem`) and read the generator as `${fake.<id>}`. Both still work and are [V1019](/vc-rs/reference/diagnostics/v1019/); `vc check --fix` rewrites them.
+Older versions wrote the call as one of four kinds (`fromRegExp`, `oneOf`, `int`, `lorem`) and read the generator as `${fake.<id>}`. Both are [V1019](/vc-rs/reference/diagnostics/v1019/); `vc check --fix` rewrites them.
 
 ## Examples
 
@@ -115,7 +115,7 @@ body:
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 generators:
   - id: orderCode

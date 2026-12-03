@@ -77,7 +77,7 @@ A reuse-only test. `vc run demo.reuse` runs only `reusesWithProvides`; selecting
 
 ```console
 $ vc run demo.reuse
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ demo.reuse#reusesWithProvides                                  15ms
 ```
@@ -154,7 +154,7 @@ error[V2205]: `test:` reuse forms a cycle: demo.cyc#one → demo.cyc#two → dem
 
 ```console
 ⊘ demo.slowreuse#budgetsTheFlow blocked                          1.0s
-  error[V5104]: the reused test ran past its `timeout`
+  error[V5104]: test timeout 1s passed: the reused test did not finish in time
      = at: test demo.slowreuse#slowFlow
 ```
 

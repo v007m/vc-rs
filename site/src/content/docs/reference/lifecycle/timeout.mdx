@@ -19,7 +19,7 @@ before:
 
 | Action | `timeout` limits | Default | Past it |
 | --- | --- | --- | --- |
-| `call` | each request attempt | the api's `timeout`, else `defaults.timeout` | V5104, `no response within …` |
+| `call` | each request attempt | the api's `timeout`, else `defaults.timeout` | V5104, `request timeout …` |
 | `test` | all the reused test's calls together | none | the call in flight fails with V5104 |
 | `command` | the process | `defaults.timeout` (30s when unset) | the process group is killed; V5104 |
 | `function` | the run budget | `200ms` | the function is stopped; V5116 |
@@ -52,8 +52,8 @@ steps:
 ```
 
 ```console
-✕ demo.fails#timesOutACall                                      502ms
-  error[V5104]: no response within 500ms
+✕ demo.fails#timesOutACall                                      503ms
+  error[V5104]: request timeout 500ms (api `demo#slow`, attempt 1/1)
      = at: call demo#slow
 ```
 
@@ -81,7 +81,7 @@ before:
 
 ```console
 ⊘ demo.slowreuse#budgetsTheFlow blocked                          1.0s
-  error[V5104]: the reused test ran past its `timeout`
+  error[V5104]: test timeout 1s passed: the reused test did not finish in time
      = at: test demo.slowreuse#slowFlow
 ```
 

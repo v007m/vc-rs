@@ -26,6 +26,7 @@ With no selector, every test in the project runs. Selectors are test IDs (`users
 | `--failed` | | | Runs the tests that failed or were blocked in the last run, under its profiles. A `vc call` since then does not count as the last run |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value for this run (`defaults.timeout=5s`, `vars.userId=7`), over every other config layer. A file's, test's or step's own `vars` still win over a config var |
+| `--var` | `<NAME=VALUE>` | | Sets one var for this run (`--var userId=7`). Repeat it for more. It beats every other level: the config's, a file's, a test's, a step's and saved values |
 | `--repeat` | `<N>` | | Runs every selected test this many times, instead of its own `repeat` |
 | `--seed` | `<N>` | random | The seed for generated data. A failing run prints its seed so you can pass it here |
 | `--bail` | | | Starts no more tests after the first failure |
@@ -47,7 +48,7 @@ These examples use the [sample project](/vc-rs/reference/cli/#the-project-these-
 
 ```console
 $ vc run sample.basics
-plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 
 Sample tests
 ✓ sample.basics#rejectsMissingEmail — Rejects a user without an email    0ms
@@ -55,7 +56,7 @@ Sample tests
 ✓ sample.basics#createsUser — Creates a user with the given email    0ms
 ✓ sample.basics#getsCreatedUser — Returns the user that was just created   52ms
 
-4 passed                                                     122ms · profile default
+4 passed                                                     122ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/34/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -65,7 +66,7 @@ The first line is the plan: how many tests, which lifecycle actions run around t
 
 ```console
 $ vc run sample.extra --include-skipped
-plan  3 tests (4 instances) in 1 file · profile default
+plan  3 tests (4 instances) in 1 file · profile dev
 
 ✓ sample.extra#echoesBody — Echoes the body back                  0ms
 ✕ sample.extra#findsAda — Finds Ada first                         0ms
@@ -77,7 +78,7 @@ plan  3 tests (4 instances) in 1 file · profile default
 ✓ sample.extra#rejectsBadEmail › empty — Rejects a bad email      4ms
 ✓ sample.extra#rejectsBadEmail › no at sign — Rejects a bad email    5ms
 
-3 passed · 1 failed                                          12ms · profile default
+3 passed · 1 failed                                          12ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/35/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 17152763302880056576: pass `--seed 17152763302880056576` to run with the same generated data
@@ -91,11 +92,11 @@ A failure points at the line in your YAML that set the check, with what was expe
 
 ```console
 $ vc run --failed
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.extra#findsAda — Finds Ada first                         3ms
   ...
-0 passed · 1 failed                                          4ms · profile default
+0 passed · 1 failed                                          4ms · profile dev
 ```
 
 A test marked `skip` since the last run stays skipped and is listed as skipped. When every test it would rerun is, `vc run --failed` runs nothing and exits 2; add `--include-skipped` to rerun them anyway.
@@ -104,12 +105,12 @@ A test marked `skip` since the last run stays skipped and is listed as skipped. 
 
 ```console
 $ vc run sample.extra#echoesBody --repeat 2 --concurrency 1 --report junit
-plan  1 test (2 instances) in 1 file · profile default
+plan  1 test (2 instances) in 1 file · profile dev
 
 ✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       5ms
 ✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       1ms
 
-2 passed                                                     9ms · profile default
+2 passed                                                     9ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/38/junit.xml
 ```
 
@@ -119,7 +120,7 @@ Each example row and each repeat is its own instance, labeled `[row n]` or `[rep
 
 ```console
 $ vc run sample.extra --include-skipped --bail --concurrency 1 --repeat 2
-plan  3 tests (8 instances) in 1 file · profile default
+plan  3 tests (8 instances) in 1 file · profile dev
 
 ✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       0ms
 ✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       0ms
@@ -135,7 +136,7 @@ plan  3 tests (8 instances) in 1 file · profile default
      |                       ^^^^^^^^^^^^ expected "Grace Hopper", got "Ada Lovelace"
 - sample.extra#findsAda [repeat 2] — Finds Ada first skipped: cancelled
 
-6 passed · 1 failed · 1 skipped                              4ms · profile default
+6 passed · 1 failed · 1 skipped                              4ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/39/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 4412980376030547: pass `--seed 4412980376030547` to run with the same generated data
@@ -156,7 +157,7 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 {"attempts":1,"durationMs":22,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
 {"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":23,"event":"summary","profileNames":{},"profiles":["default"],"startedMs":1794332843979,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
+{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":23,"event":"summary","profileNames":{},"profiles":["dev"],"startedMs":1794332843979,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 ```
 
 ## Exit codes
@@ -173,7 +174,7 @@ In a project that is a git repository:
 ```console
 $ vc run --profile staging
 error: --profile: no profile `staging`
-  = help: the profiles are default
+  = help: the profiles are dev
 $ vc run --changed nosuchref
 error: --changed: cannot list the files changed since nosuchref: fatal: Needed a single revision
 ```

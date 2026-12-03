@@ -83,11 +83,11 @@ tests:
 
 ```console
 $ vc run signed.upload
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ signed.upload#sendsSignature — The upload carries an HMAC signature   15ms
 
-1 passed                                                     17ms · profile default
+1 passed                                                     17ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -167,7 +167,7 @@ tests:
           body.query: a%20b%26c
 ```
 
-The input the function got was `{"run":{"profiles":["default"]},"vars":{"prefix":"demo","sampleUrl":"http://localhost:7466"}}`.
+The input the function got was `{"run":{"profiles":["dev"]},"vars":{"prefix":"demo","sampleUrl":"http://localhost:7466"}}`.
 
 ### Custom checks: `expect.custom`
 

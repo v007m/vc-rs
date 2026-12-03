@@ -36,7 +36,7 @@ thresholds:
 
 | Key | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| [`id`](/vc-rs/reference/load/id/) | file ID | from the path | no | `load/sample/smoke.load.yaml` is `sample.smoke`. |
+| file ID | from the path | — | no | `load/sample/smoke.load.yaml` is `sample.smoke`. There is no `id:` key; a written one is [V1019](/vc-rs/reference/load/id/). |
 | [`name`](/vc-rs/reference/load/name/) | text | — | no | Free text for people. |
 | [`mix`](/vc-rs/reference/load/mix/) | list of `test`, `weight`, `thresholds` | — | yes | The tests and their relative shares. |
 | [`stages`](/vc-rs/reference/load/stages/) | list of `duration`, `users` | — | yes | Users ramp from the previous stage's count. |

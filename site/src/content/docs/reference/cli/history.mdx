@@ -45,9 +45,9 @@ In the [sample project](/vc-rs/reference/cli/#the-project-these-pages-use), afte
 
 ```console
 $ vc history --limit 3
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
-   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile default  sample.strict
-   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile default  sample.strict
+   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
+   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile dev  sample.strict
+   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile dev  sample.strict
 ```
 
 The columns are the run number, when it started (UTC), the status, the totals, the profiles and the selector. The status is `passed`, `failed` or `cancelled`. A load run (here `sample.strict`) shows its iterations and errors instead of tests; a breached threshold makes it `failed`.
@@ -56,7 +56,7 @@ The columns are the run number, when it started (UTC), the status, the totals, t
 
 ```console
 $ vc history show
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
+   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
   failed   sample.extra#findsAda
            match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```
@@ -73,7 +73,7 @@ $ vc history show 80 --json
     "id": 80,
     "kind": "run",
     "profiles": [
-      "default"
+      "dev"
     ],
     "seed": 10829795558665289009,
     "selector": "sample.extra",
