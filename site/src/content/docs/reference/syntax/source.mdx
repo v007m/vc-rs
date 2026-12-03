@@ -139,7 +139,7 @@ $ echo $?
 
 ```yaml title="services/pets/pets.api.yaml (excerpt)"
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 ```
@@ -148,7 +148,7 @@ source:
 
 ```yaml title="services/pets/pets.api.yaml (excerpt)"
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   operations:
     - listPets
     - getPet

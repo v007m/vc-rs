@@ -98,7 +98,7 @@ steps:
       c: ${made.body.id}          # the step's response, no save needed
 ```
 
-A step `id` gives you `${made.body...}` without a save. Use `save` when you want a short name, or when the value must outlive the step's response.
+A step `id` gives you `${step.made.body...}` without a save. Use `save` when you want a short name, or when the value must outlive the step's response.
 
 ### Sharing values across a file from `beforeAll`
 

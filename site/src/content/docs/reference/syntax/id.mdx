@@ -36,7 +36,7 @@ tests:
 | Top of any file | none | | | A file has no `id:` key; its ID is the path's. A written one is [V1019](/vc-rs/reference/diagnostics/v1019/) |
 | `apis` entry | `id` | camelCase | yes | Unique in the file. A verb or verb phrase: `createUser` |
 | `tests` entry | `id` | camelCase | yes | Unique in the file. A third-person verb: `rejectsDeclinedCard` |
-| Step or action | `id` | camelCase | no | Names its response (`${made.body.id}`) and, in `beforeAll`, its saved values |
+| Step or action | `id` | camelCase | no | Names its response (`${step.made.body.id}`) and, in `beforeAll`, its saved values |
 
 ### File IDs come from the path
 

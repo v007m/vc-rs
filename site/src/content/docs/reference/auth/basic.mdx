@@ -51,7 +51,7 @@ tests:
   - id: rejectsReadOnlyUser
     call: users#create
     auth:
-      id: adminBasic
+      use: adminBasic
       vars:
         adminUser: viewer
     expect:
