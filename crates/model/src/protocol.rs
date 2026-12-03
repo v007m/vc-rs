@@ -128,7 +128,7 @@ pub const PROTOCOL_KEYS: [(Protocol, ProtocolKeys); 5] = [
 /// The keys an api of each type cannot do without, as dotted paths; a missing one is V1005.
 pub const PROTOCOL_NEEDS: [(Protocol, &[&str]); 5] = [
     (Protocol::Http, &["path"]),
-    (Protocol::Graphql, &["body.query"]),
+    (Protocol::Graphql, &["graphql.document"]),
     (Protocol::Sse, &["path"]),
     (Protocol::Websocket, &["path"]),
     (Protocol::Grpc, &["rpc"]),
@@ -169,7 +169,7 @@ impl Protocol {
 /// An `http` api takes every key but `expect.errors`, a `graphql` response's (D345), and `sse`,
 /// an `sse` api's settings (D385), and the stream keys `exchange` and `expect.messages` (D377).
 const HTTP_NOT: AllowedKeys = AllowedKeys {
-    api: &["sse", "exchange", "rpc"],
+    api: &["sse", "exchange", "rpc", "graphql"],
     expect: &["errors", "messages", "statusMessage", "trailers"],
     call: &["exchange"],
 };
@@ -177,17 +177,17 @@ const HTTP_NOT: AllowedKeys = AllowedKeys {
 /// An `sse` api sends its request as an `http` one does, and reads a stream instead of polling
 /// it (D376).
 const SSE_NOT: AllowedKeys =
-    AllowedKeys { api: &["rpc"], expect: &["errors", "statusMessage", "trailers"], call: &["poll"] };
+    AllowedKeys { api: &["rpc", "graphql"], expect: &["errors", "statusMessage", "trailers"], call: &["poll"] };
 
 /// A `websocket` api opens with a `GET` and no body: its messages are what it sends (D376).
 const WEBSOCKET_NOT: AllowedKeys = AllowedKeys {
-    api: &["method", "body", "sse", "rpc"],
+    api: &["method", "body", "sse", "rpc", "graphql"],
     expect: &["errors", "statusMessage", "trailers"],
     call: &["body", "poll"],
 };
 
-/// A `graphql` api always sends `POST` with its `body` (D343): no `method`, and no `body` on a
-/// call.
+/// A `graphql` api always sends `POST` with its `graphql` block (D343, D852): no `method`, and no
+/// `body` on the api or on a call.
 const GRAPHQL_KEYS: AllowedKeys = AllowedKeys {
     api: &[
         "id",
@@ -197,7 +197,7 @@ const GRAPHQL_KEYS: AllowedKeys = AllowedKeys {
         "vars",
         "query",
         "headers",
-        "body",
+        "graphql",
         "auth",
         "timeout",
         "http",
@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn http_takes_all_but_errors_and_graphql_takes_away_method_and_a_call_body() {
+    fn http_takes_all_but_errors_and_graphql_takes_away_method_and_body() {
         let [(_, http), (graphql, keys), ..] = PROTOCOL_KEYS;
         let (expect, call, api) =
             (|keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call, |keys: &AllowedKeys| keys.api);
@@ -281,7 +281,8 @@ mod tests {
         );
         assert_eq!(graphql, Protocol::Graphql);
         assert_eq!((keys.takes(api, "method"), keys.takes(call, "body")), (false, false));
-        assert!(keys.takes(api, "body") && keys.takes(expect, "status") && keys.takes(expect, "errors"));
+        assert_eq!((keys.takes(api, "body"), keys.takes(api, "graphql")), (false, true));
+        assert!(keys.takes(expect, "status") && keys.takes(expect, "errors"));
     }
 
     #[test]

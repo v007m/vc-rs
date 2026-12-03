@@ -23,7 +23,7 @@ const FORBIDDEN: &str = concat!(
 /// deleting it afterwards, with `rest` added under it.
 fn creating(id: &str, (reply, status): (&str, &str), rest: &str) -> String {
     format!(
-        "  - id: {id}\n    body:\n      query: 'mutation M{DECLARED} {{ createUser {{ id secretNote }} }}'\n      \
+        "  - id: {id}\n    graphql:\n      document: 'mutation M{DECLARED} {{ createUser {{ id secretNote }} }}'\n      \
          variables:\n        reply: {reply}\n        status: {status}\n    save:\n      \
          userId: ${{response.body.data.createUser.id}}\n    cleanup:\n      call: deleteUser\n      vars:\n        \
          userId: ${{response.body.data.createUser.id}}\n{rest}"
@@ -35,10 +35,10 @@ fn creating(id: &str, (reply, status): (&str, &str), rest: &str) -> String {
 fn apis() -> String {
     let fixed = concat!(
         "  - id: deleteUser\n    vars: {userId: none}\n",
-        "    body:\n      query: 'mutation D($reply: JSON) { deleteUser }'\n",
+        "    graphql:\n      document: 'mutation D($reply: JSON) { deleteUser }'\n",
         "      variables:\n        reply: {data: {deleteUser: true}}\n",
         "  - id: readUser\n    vars: {userId: none}\n",
-        "    body:\n      query: 'query R($reply: JSON) { user { id } }'\n",
+        "    graphql:\n      document: 'query R($reply: JSON) { user { id } }'\n",
         "      variables:\n        reply: {data: {user: {id: '${var.userId}'}}}\n",
     );
     format!(

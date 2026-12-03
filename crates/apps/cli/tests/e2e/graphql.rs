@@ -14,17 +14,22 @@ const API: (&str, &str) = (
     "services/lab/lab.api.yaml",
     concat!(
         "type: graphql\nbaseUrl: ${var.baseUrl}\ngraphql:\n  path: /graphql/echo\napis:\n",
-        "  - id: getUser\n    vars: {userId: '1'}\n    body:\n",
-        "      query: 'query GetUser($id: ID!) { user(id: $id) { id note(text: \"${x}\") } }'\n",
+        "  - id: getUser\n    vars: {userId: '1'}\n    graphql:\n",
+        "      document: 'query GetUser($id: ID!) { user(id: $id) { id note(text: \"${x}\") } }'\n",
         "      variables: {id: '${var.userId}', limit: 2}\n      operationName: GetUser\n",
-        "  - id: ownPath\n    path: /graphql/echo/own\n    body:\n      query: '{ me { id } }'\n",
+        "  - id: ownPath\n    path: /graphql/echo/own\n    graphql:\n      document: '{ me { id } }'\n",
+        "  - id: fromFile\n    graphql:\n      document: {$file: fromFile.graphql}\n",
+        "      variables: {id: '7'}\n      operationName: FromFile\n",
     ),
 );
+
+/// The document `lab#fromFile` names.
+const DOCUMENT: (&str, &str) = ("services/lab/fromFile.graphql", "query FromFile($id: ID!) { user(id: $id) { id } }\n");
 
 /// Runs `tests` (a test file's text) calling `lab`; gives the output and the requests `/graphql/echo` saw.
 async fn run(tests: &str) -> (Output, u64) {
     let server = MockServer::start().await.unwrap();
-    let files = [CONFIG, API, ("services/lab/graphql.test.yaml", tests)];
+    let files = [CONFIG, API, DOCUMENT, ("services/lab/graphql.test.yaml", tests)];
     let output = Project::new(&files).run(&server.base_url(), &[]).output().unwrap();
     let stats = server.stats().await.unwrap();
     (output, stats.count("POST /graphql/echo") + stats.count("POST /graphql/echo/{*rest}"))
@@ -62,6 +67,18 @@ async fn a_content_type_and_accept_a_step_sets_are_sent_as_written() {
         "    headers: {content-type: text/plain, accept: application/json}\n    expect:\n",
         "      body:\n        match:\n          \"headers['content-type']\": text/plain\n",
         "          \"headers['accept']\": application/json\n          body.query: '{ me { id } }'\n",
+    );
+    let (output, sent) = run(tests).await;
+    assert_eq!((output.status.code(), sent), (Some(0), 1), "{}", said(&output));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_document_file_with_variables_and_an_operation_name_is_sent_as_the_query() {
+    let tests = concat!(
+        "tests:\n  - id: sendsTheFile\n    call: lab#fromFile\n    expect:\n",
+        "      body:\n        match:\n          method: POST\n",
+        "          body.query: \"query FromFile($id: ID!) { user(id: $id) { id } }\\n\"\n",
+        "          body.variables: {id: '7'}\n          body.operationName: FromFile\n",
     );
     let (output, sent) = run(tests).await;
     assert_eq!((output.status.code(), sent), (Some(0), 1), "{}", said(&output));

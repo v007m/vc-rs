@@ -1,4 +1,4 @@
-//! V2315: a literal value in the `body.variables` of a `graphql` api does not fit the type its
+//! V2315: a literal value in the `graphql.variables` of a `graphql` api does not fit the type its
 //! operation declares for the variable, by the schema its file's `graphql.schema` names (D347):
 //! `limit: "3"` for an `Int`. A value with a template, a `$cel` value or an `$extend` in it is
 //! known only at run time, and is left alone, as is a `$remove` without `$extend`, which is
@@ -25,7 +25,7 @@ impl Lint for GraphqlValues {
     }
 }
 
-/// V2315 for each literal value of `document`'s `body.variables` that does not fit its type.
+/// V2315 for each literal value of `document`'s `graphql.variables` that does not fit its type.
 fn misfits(cx: &LintCx<'_, '_>, document: &Document<'_>) -> Vec<Diagnostic> {
     let (Some((operation, given)), Some(Checked { schema, operations, .. })) = (given(document), schema(cx, document))
     else {

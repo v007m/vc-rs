@@ -1,12 +1,12 @@
 ---
 title: "`graphql`"
-description: A GraphQL api file, its default path, and the query, variables and operation name each api sends.
+description: A GraphQL api file, its default path, and the document, variables and operation name each api sends.
 sidebar: { order: 106, badge: { text: 'api', variant: 'note' } }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-A file with [`type: graphql`](/vc-rs/reference/syntax/type/) holds GraphQL apis. Each one sends its `body.query` as a JSON `POST`, and the response is read as any HTTP response is. The file's `graphql` block sets the defaults for its apis.
+A file with [`type: graphql`](/vc-rs/reference/syntax/type/) holds GraphQL apis. Each one sends the `document` of its own `graphql` block as a JSON `POST`, and the response is read as any HTTP response is. The file's `graphql` block sets the defaults for its apis.
 
 ```yaml title="services/accounts/accounts.api.yaml"
 type: graphql
@@ -15,8 +15,8 @@ graphql:
   path: /api/graphql
 apis:
   - id: getUser
-    body:
-      query: 'query GetUser($id: ID!) { user(id: $id) { id name } }'
+    graphql:
+      document: 'query GetUser($id: ID!) { user(id: $id) { id name } }'
       variables:
         id: ${var.userId}
 ```
@@ -30,11 +30,11 @@ On the api file:
 | `graphql.path` | template | `/graphql` | no | The `path` of each api in the file that sets none. Only on a `type: graphql` file; elsewhere it is V2213 |
 | `graphql.schema` | `$file` | none | no | The schema the file's documents are checked against: `{$file: schema.graphql}` names an SDL file (`.graphql`, `.gql` or `.graphqls`) or an introspection result (`.json`) next to the api file |
 
-In the `body` of a `graphql` api:
+In the `graphql` block of an api (the file-level `graphql` above is a different block, with the defaults):
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `query` | text or `$file` | — | yes | The GraphQL document, a query or a mutation, sent as written; `{$file: getUser.graphql}` reads it from a `.graphql` or `.gql` file next to the api file |
+| `document` | text or `$file` | — | yes | The GraphQL document, a query or a mutation, sent as written; `{$file: getUser.graphql}` reads it from a `.graphql` or `.gql` file next to the api file |
 | `variables` | map of templates | `{}` | no | Sent as `variables`; this is where `${…}` values go |
 | `operationName` | text | the only operation | no | Sent as `operationName`, only when set. Names an operation of the document; needed when it holds more than one. Written as is, never a template |
 
@@ -44,7 +44,7 @@ In the `expect` of a `graphql` api, or of a test or step that calls one:
 | --- | --- | --- | --- | --- |
 | `errors` | a list of errors, or a matcher; `[]` for none | none allowed | no | The response's GraphQL `errors`. An expected error writes `message`, `path`, `code` (its `extensions.code`) or `extensions`, each a literal or a matcher. Elsewhere it is V2213 |
 
-A `graphql` api is always a `POST`, so it takes no `method`. A test or step that calls it takes no `body`, nor does a test whose `call` steps reach it inherit one; it changes the operation through `vars`. Any other `body` key is V2213.
+A `graphql` api is always a `POST`, so it takes no `method`, and no `body`: its request is the `graphql` block, and `query` stays the URL query string. A test or step that calls it takes no `body` either, nor does a test whose `call` steps reach it inherit one; it changes the operation through `vars`. Another key in the block is V1004. The old `body: {query, variables, operationName}` still reads, with V1019; `vc check --fix` writes it as `graphql: {document, variables, operationName}`.
 
 ## Examples
 
@@ -59,8 +59,8 @@ apis:
   - id: getUser
     vars:
       userId: "1"
-    body:
-      query: |
+    graphql:
+      document: |
         query GetUser($id: ID!) {
           user(id: $id) { id name }
         }
@@ -101,8 +101,8 @@ type: graphql
 baseUrl: ${var.baseUrl}
 apis:
   - id: getUser
-    body:
-      query: {$file: getUser.graphql}
+    graphql:
+      document: {$file: getUser.graphql}
       variables:
         id: ${var.userId}
 ```
@@ -117,8 +117,8 @@ baseUrl: ${var.baseUrl}
 apis:
   - id: listAuditEvents
     path: /admin/graphql
-    body:
-      query: 'query ListAuditEvents { auditEvents { id at } }'
+    graphql:
+      document: 'query ListAuditEvents { auditEvents { id at } }'
 ```
 
 ### Checking the errors
@@ -130,8 +130,8 @@ type: graphql
 baseUrl: ${var.baseUrl}
 apis:
   - id: getSecretNote
-    body:
-      query: 'query GetSecretNote($id: ID!) { user(id: $id) { name secretNote } }'
+    graphql:
+      document: 'query GetSecretNote($id: ID!) { user(id: $id) { name secretNote } }'
       variables:
         id: "2"
 ```
@@ -160,15 +160,15 @@ type: graphql
 baseUrl: \${var.sampleUrl}
 apis:
   - id: listUsers
-    body:
-      query: 'query ListUsers { users { id name } }'
+    graphql:
+      document: 'query ListUsers { users { id name } }'
 `} />
 
 ## How it behaves
 
 - The path is the api's own `path`, else the file's `graphql.path`, else `/graphql`, after `baseUrl` as for any api.
-- The `query` is literal text, never a template: a `${…}` in it is sent as written, and `vc check` reports nothing about it. Values reach the document only through `variables`, so a var's value can never change the query itself. `operationName` is literal too, so a `${…}` in it is V2302.
-- `query: {$file: getUser.graphql}` reads the document from a file, relative to the api file. The path is literal and must end in `.graphql` or `.gql`, and the map takes no other key (else V2302); a file that does not exist is V2004.
+- The `document` is literal text, never a template: a `${…}` in it is sent as written, and `vc check` reports nothing about it. Values reach the document only through `variables`, so a var's value can never change the query itself. `operationName` is literal too, so a `${…}` in it is V2302.
+- `document: {$file: getUser.graphql}` reads the document from a file, relative to the api file. The path is literal and must end in `.graphql` or `.gql`, and the map takes no other key (else V2302); a file that does not exist is V2004.
 - `vc check` parses the document, inline or from its file. A syntax error is V1014, underlined at the token where the parser stopped. With a `graphql.schema`, the document is checked against it too (below).
 - `graphql.schema` names the service's schema, relative to the api file: SDL, or the answer to an introspection query saved as JSON (`{"data": {"__schema": …}}` or `{"__schema": …}`), read as the same schema. The path is literal, with no `${…}` and no `#` in it, must end in `.graphql`, `.gql`, `.graphqls` or `.json`, and the map takes no other key (else V2302); a file that does not exist is V2004. An SDL file must hold only type definitions, which validate: an operation or a fragment in it, a type it uses but never defines, or no `Query` type is V1015, and a syntax error is V1014. A JSON file without `__schema`, without its `types` list, or with a type that is not what an introspection result holds (an object with no fields, a kind that is not one) is V1015, underlined at the value that is wrong. A schema file several api files name is reported once, and one under `datasets/` is not a dataset.
 - With a schema, each api's document is checked against it, as a server would (V2314): a field its type does not have (the type's close field is the fix), a required argument left out, a variable passed where the argument takes another type, a selection on a field that returns a scalar, a fragment no operation uses. What V2009 already reports of the document is not reported again. Each literal value in `variables` is checked against the type the operation declares for it (V2315), so `limit: "3"` for an `Int` is an error and `limit: 3` or `limit: 3.0` is not; a value with a `${…}`, a `{$cel: …}`, an `$extend` or a `$remove` in it is known only at run time and is not checked (a `$cel` key beside other keys is a key like any other, a key is literal text, and a `$${` is a literal `${`).
@@ -189,8 +189,8 @@ baseUrl: ${var.baseUrl}
 apis:
   - id: listProducts
     method: POST
-    body:
-      query: 'query ListProducts { products { id name } }'
+    graphql:
+      document: 'query ListProducts { products { id name } }'
 ```
 
 ```console
@@ -202,8 +202,9 @@ error[V2213]: `method` does not apply to a `graphql` api
 
 | Code | When |
 | --- | --- |
-| [V1005](/vc-rs/reference/diagnostics/v1005/) | A `graphql` api has no `body.query` |
-| [V2213](/vc-rs/reference/diagnostics/v2213/) | `method` on a `graphql` api; a `body` key other than `query`, `variables` and `operationName`; `body` on a test or step that calls one, or on a test whose steps call one; a `graphql` block on a file that is not `type: graphql`; `expect.errors` on an `http` api, a test-level one that reaches an `http` step, or in a `flow` auth step |
+| [V1005](/vc-rs/reference/diagnostics/v1005/) | A `graphql` api has no `graphql.document` |
+| [V1019](/vc-rs/reference/diagnostics/v1019/) | An old `body: {query, …}` on a `graphql` api (a warning) |
+| [V2213](/vc-rs/reference/diagnostics/v2213/) | `method` or `body` on a `graphql` api; a `graphql` block on an api that is not `graphql`; `body` on a test or step that calls one, or on a test whose steps call one; a `graphql` block on a file that is not `type: graphql`; `expect.errors` on an `http` api, a test-level one that reaches an `http` step, or in a `flow` auth step |
 | [V1014](/vc-rs/reference/diagnostics/v1014/) | The document, or an SDL schema file, does not parse |
 | [V1015](/vc-rs/reference/diagnostics/v1015/) | The `graphql.schema` file is SDL that holds an operation or a fragment or does not validate, or JSON that is not an introspection result |
 | [V2314](/vc-rs/reference/diagnostics/v2314/) | The document does not fit the schema: an unknown field, a missing required argument, a variable of the wrong type, a selection on a leaf |
@@ -212,7 +213,7 @@ error[V2213]: `method` does not apply to a `graphql` api
 | [V2108](/vc-rs/reference/diagnostics/v2108/) | A non-null variable with no default is missing from `variables` |
 | [V2109](/vc-rs/reference/diagnostics/v2109/) | A value is given for a variable the operation does not declare (a warning) |
 | [V4010](/vc-rs/reference/diagnostics/v4010/) | The operation has no name (a warning) |
-| [V2302](/vc-rs/reference/diagnostics/v2302/) | A `query` that is neither text nor exactly a `$file` of a literal `.graphql` or `.gql` path; a `graphql.schema` that is not exactly a `$file` of a literal `.graphql`, `.gql`, `.graphqls` or `.json` path with no `${…}` or `#` in it; an `operationName` that is not text or holds a `${…}`; `errors` set to a bare word |
+| [V2302](/vc-rs/reference/diagnostics/v2302/) | A `document` that is neither text nor exactly a `$file` of a literal `.graphql` or `.gql` path; a `graphql.schema` that is not exactly a `$file` of a literal `.graphql`, `.gql`, `.graphqls` or `.json` path with no `${…}` or `#` in it; an `operationName` that is not text or holds a `${…}`; `errors` set to a bare word |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | A var in `variables` that nothing sets |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | An expected error writes a key other than `message`, `path`, `code` and `extensions` |
 | [V2306](/vc-rs/reference/diagnostics/v2306/) | An expected error written straight on the list instead of under `every`, `some`, `none` or in a list; a value that checks nothing (`null`, `false`, `0`), or anything but an expected error under `every`, `some` or `none`; an expected `path` written as a list |

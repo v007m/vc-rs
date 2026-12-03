@@ -202,14 +202,14 @@ pub enum BodySpec {
     Graphql(GraphqlBody),
 }
 
-/// A `graphql` api's `body` (D343).
+/// A `graphql` api's request, from its `graphql` block (D343, D852).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[expect(
     clippy::exhaustive_structs,
     reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
 )]
 pub struct GraphqlBody {
-    /// `query`: the document as written, never a template (D344).
+    /// `document`: the GraphQL document as written, never a template (D344); sent as `query`.
     pub document: String,
     /// `variables`: templates, `{}` when unset.
     pub variables: TemplateValue,

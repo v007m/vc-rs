@@ -296,7 +296,7 @@ fn a_lint_error_drops_the_program_and_a_warning_keeps_it() {
 
 #[test]
 fn a_calls_method_is_the_one_its_api_type_decides() {
-    let apis = "baseUrl: http://x\napis:\n  - id: get\n    path: /users/1\n  - id: me\n    type: graphql\n    body: {query: '{ me { id } }'}\n";
+    let apis = "baseUrl: http://x\napis:\n  - id: get\n    path: /users/1\n  - id: me\n    type: graphql\n    graphql: {document: '{ me { id } }'}\n";
     let tests =
         "tests:\n  - id: a\n    call: users#get\n  - id: b\n    call: users#me\n  - id: c\n    call: users#nope\n";
     let files = [file("services/users/users.api.yaml", apis), file("services/users/crud.test.yaml", tests)];

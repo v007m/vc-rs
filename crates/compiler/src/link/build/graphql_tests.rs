@@ -17,14 +17,14 @@ graphql:
   path: /api/graphql
 apis:
   - id: getUser
-    body:
-      query: 'query GetUser($id: ID!, $limit: Int) { user(id: $id) { id name } }'
+    graphql:
+      document: 'query GetUser($id: ID!, $limit: Int) { user(id: $id) { id name } }'
       variables: {id: '${var.userId}', limit: 2}
       operationName: GetUser
   - id: admin
     path: /admin/graphql
-    body:
-      query: 'query Admin { me { id } }'
+    graphql:
+      document: 'query Admin { me { id } }'
   - id: health
     type: http
     path: /health
@@ -265,4 +265,60 @@ fn a_listed_path_gets_its_fix_only_when_every_part_is_text_or_a_whole_number() {
         let fixes: Vec<_> = compiled.diagnostics.iter().map(|found| (found.code, found.fixes.len())).collect();
         assert_eq!(fixes, [(Code::V2306, 0)], "{part}");
     }
+}
+
+/// `apis` as the old spelling wrote it: `body` with `query`.
+fn old_spelling() -> String {
+    APIS.replace("    graphql:\n      document: ", "    body:\n      query: ")
+}
+
+#[test]
+fn the_old_body_still_sends_and_v1019_moves_it_whole_with_a_certain_fix_that_writes_the_new_form() {
+    let old = old_spelling();
+    let compiled = compile(&old, &format!("{CONFIG}    vars: {{userId: u1}}\n"));
+    let moved: Vec<&Diagnostic> = compiled.diagnostics.iter().filter(|found| found.code == Code::V1019).collect();
+    assert_eq!(moved.len(), 2, "{:?}", compiled.diagnostics);
+    assert!(moved.iter().all(|found| found.fixes.iter().all(|fix| fix.certain) && found.fixes.len() == 1));
+    let program = compiled.program.as_ref().unwrap();
+    assert_eq!(body(api(program, "admin")).document, "query Admin { me { id } }");
+    let mut edits: Vec<_> = moved.iter().flat_map(|found| found.fixes[0].edits.clone()).collect();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
+    let mut text = old;
+    for edit in edits {
+        text.replace_range(edit.range, &edit.new_text);
+    }
+    assert_eq!(text, APIS, "the fix writes `graphql:` and `document:`");
+    compiled_clean(&text);
+}
+
+fn compiled_clean(apis: &str) {
+    let compiled = compile(apis, &format!("{CONFIG}    vars: {{userId: u1}}\n"));
+    assert_eq!(compiled.diagnostics.iter().count(), 0, "{:?}", compiled.diagnostics);
+}
+
+#[test]
+fn a_body_beside_a_graphql_block_or_without_a_query_is_v2213_and_not_a_move() {
+    let apis = "type: graphql\napis:\n  - id: me\n    graphql: {document: '{ me { id } }'}\n    body: {query: '{ other }'}\n  \
+                - id: you\n    graphql: {document: '{ you { id } }'}\n    body: {a: 1}\n";
+    let compiled = compile(apis, CONFIG);
+    let stray: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2213).collect();
+    assert_eq!(stray.len(), 2, "{:?}", compiled.diagnostics);
+    assert!(stray.iter().all(|found| found.message == "`body` does not apply to a `graphql` api"));
+    assert!(compiled.diagnostics.iter().all(|found| found.code != Code::V1019), "{:?}", compiled.diagnostics);
+}
+
+#[test]
+fn query_stays_the_url_query_string_of_a_graphql_api() {
+    let program = compiled(&APIS.replace("  - id: admin\n", "  - id: admin\n    query: {trace: '1'}\n"));
+    let admin = api(&program, "admin");
+    assert_eq!(admin.query.keys().collect::<Vec<_>>(), ["trace"]);
+    assert_eq!(body(admin).document, "query Admin { me { id } }");
+}
+
+#[test]
+fn a_graphql_block_on_an_http_api_is_v2213() {
+    let apis = "apis:\n  - id: get\n    path: /x\n    graphql: {document: '{ me }'}\n";
+    let compiled = compile(apis, CONFIG);
+    let stray = compiled.diagnostics.iter().filter(|found| found.code == Code::V2213).count();
+    assert_eq!(stray, 1, "{:?}", compiled.diagnostics);
 }

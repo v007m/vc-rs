@@ -30,7 +30,7 @@
           "type": "array"
         },
         "body": {
-          "description": "Request body: a map, text, `$file`, `$base64` or `$extend`"
+          "description": "Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql`, which has its own block"
         },
         "cleanup": {
           "$ref": "#/$defs/cleanup",
@@ -62,6 +62,10 @@
         "expect": {
           "$ref": "#/$defs/expect",
           "description": "Checks that hold on every call"
+        },
+        "graphql": {
+          "$ref": "#/$defs/graphqlRequest",
+          "description": "The document, variables and operation of a `graphql` api (D852)"
         },
         "headers": {
           "additionalProperties": {
@@ -273,6 +277,23 @@
       ],
       "type": "object"
     },
+    "documentFile": {
+      "additionalProperties": false,
+      "description": "A GraphQL document in a `.graphql` or `.gql` file",
+      "properties": {
+        "$file": {
+          "description": "The file's path, literal, from this file's folder",
+          "examples": [
+            "getUser.graphql"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "$file"
+      ],
+      "type": "object"
+    },
     "exchangeItem": {
       "additionalProperties": false,
       "description": "One step of a stream call: a message to send or one to wait for",
@@ -477,6 +498,47 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "graphqlRequest": {
+      "additionalProperties": false,
+      "description": "The request of a `graphql` api: a document, its variables and the operation to run (D852)",
+      "properties": {
+        "document": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/documentFile"
+            }
+          ],
+          "description": "The GraphQL document, sent as written, never a template: text, or `{$file: query.graphql}`",
+          "examples": [
+            {
+              "$file": "getUser.graphql"
+            }
+          ]
+        },
+        "operationName": {
+          "description": "The operation to run, when the document holds several",
+          "examples": [
+            "GetUser"
+          ],
+          "type": "string"
+        },
+        "variables": {
+          "description": "The operation's variables; templates",
+          "examples": [
+            {
+              "id": "${var.userId}"
+            }
+          ]
+        }
+      },
+      "required": [
+        "document"
+      ],
       "type": "object"
     },
     "grpc": {

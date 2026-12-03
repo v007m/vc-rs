@@ -43,7 +43,7 @@ fn compile(apis: &str, schema: Option<(&str, &str)>, given: &[(&str, &str)]) -> 
 
 /// One api `me` with the body `body`.
 fn me(body: &str) -> String {
-    format!("  - id: me\n    body:\n{body}")
+    format!("  - id: me\n    graphql:\n{body}")
 }
 
 /// The one diagnostic of `compiled`.
@@ -55,13 +55,13 @@ fn one(compiled: &Compiled) -> &Diagnostic {
 #[test]
 fn an_unknown_field_is_v2314_with_the_close_field_as_its_fix() {
     for schema in SCHEMAS {
-        let compiled = compile(&me("      query: 'query Me { user(id: 1) { id nmae } }'\n"), Some(schema), &[]);
-        assert_eq!(spots(&compiled), [(Code::V2314, 8, 43, 4)], "{}", schema.0);
+        let compiled = compile(&me("      document: 'query Me { user(id: 1) { id nmae } }'\n"), Some(schema), &[]);
+        assert_eq!(spots(&compiled), [(Code::V2314, 8, 46, 4)], "{}", schema.0);
         let found = one(&compiled);
         assert_eq!(found.message, "the document does not fit the schema: type `User` does not have a field `nmae`");
         assert_eq!(found.help, ["did you mean `name`?"]);
         assert_eq!(found.fixes.len(), 1);
-        let far = compile(&me("      query: 'query Me { user(id: 1) { zzzzzz } }'\n"), Some(schema), &[]);
+        let far = compile(&me("      document: 'query Me { user(id: 1) { zzzzzz } }'\n"), Some(schema), &[]);
         assert_eq!(one(&far).help, ["expected one of `id`, `name`, `email`, `role`, `createdAt`"]);
     }
 }
@@ -69,23 +69,23 @@ fn an_unknown_field_is_v2314_with_the_close_field_as_its_fix() {
 #[test]
 fn a_document_the_schema_rejects_is_v2314_where_it_is_wrong() {
     let cases = [
-        ("query Me { user { id } }", "the required argument `Query.user(id:)` is not provided", 26, "user { id }"),
+        ("query Me { user { id } }", "the required argument `Query.user(id:)` is not provided", 29, "user { id }"),
         (
             "query Me($k: String) { user(id: $k) { id } }",
             "variable `$k` of type `String` cannot be used for argument `id` of type `ID!`",
-            43,
+            46,
             "id: $k",
         ),
         (
             "query Me { user(id: 1) { id name { first } } }",
             "field selection of scalar type `String` must not have subselections",
-            43,
+            46,
             "name { first }",
         ),
     ];
     for schema in SCHEMAS {
         for (document, message, column, at) in cases {
-            let body = format!("      query: '{document}'\n      variables: {{k: a}}\n");
+            let body = format!("      document: '{document}'\n      variables: {{k: a}}\n");
             let compiled = compile(
                 &me(&body.replace("{k: a}", if document.contains("$k") { "{k: a}" } else { "{}" })),
                 Some(schema),
@@ -101,7 +101,7 @@ fn a_document_the_schema_rejects_is_v2314_where_it_is_wrong() {
 
 #[test]
 fn a_document_file_is_checked_once_against_each_schema() {
-    let apis = "  - id: me\n    body:\n      query: {$file: me.graphql}\n  - id: meAgain\n    body:\n      query: {$file: me.graphql}\n";
+    let apis = "  - id: me\n    graphql:\n      document: {$file: me.graphql}\n  - id: meAgain\n    graphql:\n      document: {$file: me.graphql}\n";
     let given = [("services/users/me.graphql", "query Me {\n  user(id: 1) { nmae }\n}\n")];
     let compiled = compile(apis, Some(SCHEMAS[0]), &given);
     assert_eq!(spots(&compiled), [(Code::V2314, 2, 17, 4)]);
@@ -110,7 +110,7 @@ fn a_document_file_is_checked_once_against_each_schema() {
 #[test]
 fn without_a_schema_a_document_is_not_checked_against_one() {
     for schema in [None, Some(("schema.json", "{\"__schema\": {}}\n"))] {
-        let compiled = compile(&me("      query: 'query Me { user { nmae } }'\n"), schema, &[]);
+        let compiled = compile(&me("      document: 'query Me { user { nmae } }'\n"), schema, &[]);
         assert!(!spots(&compiled).iter().any(|(code, ..)| *code == Code::V2314), "{:?}", compiled.diagnostics);
     }
 }
@@ -118,7 +118,7 @@ fn without_a_schema_a_document_is_not_checked_against_one() {
 #[test]
 fn a_literal_value_of_another_type_is_v2315_at_the_value() {
     let query =
-        "      query: 'query Me($limit: Int, $roles: [Role!]) { users(limit: $limit, roles: $roles) { id } }'\n";
+        "      document: 'query Me($limit: Int, $roles: [Role!]) { users(limit: $limit, roles: $roles) { id } }'\n";
     for schema in SCHEMAS {
         let given =
             |variables: &str| compile(&me(&format!("{query}      variables: {variables}\n")), Some(schema), &[]);
@@ -140,13 +140,14 @@ fn a_literal_value_of_another_type_is_v2315_at_the_value() {
 
 #[test]
 fn a_value_is_checked_only_against_a_schema() {
-    let body = "      query: 'query Me($limit: Int) { users(limit: $limit) { id } }'\n      variables: {limit: '3'}\n";
+    let body =
+        "      document: 'query Me($limit: Int) { users(limit: $limit) { id } }'\n      variables: {limit: '3'}\n";
     assert!(compile(&me(body), None, &[]).diagnostics.is_empty());
 }
 
 #[test]
 fn a_key_is_literal_text_as_lowered_and_is_checked() {
-    let query = "      query: 'mutation Me($in: NewUser!) { createUser(input: $in) { id } }'\n";
+    let query = "      document: 'mutation Me($in: NewUser!) { createUser(input: $in) { id } }'\n";
     for schema in SCHEMAS {
         let given =
             |variables: &str| compile(&me(&format!("{query}      variables: {variables}\n")), Some(schema), &[]);
@@ -158,7 +159,7 @@ fn a_key_is_literal_text_as_lowered_and_is_checked() {
 
 #[test]
 fn a_value_with_a_cel_or_an_extend_in_it_is_not_checked() {
-    let query = "      query: 'mutation Me($in: NewUser!) { createUser(input: $in) { id } }'\n";
+    let query = "      document: 'mutation Me($in: NewUser!) { createUser(input: $in) { id } }'\n";
     for schema in SCHEMAS {
         let given =
             |variables: &str| compile(&me(&format!("{query}      variables: {variables}\n")), Some(schema), &[]);
@@ -178,7 +179,7 @@ fn a_value_with_a_cel_or_an_extend_in_it_is_not_checked() {
 
 #[test]
 fn a_cel_beside_other_keys_is_a_key_and_is_checked() {
-    let query = "      query: 'mutation Me($in: NewUser!) { createUser(input: $in) { id } }'\n";
+    let query = "      document: 'mutation Me($in: NewUser!) { createUser(input: $in) { id } }'\n";
     for schema in SCHEMAS {
         let variables = "{in: {$cel: x, name: y}}";
         let compiled = compile(&me(&format!("{query}      variables: {variables}\n")), Some(schema), &[]);
@@ -188,10 +189,10 @@ fn a_cel_beside_other_keys_is_a_key_and_is_checked() {
 
 #[test]
 fn an_unused_fragment_beside_an_operation_is_v2314_at_the_fragment() {
-    let body = "      query: 'query Me { user(id: 1) { id } } fragment F on User { id }'\n";
+    let body = "      document: 'query Me { user(id: 1) { id } } fragment F on User { id }'\n";
     for schema in SCHEMAS {
         let compiled = compile(&me(body), Some(schema), &[]);
-        assert_eq!(spots(&compiled), [(Code::V2314, 8, 47, "fragment F on User { id }".len())], "{}", schema.0);
+        assert_eq!(spots(&compiled), [(Code::V2314, 8, 50, "fragment F on User { id }".len())], "{}", schema.0);
         assert_eq!(
             one(&compiled).message,
             "the document does not fit the schema: fragment `F` must be used in an operation"
@@ -201,14 +202,14 @@ fn an_unused_fragment_beside_an_operation_is_v2314_at_the_fragment() {
 
 #[test]
 fn an_anonymous_operation_beside_a_named_one_is_one_problem_with_one_code() {
-    let query = "      query: '{ user(id: 1) { id } } query Me { user(id: 2) { id } }'\n";
+    let query = "      document: '{ user(id: 1) { id } } query Me { user(id: 2) { id } }'\n";
     for schema in SCHEMAS {
         let errors = |compiled: &Compiled| {
             let unnamed = |(code, ..): &(Code, u32, u32, usize)| *code == Code::V4010;
             spots(compiled).into_iter().filter(|spot| !unnamed(spot)).collect::<Vec<_>>()
         };
         let picked = compile(&me(&format!("{query}      operationName: Me\n")), Some(schema), &[]);
-        assert_eq!(errors(&picked), [(Code::V2314, 8, 15, "{ user(id: 1) { id } }".len())], "{}", schema.0);
+        assert_eq!(errors(&picked), [(Code::V2314, 8, 18, "{ user(id: 1) { id } }".len())], "{}", schema.0);
         let codes = |compiled: &Compiled| errors(compiled).into_iter().map(|(code, ..)| code).collect::<Vec<_>>();
         assert_eq!(codes(&compile(&me(query), Some(schema), &[])), [Code::V2009], "{}", schema.0);
         let listed = compile(&me(&format!("{query}      operationName: [Me]\n")), Some(schema), &[]);
@@ -220,7 +221,7 @@ fn an_anonymous_operation_beside_a_named_one_is_one_problem_with_one_code() {
 fn a_document_with_no_operation_is_v2009_alone() {
     for fragments in ["fragment F on User { id }", "fragment F on Nobody { id }", "fragment F on User { nope }"] {
         for schema in SCHEMAS {
-            let compiled = compile(&me(&format!("      query: '{fragments}'\n")), Some(schema), &[]);
+            let compiled = compile(&me(&format!("      document: '{fragments}'\n")), Some(schema), &[]);
             let codes: Vec<Code> = compiled.diagnostics.iter().map(|found| found.code).collect();
             assert_eq!(codes, [Code::V2009], "{fragments}: {}", schema.0);
         }

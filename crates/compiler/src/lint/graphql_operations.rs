@@ -38,7 +38,7 @@ fn repeated(document: &Document<'_>) -> Vec<Diagnostic> {
 
 /// V2009 at `operation`, the second of the document named `name`.
 fn twice(document: &Document<'_>, operation: &GraphqlOperation, name: &str) -> Diagnostic {
-    let span = document.spot(&operation.head).unwrap_or(document.query.span);
+    let span = document.spot(&operation.head).unwrap_or(document.node.span);
     let message = format!("the document holds more than one operation named `{name}`");
     let diagnostic = Diagnostic::new(Code::V2009, span, message).label("a second operation of that name");
     diagnostic.help("give each operation its own name; `operationName` picks one by it")
@@ -46,8 +46,8 @@ fn twice(document: &Document<'_>, operation: &GraphqlOperation, name: &str) -> D
 
 /// V2009 when the `operationName` of the api does not pick a query or mutation of its document.
 fn unpicked(document: &Document<'_>) -> Option<Diagnostic> {
-    let (query, parsed) = (document.query, document.written.parsed);
-    let named = document.body.get(OPERATION_NAME).and_then(|at| Some((at, at.as_str()?)));
+    let (query, parsed) = (document.node, document.written.parsed);
+    let named = document.block.get(OPERATION_NAME).and_then(|at| Some((at, at.as_str()?)));
     match document.pick()? {
         Ok(operation) => subscribes(operation, named.map_or(query, |(at, _)| at)),
         Err(Unpicked::Unknown) => named.map(|(at, name)| unknown(at, name, parsed)),
@@ -88,7 +88,7 @@ fn several(query: &Node, document: &GraphqlDocument) -> Diagnostic {
     let diagnostic = Diagnostic::new(Code::V2009, query.span, message).label("one operation expected");
     let help = names(document).first().map_or_else(
         || "name the operations, such as `query GetUser`, and pick one with `operationName`".to_owned(),
-        |name| format!("name the one to run under `body`, such as `operationName: {name}`"),
+        |name| format!("name the one to run under `graphql`, such as `operationName: {name}`"),
     );
     diagnostic.help(help)
 }

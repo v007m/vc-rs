@@ -8,6 +8,8 @@
 
 mod apply;
 mod edits;
+
+pub use edits::key as key_edit;
 #[cfg(test)]
 mod tests;
 

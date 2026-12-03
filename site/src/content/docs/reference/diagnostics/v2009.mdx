@@ -30,8 +30,8 @@ does not do yet.
 type: graphql
 apis:
   - id: listProducts
-    body:
-      query: |
+    graphql:
+      document: |
         query ListProducts { products { id } }
         query CountProducts { productCount }
 ```
@@ -42,8 +42,8 @@ apis:
 type: graphql
 apis:
   - id: listProducts
-    body:
-      query: |
+    graphql:
+      document: |
         query ListProducts { products { id } }
         query CountProducts { productCount }
       operationName: ListProducts

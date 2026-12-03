@@ -1,4 +1,4 @@
-//! A `graphql` api's document (D343, D346, D356): its `body.query`, inline or a `$file` the engine
+//! A `graphql` api's document (D343, D346, D356, D852): its `graphql.document`, inline or a `$file` the engine
 //! reads for the compile (D132). A document file is parsed at its per-file stage ([`read_file`]),
 //! which the compile cache keeps; [`Documents`] holds those and parses each inline document once.
 //! V1014 is reported at the spot where a document does not parse, in the document file or in the
@@ -25,13 +25,19 @@ use spans::exact_span;
 pub use spans::file_span;
 pub use written::{Unpicked, Written};
 
-/// The `body` key that holds the document.
+/// The api key that holds the request block (D852).
+pub const BLOCK: &str = "graphql";
+
+/// The block's key that holds the document.
+pub const DOCUMENT: &str = "document";
+
+/// The key that held the document in the old `body` (D343), now [`DOCUMENT`].
 pub const QUERY: &str = "query";
 
-/// The `body` key that holds the variables, the only part of the body that is a template.
+/// The key that holds the variables, the only part of the request that is a template.
 pub const VARIABLES: &str = "variables";
 
-/// The `body` key that names the operation to run.
+/// The key that names the operation to run.
 pub const OPERATION_NAME: &str = "operationName";
 
 /// The suffixes of a document file.
@@ -212,11 +218,23 @@ impl<'a> Documents<'a> {
     }
 }
 
-/// The api, its `body` and the body's `query` of each `graphql` api in `source`.
+/// The api, its request block and the block's document of each `graphql` api in `source`.
 pub fn queries<'n>(source: &Source<'n>) -> Vec<(&'n Node, &'n Node, &'n Node)> {
     let apis = link::list(source.root, "apis").iter().filter(|_| source.kind == FileKind::Api);
     let graphql = apis.filter(|api| link::protocol(source.root, api) == Protocol::Graphql);
-    graphql.filter_map(|api| api.get("body").and_then(|body| Some((api, body, body.get(QUERY)?)))).collect()
+    graphql.filter_map(|api| block(api).and_then(|(block, key)| Some((api, block, block.get(key)?)))).collect()
+}
+
+/// The map that holds `api`'s request and the key of its document: the `graphql` block, else the
+/// old `body` that held a `query` (V1019).
+pub fn block(api: &Node) -> Option<(&Node, &'static str)> {
+    api.get(BLOCK).map(|block| (block, DOCUMENT)).or_else(|| legacy_body(api).map(|body| (body, QUERY)))
+}
+
+/// The old `body` of `api` that holds a `query`, when it has no `graphql` block: V1019 moves it.
+pub fn legacy_body(api: &Node) -> Option<&Node> {
+    let body = api.get("body").filter(|_| api.get(BLOCK).is_none())?;
+    body.get(QUERY).map(|_| body)
 }
 
 /// The document file a `query: {$file: …}` names, from the project root; `None` for an inline

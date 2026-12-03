@@ -18,7 +18,7 @@ fn apis() -> String {
     let timeout = "{message: notes timed out, path: [user, notes, 0], extensions: {code: TIMEOUT, ms: 500}}";
     let api = |id: &str, errors: &str, rest: &str| {
         format!(
-            "  - id: {id}\n    body:\n      query: 'query Q{DECLARED} {{ user(id: $id) {{ name secretNote }} }}'\n      \
+            "  - id: {id}\n    graphql:\n      document: 'query Q{DECLARED} {{ user(id: $id) {{ name secretNote }} }}'\n      \
              variables:\n        id: '2'\n        reply:\n          data: {{user: {{name: Grace Hopper, secretNote: null}}}}\n          \
              errors: [{errors}]\n{rest}"
         )

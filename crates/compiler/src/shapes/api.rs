@@ -51,6 +51,21 @@ shape! {
 }
 
 shape! {
+    graphql_request = Shape::new("graphqlRequest", "The request of a `graphql` api: a document, its variables and the operation to run (D852)", &[
+        types::key("document", Ty::Either(&[Ty::Text, Ty::Obj(document_file)])).required()
+            .doc("The GraphQL document, sent as written, never a template: text, or `{$file: query.graphql}`").example("{$file: getUser.graphql}"),
+        types::key("variables", Ty::Value).doc("The operation's variables; templates").example("{id: '${var.userId}'}"),
+        types::key("operationName", Ty::Text).doc("The operation to run, when the document holds several").example("GetUser"),
+    ])
+}
+
+shape! {
+    document_file = Shape::new("documentFile", "A GraphQL document in a `.graphql` or `.gql` file", &[
+        types::key("$file", Ty::Text).required().doc("The file's path, literal, from this file's folder").example("getUser.graphql"),
+    ])
+}
+
+shape! {
     /// `sse`: an `sse` api's stream settings, on the api or its file (D385).
     sse = Shape::new("sse", "The stream settings of an `sse` api, or of every `sse` api in a `type: sse` file (D385)", &[
         types::key("reconnect", Ty::Bool).default("false")
@@ -80,7 +95,8 @@ shape! {
         types::key("vars", VARS).doc("Defaults for this api; callers override them"),
         types::key("query", TEMPLATES).doc("Query string"),
         types::key("headers", TEMPLATES).doc("Merged over the file's headers"),
-        types::key("body", Ty::Value).doc("Request body: a map, text, `$file`, `$base64` or `$extend`"),
+        types::key("body", Ty::Value).doc("Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql`, which has its own block"),
+        types::key("graphql", Ty::Obj(graphql_request)).doc("The document, variables and operation of a `graphql` api (D852)"),
         types::key("auth", AUTH).default("the file's").doc("Overrides the file's auth"),
         types::key("timeout", Ty::Duration).default("defaults.timeout").doc("Per request attempt"),
         types::key("http", Ty::Obj(common::http)).doc("Transport retry for this api; keys replace the config's"),

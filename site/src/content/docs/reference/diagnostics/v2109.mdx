@@ -1,6 +1,6 @@
 ---
 title: "V2109 — Variable the operation does not declare"
-description: "body.variables gives a value for a variable the operation does not declare."
+description: "graphql.variables gives a value for a variable the operation does not declare."
 sidebar:
   label: "V2109 Variable the operation does not declare"
   order: 2109
@@ -17,7 +17,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | warning |
 | Certain fix | the one close declared name |
 
-`body.variables` gives a value for a variable the operation does not declare. A GraphQL server ignores it, so the
+`graphql.variables` gives a value for a variable the operation does not declare. A GraphQL server ignores it, so the
 request still runs, but the value never reaches the operation; most often the name is misspelt, and the fix is the
 declared name when one is close. Declare the variable in the operation (`query GetProduct($id: ID!, $locale: String)`)
 if the operation should use it, or remove the value. A missing value for a variable the operation needs is V2108.
@@ -28,8 +28,8 @@ if the operation should use it, or remove the value. A missing value for a varia
 type: graphql
 apis:
   - id: getProduct
-    body:
-      query: 'query GetProduct($id: ID!, $locale: String) { product(id: $id, locale: $locale) { id name } }'
+    graphql:
+      document: 'query GetProduct($id: ID!, $locale: String) { product(id: $id, locale: $locale) { id name } }'
       variables: {id: p1, locle: en}
 ```
 
@@ -39,8 +39,8 @@ apis:
 type: graphql
 apis:
   - id: getProduct
-    body:
-      query: 'query GetProduct($id: ID!, $locale: String) { product(id: $id, locale: $locale) { id name } }'
+    graphql:
+      document: 'query GetProduct($id: ID!, $locale: String) { product(id: $id, locale: $locale) { id name } }'
       variables: {id: p1, locale: en}
 ```
 

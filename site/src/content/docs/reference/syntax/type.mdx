@@ -28,7 +28,7 @@ apis:
 | Type | Speaks | Needs | Keys it does not take |
 | --- | --- | --- | --- |
 | `http` | HTTP requests as written | `path` | `expect.errors`; an `sse` block |
-| `graphql` | one GraphQL operation as a JSON `POST`; see [`graphql`](/vc-rs/reference/syntax/graphql/) | `body.query` | `method` on the api; `body` on a test or step that calls it |
+| `graphql` | one GraphQL operation as a JSON `POST`; see [`graphql`](/vc-rs/reference/syntax/graphql/) | `graphql.document` | `method` and `body` on the api; `body` on a test or step that calls it |
 | `sse` | server-sent events read from one request's streamed response | `path` | `expect.errors`; `poll` on a test or step that calls it |
 | `websocket` | messages over one WebSocket connection, opened with a `GET` | `path` | `method`, `body` and an `sse` block on the api; `expect.errors`; `body` and `poll` on a test or step that calls it |
 | `grpc` | one rpc of the file's `grpc.service`, over HTTP/2; see [`grpc`](/vc-rs/reference/syntax/grpc/) | `rpc`, and a `grpc` block on the file | `method`, `path` and `query`; `expect.errors`; an `sse` block |
@@ -57,15 +57,15 @@ apis:
 
 ### A GraphQL file
 
-A `type: graphql` file's apis send their `body.query` to `/graphql` (or the file's [`graphql.path`](/vc-rs/reference/syntax/graphql/)) as a `POST`.
+A `type: graphql` file's apis send their `graphql.document` to `/graphql` (or the file's [`graphql.path`](/vc-rs/reference/syntax/graphql/)) as a `POST`.
 
 ```yaml title="services/accounts/accounts.api.yaml"
 type: graphql
 baseUrl: ${var.baseUrl}
 apis:
   - id: getUser
-    body:
-      query: 'query GetUser($id: ID!) { user(id: $id) { id name } }'
+    graphql:
+      document: 'query GetUser($id: ID!) { user(id: $id) { id name } }'
       variables:
         id: ${var.userId}
 ```
@@ -176,7 +176,7 @@ apis:
 
 - The type is read once, when the file is checked: an api's own `type`, else its file's, else `http`. A value that is not a known type counts as unset, so it falls back the same way.
 - The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.check` call inside it). A key the type does not use is an error, V2213, whose fix removes the key. `http` uses every key but `expect.errors` and an `sse` block.
-- Each type needs its own keys: an `http`, `sse` or `websocket` api without `path`, or a `graphql` api without `body.query`, is V1005.
+- Each type needs its own keys: an `http`, `sse` or `websocket` api without `path`, or a `graphql` api without `graphql.document`, is V1005.
 - A value that is not a known type is V2302, with the close type as its fix.
 
 ```yaml wrong V2302 title="services/billing/billing.api.yaml"

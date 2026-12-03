@@ -1,4 +1,4 @@
-//! V2109, a warning: the `body.variables` of a `graphql` api give a value for a variable its
+//! V2109, a warning: the `graphql.variables` of a `graphql` api give a value for a variable its
 //! operation does not declare, which a GraphQL server ignores (D357, D358). The close declared
 //! name is its fix.
 

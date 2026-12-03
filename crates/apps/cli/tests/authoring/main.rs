@@ -20,6 +20,7 @@ mod fix;
 mod fix_auth;
 mod fix_config;
 mod fix_expect;
+mod fix_graphql;
 mod fmt;
 mod init;
 mod new;

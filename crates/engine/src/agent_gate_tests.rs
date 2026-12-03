@@ -192,7 +192,7 @@ const PROTOCOLS: [(&str, &str); 6] = [
     ),
     (
         "services/shop/shop.api.yaml",
-        "type: graphql\nbaseUrl: ${var.baseUrl}\ngraphql:\n  path: /graphql\napis:\n  - id: drops\n    body: {query: 'mutation { dropAll }'}\n",
+        "type: graphql\nbaseUrl: ${var.baseUrl}\ngraphql:\n  path: /graphql\napis:\n  - id: drops\n    graphql: {document: 'mutation { dropAll }'}\n",
     ),
     (
         "services/order/order.api.yaml",

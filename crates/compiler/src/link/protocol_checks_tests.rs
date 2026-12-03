@@ -10,9 +10,14 @@ fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
 }
 
-/// The users apis with one `graphql` api whose `body` is `body`.
+/// The users apis with one `graphql` api whose `graphql` block is `body`.
 fn compile(body: &str) -> Compiled {
-    let apis = format!("type: graphql\nbaseUrl: ${{var.baseUrl}}\napis:\n  - id: me\n    body:\n{body}");
+    compile_under("graphql", body)
+}
+
+/// The same, with the block written under `key`: `body` is the old spelling.
+fn compile_under(key: &str, body: &str) -> Compiled {
+    let apis = format!("type: graphql\nbaseUrl: ${{var.baseUrl}}\napis:\n  - id: me\n    {key}:\n{body}");
     let tests = "tests:\n  - id: getsMe\n    call: users#me\n";
     let files = vec![
         file("vibranium.config.yaml", CONFIG),
@@ -33,18 +38,19 @@ fn found(body: &str) -> Vec<(Code, String, u32)> {
 }
 
 #[test]
-fn a_graphql_body_takes_its_three_keys() {
+fn a_graphql_block_takes_its_three_keys() {
     let compiled = compile(
-        "      query: 'query GetMe($id: Int) { me { id } }'\n      variables: {id: 1}\n      operationName: GetMe\n",
+        "      document: 'query GetMe($id: Int) { me { id } }'\n      variables: {id: 1}\n      operationName: GetMe\n",
     );
     assert!(compiled.diagnostics.is_empty(), "{:?}", compiled.diagnostics);
     assert!(compiled.program.is_some());
 }
 
 #[test]
-fn a_misspelt_body_key_is_v2213_with_the_close_key_as_its_fix() {
-    let compiled = compile("      query: '{ me { id } }'\n      varibles: {id: 1}\n      extensions: {}\n");
-    let found: Vec<_> = compiled.diagnostics.iter().collect();
+fn a_misspelt_old_body_key_is_v2213_with_the_close_key_as_its_fix() {
+    let compiled =
+        compile_under("body", "      query: '{ me { id } }'\n      varibles: {id: 1}\n      extensions: {}\n");
+    let found: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code != Code::V1019).collect();
     let [misspelt, other] = found.as_slice() else { panic!("{:?}", compiled.diagnostics) };
     assert_eq!(
         (misspelt.code, misspelt.message.as_str()),
@@ -59,28 +65,34 @@ fn a_misspelt_body_key_is_v2213_with_the_close_key_as_its_fix() {
 }
 
 #[test]
-fn a_query_that_is_not_text_is_v2302() {
-    for (query, kind) in [("42", "an integer"), ("null", "null"), ("[a]", "a list")] {
-        let message = format!("`query` takes a GraphQL document as text, found {kind}");
-        assert_eq!(found(&format!("      query: {query}\n")), [(Code::V2302, message, 6)], "{query}");
+fn a_document_that_is_not_text_is_v2302() {
+    let message = "`document` takes a GraphQL document as text, found an integer".to_owned();
+    assert_eq!(found("      document: 42\n"), [(Code::V2302, message, 6)]);
+    for (document, kind) in [("null", "null"), ("[a]", "a list")] {
+        let message = format!("expected text or documentFile, found {kind}");
+        assert_eq!(found(&format!("      document: {document}\n")), [(Code::V2302, message, 6)], "{document}");
     }
 }
 
 #[test]
-fn a_file_query_names_a_document_file_by_a_literal_path() {
-    let message = "a `query` `$file` takes the literal path of a `.graphql` or `.gql` file".to_owned();
-    for path in ["me.json", "'${var.doc}.graphql'", "[me.graphql]"] {
-        assert_eq!(found(&format!("      query: {{$file: {path}}}\n")), [(Code::V2302, message.clone(), 6)], "{path}");
+fn a_file_document_names_a_document_file_by_a_literal_path() {
+    let message = "a `document` `$file` takes the literal path of a `.graphql` or `.gql` file".to_owned();
+    for path in ["me.json", "'${var.doc}.graphql'"] {
+        assert_eq!(
+            found(&format!("      document: {{$file: {path}}}\n")),
+            [(Code::V2302, message.clone(), 6)],
+            "{path}"
+        );
     }
 }
 
 #[test]
 fn an_operation_name_is_read_as_written() {
     let template = "`operationName` takes the operation's name as written, not a template".to_owned();
-    let body = "      query: 'query GetMe { me { id } }'\n      operationName: ${var.op}\n";
+    let body = "      document: 'query GetMe { me { id } }'\n      operationName: ${var.op}\n";
     assert_eq!(found(body), [(Code::V2302, template, 7)]);
     let number = "`operationName` takes the operation's name as text, found an integer".to_owned();
-    assert_eq!(found("      query: '{ me { id } }'\n      operationName: 7\n"), [(Code::V2302, number, 7)]);
+    assert_eq!(found("      document: '{ me { id } }'\n      operationName: 7\n"), [(Code::V2302, number, 7)]);
 }
 
 #[test]

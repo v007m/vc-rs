@@ -34,8 +34,8 @@ graphql:
   path: /
 apis:
   - id: getMe
-    body:
-      query: '{ me { id name } }'
+    graphql:
+      document: '{ me { id name } }'
 ```
 
 ## Right
@@ -46,8 +46,8 @@ graphql:
   path: /graphql
 apis:
   - id: getMe
-    body:
-      query: '{ me { id name } }'
+    graphql:
+      document: '{ me { id name } }'
 ```
 
 

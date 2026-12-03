@@ -15,6 +15,7 @@ use vc_parser::{Entry, Node};
 use super::build;
 use super::project;
 use super::project::{Project, Source};
+use crate::graphql;
 use crate::shapes::{self, Shape};
 
 /// Each type with the keys it allows.
@@ -73,7 +74,8 @@ pub fn check(project: &Project<'_>, table: &Table) -> Diagnostics {
             let protocol = project::protocol(source.root, api);
             let Some(keys) = allowed(table, protocol) else { continue };
             let api_keys = Place { shape: shapes::api(), keys, at: |keys| keys.api };
-            diagnostics.extend(stray(source, (api, protocol), &api_keys));
+            let strays = stray(source, (api, protocol), &api_keys);
+            diagnostics.extend(strays.into_iter().filter(|found| !moves_body(api, found)));
             diagnostics.extend(expect(source, (api, protocol), keys));
         }
         for (call, protocol) in calls(project, source) {
@@ -95,6 +97,12 @@ pub fn check(project: &Project<'_>, table: &Table) -> Diagnostics {
 fn in_place<'n>(source: &Source<'n>) -> impl Iterator<Item = &'n Node> {
     let flows = project::list(source.root, "auth").iter().filter(|_| source.kind == FileKind::Config);
     flows.flat_map(|auth| project::list(auth, "requests"))
+}
+
+/// Whether `found` is on the old `body` of a `graphql` api, which V1019 moves instead.
+fn moves_body(api: &Node, found: &Diagnostic) -> bool {
+    let body = graphql::legacy_body(api).and_then(|_| api.entry("body"));
+    body.is_some_and(|entry| entry.key_span == found.primary.span)
 }
 
 /// The keys `protocol` takes; `None` when it is not listed.
