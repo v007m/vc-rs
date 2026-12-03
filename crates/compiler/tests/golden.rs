@@ -7,22 +7,18 @@
 use std::error::Error;
 use std::path::Path;
 
-use vc_compiler::{CompileCache, CompileInput, Compiled};
 use vc_diagnostics::{JsonRenderer, Render, TextRenderer};
-use vc_model::{Date, FileKind, SourceFile, SourcePath};
 
 #[path = "common/tree.rs"]
 mod tree;
 
+#[path = "common/compile.rs"]
+mod compile;
+
+use compile::compile;
 use tree::read_tree;
 
 type Outcome = Result<(), Box<dyn Error>>;
-
-/// The day every case is compiled on, so expired skips (V3104) do not depend on the calendar.
-const TODAY: &str = "2026-11-03";
-
-/// The file at a case's project root that declares its secret names (D165).
-const SECRET_SCHEMA: &str = ".env.schema";
 
 /// The secrets the TLS cases write in their configs, which no output may print (D353).
 const TLS_SECRETS: [&str; 3] =
@@ -72,29 +68,6 @@ fn golden(case: &str) -> Outcome {
     Ok(())
 }
 
-/// Compiles the definition files in `read`, then again with the data and hook files that compile
-/// wanted, until it wants no more.
-fn compile(read: Vec<SourceFile>) -> Compiled {
-    let (files, mut others): (Vec<_>, Vec<_>) =
-        read.into_iter().partition(|file| FileKind::from_path(&file.path).is_some());
-    let assets = Some(others.iter().map(|file| file.path.clone()).collect());
-    let secret_schema = others.iter().find(|file| file.path.as_str() == SECRET_SCHEMA).cloned();
-    let today = Date::parse(TODAY);
-    let mut input = CompileInput { files, previous: CompileCache::new(), today, assets, secret_schema };
-    loop {
-        let compiled = vc_compiler::compile(input.clone());
-        let data = compiled.data_wanted.iter().map(|data| &data.path);
-        let wanted: Vec<SourcePath> = data.chain(&compiled.hooks_wanted).cloned().collect();
-        let (read, rest): (Vec<_>, Vec<_>) = others.into_iter().partition(|file| wanted.contains(&file.path));
-        if read.is_empty() {
-            return compiled;
-        }
-        others = rest;
-        input.files.extend(read);
-        input.previous = compiled.cache;
-    }
-}
-
 macro_rules! cases {
     ($($(#[$attribute:meta])* $case:ident),* $(,)?) => {
         $(
@@ -109,6 +82,8 @@ macro_rules! cases {
 
 cases!(
     clean_sample,
+    near_names_are_suggestions,
+    a_near_step_id_suggests_the_step_root,
     grpc_clean,
     v1018_proto_unbuilt,
     v2319_unknown_rpc,

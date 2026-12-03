@@ -34,7 +34,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
       "fixes": [
         {
           "title": "Replace with fetch",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/crud.test.yaml",

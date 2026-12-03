@@ -1,0 +1,13 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_near_step_id_suggests_the_step_root/project
+---
+error[V2105]: `made` is not a root or a step id
+ --> services/sample/users.test.yaml:5:40
+  |
+5 |       - {call: sample#get, vars: {id: "${made.body.id}"}}
+  |                                        ^^^^^^^^^^^^^^^ unknown root
+  = note: ran earlier here: make
+  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
+  = help: did you mean `make`?
+  = fix: Write `step.make.body.id`

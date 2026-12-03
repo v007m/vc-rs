@@ -73,7 +73,7 @@ input_file: crates/compiler/tests/cases/v2005_hook_export/project
       "fixes": [
         {
           "title": "Replace with sign",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/orders/orders.api.yaml",

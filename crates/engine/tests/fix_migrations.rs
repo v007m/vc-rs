@@ -180,9 +180,26 @@ fn a_step_root_beside_a_2xx_status_clears_in_repeated_passes() -> Outcome<()> {
 #[test]
 fn a_fix_that_adds_an_error_a_ran_check_reports_is_refused() -> Outcome<()> {
     let api = "apis:\n  - id: put\n    method: PUT\n    path: /users/${var.userId}\n";
-    let tests = "tests:\n  - id: putsUser\n    call: users#putt\n";
+    let tests = "tests:\n  - id: putsUser\n    call: users#Put\n";
     let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, api), (TESTS_PATH, tests)])?;
     let refused = engine.fix(&CheckRequest::default()).err().map(|error| error.to_string()).unwrap_or_default();
     assert!(refused.contains("nothing was written") && refused.contains("V2101"), "{refused}");
+    Ok(())
+}
+
+#[test]
+fn fix_leaves_a_near_matcher_name_alone() -> Outcome<()> {
+    let tests = concat!(
+        "tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      body:\n        match:\n",
+        "          name: {$notEmpty: true}\n          when: {$type: Integer}\n",
+    );
+    let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, API), (TESTS_PATH, tests)])?;
+    let report = engine.fix(&CheckRequest::default())?;
+    let after = report.changes.files.iter().find(|file| file.path == TESTS_PATH).map(|file| file.after.as_str());
+    let after = after.ok_or("the case-only `Integer` should be fixed")?;
+    assert!(after.contains("$notEmpty: true") && after.contains("$type: integer"), "{after}");
+    let left = engine.check(&CheckRequest::default())?;
+    let still: Vec<_> = left.diagnostics.iter().filter(|found| found.code == Code::V1004).collect();
+    assert!(still.iter().all(|found| found.fixes.iter().all(|fix| !fix.certain)) && !still.is_empty(), "{still:?}");
     Ok(())
 }

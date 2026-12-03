@@ -9,7 +9,7 @@ error[V2002]: `fake.person.fulName` is not a generator
   |          ^^^^^^^^^^^^^^^^^^^^^^ no generator has this name
   = note: the generators are `commerce.price`, `date.future`, `date.past`, `date.recent`, `helpers.arrayElement`, `internet.email`, `internet.username`, `location.city`, `location.country`, `location.countryCode`, `location.streetAddress`, `location.zipCode`, `lorem.paragraphs`, `lorem.sentence`, `lorem.word`, `lorem.words`, `number.float`, `number.int`, `person.firstName`, `person.fullName`, `person.jobTitle`, `phone.number`, `string.alphanumeric`, `string.fromRegExp`, `string.uuid`
   = help: did you mean `person.fullName`?
-  = fix: Replace with person.fullName (certain)
+  = fix: Replace with person.fullName
 
 error[V2002]: `fake.internet.emial` is not a generator
  --> services/users/users.api.yaml:4:10
@@ -18,7 +18,7 @@ error[V2002]: `fake.internet.emial` is not a generator
   |          ^^^^^^^^^^^^^^^^^^^^^^ no generator has this name
   = note: the generators are `commerce.price`, `date.future`, `date.past`, `date.recent`, `helpers.arrayElement`, `internet.email`, `internet.username`, `location.city`, `location.country`, `location.countryCode`, `location.streetAddress`, `location.zipCode`, `lorem.paragraphs`, `lorem.sentence`, `lorem.word`, `lorem.words`, `number.float`, `number.int`, `person.firstName`, `person.fullName`, `person.jobTitle`, `phone.number`, `string.alphanumeric`, `string.fromRegExp`, `string.uuid`
   = help: did you mean `internet.email`?
-  = fix: Replace with internet.email (certain)
+  = fix: Replace with internet.email
 
 error[V2002]: `fake.person.fullname` is not a generator
  --> services/users/users.api.yaml:5:9

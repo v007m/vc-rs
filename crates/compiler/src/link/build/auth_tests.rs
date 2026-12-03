@@ -113,7 +113,7 @@ fn an_undeclared_secret_is_v2106_with_a_fix_to_the_close_name() {
     let [problem] = found[..] else { panic!("{:?}", compiled.diagnostics) };
     assert!(problem.message.contains("API_TOKN"));
     let fix = &problem.fixes[0];
-    assert!(fix.certain);
+    assert!(!fix.certain, "a near secret name is a suggestion (D952)");
     assert_eq!(fix.edits[0].new_text, "API_TOKEN");
 }
 

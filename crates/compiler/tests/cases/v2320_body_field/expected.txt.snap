@@ -29,4 +29,4 @@ error[V2320]: this value is text, where the message takes a value of `shop.v1.St
 13 |       status: SHIPED
    |               ^^^^^^ a value of `shop.v1.Status` expected
    = help: did you mean `SHIPPED`?
-   = fix: Replace with SHIPPED (certain)
+   = fix: Replace with SHIPPED

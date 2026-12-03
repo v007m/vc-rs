@@ -31,7 +31,7 @@ input_file: crates/compiler/tests/cases/v1004_unknown_key/project
       "fixes": [
         {
           "title": "Replace with name",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",

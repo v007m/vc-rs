@@ -18,7 +18,7 @@ error[V2103]: ${example.emial} names no column of this test's examples
    |             ^^^^^^^^^^^^^^^^ no row has `emial`
    = help: the columns are `email`, `name`
    = help: did you mean `email`?
-   = fix: Replace with email (certain)
+   = fix: Replace with email
 
 error[V2103]: ${example.title} names no column of this test's examples
   --> services/users/crud.test.yaml:19:13

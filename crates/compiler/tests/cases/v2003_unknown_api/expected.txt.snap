@@ -8,7 +8,7 @@ error[V2003]: unknown api `users#getUsr`
 3 |     call: users#getUsr
   |           ^^^^^^^^^^^^ no api has this ID
   = help: did you mean `users#getUser`?
-  = fix: Replace with users#getUser (certain)
+  = fix: Replace with users#getUser
 
 error[V2003]: unknown api `users.crud#listUsers`
  --> services/users/crud.test.yaml:5:11
@@ -16,7 +16,7 @@ error[V2003]: unknown api `users.crud#listUsers`
 5 |     call: listUsers
   |           ^^^^^^^^^ no api has this ID
   = help: did you mean `users#listUsers`?
-  = fix: Replace with users#listUsers (certain)
+  = fix: Replace with users#listUsers
 
 error[V2003]: unknown test `users.crud#listUser`
  --> services/users/crud.test.yaml:8:15
@@ -24,7 +24,7 @@ error[V2003]: unknown test `users.crud#listUser`
 8 |       - test: users.crud#listUser
   |               ^^^^^^^^^^^^^^^^^^^ no test has this ID
   = help: did you mean `users.crud#listsUsers`?
-  = fix: Replace with users.crud#listsUsers (certain)
+  = fix: Replace with users.crud#listsUsers
 
 error[V2003]: unknown api `orders#place`
  --> services/users/crud.test.yaml:9:15

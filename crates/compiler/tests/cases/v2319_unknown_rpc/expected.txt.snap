@@ -1,6 +1,5 @@
 ---
 source: crates/compiler/tests/golden.rs
-assertion_line: 69
 input_file: crates/compiler/tests/cases/v2319_unknown_rpc/project
 ---
 error[V2319]: the `.proto` declares no rpc `GetOrdr`
@@ -10,4 +9,4 @@ error[V2319]: the `.proto` declares no rpc `GetOrdr`
   |                 ^^^^^^^ no such rpc
   = note: it declares: `GetOrder`, `WatchOrder`, `PlaceOrder`
   = help: did you mean `GetOrder`?
-  = fix: Replace with GetOrder (certain)
+  = fix: Replace with GetOrder

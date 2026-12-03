@@ -21,5 +21,5 @@ async fn a_fix_names_its_file_by_path_and_its_edit_by_byte_offsets() {
     let [edit] = fixed.fixes[0].edits.as_slice() else { panic!("{fixed:?}") };
     let start = u32::try_from(MISSPELT.find("nmae").unwrap()).unwrap();
     assert_eq!((edit.file.as_str(), edit.start, edit.end, edit.new_text.as_str()), (TESTS, start, start + 4, "name"));
-    assert!(fixed.fixes[0].certain);
+    assert!(!fixed.fixes[0].certain, "a near key is a suggestion (D952)");
 }

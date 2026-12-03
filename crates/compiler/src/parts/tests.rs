@@ -141,17 +141,17 @@ fn checks_matcher_arguments() {
     assert_eq!(codes(&unknown.diagnostics), [Code::V1004]);
     let found = unknown.diagnostics.iter().next().unwrap();
     assert_eq!(found.help, ["did you mean `$length`?"]);
-    assert!(found.fixes[0].certain, "{:?}", found.fixes);
+    assert!(!found.fixes[0].certain, "a near matcher name is a suggestion (D952): {:?}", found.fixes);
 }
 
 #[test]
-fn type_takes_int_and_bool_with_a_certain_fix_to_the_full_word() {
+fn type_takes_int_and_bool_with_a_suggested_fix_to_the_full_word() {
     let spelt =
         unit_with("    expect:\n      body:\n        match:\n          a: {$type: int}\n          b: {$type: bool}\n");
     assert_eq!(codes(&spelt.diagnostics), [Code::V2306; 2]);
     let texts: Vec<_> = spelt.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
     assert_eq!(texts, ["integer", "boolean"]);
-    assert!(spelt.diagnostics.iter().all(|found| found.fixes[0].certain));
+    assert!(spelt.diagnostics.iter().all(|found| !found.fixes[0].certain), "an alias is a suggestion (D952)");
 }
 
 #[test]
@@ -416,7 +416,8 @@ fn messages_fields_take_nested_matchers() {
 fn type_int_without_dollar_is_v1019_with_integer_fix() {
     let near = matching("id: {type: int}\n          flag: {type: bool}");
     assert_eq!(codes(&near.diagnostics), [Code::V2306, Code::V1019, Code::V2306, Code::V1019]);
-    assert!(near.diagnostics.iter().all(|found| found.fixes.iter().all(|fix| fix.certain)));
+    let certain: Vec<_> = near.diagnostics.iter().map(|found| found.fixes.iter().all(|fix| fix.certain)).collect();
+    assert_eq!(certain, [false, true, false, true], "`int` is an alias, `type` is an old spelling (D952)");
     let texts: Vec<_> = near.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
     assert_eq!(texts, ["integer", "$type", "boolean", "$type"]);
 }

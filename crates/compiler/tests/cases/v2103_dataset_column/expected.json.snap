@@ -43,7 +43,7 @@ input_file: crates/compiler/tests/cases/v2103_dataset_column/project
       "fixes": [
         {
           "title": "Replace with name",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/geo/cities.test.yaml",

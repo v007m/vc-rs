@@ -197,7 +197,7 @@ impl<'p, 'a> Checker<'p, 'a> {
     }
 }
 
-/// Offers the known names close to the name: one as a certain fix when the name's span is exact.
+/// Offers the known names close to the name: one as a fix (certain only for a case-only difference, D952) when the name's span is exact.
 pub fn did_you_mean(
     diagnostic: Diagnostic,
     (source, reference, name): (&Source<'_>, &Reference, &str),
@@ -206,7 +206,7 @@ pub fn did_you_mean(
     offer(diagnostic, (source, reference, name), &suggest::close(name, known.iter().copied()))
 }
 
-/// Offers the `close` names: one as a certain fix when the name's span is exact, several as help.
+/// Offers the `close` names: one as a fix (certain only for a case-only difference, D952) when the name's span is exact, several as help.
 pub fn offer(
     diagnostic: Diagnostic,
     (source, reference, name): (&Source<'_>, &Reference, &str),
@@ -222,7 +222,7 @@ pub fn offer(
     let exact = source.text.get(at.offset..=at.offset) == Some(".");
     let Some(range) = source.word_at(at.offset + 1, name).filter(|_| exact) else { return diagnostic };
     let edit = TextEdit { file: source.file, range, new_text: one.to_owned() };
-    diagnostic.fix(Fix::certain(format!("Replace with {one}"), vec![edit]))
+    diagnostic.fix(suggest::fix(format!("Replace with {one}"), vec![edit], one.eq_ignore_ascii_case(name)))
 }
 
 /// Every reference to `ns` in `source` outside CEL, once per spot, in file order.

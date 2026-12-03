@@ -261,7 +261,7 @@ fn written(node: &Node) -> &str {
 }
 
 /// `diagnostic` with the names in the missing file's folder that are close to its name, `near`:
-/// one written plainly is a certain fix.
+/// one written plainly is a suggested fix (D952).
 fn suggested(diagnostic: Diagnostic, node: &Node, near: &[String]) -> Diagnostic {
     let written = written(node);
     let (folder, name) = written.split_at(written.rfind(['/', '\\']).map_or(0, |at| at + 1));
@@ -271,7 +271,7 @@ fn suggested(diagnostic: Diagnostic, node: &Node, near: &[String]) -> Diagnostic
     match close.as_slice() {
         [one] if plain(node) => {
             let edit = TextEdit::replace(node.span, vc_parser::write_text(one, true));
-            diagnostic.help(help).fix(Fix::certain(format!("Replace with {one}"), vec![edit]))
+            diagnostic.help(help).fix(Fix::suggested(format!("Replace with {one}"), vec![edit]))
         }
         _ => diagnostic.help(help),
     }

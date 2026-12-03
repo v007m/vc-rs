@@ -1,6 +1,6 @@
 //! What each matcher's argument takes and how it is lowered; a wrong one is V2306.
 
-use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, TextEdit};
 use vc_model::{Duration, MatcherArg, Size, TemplateValue};
 use vc_parser::{Node, ScalarKind, Value};
 
@@ -59,8 +59,16 @@ fn list(cx: &mut Cx<'_>, spot: Spot<'_>) -> Option<MatcherArg> {
     value::lower(cx, spot.at).map(MatcherArg::Value)
 }
 
-/// Spellings of a word that other tools use, and the word they mean (F37).
-const ALIASES: [(&str, &str); 2] = [("int", "integer"), ("bool", "boolean")];
+/// Spellings of a word that other tools use, and the word they mean (F37). They are not old
+/// spellings, so each is a suggestion (D952).
+const ALIASES: [(&str, &str); 6] = [
+    ("int", "integer"),
+    ("bool", "boolean"),
+    ("list", "array"),
+    ("map", "object"),
+    ("str", "string"),
+    ("float", "number"),
+];
 
 fn word(cx: &mut Cx<'_>, spot: Spot<'_>, words: &'static [&'static str]) -> Option<MatcherArg> {
     let node = spot.at.node;
@@ -76,13 +84,15 @@ fn word(cx: &mut Cx<'_>, spot: Spot<'_>, words: &'static [&'static str]) -> Opti
     })))
 }
 
-/// `diagnostic` with the word `text` could be: a pipe's spelling is certain, a close one is a hint.
+/// `diagnostic` with the word `text` could be: another tool's spelling or a close word, as a
+/// suggestion that lists the values.
 fn unknown_word(diagnostic: Diagnostic, (text, span): (&str, vc_model::SourceSpan), words: &[&str]) -> Diagnostic {
     let alias = ALIASES.iter().find(|(spelt, to)| *spelt == text && words.contains(to));
     match alias {
         Some((_, to)) if span.byte_range().len() == text.len() => diagnostic
             .help(format!("write `{to}`"))
-            .fix(Fix::certain(format!("Replace with {to}"), vec![TextEdit::replace(span, *to)])),
+            .help(format!("expected one of {}", suggest::quoted(words)))
+            .fix(suggest::fix(format!("Replace with {to}"), vec![TextEdit::replace(span, *to)], false)),
         _ => suggest::hint(diagnostic, &Misspelling { word: text, span, known: words }),
     }
 }

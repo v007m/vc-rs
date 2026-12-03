@@ -1,6 +1,5 @@
 ---
 source: crates/compiler/tests/golden.rs
-assertion_line: 70
 input_file: crates/compiler/tests/cases/v2320_body_field/project
 ---
 {
@@ -108,7 +107,7 @@ input_file: crates/compiler/tests/cases/v2320_body_field/project
       "fixes": [
         {
           "title": "Replace with SHIPPED",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/orders/orders.api.yaml",

@@ -31,7 +31,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       "fixes": [
         {
           "title": "Replace with data/user.json",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",
@@ -88,7 +88,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       "fixes": [
         {
           "title": "Replace with ../../schemas/user.json",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",
@@ -124,7 +124,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       "fixes": [
         {
           "title": "Replace with ../../schemas/user.json",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",

@@ -1,0 +1,158 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/near_names_are_suggestions/project
+---
+{
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V1004",
+      "severity": "error",
+      "message": "unknown matcher `$notEmpty`",
+      "primary": {
+        "span": {
+          "path": "services/sample/users.test.yaml",
+          "line": 7,
+          "column": 24,
+          "endLine": 7,
+          "endColumn": 33
+        },
+        "text": "not a matcher"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "did you mean `$empty`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with $empty",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/users.test.yaml",
+              "range": {
+                "start": 109,
+                "end": 118
+              },
+              "newText": "$empty"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2306",
+      "severity": "error",
+      "message": "`$format` does not know `ipv6`",
+      "primary": {
+        "span": {
+          "path": "services/sample/users.test.yaml",
+          "line": 8,
+          "column": 31,
+          "endLine": 8,
+          "endColumn": 35
+        },
+        "text": ""
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "did you mean `ipv4`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with ipv4",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/users.test.yaml",
+              "range": {
+                "start": 156,
+                "end": 160
+              },
+              "newText": "ipv4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2306",
+      "severity": "error",
+      "message": "`$type` does not know `int`",
+      "primary": {
+        "span": {
+          "path": "services/sample/users.test.yaml",
+          "line": 9,
+          "column": 28,
+          "endLine": 9,
+          "endColumn": 31
+        },
+        "text": ""
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "write `integer`",
+        "expected one of `string`, `number`, `integer`, `boolean`, `object`, `array`, `null`"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with integer",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/users.test.yaml",
+              "range": {
+                "start": 189,
+                "end": 192
+              },
+              "newText": "integer"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2306",
+      "severity": "error",
+      "message": "`$type` does not know `Integer`",
+      "primary": {
+        "span": {
+          "path": "services/sample/users.test.yaml",
+          "line": 10,
+          "column": 31,
+          "endLine": 10,
+          "endColumn": 38
+        },
+        "text": ""
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "did you mean `integer`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with integer",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/users.test.yaml",
+              "range": {
+                "start": 224,
+                "end": 231
+              },
+              "newText": "integer"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

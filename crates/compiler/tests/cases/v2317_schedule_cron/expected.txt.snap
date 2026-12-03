@@ -46,4 +46,4 @@ error[V2002]: unknown profile `stagin`
 18 |     profiles: stagin
    |               ^^^^^^ the config has no such profile
    = help: did you mean `staging`?
-   = fix: Replace with staging (certain)
+   = fix: Replace with staging

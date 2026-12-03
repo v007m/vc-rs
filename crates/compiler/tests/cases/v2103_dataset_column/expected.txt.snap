@@ -12,7 +12,7 @@ error[V2103]: ${example.nmae} names no column of this test's examples
   |                 ^^^^^^^^^^^^^^^ no row has `nmae`
   = help: the columns are `country`, `name`
   = help: did you mean `name`?
-  = fix: Replace with name (certain)
+  = fix: Replace with name
 
 error[V2103]: ${example.country} names no column of this test's examples
   --> services/geo/cities.test.yaml:11:17

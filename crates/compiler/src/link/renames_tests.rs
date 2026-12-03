@@ -295,11 +295,14 @@ fn an_unknown_response_part_is_v2105_with_the_close_part() {
     let found = compile(APIS, tests);
     assert_eq!(codes(&found), [Code::V2105]);
     assert_eq!(&tests[found[0].primary.span.byte_range()], "bdy");
-    assert_eq!(fixed(tests, &found), tests.replace("bdy", "body"));
+    let [fix] = found[0].fixes.as_slice() else { panic!("{:?}", found[0].fixes) };
+    assert!(!fix.certain, "a near part is a suggestion (D952)");
+    assert_eq!(fix.edits[0].new_text, "body");
+    assert_eq!(fixed(tests, &found), tests, "--fix leaves it");
     let cel = tests.replace("'${response.bdy.id}'", "{$cel: 'response.bdy.id'}");
     let found = compile(APIS, &cel);
     assert_eq!(codes(&found), [Code::V2105]);
-    assert_eq!(fixed(&cel, &found), cel.replace("bdy", "body"));
+    assert_eq!(fixed(&cel, &found), cel, "--fix leaves it");
 }
 
 #[test]
@@ -309,7 +312,7 @@ fn response_under_a_step_gets_a_drop_fix() {
     assert_eq!(codes(&found), [Code::V2105]);
     assert_eq!(fixed(&wrong, &found), reading("${step.first.body.id}"));
     let bad = reading("${step.first.bdy.id}");
-    assert_eq!(fixed(&bad, &compile(APIS, &bad)), reading("${step.first.body.id}"));
+    assert_eq!(fixed(&bad, &compile(APIS, &bad)), bad, "a near part is a suggestion (D952)");
     let cel = reading("{$cel: 'step.first.response.body.id'}");
     assert_eq!(fixed(&cel, &compile(APIS, &cel)), reading("{$cel: 'step.first.body.id'}"));
     for part in ["status", "headers.etag", "messages[0].data", "statusMessage", "trailers.x", "exchange[0]"] {

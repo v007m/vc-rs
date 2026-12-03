@@ -21,4 +21,4 @@ error[V2101]: ${var.userId} is used but never set
   = note: profile dev sets it; staging doesn't
   = help: set it in this test's vars, in the file's vars, or under profiles.staging.vars
   = help: did you mean `usrId`?
-  = fix: Replace with usrId (certain)
+  = fix: Replace with usrId

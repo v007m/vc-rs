@@ -44,10 +44,12 @@ fn a_field_the_types_messages_lack_is_v1004_with_the_close_name_as_its_fix() {
     let sse = "    exchange:\n      - receive: {evnt: tick, data: {equals: 1}}\n";
     let websocket = "    exchange:\n      - receive:\n          - {type: joined}\n          - {retry: 3}\n";
     let compiled = compile(&apis(sse, websocket), "tests: []\n");
+    let first = compiled.diagnostics.iter().next().unwrap();
+    assert!(first.fixes.iter().any(|fix| fix.title == "Replace with event" && !fix.certain), "{:?}", first.fixes);
     assert_eq!(
         found(&compiled),
         [
-            row(Code::V1004, 7, "an `sse` message has no field `evnt`", Some("Replace with event")),
+            row(Code::V1004, 7, "an `sse` message has no field `evnt`", None),
             row(Code::V1004, 14, "a `websocket` message has no field `retry`", None),
         ]
     );
@@ -124,7 +126,7 @@ fn a_message_check_that_is_no_map_of_fields_is_v2306_and_data_takes_match_or_equ
     let cases = [
         ("7", Code::V2306, "a message check is a map of the message's fields", None),
         ("{data: 7}", Code::V2302, "`data` takes `match` or `equals`, found an integer", None),
-        ("{data: {matches: {id: 7}}}", Code::V1004, "`data` has no `matches`", Some("Replace with match")),
+        ("{data: {matches: {id: 7}}}", Code::V1004, "`data` has no `matches`", None),
         ("{data: {match: [id]}}", Code::V2302, "`data.match` takes a map of paths, found a list", None),
         ("{data: {match: {id: 1}, mtach: {}}}", Code::V1004, "`data` has no `mtach`", None),
     ];

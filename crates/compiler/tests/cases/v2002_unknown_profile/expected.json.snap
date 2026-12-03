@@ -31,7 +31,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_profile/project
       "fixes": [
         {
           "title": "Replace with admin",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",
@@ -67,7 +67,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_profile/project
       "fixes": [
         {
           "title": "Replace with staging",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",

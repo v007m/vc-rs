@@ -43,7 +43,7 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
       "fixes": [
         {
           "title": "Replace with email",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/crud.test.yaml",

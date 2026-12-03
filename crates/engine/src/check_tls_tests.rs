@@ -183,7 +183,7 @@ fn asks_nothing_when_no_value_is_written_as_text() {
 }
 
 #[test]
-fn offers_the_one_close_name_in_the_folder_as_a_certain_fix() {
+fn offers_the_one_close_name_in_the_folder_as_a_suggested_fix() {
     let (found, span) = one(GOOD, unreadable(client("good", "cert"), &["good.pem", "ca.pem", "good.key"]));
     assert_eq!(
         (found.code, span.as_str(), found.primary.text.as_str()),
@@ -195,7 +195,7 @@ fn offers_the_one_close_name_in_the_folder_as_a_certain_fix() {
     );
     assert_eq!(found.help, ["did you mean `certs/good.pem`?"]);
     let [fix] = found.fixes.as_slice() else { panic!("{:?}", found.fixes) };
-    assert!(fix.certain && fix.title == "Replace with certs/good.pem", "{fix:?}");
+    assert!(!fix.certain && fix.title == "Replace with certs/good.pem", "{fix:?}");
     let [edit] = fix.edits.as_slice() else { panic!("{:?}", fix.edits) };
     assert_eq!(
         (edit.range.clone(), edit.new_text.as_str()),

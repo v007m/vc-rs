@@ -19,7 +19,7 @@ pub(super) const REPORT_FORMATS: [&str; 3] = ["ctrf", "junit", "html"];
 /// At most this many names in a "did you mean one of" help.
 const MAX_SUGGESTIONS: usize = 3;
 
-/// Where the close IDs were found, which decides whether a single one is a certain fix.
+/// Where the close IDs were found, which decides whether a single one is offered as a fix.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Found {
     /// Among the items of the file the reference names, or of a file close to it.
@@ -27,7 +27,7 @@ enum Found {
     /// Among the items of every file, as the named file has none close: help only, since the
     /// fix would change which service is called.
     InAnyFile,
-    /// By whole ID, as no file is close: certain only for a bare ID, which names no file.
+    /// By whole ID, as no file is close: offered only for a bare ID, which names no file.
     ByWholeId,
 }
 
@@ -38,8 +38,9 @@ struct Close<'t> {
 }
 
 impl Close<'_> {
-    /// Whether a single close ID may replace `written` without asking.
-    fn certain(&self, written: &str) -> bool {
+    /// Whether a single close ID is offered as a fix for `written`; it is certain only for a
+    /// case-only difference (D952).
+    fn offers_fix(&self, written: &str) -> bool {
         match self.found {
             Found::InNamedFile => true,
             Found::InAnyFile => false,
@@ -186,7 +187,8 @@ fn near_files<'t>(file: &str, ids: &[&'t str]) -> Vec<&'t str> {
     suggest::close(file, files)
 }
 
-/// The help, and a certain fix when exactly one ID is close where it may be taken without asking.
+/// The help, and a fix when exactly one ID is close: certain only for the same ID in another
+/// case, a suggestion otherwise (D952).
 fn hint(diagnostic: Diagnostic, (source, node, written): (&Source<'_>, &Node, &str), close: &Close<'_>) -> Diagnostic {
     let [one] = close.ids.as_slice() else {
         if close.ids.is_empty() {
@@ -195,12 +197,13 @@ fn hint(diagnostic: Diagnostic, (source, node, written): (&Source<'_>, &Node, &s
         return diagnostic.help(format!("did you mean one of {}?", suggest::quoted(&close.ids)));
     };
     let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
-    if !close.certain(written) || node.span.byte_range().len() != written.len() {
+    if !close.offers_fix(written) || node.span.byte_range().len() != written.len() {
         return diagnostic;
     }
     let short = one.strip_prefix(&source.full("")).filter(|_| !written.contains('#'));
     let text = short.unwrap_or(one);
-    diagnostic.fix(Fix::certain(format!("Replace with {text}"), vec![TextEdit::replace(node.span, text)]))
+    let certain = one.eq_ignore_ascii_case(&source.resolve(written));
+    diagnostic.fix(suggest::fix(format!("Replace with {text}"), vec![TextEdit::replace(node.span, text)], certain))
 }
 
 /// The config's auth, profile, plugin and client certificate IDs.

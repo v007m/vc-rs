@@ -56,7 +56,7 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
       "fixes": [
         {
           "title": "Replace with /specs/users.yaml",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",

@@ -8,7 +8,7 @@ error[V2002]: unknown auth `admn`
 1 | auth: admn
   |       ^^^^ the config has no such auth
   = help: did you mean `admin`?
-  = fix: Replace with admin (certain)
+  = fix: Replace with admin
 
 error[V2002]: unknown profile `stagin`
  --> services/users/users.api.yaml:3:14
@@ -16,4 +16,4 @@ error[V2002]: unknown profile `stagin`
 3 |   - profile: stagin
   |              ^^^^^^ the config has no such profile
   = help: did you mean `staging`?
-  = fix: Replace with staging (certain)
+  = fix: Replace with staging

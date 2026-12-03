@@ -147,7 +147,7 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
       "fixes": [
         {
           "title": "Replace with staging",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "vibranium.config.yaml",

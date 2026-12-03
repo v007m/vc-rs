@@ -32,7 +32,7 @@ input_file: crates/compiler/tests/cases/v2106_undeclared_secret/project
       "fixes": [
         {
           "title": "Replace with API_TOKEN",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",

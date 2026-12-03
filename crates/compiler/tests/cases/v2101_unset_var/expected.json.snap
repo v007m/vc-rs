@@ -66,7 +66,7 @@ input_file: crates/compiler/tests/cases/v2101_unset_var/project
       "fixes": [
         {
           "title": "Replace with usrId",
-          "certain": true,
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",

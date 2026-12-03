@@ -8,4 +8,4 @@ error[V1004]: unknown key `nmae` in an api file
 1 | nmae: Users
   | ^^^^ not a known key
   = help: did you mean `name`?
-  = fix: Replace with name (certain)
+  = fix: Replace with name

@@ -94,10 +94,18 @@ fn fix_removes_an_expired_skip() {
 }
 
 #[test]
-fn fix_corrects_a_typo_with_one_close_match() {
+fn fix_leaves_a_typo_with_one_close_match_as_a_suggestion() {
     let typo = CRUD.1.replace("call: users#list\n", "call: users#lst\n");
     let project = Project::new(&[CONFIG, USERS, (CRUD.0, &typo)]);
     project.vc(&["check"]).assert().code(2);
+    project.vc(&["check", "--fix"]).write_stdin("y\n").assert().code(2);
+    assert_eq!(project.read(CRUD.0), typo, "a near name is a suggestion, so nothing is written (D952)");
+}
+
+#[test]
+fn fix_corrects_a_difference_in_case_alone() {
+    let typo = CRUD.1.replace("call: users#list\n", "call: users#List\n");
+    let project = Project::new(&[CONFIG, USERS, (CRUD.0, &typo)]);
     project.vc(&["check", "--fix"]).write_stdin("y\n").assert().code(0);
     assert_eq!(project.read(CRUD.0), CRUD.1);
 }

@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics, TextEdit};
 pub use vc_model::resolve_path as resolve;
 use vc_model::{SourceFileId, SourceFiles, SourcePath};
 use vc_parser::{Node, Value};
@@ -87,7 +87,7 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
     Some(hint(diagnostic, (source, node, written), known))
 }
 
-/// The close paths as help, with a certain fix when exactly one is close.
+/// The close paths as help, with a suggested fix when exactly one is close (certain only for a case-only difference, D952).
 pub fn hint(
     diagnostic: Diagnostic,
     (source, node, written): (&Source<'_>, &Node, &str),
@@ -114,7 +114,8 @@ pub fn hint(
             match path_range(source, node, written) {
                 Some(range) => {
                     let edit = TextEdit { file: source.file, range, new_text: (*one).to_owned() };
-                    diagnostic.fix(Fix::certain(format!("Replace with {one}"), vec![edit]))
+                    let certain = one.eq_ignore_ascii_case(written);
+                    diagnostic.fix(suggest::fix(format!("Replace with {one}"), vec![edit], certain))
                 }
                 None => diagnostic,
             }
