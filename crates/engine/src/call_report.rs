@@ -156,9 +156,18 @@ async fn shown(cx: &ActionCx, exchange: Option<&Exchange>, outcome: &ActionOutco
         out.push_str(&body(&exchange.response.body));
     }
     if let ActionOutcome::Failed(failure) = outcome {
-        let _ = writeln!(out, "✗ {}", cx.redactor.masked_text(&failure.message).await);
+        let message = cx.redactor.masked_text(&failure.message).await;
+        let _ = writeln!(out, "✕ {message}");
+        if let Some(name) = unset_var(&message) {
+            let _ = writeln!(out, "  help: give it with `--var {name}=…`");
+        }
     }
     out
+}
+
+/// The name in "`var.name` is not set", the failure of an api that needs a var nobody gave.
+fn unset_var(message: &str) -> Option<&str> {
+    message.strip_prefix("`var.")?.strip_suffix("` is not set")
 }
 
 /// The masked body as indented JSON when it is JSON, else as text, with a closing newline.

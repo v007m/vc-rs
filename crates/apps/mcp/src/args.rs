@@ -17,7 +17,10 @@ pub fn known(schema: &Value, args: &Args) -> Result<(), McpError> {
         return Ok(());
     };
     let takes: Vec<String> = properties.into_iter().flat_map(Map::keys).map(|key| format!("`{key}`")).collect();
-    let takes = if takes.is_empty() { "none".to_owned() } else { takes.join(", ") };
+    let mut takes = if takes.is_empty() { "none".to_owned() } else { takes.join(", ") };
+    if name == "keep" {
+        takes.push_str("; `keep: true` is now `cleanup: false`");
+    }
     Err(McpError::UnknownArgument { name: name.clone(), takes })
 }
 

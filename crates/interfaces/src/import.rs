@@ -326,7 +326,7 @@ pub struct ImportNote {
 #[non_exhaustive]
 pub enum ImportError {
     /// No importer is registered for the kind.
-    #[error("unknown import kind {kind:?}; known: {}", known.join(", "))]
+    #[error("unknown import kind `{kind}`")]
     UnknownKind {
         /// The kind asked for.
         kind: String,

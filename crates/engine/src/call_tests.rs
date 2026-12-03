@@ -16,7 +16,7 @@ const CONFIG: (&str, &[u8]) = (
 );
 const USERS: (&str, &[u8]) = (
     "services/users/users.api.yaml",
-    b"baseUrl: ${var.baseUrl}\napis:\n  - id: list\n    path: /users\n  - id: teapot\n    path: /users\n    expect: {status: 418}\n  - id: create\n    method: POST\n    path: /users\n    expect: {status: 201}\n    cleanup: {call: remove, vars: {userId: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.userId}\n    vars: {userId: 0}\n  - id: send\n    method: POST\n    path: /echo/${var.word}\n    vars: {word: none, token: 'Bearer abc'}\n",
+    b"baseUrl: ${var.baseUrl}\napis:\n  - id: list\n    path: /users\n  - id: teapot\n    path: /users\n    expect: {status: 418}\n  - id: create\n    method: POST\n    path: /users\n    expect: {status: 201}\n    cleanup: {call: remove, vars: {userId: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.userId}\n    vars: {userId: 0}\n  - id: show\n    path: /users/${var.userId}\n  - id: send\n    method: POST\n    path: /echo/${var.word}\n    vars: {word: none, token: 'Bearer abc'}\n",
 );
 
 /// `POST` answers 201 with `{"id": 7}`, every other request 200 with `{"token": "s3cr3t"}`.
@@ -78,11 +78,20 @@ async fn a_failed_expect_exits_1_and_says_why() {
     let report = engine.call(&call("users#teapot")).await.unwrap();
     assert_eq!(report.exit, 1);
     assert!(report.text.starts_with("200 OK · 0 ms · api expect failed\n"), "{}", report.text);
-    assert!(report.text.contains("✗ expect.status: expected [418], got 200"), "{}", report.text);
+    assert!(report.text.contains("✕ expect.status: expected [418], got 200"), "{}", report.text);
     let runs = history.runs(10, &RunFilter::default()).unwrap();
     assert_eq!(runs.len(), 1);
     assert_eq!((runs[0].start.kind.as_str(), runs[0].status), ("adhoc", Some(RunStatus::Failed)));
     assert_eq!((runs[0].start.selector.as_str(), runs[0].totals.failed), ("users#teapot", 1));
+}
+
+#[tokio::test]
+async fn a_var_that_is_not_set_says_how_to_give_it() {
+    let (engine, recordings, _) = project();
+    let report = engine.call(&call("users#show")).await.unwrap();
+    assert_eq!((report.exit, sent(&recordings).len()), (1, 0), "{}", report.text);
+    assert!(report.text.contains("✕ `var.userId` is not set"), "{}", report.text);
+    assert!(report.text.contains("help: give it with `--var userId=…`"), "{}", report.text);
 }
 
 #[tokio::test]

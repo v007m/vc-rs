@@ -112,6 +112,15 @@ fn the_importers_are_listed_by_name() {
 }
 
 #[tokio::test]
+async fn an_unknown_kind_names_itself_in_backticks_and_lists_the_importers_once() {
+    let Err(EngineError::Edit { reason, help }) = engine().import(&request("nope", "x.json")).await else {
+        panic!("refused")
+    };
+    assert_eq!(reason, "unknown import kind `nope`");
+    assert_eq!(help.as_deref(), Some("the importers are bruno, curl, grpc, har, http, openapi, postman"));
+}
+
+#[tokio::test]
 async fn what_cannot_be_imported_is_refused_with_help() {
     let help = |result: Result<_, EngineError>| result.err().and_then(|error| error.help());
     let missing = engine().import(&request("openapi", "https://specs.test/gone.json")).await;

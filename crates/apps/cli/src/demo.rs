@@ -128,7 +128,7 @@ fn background(command: &mut Command, port: u16) -> anyhow::Result<Outcome> {
     };
     detached(command);
     let mut child = command.spawn()?;
-    match up(&mut child, port, "`vc demo stop` stops it")? {
+    match up(&mut child, port, &format!("stop it with `vc demo stop --port {port}`"))? {
         Up::Ours => fs::write(pidfile, child.id().to_string()).map(|()| Outcome::Done).map_err(Into::into),
         Up::Taken => joined(port),
         Up::Failed(reason) => Ok(Outcome::Refused(reason)),

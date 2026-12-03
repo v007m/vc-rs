@@ -122,6 +122,18 @@ fn a_start_that_found_the_demo_running_leaves_it_to_the_one_that_launched_it() {
 }
 
 #[test]
+fn a_detached_start_names_the_stop_for_its_port() {
+    let (project, port) = (Project::empty(), free_port());
+    let at = port.to_string();
+    let log = project.path().join("start.log");
+    let started = waited(logged(project.process(&["demo", "start", "--port", &at, "--detach"]), &log));
+    let said = std::fs::read_to_string(&log).unwrap_or_default();
+    let stopped = exit_code(&project, &["demo", "stop", "--port", &at]);
+    assert_eq!((started, stopped), (Some(0), Some(0)), "{said}");
+    assert!(said.contains(&format!("; stop it with `vc demo stop --port {port}`\n")), "{said}");
+}
+
+#[test]
 fn refuses_a_port_another_program_holds() {
     let (project, held) = (Project::empty(), TcpListener::bind(("127.0.0.1", 0)).unwrap());
     let port = held.local_addr().unwrap().port();
