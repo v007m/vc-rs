@@ -1,12 +1,12 @@
 ---
-title: "`size`"
-description: "The size check matches the response body size in bytes."
+title: "`body.size`"
+description: "The body.size check matches the response body size in bytes."
 sidebar: { order: 6 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`size` checks the size of the response body. Write sizes with a unit.
+`body.size` checks the size of the response body. Write sizes with a unit.
 
 ```yaml
 expect:
@@ -19,7 +19,7 @@ expect:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `size` | matcher with sizes | — | no | Units: `b`, `kb` (1024 bytes), `mb` (1024 kb), `gb` (1024 mb). Lowercase. |
+| `body.size` | matcher with sizes | — | no | Units: `b`, `kb` (1024 bytes), `mb` (1024 kb), `gb` (1024 mb). Lowercase. |
 
 ## The API
 

@@ -196,9 +196,9 @@ error[V2217]: `$gt` is inside a literal object, where it is compared as data
 8 |           body.items: {$every: {price: {$gt: 0}}}
   |                                         ^^^ not a matcher here
   = note: a map of plain keys is compared whole, so a matcher in it never runs
-  = help: match the field by its path, as in `body.payment.amount: {$gt: 0}`, or each item of a list as in `items[*].price: {$every: {$gt: 0}}`; to compare the object whole, write it under `$eq: {…}`
+  = help: under `body.match`, name the field by its path, as in `payment.amount: {$gt: 0}`, or each item of a list as in `items[*].price: {$every: {$gt: 0}}`; to compare the object whole, write it under `$eq: {…}`
 
-1 error · 0 warnings · 41 files checked
+1 error · 0 warnings · 4 files checked
 ```
 
 Write `body.items[*].price: {$every: {$gt: 0}}` instead.

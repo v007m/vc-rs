@@ -166,7 +166,7 @@ next     vc run --failed
 
 ### A size range
 
-Under `size`, the bounds are sizes.
+Under `body.size`, the bounds are sizes.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
@@ -206,13 +206,13 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 - The range is inclusive on both ends.
 - The list must hold exactly two values, low first.
-- Ordered comparisons work on two numbers or on two strings. Strings compare by character code, so ISO dates such as `2026-11-10` sort correctly. A number compared with a string fails. Under `timing` the argument is a duration such as `500ms`, and under `size` it is a size such as `1kb`.
+- Ordered comparisons work on two numbers or on two strings. Strings compare by character code, so ISO dates such as `2026-11-10` sort correctly. A number compared with a string fails. Under `timing` the argument is a duration such as `500ms`, and under `body.size` it is a size such as `1kb`.
 - A missing value fails.
 
 ## Common errors
 
 - [V2306](/vc-rs/reference/diagnostics/v2306/): the argument is not a list (`$between` needs a list of two values) or does not hold exactly two values (`$between` needs exactly two values, low and high).
-- [V2301](/vc-rs/reference/diagnostics/v2301/): under `timing` or `size`, a bound has no unit.
+- [V2301](/vc-rs/reference/diagnostics/v2301/): under `timing` or `body.size`, a bound has no unit.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related

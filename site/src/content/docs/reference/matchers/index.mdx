@@ -26,7 +26,11 @@ expect:
 | `body.match.<path>` | A literal or matcher at a path in the body | This page, and one page per matcher below |
 | `body.equals` | The whole body, compared deeply | [body.equals](/vc-rs/reference/matchers/body-equals/) |
 | `body.schema` | A JSON Schema, usually from `$file` | [body.schema](/vc-rs/reference/matchers/body-schema/) |
-| `size` | A matcher on the body size, such as `{$lt: 100kb}` | [size](/vc-rs/reference/matchers/size/) |
+| `body.size` | A matcher on the body size, such as `{$lt: 100kb}` | [body.size](/vc-rs/reference/matchers/size/) |
+| `statusMessage` | A matcher on a `grpc` response's `grpc-message` | [expect](/vc-rs/reference/syntax/expect/) |
+| `trailers.<name>` | A literal or matcher on a `grpc` response's trailer | [expect](/vc-rs/reference/syntax/expect/) |
+| `errors` | `[]`, `{$empty: false}`, a list of expected errors or a matcher, on a `graphql` api | [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors) |
+| `messages` | A matcher on the messages a stream call received | [expect](/vc-rs/reference/syntax/expect/) |
 | `timing.<phase>` | A matcher on `dns`, `connect`, `tls`, `firstByte`, `download` or `total` | [timing](/vc-rs/reference/matchers/timing/) |
 | `cel.<label>` | A CEL expression that must be `true` | [cel](/vc-rs/reference/matchers/cel/) |
 | `custom` | A list of `- function: path#export` | [custom](/vc-rs/reference/matchers/custom/) |
@@ -132,7 +136,7 @@ Every value in `expect` is either a literal or a matcher.
 - A **literal** is a plain value: `body.status: active`, `body.tags: [new, vip]`. The check passes when the response value equals it, deeply. See [literal equality](/vc-rs/reference/matchers/literal/).
 - A **matcher** is a map whose keys are matcher names: `body.total: {$gt: 40}`.
 
-A map is a matcher when its keys start with `$`: `{$gt: 40}`, `{$type: string, $length: 9}`. A map of plain keys is always a literal object, whatever the keys are called, so `payment: {type: card, last4: "4242"}` compares the object. Plain keys are your data and `$` keys are Vibranium's. To compare an object whose keys are all matcher names, write it under [$eq](/vc-rs/reference/matchers/eq/): `{$eq: {type: string}}`. A matcher below a plain key (`payment: {amount: {$gt: 0}}`) is [V2217](/vc-rs/reference/diagnostics/v2217/): name the field by its path, `body.payment.amount: {$gt: 0}`, or write the object under `$eq`.
+A map is a matcher when its keys start with `$`: `{$gt: 40}`, `{$type: string, $length: 9}`. A map of plain keys is always a literal object, whatever the keys are called, so `payment: {type: card, last4: "4242"}` compares the object. Plain keys are your data and `$` keys are Vibranium's. To compare an object whose keys are all matcher names, write it under [$eq](/vc-rs/reference/matchers/eq/): `{$eq: {type: string}}`. A matcher below a plain key (`payment: {amount: {$gt: 0}}`) is [V2217](/vc-rs/reference/diagnostics/v2217/): under `body.match`, name the field by its path, `payment.amount: {$gt: 0}`, or write the object under `$eq`.
 
 <Aside type="caution" title="One map is one kind">
 A map with both kinds of key, such as `{$gt: 1, name: x}`, is [V2216](/vc-rs/reference/diagnostics/v2216/): `vc` cannot tell whether `name` was data or a matcher. A misspelled `$` key, such as `{$gtt: 40}`, is [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix.
