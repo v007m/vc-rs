@@ -1,4 +1,3 @@
-id: geo.groups
 name: Location groups
 tags: [geo]
 
@@ -6,7 +5,7 @@ tests:
   - id: groupsCapitals
     name: A location group keeps the capitals it was created with
     steps:
-      - call: geo.createCity
+      - call: geo#createCity
         forEach:
           $file: ../../datasets/capitals.csv
         vars:
@@ -15,12 +14,13 @@ tests:
         save:
           cities:
             id: ${response.body.id}
-      - call: geo.createLocationGroup
+      - call: geo#createLocationGroup
         vars:
           cityIds: ${var.cities[*].id}
-    expect:
-      status: 201
-      body:
-        match:
-          cityIds:
-            length: 8
+    defaults:
+      expect:
+        status: 201
+        body:
+          match:
+            cityIds:
+              $length: 8

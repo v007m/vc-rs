@@ -1,4 +1,3 @@
-id: geo
 name: Geography service
 baseUrl: ${var.geoUrl}/api/v2
 auth: shopOauth

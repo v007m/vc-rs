@@ -1,4 +1,3 @@
-id: orders
 name: Orders service
 baseUrl: ${var.ordersUrl}/api/v1
 auth: shopOauth

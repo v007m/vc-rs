@@ -1,4 +1,3 @@
-id: orders.checkout
 name: Checkout
 tags: [orders, checkout]
 
@@ -7,7 +6,7 @@ beforeAll:
     call: catalog.seedProducts
     cache:
       for: 12h
-      check:
+      verify:
         call: catalog.getProduct
         vars:
           productId: ${var.catalog.productIds[0]}
@@ -35,22 +34,23 @@ tests:
                 status: paid
           every: 1s
           timeout: 30s
-    expect:
-      status: 200
-      body:
-        schema:
-          $file: ../../schemas/orders/order.json
-        match:
-          items:
-            length: 2
-          items[*].quantity:
-            every:
-              gte: 1
-          total: ${var.orderTotal}
-      cel:
-        total equals sum of lines: body.total == body.items.map(i, i.price * i.quantity).sum()
-      custom:
-        - function: ../../hooks/checks.ts#currencyIsConsistent
+    defaults:
+      expect:
+        status: 200
+        body:
+          schema:
+            $file: ../../schemas/orders/order.json
+          match:
+            items:
+              $length: 2
+            items[*].quantity:
+              $every:
+                $gte: 1
+            total: ${var.orderTotal}
+        cel:
+          total equals sum of lines: body.total == body.items.map(i, i.price * i.quantity).sum()
+        custom:
+          - function: ../../hooks/checks.ts#currencyIsConsistent
   - id: rejectsDeclinedCard
     name: A declined card returns 402
     call: orders.place
@@ -67,7 +67,7 @@ tests:
     vars:
       orderId: ord_existing
     auth:
-      id: partnerLogin
+      use: partnerLogin
       vars:
         username: ${secret.MEMBER_USER}
         password: ${secret.MEMBER_PASSWORD}
