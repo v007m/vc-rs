@@ -757,7 +757,7 @@ error[V2101]: ${var.couponCode} is used but never set
 | V1xxx | YAML and JSON syntax, file kinds, `syntaxVersion` |
 | V2xxx | References and types: unknown IDs, unset vars, wrong value types, cycles, bad matchers, invalid templates and pipes |
 | V3xxx | Lifecycle and runtime rules: expired skips, shared values written to, cache in per-test blocks, no active profile |
-| V4xxx | Conventions: ID and file naming, folder placement |
+| V4xxx | Conventions: ID and file naming |
 | V5xxx | Failures reported at run time (expectations, CEL, custom checks) |
 
 ## Output, exit codes and CI
