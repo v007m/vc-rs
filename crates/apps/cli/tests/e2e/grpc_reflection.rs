@@ -63,6 +63,6 @@ async fn an_rpc_the_reflected_service_lacks_is_v5135_before_sending() {
     let (output, server) = run(tests, "").await;
     assert_eq!(output.status.code(), Some(1), "{}", said(&output));
     let said = said(&output);
-    assert!(said.contains("V5135") && said.contains("orders.v1.OrderService has no rpc ListOrders"), "{said}");
+    assert!(said.contains("V5135") && said.contains("`orders.v1.OrderService` has no rpc `ListOrders`"), "{said}");
     assert_eq!(server.stats().await.unwrap().count("POST /orders.v1.OrderService/ListOrders"), 0);
 }

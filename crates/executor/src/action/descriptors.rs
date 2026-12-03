@@ -65,7 +65,7 @@ fn found(pool: &DescriptorPool, call: &GrpcCall, from: &str) -> Result<MethodDes
     let service = pool.get_service_by_name(&call.service);
     let service = service.ok_or_else(|| format!("{from} has no service {}", call.service))?;
     let method = service.methods().find(|method| method.name() == call.rpc);
-    method.ok_or_else(|| format!("{} has no rpc {}", call.service, call.rpc))
+    method.ok_or_else(|| format!("`{}` has no rpc `{}`", call.service, call.rpc))
 }
 
 #[cfg(test)]

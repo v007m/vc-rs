@@ -172,8 +172,10 @@ impl LoadTestReport {
         let ips = self.iterations_per_second;
         let (p50, p90, p95, p99, max) = (self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms, self.max_ms);
         format!(
-            "test {test} · {iterations} iterations ({ips:.1}/s) · {rps:.1} rps · {errors} errors · p50 {p50:.1} ms · \
-             p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {max:.1} ms"
+            "test {test} · {} ({ips:.1}/s) · {rps:.1} rps · {} · p50 {p50:.1} ms · \
+             p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {max:.1} ms",
+            counted(iterations, "iteration"),
+            counted(errors, "error"),
         )
     }
 
@@ -256,7 +258,9 @@ impl LoadReport {
         let (p50, p90, p95, p99) = (self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms);
         let mut lines = vec![
             format!(
-                "{scenario} {ending} after {seconds} s · {iterations} iterations ({ips:.1}/s) · {rps:.1} rps · {errors} errors"
+                "{scenario} {ending} after {seconds} s · {} ({ips:.1}/s) · {rps:.1} rps · {}",
+                counted(iterations, "iteration"),
+                counted(errors, "error"),
             ),
             format!(
                 "latency p50 {p50:.1} ms · p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {:.1} ms",
@@ -362,8 +366,17 @@ fn quantiles(latencies: &Latencies) -> [f64; 5] {
     [at(0.5), at(0.9), at(0.95), at(0.99), latencies.max_ms()]
 }
 
+/// `1 iteration`, `2 iterations`.
+pub fn counted(count: u64, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
 /// `count` per second over `seconds`.
 #[expect(clippy::cast_precision_loss, reason = "a rate needs no more than f64's 52 bits of precision")]
 pub fn rate(count: u64, seconds: u64) -> f64 {
     if seconds == 0 { 0.0 } else { count as f64 / seconds as f64 }
 }
+
+#[cfg(test)]
+#[path = "load_report_tests.rs"]
+mod tests;

@@ -13,6 +13,7 @@ use vc_model::{Date, Program, instance_marks, one_line, printable};
 use crate::history::history_error;
 use crate::load::LOAD_KIND;
 use crate::load_findings;
+use crate::load_report::counted;
 use crate::reporting::{self, Chosen};
 use crate::settings::{Named, Settings, Sourced};
 use crate::{Engine, EngineError, ReportFlags};
@@ -248,7 +249,11 @@ impl StoredRun {
 fn run_line(run: &RunRow) -> String {
     let totals = &run.totals;
     let counts = if run.start.kind == LOAD_KIND {
-        format!("load · {} iterations · {} errors", totals.passed.saturating_add(totals.failed), totals.failed)
+        format!(
+            "load · {} · {}",
+            counted(totals.passed.saturating_add(totals.failed) as u64, "iteration"),
+            counted(totals.failed as u64, "error")
+        )
     } else {
         format!(
             "{} passed · {} failed · {} blocked · {} skipped",

@@ -49,6 +49,20 @@ async fn an_after_call_s_timeout_is_per_attempt_so_its_http_retry_runs() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_ninety_second_timeout_prints_1m30s() {
+    let mut fixture = Fixture::new();
+    let jobs = fixture.call("/fail");
+    let matcher = Matcher::Status(vec![StatusPattern::Code(200)]);
+    let ok =
+        Check { kind: CheckKind::Status, target: None, matcher, origin: Origin::Action(jobs), span: fixture::span() };
+    fixture.action_mut(jobs).poll =
+        Some(Poll { until: Expect { checks: vec![ok], replace: false }, every: secs(1), timeout: secs(90) });
+    let outcome = with_after(fixture, jobs).await;
+    let (_, message) = failure(&outcome).unwrap_or_default();
+    assert!(message.starts_with("poll timeout 1m30s: `poll.until` did not hold"), "{message}");
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_after_call_s_poll_stops_at_its_poll_timeout_not_the_call_s() {
     let mut fixture = Fixture::new();
     let jobs = fixture.call("/fail");

@@ -101,7 +101,7 @@ fn names_actions_owners_and_places() {
     assert_eq!(names.action(*call), "call users#get");
     assert_eq!(names.owner(OwnerKey::Run), "run");
     assert_eq!(names.owner(OwnerKey::File(plan.files[0].id)), "file users.crud");
-    assert_eq!(names.owner(OwnerKey::Instance(InstanceId::new(3))), "instance 3");
+    assert_eq!(names.owner(OwnerKey::Instance(InstanceId::new(3))), "instance 4");
     let at = names.test_location(gets).unwrap();
     assert_eq!((at.path.as_str(), at.line, at.column), ("services/users/crud.test.yaml", 7, 5));
     assert_eq!(names.text(gets.sym()), "users.crud#getsUser");

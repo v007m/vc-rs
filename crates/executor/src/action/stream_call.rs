@@ -320,7 +320,7 @@ async fn within(
     step: impl Future<Output = Result<(), vc_interfaces::TransportError>>,
 ) -> Result<(), Failure> {
     let Ok(done) = time::timeout_at(deadline, step).await else {
-        let message = format!("{what} within the {timeout:?} time limit");
+        let message = format!("{what} within the {} time limit", vc_model::Duration::new(timeout));
         return Err(Failure::new(message).with_code(Code::V5104.to_string()));
     };
     done.map_err(|error| Failure::new(error.to_string()).with_code(error.code().to_string()))

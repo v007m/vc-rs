@@ -88,7 +88,7 @@ async fn described(pipeline: &Pipeline, ask: Call, services: &[String]) -> Resul
     let mut all = BTreeMap::new();
     for service in services {
         let Some(sent) = files(pipeline, ask.clone(), service).await? else {
-            return Err(mismatch(format!("the server's reflection listed {service} but would not describe it")));
+            return Err(mismatch(format!("the server's reflection listed `{service}` but would not describe it")));
         };
         all.extend(sent.into_iter().map(|file| (file.name().to_owned(), file)));
     }

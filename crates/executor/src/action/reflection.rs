@@ -153,14 +153,14 @@ pub(super) async fn files(
         let before = files.len();
         files.extend(sent.into_iter().map(|file| (file.name().to_owned(), file)));
         if files.len() == before {
-            return Err(mismatch(format!("the server's reflection sent none of the files {service} needs")));
+            return Err(mismatch(format!("the server's reflection sent none of the files `{service}` needs")));
         }
         asks = missing(&files);
         if asks.is_empty() {
             return Ok(Some(files.into_values().collect()));
         }
     }
-    Err(mismatch(format!("the server had not sent every file {service} imports after {ROUNDS} asks")))
+    Err(mismatch(format!("the server had not sent every file `{service}` imports after {ROUNDS} asks")))
 }
 
 /// The URL of the reflection service `version` on the server `rpc` (an rpc's URL) is on: its
@@ -216,7 +216,7 @@ fn told(exchange: &Exchange, service: &str) -> Result<Option<Vec<FileDescriptorP
     for reply in replies {
         if let Some(error) = reply.error_response {
             let why = error.error_message;
-            return Err(mismatch(format!("the server's reflection could not describe {service}: {why}")));
+            return Err(mismatch(format!("the server's reflection could not describe `{service}`: {why}")));
         }
         files.extend(decoded(&reply.file_descriptor_response.unwrap_or_default())?);
     }
@@ -258,7 +258,7 @@ fn missing(files: &BTreeMap<String, FileDescriptorProto>) -> Vec<Ask> {
 
 pub(super) fn pooled(files: Vec<FileDescriptorProto>, service: &str) -> Result<DescriptorPool, Failure> {
     let mut pool = DescriptorPool::new();
-    let why = |error| mismatch(format!("the descriptors the server reflected for {service} do not load: {error}"));
+    let why = |error| mismatch(format!("the descriptors the server reflected for `{service}` do not load: {error}"));
     pool.add_file_descriptor_protos(files).map_err(why)?;
     Ok(pool)
 }

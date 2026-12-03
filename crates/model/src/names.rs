@@ -186,13 +186,13 @@ impl Names {
         }
     }
 
-    /// The frame an action ran in: `run`, `file users.crud`, `instance 3`.
+    /// The frame an action ran in: `run`, `file users.crud`, `instance 4` (counted from 1).
     #[must_use]
     pub fn owner(&self, owner: OwnerKey) -> String {
         match owner {
             OwnerKey::Run => "run".to_owned(),
             OwnerKey::File(file) => format!("file {}", self.file(file)),
-            OwnerKey::Instance(instance) => format!("instance {}", instance.index()),
+            OwnerKey::Instance(instance) => format!("instance {}", instance.index().saturating_add(1)),
         }
     }
 

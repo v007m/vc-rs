@@ -165,7 +165,7 @@ pub enum PluginError {
         what: String,
     },
     /// The plugin did not answer in time (−32002).
-    #[error("plugin `{plugin}` did not answer `{method}` within {after:?}")]
+    #[error("plugin `{plugin}` did not answer `{method}` within {}", vc_model::Duration::new(*after))]
     Deadline {
         /// The plugin's ID.
         plugin: String,

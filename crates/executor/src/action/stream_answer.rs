@@ -16,7 +16,7 @@ impl Ended {
             Self::Closed => "the stream closed".to_owned(),
             Self::Dropped(error) => format!("the connection dropped ({error})"),
             Self::Unresumed(reason) => format!("the reconnect failed ({reason})"),
-            Self::TimedOut(limit) => format!("the {limit:?} time limit passed"),
+            Self::TimedOut(limit) => format!("the {} time limit passed", vc_model::Duration::new(*limit)),
         }
     }
 }
