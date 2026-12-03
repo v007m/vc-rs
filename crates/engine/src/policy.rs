@@ -8,15 +8,14 @@
 //! and effect turns an effect that asks into one that is allowed. A call that would run a
 //! `command:` or `function:` action always asks, and no always-allow skips that (D202).
 //!
-//! The approval flow still keys its requests and always-allow rules by method: an effect that asks
-//! is asked as its representative method (`GET`, `POST`, `DELETE`), so a rule covers every request
-//! of that effect. Moving the store to effects is the approvals' own change.
+//! The approval flow keys its requests and always-allow rules by profile, tool and effect, so a
+//! rule given on a `POST` also covers a gRPC call, which changes too (D849).
 
 use std::sync::Arc;
 
 use serde_json::Value;
 use vc_interfaces::{ConfigEntry, StandingRule};
-use vc_model::{Access, AgentPolicy, Effect, Method, ProfileId, Program};
+use vc_model::{Access, AgentPolicy, Effect, ProfileId, Program};
 
 use crate::approvals::store_error;
 use crate::plan::{self, profile_flag};
@@ -71,8 +70,8 @@ pub enum Permission {
     Ask {
         /// The active profiles, comma-joined: what an approval and an always-allow are for.
         profile: String,
-        /// The methods that need approval: one for each effect that asks, as `representative`.
-        methods: Vec<Method>,
+        /// The effects that need approval: each effect that asks, once.
+        effects: Vec<Effect>,
         /// Whether the run needs approval (`run: ask`); no always-allow skips it.
         runs: bool,
         /// Whether the write needs approval (`write: ask`).
@@ -125,17 +124,17 @@ impl Engine {
         self.standing(judge(&policies, call, profile), &call.tool)
     }
 
-    /// `permission`, allowed instead when it asks only for methods a person always allows; a
+    /// `permission`, allowed instead when it asks only for effects a person always allows; a
     /// call that runs code still asks (D202).
     fn standing(&self, permission: Permission, tool: &str) -> Result<Permission, EngineError> {
-        let Permission::Ask { profile, methods, runs: false, writes: false, code } = &permission else {
+        let Permission::Ask { profile, effects, runs: false, writes: false, code } = &permission else {
             return Ok(permission);
         };
-        if !code.is_empty() {
+        if !code.is_empty() || effects.is_empty() {
             return Ok(permission);
         }
-        for &method in methods {
-            let rule = StandingRule { profile: profile.clone(), tool: tool.to_owned(), method };
+        for &effect in effects {
+            let rule = StandingRule { profile: profile.clone(), tool: tool.to_owned(), effect };
             if !self.approval_queue().always_allowed(&rule).map_err(|error| store_error(&error))? {
                 return Ok(permission);
             }
@@ -152,12 +151,6 @@ enum Level {
     Allow,
 }
 
-/// The method an effect that asks is asked and remembered as, until the approvals are keyed by
-/// effect: the first one of its methods; the strictest if it has none.
-fn representative(effect: Effect) -> Method {
-    effect.methods().first().copied().unwrap_or(Method::Delete)
-}
-
 /// The policy's answer for `call` under `policies` (name, rules), before always-allow rules;
 /// `profile` names them all for an approval. Code to run asks even when every field is
 /// allowed (D202).
@@ -167,13 +160,13 @@ pub fn judge(policies: &[(&str, &AgentPolicy)], call: &AgentCall, profile: Strin
         return Permission::Refuse { rule: format!("{name}: agents.run is deny") };
     }
     let runs = matches!(run, Some((Level::Ask, _)));
-    let mut methods = Vec::new();
+    let mut asked = Vec::new();
     for &effect in &call.effects {
         match strictest(policies, |policy| policy.call.of(effect)) {
             (Level::Refuse, name) => {
                 return Permission::Refuse { rule: format!("{name}: agents.call.{} is deny", effect.key()) };
             }
-            (Level::Ask, _) if !methods.contains(&representative(effect)) => methods.push(representative(effect)),
+            (Level::Ask, _) if !asked.contains(&effect) => asked.push(effect),
             _ => {}
         }
     }
@@ -182,10 +175,10 @@ pub fn judge(policies: &[(&str, &AgentPolicy)], call: &AgentCall, profile: Strin
         return Permission::Refuse { rule: format!("{name}: agents.write is deny") };
     }
     let writes = matches!(writes, Some((Level::Ask, _)));
-    if methods.is_empty() && !runs && !writes && call.code.is_empty() {
+    if asked.is_empty() && !runs && !writes && call.code.is_empty() {
         Permission::Allow
     } else {
-        Permission::Ask { profile, methods, runs, writes, code: call.code.clone() }
+        Permission::Ask { profile, effects: asked, runs, writes, code: call.code.clone() }
     }
 }
 

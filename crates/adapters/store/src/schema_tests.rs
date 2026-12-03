@@ -170,3 +170,43 @@ fn every_foreign_key_has_an_index() {
         .unwrap();
     assert_eq!(unindexed, Vec::<String>::new());
 }
+
+fn rules(connection: &rusqlite::Connection) -> Vec<(String, String, String)> {
+    let mut statement =
+        connection.prepare("SELECT profile, tool, effect FROM approval_rules ORDER BY profile, tool, effect").unwrap();
+    statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?))).unwrap().map(Result::unwrap).collect()
+}
+
+#[test]
+fn the_effect_step_migrates_method_rules_and_requests_and_is_idempotent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("history.db");
+    let before = super::open_migrated(&path, &MIGRATIONS[..MIGRATIONS.len() - 1]).ok().unwrap();
+    before
+        .execute_batch(
+            "INSERT INTO approval_rules VALUES
+               ('p', 't', 'GET', 1, 'a'), ('p', 't', 'HEAD', 1, 'a'), ('p', 't', 'POST', 1, 'a'),
+               ('p', 't', 'PUT', 2, 'a'), ('p', 't', 'PATCH', 3, 'a'), ('p', 't', 'DELETE', 4, 'a'),
+               ('p', 't', 'TRACE', 5, 'a'), ('q', 't', 'OPTIONS', 6, 'a');
+             INSERT INTO approvals (created_at, agent, tool, profile, methods, summary, arguments, status)
+             VALUES (1, 'c', 't', 'p', '[\"PUT\",\"POST\",\"DELETE\"]', 's', '{}', 'pending'),
+                    (2, 'c', 't', 'p', '[]', 's', '{}', 'pending');",
+        )
+        .unwrap();
+    drop(before);
+    for _ in 0..2 {
+        let connection = open_for_writing(&path).unwrap();
+        let expected: Vec<(String, String, String)> = [("p", "change"), ("p", "delete"), ("p", "read"), ("q", "read")]
+            .map(|(profile, effect)| (profile.to_owned(), "t".to_owned(), effect.to_owned()))
+            .to_vec();
+        assert_eq!(rules(&connection), expected, "TRACE is dropped, PUT, POST and PATCH collapse to one change");
+        let stored: Vec<String> = connection
+            .prepare("SELECT effects FROM approvals ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(stored, [r#"["change","delete"]"#, "[]"]);
+    }
+}

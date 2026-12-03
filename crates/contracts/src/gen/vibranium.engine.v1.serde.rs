@@ -2608,6 +2608,9 @@ impl serde::Serialize for Approval {
         if self.decided_by.is_some() {
             len += 1;
         }
+        if !self.effects.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.Approval", len)?;
         if self.id != 0 {
             #[allow(clippy::needless_borrow)]
@@ -2645,6 +2648,9 @@ impl serde::Serialize for Approval {
         if let Some(v) = self.decided_by.as_ref() {
             struct_ser.serialize_field("decidedBy", v)?;
         }
+        if !self.effects.is_empty() {
+            struct_ser.serialize_field("effects", &self.effects)?;
+        }
         struct_ser.end()
     }
 }
@@ -2667,6 +2673,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
             "status",
             "decided_by",
             "decidedBy",
+            "effects",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -2681,6 +2688,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
             CreatedMs,
             Status,
             DecidedBy,
+            Effects,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -2712,6 +2720,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
                             "createdMs" | "created_ms" => Ok(GeneratedField::CreatedMs),
                             "status" => Ok(GeneratedField::Status),
                             "decidedBy" | "decided_by" => Ok(GeneratedField::DecidedBy),
+                            "effects" => Ok(GeneratedField::Effects),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -2741,6 +2750,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
                 let mut created_ms__ = None;
                 let mut status__ = None;
                 let mut decided_by__ = None;
+                let mut effects__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -2807,6 +2817,12 @@ impl<'de> serde::Deserialize<'de> for Approval {
                             }
                             decided_by__ = map_.next_value()?;
                         }
+                        GeneratedField::Effects => {
+                            if effects__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("effects"));
+                            }
+                            effects__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(Approval {
@@ -2820,6 +2836,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
                     created_ms: created_ms__.unwrap_or_default(),
                     status: status__.unwrap_or_default(),
                     decided_by: decided_by__,
+                    effects: effects__.unwrap_or_default(),
                 })
             }
         }

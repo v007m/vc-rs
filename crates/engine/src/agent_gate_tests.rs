@@ -123,7 +123,7 @@ async fn an_agents_run_asks_once_for_every_method_its_plan_sends() {
     let asked = queue.list(false).unwrap();
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].request.summary, "run 1 test users.flow#createsUser");
-    assert_eq!(asked[0].request.methods, [Method::Post, Method::Delete]);
+    assert_eq!(asked[0].request.effects, [Effect::Change, Effect::Delete]);
     assert_eq!(asked[0].request.tool, "run_tests");
 }
 
@@ -135,7 +135,7 @@ async fn an_agents_run_that_reaches_a_command_asks_and_names_it() {
     assert_eq!(reason, "request 1 was denied");
     let asked = queue.list(false).unwrap();
     assert_eq!(asked.len(), 1);
-    assert_eq!(asked[0].request.methods, []);
+    assert_eq!(asked[0].request.effects, []);
     let summary = "run 1 test users.seed#seedsUsers; runs users.seed#seedsUsers: command `echo seeded`";
     assert_eq!(asked[0].request.summary, summary);
 }

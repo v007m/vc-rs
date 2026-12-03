@@ -1,5 +1,5 @@
 use vc_interfaces::{ApprovalRequest, Approvals, Decision, Verdict};
-use vc_model::{Access, AgentPolicy, CallAccess, Effect, Method};
+use vc_model::{Access, AgentPolicy, CallAccess, Effect};
 use vc_testkit::MemoryApprovals;
 
 use super::{AgentCall, Permission, judge};
@@ -27,8 +27,8 @@ fn judged(policies: &[(&str, &AgentPolicy)], call: &AgentCall) -> Permission {
     judge(policies, call, "p".into())
 }
 
-fn ask(methods: &[Method], writes: bool) -> Permission {
-    Permission::Ask { profile: "p".into(), methods: methods.to_vec(), runs: false, writes, code: Vec::new() }
+fn ask(effects: &[Effect], writes: bool) -> Permission {
+    Permission::Ask { profile: "p".into(), effects: effects.to_vec(), runs: false, writes, code: Vec::new() }
 }
 
 fn refuse(rule: &str) -> Permission {
@@ -55,7 +55,7 @@ fn a_run_that_asks_waits_for_a_person_and_asks_nothing_else() {
     let call = AgentCall { runs: true, ..AgentCall::default() };
     let asks = policy(Access::Ask, Access::Deny, CallAccess::default());
     let asked =
-        Permission::Ask { profile: "p".into(), methods: Vec::new(), runs: true, writes: false, code: Vec::new() };
+        Permission::Ask { profile: "p".into(), effects: Vec::new(), runs: true, writes: false, code: Vec::new() };
     assert_eq!(judged(&[("dev", &asks)], &call), asked, "run: ask is a request, never an allow");
 }
 
@@ -64,7 +64,7 @@ fn each_effect_is_allowed_asked_or_refused() {
     let staging = policy(Access::Allow, Access::Deny, calls(Access::Allow, Access::Deny, Access::Ask));
     let only = |effects: &[Effect]| judged(&[("staging", &staging)], &sends(&[], effects));
     assert_eq!(only(&[Effect::Read]), Permission::Allow);
-    assert_eq!(only(&[Effect::Read, Effect::Delete, Effect::Delete]), ask(&[Method::Delete], false));
+    assert_eq!(only(&[Effect::Read, Effect::Delete, Effect::Delete]), ask(&[Effect::Delete], false));
     assert_eq!(only(&[Effect::Delete, Effect::Change]), refuse("staging: agents.call.change is deny"));
 }
 
@@ -77,10 +77,10 @@ fn delete_deny_refuses_a_delete() {
 }
 
 #[test]
-fn an_effect_that_asks_is_asked_as_its_representative_method() {
+fn an_effect_that_asks_is_asked_as_that_effect() {
     let all_ask = policy(Access::Allow, Access::Deny, calls(Access::Ask, Access::Ask, Access::Ask));
     let both = judged(&[("p", &all_ask)], &sends(&[], &[Effect::Delete, Effect::Read, Effect::Change]));
-    assert_eq!(both, ask(&[Method::Delete, Method::Get, Method::Post], false));
+    assert_eq!(both, ask(&[Effect::Delete, Effect::Read, Effect::Change], false));
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn the_most_restrictive_profile_wins_for_each_effect() {
     let staging = policy(Access::Allow, Access::Allow, calls(Access::Allow, Access::Ask, Access::Deny));
     let both = [("dev", &dev), ("staging", &staging)];
     assert_eq!(judged(&both, &sends(&[], &[Effect::Read])), Permission::Allow);
-    assert_eq!(judged(&both, &sends(&[], &[Effect::Change])), ask(&[Method::Post], false));
+    assert_eq!(judged(&both, &sends(&[], &[Effect::Change])), ask(&[Effect::Change], false));
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn the_engine_judges_under_the_active_profiles() {
     assert_eq!(check(&[], &[Effect::Delete]), Permission::Allow);
     let staging = Permission::Ask {
         profile: "staging".into(),
-        methods: vec![Method::Delete],
+        effects: vec![Effect::Delete],
         runs: false,
         writes: false,
         code: Vec::new(),
@@ -128,7 +128,7 @@ fn the_engine_judges_under_the_active_profiles() {
     assert_eq!(check(&["staging"], &[Effect::Delete]), staging);
     let both = Permission::Ask {
         profile: "dev,prod".into(),
-        methods: vec![Method::Post],
+        effects: vec![Effect::Change],
         runs: false,
         writes: false,
         code: Vec::new(),
@@ -140,12 +140,12 @@ fn the_engine_judges_under_the_active_profiles() {
     assert_eq!(engine.policy_check(&run).unwrap(), refuse("prod: agents.run is deny"));
 }
 
-fn always_allow_delete(queue: &MemoryApprovals) {
+fn always_allow(queue: &MemoryApprovals, effect: Effect) {
     let request = ApprovalRequest {
         agent: "claude".into(),
         tool: "call_api".into(),
         profile: "staging".into(),
-        methods: vec![Method::Delete],
+        effects: vec![effect],
         summary: "DELETE users#remove".into(),
         arguments: "{}".into(),
     };
@@ -157,7 +157,7 @@ fn always_allow_delete(queue: &MemoryApprovals) {
 fn an_always_allow_lets_the_effect_through_for_that_profile_and_tool() {
     let queue = MemoryApprovals::new();
     let engine = agent_engine(&queue);
-    always_allow_delete(&queue);
+    always_allow(&queue, Effect::Delete);
     assert_eq!(engine.policy_check(&sends(&["staging"], &[Effect::Delete])).unwrap(), Permission::Allow);
     let other_tool = AgentCall { tool: "run_tests".into(), ..sends(&["staging"], &[Effect::Delete]) };
     assert!(matches!(engine.policy_check(&other_tool).unwrap(), Permission::Ask { .. }));
@@ -166,11 +166,11 @@ fn an_always_allow_lets_the_effect_through_for_that_profile_and_tool() {
 }
 
 #[test]
-fn code_always_asks_even_when_the_run_and_every_method_are_allowed() {
+fn code_always_asks_even_when_the_run_and_every_effect_is_allowed() {
     let open = policy(Access::Allow, Access::Deny, calls(Access::Allow, Access::Deny, Access::Deny));
     let code = vec!["users.seed#seedsUsers: command `echo seeded`".to_owned()];
     let run = AgentCall { runs: true, code: code.clone(), ..sends(&[], &[Effect::Read]) };
-    let asked = Permission::Ask { profile: "p".into(), methods: Vec::new(), runs: false, writes: false, code };
+    let asked = Permission::Ask { profile: "p".into(), effects: Vec::new(), runs: false, writes: false, code };
     assert_eq!(judged(&[("dev", &open)], &run), asked);
     let closed = AgentPolicy::default();
     assert_eq!(judged(&[("dev", &open), ("prod", &closed)], &run), refuse("prod: agents.run is deny"));
@@ -180,10 +180,34 @@ fn code_always_asks_even_when_the_run_and_every_method_are_allowed() {
 fn an_always_allow_never_skips_code() {
     let queue = MemoryApprovals::new();
     let engine = agent_engine(&queue);
-    always_allow_delete(&queue);
+    always_allow(&queue, Effect::Delete);
     let code = vec!["users#create: function `hooks.ts#seed`".to_owned()];
     let call = AgentCall { code: code.clone(), ..sends(&["staging"], &[Effect::Delete]) };
     let asked =
-        Permission::Ask { profile: "staging".into(), methods: vec![Method::Delete], runs: false, writes: false, code };
+        Permission::Ask { profile: "staging".into(), effects: vec![Effect::Delete], runs: false, writes: false, code };
     assert_eq!(engine.policy_check(&call).unwrap(), asked);
+}
+
+#[test]
+fn an_always_allow_on_change_covers_every_change_but_no_delete_and_no_asking_run() {
+    let queue = MemoryApprovals::new();
+    let engine = agent_engine(&queue);
+    always_allow(&queue, Effect::Change);
+    let staging = ["staging"];
+    let change = engine.policy_check(&sends(&staging, &[Effect::Change])).unwrap();
+    assert_eq!(change, Permission::Allow, "a POST, a PUT and a gRPC call all change");
+    let delete = engine.policy_check(&sends(&staging, &[Effect::Delete])).unwrap();
+    assert!(matches!(delete, Permission::Ask { .. }), "a change rule never covers a delete");
+    let both = engine.policy_check(&sends(&staging, &[Effect::Change, Effect::Delete])).unwrap();
+    assert_eq!(both, ask_in("staging", &[Effect::Change, Effect::Delete], false), "a delete in the mix still asks");
+    let asking_run = ask_in("staging", &[Effect::Change], true);
+    assert_eq!(
+        engine.standing(asking_run.clone(), "call_api").unwrap(),
+        asking_run,
+        "a rule never skips a run that asks"
+    );
+}
+
+fn ask_in(profile: &str, effects: &[Effect], runs: bool) -> Permission {
+    Permission::Ask { profile: profile.into(), effects: effects.to_vec(), runs, writes: false, code: Vec::new() }
 }

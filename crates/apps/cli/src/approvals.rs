@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::Path;
 
 use clap::Args;
-use vc_engine::{Approval, ApprovalId, ApprovalStatus, Method, Verdict};
+use vc_engine::{Approval, ApprovalId, ApprovalStatus, Effect, Verdict};
 
 use crate::stdout;
 use crate::{Outcome, project};
@@ -22,7 +22,7 @@ pub struct ApprovalsArgs {
 pub struct ApproveArgs {
     /// The request to decide, as `vc approvals` lists it (`3` or `#3`).
     id: String,
-    /// Also allows calls like it (same profile, tool and method) from now on. A write,
+    /// Also allows calls like it (same profile, tool and effect: read, change or delete) from now on. A write,
     /// or a run that reaches a `command:` or `function:` action, still asks every time.
     #[arg(long, conflicts_with = "deny")]
     always: bool,
@@ -82,11 +82,16 @@ fn request_number(text: &str) -> Option<u64> {
     text.strip_prefix('#').unwrap_or(text).parse().ok()
 }
 
-/// `#3  claude  call_api  staging  DELETE users#remove`, with the status when `all`.
+/// `#3  claude  call_api  staging  delete  DELETE users#remove`, with the effects it asks for (none for a
+/// write or code) and the status when `all`.
 fn row(approval: &Approval, all: bool) -> String {
     let request = &approval.request;
-    let line =
-        format!("#{}  {}  {}  {}  {}", approval.id, request.agent, request.tool, request.profile, request.summary);
+    let effects = request.effects.iter().map(|effect| effect.key()).collect::<Vec<_>>().join("+");
+    let effects = if effects.is_empty() { String::new() } else { format!("  {effects}") };
+    let line = format!(
+        "#{}  {}  {}  {}{effects}  {}",
+        approval.id, request.agent, request.tool, request.profile, request.summary
+    );
     if all { format!("{line}  ({})", status(approval.status)) } else { line }
 }
 
@@ -99,17 +104,17 @@ const fn status(status: ApprovalStatus) -> &'static str {
     }
 }
 
-/// What deciding request `id` did; `kept`, the methods an always-allow kept a rule for. A request
-/// that asked for no method asked for a write or for code, which no rule covers (D202).
-fn decided(id: u64, verdict: Verdict, kept: &[Method]) -> String {
+/// What deciding request `id` did; `kept`, the effects an always-allow kept a rule for. A request
+/// that asked for no effect asked for a write or for code, which no rule covers (D202).
+fn decided(id: u64, verdict: Verdict, kept: &[Effect]) -> String {
     match verdict {
         Verdict::Approve => format!("✓ approved request #{id}"),
         Verdict::AlwaysAllow if kept.is_empty() => {
             format!("✓ approved request #{id} once; no rule kept: a write or a run that reaches code asks every time")
         }
         Verdict::AlwaysAllow => {
-            let methods = kept.iter().map(|method| method.name()).collect::<Vec<_>>().join(", ");
-            format!("✓ approved request #{id}, and {methods} calls like it from now on; a write or code still asks")
+            let effects = kept.iter().map(|effect| effect.key()).collect::<Vec<_>>().join(", ");
+            format!("✓ approved request #{id}, and {effects} calls like it from now on; a write or code still asks")
         }
         Verdict::Deny => format!("✓ denied request #{id}"),
     }

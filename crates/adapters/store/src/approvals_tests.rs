@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use vc_interfaces::{ApprovalRequest, ApprovalStatus, Approvals, Decision, Verdict};
-use vc_model::Method;
+use vc_model::Effect;
 use vc_testkit::{agent_action_reader_suite, agent_action_writer_suite, approvals_suite};
 
 use super::SqliteApprovals;
@@ -28,7 +28,7 @@ fn request() -> ApprovalRequest {
         agent: "claude".into(),
         tool: "call_api".into(),
         profile: "staging".into(),
-        methods: vec![Method::Delete],
+        effects: vec![Effect::Delete],
         summary: "DELETE /users/7".into(),
         arguments: "{}".into(),
     }

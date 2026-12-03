@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde_json::json;
 use vc_interfaces::{ApprovalId, ApprovalStatus, Approvals, Decided, Verdict};
-use vc_model::{Effect, Method};
+use vc_model::Effect;
 use vc_testkit::MemoryApprovals;
 
 use super::{Admission, AgentOutcome, span};
@@ -63,7 +63,7 @@ async fn an_approved_call_goes_ahead_and_names_who_approved_it() {
     let admitted = agent_engine(&queue).admit(&delete("staging"), Duration::from_secs(5)).await;
     assert_eq!(admitted, Ok(Admission::Allowed { approved_by: Some("tester".into()) }));
     let request = &queue.list(false).unwrap()[0].request;
-    assert_eq!((request.profile.as_str(), request.methods.as_slice()), ("staging", [Method::Delete].as_slice()));
+    assert_eq!((request.profile.as_str(), request.effects.as_slice()), ("staging", [Effect::Delete].as_slice()));
     assert!(!request.arguments.contains("abc"), "arguments are redacted: {}", request.arguments);
     assert!(request.arguments.contains("users#remove"), "{}", request.arguments);
 }
@@ -113,7 +113,7 @@ async fn a_person_lists_and_decides_the_requests() {
         engine.approvals_decide(ApprovalId::new(1), Verdict::AlwaysAllow)
     };
     let (admitted, decided) = tokio::join!(waiting, decide);
-    assert_eq!(decided, Ok(Decided { status: ApprovalStatus::Approved, kept: vec![Method::Delete] }));
+    assert_eq!(decided, Ok(Decided { status: ApprovalStatus::Approved, kept: vec![Effect::Delete] }));
     assert_eq!(admitted, Ok(Admission::Allowed { approved_by: Some("someone".into()) }));
     assert_eq!(engine.approvals_list(true), Ok(Vec::new()));
     let again = engine.admit(&delete("staging"), Duration::from_secs(5)).await;

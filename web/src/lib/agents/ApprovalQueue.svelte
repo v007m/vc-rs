@@ -28,7 +28,7 @@
         <span class="st-badge vc-accent">{approval.profile}</span>
       </h3>
       <p class="meta">
-        {#each approval.methods as method (method)}<span class="st-badge vc-mono">{method}</span
+        {#each approval.effects as effect (effect)}<span class="st-badge vc-mono">{effect}</span
           >{/each}
         <span>Asked {ago(approval.createdMs, now)}</span>
       </p>
@@ -39,11 +39,11 @@
       </details>
       {#if confirming === approval.id}
         <div class="confirm" role="group" aria-label="Confirm always allow">
-          {#if approval.methods.length > 0}
+          {#if approval.effects.length > 0}
             <p>
               Always allow keeps a rule in <code>.vibranium/history.db</code> on this machine, never
               in the YAML, so later <span class="vc-mono">{approval.tool}</span> calls on
-              {approval.profile} that send only {approval.methods.join(', ')} run without asking. A write,
+              {approval.profile} that only {approval.effects.join(' or ')} run without asking, whatever protocol they use. A write,
               or a run that reaches a <code>command:</code> or <code>function:</code> action, still asks.
             </p>
           {:else}
@@ -58,7 +58,7 @@
             disabled={busy}
             onclick={() => decide(approval, Verdict.ALWAYS_ALLOW)}
           >
-            {approval.methods.length > 0 ? 'Save rule and approve' : 'Approve this once'}
+            {approval.effects.length > 0 ? 'Save rule and approve' : 'Approve this once'}
           </button>
           <button class="st-btn st-btn--sm" type="button" onclick={() => (confirming = undefined)}
             >Cancel</button

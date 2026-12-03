@@ -218,7 +218,7 @@ async fn approve_always_says_whether_it_kept_a_rule() {
         (agent.call("call_api", json!({"api": "users#create"})), said.join().unwrap())
     });
     assert_eq!(created["isError"], false, "{created}");
-    assert!(said.starts_with("✓ approved request #2, and POST"), "{said}");
+    assert!(said.starts_with("✓ approved request #2, and change"), "{said}");
     assert!(said.trim_end().ends_with(" calls like it from now on; a write or code still asks"), "{said}");
     assert_eq!(agent.stop(), Some(0));
 }

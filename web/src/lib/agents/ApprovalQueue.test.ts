@@ -15,13 +15,13 @@ import { AgentDesk, ago } from './desk.svelte.ts';
 
 const now = 1_800_000_000_000;
 
-function ask(id: bigint, methods = ['POST']): Approval {
+function ask(id: bigint, effects = ['change']): Approval {
   return create(ApprovalSchema, {
     id,
     agent: 'Claude Code',
     tool: 'call_api',
     profile: 'staging',
-    methods,
+    effects,
     summary: 'POST /users on staging',
     arguments: '{"api":"users.create"}',
     createdMs: BigInt(now - 120_000),
@@ -29,8 +29,8 @@ function ask(id: bigint, methods = ['POST']): Approval {
   });
 }
 
-async function setup(methods?: string[]) {
-  let pending = [ask(1n, methods)];
+async function setup(effects?: string[]) {
+  let pending = [ask(1n, effects)];
   const verdicts: Verdict[] = [];
   const desk = new AgentDesk(
     fakeEngine({
@@ -75,6 +75,12 @@ describe('ApprovalQueue', () => {
     expect(screen.getByText('Asked 2 min ago')).toBeTruthy();
   });
 
+  it('shows the effect of the request, not an HTTP method', async () => {
+    await setup(['delete']);
+    expect(screen.getByText('delete')).toBeTruthy();
+    expect(screen.queryByText('DELETE')).toBeNull();
+  });
+
   it('approves once and shows the empty state', async () => {
     const { verdicts, user } = await setup();
     await user.click(screen.getByRole('button', { name: 'Approve once' }));
@@ -87,7 +93,7 @@ describe('ApprovalQueue', () => {
     await user.click(screen.getByRole('button', { name: 'Always allow on staging' }));
     const confirm = screen.getByRole('group', { name: 'Confirm always allow' });
     expect(confirm.textContent).toContain('.vibranium/history.db');
-    expect(confirm.textContent).toContain('send only POST');
+    expect(confirm.textContent).toContain('only change run without asking');
     expect(confirm.textContent).not.toContain('vibranium.config.yaml');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(verdicts).toEqual([]);

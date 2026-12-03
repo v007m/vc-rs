@@ -90,6 +90,35 @@ CREATE INDEX exchanges_by_test ON exchanges(test_result_id);
 CREATE INDEX checks_by_test ON checks(test_result_id);
 CREATE INDEX load_intervals_by_run ON load_intervals(run_id);
 ",
+    r"
+ALTER TABLE approvals ADD COLUMN effects TEXT;
+UPDATE approvals SET effects = COALESCE((
+  SELECT json_group_array(effect) FROM (
+    SELECT DISTINCT CASE
+      WHEN upper(value) IN ('GET', 'HEAD', 'OPTIONS') THEN 'read'
+      WHEN upper(value) IN ('POST', 'PUT', 'PATCH') THEN 'change'
+      WHEN upper(value) = 'DELETE' THEN 'delete'
+    END AS effect
+    FROM json_each(CASE WHEN json_valid(approvals.methods) THEN approvals.methods ELSE '[]' END)
+  ) WHERE effect IS NOT NULL
+), '[]');
+ALTER TABLE approval_rules RENAME TO approval_rules_by_method;
+CREATE TABLE approval_rules (
+  profile TEXT NOT NULL, tool TEXT NOT NULL, effect TEXT NOT NULL,
+  created_at INTEGER NOT NULL, created_by TEXT NOT NULL,
+  PRIMARY KEY (profile, tool, effect)
+);
+INSERT OR IGNORE INTO approval_rules (profile, tool, effect, created_at, created_by)
+SELECT profile, tool, CASE
+    WHEN upper(method) IN ('GET', 'HEAD', 'OPTIONS') THEN 'read'
+    WHEN upper(method) IN ('POST', 'PUT', 'PATCH') THEN 'change'
+    ELSE 'delete'
+  END, created_at, created_by
+FROM approval_rules_by_method
+WHERE upper(method) IN ('GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE')
+ORDER BY created_at;
+DROP TABLE approval_rules_by_method;
+",
 ];
 
 /// What a file without `load_findings` (D322) reads in its place: the same columns, no rows.
@@ -159,7 +188,7 @@ pub fn open_for_reading(path: &Path) -> Result<Option<Connection>, HistoryError>
 
 /// Shadows each table that lacks a column a later step added (`runs.allowed_failures`, D248;
 /// `test_results.label`, D316; `exchanges.load_finding_id`, D326; `runs.schedule`, D704;
-/// `agent_actions.took_ms` and `ran`, D710) with a temporary view that adds each such column as
+/// `agent_actions.took_ms` and `ran`, D710; `approvals.effects` and `approval_rules.effect`, D849) with a temporary view that adds each such column as
 /// `NULL`, and a missing `load_findings` table with an empty view, so the reader's queries hold
 /// for a file not brought up to date.
 fn older_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -171,11 +200,13 @@ fn older_columns(connection: &Connection) -> rusqlite::Result<()> {
     if !has_findings {
         connection.execute_batch(NO_FINDINGS)?;
     }
-    let added: [(&str, &[&str]); 4] = [
+    let added: [(&str, &[&str]); 6] = [
         ("runs", &["allowed_failures", "schedule"]),
         ("test_results", &["label"]),
         ("exchanges", &["load_finding_id"]),
         ("agent_actions", &["took_ms", "ran"]),
+        ("approvals", &["effects"]),
+        ("approval_rules", &["effect"]),
     ];
     for (table, columns) in added {
         let mut missing = Vec::new();

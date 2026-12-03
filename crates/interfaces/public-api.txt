@@ -839,7 +839,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::ApprovalId
 pub struct vc_interfaces::ApprovalRequest
 pub vc_interfaces::ApprovalRequest::agent: alloc::string::String
 pub vc_interfaces::ApprovalRequest::arguments: alloc::string::String
-pub vc_interfaces::ApprovalRequest::methods: alloc::vec::Vec<vc_model::defs::Method>
+pub vc_interfaces::ApprovalRequest::effects: alloc::vec::Vec<vc_model::effect::Effect>
 pub vc_interfaces::ApprovalRequest::profile: alloc::string::String
 pub vc_interfaces::ApprovalRequest::summary: alloc::string::String
 pub vc_interfaces::ApprovalRequest::tool: alloc::string::String
@@ -1104,7 +1104,7 @@ impl core::fmt::Debug for vc_interfaces::Credentials
 pub fn vc_interfaces::Credentials::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::Credentials
 pub struct vc_interfaces::Decided
-pub vc_interfaces::Decided::kept: alloc::vec::Vec<vc_model::defs::Method>
+pub vc_interfaces::Decided::kept: alloc::vec::Vec<vc_model::effect::Effect>
 pub vc_interfaces::Decided::status: vc_interfaces::ApprovalStatus
 impl core::clone::Clone for vc_interfaces::Decided
 pub fn vc_interfaces::Decided::clone(&self) -> Self
@@ -1815,7 +1815,7 @@ pub fn vc_interfaces::SourceFilter::default() -> Self
 impl core::fmt::Debug for vc_interfaces::SourceFilter
 pub fn vc_interfaces::SourceFilter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct vc_interfaces::StandingRule
-pub vc_interfaces::StandingRule::method: vc_model::defs::Method
+pub vc_interfaces::StandingRule::effect: vc_model::effect::Effect
 pub vc_interfaces::StandingRule::profile: alloc::string::String
 pub vc_interfaces::StandingRule::tool: alloc::string::String
 impl core::clone::Clone for vc_interfaces::StandingRule

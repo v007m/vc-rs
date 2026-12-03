@@ -100,13 +100,13 @@ impl State {
             return Ok(Decided { status, kept: Vec::new() });
         }
         let request = &approval.request;
-        let rules = request.methods.iter().map(|&method| StandingRule {
+        let rules = request.effects.iter().map(|&effect| StandingRule {
             profile: request.profile.clone(),
             tool: request.tool.clone(),
-            method,
+            effect,
         });
         self.rules.extend(rules);
-        Ok(Decided { status, kept: request.methods.clone() })
+        Ok(Decided { status, kept: request.effects.clone() })
     }
 }
 
@@ -214,7 +214,7 @@ mod tests {
             agent: "claude".into(),
             tool: "run_tests".into(),
             profile: "staging".into(),
-            methods: Vec::new(),
+            effects: Vec::new(),
             summary: "1 test".into(),
             arguments: "{}".into(),
         };

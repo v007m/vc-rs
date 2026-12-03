@@ -853,7 +853,7 @@ pub struct Approval {
     pub tool: ::prost::alloc::string::String,
     #[prost(string, tag="4")]
     pub profile: ::prost::alloc::string::String,
-    /// The HTTP methods the call would send.
+    /// Superseded by `effects` (D849): no longer filled in, kept so the wire contract does not break.
     #[prost(string, repeated, tag="5")]
     pub methods: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, tag="6")]
@@ -867,6 +867,10 @@ pub struct Approval {
     pub status: i32,
     #[prost(string, optional, tag="10")]
     pub decided_by: ::core::option::Option<::prost::alloc::string::String>,
+    /// What the call would do that needs approval: `read`, `change` or `delete`. An always-allow
+    /// covers a profile, a tool and an effect.
+    #[prost(string, repeated, tag="11")]
+    pub effects: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListApprovalsRequest {
@@ -2674,7 +2678,7 @@ impl ApprovalStatus {
 pub enum Verdict {
     Unspecified = 0,
     Approve = 1,
-    /// Approve, and every later request for this profile, tool and method.
+    /// Approve, and every later request for this profile, tool and effect.
     AlwaysAllow = 2,
     Deny = 3,
 }

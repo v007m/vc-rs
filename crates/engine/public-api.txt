@@ -16,6 +16,7 @@ pub use vc_engine::Decided
 pub use vc_engine::Diagnostic
 pub use vc_engine::Diagnostics
 pub use vc_engine::DiagnosticsError
+pub use vc_engine::Effect
 pub use vc_engine::Event
 pub use vc_engine::Exchange
 pub use vc_engine::ExchangeRow
@@ -244,7 +245,7 @@ pub enum vc_engine::Permission
 pub vc_engine::Permission::Allow
 pub vc_engine::Permission::Ask
 pub vc_engine::Permission::Ask::code: alloc::vec::Vec<alloc::string::String>
-pub vc_engine::Permission::Ask::methods: alloc::vec::Vec<vc_model::defs::Method>
+pub vc_engine::Permission::Ask::effects: alloc::vec::Vec<vc_model::effect::Effect>
 pub vc_engine::Permission::Ask::profile: alloc::string::String
 pub vc_engine::Permission::Ask::runs: bool
 pub vc_engine::Permission::Ask::writes: bool

@@ -70,9 +70,9 @@ impl Engine {
         let admission = match permission {
             Permission::Allow => Admission::Allowed { approved_by: None },
             Permission::Refuse { rule } => Admission::Refused { reason: rule },
-            Permission::Ask { profile, methods, code, .. } => {
+            Permission::Ask { profile, effects, code, .. } => {
                 let (agent, tool, summary) = (call.agent.clone(), call.tool.clone(), with_code(&call.summary, &code));
-                let request = ApprovalRequest { agent, tool, profile, methods, summary, arguments: arguments.clone() };
+                let request = ApprovalRequest { agent, tool, profile, effects, summary, arguments: arguments.clone() };
                 self.ask(&request, wait).await?
             }
         };
@@ -106,7 +106,7 @@ impl Engine {
     }
 
     /// Records the user's verdict on request `id`; `always-allow` also keeps a standing rule
-    /// for its profiles, tool and methods, which the result names.
+    /// for its profiles, tool and effects, which the result names.
     ///
     /// # Errors
     ///
