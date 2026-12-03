@@ -39,7 +39,7 @@ auth:
     service: s3
     accessKeyId: ${secret.AWS_ACCESS_KEY_ID}
     secretAccessKey: ${secret.AWS_SECRET_ACCESS_KEY}
-    payload: unsigned                   # sends UNSIGNED-PAYLOAD
+    payloadSigning: unsigned            # sends UNSIGNED-PAYLOAD
 ```
 
 ```text

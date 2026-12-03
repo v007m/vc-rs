@@ -183,7 +183,7 @@ Discovery walks up from the working directory to the first `vibranium.config.yam
 6. `VC_*` environment variables (the old `VIB_*` names are read below them, D876)
 7. CLI flags and `--set key=value`
 
-Each layer is a `ConfigSource`, and every value keeps its origin (D129). A key renamed in a later release still reads under its old spelling with warning V1019 and a fix that `vc check --fix` applies (D844). The merged config is validated against its schema once; `vc config explain <key>` prints the value and its layer.
+Each layer is a `ConfigSource`, and every value keeps its origin (D129). A key renamed in a later release still reads under its old spelling with error V1019 and a fix that `vc check --fix` applies (D844). The merged config is validated against its schema once; `vc config explain <key>` prints the value and its layer.
 
 Secrets:
 

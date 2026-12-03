@@ -63,7 +63,6 @@ Users write two things: an **api** says how to call an endpoint, what must alway
 
 ```yaml
 # services/users/crud.test.yaml
-id: users.crud
 name: User accounts
 
 beforeAll:

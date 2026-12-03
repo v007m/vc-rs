@@ -8,17 +8,18 @@ sidebar:
 
 import { Badge } from '@astrojs/starlight/components';
 
-<Badge text="warning" variant="caution" /> <Badge text="Syntax" variant="note" />
+<Badge text="error" variant="danger" /> <Badge text="Syntax" variant="note" />
 
 | | |
 | --- | --- |
 | Code | `V1019` |
 | Category | V1xxx: Syntax |
-| Severity | warning |
+| Severity | error |
 | Certain fix | the new spelling; certain for a rename, a rewrite, a removal and a move into an absent parent, suggested when it has to guess |
 
-A key or a value is written the way an older Vibranium spelled it. The file still runs, because `vc` reads the old
-spelling as the new one, but the old spelling will become an error. The `help:` line names the new spelling and the
+A key or a value is written the way an older Vibranium spelled it. `vc` still reads the old
+spelling as the new one, so the fix is always known, but the old spelling is an error: nothing runs until it is
+rewritten. The `help:` line names the new spelling and the
 decision that made the change. `vc check --fix` rewrites the file; when a key moves into a map that is already written,
 the fix is only suggested, so it asks first.
 

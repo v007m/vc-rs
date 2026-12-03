@@ -1781,7 +1781,7 @@ tests:
     name: A member cannot refund an order
     call: orders#refund
     auth:
-      id: partnerLogin
+      use: partnerLogin
       vars:
         username: ${secret.MEMBER_USER}
         password: ${secret.MEMBER_PASSWORD}

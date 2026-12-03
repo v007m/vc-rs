@@ -529,7 +529,6 @@ From the mock users spec with `--tests --negative`, the api file's `createUser` 
 and the test file reads:
 
 ```yaml
-id: users.openapi
 
 tests:
   - id: listsUsers
@@ -659,7 +658,6 @@ The api file records where its spec lives, so `vc sync` can fetch it again:
 
 ```yaml
 # services/users/users.api.yaml
-id: users
 baseUrl: ${var.usersUrl}/api/v1
 auth: shopOauth
 source:
@@ -720,7 +718,6 @@ Like JUnit's `@Disabled`, `skip` parks a test without deleting it. A skipped tes
 
 ```yaml
 # a whole file: put skip at the top of the file
-id: orders.coupons
 skip: coupon service is being rewritten
 tests:
   …
