@@ -91,6 +91,17 @@ fn decimal(text: &str) -> Option<f64> {
     if plain { text.parse().ok() } else { None }
 }
 
+/// The help of an invalid status: what is written, and for a `200-204` range, what to write instead.
+fn status_help(text: &str) -> &'static str {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let range = text.split_once('-').is_some_and(|(low, high)| digits(low) && digits(high));
+    if range {
+        "a range is not a status: write a list such as `[200, 201, 204]`, `{$gte: 200, $lte: 204}`, or a class such as `2xx`"
+    } else {
+        "write a code from 100 to 599 or a class from 1xx to 5xx; on a `grpc` api, a gRPC code by name (`NOT_FOUND`) or from 0 to 16"
+    }
+}
+
 /// Parses an expected status: a code from 100 to 599 (`201`), a class (`2xx`), or a gRPC code
 /// by name or number (`NOT_FOUND`, `5`), which only a `grpc` api answers with (D808).
 ///
@@ -99,8 +110,8 @@ fn decimal(text: &str) -> Option<f64> {
 /// V2303 for anything else.
 pub fn parse_status(text: &str, span: SourceSpan) -> Result<StatusPattern, Box<Diagnostic>> {
     StatusPattern::parse(text).ok_or_else(|| {
-        let diagnostic = Diagnostic::new(codes::STATUS, span, format!("invalid status `{text}`"))
-            .help("write a code from 100 to 599 or a class from 1xx to 5xx; on a `grpc` api, a gRPC code by name (`NOT_FOUND`) or from 0 to 16");
+        let diagnostic =
+            Diagnostic::new(codes::STATUS, span, format!("invalid status `{text}`")).help(status_help(text));
         let lower = text.to_ascii_lowercase();
         let class = text != lower && matches!(StatusPattern::parse(&lower), Some(StatusPattern::Class(_)));
         let fix = Fix::certain(format!("Write {lower}"), vec![TextEdit::replace(span, lower)]);

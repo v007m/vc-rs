@@ -78,9 +78,10 @@ pub fn owned(node: &Node, key: &str) -> Option<String> {
     project::text(node, key).map(str::to_owned)
 }
 
-/// The texts of the list under `key`.
+/// The texts under `key`: the list's, or the one text written alone.
 pub fn texts(node: &Node, key: &str) -> Vec<String> {
-    project::list(node, key).iter().filter_map(|item| item.as_scalar()).map(|scalar| scalar.text.clone()).collect()
+    let items = project::one_or_more(node, key);
+    items.iter().filter_map(|item| item.as_scalar()).map(|scalar| scalar.text.clone()).collect()
 }
 
 /// The tags under `tags`.

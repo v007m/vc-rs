@@ -65,12 +65,10 @@ fn the_new_auth_spellings_report_nothing() {
 }
 
 #[test]
-fn source_openapi_paths_gain_the_root_slash_but_urls_and_rooted_paths_stay() {
-    let old = "source:\n  openapi: specs/users.yaml\napis: []\n";
-    let (text, left) = fixed(FileKind::Api, old);
-    assert_eq!(text, "source:\n  openapi: /specs/users.yaml\napis: []\n");
-    assert!(left.is_empty(), "{left:?}");
-    for same in ["https://x.test/spec.yaml", "/specs/users.yaml", "${var.spec}", "../../specs/users.yaml"] {
+fn source_openapi_paths_are_never_migrated_by_the_unit_stage() {
+    for same in
+        ["https://x.test/spec.yaml", "/specs/users.yaml", "${var.spec}", "../../specs/users.yaml", "specs/users.yaml"]
+    {
         let (_, found) = migrated(FileKind::Api, &format!("source:\n  openapi: {same}\napis: []\n"));
         assert!(found.is_empty(), "{same}");
     }

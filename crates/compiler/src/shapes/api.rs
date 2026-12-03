@@ -5,7 +5,6 @@ use vc_model::Effect;
 
 use super::common;
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
-use super::paths;
 use super::types;
 use super::types::{Scope, Shape, Ty};
 use super::{Renamed, renamed};
@@ -40,7 +39,7 @@ shape! {
         types::key("include", TEXTS).doc("Take only operations with these tags or path prefixes"),
         types::key("operations", TEXTS).doc("Take only these operations, by operation ID"),
     ])
-    .renamed(&[renamed("openapi", Renamed::Value(paths::rooted), "D875"), renamed("only", Renamed::Key("operations"), "D886")])
+    .renamed(&[renamed("only", Renamed::Key("operations"), "D886")])
 }
 
 shape! {

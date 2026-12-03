@@ -63,7 +63,7 @@ code_table! {
     V2205 = 2205, Error, "Cycle through `test:` reuse";
     V2210 = 2210, Error, "Shared action saves values but has no `id`";
     V2211 = 2211, Error, "A key that works only beside another one that is missing";
-    V2213 = 2213, Error, "A key that does not apply to the api's `type`";
+    V2213 = 2213, Error, "A key that does not apply where it is written";
     V2214 = 2214, Error, "Two keys that exclude each other";
     V2215 = 2215, Error, "An action `id` equals a var name in scope";
     V2216 = 2216, Error, "Matcher and literal keys in one map";

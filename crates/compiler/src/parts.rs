@@ -253,7 +253,10 @@ fn status(cx: &mut Cx<'_>, at: At<'_>) -> Option<Matcher> {
 fn status_pattern(cx: &mut Cx<'_>, node: &Node) -> Option<vc_model::StatusPattern> {
     let Some(scalar) = node.as_scalar() else {
         let message = format!("expected a status code or class, found {}", node.kind_name());
-        cx.push(Diagnostic::new(Code::V2302, node.span, message));
+        let diagnostic = Diagnostic::new(Code::V2302, node.span, message);
+        let matcher =
+            matches!(&node.value, Value::Map(entries) if entries.iter().any(|entry| entry.key.starts_with('$')));
+        cx.push(if matcher { diagnostic.help("a matcher is written alone, not in a list") } else { diagnostic });
         return None;
     };
     cx.check(vc_template::parse_status(&scalar.text, node.span))

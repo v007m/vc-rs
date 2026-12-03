@@ -410,3 +410,25 @@ fn type_int_without_dollar_is_v1019_with_integer_fix() {
     let texts: Vec<_> = near.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
     assert_eq!(texts, ["integer", "$type", "boolean", "$type"]);
 }
+
+#[test]
+fn a_matcher_inside_a_status_list_says_write_it_alone() {
+    let list = unit_with("    expect:\n      status: [401, {$gte: 500}]\n");
+    let [found] = &list.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", list.diagnostics) };
+    assert_eq!(found.code, Code::V2302);
+    assert_eq!(found.help, ["a matcher is written alone, not in a list"]);
+    let plain = unit_with("    expect:\n      status: [401, {a: 1}]\n");
+    let [found] = &plain.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", plain.diagnostics) };
+    assert!(found.help.is_empty(), "{:?}", found.help);
+}
+
+#[test]
+fn a_status_range_help_offers_a_list_or_gte_lte() {
+    let range = unit_with("    expect:\n      status: 200-204\n");
+    let [found] = &range.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", range.diagnostics) };
+    assert_eq!(found.code, Code::V2303);
+    assert!(found.help[0].contains("{$gte: 200, $lte: 204}") && found.help[0].contains("2xx"), "{:?}", found.help);
+    let other = unit_with("    expect:\n      status: 999\n");
+    let [found] = &other.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", other.diagnostics) };
+    assert!(found.help[0].starts_with("write a code from 100 to 599"), "{:?}", found.help);
+}

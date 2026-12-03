@@ -255,27 +255,47 @@
           "type": "array"
         },
         "on": {
+          "anyOf": [
+            {
+              "enum": [
+                "failed",
+                "blocked",
+                "recovered",
+                "flaky",
+                "thresholdBreached"
+              ]
+            },
+            {
+              "items": {
+                "enum": [
+                  "failed",
+                  "blocked",
+                  "recovered",
+                  "flaky",
+                  "thresholdBreached"
+                ]
+              },
+              "type": "array"
+            }
+          ],
           "default": [
             "failed"
           ],
-          "description": "Events that notify",
-          "items": {
-            "enum": [
-              "failed",
-              "blocked",
-              "recovered",
-              "flaky",
-              "thresholdBreached"
-            ]
-          },
-          "type": "array"
+          "description": "Events that notify: one, or a list"
         },
         "profiles": {
-          "description": "Only runs under these profiles",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Only runs under these profiles: one, or a list"
         },
         "tags": {
           "description": "Only tests with these tags",
@@ -446,12 +466,12 @@
         },
         "refreshBefore": {
           "default": "1m",
-          "description": "`flow`, `jwt`: re-run or re-mint this long before expiry",
+          "description": "`flow`, `jwt`, `plugin`, `oauth2*`: fetch the credentials again this long before expiry",
           "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "refreshOn": {
-          "description": "`flow`: statuses that re-run the flow: codes or classes such as `4xx`",
+          "description": "`flow`, `jwt`, `plugin`, `oauth2*`: statuses that fetch the credentials again: codes or classes such as `4xx`",
           "type": [
             "integer",
             "string",
@@ -1743,11 +1763,18 @@
           "type": "string"
         },
         "profiles": {
-          "description": "Only under these profiles",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Only under these profiles: one, or a list"
         }
       },
       "required": [

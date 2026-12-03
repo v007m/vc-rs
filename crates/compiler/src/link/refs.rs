@@ -83,7 +83,7 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
 fn in_config(root: &Node, globals: &Globals<'_>) -> Vec<Diagnostic> {
     let mut diagnostics: Vec<Diagnostic> =
         project::list(root, "auth").iter().filter_map(|auth| globals.client_cert(auth)).collect();
-    let clients = project::tls_clients(root).iter().flat_map(|client| project::list(client, "profiles"));
+    let clients = project::tls_clients(root).iter().flat_map(|client| project::one_or_more(client, "profiles"));
     let schedules = project::schedules(root).iter().flat_map(|schedule| project::one_or_more(schedule, "profiles"));
     diagnostics.extend(clients.chain(schedules).filter_map(|profile| globals.profile(profile)));
     if let Some(reports) = root.get("reports") {

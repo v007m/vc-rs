@@ -102,7 +102,9 @@ pub fn hint(
     let mut close = suggest::close(written, candidates.iter().map(String::as_str));
     close.truncate(MAX_SUGGESTIONS);
     match close.as_slice() {
-        [] if known.folder.is_empty() => diagnostic.help(format!("{} are relative to the project root", known.what)),
+        [] if known.folder.is_empty() || rooted => {
+            diagnostic.help(format!("{} are relative to the project root", known.what))
+        }
         [] => {
             let place = known.folder.join("/");
             diagnostic.help(format!("{} are relative to the file that holds them, here {place}", known.what))
@@ -122,7 +124,7 @@ pub fn hint(
 }
 
 /// The bytes of the path in the file, when the scalar is written plain or quoted without escapes.
-fn path_range(source: &Source<'_>, node: &Node, written: &str) -> Option<std::ops::Range<usize>> {
+pub(super) fn path_range(source: &Source<'_>, node: &Node, written: &str) -> Option<std::ops::Range<usize>> {
     let start = node.span.start.offset;
     let quoted = matches!(source.text.get(start..=start), Some("'" | "\""));
     source.word_at(start + usize::from(quoted), written)

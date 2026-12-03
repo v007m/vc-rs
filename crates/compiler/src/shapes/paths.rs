@@ -1,22 +1,9 @@
-//! Value rewrites for the path rules (D875): a path is from the file that writes it, `/` starts at
-//! the project root, and certificate text is PEM or `{$file: path}`.
+//! Value rewrites for the path rules (D875): certificate text is PEM or `{$file: path}`.
 
 use vc_model::inline_pem;
 use vc_parser::{Node, Value};
 
 use super::Written;
-
-/// `openapi: specs/a.yaml` was from the project root: it is now `/specs/a.yaml`. A URL, a path
-/// with a template in it, a path already from the root and one that climbs (`../specs/a.yaml`,
-/// which could not have meant the root) stay.
-pub fn rooted(node: &Node) -> Option<Written> {
-    let text = node.as_str()?;
-    if text.contains("://") || text.contains("${") || text.starts_with('/') || text.starts_with("..") {
-        return None;
-    }
-    let path = text.trim_start_matches("./");
-    Some(vec![("openapi".to_owned(), json(&format!("/{path}")))])
-}
 
 /// `cert` that is a one-line path, written as `{$file: path}`; PEM text and values with a template
 /// in them stay.

@@ -42,10 +42,7 @@ fn the_old_auth_and_path_spellings_are_errors_and_check_fails() {
     {
         assert!(shown.contains(old), "{old}\n{shown}");
     }
-    assert!(
-        shown.contains("`cache` is no longer used") && shown.contains("`openapi` is written another way"),
-        "{shown}"
-    );
+    assert!(shown.contains("`cache` is no longer used") && shown.contains("which is at the project root"), "{shown}");
 }
 
 #[test]

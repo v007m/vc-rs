@@ -102,3 +102,28 @@ fn slack_and_teams_take_url_and_other_channels_stay() {
     let channel = &root.get("alerts").unwrap().items()[0].get("notify").unwrap().items()[0];
     assert!(channel.get("slack").unwrap().get("url").is_some());
 }
+
+/// The shape-check diagnostics of a config `text`.
+fn shape_codes(text: &str) -> Vec<Code> {
+    let (root, _) = migrated(text);
+    crate::shape_check::check(&root, crate::shapes::root(FileKind::Config)).diagnostics.iter().map(|d| d.code).collect()
+}
+
+#[test]
+fn alerts_profiles_and_on_take_one_text() {
+    let one = format!("{HEAD}alerts:\n  - id: nightly\n    profiles: dev\n    on: failed\n    notify: []\n");
+    assert_eq!(shape_codes(&one), []);
+    let many =
+        format!("{HEAD}alerts:\n  - id: nightly\n    profiles: [dev]\n    on: [failed, flaky]\n    notify: []\n");
+    assert_eq!(shape_codes(&many), []);
+    let wrong = format!("{HEAD}alerts:\n  - id: nightly\n    on: exploded\n    notify: []\n");
+    assert_eq!(shape_codes(&wrong), [Code::V2302]);
+}
+
+#[test]
+fn tls_clients_profiles_take_one_text() {
+    let one = format!(
+        "{HEAD}http:\n  tls:\n    clients:\n      - id: partner\n        profiles: dev\n        pkcs12: a.p12\n"
+    );
+    assert_eq!(shape_codes(&one), []);
+}

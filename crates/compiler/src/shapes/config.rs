@@ -70,7 +70,7 @@ shape! {
         types::key("id", Ty::Id).required().doc("Named by an auth's `clientCert`").example("partnerCert"),
         types::key("name", Ty::Text).doc("Shown in reports"),
         types::key("hosts", TEXTS).doc("Sent to these: `host`, `host:port` or `*.domain`").example("[api.partner.example]"),
-        types::key("profiles", TEXTS).default("every profile").doc("Only under these profiles"),
+        types::key("profiles", ONE_OR_MORE).default("every profile").doc("Only under these profiles: one, or a list"),
         types::key("cert", Ty::Value).doc("The certificate chain, leaf first: PEM text or `{$file: path}`")
             .example("{$file: certs/partner.crt}"),
         types::key("key", Ty::Value).doc("Its private key: PEM text or `{$file: path}`").example("${secret.PARTNER_KEY}"),
@@ -170,9 +170,9 @@ shape! {
     alert = Shape::new("alert", "A notification rule", &[
         types::key("id", Ty::Id).doc("Names the alert in messages").example("nightlyFailures"),
         types::key("enabled", Ty::Bool).default("true").doc("`false`: it never sends"),
-        types::key("on", Ty::List(&Ty::Enum(&["failed", "blocked", "recovered", "flaky", "thresholdBreached"])))
-            .default("[failed]").doc("Events that notify"),
-        types::key("profiles", TEXTS).doc("Only runs under these profiles"),
+        types::key("on", Ty::Either(&[ALERT_ON, Ty::List(&ALERT_ON)]))
+            .default("[failed]").doc("Events that notify: one, or a list"),
+        types::key("profiles", ONE_OR_MORE).doc("Only runs under these profiles: one, or a list"),
         types::key("tags", TEXTS).doc("Only tests with these tags"),
         types::key("notify", Ty::List(&VARS)).doc("Channels: webhook, slack, teams, pagerduty"),
     ])
@@ -206,6 +206,9 @@ shape! {
 
 /// A text, or a list of texts.
 const ONE_OR_MORE: Ty = Ty::Either(&[Ty::Text, TEXTS]);
+
+/// The events an alert notifies on.
+const ALERT_ON: Ty = Ty::Enum(&["failed", "blocked", "recovered", "flaky", "thresholdBreached"]);
 
 shape! {
     plugin = Shape::new("plugin", "A third-party plugin", &[

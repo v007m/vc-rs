@@ -87,9 +87,11 @@ fn a_config_without_tls_has_none() {
 }
 
 #[test]
-fn a_clients_profiles_written_as_one_word_is_a_shape_error() {
+fn a_clients_profiles_written_as_one_word_is_read_as_a_list_of_one() {
     let config = CONFIG.replace("profiles: [staging]", "profiles: staging");
     let compiled = super::config_tests::compiled(&config, SCHEMA);
     let found: Vec<_> = compiled.diagnostics.iter().map(|found| (found.code, found.primary.span.start.line)).collect();
-    assert!(found.contains(&(vc_diagnostics::Code::V2302, 15)), "a list of profiles, not a word: {found:?}");
+    assert!(!found.contains(&(vc_diagnostics::Code::V2302, 15)), "one profile is fine: {found:?}");
+    let program = compiled.program.unwrap();
+    assert_eq!(program.config.http_tls.clients.values().next().unwrap().profiles.len(), 1);
 }

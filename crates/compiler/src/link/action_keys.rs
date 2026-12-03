@@ -1,6 +1,6 @@
 //! Keys of a test or an action that cannot go together or do not fit its kind: `repeat` with
 //! `forEach` (V2214, D863), `saves` on an action that is not a `function` or a `test` (V1004, D868),
-//! and the request keys of a `test:` action, which runs the reused test as written (V2213, D270, D851).
+//! and the keys that do not apply to a `command:`, `function:` or `test:` action (V2213, D270, D851, D937).
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_parser::Node;
@@ -18,7 +18,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
         }
         for node in project::actions(source) {
             diagnostics.extend(misplaced_saves(node));
-            diagnostics.extend(reused_with_request(node));
+            diagnostics.extend(refused(node));
         }
     }
     diagnostics
@@ -38,7 +38,7 @@ fn both(node: &Node) -> Option<Diagnostic> {
 /// V1004 at the `saves` of an action that runs neither a function nor a test.
 fn misplaced_saves(node: &Node) -> Option<Diagnostic> {
     let saves = node.entry("saves")?;
-    if node.get("function").is_some() || node.get("test").is_some() {
+    if ["function", "test", "command"].iter().any(|kind| node.get(kind).is_some()) {
         return None;
     }
     let message = "`saves` is not a key of a `call` or `command` action";
@@ -49,25 +49,62 @@ fn misplaced_saves(node: &Node) -> Option<Diagnostic> {
     )
 }
 
-/// The request keys a `test:` action would ignore: the reused test sends what it wrote.
+/// The keys of a request, which only a call sends.
 const REQUEST_KEYS: [&str; 7] = ["headers", "expect", "auth", "query", "body", "poll", "exchange"];
 
-/// V2213 at each request key of a `test:` action. They are not read, and dropping them could not
-/// change what runs, but where they belong (the reused test, or a step of this one) is the
-/// author's to say, so there is no fix.
-fn reused_with_request(node: &Node) -> Vec<Diagnostic> {
-    if node.get("test").is_none() {
+/// One kind of action and the keys that do not apply to it: the executor never reads them.
+struct Refused {
+    /// The key that makes the action this kind.
+    kind: &'static str,
+    /// What the action does, for the label.
+    does: &'static str,
+    keys: &'static [&'static str],
+}
+
+/// The keys each kind of action ignores (D937). `retry` is read for every kind, so it is on none
+/// of them; `cache` is read only for a `call` or `test`.
+const REFUSED: [Refused; 3] = [
+    Refused {
+        kind: "command",
+        does: "a `command:` action runs a shell line and sends no request",
+        keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "saves", "cleanup", "cache"],
+    },
+    Refused {
+        kind: "function",
+        does: "a `function:` action calls a hook and sends no request",
+        keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "cleanup", "cache"],
+    },
+    Refused {
+        kind: "test",
+        does: "a `test:` action runs the reused test as written",
+        keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save"],
+    },
+];
+
+/// V2213 at each key of `node` that does not apply to its kind. They are not read, and dropping
+/// them could not change what runs, but where they belong (the reused test, or a step of this
+/// one) is the author's to say, so there is no fix.
+fn refused(node: &Node) -> Vec<Diagnostic> {
+    let Some(refused) = REFUSED.iter().find(|refused| node.get(refused.kind).is_some()) else {
         return Vec::new();
-    }
-    let strays = REQUEST_KEYS.iter().filter_map(|key| node.entry(key));
+    };
+    let strays = refused.keys.iter().filter_map(|key| node.entry(key));
     strays
         .map(|entry| {
-            let message = format!("`{}` does not apply to a `test:` action", entry.key);
-            Diagnostic::new(Code::V2213, entry.key_span, message)
-                .label("a `test:` action runs the reused test as written")
-                .help("set it in the reused test, or on a step of this test")
+            let message = format!("`{}` does not apply to a `{}:` action", entry.key, refused.kind);
+            Diagnostic::new(Code::V2213, entry.key_span, message).label(refused.does).help(help(refused, &entry.key))
         })
         .collect()
+}
+
+/// Where a key that does not apply belongs.
+fn help(refused: &Refused, key: &str) -> &'static str {
+    match (refused.kind, key) {
+        ("test", "save") => "a `test:` action declares what it saves with `saves:`",
+        ("test", _) => "set it in the reused test, or on a step of this test",
+        _ if REQUEST_KEYS.contains(&key) => "only a `call` step sends a request; remove it",
+        _ => "an action of this kind does not read it; remove it",
+    }
 }
 
 #[cfg(test)]

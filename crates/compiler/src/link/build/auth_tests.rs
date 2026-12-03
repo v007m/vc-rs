@@ -160,7 +160,7 @@ fn an_optional_secret_is_declared_and_kept_apart_in_the_config() {
 
 #[test]
 fn refresh_on_takes_codes_and_classes_like_save_on() {
-    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: svc\n    type: bearer\n    token: t\n    refreshOn: [401, 4xx]\n  - id: one\n    type: bearer\n    token: t\n    refreshOn: 5xx\n";
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: svc\n    type: oauth2ClientCredentials\n    tokenUrl: http://id/token\n    clientId: c\n    refreshOn: [401, 4xx]\n  - id: one\n    type: oauth2ClientCredentials\n    tokenUrl: http://id/token\n    clientId: c\n    refreshOn: 5xx\n";
     let compiled =
         crate::compile(CompileInput { files: vec![file("vibranium.config.yaml", config)], ..CompileInput::default() });
     assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
@@ -171,7 +171,7 @@ fn refresh_on_takes_codes_and_classes_like_save_on() {
 
 #[test]
 fn an_empty_refresh_on_turns_the_retry_off_and_is_not_a_status_error() {
-    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: svc\n    type: bearer\n    token: t\n    refreshOn: []\n";
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nauth:\n  - id: svc\n    type: oauth2ClientCredentials\n    tokenUrl: http://id/token\n    clientId: c\n    refreshOn: []\n";
     let compiled =
         crate::compile(CompileInput { files: vec![file("vibranium.config.yaml", config)], ..CompileInput::default() });
     assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
