@@ -6,10 +6,11 @@ use vc_parser::{Entry, Node, Scalar, Syntax, Value};
 
 use super::Cx;
 use super::edits::{self, Target};
+use super::merge;
 use crate::shapes::{Rename, Renamed, Written};
 
 /// What a rename does to the tree.
-enum Tree {
+pub(super) enum Tree {
     /// The entry is replaced by these, none for a removal.
     Replace(Vec<Entry>),
     /// The entry moves to the path below its map.
@@ -17,12 +18,14 @@ enum Tree {
 }
 
 /// One old spelling found: what to say, where, and what to do about it.
-struct Plan {
-    at: SourceSpan,
-    message: String,
-    help: String,
-    fix: Option<Fix>,
-    tree: Tree,
+pub(super) struct Plan {
+    pub(super) at: SourceSpan,
+    pub(super) message: String,
+    pub(super) help: String,
+    pub(super) fix: Option<Fix>,
+    pub(super) tree: Tree,
+    /// The entries a value rewrite writes; empty for the other renames.
+    pub(super) pairs: Written,
 }
 
 /// Rewrites the entry of `map` that `rename` names, if it is written and the new spelling fits.
@@ -33,8 +36,16 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     if cx.json && !matches!(rename.to, Renamed::Key(_) | Renamed::Word(..)) {
         plan.fix = None;
     }
+    if !merge::fold(merge::Site { entries, index, plan: &mut plan }, cx) {
+        return;
+    }
     let diagnostic = Diagnostic::new(Code::V1019, plan.at, plan.message).label("old spelling").help(plan.help);
-    cx.diagnostics.push(plan.fix.into_iter().fold(diagnostic, Diagnostic::fix));
+    let diagnostic = plan.fix.into_iter().fold(diagnostic, Diagnostic::fix);
+    if !plan.pairs.is_empty() {
+        let product = merge::Product::new(entries.get(index), (cx.diagnostics.len(), plan.pairs));
+        cx.products.extend(product);
+    }
+    cx.diagnostics.push(diagnostic);
     match plan.tree {
         Tree::Replace(new) => drop(entries.splice(index..=index, new)),
         Tree::Move(path, moved) => {
@@ -51,6 +62,10 @@ fn plan(entries: &[Entry], index: usize, (rename, text): (&Rename, &str)) -> Opt
         Renamed::Key(new) | Renamed::Path(&[new]) => by_key(entries, entry, (new, decision, text)),
         Renamed::Path(path) => by_path(entries, entry, (path, text, decision)),
         Renamed::Value(rewrite) => by_value(entry, (rewrite(&entry.value)?, text, decision)),
+        Renamed::PathBeside(sibling, path, rewrite) if entries.iter().any(|other| other.key == sibling) => {
+            Some(by_beside(entry, (path, rewrite(&entry.value)?), (text, decision)))
+        }
+        Renamed::PathBeside(..) => None,
         Renamed::Removed => Some(removed(entry, (text, decision))),
         Renamed::Word(from, to) => by_word(entry, ((from, to), text, decision)),
     }
@@ -69,6 +84,7 @@ fn by_key(entries: &[Entry], entry: &Entry, (new, decision, text): (&str, &str, 
         help: format!("write `{new}` ({decision})"),
         fix: Some(fix),
         tree: Tree::Replace(vec![renamed]),
+        pairs: Written::new(),
     })
 }
 
@@ -84,13 +100,21 @@ fn by_word(entry: &Entry, ((from, to), text, decision): ((&str, &str), &str, &st
         help: format!("write `{to}` ({decision})"),
         fix: Some(fix),
         tree: Tree::Replace(vec![new]),
+        pairs: Written::new(),
     })
 }
 
 fn removed(entry: &Entry, (text, decision): (&str, &str)) -> Plan {
     let fix = edits::remove(text, entry).map(|edits| Fix::certain(format!("Remove `{}`", entry.key), edits));
     let message = format!("`{}` is no longer used", entry.key);
-    Plan { at: entry.key_span, message, help: format!("remove it ({decision})"), fix, tree: Tree::Replace(Vec::new()) }
+    Plan {
+        at: entry.key_span,
+        message,
+        help: format!("remove it ({decision})"),
+        fix,
+        tree: Tree::Replace(Vec::new()),
+        pairs: Written::new(),
+    }
 }
 
 fn by_value(entry: &Entry, (pairs, text, decision): (Written, &str, &str)) -> Option<Plan> {
@@ -100,7 +124,16 @@ fn by_value(entry: &Entry, (pairs, text, decision): (Written, &str, &str)) -> Op
     let message = format!("`{}` is written another way now", entry.key);
     let help =
         if written.is_empty() { format!("remove it ({decision})") } else { format!("write `{written}` ({decision})") };
-    Some(Plan { at: entry.key_span, message, help, fix, tree: Tree::Replace(new) })
+    Some(Plan { at: entry.key_span, message, help, fix, tree: Tree::Replace(new), pairs })
+}
+
+fn by_beside(entry: &Entry, (path, pairs): (&'static [&'static str], Written), (text, decision): (&str, &str)) -> Plan {
+    let written = pairs.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
+    let fix = edits::rewrite(text, entry, &pairs).map(|edits| Fix::certain(format!("Write `{written}`"), edits));
+    let to = path.join(".");
+    let message = format!("`{}` moved to `{to}`", entry.key);
+    let help = format!("write it as `{to}` ({decision})");
+    Plan { at: entry.key_span, message, help, fix, tree: Tree::Move(path, entry.clone()), pairs }
 }
 
 fn by_path(
@@ -121,7 +154,8 @@ fn by_path(
     });
     let message = format!("`{}` moved to `{to}`", entry.key);
     let tree = Tree::Move(path, entry.clone());
-    Some(Plan { at: entry.key_span, message, help: format!("write it as `{to}` ({decision})"), fix, tree })
+    let help = format!("write it as `{to}` ({decision})");
+    Some(Plan { at: entry.key_span, message, help, fix, tree, pairs: Written::new() })
 }
 
 /// The map at `parent` below `entries`, if it is written.
@@ -156,7 +190,7 @@ fn put(entries: &mut Vec<Entry>, path: &[&str], moved: Entry) {
 }
 
 /// `entry` with the key `key` and the YAML `value` read in place of its own, spans kept.
-fn read(entry: &Entry, key: &str, value: &str) -> Option<Entry> {
+pub(super) fn read(entry: &Entry, key: &str, value: &str) -> Option<Entry> {
     let (node, problems) = vc_parser::parse(entry.value.span.file, Syntax::Yaml, value);
     let mut node = node.filter(|_| !problems.has_errors())?;
     respan(&mut node, entry.value.span);

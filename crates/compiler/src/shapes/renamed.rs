@@ -21,6 +21,10 @@ pub enum Renamed {
     Path(&'static [&'static str]),
     /// The entry the function returns, for a value that changes with the key (an inversion, a split).
     Value(RewriteFn),
+    /// As [`Renamed::Path`], only when the map also writes the key `.0` (`headers` beside `steps`).
+    /// The function gives the text the fix writes, one flow map under the group's key, so siblings
+    /// that move into the same map fold into one fix; the tree keeps the entry itself.
+    PathBeside(&'static str, &'static [&'static str], RewriteFn),
     /// The entry is dropped.
     Removed,
     /// An enum word of the key's value: `(old, new)`. The key stays.

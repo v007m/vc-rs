@@ -44,6 +44,21 @@ fn hook_threads_move_alone() {
 }
 
 #[test]
+fn caps_and_hook_threads_merge_into_one_limits_whatever_the_order() {
+    for old in [
+        "defaults:\n  timeout: 5s\n  concurrency: 4\nhooks:\n  threads: 2\n",
+        "hooks:\n  threads: 2\ndefaults:\n  timeout: 5s\n  concurrency: 4\n",
+        "defaults:\n  concurrency: 4\nhooks:\n  threads: 2\n",
+    ] {
+        let (text, left) = fixed(&format!("{HEAD}{old}"));
+        assert!(left.is_empty(), "{left:?}\n{text}");
+        assert_eq!(text.matches("limits").count(), 1, "{text}");
+        assert!(text.contains("concurrency: 4") && text.contains("hookThreads: 2"), "{text}");
+        assert!(!text.contains("hooks") && !text.contains("threads: 2\n"), "{text}");
+    }
+}
+
+#[test]
 fn schedule_selector_and_profile_are_plural_now() {
     let old =
         format!("{HEAD}schedules:\n  - id: nightly\n    cron: '0 2 * * *'\n    selector: [users]\n    profile: dev\n");

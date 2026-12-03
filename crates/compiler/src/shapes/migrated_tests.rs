@@ -15,11 +15,16 @@ pub fn migrated(kind: FileKind, text: &str) -> (Node, Diagnostics) {
     (root, found)
 }
 
-/// `text` with every fix applied, and what is left to report afterwards.
+/// `text` with every fix applied (two fixes that are one change, as a merge of siblings makes, apply once), and what is left to report afterwards.
 pub fn fixed(kind: FileKind, text: &str) -> (String, Vec<Code>) {
     let (_, found) = migrated(kind, text);
     assert!(found.iter().all(|d| d.code == Code::V1019 && d.fixes.first().is_some_and(|fix| fix.certain)), "{found:?}");
-    let edits: Vec<TextEdit> = found.iter().flat_map(|d| d.fixes[0].edits.clone()).collect();
+    let mut edits: Vec<TextEdit> = Vec::new();
+    for edit in found.iter().flat_map(|d| d.fixes[0].edits.clone()) {
+        if !edits.contains(&edit) {
+            edits.push(edit);
+        }
+    }
     let document = Document::parse(SourceFileId::new(0), Syntax::Yaml, text).unwrap();
     let text = document.apply(&edits).unwrap().text().to_owned();
     let (root, again) = migrated(kind, &text);

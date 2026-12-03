@@ -8,12 +8,13 @@
 
 mod apply;
 mod edits;
+mod merge;
 
 pub use edits::key as key_edit;
 #[cfg(test)]
 mod tests;
 
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Diagnostic, Diagnostics};
 use vc_parser::{Node, Syntax, Value};
 
 use crate::shapes::{Shape, Ty};
@@ -23,14 +24,16 @@ struct Cx<'t> {
     text: &'t str,
     /// A JSON source: only a fix of one replaced span is written for it.
     json: bool,
-    diagnostics: Diagnostics,
+    diagnostics: Vec<Diagnostic>,
+    /// The value rewrites so far, for a later one that writes the same key.
+    products: Vec<merge::Product>,
 }
 
 /// Rewrites the old spellings in `root`, a file of the shape `shape`, and reports each as V1019.
 pub fn run(root: &mut Node, shape: &'static Shape, (text, syntax): (&str, Syntax)) -> Diagnostics {
-    let mut cx = Cx { text, json: syntax == Syntax::Json, diagnostics: Diagnostics::new() };
+    let mut cx = Cx { text, json: syntax == Syntax::Json, diagnostics: Vec::new(), products: Vec::new() };
     map(root, shape, &mut cx);
-    cx.diagnostics
+    cx.diagnostics.into_iter().collect()
 }
 
 fn walk(node: &mut Node, ty: Ty, cx: &mut Cx<'_>) {
