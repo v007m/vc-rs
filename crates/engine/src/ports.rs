@@ -80,7 +80,11 @@ impl Engine {
         let entries = settings::ordered(&[&UnderProject::new(&user, &program), &dot_env, &vib, &set], flags)?;
         let settings = Settings::applied(&entries)?;
         let mut notices = notices;
-        notices.extend(env_findings::notices(&env_findings::findings(process.as_ref(), &dot_env, Some(&program))));
+        let names = env_names(process.as_ref(), &dot_env);
+        notices.extend(env_findings::notices(&env_findings::findings(
+            &names.iter().map(String::as_str).collect::<Vec<_>>(),
+            Some(&program),
+        )));
         notices.extend(old_key_notices(&entries));
         let unset = |(name, _): &&(String, String)| process.var(name).is_none();
         let dot_env: Vec<(String, String)> = dot_env.vars().iter().filter(unset).cloned().collect();
@@ -94,7 +98,8 @@ impl Engine {
         let Ok(dot_env) = DotEnv::read(self.root()) else { return (Vec::new(), None) };
         let process = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
         let text = std::fs::read_to_string(self.root().join(vc_adapter_system::DOT_ENV)).ok();
-        (env_findings::findings(process.as_ref(), &dot_env, program), text)
+        let names = env_names(process.as_ref(), &dot_env);
+        (env_findings::findings(&names.iter().map(String::as_str).collect::<Vec<_>>(), program), text)
     }
 
     /// Where the user config is: the builder's path, else the default one `environment` names;
@@ -192,6 +197,12 @@ impl Engine {
         let loaded = provider.load(&SecretQuery::new(config.declared.iter().cloned())).await;
         Ok(without_blanks(&loaded.map_err(|error| secret_error(&error))?))
     }
+}
+
+/// The names the process environment and `.env` set.
+fn env_names(process: &dyn Environment, dot_env: &DotEnv) -> Vec<String> {
+    let dotted = dot_env.vars().iter().map(|(name, _)| name.clone());
+    process.names().into_iter().chain(dotted).collect()
 }
 
 /// A notice, with no code (D913), for each setting a layer writes by its old key (D877, D878),

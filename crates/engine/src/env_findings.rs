@@ -2,9 +2,9 @@
 //! name and V4020 for a `VC_*` name vc does not read. A run prints them as notices; `vc check`
 //! reports them as diagnostics, counted, on the `.env` line or on `<environment>`.
 
-use vc_adapter_system::{DotEnv, old_names, read_vc_names, successor, unread_vc_names};
+use vc_adapter_system::{old_names, read_vc_names, successor, unread_vc_names};
 use vc_diagnostics::{Code, Diagnostic};
-use vc_interfaces::{Environment, content_hash};
+use vc_interfaces::content_hash;
 use vc_model::{Pos, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
 
 use crate::settings;
@@ -29,15 +29,12 @@ impl EnvFinding {
     }
 }
 
-/// The findings for the names `process` and `dot_env` set, with the case-only mismatches of
-/// `VC_VAR_` names against the vars `program` declares.
-pub fn findings(process: &dyn Environment, dot_env: &DotEnv, program: Option<&Program>) -> Vec<EnvFinding> {
-    let process_names = process.names();
-    let dotted = dot_env.vars().iter().map(|(name, _)| name.as_str());
-    let names: Vec<&str> = process_names.iter().map(String::as_str).chain(dotted).collect();
-    let mut found = old_prefix(&names);
-    found.extend(unread_vc(&names));
-    found.extend(wrong_case(&names, program));
+/// The findings for the `names` the process environment and `.env` set, with the case-only
+/// mismatches of `VC_VAR_` names against the vars `program` declares.
+pub fn findings(names: &[&str], program: Option<&Program>) -> Vec<EnvFinding> {
+    let mut found = old_prefix(names);
+    found.extend(unread_vc(names));
+    found.extend(wrong_case(names, program));
     found
 }
 
