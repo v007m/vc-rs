@@ -114,3 +114,19 @@ fn a_fix_that_duplicates_a_key_is_skipped_not_fatal() -> Outcome<()> {
     assert!(file.contains("repeat: 3") && file.contains("vars2:"), "the other fix applies:\n{file}");
     Ok(())
 }
+
+#[test]
+fn one_fix_clears_a_project_with_every_kind_of_old_spelling() -> Outcome<()> {
+    let config = format!("{CONFIG}defaults:\n  timeout: 5s\n  concurrency: 4\n");
+    let tests = concat!(
+        "tests:\n  - id: getsUser\n    headers: {x-a: '1'}\n    steps:\n",
+        "      - id: fetch\n        call: users#get\n        expect:\n          status: {gt: 199}\n",
+        "      - call: users#get\n        vars: {a: '${fetch.status | base64}'}\n",
+    );
+    let (after, left) = fixed(&config, tests)?;
+    let (config, tests) = (text_of(&after, CONFIG_PATH), text_of(&after, TESTS_PATH));
+    assert!(config.contains("limits") && tests.contains("defaults:"), "{config}\n{tests}");
+    assert!(tests.contains("$gt") && tests.contains("${step.fetch.status | toBase64}"), "{tests}");
+    assert_eq!(left, [], "one run must clear every old spelling:\n{config}\n{tests}");
+    Ok(())
+}

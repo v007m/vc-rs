@@ -392,3 +392,16 @@ fn two_config_files_are_a_duplicate() {
     let files = vec![file("vibranium.config.yaml", CONFIG), file("vibranium.config.json", JSON_CONFIG)];
     assert_eq!(project_codes(files), [Code::V2001]);
 }
+
+#[test]
+fn a_step_root_v1019_shows_with_a_key_v1019_in_one_pass() {
+    let text = tests(concat!(
+        "  - id: putsFetched\n    steps:\n      - id: fetch\n        call: users#get\n",
+        "      - call: users#put\n        vars: {id: '${fetch.body.id}'}\n",
+        "  - id: getsOld\n    headers: {x-a: '1'}\n    steps:\n      - call: users#get\n",
+    ));
+    let compiled = diagnostics(CONFIG, APIS, &text);
+    let old = compiled.iter().filter(|found| found.code == Code::V1019).count();
+    assert!(old >= 2, "key and step root together: {compiled:?}");
+    assert!(compiled.iter().all(|found| found.code == Code::V1019), "only the old spellings: {compiled:?}");
+}

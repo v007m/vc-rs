@@ -48,7 +48,7 @@ mod wording_tests;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Code, Diagnostics};
 use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles, SourcePath, SourceSpan, StringTable};
 
 pub use assets::folder;
@@ -101,7 +101,7 @@ pub struct World<'w> {
 /// items may be missing. The lints run over a built program; an error among them drops it.
 pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> Linked {
     let (sources, unreadable) = sources(entries, files);
-    let clean = entries.iter().filter_map(|entry| entry.unit.as_deref()).all(|unit| !unit.diagnostics.has_errors());
+    let clean = migrating_only(entries);
     let project = Project::new(sources, world.strings, unreadable);
     let (data, mut diagnostics) = Data::new(&project, (entries, files), world.assets);
     let data_wanted = data.wanted(&project, world.assets);
@@ -116,7 +116,7 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
     diagnostics.extend(flow::check(&project, &data));
     cycles::check(&project, &mut diagnostics);
     shared::check(&project, &mut diagnostics);
-    let program = if diagnostics.has_errors() {
+    let program = if diagnostics.has_errors() || !all_error_free(entries) {
         None
     } else {
         let none = SchemaNames::default();
@@ -131,6 +131,23 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
 
 /// The ID, reference, asset, data, key and profile checks, which run whether or not a file has
 /// an error of its own.
+/// Whether every unit's only errors are V1019. The unit's tree is already migrated in memory
+/// (`stage::unit`), so such a unit links as if its old spellings were fixed, and its link-stage
+/// V1019s show beside the key-level ones in one pass.
+#[must_use]
+pub fn migrating_only(entries: &[CacheEntry]) -> bool {
+    entries.iter().filter_map(|entry| entry.unit.as_deref()).all(|unit| migrating(&unit.diagnostics))
+}
+
+fn migrating(diagnostics: &Diagnostics) -> bool {
+    diagnostics.iter().filter(|found| found.is_error()).all(|found| found.code == Code::V1019)
+}
+
+/// Whether no unit has an error at all, V1019 included: a file with an old spelling builds no program.
+fn all_error_free(entries: &[CacheEntry]) -> bool {
+    entries.iter().filter_map(|entry| entry.unit.as_deref()).all(|unit| !unit.diagnostics.has_errors())
+}
+
 fn always(
     project: &Project<'_>,
     (data, files, world): (&Data<'_>, &SourceFiles, &World<'_>),
@@ -175,7 +192,7 @@ fn sources<'a>(entries: &'a [CacheEntry], files: &'a SourceFiles) -> (Vec<Source
     for entry in entries {
         let (Some(unit), Some(file)) = (entry.unit.as_deref(), files.get(entry.file)) else { continue };
         let Some(kind) = unit.kind else { continue };
-        if unit.diagnostics.has_errors() {
+        if !migrating(&unit.diagnostics) {
             unreadable.insert(if kind == FileKind::Config {
                 String::new()
             } else {
