@@ -106,9 +106,9 @@ fn scenario_thresholds_cover_the_whole_mix_and_entry_thresholds_their_test() {
     assert_eq!(
         units,
         [
-            (Unit::MS, json!({"$lt": 50.0})),
+            (Unit::MS, json!({"$lt": "50ms"})),
             (Unit::SHARE, json!({"$lt": 0.01})),
-            (Unit::MS, json!({"$lt": 300.0})),
+            (Unit::MS, json!({"$lt": "300ms"})),
             (Unit::PER_SECOND, json!({"$gte": 6.0}))
         ]
     );

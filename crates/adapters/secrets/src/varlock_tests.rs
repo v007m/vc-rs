@@ -73,7 +73,7 @@ async fn a_missing_varlock_is_unavailable_with_its_help() {
         Some(Err(CommandError::TimedOut { program: spec.program.clone(), after: std::time::Duration::from_secs(1) }))
     });
     let error = varlock(timed_out).load(&SecretQuery::new(["A"])).await.unwrap_err();
-    assert!(error.to_string().contains("command timeout 1000ms: `"), "{error}");
+    assert!(error.to_string().contains("command timeout 1s: `"), "{error}");
 }
 
 #[tokio::test]

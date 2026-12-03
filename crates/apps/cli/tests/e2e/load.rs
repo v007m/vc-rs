@@ -83,7 +83,7 @@ async fn a_p90_over_a_mix_entrys_threshold_names_its_test() {
 async fn a_breach_shows_its_value_and_limit_in_the_metrics_unit() {
     let (_, report) = load(&scenario("p90: {$lt: 20ms}", "p90: {$lt: 10s}")).await;
     let breach = &report["breaches"][0];
-    assert_eq!((&breach["unit"], &breach["limit"]), (&json!("ms"), &json!({"$lt": 20.0})), "{report:#}");
+    assert_eq!((&breach["unit"], &breach["limit"]), (&json!("ms"), &json!({"$lt": "20ms"})), "{report:#}");
     assert!(breach["actual"].as_f64().is_some_and(|ms| ms >= 80.0), "{report:#}");
     assert!(report["p90Ms"].as_f64().is_some_and(|ms| ms >= 80.0), "{report:#}");
 }
