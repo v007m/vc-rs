@@ -42,7 +42,7 @@ const CRUD: (&str, &[u8]) = (
 /// A scenario `users.peak` mixing only `test`, through `stage`, failing above half errors.
 fn scenario(test: &str, stage: &str) -> Vec<u8> {
     let mix = format!("mix:\n  - {{test: users.crud#{test}, weight: 1}}\n");
-    format!("{mix}stages:\n  - {stage}\nthinkTime: 1s\nthresholds: {{errorRate: {{lt: 50%}}}}\n").into_bytes()
+    format!("{mix}stages:\n  - {stage}\nthinkTime: 1s\nthresholds: {{errorRate: {{$lt: 50%}}}}\n").into_bytes()
 }
 
 /// What the engine wrote to the history.
@@ -416,8 +416,8 @@ async fn ctrl_c_during_before_run_records_the_run_as_cancelled() {
 /// tick, sent as the users stop, judges nothing.
 #[tokio::test(start_paused = true)]
 async fn a_tick_shows_the_latencies_and_names_each_rolling_breach() {
-    let mix = "mix:\n  - {test: users.crud#listsUsers, weight: 1, thresholds: {p95: {lt: 100ms}}}\n";
-    let stages = "stages:\n  - {duration: 3s, users: 2}\nthinkTime: 1s\nthresholds: {p50: {lt: 100ms}}\n";
+    let mix = "mix:\n  - {test: users.crud#listsUsers, weight: 1, thresholds: {p95: {$lt: 100ms}}}\n";
+    let stages = "stages:\n  - {duration: 3s, users: 2}\nthinkTime: 1s\nthresholds: {p50: {$lt: 100ms}}\n";
     let file = format!("{mix}{stages}");
     let answers = FakeTransport::new(|_: &RenderedRequest, _| Ok(status(200)));
     let delayed = FaultyTransport::new(Arc::new(answers), vec![Fault::Delay(Duration::from_millis(300)); 1000]);

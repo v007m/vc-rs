@@ -59,7 +59,7 @@ async fn an_sse_call_stops_reading_at_its_last_receive_and_reports_its_messages(
     let tests = concat!(
         "tests:\n  - id: readsTheTicks\n    call: feed#ticks\n    exchange:\n",
         "      - receive: {id: '2', data: {equals: 2}}\n",
-        "    expect:\n      status: 200\n      messages: {length: 2}\n",
+        "    expect:\n      status: 200\n      messages: {$length: 2}\n",
         "      body: {equals: ''}\n",
     );
     let args = ["--reporter", "json", "--report", "ctrf,html", "--out", "out"];
@@ -81,7 +81,7 @@ async fn a_dropped_stream_fails_its_unmet_receive_with_v5130_unless_it_reconnect
     let tests = concat!(
         "tests:\n  - id: losesTheLastTwo\n    call: feed#dropped\n    exchange:\n      - receive: {id: '4'}\n",
         "  - id: resumesAfterTheDrop\n    call: feed#resumed\n    exchange:\n      - receive: {id: '4'}\n",
-        "    expect:\n      messages: {some: {id: '3'}}\n",
+        "    expect:\n      messages: {$some: {id: '3'}}\n",
     );
     let (output, _project, server) = run(tests, &["--reporter", "json"]).await;
     assert_eq!(output.status.code(), Some(1), "{}", said(&output));

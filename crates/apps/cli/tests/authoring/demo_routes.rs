@@ -109,7 +109,7 @@ fn load(demo: &Demo, limit: &str) -> (Option<i32>, Value) {
     let sleeps = "tests:\n  - id: sleeps\n    call: demo#slow\n    vars: {ms: 20}\n";
     let peak = format!(
         "name: Peak\nmix:\n  - test: demo.sleep#sleeps\n    weight: 1\nstages:\n  - {{duration: 2s, users: 2}}\n\
-         thresholds: {{p90: {{lt: {limit}}}, errorRate: {{lt: 1%}}}}\n"
+         thresholds: {{p90: {{$lt: {limit}}}, errorRate: {{$lt: 1%}}}}\n"
     );
     let project = demo.project("", &[("services/demo/sleep.test.yaml", sleeps), ("load/demo/peak.load.yaml", &peak)]);
     let output = project.vc(&["load", "demo.peak", "--json"]).output().unwrap();

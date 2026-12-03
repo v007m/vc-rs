@@ -48,7 +48,7 @@ const BASICS: (&str, &[u8]) = (
         "vars: {userId: from-file}\nbeforeAll:\n  - command: echo seed\nafterAll:\n  - command: echo done\n",
         "tests:\n  - id: checksUser\n    steps:\n      - call: sample#getUser\n        vars: {userId: a b}\n",
         "        headers: {X-TRACE: step}\n        expect:\n          body:\n            equals: {id: 1}\n",
-        "            match: {name: '${var.userId}'}\n          timing: {total: {lt: 500ms}}\n",
+        "            match: {name: '${var.userId}'}\n          timing: {total: {$lt: 500ms}}\n",
         "          cel:\n            echoes the path: response.body.path == '/users'\n",
         "  - id: readsSavedUser\n    before:\n      - call: sample#createUser\n    after:\n      - command: echo after\n",
         "    steps:\n      - call: sample#createUser\n      - call: sample#getUser\n        vars: {a: '${var.userId}'}\n",

@@ -198,7 +198,7 @@ async fn a_load_scenario_mixes_a_unary_grpc_call_and_its_thresholds_hold() {
     let tests = "tests:\n  - id: readsAShippedOrder\n    call: orders#getOrder\n    expect: {status: OK, body: {match: {state: SHIPPED}}}\n";
     let scenario = concat!(
         "name: Reading orders\nmix:\n  - test: orders.reads#readsAShippedOrder\n    weight: 1\n",
-        "stages:\n  - {duration: 2s, users: 2}\nthresholds: {errorRate: {lt: 1%}, p90: {lt: 5s}}\n",
+        "stages:\n  - {duration: 2s, users: 2}\nthresholds: {errorRate: {$lt: 1%}, p90: {$lt: 5s}}\n",
     );
     let files = [
         STREAM_CONFIG,

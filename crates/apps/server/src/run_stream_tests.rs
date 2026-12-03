@@ -181,7 +181,7 @@ async fn with_no_bodies_kept_the_feed_sends_none() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn with_failure_bodies_kept_the_feed_sends_none_even_for_a_failing_exchange() {
-    let exchange = first_exchange(500, "failures").await;
+    let exchange = first_exchange(500, "failed").await;
     let sent = (exchange.status, exchange.response_body.len(), exchange.body_truncated);
     assert_eq!(sent, (Some(500), 0, false), "the stored run holds them once the test has failed");
 }

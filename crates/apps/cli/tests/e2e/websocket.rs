@@ -29,7 +29,7 @@ const ROOM: &str = concat!(
     "      - receive:\n          - data: {match: {type: seen}}\n          - data: {match: {type: message, text: hi}}\n",
     "      - send: bye\n",
     "      - receive: {type: close, code: 1000, reason: bye}\n",
-    "    expect:\n      status: 101\n      messages: {length: 4}\n",
+    "    expect:\n      status: 101\n      messages: {$length: 4}\n",
     "    save:\n      memberId: ${response.exchange[1].data.memberId}\n",
 );
 

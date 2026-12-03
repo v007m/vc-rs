@@ -43,7 +43,7 @@ fn breaches(report: &Value) -> Vec<(String, Value)> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_p90_within_its_threshold_passes() {
-    let (code, report) = load(&scenario("p90: {lt: 10s}", "p90: {lt: 10s}")).await;
+    let (code, report) = load(&scenario("p90: {$lt: 10s}", "p90: {$lt: 10s}")).await;
     assert_eq!(code, Some(0), "{report:#}");
     let listed = report["breaches"].as_array();
     assert!(listed.is_some_and(Vec::is_empty), "the report lists no breaches: {report:#}");
@@ -51,10 +51,10 @@ async fn a_p90_within_its_threshold_passes() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_scenarios_name_is_in_its_summary_and_json_report() {
-    let (_, report) = load(&scenario("p90: {lt: 10s}", "p90: {lt: 10s}")).await;
+    let (_, report) = load(&scenario("p90: {$lt: 10s}", "p90: {$lt: 10s}")).await;
     assert_eq!((&report["scenario"], &report["name"]), (&json!("scripted.peak"), &json!("Sleeping")), "{report:#}");
     let server = MockServer::start().await.unwrap();
-    let peak = ("load/scripted/peak.load.yaml", scenario("p90: {lt: 10s}", "p90: {lt: 10s}"));
+    let peak = ("load/scripted/peak.load.yaml", scenario("p90: {$lt: 10s}", "p90: {$lt: 10s}"));
     let project = Project::new(&[CONFIG, SCRIPTED, SLEEPS, (peak.0, &peak.1)]);
     let base = format!("vars.baseUrl={}", server.base_url());
     let output = project.vc(&["load", "scripted.peak", "--set", &base]).output().unwrap();
@@ -64,14 +64,14 @@ async fn a_scenarios_name_is_in_its_summary_and_json_report() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_p90_over_the_scenarios_threshold_exits_3_and_names_the_metric() {
-    let (code, report) = load(&scenario("p90: {lt: 20ms}", "p90: {lt: 10s}")).await;
+    let (code, report) = load(&scenario("p90: {$lt: 20ms}", "p90: {$lt: 10s}")).await;
     assert_eq!(code, Some(3), "every call sleeps 80 ms: {report:#}");
     assert_eq!(breaches(&report), [("p90".to_owned(), Value::Null)], "{report:#}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_p90_over_a_mix_entrys_threshold_names_its_test() {
-    let (code, report) = load(&scenario("p90: {lt: 10s}", "p90: {lt: 20ms}")).await;
+    let (code, report) = load(&scenario("p90: {$lt: 10s}", "p90: {$lt: 20ms}")).await;
     assert_eq!(code, Some(3), "{report:#}");
     let breached = breaches(&report);
     assert_eq!(breached.len(), 1, "{report:#}");
@@ -81,7 +81,7 @@ async fn a_p90_over_a_mix_entrys_threshold_names_its_test() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_breach_shows_its_value_and_limit_in_the_metrics_unit() {
-    let (_, report) = load(&scenario("p90: {lt: 20ms}", "p90: {lt: 10s}")).await;
+    let (_, report) = load(&scenario("p90: {$lt: 20ms}", "p90: {$lt: 10s}")).await;
     let breach = &report["breaches"][0];
     assert_eq!((&breach["unit"], &breach["limit"]), (&json!("ms"), &json!({"lt": 20.0})), "{report:#}");
     assert!(breach["actual"].as_f64().is_some_and(|ms| ms >= 80.0), "{report:#}");
@@ -111,12 +111,12 @@ async fn load_twice(thresholds: &str, extra: &[&str]) -> (Option<i32>, Value) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rps_counts_requests_and_iterations_counts_iterations() {
-    let (code, report) = load_twice("iterations: {gte: 0}, rps: {gte: 0}", &[]).await;
+    let (code, report) = load_twice("iterations: {$gte: 0}, rps: {$gte: 0}", &[]).await;
     assert_eq!(code, Some(0), "{report:#}");
     let (rps, iterations) = (report["rps"].as_f64().unwrap(), report["iterationsPerSecond"].as_f64().unwrap());
     assert!(iterations > 0.0 && (rps / iterations - 2.0).abs() < 0.01, "{report:#}");
     // Two requests an iteration put `rps` above any bar `iterations` clears: 1000 is far above both.
-    let (code, report) = load_twice("rps: {lt: 1}, iterations: {lt: 1000}", &[]).await;
+    let (code, report) = load_twice("rps: {$lt: 1}, iterations: {$lt: 1000}", &[]).await;
     assert_eq!(code, Some(3), "{report:#}");
     let found: Vec<_> = report["breaches"].as_array().unwrap().iter().map(|breach| breach["metric"].clone()).collect();
     assert_eq!(found, [json!("rps")], "{report:#}");
@@ -124,7 +124,7 @@ async fn rps_counts_requests_and_iterations_counts_iterations() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_seed_is_the_runs_seed() {
-    let (_, report) = load_twice("rps: {gte: 0}", &["--seed", "7"]).await;
+    let (_, report) = load_twice("rps: {$gte: 0}", &["--seed", "7"]).await;
     assert_eq!(report["seed"], 7, "{report:#}");
 }
 
@@ -140,7 +140,7 @@ const BROWSE: (&str, &str) = (
 const BROWSING: (&str, &str) = (
     "load/users/peak.load.yaml",
     "name: Browsing\nmix:\n  - {test: users.browse#addsThenLists, weight: 1}\nstages:\n  - {duration: 2s, users: 1}\n\
-     expect: all\nthresholds: {errorRate: {lt: 50%}}\n",
+     expect: all\nthresholds: {errorRate: {$lt: 50%}}\n",
 );
 
 #[tokio::test(flavor = "multi_thread")]
@@ -186,7 +186,7 @@ async fn a_failed_check_on_the_second_call_is_counted_under_that_api_and_the_run
 #[tokio::test(flavor = "multi_thread")]
 async fn a_report_of_a_load_run_says_how_to_get_one() {
     let server = MockServer::start().await.unwrap();
-    let peak = ("load/scripted/peak.load.yaml", scenario("p90: {lt: 10s}", "p90: {lt: 10s}"));
+    let peak = ("load/scripted/peak.load.yaml", scenario("p90: {$lt: 10s}", "p90: {$lt: 10s}"));
     let project = Project::new(&[CONFIG, SCRIPTED, SLEEPS, (peak.0, &peak.1)]);
     let base = format!("vars.baseUrl={}", server.base_url());
     let loaded = project.vc(&["load", "scripted.peak", "--set", &base]).output().unwrap();

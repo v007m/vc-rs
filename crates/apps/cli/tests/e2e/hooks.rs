@@ -1,6 +1,6 @@
 //! Hooks (D172): a `beforeRequest` hook signs the request, a `function:` step saves a value, a
 //! custom check judges the response, and a hook past its time or memory budget is stopped and
-//! reported with its TypeScript line. With `hooks.threads: 2` (D325), a hook never waits behind
+//! reported with its TypeScript line. With `limits.hookThreads: 2` (D325), a hook never waits behind
 //! another that is still running.
 
 use vc_mock_server::MockServer;
@@ -181,7 +181,7 @@ async fn a_hook_that_calls_console_log_fails_its_call_because_hooks_have_no_cons
 #[tokio::test(flavor = "multi_thread")]
 async fn with_two_hook_threads_a_hook_never_waits_for_a_busy_one() {
     let server = MockServer::start().await.unwrap();
-    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nhooks:\n  threads: 2\n";
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nlimits:\n  hookThreads: 2\n";
     let hooks = concat!(
         "export function spin() {\n  const end = Date.now() + 3000;\n  while (Date.now() < end) {}\n  return {};\n}\n",
         "export function ok() {\n  return {};\n}\n",

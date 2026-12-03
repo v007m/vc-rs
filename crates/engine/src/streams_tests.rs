@@ -26,7 +26,7 @@ apis:
       - receive: {id: '2', text: '2'}
     expect:
       status: 200
-      messages: {every: {event: message}}
+      messages: {$every: {event: message}}
   - id: chat
     type: websocket
     path: /ws

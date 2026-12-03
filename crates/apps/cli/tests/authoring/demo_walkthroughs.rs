@@ -30,7 +30,7 @@ const CRUD: (&str, &str) = (
     concat!(
         "tests:\n",
         "  - id: createsUser\n    call: users#create\n",
-        "    expect: {body: {match: {name: Ada, email: ada@example.com, id: {type: string}}}}\n",
+        "    expect: {body: {match: {name: Ada, email: ada@example.com, id: {$type: string}}}}\n",
         "  - id: readsCreatedUser\n    before: [{call: users#create}]\n    call: users#get\n",
         "    expect: {status: 200, body: {match: {id: '${var.userId}', name: Ada}}}\n",
         "  - id: replacesAndPatchesUser\n    before: [{call: users#create}, {call: users#replace}]\n",

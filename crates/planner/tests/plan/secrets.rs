@@ -26,9 +26,9 @@ afterRun:
     call: users#list
     headers: {x-bye: '${secret.BYE_KEY}'}
 alerts:
-  - on: [failure]
+  - on: [failed]
     notify:
-      - slack: {webhook: '${secret.SLACK_HOOK}'}
+      - slack: {url: '${secret.SLACK_HOOK}'}
 ";
 
 const USERS: &str = "baseUrl: ${var.baseUrl}

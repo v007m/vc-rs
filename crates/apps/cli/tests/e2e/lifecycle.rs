@@ -189,14 +189,14 @@ async fn an_after_each_call_s_http_retry_outlasts_its_own_timeout() {
 }
 
 /// D270: a `test:` reuse runs the reused test as written, so its own `expect: {status: 418}`
-/// fails the caller, while the caller's `expect: {status: 201}` default reaches only its own
+/// fails the caller, while the caller's `defaults: {expect: {status: 201}}` reaches only its own
 /// `users#create` step, not the reused `users#list` call.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reuse_checks_the_reused_tests_own_expect_but_not_the_callers_defaults() {
     let file = |expect: &str| {
         format!(
             "tests:\n  - id: listsUsers\n    call: users#list\n    reuseOnly: true\n{expect}\
-             \x20 - id: reusesTheList\n    expect: {{status: 201}}\n    steps:\n      - test: listsUsers\n\
+             \x20 - id: reusesTheList\n    defaults:\n      expect: {{status: 201}}\n    steps:\n      - test: listsUsers\n\
              \x20     - call: users#create\n"
         )
     };

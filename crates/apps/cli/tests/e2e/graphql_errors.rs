@@ -69,7 +69,7 @@ async fn the_old_words_none_and_any_still_mean_what_they_did() {
 async fn the_list_form_needs_each_entry_matched_and_each_error_listed() {
     let entries = concat!(
         "      errors:\n        - code: FORBIDDEN\n          path: user.secretNote\n",
-        "          message: { contains: not allowed }\n",
+        "          message: { $contains: not allowed }\n",
         "      body:\n        match:\n          data.user.name: Grace Hopper\n          data.user.secretNote: null\n",
     );
     let output = run("getSecretNote", entries).await;
@@ -83,12 +83,12 @@ async fn the_list_form_needs_each_entry_matched_and_each_error_listed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_matcher_map_holds_on_the_normalised_list() {
-    let timeout = "      errors: { some: { code: TIMEOUT } }\n";
+    let timeout = "      errors: { $some: { code: TIMEOUT } }\n";
     let output = run("getTwoNotes", timeout).await;
     assert_eq!(verdict(&output), (Some(0), false), "{}", said(&output));
     let output = run("getSecretNote", timeout).await;
     assert_eq!(verdict(&output), (Some(1), true), "{}", said(&output));
-    let output = run("getTwoNotes", "      errors: { length: 2 }\n").await;
+    let output = run("getTwoNotes", "      errors: { $length: 2 }\n").await;
     assert_eq!(verdict(&output), (Some(0), false), "{}", said(&output));
 }
 
@@ -105,7 +105,7 @@ async fn an_entry_takes_only_the_error_keys() {
     let output = run("getSecretNote", "      errors: [{cod: FORBIDDEN}]\n").await;
     let text = said(&output);
     assert!(text.contains("V1004") && text.contains("`code`"), "a close name is offered: {text}");
-    let output = run("getSecretNote", "      errors: { some: { mesage: no } }\n").await;
+    let output = run("getSecretNote", "      errors: { $some: { mesage: no } }\n").await;
     assert!(said(&output).contains("V1004"), "{}", said(&output));
     let output = run("getSecretNote", "      errors: [FORBIDDEN]\n").await;
     assert!(said(&output).contains("V2306"), "{}", said(&output));
