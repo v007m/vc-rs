@@ -79,7 +79,7 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/type.test.yaml"
 tests:
-  - id: idIsText
+  - id: checksIdIsText
     name: ID is a string
     call: sample#echoOrder
     expect:
@@ -89,10 +89,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.type#idIsText
+$ vc run sample.type#checksIdIsText
 plan  1 test in 1 file · profile dev
 
-✓ sample.type#idIsText — ID is a string                           3ms
+✓ sample.type#checksIdIsText — ID is a string                     3ms
 
 1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -104,7 +104,7 @@ Every integer is also a `number`. `42.5` is a `number` but not an `integer`.
 
 ```yaml title="services/sample/type.test.yaml"
 tests:
-  - id: qtyIsInteger
+  - id: requiresIntegerQty
     name: Quantity is a whole number
     call: sample#echoOrder
     expect:
@@ -115,10 +115,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.type#qtyIsInteger
+$ vc run sample.type#requiresIntegerQty
 plan  1 test in 1 file · profile dev
 
-✓ sample.type#qtyIsInteger — Quantity is a whole number           4ms
+✓ sample.type#requiresIntegerQty — Quantity is a whole number     4ms
 
 1 passed                                                     15ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -187,7 +187,7 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: idIsText
+  - id: checksIdIsText
     name: ID is a string
     call: sample#echoOrder
     expect:

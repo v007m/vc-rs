@@ -71,7 +71,7 @@ A `[*]` path, such as `body.items[*].price`, collects one field from every eleme
 
 ```yaml title="services/sample/none.test.yaml"
 tests:
-  - id: noC3
+  - id: excludesC3
     name: No SKU is C3
     call: sample#echoOrder
     expect:
@@ -81,10 +81,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.none#noC3
+$ vc run sample.none#excludesC3
 plan  1 test in 1 file · profile dev
 
-✓ sample.none#noC3 — No SKU is C3                                 0ms
+✓ sample.none#excludesC3 — No SKU is C3                           0ms
 
 1 passed                                                     8ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -96,7 +96,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ```yaml title="services/sample/none.test.yaml"
 tests:
-  - id: noTestTag
+  - id: rejectsTestTag
     name: No tag starts with test
     call: sample#echoOrder
     expect:
@@ -106,10 +106,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.none#noTestTag
+$ vc run sample.none#rejectsTestTag
 plan  1 test in 1 file · profile dev
 
-✓ sample.none#noTestTag — No tag starts with test                 2ms
+✓ sample.none#rejectsTestTag — No tag starts with test            2ms
 
 1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -182,7 +182,7 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: noC3
+  - id: excludesC3
     name: No SKU is C3
     call: sample#echoOrder
     expect:

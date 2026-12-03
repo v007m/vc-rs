@@ -85,7 +85,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ```yaml title="services/sample/empty.test.yaml"
 tests:
-  - id: noExtras
+  - id: rejectsExtras
     name: The empty list is empty
     call: sample#echoOrder
     expect:
@@ -95,10 +95,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.empty#noExtras
+$ vc run sample.empty#rejectsExtras
 plan  1 test in 1 file · profile dev
 
-✓ sample.empty#noExtras — The empty list is empty               159ms
+✓ sample.empty#rejectsExtras — The empty list is empty          159ms
 
 1 passed                                                     168ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}

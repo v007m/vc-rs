@@ -62,7 +62,7 @@ The order total is 42.5.
 
 ```yaml title="services/sample/gte.test.yaml"
 tests:
-  - id: totalGte425
+  - id: requiresTotalFrom425
     name: Total >= 42.5
     call: sample#echoOrder
     expect:
@@ -72,10 +72,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.gte#totalGte425
+$ vc run sample.gte#requiresTotalFrom425
 plan  1 test in 1 file · profile dev
 
-✓ sample.gte#totalGte425 — Total >= 42.5                          0ms
+✓ sample.gte#requiresTotalFrom425 — Total >= 42.5                 0ms
 
 1 passed                                                     7ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -87,7 +87,7 @@ The argument can be a template. A quoted template that renders a number is compa
 
 ```yaml title="services/sample/gte.test.yaml"
 tests:
-  - id: totalFromVar
+  - id: readsTotalFromVar
     name: Total against a var
     call: sample#echoOrder
     vars:
@@ -99,10 +99,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.gte#totalFromVar
+$ vc run sample.gte#readsTotalFromVar
 plan  1 test in 1 file · profile dev
 
-✓ sample.gte#totalFromVar — Total against a var                   0ms
+✓ sample.gte#readsTotalFromVar — Total against a var              0ms
 
 1 passed                                                     48ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -114,7 +114,7 @@ Two strings compare by character code. ISO dates sort the same way as time.
 
 ```yaml title="services/sample/gte.test.yaml"
 tests:
-  - id: dayCompare
+  - id: comparesDays
     name: Day against a date
     call: sample#echoOrder
     expect:
@@ -124,10 +124,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.gte#dayCompare
+$ vc run sample.gte#comparesDays
 plan  1 test in 1 file · profile dev
 
-✓ sample.gte#dayCompare — Day against a date                      0ms
+✓ sample.gte#comparesDays — Day against a date                    0ms
 
 1 passed                                                     11ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -193,7 +193,7 @@ reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: totalGte425
+  - id: requiresTotalFrom425
     name: Total >= 42.5
     call: sample#echoOrder
     expect:

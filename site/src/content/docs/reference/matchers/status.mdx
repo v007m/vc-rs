@@ -76,12 +76,12 @@ A class covers a hundred codes. A list passes when any entry matches, and can mi
 
 ```yaml title="services/sample/status.test.yaml"
 tests:
-  - id: anySuccess
+  - id: acceptsAnySuccess
     name: Any success
     call: sample#listUsers
     expect:
       status: 2xx
-  - id: okOrNoContent
+  - id: acceptsOkOrNoContent
     name: 200 or 204
     call: sample#listUsers
     expect:
@@ -89,11 +89,11 @@ tests:
 ```
 
 ```console
-$ vc run sample.status#anySuccess sample.status#okOrNoContent
+$ vc run sample.status#acceptsAnySuccess sample.status#acceptsOkOrNoContent
 plan  2 tests in 1 file · profile dev
 
-✓ sample.status#anySuccess — Any success                         41ms
-✓ sample.status#okOrNoContent — 200 or 204                        0ms
+✓ sample.status#acceptsAnySuccess — Any success                  41ms
+✓ sample.status#acceptsOkOrNoContent — 200 or 204                 0ms
 
 2 passed                                                     46ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -105,7 +105,7 @@ Any matcher works on the code, such as a range.
 
 ```yaml title="services/sample/status.test.yaml"
 tests:
-  - id: inRange
+  - id: staysInRange
     name: Status is from 200 to 299
     call: sample#listUsers
     expect:
@@ -113,10 +113,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.status#inRange
+$ vc run sample.status#staysInRange
 plan  1 test in 1 file · profile dev
 
-✓ sample.status#inRange — Status is from 200 to 299               4ms
+✓ sample.status#staysInRange — Status is from 200 to 299          4ms
 
 1 passed                                                     6ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -168,7 +168,7 @@ next     vc run --failed
 
 ```yaml wrong title="services/sample/statuserrors.test.yaml"
 tests:
-  - id: badStatus
+  - id: rejectsBadStatus
     name: Bad status
     call: sample#listUsers
     expect:

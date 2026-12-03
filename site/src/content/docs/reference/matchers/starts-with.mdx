@@ -93,7 +93,7 @@ Combine with [$every](/vc-rs/reference/matchers/every/) over a list path.
 
 ```yaml title="services/sample/startswith.test.yaml"
 tests:
-  - id: skusAreLetters
+  - id: requiresLetterSkus
     name: Every SKU starts with a capital A or B
     call: sample#echoOrder
     expect:
@@ -103,10 +103,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.startswith#skusAreLetters
+$ vc run sample.startswith#requiresLetterSkus
 plan  1 test in 1 file · profile dev
 
-✓ sample.startswith#skusAreLetters — Every SKU starts with a capital A or B   15ms
+✓ sample.startswith#requiresLetterSkus — Every SKU starts with a capital A or B    15ms
 
 1 passed                                                     100ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}

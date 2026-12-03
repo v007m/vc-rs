@@ -123,7 +123,7 @@ No element breaks the rule.
 
 ```yaml title="services/sample/every.test.yaml"
 tests:
-  - id: emptyPasses
+  - id: passesWhenEmpty
     name: Every element of an empty list
     call: sample#echoOrder
     expect:
@@ -133,10 +133,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.every#emptyPasses
+$ vc run sample.every#passesWhenEmpty
 plan  1 test in 1 file · profile dev
 
-✓ sample.every#emptyPasses — Every element of an empty list       0ms
+✓ sample.every#passesWhenEmpty — Every element of an empty list    0ms
 
 1 passed                                                     14ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}

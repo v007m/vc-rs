@@ -55,7 +55,7 @@ $ vc call sample#listUsers
 
 ```yaml title="services/sample/size.test.yaml"
 tests:
-  - id: smallList
+  - id: keepsListSmall
     name: The list is under 1 KiB
     call: sample#listUsers
     query: {limit: 2}
@@ -65,10 +65,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.size#smallList
+$ vc run sample.size#keepsListSmall
 plan  1 test in 1 file · profile dev
 
-✓ sample.size#smallList — The list is under 1 KiB                 3ms
+✓ sample.size#keepsListSmall — The list is under 1 KiB            3ms
 
 1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -80,7 +80,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ```yaml title="services/sample/size.test.yaml"
 tests:
-  - id: notEmptyNotHuge
+  - id: staysBetweenEmptyAndHuge
     name: The list is between 10 bytes and 2 MiB
     call: sample#listUsers
     query: {limit: 2}
@@ -90,10 +90,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.size#notEmptyNotHuge
+$ vc run sample.size#staysBetweenEmptyAndHuge
 plan  1 test in 1 file · profile dev
 
-✓ sample.size#notEmptyNotHuge — The list is between 10 bytes and 2 MiB    8ms
+✓ sample.size#staysBetweenEmptyAndHuge — The list is between 10 bytes and 2 MiB    8ms
 
 1 passed                                                     11ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -136,7 +136,7 @@ A bare number or an uppercase unit is rejected by `vc check`. For a bare number 
 
 ```yaml wrong title="services/sample/sizeerrors.test.yaml"
 tests:
-  - id: noUnit
+  - id: rejectsMissingUnit
     name: No unit
     call: sample#listUsers
     expect:
@@ -161,7 +161,7 @@ error[V2301]: invalid size `2KB`
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: smallList
+  - id: keepsListSmall
     name: The list is under 1 KiB
     call: sample#listUsers
     query: {limit: 2}

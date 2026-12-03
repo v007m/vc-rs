@@ -73,7 +73,7 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/contains.test.yaml"
 tests:
-  - id: nameHasLove
+  - id: findsLoveInName
     name: Name contains Love
     call: sample#echoOrder
     expect:
@@ -83,10 +83,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.contains#nameHasLove
+$ vc run sample.contains#findsLoveInName
 plan  1 test in 1 file · profile dev
 
-✓ sample.contains#nameHasLove — Name contains Love                0ms
+✓ sample.contains#findsLoveInName — Name contains Love            0ms
 
 1 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -219,7 +219,7 @@ reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: nameHasLove
+  - id: findsLoveInName
     name: Name contains Love
     call: sample#echoOrder
     expect:

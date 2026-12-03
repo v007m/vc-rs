@@ -64,7 +64,7 @@ The total is 42.5.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: totalInRange
+  - id: keepsTotalInRange
     name: Total is between 40 and 50
     call: sample#echoOrder
     expect:
@@ -74,10 +74,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.between#totalInRange
+$ vc run sample.between#keepsTotalInRange
 plan  1 test in 1 file · profile dev
 
-✓ sample.between#totalInRange — Total is between 40 and 50        0ms
+✓ sample.between#keepsTotalInRange — Total is between 40 and 50    0ms
 
 1 passed                                                     22ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -89,7 +89,7 @@ A bound equal to the value passes.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: qtyAtEdge
+  - id: acceptsQtyAtEdge
     name: Quantity is between 1 and 3
     call: sample#echoOrder
     expect:
@@ -99,10 +99,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.between#qtyAtEdge
+$ vc run sample.between#acceptsQtyAtEdge
 plan  1 test in 1 file · profile dev
 
-✓ sample.between#qtyAtEdge — Quantity is between 1 and 3          0ms
+✓ sample.between#acceptsQtyAtEdge — Quantity is between 1 and 3    0ms
 
 1 passed                                                     25ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -114,7 +114,7 @@ ISO dates compare as strings, which matches their order in time.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: dayInYear
+  - id: checksDayInYear
     name: Day is in 2026
     call: sample#echoOrder
     expect:
@@ -124,10 +124,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.between#dayInYear
+$ vc run sample.between#checksDayInYear
 plan  1 test in 1 file · profile dev
 
-✓ sample.between#dayInYear — Day is in 2026                       3ms
+✓ sample.between#checksDayInYear — Day is in 2026                 3ms
 
 1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -170,7 +170,7 @@ Under `body.size`, the bounds are sizes.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: smallBody
+  - id: keepsBodySmall
     name: Body is between 10 bytes and 1 KiB
     call: sample#listUsers
     expect:
@@ -179,10 +179,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.between#smallBody
+$ vc run sample.between#keepsBodySmall
 plan  1 test in 1 file · profile dev
 
-✓ sample.between#smallBody — Body is between 10 bytes and 1 KiB    0ms
+✓ sample.between#keepsBodySmall — Body is between 10 bytes and 1 KiB    0ms
 
 1 passed                                                     7ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
@@ -193,7 +193,7 @@ reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: totalInRange
+  - id: keepsTotalInRange
     name: Total is between 40 and 50
     call: sample#echoOrder
     expect:

@@ -83,7 +83,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ```yaml title="services/sample/timing.test.yaml"
 tests:
-  - id: fastPhases
+  - id: checksFastPhases
     name: Fast first byte and total
     call: sample#listUsers
     expect:
@@ -93,10 +93,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.timing#fastPhases
+$ vc run sample.timing#checksFastPhases
 plan  1 test in 1 file · profile dev
 
-✓ sample.timing#fastPhases — Fast first byte and total            0ms
+✓ sample.timing#checksFastPhases — Fast first byte and total      0ms
 
 1 passed                                                     8ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -138,7 +138,7 @@ next     vc run --failed
 
 ```yaml wrong title="services/sample/timingerrors.test.yaml"
 tests:
-  - id: noUnit
+  - id: rejectsMissingUnit
     name: No unit
     call: sample#listUsers
     expect:
@@ -166,7 +166,7 @@ error[V2301]: invalid duration `500`
 
 ```yaml wrong title="services/sample/timingerrors.test.yaml"
 tests:
-  - id: unknownPhase
+  - id: rejectsUnknownPhase
     name: Unknown phase
     call: sample#listUsers
     expect:

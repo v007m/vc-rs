@@ -57,7 +57,7 @@ Quote the pattern, and double each backslash inside double quotes.
 
 ```yaml title="services/sample/regex.test.yaml"
 tests:
-  - id: idPattern
+  - id: matchesIdPattern
     name: ID is ord_ and digits
     call: sample#echoOrder
     expect:
@@ -67,10 +67,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.regex#idPattern
+$ vc run sample.regex#matchesIdPattern
 plan  1 test in 1 file · profile dev
 
-✓ sample.regex#idPattern — ID is ord_ and digits                 36ms
+✓ sample.regex#matchesIdPattern — ID is ord_ and digits          36ms
 
 1 passed                                                     39ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -82,7 +82,7 @@ Start the pattern with `(?i)`.
 
 ```yaml title="services/sample/regex.test.yaml"
 tests:
-  - id: idAnyCase
+  - id: matchesIdInAnyCase
     name: ID starts with ORD in any case
     call: sample#echoOrder
     expect:
@@ -92,10 +92,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.regex#idAnyCase
+$ vc run sample.regex#matchesIdInAnyCase
 plan  1 test in 1 file · profile dev
 
-✓ sample.regex#idAnyCase — ID starts with ORD in any case        25ms
+✓ sample.regex#matchesIdInAnyCase — ID starts with ORD in any case    25ms
 
 1 passed                                                     79ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -168,7 +168,7 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: idPattern
+  - id: matchesIdPattern
     name: ID is ord_ and digits
     call: sample#echoOrder
     expect:

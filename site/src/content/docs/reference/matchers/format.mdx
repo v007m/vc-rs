@@ -65,7 +65,7 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/format.test.yaml"
 tests:
-  - id: emailAndUuid
+  - id: checksEmailAndUuid
     name: Email and UUID look right
     call: sample#echoOrder
     expect:
@@ -76,10 +76,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.format#emailAndUuid
+$ vc run sample.format#checksEmailAndUuid
 plan  1 test in 1 file · profile dev
 
-✓ sample.format#emailAndUuid — Email and UUID look right          0ms
+✓ sample.format#checksEmailAndUuid — Email and UUID look right    0ms
 
 1 passed                                                     18ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -173,7 +173,7 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: emailAndUuid
+  - id: checksEmailAndUuid
     name: Email and UUID look right
     call: sample#echoOrder
     expect:

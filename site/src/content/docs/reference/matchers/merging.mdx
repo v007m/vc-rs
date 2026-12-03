@@ -126,7 +126,7 @@ With `replace: true`, only the checks written here apply.
 
 ```yaml title="services/sample/merging.test.yaml"
 tests:
-  - id: onlyChecksId
+  - id: checksOnlyId
     name: Only the ID matters
     call: sample#createUser
     expect:
@@ -137,10 +137,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.merging#onlyChecksId
+$ vc run sample.merging#checksOnlyId
 plan  1 test in 1 file · profile dev
 
-✓ sample.merging#onlyChecksId — Only the ID matters               4ms
+✓ sample.merging#checksOnlyId — Only the ID matters               4ms
 
 1 passed                                                     10ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}

@@ -57,7 +57,7 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/anyof.test.yaml"
 tests:
-  - id: qtyRule
+  - id: appliesQtyRule
     name: Quantity is 0 or above 2
     call: sample#echoOrder
     expect:
@@ -67,10 +67,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.anyof#qtyRule
+$ vc run sample.anyof#appliesQtyRule
 plan  1 test in 1 file · profile dev
 
-✓ sample.anyof#qtyRule — Quantity is 0 or above 2                 0ms
+✓ sample.anyof#appliesQtyRule — Quantity is 0 or above 2          0ms
 
 1 passed                                                     55ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -82,7 +82,7 @@ Allow a field that is either empty or well formed.
 
 ```yaml title="services/sample/anyof.test.yaml"
 tests:
-  - id: noteOrDate
+  - id: acceptsNoteOrDate
     name: Note is null or a date
     call: sample#echoOrder
     expect:
@@ -92,10 +92,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.anyof#noteOrDate
+$ vc run sample.anyof#acceptsNoteOrDate
 plan  1 test in 1 file · profile dev
 
-✓ sample.anyof#noteOrDate — Note is null or a date                5ms
+✓ sample.anyof#acceptsNoteOrDate — Note is null or a date         5ms
 
 1 passed                                                     8ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -137,7 +137,7 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: qtyRule
+  - id: appliesQtyRule
     name: Quantity is 0 or above 2
     call: sample#echoOrder
     expect:

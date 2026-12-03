@@ -73,7 +73,7 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/length.test.yaml"
 tests:
-  - id: twoTags
+  - id: checksTwoTags
     name: Two tags
     call: sample#echoOrder
     expect:
@@ -83,10 +83,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.length#twoTags
+$ vc run sample.length#checksTwoTags
 plan  1 test in 1 file · profile dev
 
-✓ sample.length#twoTags — Two tags                                0ms
+✓ sample.length#checksTwoTags — Two tags                          0ms
 
 1 passed                                                     31ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -98,7 +98,7 @@ Pass a matcher instead of a number.
 
 ```yaml title="services/sample/length.test.yaml"
 tests:
-  - id: idLongEnough
+  - id: checksIdLength
     name: ID has at least 5 characters
     call: sample#echoOrder
     expect:
@@ -108,10 +108,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.length#idLongEnough
+$ vc run sample.length#checksIdLength
 plan  1 test in 1 file · profile dev
 
-✓ sample.length#idLongEnough — ID has at least 5 characters      27ms
+✓ sample.length#checksIdLength — ID has at least 5 characters    27ms
 
 1 passed                                                     56ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -179,7 +179,7 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: twoTags
+  - id: checksTwoTags
     name: Two tags
     call: sample#echoOrder
     expect:

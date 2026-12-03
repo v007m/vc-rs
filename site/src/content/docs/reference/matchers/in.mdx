@@ -87,7 +87,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ```yaml title="services/sample/in.test.yaml"
 tests:
-  - id: qtyAllowed
+  - id: allowsQty
     name: Quantity is 3, 4 or 5
     call: sample#echoOrder
     expect:
@@ -97,10 +97,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.in#qtyAllowed
+$ vc run sample.in#allowsQty
 plan  1 test in 1 file · profile dev
 
-✓ sample.in#qtyAllowed — Quantity is 3, 4 or 5                    0ms
+✓ sample.in#allowsQty — Quantity is 3, 4 or 5                     0ms
 
 1 passed                                                     46ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -143,7 +143,7 @@ next     vc run --failed
 
 ```yaml title="services/sample/in.test.yaml"
 tests:
-  - id: okOrCreated
+  - id: acceptsOkOrCreated
     name: Answers 200 or 201
     call: sample#listUsers
     expect:
@@ -151,10 +151,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.in#okOrCreated
+$ vc run sample.in#acceptsOkOrCreated
 plan  1 test in 1 file · profile dev
 
-✓ sample.in#okOrCreated — Answers 200 or 201                      0ms
+✓ sample.in#acceptsOkOrCreated — Answers 200 or 201               0ms
 
 1 passed                                                     51ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}

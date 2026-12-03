@@ -75,7 +75,7 @@ Numbers compare by value, so `3.0` equals `3`.
 
 ```yaml title="services/sample/literal.test.yaml"
 tests:
-  - id: plainValues
+  - id: comparesPlainValues
     name: Plain values
     call: sample#echoOrder
     expect:
@@ -87,10 +87,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.literal#plainValues
+$ vc run sample.literal#comparesPlainValues
 plan  1 test in 1 file · profile dev
 
-✓ sample.literal#plainValues — Plain values                       0ms
+✓ sample.literal#comparesPlainValues — Plain values               0ms
 
 1 passed                                                     21ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -102,7 +102,7 @@ An object is compared deeply. Key order does not matter.
 
 ```yaml title="services/sample/literal.test.yaml"
 tests:
-  - id: firstItem
+  - id: checksFirstItem
     name: First item
     call: sample#echoOrder
     expect:
@@ -112,10 +112,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.literal#firstItem
+$ vc run sample.literal#checksFirstItem
 plan  1 test in 1 file · profile dev
 
-✓ sample.literal#firstItem — First item                           0ms
+✓ sample.literal#checksFirstItem — First item                     0ms
 
 1 passed                                                     22ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -168,7 +168,7 @@ A `[*]` path gives a list, which you can compare with a literal list.
 
 ```yaml title="services/sample/literal.test.yaml"
 tests:
-  - id: allPrices
+  - id: checksAllPrices
     name: Prices in order
     call: sample#echoOrder
     expect:
@@ -178,10 +178,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.literal#allPrices
+$ vc run sample.literal#checksAllPrices
 plan  1 test in 1 file · profile dev
 
-✓ sample.literal#allPrices — Prices in order                      0ms
+✓ sample.literal#checksAllPrices — Prices in order                0ms
 
 1 passed                                                     30ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -192,7 +192,7 @@ reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: plainValues
+  - id: comparesPlainValues
     name: Plain values
     call: sample#echoOrder
     expect:

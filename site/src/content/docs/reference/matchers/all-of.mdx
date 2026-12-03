@@ -55,7 +55,7 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/allof.test.yaml"
 tests:
-  - id: idShape
+  - id: checksIdShape
     name: ID starts with ord_ and has 7 characters
     call: sample#echoOrder
     expect:
@@ -65,10 +65,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.allof#idShape
+$ vc run sample.allof#checksIdShape
 plan  1 test in 1 file · profile dev
 
-✓ sample.allof#idShape — ID starts with ord_ and has 7 characters    0ms
+✓ sample.allof#checksIdShape — ID starts with ord_ and has 7 characters    0ms
 
 1 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -80,7 +80,7 @@ Several matchers in one map must all pass too, so this is equivalent and shorter
 
 ```yaml title="services/sample/allof.test.yaml"
 tests:
-  - id: idShapeMap
+  - id: checksIdShapeMap
     name: ID is a 7-character string starting with ord_
     call: sample#echoOrder
     expect:
@@ -90,10 +90,10 @@ tests:
 ```
 
 ```console
-$ vc run sample.allof#idShapeMap
+$ vc run sample.allof#checksIdShapeMap
 plan  1 test in 1 file · profile dev
 
-✓ sample.allof#idShapeMap — ID is a 7-character string starting with ord_    0ms
+✓ sample.allof#checksIdShapeMap — ID is a 7-character string starting with ord_    0ms
 
 1 passed                                                     14ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -135,7 +135,7 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: idShape
+  - id: checksIdShape
     name: ID starts with ord_ and has 7 characters
     call: sample#echoOrder
     expect:

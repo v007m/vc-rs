@@ -151,7 +151,7 @@ next     vc run --failed
 
 ```yaml wrong title="services/sample/customerrors.test.yaml"
 tests:
-  - id: wrongExport
+  - id: rejectsWrongExport
     name: Wrong export
     call: sample#echoOrder
     expect:
@@ -177,7 +177,7 @@ Hook paths are relative to the file that holds them.
 
 ```yaml wrong V2004 title="services/sample/customerrors.test.yaml"
 tests:
-  - id: wrongFolder
+  - id: rejectsWrongFolder
     name: Wrong folder
     call: sample#echoOrder
     expect:
