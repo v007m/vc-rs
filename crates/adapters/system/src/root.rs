@@ -17,6 +17,14 @@ pub fn find_project_root(start: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// Whether a `vibranium.config.yml`, which is not read, is at or above `start` (D956): what
+/// the error for a missing project names, when it is.
+#[must_use]
+pub fn has_yml_config(start: &Path) -> bool {
+    let Ok(start) = std::fs::canonicalize(start) else { return false };
+    start.ancestors().any(|dir| dir.join("vibranium.config.yml").is_file())
+}
+
 /// A resolved drive path without the `\\?\` Windows writes before it (`\\?\C:\x` is `C:\x`);
 /// any other path as it is. Pure, so every OS tests it.
 fn plain(path: PathBuf) -> PathBuf {

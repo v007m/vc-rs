@@ -217,6 +217,33 @@ fn finds_no_project_without_a_config() {
 }
 
 #[test]
+fn a_yml_config_is_named_in_the_missing_project_help() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("vibranium.config.yml"), "syntaxVersion: 2\n").unwrap();
+    let Err(error) = EngineBuilder::for_project(dir.path()) else { panic!("a .yml config is not a project") };
+    assert!(matches!(error, EngineError::NoProject { yml: true, .. }), "{error:?}");
+    let help = error.help().unwrap_or_default();
+    assert!(help.contains("a `.yml` file is not read") && help.contains("`vibranium.config.yaml`"), "{help}");
+    let empty = tempfile::tempdir().unwrap();
+    let Err(error) = EngineBuilder::for_project(empty.path()) else { panic!("an empty folder is not a project") };
+    assert!(matches!(error, EngineError::NoProject { yml: false, .. }), "{error:?}");
+}
+
+#[test]
+fn a_yml_definition_file_is_a_warning_and_a_yml_path_says_why() {
+    let misnamed = ("services/users/j.test.yml", b"tests: []\n".as_slice());
+    let engine = engine(&[CONFIG, USERS, misnamed], Arc::new(MemoryCompileCache::new()));
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    let found: Vec<_> = report.diagnostics.iter().map(|found| (found.code, found.help.clone())).collect();
+    assert_eq!(found, [(Code::V4003, vec!["rename it to `j.test.yaml`".to_owned()])]);
+    let named = engine.check(&request(&["services/users/j.test.yml"])).unwrap();
+    assert_eq!(named.diagnostics.iter().map(|found| found.code).collect::<Vec<_>>(), [Code::V4003]);
+    let error = EngineError::NoFilesMatch { path: "services/users/j.test.yml".into() };
+    let help = error.help().unwrap_or_default();
+    assert!(help.contains("a `.yml` file is not read") && help.contains("`services/users/j.test.yaml`"), "{help}");
+}
+
+#[test]
 fn the_config_paths_decide_which_files_are_read() {
     let config: &[u8] = b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\npaths:\n  include: [services/**]\n  exclude: [services/legacy]\n";
     let broken = ("services/legacy/old.api.yaml", b"apis: [\n".as_slice());

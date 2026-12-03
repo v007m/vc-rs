@@ -63,7 +63,7 @@ impl Engine {
             files: found.files,
             previous: previous.clone(),
             today: Some(self.clock.today()),
-            assets: Some(found.assets.into_iter().collect()),
+            assets: Some(found.assets.iter().cloned().collect()),
             secret_schema,
         };
         let (compiled, unread) = self.compile_wanted(input)?;
@@ -74,6 +74,7 @@ impl Engine {
         let mut diagnostics = adhoc::unlinted(diagnostics, (&files, changes));
         vc_interfaces::add_problems(&found.problems, &mut diagnostics, &mut files);
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
+        vc_interfaces::add_yml_warnings(&found.assets, &mut diagnostics, &mut files);
         diagnostics.stamp(Stage::Unit);
         let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
         Ok(Compiled { program, diagnostics, files, notices, secrets, stages })

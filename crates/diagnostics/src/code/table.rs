@@ -21,7 +21,7 @@ macro_rules! code_table {
 
 code_table! {
     // V1xxx: syntax
-    V1001 = 1001, Error, "File is not valid YAML or JSON, or its suffix is not a known kind";
+    V1001 = 1001, Error, "File is not valid YAML or JSON";
     V1002 = 1002, Error, "YAML structure error (indentation, a mapping expected)";
     V1003 = 1003, Error, "`syntaxVersion` newer than this Vibranium, or missing";
     V1004 = 1004, Error, "Unknown key";

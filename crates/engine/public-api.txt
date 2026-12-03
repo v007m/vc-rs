@@ -141,6 +141,7 @@ pub vc_engine::EngineError::NoFilesMatch
 pub vc_engine::EngineError::NoFilesMatch::path: alloc::string::String
 pub vc_engine::EngineError::NoProject
 pub vc_engine::EngineError::NoProject::start: alloc::string::String
+pub vc_engine::EngineError::NoProject::yml: bool
 pub vc_engine::EngineError::NotBuilt
 pub vc_engine::EngineError::NotBuilt::feature: alloc::string::String
 pub vc_engine::EngineError::Refused

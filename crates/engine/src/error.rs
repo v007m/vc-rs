@@ -12,6 +12,8 @@ pub enum EngineError {
     NoProject {
         /// Where the search started.
         start: String,
+        /// Whether a `vibranium.config.yml`, which is not read, is in a folder searched (D956).
+        yml: bool,
     },
     /// The project's files cannot be searched at all.
     #[error("{reason}")]
@@ -129,8 +131,15 @@ impl EngineError {
     #[must_use]
     pub fn help(&self) -> Option<String> {
         match self {
+            Self::NoProject { yml: true, .. } => {
+                Some(format!("{}; rename it to `vibranium.config.yaml`", vc_model::YML_NOT_READ))
+            }
             Self::NoProject { .. } => {
                 Some("run it inside a project, pass `--project <dir>`, or create one with `vc init`".to_owned())
+            }
+            Self::NoFilesMatch { path } if vc_model::yml_renamed(path).is_some() => {
+                let right = vc_model::yml_renamed(path).unwrap_or_default();
+                Some(format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ))
             }
             Self::Selection { help, .. }
             | Self::Setting { help, .. }

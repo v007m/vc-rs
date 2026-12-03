@@ -3028,6 +3028,7 @@ pub const vc_model::PROFILE_VARIABLE: &str
 pub const vc_model::PROTOCOL_KEYS: [(vc_model::Protocol, vc_model::ProtocolKeys); 5]
 pub const vc_model::PROTOCOL_NEEDS: [(vc_model::Protocol, &[&str]); 5]
 pub const vc_model::STREAM_SHAPES: [(vc_model::Protocol, vc_model::StreamShape); 3]
+pub const vc_model::YML_NOT_READ: &str
 pub fn vc_model::auth_needs(&str) -> core::option::Option<&'static [&'static str]>
 pub fn vc_model::auth_own_needs(&str) -> &'static [&'static str]
 pub fn vc_model::basename(&str) -> &str
@@ -3056,3 +3057,4 @@ pub fn vc_model::schema_names(&str) -> vc_model::SchemaNames
 pub fn vc_model::secret_name(&str) -> alloc::string::String
 pub fn vc_model::third_person(&str) -> alloc::string::String
 pub fn vc_model::wire_host(&http::uri::Uri) -> core::option::Option<alloc::string::String>
+pub fn vc_model::yml_renamed(&str) -> core::option::Option<alloc::string::String>

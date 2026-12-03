@@ -94,6 +94,7 @@ mod trend;
 mod vcs;
 mod vcs_pane;
 mod watch;
+mod yml_names;
 
 pub use action_cache::{
     CacheEntry, CacheKey, CacheListing, CacheStore, CacheStoreError, CachedCleanup, CachedValues, TakenEntries,
@@ -149,3 +150,4 @@ pub use trend::{ApiTrend, TestTrend, api_trends};
 pub use vcs::{Vcs, VcsError, checked_ref};
 pub use vcs_pane::{VcsChange, VcsCommit, VcsFile, VcsStatus, without_credentials};
 pub use watch::{FileWatcher, WatchError};
+pub use yml_names::add_warnings as add_yml_warnings;

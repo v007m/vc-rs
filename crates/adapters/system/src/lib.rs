@@ -54,7 +54,7 @@ host! {
     pub use environment::SystemEnvironment;
     pub use git::GitVcs;
     pub use host::SystemHostProbe;
-    pub use root::{CONFIG_FILE, find_project_root, project_path};
+    pub use root::{CONFIG_FILE, find_project_root, has_yml_config, project_path};
     pub use sources::FsSources;
     pub use user_config::UserConfig;
     pub use watcher::NotifyWatcher;

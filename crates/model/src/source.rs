@@ -183,6 +183,24 @@ const FILE_EXTENSIONS: [&str; 2] = ["yaml", "json"];
 /// The names the root config may have, in YAML and JSON (D18). A project has one of them.
 pub const CONFIG_FILES: [&str; 2] = ["vibranium.config.yaml", "vibranium.config.json"];
 
+/// Why a `.yml` definition file is passed by; the help of each error that meets one too (D956).
+pub const YML_NOT_READ: &str = "definition files end in `.yaml` or `.json`; a `.yml` file is not read";
+
+/// The misnamed patterns: a leading `.` is a suffix of a file name, any other is the whole name.
+const MISNAMED: [&str; 4] = [".api.yml", ".test.yml", ".load.yml", "vibranium.config.yml"];
+
+/// `path` with the suffix a definition file has, when its file name is `*.api.yml`,
+/// `*.test.yml`, `*.load.yml` or `vibranium.config.yml`, which discovery does not read.
+#[must_use]
+pub fn yml_renamed(path: &str) -> Option<String> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let misnamed = |pattern: &str| {
+        if pattern.starts_with('.') { name.len() > pattern.len() && name.ends_with(pattern) } else { name == pattern }
+    };
+    MISNAMED.iter().copied().find(|pattern| misnamed(pattern))?;
+    Some(format!("{}aml", path.strip_suffix("ml")?))
+}
+
 impl FileKind {
     /// Every kind, in declaration order.
     pub const ALL: [Self; 4] = [Self::Config, Self::Api, Self::Test, Self::Load];

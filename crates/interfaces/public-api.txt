@@ -2120,6 +2120,7 @@ pub fn vc_interfaces::Vcs::pull(&self) -> core::result::Result<alloc::string::St
 pub fn vc_interfaces::Vcs::push(&self) -> core::result::Result<alloc::string::String, vc_interfaces::VcsError>
 pub fn vc_interfaces::Vcs::status(&self) -> core::result::Result<vc_interfaces::VcsStatus, vc_interfaces::VcsError>
 pub fn vc_interfaces::add_problems(&[vc_interfaces::SourceError], &mut vc_diagnostics::collection::Diagnostics, &mut vc_model::files::SourceFiles)
+pub fn vc_interfaces::add_yml_warnings(&[vc_model::source::SourcePath], &mut vc_diagnostics::collection::Diagnostics, &mut vc_model::files::SourceFiles)
 pub fn vc_interfaces::api_trends(&[vc_interfaces::ExchangeRow]) -> alloc::vec::Vec<vc_interfaces::ApiTrend>
 pub fn vc_interfaces::checked_ref(&str) -> core::result::Result<&str, vc_interfaces::VcsError>
 pub fn vc_interfaces::content_hash(&[u8]) -> vc_model::source::ContentHash

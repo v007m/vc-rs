@@ -147,3 +147,19 @@ fn json_files_have_the_file_id_of_their_yaml_twin() {
     assert_eq!(id("load/checkout.load.json").as_deref(), Some("checkout"));
     assert_eq!(id("services/users/crud.test.json"), id("services/users/crud.test.yaml"));
 }
+
+#[test]
+fn the_four_misnamed_patterns_get_the_suffix_a_definition_file_has() {
+    let table = [
+        ("services/x/x.api.yml", Some("services/x/x.api.yaml")),
+        ("j.test.yml", Some("j.test.yaml")),
+        ("a/b.load.yml", Some("a/b.load.yaml")),
+        ("vibranium.config.yml", Some("vibranium.config.yaml")),
+        ("docker.yml", None),
+        ("x.test.yaml", None),
+        (".test.yml", None),
+    ];
+    for (path, expected) in table {
+        assert_eq!(super::yml_renamed(path).as_deref(), expected, "{path}");
+    }
+}
