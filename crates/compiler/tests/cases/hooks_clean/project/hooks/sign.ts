@@ -1,4 +1,4 @@
-import type { BeforeRequestHook } from "@vibranium/sdk";
+import type { BeforeRequestHook } from "@v007m/vibranium-sdk";
 import { hmacSha256Hex } from "vibranium:std";
 import { header } from "./util";
 

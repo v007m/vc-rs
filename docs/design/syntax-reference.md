@@ -1103,7 +1103,7 @@ Matchers (D846). Every matcher name starts with `$`: plain keys in a map are you
 | `$not` | inverts a matcher | `{ $not: { $contains: test } }` |
 | `$allOf`, `$anyOf` | combines matchers | `{ $anyOf: [{ $eq: 0 }, { $gt: 10 }] }` |
 
-Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. A map with only plain keys is a literal object, compared for equality, so `payment: {type: card, last4: "4242"}` just works. A map with only `$` keys is a matcher. A map that mixes the two (`{ $gt: 1, name: x }`) is V2216. A `$` matcher below a plain map or list (`payment: {amount: {$gt: 0}}`, `{$every: {price: {$gt: 0}}}`) is V2217, with no fix: name the field by its path (`body.payment.amount: {$gt: 0}`, `items[*].price: {$every: {$gt: 0}}`) or write the object under `$eq:`; the arguments of `$eq` and the fields of `expect.errors` and `messages`, which are matched field by field, are exempt. An unknown `$` key is V1004, with the close matcher as a certain fix when there is exactly one (`$containss` is `$contains`); two close names (`$gtt`: `$gt`, `$gte`) are only a help. To compare against a literal object whose keys are all matcher names, write it under `$eq:` (`$eq: {type: string}`). The old spelling, a map whose keys are all bare matcher names (`{ gt: 1 }`), still reads as that matcher and is V1019 with a certain fix that adds the `$`; D276's near-miss lint (V3208) is retired. The keys of `expect.body` (`match`, `equals`, `schema`, `size`) are Vibranium's own shape and stay plain. A map at a status (`expect.status`, `saveOn`) takes only matchers, so any other key there is V1004, and it needs at least one (`status: {}` is V2303). A path with `[*]` yields a list, so it takes a list matcher (`$every`, `$some`, `$none`, `$length`, `$contains`); a scalar matcher there (all 12: `$gt`, `$gte`, `$lt`, `$lte`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`), even inside `$not`, `$allOf` or `$anyOf`, is V2306 with a help to put it under `$every:`. A matcher that fails names itself and the measured value (`expected {"$length":3}, got …`).
+Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. A map with only plain keys is a literal object, compared for equality, so `payment: {type: card, last4: "4242"}` just works. A map with only `$` keys is a matcher. A map that mixes the two (`{ $gt: 1, name: x }`) is V2216. A `$` matcher below a plain map or list (`payment: {amount: {$gt: 0}}`, `{$every: {price: {$gt: 0}}}`) is V2217, with no fix: under `body.match`, name the field by its path (`payment.amount: {$gt: 0}`, `items[*].price: {$every: {$gt: 0}}`) or write the object under `$eq:`; the arguments of `$eq` and the fields of `expect.errors` and `messages`, which are matched field by field, are exempt. An unknown `$` key is V1004, with the close matcher as a certain fix when there is exactly one (`$containss` is `$contains`); two close names (`$gtt`: `$gt`, `$gte`) are only a help. To compare against a literal object whose keys are all matcher names, write it under `$eq:` (`$eq: {type: string}`). The old spelling, a map whose keys are all bare matcher names (`{ gt: 1 }`), still reads as that matcher and is V1019 with a certain fix that adds the `$`; D276's near-miss lint (V3208) is retired. The keys of `expect.body` (`match`, `equals`, `schema`, `size`) are Vibranium's own shape and stay plain. A map at a status (`expect.status`, `saveOn`) takes only matchers, so any other key there is V1004, and it needs at least one (`status: {}` is V2303). A path with `[*]` yields a list, so it takes a list matcher (`$every`, `$some`, `$none`, `$length`, `$contains`); a scalar matcher there (all 12: `$gt`, `$gte`, `$lt`, `$lte`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`), even inside `$not`, `$allOf` or `$anyOf`, is V2306 with a help to put it under `$every:`. A matcher that fails names itself and the measured value (`expected {"$length":3}, got …`).
 
 Every evaluated check is reported on its own, with its source line, expected value, actual value and a diff for objects.
 
@@ -1461,7 +1461,7 @@ Code runs in two kinds of places. In lifecycle blocks and steps, a `function:` o
 
 - other hook files in the project, by a path starting `./` or `../`, relative to the importing file; the extension may be left off, and `./util.js` finds `util.ts`;
 - `vibranium:std`, the helpers a hook may use: `hmacSha256Hex`, `sha256Hex`, `base64Encode`, `base64Decode`, `urlEncode`, `urlDecode`;
-- types, with `import type { … } from "@vibranium/sdk"`, which is removed with the other types.
+- types, with `import type { … } from "@v007m/vibranium-sdk"`, which is removed with the other types.
 
 Packages, `node:` modules and `import()` are V2008: hooks run inside the engine, not in Node.
 
@@ -1481,7 +1481,7 @@ Hooks have no `console` yet: a hook that calls `console.log` throws `ReferenceEr
 
 ```ts
 // hooks/sign.ts
-import type { BeforeRequestHook } from "@vibranium/sdk";
+import type { BeforeRequestHook } from "@v007m/vibranium-sdk";
 import { hmacSha256Hex } from "vibranium:std"; // hooks run in the engine, not Node: no node: imports
 
 export const addUploadSignature: BeforeRequestHook = ({ request }) => {
@@ -1796,7 +1796,7 @@ After each test, its order is cancelled, then its cart and buyer are deleted, al
 
 ```ts
 // hooks/checks.ts
-import type { CustomCheck } from "@vibranium/sdk";
+import type { CustomCheck } from "@v007m/vibranium-sdk";
 
 export const currencyIsConsistent: CustomCheck = ({ response }) => {
   const currencies = new Set(response.body.items.map((item: { currency: string }) => item.currency));

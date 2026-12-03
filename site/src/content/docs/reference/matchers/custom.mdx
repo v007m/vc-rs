@@ -90,7 +90,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
 ```ts title="hooks/checks.ts"
-import type { CustomCheck } from "@vibranium/sdk";
+import type { CustomCheck } from "@v007m/vibranium-sdk";
 
 // Passes when item prices go up; otherwise returns the failure message.
 export const pricesAscend: CustomCheck = ({ response }) => {

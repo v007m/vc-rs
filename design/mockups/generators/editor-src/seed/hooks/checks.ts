@@ -1,4 +1,4 @@
-import type { CustomCheck } from "@vibranium/sdk";
+import type { CustomCheck } from "@v007m/vibranium-sdk";
 
 // Every line of an order is charged in the same currency as the order.
 export const currencyIsConsistent: CustomCheck = ({ response }) => {

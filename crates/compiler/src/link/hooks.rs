@@ -23,7 +23,10 @@ const HOOK_LISTS: [&str; 2] = ["beforeRequest", "afterResponse"];
 const SUFFIX_HELP: &str = "hook files are ES modules ending in .ts, .mts, .js or .mjs";
 /// The help for a module a hook may not import, by the start of its name.
 const IMPORT_HELP: [(&str, &str); 2] = [
-    ("@vibranium/sdk", "`@vibranium/sdk` holds only types: write `import type { … } from \"@vibranium/sdk\"`"),
+    (
+        "@v007m/vibranium-sdk",
+        "`@v007m/vibranium-sdk` holds only types: write `import type { … } from \"@v007m/vibranium-sdk\"`",
+    ),
     ("node:", "hooks run in the engine, not Node: `vibranium:std` has the helpers a hook may use"),
 ];
 /// The help for any other module a hook may not import.

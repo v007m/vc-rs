@@ -43,7 +43,7 @@ apis:
 
 - Other hook files in the project, by a path starting `./` or `../`. The extension may be left off, and `./util.js` finds `util.ts`.
 - `vibranium:std`: `hmacSha256Hex(key, data)`, `sha256Hex(data)`, `base64Encode`, `base64Decode`, `urlEncode`, `urlDecode`.
-- Types, with `import type { … } from "@vibranium/sdk"`. Types are stripped before the hook runs.
+- Types, with `import type { … } from "@v007m/vibranium-sdk"`. Types are stripped before the hook runs.
 
 Packages and `node:` modules are not allowed ([V2008](/vc-rs/reference/diagnostics/v2008/)). Hooks run inside the engine, not in Node, so there is no `fs`, no network and no `console` (a call to `console.log` throws `console is not defined` and fails the call, [V5115](/vc-rs/reference/diagnostics/v5115/)).
 
@@ -54,7 +54,7 @@ Packages and `node:` modules are not allowed ([V2008](/vc-rs/reference/diagnosti
 This hook adds a body digest and an HMAC signature. It was run against the demo, and the signature matched one computed with Node's `crypto` module.
 
 ```ts title="hooks/sign.ts"
-import type { BeforeRequestHook } from "@vibranium/sdk";
+import type { BeforeRequestHook } from "@v007m/vibranium-sdk";
 import { hmacSha256Hex, sha256Hex } from "vibranium:std";
 
 export const addUploadSignature: BeforeRequestHook = ({ request }) => {
@@ -174,7 +174,7 @@ The input the function got was `{"run":{"profiles":["dev"]},"vars":{"prefix":"de
 A custom check returns `true`, or a text that becomes the failure message.
 
 ```ts title="hooks/checks.ts"
-import type { CustomCheck } from "@vibranium/sdk";
+import type { CustomCheck } from "@v007m/vibranium-sdk";
 
 export const fileIsPdf: CustomCheck = ({ response, vars }) => {
   const file = response.body.body.file;

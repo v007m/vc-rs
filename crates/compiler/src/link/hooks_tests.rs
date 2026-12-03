@@ -116,7 +116,7 @@ fn a_hook_path_to_no_file_is_v2004_and_to_a_data_file_is_v2008() {
 #[cfg(feature = "hooks")]
 fn a_hook_imports_only_relative_files_and_the_standard_module() {
     let sign = concat!(
-        "import type { Hook } from \"@vibranium/sdk\";\n",
+        "import type { Hook } from \"@v007m/vibranium-sdk\";\n",
         "import { hmacSha256Hex } from \"vibranium:std\";\n",
         "import { readFileSync } from \"node:fs\";\n",
         "import _ from \"lodash\";\n",

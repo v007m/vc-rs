@@ -49,7 +49,7 @@ These changed during the conversation. The older wording may still appear in an 
 - **Profiles are mandatory.** `vc init` creates `dev`. "Environment" now means OS environment variables only.
 - **Each api routes to its own file's `baseUrl` and `auth`**, so one test can span several services.
 - **Full IDs use `#`:** `<fileId>#<id>` (`users.crud#getsCreatedUser`) in YAML, selectors and output (D138). A bare dotted word is always a file ID. File IDs are derived from paths, and a file has no `id:` key (D139, D886); example rows are selected with `:n` (D140).
-- **Language:** Rust. Hooks are TypeScript, type-checked by the user with `tsc` against the types-only `@vibranium/sdk`. At load time oxc strips the types and the hook runs in QuickJS (rquickjs), not V8.
+- **Language:** Rust. Hooks are TypeScript, type-checked by the user with `tsc` against the types-only `@v007m/vibranium-sdk`. At load time oxc strips the types and the hook runs in QuickJS (rquickjs), not V8.
 - **Web UI:**
   - Svelte/SvelteKit (D95, Sarath's own edit).
   - One project per UI: no sign-in, no avatar, no project switcher.

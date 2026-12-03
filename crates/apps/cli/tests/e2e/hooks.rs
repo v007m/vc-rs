@@ -19,7 +19,7 @@ const SIGNED: (&str, &str) = (
 const SIGN: (&str, &str) = (
     "hooks/sign.ts",
     concat!(
-        "import type { BeforeRequestHook } from \"@vibranium/sdk\";\n",
+        "import type { BeforeRequestHook } from \"@v007m/vibranium-sdk\";\n",
         "import { hmacSha256Hex } from \"vibranium:std\";\n",
         "import { header } from \"./names\";\n\n",
         "export const sign: BeforeRequestHook = ({ request }) => ({\n",

@@ -10,7 +10,7 @@ The spike built the riskiest parts of the engine in Rust under the rules the rea
 
 | Question | Result |
 | --- | --- |
-| Can users write hooks in typed TypeScript? | Yes. Hooks are type-checked with `tsc` against a types-only `@vibranium/sdk`; at load, oxc strips the types and the hook runs in QuickJS (rquickjs). Errors point at the original TypeScript lines. |
+| Can users write hooks in typed TypeScript? | Yes. Hooks are type-checked with `tsc` against a types-only `@v007m/vibranium-sdk`; at load, oxc strips the types and the hook runs in QuickJS (rquickjs). Errors point at the original TypeScript lines. |
 | What do hooks cost? | QuickJS adds 4.24 MB to the binary and 3.2 ms to start; a `beforeRequest` hook call takes 20 µs and a custom check 36 µs, most of it JSON conversion. V8 (deno\_core) also worked but added 53 MB, 25 ms of startup and was no faster per call. |
 | Are hooks sandboxed? | Yes: a 200 ms time budget stopped an infinite loop at 200.3 ms, a 64 MB memory cap held, and file, network and import access are denied by default. One caveat: a single long built-in call (a pathological regex) can overrun the budget before it is stopped. |
 | Does the borrow checker get in the way? | Not with the chosen design. A 10-crate, about 1,300-line slice of the engine (IR, compiler, planner, executor with shared setup, SQLite writer) compiled with zero borrow-checker errors on the first `cargo check`, with no explicit lifetimes in any public API, one `Mutex`, no `unsafe` and no global state. The design avoids the friction on purpose: IDs instead of references, an immutable shared program, channels between parts, and the JS engine on its own thread. |
