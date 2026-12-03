@@ -146,3 +146,43 @@ fn an_on_disk_codes_examples_report_only_their_missing_files() -> Outcome<()> {
     }
     Ok(())
 }
+
+/// The lints a right example must not trigger: it is the model of what to write, so it has no path
+/// starting with `$` (V4016), no example column hidden by a var (V4019), and no `VIB_*` or unread
+/// `VC_*` variable (V4018, V4020).
+const LINTS: [Code; 4] = [Code::V4016, Code::V4018, Code::V4019, Code::V4020];
+
+/// The lints among [`LINTS`] that `check` reports on `code`'s right example; none, and no check,
+/// for a page whose right section is not a project (a V5 page shows a terminal).
+fn lints_on_right(code: Code) -> Outcome<Option<Vec<Code>>> {
+    let Ok(files) = project(&page(code)?, "Right") else { return Ok(None) };
+    let right = support::check(&files)?.diagnostics;
+    Ok(Some(codes(&right).into_iter().filter(|found| LINTS.contains(found)).collect()))
+}
+
+#[test]
+fn no_right_example_triggers_a_name_or_variable_lint() -> Outcome<()> {
+    let (mut found, mut checked) = (Vec::new(), 0);
+    for code in paged() {
+        let Some(lints) = lints_on_right(code)? else { continue };
+        checked += 1;
+        if !lints.is_empty() {
+            found.push(format!("{code}: the right example reports {lints:?}"));
+        }
+    }
+    assert!(checked > 100, "only {checked} right examples are projects");
+    assert!(found.is_empty(), "{found:#?}");
+    Ok(())
+}
+
+#[test]
+fn the_lint_check_sees_a_right_example_that_hides_an_example_column() -> Outcome<()> {
+    let files = [(
+        "services/a/a.test.yaml".to_owned(),
+        "tests:\n  - id: getsIt\n    call: a#x\n    vars: {n: 1}\n    examples:\n      - {n: 2}\n".to_owned(),
+    )];
+    let api = ("services/a/a.api.yaml".to_owned(), "apis:\n  - id: x\n    path: /x\n".to_owned());
+    let found = codes(&support::check(&[api, files[0].clone()])?.diagnostics);
+    assert!(found.contains(&Code::V4019), "{found:?}");
+    Ok(())
+}

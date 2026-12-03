@@ -48,6 +48,8 @@
 //! whole file. An example that passes `vc check` and fails only when sent, or gets only a
 //! warning, is not marked.
 
+#[path = "support/docs.rs"]
+mod docs;
 #[path = "support/json_twin.rs"]
 mod json_twin;
 mod support;
@@ -56,11 +58,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use docs::{checked, excerpt, files_under, named_path, root, title, wrong};
 use support::{Block, Outcome};
 use vc_compiler::CompileInput;
 use vc_diagnostics::{Code, Diagnostic, Severity};
 use vc_engine::SourceFiles;
-use vc_model::{ContentHash, FileKind, SourceFile, SourcePath};
+use vc_model::{ContentHash, SourceFile, SourcePath};
 
 /// A project's files: their text by path.
 type Files = BTreeMap<String, String>;
@@ -74,17 +77,9 @@ type Page = (Vec<Files>, Vec<String>);
 /// Errors about names defined in files a page does not write out (see the top of this file).
 const ELSEWHERE: [Code; 5] = [Code::V2002, Code::V2003, Code::V2004, Code::V2011, Code::V2101];
 
-/// The word in a fence's info string that leaves its block out.
-const SKIP: &str = "skip";
 
-/// The word in a fence's info string that marks its block wrong on purpose.
-const WRONG: &str = "wrong";
 
-/// The secret schema's path: a `dotenv` block titled with it is a whole file.
-const SCHEMA: &str = ".env.schema";
 
-/// The languages other than YAML whose blocks are whole files when titled with their path.
-const ATTACHED: [&str; 6] = ["dotenv", "ts", "js", "json", "graphql", "proto"];
 
 /// The keys a config must write, which a page's config gets when it leaves them out.
 const REQUIRED: [&str; 2] = ["syntaxVersion", "profiles"];
@@ -95,83 +90,19 @@ const DEFAULTS: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: t
 /// What a wrong example whose fragments are only parsed is told when it has no error.
 const WHOLE: &str = " (a fragment is only parsed, so write it as a whole file to check the rest)";
 
-/// The mark at the end of a title that makes its block a fragment.
-const EXCERPT: &str = "(excerpt)";
 
-/// The repository root.
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
-/// The files under `dir`, at any depth, whose extension is `extension`, sorted.
-fn files_under(dir: &Path, extension: &str) -> Outcome<Vec<PathBuf>> {
-    let mut found = Vec::new();
-    for entry in fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            found.extend(files_under(&path, extension)?);
-        } else if path.extension().is_some_and(|ext| ext == extension) {
-            found.push(path);
-        }
-    }
-    found.sort();
-    Ok(found)
-}
 
-/// `text` when it is the path of a definition file.
-fn definition(text: &str) -> Option<String> {
-    let path = SourcePath::new(text).ok()?;
-    FileKind::from_path(&path).map(|_| text.to_owned())
-}
 
-/// Whether the check reads `block`: fenced as `yaml`, or in an [`ATTACHED`] language and titled
-/// with its path, without [`SKIP`].
-fn checked(block: &Block) -> bool {
-    let mut words = block.info.split_whitespace();
-    let language = words.next().unwrap_or_default();
-    let read = language == "yaml" || (ATTACHED.contains(&language) && attached(block).is_some());
-    read && !words.any(|word| word == SKIP)
-}
 
-/// The project file a block in another language than YAML is, by its title: the secret schema
-/// or a path in a folder, not marked [`EXCERPT`].
-fn attached(block: &Block) -> Option<String> {
-    let title = title(&block.info).filter(|title| !title.ends_with(EXCERPT))?;
-    SourcePath::new(title).ok()?;
-    (title == SCHEMA || title.contains('/')).then(|| title.to_owned())
-}
 
 /// The codes `block`'s info string names (`yaml wrong V2101`).
 fn named_codes(block: &Block) -> Vec<Code> {
     block.info.split_whitespace().filter_map(|word| word.parse().ok()).collect()
 }
 
-/// Whether `block` is marked [`WRONG`].
-fn wrong(block: &Block) -> bool {
-    block.info.split_whitespace().any(|word| word == WRONG)
-}
 
-/// The `title="…"` of a fence's info string.
-fn title(info: &str) -> Option<&str> {
-    let (_, rest) = info.split_once("title=\"")?;
-    rest.split_once('"').map(|(title, _)| title)
-}
 
-/// The path a block names as its file, by its title, its first line or the heading over it; none
-/// when its title is marked [`EXCERPT`].
-fn named_path(heading: &str, block: &Block) -> Option<String> {
-    if !block.info.starts_with("yaml") {
-        return attached(block);
-    }
-    let given = title(&block.info);
-    if given.is_some_and(|title| title.ends_with(EXCERPT)) {
-        return None;
-    }
-    let titled = given.and_then(definition);
-    let first = block.first.strip_prefix("# ").and_then(definition);
-    let headed = || heading.strip_prefix('`').and_then(|rest| rest.strip_suffix('`')).and_then(definition);
-    titled.or(first).or_else(headed)
-}
 
 /// The `.yaml` file a [`WRONG`] block's title names, as written: it may be a name `vc` refuses.
 fn written(block: &Block) -> Option<String> {
@@ -180,14 +111,6 @@ fn written(block: &Block) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Whether `text` is an excerpt though it names its file: its top level is a list or indented,
-/// or a line of just `...` stands for lines left out.
-fn excerpt(text: &str) -> bool {
-    let content = |line: &&str| !line.trim().is_empty() && !line.trim_start().starts_with('#');
-    let first = text.lines().find(content);
-    let listed = first.is_some_and(|line| line.starts_with([' ', '\t']) || line.starts_with("- "));
-    listed || text.lines().any(|line| line.trim() == "...")
-}
 
 /// The V1 codes a fragment's text gets when parsed on its own, its `...` lines dropped.
 fn parse_errors(text: &str) -> Outcome<Vec<Code>> {

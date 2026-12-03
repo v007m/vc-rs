@@ -69,6 +69,11 @@ pub const KEYS: &[(&str, Apply)] = &[
     ("reports.html.layout", html_layout),
 ];
 
+/// Every key a layer may set, but the `vars.` ones, as `--set` takes them.
+pub fn setting_keys() -> impl Iterator<Item = &'static str> {
+    KEYS.iter().map(|(key, _)| *key)
+}
+
 /// The keys a setting was called before, and what it is called now (D877, D878): a layer that
 /// still writes the old one is read as the new.
 pub const OLD_KEYS: &[(&str, &str)] = &[

@@ -203,6 +203,7 @@ pub use save_call::CallAsTest;
 pub use schedule_export::ScheduleExport;
 pub use schedules::{DueSchedule, NotifyChannel, ScheduleEdit, ScheduleListing, ScheduleSpec};
 pub use schema::SchemaFile;
+pub use settings::setting_keys;
 pub use skip::SkipRequest;
 pub use stored::{HistoryReport, ReportFiles, ReportRequest, StoredRun, instance_label, started};
 pub use sync::{SyncMode, SyncReport, SyncRequest};
