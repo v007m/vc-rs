@@ -15,7 +15,7 @@ expression: "screen(&tui, SIZE)"
 │                                              ││+++ b/services/orders/orders.api.yaml                                 │
 │                                              ││@@ -0,0 +1,20 @@                                                      │
 │                                              ││+# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/│
-│                                              ││+# orders · api file · keys: https://github.com/v007m/vc-rs/blob/maste│
+│                                              ││+# orders · api file · keys: https://v007m.github.io/vc-rs/reference/s│
 │                                              ││+baseUrl: ${var.ordersUrl}                                            │
 │                                              ││+                                                                     │
 │                                              ││+apis:                                                                │
