@@ -156,7 +156,7 @@ impl Writing {
         entry(&mut yaml, 0, ("name", &json!(sentence(test))));
         yaml.push_str("steps:\n");
         flow.steps.iter().for_each(|step| self.step(&mut yaml, step));
-        let comment = format!("# {file}#{test} · replays the recording · keys: {DOCS}#tests");
+        let comment = format!("# {file}#{test} · replays the recording · keys: {DOCS}syntax/tests/");
         let new = ListItem { list: "tests", yaml: &yaml, comment: &comment };
         if let Some(found) = project.find(FileKind::Test, file) {
             self.staged.edit(found, |opened| appended_test(opened, test, &new))?;
@@ -195,7 +195,7 @@ fn appended(opened: &Opened<'_>, api: &DraftApi) -> Result<Edited<String>, Engin
         entry(&mut yaml, 0, (key, &value));
     }
     let file = FileKind::Api.file_id(opened.file.path.as_str());
-    let comment = format!("# {file}#{id} · {} {} · recorded · keys: {DOCS}#api-files", api.method.name(), api.path);
+    let comment = format!("# {file}#{id} · {} {} · recorded · keys: {DOCS}syntax/apis/", api.method.name(), api.path);
     let (change, _) = commented_item(opened, &ListItem { list: "apis", yaml: &yaml, comment: &comment })?;
     Ok((Some(change), id))
 }

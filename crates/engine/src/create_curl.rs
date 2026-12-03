@@ -35,7 +35,7 @@ impl Engine {
         let (root, also) = based(&project, named.file, origin)?;
         let item = named.item.unwrap_or_default();
         let yaml = api_yaml(&DraftApi { id: item.to_owned(), ..api.clone() });
-        let comment = format!("# {id} · {} {} · keys: {DOCS}#api-files", api.method.name(), api.path);
+        let comment = format!("# {id} · {} {} · keys: {DOCS}syntax/apis/", api.method.name(), api.path);
         let new = NewItem { kind: FileKind::Api, list: "apis", named, yaml, comment, root, also, next: None };
         let mut added = self.added(&project, new)?;
         added.changes.titles.extend(draft.notes.iter().map(|note| format!("{}: {}", note.at, note.message)));

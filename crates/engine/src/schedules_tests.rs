@@ -135,7 +135,7 @@ fn a_new_schedule_is_added_under_its_comment_and_reads_back_the_same() {
         "          channel: \"#qa\"\n",
         "          url: ${secret.SLACK_HOOK}\n",
     );
-    let comment = format!("schedules:\n  # nightly · schedule · keys: {DOCS}#schedules\n");
+    let comment = format!("schedules:\n  # nightly · schedule · keys: {DOCS}config/schedules/\n");
     assert_eq!(written, format!("{PROFILES}{comment}{expected}"));
     assert_eq!(engine.schedules().unwrap()[0].spec, nightly());
 }

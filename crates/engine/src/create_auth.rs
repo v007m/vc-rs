@@ -92,7 +92,7 @@ impl Engine {
         if item(opened.document.root(), "auth", id).is_some() {
             return Err(refused(format!("the config already has the auth `{id}`"), "pick another ID"));
         }
-        let comment = format!("# {id} · {} · keys: {DOCS}#authentication", request.auth_type);
+        let comment = format!("# {id} · {} · keys: {DOCS}config/auth/", request.auth_type);
         let (change, line) = commented_item(&opened, &ListItem { list: "auth", yaml: &yaml, comment: &comment })?;
         let path = change.path.clone();
         let mut changes = Changes { files: vec![change], titles: vec![format!("Add auth {id}")] };

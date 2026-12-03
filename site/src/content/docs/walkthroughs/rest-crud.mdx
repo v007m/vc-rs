@@ -80,19 +80,19 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
 
    ```yaml title="services/users/users.api.yaml (scaffolded)"
    # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-   # users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+   # users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
    baseUrl: ${var.usersUrl}
    apis:
-     # users#create · POST /users · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+     # users#create · POST /users · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
      - id: create
        name: Create
        method: POST
        path: /users
-     # users#get · GET /users/{userId} · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+     # users#get · GET /users/{userId} · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
      - id: get
        name: Get
        path: /users/${var.userId}
-     # users#delete · DELETE /users/{userId} · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+     # users#delete · DELETE /users/{userId} · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
      - id: delete
        name: Delete
        method: DELETE

@@ -61,7 +61,7 @@ impl Engine {
         };
         let method = request.method.as_deref().unwrap_or("GET").to_ascii_uppercase();
         let yaml = api_yaml(named.item.unwrap_or_default(), &method, &target);
-        let comment = format!("# {} · {method} {} · keys: {DOCS}#api-files", request.id, target.path);
+        let comment = format!("# {} · {method} {} · keys: {DOCS}syntax/apis/", request.id, target.path);
         let new = NewItem { kind: FileKind::Api, list: "apis", named, yaml, comment, root, also, next: None };
         let mut added = self.added(&project, new)?;
         added.changes.titles.extend(note);

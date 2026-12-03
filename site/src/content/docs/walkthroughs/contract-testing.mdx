@@ -61,7 +61,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```yaml title="services/users/users.api.yaml (as imported)"
    # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-   # users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+   # users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
    id: users
    name: Users
    baseUrl: ${var.usersUrl}
@@ -430,7 +430,7 @@ After any of the three, `vc sync --check` exits `0` again. `--take` and `--resol
 
 ```yaml title="services/users/users.api.yaml"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-# users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+# users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
 name: Users
 baseUrl: ${var.usersUrl}
 source:
@@ -486,7 +486,7 @@ apis:
 
 ```yaml title="services/users/openapi.test.yaml"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/test.schema.json
-# users.openapi · test file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#tests
+# users.openapi · test file · keys: https://v007m.github.io/vc-rs/reference/syntax/tests/
 
 tests:
   - id: listsUsers

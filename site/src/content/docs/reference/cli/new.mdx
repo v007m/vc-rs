@@ -39,10 +39,10 @@ $ vc new api users#deactivate --method POST --path '/users/{id}/deactivate'
 
 ```yaml title="services/users/users.api.yaml"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-# users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+# users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
 baseUrl: ${var.usersUrl}
 apis:
-  # users#deactivate · POST /users/{id}/deactivate · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+  # users#deactivate · POST /users/{id}/deactivate · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
   - id: deactivate
     name: Deactivate
     method: POST
@@ -168,7 +168,7 @@ $ vc new auth partnerToken --type bearer --json
 
 ```yaml title="vibranium.config.yaml"
 auth:
-  # partnerToken · bearer · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#authentication
+  # partnerToken · bearer · keys: https://v007m.github.io/vc-rs/reference/config/auth/
   - id: partnerToken
     type: bearer
     token: ${secret.PARTNER_TOKEN_TOKEN}

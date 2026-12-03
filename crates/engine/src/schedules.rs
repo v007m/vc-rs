@@ -152,7 +152,7 @@ fn put(opened: &Opened<'_>, spec: &ScheduleSpec) -> Result<Changes, EngineError>
     let (change, title) = if item(opened.document.root(), LIST, &spec.id).is_some() {
         (crate::schedule_put::patched(opened, spec)?, "Change")
     } else {
-        let comment = format!("# {} · schedule · keys: {DOCS}#schedules", spec.id);
+        let comment = format!("# {} · schedule · keys: {DOCS}config/schedules/", spec.id);
         (commented_item(opened, &ListItem { list: LIST, yaml: &yaml, comment: &comment })?.0, "Add")
     };
     Ok(Changes { files: vec![change], titles: vec![format!("{title} schedule {}", spec.id)] })
