@@ -169,17 +169,45 @@ Without `run`, the output is `{runs: [...]}`, newest first. `kind` is `run` for 
 {
   "runs": [
     {
-      "finishedMs": 1794332281152, "id": 26, "kind": "run", "profiles": ["default"],
-      "seed": 12141534653887325439, "selector": "people.diff",
-      "startedMs": 1794332280956, "status": "failed",
-      "totals": { "allowedFailures": 0, "blocked": 0, "failed": 1, "flaky": 0, "passed": 0, "skipped": 0 },
+      "finishedMs": 1796280527015,
+      "id": 18,
+      "kind": "run",
+      "profiles": [
+        "local"
+      ],
+      "seed": 2133479112767906,
+      "selector": "people.diff",
+      "startedMs": 1796280527012,
+      "status": "failed",
+      "totals": {
+        "allowedFailures": 0,
+        "blocked": 0,
+        "failed": 1,
+        "flaky": 0,
+        "passed": 0,
+        "skipped": 0
+      },
       "vcVersion": "0.1.0"
     },
     {
-      "finishedMs": 1794332280917, "id": 25, "kind": "adhoc", "profiles": ["default"],
-      "seed": null, "selector": "people#getPerson",
-      "startedMs": 1794332280755, "status": "passed",
-      "totals": { "allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0 },
+      "finishedMs": 1796280508801,
+      "id": 17,
+      "kind": "run",
+      "profiles": [
+        "local"
+      ],
+      "seed": 2764298353789722,
+      "selector": "people.diff",
+      "startedMs": 1796280508796,
+      "status": "failed",
+      "totals": {
+        "allowedFailures": 0,
+        "blocked": 0,
+        "failed": 1,
+        "flaky": 0,
+        "passed": 0,
+        "skipped": 0
+      },
       "vcVersion": "0.1.0"
     }
   ]
@@ -198,7 +226,7 @@ With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 3,
+      "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
       "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
       "reason": null,
@@ -210,8 +238,8 @@ With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status
 
 With no stored run yet, the tool returns an error, `history: no run is stored yet`, with the help ``"`vc history` lists the stored runs"``.
 
-<Aside type="caution" title="Seeds are large numbers">
-`seed` can be above 2^53. A JavaScript client's `JSON.parse` rounds it. If you need to replay a run with `--seed`, read the seed from the console line `seed N: pass --seed N ...` or parse the JSON with big-integer support.
+<Aside type="caution" title="Seeds can be large numbers">
+A `seed` the run picks itself is below 2^53, so `JSON.parse` reads it exactly. One you pass with `--seed` can be any unsigned 64-bit number, and a JavaScript client's `JSON.parse` rounds it above 2^53. If you need to replay a run with `--seed`, read the seed from the console line `seed N: pass --seed N ...` or parse the JSON with big-integer support.
 </Aside>
 
 ### explain_failure
@@ -231,12 +259,12 @@ Output: `{run, results, definition}`. `results` holds one row per instance of th
 
 ```json title="structuredContent"
 {
-  "definition": "people.diff#getsGraceExactly  Gets Grace exactly\nprofile  default\ncall people#getPerson\n  GET http://localhost:7531/users/2\n  vars\n    sampleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  2  (test)\n  expect\n    status: 200  (test people.diff#getsGraceExactly)\n    equals: {id: 2, name: Grace Brewster Hopper}  (test people.diff#getsGraceExactly)\n",
+  "definition": "people.diff#getsGraceExactly  Gets Grace exactly\nprofile  local\ncall people#getPerson\n  GET http://localhost:7492/users/2\n  vars\n    peopleUrl  http://localhost:7492  (vibranium.config.yaml)\n    id  2  (test)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    status: 2xx  (default)\n    equals: {id: 2, name: Grace Brewster Hopper}  (test people.diff#getsGraceExactly)\n",
   "results": [
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 3,
+      "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
       "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
       "reason": null,
@@ -244,10 +272,24 @@ Output: `{run, results, definition}`. `results` holds one row per instance of th
     }
   ],
   "run": {
-    "finishedMs": 1794332281152, "id": 26, "kind": "run", "profiles": ["default"],
-    "seed": 12141534653887325439, "selector": "people.diff",
-    "startedMs": 1794332280956, "status": "failed",
-    "totals": { "allowedFailures": 0, "blocked": 0, "failed": 1, "flaky": 0, "passed": 0, "skipped": 0 },
+    "finishedMs": 1796280527015,
+    "id": 18,
+    "kind": "run",
+    "profiles": [
+      "local"
+    ],
+    "seed": 2133479112767906,
+    "selector": "people.diff",
+    "startedMs": 1796280527012,
+    "status": "failed",
+    "totals": {
+      "allowedFailures": 0,
+      "blocked": 0,
+      "failed": 1,
+      "flaky": 0,
+      "passed": 0,
+      "skipped": 0
+    },
     "vcVersion": "0.1.0"
   }
 }
@@ -279,13 +321,13 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
 {
   "exit": 1,
   "notices": [],
-  "run": 26,
-  "seed": 12141534653887325439,
+  "run": 18,
+  "seed": 2133479112767906,
   "tests": [
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 3,
+      "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
       "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
       "reason": null,
@@ -333,7 +375,7 @@ Output: `{exit, response: {status, headers, body, timing}, text, notices}`. `tim
 }
 ```
 
-The gate judges the api's method and, unless `cleanup` is false, the effects of its cleanup. Calling `createUser` (POST) with a `cleanup` that calls `deleteUser` (DELETE) needs `change` and `delete` to be allowed or approved.
+The gate judges the api's effect (its method, or its own `effect:`) and, unless `cleanup` is false, the effects of its cleanup. Calling `createUser` (POST) with a `cleanup` that calls `deleteUser` (DELETE) needs `change` and `delete` to be allowed or approved.
 
 ### write_definition
 
@@ -365,7 +407,7 @@ Output: `{written: [paths], titles: [...]}`. A title starts with `Create` for a 
 
 The order of checks is:
 
-1. The path must end in `.api.yaml`, `.test.yaml` or `.load.yaml`. Otherwise: "`notes.txt` is not a definition file", help "give a project path ending in .api.yaml, .test.yaml or .load.yaml".
+1. The path must end in `.api.yaml`, `.test.yaml` or `.load.yaml`, or the same with `.json`. Otherwise: "`notes.txt` is not a definition file", help "give a project path ending in .api.yaml, .test.yaml or .load.yaml".
 2. It must not be `vibranium.config.yaml`: "an agent cannot write vibranium.config.yaml", help "it holds the agent rules; a person edits it".
 3. The project with the new text must compile with no errors. Otherwise nothing is written, and the first error comes back with its code, place and help, for example: `nothing was written: the change would add error[V2003] at services/sample/extra.test.yaml:4: unknown api "sample#listUser"`, help "did you mean `sample#listUsers`?".
 4. Then `agents.write` decides: `allow` writes, `ask` waits for a person, `deny` refuses.

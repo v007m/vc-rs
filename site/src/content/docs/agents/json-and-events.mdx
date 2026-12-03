@@ -106,15 +106,24 @@ For files, `id` is the file ID (`people.browse`) and `name` is the file's `name:
 ```json
 [
   {
-    "finishedMs": 1794333119982,
-    "id": 15,
+    "finishedMs": 1796280478465,
+    "id": 16,
     "kind": "run",
-    "profiles": ["local"],
-    "seed": 87336256702298486,
-    "selector": "--changed main",
-    "startedMs": 1794333119658,
-    "status": "passed",
-    "totals": { "allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 6, "skipped": 0 },
+    "profiles": [
+      "local"
+    ],
+    "seed": 8947766074545785,
+    "selector": "people.diff",
+    "startedMs": 1796280478461,
+    "status": "failed",
+    "totals": {
+      "allowedFailures": 0,
+      "blocked": 0,
+      "failed": 1,
+      "flaky": 0,
+      "passed": 0,
+      "skipped": 0
+    },
     "vcVersion": "0.1.0"
   }
 ]
@@ -130,25 +139,50 @@ For files, `id` is the file ID (`people.browse`) and `name` is the file's `name:
 
 ## `vc history show --json`
 
-The run, as above, plus one entry per test (two of the six shown):
+The run, as above, plus one entry per test (two of the six shown, picked with `jq`):
 
 ```json
 {
   "run": {
-    "finishedMs": 1794332930872,
-    "id": 8,
+    "finishedMs": 1796280393775,
+    "id": 3,
     "kind": "run",
-    "profiles": ["local"],
-    "seed": 14999253234493883768,
+    "profiles": [
+      "local"
+    ],
+    "seed": 7903939289303108,
     "selector": "",
-    "startedMs": 1794332930572,
+    "startedMs": 1796280393769,
     "status": "failed",
-    "totals": { "allowedFailures": 0, "blocked": 0, "failed": 1, "flaky": 0, "passed": 5, "skipped": 0 },
+    "totals": {
+      "allowedFailures": 0,
+      "blocked": 0,
+      "failed": 2,
+      "flaky": 0,
+      "passed": 4,
+      "skipped": 0
+    },
     "vcVersion": "0.1.0"
   },
   "tests": [
-    { "attempts": 1, "blockedBy": null, "durationMs": 0, "id": "people.lookup#getsGraceById", "message": null, "reason": null, "status": "passed" },
-    { "attempts": 1, "blockedBy": null, "durationMs": 0, "id": "people.diff#getsGraceExactly", "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n", "reason": null, "status": "failed" }
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 2,
+      "id": "people.lookup#getsGraceById",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 3,
+      "id": "people.diff#getsGraceExactly",
+      "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "reason": null,
+      "status": "failed"
+    }
   ]
 }
 ```
@@ -160,32 +194,65 @@ The run, as above, plus one entry per test (two of the six shown):
 ```json
 {
   "blocked": null,
-  "breaches": [{ "actual": 1.879, "limit": { "lt": 1.0 }, "metric": "p95", "test": null, "unit": "ms" }],
+  "breaches": [
+    {
+      "actual": 9.967,
+      "limit": {
+        "$lt": 1.0
+      },
+      "metric": "p95",
+      "test": null,
+      "unit": "ms"
+    }
+  ],
   "ending": "finished",
   "errorKinds": [],
   "errors": 0,
   "exit": 3,
-  "iterations": 8673,
-  "maxMs": 23.871,
+  "iterations": 2620,
+  "iterationsPerSecond": 524.0,
+  "maxMs": 15.807,
   "name": "People browse mix",
   "notices": [],
-  "p50Ms": 1.445,
-  "p90Ms": 1.641,
-  "p95Ms": 1.879,
-  "p99Ms": 3.713,
-  "rps": 1734.6,
-  "runId": 7,
+  "p50Ms": 4.391,
+  "p90Ms": 8.823,
+  "p95Ms": 9.967,
+  "p99Ms": 11.271,
+  "rps": 666.0,
+  "runId": 15,
   "scenario": "people.browse",
   "seconds": 5,
-  "seed": 8229372646103840,
+  "seed": 1455956872100117,
   "tests": [
-    { "errors": 0, "iterations": 6479, "maxMs": 20.047, "p50Ms": 1.419, "p90Ms": 1.584, "p95Ms": 1.813, "p99Ms": 3.313, "rps": 1295.8, "test": "people.openapi#listsPeople" },
-    { "errors": 0, "iterations": 2194, "maxMs": 23.871, "p50Ms": 1.53, "p90Ms": 1.716, "p95Ms": 2.097, "p99Ms": 5.091, "rps": 438.8, "test": "people.openapi#getsPerson" }
+    {
+      "errors": 0,
+      "iterations": 1910,
+      "iterationsPerSecond": 382.0,
+      "maxMs": 15.807,
+      "p50Ms": 5.331,
+      "p90Ms": 9.343,
+      "p95Ms": 10.215,
+      "p99Ms": 11.631,
+      "rps": 382.0,
+      "test": "people.openapi#listsPeople"
+    },
+    {
+      "errors": 0,
+      "iterations": 710,
+      "iterationsPerSecond": 142.0,
+      "maxMs": 10.671,
+      "p50Ms": 2.541,
+      "p90Ms": 5.915,
+      "p95Ms": 7.315,
+      "p99Ms": 8.951,
+      "rps": 284.0,
+      "test": "people.openapi#getsPerson"
+    }
   ]
 }
 ```
 
-`exit` is the command's exit code: 0 when every threshold held, 3 when one was breached. Each breach gives the metric, the measured value and, for a per-test threshold, the test. `limit` holds the matcher's arguments, in the metric's `unit`. `tests` has each mix test's own numbers, and `errorKinds` each kind of failure as `{api, test, status, code, count}`. The live per-second lines are left out with `--json`.
+`exit` is the command's exit code: 0 when every threshold held, 3 when one was breached. `iterationsPerSecond` counts test iterations and `rps` counts requests, so a test that sends two requests an iteration has an `rps` twice its `iterationsPerSecond`. Each breach gives the metric, the measured value and, for a per-test threshold, the test. `limit` holds the matcher's arguments, in the metric's `unit`. `tests` has each mix test's own numbers, and `errorKinds` each kind of failure as `{api, test, status, code, count}`. The live per-second lines are left out with `--json`.
 
 ## `vc run --reporter json`
 
@@ -245,7 +312,7 @@ A passing test with a cleanup adds a `cleanupFinished` line after the test's act
 When a run used generated data and failed, `vc run` writes the seed to **stderr**, not into the stream:
 
 ```text
-seed 1613416862053363750: pass `--seed 1613416862053363750` to run with the same generated data
+seed 8947766074545785: pass `--seed 8947766074545785` to run with the same generated data
 ```
 
 The exit code is the same as with the console reporter: 0 all passed, 1 a test failed or was blocked, 2 nothing ran.

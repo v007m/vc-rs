@@ -319,7 +319,7 @@ You will call the demo service. Two of its endpoints matter here:
                  body.plan: ${item}
    ```
 
-   If you write both `repeat` and `forEach` on one action, `forEach` is used. Run the file:
+   An action takes `repeat` or `forEach`, not both: writing both is error V2214. Run the file:
 
    ```console
    $ vc run people.datasets

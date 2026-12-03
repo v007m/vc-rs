@@ -23,7 +23,7 @@ export interface SkillReference {
 /** The skill's reference files, in the order `SKILL.md` lists them. */
 export const SKILL_REFERENCES: readonly SkillReference[] = [
   { name: 'syntax', covers: 'Every file format, with checked examples', text: syntaxRaw },
-  { name: 'protocols', covers: 'GraphQL, SSE and WebSocket apis', text: protocolsRaw },
+  { name: 'protocols', covers: 'GraphQL, gRPC, SSE and WebSocket apis', text: protocolsRaw },
   { name: 'auth', covers: 'Auth types, secrets and TLS', text: authRaw },
   { name: 'cli', covers: 'Every command, selectors, settings and CI', text: cliRaw },
   { name: 'agents', covers: 'MCP tools, the agents policy and JSON output', text: agentsRaw },

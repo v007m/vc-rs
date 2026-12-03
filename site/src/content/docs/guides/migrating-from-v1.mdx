@@ -6,7 +6,7 @@ sidebar: { order: 10 }
 
 import { Steps, Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-Vibranium v2 is a rewrite. It reads YAML, not v1's JSON scenarios, and has one template syntax, one way to check a response and no JavaScript in strings. `vc migrate v1` converts a v1 project for you and lists what needs a human.
+Vibranium v2 is a rewrite. It reads YAML or JSON project files, not v1's scenario format, and has one template syntax, one way to check a response and no JavaScript in strings. `vc migrate v1` converts a v1 project for you and lists what needs a human.
 
 ## Migrate
 
@@ -175,7 +175,7 @@ tests:
 What changed:
 
 - The cached `01_list_categories` became a `beforeAll` call that runs once for the file, and the dependency became a `save` the test reads.
-- The JavaScript checks became [matchers](/vc-rs/reference/matchers/): `length` with `$lte`, and `every` over `items[*].category`.
+- The JavaScript checks became [matchers](/vc-rs/reference/matchers/): `$length` with `$lte`, and `$every` over `items[*].category`.
 - `ignore: true` became `skip` with a reason.
 
 Read the generated test IDs. They are made from the v1 names, and some read oddly, like `legaciesSearch` above. [`vc rename`](/vc-rs/reference/cli/rename/) renames one and updates every reference.
@@ -192,7 +192,7 @@ Read the generated test IDs. They are made from the v1 names, and some read oddl
 | `variables`, `generate`, `env_vars` | [`vars`](/vc-rs/reference/config/vars/), and `generators` for patterns such as `[a-z]{10}` |
 | `dependencies` | A `before`, `beforeEach` or `beforeAll` call with `save`. Only the api runs, not the whole dependency with its checks |
 | `variable: "response.id"` | `save: { id: ${response.body.id} }`, read as `${var.id}` |
-| `{response.all.id}`, `any` | Paths with `[*]`, plus `every`, `some` and `none`, or the `random` pipe |
+| `{response.all.id}`, `any` | Paths with `[*]`, plus `$every`, `$some` and `$none`, or the `random` pipe |
 | `expect.response` with JavaScript strings | `expect.body.match`, `expect.body.schema`, `expect.cel` or `expect.custom` |
 | `"!userSchemas/allUsers"` | `expect.body.schema` with the schema inlined |
 | `timing: { total: "<700" }` | `timing: { total: { $lt: 700ms } }` |

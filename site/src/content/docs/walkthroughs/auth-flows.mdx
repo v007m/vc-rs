@@ -1,6 +1,6 @@
 ---
 title: "Auth flows"
-description: Call protected APIs with bearer, basic, API key, OAuth2 client credentials and a multi-step login flow, keep secrets in .env, and see the token cache and redaction at work.
+description: Call protected APIs with bearer, basic, API key, OAuth2 client credentials and a multi-request login flow, keep secrets in .env, and see the token cache and redaction at work.
 sidebar: { order: 2 }
 ---
 
@@ -13,7 +13,7 @@ By the end you will know how to:
 
 - keep secrets out of your YAML with `.env.schema` and `.env`
 - use `bearer`, `basic`, `apiKey` (in a header and in the query) and `oauth2ClientCredentials`
-- write a multi-step `flow` login with `apply`, `expiresIn` and `refreshOn`
+- write a multi-request `flow` login with `apply`, `expiresIn` and `refreshOn`
 - confirm that a token is fetched once per run, not once per call
 - override auth for one test, or turn it off with `auth: none`
 
@@ -270,8 +270,8 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
      - id: demoLogin
        type: flow
        vars:
-         lifetime: 60          # a default; the login step saves the real value
-       steps:
+         lifetime: 60          # a default; the login request saves the real value
+       requests:
          - id: login
            method: POST
            url: ${var.demoUrl}/auth/token
@@ -288,9 +288,9 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    ```
 
    - `oauth2ClientCredentials` posts the client ID and secret to `tokenUrl` and sends the token it gets back as a bearer token.
-   - `flow` is for any other login. Its `steps` are ordinary requests, and their `save` values become vars. `apply` says what to add to each request that uses the flow. `expiresIn` says when to log in again. `refreshOn` lists the statuses that mean "the token is no longer good": on one of them, vc logs in again and retries the request once.
+   - `flow` is for any other login. Its `requests` are ordinary requests, and their `save` values become vars. `apply` says what to add to each request that uses the flow. `expiresIn` says when to log in again. `refreshOn` lists the statuses that mean "the token is no longer good": on one of them, vc logs in again and retries the request once.
 
-   `expiresIn` and `apply` both see what the steps save, so `vc check` needs no default for `lifetime`. The one in the flow's `vars` is kept as documentation: the value the login step saves replaces it when the flow runs.
+   `expiresIn` and `apply` both see what the requests save, so `vc check` needs no default for `lifetime`. The one in the flow's `vars` is kept as documentation: the value the login request saves replaces it when the flow runs.
 
 6. **Call the signed-in routes with them.** Here the whole api file uses `demoLogin`, and one api overrides it with `demoOauth`. Each test runs three times with `repeat: 3`.
 
@@ -619,7 +619,7 @@ auth:
   - id: demoLogin
     type: flow
     vars:
-      lifetime: 60          # a default; the login step saves the real value
+      lifetime: 60          # a default; the login request saves the real value
     requests:
       - id: login
         method: POST
@@ -681,7 +681,7 @@ auth:
 ## Next
 
 - [Auth reference](/vc-rs/reference/auth/): every auth type and field
-- [Login flows](/vc-rs/reference/auth/flow/): `steps`, `apply`, `expiresIn` and `refreshOn` in detail
+- [Login flows](/vc-rs/reference/auth/flow/): `requests`, `apply`, `expiresIn` and `refreshOn` in detail
 - [Secrets](/vc-rs/reference/auth/secrets/): providers, `.env.schema` and Varlock
 - [The `steps` keyword](/vc-rs/reference/syntax/steps/): multi-call tests like the refresh test above
 - [`vc run`](/vc-rs/reference/cli/run/): selectors and run flags

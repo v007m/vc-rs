@@ -288,7 +288,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
          max: 1s
    ```
 
-   `backoff` grows the wait between tries, starting at `base` and never past `max`. Now a call that gets two 503s in a row still passes:
+   `backoff` grows the wait between tries, starting at `delay` and never past `max`. Now a call that gets two 503s in a row still passes:
 
    ```yaml title="services/jobs/transport.test.yaml"
    name: Transport retries

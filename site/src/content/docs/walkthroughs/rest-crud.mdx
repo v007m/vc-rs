@@ -620,7 +620,7 @@ vars:
 
 ## Try a variation
 
-Add a row to `rejectsBadDelete` for user `2`, or change a matcher and watch the editor flag what is wrong:
+Every column of an example row is also a var, so the row's `userId` fills `${var.userId}` in `users#delete` and the test needs no `vars` of its own (writing `userId: ${example.userId}` there is the V4019 warning). Add a row to `rejectsBadDelete` for user `2`, or change a matcher and watch the editor flag what is wrong:
 
 <Playground client:visible kind="test" title="crud.test.yaml" code={`name: User CRUD
 tests:
@@ -632,8 +632,6 @@ tests:
       - userId: 1
         status: 403
     call: users#delete
-    vars:
-      userId: \${example.userId}
     expect:
       status: \${example.status}
 `} />

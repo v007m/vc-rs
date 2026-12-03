@@ -20,7 +20,7 @@ skills/vibranium/
 ├── SKILL.md              # loaded when the task matches
 └── reference/            # read on demand
     ├── syntax.md         # every file format
-    ├── protocols.md      # GraphQL, SSE and WebSocket
+    ├── protocols.md      # GraphQL, gRPC, SSE and WebSocket
     ├── auth.md           # auth types, secrets and TLS
     ├── cli.md            # commands, selectors, settings and CI
     └── agents.md         # MCP tools, the agents policy and JSON output
@@ -77,7 +77,7 @@ The skill and the MCP server work together. The skill says how to write good tes
 - **Rules**: no secrets in YAML (use `${secret.NAME}`, `.env.schema` and a gitignored `.env`), no edits to the `openapi/` snapshots, reuse apis, give created resources a `cleanup`.
 - **Writing good tests**: one behaviour per test, checks that name the field that matters, data that tests create and clean up, no sleeps (use `poll`), and no expectations bent to make a failing test pass.
 - **Guardrails**: check the active profile before sending anything, ask before mutating requests or load against a shared environment, and stop at a refusal or an approval request.
-- **The references**: every file format, GraphQL and streams, each auth type, every command and the MCP policy, read when a task needs them.
+- **The references**: every file format, GraphQL, gRPC and streams, each auth type, every command and the MCP policy, read when a task needs them.
 
 ## AGENTS.md and CLAUDE.md snippets
 

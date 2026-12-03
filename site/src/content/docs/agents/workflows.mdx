@@ -259,7 +259,7 @@ tests:
 ```
 
 <Aside type="caution">
-Pass the tests to run as `ids`: `run_tests {"ids": ["people.listing"]}`. The server ignores argument names it does not know, and `run_tests` with no selection runs every test in the project.
+Pass the tests to run as `ids`: `run_tests {"ids": ["people.listing"]}`. An argument name the tool does not take is refused (`isError: true`, "argument `select`: is not one this tool takes; it takes `grep`, `ids`, `tags`"), and `run_tests` with no selection runs every test in the project.
 </Aside>
 
 ## 3. Triage a failing run
@@ -429,7 +429,7 @@ Since the import, the spec gained a `POST /echo` operation and a required `limit
 </Steps>
 
 <Aside type="note">
-In this version, a new **optional** query parameter is not merged and not listed. Only required ones show up.
+A new **optional** query parameter is listed but not merged: `vc sync --check` prints a `~` line such as ``~ people#listPeople optional query q added to the spec: not sent, add `query.q` to send it``. Only required ones are added to the api file.
 </Aside>
 
 ## 5. A load test with thresholds
@@ -461,15 +461,15 @@ abortOn: [errorRate]
 ```console
 $ vc load people.browse
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  468 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-    3s  3 users  811 rps  p50 1 ms  p95 3 ms  p99 6 ms  0 errors
-    4s  5 users  1598 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-    5s  3 users  1779 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-    5s  0 users  1779 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-people.browse — People browse mix · finished after 5 s · 6275 iterations (1255.0/s) · 1255.0 rps · 0 errors
-latency p50 1.8 ms · p90 3.1 ms · p95 4.0 ms · p99 6.7 ms · max 11.6 ms
-test people.openapi#listsPeople · 4681 iterations (936.2/s) · 936.2 rps · 0 errors · p50 1.8 ms · p90 2.9 ms · p95 3.6 ms · p99 6.1 ms · max 10.8 ms
-test people.openapi#getsPerson · 1594 iterations (318.8/s) · 318.8 rps · 0 errors · p50 2.1 ms · p90 3.7 ms · p95 5.0 ms · p99 8.2 ms · max 11.6 ms
+    2s  2 users  470 rps  p50 2 ms  p95 4 ms  p99 4 ms  0 errors
+    3s  3 users  593 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
+    4s  5 users  919 rps  p50 4 ms  p95 8 ms  p99 10 ms  0 errors
+    5s  3 users  772 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors
+    5s  0 users  772 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors
+people.browse — People browse mix · finished after 5 s · 2608 iterations (521.6/s) · 652.6 rps · 0 errors
+latency p50 4.6 ms · p90 8.9 ms · p95 9.8 ms · p99 11.7 ms · max 21.0 ms
+test people.openapi#listsPeople · 1953 iterations (390.6/s) · 390.6 rps · 0 errors · p50 5.2 ms · p90 9.3 ms · p95 10.1 ms · p99 12.5 ms · max 21.0 ms
+test people.openapi#getsPerson · 655 iterations (131.0/s) · 262.0 rps · 0 errors · p50 2.7 ms · p90 6.1 ms · p95 7.3 ms · p99 10.2 ms · max 14.7 ms
 ```
 
 To see a breach, the same scenario with `p95: { $lt: 1ms }` exits 3:
@@ -477,22 +477,22 @@ To see a breach, the same scenario with `p95: { $lt: 1ms }` exits 3:
 ```console
 $ vc load people.browse
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  484 rps  p50 1 ms  p95 3 ms  p99 7 ms  0 errors  breaching: p95
-    3s  3 users  926 rps  p50 1 ms  p95 3 ms  p99 5 ms  0 errors  breaching: p95
-    4s  5 users  2097 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors  breaching: p95
-    5s  3 users  2503 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
-    5s  0 users  2503 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-people.browse — People browse mix · finished after 5 s · 8480 iterations (1696.0/s) · 1696.0 rps · 0 errors
-latency p50 1.5 ms · p90 1.8 ms · p95 2.1 ms · p99 3.8 ms · max 10.5 ms
-breached p95 at 2.093 ms ($lt 1 ms)
-test people.openapi#listsPeople · 6358 iterations (1271.6/s) · 1271.6 rps · 0 errors · p50 1.4 ms · p90 1.7 ms · p95 2.0 ms · p99 3.7 ms · max 10.5 ms
-test people.openapi#getsPerson · 2122 iterations (424.4/s) · 424.4 rps · 0 errors · p50 1.6 ms · p90 1.9 ms · p95 2.4 ms · p99 4.0 ms · max 10.4 ms
+    2s  2 users  514 rps  p50 2 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p95
+    3s  3 users  623 rps  p50 2 ms  p95 6 ms  p99 8 ms  0 errors  breaching: p95
+    4s  5 users  952 rps  p50 3 ms  p95 8 ms  p99 10 ms  0 errors  breaching: p95
+    5s  3 users  782 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors  breaching: p95
+    5s  0 users  782 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors
+people.browse — People browse mix · finished after 5 s · 2717 iterations (543.4/s) · 675.0 rps · 0 errors
+latency p50 4.4 ms · p90 8.8 ms · p95 9.7 ms · p99 11.1 ms · max 13.8 ms
+breached p95 at 9.743 ms ($lt 1 ms)
+test people.openapi#listsPeople · 2059 iterations (411.8/s) · 411.8 rps · 0 errors · p50 5.2 ms · p90 9.2 ms · p95 9.9 ms · p99 11.3 ms · max 13.8 ms
+test people.openapi#getsPerson · 658 iterations (131.6/s) · 263.2 rps · 0 errors · p50 2.4 ms · p90 5.5 ms · p95 6.5 ms · p99 9.6 ms · max 11.9 ms
 ```
 
-An agent reads the result with `vc load people.browse --json`, which prints one object and no live lines (this is a second run, so its p95 differs a little). `exit` and `breaches` say what happened (full shape in [JSON output](/vc-rs/agents/json-and-events/#vc-load---json)):
+An agent reads the result with `vc load people.browse --json`, which prints one object and no live lines (this is a second run, so its p95 differs a little; the fields shown here are picked with `jq`). `exit` and `breaches` say what happened (full shape in [JSON output](/vc-rs/agents/json-and-events/#vc-load---json)):
 
 ```json
-{ "exit": 3, "ending": "finished", "breaches": [ { "actual": 1.879, "limit": { "lt": 1.0 }, "metric": "p95", "test": null, "unit": "ms" } ], "errors": 0, "p95Ms": 1.879 }
+{"breaches":[{"actual":9.967,"limit":{"$lt":1.0},"metric":"p95","test":null,"unit":"ms"}],"ending":"finished","errors":0,"exit":3,"iterations":2620,"iterationsPerSecond":524.0,"p95Ms":9.967,"rps":666.0}
 ```
 
 ## 6. Run only what changed in a PR
@@ -517,17 +517,16 @@ An agent reads the result with `vc load people.browse --json`, which prints one 
    $ vc run --changed main
    plan  6 tests in 4 files · profile local
 
-   ✓ people.listing#listsAdaFirst — Lists Ada first                  2ms
-   ✓ people.diff#getsGraceExactly — Gets Grace exactly               2ms
-   ✓ people.openapi#createsPerson — Create a person                  2ms
-   ✓ people.openapi#getsPerson — Get a person returns 200            2ms
-   ✓ people.openapi#listsPeople — List people                        2ms
-
    People lookup
-   ✓ people.lookup#getsGraceById — Gets Grace by id                  2ms
+   ✓ people.lookup#getsGraceById — Gets Grace by id                  1ms
+   ✓ people.openapi#createsPerson — Create a person                  2ms
+   ✓ people.openapi#getsPerson — Get a person                        2ms
+   ✓ people.openapi#listsPeople — List people                       12ms
+   ✓ people.diff#getsGraceExactly — Gets Grace exactly               2ms
+   ✓ people.listing#listsAdaFirst — Lists Ada first                  9ms
 
-   6 passed                                                     3ms · profile local
-   reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+   6 passed                                                     15ms · profile local
+   reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
    ```
 
 3. In CI, check out enough history for the ref to exist (for GitHub Actions, `fetch-depth: 0`) and run:
