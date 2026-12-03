@@ -4,22 +4,26 @@
 //! V1014 is reported at the spot where a document does not parse, in the document file or in the
 //! YAML text of an inline one.
 
+mod spans;
+mod written;
+
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::ops::Range;
 
 use indexmap::IndexSet;
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FILE_KEY, FileKind, Protocol, SourceFile, SourceFileId, SourceFiles, SourceSpan, resolve_path};
-use vc_parser::{
-    GraphqlDocument, GraphqlOperation, GraphqlOperations, GraphqlProblem, GraphqlSchema, Node, ScalarStyle, Value,
-};
+use vc_parser::{GraphqlDocument, GraphqlOperations, GraphqlProblem, GraphqlSchema, Node};
 
 use crate::cache::CacheEntry;
 use crate::compile::numbered;
 use crate::graphql_schema::{self, Introspection, SchemaFile, Sdl};
 use crate::link::{self, Project, Source};
-use crate::stage::{FileUnit, position};
+use crate::stage::FileUnit;
+
+use spans::exact_span;
+pub use spans::file_span;
+pub use written::{Unpicked, Written};
 
 /// The `body` key that holds the document.
 pub const QUERY: &str = "query";
@@ -81,30 +85,6 @@ impl Operations {
 
 /// A schema file's schema, else its V1015: borrowed from the unit that cached it, or read now.
 type Schema<'a> = Result<Cow<'a, GraphqlSchema>, Box<Diagnostic>>;
-
-/// A document that parses, and where it is written.
-pub struct Written<'d> {
-    /// Where it is written.
-    pub origin: Origin,
-    /// Its text.
-    pub text: &'d str,
-    /// What it holds.
-    pub parsed: &'d GraphqlDocument,
-    files: &'d SourceFiles,
-}
-
-/// Why an api's `operationName` picks no operation of its document.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unpicked {
-    /// The document holds no operation.
-    Empty,
-    /// It holds several, and no `operationName` names one.
-    Several,
-    /// No operation has the name.
-    Unknown,
-    /// More than one operation has the name.
-    Twice,
-}
 
 impl<'a> Documents<'a> {
     /// The documents of `project`, with the units of the files the compile was given among
@@ -232,38 +212,6 @@ impl<'a> Documents<'a> {
     }
 }
 
-impl Written<'_> {
-    /// Where its bytes `at` are, exactly: in its file, or in the YAML of the inline `query` of
-    /// `source` when they can be placed there.
-    pub fn spot(&self, (source, query): (&Source<'_>, &Node), at: &Range<usize>) -> Option<SourceSpan> {
-        match self.origin {
-            Origin::Inline(_) => exact_span(self.files, (source, query), at),
-            Origin::File(id) => self.files.get(id).map(|file| file_span(id, &file.text, at)),
-        }
-    }
-
-    /// The operation `name` picks, else the document's only one (D346).
-    ///
-    /// # Errors
-    ///
-    /// Why it picks none.
-    pub fn pick(&self, name: Option<&str>) -> Result<&GraphqlOperation, Unpicked> {
-        let operations = &self.parsed.operations;
-        if operations.is_empty() {
-            return Err(Unpicked::Empty);
-        }
-        let Some(name) = name else {
-            return match operations.as_slice() {
-                [one] => Ok(one),
-                _ => Err(Unpicked::Several),
-            };
-        };
-        let mut named = operations.iter().filter(|operation| operation.name.as_deref() == Some(name));
-        let first = named.next().ok_or(Unpicked::Unknown)?;
-        named.next().map_or(Ok(first), |_| Err(Unpicked::Twice))
-    }
-}
-
 /// The api, its `body` and the body's `query` of each `graphql` api in `source`.
 pub fn queries<'n>(source: &Source<'n>) -> Vec<(&'n Node, &'n Node, &'n Node)> {
     let apis = link::list(source.root, "apis").iter().filter(|_| source.kind == FileKind::Api);
@@ -317,47 +265,6 @@ fn first_spot<'p>(
 ) -> (SourceSpan, Option<&'p GraphqlProblem>) {
     let first = problems.first();
     (file_span(id, text, &first.map_or(0..0, |problem| problem.at.clone())), first)
-}
-
-/// Where bytes `at` of the document file `id`, of `text`, are; an offset past the text, or inside
-/// a character, is moved back to the nearest character boundary.
-pub fn file_span(id: SourceFileId, text: &str, at: &Range<usize>) -> SourceSpan {
-    SourceSpan::new(id, position(text, at.start), position(text, at.end))
-}
-
-/// Where bytes `at` of an inline document are in the YAML, when they can be placed exactly: for a
-/// one-line scalar written without escapes and for a literal block, not for a folded one.
-fn exact_span(files: &SourceFiles, (source, query): (&Source<'_>, &Node), at: &Range<usize>) -> Option<SourceSpan> {
-    let Value::Scalar(scalar) = &query.value else { return None };
-    let offset = |at: usize| match scalar.style {
-        ScalarStyle::Literal => block_offset((source.text, query), &scalar.text, at),
-        ScalarStyle::Folded => None,
-        _ => line_offset((source.text, query), &scalar.text, at),
-    };
-    let (from, to) = (offset(at.start)?, offset(at.end)?);
-    let end = source.text.get(..query.span.end.offset).map_or(query.span.end.offset, |before| before.trim_end().len());
-    let place = |offset: usize| files.position(query.span.file, offset.min(end));
-    Some(SourceSpan::new(query.span.file, place(from)?, place(to.max(from))?))
-}
-
-/// The YAML offset of document offset `at` in a one-line plain or quoted scalar with no escapes.
-fn line_offset((yaml, query): (&str, &Node), text: &str, at: usize) -> Option<usize> {
-    let written = yaml.get(query.span.start.offset..query.span.end.offset)?;
-    let start = query.span.start.offset + written.len().checked_sub(text.len())? / 2;
-    let exact = written.len() <= text.len() + 2 && yaml.get(start..start + text.len()) == Some(text);
-    exact.then_some(start + at)
-}
-
-/// The YAML offset of document offset `at` in a literal block, whose span starts at its first
-/// line's text: the same line of the block, past the same indent.
-fn block_offset((yaml, query): (&str, &Node), text: &str, at: usize) -> Option<usize> {
-    let first = yaml.get(..query.span.start.offset)?.rfind('\n').map_or(0, |newline| newline + 1);
-    let indent = query.span.start.offset - first;
-    let before = text.get(..at).filter(|_| !text.starts_with('\n'))?;
-    let line = before.matches('\n').count();
-    let column = before.len() - before.rfind('\n').map_or(0, |newline| newline + 1);
-    let start = if line == 0 { 0 } else { yaml.get(first..)?.match_indices('\n').nth(line - 1)?.0 + 1 };
-    Some(first + start + indent + column)
 }
 
 #[cfg(test)]
