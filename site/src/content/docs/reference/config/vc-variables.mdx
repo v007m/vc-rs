@@ -106,8 +106,9 @@ profiles:
 
 ## How it behaves
 
-- The old `VC_*` names are still read, below the `VC_*` ones, and `vc` warns with [V4018](/vc-rs/reference/diagnostics/v4018/) naming the `VC_` spelling. `VC_PROFILES` is now `VC_PROFILES`, `VC_LIMITS_CONCURRENCY` is `VC_LIMITS_CONCURRENCY` and `VC_LIMITS_CONNECTIONS_PER_HOST` is `VC_LIMITS_CONNECTIONS_PER_HOST`.
-- A command run from a `command:` action gets each var as `VC_VAR_<name>` and, for now, `VC_VAR_<name>`.
+- The old `VIB_*` names are still read, below the `VC_*` ones, and `vc` warns with [V4018](/vc-rs/reference/diagnostics/v4018/) naming the `VC_` spelling. `VIB_PROFILE` is now `VC_PROFILES`, `VIB_DEFAULTS_CONCURRENCY` is `VC_LIMITS_CONCURRENCY`, `VIB_DEFAULTS_PER_HOST` is `VC_LIMITS_CONNECTIONS_PER_HOST` and `VIB_DEFAULTS_RETRY_ATTEMPTS` is `VC_DEFAULTS_RETRY_MAX`.
+- A `VC_*` name that `vc` does not read, in the environment or `.env`, is [V4020](/vc-rs/reference/diagnostics/v4020/), with the closest name it does read. `VC_PROFILE` is one: it is what `vc` gives Varlock, so to choose a profile set `VC_PROFILES`.
+- A command run from a `command:` action gets each var as `VC_VAR_<name>` and, for now, `VIB_VAR_<name>`.
 - A `VC_*` line in [`.env`](/vc-rs/reference/config/dotenv/) sets the same value one layer lower.
 - `--set` beats every `VC_*` variable.
 - Values are checked the same way as `--set` values.

@@ -169,7 +169,7 @@ const DURATION: UnitKind = UnitKind {
 /// A request's `timeout:`: the one `defaults.timeout` sets per run.
 const TIMEOUT: UnitKind = UnitKind {
     name: "duration",
-    help: "write it out, such as `2s`; to change the default timeout per run, use `--set defaults.timeout=10s` or `VIB_DEFAULTS_TIMEOUT`",
+    help: "write it out, such as `2s`; to change the default timeout per run, use `--set defaults.timeout=10s` or `VC_DEFAULTS_TIMEOUT`",
     parse: DURATION.parse,
 };
 

@@ -94,3 +94,52 @@ fn an_unknown_key_is_refused_with_the_closest_one() {
     assert!(!output.status.success());
     assert!(said(&output).contains("defaults.timeout"), "{}", said(&output));
 }
+
+#[test]
+fn vib_defaults_retry_attempts_advises_vc_defaults_retry_max() {
+    let project = Project::new(&[CONFIG]);
+    let output = project
+        .vc(&["config", "explain", "defaults.retry.max"])
+        .env("VIB_DEFAULTS_RETRY_ATTEMPTS", "3")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let shown = said(&output);
+    assert!(shown.contains("V4018") && shown.contains("rename it `VC_DEFAULTS_RETRY_MAX`"), "{shown}");
+    let renamed =
+        project.vc(&["config", "explain", "defaults.retry.max"]).env("VC_DEFAULTS_RETRY_MAX", "3").output().unwrap();
+    assert!(String::from_utf8_lossy(&renamed.stdout).starts_with("defaults.retry.max = 3  (VC_DEFAULTS_RETRY_MAX)"));
+}
+
+#[test]
+fn vc_profile_gets_v4020_with_profiles_help() {
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n";
+    let project = Project::new(&[(CONFIG.0, config)]);
+    let output = project.vc(&["config", "explain", "profiles"]).env("VC_PROFILE", "staging").output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let shown = said(&output);
+    assert!(shown.contains("V4020") && shown.contains("`VC_PROFILE`") && shown.contains("`VC_PROFILES`"), "{shown}");
+    assert!(!shown.contains("staging"), "the value is not echoed: {shown}");
+    let typo = project.vc(&["config", "explain", "profiles"]).env("VC_DEFAULTS_TIMOUT", "1s").output().unwrap();
+    assert!(said(&typo).contains("did you mean `VC_DEFAULTS_TIMEOUT`?"), "{}", said(&typo));
+}
+
+#[test]
+fn set_defaults_retry_is_retry_max() {
+    let project = Project::new(&[CONFIG]);
+    let set = ["config", "explain", "defaults.retry.max", "--set", "defaults.retry=2"];
+    let output = project.vc(&set).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    assert!(String::from_utf8_lossy(&output.stdout).starts_with("defaults.retry.max = 2  (--set)"));
+    assert!(!said(&output).contains("V1019"), "a shorter spelling is no old key: {}", said(&output));
+}
+
+#[test]
+fn old_key_defaults_retry_attempts_is_read_with_notice() {
+    let project = Project::new(&[CONFIG]);
+    let set = ["config", "explain", "defaults.retry.max", "--set", "defaults.retry.attempts=2"];
+    let output = project.vc(&set).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    assert!(String::from_utf8_lossy(&output.stdout).starts_with("defaults.retry.max = 2  (--set)"));
+    assert!(said(&output).contains("V1019") && said(&output).contains("defaults.retry.max"), "{}", said(&output));
+}

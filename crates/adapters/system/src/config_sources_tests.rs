@@ -144,3 +144,23 @@ fn a_dot_env_sets_vars_through_vc_and_old_vib_names() {
     ];
     assert_eq!(env.entries().unwrap(), expected);
 }
+
+#[test]
+fn every_vib_var_advises_a_vc_name_that_is_read() {
+    for (old, key) in super::VIB_VARS {
+        let new = super::successor(old).unwrap_or_else(|| panic!("`{old}` has no successor"));
+        let environment = Arc::new(MemoryEnvironment::new(&[(new.as_str(), "1")]));
+        let entries = EnvVars::new(environment).entries().unwrap();
+        assert_eq!(entries, [ConfigEntry::new(*key, "1", new.clone())], "`{old}` advises `{new}`");
+    }
+    assert_eq!(super::successor("VIB_DEFAULTS_RETRY_ATTEMPTS").as_deref(), Some("VC_DEFAULTS_RETRY_MAX"));
+    assert_eq!(super::successor("VIB_VAR_userId").as_deref(), Some("VC_VAR_userId"));
+    assert_eq!(super::successor("VIB_CACHE_KEY").as_deref(), Some("VC_CACHE_KEY"));
+    assert_eq!(super::successor("VIB_NOPE"), None);
+}
+
+#[test]
+fn only_a_vc_name_vc_does_not_read_is_unread() {
+    let names = ["VC_PROFILES", "VC_PROFILE", "VC_VAR_x", "VC_CACHE_KEY", "VC_TYPO", "VC_TYPO", "VIB_X", "HOME", "VC_VAR_"];
+    assert_eq!(super::unread_vc_names(names), ["VC_PROFILE", "VC_TYPO", "VC_VAR_"]);
+}

@@ -31,9 +31,17 @@ const VIB_VARS: &[(&str, &str)] = &[
     ("VIB_REPORTS_FORMATS", "reports.formats"),
 ];
 
+/// The other `VC_*` names vc reads or sets itself: not settings, so not in [`VC_VARS`].
+const OTHER_VC: &[&str] =
+    &["VC_CACHE_KEY", "VC_PLUGINS_ALLOW_UNCONFINED", "VC_PLUGIN_DATA", "VC_LINK_BUILD_ID"];
+
 /// The prefixes of the variables that set config vars, each named exactly as written:
 /// `VC_VAR_userId` sets `vars.userId` (D182); the old `VIB_VAR_` one is read below it.
-const VAR_PREFIXES: [&str; 2] = ["VIB_VAR_", "VC_VAR_"];
+const VAR_PREFIXES: [&str; 2] = [VIB_VAR_PREFIX, VC_VAR_PREFIX];
+
+/// The old and the current prefix of the variables that set config vars.
+const VIB_VAR_PREFIX: &str = "VIB_VAR_";
+const VC_VAR_PREFIX: &str = "VC_VAR_";
 
 /// The prefix of the old variables, which V4018 names.
 const OLD_PREFIX: &str = "VIB_";
@@ -140,6 +148,44 @@ pub fn old_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     found.sort_unstable();
     found.dedup();
     found
+}
+
+/// The `VC_*` name that replaces the old `VIB_*` one `old`, if vc reads one: the setting the old
+/// name set, spelled as its `VC_` variable, so `VIB_DEFAULTS_RETRY_ATTEMPTS` gives
+/// `VC_DEFAULTS_RETRY_MAX`.
+#[must_use]
+pub fn successor(old: &str) -> Option<String> {
+    if let Some(var) = old.strip_prefix(VIB_VAR_PREFIX).filter(|var| !var.is_empty()) {
+        return Some(format!("{VC_VAR_PREFIX}{var}"));
+    }
+    if let Some((_, key)) = VIB_VARS.iter().find(|(name, _)| *name == old) {
+        return VC_VARS.iter().find(|(_, setting)| setting == key).map(|(name, _)| (*name).to_owned());
+    }
+    let same = old.replacen(OLD_PREFIX, "VC_", 1);
+    is_read(&same).then_some(same)
+}
+
+/// Whether vc reads `name`, a `VC_*` variable: a setting's, `VC_VAR_<name>` or another it knows.
+fn is_read(name: &str) -> bool {
+    VC_VARS.iter().any(|(var, _)| *var == name)
+        || OTHER_VC.contains(&name)
+        || name.strip_prefix(VC_VAR_PREFIX).is_some_and(|var| !var.is_empty())
+}
+
+/// The names among `names` that start with `VC_` and that vc does not read, each once, sorted.
+/// `VC_PROFILE` is one: it is what vc gives Varlock, not a setting.
+#[must_use]
+pub fn unread_vc_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut found: Vec<String> =
+        names.into_iter().filter(|name| name.starts_with("VC_") && !is_read(name)).map(str::to_owned).collect();
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// Every `VC_*` name vc reads by its full name.
+pub fn read_vc_names() -> impl Iterator<Item = &'static str> {
+    VC_VARS.iter().map(|(name, _)| *name).chain(OTHER_VC.iter().copied())
 }
 
 /// The `--set key=value` flags, in the order given: the top config layer.

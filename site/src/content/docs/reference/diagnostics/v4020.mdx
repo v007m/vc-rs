@@ -1,0 +1,53 @@
+---
+title: "V4020 — A VC_* environment variable is set that vc does not read"
+description: "vc reads only the VC_* names listed on the variables page: a setting's name (VC_PROFILES, VC_DEFAULTS_RETRY_MAX), VC_VAR_<name>, and a few more."
+sidebar:
+  label: "V4020 A VC_* environment variable is set that vc does not read"
+  order: 4020
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="Conventions" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V4020` |
+| Category | V4xxx: Conventions |
+| Severity | warning |
+| Certain fix | write the name it reads |
+
+vc reads only the `VC_*` names listed on the variables page: a setting's name (`VC_PROFILES`, `VC_DEFAULTS_RETRY_MAX`),
+`VC_VAR_<name>`, and a few more. Any other name that starts with `VC_` does nothing, so a typo means the setting you
+meant is not set and nothing else says so. The help names the closest variable vc reads.
+
+`VC_PROFILE` is the common one. It is what vc gives Varlock, so the run's profile reaches `.env.schema`; it does not
+choose a profile. To choose one, set `VC_PROFILES`.
+
+## Wrong
+
+```dotenv title=".env"
+VC_PROFILE=staging
+```
+
+## Right
+
+```dotenv title=".env"
+VC_PROFILES=staging
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V4020
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

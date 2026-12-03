@@ -1,5 +1,5 @@
 //! The run settings from the config layers above the project's files (D129): `.env`, the
-//! `VIB_*` variables, the run's flags and `--set`, later layers winning.
+//! `VC_*` variables, the run's flags and `--set`, later layers winning.
 
 use std::sync::Arc;
 use std::time::Duration as StdDuration;
@@ -75,11 +75,22 @@ pub const OLD_KEYS: &[(&str, &str)] = &[
     ("profile", "profiles"),
     ("defaults.concurrency", "limits.concurrency"),
     ("defaults.perHost", "limits.connectionsPerHost"),
+    ("defaults.retry.attempts", "defaults.retry.max"),
 ];
 
-/// `key` as it is called now.
+/// The keys written shorter, as the config's YAML takes `retry: 2` for `retry: {max: 2}`: read as
+/// the full key, with no notice.
+const ALIAS_KEYS: &[(&str, &str)] = &[("defaults.retry", "defaults.retry.max")];
+
+/// `key` as it is called now: renamed or written shorter.
 #[must_use]
 pub fn current_key(key: &str) -> &str {
+    ALIAS_KEYS.iter().find(|(short, _)| *short == key).map_or_else(|| renamed_key(key), |(_, full)| full)
+}
+
+/// `key` as it is called now when it was renamed (D877, D878): the keys a layer is told to rewrite.
+#[must_use]
+pub fn renamed_key(key: &str) -> &str {
     OLD_KEYS.iter().find(|(old, _)| *old == key).map_or(key, |(_, new)| new)
 }
 

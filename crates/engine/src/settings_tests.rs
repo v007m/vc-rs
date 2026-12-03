@@ -129,3 +129,17 @@ fn var_entries_are_overrides_apart_from_the_config_vars() {
     assert_eq!(settings.overrides, [("region".to_owned(), "ap".to_owned()), ("page".to_owned(), "3".to_owned())]);
     assert_eq!(settings.repeat, None);
 }
+
+#[test]
+fn set_defaults_retry_is_retry_max() {
+    let settings = Settings::resolve(&[&layer("--set", &[("defaults.retry", "2")])], &[]).unwrap();
+    assert_eq!(settings.retry_max, Some(2));
+}
+
+#[test]
+fn old_key_defaults_retry_attempts_is_read_with_notice() {
+    let entries = [ConfigEntry::new("defaults.retry.attempts", "4", "--set")];
+    assert_eq!(Settings::applied(&entries).unwrap().retry_max, Some(4));
+    assert_eq!(super::renamed_key("defaults.retry.attempts"), "defaults.retry.max");
+    assert_eq!(super::renamed_key("defaults.retry"), "defaults.retry", "a shorter spelling is no old key");
+}

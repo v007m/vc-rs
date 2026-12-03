@@ -251,6 +251,8 @@ fn profiles_with_no_default_are_an_error_unless_a_layer_names_one() {
     assert_eq!(codes, [Code::V3101], "{found:?}");
     let message = found.iter().next().map(|found| found.message.clone()).unwrap_or_default();
     assert_eq!(message, "no profile is marked `default: true`, so a run without `--profile` has none active");
+    let help = found.iter().flat_map(|found| found.help.clone()).collect::<Vec<_>>().join(" ");
+    assert!(help.contains("`VC_PROFILES`") && !help.contains("VIB_"), "{help}");
     assert!(checked(&[("VIB_PROFILE", "staging")]).is_empty());
 }
 

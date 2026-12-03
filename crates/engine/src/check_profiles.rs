@@ -1,5 +1,5 @@
 //! `vc check`'s V3101 for a project whose runs have no active profile: it has profiles, none is
-//! marked `default: true`, and no settings layer (the user config, `.env`, `VIB_PROFILE`) names
+//! marked `default: true`, and no settings layer (the user config, `.env`, `VC_PROFILES`) names
 //! one. The compiler cannot see the layers; the engine reads them.
 
 use vc_diagnostics::{Code, Diagnostic};
@@ -25,7 +25,7 @@ impl Engine {
         let message = "no profile is marked `default: true`, so a run without `--profile` has none active";
         let help = format!(
             "mark one `default: true` (`- id: {first}` then `default: true`), or name one with `--profile` or \
-             `VIB_PROFILE` on every run; the profiles are {}",
+             `VC_PROFILES` on every run; the profiles are {}",
             profile_names.join(", ")
         );
         Some(Diagnostic::new(Code::V3101, span, message).label("none marked default").help(help))

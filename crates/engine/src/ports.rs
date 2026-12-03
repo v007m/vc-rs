@@ -12,7 +12,10 @@ use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
 use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
-use vc_adapter_system::{DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig, old_names};
+use vc_adapter_system::{
+    DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig, old_names, read_vc_names, successor,
+    unread_vc_names,
+};
 use vc_diagnostics::Code;
 use vc_executor::MAX_FRESH_SEED;
 use vc_interfaces::{
@@ -79,7 +82,11 @@ impl Engine {
         let entries = settings::ordered(&[&UnderProject::new(&user, &program), &dot_env, &vib, &set], flags)?;
         let settings = Settings::applied(&entries)?;
         let mut notices = notices;
-        notices.extend(old_prefix_notices(&process.names(), &dot_env));
+        let process_names = process.names();
+        let dotted = dot_env.vars().iter().map(|(name, _)| name.as_str());
+        let names: Vec<&str> = process_names.iter().map(String::as_str).chain(dotted).collect();
+        notices.extend(old_prefix_notices(&names));
+        notices.extend(unread_vc_notices(&names));
         notices.extend(old_key_notices(&entries));
         let unset = |(name, _): &&(String, String)| process.var(name).is_none();
         let dot_env: Vec<(String, String)> = dot_env.vars().iter().filter(unset).cloned().collect();
@@ -185,17 +192,40 @@ impl Engine {
 }
 
 /// V4018 for each old `VIB_*` variable the process environment or `.env` sets: its name only, never
-/// its value, and the `VC_` name to write instead.
-fn old_prefix_notices(process: &[String], dot_env: &DotEnv) -> Vec<String> {
-    let dotted = dot_env.vars().iter().map(|(name, _)| name.as_str());
-    let named = process.iter().map(String::as_str).chain(dotted);
-    old_names(named)
+/// its value, and the `VC_` name to write instead, when vc reads one.
+fn old_prefix_notices(names: &[&str]) -> Vec<String> {
+    old_names(names.iter().copied())
         .into_iter()
         .map(|name| {
-            let new = name.replacen("VIB_", "VC_", 1);
-            format!("V4018: `{name}` is set; the prefix is now `VC_`: rename it `{}`", renamed_env(&new))
+            let advice = successor(&name)
+                .map_or_else(|| "and vc reads no `VC_` name for it".to_owned(), |new| format!("rename it `{new}`"));
+            format!("V4018: `{name}` is set; the prefix is now `VC_`: {advice}")
         })
         .collect()
+}
+
+/// V4020 for each `VC_*` variable the process environment or `.env` sets that vc does not read:
+/// its name only, never its value.
+fn unread_vc_notices(names: &[&str]) -> Vec<String> {
+    let known: Vec<&str> = read_vc_names().collect();
+    let notice = |name: String| {
+        let help = unread_help(&name, &known);
+        format!("V4020: `{name}` is set, but vc does not read a variable of that name; {help}")
+    };
+    unread_vc_names(names.iter().copied()).into_iter().map(notice).collect()
+}
+
+/// What to write instead of the unread `name`: `VC_PROFILES` for `VC_PROFILE`, which is vc's output
+/// to Varlock, else the closest name vc reads.
+fn unread_help(name: &str, known: &[&str]) -> String {
+    if name == vc_model::PROFILE_VARIABLE {
+        return "it is what vc gives Varlock; to choose a profile set `VC_PROFILES`".to_owned();
+    }
+    let near = vc_planner::closest(name, known.iter().copied());
+    near.first().map_or_else(
+        || "see the vc-variables page for the names it reads".to_owned(),
+        |near| format!("did you mean `{near}`?"),
+    )
 }
 
 /// V1019 for each setting a layer writes by its old key (D877, D878), naming the layer and never
@@ -203,25 +233,13 @@ fn old_prefix_notices(process: &[String], dot_env: &DotEnv) -> Vec<String> {
 fn old_key_notices(entries: &[ConfigEntry]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for entry in entries {
-        let new = settings::current_key(&entry.key);
+        let new = settings::renamed_key(&entry.key);
         let notice = format!("V1019: `{}` from {} is now `{new}`", entry.key, entry.origin);
         if new != entry.key && !found.contains(&notice) {
             found.push(notice);
         }
     }
     found
-}
-
-/// The old variables whose `VC_` name is not the old one with the prefix swapped.
-const MOVED_ENV: &[(&str, &str)] = &[
-    ("VC_PROFILE", "VC_PROFILES"),
-    ("VC_DEFAULTS_CONCURRENCY", "VC_LIMITS_CONCURRENCY"),
-    ("VC_DEFAULTS_PER_HOST", "VC_LIMITS_CONNECTIONS_PER_HOST"),
-];
-
-/// The new spelling of an old variable's `VC_` form: the settings that moved, else the same.
-fn renamed_env(new: &str) -> &str {
-    MOVED_ENV.iter().find(|(old, _)| *old == new).map_or(new, |(_, moved)| moved)
 }
 
 /// The secrets a run of `prepared` reads (D280): what it runs under its active profiles, the

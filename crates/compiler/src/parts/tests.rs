@@ -94,6 +94,7 @@ fn names_the_default_timeout_only_for_a_request_timeout() {
     ];
     for help in requests.iter().flatten() {
         assert!(help.contains("--set defaults.timeout=10s"), "{help}");
+        assert!(help.contains("`VC_DEFAULTS_TIMEOUT`") && !help.contains("VIB_"), "{help}");
     }
     let others = [
         unit_helps(FileKind::Test, &test("    timeout: ${var.wait}\n")),
