@@ -1,6 +1,6 @@
 //! Old spellings a shape still reads (V1019): the migration pass rewrites them to the new one.
 
-use vc_parser::Node;
+use vc_parser::{Entry, Node};
 
 use super::Shape;
 
@@ -11,6 +11,20 @@ pub type RewriteFn = fn(&Node) -> Option<Written>;
 
 /// Entries to write: `(key, YAML value)` pairs.
 pub type Written = Vec<(String, String)>;
+
+/// A rewrite that reads the map's other entries too: `call` and `approve` become one `call` map.
+pub type FoldFn = fn(&[Entry]) -> Option<Folded>;
+
+/// What a [`FoldFn`] writes.
+#[derive(Clone, Debug)]
+pub struct Folded {
+    /// The entries to write in place of the old one.
+    pub written: Written,
+    /// The keys of the map's other entries the rewrite takes in, which are removed.
+    pub gone: &'static [&'static str],
+    /// Whether the fix is certain; a guess is a suggested fix.
+    pub certain: bool,
+}
 
 /// What an old key becomes.
 #[derive(Clone, Copy, Debug)]
@@ -25,6 +39,9 @@ pub enum Renamed {
     /// The function gives the text the fix writes, one flow map under the group's key, so siblings
     /// that move into the same map fold into one fix; the tree keeps the entry itself.
     PathBeside(&'static str, &'static [&'static str], RewriteFn),
+    /// As [`Renamed::Value`], from the whole map: the entry and the siblings the function names are
+    /// written as the entries it returns, and the fix is suggested unless the function says it is certain.
+    Fold(FoldFn),
     /// The entry is dropped.
     Removed,
     /// An enum word of the key's value: `(old, new)`. The key stays.

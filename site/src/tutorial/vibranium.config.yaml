@@ -22,18 +22,16 @@ profiles:
   - id: default
     default: true
     agents:
-      call: [GET, POST]
-      approve: [PUT, PATCH, DELETE]
-      run: true
-      writeDefinitions: ask
+      call: {read: allow, change: ask, delete: ask}
+      run: allow
+      write: ask
   - id: staging
     vars:
       usersUrl: http://localhost:7422
       greeterUrl: grpc://localhost:7422
     agents:
-      call: [GET]
-      approve: [POST, PUT, PATCH, DELETE]
-      run: true
+      call: {read: allow, change: ask, delete: ask}
+      run: allow
 
 auth:
   - id: demoLogin

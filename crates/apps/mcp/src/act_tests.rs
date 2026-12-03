@@ -30,11 +30,11 @@ async fn run_tests_runs_the_selection_and_returns_each_test() {
 async fn acting_tools_follow_the_profiles_agent_rules() {
     let (dir, engine) = project();
     let bare = cx(&engine, "bare");
-    assert_eq!(refused(RunTests.call(&bare, &args(json!({}))).await), "bare: agents.run is false");
+    assert_eq!(refused(RunTests.call(&bare, &args(json!({}))).await), "bare: agents.run is deny");
     let call = args(json!({"api": "users#create", "vars": {"name": "Ada"}}));
-    assert!(refused(CallApi.call(&cx(&engine, "dev"), &call).await).contains("POST"));
+    assert!(refused(CallApi.call(&cx(&engine, "dev"), &call).await).contains("agents.call.change"));
     let write = args(json!({"path": "services/users/crud.test.yaml", "text": CRUD}));
-    assert!(refused(WriteDefinition.call(&bare, &write).await).contains("writeDefinitions"));
+    assert!(refused(WriteDefinition.call(&bare, &write).await).contains("agents.write"));
     assert_eq!(fs::read_to_string(dir.path().join("services/users/crud.test.yaml")).unwrap(), CRUD);
 }
 

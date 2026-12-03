@@ -245,7 +245,7 @@ async fn a_token_living_longer_than_the_clock_can_hold_is_used_without_a_panic()
 
 const AGENTS: (&str, &[u8]) = (
     "vibranium.config.yaml",
-    b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n    agents: {call: [GET], approve: [POST]}\n  - id: bare\nvars: {baseUrl: 'http://x'}\n",
+    b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n    agents: {call: {read: allow, change: ask}}\n  - id: bare\nvars: {baseUrl: 'http://x'}\n",
 );
 
 fn agent_project(queue: &MemoryApprovals) -> (Engine, Recordings) {
@@ -271,7 +271,7 @@ async fn an_agents_call_the_policy_refuses_sends_nothing() {
     let (engine, recordings) = agent_project(&queue);
     let refused = engine.call(&agent_call("users#list", "bare")).await;
     let Err(EngineError::Refused { reason, help }) = refused else { panic!("{refused:?}") };
-    assert_eq!(reason, "bare: agents.call and agents.approve leave out GET");
+    assert_eq!(reason, "bare: agents.call.read is deny");
     assert!(help.unwrap().contains("`agents` block"));
     assert_eq!(sent(&recordings), Vec::<String>::new());
     assert_eq!(queue.actions()[0].result, format!("refused: {reason}"));
@@ -305,7 +305,7 @@ async fn an_agents_call_is_judged_on_its_cleanup_too() {
     let (engine, recordings) = agent_project(&queue);
     let refused = engine.call(&agent_call("users#create", "dev")).await;
     let Err(EngineError::Refused { reason, .. }) = refused else { panic!("{refused:?}") };
-    assert_eq!(reason, "dev: agents.call and agents.approve leave out DELETE");
+    assert_eq!(reason, "dev: agents.call.delete is deny");
     assert_eq!(sent(&recordings), Vec::<String>::new());
 }
 

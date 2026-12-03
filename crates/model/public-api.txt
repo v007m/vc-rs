@@ -1,4 +1,27 @@
 pub mod vc_model
+pub enum vc_model::Access
+pub vc_model::Access::Allow
+pub vc_model::Access::Ask
+pub vc_model::Access::Deny
+impl vc_model::Access
+pub const vc_model::Access::WORDS: [&'static str; 3]
+pub fn vc_model::Access::from_word(&str) -> core::option::Option<Self>
+pub const fn vc_model::Access::word(self) -> &'static str
+impl core::clone::Clone for vc_model::Access
+pub fn vc_model::Access::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Access
+impl core::cmp::PartialEq for vc_model::Access
+pub fn vc_model::Access::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::Access
+pub fn vc_model::Access::default() -> Self
+impl core::fmt::Debug for vc_model::Access
+pub fn vc_model::Access::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::Access
+impl core::marker::StructuralPartialEq for vc_model::Access
+impl serde_core::ser::Serialize for vc_model::Access
+pub fn vc_model::Access::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Access
+pub fn vc_model::Access::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub enum vc_model::ActionKind
 pub vc_model::ActionKind::Call(vc_model::ApiId)
 pub vc_model::ActionKind::Command(vc_model::Template)
@@ -208,6 +231,8 @@ impl vc_model::Effect
 pub const vc_model::Effect::ALL: [Self; 3]
 pub fn vc_model::Effect::from_key(&str) -> core::option::Option<Self>
 pub const fn vc_model::Effect::key(self) -> &'static str
+pub const fn vc_model::Effect::methods(self) -> &'static [vc_model::Method]
+pub const fn vc_model::Effect::of_method(vc_model::Method) -> Self
 impl core::clone::Clone for vc_model::Effect
 pub fn vc_model::Effect::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::Effect
@@ -890,25 +915,6 @@ impl serde_core::ser::Serialize for vc_model::TestStatus
 pub fn vc_model::TestStatus::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::TestStatus
 pub fn vc_model::TestStatus::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-pub enum vc_model::WriteDefinitions
-pub vc_model::WriteDefinitions::Allow
-pub vc_model::WriteDefinitions::Ask
-pub vc_model::WriteDefinitions::Deny
-impl core::clone::Clone for vc_model::WriteDefinitions
-pub fn vc_model::WriteDefinitions::clone(&self) -> Self
-impl core::cmp::Eq for vc_model::WriteDefinitions
-impl core::cmp::PartialEq for vc_model::WriteDefinitions
-pub fn vc_model::WriteDefinitions::eq(&self, &Self) -> bool
-impl core::default::Default for vc_model::WriteDefinitions
-pub fn vc_model::WriteDefinitions::default() -> Self
-impl core::fmt::Debug for vc_model::WriteDefinitions
-pub fn vc_model::WriteDefinitions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for vc_model::WriteDefinitions
-impl core::marker::StructuralPartialEq for vc_model::WriteDefinitions
-impl serde_core::ser::Serialize for vc_model::WriteDefinitions
-pub fn vc_model::WriteDefinitions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for vc_model::WriteDefinitions
-pub fn vc_model::WriteDefinitions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Action
 pub vc_model::Action::auth: core::option::Option<vc_model::AuthRef>
 pub vc_model::Action::body: core::option::Option<vc_model::BodySpec>
@@ -970,10 +976,9 @@ pub fn vc_model::ActionId::serialize<__S>(&self, __S) -> core::result::Result<<_
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::ActionId
 pub fn vc_model::ActionId::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::AgentPolicy
-pub vc_model::AgentPolicy::approve: alloc::vec::Vec<vc_model::Method>
-pub vc_model::AgentPolicy::call: alloc::vec::Vec<vc_model::Method>
-pub vc_model::AgentPolicy::run: bool
-pub vc_model::AgentPolicy::write_definitions: vc_model::WriteDefinitions
+pub vc_model::AgentPolicy::call: vc_model::CallAccess
+pub vc_model::AgentPolicy::run: vc_model::Access
+pub vc_model::AgentPolicy::write: vc_model::Access
 impl core::clone::Clone for vc_model::AgentPolicy
 pub fn vc_model::AgentPolicy::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::AgentPolicy
@@ -1220,6 +1225,27 @@ impl serde_core::ser::Serialize for vc_model::CacheSpec
 pub fn vc_model::CacheSpec::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::CacheSpec
 pub fn vc_model::CacheSpec::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::CallAccess
+pub vc_model::CallAccess::change: vc_model::Access
+pub vc_model::CallAccess::delete: vc_model::Access
+pub vc_model::CallAccess::read: vc_model::Access
+impl vc_model::CallAccess
+pub const fn vc_model::CallAccess::of(&self, vc_model::Effect) -> vc_model::Access
+impl core::clone::Clone for vc_model::CallAccess
+pub fn vc_model::CallAccess::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::CallAccess
+impl core::cmp::PartialEq for vc_model::CallAccess
+pub fn vc_model::CallAccess::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::CallAccess
+pub fn vc_model::CallAccess::default() -> Self
+impl core::fmt::Debug for vc_model::CallAccess
+pub fn vc_model::CallAccess::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::CallAccess
+impl core::marker::StructuralPartialEq for vc_model::CallAccess
+impl serde_core::ser::Serialize for vc_model::CallAccess
+pub fn vc_model::CallAccess::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::CallAccess
+pub fn vc_model::CallAccess::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::CelProgram
 pub vc_model::CelProgram::refs: alloc::vec::Vec<vc_model::Reference>
 pub vc_model::CelProgram::source: vc_model::CelSource

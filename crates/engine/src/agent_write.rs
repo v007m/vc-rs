@@ -1,5 +1,5 @@
 //! `write_definition`: an agent writes one api, test or load file (D195). The text passes the
-//! compile guard (D107) first, then the profiles' `writeDefinitions` rule, so nothing that would
+//! compile guard (D107) first, then the profiles' `write` rule, so nothing that would
 //! break the project is ever put to a person for approval, and nothing is written without it.
 //! The config is never written this way: it holds the very rules that judge the agent. A write
 //! that fails before the gate is logged as `failed: <reason>` (D204).
@@ -37,7 +37,7 @@ pub struct WriteRequest {
 
 impl Engine {
     /// Writes `request.text` to `request.path` once the compile guard passes it and the
-    /// profiles' `writeDefinitions` rule allows it or a person approves; the change written.
+    /// profiles' `write` rule allows it or a person approves; the change written.
     ///
     /// # Errors
     ///

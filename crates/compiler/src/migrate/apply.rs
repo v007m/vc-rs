@@ -7,12 +7,14 @@ use vc_parser::{Entry, Node, Scalar, Syntax, Value};
 use super::Cx;
 use super::edits::{self, Target};
 use super::merge;
-use crate::shapes::{Rename, Renamed, Written};
+use crate::shapes::{Folded, Rename, Renamed, Written};
 
 /// What a rename does to the tree.
 pub(super) enum Tree {
     /// The entry is replaced by these, none for a removal.
     Replace(Vec<Entry>),
+    /// The entry is replaced by these, and the entries with the keys are removed.
+    Fold(Vec<Entry>, &'static [&'static str]),
     /// The entry moves to the path below its map.
     Move(&'static [&'static str], Entry),
 }
@@ -48,6 +50,10 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     cx.diagnostics.push(diagnostic);
     match plan.tree {
         Tree::Replace(new) => drop(entries.splice(index..=index, new)),
+        Tree::Fold(new, gone) => {
+            entries.splice(index..=index, new);
+            entries.retain(|entry| !gone.contains(&entry.key.as_str()));
+        }
         Tree::Move(path, moved) => {
             entries.remove(index);
             put(entries, path, moved);
@@ -66,6 +72,7 @@ fn plan(entries: &[Entry], index: usize, (rename, text): (&Rename, &str)) -> Opt
             Some(by_beside(entry, (path, rewrite(&entry.value)?), (text, decision)))
         }
         Renamed::PathBeside(..) => None,
+        Renamed::Fold(fold) => by_fold(entries, entry, (fold(entries)?, text, decision)),
         Renamed::Removed => Some(removed(entry, (text, decision))),
         Renamed::Word(from, to) => by_word(entry, ((from, to), text, decision)),
     }
@@ -125,6 +132,23 @@ fn by_value(entry: &Entry, (pairs, text, decision): (Written, &str, &str)) -> Op
     let help =
         if written.is_empty() { format!("remove it ({decision})") } else { format!("write `{written}` ({decision})") };
     Some(Plan { at: entry.key_span, message, help, fix, tree: Tree::Replace(new), pairs })
+}
+
+fn by_fold(entries: &[Entry], entry: &Entry, (folded, text, decision): (Folded, &str, &str)) -> Option<Plan> {
+    let new: Vec<Entry> = folded.written.iter().map(|(key, value)| read(entry, key, value)).collect::<Option<_>>()?;
+    let written = folded.written.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
+    let taken: Vec<&Entry> = entries.iter().filter(|other| folded.gone.contains(&other.key.as_str())).collect();
+    let mut edits = edits::rewrite(text, entry, &folded.written);
+    for other in &taken {
+        let removal = edits::remove_in(text, other, entries);
+        edits = edits.zip(removal).map(|(own, gone)| own.into_iter().chain(gone).collect());
+    }
+    let title = format!("Write `{written}`");
+    let fix = edits.map(|edits| if folded.certain { Fix::certain(title, edits) } else { Fix::suggested(title, edits) });
+    let message = format!("`{}` is written another way now", entry.key);
+    let by = taken.iter().fold(String::new(), |by, other| format!("{by} and remove `{}`", other.key));
+    let help = format!("write `{written}`{by} ({decision})");
+    Some(Plan { at: entry.key_span, message, help, fix, tree: Tree::Fold(new, folded.gone), pairs: Written::new() })
 }
 
 fn by_beside(entry: &Entry, (path, pairs): (&'static [&'static str], Written), (text, decision): (&str, &str)) -> Plan {

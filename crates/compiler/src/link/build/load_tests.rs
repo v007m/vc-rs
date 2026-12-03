@@ -2,13 +2,12 @@ use std::sync::Arc;
 
 use vc_diagnostics::{Category, Code};
 use vc_model::{
-    AgentPolicy, ContentHash, Matcher, MatcherArg, Method, Program, SourceFile, SourcePath, TemplateValue,
-    WriteDefinitions,
+    Access, AgentPolicy, CallAccess, ContentHash, Matcher, MatcherArg, Program, SourceFile, SourcePath, TemplateValue,
 };
 
 use crate::{CompileInput, Compiled};
 
-const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    agents:\n      run: true\n      call: [GET, POST]\n      approve: [PUT, DELETE]\n      writeDefinitions: ask\n  - id: prod\n    agents: {writeDefinitions: true}\n  - id: local\n";
+const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    agents:\n      run: allow\n      call: {read: allow, change: ask, delete: ask}\n      write: ask\n  - id: prod\n    agents: {write: allow}\n  - id: local\n";
 
 const APIS: &str = "baseUrl: ${var.baseUrl}\nsource:\n  openapi: /specs/users.yaml\n  headers: {x-key: '${var.baseUrl}'}\n  include: [users]\n  operations: [listUsers]\napis:\n  - id: list\n    path: /users\n    operationId: listUsers\n  - id: get\n    path: /users/1\n";
 
@@ -115,15 +114,11 @@ fn builds_profile_agents_rules() {
     let policy =
         |id: &str| &program.profiles.values().find(|profile| program.str(profile.id.sym()) == Some(id)).unwrap().agents;
     let dev = policy("dev");
-    assert!(dev.run);
-    assert_eq!(
-        (&dev.call[..], &dev.approve[..]),
-        (&[Method::Get, Method::Post][..], &[Method::Put, Method::Delete][..])
-    );
-    assert_eq!(dev.write_definitions, WriteDefinitions::Ask);
+    assert_eq!((dev.run, dev.write), (Access::Allow, Access::Ask));
+    assert_eq!(dev.call, CallAccess { read: Access::Allow, change: Access::Ask, delete: Access::Ask });
     let prod = policy("prod");
-    assert!(!prod.run && prod.call.is_empty());
-    assert_eq!(prod.write_definitions, WriteDefinitions::Allow);
+    assert_eq!((prod.run, prod.call), (Access::Deny, CallAccess::default()));
+    assert_eq!(prod.write, Access::Allow);
     assert_eq!(policy("local"), &AgentPolicy::default());
 }
 

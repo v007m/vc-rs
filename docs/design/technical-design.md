@@ -264,10 +264,9 @@ profiles:
     vars:
       ordersUrl: https://orders.shop.example
     agents:
-      run: true
-      call: [GET, HEAD]
-      approve: [POST, PUT, PATCH, DELETE]
-      writeDefinitions: false
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: deny
 ```
 
 - A denied call returns a structured refusal naming the rule; an approval-required call pauses until a human approves it through the client's confirmation prompt or the web UI.

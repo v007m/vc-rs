@@ -62,10 +62,9 @@ profiles:
   - id: local
     default: true
     agents:                          # what an agent may do under this profile
-      run: true
-      call: [GET]
-      approve: [POST, PUT, PATCH, DELETE]
-      writeDefinitions: ask
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: ask
   - id: staging
     vars:
       usersUrl: https://users.staging.example

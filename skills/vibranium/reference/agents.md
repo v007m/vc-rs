@@ -47,17 +47,19 @@ profiles:
   - id: local
     default: true
     agents:
-      run: true                         # run_tests allowed
-      call: [GET, HEAD]                 # sent without asking
-      approve: [POST, PUT, PATCH, DELETE]   # sent once a person approves
-      writeDefinitions: ask             # true, false or ask
+      run: allow                        # run_tests: allow, ask or deny
+      call:                             # what a request does: read, change or delete
+        read: allow                     # GET, HEAD, OPTIONS, a GraphQL query
+        change: ask                     # POST, PUT, PATCH, a GraphQL mutation, a gRPC call
+        delete: ask                     # DELETE; an api's `effect:` overrides
+      write: ask                        # write_definition: allow, ask or deny
   - id: staging                         # no agents block: read only
     vars:
       usersUrl: https://users.staging.example
 ```
 
 - **No block means read only**: list, search, get, check and history work; `run_tests`, `call_api` and `write_definition` are refused.
-- **What a call needs**: `call_api` needs the api's method plus the methods of its cleanup chain (unless `keep: true`). `run_tests` needs `run: true` plus every method the plan can send, lifecycle blocks and cleanups included. A run asks once for everything.
+- **What a call needs**: `call_api` needs the effect of the api (read, change or delete; its `effect:` key wins) plus those of its cleanup chain (unless `keep: true`). `run_tests` needs `run` plus every effect the plan can send, lifecycle blocks and cleanups included. A run asks once for everything.
 - **Code always asks**: a run or call that reaches a `command:` or `function:` action asks a person every time.
 - **Writes are compiled first**: a `write_definition` that would add an error is refused before anyone is asked. `vibranium.config.yaml` is never writable by an agent.
 - **Several profiles** (`--profile staging,eu`): each field is judged per profile and the strictest wins.
@@ -65,7 +67,7 @@ profiles:
 A refusal looks like this; it creates no approval request:
 
 ```json
-{ "kind": "refused", "reason": "refused: staging: agents.run is false", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: staging: agents.run is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
 ```
 
 ### Approvals

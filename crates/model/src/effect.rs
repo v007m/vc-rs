@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::Method;
+
 /// The `effect` an api states: what a call changes on the server. The agents policy asks about it
 /// per effect (D849); an api that states none has it derived from its method or operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -32,6 +34,27 @@ impl Effect {
         }
     }
 
+    /// The effect of an HTTP `method`: `GET`, `HEAD` and `OPTIONS` read, `POST`, `PUT` and `PATCH`
+    /// change, `DELETE` deletes (D849).
+    #[must_use]
+    pub const fn of_method(method: Method) -> Self {
+        match method {
+            Method::Get | Method::Head | Method::Options => Self::Read,
+            Method::Post | Method::Put | Method::Patch => Self::Change,
+            Method::Delete => Self::Delete,
+        }
+    }
+
+    /// The methods whose effect it is, in the order `GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS`.
+    #[must_use]
+    pub const fn methods(self) -> &'static [Method] {
+        match self {
+            Self::Read => &[Method::Get, Method::Head, Method::Options],
+            Self::Change => &[Method::Post, Method::Put, Method::Patch],
+            Self::Delete => &[Method::Delete],
+        }
+    }
+
     /// The effect written as `key`, as [`Effect::key`] gives it.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
@@ -49,5 +72,16 @@ mod tests {
             assert_eq!(Effect::from_key(effect.key()), Some(effect));
         }
         assert_eq!(Effect::from_key("write"), None);
+    }
+
+    #[test]
+    fn every_method_has_the_effect_whose_list_holds_it() {
+        for effect in Effect::ALL {
+            for &method in effect.methods() {
+                assert_eq!(Effect::of_method(method), effect);
+            }
+        }
+        let listed: usize = Effect::ALL.iter().map(|effect| effect.methods().len()).sum();
+        assert_eq!(listed, crate::Method::NAMES.len());
     }
 }

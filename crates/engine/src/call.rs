@@ -86,7 +86,7 @@ impl Engine {
         let reached = call_reach(program, action, request.keep);
         let method = reached.methods.first().map_or("GET", |method| method.name());
         let summary = format!("{method} {}", adhoc::target(request));
-        self.gated(AgentCall { summary, methods: reached.methods, code: reached.code, ..call }).await.map(Some)
+        self.gated(AgentCall { summary, effects: reached.effects, code: reached.code, ..call }).await.map(Some)
     }
 
     /// The `--var` values, the settings and the api's action, all before the gate.

@@ -11,7 +11,7 @@ use vc_engine::{Engine, EngineBuilder};
 use crate::args::Args;
 use crate::tools::{Cx, Tools};
 
-pub const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://127.0.0.1:9'}\nprofiles:\n  - id: dev\n    default: true\n    agents: {run: true, call: [GET], writeDefinitions: true}\n  - id: bare\n";
+pub const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://127.0.0.1:9'}\nprofiles:\n  - id: dev\n    default: true\n    agents: {run: allow, call: {read: allow}, write: allow}\n  - id: bare\n";
 pub const USERS: &str = "baseUrl: ${var.baseUrl}\napis:\n  - id: list\n    name: List users\n    path: /users\n  - id: create\n    name: Create a user\n    method: POST\n    path: /users\n";
 pub const CRUD: &str = "tests:\n  - id: listsUsers\n    name: Lists every user\n    call: users#list\n";
 

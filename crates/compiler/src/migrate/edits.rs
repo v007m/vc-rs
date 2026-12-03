@@ -167,3 +167,20 @@ fn indent(entry: &Entry) -> String {
 fn line_end(text: &str, offset: usize) -> usize {
     text.get(offset..).and_then(|rest| rest.find('\n')).map_or(text.len(), |at| offset + at + 1)
 }
+
+/// Deletes `entry` from the map `siblings`: its lines when it has them to itself, else, in a flow
+/// map, the text from its neighbour's value (or up to its next neighbour's key) to its own end.
+pub fn remove_in(text: &str, entry: &Entry, siblings: &[Entry]) -> Option<Vec<TextEdit>> {
+    if let Some(lines) = remove(text, entry) {
+        return Some(lines);
+    }
+    let at = siblings.iter().position(|other| other.key_span == entry.key_span)?;
+    let range = match (at.checked_sub(1).and_then(|before| siblings.get(before)), siblings.get(at + 1)) {
+        (Some(before), _) => before.value.span.end.offset..entry.value.span.end.offset,
+        (None, Some(after)) => entry.key_span.start.offset..after.key_span.start.offset,
+        (None, None) => return None,
+    };
+    let between = text.get(range.clone())?;
+    (!between.contains('\n') && between.contains(','))
+        .then(|| vec![TextEdit { file: entry.key_span.file, range, new_text: String::new() }])
+}

@@ -1399,13 +1399,13 @@ The engine redacts the arguments before it calls either port.
 In the engine, `policy.rs` judges and `approvals.rs` gates:
 
 - `policy_check(&AgentCall) -> Permission`.
-  - An `AgentCall` holds the agent, the tool, `--profile`, the methods it would send, whether it runs tests or writes files, a summary and the arguments.
+  - An `AgentCall` holds the agent, the tool, `--profile`, the effects it would have (D849), whether it runs tests or writes files, a summary and the arguments.
   - The pure `judge` takes each active profile's `AgentPolicy` and judges each field on its own; the most restrictive profile wins (`Refuse` < `Ask` < `Allow`):
-    - `runs` needs `run`;
-    - each method is allowed when it is in `call`, asks when it is in `approve`, and is refused otherwise;
-    - `writes` follows `writeDefinitions`.
+    - `runs` follows `run` (`allow`, `ask`, `deny`);
+    - each effect (read, change, delete; derived in `agent_gate/effects.rs`) follows its `call` entry;
+    - `writes` follows `write`.
   - A project with no profile is judged under the default policy, which allows reads only.
-  - `Permission::Ask { profile, methods, writes, code }` names the active profiles comma-joined. It becomes `Allow` when every method has a standing rule for those profiles and that tool, and nothing is written.
+  - `Permission::Ask { profile, methods, runs, writes, code }` names the active profiles comma-joined. `methods` holds one representative method per effect that asks (`GET`, `POST`, `DELETE`) until P14 keys the approvals by effect. It becomes `Allow` when every such method has a standing rule for those profiles and that tool, and nothing is run or written.
   - A call's reach also takes in the steps of each `type: flow` auth the calls it reaches use (the action's, the api's or the api file's), so the methods those steps send are judged too (a flow step is always a request). A call whose reach holds a `command:` or `function:` action (an agent's run, or a `call_api` whose cleanup chain reaches one) always asks, even when `run` and every method are allowed, and no standing rule skips that ask (D202). `AgentCall.code` and `Ask.code` name each such action as `<test or block>: command `<text>`` or `function `<file>#<export>``, and the approval's summary lists them. A person's run is not gated.
 - `admit(&AgentCall, wait) -> Admission`: `Allowed { approved_by }` or `Refused { reason }`.
   - An `Ask` creates the request with the arguments redacted as a run's events are (the config's built-in masking, then its `redact.rules`), and waits (`APPROVAL_WAIT`, 10 minutes).

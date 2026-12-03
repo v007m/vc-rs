@@ -9,9 +9,14 @@ use crate::{migrate, shape_check, shapes};
 
 /// `text`, a file of `kind`, after the migration pass, with the V1019s it reported.
 pub fn migrated(kind: FileKind, text: &str) -> (Node, Diagnostics) {
-    let (root, _) = vc_parser::parse(SourceFileId::new(0), Syntax::Yaml, text);
+    migrated_as(Syntax::Yaml, kind, text)
+}
+
+/// [`migrated`] for a file in `syntax`.
+pub fn migrated_as(syntax: Syntax, kind: FileKind, text: &str) -> (Node, Diagnostics) {
+    let (root, _) = vc_parser::parse(SourceFileId::new(0), syntax, text);
     let mut root = root.unwrap();
-    let found = migrate::run(&mut root, shapes::root(kind), (text, Syntax::Yaml));
+    let found = migrate::run(&mut root, shapes::root(kind), (text, syntax));
     (root, found)
 }
 

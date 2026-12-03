@@ -170,29 +170,27 @@ profiles:
   - id: dev
     default: true
     agents:
-      run: true
-      call: [GET, POST, PUT, DELETE]
-      writeDefinitions: true
+      run: allow
+      call: {read: allow, change: allow, delete: allow}
+      write: allow
   - id: staging
     vars:
       usersUrl: https://users.staging.shop.example
       ordersUrl: https://orders.staging.shop.example
       identityUrl: https://id.staging.shop.example
     agents:
-      run: true
-      call: [GET, POST]
-      approve: [PUT, PATCH, DELETE]
-      writeDefinitions: ask
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: ask
   - id: prod
     vars:
       usersUrl: https://users.shop.example
       ordersUrl: https://orders.shop.example
       identityUrl: https://id.shop.example
     agents:
-      run: true
-      call: [GET]
-      approve: [POST, PUT, PATCH, DELETE]
-      writeDefinitions: false
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: deny
 
 auth:
   - id: shopOauth
@@ -267,7 +265,7 @@ Profiles replace environments and work like Spring Boot profiles. In Vibranium, 
 - **Every run has an active profile.** Name it with `--profile staging` (or `VIB_PROFILE=staging`); otherwise the profile marked `default: true` applies. A project with no profiles, or a run with none active, is a `vc check` error.
 - **Several profiles apply in order, later ones winning:** `--profile staging,eu`.
 - **Profiles override vars at each level.** The config's `profiles` override config `vars`. Any api or test file can carry its own `profiles` list to override that file's `vars`; a profile id used there must exist in the config, so a typo is an error, not a silent no-op.
-- **A config profile's `agents` block says what an AI agent may do under it** (MCP or the web UI, D195): `run` (bool, default `false`) lets it run tests; `call` lists the methods its requests send without asking and `approve` those sent once a person approves (both default `[]`); `writeDefinitions` is `true`, `false` (default) or `ask`, which goes through the same approval flow. A profile with no `agents` block allows only reads: list, search, get, check and query history. With several active profiles, the most restrictive rule wins for each field.
+- **A config profile's `agents` block says what an AI agent may do under it** (MCP or the web UI, D195): `run` (`allow`, `ask` or `deny`, default `deny`) lets it run tests; `call: {read, change, delete}` says, for each effect a request has, whether it is sent (`allow`), sent once a person approves (`ask`) or refused (`deny`, the default); `write` is `allow`, `ask` or `deny` (default), and `ask` goes through the same approval flow (D849). The effect comes from the HTTP method (`GET`, `HEAD`, `OPTIONS` read; `POST`, `PUT`, `PATCH` change; `DELETE` delete), the GraphQL operation (query read, mutation change), gRPC calls and stream sends (change), or the api's own `effect:`, which wins; a request that cannot be classified is a change and asks. The old `run: true`, `call: [..]`, `approve: [..]` and `writeDefinitions` read as the new keys with a V1019. A profile with no `agents` block allows only reads: list, search, get, check and query history. With several active profiles, the most restrictive rule wins for each field.
 
 ```yaml
 # services/orders/checkout.test.yaml (excerpt)

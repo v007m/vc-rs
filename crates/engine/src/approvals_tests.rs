@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde_json::json;
 use vc_interfaces::{ApprovalId, ApprovalStatus, Approvals, Decided, Verdict};
-use vc_model::Method;
+use vc_model::{Effect, Method};
 use vc_testkit::MemoryApprovals;
 
 use super::{Admission, AgentOutcome, span};
@@ -15,7 +15,7 @@ fn delete(profile: &str) -> AgentCall {
         agent: "claude".into(),
         tool: "call_api".into(),
         profiles: vec![profile.into()],
-        methods: vec![Method::Delete],
+        effects: vec![Effect::Delete],
         summary: "DELETE users#remove".into(),
         arguments: json!({"api": "users#remove", "vars": {"password": "abc"}}),
         ..AgentCall::default()
@@ -34,7 +34,7 @@ async fn an_allowed_call_goes_ahead_without_asking() {
 async fn a_refused_call_is_logged_and_never_queued() {
     let queue = MemoryApprovals::new();
     let admitted = agent_engine(&queue).admit(&delete("bare"), Duration::from_secs(1)).await.unwrap();
-    let reason = "bare: agents.call and agents.approve leave out DELETE".to_owned();
+    let reason = "bare: agents.call.delete is deny".to_owned();
     assert_eq!(admitted, Admission::Refused { reason: reason.clone() });
     assert_eq!(queue.list(false).unwrap(), Vec::new());
     let logged = queue.actions();

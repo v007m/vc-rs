@@ -1,19 +1,20 @@
 use std::sync::Arc;
 
 use vc_interfaces::{Approvals as _, Verdict};
-use vc_model::{ActionId, ActionKind, Method, Program, Protocol};
+use vc_model::{Access, ActionId, ActionKind, AgentPolicy, BodySpec, CallAccess, Effect, Method, Program, Protocol};
 use vc_testkit::{FakeVcs, MemoryApprovals, MemoryHistory, MemorySources};
 
+use super::effects::{EFFECTS, effects_by};
 use super::sends::{SENDS, sends_by};
 use super::{call_reach, plan_reach};
 use crate::plan::Extra;
-use crate::policy::AgentCall;
+use crate::policy::{AgentCall, Permission, judge};
 use crate::sample::builder;
 use crate::{Engine, EngineError, PlanRequest, RunRequest, SelectRequest, interrupts};
 
 const CONFIG: (&str, &[u8]) = (
     "vibranium.config.yaml",
-    b"syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: true, call: [GET, PATCH], approve: [POST, DELETE]}\n  - id: bare\n",
+    b"syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: allow, call: {read: allow, change: ask, delete: ask}}\n  - id: bare\n",
 );
 const USERS: (&str, &[u8]) = (
     "services/users/users.api.yaml",
@@ -105,11 +106,11 @@ async fn an_agents_run_the_policy_refuses_runs_nothing_and_is_logged() {
     let queue = MemoryApprovals::new();
     let refused = engine(&queue).run(&agent_run("bare", &[]), interrupts().1).await;
     let Err(EngineError::Refused { reason, .. }) = refused else { panic!("{refused:?}") };
-    assert_eq!(reason, "bare: agents.run is false");
+    assert_eq!(reason, "bare: agents.run is deny");
     let logged = queue.actions();
     assert_eq!(
         (logged[0].tool.as_str(), logged[0].result.as_str()),
-        ("run_tests", "refused: bare: agents.run is false")
+        ("run_tests", "refused: bare: agents.run is deny")
     );
 }
 
@@ -184,7 +185,7 @@ async fn a_gated_call_is_logged_with_how_long_it_took_and_that_it_ran_and_a_refu
 const PROTOCOLS: [(&str, &str); 6] = [
     (
         "vibranium.config.yaml",
-        "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: true, call: [GET], approve: [POST]}\n",
+        "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: allow, call: {read: allow, change: ask}}\n",
     ),
     (
         "services/feed/feed.api.yaml",
@@ -192,15 +193,15 @@ const PROTOCOLS: [(&str, &str); 6] = [
     ),
     (
         "services/shop/shop.api.yaml",
-        "type: graphql\nbaseUrl: ${var.baseUrl}\ngraphql:\n  path: /graphql\napis:\n  - id: drops\n    graphql: {document: 'mutation { dropAll }'}\n",
+        "type: graphql\nbaseUrl: ${var.baseUrl}\ngraphql:\n  path: /graphql\napis:\n  - id: drops\n    graphql: {document: 'mutation { dropAll }'}\n  - id: lists\n    graphql: {document: 'query { orders }'}\n  - id: shorthand\n    graphql: {document: '{ orders }'}\n  - id: picksQuery\n    graphql: {document: 'query Q { orders } mutation M { dropAll }', operationName: Q}\n  - id: picksMutation\n    graphql: {document: 'query Q { orders } mutation M { dropAll }', operationName: M}\n",
     ),
     (
         "services/order/order.api.yaml",
-        "type: grpc\nbaseUrl: ${var.baseUrl}\ngrpc:\n  service: orders.v1.OrderService\n  proto: orders/v1/orders.proto\napis:\n  - id: getOrder\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n",
+        "type: grpc\nbaseUrl: ${var.baseUrl}\ngrpc:\n  service: orders.v1.OrderService\n  proto: orders/v1/orders.proto\napis:\n  - id: getOrder\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n  - id: looksUp\n    effect: read\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n  - id: forgets\n    effect: delete\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n",
     ),
     (
         "services/feed/feed.test.yaml",
-        "tests:\n  - id: listens\n    call: feed#listens\n  - id: chats\n    call: feed#chats\n",
+        "tests:\n  - id: listens\n    call: feed#listens\n  - id: chats\n    call: feed#chats\n  - id: getsOrder\n    call: order#getOrder\n  - id: looksUpOrder\n    call: order#looksUp\n  - id: forgetsOrder\n    call: order#forgets\n",
     ),
     ("proto/orders/v1/orders.proto", include_str!("../../../bench/mock/proto/orders/v1/orders.proto")),
 ];
@@ -239,4 +240,98 @@ fn an_agent_may_listen_on_a_socket_with_get_alone_but_its_sends_ask() {
     let listens = call_reach(&program, calling(&program, "feed#listens"), true);
     let chats = call_reach(&program, calling(&program, "feed#chats"), true);
     assert_eq!((listens.methods, chats.methods), (vec![Method::Get], vec![Method::Get, Method::Post]));
+}
+
+fn effects_of(program: &Program, api: &str) -> Vec<Effect> {
+    let found = program.apis.iter().find(|(id, _)| program.str(id.sym()) == Some(api)).map(|(_, api)| api).unwrap();
+    effects_by(&EFFECTS, found)
+}
+
+#[test]
+fn a_graphql_query_reads_and_a_mutation_changes() {
+    let program = protocols();
+    for read in ["shop#lists", "shop#shorthand", "shop#picksQuery"] {
+        assert_eq!(effects_of(&program, read), [Effect::Read], "{read}");
+    }
+    assert_eq!(effects_of(&program, "shop#drops"), [Effect::Change]);
+    assert_eq!(effects_of(&program, "shop#picksMutation"), [Effect::Change]);
+}
+
+#[test]
+fn a_graphql_document_that_is_not_plainly_a_query_changes() {
+    let program = protocols();
+    let found =
+        program.apis.iter().find(|(id, _)| program.str(id.sym()) == Some("shop#lists")).map(|(_, api)| api).unwrap();
+    let with = |document: &str, operation_name: Option<&str>| {
+        let mut api = found.clone();
+        let BodySpec::Graphql(body) = &mut api.body else { panic!("{:?}", api.body) };
+        body.document = document.to_owned();
+        body.operation_name = operation_name.map(str::to_owned);
+        effects_by(&EFFECTS, &api)
+    };
+    let both = "query Q { orders } mutation M { dropAll }";
+    assert_eq!(with(both, None), [Effect::Change], "several operations and none picked");
+    assert_eq!(with(both, Some("Gone")), [Effect::Change], "the operation picked is not there");
+    assert_eq!(with(both, Some("Q")), [Effect::Read]);
+    assert_eq!(with("subscription { orders }", None), [Effect::Change]);
+    assert_eq!(with("{{ nope", None), [Effect::Change], "a document that does not parse");
+    assert_eq!(with("", None), [Effect::Change], "a document with no operation");
+    let mut other = found.clone();
+    other.body = BodySpec::None;
+    assert_eq!(effects_by(&EFFECTS, &other), [Effect::Change], "a graphql api with no document");
+}
+
+#[test]
+fn http_methods_sse_and_sockets_have_their_methods_effects_and_a_grpc_call_changes() {
+    let program = protocols();
+    assert_eq!(effects_of(&program, "feed#listens"), [Effect::Read]);
+    assert_eq!(effects_of(&program, "feed#chats"), [Effect::Read, Effect::Change], "a send changes");
+    assert_eq!(effects_of(&program, "feed#events"), [Effect::Read]);
+    assert_eq!(effects_of(&program, "order#getOrder"), [Effect::Change]);
+}
+
+#[test]
+fn an_apis_own_effect_wins_over_what_its_protocol_says() {
+    let program = protocols();
+    assert_eq!(effects_of(&program, "order#looksUp"), [Effect::Read]);
+    assert_eq!(effects_of(&program, "order#forgets"), [Effect::Delete]);
+    let engine = engine_over(&LOGIN, &MemoryApprovals::new());
+    let prepared = engine.prepare(&PlanRequest::default(), Extra::default()).unwrap();
+    let reached = call_reach(&prepared.program, calling(&prepared.program, "users#me"), true);
+    assert_eq!(reached.effects, [Effect::Read, Effect::Change], "a GET, then the flow auth's PUT and POST");
+}
+
+fn judged_for(program: &Program, api: &str, policy: &AgentPolicy) -> Permission {
+    let effects = call_reach(program, calling(program, api), true).effects;
+    judge(&[("dev", policy)], &AgentCall { effects, ..AgentCall::default() }, "dev".to_owned())
+}
+
+#[test]
+fn effect_read_on_a_grpc_get_order_is_allowed_under_read_allow_and_change_still_is_not() {
+    let program = protocols();
+    let reads =
+        AgentPolicy { call: CallAccess { read: Access::Allow, ..CallAccess::default() }, ..AgentPolicy::default() };
+    assert_eq!(judged_for(&program, "order#looksUp", &reads), Permission::Allow);
+    let refused = Permission::Refuse { rule: "dev: agents.call.change is deny".to_owned() };
+    assert_eq!(judged_for(&program, "order#getOrder", &reads), refused);
+    let deleted = Permission::Refuse { rule: "dev: agents.call.delete is deny".to_owned() };
+    assert_eq!(judged_for(&program, "order#forgets", &reads), deleted);
+}
+
+#[test]
+fn an_unclassified_protocol_is_a_change_and_runs_code_so_it_always_asks() {
+    let program = protocols();
+    let order = program.apis.values().find(|api| api.protocol == Protocol::Grpc && api.effect.is_none()).unwrap();
+    assert_eq!(effects_by(&EFFECTS[..1], order), [Effect::Change]);
+    let trusting = AgentPolicy {
+        run: Access::Allow,
+        write: Access::Allow,
+        call: CallAccess { read: Access::Allow, change: Access::Allow, delete: Access::Allow },
+    };
+    let call = AgentCall {
+        effects: vec![Effect::Change],
+        code: vec!["a `grpc` api that no rule classifies".to_owned()],
+        ..AgentCall::default()
+    };
+    assert!(matches!(judge(&[("dev", &trusting)], &call, "dev".to_owned()), Permission::Ask { .. }));
 }

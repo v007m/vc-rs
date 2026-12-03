@@ -246,6 +246,7 @@ pub vc_engine::Permission::Ask
 pub vc_engine::Permission::Ask::code: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::Permission::Ask::methods: alloc::vec::Vec<vc_model::defs::Method>
 pub vc_engine::Permission::Ask::profile: alloc::string::String
+pub vc_engine::Permission::Ask::runs: bool
 pub vc_engine::Permission::Ask::writes: bool
 pub vc_engine::Permission::Refuse
 pub vc_engine::Permission::Refuse::rule: alloc::string::String
@@ -362,7 +363,7 @@ pub struct vc_engine::AgentCall
 pub vc_engine::AgentCall::agent: alloc::string::String
 pub vc_engine::AgentCall::arguments: serde_json::value::Value
 pub vc_engine::AgentCall::code: alloc::vec::Vec<alloc::string::String>
-pub vc_engine::AgentCall::methods: alloc::vec::Vec<vc_model::defs::Method>
+pub vc_engine::AgentCall::effects: alloc::vec::Vec<vc_model::effect::Effect>
 pub vc_engine::AgentCall::profiles: alloc::vec::Vec<alloc::string::String>
 pub vc_engine::AgentCall::runs: bool
 pub vc_engine::AgentCall::started_ms: core::option::Option<u64>

@@ -33,11 +33,11 @@ redact: {fields: [password], rules: [{regex: 'tok-[0-9]+'}]}
 profiles:
   - id: dev
     default: true
-    agents: {run: true, call: [GET, POST, PUT, DELETE], writeDefinitions: true}
+    agents: {run: allow, call: {read: allow, change: allow, delete: allow}, write: allow}
   - id: staging
-    agents: {run: true, call: [GET, POST], approve: [PUT, PATCH, DELETE], writeDefinitions: ask}
+    agents: {run: allow, call: {read: allow, change: ask, delete: ask}, write: ask}
   - id: prod
-    agents: {call: [GET], approve: [POST]}
+    agents: {call: {read: allow, change: ask}}
   - id: bare
 ";
 

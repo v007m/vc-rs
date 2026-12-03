@@ -14,24 +14,36 @@ profiles:
   - id: dev
     default: true
     agents:
-      call: [GET, POST]
-      approve: [DELETE]
-      run: true
-      writeDefinitions: ask
+      run: allow
+      write: ask
+      call:
+        read: allow
+        change: ask
+        delete: deny
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `agents.call` | list of methods | `[]` | no | Sent without asking. |
-| `agents.approve` | list of methods | `[]` | no | Sent once a person approves. |
-| `agents.run` | boolean | `false` | no | Run tests, within `call` and `approve`. |
-| `agents.writeDefinitions` | `true`, `false` or `ask` | `false` | no | Change api and test files. |
+| `agents.run` | `allow`, `ask` or `deny` | `deny` | no | Run tests, within what `call` allows for what they send. |
+| `agents.write` | `allow`, `ask` or `deny` | `deny` | no | Change api and test files. |
+| `agents.call.read` | `allow`, `ask` or `deny` | `deny` | no | Requests that change nothing. |
+| `agents.call.change` | `allow`, `ask` or `deny` | `deny` | no | Requests that create or update something. |
+| `agents.call.delete` | `allow`, `ask` or `deny` | `deny` | no | Requests that remove something. |
 
-Methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and `OPTIONS`. A method in neither list is refused.
+`allow` goes ahead, `ask` waits for a person, `deny` refuses. An effect left out is `deny`.
 
-The policy fails closed by protocol. A `graphql` or `grpc` api counts as `POST`, whatever the api file says. A `websocket` api counts as its own method, and as `POST` as well when its `exchange` sends. A protocol the policy has no rule for always asks.
+Each request has an effect. It comes from the protocol:
+
+- `GET`, `HEAD` and `OPTIONS` are `read`; `POST`, `PUT` and `PATCH` are `change`; `DELETE` is `delete`.
+- A GraphQL query is `read` and a mutation is `change`. A document the policy cannot read as a plain query counts as `change`.
+- A gRPC call, and a WebSocket message sent from an `exchange`, is `change`. A WebSocket connection has its method's effect.
+- Anything else is `change` and always asks, so a new protocol fails closed.
+
+An api that knows better states its own `effect: read|change|delete`, which wins over all of the above. A gRPC `GetOrder` with `effect: read` goes ahead under `call: {read: allow}`.
+
+With several profiles the most restrictive answer wins for each field.
 
 ## Examples
 
@@ -42,9 +54,8 @@ profiles:
   - id: dev
     default: true
     agents:
-      call: [GET, POST]
-      approve: [DELETE]
-      run: true
+      run: allow
+      call: {read: allow, change: allow, delete: ask}
   - id: prod
 ```
 
@@ -53,7 +64,28 @@ $ vc check
 0 errors · 0 warnings · 12 files checked
 ```
 
-An unknown method:
+An unknown effect:
+
+```yaml wrong V1004 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+    agents:
+      call: {read: allow, remove: ask}
+```
+
+```console
+$ vc check
+error[V1004]: unknown key `remove` in callAccess
+ --> vibranium.config.yaml:6:27
+  |
+6 |       call: {read: allow, remove: ask}
+  |                           ^^^^^^ not a known key
+  = help: expected one of `read`, `change`, `delete`
+```
+
+A bad `write` value:
 
 ```yaml wrong V2302 title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -61,38 +93,20 @@ profiles:
   - id: dev
     default: true
     agents:
-      call: [GET, FETCH]
+      write: maybe
 ```
 
 ```console
 $ vc check
-error[V2302]: expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, found `FETCH`
- --> vibranium.config.yaml:6:19
+error[V2302]: expected one of allow, ask, deny, found `maybe`
+ --> vibranium.config.yaml:6:14
   |
-6 |       call: [GET, FETCH]
-  |                   ^^^^^ not a known value
-  = help: expected one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`
+6 |       write: maybe
+  |              ^^^^^ not a known value
+  = help: expected one of `allow`, `ask`, `deny`
 ```
 
-A bad `writeDefinitions` value:
-
-```yaml wrong V2302 title="vibranium.config.yaml"
-syntaxVersion: 2
-profiles:
-  - id: dev
-    default: true
-    agents:
-      writeDefinitions: maybe
-```
-
-```console
-$ vc check
-error[V2302]: expected one of true, false, ask, found `maybe`
- --> vibranium.config.yaml:6:25
-  |
-6 |       writeDefinitions: maybe
-  |                         ^^^^^ not a known value
-```
+The old spelling, `run: true`, `call: [GET]` with `approve: [POST]` and `writeDefinitions`, still reads and gets a V1019 whose fix writes the new one. Where a method list splits an effect, the fix is a suggestion that takes the most restrictive value.
 
 ## Try it
 
@@ -101,10 +115,9 @@ profiles:
   - id: dev
     default: true
     agents:
-      call: [GET, POST]
-      approve: [PUT, DELETE]
-      run: true
-      writeDefinitions: ask
+      run: allow
+      write: ask
+      call: {read: allow, change: ask, delete: ask}
   - id: prod
 `} />
 
@@ -118,7 +131,9 @@ The full story, with refusals and the approval queue, is in [Policy and approval
 
 ## Common errors
 
-- [V2302](/vc-rs/reference/diagnostics/v2302/): an unknown method or `writeDefinitions` value.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): an unknown key in `call`, such as `remove`.
+- [V2302](/vc-rs/reference/diagnostics/v2302/): a `run`, `write` or `call` value that is not `allow`, `ask` or `deny`.
+- [V1019](/vc-rs/reference/diagnostics/v1019/): an old spelling.
 
 ## Related
 

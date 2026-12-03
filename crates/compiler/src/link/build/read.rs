@@ -2,8 +2,8 @@
 
 use indexmap::IndexMap;
 use vc_model::{
-    AgentPolicy, AllowFailure, ApiSource, BodySpec, Duration, Examples, FILE_KEY, HookRef, Loop, Method, Retry, Size,
-    Skip, Tag, Template, TemplateValue, WriteDefinitions,
+    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CallAccess, Duration, Effect, Examples, FILE_KEY, HookRef,
+    Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
 };
 use vc_parser::{Node, ScalarKind};
 
@@ -11,12 +11,7 @@ use crate::link::assets;
 use crate::link::project;
 use crate::link::project::Source;
 use crate::parts::Piece;
-use crate::shapes;
 use crate::shapes::Shape;
-
-/// The values `writeDefinitions` may take, as written.
-const WRITES: [(&str, WriteDefinitions); 3] =
-    [("true", WriteDefinitions::Allow), ("ask", WriteDefinitions::Ask), ("false", WriteDefinitions::Deny)];
 
 /// Makes a body of one kind from its template.
 type MakeBody = fn(Template) -> BodySpec;
@@ -98,21 +93,23 @@ pub fn method(node: &Node) -> Method {
     Method::named(project::text(node, "method").unwrap_or_default()).unwrap_or(Method::Get)
 }
 
-/// The methods of the list under `key`; the shape check has reported any other text.
-pub fn methods(node: &Node, key: &str) -> Vec<Method> {
-    texts(node, key).iter().filter_map(|name| Method::named(name)).collect()
-}
-
-/// A profile's `agents` rules; reads only when there is no `agents` block (D195).
+/// A profile's `agents` rules; reads only when there is no `agents` block (D195). A word that is
+/// none of `allow`, `ask` and `deny` is `deny`: the shape check has reported it (D849).
 pub fn agents(node: Option<&Node>) -> AgentPolicy {
     let Some(node) = node else { return AgentPolicy::default() };
-    let written = project::text(node, "writeDefinitions").unwrap_or_default();
-    let write = WRITES.iter().find(|(name, _)| name.eq_ignore_ascii_case(written));
+    let access = |node: &Node, key: &str| {
+        project::text(node, key).and_then(|word| Access::from_word(&word.to_ascii_lowercase())).unwrap_or_default()
+    };
+    let call = node.get("call");
+    let by_effect = |effect: Effect| call.map_or(Access::Deny, |call| access(call, effect.key()));
     AgentPolicy {
-        run: flag(shapes::agents(), node, "run"),
-        call: methods(node, "call"),
-        approve: methods(node, "approve"),
-        write_definitions: write.map_or(WriteDefinitions::Deny, |(_, write)| *write),
+        run: access(node, "run"),
+        write: access(node, "write"),
+        call: CallAccess {
+            read: by_effect(Effect::Read),
+            change: by_effect(Effect::Change),
+            delete: by_effect(Effect::Delete),
+        },
     }
 }
 

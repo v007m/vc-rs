@@ -193,62 +193,39 @@
       "additionalProperties": false,
       "description": "What an agent may do under a profile",
       "properties": {
-        "approve": {
-          "default": [],
-          "description": "Methods sent once a person approves",
-          "items": {
-            "enum": [
-              "GET",
-              "POST",
-              "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD",
-              "OPTIONS"
-            ]
-          },
-          "type": "array"
-        },
         "call": {
-          "default": [],
-          "description": "Methods sent without asking",
+          "$ref": "#/$defs/callAccess",
+          "description": "What an agent's requests may do, by effect; an effect left out is `deny`",
           "examples": [
-            [
-              "GET",
-              "POST"
-            ]
-          ],
-          "items": {
-            "enum": [
-              "GET",
-              "POST",
-              "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD",
-              "OPTIONS"
-            ]
-          },
-          "type": "array"
+            {
+              "change": "ask",
+              "read": "allow"
+            }
+          ]
         },
         "run": {
-          "default": false,
-          "description": "Run tests, within `call` and `approve`",
-          "type": "boolean"
-        },
-        "writeDefinitions": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "enum": [
-                "ask"
-              ]
-            }
+          "default": "deny",
+          "description": "Run tests, within what `call` allows for what they send",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
           ],
-          "default": false,
-          "description": "Change definition files: `true`, `false` or `ask`"
+          "examples": [
+            "allow"
+          ]
+        },
+        "write": {
+          "default": "deny",
+          "description": "Change api and test files: `allow`, `ask` or `deny`",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "ask"
+          ]
         }
       },
       "type": "object"
@@ -669,6 +646,49 @@
       "required": [
         "for"
       ],
+      "type": "object"
+    },
+    "callAccess": {
+      "additionalProperties": false,
+      "description": "What an agent's requests may do, by what they do to the service",
+      "properties": {
+        "change": {
+          "default": "deny",
+          "description": "Requests that create or update: `POST`, `PUT`, `PATCH`, a GraphQL mutation, a gRPC call; what is not classified",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "ask"
+          ]
+        },
+        "delete": {
+          "default": "deny",
+          "description": "Requests that remove: `DELETE`",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "deny"
+          ]
+        },
+        "read": {
+          "default": "deny",
+          "description": "Requests that change nothing: `GET`, `HEAD`, `OPTIONS`, a GraphQL query",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "allow"
+          ]
+        }
+      },
       "type": "object"
     },
     "clientAssertion": {

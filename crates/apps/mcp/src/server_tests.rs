@@ -58,7 +58,7 @@ async fn a_refusal_says_why_and_what_to_change() {
     assert_eq!(answered.is_error, Some(true));
     let refusal = content(&answered);
     assert_eq!(refusal["kind"], "refused");
-    assert!(refusal["reason"].as_str().unwrap().contains("bare: agents.run is false"), "{refusal}");
+    assert!(refusal["reason"].as_str().unwrap().contains("bare: agents.run is deny"), "{refusal}");
     assert!(refusal["help"].is_string(), "{refusal}");
     assert_eq!(logged(dir.path())[0].1, "run_tests");
 }
