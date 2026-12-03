@@ -15,7 +15,13 @@ export default defineConfig({
   base,
   trailingSlash: 'always',
   markdown: { remarkPlugins: [remarkYamlJsonTabs] },
-  redirects: { '/reference/data/fromregexp/': `${base}/reference/data/from-reg-exp/` },
+  redirects: {
+    '/reference/data/fromregexp/': `${base}/reference/data/from-reg-exp/`,
+    '/reference/config/vib-variables/': `${base}/reference/config/vc-variables/`,
+    '/reference/config/defaults-concurrency/': `${base}/reference/config/limits/`,
+    '/reference/config/defaults-per-host/': `${base}/reference/config/limits/`,
+    '/reference/config/hooks/': `${base}/reference/config/limits/`,
+  },
   integrations: [
     svelte(),
     starlight({

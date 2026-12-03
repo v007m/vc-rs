@@ -95,21 +95,21 @@ Allow failure
 ✓ sample.allow#listsUsers — Lists users                           6ms
 ⚠ sample.allow#pagesUsers — Lists users a page at a time allowed to fail: paging is broken upstream, see #212    6ms
   error[V5101]: expect.status
-    --> services/sample/allow.test.yaml:23:15
+    --> services/sample/allow.test.yaml:22:15
      |
-  23 |       status: 206
+  22 |       status: 206
      |               ^^^ expected [206], got 200
 ⚠ sample.allow#searchesUsers — Searches users by name allowed to fail    6ms
   error[V5101]: expect.status
-    --> services/sample/allow.test.yaml:14:15
+    --> services/sample/allow.test.yaml:13:15
      |
-  14 |       status: 404
+  13 |       status: 404
      |               ^^^ expected [404], got 200
 ✕ sample.allow#sortsUsers — Sorts users by name                   7ms
   error[V5101]: expect.status
-    --> services/sample/allow.test.yaml:32:15
+    --> services/sample/allow.test.yaml:31:15
      |
-  32 |       status: 418
+  31 |       status: 418
      |               ^^^ expected [418], got 200
 
 1 passed · 1 failed · 2 allowed to fail                      10ms · profile default
@@ -122,9 +122,9 @@ next     vc run --failed
 ```console
 $ vc check
 warning[V4008]: this allowFailure expired after 2026-01-31
-  --> services/sample/allow.test.yaml:29:14
+  --> services/sample/allow.test.yaml:28:14
    |
-29 |       until: 2026-01-31
+28 |       until: 2026-01-31
    |              ^^^^^^^^^^ today is 2026-11-11
    = note: an expired allowFailure is ignored, so a failure fails the run again
    = help: remove the allowFailure, or move `until` later if the reason still holds

@@ -89,9 +89,9 @@ tests:
 ```console
 $ vc check
 warning[V3104]: this skip expired after 2026-01-31
-  --> services/sample/skip.test.yaml:21:14
+  --> services/sample/skip.test.yaml:20:14
    |
-21 |       until: 2026-01-31
+20 |       until: 2026-01-31
    |              ^^^^^^^^^^ today is 2026-11-10
    = note: an expired skip is ignored, so the test runs again
    = help: remove the skip, or move `until` later if the reason still holds
