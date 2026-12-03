@@ -44,7 +44,7 @@ impl Unit {
     /// A breached `actual` next to its threshold's `limit`, both with the same decimals:
     /// three, or up to six where fewer would round a number of the limit or show the actual as
     /// one, or as 0 when it is not; past six, both exactly. So a breach never reads as a pass:
-    /// `31.25 ms (lt 30 ms)`, `30.0004 ms (lte 30 ms)`, `1.0006 ms (lte 1.0005 ms)`.
+    /// `31.25 ms ($lt 30 ms)`, `30.0004 ms ($lte 30 ms)`, `1.0006 ms ($lte 1.0005 ms)`.
     #[must_use]
     pub fn breach(self, actual: f64, limit: &Value) -> String {
         let value = actual * self.scale;
@@ -53,8 +53,8 @@ impl Unit {
         format!("{} ({})", self.shown(actual, places), self.limit_in(limit, places))
     }
 
-    /// A threshold's limit as a report shows it, each number in the unit: `lt 30 ms`,
-    /// `lt 1%`, `gte 20/s, lt 50/s`.
+    /// A threshold's limit as a report shows it, each number in the unit: `$lt 30 ms`,
+    /// `$lt 1%`, `$gte 20/s, $lt 50/s`.
     #[must_use]
     pub fn limit(self, limit: &Value) -> String {
         self.limit_in(limit, Some(PLACES))

@@ -81,14 +81,14 @@ fn empty(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<
 }
 
 /// Holds when the length is what `arg` says; a failure reports the length it measured, as
-/// `{"length": 5}`, beside the expected `{"length": 3}`.
+/// `{"$length": 5}`, beside the expected `{"$length": 3}`.
 fn length(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<Judged, String> {
     let Some(length) = actual.and_then(length_of).map(Value::from) else { return Ok(Judged::from(false)) };
     let holds = match arg {
         MatcherArg::Matcher(matcher) => judge.matches(matcher, Some(&length))?,
         _ => compare::same(&length, &judge.value(arg)?),
     };
-    Ok(if holds { Judged::from(true) } else { Judged::failed(json!({"length": length})) })
+    Ok(if holds { Judged::from(true) } else { Judged::failed(json!({"$length": length})) })
 }
 
 fn format(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<bool, String> {

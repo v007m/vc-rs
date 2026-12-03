@@ -51,7 +51,7 @@ fn an_entry_holds_when_every_field_it_writes_does_and_a_failure_shows_it_as_writ
     ];
     let results = judged(&checks, &body);
     assert_eq!(passed(&results), [(true, None), failed(), failed()]);
-    assert_eq!(results[1].expected, json!({"some": {"code": "TIMEOUT", "message": "early"}}));
+    assert_eq!(results[1].expected, json!({"$some": {"code": "TIMEOUT", "message": "early"}}));
     assert_eq!(
         results[1].actual,
         Some(

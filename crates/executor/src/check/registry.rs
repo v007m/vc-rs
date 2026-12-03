@@ -258,7 +258,7 @@ impl<'j> Judge<'j> {
                 _ => {
                     let mut described = Map::new();
                     for call in calls {
-                        described.insert(call.name.clone(), self.value(&call.arg)?);
+                        described.insert(format!("${}", call.name), self.value(&call.arg)?);
                     }
                     Value::Object(described)
                 }

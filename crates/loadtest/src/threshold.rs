@@ -20,7 +20,7 @@ pub struct Breach {
     /// The metric's unit: milliseconds for latencies, a share for `errorRate`, per second
     /// for `rps` and `iterations`.
     pub unit: Unit,
-    /// The threshold as its matcher renders it, in `unit`: `{"lt": 30.0}` for `lt: 30ms`.
+    /// The threshold as its matcher renders it, in `unit`: `{"$lt": 30.0}` for `$lt: 30ms`.
     pub limit: Value,
 }
 

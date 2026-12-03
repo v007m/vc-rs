@@ -83,7 +83,7 @@ async fn a_p90_over_a_mix_entrys_threshold_names_its_test() {
 async fn a_breach_shows_its_value_and_limit_in_the_metrics_unit() {
     let (_, report) = load(&scenario("p90: {$lt: 20ms}", "p90: {$lt: 10s}")).await;
     let breach = &report["breaches"][0];
-    assert_eq!((&breach["unit"], &breach["limit"]), (&json!("ms"), &json!({"lt": 20.0})), "{report:#}");
+    assert_eq!((&breach["unit"], &breach["limit"]), (&json!("ms"), &json!({"$lt": 20.0})), "{report:#}");
     assert!(breach["actual"].as_f64().is_some_and(|ms| ms >= 80.0), "{report:#}");
     assert!(report["p90Ms"].as_f64().is_some_and(|ms| ms >= 80.0), "{report:#}");
 }
@@ -151,7 +151,7 @@ async fn a_failed_check_on_the_second_call_is_counted_under_that_api_and_the_run
     let output = project.vc(&["load", "users.peak", "--set", &base]).output().unwrap();
     assert_eq!(output.status.code(), Some(3), "{}", said(&output));
     let text = String::from_utf8_lossy(&output.stdout);
-    assert!(text.contains("\nbreached errorRate at 100% (lt 50%)\n"), "{text}");
+    assert!(text.contains("\nbreached errorRate at 100% ($lt 50%)\n"), "{text}");
     let heading = "\ntest users.browse#addsThenLists · ";
     assert!(text.contains(heading) && text.contains("\n  errors users#list 200 V5101 × "), "{text}");
     assert!(!text.contains("users#create"), "{text}");
@@ -166,7 +166,7 @@ async fn a_failed_check_on_the_second_call_is_counted_under_that_api_and_the_run
 
     let shown = project.vc(&["history", "show", "1"]).output().unwrap();
     let text = String::from_utf8_lossy(&shown.stdout);
-    let found = "\n  breached errorRate at 100% (lt 50%)\n  test users.browse#addsThenLists\n    errors users#list 200 V5101 × ";
+    let found = "\n  breached errorRate at 100% ($lt 50%)\n  test users.browse#addsThenLists\n    errors users#list 200 V5101 × ";
     assert!(text.contains(found), "the history shows what the run found: {}", said(&shown));
     let shown = project.vc(&["history", "show", "1", "--json"]).output().unwrap();
     let stored: Value = serde_json::from_slice(&shown.stdout).unwrap_or_else(|_| panic!("{}", said(&shown)));

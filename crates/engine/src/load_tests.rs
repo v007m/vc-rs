@@ -175,13 +175,13 @@ async fn a_failing_api_breaches_the_error_rate_and_is_counted_by_kind() {
     assert!(text.starts_with("users.peak finished after "), "{text}");
     assert!(text.contains("\nlatency p50 ") && text.contains(" ms · p90 ") && text.contains(" ms · p95 "), "{text}");
     assert!(
-        text.contains("\nbreached errorRate at 100% (lt 50%)\n")
+        text.contains("\nbreached errorRate at 100% ($lt 50%)\n")
             && text.contains("\n  errors users#broken 500 V5101 × "),
         "{text}"
     );
     let json = report.json();
     assert_eq!((json["exit"].as_u64(), json["ending"].as_str()), (Some(3), Some("finished")));
-    let breach = json!({"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"lt": 0.5}});
+    let breach = json!({"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.5}});
     assert_eq!(json["breaches"], json!([breach]));
     assert!(json["p90Ms"].is_number(), "{json:#}");
     let failing = "users.crud#breaksUsers";
@@ -335,7 +335,7 @@ async fn a_breached_threshold_sends_the_threshold_alert_naming_it_and_is_kept_in
     assert!(errors > 0 && (sent.notice.summary.totals.passed, sent.notice.summary.totals.failed) == (0, errors));
     let stored = engine.stored("last").unwrap();
     let under = format!(
-        "\n  breached errorRate at 100% (lt 50%)\n  test users.crud#breaksUsers\n    errors users#broken 500 V5101 × {}\n",
+        "\n  breached errorRate at 100% ($lt 50%)\n  test users.crud#breaksUsers\n    errors users#broken 500 V5101 × {}\n",
         report.errors
     );
     assert!(stored.text().ends_with(&under), "{}", stored.text());

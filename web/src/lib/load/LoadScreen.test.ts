@@ -52,7 +52,7 @@ const REPORT: LoadReport = {
   rps: 1200,
   iterationsPerSecond: 1200,
   latency: LATENCY,
-  breaches: [{ metric: 'p99', shown: '612 ms (lt 500 ms)' }],
+  breaches: [{ metric: 'p99', shown: '612 ms ($lt 500 ms)' }],
   tests: [
     {
       test: 'checkout.flow#buysOneItem',
@@ -123,7 +123,7 @@ it('offers the report of a finished run, with the thresholds it breached', async
   expect(screen.getByText('Threshold breached')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Report' }));
   const breaches = within(screen.getByRole('region', { name: 'Thresholds' }));
-  expect(breaches.getByText('612 ms (lt 500 ms)')).toBeTruthy();
+  expect(breaches.getByText('612 ms ($lt 500 ms)')).toBeTruthy();
   const kinds = within(screen.getByRole('region', { name: 'Failed iterations' }));
   expect(kinds.getByRole('row', { name: /checkout#pay/ }).textContent).toContain('502');
   const mix = within(screen.getByRole('region', { name: 'Mix tests' }));

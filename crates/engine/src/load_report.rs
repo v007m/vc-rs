@@ -79,14 +79,14 @@ pub struct LoadBreach {
     /// The metric's unit: `ms` for latencies, `share` (0 to 1) for `errorRate`, `perSecond`
     /// for `rps`.
     pub unit: String,
-    /// The threshold, as its matcher renders it in `unit`: `{"lt": 30.0}` for `lt: 30ms`.
+    /// The threshold, as its matcher renders it in `unit`: `{"$lt": 30.0}` for `lt: 30ms`.
     pub limit: Value,
-    /// The measured value and the threshold as the summary shows them: `45.5 ms (lt 30 ms)`.
+    /// The measured value and the threshold as the summary shows them: `45.5 ms ($lt 30 ms)`.
     pub shown: String,
 }
 
 impl LoadBreach {
-    /// `breached users.crud#getsUser: p95 at 45.5 ms (lt 30 ms)`, as the summary prints it.
+    /// `breached users.crud#getsUser: p95 at 45.5 ms ($lt 30 ms)`, as the summary prints it.
     pub(crate) fn line(&self) -> String {
         let owner = self.test.as_ref().map_or_else(String::new, |test| format!("{test}: "));
         format!("breached {owner}{} at {}", self.metric, self.shown)

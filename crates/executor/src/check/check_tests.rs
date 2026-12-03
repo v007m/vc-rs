@@ -279,7 +279,7 @@ fn expected_values_show_units_ranges_and_status_classes() {
         ("anyOf", MatcherArg::Matchers(vec![one("eq", json!(0))])),
     ]);
     let expected = judge(|judge| judge.expected(&matcher));
-    assert_eq!(expected, Ok(json!({"lt": 500.0, "lte": 2048, "between": [1, 2], "anyOf": [{"eq": 0}]})));
+    assert_eq!(expected, Ok(json!({"$lt": 500.0, "$lte": 2048, "$between": [1, 2], "$anyOf": [{"$eq": 0}]})));
     let status = Matcher::Status(vec![StatusPattern::Class(2), StatusPattern::Code(201)]);
     assert_eq!(judge(|judge| judge.expected(&status)), Ok(json!(["2xx", 201])));
     let gone = Matcher::Equals(TemplateValue::String(vc_model::Template { parts: vec![] }));
@@ -348,7 +348,7 @@ fn a_failed_check_reports_expected_actual_a_diff_and_its_code() {
     assert!(diff.contains("-  \"id\": \"u2\"") && diff.contains("+  \"id\": \"u1\""), "{diff}");
     let failure = super::verdict(&results).unwrap();
     assert_eq!(failure.code.as_deref(), Some("V5101"));
-    assert_eq!(failure.message, "match.missing: expected {\"exists\":true}, got nothing");
+    assert_eq!(failure.message, "match.missing: expected {\"$exists\":true}, got nothing");
     let second = super::verdict(&results[1..]).unwrap();
     assert!(second.message.starts_with("equals: expected {\"id\":\"u2\"}, got {") && second.message.contains(&diff));
 }
@@ -400,10 +400,10 @@ fn a_failed_length_names_the_matcher_and_the_length_it_measured() {
     let results = results(&[check(CheckKind::Match, &["tags"], one("length", json!(3)))]);
     assert_eq!(
         (results[0].expected.clone(), results[0].actual.clone()),
-        (json!({"length": 3}), Some(json!({"length": 2})))
+        (json!({"$length": 3}), Some(json!({"$length": 2})))
     );
     let failure = super::verdict(&results).unwrap();
-    assert_eq!(failure.message, "match.tags: expected {\"length\":3}, got {\"length\":2}");
+    assert_eq!(failure.message, "match.tags: expected {\"$length\":3}, got {\"$length\":2}");
 }
 
 #[test]

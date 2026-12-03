@@ -1039,14 +1039,14 @@ export type LoadBreach = Message<"vibranium.engine.v1.LoadBreach"> & {
   unit: string;
 
   /**
-   * The threshold as JSON, in `unit`: `{"lt":30.0}`.
+   * The threshold as JSON, in `unit`: `{"$lt":30.0}`.
    *
    * @generated from field: string limit_json = 5;
    */
   limitJson: string;
 
   /**
-   * As the summary shows it: `45.5 ms (lt 30 ms)`.
+   * As the summary shows it: `45.5 ms ($lt 30 ms)`.
    *
    * @generated from field: string shown = 6;
    */

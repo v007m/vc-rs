@@ -481,9 +481,9 @@ message LoadBreach {
   double actual = 3;
   // `ms`, `share` (0 to 1) or `perSecond`.
   string unit = 4;
-  // The threshold as JSON, in `unit`: `{"lt":30.0}`.
+  // The threshold as JSON, in `unit`: `{"$lt":30.0}`.
   string limit_json = 5;
-  // As the summary shows it: `45.5 ms (lt 30 ms)`.
+  // As the summary shows it: `45.5 ms ($lt 30 ms)`.
   string shown = 6;
 }
 

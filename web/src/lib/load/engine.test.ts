@@ -31,7 +31,7 @@ const report = {
   p99Ms: 610,
   maxMs: 1200,
   breaches: [
-    { metric: 'p99', actual: 610, unit: 'ms', limitJson: '500', shown: '610 ms (lt 500 ms)' },
+    { metric: 'p99', actual: 610, unit: 'ms', limitJson: '500', shown: '610 ms ($lt 500 ms)' },
   ],
   errorKinds: [{ api: 'checkout#pay', status: 502, count: 24n }],
   run: 15n,
