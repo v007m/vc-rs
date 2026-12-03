@@ -189,7 +189,7 @@ error: no load scenario has the ID `sample.nope`
 
 - `vc load` checks the whole project first, like `vc run`, and stops with exit code 2 on any error.
 - The tests in the `mix` run with their file's lifecycle actions. `beforeRun` and each mixed file's `beforeAll` run once before the first stage, and `afterAll` and `afterRun` once after the last, so a file that stops a service in `afterAll` stops it after the load run as well. See [Lifecycle in load runs](/vc-rs/reference/load/lifecycle/).
-- Every load run is stored in [history](/vc-rs/reference/cli/history/) as a run of kind `load`, listed as `load · 473 iterations · 0 errors`.
+- Every load run is stored in [history](/vc-rs/reference/cli/history/) as a run of kind `load`, listed as `load · 618 iterations · 0 errors`.
 
 <Aside type="tip">
 See the [load file reference](/vc-rs/reference/load/) for `mix`, `stages`, `thresholds`, `thinkTime` and `abortOn`.

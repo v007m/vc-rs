@@ -48,7 +48,7 @@ tests:
 
 ```console
 $ vc check
-error[V2003]: unknown api "sample#creatUser"
+error[V2003]: unknown api `sample#creatUser`
  --> services/orders/checkout.test.yaml:5:11
   |
 5 |     call: sample#creatUser
@@ -56,9 +56,9 @@ error[V2003]: unknown api "sample#creatUser"
   = help: did you mean one of `sample#createUser`, `sample#getUser`?
 
 error[V2101]: ${var.userId} is used but never set
-  --> services/sample/sample.api.yaml:45:18
+  --> services/sample/sample.api.yaml:44:18
    |
-45 |     path: /users/${var.userId}
+44 |     path: /users/${var.userId}
    |                  ^^^^^^^^^^^^^ no level sets userId for profile dev
   ::: services/orders/checkout.test.yaml:8:11
    |
@@ -99,7 +99,7 @@ warning[V3104]: this skip expired after 2026-01-01
   --> services/orders/checkout.test.yaml:11:14
    |
 11 |       until: 2026-01-01
-   |              ^^^^^^^^^^ today is 2026-11-10
+   |              ^^^^^^^^^^ today is 2026-12-03
    = note: an expired skip is ignored, so the test runs again
    = help: remove the skip, or move `until` later if the reason still holds
    = fix: Remove the skip (certain)
@@ -166,7 +166,7 @@ $ vc check --json
     {
       "code": "V2003",
       "severity": "error",
-      "message": "unknown api \"sample#creatUser\"",
+      "message": "unknown api `sample#creatUser`",
       "primary": {
         "span": { "path": "services/orders/checkout.test.yaml", "line": 5, "column": 11, "endLine": 5, "endColumn": 27 },
         "text": "no api has this ID"

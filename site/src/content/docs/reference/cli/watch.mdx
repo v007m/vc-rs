@@ -32,10 +32,12 @@ $ vc watch [OPTIONS] [SELECTORS]...
 | `--bail` | | | Starts no more tests after the first failure |
 | `--concurrency` | `<N>` | `limits.concurrency` | Test instances at once |
 | `--reporter` | `<FORMAT>` | `spec` | The console format: `spec` or `json` |
+| `--json` | | | Same as `--reporter json` |
 | `--report` | `<FORMATS>` | `reports.formats`, else `ctrf` | The report files to write: `ctrf`, `junit`, `html` |
 | `--out` | `<DIR>` | `<reports.dir>/<run>/` | The folder the report files go in |
 | `--single-file` | | | Writes the HTML report as one self-contained file |
 | `--no-cache` | | | Runs `cache:` actions every time |
+| `--strict` | | | Fails the run on every failure, including those under `allowFailure` |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples

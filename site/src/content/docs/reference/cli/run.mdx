@@ -68,20 +68,20 @@ The first line is the plan: how many tests, which lifecycle actions run around t
 $ vc run sample.extra --include-skipped
 plan  3 tests (4 instances) in 1 file · profile dev
 
-✓ sample.extra#echoesBody — Echoes the body back                  0ms
-✕ sample.extra#findsAda — Finds Ada first                         0ms
+✓ sample.extra#echoesBody — Echoes the body back                  3ms
+✕ sample.extra#findsAda — Finds Ada first                         3ms
   error[V5101]: expect.body.match[0].name
-    --> services/sample/extra.test.yaml:35:23
+    --> services/sample/extra.test.yaml:32:23
      |
-  35 |           "[0].name": Grace Hopper
+  32 |           "[0].name": Grace Hopper
      |                       ^^^^^^^^^^^^ expected "Grace Hopper", got "Ada Lovelace"
 ✓ sample.extra#rejectsBadEmail › empty — Rejects a bad email      4ms
-✓ sample.extra#rejectsBadEmail › no at sign — Rejects a bad email    5ms
+✓ sample.extra#rejectsBadEmail › no at sign — Rejects a bad email    4ms
 
-3 passed · 1 failed                                          12ms · profile dev
-reports  /home/ada/shop/.vibranium/reports/35/{ctrf.json,junit.xml,index.html}
+3 passed · 1 failed                                          5ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/15/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 17152763302880056576: pass `--seed 17152763302880056576` to run with the same generated data
+seed 4209547477132317: pass `--seed 4209547477132317` to run with the same generated data
 $ echo $?
 1
 ```
@@ -91,15 +91,22 @@ A failure points at the line in your YAML that set the check, with what was expe
 ### Rerun only what failed
 
 ```console
-$ vc run --failed
+$ vc run --failed --include-skipped
 plan  1 test in 1 file · profile dev
 
 ✕ sample.extra#findsAda — Finds Ada first                         3ms
-  ...
+  error[V5101]: expect.body.match[0].name
+    --> services/sample/extra.test.yaml:32:23
+     |
+  32 |           "[0].name": Grace Hopper
+     |                       ^^^^^^^^^^^^ expected "Grace Hopper", got "Ada Lovelace"
+
 0 passed · 1 failed                                          4ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/16/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
 ```
 
-A test marked `skip` since the last run stays skipped and is listed as skipped. When every test it would rerun is, `vc run --failed` runs nothing and exits 2; add `--include-skipped` to rerun them anyway.
+A test marked `skip` since the last run stays skipped and is listed as skipped. `findsAda` is marked `skip` in this project, so the example needs `--include-skipped`: without it, when every test to rerun is skipped, `vc run --failed` runs nothing and exits 2.
 
 ### Repeat a test and choose the reports
 
@@ -107,11 +114,11 @@ A test marked `skip` since the last run stays skipped and is listed as skipped. 
 $ vc run sample.extra#echoesBody --repeat 2 --concurrency 1 --report junit
 plan  1 test (2 instances) in 1 file · profile dev
 
-✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       5ms
-✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       1ms
+✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       4ms
+✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       0ms
 
-2 passed                                                     9ms · profile dev
-reports  /home/ada/shop/.vibranium/reports/38/junit.xml
+2 passed                                                     7ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/17/junit.xml
 ```
 
 Each example row and each repeat is its own instance, labeled `[row n]` or `[repeat n]`. Every repeat is marked, the first too, whether it comes from `--repeat` or the test's `repeat`. A row with a `name` is labeled by it instead of its number: `sample.extra#rejectsBadEmail › empty`. A test with a `name` shows it after the label: `sample.extra#echoesBody — Echoes the body back`.
@@ -122,24 +129,24 @@ Each example row and each repeat is its own instance, labeled `[row n]` or `[rep
 $ vc run sample.extra --include-skipped --bail --concurrency 1 --repeat 2
 plan  3 tests (8 instances) in 1 file · profile dev
 
-✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       0ms
+✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       2ms
 ✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       0ms
-✓ sample.extra#rejectsBadEmail › empty [repeat 1] — Rejects a bad email    0ms
-✓ sample.extra#rejectsBadEmail › empty [repeat 2] — Rejects a bad email    0ms
-✓ sample.extra#rejectsBadEmail › no at sign [repeat 1] — Rejects a bad email    0ms
-✓ sample.extra#rejectsBadEmail › no at sign [repeat 2] — Rejects a bad email    0ms
+✓ sample.extra#rejectsBadEmail › empty [repeat 1] — Rejects a bad email    1ms
+✓ sample.extra#rejectsBadEmail › empty [repeat 2] — Rejects a bad email    1ms
+✓ sample.extra#rejectsBadEmail › no at sign [repeat 1] — Rejects a bad email    1ms
+✓ sample.extra#rejectsBadEmail › no at sign [repeat 2] — Rejects a bad email    1ms
 ✕ sample.extra#findsAda [repeat 1] — Finds Ada first              0ms
   error[V5101]: expect.body.match[0].name
-    --> services/sample/extra.test.yaml:35:23
+    --> services/sample/extra.test.yaml:32:23
      |
-  35 |           "[0].name": Grace Hopper
+  32 |           "[0].name": Grace Hopper
      |                       ^^^^^^^^^^^^ expected "Grace Hopper", got "Ada Lovelace"
 - sample.extra#findsAda [repeat 2] — Finds Ada first skipped: cancelled
 
-6 passed · 1 failed · 1 skipped                              4ms · profile dev
-reports  /home/ada/shop/.vibranium/reports/39/{ctrf.json,junit.xml,index.html}
+6 passed · 1 failed · 1 skipped                              12ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/18/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 4412980376030547: pass `--seed 4412980376030547` to run with the same generated data
+seed 4931416309063684: pass `--seed 4931416309063684` to run with the same generated data
 ```
 
 The instances after the first failure never start: each is listed `skipped: cancelled`. With `--concurrency` above 1, the instances already running when a test fails still finish and count; only those not yet started are skipped.
@@ -152,12 +159,12 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 {"event":"fileStarted","file":"sample.extra"}
 {"action":"call sample#listUsers","event":"actionStarted","owner":{"instance":0,"kind":"instance"}}
 {"action":"call sample#listUsers","event":"exchanged","method":"GET","ms":2,"owner":{"instance":0,"kind":"instance"},"status":200,"url":"http://localhost:7421/users"}
-{"action":"call sample#listUsers","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":12,"path":"services/sample/extra.test.yaml"},"origin":"test sample.extra#echoesBody","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
+{"action":"call sample#listUsers","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":11,"path":"services/sample/extra.test.yaml"},"origin":"test sample.extra#echoesBody","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
 {"action":"call sample#listUsers","event":"actionFinished","failure":null,"owner":{"instance":0,"kind":"instance"},"status":"passed"}
-{"attempts":1,"durationMs":22,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
+{"attempts":1,"durationMs":3,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
 {"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":23,"event":"summary","profileNames":{},"profiles":["dev"],"startedMs":1794332843979,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
+{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"startedMs":1796303822115,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 ```
 
 ## Exit codes

@@ -45,9 +45,9 @@ In the [sample project](/vc-rs/reference/cli/#the-project-these-pages-use), afte
 
 ```console
 $ vc history --limit 3
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
-   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile dev  sample.strict
-   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile dev  sample.strict
+   22  2026-12-03 13:21Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
+   21  2026-12-03 13:21Z  cancelled  load · 248 iterations · 0 errors  profile dev  sample.strict
+   20  2026-12-03 13:21Z  failed     load · 618 iterations · 0 errors  profile dev  sample.strict
 ```
 
 The columns are the run number, when it started (UTC), the status, the totals, the profiles and the selector. The status is `passed`, `failed` or `cancelled`. A load run (here `sample.strict`) shows its iterations and errors instead of tests; a breached threshold makes it `failed`.
@@ -56,28 +56,28 @@ The columns are the run number, when it started (UTC), the status, the totals, t
 
 ```console
 $ vc history show
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
+   22  2026-12-03 13:21Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
   failed   sample.extra#findsAda
            body.match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```
 
-Only the tests that did not pass are listed, with their failure message. Pass a run number to see an older run: `vc history show 78`.
+Only the tests that did not pass are listed, with their failure message. Pass a run number to see an older run: `vc history show 20`.
 
 ### JSON
 
 ```console
-$ vc history show 80 --json
+$ vc history show 22 --json
 {
   "run": {
-    "finishedMs": 1794333709049,
-    "id": 80,
+    "finishedMs": 1796304105407,
+    "id": 22,
     "kind": "run",
     "profiles": [
       "dev"
     ],
-    "seed": 10829795558665289009,
+    "seed": 4623277916525219,
     "selector": "sample.extra",
-    "startedMs": 1794333708495,
+    "startedMs": 1796304105403,
     "status": "failed",
     "totals": {
       "allowedFailures": 0,
@@ -93,7 +93,16 @@ $ vc history show 80 --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 8,
+      "durationMs": 1,
+      "id": "sample.extra#findsAda",
+      "message": "body.match[0].name: expected \"Grace Hopper\", got \"Ada Lovelace\"",
+      "reason": null,
+      "status": "failed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 1,
       "id": "sample.extra#echoesBody",
       "message": null,
       "reason": null,
@@ -102,13 +111,21 @@ $ vc history show 80 --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 8,
-      "id": "sample.extra#findsAda",
-      "message": "match[0].name: expected \"Grace Hopper\", got \"Ada Lovelace\"",
+      "durationMs": 2,
+      "id": "sample.extra#rejectsBadEmail › no at sign",
+      "message": null,
       "reason": null,
-      "status": "failed"
+      "status": "passed"
     },
-    ...
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 2,
+      "id": "sample.extra#rejectsBadEmail › empty",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    }
   ]
 }
 ```

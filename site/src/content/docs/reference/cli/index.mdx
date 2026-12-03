@@ -95,7 +95,7 @@ thresholds:
 | --- | --- |
 | [`vc new`](/vc-rs/reference/cli/new/) | Adds an api, test or auth definition, or creates an empty definition file |
 | [`vc call`](/vc-rs/reference/cli/call/) | Sends one api and prints the response; can save it as a test |
-| [`vc import`](/vc-rs/reference/cli/import/) | Creates apis from an OpenAPI spec, a HAR recording, curl commands, a `.http` file or a Postman collection |
+| [`vc import`](/vc-rs/reference/cli/import/) | Creates apis from an OpenAPI spec, a gRPC `.proto` or server, a HAR recording, curl commands, a `.http` file, or a Postman or Bruno collection |
 | [`vc sync`](/vc-rs/reference/cli/sync/) | Merges spec changes into api files and keeps your edits |
 | [`vc rename`](/vc-rs/reference/cli/rename/) | Renames an ID and every reference to it |
 | [`vc fmt`](/vc-rs/reference/cli/fmt/) | Rewrites definition files in the house style |
@@ -136,6 +136,7 @@ thresholds:
 | [`vc mcp`](/vc-rs/reference/cli/mcp/) | Starts the MCP server for AI agents over stdio |
 | [`vc approvals`](/vc-rs/reference/cli/approvals/) / [`vc approve`](/vc-rs/reference/cli/approve/) | Lists agent calls that wait for a person, and approves or denies one |
 | [`vc plugin`](/vc-rs/reference/cli/plugin/) | Adds, lists and removes plugins and their permissions |
+| [`vc alerts`](/vc-rs/reference/cli/alerts/) | Sends a sample notice through the alert channels |
 
 ## Global flags
 
@@ -161,18 +162,20 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 
 | Flag | Value | Used by | Description |
 | --- | --- | --- | --- |
-| `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, mcp, tui, ui, config explain | The active profiles, as a comma list or repeated; later ones win |
-| `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, config explain | Sets one config value over every other config layer |
+| `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, sync, mcp, tui, ui, alerts test, config explain | The active profiles, as a comma list or repeated; later ones win |
+| `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, alerts test, config explain | Sets one config value over every other config layer |
 | `--var` | `<NAME=VALUE>` | run, watch, load, call | Sets one var for this run, over every other level; repeat it for more |
 | `--json` | | check, plan, list, history, cache list, load, new auth | Prints JSON instead of text |
 
-`--set` accepts these keys: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
+`--set` accepts these keys: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry` (a count), `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
 
 ```console
 $ vc run --set defaults.foo=1
 error: --set: `defaults.foo`: not a setting
   = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
 ```
+
+An old key is read as its new name, with a notice: `vc plan --set defaults.retry.attempts=2` prints `warning: --set 'defaults.retry.attempts' is now 'defaults.retry.max'; read as that`. A `VIB_*` or unknown `VC_*` name in the environment or `.env` prints `warning[V4018]` or `warning[V4020]` the same way, on every command.
 
 ## Selectors
 
@@ -233,10 +236,12 @@ error: no test or test file matches `sample.nope`
 | `VC_LIMITS_CONCURRENCY` | `limits.concurrency` |
 | `VC_LIMITS_CONNECTIONS_PER_HOST` | `limits.connectionsPerHost` |
 | `VC_DEFAULTS_TIMEOUT` | `defaults.timeout`, for example `9s` |
+| `VC_DEFAULTS_RETRY` | `defaults.retry`, a count, for example `2` |
 | `VC_DEFAULTS_RETRY_MAX` | `defaults.retry.max`, for example `1` |
 | `VC_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay`, for example `100ms` |
 | `VC_REPORTS_DIR` | `reports.dir` |
 | `VC_REPORTS_FORMATS` | `reports.formats`, for example `ctrf,junit` |
+| `VC_REPORTS_HTML_LAYOUT` | `reports.html.layout`, `folder` or `single` |
 | `VC_CACHE_KEY` | The key for the cross-run cache, as 64 hex digits. Set it in CI, where there is no OS keychain |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Proxy settings for requests (lowercase names work too) |
 | `NO_COLOR` | Any non-empty value turns off colored output |

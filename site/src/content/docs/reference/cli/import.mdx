@@ -31,7 +31,7 @@ $ vc import [OPTIONS] <KIND> <SOURCE>
 | `--negative` | | openapi | Also writes tests that send what the schema rejects |
 | `--auth` | | openapi | Also writes a test per secured api that expects 401 without auth |
 | `--include` | `<TAG_OR_PATH>` | openapi | Only the operations with this tag or path prefix. Repeat for more |
-| `--only` | `<OPERATION_ID>` | openapi | Only the operation with this operation ID. Repeat for more. Kept in `source.operations`, so `vc sync` takes the same operations |
+| `--operation` | `<OPERATION_ID>` | openapi | Only the operation with this operation ID. Repeat for more. Kept in `source.operations`, so `vc sync` takes the same operations |
 | `--profile` | `<IDS>` | all | The active profiles. Their vars fill the `--header`s, and a recording's hosts are matched against their base URLs |
 | `--header` | `'NAME: VALUE'` | openapi (not grpc) | A header sent with the fetch of a spec URL, to that URL's origin only, and kept in the api file's `source.headers` for `vc sync`. It reads `${var.…}`, `${env.…}` and `${secret.…}`. A credential's value (`authorization`, a cookie, a key or token) must be a template, such as `Bearer ${secret.SPEC_TOKEN}`: a literal one is refused with exit 2, naming the header but never its value ([V4009](/vc-rs/reference/diagnostics/v4009/)). Repeat for more |
 | `--flow` | `<TEST_ID>` | har, postman, bruno | Also writes a test that replays the recording, as `fileId#testId` or a bare test ID |
@@ -188,12 +188,12 @@ users.openapi#getsUser  Get user
 users.openapi#deletesUser  Delete user
 ```
 
-The tests go to `services/users/openapi.test.yaml`. A happy test expects the operation's first 2xx and checks the body against its schema in the snapshot (`$file: ../../openapi/users.yaml#/components/schemas/User`). When the path names an item, the test creates one first in `before` through the collection's `POST`, which gets a `save` named after the resource (`userId` for `POST /users`) and a `cleanup` in the api file, and the test passes the saved ID to the path's parameter (`vars: {id: ${var.userId}}`). A creator that two paths read by different properties, such as `/products/{slug}` and `/products/{id}`, saves each one, numbered in path order (`productId` for the ID, `productId2` for the slug), so each test passes the value its parameter names. A test that deletes that same item keeps it (`keep: true`). With no such `POST`, the test is skipped, its reason naming the var to set: set it to an existing item's ID and remove the `skip` to run the test. A negative test has an example row per broken field (missing, wrong type, outside its enum), sends `body: ${example.body}` and expects 400, or 422 when the spec lists only that. An auth test sends `auth: none` and expects 401.
+The tests go to `services/users/openapi.test.yaml`. A happy test expects the operation's first 2xx and checks the body against its schema in the snapshot (`$file: ../../openapi/users.yaml#/components/schemas/User`). When the path names an item, the test creates one first in `before` through the collection's `POST`, which gets a `save` named after the resource (`userId` for `POST /users`) and a `cleanup` in the api file, and the test passes the saved ID to the path's parameter (`vars: {id: ${var.userId}}`). A creator that two paths read by different properties, such as `/products/{slug}` and `/products/{id}`, saves each one, numbered in path order (`productId` for the ID, `productId2` for the slug), so each test passes the value its parameter names. A test that deletes that same item keeps it (`cleanup: false`). With no such `POST`, the test is skipped, its reason naming the var to set: set it to an existing item's ID and remove the `skip` to run the test. A negative test has an example row per broken field (missing, wrong type, outside its enum), sends `body: ${example.body}` and expects 400, or 422 when the spec lists only that. An auth test sends `auth: none` and expects 401.
 
 ### Import part of a spec
 
 ```console
-$ vc import openapi specs/users.yaml --id people --only getUser
+$ vc import openapi specs/users.yaml --id people --operation getUser
 ✓ imported specs/users.yaml
 $ vc import openapi specs/users.yaml --id admin --include admin --dry-run
 Import 1 api from specs/users.yaml
@@ -312,7 +312,7 @@ Each rpc becomes one api whose `body` is its input message with every field at i
 | Code | When |
 | --- | --- |
 | `0` | Imported, or the dry run printed |
-| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins or a `.proto` of several services, `--include` and `--only` keep no operation (the error names the filter), a `.proto` is under no proto root or does not compile, or a gRPC server has no reflection ([V5136](/vc-rs/reference/diagnostics/v5136/)) |
+| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins or a `.proto` of several services, `--include` and `--operation` keep no operation (the error names the filter), a `.proto` is under no proto root or does not compile, or a gRPC server has no reflection ([V5136](/vc-rs/reference/diagnostics/v5136/)) |
 
 After the imports above:
 
@@ -326,9 +326,9 @@ error: nope.yaml: not a file or folder in the project at /home/ada/shop
 $ vc import pdf specs/users.yaml
 error: unknown import kind "pdf"; known: bruno, curl, grpc, har, http, openapi, postman
   = help: the importers are bruno, curl, grpc, har, http, openapi, postman
-$ vc import openapi specs/users.yaml --id admin --only nope
-error: no operation in specs/users.yaml matches the filter `--only nope`
-  = help: --include takes a tag or a path prefix, --only an operation ID, as the spec writes them
+$ vc import openapi specs/users.yaml --id admin --operation nope
+error: no operation in specs/users.yaml matches the filter `--operation nope`
+  = help: --include takes a tag or a path prefix, --operation an operation ID, as the spec writes them
 ```
 
 <Aside type="tip">
