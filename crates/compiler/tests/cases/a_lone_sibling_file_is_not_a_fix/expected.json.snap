@@ -1,0 +1,34 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_lone_sibling_file_is_not_a_fix/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2004",
+      "severity": "error",
+      "message": "`$file` names ../../schemas/users.json, which is not in the project",
+      "primary": {
+        "span": {
+          "path": "services/shop/orders.test.yaml",
+          "line": 6,
+          "column": 25,
+          "endLine": 6,
+          "endColumn": 49
+        },
+        "text": "no file at schemas/users.json"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
+      ],
+      "fixes": []
+    }
+  ]
+}

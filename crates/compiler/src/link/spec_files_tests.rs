@@ -7,6 +7,7 @@ use vc_diagnostics::{Code, Diagnostic};
 use vc_model::{ContentHash, SourceFile, SourcePath};
 
 use crate::CompileInput;
+use crate::link::PATH_RULE;
 
 const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: dev\n    default: true\n";
 
@@ -45,9 +46,5 @@ fn a_missing_openapi_path_is_v2004_naming_the_file_rule() {
     let found = compiled("nowhere.yaml", &["specs/u.yaml"]);
     let [missing] = &found[..] else { panic!("{found:?}") };
     assert_eq!(missing.code, Code::V2004);
-    assert!(
-        missing.help[0].contains("relative to the file that holds them, here services/users"),
-        "{:?}",
-        missing.help
-    );
+    assert_eq!(missing.help, [PATH_RULE]);
 }

@@ -1,0 +1,10 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_lone_sibling_file_is_not_a_fix/project
+---
+error[V2004]: `$file` names ../../schemas/users.json, which is not in the project
+ --> services/shop/orders.test.yaml:6:25
+  |
+6 |         schema: {$file: ../../schemas/users.json}
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^ no file at schemas/users.json
+  = help: a path is read from this file's folder; one that starts with `/` is read from the project root

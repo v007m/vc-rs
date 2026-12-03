@@ -62,7 +62,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       "secondary": [],
       "notes": [],
       "help": [
-        "`$file` paths are relative to the file that holds them, here services/users"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
       ],
       "fixes": []
     },
@@ -83,24 +83,9 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       "secondary": [],
       "notes": [],
       "help": [
-        "did you mean `../../schemas/user.json`?"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
       ],
-      "fixes": [
-        {
-          "title": "Replace with ../../schemas/user.json",
-          "certain": false,
-          "edits": [
-            {
-              "path": "services/users/users.api.yaml",
-              "range": {
-                "start": 381,
-                "end": 403
-              },
-              "newText": "../../schemas/user.json"
-            }
-          ]
-        }
-      ]
+      "fixes": []
     },
     {
       "code": "V2004",
@@ -119,24 +104,9 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       "secondary": [],
       "notes": [],
       "help": [
-        "did you mean `../../schemas/user.json`?"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
       ],
-      "fixes": [
-        {
-          "title": "Replace with ../../schemas/user.json",
-          "certain": false,
-          "edits": [
-            {
-              "path": "services/users/users.api.yaml",
-              "range": {
-                "start": 489,
-                "end": 511
-              },
-              "newText": "../../schemas/user.json"
-            }
-          ]
-        }
-      ]
+      "fixes": []
     }
   ]
 }

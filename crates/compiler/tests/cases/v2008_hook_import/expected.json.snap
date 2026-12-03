@@ -131,7 +131,7 @@ input_file: crates/compiler/tests/cases/v2008_hook_import/project
       "secondary": [],
       "notes": [],
       "help": [
-        "did you mean one of `../../hooks/sign.ts`, `../../hooks/extra.ts`?"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
       ],
       "fixes": []
     }

@@ -188,7 +188,7 @@ impl<'a> Linker<'a> {
         }
         let scripts = self.paths.iter().flatten().filter(|path| script::is_script(path));
         let paths = scripts.copied().collect();
-        let known = Known { paths, folder: assets::folder(at.source.path), what: "hook paths" };
+        let known = Known { paths, folder: assets::folder(at.source.path) };
         assets::hint(diagnostic, (at.source, at.node, at.file), &known)
     }
 

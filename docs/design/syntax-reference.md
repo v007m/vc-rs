@@ -46,7 +46,9 @@ A project is one `vibranium.config.yaml` (or `.json`) at the root plus api, test
 | `hooks/*.ts`, `*.js`, `*.py`, … | Functions for lifecycle actions, request hooks and custom checks, referenced as `path#exportName` | — | — |
 | `.vibranium/` | Generated: reports, `history.db`, `cache.db`; not committed | — | — |
 
-Paths written in a definition file (`$file`, `source.openapi`, `grpc.proto` roots aside) are relative to the file that holds them, and a path that starts with `/` is relative to the project root, wherever the file is (D875).
+Paths written in a definition file (`$file`, `source.openapi`, `grpc.proto` roots aside) are read from the folder of the file that holds them, and a path that starts with `/` from the project root, wherever the file is (D875). `function:` and the `http.tls` files follow the same rule (D955). When a bare path exists only from the root, `vc check` offers the `/…` spelling as a certain fix; a close file name (same folder and extension) is only suggested.
+
+A key that takes a list takes a list: one text where a list of text goes (`tags: smoke`) is V2302 with the help "write a list: `tags: [smoke]`" and a certain wrap fix for a plain one-line text (D954).
 
 `syntaxVersion` is the version of the file format, not of Vibranium or of your API. It changes only when the format has a breaking change. Upgrading Vibranium never edits it, so a newer Vibranium always knows how to read older ones. Only `syntaxVersion: 2` exists so far; `vc migrate v1` converts a Vibranium v1 project, and a renamed spelling inside a v2 file is fixed by `vc check --fix`.
 

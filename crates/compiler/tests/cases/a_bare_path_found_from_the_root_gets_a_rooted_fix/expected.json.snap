@@ -1,0 +1,85 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_bare_path_found_from_the_root_gets_a_rooted_fix/project
+---
+{
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2004",
+      "severity": "error",
+      "message": "hooks/a.ts is not in the project",
+      "primary": {
+        "span": {
+          "path": "services/sample/x.test.yaml",
+          "line": 3,
+          "column": 15,
+          "endLine": 3,
+          "endColumn": 29
+        },
+        "text": "no file at services/sample/hooks/a.ts"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
+      ],
+      "fixes": [
+        {
+          "title": "Write `/hooks/a.ts`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/x.test.yaml",
+              "range": {
+                "start": 38,
+                "end": 48
+              },
+              "newText": "/hooks/a.ts"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2004",
+      "severity": "error",
+      "message": "`$file` names schemas/users.json, which is not in the project",
+      "primary": {
+        "span": {
+          "path": "services/sample/x.test.yaml",
+          "line": 9,
+          "column": 25,
+          "endLine": 9,
+          "endColumn": 43
+        },
+        "text": "no file at services/sample/schemas/users.json"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
+      ],
+      "fixes": [
+        {
+          "title": "Write `/schemas/users.json`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/x.test.yaml",
+              "range": {
+                "start": 147,
+                "end": 165
+              },
+              "newText": "/schemas/users.json"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

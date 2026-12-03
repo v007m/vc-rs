@@ -28,7 +28,7 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
         "`vc sync` reads the spec from it"
       ],
       "help": [
-        "`source.openapi` paths are relative to the project root"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
       ],
       "fixes": []
     },

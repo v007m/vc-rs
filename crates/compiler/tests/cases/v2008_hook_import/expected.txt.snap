@@ -42,4 +42,4 @@ error[V2004]: ../../hook/sign.ts is not in the project
   |
 4 |   - function: ../../hook/sign.ts#sign
   |               ^^^^^^^^^^^^^^^^^^^^^^^ no file at hook/sign.ts
-  = help: did you mean one of `../../hooks/sign.ts`, `../../hooks/extra.ts`?
+  = help: a path is read from this file's folder; one that starts with `/` is read from the project root

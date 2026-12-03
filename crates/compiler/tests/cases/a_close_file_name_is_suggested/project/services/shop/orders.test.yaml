@@ -1,0 +1,6 @@
+tests:
+  - id: getsUsers
+    call: shop#get
+    expect:
+      body:
+        schema: {$file: ../../schemas/user.json}

@@ -1,0 +1,49 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_close_file_name_is_suggested/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2004",
+      "severity": "error",
+      "message": "`$file` names ../../schemas/user.json, which is not in the project",
+      "primary": {
+        "span": {
+          "path": "services/shop/orders.test.yaml",
+          "line": 6,
+          "column": 25,
+          "endLine": 6,
+          "endColumn": 48
+        },
+        "text": "no file at schemas/user.json"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "did you mean `../../schemas/users.json`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with ../../schemas/users.json",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/shop/orders.test.yaml",
+              "range": {
+                "start": 92,
+                "end": 115
+              },
+              "newText": "../../schemas/users.json"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

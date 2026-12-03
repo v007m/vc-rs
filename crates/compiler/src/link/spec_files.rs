@@ -1,20 +1,21 @@
 //! `source.openapi` paths (V2004): the spec file an api file syncs from must be in the project.
-//! The path is relative to the api file, and `/` starts at the project root (D875); a URL, or a
+//! The path is read from the api file's folder, and `/` starts at the project root (D955); a URL, or a
 //! path holding a template, is not checked. A bare path that names no file beside the api file
 //! but one at the project root is V1019 with the rooted spelling as its fix (D936).
 
 use std::collections::BTreeSet;
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, SourceFiles, SourcePath};
 use vc_parser::Node;
 
 use super::assets::{self, Known};
+use super::path_rule::{self, PATH_RULE};
 use super::project::{Project, Source};
 
 /// Checks the `source.openapi` path of every api file against the definition files and `assets`.
 pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<SourcePath>) -> Diagnostics {
-    let mut known = Known { paths: assets::paths(files, assets), folder: Vec::new(), what: "`source.openapi` paths" };
+    let mut known = Known { paths: assets::paths(files, assets), folder: Vec::new() };
     let apis = project.sources.iter().filter(|source| source.kind == FileKind::Api);
     let specs = apis.filter_map(|source| Some((source, source.root.get("source")?.get("openapi")?)));
     let mut found = Diagnostics::new();
@@ -45,16 +46,9 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
 /// V1019 when a bare `written` names no file beside the api file but does name one at the project
 /// root, where D875's first reading looked; the fix writes it from the root.
 fn at_root((source, node, written): (&Source<'_>, &Node, &str), known: &Known<'_>) -> Option<Diagnostic> {
-    if written.starts_with('/') || written.starts_with("..") {
-        return None;
-    }
-    let path = assets::resolve(&[], written).filter(|path| known.paths.contains(path.as_str()))?;
-    let range = assets::path_range(source, node, written)?;
+    let fix = path_rule::rooted_fix((source, node, written), known)?;
     let message = format!("`source.openapi` names {written}, which is at the project root, not beside this file");
-    let help = "a bare path is read from the api file's folder; a path from the project root starts with `/` (D875)";
-    let edit = TextEdit { file: source.file, range, new_text: format!("/{path}") };
-    let fix = Fix::certain(format!("Write /{path}"), vec![edit]);
-    Some(Diagnostic::new(Code::V1019, node.span, message).label("old spelling").help(help).fix(fix))
+    Some(Diagnostic::new(Code::V1019, node.span, message).label("old spelling").help(PATH_RULE).fix(fix))
 }
 
 #[cfg(test)]

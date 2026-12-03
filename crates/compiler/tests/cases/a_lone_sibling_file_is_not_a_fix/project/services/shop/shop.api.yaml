@@ -1,0 +1,3 @@
+apis:
+  - id: get
+    path: /users

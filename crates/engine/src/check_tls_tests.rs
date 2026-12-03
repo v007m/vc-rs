@@ -204,6 +204,14 @@ fn offers_the_one_close_name_in_the_folder_as_a_suggested_fix() {
 }
 
 #[test]
+fn a_missing_pem_is_not_fixed_to_the_key() {
+    let tls = GOOD.replace("certs/god.pem", "certs/payments-client.pem");
+    let (found, _) = one(&tls, unreadable(client("good", "cert"), &["payments-client.key"]));
+    assert!(found.fixes.is_empty(), "{found:?}");
+    assert_eq!(found.help, [vc_compiler::PATH_RULE]);
+}
+
+#[test]
 fn only_suggests_a_name_for_a_quoted_path_or_one_of_several() {
     let quoted = GOOD.replace("certs/god.pem", "'certs/god.pem'");
     let (found, _) = one(&quoted, unreadable(client("good", "cert"), &["good.pem"]));
@@ -214,7 +222,7 @@ fn only_suggests_a_name_for_a_quoted_path_or_one_of_several() {
         "{found:?}"
     );
     let (found, _) = one(GOOD, unreadable(client("good", "cert"), &["ca.pem"]));
-    assert!(found.fixes.is_empty() && found.help == ["paths are relative to the project root"], "{found:?}");
+    assert!(found.fixes.is_empty() && found.help == [vc_compiler::PATH_RULE], "{found:?}");
 }
 
 #[test]
@@ -234,8 +242,8 @@ fn underlines_the_ca_entry_a_finding_names() {
 
 #[test]
 fn fixes_a_name_in_a_flow_list_in_place() {
-    let (found, span) = one("    ca: [ {$file: certs/ca.pm} ]\n", unreadable(TlsPart::Ca(0), &["ca.pem"]));
-    assert_eq!(span, "certs/ca.pm", "the name alone, without the list's padding");
+    let (found, span) = one("    ca: [ {$file: certs/cb.pem} ]\n", unreadable(TlsPart::Ca(0), &["ca.pem"]));
+    assert_eq!(span, "certs/cb.pem", "the name alone, without the list's padding");
     let [fix] = found.fixes.as_slice() else { panic!("{:?}", found.fixes) };
     assert_eq!(fix.edits[0].new_text, "certs/ca.pem");
 }

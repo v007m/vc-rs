@@ -9,6 +9,7 @@ pub use vc_model::resolve_path as resolve;
 use vc_model::{SourceFileId, SourceFiles, SourcePath};
 use vc_parser::{Node, Value};
 
+use super::path_rule::{self, PATH_RULE};
 use super::project::{Project, Source};
 use crate::suggest;
 
@@ -19,13 +20,11 @@ const MAX_SUGGESTIONS: usize = 3;
 pub struct Known<'k> {
     pub paths: BTreeSet<&'k str>,
     pub folder: Vec<&'k str>,
-    /// What the paths are, for the help: "`$file` paths".
-    pub what: &'static str,
 }
 
 /// Checks every `$file` path against the definition files and `assets`.
 pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<SourcePath>) -> Diagnostics {
-    let mut known = Known { paths: paths(files, assets), folder: Vec::new(), what: "`$file` paths" };
+    let mut known = Known { paths: paths(files, assets), folder: Vec::new() };
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
         let Some(file) = files.get(source.file) else { continue };
@@ -64,15 +63,6 @@ fn file_refs<'n>(node: &'n Node, found: &mut Vec<&'n Node>) {
     }
 }
 
-/// `path` as written from `folder`: `../data/user.json`.
-fn relative(folder: &[&str], path: &str) -> String {
-    let parts: Vec<&str> = path.split('/').collect();
-    let shared = folder.iter().zip(&parts).take_while(|(a, b)| a == b).count();
-    let mut written: Vec<&str> = vec![".."; folder.len() - shared];
-    written.extend(&parts[shared..]);
-    written.join("/")
-}
-
 /// V2004 when the `$file` at `node` names no file in the project.
 fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagnostic> {
     let text = node.as_str().filter(|text| !text.contains("${"))?;
@@ -87,40 +77,38 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
     Some(hint(diagnostic, (source, node, written), known))
 }
 
-/// The close paths as help, with a suggested fix when exactly one is close (certain only for a case-only difference, D952).
+/// The path rule as help, with a certain fix when the path exists from the project root, else the
+/// close file names beside it; one is a suggested fix (D952, D955).
 pub fn hint(
     diagnostic: Diagnostic,
     (source, node, written): (&Source<'_>, &Node, &str),
     known: &Known<'_>,
 ) -> Diagnostic {
-    let rooted = written.starts_with('/');
-    let candidates: Vec<String> = known
-        .paths
-        .iter()
-        .map(|path| if rooted { format!("/{path}") } else { relative(&known.folder, path) })
-        .collect();
-    let mut close = suggest::close(written, candidates.iter().map(String::as_str));
+    if let Some(fix) = path_rule::rooted_fix((source, node, written), known) {
+        return diagnostic.help(PATH_RULE).fix(fix);
+    }
+    let mut close = path_rule::close_files(written, known);
     close.truncate(MAX_SUGGESTIONS);
     match close.as_slice() {
-        [] if known.folder.is_empty() || rooted => {
-            diagnostic.help(format!("{} are relative to the project root", known.what))
-        }
-        [] => {
-            let place = known.folder.join("/");
-            diagnostic.help(format!("{} are relative to the file that holds them, here {place}", known.what))
-        }
+        [] => diagnostic.help(PATH_RULE),
         [one] => {
             let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
             match path_range(source, node, written) {
                 Some(range) => {
-                    let edit = TextEdit { file: source.file, range, new_text: (*one).to_owned() };
-                    let certain = one.eq_ignore_ascii_case(written);
-                    diagnostic.fix(suggest::fix(format!("Replace with {one}"), vec![edit], certain))
+                    let edit = TextEdit { file: source.file, range, new_text: one.clone() };
+                    diagnostic.fix(suggest::fix(
+                        format!("Replace with {one}"),
+                        vec![edit],
+                        one.eq_ignore_ascii_case(written),
+                    ))
                 }
                 None => diagnostic,
             }
         }
-        several => diagnostic.help(format!("did you mean one of {}?", suggest::quoted(several))),
+        several => {
+            let several: Vec<&str> = several.iter().map(String::as_str).collect();
+            diagnostic.help(format!("did you mean one of {}?", suggest::quoted(&several)))
+        }
     }
 }
 
@@ -133,7 +121,7 @@ pub(super) fn path_range(source: &Source<'_>, node: &Node, written: &str) -> Opt
 
 #[cfg(test)]
 mod tests {
-    use super::{folder, relative, resolve};
+    use super::{folder, resolve};
 
     #[test]
     fn paths_resolve_from_the_folder_and_stay_in_the_project() {
@@ -152,14 +140,5 @@ mod tests {
         assert_eq!(resolve(&deep, "/./a//b.json").as_deref(), Some("a/b.json"));
         assert_eq!(resolve(&deep, "/../u.json"), None);
         assert_eq!(resolve(&deep, "schemas/user.json").as_deref(), Some("services/users/sub/schemas/user.json"));
-    }
-
-    #[test]
-    fn paths_are_written_back_from_the_folder() {
-        let here = ["services", "users"];
-        assert_eq!(relative(&here, "services/users/data/u.json"), "data/u.json");
-        assert_eq!(relative(&here, "openapi/u.yaml"), "../../openapi/u.yaml");
-        assert_eq!(relative(&here, "services/orders/o.json"), "../orders/o.json");
-        assert_eq!(relative(&[], "a/b.json"), "a/b.json");
     }
 }

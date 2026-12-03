@@ -21,9 +21,6 @@ const SECONDS_PER_DAY: i64 = 86_400;
 /// A certificate expiring within this many days is warned about (V3107, D353).
 const SOON_DAYS: i64 = 30;
 
-/// Where a path written in `http.tls` is read from.
-const ROOT_HELP: &str = "paths are relative to the project root";
-
 /// What `http.tls` material must be.
 const LOAD_HELP: &str = "give a PEM certificate or an unencrypted PEM key as PEM text or `{$file: path}`, or a \
                          PKCS#12 bundle as its path; a path is relative to the file, and a leading `/` is the \
@@ -261,13 +258,13 @@ fn written(node: &Node) -> &str {
 }
 
 /// `diagnostic` with the names in the missing file's folder that are close to its name, `near`:
-/// one written plainly is a suggested fix (D952).
+/// the same extension and one written plainly is a suggested fix (D952, D955).
 fn suggested(diagnostic: Diagnostic, node: &Node, near: &[String]) -> Diagnostic {
     let written = written(node);
     let (folder, name) = written.split_at(written.rfind(['/', '\\']).map_or(0, |at| at + 1));
-    let close = vc_planner::closest(name, near.iter().map(String::as_str));
+    let close = vc_compiler::close_names(name, near.iter().map(String::as_str));
     let close: Vec<String> = close.into_iter().map(|close| format!("{folder}{close}")).collect();
-    let Some(help) = did_you_mean(&close) else { return diagnostic.help(ROOT_HELP) };
+    let Some(help) = did_you_mean(&close) else { return diagnostic.help(vc_compiler::PATH_RULE) };
     match close.as_slice() {
         [one] if plain(node) => {
             let edit = TextEdit::replace(node.span, vc_parser::write_text(one, true));

@@ -20,6 +20,7 @@ mod hooks;
 mod ids;
 mod jwt;
 mod layer;
+mod path_rule;
 mod project;
 mod protocol_checks;
 mod protocol_keys;
@@ -56,6 +57,7 @@ pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as
 pub use build::{ProtocolRulesRegistry, body_path, duration, flag, root_free};
 pub use data::DataWanted;
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
+pub use path_rule::{PATH_RULE, close_names};
 pub use project::{Project, Source, TEST_BLOCKS, actions, list, protocol, text, tls_clients, whole_lines};
 pub use sigv4::{scopes as sigv4_scopes, secrets as sigv4_secrets};
 pub use tls::{literals as tls_literals, masked};
