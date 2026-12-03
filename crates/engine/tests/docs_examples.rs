@@ -77,6 +77,10 @@ type Page = (Vec<Files>, Vec<String>);
 /// Errors about names defined in files a page does not write out (see the top of this file).
 const ELSEWHERE: [Code; 5] = [Code::V2002, Code::V2003, Code::V2004, Code::V2011, Code::V2101];
 
+/// The warnings an example is still refused for: a sample ID that breaks the naming rule gives
+/// V4001 when copied.
+const REFUSED: [Code; 1] = [Code::V4001];
+
 /// The keys a config must write, which a page's config gets when it leaves them out.
 const REQUIRED: [&str; 2] = ["syntaxVersion", "profiles"];
 
@@ -353,7 +357,8 @@ fn shown_as(path: &str) -> String {
 /// The errors `vc check` reports on `files` (path, text) as they are, but for those `allowed`.
 fn reported(files: &[(String, String)], allowed: Allowed) -> Outcome<Vec<String>> {
     let report = support::check(files)?;
-    let errors = report.diagnostics.iter().filter(|found| found.severity == Severity::Error && !allowed(found));
+    let refused = |found: &&Diagnostic| (found.severity == Severity::Error || REFUSED.contains(&found.code)) && !allowed(found);
+    let errors = report.diagnostics.iter().filter(refused);
     Ok(errors.map(|found| describe(found, &report.files)).collect())
 }
 
@@ -433,6 +438,11 @@ fn every_yaml_example_on_the_docs_site_checks() -> Outcome<()> {
 #[test]
 fn every_yaml_example_in_the_agent_skill_checks() -> Outcome<()> {
     check_pages(&files_under(&root().join("skills"), "md")?)
+}
+
+#[test]
+fn every_yaml_example_in_the_readme_checks() -> Outcome<()> {
+    check_pages(&[root().join("README.md")])
 }
 
 #[test]
@@ -526,6 +536,16 @@ fn an_excerpt_title_makes_a_fragment_whatever_names_the_file() {
 fn has_no_error(doc: &str) -> Outcome<bool> {
     let (_, problems) = read("p", doc)?;
     Ok(problems.len() == 1 && problems[0].starts_with("p:1: a `wrong` example has no error"))
+}
+
+#[test]
+fn a_sample_test_id_that_breaks_the_naming_rule_is_refused() -> Outcome<()> {
+    let page = |id: &str| format!("```yaml\n# services/a/a.test.yaml\ntests:\n  - id: {id}\n    steps: []\n```\n");
+    let bad = problems("p", &page("one"))?;
+    assert!(bad.iter().any(|problem| problem.contains("V4001")), "a bare noun ID gives V4001: {bad:?}");
+    let good = problems("p", &page("callsNothing"))?;
+    assert!(!good.iter().any(|problem| problem.contains("V4001")), "a verb ID is fine: {good:?}");
+    Ok(())
 }
 
 #[test]

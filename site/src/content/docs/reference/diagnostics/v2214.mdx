@@ -23,13 +23,13 @@ an inner step. A test with `examples` and `repeat` is not this error: it runs ev
 
 ## Wrong
 
-```yaml skip title="services/users/users.api.yaml"
+```yaml wrong V2214 title="services/users/users.api.yaml"
 apis:
   - id: getUser
     path: /users/1
 ```
 
-```yaml skip title="services/users/crud.test.yaml"
+```yaml wrong V2214 title="services/users/crud.test.yaml"
 tests:
   - id: getsUsers
     steps:
@@ -40,13 +40,13 @@ tests:
 
 ## Right
 
-```yaml skip title="services/users/users.api.yaml"
+```yaml title="services/users/users.api.yaml"
 apis:
   - id: getUser
     path: /users/1
 ```
 
-```yaml skip title="services/users/crud.test.yaml"
+```yaml title="services/users/crud.test.yaml"
 tests:
   - id: getsUsers
     steps:

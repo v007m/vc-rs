@@ -56,7 +56,7 @@ const ON_DISK = new Set(['V2011', 'V2012', 'V3107', 'V3108']);
  * `crates/engine/tests/explain.rs`): their examples show the planned spelling and are left out of
  * the docs check.
  */
-const RESERVED = new Set(['V1019', 'V2214', 'V2215', 'V3105']);
+const RESERVED = new Set([]);
 
 /** A V1–V3 code is reported by `vc check`, so `explain.rs` holds its wrong example to it. */
 const checked = (code) =>
@@ -68,7 +68,7 @@ const checked = (code) =>
  * and makes the example report that code.
  */
 const wrongTag = (code) =>
-  checked(code) ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : RESERVED.has(code) ? ' skip' : '';
+  checked(code) || code === 'V4001' ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : RESERVED.has(code) ? ' skip' : '';
 
 /**
  * The codes whose right example uses config keys the parser does not read yet (`http.tls`,

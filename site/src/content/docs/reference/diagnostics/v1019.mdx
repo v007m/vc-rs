@@ -24,13 +24,13 @@ the fix is only suggested, so it asks first.
 
 ## Wrong
 
-```yaml skip title="services/users/users.api.yaml"
+```yaml wrong V1019 title="services/users/users.api.yaml"
 apis:
   - id: createUser
     path: /users
 ```
 
-```yaml skip title="services/users/crud.test.yaml"
+```yaml wrong V1019 title="services/users/crud.test.yaml"
 tests:
   - id: getsUser
     steps:
@@ -40,13 +40,13 @@ tests:
 
 ## Right
 
-```yaml skip title="services/users/users.api.yaml"
+```yaml title="services/users/users.api.yaml"
 apis:
   - id: createUser
     path: /users
 ```
 
-```yaml skip title="services/users/crud.test.yaml"
+```yaml title="services/users/crud.test.yaml"
 tests:
   - id: getsUser
     steps:

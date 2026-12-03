@@ -106,7 +106,7 @@ code_table! {
     V4001 = 4001, Warning, "Test ID breaks the convention";
     V4002 = 4002, Warning, "Api ID breaks the convention";
     V4003 = 4003, Warning, "File name or folder breaks the convention";
-    V4004 = 4004, Warning, "Tag, profile or dataset name breaks the convention";
+    V4004 = 4004, Warning, "Tag or profile name breaks the convention";
     V4005 = 4005, Warning, "`baseUrl` ends in `/`, or a `path` does not start with one";
     V4006 = 4006, Warning, "A `path` holds a `{name}` placeholder";
     V4007 = 4007, Warning, "A value in a `path` ends in the `urlEncode` pipe, which a run applies already";

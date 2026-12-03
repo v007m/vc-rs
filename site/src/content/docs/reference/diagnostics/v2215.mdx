@@ -22,7 +22,7 @@ makes `${var.<id>}` mean two things. Rename the action or the var.
 
 ## Wrong
 
-```yaml skip title="services/users/crud.test.yaml"
+```yaml wrong V2215 title="services/users/crud.test.yaml"
 tests:
   - id: listsUsers
     vars:
@@ -34,7 +34,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/users/crud.test.yaml"
+```yaml title="services/users/crud.test.yaml"
 tests:
   - id: listsUsers
     vars:

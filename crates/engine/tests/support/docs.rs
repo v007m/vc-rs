@@ -102,11 +102,12 @@ pub fn excerpt(text: &str) -> bool {
     listed || text.lines().any(|line| line.trim() == "...")
 }
 
-/// The pages the docs guards read: the docs site's and the agent skill's, as (name, text).
+/// The pages the docs guards read: the docs site's, the agent skill's and the README, as (name, text).
 pub fn site_pages() -> Outcome<Vec<(String, String)>> {
     let root = root();
     let mut paths = files_under(&root.join("site/src/content/docs"), "mdx")?;
     paths.extend(files_under(&root.join("skills"), "md")?);
+    paths.push(root.join("README.md"));
     let mut pages = Vec::new();
     for path in paths {
         let name = path.strip_prefix(&root).unwrap_or(&path).display().to_string();

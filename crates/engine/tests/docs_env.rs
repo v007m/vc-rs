@@ -11,7 +11,8 @@ use docs::site_pages;
 use support::Outcome;
 
 /// The pages that may write `VIB_`: they explain the old names and V4018.
-const MIGRATION_PAGES: [&str; 3] = [
+const MIGRATION_PAGES: [&str; 4] = [
+    "site/src/content/docs/reference/cli/index.mdx",
     "site/src/content/docs/reference/config/vc-variables.mdx",
     "site/src/content/docs/reference/diagnostics/v4018.mdx",
     "site/src/content/docs/reference/diagnostics/index.mdx",
@@ -35,19 +36,26 @@ fn unread(text: &str) -> Vec<&str> {
     named.into_iter().filter(|word| unread.iter().any(|name| name == word)).collect()
 }
 
+/// Whether `key` is a setting, or the group of them its short form stands for (`defaults.retry`).
+fn known(keys: &[&str], key: &str) -> bool {
+    let group = format!("{key}.");
+    keys.contains(&key) || (key.contains('.') && keys.iter().any(|name| name.starts_with(&group)))
+}
+
 /// The keys written after `--set` in `text` that no setting has.
 fn unknown_keys(text: &str) -> Vec<&str> {
     let keys: Vec<&str> = vc_engine::setting_keys().collect();
     let lines: Vec<&str> = text.lines().collect();
     let mut found = Vec::new();
     for (at, line) in lines.iter().enumerate() {
-        let shown_failing = lines.get(at + 1).is_some_and(|next| next.trim_start().starts_with("error:"));
+        let next_fails = lines.get(at + 1).is_some_and(|next| next.trim_start().starts_with("error:"));
+        let shown_failing = next_fails || line.contains("is now '");
         for (start, _) in line.match_indices("--set ").filter(|_| !shown_failing) {
             let mut key = line[start + 6..]
                 .split(|ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '<' | '>')));
             let key = key.next().unwrap_or_default();
             let placeholder = key.starts_with('<') || key == "key";
-            if !key.is_empty() && !placeholder && !key.starts_with("vars.") && !keys.contains(&key) {
+            if !key.is_empty() && !placeholder && !key.starts_with("vars.") && !known(&keys, key) {
                 found.push(key);
             }
         }
@@ -99,4 +107,7 @@ fn the_env_guards_catch_what_they_name() {
     let text = "vc run --set defaults.timeout=5s --set vars.x=1 --set <key>=v --set defaults.foo=1";
     assert_eq!(unknown_keys(text), vec!["defaults.foo"]);
     assert!(unknown_keys("$ vc run --set defaults.foo=1\nerror: --set: not a setting").is_empty(), "a shown failure");
+    assert!(unknown_keys("--set defaults.retry=2 and --set defaults.retry.max=1").is_empty(), "a group's short form");
+    assert_eq!(unknown_keys("--set defaults=2 --set defaults.re=1"), vec!["defaults", "defaults.re"]);
+    assert!(unknown_keys("`--set defaults.old=1` prints `--set 'defaults.old' is now 'defaults.new'`").is_empty());
 }
