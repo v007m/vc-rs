@@ -20,7 +20,7 @@ import Playground from '~/components/Playground.svelte';
 | --- | --- | --- | --- | --- |
 | `request.method` | text | — | — | Such as `POST`. |
 | `request.url` | text | — | — | The full URL, with the query string. |
-| `request.headers.<name>` | text | — | — | Lowercase names: `request.headers["x-request-id"]`. |
+| `request.headers.<name>` | text | — | — | Lowercase names, and a name written in any case is read as lowercase: `request.headers["x-request-id"]`. |
 | `request.body` | any value | — | — | The body as sent. |
 
 Available in the same places as [`response`](/vc-rs/reference/templates/response/): `expect`, `save`, `poll` and an api's `cleanup`.
