@@ -15,7 +15,7 @@ const fn plain(title: &'static str, phrase: &'static str) -> Noun {
     Noun { title, phrase, any_key: None, keys: &[] }
 }
 
-/// Why `timeout` and `retry` are not keys of a test's `defaults` (N18, D906).
+/// Why `timeout` and `retry` are not keys of a test's `defaults` (D919).
 const DEFAULTS_HELP: &str = "a test's `defaults` holds what every `call` step starts from (`auth`, `headers`, \
     `query`, `expect`); `timeout` and `retry` go on the test or the config's `defaults`";
 
