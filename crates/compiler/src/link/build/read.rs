@@ -5,7 +5,7 @@ use vc_model::{
     AgentPolicy, AllowFailure, ApiSource, BodySpec, Duration, Examples, FILE_KEY, HookRef, Loop, Method, Retry, Size,
     Skip, Tag, Template, TemplateValue, WriteDefinitions,
 };
-use vc_parser::Node;
+use vc_parser::{Node, ScalarKind};
 
 use crate::link::assets;
 use crate::link::project;
@@ -42,7 +42,12 @@ pub fn template(source: &Source<'_>, node: &Node) -> Option<Template> {
 
 /// The duration under `key`.
 pub fn duration(source: &Source<'_>, node: &Node, key: &str) -> Option<Duration> {
-    match source.piece(node.get(key)?)? {
+    duration_of(source, node.get(key)?)
+}
+
+/// The duration `node` is written as.
+pub fn duration_of(source: &Source<'_>, node: &Node) -> Option<Duration> {
+    match source.piece(node)? {
         Piece::Duration(duration) => Some(*duration),
         _ => None,
     }
@@ -131,22 +136,28 @@ pub fn skip(node: &Node) -> Option<Skip> {
     Some(Skip { reason: owned(skip, "reason")?, until: owned(skip, "until") })
 }
 
-/// `allowFailure`: `true`, or a reason with an end date (D248); `false` is kept as off, so a
-/// test's `false` wins over its file's.
+/// `allowFailure`: a reason, or a reason with an end date (D248, D865); `false` is kept as off, so a
+/// test's `false` wins over its file's. `true` has no reason: V3105 reports it.
 pub fn allow_failure(node: &Node) -> Option<AllowFailure> {
     let allow = node.get("allowFailure")?;
-    if let Some(flag) = allow.as_scalar() {
-        let off = !flag.text.eq_ignore_ascii_case("true");
-        return Some(AllowFailure { off, ..AllowFailure::default() });
+    if let Some(scalar) = allow.as_scalar() {
+        let text = scalar.text.as_str();
+        let is = |word: &str| scalar.kind == ScalarKind::Bool && text.eq_ignore_ascii_case(word);
+        let reason = (!is("true") && !is("false") && !text.trim().is_empty()).then(|| text.to_owned());
+        return Some(AllowFailure { reason, off: is("false"), ..AllowFailure::default() });
     }
     Some(AllowFailure { reason: owned(allow, "reason"), until: owned(allow, "until"), off: false })
 }
 
-/// `retry`: further attempts and the pause between them.
+/// `retry`: a number of further attempts, or `max` and the pause between them (D862).
 pub fn retry(source: &Source<'_>, node: &Node) -> Option<Retry> {
     let retry = node.get("retry")?;
-    let delay = duration(source, retry, "delay").unwrap_or_else(|| Duration::new(std::time::Duration::ZERO));
-    Some(Retry { attempts: number(retry, "attempts")?, delay })
+    let no_pause = || Duration::new(std::time::Duration::ZERO);
+    if let Some(count) = retry.as_scalar() {
+        return Some(Retry { attempts: count.text.parse().ok()?, delay: no_pause() });
+    }
+    let delay = duration(source, retry, "delay").unwrap_or_else(no_pause);
+    Some(Retry { attempts: number(retry, "max")?, delay })
 }
 
 /// `forEach` or `repeat` on an action, `parallel` iterations at a time (1 when not written);

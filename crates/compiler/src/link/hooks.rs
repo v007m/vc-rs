@@ -63,7 +63,7 @@ fn functions<'a>(source: &Source<'a>) -> Vec<&'a Node> {
     holders.extend(source.root.get("redact").map(|redact| project::list(redact, "rules")).unwrap_or_default());
     holders.push(source.root);
     let checks: Vec<&Node> =
-        holders.iter().filter_map(|holder| holder.get("cache").and_then(|cache| cache.get("check"))).collect();
+        holders.iter().filter_map(|holder| holder.get("cache").and_then(|cache| cache.get("verify"))).collect();
     holders.extend(checks);
     holders.into_iter().flat_map(references).collect()
 }

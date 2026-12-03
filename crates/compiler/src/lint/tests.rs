@@ -45,7 +45,7 @@ fn tests(body: &str) -> String {
 #[test]
 fn the_registry_holds_one_lint_per_lifecycle_or_check_time_value_code() {
     let codes: Vec<Code> = LintRegistry::builtin().lints.iter().map(|lint| lint.code()).collect();
-    assert_eq!(codes.len(), 22);
+    assert_eq!(codes.len(), 23);
     assert_eq!(codes.iter().collect::<HashSet<_>>().len(), codes.len());
     assert!(codes.iter().all(|code| matches!(code.category(), Category::Lifecycle | Category::Reference)));
 }
@@ -127,7 +127,7 @@ fn an_allow_failure_whose_until_has_passed_is_v4008_with_a_fix_that_removes_it()
         "name: Crud\nallowFailure: {reason: down, until: 2026-11-02}\ntests:\n",
         "  - id: getsUser\n    call: users#get\n    allowFailure:\n      reason: flaky\n      until: 2026-01-31\n",
         "  - id: getsToday\n    call: users#get\n    allowFailure: {reason: x, until: 2026-11-03}\n",
-        "  - id: getsAny\n    call: users#get\n    allowFailure: true\n",
+        "  - id: getsAny\n    call: users#get\n    allowFailure: known bug\n",
     );
     let mut input = input(CONFIG, text);
     input.today = vc_model::Date::parse("2026-11-03");
@@ -157,8 +157,22 @@ fn an_allow_failure_needs_a_reason_in_its_object_form_and_a_bool_otherwise() {
     assert_eq!(found("false"), []);
     assert_eq!(found("{reason: flaky}"), []);
     assert_ne!(found("{until: 2027-01-01}"), [], "a dated allowFailure says why");
-    assert_ne!(found("sometimes"), []);
+    assert_eq!(found("sometimes"), [], "a text is the reason");
+    assert_eq!(found("true"), [Code::V3105]);
+    assert_eq!(found("''"), [Code::V3105]);
+    assert_eq!(found("{reason: '', until: 2027-01-01}"), [Code::V3105]);
     assert_ne!(found("{reason: x, until: soon}"), [], "`until` is a date");
+}
+
+#[test]
+fn an_allow_failure_of_true_is_v3105_and_the_suggested_fix_writes_a_placeholder_reason() {
+    let text = "name: Crud\nallowFailure: true\ntests:\n  - id: a\n    call: users#get\n    allowFailure: true\n";
+    let compiled = compiled(CONFIG, text);
+    let found: Vec<_> = compiled.diagnostics.iter().filter(|d| d.code == Code::V3105).collect();
+    assert_eq!(found.iter().map(|d| d.primary.span.start.line).collect::<Vec<_>>(), [2, 6]);
+    assert!(found.iter().all(|d| d.fixes.len() == 1 && !d.fixes[0].certain), "a placeholder is only a suggestion");
+    assert_eq!(found[0].fixes[0].edits[0].new_text, "TODO say why a failure is allowed");
+    assert!(compiled.program.is_none(), "V3105 is an error");
 }
 
 #[test]

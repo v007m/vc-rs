@@ -25,6 +25,7 @@ mod load;
 mod paths;
 mod renamed;
 mod test;
+mod test_words;
 mod types;
 
 use vc_model::FileKind;

@@ -1,6 +1,6 @@
 tests:
   - id: makesUser
-    standalone: false
+    reuseOnly: true
     call: users#createUser
   - id: readsNewUser
     steps:

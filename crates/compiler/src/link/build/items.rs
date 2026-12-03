@@ -221,7 +221,7 @@ impl<'a> Build<'_, 'a> {
             timeout: read::duration(source, node, "timeout"),
             skip: read::skip(node),
             allow_failure: read::allow_failure(node),
-            standalone: read::flag(shapes::test(), node, "standalone"),
+            standalone: !read::flag(shapes::test(), node, "reuseOnly"),
             span: node.span,
         }))
     }

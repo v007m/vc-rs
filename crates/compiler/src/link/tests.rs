@@ -93,8 +93,8 @@ fn an_action_id_that_looks_like_a_root_word_is_fine() {
 }
 
 #[test]
-fn a_cache_check_reads_what_its_action_saved() {
-    let check = "    cache:\n      for: 1h\n      check:\n        call: users#put\n";
+fn a_cache_verify_reads_what_its_action_saved() {
+    let check = "    cache:\n      for: 1h\n      verify:\n        call: users#put\n";
     let shared =
         format!("beforeAll:\n  - id: made\n    call: users#make\n{check}        vars: {{id: '${{var.made.id}}'}}\n");
     let gets = tests("  - id: gets\n    call: users#get\n");
@@ -130,7 +130,7 @@ fn label(config: &str, tests: &str) -> String {
 fn an_unset_var_names_the_profiles_that_miss_it() {
     let three = format!("{CONFIG}  - id: qa\n  - id: ci\n");
     let text = format!(
-        "profiles:\n  - id: dev\n    vars: {{x: 1}}\n{}",
+        "profiles:\n  - profile: dev\n    vars: {{x: 1}}\n{}",
         tests("  - id: a\n    call: users#get\n    headers: {x-x: '${var.x}'}\n")
     );
     assert_eq!(label(&three, &text), "no level sets x for profile qa, ci");

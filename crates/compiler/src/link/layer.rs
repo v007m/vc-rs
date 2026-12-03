@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use vc_model::{SourceSpan, TemplateValue};
+use vc_model::{FileKind, SourceSpan, TemplateValue};
 use vc_parser::Node;
 use vc_template::ValueType;
 
@@ -70,8 +70,9 @@ impl Layer {
     pub fn vars(source: &Source<'_>, node: &Node) -> Self {
         let base = defs(source, node.get("vars")).map(|(name, ty, at)| (name, Def { ty, written: Some(at) }));
         let mut layer = Self { all: base.collect(), ..Self::default() };
+        let name = if source.kind == FileKind::Config { "id" } else { "profile" };
         for profile in project::list(node, "profiles") {
-            let Some(id) = project::text(profile, "id") else { continue };
+            let Some(id) = project::text(profile, name) else { continue };
             let names = defs(source, profile.get("vars")).map(|(name, ty, at)| (name, Def { ty, written: Some(at) }));
             layer.by_profile.entry(id.to_owned()).or_default().extend(names);
         }

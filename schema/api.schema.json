@@ -174,7 +174,7 @@
       "additionalProperties": false,
       "description": "An auth with vars for it",
       "properties": {
-        "id": {
+        "use": {
           "description": "The auth's ID",
           "examples": [
             "shopOauth"
@@ -188,7 +188,7 @@
         }
       },
       "required": [
-        "id"
+        "use"
       ],
       "type": "object"
     },
@@ -196,7 +196,7 @@
       "additionalProperties": false,
       "description": "Exponential backoff",
       "properties": {
-        "base": {
+        "delay": {
           "default": "100ms",
           "description": "First pause",
           "pattern": "^[0-9]+(ms|s|m|h)$",
@@ -581,7 +581,13 @@
             503,
             504
           ],
-          "description": "Failures and statuses that are retried",
+          "description": "Failures, and statuses as a code or a class, that are retried",
+          "examples": [
+            [
+              "connect",
+              "5xx"
+            ]
+          ],
           "items": {
             "anyOf": [
               {
@@ -590,7 +596,12 @@
               {
                 "enum": [
                   "connect",
-                  "timeout"
+                  "timeout",
+                  "1xx",
+                  "2xx",
+                  "3xx",
+                  "4xx",
+                  "5xx"
                 ]
               }
             ]
@@ -604,7 +615,7 @@
       "additionalProperties": false,
       "description": "A profile's overrides of this file's vars",
       "properties": {
-        "id": {
+        "profile": {
           "description": "A profile defined in the config",
           "examples": [
             "staging"
@@ -618,7 +629,7 @@
         }
       },
       "required": [
-        "id"
+        "profile"
       ],
       "type": "object"
     },

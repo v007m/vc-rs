@@ -2,6 +2,7 @@
 //! files, follows each spot's vars per profile, and finds `test:` cycles; the build stage then
 //! turns the units into the program, and the lint stage checks the lifecycle rules over both.
 
+mod action_keys;
 mod assets;
 mod auth_keys;
 mod body_schema;
@@ -37,6 +38,8 @@ mod uses;
 
 #[cfg(test)]
 mod renames_tests;
+#[cfg(test)]
+mod test_keys_tests;
 #[cfg(test)]
 mod tests;
 
@@ -143,6 +146,7 @@ fn always(
     diagnostics.extend(tls::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
     diagnostics.extend(exchange_keys::check(project));
+    diagnostics.extend(action_keys::check(project));
     diagnostics.extend(protocol_needs::check(project));
     diagnostics.extend(protocol_checks::check(project, data.documents()));
     diagnostics.extend(grpc::check(project, &grpc::Given { data, files, assets: world.assets }));

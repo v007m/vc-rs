@@ -22,7 +22,7 @@ pub fn over(source: &Source<'_>, node: &Node, base: &HttpRetry) -> Option<HttpRe
         merged.methods = read::texts(retry, "methods").iter().filter_map(|name| Method::named(name)).collect();
     }
     if let Some(backoff) = retry.get("backoff") {
-        merged.base = read::duration(source, backoff, "base").unwrap_or(merged.base);
+        merged.base = read::duration(source, backoff, "delay").unwrap_or(merged.base);
         merged.max = read::duration(source, backoff, "max").unwrap_or(merged.max);
         let jitter = project::text(backoff, "jitter").map(|text| text.eq_ignore_ascii_case("true"));
         merged.jitter = jitter.unwrap_or(merged.jitter);
@@ -30,14 +30,14 @@ pub fn over(source: &Source<'_>, node: &Node, base: &HttpRetry) -> Option<HttpRe
     Some(merged)
 }
 
-/// `on`: the statuses, and the transport failures (`connect`, `timeout`) by name.
+/// `on`: the statuses, as codes or classes (`5xx`), and the transport failures (`connect`, `timeout`) by name.
 fn on(retry: &Node) -> (Vec<StatusPattern>, Vec<String>) {
     let mut statuses = Vec::new();
     let mut failures = Vec::new();
     for entry in read::texts(retry, "on") {
-        match entry.parse() {
-            Ok(code) => statuses.push(StatusPattern::Code(code)),
-            Err(_) => failures.push(entry),
+        match StatusPattern::parse(&entry) {
+            Some(status) => statuses.push(status),
+            None => failures.push(entry),
         }
     }
     (statuses, failures)

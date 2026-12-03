@@ -93,7 +93,7 @@ shape! {
 shape! {
     defaults = Shape::new("defaults", "Defaults for every request and test", &[
         types::key("timeout", Ty::Duration).default("30s").doc("Per request"),
-        types::key("retry", Ty::Obj(common::retry)).doc("Applied to every test unless overridden"),
+        types::key("retry", common::RETRY).doc("Applied to every test unless overridden"),
         types::key("headers", TEMPLATES).doc("Sent with every request"),
     ])
 }

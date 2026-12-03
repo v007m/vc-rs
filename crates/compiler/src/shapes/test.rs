@@ -4,8 +4,10 @@ use vc_diagnostics::Code;
 
 use super::common;
 use super::common::{ACTIONS, ALLOW_FAILURE, PROFILES, SKIP, TEXTS, VARS};
+use super::test_words;
 use super::types;
 use super::types::{Scope, Shape, Ty};
+use super::{Renamed, renamed};
 
 shape! {
     test_file = Shape::new("test", "A test file, `services/<service>/<area>.test.yaml`", &[
@@ -37,9 +39,10 @@ shape! {
         types::key("repeat", Ty::Int).default("1").min(1).doc("Run the whole test this many times"),
         types::key("skip", SKIP).doc("Skip with a reason, optionally until a date"),
         types::key("allowFailure", ALLOW_FAILURE).doc("Runs; a failure is reported but does not fail the run"),
-        types::key("standalone", Ty::Bool).default("true").doc("`false`: runs only when reused with `test:`"),
+        types::key("reuseOnly", Ty::Bool).default("false").doc("`true`: runs only when reused with `test:`"),
     ])
     .mixins(&[common::request])
     .one_of(&["call", "steps"], Code::V2201)
     .scopes(&[("examples", Scope::EXAMPLES), ("repeat", Scope::LOOP)])
+    .renamed(&[renamed("standalone", Renamed::Value(test_words::standalone), "D867")])
 }

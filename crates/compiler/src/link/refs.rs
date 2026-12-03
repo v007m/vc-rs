@@ -72,7 +72,7 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
         }
         diagnostics.extend(globals.auth(source.root));
         for profile in project::list(source.root, "profiles").iter().filter(|_| source.kind != FileKind::Config) {
-            diagnostics.extend(profile.get("id").and_then(|id| globals.profile(id)));
+            diagnostics.extend(profile.get("profile").and_then(|id| globals.profile(id)));
         }
     }
     diagnostics.extend(project.config().map(|config| in_config(config.root, &globals)).unwrap_or_default());
@@ -227,7 +227,7 @@ impl<'a> Globals<'a> {
     /// V2002 for an `auth` naming no auth; `none` turns auth off.
     fn auth(&self, node: &Node) -> Option<Diagnostic> {
         let auth = node.get("auth")?;
-        let id = auth.get("id").unwrap_or(auth);
+        let id = auth.get("use").unwrap_or(auth);
         let name = id.as_scalar()?.text.as_str();
         (name != "none").then_some(())?;
         self.unknown(id, &self.auth, "auth")

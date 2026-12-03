@@ -89,7 +89,10 @@ fn a_word_no_alternative_takes_is_named_with_every_alternative() {
     assert_eq!(only(&close).help, ["did you mean `ask`?"]);
     let retry =
         walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {attempts: 2, on: [timeout, teapot, 503]}}}]\n");
-    assert_eq!(only(&retry).message, "expected an integer or one of connect, timeout, found `teapot`");
+    assert_eq!(
+        only(&retry).message,
+        "expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found `teapot`"
+    );
 }
 
 #[test]
@@ -143,7 +146,7 @@ fn records_the_ids_of_actions() {
 
 #[test]
 fn takes_the_first_alternative_that_fits() {
-    let walk = walk(FileKind::Api, "auth: {id: shopOauth, vars: {a: 1}}\napis: [{id: a, path: /, auth: none}]\n");
+    let walk = walk(FileKind::Api, "auth: {use: shopOauth, vars: {a: 1}}\napis: [{id: a, path: /, auth: none}]\n");
     assert!(walk.diagnostics.is_empty(), "{:?}", walk.diagnostics);
     let wrong = super::check(&tree("auth: [x]\n"), shapes::root(FileKind::Api));
     assert_eq!(only(&wrong).message, "expected reference or authUse, found a list");
@@ -151,7 +154,7 @@ fn takes_the_first_alternative_that_fits() {
 
 #[test]
 fn checks_inside_the_alternative_it_takes() {
-    let walk = walk(FileKind::Api, "auth: {id: shopOauth, varz: {a: 1}}\n");
+    let walk = walk(FileKind::Api, "auth: {use: shopOauth, varz: {a: 1}}\n");
     assert_eq!(only(&walk).message, "unknown key `varz` in authUse");
     let id = walk_config("syntaxVersion: 2\nprofiles: [{id: 5}]\n");
     assert_eq!(only(&id).code, Code::V2302);

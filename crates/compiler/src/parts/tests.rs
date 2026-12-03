@@ -104,7 +104,7 @@ fn names_the_default_timeout_only_for_a_request_timeout() {
             FileKind::Test,
             &test("    poll:\n      until: {status: 200}\n      every: ${var.wait}\n      timeout: ${var.wait}\n"),
         ),
-        unit_helps(FileKind::Test, &test("    retry:\n      attempts: 2\n      delay: ${var.wait}\n")),
+        unit_helps(FileKind::Test, &test("    retry:\n      max: 2\n      delay: ${var.wait}\n")),
     ];
     for help in others.iter().flatten() {
         assert_eq!(help, "write it out, such as `2s`");

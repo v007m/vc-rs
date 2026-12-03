@@ -132,7 +132,7 @@ impl<'a> Build<'_, 'a> {
         let values = self.values(source, node.get("vars"))?;
         let mut by_profile = IndexMap::new();
         for profile in project::list(node, "profiles") {
-            let Some(id) = project::text(profile, "id") else { continue };
+            let Some(id) = project::text(profile, "profile") else { continue };
             by_profile.insert(ProfileId::new(self.sym(id)?), self.values(source, profile.get("vars"))?);
         }
         Ok(VarDefs { values, by_profile })
@@ -151,7 +151,7 @@ impl<'a> Build<'_, 'a> {
     /// `auth`: an ID, `none`, or an ID with vars.
     fn auth(&mut self, source: &Source<'a>, node: &Node) -> Built<Option<AuthRef>> {
         let Some(auth) = node.get("auth") else { return Ok(None) };
-        let Some(id) = auth.as_scalar().map(|id| id.text.as_str()).or_else(|| project::text(auth, "id")) else {
+        let Some(id) = auth.as_scalar().map(|id| id.text.as_str()).or_else(|| project::text(auth, "use")) else {
             return Ok(None);
         };
         if id == "none" {

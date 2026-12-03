@@ -66,7 +66,7 @@ impl<'a> Build<'_, 'a> {
             poll,
             retry: read::retry(source, node).filter(|_| place.test.is_none()),
             timeout: read::duration(source, node, "timeout").filter(|_| place.test.is_none()),
-            keep: read::flag(shapes::action(), node, "keep"),
+            keep: !read::flag(shapes::action(), node, "cleanup"),
             provides: self.provides(node)?,
             implied,
             cache,
@@ -93,13 +93,18 @@ impl<'a> Build<'_, 'a> {
         Ok(command.map(ActionKind::Command))
     }
 
-    /// `cache`: how long the action's saves are reused, and its `check`, built before the
+    /// `cache`: how long the action's saves are reused, and its `verify`, built before the
     /// action itself so the action's checks take the next action ID.
     fn cache(&mut self, source: &Source<'a>, node: &Node, owner: Owner) -> Built<Option<CacheSpec>> {
         let Some(cache) = node.get("cache") else { return Ok(None) };
-        let Some(ttl) = read::duration(source, cache, "for") else { return Ok(None) };
+        let ttl = if cache.as_scalar().is_some() {
+            read::duration_of(source, cache)
+        } else {
+            read::duration(source, cache, "for")
+        };
+        let Some(ttl) = ttl else { return Ok(None) };
         let place = Place { owner, defaults: None, test: None };
-        let check = match cache.get("check") {
+        let check = match cache.get("verify") {
             Some(check) => self.action(source, check, &place)?.map(|check| self.builder.action(check)).transpose()?,
             None => None,
         };
@@ -165,7 +170,7 @@ impl<'a> Build<'_, 'a> {
 
     /// `provides`: the names the action says it saves (D128).
     fn provides(&mut self, node: &Node) -> Built<Vec<VarName>> {
-        let names = project::list(node, "provides").iter().filter_map(Node::as_str);
+        let names = project::list(node, "saves").iter().filter_map(Node::as_str);
         names.map(|name| Ok(VarName::new(self.sym(name)?))).collect()
     }
 

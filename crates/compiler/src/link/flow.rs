@@ -190,7 +190,7 @@ impl<'p, 'a> Flow<'p, 'a> {
             self.api(api, &inner, call_site(node));
         }
         let saved = self.saves.action(source, node);
-        if let Some(check) = node.get("cache").and_then(|cache| cache.get("check")) {
+        if let Some(check) = node.get("cache").and_then(|cache| cache.get("verify")) {
             let mut cached = saved.clone();
             cached.extend(project::text(node, "id").map(str::to_owned));
             self.action(source, check, &own.with(Layer::names(cached)));

@@ -1,6 +1,7 @@
 //! The lint stage: lifecycle rules (V3xxx) over a linked project whose program was built. Each
 //! rule is a [`Lint`] in a file of its own, listed once in [`LintRegistry::builtin`].
 
+mod allow_reasons;
 mod body_on_read;
 mod body_paths;
 mod body_schemas;
@@ -82,6 +83,7 @@ impl LintRegistry {
         let lints: Vec<Box<dyn Lint>> = vec![
             Box::new(default_profiles::DefaultProfiles),
             Box::new(skip_reasons::SkipReasons),
+            Box::new(allow_reasons::AllowReasons),
             Box::new(expired::SKIPS),
             Box::new(shared_writes::SharedWrites),
             Box::new(test_cache::TestCache),

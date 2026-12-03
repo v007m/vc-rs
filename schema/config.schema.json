@@ -35,14 +35,25 @@
               "$ref": "#/$defs/authUse"
             }
           ],
-          "description": "Auth ID, `none`, or `id` + `vars`"
+          "description": "Auth ID, `none`, or `use` + `vars`"
         },
         "body": {
           "description": "Replaces the api's body"
         },
         "cache": {
-          "$ref": "#/$defs/cache",
-          "description": "Reuse the saves across runs"
+          "anyOf": [
+            {
+              "pattern": "^[0-9]+(ms|s|m|h)$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/cache"
+            }
+          ],
+          "description": "Reuse the saves across runs: a duration, or `for` and `verify`",
+          "examples": [
+            "12h"
+          ]
         },
         "call": {
           "description": "The api to call",
@@ -50,6 +61,11 @@
             "users#create"
           ],
           "type": "string"
+        },
+        "cleanup": {
+          "default": true,
+          "description": "`false`: skip the api's cleanup",
+          "type": "boolean"
         },
         "command": {
           "description": "A shell command to run",
@@ -96,11 +112,6 @@
           ],
           "type": "string"
         },
-        "keep": {
-          "default": false,
-          "description": "Skip the api's cleanup",
-          "type": "boolean"
-        },
         "parallel": {
           "default": 1,
           "description": "Iterations at a time, with `repeat` or `forEach`",
@@ -113,13 +124,6 @@
         "poll": {
           "$ref": "#/$defs/poll",
           "description": "`until`, `every`, `timeout`"
-        },
-        "provides": {
-          "description": "Names a `function` or `test` action saves",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         },
         "query": {
           "additionalProperties": {
@@ -137,13 +141,30 @@
           "type": "integer"
         },
         "retry": {
-          "$ref": "#/$defs/retry",
-          "description": "`attempts`, `delay`"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/retry"
+            }
+          ],
+          "description": "Further attempts as a number, or `max` and `delay`",
+          "examples": [
+            2
+          ]
         },
         "save": {
           "additionalProperties": {},
           "description": "Values named for later steps, templated over `response`",
           "type": "object"
+        },
+        "saves": {
+          "description": "Names a `function` or `test` action saves",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "test": {
           "description": "A test whose calls to run",
@@ -153,7 +174,7 @@
           "type": "string"
         },
         "timeout": {
-          "description": "Time limit",
+          "description": "Time limit: one request attempt on a call, the whole test or `test:` action otherwise",
           "examples": [
             "30s"
           ],
@@ -551,7 +572,7 @@
       "additionalProperties": false,
       "description": "An auth with vars for it",
       "properties": {
-        "id": {
+        "use": {
           "description": "The auth's ID",
           "examples": [
             "shopOauth"
@@ -565,7 +586,7 @@
         }
       },
       "required": [
-        "id"
+        "use"
       ],
       "type": "object"
     },
@@ -573,7 +594,7 @@
       "additionalProperties": false,
       "description": "Exponential backoff",
       "properties": {
-        "base": {
+        "delay": {
           "default": "100ms",
           "description": "First pause",
           "pattern": "^[0-9]+(ms|s|m|h)$",
@@ -632,10 +653,6 @@
       "additionalProperties": false,
       "description": "Keep the action's saves across runs",
       "properties": {
-        "check": {
-          "$ref": "#/$defs/action",
-          "description": "Quick call that confirms the cached data still exists"
-        },
         "for": {
           "description": "How long the result is reused",
           "examples": [
@@ -643,6 +660,10 @@
           ],
           "pattern": "^[0-9]+(ms|s|m|h)$",
           "type": "string"
+        },
+        "verify": {
+          "$ref": "#/$defs/action",
+          "description": "Quick call that confirms the cached data still exists"
         }
       },
       "required": [
@@ -805,7 +826,14 @@
           "type": "object"
         },
         "retry": {
-          "$ref": "#/$defs/retry",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/retry"
+            }
+          ],
           "description": "Applied to every test unless overridden"
         },
         "timeout": {
@@ -1216,7 +1244,13 @@
             503,
             504
           ],
-          "description": "Failures and statuses that are retried",
+          "description": "Failures, and statuses as a code or a class, that are retried",
+          "examples": [
+            [
+              "connect",
+              "5xx"
+            ]
+          ],
           "items": {
             "anyOf": [
               {
@@ -1225,7 +1259,12 @@
               {
                 "enum": [
                   "connect",
-                  "timeout"
+                  "timeout",
+                  "1xx",
+                  "2xx",
+                  "3xx",
+                  "4xx",
+                  "5xx"
                 ]
               }
             ]
@@ -1490,14 +1529,6 @@
       "additionalProperties": false,
       "description": "Re-run the whole test instance after a failure",
       "properties": {
-        "attempts": {
-          "description": "Further attempts after the first",
-          "examples": [
-            2
-          ],
-          "minimum": 0,
-          "type": "integer"
-        },
         "delay": {
           "default": "0s",
           "description": "Pause between attempts",
@@ -1506,10 +1537,18 @@
           ],
           "pattern": "^[0-9]+(ms|s|m|h)$",
           "type": "string"
+        },
+        "max": {
+          "description": "Further attempts after the first",
+          "examples": [
+            2
+          ],
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
-        "attempts"
+        "max"
       ],
       "type": "object"
     },
