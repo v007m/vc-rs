@@ -1,7 +1,7 @@
 # ─ Test file: sample.basics ───────────────────────────────────
 # Tests call apis and state what they expect.
 # Run this file: vc run sample.basics    One test: vc run sample.basics#createsUser
-# Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#tests
+# Reference: https://v007m.github.io/vc-rs/reference/syntax/tests/
 # ─────────────────────────────────────────────────────────────
 name: Sample tests
 tags:
@@ -30,6 +30,7 @@ tests:
     expect:
       body:
         match:
+          # a key that starts with $ is a matcher; a plain value means "equals"
           email: ada@example.com
           id:
             $type: string

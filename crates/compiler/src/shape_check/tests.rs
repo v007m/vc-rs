@@ -41,7 +41,7 @@ fn a_close_key_the_map_already_writes_is_not_offered_as_a_rename() {
 fn lists_the_keys_when_nothing_is_close() {
     let walk = walk(FileKind::Load, "mix: []\nstages: []\nzzz: 1\n");
     let unknown = only(&walk);
-    assert!(unknown.help[0].starts_with("expected one of `id`, `name`, `mix`"), "{:?}", unknown.help);
+    assert!(unknown.help[0].starts_with("expected one of `name`, `mix`"), "{:?}", unknown.help);
     assert_eq!(unknown.fixes, []);
 }
 

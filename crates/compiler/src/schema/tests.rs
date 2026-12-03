@@ -118,3 +118,28 @@ fn every_schema_allows_a_top_level_dollar_schema_string() {
         assert_eq!(schema(kind)["properties"]["$schema"]["type"], "string", "{kind:?}");
     }
 }
+
+#[test]
+fn schema_has_no_file_id() {
+    for kind in [FileKind::Test, FileKind::Api, FileKind::Load] {
+        let properties = &schema(kind)["properties"];
+        assert!(properties.get("id").is_none(), "{kind:?} still offers a file `id`");
+        assert!(properties.get("name").is_some(), "{kind:?}");
+    }
+    assert!(schema(FileKind::Test)["$defs"]["testEntry"]["properties"].get("id").is_some(), "a test's own id stays");
+}
+
+#[test]
+fn allow_failure_true_is_not_offered() {
+    let defs = schema(FileKind::Test)["$defs"].clone();
+    let alternatives = defs["testEntry"]["properties"]["allowFailure"]["anyOf"].as_array().unwrap().clone();
+    assert!(!alternatives.contains(&json!({ "type": "boolean" })), "{alternatives:?}");
+    assert!(alternatives.contains(&json!({ "const": false })), "{alternatives:?}");
+    assert!(alternatives.contains(&json!({ "type": "string" })), "{alternatives:?}");
+}
+
+#[test]
+fn thresholds_max_is_the_slowest_iteration() {
+    let max = &schema(FileKind::Load)["$defs"]["thresholds"]["properties"]["max"];
+    assert_eq!(max["description"], "Slowest iteration");
+}

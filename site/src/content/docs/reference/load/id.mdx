@@ -28,9 +28,9 @@ $ vc load sample.strict
 sample.strict — Too strict on purpose · finished after 5 s · 4139 iterations · 1247.8 rps · 0 errors
 ```
 
-### A mismatched `id`
+### A written `id`
 
-```yaml wrong V2007 title="load/bad/one.load.yaml"
+```yaml wrong V1019 title="load/bad/one.load.yaml"
 id: bad.uno
 mix:
   - test: sample.basics#listsUsers
@@ -42,13 +42,13 @@ stages:
 
 ```console
 $ vc check
-error[V2007]: the file ID is `bad.one` from its path, not `bad.uno`
- --> load/bad/one.load.yaml:1:5
+error[V1019]: `id` is no longer used
+ --> load/bad/one.load.yaml:1:1
   |
 1 | id: bad.uno
-  |     ^^^^^^^ does not match the path
-  = help: remove the `id:` key; rename the file to change its ID
-  = fix: Remove `id:` (certain)
+  | ^^ old spelling
+  = help: remove it (D886): the file ID comes from its path, so the key had no effect
+  = fix: Remove `id` (certain)
 ```
 
 ## Try it
@@ -64,7 +64,7 @@ stages:
 ## How it behaves
 
 - The `load/` folder and the `.load.yaml` suffix are dropped; the folders and file name are joined with dots.
-- An `id:` line that matches the path is [V1019](/vc-rs/reference/diagnostics/v1019/); one that does not is [V2007](/vc-rs/reference/diagnostics/v2007/). `vc check --fix` removes it.
+- A load file has no `id:` key; a written one is [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` removes it.
 - Load files and test files share one ID namespace. `load/sample/strict.load.yaml` and `services/sample/strict.test.yaml` are both `sample.strict`, and `vc check` reports [V2001](/vc-rs/reference/diagnostics/v2001/): ``two files have the ID `sample.strict` ``. Rename one of them.
 - `vc load` with an ID that names no scenario exits 2 and lists the scenarios.
 
@@ -72,7 +72,7 @@ stages:
 
 | Code | When |
 | --- | --- |
-| [V2007](/vc-rs/reference/diagnostics/v2007/) | an `id:` line that doesn't match the path |
+| [V1019](/vc-rs/reference/diagnostics/v1019/) | a written `id:` line |
 | [V2001](/vc-rs/reference/diagnostics/v2001/) | A test file and a load file have the same ID |
 
 ## Related

@@ -9,4 +9,4 @@ redact:
     - regex: "[unclosed"
     - regex: 'tok-[0-9]+'
     - regex: "(a"
-    - cel: item.name == 'ssn'
+    - cel: field.name == 'ssn'

@@ -64,11 +64,11 @@ fn call_roots_need_a_call() {
 
 #[test]
 fn a_bare_response_field_is_a_step_id_that_did_not_run() {
-    for roots in [Roots::new(), Roots::new().with_call()] {
+    for (roots, fixes) in [(Roots::new(), 0), (Roots::new().with_call(), 1)] {
         let diagnostic = *check(&roots, "${headers.etag}").unwrap_err();
         assert_eq!(diagnostic.code, Code::V2105);
         assert_eq!(diagnostic.message, "`headers` is not available here");
-        assert_eq!(diagnostic.fixes.len(), 0);
+        assert_eq!(diagnostic.fixes.len(), fixes);
     }
     assert!(check(&Roots::new().with_call(), "${response.body}").is_ok());
 }

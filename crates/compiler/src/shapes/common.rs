@@ -7,7 +7,7 @@ use super::expect_words;
 use super::test_words;
 use super::types;
 use super::types::{Scope, Shape, Ty, Unit};
-use super::{Renamed, renamed};
+use super::{Rename, Renamed, renamed};
 
 /// The words `http.retry.on` takes besides a status code: the transport failures and the status classes (D862).
 const RETRY_ON: &[&str] = &["connect", "timeout", "1xx", "2xx", "3xx", "4xx", "5xx"];
@@ -33,7 +33,10 @@ pub const AUTH: Ty = Ty::Either(&[Ty::Ref, Ty::Obj(auth_use)]);
 /// `skip`: a reason, or a reason and a date.
 pub const SKIP: Ty = Ty::Either(&[Ty::Text, Ty::Obj(skip)]);
 /// `allowFailure`: a reason, or a reason and a date (D248, D865); `false` turns an inherited one off.
-pub const ALLOW_FAILURE: Ty = Ty::Either(&[Ty::Bool, Ty::Text, Ty::Obj(allow_failure)]);
+pub const ALLOW_FAILURE: Ty = Ty::Either(&[Ty::False, Ty::Text, Ty::Obj(allow_failure)]);
+/// The `id` a file no longer writes: its ID comes from its path (D886, D912).
+pub const FILE_ID: Rename =
+    renamed("id", Renamed::Removed("the file ID comes from its path, so the key had no effect"), "D886");
 /// `retry`: a count, or `max` and `delay` (D862).
 pub const RETRY: Ty = Ty::Either(&[Ty::Int, Ty::Obj(retry)]);
 /// `cache`: how long, or `for` and `verify` (D886).

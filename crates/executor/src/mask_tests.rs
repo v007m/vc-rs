@@ -58,23 +58,23 @@ async fn regex_rules_mask_matches_after_the_values_and_a_bad_pattern_masks_every
 
 #[tokio::test]
 async fn cel_rules_mask_fields_they_hold_for_and_fail_closed() {
-    let rules: Vec<Arc<dyn MaskRule>> = vec![Arc::new(cel("item.name == 'ssn' || item.value == 'top'"))];
+    let rules: Vec<Arc<dyn MaskRule>> = vec![Arc::new(cel("field.name == 'ssn' || field.value == 'top'"))];
     let masking = Masking { masks: &Masks::default(), rules: &rules };
     let value = json!({"ssn": "1", "plan": "top", "name": "ada", "deep": {"ssn": 2}});
     let masked = masking.value(value).await;
     assert_eq!(masked, json!({"ssn": MASKED, "plan": MASKED, "name": "ada", "deep": {"ssn": MASKED}}));
-    assert_eq!(cel("item.name == 'x'").text("x".to_owned()).await, "x");
-    let failing = cel("item.value.size() > 2");
+    assert_eq!(cel("field.name == 'x'").text("x".to_owned()).await, "x");
+    let failing = cel("field.value.size() > 2");
     assert_eq!(failing.value(json!({"n": 5, "s": "a"})).await, json!({"n": MASKED, "s": "a"}));
     assert_eq!(CelRule(None).value(json!({"n": null})).await, json!({"n": MASKED}));
 }
 
 #[tokio::test]
-async fn cel_rules_read_the_field_as_field_and_still_as_item() {
+async fn cel_rules_read_the_field_as_field() {
     let value = json!({"ssn": "1", "plan": "top"});
     let by_field = cel("field.name == 'ssn' || field.value == 'top'");
     assert_eq!(by_field.value(value.clone()).await, json!({"ssn": MASKED, "plan": MASKED}));
-    assert_eq!(cel("item.name == 'ssn'").value(value).await, json!({"ssn": MASKED, "plan": "top"}));
+    assert_eq!(cel("field.name == 'ssn'").value(value).await, json!({"ssn": MASKED, "plan": "top"}));
 }
 
 /// Remembers every text it was given, and masks nothing.
@@ -111,7 +111,7 @@ async fn the_registry_makes_each_kind_through_its_maker_and_masks_everything_wit
     let standard = MaskRules::standard();
     assert_eq!(format!("{standard:?}"), "{Regex, Cel}");
     let config = Config {
-        redact_rules: vec![RedactRule::Regex(SSN.to_owned()), RedactRule::Cel(cel_program("item.name == 'ssn'"))],
+        redact_rules: vec![RedactRule::Regex(SSN.to_owned()), RedactRule::Cel(cel_program("field.name == 'ssn'"))],
         ..Config::default()
     };
     let rules = standard.for_config(&config);

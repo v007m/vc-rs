@@ -99,7 +99,7 @@
           ]
         },
         "max": {
-          "description": "Slowest request"
+          "description": "Slowest iteration"
         },
         "p50": {
           "description": "Median latency",
@@ -163,10 +163,6 @@
         "api",
         "all"
       ]
-    },
-    "id": {
-      "description": "Scenario ID; must match the path",
-      "type": "string"
     },
     "mix": {
       "description": "The tests and their weights",

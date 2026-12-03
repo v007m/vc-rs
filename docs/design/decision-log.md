@@ -1524,6 +1524,11 @@ Round 126 (3 December 2026; round-3 spec review fixes; decided under the standin
 | D918 | File ID words | A file ID is lowercase words, kebab-case inside a word, joined by dots; dataset IDs are camelCase. V4003 names the first character that breaks it (`has `_`; file IDs are lowercase kebab words`). V2001 for two files with one ID labels the file "this file's ID `x`, from its path". | D905 |
 | D919 | Test `defaults` help | V1004 for `timeout` or `retry` under a test's `defaults` adds a help line: the block holds `auth`, `headers`, `query`, `expect`; `timeout` and `retry` go on the test or the config's `defaults`. V2317 help lists the `a/n` step form. | D906 |
 | D920 | `vc demo` help | `vc demo --help` describes what `vc demo start` serves: the REST routes, gRPC with reflection (`demo.v1.GreeterService`), and the SSE and WebSocket stream routes. | |
+| D921 | File `id` leaves the schemas | `id` is not a key of a test, api or load file in the shapes or the generated `schema/*.schema.json`; a written one is V1019 with a certain "remove" fix, whatever it says, so V2007 is retired (the number is not reused). A test's or api's own item `id` is unchanged. | D139, D886 |
+| D922 | `allowFailure` and the schema | `allowFailure` is typed `false`, a reason, or a `{reason, until}` map; the schema offers `{"const": false}` where it offered any boolean. `true` still reaches the compiler as text and is V3105. | D865 |
+| D923 | Redact rule `item` | In a redact `cel` rule `item` is not a root: it is V1019 with a certain fix to `field`. The rule's runtime binds `field` only. | D883 |
+| D924 | Bare response parts in CEL | A bare `body`, `status`, `headers` or `timing` in a CEL expression where `response` is available is V2105 with a certain `response.<part>` fix (the `CLOSE_ROOTS` table). Elsewhere it stays the plain V2105. | D847 |
+| D925 | `vc init` files link to the docs site | The comments `vc init` writes link to the docs-site page of the key (`/reference/syntax/tests/`, `/reference/syntax/apis/`, `/reference/config/`, `/reference/config/secrets/`), not to the design doc on GitHub; the sample test explains that a `$` key is a matcher. `vc new` comments keep their design-doc link for now. | |
 
 ## Open
 

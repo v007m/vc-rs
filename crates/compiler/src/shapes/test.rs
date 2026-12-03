@@ -12,7 +12,6 @@ use super::{Renamed, renamed};
 
 shape! {
     test_file = Shape::new("test", "A test file, `services/<service>/<area>.test.yaml`", &[
-        types::key("id", Ty::Text).default("path-derived").doc("File ID; must match the path").example("users.crud"),
         types::key("name", Ty::Text).doc("Shown in reports"),
         types::key("tags", TEXTS).doc("Added to every test in the file").example("[smoke]"),
         types::key("vars", VARS).doc("File-level vars"),
@@ -25,6 +24,7 @@ shape! {
         types::key("skip", SKIP).doc("Skip every test in the file"),
         types::key("allowFailure", ALLOW_FAILURE).doc("Allow every test in the file to fail"),
     ])
+    .renamed(&[common::FILE_ID])
 }
 
 shape! {

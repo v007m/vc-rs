@@ -62,7 +62,7 @@ impl MaskRule for RegexRule {
 }
 
 /// A `cel:` rule: a JSON field is masked when the expression is true of
-/// `field = {name, value}` (`item` is the older name). An expression that fails masks the field.
+/// `field = {name, value}`. An expression that fails masks the field.
 #[derive(Debug)]
 pub struct CelRule(Option<Arc<dyn Expr>>);
 
@@ -76,7 +76,7 @@ impl CelRule {
     fn hides(&self, name: &str, value: &Value) -> bool {
         let Some(expr) = &self.0 else { return true };
         let field = json!({ "name": name, "value": value });
-        let activation = Activation::new().with(Namespace::Field, field.clone()).with(Namespace::Item, field);
+        let activation = Activation::new().with(Namespace::Field, field);
         !matches!(expr.eval(&activation), Ok(Value::Bool(false)))
     }
 }

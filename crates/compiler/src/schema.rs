@@ -111,6 +111,7 @@ fn of_type(ty: Ty) -> Value {
     match ty {
         Ty::Int => json!({ "type": "integer" }),
         Ty::Bool => json!({ "type": "boolean" }),
+        Ty::False => json!({ "const": false }),
         Ty::Enum(words) => json!({ "enum": words }),
         Ty::Schema => json!({ "type": ["object", "string"] }),
         Ty::Status => json!({ "type": ["integer", "string", "array", "object"] }),

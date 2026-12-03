@@ -234,7 +234,7 @@ Every problem has a code (V1 syntax, V2 references and types, V3 lifecycle, V4 c
 - `vc check --json` gives each fix as byte-range `edits`, if you prefer to apply them yourself.
 - V4 warnings (conventions, such as V4001 for an ID that is not camelCase) appear only once there are no errors. Fix them too; they are cheap.
 
-Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown api or test ID), V2101 (a var nothing sets), V2106 (a secret not declared in `.env.schema`), V2007 (a file `id:` that does not match its path, so leave it out), V2213 (a key this api type does not take), V5114 (credentials or a secret value missing at run time).
+Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown api or test ID), V2101 (a var nothing sets), V2106 (a secret not declared in `.env.schema`), V1019 (an old spelling, such as a file `id:`, which the path makes redundant), V2213 (a key this api type does not take), V5114 (credentials or a secret value missing at run time).
 
 ## Writing good tests
 

@@ -645,7 +645,7 @@
         "allowFailure": {
           "anyOf": [
             {
-              "type": "boolean"
+              "const": false
             },
             {
               "type": "string"
@@ -862,7 +862,7 @@
     "allowFailure": {
       "anyOf": [
         {
-          "type": "boolean"
+          "const": false
         },
         {
           "type": "string"
@@ -886,13 +886,6 @@
         "$ref": "#/$defs/action"
       },
       "type": "array"
-    },
-    "id": {
-      "description": "File ID; must match the path",
-      "examples": [
-        "users.crud"
-      ],
-      "type": "string"
     },
     "name": {
       "description": "Shown in reports",

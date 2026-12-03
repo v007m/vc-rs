@@ -1,7 +1,7 @@
 # ─ Api file: sample ───────────────────────────────────────────
 # How to call one service. Tests call each api by its full ID, sample#<id>.
 # Safe to delete once you have your own api files.
-# Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+# Reference: https://v007m.github.io/vc-rs/reference/syntax/apis/
 # Try one: vc call sample#listUsers
 # ─────────────────────────────────────────────────────────────
 name: Demo service built into Vibranium

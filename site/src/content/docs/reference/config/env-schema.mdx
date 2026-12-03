@@ -44,7 +44,6 @@ $ vc check
 A name the schema does not declare:
 
 ```yaml wrong V2106 title="services/slow/slow.api.yaml"
-id: slow
 baseUrl: ${var.sampleUrl}
 apis:
   - id: hdr
@@ -77,7 +76,6 @@ PARTNER_KEY=
 Reading a declared secret through `env` would skip the masking, so it is refused:
 
 ```yaml wrong V2107 title="services/slow/slow.api.yaml"
-id: slow
 baseUrl: ${var.sampleUrl}
 apis:
   - id: hdr

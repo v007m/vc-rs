@@ -18,7 +18,7 @@ import Playground from '~/components/Playground.svelte';
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `allowFailure` | string | the file's | no | Short form: the reason itself. `false` turns it off; on a test it also turns off the file's. `true` and a blank reason give V3105. |
+| `allowFailure` | string | the file's | no | Short form: the reason itself. `false` turns it off; on a test it also turns off the file's. `true` is not a value: it and a blank reason give V3105, and the editor schema offers only a reason, a map and `false`. |
 | `allowFailure.reason` | string | — | yes | The reason, in the map form. It shows next to the ⚠ in every report. |
 | `allowFailure.until` | date `YYYY-MM-DD` | — | no | The last day it applies, in UTC. After that, a failure fails the run again and `vc check` warns (V4008). |
 

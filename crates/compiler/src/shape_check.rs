@@ -242,7 +242,7 @@ fn accepts(ty: Ty, node: &Node) -> bool {
 fn scalar_accepts(ty: Ty, kind: ScalarKind) -> bool {
     match ty {
         Ty::Int => kind == ScalarKind::Int,
-        Ty::Bool => kind == ScalarKind::Bool,
+        Ty::Bool | Ty::False => kind == ScalarKind::Bool,
         Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) => kind == ScalarKind::String,
         _ => kind != ScalarKind::Null,
     }

@@ -15,7 +15,6 @@ const EFFECTS: &[&str] = &[Effect::Read.key(), Effect::Change.key(), Effect::Del
 
 shape! {
     api_file = Shape::new("api", "An api file, `services/<service>/<service>.api.yaml`", &[
-        types::key("id", Ty::Text).default("path-derived").doc("File ID; must match the path").example("users"),
         types::key("name", Ty::Text).doc("Shown in listings"),
         types::key("type", Ty::Enum(PROTOCOLS)).default("http").doc("What the file's apis speak; an api may set its own"),
         types::key("baseUrl", Ty::Template).doc("Prefixed to every `path`").example("${var.baseUrl}"),
@@ -31,6 +30,7 @@ shape! {
         types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
         types::key("apis", Ty::List(&Ty::Obj(api))).doc("The apis"),
     ])
+    .renamed(&[common::FILE_ID])
 }
 
 shape! {

@@ -70,12 +70,20 @@ impl CelCompiler {
         let (expr, info, text) = self.parse(source, &map)?;
         let found = cel_refs::roots(&expr, &info, &text).map_err(|problem| reject(problem, &map))?;
         let mut refs = Vec::with_capacity(found.len());
+        let mut first: Option<Box<Diagnostic>> = None;
         for root in found {
-            let reference = reference(root, &map, strings)?;
-            roots.check(&reference, strings).map_err(TemplateError::Syntax)?;
+            let reference = match reference(root, &map, strings) {
+                Ok(reference) => reference,
+                Err(error) => return Err(first.map_or(error, TemplateError::Syntax)),
+            };
+            match (roots.check(&reference, strings), first.as_mut()) {
+                (Ok(()), _) => {}
+                (Err(error), None) => first = Some(error),
+                (Err(error), Some(first)) => join_fixes(first, *error),
+            }
             refs.push(reference);
         }
-        Ok(CelProgram { source: source.clone(), refs })
+        first.map_or_else(|| Ok(CelProgram { source: source.clone(), refs }), |first| Err(TemplateError::Syntax(first)))
     }
 
     /// Prepares a checked program for evaluation; the executor does this once per run.
@@ -121,6 +129,14 @@ impl fmt::Debug for CelCompiler {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CelCompiler").finish_non_exhaustive()
     }
+}
+
+/// Adds the edits of `other`'s certain fix to `first`'s, so one `--fix` mends every root of an
+/// expression that is written the old way, not only the first.
+fn join_fixes(first: &mut Diagnostic, other: Diagnostic) {
+    let Some(own) = first.fixes.iter_mut().find(|fix| fix.certain) else { return };
+    let more = other.fixes.into_iter().filter(|fix| fix.certain).flat_map(|fix| fix.edits);
+    own.edits.extend(more);
 }
 
 fn reference(root: Root, map: &SpanMap<'_>, strings: &mut StringTable) -> Result<Reference, TemplateError> {

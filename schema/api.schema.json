@@ -853,13 +853,6 @@
       "description": "Default headers",
       "type": "object"
     },
-    "id": {
-      "description": "File ID; must match the path",
-      "examples": [
-        "users"
-      ],
-      "type": "string"
-    },
     "name": {
       "description": "Shown in listings",
       "type": "string"

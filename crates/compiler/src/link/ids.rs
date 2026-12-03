@@ -1,16 +1,15 @@
 //! The ID tables: duplicates (V2001), reserved IDs (V2006: a client certificate named `none`, a
-//! plugin named like a report format), and the file `id:` key (V2007, V1019).
+//! plugin named like a report format). A file's `id:` key is V1019, from the migration pass (D912).
 
 use std::collections::HashMap;
-use std::path::Path;
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, SourceSpan};
 use vc_parser::Node;
 
 use super::build::NO_CLIENT_CERT;
 use super::project;
-use super::project::{Project, Source, whole_lines};
+use super::project::{Project, Source};
 use super::refs::REPORT_FORMATS;
 
 /// The config's top-level lists whose items have IDs.
@@ -44,7 +43,6 @@ pub fn declared<'a>(source: &Source<'a>) -> Vec<&'a Node> {
 pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     for source in &project.sources {
         within_file(source, diagnostics);
-        diagnostics.extend(explicit_id(source));
     }
     let clients = project.config().map(|config| project::tls_clients(config.root)).unwrap_or_default();
     diagnostics.extend(clients.iter().filter_map(no_cert_id));
@@ -113,27 +111,6 @@ fn duplicate(id: &str, span: SourceSpan, first: SourceSpan) -> Diagnostic {
     let diagnostic = Diagnostic::new(Code::V2001, span, format!("duplicate ID `{id}`")).label("declared again");
     let diagnostic = diagnostic.secondary(first, "first declared here");
     diagnostic.help("IDs are unique within a file across every kind; rename one")
-}
-
-/// The file's `id:` key, which the path makes redundant (D886): V2007 when it does not match the
-/// path, else V1019. Either way the fix deletes the line.
-fn explicit_id(source: &Source<'_>) -> Option<Diagnostic> {
-    let derived = source.id.as_deref()?;
-    let entry = source.root.entry("id")?;
-    let written = entry.value.as_scalar()?.text.as_str();
-    let diagnostic = if written == derived {
-        let message = "the file ID comes from the path; `id:` is no longer used";
-        Diagnostic::new(Code::V1019, entry.key_span, message).label("old spelling").help("remove it (D886)")
-    } else {
-        let message = format!("the file ID is `{derived}` from its path, not `{written}`");
-        let found = Diagnostic::new(Code::V2007, entry.value.span, message).label("does not match the path");
-        found.help("remove the `id:` key; rename the file to change its ID")
-    };
-    let json = Path::new(source.path).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
-    let lines = (!json).then(|| whole_lines(source.text, entry)).flatten();
-    let Some(range) = lines else { return Some(diagnostic) };
-    let edit = TextEdit { file: source.file, range, new_text: String::new() };
-    Some(diagnostic.fix(Fix::certain("Remove `id:`", vec![edit])))
 }
 
 /// Where a whole-file problem is shown: its first key, else its start.

@@ -171,14 +171,14 @@ fn a_file_id_that_matches_the_path_is_a_warning_and_its_line_is_deleted() {
     assert_eq!(&tests[old[0].primary.span.byte_range()], "id");
     let after = fixed(tests, &found);
     assert_eq!(after, "tests:\n  - id: reads\n    call: users#get\n");
-    assert!(compile(APIS, &after).iter().all(|found| found.code != Code::V1019 && found.code != Code::V2007));
+    assert!(compile(APIS, &after).iter().all(|found| found.code != Code::V1019));
 }
 
 #[test]
-fn a_file_id_that_does_not_match_is_an_error_with_the_same_fix() {
+fn a_file_id_that_does_not_match_is_v1019_with_the_same_fix() {
     let tests = "tests:\n  - id: reads\n    call: users#get\nid: other.crud\n";
     let found = compile(APIS, tests);
-    assert!(codes(&found).contains(&Code::V2007), "{:?}", codes(&found));
+    assert_eq!(codes(&found), [Code::V1019]);
     assert_eq!(fixed(tests, &found), "tests:\n  - id: reads\n    call: users#get\n");
 }
 

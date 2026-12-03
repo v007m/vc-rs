@@ -58,7 +58,7 @@ How much more is written is a personal preference in `~/.config/vibranium/config
 # ─ Project config ─────────────────────────────────────────────
 # One per project, at the root: profiles, project-wide vars, auth,
 # secrets and run settings. Only syntaxVersion and one profile are required.
-# Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#project-config
+# Reference: https://v007m.github.io/vc-rs/reference/config/
 # See where a value comes from: vc config explain defaults.timeout
 # ─────────────────────────────────────────────────────────────
 syntaxVersion: 2
@@ -117,7 +117,7 @@ Any value here can be set from several places. Layers apply lowest to highest: b
 # ─ Api file: sample ───────────────────────────────────────────
 # How to call one service. Tests call each api by its full ID, sample#<id>.
 # Safe to delete once you have your own api files.
-# Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
+# Reference: https://v007m.github.io/vc-rs/reference/syntax/apis/
 # Try one: vc call sample#listUsers
 # ─────────────────────────────────────────────────────────────
 name: Demo service built into Vibranium
@@ -175,7 +175,7 @@ apis:
 # ─ Test file: sample.basics ───────────────────────────────────
 # Tests call apis and state what they expect.
 # Run this file: vc run sample.basics    One test: vc run sample.basics#createsUser
-# Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#tests
+# Reference: https://v007m.github.io/vc-rs/reference/syntax/tests/
 # ─────────────────────────────────────────────────────────────
 name: Sample tests
 tags:
@@ -204,6 +204,7 @@ tests:
     expect:
       body:
         match:
+          # a key that starts with $ is a matcher; a plain value means "equals"
           email: ada@example.com
           id:
             $type: string
@@ -275,7 +276,7 @@ Every way of creating something (`vc new`, `vc import`, the terminal UI and the 
 | Thing | Convention | Example |
 | --- | --- | --- |
 | Api file | `services/<service>/<service>.api.yaml`; file ID = the service, lowercase (derived from the path, D139) | `services/users/users.api.yaml`, ID `users` |
-| Test file | `services/<service>/<area>.test.yaml`; file ID `<service>.<area>`; deeper folders add words (`services/payments/refunds/partial.test.yaml` → `payments.refunds.partial`). The ID is derived from the path; a file has no `id:` key, and one that is written is V1019, or V2007 when it does not match (D139, D886) | `services/orders/checkout.test.yaml`, ID `orders.checkout` |
+| Test file | `services/<service>/<area>.test.yaml`; file ID `<service>.<area>`; deeper folders add words (`services/payments/refunds/partial.test.yaml` → `payments.refunds.partial`). The ID is derived from the path; a file has no `id:` key, and one that is written is V1019 (D139, D886, D921) | `services/orders/checkout.test.yaml`, ID `orders.checkout` |
 | Load file | `load/<area>/<scenario>.load.yaml`; ID `<area>.<scenario>` | `load/checkout/peak.load.yaml`, ID `checkout.peak` |
 | Api ID | camelCase, verb first, no service prefix (the file ID supplies it) | `create`, `startExport` → `users#startExport` |
 | Full ID | `<fileId>#<id>`; a bare dotted word is always a file ID; inside the same file the short `id` works (D138) | `users.crud#getsCreatedUser`, `users#create` |

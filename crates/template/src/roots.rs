@@ -25,6 +25,58 @@ const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Example, codes::LOOP_ROOT, "only in a test with examples"),
 ];
 
+/// A root written where another is meant: an old name (V1019) or a response part written without
+/// `response.` (V2105). The fix is certain when the root's span is exact.
+struct Close {
+    /// The root as written.
+    written: &'static str,
+    /// What to write instead.
+    right: &'static str,
+    /// The root that must be available at the spot for `right` to be meant.
+    when: Namespace,
+    code: Code,
+    why: &'static str,
+}
+
+/// The names that stand for a nearby root where that root is available.
+const CLOSE_ROOTS: &[Close] = &[
+    Close {
+        written: "item",
+        right: "field",
+        when: Namespace::Field,
+        code: Code::V1019,
+        why: "a redact rule reads the matched value as `field` (D883)",
+    },
+    Close {
+        written: "body",
+        right: "response.body",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+    Close {
+        written: "status",
+        right: "response.status",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+    Close {
+        written: "headers",
+        right: "response.headers",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+    Close {
+        written: "timing",
+        right: "response.timing",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+];
+
 /// Which template and CEL roots are available at one spot in a file (D125).
 ///
 /// `var`, `env`, `secret`, `fake`, `generator`, `dataset` and `run` are available everywhere; the others
@@ -55,10 +107,10 @@ impl Roots {
         self.with(&[Namespace::Item, Namespace::Iteration])
     }
 
-    /// In a redact `cel` rule: `field`, and the older `item` it was called before D883.
+    /// In a redact `cel` rule: `field`; the older `item` is V1019 with a fix to `field`.
     #[must_use]
     pub fn in_redact_rule(self) -> Self {
-        self.with(&[Namespace::Field, Namespace::Item])
+        self.with(&[Namespace::Field])
     }
 
     /// Inside `repeat` or a repeated test: `iteration`.
@@ -105,6 +157,9 @@ impl Roots {
         if EVERYWHERE.contains(&ns) || self.added.contains(&ns) {
             return Ok(());
         }
+        if let Some(close) = self.close(reference, strings) {
+            return Err(Box::new(close));
+        }
         let step = step_name(ns, strings);
         let (code, needs) = LIMITED
             .iter()
@@ -115,6 +170,27 @@ impl Roots {
         let name = parse::root_name(ns).or(step).unwrap_or("step");
         let diagnostic = Diagnostic::new(code, reference.span, format!("`{name}` is not available here"));
         Err(Box::new(diagnostic.help(format!("`{name}` is available {needs}"))))
+    }
+}
+
+impl Roots {
+    /// The diagnostic for a root of [`CLOSE_ROOTS`] written where the root it stands for is
+    /// available, with a certain fix when the root's span is exact.
+    fn close(&self, reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
+        let name = parse::root_name(reference.ns).or_else(|| step_name(reference.ns, strings))?;
+        let close = CLOSE_ROOTS.iter().find(|close| close.written == name && self.added.contains(&close.when))?;
+        let message = if close.code == Code::V1019 {
+            format!("`{name}` is now read as `{}`", close.right)
+        } else {
+            format!("`{name}` is not available here")
+        };
+        let label = if close.code == Code::V1019 { "old spelling" } else { "not a root" };
+        let diagnostic = Diagnostic::new(close.code, reference.root_span, message).label(label).help(close.why);
+        if reference.root_span.byte_range().len() != name.len() {
+            return Some(diagnostic);
+        }
+        let edit = TextEdit::replace(reference.root_span, close.right);
+        Some(diagnostic.fix(Fix::certain(format!("Write {}", close.right), vec![edit])))
     }
 }
 

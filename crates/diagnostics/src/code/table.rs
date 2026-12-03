@@ -47,7 +47,6 @@ code_table! {
     V2004 = 2004, Error, "`$file`, spec or snapshot reference not found";
     V2005 = 2005, Error, "Hook export not found";
     V2006 = 2006, Error, "Reserved ID";
-    V2007 = 2007, Error, "File ID doesn't match its path";
     V2008 = 2008, Error, "Hook import not allowed";
     V2009 = 2009, Error, "`operationName` does not pick one query or mutation";
     V2011 = 2011, Error, "A client certificate, key or trusted root file cannot be read";

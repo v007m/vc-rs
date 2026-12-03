@@ -1,7 +1,7 @@
 # ─ Project config ─────────────────────────────────────────────
 # One per project, at the root: profiles, project-wide vars, auth,
 # secrets and run settings. Only syntaxVersion and one profile are required.
-# Reference: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#project-config
+# Reference: https://v007m.github.io/vc-rs/reference/config/
 # See where a value comes from: vc config explain defaults.timeout
 # ─────────────────────────────────────────────────────────────
 syntaxVersion: 2

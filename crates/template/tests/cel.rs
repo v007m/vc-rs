@@ -104,7 +104,7 @@ fn unavailable_roots_are_reported_as_for_templates() {
     assert_eq!((unavailable.code, unavailable.primary.span.byte_range()), (Code::V2105, 0..15));
     let bare = check("body.id == 1").unwrap_err();
     assert_eq!((bare.code, bare.message.as_str()), (Code::V2105, "`body` is not available here"));
-    assert_eq!(bare.fixes.len(), 0);
+    assert_eq!(bare.fixes.len(), 1, "a certain response. fix");
     assert_eq!(error("1 == 1 && status == 200").1, "`status` is not available here");
 }
 
@@ -339,4 +339,38 @@ fn a_step_is_read_under_the_step_root_or_bare_and_the_step_root_needs_an_id() {
     assert!(program.refs.iter().all(|reference| !reference.bare));
     let error = compiler.check(&source("step.size()"), &roots, &mut strings).unwrap_err();
     assert!(error.to_string().contains("step"), "{error}");
+}
+
+fn only_fix(text: &str, roots: &Roots) -> (Code, String, String) {
+    let diagnostic = *check_in(roots, text).unwrap_err();
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    assert!(fix.certain, "{fix:?}");
+    (diagnostic.code, diagnostic.message.clone(), fix.edits[0].new_text.clone())
+}
+
+#[test]
+fn cel_bare_body_gets_response_fix() {
+    for part in ["body", "status", "headers", "timing"] {
+        let (code, message, written) = only_fix(&format!("{part}.x == 1"), &Roots::new().with_call());
+        assert_eq!((code, message), (Code::V2105, format!("`{part}` is not available here")));
+        assert_eq!(written, format!("response.{part}"));
+    }
+    let outside = check_in(&Roots::new(), "body.x == 1").unwrap_err();
+    assert!(outside.fixes.is_empty(), "no response here, so no fix");
+}
+
+#[test]
+fn redact_item_is_v1019_with_field_fix() {
+    let roots = Roots::new().in_redact_rule();
+    let (code, message, written) = only_fix("item.name == 'ssn'", &roots);
+    assert_eq!((code, message.as_str(), written.as_str()), (Code::V1019, "`item` is now read as `field`", "field"));
+    assert!(check_in(&roots, "field.name == 'ssn'").is_ok());
+}
+
+#[test]
+fn one_fix_mends_every_bare_response_part_of_an_expression() {
+    let diagnostic = *check("body.id != null && status == 200").unwrap_err();
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    let written: Vec<_> = fix.edits.iter().map(|edit| edit.new_text.as_str()).collect();
+    assert_eq!(written, ["response.body", "response.status"]);
 }

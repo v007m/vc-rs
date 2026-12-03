@@ -33,7 +33,7 @@ tests:
 
 | Where | Field | Type | Required | Notes |
 | --- | --- | --- | --- | --- |
-| Top of any file | `id` | dotted lower-case words | no | Must equal the ID the path gives (V2007). Usually left out |
+| Top of any file | none | | | A file has no `id:` key; its ID is the path's. A written one is [V1019](/vc-rs/reference/diagnostics/v1019/) |
 | `apis` entry | `id` | camelCase | yes | Unique in the file. A verb or verb phrase: `createUser` |
 | `tests` entry | `id` | camelCase | yes | Unique in the file. A third-person verb: `rejectsDeclinedCard` |
 | Step or action | `id` | camelCase | no | Names its response (`${made.body.id}`) and, in `beforeAll`, its saved values |
@@ -158,7 +158,7 @@ tests:
 
 - **IDs are unique within a file across every kind.** An api, a test, a step and a `beforeAll` action cannot share an `id` in the same file (V2001).
 - **File IDs must be unique across the project.** `services/prec/saveon.api.yaml` and `services/prec/saveon.test.yaml` both have the ID `prec.saveon`, which is error V2001. Rename one.
-- **A file has no `id:` key.** Its ID comes from the path only. An `id:` line that matches the path is [V1019](/vc-rs/reference/diagnostics/v1019/), one that does not is [V2007](/vc-rs/reference/diagnostics/v2007/), and `vc check --fix` removes the line. To change a file's ID, rename the file.
+- **A file has no `id:` key.** Its ID comes from the path only. An `id:` line, whatever it says, is [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` removes the line. To change a file's ID, rename the file.
 - **A step or action ID can be any word.** A step's response is read as `${step.<id>.…}` and its saved values as `${var.<id>.…}`, so an ID such as `response` or `item` does not clash with a template root. Only two kinds of ID are reserved ([V2006](/vc-rs/reference/diagnostics/v2006/)): a plugin ID that is a built-in report format, and the client certificate ID `none`.
 - **Naming is linted.** `vc check` warns when a test ID is not a camelCase third-person verb (V4001: `getUser` and `userTest` warn, `getsUser` does not) or an api ID is not camelCase (V4002). `vc check --fix` renames the item and every reference: a test from its `name`, or, when the name does not give a good ID, with its first word conjugated, which `--fix` asks about first. A plural noun such as `usersList` reads as a verb and is not flagged.
 
@@ -166,7 +166,7 @@ tests:
 
 Each check below runs in a `vc init` project with only the file shown added. For V2001 it is the two `saveon` files from [How it behaves](#how-it-behaves), each starting with the line shown.
 
-```yaml wrong title="services/prec/clean.api.yaml"
+```yaml wrong V1019 title="services/prec/clean.api.yaml"
 id: clean
 baseUrl: ${var.sampleUrl}
 apis:
@@ -176,13 +176,13 @@ apis:
 
 ```console
 $ vc check
-error[V2007]: the file ID is `prec.clean` from its path, not `clean`
- --> services/prec/clean.api.yaml:1:5
+error[V1019]: `id` is no longer used
+ --> services/prec/clean.api.yaml:1:1
   |
 1 | id: clean
-  |     ^^^^^ does not match the path
-  = help: remove the `id:` key; rename the file to change its ID
-  = fix: Remove `id:` (certain)
+  | ^^ old spelling
+  = help: remove it (D886): the file ID comes from its path, so the key had no effect
+  = fix: Remove `id` (certain)
 
 1 error · 0 warnings · 4 files checked
 ```
@@ -226,7 +226,7 @@ warning[V4002]: api ID `get_user` is not camelCase
 | [V2001](/vc-rs/reference/diagnostics/v2001/) | Duplicate ID in a file, or two files with one file ID |
 | [V2003](/vc-rs/reference/diagnostics/v2003/) | A call names an api that does not exist |
 | [V2006](/vc-rs/reference/diagnostics/v2006/) | The ID is a reserved word, such as a plugin ID that is a built-in report format |
-| [V2007](/vc-rs/reference/diagnostics/v2007/) | The file's `id:` does not match its path |
+| [V1019](/vc-rs/reference/diagnostics/v1019/) | The file has an `id:` key; remove it |
 | [V2210](/vc-rs/reference/diagnostics/v2210/) | A `beforeAll` action saves values but has no `id` |
 | [V4001](/vc-rs/reference/diagnostics/v4001/) | A test ID is not camelCase |
 | [V4002](/vc-rs/reference/diagnostics/v4002/) | An api ID is not camelCase |

@@ -15,6 +15,8 @@ pub enum Ty {
     Int,
     /// `true` or `false`.
     Bool,
+    /// Only `false`: a boolean that exists to turn an inherited setting off.
+    False,
     /// A duration with its unit: `250ms`, `2s`.
     Duration,
     /// A size with its unit: `4kb` (binary, D146).
@@ -309,6 +311,7 @@ const SIMPLE_NAMES: &[(&str, IsType)] = &[
     ("template", |ty| matches!(ty, Ty::Template)),
     ("integer", |ty| matches!(ty, Ty::Int)),
     ("boolean", |ty| matches!(ty, Ty::Bool)),
+    ("`false`", |ty| matches!(ty, Ty::False)),
     ("duration", |ty| matches!(ty, Ty::Duration)),
     ("size", |ty| matches!(ty, Ty::Size)),
     ("date (YYYY-MM-DD)", |ty| matches!(ty, Ty::Date)),
