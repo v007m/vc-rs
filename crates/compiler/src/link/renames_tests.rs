@@ -268,3 +268,20 @@ fn an_action_id_that_is_not_a_root_word_compiles_and_so_does_one_that_is() {
         assert_eq!(codes(&compile(APIS, &tests)), [], "{id}");
     }
 }
+
+/// `file.item` for an item that exists is the `file#item` written wrong: a certain fix whichever
+/// file the item is in, not only a close-ID guess.
+#[test]
+fn a_dotted_reference_to_an_item_is_a_certain_fix_to_the_hash_form() {
+    let tests = concat!(
+        "tests:\n  - id: a\n    call: users.get\n  - id: b\n    steps:\n      - call: users.put\n",
+        "      - test: users.crud.a\n  - id: c\n    call: users.nope\n",
+    );
+    let found = compile(APIS, tests);
+    assert_eq!(found.iter().filter(|found| found.code == Code::V2003).count(), 4, "{found:?}");
+    let text = fixed(tests, &found);
+    assert!(text.contains("call: users#get") && text.contains("call: users#put"), "{text}");
+    assert!(text.contains("test: users.crud#a") && text.contains("call: users.nope"), "{text}");
+    let left = compile(APIS, &text);
+    assert_eq!(left.iter().filter(|found| found.code == Code::V2003).count(), 1, "{left:?}");
+}

@@ -110,7 +110,20 @@ fn item(project: &Project<'_>, (source, node): (&Source<'_>, &Node), kind: &Kind
     }
     let message = format!("unknown {} \"{full}\"", kind.name);
     let diagnostic = Diagnostic::new(Code::V2003, node.span, message).label(format!("no {} has this ID", kind.name));
+    if let Some(dotted) = dotted(kind, written).filter(|_| node.span.byte_range().len() == written.len()) {
+        let help = format!("another file's item is `fileId#id`: write `{dotted}`");
+        let fix = Fix::certain(format!("Replace with {dotted}"), vec![TextEdit::replace(node.span, dotted.as_str())]);
+        return Some(diagnostic.help(help).fix(fix));
+    }
     Some(hint(diagnostic, (source, node, written), &close(source, &full, kind)))
+}
+
+/// `file#item` for a `file.item` that names an item of that file: an ID is never dotted, so the
+/// last dot can only be the `#` written wrong.
+fn dotted(kind: &Kind<'_, '_>, written: &str) -> Option<String> {
+    let (file, item) = written.rsplit_once('.').filter(|_| !written.contains('#'))?;
+    let full = format!("{file}#{item}");
+    kind.table.contains_key(&full).then_some(full)
 }
 
 /// The IDs close to `full`, those in the same file first.
