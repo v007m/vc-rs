@@ -1,0 +1,49 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_plural_whose_value_does_not_fit_is_suggested/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V1004",
+      "severity": "error",
+      "message": "unknown key `header` in an auth",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 12,
+          "column": 5,
+          "endLine": 12,
+          "endColumn": 11
+        },
+        "text": "not a known key"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "did you mean `headers`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with headers",
+          "certain": false,
+          "edits": [
+            {
+              "path": "vibranium.config.yaml",
+              "range": {
+                "start": 160,
+                "end": 166
+              },
+              "newText": "headers"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+mix:
+  - test: sample.x#getsUsers
+    weight: 1
+stages:
+  - duration: 1m
+    users: 10
+abortOn: errorRate

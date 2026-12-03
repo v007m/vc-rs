@@ -119,3 +119,12 @@ fn json_defaults_retry_attempts_fix_applies() -> Outcome<()> {
     assert!(after[0].contains("\"max\": 1") && !after[0].contains("attempts"), "{}", after[0]);
     Ok(())
 }
+
+#[test]
+fn a_wrap_in_json_writes_a_json_list() -> Outcome<()> {
+    let tests = r#"{"tags": "smoke", "tests": [{"id": "getsUser", "call": "users#get"}]}"#;
+    let (paths, after) = fixed("json", tests)?;
+    assert_eq!(paths, ["services/users/crud.test.json"]);
+    assert_eq!(after[0], r#"{"tags": ["smoke"], "tests": [{"id": "getsUser", "call": "users#get"}]}"#);
+    Ok(())
+}

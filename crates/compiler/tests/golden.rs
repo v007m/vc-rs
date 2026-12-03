@@ -155,6 +155,8 @@ cases!(
     a_lone_sibling_file_is_not_a_fix,
     a_close_file_name_is_suggested,
     a_bare_path_found_from_the_root_gets_a_rooted_fix,
+    one_text_where_a_list_goes,
+    a_plural_whose_value_does_not_fit_is_suggested,
     v2101_unset_var,
     v2103_example_column,
     v2105_step_order,

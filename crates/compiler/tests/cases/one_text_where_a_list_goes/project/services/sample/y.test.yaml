@@ -1,0 +1,4 @@
+tags: "a, b"
+tests:
+  - id: getsUsers
+    call: sample#get

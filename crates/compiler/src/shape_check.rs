@@ -146,7 +146,11 @@ impl Walker {
                 continue;
             };
             self.path.push(index);
-            self.value(&entry.value, key.ty, scope.with(key.scope).with(sibling_scope(shape, entries, key)));
+            let scope = scope.with(key.scope).with(sibling_scope(shape, entries, key));
+            match crate::shapes::one_for_list(entry, key) {
+                Some(found) => self.push(found),
+                None => self.value(&entry.value, key.ty, scope),
+            }
             self.path.pop();
             self.least(&entry.value, key);
             self.most(&entry.value, key);
@@ -227,7 +231,7 @@ fn sibling_scope(shape: &Shape, entries: &[Entry], key: &Key) -> Scope {
 
 /// Whether `node` has the kind `ty` takes; scalars are checked loosely where the next stage
 /// parses them (durations, sizes, statuses).
-fn accepts(ty: Ty, node: &Node) -> bool {
+pub fn accepts(ty: Ty, node: &Node) -> bool {
     match ty {
         Ty::Either(alternatives) => alternatives.iter().any(|ty| accepts(*ty, node)),
         Ty::Status | Ty::Value | Ty::Matcher(_) => true,
@@ -318,7 +322,7 @@ fn first_keys(shape: &Shape) -> String {
     format!("{}{more}", names.join(", "))
 }
 
-fn mismatch(node: &Node, ty: Ty) -> Diagnostic {
+pub fn mismatch(node: &Node, ty: Ty) -> Diagnostic {
     let message = format!("expected {}, found {}", expected(ty), found(node));
     let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label(format!("expected {}", expected(ty)));
     match unquoted(node, ty) {
@@ -353,6 +357,8 @@ fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> 
     let writes_a_sibling = |fix: &vc_diagnostics::Fix| {
         fix.edits.iter().any(|edit| siblings.iter().any(|sibling| sibling.key == edit.new_text))
     };
+    let plural = shape.all_keys().find_map(|key| crate::shapes::plural_fix(entry, key));
+    hinted.fixes = plural.map_or(hinted.fixes, |fix| vec![fix]);
     hinted.fixes.retain(|fix| !writes_a_sibling(fix));
     match crate::shapes::unknown_key_help(shape.title, &entry.key) {
         Some(help) => hinted.help(help),
