@@ -748,7 +748,7 @@ error[V2101]: ${var.couponCode} is used but never set
    = help: set it in this test's vars, in the file's vars, or under profiles.staging.vars
 ```
 
-- **Fixes:** `vc check --fix` shows a diff of every certain fix and asks before applying. Certain fixes include a typo with one close match, a quoted number, an indentation error with one reading, a naming-convention rename (references included) and an expired skip removed. Anything with more than one reasonable answer stays a `help:`.
+- **Fixes:** `vc check --fix` shows a diff of every certain fix and asks before applying. Certain fixes include a difference in case alone, a registered old spelling, a quoted number, an indentation error with one reading, a naming-convention rename (references included) and an expired skip removed. A close name (by edit distance), a close file and a synonym are suggested fixes, shown with `help:` and never applied by `--fix` (D952). Anything with more than one reasonable answer stays a `help:`.
 - **Explanations:** `vc explain <code>` prints a longer explanation of a diagnostic code, with a wrong and a right example. The same text appears on hover in editors and in the web UI's Problems panel.
 - **Same diagnostics everywhere:** the terminal UI and web UI show these diagnostics live, as you type, with the same codes, and offer the fix as a button.
 
