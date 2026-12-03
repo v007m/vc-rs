@@ -20,7 +20,7 @@
       }
     ],
     "command": "vc check",
-    "output": "error[V1004]: unknown key `methd` in apiEntry\n --> services/users/users.api.yaml:7:5\n  |\n7 |     methd: GET\n  |     ^^^^^ not a known key\n  = help: did you mean `method`?\n  = fix: Replace with method (certain)\n\n1 error · 0 warnings · 2 files checked",
+    "output": "error[V1004]: unknown key `methd` in an api\n --> services/users/users.api.yaml:7:5\n  |\n7 |     methd: GET\n  |     ^^^^^ not a known key\n  = help: did you mean `method`?\n  = fix: Replace with method (certain)\n\n1 error · 0 warnings · 2 files checked",
     "exit": 2
   },
   "V2003": {

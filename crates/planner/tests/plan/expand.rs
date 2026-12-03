@@ -80,6 +80,13 @@ fn example_rows_multiply_repeats_with_rows_outermost() {
 }
 
 #[test]
+fn examples_with_repeat_run_rows_times_repeat() {
+    let program = with_examples();
+    let plan = common::planned(&program, &common::ids(&["users.rows#listsPages"]));
+    assert_eq!(common::slots(&program, &plan, "users.rows#listsPages").len(), 4, "2 rows x repeat 2");
+}
+
+#[test]
 fn rows_from_a_file_come_preloaded_in_the_options() {
     let program = with_examples();
     let selection = common::ids(&["users.rows#listsFilePages"]);

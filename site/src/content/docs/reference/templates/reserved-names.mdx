@@ -66,7 +66,7 @@ Pick a name that says what the step does anyway: `created`, `place`, `login`.
 ## How it behaves
 
 - Test ids are third-person verbs (`rejectsDeclinedCard`), so they rarely clash.
-- Still reserved (V2006): the client certificate id `none`, a plugin id that is a built-in report format (`ctrf`, `junit`, `html`), and a named generator that reuses a Faker module name such as `person`.
+- Still reserved (V2006): the client certificate id `none`, a plugin id that is a built-in report format (`ctrf`, `junit`, `html`). A named generator may share a Faker module's name such as `person`: `${generator.person}` and `${fake.person.…}` are different roots.
 
 ## Common errors
 

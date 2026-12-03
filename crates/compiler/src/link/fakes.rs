@@ -48,16 +48,9 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 
 /// The config's named generators that lower cleanly; the others are reported.
 pub fn lower<'a>(config: &Source<'a>, fakes: &FakeRegistry, diagnostics: &mut Diagnostics) -> Vec<Named<'a>> {
-    let modules = fakes.modules();
     let mut named = Vec::new();
     for node in project::list(config.root, "generators") {
-        let (Some(id_node), Some(id)) = (node.get("id"), project::text(node, "id")) else { continue };
-        if modules.contains(id) {
-            let message = format!("`{id}` is a Faker module and cannot name a generator");
-            let diagnostic = Diagnostic::new(Code::V2006, id_node.span, message).label("a Faker module");
-            diagnostics.push(diagnostic.help(format!("pick another ID; `${{fake.{id}.…}}` is the built-in")));
-            continue;
-        }
+        let Some(id) = project::text(node, "id") else { continue };
         let Some(call) = node.entry("fake").and_then(|entry| Some((entry, project::text(node, "fake")?))) else {
             continue;
         };
@@ -74,8 +67,16 @@ fn call_error(fakes: &FakeRegistry, (id, entry): (&str, &Entry), (code, message)
     let diagnostic = Diagnostic::new(code, entry.value.span, format!("generator `{id}` {message}"));
     match code {
         Code::V2002 => diagnostic.help(format!("the generators are {}", suggest::quoted(&fakes.names()))),
+        Code::V2305 if wrapped(entry) => diagnostic.help(
+            "write the call without `${fake.` and `}`: `fake: number.int(1, 5)`, not `fake: ${fake.number.int(1, 5)}`",
+        ),
         _ => diagnostic,
     }
+}
+
+/// Whether the generator's `fake` is written as the `${fake.…}` template instead of the bare call.
+fn wrapped(entry: &Entry) -> bool {
+    entry.value.as_str().is_some_and(|text| text.trim_start().starts_with("${") && text.trim_end().ends_with('}'))
 }
 
 /// The dotted name a reference gives after `fake.`.

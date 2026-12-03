@@ -337,7 +337,7 @@ fn unquoted(node: &Node, ty: Ty) -> Option<String> {
 /// V1004 for `entry`, a key of `shape` that is not known. A key the map already writes is never
 /// the target of a fix: renaming into it would write it twice (D908).
 fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> Diagnostic {
-    let message = format!("unknown key `{}` in {}", entry.key, shape.title);
+    let message = format!("unknown key `{}` in {}", entry.key, crate::shapes::noun(shape.title).unwrap_or(shape.title));
     let diagnostic = Diagnostic::new(Code::V1004, entry.key_span, message).label("not a known key");
     let known: Vec<&str> = shape.all_keys().map(|key| key.name).collect();
     let mut hinted = suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: &known });
@@ -345,8 +345,15 @@ fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> 
         fix.edits.iter().any(|edit| siblings.iter().any(|sibling| sibling.key == edit.new_text))
     };
     hinted.fixes.retain(|fix| !writes_a_sibling(fix));
+    if shape.title == "testDefaults" && matches!(entry.key.as_str(), "timeout" | "retry") {
+        hinted = hinted.help(DEFAULTS_HELP);
+    }
     hinted
 }
+
+/// Why `timeout` and `retry` are not keys of a test's `defaults` (N18, D906).
+const DEFAULTS_HELP: &str = "a test's `defaults` holds what every `call` step starts from (`auth`, `headers`, \
+    `query`, `expect`); `timeout` and `retry` go on the test or the config's `defaults`";
 
 /// The key `name` missing from `node`, at its first key: V1005, or the code `shape` gives the
 /// key. `subject` names what needs it, else `shape`'s title does; a key `shape` does not declare
@@ -365,8 +372,11 @@ fn add_key(key: &Key) -> String {
     format!("add `{written}`: {}", key.doc)
 }
 
-/// "an api", "a test".
+/// "an api", "a test": the registered noun, else the title with an article.
 fn article(title: &str) -> String {
+    if let Some(noun) = crate::shapes::noun(title) {
+        return noun.to_owned();
+    }
     let vowel = title.starts_with(['a', 'e', 'i', 'o', 'u']);
     format!("{} {title}", if vowel { "an" } else { "a" })
 }

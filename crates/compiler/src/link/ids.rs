@@ -57,7 +57,8 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
         let spot = file_spot(source);
         if let Some(first) = seen.get(id) {
             let message = format!("two files have the ID `{id}`");
-            let diagnostic = Diagnostic::new(Code::V2001, spot, message).label("this file's ID");
+            let label = format!("this file's ID `{id}`, from its path");
+            let diagnostic = Diagnostic::new(Code::V2001, spot, message).label(label);
             let diagnostic = diagnostic.secondary(*first, "the other file with that ID");
             diagnostics.push(diagnostic.help("rename or move one of the files"));
         } else {
@@ -135,8 +136,7 @@ fn explicit_id(source: &Source<'_>) -> Option<Diagnostic> {
     Some(diagnostic.fix(Fix::certain("Remove `id:`", vec![edit])))
 }
 
-/// Where a whole-file problem is shown: its `id:`, else its first key, else its start.
+/// Where a whole-file problem is shown: its first key, else its start.
 fn file_spot(source: &Source<'_>) -> SourceSpan {
-    let first = source.root.entries().first().map(|entry| entry.key_span);
-    source.root.get("id").map(|node| node.span).or(first).unwrap_or(source.root.span)
+    source.root.entries().first().map_or(source.root.span, |entry| entry.key_span)
 }

@@ -2,7 +2,7 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v2201_one_of/project
 ---
-error[V2201]: a testEntry needs one of `call`, `steps`
+error[V2201]: a test needs one of `call`, `steps`
  --> services/users/crud.test.yaml:2:5
   |
 2 |   - id: getsUser

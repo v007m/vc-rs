@@ -25,6 +25,14 @@ impl Lint for FileNames {
     }
 }
 
+/// The first character of a file ID that is not a lowercase letter, digit, dash or dot, when it is
+/// not a capital (a capital is "not lower case").
+fn bad_char(id: &str) -> Option<char> {
+    id.chars()
+        .find(|c| !(c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.')))
+        .filter(|c| !c.is_uppercase())
+}
+
 impl FileNames {
     fn file(&self, source: &Source<'_>) -> Option<Diagnostic> {
         let id = source.id.as_deref()?;
@@ -32,7 +40,10 @@ impl FileNames {
         if naming::is_file_id(id) {
             return self.area(source, id, spot);
         }
-        let message = format!("the file ID `{id}` is not lower case");
+        let message = bad_char(id).map_or_else(
+            || format!("the file ID `{id}` is not lower case"),
+            |bad| format!("the file ID `{id}` has `{bad}`; file IDs are lowercase kebab words"),
+        );
         let diagnostic = Diagnostic::new(self.code(), spot, message).label("in this file's path");
         let help = format!("move it with `vc rename {id} {}`, which updates every reference", naming::file_id(id));
         Some(diagnostic.help(help))

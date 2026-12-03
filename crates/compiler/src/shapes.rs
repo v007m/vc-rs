@@ -57,6 +57,21 @@ const ROOTS: &[(FileKind, ShapeFn)] = &[
     (FileKind::Load, load::load_file),
 ];
 
+/// How diagnostics speak of a shape: its title and the noun phrase a reader knows it by (D900).
+const SHAPE_NOUNS: &[(&str, &str)] = &[
+    ("testEntry", "a test"),
+    ("apiEntry", "an api"),
+    ("testDefaults", "a test's `defaults`"),
+    ("flowRequest", "a flow request"),
+];
+
+/// The noun phrase for the shape titled `title`, such as "a flow request"; none for a shape
+/// without one.
+#[must_use]
+pub fn noun(title: &str) -> Option<&'static str> {
+    SHAPE_NOUNS.iter().find(|(known, _)| *known == title).map(|(_, noun)| *noun)
+}
+
 /// The shape of a whole file of `kind`.
 #[must_use]
 pub fn root(kind: FileKind) -> &'static Shape {

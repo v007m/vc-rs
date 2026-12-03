@@ -42,6 +42,8 @@ mod renames_tests;
 mod test_keys_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wording_tests;
 
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;

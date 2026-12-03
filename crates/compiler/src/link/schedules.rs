@@ -20,7 +20,7 @@ fn cron(node: &Node) -> Option<Diagnostic> {
     let written = node.as_str()?;
     let reason = Cron::parse(written).err()?;
     let help = "write minute, hour, day of the month, month and day of the week in UTC, such as `0 2 * * 1-5` \
-                (02:00 on weekdays); each is `*`, a number, `a-b`, `*/n` or a list joined with `,`";
+                (02:00 on weekdays); each is `*`, a number, `a-b`, a step (`*/n`, `a-b/n` or `a/n`, which runs from `a` to the top of the field) or a list joined with `,`";
     let diagnostic = Diagnostic::new(Code::V2317, node.span, format!("`{written}` is not a cron")).label(reason);
     Some(diagnostic.help(help))
 }

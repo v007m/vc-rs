@@ -31,7 +31,7 @@ shop/
   schemas/  datasets/  hooks/  openapi/  load/   empty, ready to use
 ```
 
-The sample calls a small demo service built into Vibranium (`vc demo`: a users endpoint and an echo endpoint on `localhost:7421`), which the sample file starts and stops itself. The sample works offline and never depends on a third-party site. Delete `services/sample/` when you have your own apis, or skip it with `vc init --no-sample`, whose config then has no `sampleUrl` var. Every file `vc init` writes is already in the house style, so `vc fmt` on a fresh project changes nothing.
+The sample calls a small demo service built into Vibranium (`vc demo`: a users endpoint, token auth, an echo endpoint, SSE and WebSocket streams, and gRPC with reflection, on `localhost:7421`), which the sample file starts and stops itself. The sample works offline and never depends on a third-party site. Delete `services/sample/` when you have your own apis, or skip it with `vc init --no-sample`, whose config then has no `sampleUrl` var. Every file `vc init` writes is already in the house style, so `vc fmt` on a fresh project changes nothing.
 
 ### The documentation header
 

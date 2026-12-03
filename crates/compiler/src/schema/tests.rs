@@ -53,6 +53,17 @@ fn describes_keys_with_types_defaults_and_examples() {
 }
 
 #[test]
+fn a_flow_auth_request_is_a_flow_request_def() {
+    let config = schema(FileKind::Config);
+    assert!(
+        config["$defs"].get("flowRequest").is_some(),
+        "{:?}",
+        config["$defs"].as_object().map(|defs| defs.keys().collect::<Vec<_>>())
+    );
+    assert!(config["$defs"].get("flowStep").is_none(), "the retired word is gone from the schema");
+}
+
+#[test]
 fn refers_to_nested_shapes_through_defs() {
     let api = schema(FileKind::Api);
     assert_eq!(api["properties"]["apis"]["items"], json!({ "$ref": "#/$defs/apiEntry" }));

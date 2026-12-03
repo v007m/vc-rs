@@ -26,7 +26,7 @@ Each entry has an `id` and a `fake` call.
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `id` | camelCase text | — | yes | Used as `${generator.<id>}`. Can't be a Faker module name such as `person` or `lorem`. |
+| `id` | camelCase text | — | yes | Used as `${generator.<id>}`. May equal a Faker module name such as `person`; `${generator.person}` and `${fake.person.…}` do not meet. |
 | `fake` | Faker call | — | yes | One call, written as in `${fake.…}` without the wrapper: `number.int(1, 5)`, `lorem.words(8)`, `helpers.arrayElement('a', 'b')`, `string.fromRegExp('[A-Z]{3}')`. Arguments are literals, as in a `${fake.…}`. See [Built-in generators](/vc-rs/reference/data/generators/). |
 
 A pattern for `string.fromRegExp` follows the same subset as [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/), and cannot contain a single quote.
@@ -141,8 +141,7 @@ generators:
 | --- | --- | --- |
 | [V1005](/vc-rs/reference/diagnostics/v1005/) | An entry has no `fake` | ``a generator needs `fake` `` |
 | [V2302](/vc-rs/reference/diagnostics/v2302/) | The call's arguments do not fit | `` generator `quantity` takes nothing or two whole numbers, min then max `` |
-| [V2305](/vc-rs/reference/diagnostics/v2305/) | The `fake` text is no call, or a read passes arguments | ``generator `x` is not a call: expected a literal, `,` or `)` ``; `` `generator` takes no arguments; only `fake` generators do `` |
-| [V2006](/vc-rs/reference/diagnostics/v2006/) | The `id` is a Faker module | `` `person` is a Faker module and cannot name a generator `` |
+| [V2305](/vc-rs/reference/diagnostics/v2305/) | The `fake` text is no call, or a read passes arguments | ``generator `x` is not a call: expected a literal, `,` or `)` ``, with the help "write the call without `${fake.` and `}`" when it is written as a template; `` `generator` takes no arguments; only `fake` generators do `` |
 | [V2309](/vc-rs/reference/diagnostics/v2309/) | A `string.fromRegExp` pattern outside the subset | see [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/) |
 | [V2002](/vc-rs/reference/diagnostics/v2002/) | The `fake` call names no Faker generator, or `${generator.<id>}` names no entry | `` generator `x` calls `number.integer`, which is not a generator ``; `` `generator.x` is not a named generator `` |
 | [V1019](/vc-rs/reference/diagnostics/v1019/) | An old kind key, or `${fake.<id>}` | `` `fake.teamName` is now `generator.teamName` `` |

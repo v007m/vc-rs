@@ -94,7 +94,7 @@ shape! {
 }
 
 shape! {
-    flow_step = Shape::new("flowStep", "One request of a flow auth", &[
+    flow_step = Shape::new("flowRequest", "One request of a flow auth", &[
         types::key("id", Ty::Id).doc("Names the step").example("login"),
         types::key("method", Ty::Enum(METHODS)).default("GET").doc("HTTP method"),
         types::key("url", Ty::Template).required().doc("The whole URL").example("${var.identityUrl}/login"),

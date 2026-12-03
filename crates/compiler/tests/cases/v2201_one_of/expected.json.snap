@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2201_one_of/project
     {
       "code": "V2201",
       "severity": "error",
-      "message": "a testEntry needs one of `call`, `steps`",
+      "message": "a test needs one of `call`, `steps`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",

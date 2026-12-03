@@ -50,7 +50,7 @@ fn reports_missing_required_keys_at_the_first_key() {
     let walk = walk(FileKind::Api, "apis:\n  - path: /users\n");
     let missing = only(&walk);
     assert_eq!(missing.code, Code::V1005);
-    assert_eq!(missing.message, "an apiEntry needs `id`");
+    assert_eq!(missing.message, "an api needs `id`");
     assert_eq!(missing.primary.span.start.line, 2);
     assert!(missing.help[0].starts_with("add `id: create`"));
     let config = walk_config("project: x\n");
@@ -104,10 +104,7 @@ fn a_word_no_alternative_takes_is_named_with_every_alternative() {
 #[test]
 fn needs_exactly_one_of_a_group() {
     let none = walk(FileKind::Test, "tests: [{id: getsUser}]\n");
-    assert_eq!(
-        (only(&none).code, only(&none).message.as_str()),
-        (Code::V2201, "a testEntry needs one of `call`, `steps`")
-    );
+    assert_eq!((only(&none).code, only(&none).message.as_str()), (Code::V2201, "a test needs one of `call`, `steps`"));
     let both = walk(FileKind::Test, "tests: [{id: getsUser, call: users#get, steps: []}]\n");
     let both = only(&both);
     assert_eq!(both.message, "write only one of `call`, `steps`");
@@ -194,4 +191,25 @@ fn a_top_level_dollar_schema_is_allowed_in_every_kind_and_ignored() {
     }
     let nested = walk(FileKind::Api, "headers: {x: 1}\napis:\n  - id: a\n    $schema: x\n");
     assert!(nested.diagnostics.iter().any(|d| d.code == Code::V1004), "only the top level is allowed");
+}
+
+#[test]
+fn unknown_key_in_a_flow_request_says_a_flow_request() {
+    let text = "auth:\n  - id: login\n    type: flow\n    requests:\n      - url: http://x\n        call: y\n";
+    let walk = walk(FileKind::Config, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert_eq!(unknown.message, "unknown key `call` in a flow request");
+}
+
+#[test]
+fn test_defaults_timeout_has_help_line() {
+    let text = "tests:\n  - id: a\n    steps: [{call: users#get}]\n    defaults: {timeout: 5s}\n";
+    let walk = walk(FileKind::Test, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert_eq!(unknown.message, "unknown key `timeout` in a test's `defaults`");
+    assert!(
+        unknown.help.iter().any(|help| help.contains("`timeout` and `retry` go on the test")),
+        "{:?}",
+        unknown.help
+    );
 }

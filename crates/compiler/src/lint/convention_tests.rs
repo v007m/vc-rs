@@ -220,3 +220,11 @@ fn a_credential_header_in_source_headers_written_as_a_literal_is_a_warning_that_
     assert_eq!(found, [literal("authorization"), literal("cookie"), literal("x-api-key")]);
     assert!(found.iter().all(|(_, message, _)| !message.contains("t0k3n") && !message.contains("12345")));
 }
+
+#[test]
+fn v4003_names_the_underscore() {
+    let tests = "tests:\n  - id: readsUser\n    call: users#get\n";
+    let found = found(&[CONFIG, USERS, ("services/users/user_accounts.test.yaml", tests)]);
+    let message = "the file ID `users.user_accounts` has `_`; file IDs are lowercase kebab words".to_owned();
+    assert_eq!(found, [(Code::V4003, message, Vec::new())]);
+}
