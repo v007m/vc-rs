@@ -45,7 +45,7 @@ fn probe() -> &'static Shape {
         renamed("both", Renamed::Value(split), "D3"),
         renamed("gone", Renamed::Value(dropped), "D4"),
         renamed("size", Renamed::Path(&["body", "size"]), "D5"),
-        renamed("legacy", Renamed::Removed, "D6"),
+        renamed("legacy", Renamed::Removed("it did nothing"), "D6"),
         renamed_value("mode", ("quick", "fast"), "D7"),
     ]);
     &SHAPE

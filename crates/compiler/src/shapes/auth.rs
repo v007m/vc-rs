@@ -77,7 +77,7 @@ shape! {
         renamed("steps", Renamed::Key("requests"), "D853"),
         renamed("authorizeUrl", Renamed::Key("authorizationUrl"), "D884"),
         renamed_value("type", ("oauth2Refresh", "oauth2RefreshToken"), "D884"),
-        renamed("cache", Renamed::Removed, "D874"),
+        renamed("cache", Renamed::Removed("an auth's token is always cached until it expires, so the key had no effect"), "D874"),
         renamed("payload", Renamed::Key("payloadSigning"), "D883"),
     ])
 }

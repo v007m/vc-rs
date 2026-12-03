@@ -73,7 +73,7 @@ fn plan(entries: &[Entry], index: usize, (rename, text): (&Rename, &str)) -> Opt
         }
         Renamed::PathBeside(..) => None,
         Renamed::Fold(fold) => by_fold(entries, entry, (fold(entries)?, text, decision)),
-        Renamed::Removed => Some(removed(entry, (text, decision))),
+        Renamed::Removed(why) => Some(removed(entry, (text, decision, why))),
         Renamed::Word(from, to) => by_word(entry, ((from, to), text, decision)),
     }
 }
@@ -111,13 +111,13 @@ fn by_word(entry: &Entry, ((from, to), text, decision): ((&str, &str), &str, &st
     })
 }
 
-fn removed(entry: &Entry, (text, decision): (&str, &str)) -> Plan {
+fn removed(entry: &Entry, (text, decision, why): (&str, &str, &str)) -> Plan {
     let fix = edits::remove(text, entry).map(|edits| Fix::certain(format!("Remove `{}`", entry.key), edits));
     let message = format!("`{}` is no longer used", entry.key);
     Plan {
         at: entry.key_span,
         message,
-        help: format!("remove it ({decision})"),
+        help: format!("remove it ({decision}): {why}"),
         fix,
         tree: Tree::Replace(Vec::new()),
         pairs: Written::new(),

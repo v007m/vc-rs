@@ -42,8 +42,8 @@ pub enum Renamed {
     /// As [`Renamed::Value`], from the whole map: the entry and the siblings the function names are
     /// written as the entries it returns, and the fix is suggested unless the function says it is certain.
     Fold(FoldFn),
-    /// The entry is dropped.
-    Removed,
+    /// The entry is dropped; the text says why, for the fix's help.
+    Removed(&'static str),
     /// An enum word of the key's value: `(old, new)`. The key stays.
     Word(&'static str, &'static str),
 }
