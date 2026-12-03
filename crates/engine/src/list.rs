@@ -76,7 +76,7 @@ impl ListReport {
         let item = |listed: &Listed| {
             json!({
                 "id": listed.id, "name": listed.name, "path": listed.path, "tags": listed.tags,
-                "skipped": listed.skipped, "skipReason": listed.skip_reason, "skipUntil": listed.skip_until,
+                "skipped": listed.skipped, "reason": listed.skip_reason, "skipUntil": listed.skip_until,
                 "skipExpired": listed.skip_expired,
             })
         };

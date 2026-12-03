@@ -71,7 +71,7 @@ fn the_text_and_json_carry_every_field() {
     assert!(text.contains("users.crud#listsUsers  Lists users  [smoke, fast]\n"), "{text}");
     assert!(text.ends_with("users.crud#skipsUsers  [smoke]  (skipped: flaky)\n"), "{text}");
     assert_eq!(report.json()[2]["skipped"], true);
-    assert_eq!((&report.json()[2]["skipReason"], &report.json()[1]["skipReason"]), (&json!("flaky"), &json!(null)));
+    assert_eq!((&report.json()[2]["reason"], &report.json()[1]["reason"]), (&json!("flaky"), &json!(null)));
     assert_eq!(report.json()[1]["path"], "services/users/crud.test.yaml");
 }
 
@@ -140,11 +140,11 @@ fn a_skipped_test_shows_its_reason_and_until_and_an_expired_skip_is_marked_ended
     let json = skipped.json();
     let item = |id: &str| json.as_array().unwrap().iter().find(|item| item["id"] == id).unwrap().clone();
     let gets = item("users.own#getsUser");
-    assert_eq!((&gets["skipReason"], &gets["skipUntil"]), (&json!("flaky upstream, see #7"), &json!("2026-11-30")));
+    assert_eq!((&gets["reason"], &gets["skipUntil"]), (&json!("flaky upstream, see #7"), &json!("2026-11-30")));
     assert_eq!((&gets["skipped"], &gets["skipExpired"]), (&json!(true), &json!(false)));
     let ended = item("users.own#searchesUsers");
     assert_eq!((&ended["skipped"], &ended["skipExpired"]), (&json!(false), &json!(true)), "it runs again (V3104)");
-    assert_eq!((&ended["skipReason"], &ended["skipUntil"]), (&json!("no search yet"), &json!("2000-01-01")));
+    assert_eq!((&ended["reason"], &ended["skipUntil"]), (&json!("no search yet"), &json!("2000-01-01")));
     let all = listing.list(&ListRequest::default()).unwrap();
     let searches = all.items.iter().find(|item| item.id == "users.own#searchesUsers").unwrap();
     assert!(!searches.skipped && searches.skip_expired, "listed with the rest, as a test that runs");
