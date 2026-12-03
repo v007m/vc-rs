@@ -103,8 +103,8 @@ The request the hook sees looks like this (from the demo, with a secret header s
 
 Secret values are masked as `••••` in what the hook sees. If the hook returns the masked header unchanged, the real value is still sent.
 
-<Aside type="caution" title="Secrets in hooks don't work yet">
-A hook is meant to read a secret with the global `secret("NAME")`. In the current build, every call fails with ``ReferenceError: no secret `UPLOAD_KEY` `` (reported as [V5115](/vc-rs/reference/diagnostics/v5115/)), even when the secret is declared in `.env.schema` and set. Until that is fixed, a hook can't sign with a secret key.
+<Aside type="note" title="Secrets in hooks">
+A hook reads a secret with the global `secret("NAME")`, for a name that `.env.schema` declares and the run loaded. A name the run did not load throws ``ReferenceError: no secret `NAME` `` (reported as [V5115](/vc-rs/reference/diagnostics/v5115/)). The value the call returns is masked wherever it shows, like `${secret.NAME}`.
 </Aside>
 
 ### Fail on server errors: `afterResponse`

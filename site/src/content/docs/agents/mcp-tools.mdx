@@ -54,7 +54,7 @@ These never send a request to your api and are never gated. They are always allo
 | `ids` | string[] | no | Test or file IDs to narrow the list to, such as `users.crud` or `users.crud#getsUser` |
 | `tags` | string[] | no | Only tests with one of these tags |
 
-Output: `{items: [{id, name, path, skipped, tags}], notices}`. Same data as `vc list <kind> --json`.
+Output: `{items: [{id, name, path, reason, skipExpired, skipUntil, skipped, tags}], notices}`; `reason` and `skipUntil` are `null` for a test that is not skipped. Same data as `vc list <kind> --json`.
 
 ```json title="call"
 { "name": "list_definitions", "arguments": { "kind": "apis", "ids": ["people"] } }
@@ -63,10 +63,10 @@ Output: `{items: [{id, name, path, skipped, tags}], notices}`. Same data as `vc 
 ```json title="structuredContent"
 {
   "items": [
-    { "id": "people#listPeople", "name": "List people", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] },
-    { "id": "people#createPerson", "name": "Create a person", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] },
-    { "id": "people#getPerson", "name": "Get a person", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] },
-    { "id": "people#echo", "name": "Echo a body", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] }
+    { "id": "people#listPeople", "name": "List people", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] },
+    { "id": "people#createPerson", "name": "Create a person", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] },
+    { "id": "people#getPerson", "name": "Get a person", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] },
+    { "id": "people#echo", "name": "Echo a body", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] }
   ],
   "notices": []
 }

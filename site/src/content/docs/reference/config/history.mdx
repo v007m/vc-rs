@@ -30,9 +30,9 @@ After three `vc run slow.par` runs in [the project these pages use](/vc-rs/refer
 
 ```console
 $ vc history
-   72  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile default  slow.par
-   71  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile default  slow.par
-   70  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile default  slow.par
+   72  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile dev  slow.par
+   71  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile dev  slow.par
+   70  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile dev  slow.par
 ```
 
 With `keepRuns: 3`, only three runs are listed however many you have made.
@@ -134,7 +134,7 @@ profiles:
 
 - Bodies are masked by [secrets](/vc-rs/reference/config/secrets/) and [`redact`](/vc-rs/reference/config/redact/) before they are stored, and cut only after masking.
 - `bodies` also decides whether bodies appear in [reports](/vc-rs/reference/config/reports/).
-- Old runs are dropped after each run, once there are more than `keepRuns`. Each dropped run's report folder, `.vibranium/reports/<run>/`, goes with it. Other files and folders under `.vibranium/reports/` stay.
+- Old runs are dropped after each run, once there are more than `keepRuns`. Each dropped run's report folder, `<reports.dir>/<run>/` (by default `.vibranium/reports/<run>/`), goes with it. Other files and folders under `reports.dir` stay.
 - `--set` can't change `history`.
 - Add `.vibranium/` to `.gitignore`. `vc init` does this for you.
 

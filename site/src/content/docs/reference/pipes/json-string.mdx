@@ -82,7 +82,7 @@ Unlike [`string`](/vc-rs/reference/pipes/string/), text gets JSON quotes: `strin
 
 ## How it behaves
 
-- It never fails.
+- It never fails on a value that is there. A missing value is [V5111](/vc-rs/reference/diagnostics/v5111/); add `default` first.
 - The reverse is [`fromJson`](/vc-rs/reference/pipes/json/).
 
 ## Common errors

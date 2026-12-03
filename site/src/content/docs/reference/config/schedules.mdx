@@ -39,7 +39,7 @@ schedules:
 | `schedules[].runner` | text | `vcServer` (the default) or `githubActions`. |
 | `schedules[].enabled` | boolean | `true` by default. `false` keeps the schedule but never starts it. |
 
-Each `cron` field is `*`, a number, a range `a-b`, a step `*/n` or `a-b/n`, or a list of those
+Each `cron` field is `*`, a number, a range `a-b`, a step `*/n` or `a-b/n`, a start with a step `a/n` (from `a` up to the field's top, so `5/1` in the hour field is 5 to 23), or a list of those
 joined with `,`. The day of the week runs from 0 to 7, and both 0 and 7 are Sunday. When both day
 fields are restricted, a day that matches either one fires. Names such as `MON`, a seconds field
 and shortcuts such as `@daily` are not read, so a schedule reads the same in `vc ui` and in

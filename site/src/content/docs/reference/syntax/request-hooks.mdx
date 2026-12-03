@@ -156,8 +156,8 @@ Hooks run in an embedded JavaScript engine, not Node. There is no `fetch`, file 
 | `base64Encode(text)`, `base64Decode(text)` | Base64 |
 | `urlEncode(text)`, `urlDecode(text)` | Percent-encoding |
 
-<Aside type="caution">
-The design gives hooks a global `secret(name)` for signing keys. In the current build it is not wired up: `secret("API_KEY")` throws `ReferenceError: no secret` even when the secret is declared and set. Until that is fixed, pass non-secret values through the request, and keep real keys out of hooks.
+<Aside type="note">
+A hook reads a signing key with the global `secret(name)`, for a name that `.env.schema` declares and the run loaded: `secret("API_KEY")`. A name the run did not load throws ``ReferenceError: no secret `API_KEY` `` ([V5115](/vc-rs/reference/diagnostics/v5115/)). The value is masked wherever it shows.
 </Aside>
 
 ## Try it
