@@ -61,7 +61,7 @@ fn the_old_setting_names_are_read_as_the_new_ones_and_reported() {
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.starts_with("limits.concurrency = 3  (--set)"), "{text}");
     let shown = said(&output);
-    assert!(shown.contains("--set 'defaults.concurrency' is now 'limits.concurrency'; read as that"), "{shown}");
+    assert!(shown.contains("--set `defaults.concurrency` is now `limits.concurrency`; read as that"), "{shown}");
     assert!(!shown.contains("V1019"), "{shown}");
 }
 
@@ -144,7 +144,7 @@ fn old_key_defaults_retry_attempts_is_read_with_notice() {
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
     assert!(String::from_utf8_lossy(&output.stdout).starts_with("defaults.retry.max = 2  (--set)"));
     assert!(
-        said(&output).contains("--set 'defaults.retry.attempts' is now 'defaults.retry.max'; read as that")
+        said(&output).contains("--set `defaults.retry.attempts` is now `defaults.retry.max`; read as that")
             && !said(&output).contains("V1019"),
         "{}",
         said(&output)
@@ -181,7 +181,7 @@ fn an_old_set_key_prints_a_notice_without_a_code() {
     let set = ["config", "explain", "limits.concurrency", "--set", "defaults.concurrency=3"];
     let shown = said(&project.vc(&set).output().unwrap());
     assert!(
-        shown.contains("warning: --set 'defaults.concurrency' is now 'limits.concurrency'; read as that"),
+        shown.contains("warning: --set `defaults.concurrency` is now `limits.concurrency`; read as that"),
         "{shown}"
     );
 }

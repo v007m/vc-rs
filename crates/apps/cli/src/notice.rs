@@ -1,11 +1,8 @@
 //! How every command prints the notices the engine hands back: one line each on stderr.
 
-/// `warning: <notice>`, or `warning[V5118]: <rest>` for a notice that starts with its code.
+/// `warning: <notice>`, or `warning[V5118]: <rest>` for a notice that holds its code.
 pub fn warning(notice: &str) -> String {
-    let coded = notice.split_once(": ").filter(|(code, _)| {
-        code.len() == 5 && code.starts_with('V') && code[1..].bytes().all(|byte| byte.is_ascii_digit())
-    });
-    coded.map_or_else(|| format!("warning: {notice}"), |(code, rest)| format!("warning[{code}]: {rest}"))
+    vc_engine::coded_line("warning", notice)
 }
 
 /// Prints each of `notices` as a [`warning`].
@@ -29,7 +26,7 @@ mod tests {
 
     #[test]
     fn a_notice_without_a_code_keeps_its_words() {
-        let old = "--set 'defaults.concurrency' is now 'limits.concurrency'; read as that";
+        let old = "--set `defaults.concurrency` is now `limits.concurrency`; read as that";
         assert_eq!(warning(old), format!("warning: {old}"));
     }
 }

@@ -231,7 +231,7 @@ fn a_run_gets_a_host_for_each_usable_plugin_and_why_not_for_the_others() {
     assert_eq!(id("report", PluginKind::Auth), Err("plugin `report` is a `reporter` plugin, not `auth`".to_owned()));
     let other = "plugin `other`: not approved: `vc plugin add` it";
     assert_eq!(id("other", PluginKind::Reporter), Err(other.to_owned()));
-    assert_eq!(hosts.notices(&[]), [other]);
+    assert_eq!(hosts.notices(&[]), [format!("V5120: {other}")]);
     assert_eq!(hosts.notices(&["other".to_owned()]), Vec::<String>::new(), "the reports name a reporter once");
     assert_eq!(id("nope", PluginKind::Reporter), Err("there is no plugin `nope` in the config".to_owned()));
     let more = PluginState::AsksForMore(vec!["secret apiKey".to_owned()]);
@@ -248,7 +248,7 @@ fn a_plugin_config_takes_literal_values_only() {
     fs::write(&path, format!("{config}    config: {{theme: '${{env.HOME}}'}}\n")).unwrap();
     let notices = hosts(&engine).notices(&[]);
     let [notice] = notices.as_slice() else { panic!("one notice, not {notices:?}") };
-    assert!(notice.starts_with("plugin `report`: its `config`: "), "{notice}");
+    assert!(notice.starts_with("V5120: plugin `report`: its `config`: "), "{notice}");
     assert!(notice.contains("takes literal values; the plugin reads a secret with `secrets/get`"), "{notice}");
 }
 

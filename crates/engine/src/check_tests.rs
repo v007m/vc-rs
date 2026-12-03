@@ -280,7 +280,7 @@ fn profiles_with_no_default_are_an_error_unless_a_layer_names_one() {
     assert_eq!(message, "no profile is marked `default: true`, so a run without `--profile` has none active");
     let help = found.iter().flat_map(|found| found.help.clone()).collect::<Vec<_>>().join(" ");
     assert!(help.contains("`VC_PROFILES`") && !help.contains("VIB_"), "{help}");
-    assert!(checked(&[("VIB_PROFILE", "staging")]).is_empty());
+    assert!(checked(&[("VIB_PROFILE", "staging")]).iter().all(|found| found.code == Code::V4018));
 }
 
 #[test]
@@ -326,16 +326,46 @@ fn alert_settings_a_notifier_refuses_are_a_warning_unless_templated() {
     assert!(found.iter().all(|found| !found.is_error()), "an alert never fails a check");
 }
 
-#[test]
-fn check_reports_v4020_for_a_dotenv_name_and_v4018_for_a_process_one() {
+fn env_engine(dot_env: &str, process: &[(&str, &str)], config: &'static [u8]) -> (tempfile::TempDir, Engine) {
     let root = tempfile::tempdir().unwrap();
-    std::fs::write(root.path().join(".env"), "VC_PROFILE=dev\nVC_REPORTS_DIR=out\n").unwrap();
-    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&[CONFIG, USERS]));
-    let environment = Arc::new(vc_testkit::MemoryEnvironment::new(&[("VIB_PROFILE", "dev")]));
+    std::fs::write(root.path().join(".env"), dot_env).unwrap();
+    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&[("vibranium.config.yaml", config), USERS]));
+    let environment = Arc::new(vc_testkit::MemoryEnvironment::new(process));
     let builder = EngineBuilder::new(root.path().to_path_buf()).sources(sources).environment(environment);
     let engine = builder.compile_cache(Arc::new(MemoryCompileCache::new())).build().unwrap();
+    (root, engine)
+}
+
+#[test]
+fn a_dotenv_profile_is_a_counted_warning() {
+    let (_root, engine) = env_engine("VC_PROFILE=dev\n", &[], CONFIG.1);
     let report = engine.check(&CheckRequest::default()).unwrap();
-    assert_eq!(report.notices.len(), 2, "{:?}", report.notices);
-    assert!(report.notices.iter().any(|notice| notice.starts_with("V4018: `VIB_PROFILE`")), "{:?}", report.notices);
-    assert!(report.notices.iter().any(|notice| notice.starts_with("V4020: `VC_PROFILE`")), "{:?}", report.notices);
+    assert_eq!(report.summary().warnings, 1, "{:?}", report.diagnostics);
+    let found = report.diagnostics.iter().next().unwrap();
+    assert_eq!(found.code, Code::V4020);
+    let file = report.files.get(found.primary.span.file).unwrap();
+    assert_eq!((file.path.as_str(), found.primary.span.start.line), (".env", 1));
+    assert!(!file.text.contains("dev"), "a value never reaches the report: {}", file.text);
+    assert!(report.notices.is_empty(), "{:?}", report.notices);
+}
+
+#[test]
+fn a_process_old_prefix_name_is_a_warning_on_the_environment() {
+    let (_root, engine) = env_engine("", &[("VIB_PROFILE", "dev")], CONFIG.1);
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    let found = report.diagnostics.iter().next().unwrap();
+    assert_eq!(found.code, Code::V4018);
+    assert_eq!(report.files.get(found.primary.span.file).unwrap().path.as_str(), "<environment>");
+    assert_eq!(report.summary().warnings, 1);
+}
+
+#[test]
+fn a_vc_var_name_in_the_wrong_case_is_v4020() {
+    let config = b"syntaxVersion: 2\nvars:\n  usersUrl: http://x\nprofiles:\n  - id: dev\n    default: true\n";
+    let (_root, engine) = env_engine("", &[("VC_VAR_USERSURL", "http://y")], config);
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    let found = report.diagnostics.iter().next().expect("one warning");
+    assert_eq!(found.code, Code::V4020);
+    assert!(found.message.contains("`VC_VAR_USERSURL`"), "{}", found.message);
+    assert!(found.help[0].contains("`VC_VAR_usersUrl`"), "{:?}", found.help);
 }

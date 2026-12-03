@@ -70,6 +70,7 @@ mod edit_pointers;
 mod editor_files;
 mod editor_help;
 mod engine;
+mod env_findings;
 mod error;
 mod examples;
 mod explain;
@@ -215,6 +216,7 @@ pub use test_history::{MOST_RUNS, TestResults};
 pub use user_settings::{NEW_FILE, UserSetting, UserSettingEdit, UserSettings, UserSettingsChange};
 pub use vc_diagnostics::{
     Code, Diagnostic, Diagnostics, DiagnosticsError, Fix, JsonRenderer, Label, Render, Severity, Summary, TextRenderer,
+    coded_line,
 };
 pub use vc_interfaces::{
     AgentAction, ApiTrend, Approval, ApprovalId, ApprovalRequest, ApprovalStatus, CheckRow, Decided, ExchangeRow,

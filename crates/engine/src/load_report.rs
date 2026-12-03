@@ -269,7 +269,7 @@ impl LoadReport {
         ];
         lines.extend(self.breaches.iter().map(LoadBreach::line));
         lines.extend(self.test_lines());
-        lines.extend(self.blocked.iter().map(|blocked| format!("blocked: {blocked}")));
+        lines.extend(self.blocked.iter().map(|blocked| vc_diagnostics::coded_line("error", blocked)));
         lines.iter().flat_map(|line| [line.as_str(), "\n"]).collect()
     }
 

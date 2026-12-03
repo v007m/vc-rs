@@ -265,7 +265,7 @@ async fn a_value_that_does_not_render_names_its_expression_and_never_its_key() {
     let key = pki.good().key_pem();
     let run = project.run(&server.base_url(), &[]).env("K", key).output().unwrap();
     assert_eq!(run.status.code(), Some(2), "{}", said(&run));
-    let want = "V5125: client certificate `good`, its `key`: `${env.K.pem}` does not render";
+    let want = "error[V5125]: http.tls: client certificate `good`, its `key`: `${env.K.pem}` does not render";
     assert!(said(&run).contains(want), "{}", said(&run));
     let body: Vec<&str> = key.lines().filter(|line| !line.starts_with("-----")).collect();
     let hidden: Vec<&str> = body.iter().map(|line| &line[..line.len().min(12)]).chain(["PRIVATE KEY"]).collect();

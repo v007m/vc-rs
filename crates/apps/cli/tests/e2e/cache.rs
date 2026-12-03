@@ -139,7 +139,7 @@ async fn a_malformed_key_turns_the_cache_off_with_v5113() {
     let run = project.vc(&["run"]).env("VIB_CACHE_KEY", "not-a-key").output().unwrap();
     assert_eq!(run.status.code(), Some(0), "a cache that is off never fails the run: {}", said(&run));
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("warning: cache: V5113") && stderr.contains("run every time this run"), "{stderr}");
+    assert!(stderr.contains("warning[V5113]: cache:") && stderr.contains("run every time this run"), "{stderr}");
     let stats = server.stats().await.unwrap();
     assert_eq!(stats.count("DELETE /users/{id}"), 1, "uncached, the cleanup runs at the end: {stats:?}");
 }

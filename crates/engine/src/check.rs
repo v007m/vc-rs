@@ -5,6 +5,7 @@ use vc_model::SourceFiles;
 
 use crate::check_alerts;
 use crate::edit::FileChange;
+use crate::env_findings;
 use crate::fix_json;
 use crate::project::Compiled;
 use crate::selection::Selection;
@@ -86,8 +87,11 @@ impl Engine {
         let overlay = overlay.collect::<Result<Vec<_>, _>>()?;
         let mut compiled = self.with_check_findings(self.compiled_with(&overlay)?, &request.paths);
         fix_json::demote_untakable(&mut compiled.diagnostics, &compiled.files);
+        let program = compiled.program.clone();
         let mut report = Self::selected(compiled, request)?;
-        report.notices.extend(self.environment_notices());
+        let (findings, dot_env) = self.environment_findings(program.as_deref());
+        report.diagnostics.extend(env_findings::diagnostics(&findings, dot_env.as_deref(), &mut report.files));
+        report.diagnostics.sort();
         Ok(report)
     }
 

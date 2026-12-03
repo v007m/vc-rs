@@ -318,5 +318,5 @@ fn an_old_set_key_notice_has_no_code() {
     let (engine, _) = project(&[]);
     let sets = ["defaults.concurrency=3".to_owned()];
     let notices = engine.layered(&sets, &[]).unwrap().notices;
-    assert_eq!(notices, ["--set 'defaults.concurrency' is now 'limits.concurrency'; read as that"]);
+    assert_eq!(notices, ["--set `defaults.concurrency` is now `limits.concurrency`; read as that"]);
 }

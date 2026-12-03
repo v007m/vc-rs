@@ -90,7 +90,7 @@ impl Hosts {
     /// `reported`: the run's reports name each of those once, with its report not written.
     pub fn notices(&self, reported: &[String]) -> Vec<String> {
         let unusable = self.unusable.iter().filter(|(id, _)| !reported.contains(*id));
-        unusable.map(|(id, reason)| format!("plugin `{id}`: {reason}")).collect()
+        unusable.map(|(id, reason)| format!("{}: plugin `{id}`: {reason}", vc_diagnostics::Code::V5120)).collect()
     }
 
     /// What the plugins say from now on as they start: a line for each whose stderr is dropped

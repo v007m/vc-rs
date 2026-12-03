@@ -93,7 +93,7 @@ fn skip_refuses_an_until_that_is_already_past() {
     let output = project.vc(&args).output().unwrap();
     let text = said(&output);
     assert_eq!(output.status.code(), Some(2), "{text}");
-    assert!(text.contains("V3104: `--until 2020-01-01` is before today"), "{text}");
+    assert!(text.contains("error[V3104]: `--until 2020-01-01` is before today"), "{text}");
     assert!(text.contains("give today or a later date, or leave `--until` out"), "{text}");
     assert_eq!(project.read(CRUD.0), CRUD.1);
 }

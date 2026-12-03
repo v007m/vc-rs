@@ -47,7 +47,7 @@ fn engine(error: &EngineError) -> ExitCode {
 }
 
 fn refuse(reason: &str, help: Option<&str>) -> ExitCode {
-    eprintln!("error: {reason}");
+    eprintln!("{}", vc_engine::coded_line("error", reason));
     if let Some(help) = help {
         eprintln!("  = help: {help}");
     }

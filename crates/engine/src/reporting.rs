@@ -355,7 +355,7 @@ fn plugins(chosen: &Chosen, setup: &Setup, run: Option<RunId>) -> (Vec<PluginRep
         match setup.plugins.get(id, PluginKind::Reporter) {
             Ok(host) => reporters.push(PluginReporter::new(host, &context)),
             Err(reason) => {
-                problems.insert(format!("{reason}; its report is not written"));
+                problems.insert(format!("{}: {reason}; its report is not written", Code::V5120));
             }
         }
     }

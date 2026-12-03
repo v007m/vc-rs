@@ -16,6 +16,7 @@
 //! ```
 
 mod code;
+mod coded;
 mod collection;
 mod diagnostic;
 mod error;
@@ -25,6 +26,7 @@ mod severity;
 mod stage;
 
 pub use code::{Category, Code};
+pub use coded::coded_line;
 pub use collection::{Diagnostics, Summary};
 pub use diagnostic::{Diagnostic, Label};
 pub use error::DiagnosticsError;

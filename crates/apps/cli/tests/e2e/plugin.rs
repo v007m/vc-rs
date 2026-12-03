@@ -261,7 +261,7 @@ async fn a_reporter_plugin_asking_for_more_than_the_lock_grants_gets_one_run_not
     assert_eq!(run.status.code(), Some(0), "{}", said(&run));
     let said = said(&run);
     assert_eq!(said.matches("asks for more").count(), 1, "{said}");
-    let notice = "plugin `report`: asks for more: secret reportToken; `vc plugin add` it again; its report is \
+    let notice = "warning[V5120]: plugin `report`: asks for more: secret reportToken; `vc plugin add` it again; its report is \
                   not written";
     assert!(said.contains(notice), "{said}");
 }

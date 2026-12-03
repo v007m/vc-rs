@@ -49,7 +49,7 @@ fn unknown_keys(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     for (at, line) in lines.iter().enumerate() {
         let next_fails = lines.get(at + 1).is_some_and(|next| next.trim_start().starts_with("error:"));
-        let shown_failing = next_fails || line.contains("is now '");
+        let shown_failing = next_fails || line.contains("is now '") || line.contains("is now `");
         for (start, _) in line.match_indices("--set ").filter(|_| !shown_failing) {
             let mut key = line[start + 6..]
                 .split(|ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '<' | '>')));
@@ -109,6 +109,6 @@ fn the_env_guards_catch_what_they_name() {
     assert!(unknown_keys("$ vc run --set defaults.foo=1\nerror: --set: not a setting").is_empty(), "a shown failure");
     assert!(unknown_keys("--set defaults.retry=2 and --set defaults.retry.max=1").is_empty(), "a group's short form");
     assert_eq!(unknown_keys("--set defaults=2 --set defaults.re=1"), vec!["defaults", "defaults.re"]);
-    let old = "`--set defaults.old=1` prints `--set 'defaults.old' is now 'defaults.new'`";
+    let old = "`--set defaults.old=1` prints ``--set `defaults.old` is now `defaults.new` ``";
     assert_eq!(unknown_keys(old), Vec::<&str>::new(), "the notice for an old key");
 }
