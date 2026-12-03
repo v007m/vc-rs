@@ -85,12 +85,18 @@ fn a_bad_cron_says_which_field_is_wrong() {
         ("*/0 * * * *", "a step of 0 in the minute field"),
         ("MON * * * *", "`MON` in the minute field is not a number"),
         ("5-1 * * * *", "`5-1` in the minute field runs backwards"),
-        ("@daily", "has 1 fields"),
+        ("@daily", "has 1 field;"),
     ];
     for (text, reason) in cases {
         let error = Cron::parse(text).unwrap_err();
         assert!(error.starts_with(reason), "{text}: {error}");
     }
+}
+
+#[test]
+fn v2317_says_one_field() {
+    assert!(Cron::parse("@daily").unwrap_err().starts_with("has 1 field; a cron has 5"));
+    assert!(Cron::parse("* *").unwrap_err().starts_with("has 2 fields; a cron has 5"));
 }
 
 #[test]

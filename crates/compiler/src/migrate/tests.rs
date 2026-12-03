@@ -85,7 +85,7 @@ fn renames_a_key_and_keeps_its_span() {
     let (root, found) = migrate(text);
     let found = only(&found);
     assert_eq!((found.code, underlined(text, found)), (Code::V1019, "old"));
-    assert!(found.help[0].contains("`name`") && found.help[0].contains("D1"), "{:?}", found.help);
+    assert!(found.help[0].contains("`name`") && !found.help[0].contains("(D"), "{:?}", found.help);
     assert!(found.fixes[0].certain);
     assert_eq!(root.get("name").and_then(Node::as_str), Some("x"));
     assert_eq!(root.entry("name").map(|entry| &text[entry.key_span.byte_range()]), Some("old"));
@@ -241,4 +241,14 @@ fn a_json_source_migrates_with_fixes_of_one_replaced_span_only() {
     assert_eq!(fixes, [1, 0, 1]);
     let key_fix = &found.iter().next().unwrap().fixes[0];
     assert_eq!(key_fix.edits[0].new_text, "\"name\"");
+}
+
+#[test]
+fn migration_help_has_no_decision_number() {
+    for text in ["old: x\n", "keep: true\n", "both: x\n", "gone: x\n", "size: 1\n", "legacy: x\n", "mode: quick\n"] {
+        let (_, found) = migrate(text);
+        for help in found.iter().flat_map(|found| found.help.iter()) {
+            assert!(!help.contains("(D") && !help.contains(" D1"), "{text:?}: {help}");
+        }
+    }
 }

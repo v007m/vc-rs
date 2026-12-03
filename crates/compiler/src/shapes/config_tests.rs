@@ -127,3 +127,37 @@ fn tls_clients_profiles_take_one_text() {
     );
     assert_eq!(shape_codes(&one), []);
 }
+
+fn underlined(text: &str, found: &vc_diagnostics::Diagnostic) -> String {
+    text[found.primary.span.byte_range()].to_owned()
+}
+
+#[test]
+fn slack_webhook_v1019_underlines_webhook_and_names_url() {
+    let old = format!("{HEAD}alerts:\n  - id: a\n    notify: [{{slack: {{webhook: 'https://h.example/x'}}}}]\n");
+    let (_, found) = migrated(&old);
+    let found = found.iter().next().unwrap();
+    assert_eq!(found.message, "`webhook` is now `url`");
+    assert_eq!(underlined(&old, found), "webhook");
+    assert_eq!(found.help, ["write `notify: [{slack: {url: https://h.example/x}}]`"]);
+    assert_eq!(found.help[0].to_lowercase(), found.fixes[0].title.to_lowercase());
+}
+
+#[test]
+fn defaults_move_help_equals_its_fix() {
+    let old = format!("{HEAD}defaults:\n  concurrency: 4\nhooks:\n  threads: 2\n");
+    let (_, found) = migrated(&old);
+    assert_eq!(found.iter().count(), 2);
+    for found in found.iter() {
+        assert!(found.help[0].contains("hookThreads: 2"), "{:?}", found.help);
+        assert_eq!(found.help[0].to_lowercase(), found.fixes[0].title.to_lowercase());
+    }
+}
+
+#[test]
+fn a_rename_inside_a_moved_defaults_underlines_its_key() {
+    let old = format!("{HEAD}defaults:\n  concurrency: 4\n  retry: {{attempts: 1}}\n");
+    let (_, found) = migrated(&old);
+    let nested = found.iter().find(|found| found.message.contains("attempts")).unwrap();
+    assert_eq!(underlined(&old, nested), "attempts");
+}

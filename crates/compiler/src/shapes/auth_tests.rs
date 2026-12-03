@@ -102,6 +102,6 @@ fn a_dropped_cache_key_says_why_so_the_fix_is_not_silent() {
     let (_, found) = migrated(FileKind::Config, OLD_AUTH);
     let dropped = found.iter().find(|d| d.message.contains("`cache`")).expect("the cache key is reported");
     let help = dropped.help.join(" ");
-    assert!(help.contains("D874") && help.contains("always cached"), "{help}");
+    assert!(help.contains("always cached"), "{help}");
     assert!(dropped.fixes[0].title.contains("Remove `cache`"), "{:?}", dropped.fixes);
 }

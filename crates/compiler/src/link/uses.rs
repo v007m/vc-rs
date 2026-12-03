@@ -114,7 +114,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         let name = self.project.strings.resolve(id).filter(|_| reference.bare)?;
         let message = format!("`{name}` is now read as `step.{name}`");
         let diagnostic = Diagnostic::new(Code::V1019, reference.root_span, message).label("old spelling");
-        let diagnostic = diagnostic.help("a step's response is read under the `step` root (D847)");
+        let diagnostic = diagnostic.help("a step's response is read under the `step` root");
         if reference.root_span.byte_range().len() != name.len() {
             return Some(diagnostic);
         }

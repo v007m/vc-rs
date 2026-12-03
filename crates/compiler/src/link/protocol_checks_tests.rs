@@ -69,7 +69,7 @@ fn a_document_that_is_not_text_is_v2302() {
     let message = "`document` takes a GraphQL document as text, found an integer".to_owned();
     assert_eq!(found("      document: 42\n"), [(Code::V2302, message, 6)]);
     for (document, kind) in [("null", "null"), ("[a]", "a list")] {
-        let message = format!("expected text or documentFile, found {kind}");
+        let message = format!("expected a text or a map of `$file`, found {kind}");
         assert_eq!(found(&format!("      document: {document}\n")), [(Code::V2302, message, 6)], "{document}");
     }
 }

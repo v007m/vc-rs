@@ -84,7 +84,7 @@ fn moved(source: &Source<'_>, api: &Node, body: &Node) -> Option<Diagnostic> {
     let message = "a `graphql` api's document is written under `graphql`, as `document`";
     let diagnostic = Diagnostic::new(Code::V1019, entry.key_span, message).label("old spelling");
     let diagnostic =
-        diagnostic.help("write `graphql: {document, variables, operationName}`; `query` is now `document` (D852)");
+        diagnostic.help("write `graphql: {document, variables, operationName}`; `query` is now `document`");
     let edits = [key_edit(source.text, entry, graphql::BLOCK), key_edit(source.text, query, graphql::DOCUMENT)];
     diagnostic.fix(Fix::certain("Write `graphql` and `document`", edits.concat())).into()
 }

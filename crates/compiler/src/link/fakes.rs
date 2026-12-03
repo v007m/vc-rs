@@ -124,7 +124,7 @@ fn generator_reference(source: &Source<'_>, reference: &Reference, known: &Known
 fn old_name(source: &Source<'_>, reference: &Reference, (name, new): (&str, &str)) -> Diagnostic {
     let message = format!("`fake.{name}` is now `fake.{new}`");
     let diagnostic = Diagnostic::new(Code::V1019, reference.span, message).label("old spelling");
-    let diagnostic = diagnostic.help(format!("write `{new}` (D886)"));
+    let diagnostic = diagnostic.help(format!("write `{new}`"));
     let at = reference.root_span.end.offset;
     let exact = source.text.get(at..=at) == Some(".");
     let Some(range) = source.word_at(at + 1, name).filter(|_| exact) else { return diagnostic };
@@ -136,7 +136,7 @@ fn old_name(source: &Source<'_>, reference: &Reference, (name, new): (&str, &str
 fn old_root(source: &Source<'_>, reference: &Reference, name: &str) -> Diagnostic {
     let message = format!("`fake.{name}` is now `generator.{name}`");
     let diagnostic = Diagnostic::new(Code::V1019, reference.span, message).label("old spelling");
-    let diagnostic = diagnostic.help(format!("write `generator.{name}` (D854)"));
+    let diagnostic = diagnostic.help(format!("write `generator.{name}`"));
     let root = reference.root_span;
     if source.text.get(root.byte_range()) != Some("fake") {
         return diagnostic;

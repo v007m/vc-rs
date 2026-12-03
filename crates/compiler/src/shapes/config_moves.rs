@@ -73,6 +73,18 @@ pub fn notify_urls(node: &Node) -> Option<Written> {
     changed.then(|| vec![("notify".to_owned(), flow(&notify))])
 }
 
+/// The first `webhook` key `notify_urls` renames, and what to say about it (D942).
+pub fn webhook_span(node: &Node) -> Option<(vc_model::SourceSpan, String)> {
+    let channels = node.items().iter().filter(|item| matches!(item.value, Value::Map(_)));
+    let settings = channels
+        .flat_map(|channel| channel.entries().iter())
+        .filter(|entry| matches!(entry.key.as_str(), "slack" | "teams"));
+    settings
+        .filter(|entry| entry.value.get("url").is_none())
+        .find_map(|entry| entry.value.entry("webhook"))
+        .map(|entry| (entry.key_span, "`webhook` is now `url`".to_owned()))
+}
+
 /// Renames the `webhook` key of the map `settings` to `url`, unless it has a `url`.
 fn webhook_to_url(settings: &mut Node) -> bool {
     let Value::Map(entries) = &mut settings.value else { return false };

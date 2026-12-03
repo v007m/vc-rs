@@ -31,7 +31,7 @@ fn inside(key: &str, span: vc_model::SourceSpan) -> Diagnostic {
         .label("not a matcher here")
         .note("a map of plain keys is compared whole, so a matcher in it never runs")
         .help(
-            "match the field by its path, as in `body.payment.amount: {$gt: 0}`, or each item of a list as in \
-             `items[*].price: {$every: {$gt: 0}}`; to compare the object whole, write it under `$eq: {…}`",
+            "under `body.match`, name the field by its path, as in `payment.amount: {$gt: 0}`, or each item of a \
+             list as in `items[*].price: {$every: {$gt: 0}}`; to compare the object whole, write it under `$eq: {…}`",
         )
 }

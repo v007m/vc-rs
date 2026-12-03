@@ -40,9 +40,10 @@ impl Cron {
     pub fn parse(text: &str) -> Result<Self, String> {
         let parts: Vec<&str> = text.split_whitespace().collect();
         if parts.len() != FIELDS.len() {
+            let count = parts.len();
+            let noun = if count == 1 { "field" } else { "fields" };
             return Err(format!(
-                "has {} fields; a cron has 5: minute, hour, day of the month, month, day of the week",
-                parts.len()
+                "has {count} {noun}; a cron has 5: minute, hour, day of the month, month, day of the week"
             ));
         }
         let mut sets = [0; 5];

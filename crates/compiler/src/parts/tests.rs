@@ -371,9 +371,19 @@ fn a_matcher_under_a_plain_key_is_v2217() {
     let nested = matching("payment: {type: card, amount: {$gt: 0}}");
     let [found] = &nested.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", nested.diagnostics) };
     assert_eq!((found.code, found.severity, found.fixes.len()), (Code::V2217, Severity::Error, 0));
-    assert!(found.help.iter().any(|help| help.contains("body.payment.amount: {$gt: 0}")), "{:?}", found.help);
     let every = matching("body.items: {$every: {price: {$gt: 0}}}");
     assert_eq!(codes(&every.diagnostics), [Code::V2217]);
+}
+
+#[test]
+fn v2217_help_names_a_path_under_body_match() {
+    let nested = matching("payment: {type: card, amount: {$gt: 0}}");
+    let help = nested.diagnostics.iter().flat_map(|found| found.help.iter()).cloned().collect::<Vec<_>>().join(" ");
+    assert!(
+        help.contains("under `body.match`, name the field by its path, as in `payment.amount: {$gt: 0}`"),
+        "{help}"
+    );
+    assert!(!help.contains("body.payment"), "{help}");
 }
 
 #[test]

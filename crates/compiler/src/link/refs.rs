@@ -108,7 +108,7 @@ fn item(project: &Project<'_>, (source, node): (&Source<'_>, &Node), kind: &Kind
     if kind.table.contains_key(&full) || project.unreadable.contains(file) {
         return None;
     }
-    let message = format!("unknown {} \"{full}\"", kind.name);
+    let message = format!("unknown {} `{full}`", kind.name);
     let diagnostic = Diagnostic::new(Code::V2003, node.span, message).label(format!("no {} has this ID", kind.name));
     if let Some(dotted) = dotted(kind, written).filter(|_| node.span.byte_range().len() == written.len()) {
         let help = format!("another file's item is `fileId#id`: write `{dotted}`");

@@ -214,6 +214,12 @@ fn a_close_id_is_offered_as_it_was_written() {
     assert_eq!(fixes(&text), ["readsUser", "users.crud#readsUser"]);
 }
 
+#[test]
+fn v2003_uses_backticks() {
+    let found = diagnostics(CONFIG, APIS, &tests("  - id: callsIt\n    call: users#nope\n"));
+    assert_eq!(found[0].message, "unknown api `users#nope`");
+}
+
 /// The help and the fixes' new text of the one V2003 that `call` raises with `apis`.
 fn hinted(apis: &str, call: &str) -> (Vec<String>, Vec<String>) {
     let found = diagnostics(CONFIG, apis, &tests(&format!("  - id: callsIt\n    call: {call}\n")));

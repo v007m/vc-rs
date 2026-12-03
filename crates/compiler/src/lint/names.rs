@@ -25,12 +25,9 @@ impl Lint for FileNames {
     }
 }
 
-/// The first character of a file ID that is not a lowercase letter, digit, dash or dot, when it is
-/// not a capital (a capital is "not lower case").
+/// The first character of a file ID that is not a lowercase letter, digit, dash or dot; a capital is one.
 fn bad_char(id: &str) -> Option<char> {
-    id.chars()
-        .find(|c| !(c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.')))
-        .filter(|c| !c.is_uppercase())
+    id.chars().find(|c| !(c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.')))
 }
 
 impl FileNames {
@@ -41,7 +38,7 @@ impl FileNames {
             return self.area(source, id, spot);
         }
         let message = bad_char(id).map_or_else(
-            || format!("the file ID `{id}` is not lower case"),
+            || format!("the file ID `{id}` is not made of lowercase kebab words"),
             |bad| format!("the file ID `{id}` has `{bad}`; file IDs are lowercase kebab words"),
         );
         let diagnostic = Diagnostic::new(self.code(), spot, message).label("in this file's path");
@@ -108,6 +105,6 @@ impl Labels {
         let message = format!("profile `{written}` is not camelCase");
         let diagnostic = Diagnostic::new(self.code(), node.span, message).label("rename it");
         let better = naming::camel_id(written);
-        Some(diagnostic.help(format!("profiles are camelCase, like every ID: `{better}`, also where it is used")))
+        Some(diagnostic.help(format!("profile IDs are camelCase: `{better}`, also where it is used")))
     }
 }

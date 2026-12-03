@@ -42,6 +42,7 @@ pub fn hint(diagnostic: Diagnostic, misspelling: &Misspelling<'_>) -> Diagnostic
                 .help(format!("did you mean `{one}`?"))
                 .fix(Fix::certain(format!("Replace with {one}"), vec![edit]))
         }
+        [] if misspelling.known.len() == 1 => diagnostic.help(format!("expected {}", quoted(misspelling.known))),
         [] => diagnostic.help(format!("expected one of {}", quoted(misspelling.known))),
         several => diagnostic.help(format!("did you mean one of {}?", quoted(several))),
     }
@@ -82,6 +83,8 @@ mod tests {
         assert_eq!(none.fixes, []);
         let quoted = hint(diagnostic(), &Misspelling { word: "methd", span: span(7), known: &["method"] });
         assert_eq!(quoted.fixes, []);
+        let alone = hint(diagnostic(), &Misspelling { word: "zzz", span: span(3), known: &["protoRoots"] });
+        assert_eq!(alone.help, ["expected `protoRoots`"]);
         let several = hint(diagnostic(), &Misspelling { word: "stauts", span: span(6), known: &["status", "states"] });
         assert_eq!(several.help, ["did you mean one of `status`, `states`?"]);
     }

@@ -248,7 +248,7 @@ impl PipeRegistry {
         let new = Self::renamed_to(&call.name)?;
         let message = format!("pipe `{}` is now `{new}`", call.name);
         let diagnostic = Diagnostic::new(Code::V1019, call.name_span, message).label("old spelling");
-        let diagnostic = diagnostic.help(format!("write `{new}` (D870)"));
+        let diagnostic = diagnostic.help(format!("write `{new}`"));
         if call.name_span.byte_range().len() != call.name.len() {
             return Some(diagnostic);
         }

@@ -6,7 +6,7 @@ use vc_diagnostics::{Fix, TextEdit};
 use vc_parser::Entry;
 
 use super::Cx;
-use super::apply::{Plan, Tree, read};
+use super::apply::{self, Plan, Tree, read};
 use super::{block, edits};
 use crate::shapes::Written;
 
@@ -86,6 +86,9 @@ fn merge(site: Site<'_>, (at, slot): (usize, usize), cx: &mut Cx<'_>) -> bool {
     for at in &product.diagnostics {
         if let Some(diagnostic) = cx.diagnostics.get_mut(*at) {
             diagnostic.fixes = fix.iter().cloned().collect();
+            if let Some(fix) = &fix {
+                diagnostic.help = vec![apply::lower_first(&fix.title)];
+            }
         }
     }
     plan.fix = fix;

@@ -9,6 +9,10 @@ use super::Shape;
 /// more split it.
 pub type RewriteFn = fn(&Node) -> Option<Written>;
 
+/// Where a value rewrite is reported and what it says there, for a change inside the value: the span of the
+/// old key and the message, or `None` to report at the entry.
+pub type FocusFn = fn(&Node) -> Option<(vc_model::SourceSpan, String)>;
+
 /// Entries to write: `(key, YAML value)` pairs.
 pub type Written = Vec<(String, String)>;
 
@@ -35,6 +39,8 @@ pub enum Renamed {
     Path(&'static [&'static str]),
     /// The entry the function returns, for a value that changes with the key (an inversion, a split).
     Value(RewriteFn),
+    /// As [`Renamed::Value`], reported at the key inside the value that the function names.
+    ValueAt(RewriteFn, FocusFn),
     /// As [`Renamed::Path`], only when the map also writes the key `.0` (`headers` beside `steps`).
     /// The function gives the text the fix writes, one flow map under the group's key, so siblings
     /// that move into the same map fold into one fix; the tree keeps the entry itself.
@@ -48,21 +54,20 @@ pub enum Renamed {
     Word(&'static str, &'static str),
 }
 
-/// One old spelling of a shape's key, with the decision that changed it.
+/// One old spelling of a shape's key.
 #[derive(Clone, Copy, Debug)]
 pub struct Rename {
     /// The key as written before; for [`Renamed::Value`] and [`Renamed::Word`] it may be the current key.
     pub old: &'static str,
     /// What it becomes.
     pub to: Renamed,
-    /// The decision, `D853`, named in the diagnostic's help.
-    pub decision: &'static str,
 }
 
-/// The old key `old`, now `to`, by `decision`.
+/// The old key `old`, now `to`. `_decision` (`D853`) is the record at the call site; a help never
+/// names it (D942).
 #[must_use]
-pub const fn renamed(old: &'static str, to: Renamed, decision: &'static str) -> Rename {
-    Rename { old, to, decision }
+pub const fn renamed(old: &'static str, to: Renamed, _decision: &'static str) -> Rename {
+    Rename { old, to }
 }
 
 /// The enum word `old` of `key`, now `new`, by `decision`: `renamed_value("mode", ("quick", "fast"), "D1")`.
@@ -70,9 +75,9 @@ pub const fn renamed(old: &'static str, to: Renamed, decision: &'static str) -> 
 pub const fn renamed_value(
     key: &'static str,
     (old, new): (&'static str, &'static str),
-    decision: &'static str,
+    _decision: &'static str,
 ) -> Rename {
-    Rename { old: key, to: Renamed::Word(old, new), decision }
+    Rename { old: key, to: Renamed::Word(old, new) }
 }
 
 impl Shape {

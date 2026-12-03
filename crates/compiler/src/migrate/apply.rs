@@ -41,7 +41,8 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     if !merge::fold(merge::Site { entries, index, plan: &mut plan }, cx) {
         return;
     }
-    let diagnostic = Diagnostic::new(Code::V1019, plan.at, plan.message).label("old spelling").help(plan.help);
+    let help = if matches!(rename.to, Renamed::Removed(_)) { plan.help } else { help_of(&plan) };
+    let diagnostic = Diagnostic::new(Code::V1019, plan.at, plan.message).label("old spelling").help(help);
     let diagnostic = plan.fix.into_iter().fold(diagnostic, Diagnostic::fix);
     if !plan.pairs.is_empty() {
         let product = merge::Product::new(entries.get(index), (cx.diagnostics.len(), plan.pairs));
@@ -61,24 +62,41 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     }
 }
 
+/// The help of `plan`: its fix's title, so what is said is what `--fix` writes (D942).
+pub(super) fn help_of(plan: &Plan) -> String {
+    plan.fix.as_ref().map_or_else(|| plan.help.clone(), |fix| lower_first(&fix.title))
+}
+
+/// `text` with its first letter in lower case.
+pub(super) fn lower_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| first.to_lowercase().chain(chars).collect())
+}
+
 fn plan(entries: &[Entry], index: usize, (rename, text): (&Rename, &str)) -> Option<Plan> {
     let entry = entries.get(index)?;
-    let decision = rename.decision;
     match rename.to {
-        Renamed::Key(new) | Renamed::Path(&[new]) => by_key(entries, entry, (new, decision, text)),
-        Renamed::Path(path) => by_path(entries, entry, (path, text, decision)),
-        Renamed::Value(rewrite) => by_value(entry, (rewrite(&entry.value)?, text, decision)),
+        Renamed::Key(new) | Renamed::Path(&[new]) => by_key(entries, entry, (new, text)),
+        Renamed::Path(path) => by_path(entries, entry, (path, text)),
+        Renamed::Value(rewrite) => by_value(entry, (rewrite(&entry.value)?, text)),
+        Renamed::ValueAt(rewrite, focus) => {
+            let mut plan = by_value(entry, (rewrite(&entry.value)?, text))?;
+            if let Some((at, message)) = focus(&entry.value) {
+                (plan.at, plan.message) = (at, message);
+            }
+            Some(plan)
+        }
         Renamed::PathBeside(sibling, path, rewrite) if entries.iter().any(|other| other.key == sibling) => {
-            Some(by_beside(entry, (path, rewrite(&entry.value)?), (text, decision)))
+            Some(by_beside(entry, (path, rewrite(&entry.value)?), text))
         }
         Renamed::PathBeside(..) => None,
-        Renamed::Fold(fold) => by_fold(entries, entry, (fold(entries)?, text, decision)),
-        Renamed::Removed(why) => Some(removed(entry, (text, decision, why))),
-        Renamed::Word(from, to) => by_word(entry, ((from, to), text, decision)),
+        Renamed::Fold(fold) => by_fold(entries, entry, (fold(entries)?, text)),
+        Renamed::Removed(why) => Some(removed(entry, (text, why))),
+        Renamed::Word(from, to) => by_word(entry, ((from, to), text)),
     }
 }
 
-fn by_key(entries: &[Entry], entry: &Entry, (new, decision, text): (&str, &str, &str)) -> Option<Plan> {
+fn by_key(entries: &[Entry], entry: &Entry, (new, text): (&str, &str)) -> Option<Plan> {
     if entries.iter().any(|other| other.key == new) {
         return None;
     }
@@ -88,14 +106,14 @@ fn by_key(entries: &[Entry], entry: &Entry, (new, decision, text): (&str, &str, 
     Some(Plan {
         at: entry.key_span,
         message,
-        help: format!("write `{new}` ({decision})"),
+        help: format!("write `{new}`"),
         fix: Some(fix),
         tree: Tree::Replace(vec![renamed]),
         pairs: Written::new(),
     })
 }
 
-fn by_word(entry: &Entry, ((from, to), text, decision): ((&str, &str), &str, &str)) -> Option<Plan> {
+fn by_word(entry: &Entry, ((from, to), text): ((&str, &str), &str)) -> Option<Plan> {
     let scalar = entry.value.as_scalar().filter(|scalar| scalar.text == from)?;
     let value = Node { value: Value::Scalar(Scalar::new(to, scalar.style)), span: entry.value.span };
     let fix = Fix::certain(format!("Write `{to}`"), edits::word(text, &entry.value, to));
@@ -104,37 +122,36 @@ fn by_word(entry: &Entry, ((from, to), text, decision): ((&str, &str), &str, &st
     Some(Plan {
         at: entry.value.span,
         message,
-        help: format!("write `{to}` ({decision})"),
+        help: format!("write `{to}`"),
         fix: Some(fix),
         tree: Tree::Replace(vec![new]),
         pairs: Written::new(),
     })
 }
 
-fn removed(entry: &Entry, (text, decision, why): (&str, &str, &str)) -> Plan {
+fn removed(entry: &Entry, (text, why): (&str, &str)) -> Plan {
     let fix = edits::remove(text, entry).map(|edits| Fix::certain(format!("Remove `{}`", entry.key), edits));
     let message = format!("`{}` is no longer used", entry.key);
     Plan {
         at: entry.key_span,
         message,
-        help: format!("remove it ({decision}): {why}"),
+        help: format!("remove it: {why}"),
         fix,
         tree: Tree::Replace(Vec::new()),
         pairs: Written::new(),
     }
 }
 
-fn by_value(entry: &Entry, (pairs, text, decision): (Written, &str, &str)) -> Option<Plan> {
+fn by_value(entry: &Entry, (pairs, text): (Written, &str)) -> Option<Plan> {
     let new: Vec<Entry> = pairs.iter().map(|(key, value)| read(entry, key, value)).collect::<Option<_>>()?;
     let written = pairs.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
     let fix = edits::rewrite(text, entry, &pairs).map(|edits| Fix::certain(format!("Write `{written}`"), edits));
     let message = format!("`{}` is written another way now", entry.key);
-    let help =
-        if written.is_empty() { format!("remove it ({decision})") } else { format!("write `{written}` ({decision})") };
+    let help = if written.is_empty() { "remove it".to_owned() } else { format!("write `{written}`") };
     Some(Plan { at: entry.key_span, message, help, fix, tree: Tree::Replace(new), pairs })
 }
 
-fn by_fold(entries: &[Entry], entry: &Entry, (folded, text, decision): (Folded, &str, &str)) -> Option<Plan> {
+fn by_fold(entries: &[Entry], entry: &Entry, (folded, text): (Folded, &str)) -> Option<Plan> {
     let new: Vec<Entry> = folded.written.iter().map(|(key, value)| read(entry, key, value)).collect::<Option<_>>()?;
     let written = folded.written.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
     let taken: Vec<&Entry> = entries.iter().filter(|other| folded.gone.contains(&other.key.as_str())).collect();
@@ -147,24 +164,20 @@ fn by_fold(entries: &[Entry], entry: &Entry, (folded, text, decision): (Folded, 
     let fix = edits.map(|edits| if folded.certain { Fix::certain(title, edits) } else { Fix::suggested(title, edits) });
     let message = format!("`{}` is written another way now", entry.key);
     let by = taken.iter().fold(String::new(), |by, other| format!("{by} and remove `{}`", other.key));
-    let help = format!("write `{written}`{by} ({decision})");
+    let help = format!("write `{written}`{by}");
     Some(Plan { at: entry.key_span, message, help, fix, tree: Tree::Fold(new, folded.gone), pairs: Written::new() })
 }
 
-fn by_beside(entry: &Entry, (path, pairs): (&'static [&'static str], Written), (text, decision): (&str, &str)) -> Plan {
+fn by_beside(entry: &Entry, (path, pairs): (&'static [&'static str], Written), text: &str) -> Plan {
     let written = pairs.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
     let fix = edits::rewrite(text, entry, &pairs).map(|edits| Fix::certain(format!("Write `{written}`"), edits));
     let to = path.join(".");
     let message = format!("`{}` moved to `{to}`", entry.key);
-    let help = format!("write it as `{to}` ({decision})");
+    let help = format!("write it as `{to}`");
     Plan { at: entry.key_span, message, help, fix, tree: Tree::Move(path, entry.clone()), pairs }
 }
 
-fn by_path(
-    entries: &[Entry],
-    entry: &Entry,
-    (path, text, decision): (&'static [&'static str], &str, &str),
-) -> Option<Plan> {
+fn by_path(entries: &[Entry], entry: &Entry, (path, text): (&'static [&'static str], &str)) -> Option<Plan> {
     let (name, parent) = path.split_last()?;
     let target = locate(entries, parent);
     let taken = matches!(&target, Target::Map(map) if map.get(name).is_some());
@@ -178,7 +191,7 @@ fn by_path(
     });
     let message = format!("`{}` moved to `{to}`", entry.key);
     let tree = Tree::Move(path, entry.clone());
-    let help = format!("write it as `{to}` ({decision})");
+    let help = format!("write it as `{to}`");
     Some(Plan { at: entry.key_span, message, help, fix, tree, pairs: Written::new() })
 }
 
@@ -217,7 +230,7 @@ fn put(entries: &mut Vec<Entry>, path: &[&str], moved: Entry) {
 pub(super) fn read(entry: &Entry, key: &str, value: &str) -> Option<Entry> {
     let (node, problems) = vc_parser::parse(entry.value.span.file, Syntax::Yaml, value);
     let mut node = node.filter(|_| !problems.has_errors())?;
-    respan(&mut node, entry.value.span);
+    respan(&mut node, &entry.value);
     Some(made(entry, key, node))
 }
 
@@ -229,14 +242,22 @@ fn made(entry: &Entry, key: &str, value: Node) -> Entry {
     made
 }
 
-fn respan(node: &mut Node, span: SourceSpan) {
+/// Gives `node` the span of `original`, and each key it shares with `original` that key's own span,
+/// so a rename inside a moved map underlines the key, not the whole map.
+fn respan(node: &mut Node, original: &Node) {
+    let span = original.span;
     node.span = span;
-    match &mut node.value {
-        Value::Seq(items) => items.iter_mut().for_each(|item| respan(item, span)),
-        Value::Map(entries) => entries.iter_mut().for_each(|entry| {
-            entry.key_span = span;
-            respan(&mut entry.value, span);
+    match (&mut node.value, &original.value) {
+        (Value::Map(entries), Value::Map(old)) => entries.iter_mut().for_each(|entry| {
+            let known = old.iter().find(|known| known.key == entry.key);
+            entry.key_span = known.map_or(span, |known| known.key_span);
+            respan(&mut entry.value, known.map_or(original, |known| &known.value));
         }),
-        Value::Scalar(_) => {}
+        (Value::Map(entries), _) => entries.iter_mut().for_each(|entry| {
+            entry.key_span = span;
+            respan(&mut entry.value, original);
+        }),
+        (Value::Seq(items), _) => items.iter_mut().for_each(|item| respan(item, original)),
+        (Value::Scalar(_), _) => {}
     }
 }

@@ -101,7 +101,7 @@ fn each_old_pipe_name_names_its_new_one() {
         let tests = with_var(&format!("'${{var.baseUrl | {old}}}'"));
         let found: Vec<_> = compile(APIS, &tests).into_iter().filter(|found| found.code == Code::V1019).collect();
         assert_eq!(found.len(), 1, "{old}");
-        assert!(found[0].message.contains(new) && found[0].help[0].contains("D870"), "{:?}", found[0]);
+        assert!(found[0].message.contains(new) && !found[0].help[0].contains("(D"), "{:?}", found[0]);
         assert_eq!(&tests[found[0].primary.span.byte_range()], old);
     }
 }
@@ -141,7 +141,7 @@ fn a_named_generator_read_as_fake_is_fixed_to_generator_in_each_scalar_style() {
         let found = compile_with(&config, (APIS, &tests));
         let moved: Vec<_> = found.iter().filter(|found| found.code == Code::V1019).collect();
         assert_eq!(moved.len(), 1, "{old}: {:?}", codes(&found));
-        assert!(moved[0].help[0].contains("D854") && moved[0].fixes[0].certain, "{:?}", moved[0]);
+        assert!(!moved[0].help[0].contains("(D") && moved[0].fixes[0].certain, "{:?}", moved[0]);
         assert_eq!(&tests[moved[0].fixes[0].edits[0].range.clone()], "fake");
         let after = fixed(&tests, &found);
         assert_eq!(after, with_var(new));

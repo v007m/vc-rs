@@ -178,7 +178,7 @@ shape! {
     ])
     .renamed(&[
         renamed("on", Renamed::Value(config_moves::alert_words), "D881"),
-        renamed("notify", Renamed::Value(config_moves::notify_urls), "D879"),
+        renamed("notify", Renamed::ValueAt(config_moves::notify_urls, config_moves::webhook_span), "D879"),
     ])
 }
 
@@ -198,7 +198,7 @@ shape! {
         types::key("enabled", Ty::Bool).default("true").doc("`false`: nothing starts it"),
     ])
     .renamed(&[
-        renamed("notify", Renamed::Value(config_moves::notify_urls), "D879"),
+        renamed("notify", Renamed::ValueAt(config_moves::notify_urls, config_moves::webhook_span), "D879"),
         renamed("selector", Renamed::Key("selectors"), "D878"),
         renamed("profile", Renamed::Key("profiles"), "D878"),
     ])

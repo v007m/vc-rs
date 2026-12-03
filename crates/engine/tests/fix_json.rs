@@ -108,3 +108,14 @@ fn a_json_fix_the_run_cannot_apply_is_shown_as_suggested() -> Outcome<()> {
     assert_eq!(applied.not_applied.len(), 1, "{:?}", applied.not_applied);
     Ok(())
 }
+
+#[test]
+fn json_defaults_retry_attempts_fix_applies() -> Outcome<()> {
+    let config = "{\n  \"syntaxVersion\": 2,\n  \"profiles\": [{\"id\": \"dev\", \"default\": true}],\n  \"defaults\": {\"retry\": {\"attempts\": 1}}\n}\n";
+    let engine = engine(&[("vibranium.config.json", config)])?;
+    let report = engine.fix(&CheckRequest::default())?;
+    let after: Vec<&str> = report.changes.files.iter().map(|file| file.after.as_str()).collect();
+    assert_eq!(after.len(), 1, "{:?}", report.not_applied);
+    assert!(after[0].contains("\"max\": 1") && !after[0].contains("attempts"), "{}", after[0]);
+    Ok(())
+}

@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2003_unknown_api/project
     {
       "code": "V2003",
       "severity": "error",
-      "message": "unknown api \"users#getUsr\"",
+      "message": "unknown api `users#getUsr`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -48,7 +48,7 @@ input_file: crates/compiler/tests/cases/v2003_unknown_api/project
     {
       "code": "V2003",
       "severity": "error",
-      "message": "unknown api \"users.crud#listUsers\"",
+      "message": "unknown api `users.crud#listUsers`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -84,7 +84,7 @@ input_file: crates/compiler/tests/cases/v2003_unknown_api/project
     {
       "code": "V2003",
       "severity": "error",
-      "message": "unknown test \"users.crud#listUser\"",
+      "message": "unknown test `users.crud#listUser`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -120,7 +120,7 @@ input_file: crates/compiler/tests/cases/v2003_unknown_api/project
     {
       "code": "V2003",
       "severity": "error",
-      "message": "unknown api \"orders#place\"",
+      "message": "unknown api `orders#place`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",

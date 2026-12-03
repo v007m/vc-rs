@@ -298,7 +298,16 @@ fn expected(ty: Ty) -> String {
     match ty {
         Ty::Obj(shape) => format!("a map of {}", first_keys(shape())),
         Ty::List(Ty::Obj(shape)) => format!("a list of maps of {}", first_keys(shape())),
+        Ty::Either(alternatives) => alternatives.iter().map(|ty| alternative(*ty)).collect::<Vec<_>>().join(" or "),
         other => other.describe(),
+    }
+}
+
+/// One alternative of an `Either`, with its article like the rest of the message: `an integer`.
+fn alternative(ty: Ty) -> String {
+    match ty {
+        Ty::Obj(_) | Ty::List(Ty::Obj(_)) | Ty::Enum(_) | Ty::Either(_) => expected(ty),
+        other => article(&other.describe()),
     }
 }
 

@@ -151,7 +151,7 @@ fn takes_the_first_alternative_that_fits() {
     let walk = walk(FileKind::Api, "auth: {use: shopOauth, vars: {a: 1}}\napis: [{id: a, path: /, auth: none}]\n");
     assert!(walk.diagnostics.is_empty(), "{:?}", walk.diagnostics);
     let wrong = super::check(&tree("auth: [x]\n"), shapes::root(FileKind::Api));
-    assert_eq!(only(&wrong).message, "expected reference or authUse, found a list");
+    assert_eq!(only(&wrong).message, "expected a reference or a map of `use`, `vars`, found a list");
 }
 
 #[test]
@@ -240,4 +240,21 @@ fn missing_key_in_think_time_uses_its_noun() {
     let walk = walk(FileKind::Load, text);
     let missing = walk.diagnostics.iter().find(|found| found.code == Code::V1005).expect("V1005");
     assert_eq!(missing.message, "`thinkTime` needs `min`");
+}
+
+#[test]
+fn v2302_names_every_alternative_with_one_article() {
+    let retry = walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {max: 2, on: [{a: 1}]}}}]\n");
+    assert_eq!(
+        only(&retry).message,
+        "expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found a map"
+    );
+}
+
+#[test]
+fn a_key_that_is_the_only_one_known_is_named_alone() {
+    let grpc = walk_config("syntaxVersion: 2\ngrpc: {protoRoot: x}\n");
+    assert_eq!(only(&grpc).help, ["did you mean `protoRoots`?"].map(str::to_owned));
+    let none = walk_config("syntaxVersion: 2\ngrpc: {zzzzzzzzzzzz: x}\n");
+    assert_eq!(only(&none).help, ["expected `protoRoots`".to_owned()]);
 }

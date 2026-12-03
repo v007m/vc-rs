@@ -56,13 +56,12 @@ fn badly_named(
     let rule = if code == Code::V4001 { "test IDs are camelCase third-person verbs" } else { "api IDs are camelCase" };
     let diagnostic = diagnostic.help(format!("{rule}: `{better}`"));
     let (from, to) = (source.full(id), source.full(&better));
-    if cx.project.tests.contains_key(&to) || cx.project.apis.contains_key(&to) {
+    if !certain || cx.project.tests.contains_key(&to) || cx.project.apis.contains_key(&to) {
         return Some(diagnostic);
     }
     let mut edits = vec![respelled(source, node, &better)];
     edits.extend(reference_edits(cx, &from, &to));
-    let title = format!("Rename to {better}");
-    Some(diagnostic.fix(if certain { Fix::certain(title, edits) } else { Fix::suggested(title, edits) }))
+    Some(diagnostic.fix(Fix::certain(format!("Rename to {better}"), edits)))
 }
 
 /// What breaks the convention in `id`, for the message; `None` when nothing does. A test ID
@@ -76,7 +75,8 @@ fn fault(code: Code, id: &str) -> Option<&'static str> {
 
 /// The ID to rename `id` to, and whether the rename is certain: the item's `name` as an ID when
 /// that keeps the convention, else `id` in camelCase. A test ID whose first word is then not a
-/// third-person verb has it conjugated (`getUser` gives `getsUser`), which is only a guess.
+/// third-person verb has it conjugated (`getUser` gives `getsUser`), which is only a guess, so
+/// the diagnostic offers it as help and no fix (D942).
 fn better(code: Code, id: &str, name: Option<&str>) -> (String, bool) {
     let from_name = name.map(naming::camel_id).filter(|derived| fault(code, derived).is_none());
     if let Some(from_name) = from_name {
