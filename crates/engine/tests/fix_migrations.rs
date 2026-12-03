@@ -214,7 +214,7 @@ fn a_fix_that_adds_an_error_a_ran_check_reports_is_dropped_with_its_reason() -> 
     let tests = "tests:\n  - id: putsUser\n    call: users#Put\n  - id: getsUser\n    call: users#Get\n";
     let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, api), (TESTS_PATH, tests)])?;
     let report = engine.fix(&CheckRequest::default())?;
-    assert_eq!(report.changes.titles, ["Replace with users#get"], "the other fix still applies");
+    assert_eq!(report.changes.titles, ["Write `users#get`"], "the other fix still applies");
     let left = report.not_applied.first().ok_or("the fix should be listed")?;
     assert!(left.reason.contains("V2101"), "{left:?}");
     Ok(())

@@ -32,7 +32,7 @@ input_file: crates/compiler/tests/cases/v2107_env_secret/project
       ],
       "fixes": [
         {
-          "title": "Replace with secret.API_TOKEN",
+          "title": "Write `secret.API_TOKEN`",
           "certain": true,
           "edits": [
             {

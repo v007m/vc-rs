@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/v2306_matcher_arg/project
       ],
       "fixes": [
         {
-          "title": "Replace with string",
+          "title": "Write `string`",
           "certain": false,
           "edits": [
             {

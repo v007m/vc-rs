@@ -8,4 +8,4 @@ error[V1019]: matchers start with `$`: write `$gt`
 7 |           "[0].n": {gt: 0}
   |                     ^^ old spelling
   = help: a plain key is your data and a `$` key is a matcher; to compare an object whose keys are all matcher names, write `$eq: {…}`
-  = fix: Write $gt (certain)
+  = fix: Write `$gt` (certain)

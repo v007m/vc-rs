@@ -16,7 +16,8 @@ const LIST_HELP: &[(&str, &str)] = &[("notify", "[{slack: …}]")];
 
 /// `word` with "a" or "an" before it.
 pub fn article(word: &str) -> String {
-    let vowel = word.starts_with(['a', 'e', 'i', 'o', 'u']) || word.starts_with("ID");
+    let bare = word.trim_start_matches('`');
+    let vowel = bare.starts_with(['a', 'e', 'i', 'o', 'u']) || bare.starts_with("ID");
     format!("{} {word}", if vowel { "an" } else { "a" })
 }
 
@@ -54,7 +55,7 @@ pub fn mismatch(node: &Node, ty: Ty) -> Diagnostic {
     match unquoted(node, ty) {
         Some(text) => {
             let help = format!("write `{text}` without quotes");
-            let fix = Fix::certain(format!("Write {text} without quotes"), vec![TextEdit::replace(node.span, text)]);
+            let fix = Fix::certain(format!("Write `{text}`"), vec![TextEdit::replace(node.span, text)]);
             diagnostic.help(help).fix(fix)
         }
         None => diagnostic,

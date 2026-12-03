@@ -127,7 +127,7 @@ async fn a_lapsed_allow_failure_fails_the_run_and_warns_v4008() {
     let warned = said(&check);
     assert_eq!(check.status.code(), Some(0), "a warning, not an error: {warned}");
     assert!(warned.contains("warning[V4008]: this allowFailure expired after 2020-01-01"), "{warned}");
-    assert!(warned.contains("fix: Remove the allowFailure (certain)"), "{warned}");
+    assert!(warned.contains("fix: Drop `allowFailure` (certain)"), "{warned}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

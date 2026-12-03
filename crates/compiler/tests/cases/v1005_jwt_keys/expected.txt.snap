@@ -16,7 +16,7 @@ error[V1005]: a `jwt` auth needs `alg`
    |           ^^^ `alg` is missing
    = help: add `alg:` with the signing algorithm, such as `RS256`
 
-error[V1005]: a `oauth2JwtBearer` auth needs `tokenUrl`
+error[V1005]: an `oauth2JwtBearer` auth needs `tokenUrl`
   --> vibranium.config.yaml:14:11
    |
 14 |     type: oauth2JwtBearer

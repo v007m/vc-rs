@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/a_bare_path_found_from_the_root_gets_a_r
     {
       "code": "V2004",
       "severity": "error",
-      "message": "hooks/a.ts is not in the project",
+      "message": "`hooks/a.ts` is not in the project",
       "primary": {
         "span": {
           "path": "services/sample/x.test.yaml",

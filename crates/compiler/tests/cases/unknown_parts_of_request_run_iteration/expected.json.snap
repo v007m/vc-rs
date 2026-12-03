@@ -52,7 +52,7 @@ input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/p
       ],
       "fixes": [
         {
-          "title": "Replace with profiles",
+          "title": "Write `profiles`",
           "certain": false,
           "edits": [
             {

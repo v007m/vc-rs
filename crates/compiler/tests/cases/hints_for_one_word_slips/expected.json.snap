@@ -69,7 +69,7 @@ input_file: crates/compiler/tests/cases/hints_for_one_word_slips/project
       "secondary": [],
       "notes": [],
       "help": [
-        "write `${namespace.path | pipe}`; write `$${` for a literal `${`",
+        "write `${root.path | pipe}`; write `$${` for a literal `${`",
         "a header name with a dash is written `response.headers[\"content-length\"]`"
       ],
       "fixes": []

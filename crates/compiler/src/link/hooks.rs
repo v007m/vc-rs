@@ -266,15 +266,15 @@ impl<'a> Linker<'a> {
 fn missing(found: &Found<'_>, (span, written): (SourceSpan, &str)) -> Diagnostic {
     match found {
         Found::NotScript => {
-            let message = format!("{written} is not a TypeScript or JavaScript module");
+            let message = format!("`{written}` is not a TypeScript or JavaScript module");
             Diagnostic::new(Code::V2008, span, message).label("not a hook file").help(SUFFIX_HELP)
         }
         Found::Missing(path) => {
-            let message = format!("{written} is not in the project");
+            let message = format!("`{written}` is not in the project");
             Diagnostic::new(Code::V2004, span, message).label(format!("no file at {path}"))
         }
         Found::Given(..) | Found::Broken | Found::Wanted | Found::Outside => {
-            let message = format!("{written} is not in the project");
+            let message = format!("`{written}` is not in the project");
             Diagnostic::new(Code::V2004, span, message).label("leads out of the project")
         }
     }

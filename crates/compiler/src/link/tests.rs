@@ -133,11 +133,11 @@ fn an_unset_var_names_the_profiles_that_miss_it() {
         "profiles:\n  - profile: dev\n    vars: {{x: 1}}\n{}",
         tests("  - id: a\n    call: users#get\n    headers: {x-x: '${var.x}'}\n")
     );
-    assert_eq!(label(&three, &text), "no level sets x for profile qa, ci");
+    assert_eq!(label(&three, &text), "no level sets `x` for the profiles `qa` and `ci`");
     let unset = tests("  - id: a\n    call: users#get\n    headers: {x-y: '${var.y}'}\n");
-    assert_eq!(label(CONFIG, &unset), "no level sets y for profile dev");
+    assert_eq!(label(CONFIG, &unset), "no level sets `y` for the profile `dev`");
     let two = format!("{CONFIG}  - id: qa\n");
-    assert_eq!(label(&two, &unset), "no level sets y for any profile");
+    assert_eq!(label(&two, &unset), "no level sets `y` for any profile");
 }
 
 #[test]

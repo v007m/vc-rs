@@ -4,11 +4,16 @@
 use vc_diagnostics::{Code, Diagnostic};
 use vc_parser::{Node, ScalarKind};
 
+use super::allow_reasons::placeholder_fix;
 use super::{Lint, LintCx};
 use crate::link;
+use crate::link::Source;
 
 /// What the help suggests as a reason: no ` #`, which YAML would read as a comment.
 const EXAMPLE: &str = "`skip: flaky upstream, see issue 123`";
+
+/// The placeholder the suggested fix writes in place of `true`.
+const PLACEHOLDER: &str = "TODO say why the test is skipped";
 
 /// Reports every `skip` whose reason is blank or a boolean.
 pub struct SkipReasons;
@@ -19,14 +24,17 @@ impl Lint for SkipReasons {
     }
 
     fn check(&self, cx: &LintCx<'_, '_>) -> Vec<Diagnostic> {
-        let files = cx.test_files().map(|source| source.root);
-        let skippable = files.flat_map(|root| std::iter::once(root).chain(link::list(root, "tests")));
-        skippable.filter_map(|node| node.get("skip")).filter_map(|skip| self.blank(skip)).collect()
+        let mut found = Vec::new();
+        for source in cx.test_files() {
+            let skippable = std::iter::once(source.root).chain(link::list(source.root, "tests"));
+            found.extend(skippable.filter_map(|node| node.get("skip")).filter_map(|skip| self.blank(source, skip)));
+        }
+        found
     }
 }
 
 impl SkipReasons {
-    fn blank(&self, skip: &Node) -> Option<Diagnostic> {
+    fn blank(&self, source: &Source<'_>, skip: &Node) -> Option<Diagnostic> {
         let reason = skip.get("reason").unwrap_or(skip);
         let scalar = reason.as_scalar();
         let text = scalar.map_or("", |scalar| scalar.text.as_str());
@@ -39,6 +47,10 @@ impl SkipReasons {
             return Some(diagnostic.label("no reason given").help(format!("say why, for the report: {EXAMPLE}")));
         }
         let help = format!("`skip` takes the reason itself, not `{text}`: {EXAMPLE}; to run the test, delete `skip`");
-        Some(diagnostic.label(format!("`{text}` is not a reason")).help(help))
+        Some(diagnostic.label(format!("`{text}` is not a reason")).help(help).fix(placeholder_fix(
+            source,
+            reason,
+            PLACEHOLDER,
+        )))
     }
 }

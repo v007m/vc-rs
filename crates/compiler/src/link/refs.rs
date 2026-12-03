@@ -114,7 +114,7 @@ fn item(project: &Project<'_>, (source, node): (&Source<'_>, &Node), kind: &Kind
     let diagnostic = Diagnostic::new(Code::V2003, node.span, message).label(format!("no {} has this ID", kind.name));
     if let Some(dotted) = dotted(kind, written).filter(|_| node.span.byte_range().len() == written.len()) {
         let help = format!("another file's item is `fileId#id`: write `{dotted}`");
-        let fix = Fix::certain(format!("Replace with {dotted}"), vec![TextEdit::replace(node.span, dotted.as_str())]);
+        let fix = Fix::certain(format!("Write `{dotted}`"), vec![TextEdit::replace(node.span, dotted.as_str())]);
         return Some(diagnostic.help(help).fix(fix));
     }
     Some(hint(diagnostic, (source, node, written), &close(source, &full, kind)))
@@ -204,7 +204,7 @@ fn hint(diagnostic: Diagnostic, (source, node, written): (&Source<'_>, &Node, &s
     let short = one.strip_prefix(&source.full("")).filter(|_| !written.contains('#'));
     let text = short.unwrap_or(one);
     let certain = one.eq_ignore_ascii_case(&source.resolve(written));
-    diagnostic.fix(suggest::fix(format!("Replace with {text}"), vec![TextEdit::replace(node.span, text)], certain))
+    diagnostic.fix(suggest::fix(format!("Write `{text}`"), vec![TextEdit::replace(node.span, text)], certain))
 }
 
 /// The config's auth, profile, plugin and client certificate IDs.

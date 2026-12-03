@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       ],
       "fixes": [
         {
-          "title": "Replace with data/user.json",
+          "title": "Write `data/user.json`",
           "certain": false,
           "edits": [
             {

@@ -49,7 +49,7 @@ input_file: crates/compiler/tests/cases/v2302_wrong_type/project
       ],
       "fixes": [
         {
-          "title": "Write 2 without quotes",
+          "title": "Write `2`",
           "certain": true,
           "edits": [
             {

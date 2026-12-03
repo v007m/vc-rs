@@ -291,7 +291,7 @@ fn a_bare_zero_is_zero_in_any_unit_and_other_bare_numbers_get_a_fix() {
     let bare = unit_with("    expect:\n      body: {size: 1024}\n      timing: {total: {$lt: 5}}\n");
     let fixes: Vec<&str> = bare.diagnostics.iter().flat_map(|d| &d.fixes).map(|fix| fix.title.as_str()).collect();
     assert_eq!(codes(&bare.diagnostics), [Code::V2301, Code::V2301]);
-    assert_eq!(fixes, ["Write 1024b", "Write 5ms", "Write 5s"]);
+    assert_eq!(fixes, ["Write `1024b`", "Write `5ms`", "Write `5s`"]);
 }
 
 #[test]

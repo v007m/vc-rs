@@ -7,4 +7,4 @@ error[V2305]: invalid template: expected `}` or `|`
   |
 1 | baseUrl: ${var.baseUrl
   |                       ^
-  = help: write `${namespace.path | pipe}`; write `$${` for a literal `${`
+  = help: write `${root.path | pipe}`; write `$${` for a literal `${`

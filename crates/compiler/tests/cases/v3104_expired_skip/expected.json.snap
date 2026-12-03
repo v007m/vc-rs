@@ -32,7 +32,7 @@ input_file: crates/compiler/tests/cases/v3104_expired_skip/project
       ],
       "fixes": [
         {
-          "title": "Remove the skip",
+          "title": "Drop `skip`",
           "certain": true,
           "edits": [
             {

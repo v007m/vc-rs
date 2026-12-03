@@ -32,7 +32,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_fake/project
       ],
       "fixes": [
         {
-          "title": "Replace with person.fullName",
+          "title": "Write `person.fullName`",
           "certain": false,
           "edits": [
             {
@@ -70,7 +70,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_fake/project
       ],
       "fixes": [
         {
-          "title": "Replace with internet.email",
+          "title": "Write `internet.email`",
           "certain": false,
           "edits": [
             {
@@ -108,7 +108,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_fake/project
       ],
       "fixes": [
         {
-          "title": "Replace with person.fullName",
+          "title": "Write `person.fullName`",
           "certain": true,
           "edits": [
             {

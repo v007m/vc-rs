@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2103_dataset_column/project
     {
       "code": "V2103",
       "severity": "error",
-      "message": "${example.nmae} names no column of this test's examples",
+      "message": "`${example.nmae}` names no column of this test's examples",
       "primary": {
         "span": {
           "path": "services/geo/cities.test.yaml",
@@ -42,7 +42,7 @@ input_file: crates/compiler/tests/cases/v2103_dataset_column/project
       ],
       "fixes": [
         {
-          "title": "Replace with name",
+          "title": "Write `name`",
           "certain": false,
           "edits": [
             {
@@ -60,7 +60,7 @@ input_file: crates/compiler/tests/cases/v2103_dataset_column/project
     {
       "code": "V2103",
       "severity": "error",
-      "message": "${example.country} names no column of this test's examples",
+      "message": "`${example.country}` names no column of this test's examples",
       "primary": {
         "span": {
           "path": "services/geo/cities.test.yaml",

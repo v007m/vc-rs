@@ -141,7 +141,7 @@ fn extra_key(source: &Source<'_>, (entry, key): (&Entry, &str)) -> Diagnostic {
     let diagnostic = diagnostic.help(format!("write `{key}: {{$file: <path>}}` with no other key"));
     let Some(range) = project::whole_lines(source.text, entry) else { return diagnostic };
     let edit = TextEdit { file: source.file, range, new_text: String::new() };
-    diagnostic.fix(Fix::certain(format!("Remove `{}`", entry.key), vec![edit]))
+    diagnostic.fix(Fix::certain(format!("Drop `{}`", entry.key), vec![edit]))
 }
 
 /// V2302 for an `operationName` that is not text, or holds a template. It names an operation in

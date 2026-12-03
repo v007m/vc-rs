@@ -64,7 +64,7 @@ fn naming(document: &Document<'_>, operation: &GraphqlOperation, name: &str) -> 
         (operation.head.end, format!(" {name}"))
     };
     let span = document.spot(&(at..at))?;
-    Some(Fix::certain(format!("Name it {name}"), vec![TextEdit::replace(span, text)]))
+    Some(Fix::certain(format!("Write `{name}`"), vec![TextEdit::replace(span, text)]))
 }
 
 /// The api ID `id` as an operation name: `getUser` is `GetUser`; `None` when it is no GraphQL name.

@@ -16,7 +16,7 @@ error[V2008]: a hook can import only files, by relative path, and `vibranium:std
   |                   ^^^^^^^ not allowed
   = help: hooks run without packages: put the code in a file in the project and import it by path
 
-error[V2004]: ./headers is not in the project
+error[V2004]: `./headers` is not in the project
  --> hooks/sign.ts:4:24
   |
 4 | import { header } from "./headers";
@@ -30,14 +30,14 @@ error[V2008]: a hook cannot load a module with `import()`
   |                                  ^^^^^^^^^^^^ dynamic import
   = help: import it at the top of the file instead
 
-error[V2008]: ../../hooks/sign.cjs is not a TypeScript or JavaScript module
+error[V2008]: `../../hooks/sign.cjs` is not a TypeScript or JavaScript module
  --> services/orders/orders.api.yaml:3:15
   |
 3 |   - function: ../../hooks/sign.cjs#sign
   |               ^^^^^^^^^^^^^^^^^^^^^^^^^ not a hook file
   = help: hook files are ES modules ending in .ts, .mts, .js or .mjs
 
-error[V2004]: ../../hook/sign.ts is not in the project
+error[V2004]: `../../hook/sign.ts` is not in the project
  --> services/orders/orders.api.yaml:4:15
   |
 4 |   - function: ../../hook/sign.ts#sign

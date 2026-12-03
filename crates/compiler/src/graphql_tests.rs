@@ -106,7 +106,7 @@ fn operation_name_picks_one_query_or_mutation_of_the_document() {
     let misspelt = compile(&format!("{two}      operationName: ListUser\n"), (&[], &[]));
     let found = misspelt.diagnostics.iter().next().unwrap();
     assert_eq!((found.code, found.primary.span.start.line), (Code::V2009, 9));
-    assert_eq!(found.fixes[0].title, "Replace with ListUsers");
+    assert_eq!(found.fixes[0].title, "Write `ListUsers`");
     let watched = compile("      document: 'subscription OnUser { user { id } }'\n", (&[], &[]));
     assert_eq!(spots(&watched).iter().map(|spot| (spot.0, spot.1)).collect::<Vec<_>>(), [(Code::V2009, 6)]);
     let filed = "      document: {$file: me.graphql}\n";
@@ -273,11 +273,11 @@ fn the_name_an_api_gives_its_operation_keeps_the_keyword() {
     let me = "  - id: me\n    graphql: {document: {$file: me.graphql}}\n";
     assert_eq!(
         help(me, "mutation { me }\n"),
-        (vec!["name it after the api: `mutation Me`".to_owned()], Some("Name it Me".to_owned()))
+        (vec!["name it after the api: `mutation Me`".to_owned()], Some("Write `Me`".to_owned()))
     );
     assert_eq!(help(me, "{ me }\n").0, ["name it after the api: `query Me`"]);
     let snake = "  - id: get_me\n    graphql: {document: {$file: me.graphql}}\n";
-    assert_eq!(help(snake, "{ me }\n").1.as_deref(), Some("Name it Get_me"));
+    assert_eq!(help(snake, "{ me }\n").1.as_deref(), Some("Write `Get_me`"));
     let dashed = "  - id: get-me\n    graphql: {document: {$file: me.graphql}}\n";
     assert_eq!(help(dashed, "{ me }\n").1, None, "`get-me` is no GraphQL name");
 }

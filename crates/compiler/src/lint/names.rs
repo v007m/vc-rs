@@ -94,7 +94,7 @@ impl Labels {
         }
         let diagnostic = diagnostic.help(format!("tags are lower case, with a dash between words: `{better}`"));
         let edit = TextEdit::replace(node.span, better.clone());
-        Some(diagnostic.fix(Fix::certain(format!("Rename to {better}"), vec![edit])))
+        Some(diagnostic.fix(Fix::certain(format!("Write `{better}`"), vec![edit])))
     }
 
     fn profile(&self, node: &Node) -> Option<Diagnostic> {

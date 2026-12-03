@@ -144,7 +144,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         }
         let edit = TextEdit::replace(reference.root_span, format!("var.{name}"));
         let diagnostic = diagnostic.help(format!("`{name}` is a var here: write `var.{name}`"));
-        diagnostic.fix(Fix::suggested(format!("Write var.{name}"), vec![edit]))
+        diagnostic.fix(Fix::suggested(format!("Write `var.{name}`"), vec![edit]))
     }
 
     /// V1019 for a step id written without `step.` (D847); the fix inserts it when the id's
@@ -158,7 +158,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Some(diagnostic);
         }
         let edit = TextEdit::replace(reference.root_span, format!("step.{name}"));
-        Some(diagnostic.fix(Fix::certain(format!("Write step.{name}"), vec![edit])))
+        Some(diagnostic.fix(Fix::certain(format!("Write `step.{name}`"), vec![edit])))
     }
 
     fn var(&self, spot: &Spot<'_, '_>, reference: &Reference, scope: &Scope<'_>) -> Option<Diagnostic> {
@@ -195,14 +195,20 @@ impl<'p, 'a> Checker<'p, 'a> {
         (reference, name): (&Reference, &str),
         (missing, scope): (&[&str], &Scope<'_>),
     ) -> Diagnostic {
-        let message = format!("${{var.{name}}} is used but never set");
+        let message = format!("`${{var.{name}}}` is used but never set");
         let diagnostic = Diagnostic::new(Code::V2101, reference.span, message).label(self.label(name, missing));
         let set: Vec<&str> =
             self.profiles.iter().map(String::as_str).filter(|profile| !missing.contains(profile)).collect();
         let diagnostic = if set.is_empty() {
             diagnostic
         } else {
-            diagnostic.note(format!("profile {} sets it; {} doesn't", set.join(", "), missing.join(", ")))
+            diagnostic.note(format!(
+                "{} {}; {} {}",
+                profiles(&set),
+                if set.len() == 1 { "sets it" } else { "set it" },
+                profiles(missing),
+                if missing.len() == 1 { "doesn't" } else { "don't" },
+            ))
         };
         let diagnostic = match spot.site {
             Some(site) => diagnostic.secondary(site, "called from here"),
@@ -224,10 +230,21 @@ impl<'p, 'a> Checker<'p, 'a> {
 
     fn label(&self, name: &str, missing: &[&str]) -> String {
         match missing {
-            [""] => format!("no level sets {name}"),
-            all if all.len() == self.profiles.len() && all.len() > 1 => format!("no level sets {name} for any profile"),
-            some => format!("no level sets {name} for profile {}", some.join(", ")),
+            [""] => format!("no level sets `{name}`"),
+            all if all.len() == self.profiles.len() && all.len() > 1 => {
+                format!("no level sets `{name}` for any profile")
+            }
+            some => format!("no level sets `{name}` for {}", profiles(some)),
         }
+    }
+}
+
+/// "the profile `dev`", "the profiles `dev` and `staging`" or "the profiles `a`, `b` and `c`".
+fn profiles(names: &[&str]) -> String {
+    match names.split_last() {
+        Some((only, [])) => format!("the profile `{only}`"),
+        Some((last, rest)) => format!("the profiles {} and `{last}`", suggest::quoted(rest)),
+        None => String::new(),
     }
 }
 
@@ -256,7 +273,7 @@ pub fn offer(
     let exact = source.text.get(at.offset..=at.offset) == Some(".");
     let Some(range) = source.word_at(at.offset + 1, name).filter(|_| exact) else { return diagnostic };
     let edit = TextEdit { file: source.file, range, new_text: one.to_owned() };
-    diagnostic.fix(suggest::fix(format!("Replace with {one}"), vec![edit], one.eq_ignore_ascii_case(name)))
+    diagnostic.fix(suggest::fix(format!("Write `{one}`"), vec![edit], one.eq_ignore_ascii_case(name)))
 }
 
 /// Every reference to `ns` in `source` outside CEL, once per spot, in file order.

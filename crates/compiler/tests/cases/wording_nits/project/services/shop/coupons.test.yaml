@@ -1,0 +1,9 @@
+tests:
+  - id: getsCoupon
+    call: shop#getCoupon
+    steps:
+      - call: shop#getCoupon
+  - id: getsStep
+    call: shop#getCoupon
+    vars:
+      a: ${step}

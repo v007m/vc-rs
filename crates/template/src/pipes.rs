@@ -269,7 +269,7 @@ impl PipeRegistry {
         if call.name_span.byte_range().len() != call.name.len() {
             return diagnostic;
         }
-        let title = format!("Replace with {name}");
+        let title = format!("Write `{name}`");
         let edit = vec![TextEdit::replace(call.name_span, name)];
         diagnostic.fix(if certain { Fix::certain(title, edit) } else { Fix::suggested(title, edit) })
     }

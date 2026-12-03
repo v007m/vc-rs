@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/a_plural_whose_value_does_not_fit_is_sug
       ],
       "fixes": [
         {
-          "title": "Replace with headers",
+          "title": "Write `headers`",
           "certain": false,
           "edits": [
             {

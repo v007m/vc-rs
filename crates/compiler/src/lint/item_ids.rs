@@ -53,15 +53,14 @@ fn badly_named(
     if !naming::is_camel_id(&better) {
         return Some(diagnostic.help(format!("{what} IDs are camelCase letters and digits")));
     }
-    let rule = if code == Code::V4001 { "test IDs are camelCase third-person verbs" } else { "api IDs are camelCase" };
-    let diagnostic = diagnostic.help(format!("{rule}: `{better}`"));
+    let diagnostic = diagnostic.help(rule_help(code, &better, certain));
     let (from, to) = (source.full(id), source.full(&better));
     if !certain || cx.project.tests.contains_key(&to) || cx.project.apis.contains_key(&to) {
         return Some(diagnostic);
     }
     let mut edits = vec![respelled(source, node, &better)];
     edits.extend(reference_edits(cx, &from, &to));
-    Some(diagnostic.fix(Fix::certain(format!("Rename to {better}"), edits)))
+    Some(diagnostic.fix(Fix::certain(format!("Write `{better}`"), edits)))
 }
 
 /// What breaks the convention in `id`, for the message; `None` when nothing does. A test ID
@@ -111,4 +110,14 @@ fn respelled(source: &Source<'_>, node: &Node, text: &str) -> TextEdit {
     let written = source.text.get(node.span.byte_range()).unwrap_or_default();
     let quote = written.chars().next().filter(|c| matches!(c, '\'' | '"'));
     TextEdit::replace(node.span, quote.map_or_else(|| text.to_owned(), |quote| format!("{quote}{text}{quote}")))
+}
+
+/// The help of a badly named ID: the rule, and what to write when that is certain. A test ID
+/// that only has a guessed fix gets a fixed example, never the guess.
+fn rule_help(code: Code, better: &str, certain: bool) -> String {
+    match (code == Code::V4001, certain) {
+        (true, false) => "test IDs are camelCase and start with a verb in the third person, as `getsUser`".to_owned(),
+        (true, true) => format!("test IDs are camelCase third-person verbs: `{better}`"),
+        (false, _) => format!("api IDs are camelCase: `{better}`"),
+    }
 }

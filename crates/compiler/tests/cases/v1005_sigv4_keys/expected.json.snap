@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v1005_sigv4_keys/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "a `awsSigV4` auth needs `service`",
+      "message": "an `awsSigV4` auth needs `service`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
@@ -33,7 +33,7 @@ input_file: crates/compiler/tests/cases/v1005_sigv4_keys/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "a `awsSigV4` auth needs `accessKeyId`",
+      "message": "an `awsSigV4` auth needs `accessKeyId`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
@@ -54,7 +54,7 @@ input_file: crates/compiler/tests/cases/v1005_sigv4_keys/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "a `awsSigV4` auth needs `secretAccessKey`",
+      "message": "an `awsSigV4` auth needs `secretAccessKey`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

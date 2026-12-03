@@ -31,7 +31,7 @@ input_file: crates/compiler/tests/cases/v2308_unknown_pipe/project
       ],
       "fixes": [
         {
-          "title": "Replace with trim",
+          "title": "Write `trim`",
           "certain": false,
           "edits": [
             {

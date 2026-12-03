@@ -32,7 +32,7 @@ pub struct FileChange {
 pub struct Changes {
     /// The files, in path order.
     pub files: Vec<FileChange>,
-    /// What each change does, one line each: `Rename to listsUsers`.
+    /// What each change does, one line each: ``Write `listsUsers` ``.
     pub titles: Vec<String>,
 }
 

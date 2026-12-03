@@ -54,7 +54,7 @@ input_file: crates/compiler/tests/cases/v2008_hook_import/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "./headers is not in the project",
+      "message": "`./headers` is not in the project",
       "primary": {
         "span": {
           "path": "hooks/sign.ts",
@@ -96,7 +96,7 @@ input_file: crates/compiler/tests/cases/v2008_hook_import/project
     {
       "code": "V2008",
       "severity": "error",
-      "message": "../../hooks/sign.cjs is not a TypeScript or JavaScript module",
+      "message": "`../../hooks/sign.cjs` is not a TypeScript or JavaScript module",
       "primary": {
         "span": {
           "path": "services/orders/orders.api.yaml",
@@ -117,7 +117,7 @@ input_file: crates/compiler/tests/cases/v2008_hook_import/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "../../hook/sign.ts is not in the project",
+      "message": "`../../hook/sign.ts` is not in the project",
       "primary": {
         "span": {
           "path": "services/orders/orders.api.yaml",

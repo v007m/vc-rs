@@ -70,7 +70,22 @@ input_file: crates/compiler/tests/cases/v3103_skip_reason/project
       "help": [
         "`skip` takes the reason itself, not `true`: `skip: flaky upstream, see issue 123`; to run the test, delete `skip`"
       ],
-      "fixes": []
+      "fixes": [
+        {
+          "title": "Write a reason in place of `true`",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/users/crud.test.yaml",
+              "range": {
+                "start": 216,
+                "end": 220
+              },
+              "newText": "TODO say why the test is skipped"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

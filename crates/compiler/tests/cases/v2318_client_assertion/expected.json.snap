@@ -51,7 +51,7 @@ input_file: crates/compiler/tests/cases/v2318_client_assertion/project
       ],
       "fixes": [
         {
-          "title": "Remove `alg`",
+          "title": "Drop `alg`",
           "certain": true,
           "edits": [
             {

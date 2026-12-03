@@ -66,7 +66,7 @@ fn offers_to_unquote_a_quoted_number_or_flag() {
     let walk = walk_config("syntaxVersion: '2'\n");
     let wrong = only(&walk);
     assert_eq!((wrong.code, wrong.message.as_str()), (Code::V2302, "expected an integer, found text"));
-    assert_eq!(wrong.fixes[0].title, "Write 2 without quotes");
+    assert_eq!(wrong.fixes[0].title, "Write `2`");
     let walk = walk_config("syntaxVersion: 2\ndefaults: {concurrency: x}\n");
     assert_eq!(only(&walk).fixes, []);
     let flag = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: \"true\"}]\n");
@@ -103,10 +103,10 @@ fn a_word_no_alternative_takes_is_named_with_every_alternative() {
 #[test]
 fn needs_exactly_one_of_a_group() {
     let none = walk(FileKind::Test, "tests: [{id: getsUser}]\n");
-    assert_eq!((only(&none).code, only(&none).message.as_str()), (Code::V2201, "a test needs one of `call`, `steps`"));
+    assert_eq!((only(&none).code, only(&none).message.as_str()), (Code::V2201, "a test needs `call` or `steps`"));
     let both = walk(FileKind::Test, "tests: [{id: getsUser, call: users#get, steps: []}]\n");
     let both = only(&both);
-    assert_eq!(both.message, "write only one of `call`, `steps`");
+    assert_eq!(both.message, "write only one of `call` or `steps`");
     assert_eq!(both.secondary.len(), 1);
     assert!(both.primary.span.start.column > both.secondary[0].span.start.column);
 }

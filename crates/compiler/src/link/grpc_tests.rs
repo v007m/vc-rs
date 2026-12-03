@@ -117,7 +117,7 @@ fn a_proto_under_no_root_is_v2004_with_the_close_name() {
     let found: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2004).collect();
     let [absent] = found.as_slice() else { panic!("{:?}", compiled.diagnostics) };
     assert_eq!(absent.message, "`grpc.proto` names shop/v1/order.proto, which is under no `grpc.protoRoots` folder");
-    assert_eq!(absent.fixes[0].title, "Replace with shop/v1/orders.proto");
+    assert_eq!(absent.fixes[0].title, "Write `shop/v1/orders.proto`");
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn an_unknown_service_or_rpc_is_v2319_with_the_close_name() {
     let compiled = shop(&api_file(BLOCK, "  - id: getOrder\n    grpc: {rpc: GetOrdr}\n"));
     let [unknown] = compiled.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", compiled.diagnostics) };
     assert_eq!((unknown.code, unknown.message.as_str()), (Code::V2319, "the `.proto` declares no rpc `GetOrdr`"));
-    assert_eq!(unknown.fixes[0].title, "Replace with GetOrder");
+    assert_eq!(unknown.fixes[0].title, "Write `GetOrder`");
 }
 
 #[test]

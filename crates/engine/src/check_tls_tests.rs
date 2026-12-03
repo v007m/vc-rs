@@ -195,7 +195,7 @@ fn offers_the_one_close_name_in_the_folder_as_a_suggested_fix() {
     );
     assert_eq!(found.help, ["did you mean `certs/good.pem`?"]);
     let [fix] = found.fixes.as_slice() else { panic!("{:?}", found.fixes) };
-    assert!(!fix.certain && fix.title == "Replace with certs/good.pem", "{fix:?}");
+    assert!(!fix.certain && fix.title == "Write `certs/good.pem`", "{fix:?}");
     let [edit] = fix.edits.as_slice() else { panic!("{:?}", fix.edits) };
     assert_eq!(
         (edit.range.clone(), edit.new_text.as_str()),

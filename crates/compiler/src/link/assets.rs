@@ -97,7 +97,7 @@ pub fn hint(
                 Some(range) => {
                     let edit = TextEdit { file: source.file, range, new_text: one.clone() };
                     diagnostic.fix(suggest::fix(
-                        format!("Replace with {one}"),
+                        format!("Write `{one}`"),
                         vec![edit],
                         one.eq_ignore_ascii_case(written),
                     ))

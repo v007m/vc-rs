@@ -9,7 +9,7 @@ error[V2320]: `customerID` is not a field of `shop.v1.PlaceOrderRequest`
    |       ^^^^^^^^^^ no such field
    = note: its fields: `customerId`, `total`, `tags`, `status`, `deliverBy`
    = help: did you mean `customerId`?
-   = fix: Replace with customerId (certain)
+   = fix: Write `customerId` (certain)
 
 error[V2320]: this value is a number, where the message takes a whole number
   --> services/orders/orders.api.yaml:11:22
@@ -29,4 +29,4 @@ error[V2320]: this value is text, where the message takes a value of `shop.v1.St
 13 |       status: SHIPED
    |               ^^^^^^ a value of `shop.v1.Status` expected
    = help: did you mean `SHIPPED`?
-   = fix: Replace with SHIPPED
+   = fix: Write `SHIPPED`

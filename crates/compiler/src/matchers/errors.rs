@@ -110,7 +110,7 @@ fn listed_path(node: &Node, items: &[Node]) -> Diagnostic {
     let Some(segments) = items.iter().map(segment).collect::<Option<Vec<_>>>() else { return diagnostic };
     let text = vc_template::dotted(&segments);
     let edit = TextEdit::replace(node.span, format!("'{}'", text.replace('\'', "''")));
-    diagnostic.fix(Fix::certain(format!("Write the path as `{text}`"), vec![edit]))
+    diagnostic.fix(Fix::certain(format!("Write `{text}`"), vec![edit]))
 }
 
 /// A literal path segment: a whole number is an index and text a key; `null`, a boolean, a

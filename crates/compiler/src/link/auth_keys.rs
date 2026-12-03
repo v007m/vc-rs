@@ -9,6 +9,7 @@ use vc_parser::Node;
 
 use super::project;
 use super::project::Project;
+use crate::shapes::article;
 
 /// The help for each needed key that has its own: the [`vc_model::AUTH_OWN_NEEDS`], an
 /// `awsSigV4` auth's scope, a JWT's algorithm and signing key, and an `oauth2JwtBearer`'s token
@@ -49,7 +50,7 @@ fn plain_help(key: &str) -> Option<&'static str> {
 
 /// V1005 at the entry's `type`, naming the key it needs.
 fn missing(kind: &Node, (name, key): (&str, &str), help: Option<&str>) -> Diagnostic {
-    let message = format!("a `{name}` auth needs `{key}`");
+    let message = format!("{} auth needs `{key}`", article(&format!("`{name}`")));
     let help = help.map_or_else(|| format!("add `{key}:`; {CREDENTIAL_HELP}"), str::to_owned);
     Diagnostic::new(Code::V1005, kind.span, message).label(format!("`{key}` is missing")).help(help)
 }
@@ -66,9 +67,9 @@ fn refresh_keys(entry: &Node, name: &str) -> Vec<Diagnostic> {
     let strays = ["refreshBefore", "refreshOn"].into_iter().filter_map(|key| entry.entry(key));
     strays
         .map(|stray| {
-            let message = format!("`{}` does not apply to a `{name}` auth", stray.key);
+            let message = format!("`{}` does not apply to {} auth", stray.key, article(&format!("`{name}`")));
             Diagnostic::new(Code::V2213, stray.key_span, message)
-                .label(format!("a `{name}` auth has no credentials to fetch again"))
+                .label(format!("{} auth has no credentials to fetch again", article(&format!("`{name}`"))))
                 .help("`refreshBefore` and `refreshOn` apply to `flow`, `jwt`, `plugin` and the `oauth2*` types")
         })
         .collect()

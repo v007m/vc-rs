@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/v1004_unknown_key/project
       ],
       "fixes": [
         {
-          "title": "Replace with name",
+          "title": "Write `name`",
           "certain": false,
           "edits": [
             {

@@ -46,9 +46,17 @@ impl AllowReasons {
         if !boolean {
             return Some(diagnostic.label("no reason given").help(format!("say why, for the report: {EXAMPLE}")));
         }
-        let edit = TextEdit { file: source.file, range: reason.span.byte_range(), new_text: PLACEHOLDER.to_owned() };
         let help = format!("`allowFailure` takes the reason itself, not `{text}`: {EXAMPLE}");
-        let fix = Fix::suggested("Write a reason in place of `true`", vec![edit]);
-        Some(diagnostic.label(format!("`{text}` is not a reason")).help(help).fix(fix))
+        Some(diagnostic.label(format!("`{text}` is not a reason")).help(help).fix(placeholder_fix(
+            source,
+            reason,
+            PLACEHOLDER,
+        )))
     }
+}
+
+/// The suggested fix of a boolean in place of a reason, for `allowFailure` and `skip` alike.
+pub(super) fn placeholder_fix(source: &Source<'_>, reason: &Node, placeholder: &str) -> Fix {
+    let edit = TextEdit { file: source.file, range: reason.span.byte_range(), new_text: placeholder.to_owned() };
+    Fix::suggested("Write a reason in place of `true`", vec![edit])
 }

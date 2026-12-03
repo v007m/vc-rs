@@ -1,0 +1,47 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/wording_lints/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2101",
+      "severity": "error",
+      "message": "`${var.couponCode}` is used but never set",
+      "primary": {
+        "span": {
+          "path": "services/shop/shop.api.yaml",
+          "line": 3,
+          "column": 20,
+          "endLine": 3,
+          "endColumn": 37
+        },
+        "text": "no level sets `couponCode` for the profiles `dev` and `staging`"
+      },
+      "secondary": [
+        {
+          "span": {
+            "path": "services/shop/coupons.test.yaml",
+            "line": 6,
+            "column": 11,
+            "endLine": 6,
+            "endColumn": 25
+          },
+          "text": "called from here"
+        }
+      ],
+      "notes": [
+        "the profile `prod` sets it; the profiles `dev` and `staging` don't"
+      ],
+      "help": [
+        "set it in this test's vars, in the file's vars, or under profiles.dev.vars"
+      ],
+      "fixes": []
+    }
+  ]
+}

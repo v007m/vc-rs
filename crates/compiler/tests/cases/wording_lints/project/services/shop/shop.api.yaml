@@ -1,0 +1,3 @@
+apis:
+  - id: getCoupon
+    path: /coupons/${var.couponCode}

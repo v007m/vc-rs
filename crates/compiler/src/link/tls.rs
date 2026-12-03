@@ -128,7 +128,7 @@ fn host(node: &Node) -> Option<Diagnostic> {
     let diagnostic = diagnostic.label(why.to_string()).help(PATTERN_HELP);
     let Some(host) = host_of(written).filter(|host| host != written) else { return Some(diagnostic) };
     let edit = TextEdit::replace(node.span, yaml_text(&host));
-    Some(diagnostic.fix(Fix::certain(format!("Write {host}"), vec![edit])))
+    Some(diagnostic.fix(Fix::certain(format!("Write `{host}`"), vec![edit])))
 }
 
 /// `host` as a YAML scalar: quoted when its first character would make it something else, as

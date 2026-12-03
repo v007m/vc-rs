@@ -249,7 +249,7 @@ fn the_step_root_checks_clean_and_a_bare_unknown_root_is_still_v2105() {
     assert_eq!(codes(&compile(APIS, &reading("${step.first.body.id}"))), []);
     let found = compile(APIS, &reading("${nope.body.id}"));
     assert_eq!(codes(&found), [Code::V2105]);
-    assert_eq!(found[0].message, "`nope` is not a root or a step id");
+    assert_eq!(found[0].message, "`nope` is not a root or a step ID");
 }
 
 #[test]

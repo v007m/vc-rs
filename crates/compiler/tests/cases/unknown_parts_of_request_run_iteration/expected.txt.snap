@@ -16,7 +16,7 @@ error[V2105]: `run.profile` is not a part of the run
   |                                                      ^^^^^^^ unknown part
   = help: the run has id, profiles, startedAt
   = help: did you mean `profiles`?
-  = fix: Replace with profiles
+  = fix: Write `profiles`
 
 error[V2105]: `iteration.total` is not a part of an iteration
  --> services/users/crud.test.yaml:8:81

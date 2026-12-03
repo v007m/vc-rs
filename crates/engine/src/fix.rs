@@ -134,12 +134,12 @@ mod tests {
         let path = SourcePath::new("a.test.yaml").unwrap();
         let id = files.push(SourceFile { path, text: text.to_owned(), hash: ContentHash::new([0; 32]) }).unwrap();
         let span = |start: usize, end: usize| SourceSpan::new(id, Pos::new(1, 1, start), Pos::new(1, 1, end));
-        let rename = Fix::certain("Replace with vars", vec![TextEdit::replace(span(8, 13), "vars")]);
+        let rename = Fix::certain("Write `vars`", vec![TextEdit::replace(span(8, 13), "vars")]);
         let unquote = Fix::certain("Write 3", vec![TextEdit::replace(span(25, 28), "3")]);
         let found: Diagnostics =
             [rename, unquote].into_iter().map(|fix| Diagnostic::new(Code::V1004, span(8, 13), "x").fix(fix)).collect();
         let (picks, skipped) = certain_fixes(&found, &files, &[]);
-        assert_eq!(skipped.iter().map(|left| left.title.as_str()).collect::<Vec<_>>(), ["Replace with vars"]);
+        assert_eq!(skipped.iter().map(|left| left.title.as_str()).collect::<Vec<_>>(), ["Write `vars`"]);
         assert_eq!(skipped[0].reason, "it would break the file");
         assert_eq!(picks.iter().map(|pick| pick.title.as_str()).collect::<Vec<_>>(), ["Write 3"]);
     }

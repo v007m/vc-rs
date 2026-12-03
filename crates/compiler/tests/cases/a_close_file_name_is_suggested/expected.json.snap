@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/a_close_file_name_is_suggested/project
       ],
       "fixes": [
         {
-          "title": "Replace with ../../schemas/users.json",
+          "title": "Write `../../schemas/users.json`",
           "certain": false,
           "edits": [
             {

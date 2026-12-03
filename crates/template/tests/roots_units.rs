@@ -194,7 +194,7 @@ fn sizes_are_binary() {
     let diagnostic = *vc_template::parse_size("1024", span()).unwrap_err();
     let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix") };
     assert!(fix.certain);
-    assert_eq!((fix.title.as_str(), fix.edits[0].new_text.as_str()), ("Write 1024b", "1024b"));
+    assert_eq!((fix.title.as_str(), fix.edits[0].new_text.as_str()), ("Write `1024b`", "1024b"));
 }
 
 #[test]
@@ -254,7 +254,7 @@ fn the_step_root_needs_an_id() {
     let span = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::new(1, 9, 8));
     let source = ScalarSource { span, style: ScalarStyle::Plain };
     let error = vc_template::parse("${step}", source, &mut StringTable::new()).unwrap_err();
-    assert!(error.to_string().contains("`step` needs a step id"), "{error}");
+    assert!(error.to_string().contains("`step` needs a step ID"), "{error}");
 }
 
 #[test]

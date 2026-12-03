@@ -32,7 +32,7 @@ input_file: crates/compiler/tests/cases/v2319_unknown_rpc/project
       ],
       "fixes": [
         {
-          "title": "Replace with GetOrder",
+          "title": "Write `GetOrder`",
           "certain": false,
           "edits": [
             {

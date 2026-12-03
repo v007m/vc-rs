@@ -22,5 +22,5 @@ error[V2305]: invalid template: expected `}` or `|`
    |
 10 |       length: ${response.headers.Content-Length}
    |                                         ^
-   = help: write `${namespace.path | pipe}`; write `$${` for a literal `${`
+   = help: write `${root.path | pipe}`; write `$${` for a literal `${`
    = help: a header name with a dash is written `response.headers["content-length"]`

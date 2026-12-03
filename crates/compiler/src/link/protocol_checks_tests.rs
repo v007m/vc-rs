@@ -57,7 +57,7 @@ fn a_misspelt_old_body_key_is_v2213_with_the_close_key_as_its_fix() {
         (Code::V2213, "`varibles` does not apply to a `graphql` api's `body`")
     );
     assert_eq!(misspelt.primary.span.start.line, 7);
-    assert_eq!(misspelt.fixes[0].title, "Replace with variables");
+    assert_eq!(misspelt.fixes[0].title, "Write `variables`");
     assert!(!misspelt.fixes[0].certain, "a near key is a suggestion (D952)");
     assert_eq!((other.code, other.primary.span.start.line), (Code::V2213, 8));
     assert!(other.fixes.is_empty(), "no key is close to `extensions`");

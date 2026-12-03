@@ -53,7 +53,9 @@ pub fn parse_size(text: &str, span: SourceSpan) -> Result<Size, Box<Diagnostic>>
 /// A fix, to confirm, that adds `unit` to a bare whole number.
 fn bare(text: &str, unit: &str, span: SourceSpan) -> Option<Fix> {
     let bare = text.bytes().all(|b| b.is_ascii_digit()) && text.parse::<u64>().is_ok();
-    bare.then(|| Fix::suggested(format!("Write {text}{unit}"), vec![TextEdit::replace(span, format!("{text}{unit}"))]))
+    bare.then(|| {
+        Fix::suggested(format!("Write `{text}{unit}`"), vec![TextEdit::replace(span, format!("{text}{unit}"))])
+    })
 }
 
 /// Parses a rate as a share from 0 to 1, written as a percentage from `0%` to `100%` (`1%`,
@@ -72,17 +74,17 @@ pub fn parse_rate(text: &str, span: SourceSpan) -> Result<Number, Box<Diagnostic
         let diagnostic = Diagnostic::new(codes::UNIT, span, format!("invalid rate `{text}`"))
             .help("write a percentage from 0% to 100%: `1%`");
         Box::new(match share(text, 1.0) {
-            Some(share) => diagnostic.fix(percent(text, share, span)),
+            Some(share) => diagnostic.fix(percent(share, span)),
             None => diagnostic,
         })
     })
 }
 
 /// The certain fix that writes the share `value`, written as `text`, as a percentage.
-fn percent(text: &str, value: f64, span: SourceSpan) -> Fix {
+fn percent(value: f64, span: SourceSpan) -> Fix {
     let written = format!("{:.6}", value * 100.0);
     let written = format!("{}%", written.trim_end_matches('0').trim_end_matches('.'));
-    Fix::certain(format!("Write {text} as {written}"), vec![TextEdit::replace(span, written)])
+    Fix::certain(format!("Write `{written}`"), vec![TextEdit::replace(span, written)])
 }
 
 /// An unsigned decimal number: digits and at most one point.
@@ -114,7 +116,7 @@ pub fn parse_status(text: &str, span: SourceSpan) -> Result<StatusPattern, Box<D
             Diagnostic::new(codes::STATUS, span, format!("invalid status `{text}`")).help(status_help(text));
         let lower = text.to_ascii_lowercase();
         let class = text != lower && matches!(StatusPattern::parse(&lower), Some(StatusPattern::Class(_)));
-        let fix = Fix::certain(format!("Write {lower}"), vec![TextEdit::replace(span, lower)]);
+        let fix = Fix::certain(format!("Write `{lower}`"), vec![TextEdit::replace(span, lower)]);
         Box::new(if class { diagnostic.fix(fix) } else { diagnostic })
     })
 }

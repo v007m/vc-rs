@@ -218,7 +218,7 @@ fn a_key_the_type_does_not_allow_is_reported_with_a_fix_that_removes_it() {
     assert_eq!(keys, [(Code::V2213, 6), (Code::V2213, 10), (Code::V2213, 4), (Code::V2213, 10)]);
     let method = &found[0];
     assert_eq!(method.message, "`method` does not apply to an `http` api");
-    assert_eq!(method.fixes[0].title, "Remove `method`");
+    assert_eq!(method.fixes[0].title, "Drop `method`");
     let edit = &method.fixes[0].edits[0];
     assert_eq!((&APIS[edit.range.clone()], edit.new_text.as_str()), ("    method: POST\n", ""));
     assert_eq!(found[2].message, "`poll` does not apply to an `http` api");
@@ -293,7 +293,7 @@ fn a_graphql_block_on_a_file_of_another_type_is_v2213_with_its_removal_as_the_fi
     assert_eq!(block.primary.span.start.line, 2);
     assert_eq!(block.help, ["remove `graphql`, or set the file's `type: graphql`; only a `graphql` file reads it"]);
     let [fix] = block.fixes.as_slice() else { panic!("{:?}", block.fixes) };
-    assert_eq!((fix.title.as_str(), fix.certain), ("Remove `graphql`", true));
+    assert_eq!((fix.title.as_str(), fix.certain), ("Drop `graphql`", true));
     assert_eq!(&apis[fix.edits[0].range.clone()], "graphql:\n  path: /api/graphql\n");
     let typed = apis.replace("baseUrl: http://x\n", "baseUrl: http://x\ntype: graphql\n");
     assert!(compile(&typed, tests).diagnostics.is_empty());

@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2101_saved_by_a_shared_action/project
     {
       "code": "V2101",
       "severity": "error",
-      "message": "${var.userId} is used but never set",
+      "message": "`${var.userId}` is used but never set",
       "primary": {
         "span": {
           "path": "services/sample/users.test.yaml",
@@ -21,7 +21,7 @@ input_file: crates/compiler/tests/cases/v2101_saved_by_a_shared_action/project
           "endLine": 8,
           "endColumn": 25
         },
-        "text": "no level sets userId for profile dev"
+        "text": "no level sets `userId` for the profile `dev`"
       },
       "secondary": [],
       "notes": [],

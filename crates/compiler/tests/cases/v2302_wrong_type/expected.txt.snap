@@ -14,4 +14,4 @@ error[V2302]: expected an integer, found text
 1 | syntaxVersion: '2'
   |                ^^^ expected an integer
   = help: write `2` without quotes
-  = fix: Write 2 without quotes (certain)
+  = fix: Write `2` (certain)

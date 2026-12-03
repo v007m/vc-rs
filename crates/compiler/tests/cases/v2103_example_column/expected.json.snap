@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
     {
       "code": "V2103",
       "severity": "error",
-      "message": "${example.emial} names no column of this test's examples",
+      "message": "`${example.emial}` names no column of this test's examples",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -42,7 +42,7 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
       ],
       "fixes": [
         {
-          "title": "Replace with email",
+          "title": "Write `email`",
           "certain": false,
           "edits": [
             {
@@ -60,7 +60,7 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
     {
       "code": "V2103",
       "severity": "error",
-      "message": "${example.title} names no column of this test's examples",
+      "message": "`${example.title}` names no column of this test's examples",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",

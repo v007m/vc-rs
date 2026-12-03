@@ -42,8 +42,8 @@ fn an_unknown_field_is_v2320_with_the_close_field_name() {
         messages,
         ["`customerID` is not a field of `shop.v1.PlaceOrderRequest`", "`curency` is not a field of `shop.v1.Money`"]
     );
-    assert_eq!(found[0].1, ["Replace with customerId"]);
-    assert_eq!(found[1].1, ["Replace with currency"]);
+    assert_eq!(found[0].1, ["Write `customerId`"]);
+    assert_eq!(found[1].1, ["Write `currency`"]);
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn an_enum_value_it_does_not_declare_is_v2320_with_the_close_name() {
         found,
         [(
             "this value is text, where the message takes a value of `shop.v1.Status`".to_owned(),
-            vec!["Replace with SHIPPED".to_owned()]
+            vec!["Write `SHIPPED`".to_owned()]
         )]
     );
 }

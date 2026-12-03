@@ -103,5 +103,5 @@ fn a_dropped_cache_key_says_why_so_the_fix_is_not_silent() {
     let dropped = found.iter().find(|d| d.message.contains("`cache`")).expect("the cache key is reported");
     let help = dropped.help.join(" ");
     assert!(help.contains("always cached"), "{help}");
-    assert!(dropped.fixes[0].title.contains("Remove `cache`"), "{:?}", dropped.fixes);
+    assert!(dropped.fixes[0].title.contains("Drop `cache`"), "{:?}", dropped.fixes);
 }

@@ -54,7 +54,7 @@ input_file: crates/compiler/tests/cases/v1005_jwt_keys/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "a `oauth2JwtBearer` auth needs `tokenUrl`",
+      "message": "an `oauth2JwtBearer` auth needs `tokenUrl`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

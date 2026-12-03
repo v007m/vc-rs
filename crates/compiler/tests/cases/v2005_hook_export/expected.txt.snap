@@ -22,4 +22,4 @@ error[V2005]: ../../hooks/sign.ts exports no function `sing`
 2 |   - function: ../../hooks/sign.ts#sing
   |               ^^^^^^^^^^^^^^^^^^^^^^^^ not exported
   = help: did you mean `sign`?
-  = fix: Replace with sign
+  = fix: Write `sign`

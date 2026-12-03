@@ -31,7 +31,7 @@ input_file: crates/compiler/tests/cases/v2106_undeclared_secret/project
       ],
       "fixes": [
         {
-          "title": "Replace with API_TOKEN",
+          "title": "Write `API_TOKEN`",
           "certain": false,
           "edits": [
             {

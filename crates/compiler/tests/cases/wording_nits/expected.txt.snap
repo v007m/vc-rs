@@ -1,0 +1,38 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/wording_nits/project
+---
+error[V2201]: write only one of `call` or `steps`
+ --> services/shop/coupons.test.yaml:4:5
+  |
+3 |     call: shop#getCoupon
+  |     ---- `call` is written here
+4 |     steps:
+  |     ^^^^^ `steps` is also written
+
+error[V2305]: `step` needs a step ID after it, such as `${step.login.body}`
+ --> services/shop/coupons.test.yaml:9:10
+  |
+9 |       a: ${step}
+  |          ^^^^^^^
+
+error[V2305]: invalid template: expected `}` or `|`
+ --> services/shop/shop.api.yaml:5:28
+  |
+5 |       x-note: ${namespace.x
+  |                            ^
+  = help: write `${root.path | pipe}`; write `$${` for a literal `${`
+
+error[V1005]: an `apiKey` auth needs `name`
+ --> vibranium.config.yaml:9:11
+  |
+9 |     type: apiKey
+  |           ^^^^^^ `name` is missing
+  = help: add `name:`; a credential is written as a template such as `${secret.PARTNER_TOKEN}`
+
+error[V1005]: an `apiKey` auth needs `value`
+ --> vibranium.config.yaml:9:11
+  |
+9 |     type: apiKey
+  |           ^^^^^^ `value` is missing
+  = help: add `value:`; a credential is written as a template such as `${secret.PARTNER_TOKEN}`

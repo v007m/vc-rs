@@ -8,7 +8,7 @@ error[V1004]: unknown matcher `$notEmpty`
 7 |           "[0].name": {$notEmpty: true}
   |                        ^^^^^^^^^ not a matcher
   = help: did you mean `$empty`?
-  = fix: Replace with $empty
+  = fix: Write `$empty`
 
 error[V2306]: `$format` does not know `ipv6`
  --> services/sample/users.test.yaml:8:31
@@ -16,7 +16,7 @@ error[V2306]: `$format` does not know `ipv6`
 8 |           "[0].id": {$format: ipv6}
   |                               ^^^^
   = help: did you mean `ipv4`?
-  = fix: Replace with ipv4
+  = fix: Write `ipv4`
 
 error[V2306]: `$type` does not know `int`
  --> services/sample/users.test.yaml:9:28
@@ -25,7 +25,7 @@ error[V2306]: `$type` does not know `int`
   |                            ^^^
   = help: write `integer`
   = help: expected one of `string`, `number`, `integer`, `boolean`, `object`, `array`, `null`
-  = fix: Replace with integer
+  = fix: Write `integer`
 
 error[V2306]: `$type` does not know `Integer`
   --> services/sample/users.test.yaml:10:31
@@ -33,4 +33,4 @@ error[V2306]: `$type` does not know `Integer`
 10 |           "[0].when": {$type: Integer}
    |                               ^^^^^^^
    = help: did you mean `integer`?
-   = fix: Replace with integer (certain)
+   = fix: Write `integer` (certain)

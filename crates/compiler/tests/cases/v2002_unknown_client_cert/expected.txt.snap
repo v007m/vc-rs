@@ -8,7 +8,7 @@ error[V2002]: unknown profile `stagng`
 12 |         profiles: [dev, stagng]
    |                         ^^^^^^ the config has no such profile
    = help: did you mean `staging`?
-   = fix: Replace with staging
+   = fix: Write `staging`
 
 error[V2002]: unknown client certificate `partnerCrt`
   --> vibranium.config.yaml:16:17
@@ -16,4 +16,4 @@ error[V2002]: unknown client certificate `partnerCrt`
 16 |     clientCert: partnerCrt
    |                 ^^^^^^^^^^ the config has no such client certificate
    = help: did you mean `partnerCert`?
-   = fix: Replace with partnerCert
+   = fix: Write `partnerCert`

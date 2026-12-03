@@ -17,4 +17,4 @@ error[V2004]: `source.openapi` names /specs/user.yaml, which is not in the proje
   |            ^^^^^^^^^^^^^^^^ no file at specs/user.yaml
   = note: `vc sync` reads the spec from it
   = help: did you mean `/specs/users.yaml`?
-  = fix: Replace with /specs/users.yaml
+  = fix: Write `/specs/users.yaml`

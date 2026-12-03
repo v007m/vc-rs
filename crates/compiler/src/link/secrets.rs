@@ -55,5 +55,5 @@ fn env_secret(source: &Source<'_>, reference: &Reference, name: &str) -> Diagnos
         return diagnostic;
     }
     let edit = TextEdit::replace(root, SECRET_ROOT);
-    diagnostic.fix(Fix::certain(format!("Replace with secret.{name}"), vec![edit]))
+    diagnostic.fix(Fix::certain(format!("Write `secret.{name}`"), vec![edit]))
 }

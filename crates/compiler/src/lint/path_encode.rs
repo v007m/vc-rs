@@ -30,7 +30,7 @@ impl PathEncode {
             .note("a run sends a value that ends in `urlEncode` as the pipe left it, so it is not encoded twice")
             .help("remove `| urlEncode`");
         match removal(cx, pipe) {
-            Some(span) => diagnostic.fix(Fix::certain("Remove `| urlEncode`", vec![TextEdit::replace(span, "")])),
+            Some(span) => diagnostic.fix(Fix::certain("Drop `| urlEncode`", vec![TextEdit::replace(span, "")])),
             None => diagnostic,
         }
     }

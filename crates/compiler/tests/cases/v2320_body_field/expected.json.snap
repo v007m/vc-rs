@@ -32,7 +32,7 @@ input_file: crates/compiler/tests/cases/v2320_body_field/project
       ],
       "fixes": [
         {
-          "title": "Replace with customerId",
+          "title": "Write `customerId`",
           "certain": true,
           "edits": [
             {
@@ -106,7 +106,7 @@ input_file: crates/compiler/tests/cases/v2320_body_field/project
       ],
       "fixes": [
         {
-          "title": "Replace with SHIPPED",
+          "title": "Write `SHIPPED`",
           "certain": false,
           "edits": [
             {

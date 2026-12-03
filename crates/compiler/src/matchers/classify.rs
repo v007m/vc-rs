@@ -131,7 +131,10 @@ pub(super) fn prefix_matchers(text: &str, entries: &[Entry]) -> Option<Diagnosti
         names.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ")
     );
     let edits: Vec<TextEdit> = entries.iter().filter_map(|entry| dollar(text, entry)).collect();
-    let fix = Fix::certain(format!("Write {}", names.join(", ")), edits);
+    let fix = Fix::certain(
+        format!("Write {}", names.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ")),
+        edits,
+    );
     let help = "a plain key is your data and a `$` key is a matcher; to compare an object whose keys are all matcher names, write `$eq: {…}`";
     Some(Diagnostic::new(Code::V1019, first, message).label("old spelling").help(help).fix(fix))
 }

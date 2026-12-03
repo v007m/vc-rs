@@ -9,4 +9,4 @@ error[V2319]: the `.proto` declares no rpc `GetOrdr`
   |                 ^^^^^^^ no such rpc
   = note: it declares: `GetOrder`, `WatchOrder`, `PlaceOrder`
   = help: did you mean `GetOrder`?
-  = fix: Replace with GetOrder
+  = fix: Write `GetOrder`

@@ -192,12 +192,12 @@ impl Walker {
     fn one_of(&mut self, node: &Node, shape: &'static Shape) {
         let Some(group) = shape.one_of else { return };
         let written: Vec<&Entry> = node.entries().iter().filter(|e| group.keys.contains(&e.key.as_str())).collect();
-        let keys = suggest::quoted(group.keys);
+        let keys = suggest::quoted_or(group.keys);
         let diagnostic = match written.as_slice() {
             [_] => return,
             [] => {
                 let at = node.entries().first().map_or(node.span, |entry| entry.key_span);
-                Diagnostic::new(group.code, at, format!("{} needs one of {keys}", noun_of(shape.title)))
+                Diagnostic::new(group.code, at, format!("{} needs {keys}", noun_of(shape.title)))
             }
             [first, second, ..] => Diagnostic::new(group.code, second.key_span, format!("write only one of {keys}"))
                 .label(format!("`{}` is also written", second.key))

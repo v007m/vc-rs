@@ -226,7 +226,7 @@ fn a_listed_path_is_v2306_with_the_dotted_path_as_its_certain_fix() {
     let [found] = compiled.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", compiled.diagnostics) };
     assert_eq!((found.code, found.message.as_str()), (Code::V2306, "an expected error's `path` is dotted, not a list"));
     let [fix] = found.fixes.as_slice() else { panic!("{found:?}") };
-    assert_eq!((fix.title.as_str(), fix.certain), ("Write the path as `user.notes[0][\"a.b\"]`", true));
+    assert_eq!((fix.title.as_str(), fix.certain), ("Write `user.notes[0][\"a.b\"]`", true));
     assert_eq!(fix.edits[0].new_text, "'user.notes[0][\"a.b\"]'");
     let templated = with_errors("[{path: [user, '${var.userId}']}]");
     assert!(templated.diagnostics.iter().all(|found| found.code == Code::V2306 && found.fixes.is_empty()));
@@ -260,7 +260,7 @@ fn a_listed_path_gets_its_fix_only_when_every_part_is_text_or_a_whole_number() {
     let compiled = with_errors("[{path: [user, 'first name', 0, '1', \"it's\"]}]");
     let [found] = compiled.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", compiled.diagnostics) };
     let [fix] = found.fixes.as_slice() else { panic!("{found:?}") };
-    assert_eq!(fix.title, "Write the path as `user[\"first name\"][0][\"1\"][\"it's\"]`");
+    assert_eq!(fix.title, "Write `user[\"first name\"][0][\"1\"][\"it's\"]`");
     assert_eq!(fix.edits[0].new_text, "'user[\"first name\"][0][\"1\"][\"it''s\"]'");
     for part in ["null", "true", "1.5", "~"] {
         let compiled = with_errors(&format!("[{{path: [user, {part}]}}]"));

@@ -43,7 +43,7 @@ impl Sigv4Scopes {
             return diagnostic;
         }
         let edit = TextEdit::replace(entry.value.span, write_text(&lower, false));
-        diagnostic.fix(Fix::certain(format!("Write {lower}"), vec![edit]))
+        diagnostic.fix(Fix::certain(format!("Write `{lower}`"), vec![edit]))
     }
 }
 

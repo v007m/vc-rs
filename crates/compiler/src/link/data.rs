@@ -17,6 +17,7 @@ use vc_parser::{Node, Value};
 
 use super::assets;
 use super::body_schema;
+use super::path_rule::PATH_RULE;
 use super::project;
 use super::project::{Project, Source};
 use super::uses;
@@ -277,8 +278,7 @@ fn configured<'n>(node: &'n Node, roots: &[SourcePath]) -> Configured<'n> {
 /// V1012 at a `datasets.files` path.
 fn unreadable(file: &Node, message: String) -> Diagnostic {
     let diagnostic = Diagnostic::new(Code::V1012, file.span, message).label("not under the project or an allowed root");
-    let help = "paths are relative to the project root; add a folder outside it to `datasets.allowRoots`";
-    diagnostic.help(help)
+    diagnostic.help(format!("{PATH_RULE}; to read a folder outside the project, add it to `datasets.allowRoots`"))
 }
 
 #[cfg(test)]

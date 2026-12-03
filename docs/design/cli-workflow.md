@@ -779,7 +779,7 @@ reports  …/.vibranium/reports/483/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-A failed check reads the same on every surface (D945): the console, `vc history show`, the JSON and the TUI. A `timing` check prints the measured value in milliseconds with two decimals and its limit as a duration, `expected {"$lt":"1ms"}, got 3.87ms`, and its label is the `expect` key, `body.match[0].name`, with no dot before an index. A timeout reads `<scope> timeout <duration>: <what> did not finish`, such as `test timeout 1s: the test did not finish`.
+A failed check reads the same on every surface (D945): the console, `vc history show`, the JSON and the TUI. A `timing` check prints the measured value in milliseconds with two decimals and its limit as a duration, `expected {"$lt":"1ms"}, got 3.87ms`, and its label is the `expect` key, `body.match[0].name`, with no dot before an index. A timeout reads `<scope> timeout <duration>: <what> did not finish`, such as `test timeout 1s: the test did not finish`; the duration is in compound units, as written for the usual forms (`1m30s`, `90ms`, `1s`). A breached load threshold shows the value and its limit with the unit written close, as a file writes it (`1.778ms ($lt 1ms)`), a count in the singular for one (`1 iteration`), and a cleanup line counts instances from 1.
 
 Every test instance ends as `passed`, `failed`, `blocked` (a setup it needs failed; never retried), `skipped`, `flaky` (failed, then passed when its `retry` re-ran the whole test) (D126) or `allowedFailure` (failed under `allowFailure`; shown as `⚠ … allowed to fail: <reason>` with its failure block, and counted as `N allowed to fail`) (D248).
 

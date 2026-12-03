@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/v1019_bare_matcher_help_has_no_decision_
       ],
       "fixes": [
         {
-          "title": "Write $gt",
+          "title": "Write `$gt`",
           "certain": true,
           "edits": [
             {

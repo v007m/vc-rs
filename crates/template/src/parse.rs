@@ -67,7 +67,7 @@ pub fn parse(text: &str, source: ScalarSource, strings: &mut StringTable) -> Res
     let raw = grammar::template(text).map_err(|error| {
         let message = format!("invalid template: {}", grammar::describe(error.inner()));
         let diagnostic = Diagnostic::new(codes::TEMPLATE_SYNTAX, map.char_span(error.offset()), message);
-        let diagnostic = diagnostic.help("write `${namespace.path | pipe}`; write `$${` for a literal `${`");
+        let diagnostic = diagnostic.help("write `${root.path | pipe}`; write `$${` for a literal `${`");
         let diagnostic = dashed_header(text, error.offset()).into_iter().fold(diagnostic, Diagnostic::help);
         TemplateError::Syntax(Box::new(diagnostic))
     })?;
@@ -152,7 +152,7 @@ fn resolve(
     }
     let mut path = path.into_iter();
     let Some(Segment::Key(id)) = path.next() else {
-        let message = "`step` needs a step id after it, such as `${step.login.body}`";
+        let message = "`step` needs a step ID after it, such as `${step.login.body}`";
         return Err(TemplateError::Syntax(Box::new(Diagnostic::new(codes::TEMPLATE_SYNTAX, span, message))));
     };
     let ns = Namespace::Step(strings.intern(&id)?);

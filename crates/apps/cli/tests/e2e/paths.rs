@@ -64,6 +64,6 @@ async fn a_path_value_arrives_as_one_segment_and_url_encode_is_not_applied_twice
     let checked = project.vc(&["check"]).output().unwrap();
     let warned = said(&checked);
     assert!(warned.contains("warning[V4007]: `urlEncode` is not needed in a `path`"), "{warned}");
-    assert!(warned.contains("fix: Remove `| urlEncode` (certain)"), "{warned}");
+    assert!(warned.contains("fix: Drop `| urlEncode` (certain)"), "{warned}");
     assert_eq!(warned.matches("V4007").count(), 1, "{warned}");
 }

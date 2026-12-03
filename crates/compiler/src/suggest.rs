@@ -49,16 +49,21 @@ pub fn hint(diagnostic: Diagnostic, misspelling: &Misspelling<'_>) -> Diagnostic
         [one] if misspelling.span.byte_range().len() == misspelling.word.len() => {
             let edit = TextEdit::replace(misspelling.span, *one);
             let certain = one.eq_ignore_ascii_case(misspelling.word);
-            diagnostic.help(format!("did you mean `{one}`?")).fix(fix(
-                format!("Replace with {one}"),
-                vec![edit],
-                certain,
-            ))
+            diagnostic.help(format!("did you mean `{one}`?")).fix(fix(format!("Write `{one}`"), vec![edit], certain))
         }
         [one] => diagnostic.help(format!("did you mean `{one}`?")),
         [] if misspelling.known.len() == 1 => diagnostic.help(format!("expected {}", quoted(misspelling.known))),
         [] => diagnostic.help(format!("expected one of {}", quoted(misspelling.known))),
         several => diagnostic.help(format!("did you mean one of {}?", quoted(several))),
+    }
+}
+
+/// `a`, `b` or `c`.
+pub fn quoted_or(words: &[&str]) -> String {
+    match words.split_last() {
+        Some((last, [])) => format!("`{last}`"),
+        Some((last, rest)) => format!("{} or `{last}`", quoted(rest)),
+        None => String::new(),
     }
 }
 
@@ -102,6 +107,13 @@ mod tests {
         assert_eq!(alone.help, ["expected `protoRoots`"]);
         let several = hint(diagnostic(), &Misspelling { word: "stauts", span: span(6), known: &["status", "states"] });
         assert_eq!(several.help, ["did you mean one of `status`, `states`?"]);
+    }
+
+    #[test]
+    fn a_fix_title_quotes_its_text() {
+        let diagnostic = Diagnostic::new(Code::V1004, span(6), "unknown key");
+        let one = hint(diagnostic, &Misspelling { word: "methd", span: span(5), known: &["method", "path"] });
+        assert_eq!(one.fixes[0].title, "Write `method`");
     }
 
     #[test]

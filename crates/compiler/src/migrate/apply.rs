@@ -180,7 +180,7 @@ fn by_word(entry: &Entry, ((from, to), text): ((&str, &str), &str)) -> Option<Pl
 }
 
 fn removed(entry: &Entry, (text, why): (&str, &str)) -> Plan {
-    let fix = edits::remove(text, entry).map(|edits| Fix::certain(format!("Remove `{}`", entry.key), edits));
+    let fix = edits::remove(text, entry).map(|edits| Fix::certain(format!("Drop `{}`", entry.key), edits));
     let message = format!("`{}` is no longer used", entry.key);
     Plan {
         at: entry.key_span,
@@ -240,7 +240,7 @@ fn by_path(entries: &[Entry], entry: &Entry, (path, text): (&'static [&'static s
     }
     let to = path.join(".");
     let fix = edits::moved(text, (entry, entries), (&target, path)).map(|(edits, certain)| {
-        let title = format!("Move `{}` to `{to}`", entry.key);
+        let title = format!("Rename `{}` to `{to}`", entry.key);
         if certain { Fix::certain(title, edits) } else { Fix::suggested(title, edits) }
     });
     let message = format!("`{}` moved to `{to}`", entry.key);

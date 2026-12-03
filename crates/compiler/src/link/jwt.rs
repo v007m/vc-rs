@@ -99,9 +99,13 @@ fn bearer_issuer(auth: &Node) -> Option<Diagnostic> {
     if auth.get("claims").and_then(|claims| claims.get("iss")).is_some() {
         return None;
     }
-    let diagnostic = Diagnostic::new(Code::V1005, kind.span, format!("a `{BEARER}` auth needs `claims.iss`"))
-        .label("`claims.iss` is missing")
-        .help("add `iss:` under `claims:`, the issuer the token endpoint knows, such as a service account's email");
+    let diagnostic = Diagnostic::new(
+        Code::V1005,
+        kind.span,
+        format!("{} auth needs `claims.iss`", crate::shapes::article(&format!("`{BEARER}`"))),
+    )
+    .label("`claims.iss` is missing")
+    .help("add `iss:` under `claims:`, the issuer the token endpoint knows, such as a service account's email");
     Some(diagnostic)
 }
 

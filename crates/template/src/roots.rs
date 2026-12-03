@@ -225,7 +225,7 @@ impl Roots {
     #[must_use]
     pub fn undeclared(reference: &Reference, name: &str, steps: &[&str]) -> Diagnostic {
         let message = if reference.bare {
-            format!("`{name}` is not a root or a step id")
+            format!("`{name}` is not a root or a step ID")
         } else {
             format!("`step.{name}` is not the id of a step")
         };
@@ -277,7 +277,7 @@ fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps:
     let (title, written) = if reference.bare && steps.contains(&one) {
         (format!("Write `step.{one}{}`", rest(reference)), format!("step.{one}"))
     } else {
-        (format!("Replace with {one}"), one.to_owned())
+        (format!("Write `{one}`"), one.to_owned())
     };
     let edit = vec![TextEdit::replace(reference.root_span, written)];
     diagnostic.fix(if certain { Fix::certain(title, edit) } else { Fix::suggested(title, edit) })

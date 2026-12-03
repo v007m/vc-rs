@@ -8,4 +8,4 @@ error[V2004]: `$file` names ../../schemas/user.json, which is not in the project
 6 |         schema: {$file: ../../schemas/user.json}
   |                         ^^^^^^^^^^^^^^^^^^^^^^^ no file at schemas/user.json
   = help: did you mean `../../schemas/users.json`?
-  = fix: Replace with ../../schemas/users.json
+  = fix: Write `../../schemas/users.json`

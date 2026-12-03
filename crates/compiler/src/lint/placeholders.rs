@@ -38,7 +38,7 @@ impl PathPlaceholders {
             return Some(diagnostic);
         }
         let edit = TextEdit::replace(node.span, as_vars(text, &found));
-        Some(diagnostic.fix(Fix::suggested("Write each placeholder as a var", vec![edit])))
+        Some(diagnostic.fix(Fix::suggested("Write each placeholder as a `var`", vec![edit])))
     }
 }
 

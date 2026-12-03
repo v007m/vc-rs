@@ -15,4 +15,4 @@ error[V2322]: `alg` does not apply to `headers`
 16 |         alg: none
    |         ^^^ the header's `alg` is always the signing `alg`
    = help: take it out; the algorithm is written as `alg:` beside `key:`
-   = fix: Remove `alg` (certain)
+   = fix: Drop `alg` (certain)

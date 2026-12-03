@@ -268,7 +268,7 @@ fn suggested(diagnostic: Diagnostic, node: &Node, near: &[String]) -> Diagnostic
     match close.as_slice() {
         [one] if plain(node) => {
             let edit = TextEdit::replace(node.span, vc_parser::write_text(one, true));
-            diagnostic.help(help).fix(Fix::suggested(format!("Replace with {one}"), vec![edit]))
+            diagnostic.help(help).fix(Fix::suggested(format!("Write `{one}`"), vec![edit]))
         }
         _ => diagnostic.help(help),
     }

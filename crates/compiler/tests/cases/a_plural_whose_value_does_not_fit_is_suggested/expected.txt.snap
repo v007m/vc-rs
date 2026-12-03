@@ -8,4 +8,4 @@ error[V1004]: unknown key `header` in an auth
 12 |     header: x-key
    |     ^^^^^^ not a known key
    = help: did you mean `headers`?
-   = fix: Replace with headers
+   = fix: Write `headers`

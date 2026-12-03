@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/near_names_are_suggestions/project
       ],
       "fixes": [
         {
-          "title": "Replace with $empty",
+          "title": "Write `$empty`",
           "certain": false,
           "edits": [
             {
@@ -66,7 +66,7 @@ input_file: crates/compiler/tests/cases/near_names_are_suggestions/project
       ],
       "fixes": [
         {
-          "title": "Replace with ipv4",
+          "title": "Write `ipv4`",
           "certain": false,
           "edits": [
             {
@@ -103,7 +103,7 @@ input_file: crates/compiler/tests/cases/near_names_are_suggestions/project
       ],
       "fixes": [
         {
-          "title": "Replace with integer",
+          "title": "Write `integer`",
           "certain": false,
           "edits": [
             {
@@ -139,7 +139,7 @@ input_file: crates/compiler/tests/cases/near_names_are_suggestions/project
       ],
       "fixes": [
         {
-          "title": "Replace with integer",
+          "title": "Write `integer`",
           "certain": true,
           "edits": [
             {

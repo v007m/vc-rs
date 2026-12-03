@@ -10,7 +10,7 @@ error[V2105]: `step.fecth` is not the id of a step
   = note: ran earlier here: fetch
   = help: `step.<id>` reads the action that ran earlier with that id
   = help: did you mean `fetch`?
-  = fix: Replace with fetch
+  = fix: Write `fetch`
 
 error[V2105]: `step.nowhere` is not the id of a step
  --> services/users/crud.test.yaml:7:52

@@ -45,7 +45,7 @@ fn a_field_the_types_messages_lack_is_v1004_with_the_close_name_as_its_fix() {
     let websocket = "    exchange:\n      - receive:\n          - {type: joined}\n          - {retry: 3}\n";
     let compiled = compile(&apis(sse, websocket), "tests: []\n");
     let first = compiled.diagnostics.iter().next().unwrap();
-    assert!(first.fixes.iter().any(|fix| fix.title == "Replace with event" && !fix.certain), "{:?}", first.fixes);
+    assert!(first.fixes.iter().any(|fix| fix.title == "Write `event`" && !fix.certain), "{:?}", first.fixes);
     assert_eq!(
         found(&compiled),
         [
@@ -85,7 +85,7 @@ fn a_calls_exchange_is_checked_against_the_type_it_reaches() {
     );
     assert_eq!(found(&compile(&apis("", ""), &calling("chat", keys))), []);
     let http = found(&compile(&apis("", ""), &calling("health", keys)));
-    assert_eq!(http, [row(Code::V2213, 4, "`exchange` does not apply to an `http` api", Some("Remove `exchange`"))]);
+    assert_eq!(http, [row(Code::V2213, 4, "`exchange` does not apply to an `http` api", Some("Drop `exchange`"))]);
 }
 
 /// A test whose steps inherit its `exchange` and `expect.messages`: an `sse` step, a
@@ -165,7 +165,7 @@ fn a_message_field_named_like_a_matcher_on_the_list_is_not_migrated() {
 fn an_exchange_item_writes_one_of_send_and_receive() {
     let both = apis("", "    exchange:\n      - {send: hi, receive: {type: joined}}\n");
     let found = found(&compile(&both, "tests: []\n"));
-    assert_eq!(found, [row(Code::V2201, 10, "write only one of `send`, `receive`", None)]);
+    assert_eq!(found, [row(Code::V2201, 10, "write only one of `send` or `receive`", None)]);
 }
 
 #[test]

@@ -151,7 +151,7 @@ fn reference(root: Root, map: &SpanMap<'_>, strings: &mut StringTable) -> Result
     let (ns, path, bare) = if root.name == parse::STEP_ROOT {
         let mut path = root.path.into_iter();
         let Some(Segment::Key(id)) = path.next() else {
-            let message = "`step` needs a step id after it, such as `step.login.body`";
+            let message = "`step` needs a step ID after it, such as `step.login.body`";
             return Err(syntax(Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message)));
         };
         (Namespace::Step(strings.intern(&id)?), path.collect(), false)

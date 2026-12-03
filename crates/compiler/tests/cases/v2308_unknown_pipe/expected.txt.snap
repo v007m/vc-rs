@@ -9,4 +9,4 @@ error[V2308]: unknown pipe `trimm`
   |                          ^^^^^
   = help: did you mean `trim`?
   = help: the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `lower`, `number`, `random`, `shuffle`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`
-  = fix: Replace with trim
+  = fix: Write `trim`

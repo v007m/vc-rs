@@ -92,7 +92,7 @@ fn unknown_word(diagnostic: Diagnostic, (text, span): (&str, vc_model::SourceSpa
         Some((_, to)) if span.byte_range().len() == text.len() => diagnostic
             .help(format!("write `{to}`"))
             .help(format!("expected one of {}", suggest::quoted(words)))
-            .fix(suggest::fix(format!("Replace with {to}"), vec![TextEdit::replace(span, *to)], false)),
+            .fix(suggest::fix(format!("Write `{to}`"), vec![TextEdit::replace(span, *to)], false)),
         _ => suggest::hint(diagnostic, &Misspelling { word: text, span, known: words }),
     }
 }

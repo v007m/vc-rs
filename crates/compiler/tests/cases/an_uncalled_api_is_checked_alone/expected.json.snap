@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`userId` is not a root or a step id",
+      "message": "`userId` is not a root or a step ID",
       "primary": {
         "span": {
           "path": "services/sample/sample.api.yaml",
@@ -31,7 +31,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
       ],
       "fixes": [
         {
-          "title": "Write var.userId",
+          "title": "Write `var.userId`",
           "certain": false,
           "edits": [
             {
@@ -49,7 +49,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`vars` is not a root or a step id",
+      "message": "`vars` is not a root or a step ID",
       "primary": {
         "span": {
           "path": "services/sample/sample.api.yaml",
@@ -68,7 +68,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
       ],
       "fixes": [
         {
-          "title": "Replace with var",
+          "title": "Write `var`",
           "certain": false,
           "edits": [
             {
@@ -86,7 +86,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`first` is not a root or a step id",
+      "message": "`first` is not a root or a step ID",
       "primary": {
         "span": {
           "path": "services/sample/sample.api.yaml",

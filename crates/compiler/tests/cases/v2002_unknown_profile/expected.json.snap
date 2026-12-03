@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_profile/project
       ],
       "fixes": [
         {
-          "title": "Replace with admin",
+          "title": "Write `admin`",
           "certain": false,
           "edits": [
             {
@@ -66,7 +66,7 @@ input_file: crates/compiler/tests/cases/v2002_unknown_profile/project
       ],
       "fixes": [
         {
-          "title": "Replace with staging",
+          "title": "Write `staging`",
           "certain": false,
           "edits": [
             {

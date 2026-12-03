@@ -1,0 +1,15 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/wording_lints/project
+---
+error[V2101]: `${var.couponCode}` is used but never set
+ --> services/shop/shop.api.yaml:3:20
+  |
+3 |     path: /coupons/${var.couponCode}
+  |                    ^^^^^^^^^^^^^^^^^ no level sets `couponCode` for the profiles `dev` and `staging`
+ ::: services/shop/coupons.test.yaml:6:11
+  |
+6 |     call: shop#getCoupon
+  |           -------------- called from here
+  = note: the profile `prod` sets it; the profiles `dev` and `staging` don't
+  = help: set it in this test's vars, in the file's vars, or under profiles.dev.vars

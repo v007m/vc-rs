@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2101_unset_var/project
     {
       "code": "V2101",
       "severity": "error",
-      "message": "${var.region} is used but never set",
+      "message": "`${var.region}` is used but never set",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -21,7 +21,7 @@ input_file: crates/compiler/tests/cases/v2101_unset_var/project
           "endLine": 9,
           "endColumn": 30
         },
-        "text": "no level sets region for any profile"
+        "text": "no level sets `region` for any profile"
       },
       "secondary": [],
       "notes": [],
@@ -33,7 +33,7 @@ input_file: crates/compiler/tests/cases/v2101_unset_var/project
     {
       "code": "V2101",
       "severity": "error",
-      "message": "${var.userId} is used but never set",
+      "message": "`${var.userId}` is used but never set",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -42,7 +42,7 @@ input_file: crates/compiler/tests/cases/v2101_unset_var/project
           "endLine": 3,
           "endColumn": 31
         },
-        "text": "no level sets userId for profile staging"
+        "text": "no level sets `userId` for the profile `staging`"
       },
       "secondary": [
         {
@@ -57,7 +57,7 @@ input_file: crates/compiler/tests/cases/v2101_unset_var/project
         }
       ],
       "notes": [
-        "profile dev sets it; staging doesn't"
+        "the profile `dev` sets it; the profile `staging` doesn't"
       ],
       "help": [
         "set it in this test's vars, in the file's vars, or under profiles.staging.vars",
@@ -65,7 +65,7 @@ input_file: crates/compiler/tests/cases/v2101_unset_var/project
       ],
       "fixes": [
         {
-          "title": "Replace with usrId",
+          "title": "Write `usrId`",
           "certain": false,
           "edits": [
             {
