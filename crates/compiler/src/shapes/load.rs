@@ -53,7 +53,7 @@ shape! {
         types::key("max", Ty::Matcher(Unit::Duration)).doc("Slowest iteration"),
         types::key("errorRate", Ty::Matcher(Unit::Rate)).doc("Share of failed iterations").example("{$lt: 1%}"),
         types::key("rps", Ty::Matcher(Unit::Plain)).doc("Requests per second").example("{$gte: 100}"),
-        types::key("iterations", Ty::Matcher(Unit::Plain)).doc("Iterations per second").example("{$gte: 20}"),
+        types::key("iterations", Ty::Matcher(Unit::Plain)).doc("Iterations completed per second; the summary prints it as `(x/s)`").example("{$gte: 20}"),
     ])
 }
 

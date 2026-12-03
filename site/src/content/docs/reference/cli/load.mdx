@@ -56,10 +56,10 @@ $ vc load sample.smoke
     4s  5 users  1962 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
     5s  3 users  2157 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
     5s  0 users  2157 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
-sample.smoke — Sample smoke load · finished after 5 s · 7597 iterations · 1519.4 rps · 0 errors
+sample.smoke — Sample smoke load · finished after 5 s · 7597 iterations (1519.4/s) · 1519.4 rps · 0 errors
 latency p50 1.6 ms · p90 2.4 ms · p95 2.8 ms · p99 4.1 ms · max 11.7 ms
-test sample.basics#createsUser · 1846 iterations · 369.2 rps · 0 errors · p50 1.7 ms · p90 2.7 ms · p95 3.3 ms · p99 4.8 ms · max 11.7 ms
-test sample.extra#echoesBody · 5751 iterations · 1150.2 rps · 0 errors · p50 1.5 ms · p90 2.2 ms · p95 2.6 ms · p99 3.8 ms · max 11.4 ms
+test sample.basics#createsUser · 1846 iterations (369.2/s) · 369.2 rps · 0 errors · p50 1.7 ms · p90 2.7 ms · p95 3.3 ms · p99 4.8 ms · max 11.7 ms
+test sample.extra#echoesBody · 5751 iterations (1150.2/s) · 1150.2 rps · 0 errors · p50 1.5 ms · p90 2.2 ms · p95 2.6 ms · p99 3.8 ms · max 11.4 ms
 ```
 
 The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency.
@@ -73,10 +73,10 @@ $ vc load sample.strict
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     2s  1 users  323 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p95
     2s  0 users  323 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors
-sample.strict — Too strict on purpose · finished after 2 s · 646 iterations · 323.0 rps · 0 errors
+sample.strict — Too strict on purpose · finished after 2 s · 646 iterations (323.0/s) · 323.0 rps · 0 errors
 latency p50 1.4 ms · p90 1.8 ms · p95 2.2 ms · p99 2.9 ms · max 5.8 ms
 breached p95 at 2.193 ms ($lt 1 ms)
-test sample.basics#listsUsers · 646 iterations · 323.0 rps · 0 errors · p50 1.4 ms · p90 1.8 ms · p95 2.2 ms · p99 2.9 ms · max 5.8 ms
+test sample.basics#listsUsers · 646 iterations (323.0/s) · 323.0 rps · 0 errors · p50 1.4 ms · p90 1.8 ms · p95 2.2 ms · p99 2.9 ms · max 5.8 ms
 $ echo $?
 3
 ```
@@ -90,11 +90,11 @@ When iterations fail, the summary groups them under the test that failed, by the
 ```console
 $ vc load sample.strict --set vars.sampleUrl=http://127.0.0.1:9
 ...
-sample.strict — Too strict on purpose · finished after 2 s · 611 iterations · 305.5 rps · 611 errors
+sample.strict — Too strict on purpose · finished after 2 s · 611 iterations (305.5/s) · 305.5 rps · 611 errors
 latency p50 1.5 ms · p90 1.9 ms · p95 2.3 ms · p99 3.3 ms · max 5.6 ms
 breached p95 at 2.271 ms ($lt 1 ms)
 breached errorRate at 100% ($lt 1%)
-test sample.basics#listsUsers · 611 iterations · 305.5 rps · 611 errors · p50 1.5 ms · p90 1.9 ms · p95 2.3 ms · p99 3.3 ms · max 5.6 ms
+test sample.basics#listsUsers · 611 iterations (305.5/s) · 305.5 rps · 611 errors · p50 1.5 ms · p90 1.9 ms · p95 2.3 ms · p99 3.3 ms · max 5.6 ms
   errors sample#listUsers V5105 × 611
 ```
 

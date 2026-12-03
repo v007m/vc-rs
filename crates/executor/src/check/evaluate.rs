@@ -151,6 +151,14 @@ pub fn diff(expected: &Value, actual: &Value) -> Option<String> {
     Some(TextDiff::from_lines(&expected, &actual).unified_diff().header("expected", "actual").to_string())
 }
 
+/// What a check read, for its message: timings are milliseconds, rounded to two places (P7e).
+fn shown(kind: CheckKind, actual: &Value) -> String {
+    match (kind, actual.as_f64()) {
+        (CheckKind::Timing, Some(ms)) => format!("{ms:.2}ms"),
+        _ => vc_template::preview(actual),
+    }
+}
+
 /// `status: expected ["2xx"], got 404`, with the diff or the reason it could not be evaluated.
 fn message(result: &CheckResult) -> String {
     let kind = format!("{:?}", result.kind).to_lowercase();
@@ -161,7 +169,7 @@ fn message(result: &CheckResult) -> String {
     if let Some(error) = &result.error {
         return format!("{label}: {error}");
     }
-    let got = result.actual.as_ref().map_or_else(|| "nothing".to_owned(), vc_template::preview);
+    let got = result.actual.as_ref().map_or_else(|| "nothing".to_owned(), |actual| shown(result.kind, actual));
     let message = format!("{label}: expected {}, got {got}", vc_template::preview(&result.expected));
     match &result.diff {
         Some(diff) => format!("{message}\n{diff}"),

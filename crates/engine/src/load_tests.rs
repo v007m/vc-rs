@@ -478,3 +478,23 @@ fn exits_3_on_a_whole_run_breach_and_130_on_ctrl_c() {
     assert_eq!(exit(Ending::Finished, true), (3, RunStatus::Failed));
     assert_eq!(exit(Ending::Cancelled, true), (130, RunStatus::Cancelled));
 }
+
+#[test]
+fn load_summary_prints_rate_beside_count() {
+    let mix_test = crate::LoadTestReport {
+        test: "a.b#c".into(),
+        iterations: 120,
+        iterations_per_second: 12.04,
+        ..Default::default()
+    };
+    let report = LoadReport {
+        scenario: "a.peak".into(),
+        iterations: 4139,
+        iterations_per_second: 827.8,
+        tests: vec![mix_test],
+        ..Default::default()
+    };
+    let text = report.text();
+    assert!(text.contains("4139 iterations (827.8/s) ·"), "{text}");
+    assert!(text.contains("test a.b#c · 120 iterations (12.0/s) ·"), "{text}");
+}

@@ -40,12 +40,12 @@ One line a second, on stderr. `rps` is the requests per second over the last 3 s
 ### The summary
 
 ```console
-sample.strict — Too strict on purpose · finished after 5 s · 4829 iterations · 1444.2 rps · 0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 4829 iterations (965.8/s) · 1444.2 rps · 0 errors
 latency p50 1.6 ms · p90 2.2 ms · p95 2.3 ms · p99 2.7 ms · max 7.7 ms
 breached p99 at 2.687 ms ($lt 1 ms)
 breached sample.basics#getsCreatedUser: p95 at 2.597 ms ($lt 2 ms)
-test sample.basics#listsUsers · 3633 iterations · 726.6 rps · 0 errors · p50 1.6 ms · p90 2.0 ms · p95 2.1 ms · p99 2.3 ms · max 7.7 ms
-test sample.basics#getsCreatedUser · 1196 iterations · 717.6 rps · 0 errors · p50 2.1 ms · p90 2.5 ms · p95 2.6 ms · p99 3.0 ms · max 5.9 ms
+test sample.basics#listsUsers · 3633 iterations (726.6/s) · 726.6 rps · 0 errors · p50 1.6 ms · p90 2.0 ms · p95 2.1 ms · p99 2.3 ms · max 7.7 ms
+test sample.basics#getsCreatedUser · 1196 iterations (239.2/s) · 717.6 rps · 0 errors · p50 2.1 ms · p90 2.5 ms · p95 2.6 ms · p99 3.0 ms · max 5.9 ms
 ```
 
 ### The JSON report

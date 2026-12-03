@@ -50,9 +50,9 @@ $ vc load sample.checks
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     2s  1 users  5 rps  p50 3 ms  p95 6 ms  p99 6 ms  0 errors
     2s  0 users  5 rps  p50 3 ms  p95 6 ms  p99 6 ms  0 errors
-sample.checks finished after 2 s · 10 iterations · 5.0 rps · 0 errors
+sample.checks finished after 2 s · 10 iterations (5.0/s) · 5.0 rps · 0 errors
 latency p50 3.9 ms · p90 4.3 ms · p95 6.3 ms · p99 6.3 ms · max 6.3 ms
-test sample.wrong#expectsWrongStatus · 10 iterations · 5.0 rps · 0 errors · p50 3.9 ms · p90 4.3 ms · p95 6.3 ms · p99 6.3 ms · max 6.3 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 0 errors · p50 3.9 ms · p90 4.3 ms · p95 6.3 ms · p99 6.3 ms · max 6.3 ms
 ```
 
 ### `expect: all`
@@ -78,10 +78,10 @@ $ vc load sample.full
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     2s  1 users  5 rps  p50 6 ms  p95 9 ms  p99 9 ms  10 errors  breaching: errorRate
     2s  0 users  5 rps  p50 6 ms  p95 9 ms  p99 9 ms  10 errors
-sample.full finished after 2 s · 10 iterations · 5.0 rps · 10 errors
+sample.full finished after 2 s · 10 iterations (5.0/s) · 5.0 rps · 10 errors
 latency p50 6.1 ms · p90 8.5 ms · p95 9.8 ms · p99 9.8 ms · max 9.8 ms
 breached errorRate at 100% ($lt 1%)
-test sample.wrong#expectsWrongStatus · 10 iterations · 5.0 rps · 10 errors · p50 6.1 ms · p90 8.5 ms · p95 9.8 ms · p99 9.8 ms · max 9.8 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 6.1 ms · p90 8.5 ms · p95 9.8 ms · p99 9.8 ms · max 9.8 ms
   errors sample#listUsers 200 V5101 × 10
 ```
 

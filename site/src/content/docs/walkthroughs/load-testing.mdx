@@ -204,11 +204,11 @@ This walkthrough keeps the load tiny: five users for ten seconds against the dem
        9s  5 users  55 rps  p50 4 ms  p95 46 ms  p99 48 ms  0 errors
       10s  3 users  49 rps  p50 4 ms  p95 47 ms  p99 48 ms  0 errors
       10s  0 users  49 rps  p50 4 ms  p95 47 ms  p99 48 ms  0 errors
-   shop.smoke — Shop smoke load · finished after 10 s · 286 iterations · 43.0 rps · 0 errors
+   shop.smoke — Shop smoke load · finished after 10 s · 286 iterations (28.6/s) · 43.0 rps · 0 errors
    latency p50 4.5 ms · p90 45.8 ms · p95 47.1 ms · p99 48.6 ms · max 51.2 ms
-   test shop.browse#listsUsers · 174 iterations · 17.4 rps · 0 errors · p50 4.0 ms · p90 5.6 ms · p95 6.2 ms · p99 7.2 ms · max 8.0 ms
-   test shop.browse#readsCreatedUser · 72 iterations · 21.6 rps · 0 errors · p50 5.9 ms · p90 9.0 ms · p95 10.7 ms · p99 15.5 ms · max 15.5 ms
-   test shop.browse#buildsReport · 40 iterations · 4.0 rps · 0 errors · p50 46.7 ms · p90 48.3 ms · p95 48.6 ms · p99 51.2 ms · max 51.2 ms
+   test shop.browse#listsUsers · 174 iterations (17.4/s) · 17.4 rps · 0 errors · p50 4.0 ms · p90 5.6 ms · p95 6.2 ms · p99 7.2 ms · max 8.0 ms
+   test shop.browse#readsCreatedUser · 72 iterations (7.2/s) · 21.6 rps · 0 errors · p50 5.9 ms · p90 9.0 ms · p95 10.7 ms · p99 15.5 ms · max 15.5 ms
+   test shop.browse#buildsReport · 40 iterations (4.0/s) · 4.0 rps · 0 errors · p50 46.7 ms · p90 48.3 ms · p95 48.6 ms · p99 51.2 ms · max 51.2 ms
    $ echo $?
    0
    ```
@@ -319,13 +319,13 @@ $ vc load shop.tight
     9s  5 users  60 rps  p50 4 ms  p95 46 ms  p99 47 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
    10s  3 users  50 rps  p50 4 ms  p95 46 ms  p99 47 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
    10s  0 users  50 rps  p50 4 ms  p95 46 ms  p99 47 ms  0 errors
-shop.tight — Shop smoke load, tight · finished after 10 s · 283 iterations · 44.5 rps · 0 errors
+shop.tight — Shop smoke load, tight · finished after 10 s · 283 iterations (28.3/s) · 44.5 rps · 0 errors
 latency p50 4.5 ms · p90 44.8 ms · p95 46.4 ms · p99 47.9 ms · max 48.7 ms
 breached p99 at 47.903 ms ($lt 30 ms)
 breached shop.browse#buildsReport: p95 at 48.319 ms ($lt 20 ms)
-test shop.browse#listsUsers · 165 iterations · 16.5 rps · 0 errors · p50 3.8 ms · p90 6.4 ms · p95 6.8 ms · p99 11.6 ms · max 12.3 ms
-test shop.browse#readsCreatedUser · 81 iterations · 24.3 rps · 0 errors · p50 5.3 ms · p90 9.3 ms · p95 10.2 ms · p99 11.7 ms · max 11.7 ms
-test shop.browse#buildsReport · 37 iterations · 3.7 rps · 0 errors · p50 45.9 ms · p90 47.5 ms · p95 48.3 ms · p99 48.7 ms · max 48.7 ms
+test shop.browse#listsUsers · 165 iterations (16.5/s) · 16.5 rps · 0 errors · p50 3.8 ms · p90 6.4 ms · p95 6.8 ms · p99 11.6 ms · max 12.3 ms
+test shop.browse#readsCreatedUser · 81 iterations (8.1/s) · 24.3 rps · 0 errors · p50 5.3 ms · p90 9.3 ms · p95 10.2 ms · p99 11.7 ms · max 11.7 ms
+test shop.browse#buildsReport · 37 iterations (3.7/s) · 3.7 rps · 0 errors · p50 45.9 ms · p90 47.5 ms · p95 48.3 ms · p99 48.7 ms · max 48.7 ms
 $ echo $?
 3
 ```
@@ -345,13 +345,13 @@ $ vc load shop.abort
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     2s  2 users  14 rps  p50 3 ms  p95 4 ms  p99 4 ms  0 errors
     2s  2 users  14 rps  p50 3 ms  p95 4 ms  p99 4 ms  0 errors
-shop.abort — Shop smoke load, tight · aborted after 3 s · 34 iterations · 20.0 rps · 0 errors
+shop.abort — Shop smoke load, tight · aborted after 3 s · 34 iterations (11.3/s) · 20.0 rps · 0 errors
 latency p50 3.6 ms · p90 8.6 ms · p95 14.4 ms · p99 46.7 ms · max 46.7 ms
 breached p99 at 46.687 ms ($lt 30 ms)
 breached shop.browse#buildsReport: p95 at 46.687 ms ($lt 20 ms)
-test shop.browse#listsUsers · 20 iterations · 6.7 rps · 0 errors · p50 3.4 ms · p90 4.7 ms · p95 8.6 ms · p99 8.8 ms · max 8.8 ms
-test shop.browse#readsCreatedUser · 13 iterations · 13.0 rps · 0 errors · p50 4.2 ms · p90 5.0 ms · p95 14.4 ms · p99 14.4 ms · max 14.4 ms
-test shop.browse#buildsReport · 1 iterations · 0.3 rps · 0 errors · p50 46.7 ms · p90 46.7 ms · p95 46.7 ms · p99 46.7 ms · max 46.7 ms
+test shop.browse#listsUsers · 20 iterations (6.7/s) · 6.7 rps · 0 errors · p50 3.4 ms · p90 4.7 ms · p95 8.6 ms · p99 8.8 ms · max 8.8 ms
+test shop.browse#readsCreatedUser · 13 iterations (4.3/s) · 13.0 rps · 0 errors · p50 4.2 ms · p90 5.0 ms · p95 14.4 ms · p99 14.4 ms · max 14.4 ms
+test shop.browse#buildsReport · 1 iterations (0.3/s) · 0.3 rps · 0 errors · p50 46.7 ms · p90 46.7 ms · p95 46.7 ms · p99 46.7 ms · max 46.7 ms
 $ echo $?
 3
 ```

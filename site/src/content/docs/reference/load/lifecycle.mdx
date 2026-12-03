@@ -58,9 +58,9 @@ $ vc load sample.lifecycle
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     2s  1 users  5 rps  p50 4 ms  p95 7 ms  p99 7 ms  0 errors
     2s  0 users  5 rps  p50 4 ms  p95 7 ms  p99 7 ms  0 errors
-sample.lifecycle finished after 2 s · 5 iterations · 5.0 rps · 0 errors
+sample.lifecycle finished after 2 s · 5 iterations (2.5/s) · 5.0 rps · 0 errors
 latency p50 4.3 ms · p90 7.2 ms · p95 7.2 ms · p99 7.2 ms · max 7.2 ms
-test sample.life#readsOwner · 5 iterations · 5.0 rps · 0 errors · p50 4.3 ms · p90 7.2 ms · p95 7.2 ms · p99 7.2 ms · max 7.2 ms
+test sample.life#readsOwner · 5 iterations (2.5/s) · 5.0 rps · 0 errors · p50 4.3 ms · p90 7.2 ms · p95 7.2 ms · p99 7.2 ms · max 7.2 ms
 ```
 
 The demo hands out user IDs in order. A user created just before this run got ID `1479` and one created just after got `1481`: the five iterations made only one user, so `beforeAll` ran once. The five `beforeEach` calls to `sample#listUsers` don't appear in `iterations` or `rps`.

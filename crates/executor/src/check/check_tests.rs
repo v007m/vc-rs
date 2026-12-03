@@ -426,3 +426,12 @@ fn status_message_and_trailer_checks_read_the_responses_own_parts_and_a_wrong_va
     assert_eq!(broken[1].actual, Some(json!("r-1")));
     assert!(broken.iter().all(|result| result.code.as_deref() == Some("V5101")));
 }
+
+#[test]
+fn timing_failure_prints_rounded_ms() {
+    let response = json!({"status": 200, "timing": {"total": 1.2398}});
+    let checks = [check(CheckKind::Timing, &["total"], one("lt", json!(1)))];
+    let results = judge(|judge| super::evaluate(judge, &checks, Subject { response: &response, size: 0 }));
+    let failure = super::verdict(&results).unwrap();
+    assert!(failure.message.ends_with("got 1.24ms"), "{}", failure.message);
+}

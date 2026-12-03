@@ -36,10 +36,10 @@ Each metric takes a [matcher](/vc-rs/reference/matchers/) such as `$lt`, `$lte`,
 `sample.smoke` sets `p99` below `500ms`, and `getsCreatedUser`'s `p95` below `300ms`. The run stays well within them and exits 0:
 
 ```console
-sample.smoke — Sample smoke load · finished after 10 s · 200 iterations · 32.8 rps · 0 errors
+sample.smoke — Sample smoke load · finished after 10 s · 200 iterations (20.0/s) · 32.8 rps · 0 errors
 latency p50 3.8 ms · p90 5.5 ms · p95 6.3 ms · p99 16.8 ms · max 33.5 ms
-test sample.basics#listsUsers · 136 iterations · 13.6 rps · 0 errors · p50 3.6 ms · p90 4.9 ms · p95 6.3 ms · p99 16.8 ms · max 19.6 ms
-test sample.basics#getsCreatedUser · 64 iterations · 19.2 rps · 0 errors · p50 4.3 ms · p90 5.6 ms · p95 7.0 ms · p99 33.5 ms · max 33.5 ms
+test sample.basics#listsUsers · 136 iterations (13.6/s) · 13.6 rps · 0 errors · p50 3.6 ms · p90 4.9 ms · p95 6.3 ms · p99 16.8 ms · max 19.6 ms
+test sample.basics#getsCreatedUser · 64 iterations (6.4/s) · 19.2 rps · 0 errors · p50 4.3 ms · p90 5.6 ms · p95 7.0 ms · p99 33.5 ms · max 33.5 ms
 ```
 
 ### A deliberate breach: exit code 3
@@ -74,12 +74,12 @@ $ vc load sample.strict; echo "exit $?"
     4s  3 users  1455 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
     5s  2 users  1777 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
     5s  0 users  1777 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors
-sample.strict — Too strict on purpose · finished after 5 s · 3895 iterations · 1167.8 rps · 0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 3895 iterations (779.0/s) · 1167.8 rps · 0 errors
 latency p50 1.9 ms · p90 3.0 ms · p95 3.8 ms · p99 5.0 ms · max 9.8 ms
 breached p99 at 4.955 ms ($lt 1 ms)
 breached sample.basics#getsCreatedUser: p95 at 4.799 ms ($lt 2 ms)
-test sample.basics#listsUsers · 2923 iterations · 584.6 rps · 0 errors · p50 1.8 ms · p90 2.5 ms · p95 2.6 ms · p99 3.2 ms · max 8.6 ms
-test sample.basics#getsCreatedUser · 972 iterations · 583.2 rps · 0 errors · p50 2.7 ms · p90 4.5 ms · p95 4.8 ms · p99 5.8 ms · max 9.8 ms
+test sample.basics#listsUsers · 2923 iterations (584.6/s) · 584.6 rps · 0 errors · p50 1.8 ms · p90 2.5 ms · p95 2.6 ms · p99 3.2 ms · max 8.6 ms
+test sample.basics#getsCreatedUser · 972 iterations (194.4/s) · 583.2 rps · 0 errors · p50 2.7 ms · p90 4.5 ms · p95 4.8 ms · p99 5.8 ms · max 9.8 ms
 exit 3
 ```
 
@@ -89,7 +89,7 @@ exit 3
 
 ```console
 breached errorRate at 100% ($lt 1%)
-test sample.wrong#expectsWrongStatus · 10 iterations · 5.0 rps · 10 errors · p50 3.9 ms · p90 4.8 ms · p95 4.9 ms · p99 4.9 ms · max 4.9 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 3.9 ms · p90 4.8 ms · p95 4.9 ms · p99 4.9 ms · max 4.9 ms
   errors sample#listUsers 200 V5101 × 10
 ```
 

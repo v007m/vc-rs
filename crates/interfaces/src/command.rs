@@ -165,7 +165,7 @@ pub enum CommandError {
         reason: String,
     },
     /// The program ran past its timeout and was killed.
-    #[error("`{program}` did not finish within {}ms", after.as_millis())]
+    #[error("command timeout {}ms: `{program}` did not finish", after.as_millis())]
     TimedOut {
         /// The program as named.
         program: String,
@@ -206,7 +206,13 @@ mod tests {
         assert_eq!(spec.clone().with_output_cap(64).output_cap, 64);
         assert_eq!(spec.with_timeout(Duration::from_secs(2)).timeout, Duration::from_secs(2));
         let timed_out = CommandError::TimedOut { program: "x".into(), after: Duration::from_millis(5) };
-        assert_eq!(timed_out.to_string(), "`x` did not finish within 5ms");
+        assert_eq!(timed_out.to_string(), "command timeout 5ms: `x` did not finish");
         assert_eq!(CommandError::NotFound { program: "x".into() }.to_string(), "cannot find `x`");
+    }
+
+    #[test]
+    fn command_timeout_message_names_timeout() {
+        let error = CommandError::TimedOut { program: "sh".into(), after: Duration::from_millis(300) };
+        assert_eq!(error.to_string(), "command timeout 300ms: `sh` did not finish");
     }
 }

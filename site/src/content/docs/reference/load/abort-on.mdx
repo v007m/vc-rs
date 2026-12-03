@@ -51,10 +51,10 @@ $ vc load sample.abort; echo "exit $?"
     5s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     6s  1 users  3 rps  p50 6 ms  p95 20 ms  p99 20 ms  10 errors  breaching: errorRate
     6s  0 users  3 rps  p50 6 ms  p95 20 ms  p99 20 ms  10 errors
-sample.abort aborted after 6 s · 10 iterations · 1.7 rps · 10 errors
+sample.abort aborted after 6 s · 10 iterations (1.7/s) · 1.7 rps · 10 errors
 latency p50 6.3 ms · p90 8.2 ms · p95 20.2 ms · p99 20.2 ms · max 20.2 ms
 breached errorRate at 100% ($lt 1%)
-test sample.wrong#expectsWrongStatus · 10 iterations · 1.7 rps · 10 errors · p50 6.3 ms · p90 8.2 ms · p95 20.2 ms · p99 20.2 ms · max 20.2 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (1.7/s) · 1.7 rps · 10 errors · p50 6.3 ms · p90 8.2 ms · p95 20.2 ms · p99 20.2 ms · max 20.2 ms
   errors sample#listUsers 200 V5101 × 10
 exit 3
 ```

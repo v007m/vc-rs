@@ -91,7 +91,7 @@
           ]
         },
         "iterations": {
-          "description": "Iterations per second",
+          "description": "Iterations completed per second; the summary prints it as `(x/s)`",
           "examples": [
             {
               "$gte": 20

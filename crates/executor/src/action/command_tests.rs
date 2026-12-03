@@ -136,7 +136,7 @@ async fn a_timeout_or_a_missing_shell_fails_with_its_code() {
     let after = Duration::from_millis(50);
     let (commands, _) = runner(Err(CommandError::TimedOut { program: "sh".into(), after }));
     let report = run(Fixture::new(), "sleep 5", commands).await;
-    assert_eq!(failure(&report), Some((Code::V5104.to_string().as_str(), "`sh` did not finish within 50ms")));
+    assert_eq!(failure(&report), Some((Code::V5104.to_string().as_str(), "command timeout 50ms: `sh` did not finish")));
     let (commands, _) = runner(Err(CommandError::NotFound { program: "sh".into() }));
     let report = run(Fixture::new(), "x", commands).await;
     assert_eq!(failure(&report).map(|(code, _)| code), Some(Code::V5110.to_string().as_str()));
