@@ -9,8 +9,8 @@ error[V2302]: expected one of vcServer, githubActions, found `jenkins`
   |             ^^^^^^^ not a known value
   = help: expected one of `vcServer`, `githubActions`
 
-error[V2302]: expected boolean, found text
+error[V2302]: expected a boolean, found text
   --> vibranium.config.yaml:10:14
    |
 10 |     enabled: sometimes
-   |              ^^^^^^^^^ expected boolean
+   |              ^^^^^^^^^ expected a boolean

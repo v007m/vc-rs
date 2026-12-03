@@ -6,8 +6,8 @@
 use vc_diagnostics::{Diagnostic, Fix, TextEdit};
 use vc_parser::{Entry, Node, ScalarKind, ScalarStyle, Value};
 
-use super::{Key, Ty};
-use crate::shape_check::{accepts, mismatch};
+use super::{Key, Ty, mismatch};
+use crate::shape_check::accepts;
 
 /// Characters that make a text more than one plain list item, or one that needs care to write.
 const UNSAFE: &[char] = &[',', '[', ']', '{', '}', '#', ':', '\'', '"', '\\'];

@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "expected list of one of p50, p90, p95, p99, max, errorRate, rps, iterations, found text",
+      "message": "expected a list of one of p50, p90, p95, p99, max, errorRate, rps, iterations, found text",
       "primary": {
         "span": {
           "path": "load/sample/z.load.yaml",
@@ -21,7 +21,7 @@ input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
           "endLine": 7,
           "endColumn": 19
         },
-        "text": "expected list of one of p50, p90, p95, p99, max, errorRate, rps, iterations"
+        "text": "expected a list of one of p50, p90, p95, p99, max, errorRate, rps, iterations"
       },
       "secondary": [],
       "notes": [],
@@ -48,7 +48,7 @@ input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "expected list of text, found text",
+      "message": "expected a list of text, found text",
       "primary": {
         "span": {
           "path": "services/sample/x.test.yaml",
@@ -57,7 +57,7 @@ input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
           "endLine": 1,
           "endColumn": 12
         },
-        "text": "expected list of text"
+        "text": "expected a list of text"
       },
       "secondary": [],
       "notes": [],
@@ -128,7 +128,7 @@ input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "expected list of text, found text",
+      "message": "expected a list of text, found text",
       "primary": {
         "span": {
           "path": "services/sample/y.test.yaml",
@@ -137,7 +137,7 @@ input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
           "endLine": 1,
           "endColumn": 13
         },
-        "text": "expected list of text"
+        "text": "expected a list of text"
       },
       "secondary": [],
       "notes": [],

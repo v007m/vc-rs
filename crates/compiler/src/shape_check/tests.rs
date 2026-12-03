@@ -65,7 +65,7 @@ fn walk_config(text: &str) -> Walk {
 fn offers_to_unquote_a_quoted_number_or_flag() {
     let walk = walk_config("syntaxVersion: '2'\n");
     let wrong = only(&walk);
-    assert_eq!((wrong.code, wrong.message.as_str()), (Code::V2302, "expected integer, found text"));
+    assert_eq!((wrong.code, wrong.message.as_str()), (Code::V2302, "expected an integer, found text"));
     assert_eq!(wrong.fixes[0].title, "Write 2 without quotes");
     let walk = walk_config("syntaxVersion: 2\ndefaults: {concurrency: x}\n");
     assert_eq!(only(&walk).fixes, []);
@@ -78,7 +78,7 @@ fn checks_maps_lists_and_words() {
     let not_map = walk(FileKind::Api, "apis: [x]\n");
     assert_eq!(only(&not_map).message, "expected a map of `id`, `name`, `method`, …, found text");
     let not_list = walk(FileKind::Api, "apis: {}\n");
-    assert_eq!(only(&not_list).message, "expected a list of maps of `id`, `name`, `method`, …, found a map");
+    assert_eq!(only(&not_list).message, "`apis` takes a list: write `apis: [{id: …}]`");
     let word = walk(FileKind::Api, "apis: [{id: a, path: /, method: GTE}]\n");
     let word = only(&word);
     assert_eq!(word.message, "expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, found `GTE`");
@@ -257,4 +257,14 @@ fn a_key_that_is_the_only_one_known_is_named_alone() {
     assert_eq!(only(&grpc).help, ["did you mean `protoRoots`?"].map(str::to_owned));
     let none = walk_config("syntaxVersion: 2\ngrpc: {zzzzzzzzzzzz: x}\n");
     assert_eq!(only(&none).help, ["expected `protoRoots`".to_owned()]);
+}
+
+#[test]
+fn v2302_says_what_to_write_for_a_map_or_a_list() {
+    let save = walk(FileKind::Api, "apis: [{id: a, path: /, save: [userId]}]\n");
+    assert_eq!(only(&save).message, "`save` takes a map: write `save: {name: …}`");
+    let expect = walk(FileKind::Test, "tests: [{id: getsUser, call: users#getUser, expect: 200}]\n");
+    assert_eq!(only(&expect).message, "`expect` takes a map: write `expect: {status: 200}`");
+    let notify = walk_config("syntaxVersion: 2\nalerts: [{notify: {slack: {url: x}}}]\n");
+    assert_eq!(only(&notify).message, "`notify` takes a list: write `notify: [{slack: …}]`");
 }

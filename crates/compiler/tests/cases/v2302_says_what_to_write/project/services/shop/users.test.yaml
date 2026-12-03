@@ -1,0 +1,4 @@
+tests:
+  - id: getsUser
+    call: shop#getUser
+    expect: 200

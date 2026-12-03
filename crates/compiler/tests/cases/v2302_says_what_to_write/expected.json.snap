@@ -1,0 +1,125 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2302_says_what_to_write/project
+---
+{
+  "summary": {
+    "errors": 5,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "`save` takes a map: write `save: {name: …}`",
+      "primary": {
+        "span": {
+          "path": "services/shop/shop.api.yaml",
+          "line": 4,
+          "column": 11,
+          "endLine": 4,
+          "endColumn": 19
+        },
+        "text": "found a list"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": []
+    },
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "`query` takes a map: write `query: {name: …}`",
+      "primary": {
+        "span": {
+          "path": "services/shop/shop.api.yaml",
+          "line": 5,
+          "column": 12,
+          "endLine": 5,
+          "endColumn": 18
+        },
+        "text": "found a list"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": []
+    },
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "`expect` takes a map: write `expect: {status: 200}`",
+      "primary": {
+        "span": {
+          "path": "services/shop/users.test.yaml",
+          "line": 4,
+          "column": 13,
+          "endLine": 4,
+          "endColumn": 16
+        },
+        "text": "found an integer"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": []
+    },
+    {
+      "code": "V1019",
+      "severity": "error",
+      "message": "`on` is written another way now",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 7,
+          "column": 5,
+          "endLine": 7,
+          "endColumn": 7
+        },
+        "text": "old spelling"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "write `on: failed`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `on: failed`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "vibranium.config.yaml",
+              "range": {
+                "start": 83,
+                "end": 94
+              },
+              "newText": "on: failed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "`notify` takes a list: write `notify: [{slack: …}]`",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 9,
+          "column": 7,
+          "endLine": 10,
+          "endColumn": 39
+        },
+        "text": "found a map"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": []
+    }
+  ]
+}

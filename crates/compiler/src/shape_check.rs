@@ -3,11 +3,11 @@
 //! (V2302), and one-of groups (V2201).
 //! Values the next stage compiles (templates, units, matchers, CEL) are collected as leaves.
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::Date;
 use vc_parser::{Entry, Node, ScalarKind, Value};
 
-use crate::shapes::{Key, Scope, Shape, Ty, Unit};
+use crate::shapes::{Key, Scope, Shape, Ty, Unit, article, mismatch, takes};
 use crate::suggest::{self, Misspelling};
 
 /// What a leaf compiles to.
@@ -149,6 +149,7 @@ impl Walker {
             let scope = scope.with(key.scope).with(sibling_scope(shape, entries, key));
             match crate::shapes::one_for_list(entry, key) {
                 Some(found) => self.push(found),
+                None if !accepts(key.ty, &entry.value) => self.push(takes(key, &entry.value)),
                 None => self.value(&entry.value, key.ty, scope),
             }
             self.path.pop();
@@ -297,56 +298,6 @@ fn whole(node: &Node) -> Option<i64> {
     node.as_scalar().filter(|scalar| scalar.kind == ScalarKind::Int).and_then(|scalar| scalar.text.parse().ok())
 }
 
-/// How a message names what `ty` takes: a map by its first keys, not by its shape's name.
-fn expected(ty: Ty) -> String {
-    match ty {
-        Ty::Obj(shape) => format!("a map of {}", first_keys(shape())),
-        Ty::List(Ty::Obj(shape)) => format!("a list of maps of {}", first_keys(shape())),
-        Ty::Either(alternatives) => alternatives.iter().map(|ty| alternative(*ty)).collect::<Vec<_>>().join(" or "),
-        other => other.describe(),
-    }
-}
-
-/// One alternative of an `Either`, with its article like the rest of the message: `an integer`.
-fn alternative(ty: Ty) -> String {
-    match ty {
-        Ty::Obj(_) | Ty::List(Ty::Obj(_)) | Ty::Enum(_) | Ty::Either(_) => expected(ty),
-        other => article(&other.describe()),
-    }
-}
-
-/// `` `min`, `max` ``: a shape's first three keys, and `…` when it has more.
-fn first_keys(shape: &Shape) -> String {
-    let names: Vec<String> = shape.all_keys().take(3).map(|key| format!("`{}`", key.name)).collect();
-    let more = if shape.all_keys().nth(3).is_some() { ", …" } else { "" };
-    format!("{}{more}", names.join(", "))
-}
-
-pub fn mismatch(node: &Node, ty: Ty) -> Diagnostic {
-    let message = format!("expected {}, found {}", expected(ty), found(node));
-    let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label(format!("expected {}", expected(ty)));
-    match unquoted(node, ty) {
-        Some(text) => {
-            let help = format!("write `{text}` without quotes");
-            let fix = Fix::certain(format!("Write {text} without quotes"), vec![TextEdit::replace(node.span, text)]);
-            diagnostic.help(help).fix(fix)
-        }
-        None => diagnostic,
-    }
-}
-
-/// The text of a quoted scalar that reads as the integer or boolean `ty` takes.
-fn unquoted(node: &Node, ty: Ty) -> Option<String> {
-    let scalar = node.as_scalar().filter(|scalar| scalar.kind == ScalarKind::String)?;
-    let plain = vc_parser::Scalar::new(scalar.text.clone(), vc_parser::ScalarStyle::Plain);
-    let wanted = match ty {
-        Ty::Int => matches!(plain.kind, ScalarKind::Int),
-        Ty::Bool => plain.kind == ScalarKind::Bool,
-        _ => false,
-    };
-    wanted.then_some(plain.text)
-}
-
 /// V1004 for `entry`, a key of `shape` that is not known. A key the map already writes is never
 /// the target of a fix: renaming into it would write it twice (D908).
 fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> Diagnostic {
@@ -386,12 +337,6 @@ fn add_key(key: &Key) -> String {
 /// "an api", "`expect.body`": the shape's noun (D941); a shape without one is a bug a test finds.
 fn noun_of(title: &str) -> String {
     crate::shapes::noun(title).map_or_else(|| article(title), str::to_owned)
-}
-
-/// `word` with "a" or "an" before it.
-fn article(word: &str) -> String {
-    let vowel = word.starts_with(['a', 'e', 'i', 'o', 'u']);
-    format!("{} {word}", if vowel { "an" } else { "a" })
 }
 
 #[cfg(test)]

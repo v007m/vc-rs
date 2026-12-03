@@ -290,6 +290,7 @@ impl Ty {
     pub fn describe(self) -> String {
         match self {
             Self::List(item) => format!("list of {}", item.describe()),
+            Self::MapOf(Self::Value | Self::Template) => "map".to_owned(),
             Self::MapOf(value) => format!("map of {}", value.describe()),
             Self::Obj(shape) => shape().title.to_owned(),
             Self::Enum(words) => format!("one of {}", words.join(", ")),
@@ -349,7 +350,6 @@ mod tests {
     #[test]
     fn types_describe_themselves() {
         assert_eq!(Ty::List(&Ty::Text).describe(), "list of text");
-        assert_eq!(Ty::MapOf(&Ty::Template).describe(), "map of template");
         assert_eq!(Ty::Obj(inner).describe(), "inner");
         assert_eq!(Ty::Enum(&["api", "full"]).describe(), "one of api, full");
         assert_eq!(Ty::Either(&[Ty::Int, Ty::Duration]).describe(), "integer or duration");
@@ -357,6 +357,14 @@ mod tests {
         assert_eq!(Ty::Cel.describe(), "CEL expression");
         assert_eq!(Ty::Status.describe(), "status");
         assert_eq!(Ty::Date.describe(), "date (YYYY-MM-DD)");
+    }
+
+    #[test]
+    fn a_map_of_value_or_template_is_a_map() {
+        assert_eq!(Ty::MapOf(&Ty::Template).describe(), "map");
+        assert_eq!(Ty::MapOf(&Ty::Value).describe(), "map");
+        assert_eq!(Ty::List(&Ty::MapOf(&Ty::Value)).describe(), "list of map");
+        assert_eq!(Ty::MapOf(&Ty::Text).describe(), "map of text");
     }
 
     #[test]

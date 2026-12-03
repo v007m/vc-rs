@@ -2,19 +2,19 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
 ---
-error[V2302]: expected list of one of p50, p90, p95, p99, max, errorRate, rps, iterations, found text
+error[V2302]: expected a list of one of p50, p90, p95, p99, max, errorRate, rps, iterations, found text
  --> load/sample/z.load.yaml:7:10
   |
 7 | abortOn: errorRate
-  |          ^^^^^^^^^ expected list of one of p50, p90, p95, p99, max, errorRate, rps, iterations
+  |          ^^^^^^^^^ expected a list of one of p50, p90, p95, p99, max, errorRate, rps, iterations
   = help: write a list: `abortOn: [errorRate]`
   = fix: Write `abortOn: [errorRate]` (certain)
 
-error[V2302]: expected list of text, found text
+error[V2302]: expected a list of text, found text
  --> services/sample/x.test.yaml:1:7
   |
 1 | tags: smoke
-  |       ^^^^^ expected list of text
+  |       ^^^^^ expected a list of text
   = help: write a list: `tags: [smoke]`
   = fix: Write `tags: [smoke]` (certain)
 
@@ -26,9 +26,9 @@ error[V1004]: unknown key `tag` in a test
   = help: did you mean `tags`?
   = fix: Write `tags: [smoke]` (certain)
 
-error[V2302]: expected list of text, found text
+error[V2302]: expected a list of text, found text
  --> services/sample/y.test.yaml:1:7
   |
 1 | tags: "a, b"
-  |       ^^^^^^ expected list of text
+  |       ^^^^^^ expected a list of text
   = help: write a list: `tags: ["a, b"]`

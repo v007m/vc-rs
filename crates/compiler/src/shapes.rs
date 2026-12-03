@@ -30,6 +30,7 @@ mod load_words;
 mod migrated_tests;
 mod nouns;
 mod paths;
+mod phrases;
 mod plural_fix;
 mod renamed;
 mod test;
@@ -50,6 +51,7 @@ pub use api::{api, sse};
 pub use common::{action, expect, request};
 pub use config::profile;
 pub use nouns::{noun, unknown_key_help};
+pub use phrases::{article, mismatch, takes};
 pub use plural_fix::{one_for_list, plural_fix};
 pub use test::test;
 

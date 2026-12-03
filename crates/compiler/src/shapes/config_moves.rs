@@ -37,8 +37,12 @@ pub fn limits_from_hooks(node: &Node) -> Option<Written> {
 }
 
 /// An alert's `on` with `failure`, `recovery` and `threshold` written as `failed`, `recovered` and
-/// `thresholdBreached`; `None` when none is old.
+/// `thresholdBreached`, as one text or in a list; `None` when none is old.
 pub fn alert_words(node: &Node) -> Option<Written> {
+    if let Some(word) = node.as_str() {
+        let new = ON_WORDS.iter().find(|(old, _)| *old == word).map(|(_, new)| *new)?;
+        return Some(vec![("on".to_owned(), new.to_owned())]);
+    }
     let words: Vec<&str> = node.items().iter().filter_map(Node::as_str).collect();
     if words.len() != node.items().len() || !words.iter().any(|word| ON_WORDS.iter().any(|(old, _)| old == word)) {
         return None;
