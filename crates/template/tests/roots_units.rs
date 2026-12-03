@@ -272,8 +272,10 @@ fn an_unknown_response_part_is_v2105_with_the_close_part() {
     assert_eq!(diagnostic.primary.span.byte_range(), 11..14);
     assert!(diagnostic.help.iter().any(|help| help.contains("did you mean `body`?")), "{:?}", diagnostic.help);
     let fix = &diagnostic.fixes[0];
-    assert!(fix.certain);
+    assert!(!fix.certain, "a near part is a suggestion (D952)");
     assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (11..14, "body"));
+    let case = *check(&roots, "${response.Body.id}").unwrap_err();
+    assert!(case.fixes[0].certain, "a case-only difference is the same word");
 }
 
 #[test]

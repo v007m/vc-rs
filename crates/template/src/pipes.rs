@@ -258,18 +258,33 @@ impl PipeRegistry {
 
     fn unknown(&self, call: &PipeCall) -> Diagnostic {
         let diagnostic = Diagnostic::new(codes::PIPE_CALL, call.name_span, format!("unknown pipe `{}`", call.name));
-        let closest = self
-            .pipes
-            .keys()
-            .filter(|name| Self::renamed_to(name).is_none())
-            .map(|name| (strsim::damerau_levenshtein(name, &call.name), name))
-            .filter(|(distance, _)| *distance <= 2)
-            .min();
-        let Some((_, name)) = closest else { return diagnostic };
-        let diagnostic = diagnostic.help(format!("did you mean `{name}`?"));
+        let mut names: Vec<&str> =
+            self.pipes.keys().map(String::as_str).filter(|name| Self::renamed_to(name).is_none()).collect();
+        names.sort_unstable();
+        let list = names.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ");
+        let Some((name, certain)) = Self::pick(call, &names) else {
+            return diagnostic.help(format!("the pipes are {list}"));
+        };
+        let diagnostic = diagnostic.help(format!("did you mean `{name}`?")).help(format!("the pipes are {list}"));
         if call.name_span.byte_range().len() != call.name.len() {
             return diagnostic;
         }
-        diagnostic.fix(Fix::suggested(format!("Replace with {name}"), vec![TextEdit::replace(call.name_span, name)]))
+        let title = format!("Replace with {name}");
+        let edit = vec![TextEdit::replace(call.name_span, name)];
+        diagnostic.fix(if certain { Fix::certain(title, edit) } else { Fix::suggested(title, edit) })
+    }
+
+    /// The pipe `call` most likely means among `names`, and whether it differs in case alone
+    /// (the only certain one, D952): else a synonym, else the nearest name within two edits.
+    fn pick<'a>(call: &PipeCall, names: &[&'a str]) -> Option<(&'a str, bool)> {
+        if let Some(same) = names.iter().find(|name| name.eq_ignore_ascii_case(&call.name)) {
+            return Some((same, true));
+        }
+        let synonym = crate::pipe_synonyms::pipe_for(&call.name);
+        if let Some(name) = synonym.and_then(|pipe| names.iter().find(|name| **name == pipe)) {
+            return Some((name, false));
+        }
+        let near = names.iter().map(|name| (strsim::damerau_levenshtein(name, &call.name), *name));
+        near.filter(|(distance, _)| *distance <= 2).min().map(|(_, name)| (name, false))
     }
 }

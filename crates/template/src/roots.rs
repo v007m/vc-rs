@@ -1,5 +1,5 @@
 use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
-use vc_model::{Namespace, Reference, StringTable, Sym};
+use vc_model::{Namespace, Reference, Segment, StringTable, Sym};
 
 use crate::codes;
 use crate::parse;
@@ -258,23 +258,42 @@ fn ids_help(steps: &[&str]) -> String {
     }
 }
 
-/// `diagnostic` with the roots and `steps` close to `name`: as help, and as a certain fix when
-/// exactly one is and the root's span is exact.
+/// `diagnostic` with the roots and `steps` close to `name`: as help, and as a fix when exactly one
+/// is and the root's span is exact. The fix is certain only for the same word in another case, or
+/// `steps` for `step` (D952); a near root or step id is a suggestion.
 fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps: &[&str]) -> Diagnostic {
     let limit = (name.chars().count() / 3).max(1);
     let distance = |known: &str| strsim::damerau_levenshtein(&name.to_lowercase(), &known.to_lowercase());
     let roots =
         parse::root_names().filter(|root| reference.bare && *root != parse::STEP_ROOT).map(|root| -> &str { root });
     let close: Vec<&str> = roots.chain(steps.iter().copied()).filter(|known| distance(known) <= limit).collect();
-    let one = match close.as_slice() {
-        [] if reference.bare && name == PLURAL_STEP => parse::STEP_ROOT,
+    let (one, certain) = match close.as_slice() {
+        [] if reference.bare && name == PLURAL_STEP => (parse::STEP_ROOT, true),
         [] => return diagnostic,
-        [one] => *one,
+        [one] => (*one, one.eq_ignore_ascii_case(name)),
         several => return diagnostic.help(format!("did you mean one of {}?", several.join(", "))),
     };
     let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
     if reference.root_span.byte_range().len() != name.len() {
         return diagnostic;
     }
-    diagnostic.fix(Fix::certain(format!("Replace with {one}"), vec![TextEdit::replace(reference.root_span, one)]))
+    let (title, written) = if reference.bare && steps.contains(&one) {
+        (format!("Write `step.{one}{}`", rest(reference)), format!("step.{one}"))
+    } else {
+        (format!("Replace with {one}"), one.to_owned())
+    };
+    let edit = vec![TextEdit::replace(reference.root_span, written)];
+    diagnostic.fix(if certain { Fix::certain(title, edit) } else { Fix::suggested(title, edit) })
+}
+
+/// The path after the root, as written: `.body.id`, `[0]`.
+fn rest(reference: &Reference) -> String {
+    let segments = reference.path.segments.iter();
+    segments
+        .map(|segment| match segment {
+            Segment::Key(key) => format!(".{key}"),
+            Segment::Index(at) => format!("[{at}]"),
+            Segment::All => "[*]".to_owned(),
+        })
+        .collect()
 }

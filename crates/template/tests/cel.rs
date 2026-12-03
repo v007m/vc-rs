@@ -384,7 +384,7 @@ fn cel_unknown_response_part_is_v2105() {
         (Code::V2105, "`response.bdy` is not a part of a response")
     );
     let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
-    assert!(fix.certain);
+    assert!(!fix.certain, "a near part is a suggestion (D952)");
     assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (9..12, "body"));
     for text in ["response.body.id == 1", "response.statusMessage == 'x'", "size(response.messages) > 0"] {
         assert!(check_in(&roots, text).is_ok(), "{text}");

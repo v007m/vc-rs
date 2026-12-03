@@ -109,5 +109,6 @@ fn not_a_part(at: &Written<'_>, step: Option<&str>) -> Diagnostic {
     let [one] = close.as_slice() else { return diagnostic };
     let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
     let Some(key) = at.key() else { return diagnostic };
-    diagnostic.fix(Fix::certain(format!("Replace with {one}"), vec![TextEdit::replace(key, *one)]))
+    let (title, edit) = (format!("Replace with {one}"), vec![TextEdit::replace(key, *one)]);
+    diagnostic.fix(if one.eq_ignore_ascii_case(part) { Fix::certain(title, edit) } else { Fix::suggested(title, edit) })
 }

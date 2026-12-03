@@ -45,6 +45,7 @@ mod literals;
 mod merge;
 mod parse;
 mod pipe_fns;
+mod pipe_synonyms;
 mod pipes;
 mod regex_gen;
 mod render;
