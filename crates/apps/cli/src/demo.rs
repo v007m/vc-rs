@@ -89,7 +89,10 @@ fn stop_recorded() -> anyhow::Result<Outcome> {
         _ if ports.contains(&PORT) => stop(PORT),
         _ => {
             let list = ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
-            Ok(Outcome::Helped(format!("demos are running on ports {list}"), Some("pass `--port <port>` to stop one".into())))
+            Ok(Outcome::Helped(
+                format!("demos are running on ports {list}"),
+                Some("pass `--port <port>` to stop one".into()),
+            ))
         }
     }
 }

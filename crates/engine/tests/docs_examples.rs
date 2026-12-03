@@ -77,10 +77,6 @@ type Page = (Vec<Files>, Vec<String>);
 /// Errors about names defined in files a page does not write out (see the top of this file).
 const ELSEWHERE: [Code; 5] = [Code::V2002, Code::V2003, Code::V2004, Code::V2011, Code::V2101];
 
-
-
-
-
 /// The keys a config must write, which a page's config gets when it leaves them out.
 const REQUIRED: [&str; 2] = ["syntaxVersion", "profiles"];
 
@@ -90,19 +86,10 @@ const DEFAULTS: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: t
 /// What a wrong example whose fragments are only parsed is told when it has no error.
 const WHOLE: &str = " (a fragment is only parsed, so write it as a whole file to check the rest)";
 
-
-
-
-
-
-
 /// The codes `block`'s info string names (`yaml wrong V2101`).
 fn named_codes(block: &Block) -> Vec<Code> {
     block.info.split_whitespace().filter_map(|word| word.parse().ok()).collect()
 }
-
-
-
 
 /// The `.yaml` file a [`WRONG`] block's title names, as written: it may be a name `vc` refuses.
 fn written(block: &Block) -> Option<String> {
@@ -110,7 +97,6 @@ fn written(block: &Block) -> Option<String> {
         .filter(|title| Path::new(title).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("yaml")))
         .map(str::to_owned)
 }
-
 
 /// The V1 codes a fragment's text gets when parsed on its own, its `...` lines dropped.
 fn parse_errors(text: &str) -> Outcome<Vec<Code>> {

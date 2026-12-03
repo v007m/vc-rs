@@ -73,7 +73,8 @@ fn bare_matchers(lines: &[(usize, &str)]) -> Vec<(usize, String)> {
             table.push((at, line));
             continue;
         }
-        let cells: Vec<(usize, &str)> = table.drain(..).filter_map(|(at, line)| Some((at, first_cell(line)?))).collect();
+        let cells: Vec<(usize, &str)> =
+            table.drain(..).filter_map(|(at, line)| Some((at, first_cell(line)?))).collect();
         if cells.iter().any(|(_, cell)| names.contains(cell)) {
             let bare = |cell: &str| names.iter().any(|name| name.strip_prefix('$') == Some(cell));
             found.extend(cells.iter().filter(|(_, cell)| bare(cell)).map(|(at, cell)| (*at, (*cell).to_owned())));
@@ -138,7 +139,11 @@ fn redirected(config: &str) -> Vec<String> {
 fn slugs_in(line: &str) -> Vec<String> {
     let slug_end = |ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '/' | '-' | '_' | '.'));
     let found = line.match_indices(BASE).filter(|(at, _)| line[at + BASE.len()..].starts_with('/'));
-    found.map(|(at, _)| line[at + BASE.len()..].split(slug_end).next().unwrap_or_default().trim_end_matches('/').to_owned()).collect()
+    found
+        .map(|(at, _)| {
+            line[at + BASE.len()..].split(slug_end).next().unwrap_or_default().trim_end_matches('/').to_owned()
+        })
+        .collect()
 }
 
 #[test]
@@ -160,13 +165,19 @@ fn no_link_points_at_a_redirected_slug() -> Outcome<()> {
 
 #[test]
 fn the_prose_guards_catch_what_they_name() {
-    let lines = [(1, "see `${item.id}` and `${made.up}` and `$${nope.x}`"), (2, "`${step.a.body}`, `${getUser.body}`, `${root.path}`"), (3, "`${create.body}` is V1019")];
+    let lines = [
+        (1, "see `${item.id}` and `${made.up}` and `$${nope.x}`"),
+        (2, "`${step.a.body}`, `${getUser.body}`, `${root.path}`"),
+        (3, "`${create.body}` is V1019"),
+    ];
     assert_eq!(unknown_roots(&lines), vec![(1, "made".to_owned()), (2, "getUser".to_owned())]);
-    let table = [(5, "| Matcher | Meaning |"), (6, "| `$eq` | equal |"), (7, "| `gt` | greater |"), (8, "| `size` | a key |")];
+    let table =
+        [(5, "| Matcher | Meaning |"), (6, "| `$eq` | equal |"), (7, "| `gt` | greater |"), (8, "| `size` | a key |")];
     assert_eq!(bare_matchers(&table), vec![(7, "gt".to_owned())]);
     assert!(bare_matchers(&[(1, "| `gt` | not a matcher table |")]).is_empty());
     assert_eq!(stray_dollars("openapi: 3.1.0\nx:\n  $ref: '#/a'\n  $eq: 1\n  - $or: 2\n"), vec!["$eq", "$or"]);
-    let config = "x: {\n  redirects: {\n    '/reference/syntax/keep/': `${base}/y/`,\n    '/a/': `${base}/b/`,\n  },\n}\n";
+    let config =
+        "x: {\n  redirects: {\n    '/reference/syntax/keep/': `${base}/y/`,\n    '/a/': `${base}/b/`,\n  },\n}\n";
     assert_eq!(redirected(config), vec!["/reference/syntax/keep", "/a"]);
     let link = "see [keep](/vc-rs/reference/syntax/keep/#top) and (/vc-rs/reference/syntax/saves/)";
     assert_eq!(slugs_in(link), vec!["/reference/syntax/keep", "/reference/syntax/saves"]);

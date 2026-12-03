@@ -23,7 +23,8 @@ pub fn pidfile(port: u16) -> Option<PathBuf> {
 pub fn recorded() -> Vec<u16> {
     let Some(entries) = folder().and_then(|folder| fs::read_dir(folder).ok()) else { return Vec::new() };
     let port = |name: String| name.strip_suffix(".pid")?.parse().ok();
-    let mut ports: Vec<u16> = entries.flatten().filter_map(|entry| port(entry.file_name().to_string_lossy().into_owned())).collect();
+    let mut ports: Vec<u16> =
+        entries.flatten().filter_map(|entry| port(entry.file_name().to_string_lossy().into_owned())).collect();
     ports.sort_unstable();
     ports
 }

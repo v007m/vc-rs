@@ -52,7 +52,8 @@ fn path_for(keys: &[String]) -> Option<&'static str> {
 /// `text` as a project file of its kind, its `...` lines dropped, a config given the keys it must
 /// have.
 fn file_for(path: &str, text: &str) -> String {
-    let kept: String = text.lines().filter(|line| line.trim() != "...").fold(String::new(), |all, line| all + line + "\n");
+    let kept: String =
+        text.lines().filter(|line| line.trim() != "...").fold(String::new(), |all, line| all + line + "\n");
     if path != support::CONFIG_PATH {
         return kept;
     }
@@ -60,7 +61,11 @@ fn file_for(path: &str, text: &str) -> String {
     let mut config = kept.clone();
     for key in ["syntaxVersion", "profiles"] {
         if !has(key) {
-            config += &support::CONFIG.lines().skip_while(|line| !line.starts_with(key)).take_while(|line| line.starts_with(key) || line.starts_with(' ')).fold(String::new(), |all, line| all + line + "\n");
+            config += &support::CONFIG
+                .lines()
+                .skip_while(|line| !line.starts_with(key))
+                .take_while(|line| line.starts_with(key) || line.starts_with(' '))
+                .fold(String::new(), |all, line| all + line + "\n");
         }
     }
     config

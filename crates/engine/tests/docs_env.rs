@@ -27,7 +27,10 @@ fn words<'a>(text: &'a str, prefix: &str) -> Vec<&'a str> {
 /// The `VC_*` names in `text` that vc does not read, but for `VC_PROFILE`, which it gives Varlock;
 /// a name ending in `_` is a prefix being described (`VC_VAR_<name>`, `VC_DEFAULTS_*`).
 fn unread(text: &str) -> Vec<&str> {
-    let named: Vec<&str> = words(text, "VC_").into_iter().filter(|word| !word.ends_with('_') && *word != vc_model::PROFILE_VARIABLE).collect();
+    let named: Vec<&str> = words(text, "VC_")
+        .into_iter()
+        .filter(|word| !word.ends_with('_') && *word != vc_model::PROFILE_VARIABLE)
+        .collect();
     let unread = vc_adapter_system::unread_vc_names(named.iter().copied());
     named.into_iter().filter(|word| unread.iter().any(|name| name == word)).collect()
 }
@@ -40,7 +43,8 @@ fn unknown_keys(text: &str) -> Vec<&str> {
     for (at, line) in lines.iter().enumerate() {
         let shown_failing = lines.get(at + 1).is_some_and(|next| next.trim_start().starts_with("error:"));
         for (start, _) in line.match_indices("--set ").filter(|_| !shown_failing) {
-            let mut key = line[start + 6..].split(|ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '<' | '>')));
+            let mut key = line[start + 6..]
+                .split(|ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '<' | '>')));
             let key = key.next().unwrap_or_default();
             let placeholder = key.starts_with('<') || key == "key";
             if !key.is_empty() && !placeholder && !key.starts_with("vars.") && !keys.contains(&key) {
@@ -67,7 +71,8 @@ fn vib_is_written_only_on_the_migration_pages() -> Outcome<()> {
 fn every_vc_name_in_the_docs_is_one_vc_reads() -> Outcome<()> {
     let mut problems = Vec::new();
     for (name, page) in site_pages()? {
-        problems.extend(unread(&page).into_iter().map(|word| format!("{name}: `{word}` is not a `VC_*` name vc reads")));
+        problems
+            .extend(unread(&page).into_iter().map(|word| format!("{name}: `{word}` is not a `VC_*` name vc reads")));
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     Ok(())
@@ -77,7 +82,8 @@ fn every_vc_name_in_the_docs_is_one_vc_reads() -> Outcome<()> {
 fn every_set_key_in_the_docs_is_a_setting() -> Outcome<()> {
     let mut problems = Vec::new();
     for (name, page) in site_pages()? {
-        problems.extend(unknown_keys(&page).into_iter().map(|key| format!("{name}: `--set {key}` is not a setting key")));
+        problems
+            .extend(unknown_keys(&page).into_iter().map(|key| format!("{name}: `--set {key}` is not a setting key")));
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     Ok(())
@@ -85,7 +91,10 @@ fn every_set_key_in_the_docs_is_a_setting() -> Outcome<()> {
 
 #[test]
 fn the_env_guards_catch_what_they_name() {
-    assert_eq!(unread("`VC_PROFILE`, `VC_TYPO`, `VC_PROFILES`, VC_VAR_region, `VC_VAR_<name>`, VC_REPORTS_*, xVC_NOPE"), vec!["VC_TYPO"]);
+    assert_eq!(
+        unread("`VC_PROFILE`, `VC_TYPO`, `VC_PROFILES`, VC_VAR_region, `VC_VAR_<name>`, VC_REPORTS_*, xVC_NOPE"),
+        vec!["VC_TYPO"]
+    );
     assert_eq!(unread("VC_DEFAULTS_TMEOUT=5s"), vec!["VC_DEFAULTS_TMEOUT"]);
     let text = "vc run --set defaults.timeout=5s --set vars.x=1 --set <key>=v --set defaults.foo=1";
     assert_eq!(unknown_keys(text), vec!["defaults.foo"]);

@@ -245,7 +245,8 @@ fn a_recent_join_whose_caller_is_gone_still_keeps_the_demo_running() {
 fn stopping_without_a_port_ends_the_one_demo_recorded() {
     let (project, temp, port) = (Project::empty(), tempfile::tempdir().unwrap(), free_port());
     let at = &port.to_string();
-    let started = waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", at, "--detach"])).unwrap());
+    let started =
+        waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", at, "--detach"])).unwrap());
     let stopped = said_by(in_temp(&project, temp.path(), &["demo", "stop"]));
     let ended = wait_until(port, false);
     said_by(in_temp(&project, temp.path(), &["demo", "stop", "--port", at]));
