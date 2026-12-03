@@ -296,7 +296,7 @@ fn a_bare_zero_is_zero_in_any_unit_and_other_bare_numbers_get_a_fix() {
 
 #[test]
 fn checks_cel_with_the_files_action_ids() {
-    let text = "beforeAll:\n  - id: seed\n    command: ./seed\ntests:\n  - id: a\n    call: users#get\n    vars: {n: {$cel: 'seed.count + 1'}}\n    expect:\n      cel: {big: response.body.n > 1}\n";
+    let text = "beforeAll:\n  - id: seed\n    command: ./seed\ntests:\n  - id: a\n    call: users#get\n    vars: {n: {$cel: 'seed.body.count + 1'}}\n    expect:\n      cel: {big: response.body.n > 1}\n";
     let unit = unit(FileKind::Test, text);
     assert!(unit.diagnostics.is_empty(), "{:?}", unit.diagnostics);
     let found = pieces(&unit);

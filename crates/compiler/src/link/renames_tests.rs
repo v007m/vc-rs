@@ -285,3 +285,67 @@ fn a_dotted_reference_to_an_item_is_a_certain_fix_to_the_hash_form() {
     let left = compile(APIS, &text);
     assert_eq!(left.iter().filter(|found| found.code == Code::V2003).count(), 1, "{left:?}");
 }
+
+#[test]
+fn an_unknown_response_part_is_v2105_with_the_close_part() {
+    let tests = concat!(
+        "tests:\n  - id: reads\n    call: users#get\n    expect: {status: 200}\n",
+        "    save: {x: '${response.bdy.id}'}\n",
+    );
+    let found = compile(APIS, tests);
+    assert_eq!(codes(&found), [Code::V2105]);
+    assert_eq!(&tests[found[0].primary.span.byte_range()], "bdy");
+    assert_eq!(fixed(tests, &found), tests.replace("bdy", "body"));
+    let cel = tests.replace("'${response.bdy.id}'", "{$cel: 'response.bdy.id'}");
+    let found = compile(APIS, &cel);
+    assert_eq!(codes(&found), [Code::V2105]);
+    assert_eq!(fixed(&cel, &found), cel.replace("bdy", "body"));
+}
+
+#[test]
+fn response_under_a_step_gets_a_drop_fix() {
+    let wrong = reading("${step.first.response.body.id}");
+    let found = compile(APIS, &wrong);
+    assert_eq!(codes(&found), [Code::V2105]);
+    assert_eq!(fixed(&wrong, &found), reading("${step.first.body.id}"));
+    let bad = reading("${step.first.bdy.id}");
+    assert_eq!(fixed(&bad, &compile(APIS, &bad)), reading("${step.first.body.id}"));
+    let cel = reading("{$cel: 'step.first.response.body.id'}");
+    assert_eq!(fixed(&cel, &compile(APIS, &cel)), reading("{$cel: 'step.first.body.id'}"));
+    for part in ["status", "headers.etag", "messages[0].data", "statusMessage", "trailers.x", "exchange[0]"] {
+        assert_eq!(codes(&compile(APIS, &reading(&format!("${{step.first.{part}}}")))), [], "{part}");
+    }
+}
+
+#[test]
+fn steps_gets_a_certain_step_fix() {
+    let tests = reading("${steps.first.body.id}");
+    let found = compile(APIS, &tests);
+    assert_eq!(codes(&found), [Code::V2105]);
+    assert_eq!(fixed(&tests, &found), reading("${step.first.body.id}"), "{:?}", found[0]);
+}
+
+#[test]
+fn a_bare_var_in_scope_gets_a_var_fix() {
+    let tests = "tests:\n  - id: reads\n    vars: {userId: u1}\n    call: users#put\n    save: {x: '${userId}'}\n";
+    let found = compile(APIS, tests);
+    assert_eq!(codes(&found), [Code::V2105]);
+    let [fix] = found[0].fixes.as_slice() else { panic!("{:?}", found[0].fixes) };
+    assert!(!fix.certain, "a bare word is a guess");
+    assert_eq!(fix.edits[0].new_text, "var.userId");
+    assert_eq!(fixed(tests, &found), tests, "--fix applies only the certain ones");
+    let other = tests.replace("${userId}", "${nobody}");
+    assert!(compile(APIS, &other)[0].fixes.is_empty(), "not a var, so no guess");
+}
+
+#[test]
+fn a_wrong_step_id_lists_only_step_ids() {
+    let found = compile(APIS, &reading("${step.nope.body.id}"));
+    assert_eq!(codes(&found), [Code::V2105]);
+    assert_eq!(found[0].message, "`step.nope` is not the id of a step");
+    assert!(found[0].help.iter().all(|help| !help.contains("var, env")), "{:?}", found[0].help);
+    assert_eq!(found[0].notes, ["ran earlier here: first"]);
+    let bare = compile(APIS, &reading("${nope.body.id}"));
+    assert!(bare[0].help.iter().any(|help| help.contains("start it with a root")));
+    assert!(bare[0].help.iter().all(|help| !help.contains("field")), "{:?}", bare[0].help);
+}

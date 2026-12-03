@@ -344,7 +344,10 @@ impl Cx<'_> {
 
     fn check_reference(&mut self, reference: &Reference, roots: &Roots) {
         reference.pipes.iter().filter_map(PipeRegistry::old_spelling).for_each(|found| self.push(found));
-        if matches!(reference.ns, Namespace::Step(_)) {
+        if let Namespace::Step(id) = reference.ns {
+            if self.steps.contains(&id) {
+                self.part(reference);
+            }
             return;
         }
         if let Err(diagnostic) = roots.check(reference, self.strings) {
@@ -352,6 +355,13 @@ impl Cx<'_> {
         }
         let chain = self.tools.pipes.check_chain(&reference.pipes, ValueType::Any);
         self.check(chain);
+    }
+
+    /// V2105 for a step read whose first key is not a part of a response.
+    fn part(&mut self, reference: &Reference) {
+        if let Some(found) = Roots::unknown_part(reference, self.strings) {
+            self.push(found);
+        }
     }
 
     /// How the scalar at `node` is written, for exact spans.

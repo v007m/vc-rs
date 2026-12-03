@@ -3,6 +3,7 @@ use vc_model::{Namespace, Reference, StringTable, Sym};
 
 use crate::codes;
 use crate::parse;
+use crate::response_parts;
 
 /// Roots available everywhere (D125).
 const EVERYWHERE: &[Namespace] = &[
@@ -24,6 +25,9 @@ const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Iteration, codes::LOOP_ROOT, "only inside repeat, forEach or a repeated test"),
     (Namespace::Example, codes::LOOP_ROOT, "only in a test with examples"),
 ];
+
+/// `steps`, which is meant as the `step` root.
+const PLURAL_STEP: &str = "steps";
 
 /// A root written where another is meant: an old name (V1019) or a response part written without
 /// `response.` (V2105). The fix is certain when the root's span is exact.
@@ -154,8 +158,11 @@ impl Roots {
         if let Some((roots, why)) = self.only {
             return if roots.contains(&ns) { Ok(()) } else { Err(Box::new(outside(reference, strings, why))) };
         }
-        if EVERYWHERE.contains(&ns) || self.added.contains(&ns) {
+        if EVERYWHERE.contains(&ns) {
             return Ok(());
+        }
+        if self.added.contains(&ns) {
+            return Self::unknown_part(reference, strings).map_or(Ok(()), |found| Err(Box::new(found)));
         }
         if let Some(close) = self.close(reference, strings) {
             return Err(Box::new(close));
@@ -174,6 +181,13 @@ impl Roots {
 }
 
 impl Roots {
+    /// V2105 when the first key after `response` or `step.<id>` is not a part of a response
+    /// (D943), with the close part as a certain fix when the reference is written plainly.
+    #[must_use]
+    pub fn unknown_part(reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
+        response_parts::unknown(reference, strings)
+    }
+
     /// The diagnostic for a root of [`CLOSE_ROOTS`] written where the root it stands for is
     /// available, with a certain fix when the root's span is exact.
     fn close(&self, reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
@@ -209,25 +223,38 @@ fn step_name(ns: Namespace, strings: &StringTable) -> Option<&str> {
 
 impl Roots {
     /// V2105 for a step id that no action in reach declares, where [`Roots::check`] says only
-    /// that it is not available: the roots there are, the `steps` that ran earlier, and the close
-    /// names.
+    /// that it is not available. A bare word lists the roots a template can start with, and the
+    /// `steps` that ran earlier; a `step.<id>` lists only those ids (D943).
     #[must_use]
     pub fn undeclared(reference: &Reference, name: &str, steps: &[&str]) -> Diagnostic {
-        let roots = parse::root_names().collect::<Vec<_>>().join(", ");
         let message = if reference.bare {
             format!("`{name}` is not a root or a step id")
         } else {
             format!("`step.{name}` is not the id of a step")
         };
-        let help =
-            format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that id");
-        let diagnostic =
-            Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message).label("unknown root").help(help);
+        let help = if reference.bare { roots_help() } else { ids_help(steps) };
+        let label = if reference.bare { "unknown root" } else { "unknown step" };
+        let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message).label(label).help(help);
         let diagnostic = match steps {
             [] => diagnostic,
             some => diagnostic.note(format!("ran earlier here: {}", some.join(", "))),
         };
         closest(diagnostic, (reference, name), steps)
+    }
+}
+
+/// The roots a template starts with. `field` is left out: it is read only in a redact rule.
+fn roots_help() -> String {
+    let field = parse::root_name(Namespace::Field);
+    let roots = parse::root_names().filter(|root| Some(*root) != field).collect::<Vec<_>>().join(", ");
+    format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that id")
+}
+
+fn ids_help(steps: &[&str]) -> String {
+    if steps.is_empty() {
+        "no action with an `id` ran earlier in this test or block; `step.<id>` reads one that did".to_owned()
+    } else {
+        "`step.<id>` reads the action that ran earlier with that id".to_owned()
     }
 }
 
@@ -240,6 +267,7 @@ fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps:
         parse::root_names().filter(|root| reference.bare && *root != parse::STEP_ROOT).map(|root| -> &str { root });
     let close: Vec<&str> = roots.chain(steps.iter().copied()).filter(|known| distance(known) <= limit).collect();
     let one = match close.as_slice() {
+        [] if reference.bare && name == PLURAL_STEP => parse::STEP_ROOT,
         [] => return diagnostic,
         [one] => *one,
         several => return diagnostic.help(format!("did you mean one of {}?", several.join(", "))),

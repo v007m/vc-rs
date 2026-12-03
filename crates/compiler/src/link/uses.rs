@@ -105,7 +105,19 @@ impl<'p, 'a> Checker<'p, 'a> {
         if declared.any(|action| project::text(action, "id") == Some(name)) {
             return Some(unavailable);
         }
-        Some(Roots::undeclared(reference, name, &scope.steps))
+        let diagnostic = Roots::undeclared(reference, name, &scope.steps);
+        Some(self.var_word(diagnostic, (reference, name), scope))
+    }
+
+    /// `diagnostic` with `var.<name>` as a suggested fix when a bare `name` is a var in scope.
+    fn var_word(&self, diagnostic: Diagnostic, (reference, name): (&Reference, &str), scope: &Scope<'_>) -> Diagnostic {
+        let is_var = self.profiles.iter().any(|profile| scope.sets(name, profile));
+        if !reference.bare || !is_var || reference.root_span.byte_range().len() != name.len() {
+            return diagnostic;
+        }
+        let edit = TextEdit::replace(reference.root_span, format!("var.{name}"));
+        let diagnostic = diagnostic.help(format!("`{name}` is a var here: write `var.{name}`"));
+        diagnostic.fix(Fix::suggested(format!("Write var.{name}"), vec![edit]))
     }
 
     /// V1019 for a step id written without `step.` (D847); the fix inserts it when the id's

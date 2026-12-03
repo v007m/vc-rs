@@ -10,6 +10,9 @@ use crate::{TemplateError, codes, literals};
 /// The root that names a step: `${step.<id>.body}` (D847).
 pub const STEP_ROOT: &str = "step";
 
+/// The part of a response that holds its headers.
+const HEADERS: &str = "headers";
+
 /// The fixed roots by name (D125); any other root is a step id written without `step.`, which
 /// reads as that step but is V1019.
 const ROOTS: &[(&str, Namespace)] = &[
@@ -87,10 +90,24 @@ fn reference(raw: RawRef, map: &SpanMap<'_>, strings: &mut StringTable) -> Resul
         return Err(TemplateError::Syntax(Box::new(diagnostic)));
     }
     let named = Named { root: &raw.root, range: raw.root_range, path: raw.path };
-    let Resolved { ns, path, root_span, bare } = resolve(named, (map, span), strings)?;
+    let Resolved { ns, mut path, root_span, bare } = resolve(named, (map, span), strings)?;
+    lowercase_header(ns, &mut path);
     let pipes = raw.pipes.into_iter().map(|pipe| pipe_call(pipe, map)).collect::<Result<_, _>>()?;
     let args = literals::values(raw.args.unwrap_or_default(), map)?;
     Ok(Reference { ns, path: Path { segments: path }, args, pipes, span, root_span, bare })
+}
+
+/// The key after `headers` of a `response`, `request` or step, lower case: header names are
+/// stored that way and match in any case (D944).
+fn lowercase_header(ns: Namespace, path: &mut [Segment]) {
+    if !matches!(ns, Namespace::Response | Namespace::Request | Namespace::Step(_)) {
+        return;
+    }
+    if let [Segment::Key(part), Segment::Key(name), ..] = path
+        && part == HEADERS
+    {
+        *name = name.to_lowercase();
+    }
 }
 
 /// A reference's root as written, and the path after it.

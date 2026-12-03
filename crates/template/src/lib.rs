@@ -48,6 +48,7 @@ mod pipe_fns;
 mod pipes;
 mod regex_gen;
 mod render;
+mod response_parts;
 mod roots;
 mod rows;
 mod select;

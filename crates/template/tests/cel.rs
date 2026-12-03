@@ -374,3 +374,26 @@ fn one_fix_mends_every_bare_response_part_of_an_expression() {
     let written: Vec<_> = fix.edits.iter().map(|edit| edit.new_text.as_str()).collect();
     assert_eq!(written, ["response.body", "response.status"]);
 }
+
+#[test]
+fn cel_unknown_response_part_is_v2105() {
+    let roots = Roots::new().with_call();
+    let diagnostic = *check_in(&roots, "response.bdy.id == 1").unwrap_err();
+    assert_eq!(
+        (diagnostic.code, diagnostic.message.as_str()),
+        (Code::V2105, "`response.bdy` is not a part of a response")
+    );
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    assert!(fix.certain);
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (9..12, "body"));
+    for text in ["response.body.id == 1", "response.statusMessage == 'x'", "size(response.messages) > 0"] {
+        assert!(check_in(&roots, text).is_ok(), "{text}");
+    }
+    let mut strings = StringTable::new();
+    let step = Roots::new().with_step(strings.intern("first").unwrap());
+    let source = source("step.first.response.body.id == 1");
+    let error = CelCompiler::new().check(&source, &step, &mut strings).unwrap_err();
+    let TemplateError::Syntax(diagnostic) = error else { panic!("{error:?}") };
+    assert_eq!(diagnostic.code, Code::V2105);
+    assert!(diagnostic.fixes[0].certain);
+}

@@ -295,7 +295,7 @@ impl<'a> Render<'a> {
 
     pub(super) fn label(&self, ns: Namespace) -> String {
         match ns {
-            Namespace::Step(id) => self.program.str(id).unwrap_or("step").to_owned(),
+            Namespace::Step(id) => format!("step.{}", self.program.str(id).unwrap_or("?")),
             other => vc_template::root_name(other).unwrap_or("root").to_owned(),
         }
     }

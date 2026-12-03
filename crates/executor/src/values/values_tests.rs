@@ -319,6 +319,18 @@ fn step_ids_and_shared_saves_are_read_by_name() {
 }
 
 #[test]
+fn a_missing_step_path_names_the_step_root() {
+    let mut fixture = Fixture::new();
+    let action = fixture.call("/users");
+    let (created, probe) = (fixture.sym("created"), fixture.value("${step.created.body.nope}"));
+    let cx = fixture.cx(ActionExecutors::new());
+    let steps = BTreeMap::from([(created, Arc::new(json!({ "body": { "id": 7 } })))]);
+    let frame = Frame { steps: Arc::new(steps), ..Frame::default() };
+    let error = render_one(&cx, action, frame, &probe).unwrap_err();
+    assert_eq!(error.message, "`step.created.body.nope` is missing: `step.created.body` is {\"id\":7}");
+}
+
+#[test]
 fn a_cleanup_reads_its_given_vars_instead_of_its_own() {
     let mut fixture = Fixture::new();
     let action = fixture.call("/users");

@@ -256,3 +256,72 @@ fn the_step_root_needs_an_id() {
     let error = vc_template::parse("${step}", source, &mut StringTable::new()).unwrap_err();
     assert!(error.to_string().contains("`step` needs a step id"), "{error}");
 }
+
+#[test]
+fn an_unknown_response_part_is_v2105_with_the_close_part() {
+    let roots = Roots::new().with_call();
+    for part in ["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange"] {
+        assert!(check(&roots, &format!("${{response.{part}.x}}")).is_ok(), "{part}");
+    }
+    assert!(check(&roots, "${response}").is_ok());
+    let diagnostic = *check(&roots, "${response.bdy.id}").unwrap_err();
+    assert_eq!(
+        (diagnostic.code, diagnostic.message.as_str()),
+        (Code::V2105, "`response.bdy` is not a part of a response")
+    );
+    assert_eq!(diagnostic.primary.span.byte_range(), 11..14);
+    assert!(diagnostic.help.iter().any(|help| help.contains("did you mean `body`?")), "{:?}", diagnostic.help);
+    let fix = &diagnostic.fixes[0];
+    assert!(fix.certain);
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (11..14, "body"));
+}
+
+#[test]
+fn a_part_with_no_close_one_lists_them_all_and_a_spaced_read_has_no_fix() {
+    let roots = Roots::new().with_call();
+    let far = *check(&roots, "${response.nothing}").unwrap_err();
+    assert!(far.fixes.is_empty(), "no close part, so no fix");
+    assert!(far.help.iter().any(|help| help.contains("statusMessage") && help.contains("exchange")), "{:?}", far.help);
+    let spaced = *check(&roots, "${ response.bdy }").unwrap_err();
+    assert!(spaced.fixes.is_empty(), "a span that is not exact has no fix: {:?}", spaced.fixes);
+}
+
+#[test]
+fn response_under_a_step_gets_a_drop_fix() {
+    let mut strings = StringTable::new();
+    let read = reference("${step.first.response.body.id}", &mut strings);
+    let Namespace::Step(id) = read.ns else { panic!("expected a step") };
+    let roots = Roots::new().with_step(id);
+    let diagnostic = *roots.check(&read, &strings).unwrap_err();
+    assert_eq!(diagnostic.code, Code::V2105);
+    assert_eq!(diagnostic.message, "`step.first` is the response itself: it has no `response` part");
+    let fix = &diagnostic.fixes[0];
+    assert!(fix.certain);
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (12..21, ""));
+    let bad = reference("${step.first.bdy}", &mut strings);
+    let diagnostic = *roots.check(&bad, &strings).unwrap_err();
+    assert_eq!(diagnostic.message, "`step.first.bdy` is not a part of a response");
+    assert_eq!(diagnostic.fixes[0].edits[0].new_text, "body");
+    assert!(roots.check(&reference("${step.first.messages[0].data}", &mut strings), &strings).is_ok());
+}
+
+#[test]
+fn field_is_offered_only_in_a_redact_rule() {
+    let mut strings = StringTable::new();
+    let read = reference("${nope.x}", &mut strings);
+    let diagnostic = Roots::undeclared(&read, "nope", &[]);
+    assert!(diagnostic.help.iter().all(|help| !help.contains("field")), "{:?}", diagnostic.help);
+    assert!(check(&Roots::new().in_redact_rule(), "${field}").is_ok());
+}
+
+#[test]
+fn a_wrong_step_id_lists_only_step_ids() {
+    let mut strings = StringTable::new();
+    let read = reference("${step.nope.body}", &mut strings);
+    let diagnostic = Roots::undeclared(&read, "nope", &["first", "second"]);
+    assert_eq!(diagnostic.message, "`step.nope` is not the id of a step");
+    assert!(diagnostic.help.iter().all(|help| !help.contains("var, env")), "{:?}", diagnostic.help);
+    assert!(diagnostic.help.iter().chain(&diagnostic.notes).any(|text| text.contains("first, second")));
+    let none = Roots::undeclared(&read, "nope", &[]);
+    assert!(none.help.iter().any(|help| help.contains("no action")), "{:?}", none.help);
+}
