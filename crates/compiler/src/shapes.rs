@@ -28,6 +28,7 @@ mod load;
 mod load_words;
 #[cfg(test)]
 mod migrated_tests;
+mod nouns;
 mod paths;
 mod renamed;
 mod test;
@@ -47,6 +48,7 @@ pub use renamed::{renamed, renamed_value};
 pub use api::{api, sse};
 pub use common::{action, expect, request};
 pub use config::profile;
+pub use nouns::{noun, unknown_key_help};
 pub use test::test;
 
 /// The root shape of each file kind, in [`FileKind::ALL`] order.
@@ -56,21 +58,6 @@ const ROOTS: &[(FileKind, ShapeFn)] = &[
     (FileKind::Test, test::test_file),
     (FileKind::Load, load::load_file),
 ];
-
-/// How diagnostics speak of a shape: its title and the noun phrase a reader knows it by (D900).
-const SHAPE_NOUNS: &[(&str, &str)] = &[
-    ("testEntry", "a test"),
-    ("apiEntry", "an api"),
-    ("testDefaults", "a test's `defaults`"),
-    ("flowRequest", "a flow request"),
-];
-
-/// The noun phrase for the shape titled `title`, such as "a flow request"; none for a shape
-/// without one.
-#[must_use]
-pub fn noun(title: &str) -> Option<&'static str> {
-    SHAPE_NOUNS.iter().find(|(known, _)| *known == title).map(|(_, noun)| *noun)
-}
 
 /// The shape of a whole file of `kind`.
 #[must_use]
@@ -190,6 +177,15 @@ mod tests {
         assert!(titles.len() > 30, "only {} shapes reached", titles.len());
         let api: Vec<_> = reachable(root(FileKind::Api)).iter().map(|shape| shape.title).collect();
         assert!(api.contains(&"authUse"), "a shape reached only through an alternative: {api:?}");
+    }
+
+    #[test]
+    fn every_reachable_shape_has_a_noun() {
+        for kind in FileKind::ALL {
+            for shape in reachable(root(kind)) {
+                assert!(super::noun(shape.title).is_some(), "{} has no noun in shapes/nouns.rs", shape.title);
+            }
+        }
     }
 
     #[test]

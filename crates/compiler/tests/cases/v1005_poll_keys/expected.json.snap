@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v1005_poll_keys/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "a poll needs `every`",
+      "message": "`poll` needs `every`",
       "primary": {
         "span": {
           "path": "services/orders/status.test.yaml",
@@ -33,7 +33,7 @@ input_file: crates/compiler/tests/cases/v1005_poll_keys/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "a poll needs `timeout`",
+      "message": "`poll` needs `timeout`",
       "primary": {
         "span": {
           "path": "services/orders/status.test.yaml",

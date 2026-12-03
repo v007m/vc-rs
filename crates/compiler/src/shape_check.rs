@@ -134,7 +134,7 @@ impl Walker {
 
     fn map(&mut self, node: &Node, shape: &'static Shape, scope: Scope) {
         let Value::Map(entries) = &node.value else {
-            let message = format!("expected {} map, found {}", article(shape.title), found(node));
+            let message = format!("expected {} map, found {}", noun_of(shape.title), found(node));
             return self.push(Diagnostic::new(Code::V2302, node.span, message));
         };
         for (index, entry) in entries.iter().enumerate() {
@@ -192,7 +192,7 @@ impl Walker {
             [_] => return,
             [] => {
                 let at = node.entries().first().map_or(node.span, |entry| entry.key_span);
-                Diagnostic::new(group.code, at, format!("{} needs one of {keys}", article(shape.title)))
+                Diagnostic::new(group.code, at, format!("{} needs one of {keys}", noun_of(shape.title)))
             }
             [first, second, ..] => Diagnostic::new(group.code, second.key_span, format!("write only one of {keys}"))
                 .label(format!("`{}` is also written", second.key))
@@ -337,7 +337,7 @@ fn unquoted(node: &Node, ty: Ty) -> Option<String> {
 /// V1004 for `entry`, a key of `shape` that is not known. A key the map already writes is never
 /// the target of a fix: renaming into it would write it twice (D908).
 fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> Diagnostic {
-    let message = format!("unknown key `{}` in {}", entry.key, crate::shapes::noun(shape.title).unwrap_or(shape.title));
+    let message = format!("unknown key `{}` in {}", entry.key, noun_of(shape.title));
     let diagnostic = Diagnostic::new(Code::V1004, entry.key_span, message).label("not a known key");
     let known: Vec<&str> = shape.all_keys().map(|key| key.name).collect();
     let mut hinted = suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: &known });
@@ -345,15 +345,11 @@ fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> 
         fix.edits.iter().any(|edit| siblings.iter().any(|sibling| sibling.key == edit.new_text))
     };
     hinted.fixes.retain(|fix| !writes_a_sibling(fix));
-    if shape.title == "testDefaults" && matches!(entry.key.as_str(), "timeout" | "retry") {
-        hinted = hinted.help(DEFAULTS_HELP);
+    match crate::shapes::unknown_key_help(shape.title, &entry.key) {
+        Some(help) => hinted.help(help),
+        None => hinted,
     }
-    hinted
 }
-
-/// Why `timeout` and `retry` are not keys of a test's `defaults` (N18, D906).
-const DEFAULTS_HELP: &str = "a test's `defaults` holds what every `call` step starts from (`auth`, `headers`, \
-    `query`, `expect`); `timeout` and `retry` go on the test or the config's `defaults`";
 
 /// The key `name` missing from `node`, at its first key: V1005, or the code `shape` gives the
 /// key. `subject` names what needs it, else `shape`'s title does; a key `shape` does not declare
@@ -361,7 +357,7 @@ const DEFAULTS_HELP: &str = "a test's `defaults` holds what every `call` step st
 pub fn missing_key(node: &Node, shape: &'static Shape, (name, subject): (&str, Option<&str>)) -> Diagnostic {
     let at = node.entries().first().map_or(node.span, |entry| entry.key_span);
     let key = shape.find(name);
-    let subject = subject.map_or_else(|| article(shape.title), str::to_owned);
+    let subject = subject.map_or_else(|| noun_of(shape.title), str::to_owned);
     let help = key.map_or_else(|| format!("add `{name}`: {subject} cannot be sent without it"), add_key);
     let code = key.map_or(Code::V1005, |key| key.missing);
     Diagnostic::new(code, at, format!("{subject} needs `{name}`")).label(format!("`{name}` is missing")).help(help)
@@ -372,13 +368,15 @@ fn add_key(key: &Key) -> String {
     format!("add `{written}`: {}", key.doc)
 }
 
-/// "an api", "a test": the registered noun, else the title with an article.
-fn article(title: &str) -> String {
-    if let Some(noun) = crate::shapes::noun(title) {
-        return noun.to_owned();
-    }
-    let vowel = title.starts_with(['a', 'e', 'i', 'o', 'u']);
-    format!("{} {title}", if vowel { "an" } else { "a" })
+/// "an api", "`expect.body`": the shape's noun (D941); a shape without one is a bug a test finds.
+fn noun_of(title: &str) -> String {
+    crate::shapes::noun(title).map_or_else(|| article(title), str::to_owned)
+}
+
+/// `word` with "a" or "an" before it.
+fn article(word: &str) -> String {
+    let vowel = word.starts_with(['a', 'e', 'i', 'o', 'u']);
+    format!("{} {word}", if vowel { "an" } else { "a" })
 }
 
 #[cfg(test)]

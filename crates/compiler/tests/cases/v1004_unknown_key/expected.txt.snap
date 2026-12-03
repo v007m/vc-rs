@@ -2,7 +2,7 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v1004_unknown_key/project
 ---
-error[V1004]: unknown key `nmae` in api
+error[V1004]: unknown key `nmae` in an api file
  --> services/users/users.api.yaml:1:1
   |
 1 | nmae: Users

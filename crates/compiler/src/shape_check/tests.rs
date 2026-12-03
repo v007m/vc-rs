@@ -24,7 +24,7 @@ fn reports_an_unknown_key_with_a_certain_fix_for_one_close_key() {
     let walk = walk(FileKind::Api, "nmae: users\n");
     let unknown = only(&walk);
     assert_eq!(unknown.code, Code::V1004);
-    assert_eq!(unknown.message, "unknown key `nmae` in api");
+    assert_eq!(unknown.message, "unknown key `nmae` in an api file");
     assert_eq!(unknown.help, ["did you mean `name`?"]);
     assert_eq!(unknown.fixes[0].edits[0].new_text, "name");
 }
@@ -157,7 +157,7 @@ fn takes_the_first_alternative_that_fits() {
 #[test]
 fn checks_inside_the_alternative_it_takes() {
     let walk = walk(FileKind::Api, "auth: {use: shopOauth, varz: {a: 1}}\n");
-    assert_eq!(only(&walk).message, "unknown key `varz` in authUse");
+    assert_eq!(only(&walk).message, "unknown key `varz` in an auth override");
     let id = walk_config("syntaxVersion: 2\nprofiles: [{id: 5}]\n");
     assert_eq!(only(&id).code, Code::V2302);
 }
@@ -211,4 +211,33 @@ fn test_defaults_timeout_has_help_line() {
         "{:?}",
         unknown.help
     );
+}
+
+#[test]
+fn unknown_key_in_body_expect_names_expect_body_and_match() {
+    let text = "apis:\n  - id: a\n    path: /\n    expect: {body: {email: a@example.com}}\n";
+    let walk = walk(FileKind::Api, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert_eq!(unknown.message, "unknown key `email` in `expect.body`");
+    assert!(unknown.help.iter().any(|help| help.contains("paths go under `match:`")), "{:?}", unknown.help);
+}
+
+#[test]
+fn cleanup_on_a_test_with_call_has_the_step_help() {
+    let text = "tests:\n  - id: keepsUser\n    call: sample#createUser\n    cleanup: false\n";
+    let walk = walk(FileKind::Test, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert!(
+        unknown.help.iter().any(|help| help.contains("write the call as a step to keep what it made")),
+        "{:?}",
+        unknown.help
+    );
+}
+
+#[test]
+fn missing_key_in_think_time_uses_its_noun() {
+    let text = "mix: [{test: a.b, weight: 1}]\nstages: [{users: 1, duration: 1s}]\nthinkTime: {max: 1s}\n";
+    let walk = walk(FileKind::Load, text);
+    let missing = walk.diagnostics.iter().find(|found| found.code == Code::V1005).expect("V1005");
+    assert_eq!(missing.message, "`thinkTime` needs `min`");
 }
