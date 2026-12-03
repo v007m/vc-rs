@@ -168,7 +168,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/eq.test.yaml:30:21
      |
   30 |           body.qty: {$eq: 4}
-     |                     ^^^^^^^^ expected {"eq":4}, got 3
+     |                     ^^^^^^^^ expected {"$eq":4}, got 3
 
 0 passed · 1 failed                                          59ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -199,7 +199,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/eq.test.yaml:37:27
      |
   37 |           body.deletedAt: {$eq: null}
-     |                           ^^^^^^^^^^^ expected {"eq":null}, got nothing
+     |                           ^^^^^^^^^^^ expected {"$eq":null}, got nothing
 
 0 passed · 1 failed                                          100ms · profile default
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}

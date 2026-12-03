@@ -74,8 +74,8 @@ $ vc load sample.strict; echo "exit $?"
 ...
 sample.strict — Too strict on purpose · finished after 5 s · 4925 iterations · 985.0 rps · 0 errors
 latency p50 1.5 ms · p90 2.2 ms · p95 2.7 ms · p99 4.0 ms · max 14.0 ms
-breached p99 at 4.043 ms (lt 1 ms)
-breached sample.basics#getsCreatedUser: p95 at 3.369 ms (lt 2 ms)
+breached p99 at 4.043 ms ($lt 1 ms)
+breached sample.basics#getsCreatedUser: p95 at 3.369 ms ($lt 2 ms)
 test sample.basics#listsUsers · 3701 iterations · 740.2 rps · 0 errors · p50 1.5 ms · p90 2.0 ms · p95 2.3 ms · p99 3.6 ms · max 11.6 ms
 test sample.basics#getsCreatedUser · 1224 iterations · 244.8 rps · 0 errors · p50 1.7 ms · p90 2.8 ms · p95 3.4 ms · p99 4.6 ms · max 14.0 ms
 exit 3

@@ -317,8 +317,8 @@ $ vc load shop.tight
    10s  0 users  33 rps  p50 3 ms  p95 45 ms  p99 47 ms  0 errors
 shop.tight — Shop smoke load, tight · finished after 10 s · 288 iterations · 28.8 rps · 0 errors
 latency p50 3.3 ms · p90 44.2 ms · p95 45.5 ms · p99 47.3 ms · max 49.1 ms
-breached p99 at 47.327 ms (lt 30 ms)
-breached shop.browse#buildsReport: p95 at 47.679 ms (lt 20 ms)
+breached p99 at 47.327 ms ($lt 30 ms)
+breached shop.browse#buildsReport: p95 at 47.679 ms ($lt 20 ms)
 test shop.browse#listsUsers · 169 iterations · 16.9 rps · 0 errors · p50 3.0 ms · p90 4.0 ms · p95 4.3 ms · p99 6.8 ms · max 11.9 ms
 test shop.browse#readsCreatedUser · 86 iterations · 8.6 rps · 0 errors · p50 3.4 ms · p90 5.8 ms · p95 7.3 ms · p99 16.6 ms · max 16.6 ms
 test shop.browse#buildsReport · 33 iterations · 3.3 rps · 0 errors · p50 45.4 ms · p90 47.3 ms · p95 47.7 ms · p99 49.1 ms · max 49.1 ms
@@ -343,8 +343,8 @@ $ vc load shop.abort
     2s  0 users  8 rps  p50 3 ms  p95 46 ms  p99 46 ms  0 errors
 shop.abort — Shop smoke load, tight · aborted after 2 s · 15 iterations · 7.5 rps · 0 errors
 latency p50 3.1 ms · p90 7.2 ms · p95 46.1 ms · p99 46.1 ms · max 46.1 ms
-breached p99 at 46.079 ms (lt 30 ms)
-breached shop.browse#buildsReport: p95 at 46.079 ms (lt 20 ms)
+breached p99 at 46.079 ms ($lt 30 ms)
+breached shop.browse#buildsReport: p95 at 46.079 ms ($lt 20 ms)
 test shop.browse#listsUsers · 10 iterations · 5.0 rps · 0 errors · p50 2.8 ms · p90 4.6 ms · p95 6.9 ms · p99 6.9 ms · max 6.9 ms
 test shop.browse#readsCreatedUser · 4 iterations · 2.0 rps · 0 errors · p50 3.0 ms · p90 7.2 ms · p95 7.2 ms · p99 7.2 ms · max 7.2 ms
 test shop.browse#buildsReport · 1 iterations · 0.5 rps · 0 errors · p50 46.1 ms · p90 46.1 ms · p95 46.1 ms · p99 46.1 ms · max 46.1 ms

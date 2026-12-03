@@ -75,7 +75,7 @@ $ vc load sample.strict
     2s  0 users  323 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors
 sample.strict — Too strict on purpose · finished after 2 s · 646 iterations · 323.0 rps · 0 errors
 latency p50 1.4 ms · p90 1.8 ms · p95 2.2 ms · p99 2.9 ms · max 5.8 ms
-breached p95 at 2.193 ms (lt 1 ms)
+breached p95 at 2.193 ms ($lt 1 ms)
 test sample.basics#listsUsers · 646 iterations · 323.0 rps · 0 errors · p50 1.4 ms · p90 1.8 ms · p95 2.2 ms · p99 2.9 ms · max 5.8 ms
 $ echo $?
 3
@@ -92,8 +92,8 @@ $ vc load sample.strict --set vars.sampleUrl=http://127.0.0.1:9
 ...
 sample.strict — Too strict on purpose · finished after 2 s · 611 iterations · 305.5 rps · 611 errors
 latency p50 1.5 ms · p90 1.9 ms · p95 2.3 ms · p99 3.3 ms · max 5.6 ms
-breached p95 at 2.271 ms (lt 1 ms)
-breached errorRate at 100% (lt 1%)
+breached p95 at 2.271 ms ($lt 1 ms)
+breached errorRate at 100% ($lt 1%)
 test sample.basics#listsUsers · 611 iterations · 305.5 rps · 611 errors · p50 1.5 ms · p90 1.9 ms · p95 2.3 ms · p99 3.3 ms · max 5.6 ms
   errors sample#listUsers V5105 × 611
 ```
@@ -179,7 +179,7 @@ error: no load scenario has the ID `sample.nope`
 | `errors` | How many iterations failed |
 | `errorKinds[]` | `{api, test, status, code, count}` for each kind of error: the test that failed, the api of the call that failed (`null` when none did, as for a `command` action), the status it got and the diagnostic code |
 | `tests[]` | `{test, iterations, rps, iterationsPerSecond, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs}` for each test of the mix |
-| `breaches[]` | `{metric, test, actual, unit, limit}` for each breached threshold; `test` is set for a per-test threshold, `unit` is `ms`, `share` (0 to 1) or `perSecond`, and `limit` is the matcher's arguments in that unit (`{"lt": 1.0}`) |
+| `breaches[]` | `{metric, test, actual, unit, limit}` for each breached threshold; `test` is set for a per-test threshold, `unit` is `ms`, `share` (0 to 1) or `perSecond`, and `limit` is the matcher's arguments in that unit (`{"$lt": 1.0}`) |
 | `blocked` | Why the scenario could not start, or `null` |
 | `notices[]` | Warnings raised during the run |
 

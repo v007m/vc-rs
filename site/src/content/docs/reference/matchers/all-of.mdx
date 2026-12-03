@@ -123,7 +123,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/allof.test.yaml:22:20
      |
   22 |           body.id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"allOf":[{"startsWith":"ord_"},{"length":8}]}, got "ord_123"
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$allOf":[{"$startsWith":"ord_"},{"$length":8}]}, got "ord_123"
 
 0 passed · 1 failed                                          15ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}

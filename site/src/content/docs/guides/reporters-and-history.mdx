@@ -152,8 +152,8 @@ For a load run, `vc history show` lists the thresholds it breached and its error
 ```console
 $ vc history show 81
    81  2026-11-12 13:05Z  failed     load · 40 iterations · 30 errors  profile local  smoke
-  breached errorRate at 75% (lt 1%)
-  breached users.crud#getsCreatedUser: p95 at 8.767 ms (lt 1 ms)
+  breached errorRate at 75% ($lt 1%)
+  breached users.crud#getsCreatedUser: p95 at 8.767 ms ($lt 1 ms)
   test users.crud#listsUsers
     errors users#list 200 V5101 × 30
 ```

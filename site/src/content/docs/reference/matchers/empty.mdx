@@ -128,7 +128,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/empty.test.yaml:22:22
      |
   22 |           body.tags: {$empty: true}
-     |                      ^^^^^^^^^^^^^^ expected {"empty":true}, got ["new","vip"]
+     |                      ^^^^^^^^^^^^^^ expected {"$empty":true}, got ["new","vip"]
 
 0 passed · 1 failed                                          85ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -159,7 +159,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/empty.test.yaml:29:25
      |
   29 |           body.missing: {$empty: false}
-     |                         ^^^^^^^^^^^^^^^ expected {"empty":false}, got nothing
+     |                         ^^^^^^^^^^^^^^^ expected {"$empty":false}, got nothing
 
 0 passed · 1 failed                                          48ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}

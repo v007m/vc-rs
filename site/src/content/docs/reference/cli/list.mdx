@@ -108,8 +108,8 @@ $ vc list apis --json
     "id": "sample#listUsers",
     "name": "List users",
     "path": "services/sample/sample.api.yaml",
+    "reason": null,
     "skipExpired": false,
-    "skipReason": null,
     "skipUntil": null,
     "skipped": false,
     "tags": []
@@ -140,8 +140,8 @@ An array with one object per item, the same shape for every kind:
 | `name` | The `name`, or `null` when there is none |
 | `path` | The file, relative to the project root |
 | `skipped` | `true` when the test does not run |
+| `reason` | Why a skipped test does not run, or an ended skip's reason, else `null` |
 | `skipExpired` | `true` when the test's `skip`, or its file's, is past its `until`: the test runs again |
-| `skipReason` | Why a skipped test does not run, or an ended skip's reason, else `null` |
 | `skipUntil` | The `until` date of a skipped test or an ended skip, as written, else `null` |
 | `tags` | The test's tags, file tags included |
 

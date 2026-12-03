@@ -125,7 +125,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/not.test.yaml:22:24
      |
   22 |           body.status: {$not: {$eq: active}}
-     |                        ^^^^^^^^^^^^^^^^^^^^^ expected {"not":{"eq":"active"}}, got "active"
+     |                        ^^^^^^^^^^^^^^^^^^^^^ expected {"$not":{"$eq":"active"}}, got "active"
 
 0 passed · 1 failed                                          18ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}

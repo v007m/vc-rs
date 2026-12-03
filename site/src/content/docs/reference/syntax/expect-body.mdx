@@ -131,7 +131,7 @@ Each failing path is its own error, with the expected and the actual value:
     --> services/lab/fails.test.yaml:21:13
      |
   21 |             length: 5
-     |             ^^^^^^^^^ expected {"length":5}, got ["a","b"]
+     |             ^^^^^^^^^ expected {"$length":5}, got ["a","b"]
 ```
 
 A path that is not in the body reports `got nothing`. Only `$exists: false` passes there.

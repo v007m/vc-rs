@@ -76,8 +76,8 @@ $ vc load sample.strict; echo "exit $?"
     5s  0 users  1420 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
 sample.strict — Too strict on purpose · finished after 5 s · 4925 iterations · 985.0 rps · 0 errors
 latency p50 1.5 ms · p90 2.2 ms · p95 2.7 ms · p99 4.0 ms · max 14.0 ms
-breached p99 at 4.043 ms (lt 1 ms)
-breached sample.basics#getsCreatedUser: p95 at 3.369 ms (lt 2 ms)
+breached p99 at 4.043 ms ($lt 1 ms)
+breached sample.basics#getsCreatedUser: p95 at 3.369 ms ($lt 2 ms)
 test sample.basics#listsUsers · 3701 iterations · 740.2 rps · 0 errors · p50 1.5 ms · p90 2.0 ms · p95 2.3 ms · p99 3.6 ms · max 11.6 ms
 test sample.basics#getsCreatedUser · 1224 iterations · 244.8 rps · 0 errors · p50 1.7 ms · p90 2.8 ms · p95 3.4 ms · p99 4.6 ms · max 14.0 ms
 exit 3
@@ -88,7 +88,7 @@ exit 3
 ### An error-rate breach
 
 ```console
-breached errorRate at 100% (lt 1%)
+breached errorRate at 100% ($lt 1%)
 test sample.wrong#expectsWrongStatus · 10 iterations · 5.0 rps · 10 errors · p50 3.4 ms · p90 4.1 ms · p95 5.3 ms · p99 5.3 ms · max 5.3 ms
   errors sample#listUsers 200 V5101 × 10
 ```
@@ -122,9 +122,9 @@ thresholds:
 
 - **Live:** each second, the live line's `breaching:` list shows the thresholds breached on the last 10 seconds.
 - **Final:** the verdict and the exit code use the whole run. Only the final breaches are printed as `breached …`.
-- A mix entry's breach names its test: `breached sample.basics#getsCreatedUser: p95 at 11.215 ms (lt 2 ms)`.
-- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1) or `perSecond`, `actual` is not rounded, and `limit` is the matcher's arguments in that unit.
-- A breach and its limit are printed with the same decimals: three, or up to six where fewer would round the limit or show the breach as the limit (or as 0), and past six both exactly, so a breach never reads as a pass: `breached p95 at 30.0004 ms (lte 30 ms)`, `breached p95 at 1.0006 ms (lte 1.0005 ms)`, `breached errorRate at 0.0001% (lte 0%)`.
+- A mix entry's breach names its test: `breached sample.basics#getsCreatedUser: p95 at 11.215 ms ($lt 2 ms)`.
+- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1) or `perSecond`, `actual` is not rounded, and `limit` is the matcher's arguments in that unit.
+- A breach and its limit are printed with the same decimals: three, or up to six where fewer would round the limit or show the breach as the limit (or as 0), and past six both exactly, so a breach never reads as a pass: `breached p95 at 30.0004 ms ($lte 30 ms)`, `breached p95 at 1.0006 ms ($lte 1.0005 ms)`, `breached errorRate at 0.0001% ($lte 0%)`.
 
 ## Common errors
 

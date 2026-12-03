@@ -134,7 +134,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/some.test.yaml:22:32
      |
   22 |           body.items[*].price: {$some: {$gt: 100}}
-     |                                ^^^^^^^^^^^^^^^^^^^ expected {"some":{"gt":100}}, got [10,32.5]
+     |                                ^^^^^^^^^^^^^^^^^^^ expected {"$some":{"$gt":100}}, got [10,32.5]
 
 0 passed · 1 failed                                          4ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}

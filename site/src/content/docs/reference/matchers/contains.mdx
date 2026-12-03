@@ -149,7 +149,7 @@ plan  2 tests in 1 file · profile default
     --> services/sample/contains.test.yaml:29:23
      |
   29 |           body.items: {$contains: {sku: A1}}
-     |                       ^^^^^^^^^^^^^^^^^^^^^^ expected {"contains":{"sku":"A1"}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
+     |                       ^^^^^^^^^^^^^^^^^^^^^^ expected {"$contains":{"sku":"A1"}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
 
 1 passed · 1 failed                                          52ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -182,7 +182,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/contains.test.yaml:36:22
      |
   36 |           body.name: {$contains: love}
-     |                      ^^^^^^^^^^^^^^^^^ expected {"contains":"love"}, got "Ada Lovelace"
+     |                      ^^^^^^^^^^^^^^^^^ expected {"$contains":"love"}, got "Ada Lovelace"
 
 0 passed · 1 failed                                          25ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}

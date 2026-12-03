@@ -113,12 +113,12 @@ plan  2 tests in 1 file · profile default
     --> services/sample/overview.test.yaml:23:20
      |
   23 |           body.id: {$type: string, $length: 9}
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"length":9,"type":"string"}, got "ord_123"
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$length":9,"$type":"string"}, got "ord_123"
   error[V5101]: expect.body.match.body.total
     --> services/sample/overview.test.yaml:24:23
      |
   24 |           body.total: {$lt: 40}
-     |                       ^^^^^^^^^ expected {"lt":40}, got 42.5
+     |                       ^^^^^^^^^ expected {"$lt":40}, got 42.5
 
 1 passed · 1 failed                                          183ms · profile default
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -150,7 +150,7 @@ All matchers in one map must pass. This is the same as [$allOf](/vc-rs/reference
 body.id: {type: string, startsWith: ord_, length: 7}
 ```
 
-A failure reports the whole map, as in `expected {"length":9,"type":"string"}` above.
+A failure reports the whole map, as in `expected {"$length":9,"$type":"string"}` above.
 
 ## Paths
 

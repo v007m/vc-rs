@@ -86,7 +86,7 @@ plan  2 tests in 1 file · profile default
     --> services/users/crud.test.yaml:11:15
      |
   11 |           '': {$length: 3}
-     |               ^^^^^^^^^^^^ expected {"length":3}, got [{"id":"1","name":"Ada Lovelace"},{"id":"2","name":"Grace Hopper"}]
+     |               ^^^^^^^^^^^^ expected {"$length":3}, got [{"id":"1","name":"Ada Lovelace"},{"id":"2","name":"Grace Hopper"}]
 ✓ users.crud#getsAda — Gets Ada by ID                             2ms
 
 1 passed · 1 failed                                          2ms · profile default

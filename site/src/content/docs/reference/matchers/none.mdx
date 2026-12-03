@@ -139,7 +139,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/none.test.yaml:22:30
      |
   22 |           body.items[*].sku: {$none: {$startsWith: A}}
-     |                              ^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"none":{"startsWith":"A"}}, got ["A1","B2"]
+     |                              ^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$none":{"$startsWith":"A"}}, got ["A1","B2"]
 
 0 passed · 1 failed                                          5ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -170,7 +170,7 @@ plan  1 test in 1 file · profile default
     --> services/sample/none.test.yaml:29:25
      |
   29 |           body.coupons: {$none: {$eq: expired}}
-     |                         ^^^^^^^^^^^^^^^^^^^^^^^ expected {"none":{"eq":"expired"}}, got nothing
+     |                         ^^^^^^^^^^^^^^^^^^^^^^^ expected {"$none":{"$eq":"expired"}}, got nothing
 
 0 passed · 1 failed                                          5ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
