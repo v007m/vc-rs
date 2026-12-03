@@ -34,18 +34,18 @@ The live line leaves `p90` out; the summary and the JSON have it.
 One line a second, on stderr. `rps` is the requests per second over the last 3 seconds, so one slow second does not make it jump; latency, over the last 10 seconds, is rounded to whole milliseconds; `breaching:` appears only when a threshold is breached on the last 10 seconds:
 
 ```console
-    4s  3 users  1286 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1778 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
 ```
 
 ### The summary
 
 ```console
-sample.strict — Too strict on purpose · finished after 5 s · 4925 iterations · 985.0 rps · 0 errors
-latency p50 1.5 ms · p90 2.2 ms · p95 2.7 ms · p99 4.0 ms · max 14.0 ms
-breached p99 at 4.043 ms ($lt 1 ms)
-breached sample.basics#getsCreatedUser: p95 at 3.369 ms ($lt 2 ms)
-test sample.basics#listsUsers · 3701 iterations · 740.2 rps · 0 errors · p50 1.5 ms · p90 2.0 ms · p95 2.3 ms · p99 3.6 ms · max 11.6 ms
-test sample.basics#getsCreatedUser · 1224 iterations · 244.8 rps · 0 errors · p50 1.7 ms · p90 2.8 ms · p95 3.4 ms · p99 4.6 ms · max 14.0 ms
+sample.strict — Too strict on purpose · finished after 5 s · 4829 iterations · 1444.2 rps · 0 errors
+latency p50 1.6 ms · p90 2.2 ms · p95 2.3 ms · p99 2.7 ms · max 7.7 ms
+breached p99 at 2.687 ms ($lt 1 ms)
+breached sample.basics#getsCreatedUser: p95 at 2.597 ms ($lt 2 ms)
+test sample.basics#listsUsers · 3633 iterations · 726.6 rps · 0 errors · p50 1.6 ms · p90 2.0 ms · p95 2.1 ms · p99 2.3 ms · max 7.7 ms
+test sample.basics#getsCreatedUser · 1196 iterations · 717.6 rps · 0 errors · p50 2.1 ms · p90 2.5 ms · p95 2.6 ms · p99 3.0 ms · max 5.9 ms
 ```
 
 ### The JSON report
@@ -59,40 +59,43 @@ $ vc load sample.smoke --json
   "errorKinds": [],
   "errors": 0,
   "exit": 0,
-  "iterations": 201,
-  "maxMs": 13.183,
+  "iterations": 194,
+  "iterationsPerSecond": 19.4,
+  "maxMs": 9.463,
   "name": "Sample smoke load",
   "notices": [],
-  "p50Ms": 3.389,
-  "p90Ms": 5.039,
-  "p95Ms": 7.351,
-  "p99Ms": 10.191,
-  "rps": 20.1,
-  "runId": 16,
+  "p50Ms": 4.579,
+  "p90Ms": 6.947,
+  "p95Ms": 7.923,
+  "p99Ms": 9.303,
+  "rps": 29.4,
+  "runId": 1,
   "scenario": "sample.smoke",
   "seconds": 10,
-  "seed": 6830329382894516,
+  "seed": 7284027693224414,
   "tests": [
     {
       "errors": 0,
-      "iterations": 152,
-      "maxMs": 12.583,
-      "p50Ms": 3.315,
-      "p90Ms": 5.187,
-      "p95Ms": 7.703,
-      "p99Ms": 10.191,
-      "rps": 15.2,
+      "iterations": 144,
+      "iterationsPerSecond": 14.4,
+      "maxMs": 9.215,
+      "p50Ms": 4.219,
+      "p90Ms": 5.755,
+      "p95Ms": 6.147,
+      "p99Ms": 6.947,
+      "rps": 14.4,
       "test": "sample.basics#listsUsers"
     },
     {
       "errors": 0,
-      "iterations": 49,
-      "maxMs": 13.183,
-      "p50Ms": 3.413,
-      "p90Ms": 4.891,
-      "p95Ms": 5.759,
-      "p99Ms": 13.183,
-      "rps": 4.9,
+      "iterations": 50,
+      "iterationsPerSecond": 5.0,
+      "maxMs": 9.463,
+      "p50Ms": 6.419,
+      "p90Ms": 8.687,
+      "p95Ms": 9.223,
+      "p99Ms": 9.463,
+      "rps": 15.0,
       "test": "sample.basics#getsCreatedUser"
     }
   ]

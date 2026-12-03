@@ -76,7 +76,7 @@ tests:
 
 ```console
 $ vc run sample.merging#keepsApiStatus
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.merging#keepsApiStatus — Missing email, api status still expected    0ms
   error[V5101]: expect.status
@@ -86,7 +86,7 @@ plan  1 test in 1 file · profile default
      |               ^^^ expected [201], got 400
      = note: expected by api sample#createUser
 
-0 passed · 1 failed                                          33ms · profile default
+0 passed · 1 failed                                          33ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 5998138905167938: pass `--seed 5998138905167938` to run with the same generated data
@@ -112,11 +112,11 @@ tests:
 
 ```console
 $ vc run sample.merging#rejectsMissingEmail
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.merging#rejectsMissingEmail — Rejects a user without an email    0ms
 
-1 passed                                                     27ms · profile default
+1 passed                                                     27ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -138,11 +138,11 @@ tests:
 
 ```console
 $ vc run sample.merging#onlyChecksId
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.merging#onlyChecksId — Only the ID matters               4ms
 
-1 passed                                                     10ms · profile default
+1 passed                                                     10ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 

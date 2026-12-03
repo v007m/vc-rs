@@ -21,14 +21,14 @@ The plan line names them:
 
 ```console
 $ vc run slow.par
-plan  4 tests in 1 file · lifecycle: beforeRun call sample#listUsers · profile default
+plan  4 tests in 1 file · lifecycle: beforeRun call sample#listUsers · profile dev
 
 ✓ slow.par#waits2                                               488ms
 ✓ slow.par#waits4                                               489ms
 ✓ slow.par#waits1                                               491ms
 ✓ slow.par#waits3                                               491ms
 
-4 passed                                                     528ms · profile default
+4 passed                                                     528ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -36,7 +36,7 @@ With `sampleUrl` set to `http://localhost:7462`, where nothing listens, the call
 
 ```console
 $ vc run slow.par
-plan  4 tests in 1 file · lifecycle: beforeRun call sample#listUsers · profile default
+plan  4 tests in 1 file · lifecycle: beforeRun call sample#listUsers · profile dev
 
 ✕ call sample#listUsers (run) failed
   error[V5105]: cannot connect to localhost:7462: Connection refused (os error 61)
@@ -46,7 +46,7 @@ plan  4 tests in 1 file · lifecycle: beforeRun call sample#listUsers · profile
 ✓ slow.par#waits3                                               508ms
 ✓ slow.par#waits2                                               509ms
 
-4 passed                                                     551ms · profile default
+4 passed                                                     551ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 

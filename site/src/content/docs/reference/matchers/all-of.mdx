@@ -66,11 +66,11 @@ tests:
 
 ```console
 $ vc run sample.allof#idShape
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.allof#idShape — ID starts with ord_ and has 7 characters    0ms
 
-1 passed                                                     35ms · profile default
+1 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -91,11 +91,11 @@ tests:
 
 ```console
 $ vc run sample.allof#idShapeMap
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.allof#idShapeMap — ID is a 7-character string starting with ord_    0ms
 
-1 passed                                                     14ms · profile default
+1 passed                                                     14ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -116,7 +116,7 @@ tests:
 
 ```console
 $ vc run sample.allof#failsOnLength
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.allof#failsOnLength — ID has 8 characters                0ms
   error[V5101]: expect.body.match.body.id
@@ -125,7 +125,7 @@ plan  1 test in 1 file · profile default
   22 |           body.id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
      |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$allOf":[{"$startsWith":"ord_"},{"$length":8}]}, got "ord_123"
 
-0 passed · 1 failed                                          15ms · profile default
+0 passed · 1 failed                                          15ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

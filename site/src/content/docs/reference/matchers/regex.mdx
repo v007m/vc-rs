@@ -68,11 +68,11 @@ tests:
 
 ```console
 $ vc run sample.regex#idPattern
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.regex#idPattern — ID is ord_ and digits                 36ms
 
-1 passed                                                     39ms · profile default
+1 passed                                                     39ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -93,11 +93,11 @@ tests:
 
 ```console
 $ vc run sample.regex#idAnyCase
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.regex#idAnyCase — ID starts with ORD in any case        25ms
 
-1 passed                                                     79ms · profile default
+1 passed                                                     79ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -118,7 +118,7 @@ tests:
 
 ```console
 $ vc run sample.regex#failsOnCase
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.regex#failsOnCase — ID starts with ORD                   0ms
   error[V5101]: expect.body.match.body.id
@@ -127,7 +127,7 @@ plan  1 test in 1 file · profile default
   22 |           body.id: {$regex: "^ORD"}
      |                    ^^^^^^^^^^^^^^^^ expected {"$regex":"^ORD"}, got "ord_123"
 
-0 passed · 1 failed                                          17ms · profile default
+0 passed · 1 failed                                          17ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -149,7 +149,7 @@ tests:
 
 ```console
 $ vc run sample.regex#failsOnNumber
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.regex#failsOnNumber — Quantity has a 3                   0ms
   error[V5101]: expect.body.match.body.qty
@@ -158,7 +158,7 @@ plan  1 test in 1 file · profile default
   29 |           body.qty: {$regex: "3"}
      |                     ^^^^^^^^^^^^^ expected {"$regex":"3"}, got 3
 
-0 passed · 1 failed                                          25ms · profile default
+0 passed · 1 failed                                          25ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

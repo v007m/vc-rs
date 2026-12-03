@@ -73,11 +73,11 @@ tests:
 
 ```console
 $ vc run sample.lte#totalLte425
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.lte#totalLte425 — Total <= 42.5                          3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -100,11 +100,11 @@ tests:
 
 ```console
 $ vc run sample.lte#totalFromVar
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.lte#totalFromVar — Total against a var                   9ms
 
-1 passed                                                     85ms · profile default
+1 passed                                                     85ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -125,11 +125,11 @@ tests:
 
 ```console
 $ vc run sample.lte#dayCompare
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.lte#dayCompare — Day against a date                      0ms
 
-1 passed                                                     16ms · profile default
+1 passed                                                     16ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -150,7 +150,7 @@ tests:
 
 ```console
 $ vc run sample.lte#failsOnTotal
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.lte#failsOnTotal — Total <= 42                           5ms
   error[V5101]: expect.body.match.body.total
@@ -159,7 +159,7 @@ plan  1 test in 1 file · profile default
   31 |           body.total: {$lte: 42}
      |                       ^^^^^^^^^^ expected {"$lte":42}, got 42.5
 
-0 passed · 1 failed                                          7ms · profile default
+0 passed · 1 failed                                          7ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -180,11 +180,11 @@ tests:
 
 ```console
 $ vc run sample.lte#answersQuickly
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.lte#answersQuickly — Lists users quickly                 0ms
 
-1 passed                                                     30ms · profile default
+1 passed                                                     30ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 

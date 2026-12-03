@@ -24,11 +24,13 @@ Arguments:
   <SCENARIO>  The scenario to run: its load file's ID (`checkout.peak` for `load/checkout/peak.load.yaml`)
 
 Options:
-      --profile <IDS>    The active profiles, as a comma list or repeated; later ones win
-      --project <DIR>    The project to work on: this folder or the nearest one above it with a `vibranium.config.yaml`. Relative paths and selectors then start at the project root
-      --set <KEY=VALUE>  Sets one config value (`defaults.timeout=5s`, `vars.userId=7`), over every other config layer; a file's, test's or step's own `vars` still win over a config var
-      --json             Prints the final report as JSON on stdout, with no live line
-  -h, --help             Print help
+      --profile <IDS>     The active profiles, as a comma list or repeated; later ones win
+      --project <DIR>     The project to work on: this folder or the nearest one above it with a `vibranium.config.yaml`. Relative paths and selectors then start at the project root
+      --set <KEY=VALUE>   Sets one config value (`defaults.timeout=5s`, `vars.userId=7`), over every other config layer; a file's, test's or step's own `vars` still win over a config var
+      --var <NAME=VALUE>  Sets one var for this run (`--var userId=7`); repeat it for more. It beats every other level: the config's, a file's, a test's and saved values
+      --seed <N>          The seed for the mix picks and generated data; a run's report gives its seed to pass here
+      --json              Prints the final report as JSON on stdout, with no live line
+  -h, --help              Print help
 ```
 
 | Exit code | Meaning |
@@ -48,20 +50,20 @@ These run in [the project these pages use](/vc-rs/reference/load/#the-project-th
 ```console
 $ vc load sample.smoke; echo "exit $?"
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  4 rps  p50 6 ms  p95 50 ms  p99 50 ms  0 errors
-    3s  2 users  8 rps  p50 4 ms  p95 9 ms  p99 50 ms  0 errors
-    4s  3 users  15 rps  p50 4 ms  p95 8 ms  p99 50 ms  0 errors
-    5s  4 users  24 rps  p50 3 ms  p95 8 ms  p99 50 ms  0 errors
-    6s  5 users  32 rps  p50 3 ms  p95 9 ms  p99 22 ms  0 errors
-    7s  4 users  35 rps  p50 3 ms  p95 11 ms  p99 22 ms  0 errors
-    8s  3 users  31 rps  p50 3 ms  p95 11 ms  p99 22 ms  0 errors
-    9s  2 users  23 rps  p50 3 ms  p95 9 ms  p99 22 ms  0 errors
-   10s  1 users  15 rps  p50 3 ms  p95 9 ms  p99 22 ms  0 errors
-   10s  0 users  15 rps  p50 3 ms  p95 9 ms  p99 22 ms  0 errors
-sample.smoke — Sample smoke load · finished after 10 s · 195 iterations · 19.5 rps · 0 errors
-latency p50 3.7 ms · p90 8.4 ms · p95 9.9 ms · p99 22.9 ms · max 50.9 ms
-test sample.basics#listsUsers · 144 iterations · 14.4 rps · 0 errors · p50 3.6 ms · p90 7.7 ms · p95 9.9 ms · p99 19.8 ms · max 50.9 ms
-test sample.basics#getsCreatedUser · 51 iterations · 5.1 rps · 0 errors · p50 4.2 ms · p90 8.6 ms · p95 9.2 ms · p99 22.9 ms · max 22.9 ms
+    2s  1 users  8 rps  p50 4 ms  p95 13 ms  p99 13 ms  0 errors
+    3s  2 users  12 rps  p50 4 ms  p95 11 ms  p99 13 ms  0 errors
+    4s  3 users  24 rps  p50 4 ms  p95 9 ms  p99 13 ms  0 errors
+    5s  4 users  36 rps  p50 4 ms  p95 9 ms  p99 13 ms  0 errors
+    6s  5 users  47 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
+    7s  4 users  51 rps  p50 4 ms  p95 7 ms  p99 11 ms  0 errors
+    8s  3 users  46 rps  p50 4 ms  p95 7 ms  p99 11 ms  0 errors
+    9s  2 users  38 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
+   10s  1 users  25 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
+   10s  0 users  25 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
+sample.smoke — Sample smoke load · finished after 10 s · 196 iterations · 30.0 rps · 0 errors
+latency p50 4.7 ms · p90 7.6 ms · p95 8.3 ms · p99 11.3 ms · max 13.8 ms
+test sample.basics#listsUsers · 144 iterations · 14.4 rps · 0 errors · p50 4.2 ms · p90 5.7 ms · p95 6.0 ms · p99 6.6 ms · max 6.9 ms
+test sample.basics#getsCreatedUser · 52 iterations · 15.6 rps · 0 errors · p50 7.3 ms · p90 9.1 ms · p95 9.7 ms · p99 13.8 ms · max 13.8 ms
 exit 0
 ```
 
@@ -72,12 +74,12 @@ Each live line is: seconds since the start, users, `rps` over the last 3 seconds
 ```console
 $ vc load sample.strict; echo "exit $?"
 ...
-sample.strict — Too strict on purpose · finished after 5 s · 4925 iterations · 985.0 rps · 0 errors
-latency p50 1.5 ms · p90 2.2 ms · p95 2.7 ms · p99 4.0 ms · max 14.0 ms
-breached p99 at 4.043 ms ($lt 1 ms)
-breached sample.basics#getsCreatedUser: p95 at 3.369 ms ($lt 2 ms)
-test sample.basics#listsUsers · 3701 iterations · 740.2 rps · 0 errors · p50 1.5 ms · p90 2.0 ms · p95 2.3 ms · p99 3.6 ms · max 11.6 ms
-test sample.basics#getsCreatedUser · 1224 iterations · 244.8 rps · 0 errors · p50 1.7 ms · p90 2.8 ms · p95 3.4 ms · p99 4.6 ms · max 14.0 ms
+sample.strict — Too strict on purpose · finished after 5 s · 3887 iterations · 1176.2 rps · 0 errors
+latency p50 1.9 ms · p90 3.1 ms · p95 3.6 ms · p99 4.7 ms · max 8.5 ms
+breached p99 at 4.671 ms ($lt 1 ms)
+breached sample.basics#getsCreatedUser: p95 at 4.539 ms ($lt 2 ms)
+test sample.basics#listsUsers · 2890 iterations · 578.0 rps · 0 errors · p50 1.8 ms · p90 2.4 ms · p95 2.6 ms · p99 3.1 ms · max 5.1 ms
+test sample.basics#getsCreatedUser · 997 iterations · 598.2 rps · 0 errors · p50 2.8 ms · p90 4.1 ms · p95 4.5 ms · p99 5.4 ms · max 8.5 ms
 exit 3
 ```
 
@@ -93,7 +95,7 @@ $ vc load sample.full --json
     {
       "actual": 1.0,
       "limit": {
-        "lt": 0.01
+        "$lt": 0.01
       },
       "metric": "errorRate",
       "test": null,
@@ -113,27 +115,29 @@ $ vc load sample.full --json
   "errors": 10,
   "exit": 3,
   "iterations": 10,
-  "maxMs": 5.675,
+  "iterationsPerSecond": 5.0,
+  "maxMs": 7.339,
   "name": null,
   "notices": [],
-  "p50Ms": 3.911,
-  "p90Ms": 4.655,
-  "p95Ms": 5.675,
-  "p99Ms": 5.675,
+  "p50Ms": 5.335,
+  "p90Ms": 5.971,
+  "p95Ms": 7.339,
+  "p99Ms": 7.339,
   "rps": 5.0,
-  "runId": 14,
+  "runId": 4,
   "scenario": "sample.full",
   "seconds": 2,
-  "seed": 3838483068346315,
+  "seed": 7028357738044443,
   "tests": [
     {
       "errors": 10,
       "iterations": 10,
-      "maxMs": 5.675,
-      "p50Ms": 3.911,
-      "p90Ms": 4.655,
-      "p95Ms": 5.675,
-      "p99Ms": 5.675,
+      "iterationsPerSecond": 5.0,
+      "maxMs": 7.339,
+      "p50Ms": 5.335,
+      "p90Ms": 5.971,
+      "p95Ms": 7.339,
+      "p99Ms": 7.339,
       "rps": 5.0,
       "test": "sample.wrong#expectsWrongStatus"
     }
@@ -148,7 +152,7 @@ $ vc load sample.full --json
 ```console
 $ vc load nope.nope; echo "exit $?"
 error: no load scenario has the ID `nope.nope`
-  = help: the scenarios are: sample.abort, sample.checks, sample.full, sample.lifecycle, sample.smoke, sample.strict
+  = help: the scenarios are: bad.blocked, sample.abort, sample.checks, sample.full, sample.lifecycle, sample.smoke, sample.strict
 exit 2
 ```
 

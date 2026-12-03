@@ -210,7 +210,7 @@ tests:
 
 ```console
 $ vc plan users.setup
-plan  2 tests in 1 file · lifecycle: beforeAll owner · profile default
+plan  2 tests in 1 file · lifecycle: beforeAll owner · profile dev
 users.setup
   beforeAll
     owner
@@ -250,14 +250,14 @@ Each row becomes its own test instance, with its own result. `vc run users.data#
 
 ```console
 $ vc run users.data
-plan  1 test (3 instances) in 1 file · profile default
+plan  1 test (3 instances) in 1 file · profile dev
 
 Data-driven tests
 ✓ users.data#createsEverySignup › Alan Turing — Creates a user for each sign-up row    9ms
 ✓ users.data#createsEverySignup › Ada Lovelace — Creates a user for each sign-up row   13ms
 ✓ users.data#createsEverySignup › Grace Hopper — Creates a user for each sign-up row   13ms
 
-3 passed                                                     15ms · profile default
+3 passed                                                     15ms · profile dev
 reports  /home/you/shop/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 

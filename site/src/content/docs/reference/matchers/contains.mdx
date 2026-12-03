@@ -84,11 +84,11 @@ tests:
 
 ```console
 $ vc run sample.contains#nameHasLove
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.contains#nameHasLove — Name contains Love                0ms
 
-1 passed                                                     35ms · profile default
+1 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -109,11 +109,11 @@ tests:
 
 ```console
 $ vc run sample.contains#isVip
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.contains#isVip — Tags include vip                        0ms
 
-1 passed                                                     34ms · profile default
+1 passed                                                     34ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -141,7 +141,7 @@ tests:
 
 ```console
 $ vc run sample.contains#hasItemA1 sample.contains#failsOnPartial
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✓ sample.contains#hasItemA1 — Items include A1 at 10             22ms
 ✕ sample.contains#failsOnPartial — Items include sku A1           0ms
@@ -151,7 +151,7 @@ plan  2 tests in 1 file · profile default
   29 |           body.items: {$contains: {sku: A1}}
      |                       ^^^^^^^^^^^^^^^^^^^^^^ expected {"$contains":{"sku":"A1"}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
 
-1 passed · 1 failed                                          52ms · profile default
+1 passed · 1 failed                                          52ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -175,7 +175,7 @@ tests:
 
 ```console
 $ vc run sample.contains#failsOnCase
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.contains#failsOnCase — Name contains love               20ms
   error[V5101]: expect.body.match.body.name
@@ -184,7 +184,7 @@ plan  1 test in 1 file · profile default
   36 |           body.name: {$contains: love}
      |                      ^^^^^^^^^^^^^^^^^ expected {"$contains":"love"}, got "Ada Lovelace"
 
-0 passed · 1 failed                                          25ms · profile default
+0 passed · 1 failed                                          25ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -206,11 +206,11 @@ tests:
 
 ```console
 $ vc run sample.contains#hasSkuB2
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.contains#hasSkuB2 — Some item is B2                      0ms
 
-1 passed                                                     91ms · profile default
+1 passed                                                     91ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 

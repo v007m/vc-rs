@@ -155,7 +155,7 @@ In a `vc init` project whose config adds `usersUrl: http://localhost:7421` under
 
 ```console
 $ vc run users.crud
-plan  3 tests (4 instances) in 1 file · 1 skipped · profile default
+plan  3 tests (4 instances) in 1 file · 1 skipped · profile dev
 
 User CRUD
 - users.crud#deletesUser — Deletes a user skipped: waiting for the delete endpoint
@@ -164,7 +164,7 @@ User CRUD
 ✓ users.crud#getsCreatedUser — Reads back a created user          4ms
 ✓ users.crud#createsThenReads — Creates a user, then reads it     4ms
 
-4 passed · 1 skipped                                         5ms · profile default
+4 passed · 1 skipped                                         5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 

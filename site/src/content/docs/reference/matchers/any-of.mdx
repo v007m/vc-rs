@@ -68,11 +68,11 @@ tests:
 
 ```console
 $ vc run sample.anyof#qtyRule
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.anyof#qtyRule — Quantity is 0 or above 2                 0ms
 
-1 passed                                                     55ms · profile default
+1 passed                                                     55ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -93,11 +93,11 @@ tests:
 
 ```console
 $ vc run sample.anyof#noteOrDate
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.anyof#noteOrDate — Note is null or a date                5ms
 
-1 passed                                                     8ms · profile default
+1 passed                                                     8ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -118,7 +118,7 @@ tests:
 
 ```console
 $ vc run sample.anyof#failsOnQty
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.anyof#failsOnQty — Quantity is 0 or above 10             8ms
   error[V5101]: expect.body.match.body.qty
@@ -127,7 +127,7 @@ plan  1 test in 1 file · profile default
   22 |           body.qty: {$anyOf: [{$eq: 0}, {$gt: 10}]}
      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$anyOf":[{"$eq":0},{"$gt":10}]}, got 3
 
-0 passed · 1 failed                                          28ms · profile default
+0 passed · 1 failed                                          28ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

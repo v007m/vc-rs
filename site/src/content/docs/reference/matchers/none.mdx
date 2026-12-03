@@ -82,11 +82,11 @@ tests:
 
 ```console
 $ vc run sample.none#noC3
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.none#noC3 — No SKU is C3                                 0ms
 
-1 passed                                                     8ms · profile default
+1 passed                                                     8ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -107,11 +107,11 @@ tests:
 
 ```console
 $ vc run sample.none#noTestTag
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.none#noTestTag — No tag starts with test                 2ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -132,7 +132,7 @@ tests:
 
 ```console
 $ vc run sample.none#failsOnSku
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.none#failsOnSku — No SKU starts with A                   4ms
   error[V5101]: expect.body.match.body.items[*].sku
@@ -141,7 +141,7 @@ plan  1 test in 1 file · profile default
   22 |           body.items[*].sku: {$none: {$startsWith: A}}
      |                              ^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$none":{"$startsWith":"A"}}, got ["A1","B2"]
 
-0 passed · 1 failed                                          5ms · profile default
+0 passed · 1 failed                                          5ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -163,7 +163,7 @@ tests:
 
 ```console
 $ vc run sample.none#failsOnMissing
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.none#failsOnMissing — No coupon is expired               1ms
   error[V5101]: expect.body.match.body.coupons
@@ -172,7 +172,7 @@ plan  1 test in 1 file · profile default
   29 |           body.coupons: {$none: {$eq: expired}}
      |                         ^^^^^^^^^^^^^^^^^^^^^^^ expected {"$none":{"$eq":"expired"}}, got nothing
 
-0 passed · 1 failed                                          5ms · profile default
+0 passed · 1 failed                                          5ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

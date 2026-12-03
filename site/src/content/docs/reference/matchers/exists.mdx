@@ -68,11 +68,11 @@ tests:
 
 ```console
 $ vc run sample.exists#hasId
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.exists#hasId — Order has an ID                           4ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -93,11 +93,11 @@ tests:
 
 ```console
 $ vc run sample.exists#hidesSecret
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.exists#hidesSecret — No password in the body             0ms
 
-1 passed                                                     15ms · profile default
+1 passed                                                     15ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -118,11 +118,11 @@ tests:
 
 ```console
 $ vc run sample.exists#hasNote
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.exists#hasNote — Note is present                        16ms
 
-1 passed                                                     19ms · profile default
+1 passed                                                     19ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -143,7 +143,7 @@ tests:
 
 ```console
 $ vc run sample.exists#failsOnMissing
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.exists#failsOnMissing — Order has deletedAt              4ms
   error[V5101]: expect.body.match.body.deletedAt
@@ -152,7 +152,7 @@ plan  1 test in 1 file · profile default
   29 |           body.deletedAt: {$exists: true}
      |                           ^^^^^^^^^^^^^^^ expected {"$exists":true}, got nothing
 
-0 passed · 1 failed                                          6ms · profile default
+0 passed · 1 failed                                          6ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

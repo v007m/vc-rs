@@ -26,13 +26,13 @@ In [the project these pages use](/vc-rs/reference/config/#the-project-these-page
 
 ```console
 $ vc run slow.timing --set defaults.timeout=1s
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ slow.timing#waitsTwoSeconds                                    1.0s
   error[V5104]: no response within 1000ms
      = at: call slow#wait
 
-0 passed · 1 failed                                          1.0s · profile default
+0 passed · 1 failed                                          1.0s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -48,7 +48,7 @@ An api's own `timeout` wins. With `timeout: 3s` on the api, the same run passes:
 ```console
 $ vc run slow.timing --set defaults.timeout=1s
 ✓ slow.timing#waitsTwoSeconds                                    2.0s
-1 passed                                                     2.0s · profile default
+1 passed                                                     2.0s · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 

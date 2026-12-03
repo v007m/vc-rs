@@ -70,11 +70,11 @@ tests:
 
 ```console
 $ vc run sample.ne#isNotClosed
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.ne#isNotClosed — Order is not closed                     3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -95,11 +95,11 @@ tests:
 
 ```console
 $ vc run sample.ne#hasEmail
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.ne#hasEmail — Email is set                               4ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -120,7 +120,7 @@ tests:
 
 ```console
 $ vc run sample.ne#failsOnNullNote
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.ne#failsOnNullNote — Note is set                         3ms
   error[V5101]: expect.body.match.body.note
@@ -129,7 +129,7 @@ plan  1 test in 1 file · profile default
   22 |           body.note: {$ne: null}
      |                      ^^^^^^^^^^^ expected {"$ne":null}, got null
 
-0 passed · 1 failed                                          4ms · profile default
+0 passed · 1 failed                                          4ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -140,8 +140,8 @@ A path that is not in the body has no value to compare, so `$ne` fails: a check 
 
 ```yaml title="services/sample/ne.test.yaml"
 tests:
-  - id: passesOnMissing
-    name: Missing field is not closed
+  - id: failsOnMissing
+    name: A missing field fails
     call: sample#echoOrder
     expect:
       body:
@@ -157,23 +157,28 @@ tests:
 ```
 
 ```console
-$ vc run sample.ne#passesOnMissing sample.ne#needsTheField
-plan  2 tests in 1 file · profile default
+$ vc run sample.ne#failsOnMissing sample.ne#needsTheField
+plan  2 tests in 1 file · profile dev
 
-✓ sample.ne#passesOnMissing — Missing field is not closed         6ms
-✕ sample.ne#needsTheField — State is present and not closed       1ms
+✕ sample.ne#failsOnMissing — A missing field fails                2ms
   error[V5101]: expect.body.match.body.state
-    --> services/sample/ne.test.yaml:36:23
+   --> services/sample/ne.test.yaml:8:23
+    |
+  8 |           body.state: {$ne: closed}
+    |                       ^^^^^^^^^^^^^ expected {"$ne":"closed"}, got nothing
+✕ sample.ne#needsTheField — State is present and not closed       2ms
+  error[V5101]: expect.body.match.body.state
+    --> services/sample/ne.test.yaml:15:23
      |
-  36 |           body.state: {$exists: true, $ne: closed}
+  15 |           body.state: {$exists: true, $ne: closed}
      |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$exists":true,"$ne":"closed"}, got nothing
 
-1 passed · 1 failed                                          9ms · profile default
-reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+0 passed · 2 failed                                          2ms · profile dev
+reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-The second test fails because `state` is not in the body.
+Both fail because `state` is not in the body: the first has no value to compare, the second needs the field to exist.
 
 ## Try it
 

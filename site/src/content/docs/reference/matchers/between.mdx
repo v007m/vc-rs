@@ -75,11 +75,11 @@ tests:
 
 ```console
 $ vc run sample.between#totalInRange
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.between#totalInRange — Total is between 40 and 50        0ms
 
-1 passed                                                     22ms · profile default
+1 passed                                                     22ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -100,11 +100,11 @@ tests:
 
 ```console
 $ vc run sample.between#qtyAtEdge
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.between#qtyAtEdge — Quantity is between 1 and 3          0ms
 
-1 passed                                                     25ms · profile default
+1 passed                                                     25ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -125,11 +125,11 @@ tests:
 
 ```console
 $ vc run sample.between#dayInYear
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.between#dayInYear — Day is in 2026                       3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -150,7 +150,7 @@ tests:
 
 ```console
 $ vc run sample.between#failsOutOfRange
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.between#failsOutOfRange — Total is between 0 and 10      0ms
   error[V5101]: expect.body.match.body.total
@@ -159,7 +159,7 @@ plan  1 test in 1 file · profile default
   29 |           body.total: {$between: [0, 10]}
      |                       ^^^^^^^^^^^^^^^^^^^ expected {"$between":[0,10]}, got 42.5
 
-0 passed · 1 failed                                          96ms · profile default
+0 passed · 1 failed                                          96ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -180,11 +180,11 @@ tests:
 
 ```console
 $ vc run sample.between#smallBody
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.between#smallBody — Body is between 10 bytes and 1 KiB    0ms
 
-1 passed                                                     7ms · profile default
+1 passed                                                     7ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 

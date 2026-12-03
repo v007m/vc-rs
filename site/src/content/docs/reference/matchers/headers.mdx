@@ -64,11 +64,11 @@ tests:
 
 ```console
 $ vc run sample.headers#answersJson
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.headers#answersJson — Answers JSON                       0ms
 
-1 passed                                                     21ms · profile default
+1 passed                                                     21ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -88,7 +88,7 @@ tests:
 
 ```console
 $ vc run sample.headers#failsOnHtml
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.headers#failsOnHtml — Answers HTML                       0ms
   error[V5101]: expect.headers.content-type
@@ -97,7 +97,7 @@ plan  1 test in 1 file · profile default
   13 |         content-type: text/html
      |                       ^^^^^^^^^ expected "text/html", got "application/json"
 
-0 passed · 1 failed                                          43ms · profile default
+0 passed · 1 failed                                          43ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -118,7 +118,7 @@ tests:
 
 ```console
 $ vc run sample.headers#failsOnRequestId
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.headers#failsOnRequestId — Sends a request ID            3ms
   error[V5101]: expect.headers.x-request-id
@@ -127,7 +127,7 @@ plan  1 test in 1 file · profile default
   19 |         x-request-id: {$exists: true}
      |                       ^^^^^^^^^^^^^^^ expected {"$exists":true}, got nothing
 
-0 passed · 1 failed                                          4ms · profile default
+0 passed · 1 failed                                          4ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -148,11 +148,11 @@ tests:
 
 ```console
 $ vc run sample.headers#hidesServer
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.headers#hidesServer — Does not reveal the server         0ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 ```
 

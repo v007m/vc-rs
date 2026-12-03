@@ -66,11 +66,11 @@ tests:
 
 ```console
 $ vc run sample.size#smallList
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.size#smallList — The list is under 1 KiB                 3ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -91,11 +91,11 @@ tests:
 
 ```console
 $ vc run sample.size#notEmptyNotHuge
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.size#notEmptyNotHuge — The list is between 10 bytes and 2 MiB    8ms
 
-1 passed                                                     11ms · profile default
+1 passed                                                     11ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -116,16 +116,16 @@ tests:
 
 ```console
 $ vc run sample.size#failsOnSize
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.size#failsOnSize — The list is over 1 KiB                6ms
-  error[V5101]: expect.size
-    --> services/sample/size.test.yaml:19:13
-     |
-  19 |       size: {$gt: 1kb}
-     |             ^^^^^^^^^^ expected {"$gt":1024}, got 67
+  error[V5101]: expect.body.size
+   --> services/sample/size.test.yaml:8:15
+    |
+  8 |         size: {$gt: 1kb}
+    |               ^^^^^^^^^^ expected {"$gt":1024}, got 67
 
-0 passed · 1 failed                                          8ms · profile default
+0 passed · 1 failed                                          8ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -140,16 +140,17 @@ tests:
     name: No unit
     call: sample#listUsers
     expect:
-      size: {$lt: 2KB}
+      body:
+        size: {$lt: 2KB}
 ```
 
 ```console
 $ vc check
 error[V2301]: invalid size `2KB`
- --> services/sample/sizeerrors.test.yaml:6:18
+ --> services/sample/sizeerrors.test.yaml:7:21
   |
-6 |       size: {$lt: 2KB}
-  |                  ^^^^
+7 |         size: {$lt: 2KB}
+  |                     ^^^
   = help: write a whole number and a unit: `512b`, `4kb`, `1mb` or `2gb`
 
 1 error · 0 warnings · 41 files checked

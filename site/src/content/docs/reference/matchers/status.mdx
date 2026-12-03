@@ -62,11 +62,11 @@ tests:
 
 ```console
 $ vc run sample.status#listsUsers
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.status#listsUsers — Lists users                          9ms
 
-1 passed                                                     12ms · profile default
+1 passed                                                     12ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -90,12 +90,12 @@ tests:
 
 ```console
 $ vc run sample.status#anySuccess sample.status#okOrNoContent
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✓ sample.status#anySuccess — Any success                         41ms
 ✓ sample.status#okOrNoContent — 200 or 204                        0ms
 
-2 passed                                                     46ms · profile default
+2 passed                                                     46ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -114,11 +114,11 @@ tests:
 
 ```console
 $ vc run sample.status#inRange
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.status#inRange — Status is from 200 to 299               4ms
 
-1 passed                                                     6ms · profile default
+1 passed                                                     6ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -142,7 +142,7 @@ tests:
 
 ```console
 $ vc run sample.status#failsOnClass sample.status#failsOnList
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✕ sample.status#failsOnClass — Expects a client error             0ms
   error[V5101]: expect.status
@@ -157,7 +157,7 @@ plan  2 tests in 1 file · profile default
   31 |       status: [201, 204]
      |               ^^^^^^^^^^ expected [201,204], got 200
 
-0 passed · 2 failed                                          15ms · profile default
+0 passed · 2 failed                                          15ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -182,7 +182,8 @@ error[V2303]: invalid status `2XX`
   |
 6 |       status: 2XX
   |               ^^^
-  = help: write a code from 100 to 599 or a class from 1xx to 5xx
+  = help: write a code from 100 to 599 or a class from 1xx to 5xx; on a `grpc` api, a gRPC code by name (`NOT_FOUND`) or from 0 to 16
+  = fix: Write 2xx (certain)
 
 1 error · 0 warnings · 41 files checked
 ```

@@ -84,11 +84,11 @@ tests:
 
 ```console
 $ vc run sample.cel#twoNamedUsers
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.cel#twoNamedUsers — Two users, all named                 4ms
 
-1 passed                                                     6ms · profile default
+1 passed                                                     6ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -108,11 +108,11 @@ tests:
 
 ```console
 $ vc run sample.cel#totalAddsUp
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.cel#totalAddsUp — Total is the sum of item prices       10ms
 
-1 passed                                                     12ms · profile default
+1 passed                                                     12ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -133,7 +133,7 @@ tests:
 
 ```console
 $ vc run sample.cel#failsOnCount
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.cel#failsOnCount — Three users                          10ms
   error[V5102]: expect.cel.threeUsers
@@ -142,14 +142,14 @@ plan  1 test in 1 file · profile default
   22 |         threeUsers: size(response.body) == 3
      |                     ^^^^^^^^^^^^^^^^^^^^^^^^ expected true, got false
 
-0 passed · 1 failed                                          12ms · profile default
+0 passed · 1 failed                                          12ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
 ### Write response.body, not body
 
-`vc check` knows every root and offers a fix.
+`vc check` knows every root.
 
 ```yaml wrong title="services/sample/celerrors.test.yaml"
 tests:
@@ -163,13 +163,12 @@ tests:
 
 ```console
 $ vc check
-error[V2105]: `body` is not a root; did you mean `response.body`?
+error[V2105]: `body` is not available here
  --> services/sample/celerrors.test.yaml:7:24
   |
 7 |         twoUsers: size(body) == 2
   |                        ^^^^
-  = help: write `response.body`
-  = fix: Write response.body (certain)
+  = help: `body` is available only after that action, in the same test or block
 
 1 error · 0 warnings · 41 files checked
 ```

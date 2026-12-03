@@ -82,11 +82,11 @@ Save `schemas/order.json` (below) first, then run:
 
 ```console
 $ vc run sample.bodyschema#matchesOrderSchema
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.bodyschema#matchesOrderSchema — Body matches the order schema    4ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -127,11 +127,11 @@ Save `schemas/users.json` (below) first, then run:
 
 ```console
 $ vc run sample.bodyschema#matchesUserList
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.bodyschema#matchesUserList — Body is a list of users     3ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                     3ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -172,7 +172,7 @@ tests:
 
 ```console
 $ vc run sample.bodyschema#usersHaveEmails
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.bodyschema#usersHaveEmails — Every user has an email    30ms
   error[V5101]: expect.body.schema
@@ -183,7 +183,7 @@ plan  1 test in 1 file · profile default
   21 |           items: {type: object, required: [id, name, email]}
      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /0: "email" is a required property; /1: "email" is a required property
 
-0 passed · 1 failed                                          39ms · profile default
+0 passed · 1 failed                                          39ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -206,7 +206,7 @@ Save `schemas/strict-order.json` (below) first, then run:
 
 ```console
 $ vc run sample.bodyschema#failsOnStrictSchema
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.bodyschema#failsOnStrictSchema — Order is paid           0ms
   error[V5101]: expect.body.schema
@@ -215,7 +215,7 @@ plan  1 test in 1 file · profile default
   27 |         schema: {$file: ../../schemas/strict-order.json}
      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /body: "currency" is a required property; /body/status: value is not one of "paid" or "shipped"; /body/total: value is not of type "integer"
 
-0 passed · 1 failed                                          54ms · profile default
+0 passed · 1 failed                                          54ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

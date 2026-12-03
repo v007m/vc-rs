@@ -85,11 +85,11 @@ tests:
 
 ```console
 $ vc run sample.eq#matchesStatus
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.eq#matchesStatus — Order is active                       0ms
 
-1 passed                                                     39ms · profile default
+1 passed                                                     39ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -111,11 +111,11 @@ tests:
 
 ```console
 $ vc run sample.eq#matchesNullNote
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.eq#matchesNullNote — Note is null                        0ms
 
-1 passed                                                     14ms · profile default
+1 passed                                                     14ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -136,11 +136,11 @@ tests:
 
 ```console
 $ vc run sample.eq#matchesFirstItem
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.eq#matchesFirstItem — First item is A1                   5ms
 
-1 passed                                                     6ms · profile default
+1 passed                                                     6ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -161,7 +161,7 @@ tests:
 
 ```console
 $ vc run sample.eq#failsOnQty
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.eq#failsOnQty — Quantity is 4                            0ms
   error[V5101]: expect.body.match.body.qty
@@ -170,7 +170,7 @@ plan  1 test in 1 file · profile default
   30 |           body.qty: {$eq: 4}
      |                     ^^^^^^^^ expected {"$eq":4}, got 3
 
-0 passed · 1 failed                                          59ms · profile default
+0 passed · 1 failed                                          59ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -192,7 +192,7 @@ tests:
 
 ```console
 $ vc run sample.eq#failsOnMissing
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.eq#failsOnMissing — deletedAt is null                    0ms
   error[V5101]: expect.body.match.body.deletedAt
@@ -201,7 +201,7 @@ plan  1 test in 1 file · profile default
   37 |           body.deletedAt: {$eq: null}
      |                           ^^^^^^^^^^^ expected {"$eq":null}, got nothing
 
-0 passed · 1 failed                                          100ms · profile default
+0 passed · 1 failed                                          100ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

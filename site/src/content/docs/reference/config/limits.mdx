@@ -34,7 +34,7 @@ One test at a time takes two seconds:
 
 ```console
 $ vc run slow.par --set limits.concurrency=1
-4 passed                                                     2.0s · profile default
+4 passed                                                     2.0s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -42,7 +42,7 @@ Four at a time takes half a second:
 
 ```console
 $ vc run slow.par --set limits.concurrency=4
-4 passed                                                     510ms · profile default
+4 passed                                                     510ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -59,7 +59,7 @@ Use it to stay gentle with a small server. With the default concurrency of 16, o
 
 ```console
 $ vc run slow.par --set limits.connectionsPerHost=1
-4 passed                                                     2.0s · profile default
+4 passed                                                     2.0s · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -67,7 +67,7 @@ Two at a time:
 
 ```console
 $ vc run slow.par --set limits.connectionsPerHost=2
-4 passed                                                     1.0s · profile default
+4 passed                                                     1.0s · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 ```
 

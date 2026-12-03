@@ -43,10 +43,10 @@ mix:
 ```console
 $ vc load sample.smoke
 ...
-sample.smoke — Sample smoke load · finished after 10 s · 195 iterations · 19.5 rps · 0 errors
-latency p50 3.7 ms · p90 8.4 ms · p95 9.9 ms · p99 22.9 ms · max 50.9 ms
-test sample.basics#listsUsers · 144 iterations · 14.4 rps · 0 errors · p50 3.6 ms · p90 7.7 ms · p95 9.9 ms · p99 19.8 ms · max 50.9 ms
-test sample.basics#getsCreatedUser · 51 iterations · 5.1 rps · 0 errors · p50 4.2 ms · p90 8.6 ms · p95 9.2 ms · p99 22.9 ms · max 22.9 ms
+sample.smoke — Sample smoke load · finished after 10 s · 206 iterations · 32.4 rps · 0 errors
+latency p50 4.6 ms · p90 7.2 ms · p95 8.6 ms · p99 9.7 ms · max 10.5 ms
+test sample.basics#listsUsers · 147 iterations · 14.7 rps · 0 errors · p50 4.1 ms · p90 5.7 ms · p95 6.2 ms · p99 7.4 ms · max 8.8 ms
+test sample.basics#getsCreatedUser · 59 iterations · 17.7 rps · 0 errors · p50 6.3 ms · p90 8.8 ms · p95 9.7 ms · p99 10.5 ms · max 10.5 ms
 ```
 
 ### A threshold on one test
@@ -67,7 +67,7 @@ mix:
 ```console
 $ vc load sample.strict
 ...
-breached sample.basics#getsCreatedUser: p95 at 11.215 ms ($lt 2 ms)
+breached sample.basics#getsCreatedUser: p95 at 4.799 ms ($lt 2 ms)
 ```
 
 ### A test that doesn't exist

@@ -66,11 +66,11 @@ tests:
 
 ```console
 $ vc run sample.endswith#isDotCom
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.endswith#isDotCom — Email ends with .com                 0ms
 
-1 passed                                                     59ms · profile default
+1 passed                                                     59ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -91,7 +91,7 @@ tests:
 
 ```console
 $ vc run sample.endswith#failsOnDomain
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.endswith#failsOnDomain — Email ends with .org            0ms
   error[V5101]: expect.body.match.body.email
@@ -100,7 +100,7 @@ plan  1 test in 1 file · profile default
   15 |           body.email: {$endsWith: .org}
      |                       ^^^^^^^^^^^^^^^^^ expected {"$endsWith":".org"}, got "ada@example.com"
 
-0 passed · 1 failed                                          6ms · profile default
+0 passed · 1 failed                                          6ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

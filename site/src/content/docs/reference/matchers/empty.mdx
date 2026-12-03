@@ -71,11 +71,11 @@ tests:
 
 ```console
 $ vc run sample.empty#hasTags
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.empty#hasTags — Tags are set                            16ms
 
-1 passed                                                     20ms · profile default
+1 passed                                                     20ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -96,11 +96,11 @@ tests:
 
 ```console
 $ vc run sample.empty#noExtras
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.empty#noExtras — The empty list is empty               159ms
 
-1 passed                                                     168ms · profile default
+1 passed                                                     168ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -121,7 +121,7 @@ tests:
 
 ```console
 $ vc run sample.empty#failsOnTags
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.empty#failsOnTags — Tags are empty                       0ms
   error[V5101]: expect.body.match.body.tags
@@ -130,7 +130,7 @@ plan  1 test in 1 file · profile default
   22 |           body.tags: {$empty: true}
      |                      ^^^^^^^^^^^^^^ expected {"$empty":true}, got ["new","vip"]
 
-0 passed · 1 failed                                          85ms · profile default
+0 passed · 1 failed                                          85ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -152,7 +152,7 @@ tests:
 
 ```console
 $ vc run sample.empty#failsOnMissing
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.empty#failsOnMissing — Missing list has items           25ms
   error[V5101]: expect.body.match.body.missing
@@ -161,7 +161,7 @@ plan  1 test in 1 file · profile default
   29 |           body.missing: {$empty: false}
      |                         ^^^^^^^^^^^^^^^ expected {"$empty":false}, got nothing
 
-0 passed · 1 failed                                          48ms · profile default
+0 passed · 1 failed                                          48ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

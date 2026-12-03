@@ -69,11 +69,11 @@ tests:
 
 ```console
 $ vc run sample.timing#answersQuickly
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.timing#answersQuickly — Answers within 500 ms            2ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                     3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -94,11 +94,11 @@ tests:
 
 ```console
 $ vc run sample.timing#fastPhases
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.timing#fastPhases — Fast first byte and total            0ms
 
-1 passed                                                     8ms · profile default
+1 passed                                                     8ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -118,23 +118,23 @@ tests:
 
 ```console
 $ vc run sample.timing#failsOnTime
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.timing#failsOnTime — Answers in no time                  4ms
   error[V5101]: expect.timing.total
     --> services/sample/timing.test.yaml:20:16
      |
   20 |         total: {$lt: 0ms}
-     |                ^^^^^^^^^^ expected {"$lt":0.0}, got 4.9705
+     |                ^^^^^^^^^^ expected {"$lt":0.0}, got 1.312916
 
-0 passed · 1 failed                                          8ms · profile default
+0 passed · 1 failed                                          8ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
 ### A duration needs a unit
 
-`vc check` rejects a bare number and offers a fix. A bare `0` is the one exception: `connect: {$eq: 0}` means 0 ms.
+`vc check` rejects a bare number and suggests two fixes, one with `ms` and one with `s`. A bare `0` is the one exception: `connect: {$eq: 0}` means 0 ms.
 
 ```yaml wrong title="services/sample/timingerrors.test.yaml"
 tests:
@@ -149,12 +149,13 @@ tests:
 ```console
 $ vc check
 error[V2301]: invalid duration `500`
- --> services/sample/timingerrors.test.yaml:7:21
+ --> services/sample/timingerrors.test.yaml:7:22
   |
 7 |         total: {$lt: 500}
-  |                     ^^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
-  = fix: Write 500ms (certain)
+  |                      ^^^
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
+  = fix: Write 500ms
+  = fix: Write 500s
 
 1 error · 0 warnings · 41 files checked
 ```
@@ -179,7 +180,7 @@ error[V1004]: unknown key `ttfb` in timing
  --> services/sample/timingerrors.test.yaml:7:9
   |
 7 |         ttfb: {$lt: 500ms}
-  |         ^^^^^ not a known key
+  |         ^^^^ not a known key
   = help: expected one of `dns`, `connect`, `tls`, `firstByte`, `download`, `total`
 
 1 error · 0 warnings · 41 files checked
