@@ -1466,7 +1466,7 @@ Round 124 (3 December 2026; the YAML language review, round 1). Rows marked **Sa
 | D859 | One `$type` spelling | `integer` and `boolean`; `int` and `bool` get a certain fix (V2306). | — |
 | D860 | Every `expect` key is checked | `statusMessage` and `trailers` are checked (a gRPC api's, `CheckKind::StatusMessage` and `CheckKind::Trailer`, trailer names lower-cased); they were accepted and ignored. `$` and `$.a` as a path are the root and `a` with a V4016 fix. `expect.size` moves to `expect.body.size`. | — |
 | D861 | Status class case | `2XX` is `2xx` (V2303, certain fix). | — |
-| D862 | Retry | `retry: {max}` or `retry: n` replaces `attempts`; a pass after a step retry is `flaky`. `http.retry` keeps its name, with `backoff: {delay, max, jitter}` (`base` is V1019), and its `on` takes status codes and classes (`5xx`) beside `connect` and `timeout`; it has no `$`-matcher form. | D126, D143 (shape of `backoff`) |
+| D862 | Retry | `retry: {max}` or `retry: n` replaces `attempts`; a pass after a step retry is `flaky`. `http.retry` keeps its name and its `attempts`, `on` and `methods`, with `backoff: {delay, max, jitter}` (`base` is V1019); its `on` takes status codes and classes (`5xx`) beside `connect` and `timeout`, with no `$`-matcher form. | D126, D143 (shape of `backoff`) |
 | D863 | Loops | `repeat` and `forEach` on one test is V2214. An action keeps `repeat`. `${iteration.count}` follows `--repeat`. | D251, D269 (both: where the two keys meet) |
 | D864 | References say what they reference | `auth: {use, vars}` replaces `{id, vars}`; a file's `profiles: [{profile, vars}]` replaces `{id, vars}`. | — |
 | D865 | Reasons | `allowFailure` takes a reason or `{reason, until}`, and a blank one is V3105 (`true` gets a suggested fix). `skip` also takes `{reason, until}`. Reports, JSON and the proto carry `reason`; `results.proto` `Test` keeps `skip_reason = 10` (deprecated, same value) beside the new `reason = 13` for one round so `buf breaking` passes and older readers work, and stored runs with `skipReason` still read. Drop `skip_reason` in a later breaking-change window. | D248, D479 (the bare `true`) |
@@ -1480,7 +1480,7 @@ Round 124 (3 December 2026; the YAML language review, round 1). Rows marked **Sa
 | D873 | CEL roots | `run` and `dataset` work in CEL; header keys are lower-cased at compile time. | — |
 | D874 | No auth `cache` | The auth key `cache` is removed (V1019). | D72 (the auth clause) |
 | D875 | Paths | Relative to the file; a leading `/` is the project root, `source.openapi` included (a bare `specs/a.yaml` migrates to `/specs/a.yaml`). A certificate is PEM text or `{$file: path}`. | D79, D350 (path and certificate forms) |
-| D876 | `VC_` prefix | `VC_*` replaces `VIB_*` (`VC_VAR_<name>`, `VC_PROFILE`, `VC_LIMITS_CONCURRENCY`, …). `VIB_*` is still read, with V4018, for one round. | D182 |
+| D876 | `VC_` prefix | `VC_*` replaces `VIB_*` (`VC_VAR_<name>`, `VC_PROFILES`, `VC_LIMITS_CONCURRENCY`, …). `VIB_*` is still read, with V4018, for one round. | D182 |
 | D877 | `limits` | `limits: {concurrency, connectionsPerHost, hookThreads}` replaces `defaults.concurrency`, `defaults.perHost` and `hooks.threads` (V1019). A load run applies the config's `connectionsPerHost` too, where it used to ignore `perHost` (a correction of D196). | D196 |
 | D878 | Plural profile keys | `profiles` in the user config and in schedules, `selectors` in schedules. | — |
 | D879 | Report and notify | A reporter plugin id may not equal a built-in format (V2006); Slack and Teams channels take `url`, not `webhook`. | — |
