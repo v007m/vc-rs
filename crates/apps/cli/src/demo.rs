@@ -72,10 +72,7 @@ enum DemoCommand {
 pub fn run(args: &DemoArgs) -> anyhow::Result<Outcome> {
     match args.command {
         DemoCommand::Start { port, detach } => start(port, detach),
-        DemoCommand::Stop { port } => match port {
-            Some(port) => stop(port),
-            None => stop_recorded(),
-        },
+        DemoCommand::Stop { port } => port.map_or_else(stop_recorded, stop),
     }
 }
 

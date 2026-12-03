@@ -1,5 +1,5 @@
 //! Prose on the docs site and in the skill names real things: the root of a `${word.…}` is a
-//! template root, a matcher table writes `$eq` and not `eq`, an OpenAPI document written in a
+//! template root, a matcher table writes `$eq` and not `eq`, an `OpenAPI` document written in a
 //! block has no `$` key but `$ref` and `$schema`, and no internal link points at a slug that
 //! `site/astro.config.mjs` redirects.
 
@@ -11,7 +11,7 @@ mod support;
 use docs::{prose, root, site_pages};
 use support::Outcome;
 
-/// The `$` keys an OpenAPI document may hold.
+/// The `$` keys an `OpenAPI` document may hold.
 const OPENAPI_DOLLARS: [&str; 2] = ["$ref", "$schema"];
 
 /// Where the site is served: the prefix of its internal links.
@@ -74,7 +74,7 @@ fn bare_matchers(lines: &[(usize, &str)]) -> Vec<(usize, String)> {
             continue;
         }
         let cells: Vec<(usize, &str)> =
-            table.drain(..).filter_map(|(at, line)| Some((at, first_cell(line)?))).collect();
+            std::mem::take(&mut table).into_iter().filter_map(|(at, line)| Some((at, first_cell(line)?))).collect();
         if cells.iter().any(|(_, cell)| names.contains(cell)) {
             let bare = |cell: &str| names.iter().any(|name| name.strip_prefix('$') == Some(cell));
             found.extend(cells.iter().filter(|(_, cell)| bare(cell)).map(|(at, cell)| (*at, (*cell).to_owned())));
@@ -174,7 +174,7 @@ fn the_prose_guards_catch_what_they_name() {
     let table =
         [(5, "| Matcher | Meaning |"), (6, "| `$eq` | equal |"), (7, "| `gt` | greater |"), (8, "| `size` | a key |")];
     assert_eq!(bare_matchers(&table), vec![(7, "gt".to_owned())]);
-    assert!(bare_matchers(&[(1, "| `gt` | not a matcher table |")]).is_empty());
+    assert_eq!(bare_matchers(&[(1, "| `gt` | not a matcher table |")]), Vec::<(usize, String)>::new());
     assert_eq!(stray_dollars("openapi: 3.1.0\nx:\n  $ref: '#/a'\n  $eq: 1\n  - $or: 2\n"), vec!["$eq", "$or"]);
     let config =
         "x: {\n  redirects: {\n    '/reference/syntax/keep/': `${base}/y/`,\n    '/a/': `${base}/b/`,\n  },\n}\n";

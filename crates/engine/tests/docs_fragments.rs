@@ -120,9 +120,9 @@ fn the_guard_reads_the_kind_from_the_keys_and_catches_a_renamed_key() -> Outcome
     assert_eq!(path_for(&top_keys("apis:\n  - id: a\ntests: []\n")), None, "two kinds' keys");
     assert_eq!(path_for(&top_keys("- id: a\n")), None);
     let old = "apis:\n  - id: lists\n    path: /a\n    http:\n      retry: {attempts: 2}\n";
-    assert!(reported(old)?.iter().all(|found| found.starts_with("V1019")), "`attempts` is now `max`");
-    assert!(!reported(old)?.is_empty());
-    assert!(reported(&old.replace("attempts", "max"))?.is_empty());
+    let found = reported(old)?;
+    assert!(found.len() == 1 && found[0].starts_with("V1019"), "`attempts` is now `max`: {found:?}");
+    assert_eq!(reported(&old.replace("attempts", "max"))?, Vec::<String>::new());
     let page = format!("```yaml\n{old}```\n\n```yaml skip\n{old}```\n\n```yaml wrong\n{old}```\n");
     assert_eq!(fragments(&page).len(), 1, "skip and wrong blocks are left out");
     Ok(())

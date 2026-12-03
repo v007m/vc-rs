@@ -260,13 +260,14 @@ fn stopping_without_a_port_ends_the_one_demo_recorded() {
 #[test]
 fn stopping_without_a_port_names_the_ports_when_two_demos_are_recorded() {
     let (project, temp) = (Project::empty(), tempfile::tempdir().unwrap());
-    let first = free_port();
-    let second = std::iter::repeat_with(free_port).find(|port| *port != first).unwrap();
-    let ports = [first, second].map(|port| port.to_string());
-    for at in &ports {
-        waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", at, "--detach"])).unwrap());
+    let mut ports = Vec::new();
+    for _ in 0..2 {
+        let at = free_port().to_string();
+        waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", &at, "--detach"])).unwrap());
+        ports.push(at);
     }
-    let output = assert_cmd::Command::from_std(in_temp(&project, temp.path(), &["demo", "stop"])).output().unwrap();
+    let mut output = assert_cmd::Command::from_std(in_temp(&project, temp.path(), &["demo", "stop"]));
+    let output = output.timeout(Duration::from_secs(20)).output().unwrap();
     let text = crate::said(&output);
     for at in &ports {
         said_by(in_temp(&project, temp.path(), &["demo", "stop", "--port", at]));
