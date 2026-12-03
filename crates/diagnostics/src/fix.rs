@@ -7,7 +7,7 @@ use vc_model::{SourceFileId, SourceSpan};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Fix {
-    /// What the fix does: "Replace with orders#place".
+    /// What the fix does: "Write `orders#place`".
     pub title: String,
     /// Whether `vc check --fix` may apply it without asking for each fix.
     pub certain: bool,

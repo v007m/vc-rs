@@ -52,9 +52,9 @@ code_table! {
     V2011 = 2011, Error, "A client certificate, key or trusted root file cannot be read";
     V2012 = 2012, Error, "A client certificate, key or trusted root does not load";
     V2101 = 2101, Error, "Var used but never set for some profile";
-    V2102 = 2102, Error, "`${item}`, `${example}` or `${iteration}` used outside its block";
+    V2102 = 2102, Error, "`${item}`, `${example}`, `${iteration}` or `${field}` used outside its block";
     V2103 = 2103, Error, "Unknown example or dataset column";
-    V2105 = 2105, Error, "Template or CEL root not available at that spot";
+    V2105 = 2105, Error, "Unknown root, step or part, or one not available at that spot";
     V2106 = 2106, Error, "`${secret.X}` names a secret `.env.schema` does not declare";
     V2107 = 2107, Error, "`${env.X}` names a secret declared in `.env.schema`";
     V2108 = 2108, Error, "GraphQL variable missing from `variables`";
@@ -68,7 +68,7 @@ code_table! {
     V2215 = 2215, Error, "An action `id` equals a var name in scope";
     V2216 = 2216, Error, "Matcher and literal keys in one map";
     V2217 = 2217, Error, "A matcher inside a literal object";
-    V2301 = 2301, Error, "Invalid duration or size";
+    V2301 = 2301, Error, "Invalid duration, size or rate";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
     V2304 = 2304, Error, "Pipe or path cannot apply to that value's type";
@@ -105,8 +105,8 @@ code_table! {
     // V4xxx: conventions
     V4001 = 4001, Warning, "Test ID breaks the convention";
     V4002 = 4002, Warning, "Api ID breaks the convention";
-    V4003 = 4003, Warning, "File name or folder breaks the convention";
-    V4004 = 4004, Warning, "Tag or profile name breaks the convention";
+    V4003 = 4003, Warning, "File name breaks the convention";
+    V4004 = 4004, Warning, "Tag or profile ID breaks the convention";
     V4005 = 4005, Warning, "`baseUrl` ends in `/`, or a `path` does not start with one";
     V4006 = 4006, Warning, "A `path` holds a `{name}` placeholder";
     V4007 = 4007, Warning, "A value in a `path` ends in the `urlEncode` pipe, which a run applies already";

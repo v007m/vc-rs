@@ -87,3 +87,13 @@ fn a_page_is_its_markdown_and_its_text_drops_the_marks() {
     assert!(text.contains("\n    # file: services/users/crud.test.yaml\n"), "examples are indented:\n{text}");
     assert!(!text.contains("```") && !text.contains("## "), "{text}");
 }
+
+#[test]
+fn titles_name_every_case() {
+    let title = |code: &str| code.parse::<Code>().map(Code::title).unwrap_or_default();
+    assert!(title("V2102").contains("${field}"), "{}", title("V2102"));
+    assert_eq!(title("V2105"), "Unknown root, step or part, or one not available at that spot");
+    assert_eq!(title("V2301"), "Invalid duration, size or rate");
+    assert_eq!(title("V4003"), "File name breaks the convention");
+    assert_eq!(title("V4004"), "Tag or profile ID breaks the convention");
+}

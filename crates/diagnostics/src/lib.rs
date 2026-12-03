@@ -11,7 +11,7 @@
 //! let diagnostic = Diagnostic::new(Code::V2003, span, r#"unknown api "orders#plcae""#)
 //!     .label("not defined")
 //!     .help("did you mean orders#place?")
-//!     .fix(Fix::certain("Replace with orders#place", vec![TextEdit::replace(span, "orders#place")]));
+//!     .fix(Fix::certain("Write `orders#place`", vec![TextEdit::replace(span, "orders#place")]));
 //! assert!(diagnostic.is_error());
 //! ```
 

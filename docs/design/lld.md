@@ -1552,9 +1552,9 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2011 | error | A path written as text in `http.tls` (a `ca` entry, a client's `cert`, `key` or `pkcs12`) names a file `vc check` cannot read (D408, D409) | the one close name in its folder with the same extension (suggested fix, when the path is written plainly, D952, D955) |
 | V2012 | error | `http.tls` material written as text does not load (not PEM, an encrypted PEM key, a bundle that does not decode), or its parts do not fit: a key that is not the certificate's, a wrong passphrase (D408, D409); a key written alone is loaded alone (D430) | — |
 | V2101 | error | Var used but never set for some profile; the help names a shared action that saves it (`${var.seed.userId}`) | close var name |
-| V2102 | error | `${item}` outside `forEach`, `${example}` without `examples`, `${iteration}` outside a loop (D137) | — |
+| V2102 | error | `${item}` outside `forEach`, `${example}` without `examples`, `${iteration}` outside a loop, `${field}` outside a redact `cel` rule (D137) | — |
 | V2103 | error | Unknown example or dataset column | close column |
-| V2105 | error | Template or CEL root not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | — |
+| V2105 | error | Unknown root, step or part, or one not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | — |
 | V2106 | error | `${secret.X}` names a secret `.env.schema` does not declare | the closest declared name, when one is close |
 | V2107 | error | `${env.X}` reads a secret declared in `.env.schema`, around the redactor | `${secret.X}` |
 | V2108 | error | A `graphql` operation's non-null variable with no default is missing from `graphql.variables` (D358) | — |
