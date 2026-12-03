@@ -46,7 +46,7 @@ async fn a_step_s_number_retry_makes_three_tries_and_the_test_is_flaky() {
 async fn http_retry_on_a_status_class_resends_a_503() {
     let server = MockServer::start().await.unwrap();
     let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\n\
-                  http:\n  retry: {attempts: 1, on: [5xx], backoff: {delay: 10ms, jitter: false}}\n";
+                  http:\n  retry: {max: 1, on: [5xx], backoff: {delay: 10ms, jitter: false}}\n";
     let test = "tests:\n  - id: passesSecondTry\n    call: scripted#flaky\n    expect: {status: 200}\n";
     let project =
         Project::new(&[("vibranium.config.yaml", config), SCRIPTED, ("services/scripted/class.test.yaml", test)]);

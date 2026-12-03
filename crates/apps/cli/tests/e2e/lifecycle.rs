@@ -178,7 +178,7 @@ async fn a_before_all_call_retries_until_it_passes() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_after_each_call_s_http_retry_outlasts_its_own_timeout() {
     let api = "baseUrl: ${var.baseUrl}\napis:\n  - id: flaky\n    path: /flaky\n    query: {key: after, failTimes: '1'}\n\
-               \x20   http:\n      retry: {attempts: 1, on: [503], backoff: {delay: 1s, jitter: false}}\n\
+               \x20   http:\n      retry: {max: 1, on: [503], backoff: {delay: 1s, jitter: false}}\n\
                \x20 - id: quick\n    path: /slow\n    query: {ms: '0'}\n";
     let test = "afterEach:\n  - call: retried#flaky\n    timeout: 300ms\ntests:\n  - id: callsQuick\n    call: retried#quick\n";
     let server = MockServer::start().await.unwrap();
