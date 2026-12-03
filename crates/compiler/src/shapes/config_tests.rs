@@ -22,8 +22,8 @@ fn the_run_caps_move_to_limits_and_the_rest_of_defaults_stays() {
     let old = format!("{HEAD}defaults:\n  timeout: 5s\n  concurrency: 4\n  perHost: 2\n");
     let (text, left) = fixed(&old);
     assert!(left.is_empty(), "{left:?}\n{text}");
-    assert!(text.contains("defaults: {timeout: 5s}"), "{text}");
-    assert!(text.contains("limits: {concurrency: 4, connectionsPerHost: 2}"), "{text}");
+    assert!(text.contains("defaults:\n  timeout: 5s\n"), "{text}");
+    assert!(text.contains("limits:\n  concurrency: 4\n  connectionsPerHost: 2\n"), "{text}");
     assert!(!text.contains("perHost"), "{text}");
 }
 
@@ -31,7 +31,7 @@ fn the_run_caps_move_to_limits_and_the_rest_of_defaults_stays() {
 fn a_defaults_with_only_caps_goes_away_and_limits_is_not_old() {
     let (text, left) = fixed(&format!("{HEAD}defaults:\n  concurrency: 4\n"));
     assert!(left.is_empty(), "{left:?}\n{text}");
-    assert!(text.contains("limits: {concurrency: 4}") && !text.contains("defaults"), "{text}");
+    assert!(text.contains("limits:\n  concurrency: 4\n") && !text.contains("defaults"), "{text}");
     let new = format!("{HEAD}defaults: {{timeout: 5s}}\nlimits: {{concurrency: 4, hookThreads: 2}}\n");
     assert!(migrated(&new).1.is_empty());
 }
@@ -40,7 +40,7 @@ fn a_defaults_with_only_caps_goes_away_and_limits_is_not_old() {
 fn hook_threads_move_alone() {
     let (text, left) = fixed(&format!("{HEAD}hooks:\n  threads: 4\n"));
     assert!(left.is_empty(), "{left:?}\n{text}");
-    assert!(text.contains("limits: {hookThreads: 4}"), "{text}");
+    assert!(text.contains("limits:\n  hookThreads: 4\n"), "{text}");
 }
 
 #[test]
@@ -87,13 +87,9 @@ fn slack_and_teams_take_url_and_other_channels_stay() {
     );
     let (text, left) = fixed(&old);
     assert!(left.is_empty(), "{left:?}\n{text}");
-    assert!(text.contains("slack: {channel: \"#qa\", url: ${secret.HOOK}}") || text.contains("url: "), "{text}");
+    assert!(text.contains("slack:\n          channel: \"#qa\"\n          url: ${secret.HOOK}\n"), "{text}");
     assert!(!text.contains("webhook: \"") && !text.contains("webhook: ${"), "{text}");
-    assert!(
-        text.contains("webhook: {url: \"https://h.example/x\"}")
-            || text.contains("webhook: {url: https://h.example/x}"),
-        "{text}"
-    );
+    assert!(text.contains("webhook:\n          url: https://h.example/x\n"), "{text}");
     let (root, _) = migrated(&old);
     let channel = &root.get("alerts").unwrap().items()[0].get("notify").unwrap().items()[0];
     assert!(channel.get("slack").unwrap().get("url").is_some());

@@ -1,11 +1,10 @@
 //! The text edits of a V1019 fix.
 
-use std::fmt::Write;
-
 use vc_diagnostics::TextEdit;
 use vc_model::SourceSpan;
 use vc_parser::{Entry, Node};
 
+use super::block;
 use crate::link::whole_lines;
 
 /// Where a moved key lands.
@@ -38,16 +37,27 @@ pub fn word(text: &str, value: &Node, to: &str) -> Vec<TextEdit> {
     vec![TextEdit::replace(value.span, new)]
 }
 
-/// Writes `pairs` in place of `entry`: on its own line each when there are several.
+/// Writes `pairs` in place of `entry`: on its own line each when there are several. A value of a
+/// block entry is written in block style.
 pub fn rewrite(text: &str, entry: &Entry, pairs: &[(String, String)]) -> Option<Vec<TextEdit>> {
+    let block = block::is_block(entry);
+    let indent = indent(entry);
     if let [(key, value)] = pairs {
         let span = SourceSpan::new(entry.key_span.file, entry.key_span.start, entry.value.span.end);
-        return Some(vec![TextEdit::replace(span, format!("{key}: {value}"))]);
+        let written = block.then(|| block::pair(key, value, indent.len())).flatten();
+        let new_text = written.map_or_else(
+            || format!("{key}: {value}"),
+            |lines| {
+                let lines = lines.trim_end();
+                lines.strip_prefix(&indent).unwrap_or(lines).to_owned()
+            },
+        );
+        return Some(vec![TextEdit::replace(span, new_text)]);
     }
     let range = whole_lines(text, entry)?;
-    let indent = indent(entry);
     let lines = pairs.iter().fold(String::new(), |mut lines, (key, value)| {
-        let _ = writeln!(lines, "{indent}{key}: {value}");
+        let written = block.then(|| block::pair(key, value, indent.len())).flatten();
+        lines.push_str(&written.unwrap_or_else(|| format!("{indent}{key}: {value}\n")));
         lines
     });
     Some(vec![TextEdit { file: entry.key_span.file, range, new_text: lines }])

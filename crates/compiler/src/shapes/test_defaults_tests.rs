@@ -36,7 +36,19 @@ fn a_block_of_checks_moves_whole() {
     let head = "    expect:\n      status: 201\n      body:\n        match: {id: 1}\n";
     let (text, left) = fixed(FileKind::Test, &tests(head));
     assert!(left.is_empty(), "{left:?}\n{text}");
-    assert!(text.contains("defaults: {expect: {status: 201, body: {match: {id: 1}}}}"), "{text}");
+    let block =
+        "    defaults:\n      expect:\n        status: 201\n        body:\n          match:\n            id: 1\n";
+    assert!(text.contains(block), "a block moved stays a block:\n{text}");
+}
+
+#[test]
+fn a_flow_map_moves_as_a_flow_map_and_a_block_one_keeps_its_indent_in_a_list() {
+    let (text, _) = fixed(FileKind::Test, &tests("    expect: {status: 201, body: {id: 1}}\n"));
+    assert!(text.contains("defaults: {expect: {status: 201, body: {id: 1}}}"), "{text}");
+    let nested = "tests:\n  - id: a\n    headers:\n      x-a: '1'\n    steps:\n      - call: users#make\n";
+    let (text, left) = fixed(FileKind::Test, nested);
+    assert!(left.is_empty(), "{left:?}\n{text}");
+    assert!(text.contains("    defaults:\n      headers:\n        x-a: \"1\"\n    steps:"), "{text}");
 }
 
 #[test]

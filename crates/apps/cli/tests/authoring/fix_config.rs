@@ -61,3 +61,26 @@ fn a_camel_case_profile_is_fine_and_a_capitalised_one_is_warned() {
     let output = Project::new(&[("vibranium.config.yaml", &bad)]).vc(&["check"]).output().unwrap();
     assert!(said(&output).contains("V4004") && said(&output).contains("is not camelCase"), "{}", said(&output));
 }
+
+/// `retry.attempts` sits inside the `defaults` block that the move of the run caps rewrites, so
+/// the first pass cannot take both edits; the run goes on until nothing is left to fix.
+const NESTED: (&str, &str) = (
+    "vibranium.config.yaml",
+    concat!(
+        "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\n",
+        "defaults:\n  timeout: 5s\n  concurrency: 4\n  retry:\n    attempts: 2\n    delay: 500ms\n",
+        "profiles:\n  - id: dev\n    default: true\n",
+    ),
+);
+
+#[test]
+fn one_fix_run_reaches_a_fixpoint_and_keeps_block_style() {
+    let project = Project::new(&[NESTED]);
+    let output = project.vc(&["check", "--fix", "--yes"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let config = project.read(NESTED.0);
+    assert!(config.contains("retry:\n    max: 2\n    delay: 500ms\n"), "{config}");
+    assert!(config.contains("limits:\n  concurrency: 4\n"), "a block stays a block:\n{config}");
+    assert!(!config.contains("attempts") && !config.contains('{') || config.contains("vars: {"), "{config}");
+    checks_clean(&project);
+}

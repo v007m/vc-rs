@@ -61,7 +61,7 @@ fn a_config_with_both_old_limit_spellings_is_fixed_into_one_limits() -> Outcome<
     let (after, left) = fixed(&old, CALL)?;
     let config = text_of(&after, CONFIG_PATH);
     assert_eq!(config.matches("limits").count(), 1, "{config}");
-    for part in ["concurrency: 4", "connectionsPerHost: 2", "hookThreads: 3", "defaults: {timeout: 5s}"] {
+    for part in ["concurrency: 4", "connectionsPerHost: 2", "hookThreads: 3", "defaults:\n  timeout: 5s"] {
         assert!(config.contains(part), "{part}\n{config}");
     }
     assert!(!config.contains("hooks") && !config.contains("perHost"), "{config}");

@@ -7,6 +7,7 @@
 //! for JSON only the fixes of one replaced span (a key, an enum word) are written. Old spellings are declared on the shapes ([`Rename`](crate::shapes::Rename)).
 
 mod apply;
+mod block;
 mod edits;
 mod merge;
 
