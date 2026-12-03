@@ -23,6 +23,7 @@ const ROOTS: &[(&str, Namespace)] = &[
     ("field", Namespace::Field),
     ("iteration", Namespace::Iteration),
     ("fake", Namespace::Fake),
+    ("generator", Namespace::Generator),
     ("dataset", Namespace::Dataset),
     ("run", Namespace::Run),
 ];

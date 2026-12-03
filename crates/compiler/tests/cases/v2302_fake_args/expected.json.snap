@@ -67,22 +67,24 @@ input_file: crates/compiler/tests/cases/v2302_fake_args/project
       "fixes": []
     },
     {
-      "code": "V2302",
+      "code": "V2305",
       "severity": "error",
-      "message": "`fake.teamCode` is a named generator and takes no arguments",
+      "message": "`generator` takes no arguments; only `fake` generators do",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
           "line": 6,
           "column": 9,
           "endLine": 6,
-          "endColumn": 28
+          "endColumn": 33
         },
         "text": ""
       },
       "secondary": [],
       "notes": [],
-      "help": [],
+      "help": [
+        "remove the `(…)`"
+      ],
       "fixes": []
     },
     {
@@ -111,10 +113,10 @@ input_file: crates/compiler/tests/cases/v2302_fake_args/project
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
-          "line": 9,
-          "column": 7,
-          "endLine": 10,
-          "endColumn": 13
+          "line": 8,
+          "column": 11,
+          "endLine": 8,
+          "endColumn": 27
         },
         "text": ""
       },
@@ -126,22 +128,20 @@ input_file: crates/compiler/tests/cases/v2302_fake_args/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "a generator has one kind, but this one has several",
+      "message": "generator `label` takes nothing or one whole number from 0 to 10000",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
-          "line": 11,
-          "column": 5,
-          "endLine": 14,
-          "endColumn": 15
+          "line": 10,
+          "column": 11,
+          "endLine": 10,
+          "endColumn": 28
         },
         "text": ""
       },
       "secondary": [],
       "notes": [],
-      "help": [
-        "write one of `fromRegExp`, `oneOf`, `int`, `lorem`"
-      ],
+      "help": [],
       "fixes": []
     }
   ]

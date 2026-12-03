@@ -17,7 +17,7 @@ use crate::{Roots, TemplateError, codes};
 
 /// Roots of `${…}` templates that CEL cannot read: a secret must not reach an expression a
 /// report may show, and a fake is drawn once per use, so it is not repeatable in a check (D125, D873).
-const TEMPLATE_ONLY: &[&str] = &["secret", "fake"];
+const TEMPLATE_ONLY: &[&str] = &["secret", "fake", "generator"];
 
 /// Checks CEL expressions at compile time and prepares them for evaluation.
 ///

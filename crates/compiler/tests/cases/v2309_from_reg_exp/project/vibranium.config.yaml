@@ -5,4 +5,4 @@ profiles:
     default: true
 generators:
   - id: teamCode
-    fromRegExp: "(?=A)[A-Z]{3}"
+    fake: "string.fromRegExp('(?=A)[A-Z]{3}')"

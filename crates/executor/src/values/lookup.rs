@@ -28,7 +28,7 @@ impl Resolve for Lookup<'_> {
                 vc_template::select(&format!("env.{name}"), &self.env(name)?, rest)
             }
             Namespace::Secret => self.secret(reference),
-            Namespace::Fake => self.fake(reference),
+            Namespace::Fake | Namespace::Generator => self.fake(reference),
             ns => {
                 let label = self.render.label(ns);
                 let value = self.render.roots.get(&ns);

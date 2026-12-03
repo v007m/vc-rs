@@ -153,6 +153,8 @@ pub enum Namespace {
     Iteration,
     /// `fake`: generated data.
     Fake,
+    /// `generator`: a named generator of the config (D854).
+    Generator,
     /// `dataset`: one of the project's datasets.
     Dataset,
     /// `run`: `id`, `startedAt`, `profiles`.

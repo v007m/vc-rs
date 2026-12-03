@@ -95,8 +95,11 @@ pub fn config(source: &Source, templates: &mut Templates) -> (Value, Vec<String>
         fields.insert("auth".to_owned(), Value::Array(auth));
         fields.insert("secrets".to_owned(), json!({"provider": "env", "schema": ".env.schema"}));
     }
-    let generators: Vec<Value> =
-        templates.generators.iter().map(|(id, regex)| json!({"id": id, "fromRegExp": regex})).collect();
+    let generators: Vec<Value> = templates
+        .generators
+        .iter()
+        .map(|(id, regex)| json!({"id": id, "fake": format!("string.fromRegExp('{regex}')")}))
+        .collect();
     if !generators.is_empty() {
         fields.insert("generators".to_owned(), Value::Array(generators));
     }
@@ -218,7 +221,7 @@ mod tests {
         let mut templates = Templates::new(source.config.get("env_vars").and_then(|env| env.as_object()));
         let (doc, _) = config(&source, &mut templates);
         assert_eq!(doc["vars"], json!({"apiUrl": "http://api.example", "currency": "EUR"}));
-        assert_eq!(doc["generators"], json!([{"id": "shortText", "fromRegExp": "[a-z]{5}"}]));
+        assert_eq!(doc["generators"], json!([{"id": "shortText", "fake": "string.fromRegExp('[a-z]{5}')"}]));
         assert_eq!(doc["limits"], json!({"concurrency": 8}));
         assert_eq!(doc["secrets"], json!({"provider": "env", "schema": ".env.schema"}));
     }

@@ -519,6 +519,7 @@ pub vc_model::Namespace::Env
 pub vc_model::Namespace::Example
 pub vc_model::Namespace::Fake
 pub vc_model::Namespace::Field
+pub vc_model::Namespace::Generator
 pub vc_model::Namespace::Item
 pub vc_model::Namespace::Iteration
 pub vc_model::Namespace::Request

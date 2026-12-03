@@ -4,10 +4,11 @@ profiles:
   - id: dev
     default: true
 generators:
-  - id: badShape
-    int: 5
-  - id: oddKey
-    lorem:
-      wordz: 3
-  - id: notList
-    oneOf: PUBLIC
+  - id: badArgs
+    fake: number.int(5)
+  - id: notACall
+    fake: lorem.words(
+  - id: noChoice
+    fake: helpers.arrayElement()
+  - id: noSuchFake
+    fake: number.integer(1, 2)

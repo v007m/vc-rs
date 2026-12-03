@@ -19,8 +19,12 @@ fn file(path: &str, text: &str) -> SourceFile {
 }
 
 fn compile(apis: &str, tests: &str) -> Vec<Diagnostic> {
+    compile_with(CONFIG, (apis, tests))
+}
+
+fn compile_with(config: &str, (apis, tests): (&str, &str)) -> Vec<Diagnostic> {
     let files =
-        vec![file("vibranium.config.yaml", CONFIG), file("services/users/users.api.yaml", apis), file(TESTS, tests)];
+        vec![file("vibranium.config.yaml", config), file("services/users/users.api.yaml", apis), file(TESTS, tests)];
     crate::compile(CompileInput { files, ..CompileInput::default() }).diagnostics.iter().cloned().collect()
 }
 
@@ -120,6 +124,42 @@ fn an_old_fake_name_is_fixed_in_each_scalar_style_that_maps_exactly() {
     for (old, new) in cases {
         assert_fixes(&with_var(old), Code::V1019, &with_var(new));
     }
+}
+
+const GENERATORS: &str = "generators:\n  - id: teamName\n    fake: \"string.fromRegExp('[A-Z]{3}')\"\n";
+
+#[test]
+fn a_named_generator_read_as_fake_is_fixed_to_generator_in_each_scalar_style() {
+    let config = format!("{CONFIG}{GENERATORS}");
+    let cases = [
+        ("${fake.teamName}", "${generator.teamName}"),
+        ("'${fake.teamName | upper}'", "'${generator.teamName | upper}'"),
+        ("\"${fake.teamName}\"", "\"${generator.teamName}\""),
+    ];
+    for (old, new) in cases {
+        let tests = with_var(old);
+        let found = compile_with(&config, (APIS, &tests));
+        let moved: Vec<_> = found.iter().filter(|found| found.code == Code::V1019).collect();
+        assert_eq!(moved.len(), 1, "{old}: {:?}", codes(&found));
+        assert!(moved[0].help[0].contains("D854") && moved[0].fixes[0].certain, "{:?}", moved[0]);
+        assert_eq!(&tests[moved[0].fixes[0].edits[0].range.clone()], "fake");
+        let after = fixed(&tests, &found);
+        assert_eq!(after, with_var(new));
+        assert!(compile_with(&config, (APIS, &after)).is_empty(), "{after}");
+    }
+}
+
+#[test]
+fn a_generator_read_is_checked_against_the_named_generators() {
+    let config = format!("{CONFIG}{GENERATORS}");
+    let found = compile_with(&config, (APIS, &with_var("${generator.teamNam}")));
+    let [unknown] = found.as_slice() else { panic!("{found:?}") };
+    assert_eq!((unknown.code, unknown.message.as_str()), (Code::V2002, "`generator.teamNam` is not a named generator"));
+    assert_eq!(unknown.fixes[0].edits[0].new_text, "teamName");
+    let none = compile(APIS, &with_var("${generator.teamName}"));
+    assert_eq!(codes(&none), [Code::V2002], "a project without generators names none");
+    let piped = compile_with(&config, (APIS, &with_var("${generator.teamName | upper}")));
+    assert!(piped.is_empty(), "{piped:?}");
 }
 
 #[test]

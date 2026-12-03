@@ -16,7 +16,7 @@ struct Draws<F> {
 impl<F: Fn(&str) -> bool> Visit for Draws<F> {
     fn reference(&mut self, reference: &Reference) {
         let piped = reference.pipes.iter().any(|pipe| (self.draws)(&pipe.name));
-        self.found |= reference.ns == Namespace::Fake || piped;
+        self.found |= matches!(reference.ns, Namespace::Fake | Namespace::Generator) || piped;
     }
 }
 

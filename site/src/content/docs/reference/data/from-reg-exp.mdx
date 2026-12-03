@@ -1,6 +1,6 @@
 ---
 title: "`fromRegExp` patterns"
-description: "The regex subset that fake.string.fromRegExp and fromRegExp generators can make text from, with real samples and the V2309 messages."
+description: "The regex subset that fake.string.fromRegExp, and named generators that call it, can make text from, with real samples and the V2309 messages."
 sidebar: { order: 2 }
 ---
 
@@ -14,7 +14,7 @@ body:
   orderCode: ${fake.string.fromRegExp('[A-Z]{3}-\d{4}')}    # BHI-0220
 ```
 
-The same patterns work in a [named generator](/vc-rs/reference/data/named-generators/) of kind `fromRegExp`.
+The same patterns work in a [named generator](/vc-rs/reference/data/named-generators/) that calls `string.fromRegExp`.
 
 ## Syntax
 
@@ -75,12 +75,12 @@ tests:
 
 ### A reusable pattern
 
-When the same pattern appears in many files, give it a name in `vibranium.config.yaml` and write `${fake.teamName}` instead:
+When the same pattern appears in many files, give it a name in `vibranium.config.yaml` and write `${generator.teamName}` instead:
 
 ```yaml title="vibranium.config.yaml"
 generators:
   - id: teamName
-    fromRegExp: "[A-Z][a-z]{4,12} Team"     # Kuuxm Team
+    fake: "string.fromRegExp('[A-Z][a-z]{4,12} Team')"     # Kuuxm Team
 ```
 
 ## Try it

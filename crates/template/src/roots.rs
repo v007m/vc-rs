@@ -5,8 +5,15 @@ use crate::codes;
 use crate::parse;
 
 /// Roots available everywhere (D125).
-const EVERYWHERE: &[Namespace] =
-    &[Namespace::Var, Namespace::Env, Namespace::Secret, Namespace::Fake, Namespace::Dataset, Namespace::Run];
+const EVERYWHERE: &[Namespace] = &[
+    Namespace::Var,
+    Namespace::Env,
+    Namespace::Secret,
+    Namespace::Fake,
+    Namespace::Generator,
+    Namespace::Dataset,
+    Namespace::Run,
+];
 
 /// The code and the explanation for each root that is only sometimes available (D125, D137).
 const LIMITED: &[(Namespace, Code, &str)] = &[
@@ -20,7 +27,7 @@ const LIMITED: &[(Namespace, Code, &str)] = &[
 
 /// Which template and CEL roots are available at one spot in a file (D125).
 ///
-/// `var`, `env`, `secret`, `fake`, `dataset` and `run` are available everywhere; the others
+/// `var`, `env`, `secret`, `fake`, `generator`, `dataset` and `run` are available everywhere; the others
 /// only where the builder methods add them. A spot read before the run starts takes only the
 /// roots [`Roots::only`] names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

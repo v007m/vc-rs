@@ -304,7 +304,7 @@ impl<'a> Render<'a> {
 /// A var defined as exactly one `${fake.…}` is generated once per instance (D131).
 fn is_fake(def: &TemplateValue) -> bool {
     let TemplateValue::String(template) = def else { return false };
-    template.single_ref().is_some_and(|reference| reference.ns == Namespace::Fake)
+    template.single_ref().is_some_and(|reference| matches!(reference.ns, Namespace::Fake | Namespace::Generator))
 }
 
 /// The levels [`Render::scoped`] puts around the scope: `vars` defined and `given` over them in

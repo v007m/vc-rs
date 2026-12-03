@@ -36,9 +36,9 @@ input_file: crates/compiler/tests/cases/v2309_from_reg_exp/project
         "span": {
           "path": "vibranium.config.yaml",
           "line": 8,
-          "column": 17,
+          "column": 11,
           "endLine": 8,
-          "endColumn": 32
+          "endColumn": 47
         },
         "text": ""
       },

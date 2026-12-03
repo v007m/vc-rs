@@ -225,24 +225,6 @@ fn sibling_scope(shape: &Shape, entries: &[Entry], key: &Key) -> Scope {
         .fold(Scope::NONE, |scope, (_, added)| scope.with(*added))
 }
 
-/// Whether `node` fits `ty` all the way down, so the shape check reports nothing in it: a later
-/// stage that finds it does not fit leaves the report to the shape check, not making a second.
-pub fn fits(ty: Ty, node: &Node) -> bool {
-    if !accepts(ty, node) {
-        return false;
-    }
-    match (ty, &node.value) {
-        (Ty::Obj(shape), Value::Map(entries)) => {
-            entries.iter().all(|entry| shape().find(&entry.key).is_some_and(|key| fits(key.ty, &entry.value)))
-        }
-        (Ty::List(item), Value::Seq(items)) => items.iter().all(|child| fits(*item, child)),
-        (Ty::MapOf(item), Value::Map(entries)) => entries.iter().all(|entry| fits(*item, &entry.value)),
-        (Ty::Either(alternatives), _) => alternatives.iter().any(|ty| fits(*ty, node)),
-        (Ty::Enum(words), _) => node.as_str().is_none_or(|text| words.contains(&text)),
-        _ => true,
-    }
-}
-
 /// Whether `node` has the kind `ty` takes; scalars are checked loosely where the next stage
 /// parses them (durations, sizes, statuses).
 fn accepts(ty: Ty, node: &Node) -> bool {

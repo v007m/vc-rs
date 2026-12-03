@@ -95,12 +95,16 @@ impl Templates {
         }
         if let Some(count) = name.strip_prefix("lorem_").filter(|count| count.parse::<u16>().is_ok()) {
             self.generators.insert(format!("lorem{count}"), format!("[a-z]{{{count}}}"));
-            return format!("fake.lorem{count}");
+            return format!("generator.lorem{count}");
         }
         if name == "_range_index" {
             return "iteration.index".to_owned();
         }
-        if self.generated.contains(name) { format!("fake.{}", camel(name)) } else { format!("var.{}", var_path(name)) }
+        if self.generated.contains(name) {
+            format!("generator.{}", camel(name))
+        } else {
+            format!("var.{}", var_path(name))
+        }
     }
 }
 
@@ -148,8 +152,8 @@ mod tests {
         let text = "/u/{userId}/{productIds.0}?n={short_text}&c={currency}&i={_range_index}&b={lorem_5}&r=[a-z]{8}";
         assert_eq!(
             templates.text(text, "a"),
-            "/u/${var.userId}/${var.productIds[0]}?n=${fake.shortText}&c=${var.currency}\
-             &i=${iteration.index}&b=${fake.lorem5}&r=[a-z]{8}"
+            "/u/${var.userId}/${var.productIds[0]}?n=${generator.shortText}&c=${var.currency}\
+             &i=${iteration.index}&b=${generator.lorem5}&r=[a-z]{8}"
         );
         assert!(templates.is_generated("short_text") && !templates.is_generated("currency"));
         let generators: Vec<_> = templates.generators.iter().map(|(id, regex)| format!("{id}={regex}")).collect();

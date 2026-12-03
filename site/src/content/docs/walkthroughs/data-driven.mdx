@@ -348,21 +348,19 @@ You will call the demo service. Two of its endpoints matter here:
 
    A loop is one test instance with one line in the console. Only `examples` (and `repeat` on a whole test, below) add lines.
 
-9. **Generated data and named generators.** Declare generators you reuse in the config. Each has exactly one kind: `fromRegExp`, `oneOf`, `int` or `lorem`.
+9. **Generated data and named generators.** Declare generators you reuse in the config. Each is an `id` and a `fake` call.
 
    ```yaml title="vibranium.config.yaml (excerpt)"
    generators:
      - id: ticketCode
-       fromRegExp: "TCK-[A-Z]{3}-[0-9]{4}"
+       fake: "string.fromRegExp('TCK-[A-Z]{3}-[0-9]{4}')"
      - id: plan
-       oneOf: [free, pro, team]
+       fake: helpers.arrayElement('free', 'pro', 'team')
      - id: seats
-       int:
-         min: 1
-         max: 50
+       fake: number.int(1, 50)
    ```
 
-   Use them like built-in ones: `${fake.ticketCode}`. Then write a test that sends a mix of generated values to `/echo`:
+   Read them as `${generator.ticketCode}`. Then write a test that sends a mix of generated values to `/echo`:
 
    ```yaml title="services/people/fake.test.yaml"
    # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/test.schema.json
@@ -379,9 +377,9 @@ You will call the demo service. Two of its endpoints matter here:
          first: ${var.email}
          again: ${var.email}
          fresh: ${fake.internet.email}
-         ticket: ${fake.ticketCode}
-         plan: ${fake.plan}
-         seats: ${fake.seats}
+         ticket: ${generator.ticketCode}
+         plan: ${generator.plan}
+         seats: ${generator.seats}
          city: ${dataset.cities | random}
          sample: ${dataset.cities | shuffle | take(2)}
        expect:

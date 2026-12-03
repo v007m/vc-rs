@@ -1,4 +1,4 @@
-//! The `${fake.…}` generators by Faker name, and the named-generator kinds of the config (D174).
+//! The `${fake.…}` generators by Faker name, and the `fake:` call of a named generator (D854).
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
@@ -8,6 +8,7 @@ use vc_diagnostics::Code;
 
 use crate::ValueType;
 use crate::codes;
+use crate::fake_call;
 use crate::fake_fns as run;
 use crate::pipe_fns::Chance;
 
@@ -65,7 +66,8 @@ impl FakeDef {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FakeError {
-    /// V2302 for the wrong arguments, V2309 for a pattern `fromRegExp` cannot make text for.
+    /// V2302 for the wrong arguments, V2309 for a pattern `fromRegExp` cannot make text for, V2002
+    /// for a name no generator has, V2305 for text that is no call.
     pub code: Code,
     /// What is wrong, to follow the generator's name.
     pub message: String,
@@ -84,7 +86,7 @@ impl FakeError {
 #[non_exhaustive]
 pub struct FakeCall {
     /// The built-in generator, such as `number.int`.
-    pub name: &'static str,
+    pub name: String,
     /// Its arguments.
     pub args: Vec<Value>,
 }
@@ -128,38 +130,6 @@ const BUILTIN: &[(&str, FakeDef)] = &[
 
 /// Old generator names, each still generating as its new name and reported as V1019 (D886).
 const RENAMED: &[(&str, &str)] = &[("internet.userName", "internet.username")];
-
-/// Turns a named generator's settings into the built-in's arguments.
-type Lower = fn(&Value) -> Option<Vec<Value>>;
-
-/// The kinds a named generator in the config can be, and the built-in each one calls.
-const KINDS: &[(&str, &str, Lower)] = &[
-    ("fromRegExp", "string.fromRegExp", pattern),
-    ("oneOf", "helpers.arrayElement", items),
-    ("int", "number.int", int_range),
-    ("lorem", "lorem.words", lorem),
-];
-
-/// `fromRegExp: "[A-Z]{3}"`.
-fn pattern(settings: &Value) -> Option<Vec<Value>> {
-    settings.is_string().then(|| vec![settings.clone()])
-}
-
-/// `oneOf: [PRIVATE, PUBLIC]`.
-fn items(settings: &Value) -> Option<Vec<Value>> {
-    settings.as_array().cloned()
-}
-
-/// `int: {min: 1, max: 5}`; a bound left out is `number.int`'s default.
-fn int_range(settings: &Value) -> Option<Vec<Value>> {
-    let bound = |key: &str, default: i64| settings.get(key).cloned().unwrap_or_else(|| Value::from(default));
-    settings.is_object().then(|| vec![bound("min", 0), bound("max", run::MAX_SAFE_INTEGER)])
-}
-
-/// `lorem: {words: 500}`.
-fn lorem(settings: &Value) -> Option<Vec<Value>> {
-    settings.as_object().map(|lorem| lorem.get("words").cloned().into_iter().collect())
-}
 
 /// The fake-data generators by dotted name (`string.uuid`): the built-ins, plus any registered.
 #[derive(Clone, Debug, Default)]
@@ -234,28 +204,20 @@ impl FakeRegistry {
         (def.generate)(args, cx)
     }
 
-    /// The kinds a named generator can be: `fromRegExp`, `oneOf`, `int` and `lorem`.
-    #[must_use]
-    pub fn kinds() -> Vec<&'static str> {
-        KINDS.iter().map(|(kind, _, _)| *kind).collect()
-    }
-
-    /// A named generator of `kind` with `settings`, as the built-in call it makes.
+    /// The call a named generator's `fake:` text makes, such as `number.int(1, 5)`.
     ///
     /// # Errors
     ///
-    /// V2302 for an unknown kind or settings of the wrong shape, and the built-in's own
-    /// argument check, such as V2309 for a pattern `fromRegExp` cannot make text for.
-    pub fn named(&self, kind: &str, settings: &Value) -> Result<FakeCall, FakeError> {
-        let found = KINDS.iter().find(|(known, _, _)| *known == kind);
-        let Some((_, name, lower)) = found else {
-            return Err(FakeError::new(codes::FAKE_ARGS, &format!("`{kind}` is not a generator kind")));
-        };
-        let args =
-            lower(settings).ok_or_else(|| FakeError::new(codes::FAKE_ARGS, "has settings of the wrong shape"))?;
-        match self.check(name, &args) {
+    /// V2305 for text that is no call, V2002 for a name that is no generator, and the generator's
+    /// own argument check: V2302, or V2309 for a pattern `fromRegExp` cannot make text for.
+    pub fn call(&self, text: &str) -> Result<FakeCall, FakeError> {
+        let parsed = fake_call::parse(text);
+        let (name, args) =
+            parsed.map_err(|reason| FakeError::new(codes::TEMPLATE_SYNTAX, &format!("is not a call: {reason}")))?;
+        match self.check(&name, &args) {
+            Some(Ok(_)) => Ok(FakeCall { name, args }),
             Some(Err(error)) => Err(error),
-            _ => Ok(FakeCall { name, args }),
+            None => Err(FakeError::new(Code::V2002, &format!("calls `{name}`, which is not a generator"))),
         }
     }
 }

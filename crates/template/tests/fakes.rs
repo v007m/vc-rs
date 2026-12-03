@@ -199,33 +199,30 @@ fn wrong_arguments_are_v2302_and_bad_patterns_v2309() {
 }
 
 #[test]
-fn named_generators_lower_to_builtin_calls() {
+fn a_named_generators_call_lowers_to_the_builtin_it_names() {
     let fakes = FakeRegistry::builtin();
-    let lowered = |kind: &str, settings: Value| fakes.named(kind, &settings).map(|call| (call.name, call.args));
-    assert_eq!(lowered("fromRegExp", json!("[a-z]{2}")), Ok(("string.fromRegExp", vec![json!("[a-z]{2}")])));
-    assert_eq!(lowered("oneOf", json!(["A", 1])), Ok(("helpers.arrayElement", vec![json!("A"), json!(1)])));
-    assert_eq!(lowered("int", json!({"min": 1, "max": 5})), Ok(("number.int", vec![json!(1), json!(5)])));
-    assert_eq!(lowered("int", json!({})), Ok(("number.int", vec![json!(0), json!(9_007_199_254_740_991_i64)])));
-    assert_eq!(lowered("lorem", json!({"words": 500})), Ok(("lorem.words", vec![json!(500)])));
-    assert_eq!(lowered("lorem", json!({})), Ok(("lorem.words", vec![])));
-    assert_eq!(FakeRegistry::kinds(), ["fromRegExp", "oneOf", "int", "lorem"]);
+    let lowered = |text: &str| fakes.call(text).map(|call| (call.name, call.args));
+    let name = |name: &str, args: Vec<Value>| Ok((name.to_owned(), args));
+    assert_eq!(lowered("string.fromRegExp('[a-z]{2}')"), name("string.fromRegExp", vec![json!("[a-z]{2}")]));
+    assert_eq!(lowered("helpers.arrayElement('A', 1)"), name("helpers.arrayElement", vec![json!("A"), json!(1)]));
+    assert_eq!(lowered("number.int(1, 5)"), name("number.int", vec![json!(1), json!(5)]));
+    assert_eq!(lowered(" lorem.words(500) "), name("lorem.words", vec![json!(500)]));
+    assert_eq!(lowered("lorem.words"), name("lorem.words", vec![]));
 }
 
 #[test]
-fn named_generators_with_bad_settings_are_rejected() {
+fn a_named_generators_call_that_is_wrong_is_rejected_with_its_code() {
     let fakes = FakeRegistry::builtin();
-    let rejected =
-        |kind: &str, settings: Value| fakes.named(kind, &settings).map_err(|error| (error.code, error.message));
-    let shape = |code| Err((code, "has settings of the wrong shape".to_owned()));
-    assert_eq!(rejected("fromRegExp", json!(3)), shape(Code::V2302));
-    assert_eq!(rejected("oneOf", json!("A")), shape(Code::V2302));
-    assert_eq!(rejected("int", json!(3)), shape(Code::V2302));
-    assert_eq!(rejected("lorem", json!([])), shape(Code::V2302));
-    assert_eq!(rejected("pick", json!(1)), Err((Code::V2302, "`pick` is not a generator kind".to_owned())));
-    assert_eq!(rejected("fromRegExp", json!("a\\b")).map_err(|error| error.0), Err(Code::V2309));
-    assert_eq!(rejected("int", json!({"min": 9, "max": 1})).map_err(|error| error.0), Err(Code::V2302));
-    assert_eq!(rejected("oneOf", json!([])).map_err(|error| error.0), Err(Code::V2302));
-    let call: FakeCall = fakes.named("oneOf", &json!([1])).unwrap();
+    let code = |text: &str| fakes.call(text).map_err(|error| error.code);
+    assert_eq!(code("number.int(9, 1)"), Err(Code::V2302));
+    assert_eq!(code("helpers.arrayElement()"), Err(Code::V2302));
+    assert_eq!(code("string.fromRegExp('a\\b')"), Err(Code::V2309));
+    assert_eq!(code("number.integer(1, 2)"), Err(Code::V2002));
+    assert_eq!(code("number.int(1, "), Err(Code::V2305));
+    assert_eq!(code("number.int(1, 2) | upper"), Err(Code::V2305));
+    assert_eq!(code("lorem.words(\"3\")"), Err(Code::V2305));
+    assert_eq!(code("lorem.words(null)"), Err(Code::V2305));
+    let call: FakeCall = fakes.call("number.int(1, 2)").unwrap();
     assert_eq!(call.clone(), call);
 }
 

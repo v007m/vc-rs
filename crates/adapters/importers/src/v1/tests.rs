@@ -64,7 +64,7 @@ fn endpoints_become_apis_with_their_url_options_and_body() {
     let create = api(users, "createUser");
     assert_eq!(create["vars"]["role"], "${fake.helpers.arrayElement('ADMIN', 'MEMBER')}");
     assert_eq!(create["vars"]["userName"], "${fake.person.fullName}");
-    assert_eq!(create["body"]["bio"], "${fake.lorem50}");
+    assert_eq!(create["body"]["bio"], "${generator.lorem50}");
     let update = api(users, "updateUser");
     assert_eq!(
         (update["method"].as_str(), update["path"].as_str()),
@@ -88,7 +88,7 @@ fn query_vars_and_auth_carry_over() {
     let orders = doc(&migration, "services/orders/orders.api.yaml");
     let place = api(orders, "placeOrder");
     assert_eq!(place["body"]["items"][1]["productId"], "${var.productIds[1]}");
-    assert_eq!(place["body"]["reference"], "${fake.shortText}");
+    assert_eq!(place["body"]["reference"], "${generator.shortText}");
     assert_eq!(place["auth"], "shopPartner");
 }
 

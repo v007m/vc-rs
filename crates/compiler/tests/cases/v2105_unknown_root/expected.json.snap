@@ -28,7 +28,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
         "ran earlier here: fetch"
       ],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
+        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
         "did you mean `fetch`?"
       ],
       "fixes": [
@@ -67,7 +67,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
         "ran earlier here: fetch"
       ],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, dataset, run, step); `step.<id>` reads the action that ran earlier with that id"
+        "start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id"
       ],
       "fixes": []
     }

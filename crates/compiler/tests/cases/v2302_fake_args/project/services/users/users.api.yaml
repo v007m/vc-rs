@@ -3,6 +3,6 @@ vars:
   size: ${fake.number.int('a')}
   words: ${fake.lorem.words(5, 6)}
   city: ${fake.location.city(1)}
-  code: ${fake.teamCode(2)}
+  code: ${generator.teamCode(2)}
   count: ${fake.number.int | upper}
 apis: []
