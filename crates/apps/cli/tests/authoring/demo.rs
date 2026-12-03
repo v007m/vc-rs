@@ -239,6 +239,41 @@ fn a_recent_join_whose_caller_is_gone_still_keeps_the_demo_running() {
     assert!(wait_until(port, false), "the second stop ends it");
 }
 
+/// `stop` with no `--port` ends the one demo it recorded, whatever port it was started on.
+#[cfg(unix)]
+#[test]
+fn stopping_without_a_port_ends_the_one_demo_recorded() {
+    let (project, temp, port) = (Project::empty(), tempfile::tempdir().unwrap(), free_port());
+    let at = &port.to_string();
+    let started = waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", at, "--detach"])).unwrap());
+    let stopped = said_by(in_temp(&project, temp.path(), &["demo", "stop"]));
+    let ended = wait_until(port, false);
+    said_by(in_temp(&project, temp.path(), &["demo", "stop", "--port", at]));
+    assert_eq!(started, Some(0));
+    assert_eq!(stopped, format!("stopped the demo on port {port}\n"));
+    assert!(ended, "the demo on the recorded port ends");
+}
+
+/// With demos on two ports `stop` cannot tell which is meant: it ends neither and names both.
+#[cfg(unix)]
+#[test]
+fn stopping_without_a_port_names_the_ports_when_two_demos_are_recorded() {
+    let (project, temp) = (Project::empty(), tempfile::tempdir().unwrap());
+    let first = free_port();
+    let second = std::iter::repeat_with(free_port).find(|port| *port != first).unwrap();
+    let ports = [first, second].map(|port| port.to_string());
+    for at in &ports {
+        waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", at, "--detach"])).unwrap());
+    }
+    let output = assert_cmd::Command::from_std(in_temp(&project, temp.path(), &["demo", "stop"])).output().unwrap();
+    let text = crate::said(&output);
+    for at in &ports {
+        said_by(in_temp(&project, temp.path(), &["demo", "stop", "--port", at]));
+    }
+    assert_ne!(output.status.code(), Some(0), "{text}");
+    assert!(ports.iter().all(|at| text.contains(at.as_str())) && text.contains("--port"), "{text}");
+}
+
 #[cfg(unix)]
 #[test]
 fn the_pidfile_is_in_a_folder_only_the_user_can_open() {

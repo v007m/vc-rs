@@ -17,7 +17,7 @@ $ vc demo stop [--port <PORT>]
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `--port` | `<PORT>` | `7421` | The port to listen on, or for `stop`, the port it listens on |
+| `--port` | `<PORT>` | `7421` | The port to listen on, or for `stop`, the port it listens on. `stop` without it ends the demo on `7421`, else the one demo `start --detach` recorded on another port; with demos on several ports it names them and asks for `--port` |
 | `--detach` | | | `start` only. Runs it in the background and returns once it answers; `vc demo stop` ends it |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags). The demo does not read the project |
 

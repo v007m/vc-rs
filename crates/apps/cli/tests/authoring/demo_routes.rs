@@ -65,7 +65,7 @@ pub fn run(project: &Project) -> (Option<i32>, Vec<Value>) {
 fn http_retry_recovers_from_flaky() {
     let demo = Demo::start();
     let retry =
-        "http:\n  retry:\n    attempts: 2\n    on: [503]\n    backoff: {delay: 10ms, max: 10ms, jitter: false}\n";
+        "http:\n  retry:\n    max: 2\n    on: [503]\n    backoff: {delay: 10ms, max: 10ms, jitter: false}\n";
     let test = "tests:\n  - id: passesOnTheThirdSend\n    call: demo#flaky\n    vars: {failTimes: 2}\n\
                 \x20   expect: {status: 200, body: {match: {attempt: 3}}}\n";
     let (code, finished) = run(&demo.project(retry, &[("services/demo/retry.test.yaml", test)]));

@@ -187,7 +187,7 @@ async fn the_configs_per_host_caps_requests_in_flight() {
 fn backing_off(max: &str) -> Project {
     let config = format!(
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{baseUrl: 'http://x'}}\n\
-         http:\n  retry:\n    attempts: 2\n    on: [503]\n    backoff: {{delay: 400ms, max: {max}, jitter: false}}\n"
+         http:\n  retry:\n    max: 2\n    on: [503]\n    backoff: {{delay: 400ms, max: {max}, jitter: false}}\n"
     );
     let test = "tests:\n  - id: passesThirdTime\n    call: scripted#flaky\n    query: {failTimes: '2'}\n\
                 \x20   expect: {status: 200}\n";

@@ -18,6 +18,16 @@ pub fn pidfile(port: u16) -> Option<PathBuf> {
     folder().map(|folder| folder.join(format!("{port}.pid")))
 }
 
+/// The ports of the demos this user started with `--detach` and has not stopped, sorted: the
+/// pidfiles in the [`folder`].
+pub fn recorded() -> Vec<u16> {
+    let Some(entries) = folder().and_then(|folder| fs::read_dir(folder).ok()) else { return Vec::new() };
+    let port = |name: String| name.strip_suffix(".pid")?.parse().ok();
+    let mut ports: Vec<u16> = entries.flatten().filter_map(|entry| port(entry.file_name().to_string_lossy().into_owned())).collect();
+    ports.sort_unstable();
+    ports
+}
+
 /// How long a `start` waits for its turn while another `start` on the port launches its demo:
 /// that one gives it up within its wait for the demo to answer.
 const TURN: Duration = Duration::from_secs(15);

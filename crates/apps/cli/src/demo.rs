@@ -16,7 +16,7 @@ use clap::{Args, Subcommand};
 
 use crate::Outcome;
 use crate::stdout;
-use folder::{folder_name, join, left_to_another, pidfile, turn, users};
+use folder::{folder_name, join, left_to_another, pidfile, recorded, turn, users};
 
 mod folder;
 
@@ -61,9 +61,9 @@ enum DemoCommand {
     },
     /// Stops the demo `start --detach` started; stopping none is not an error.
     Stop {
-        /// The port it listens on.
-        #[arg(long, default_value_t = PORT)]
-        port: u16,
+        /// The port it listens on; without it, the one demo started, whatever its port.
+        #[arg(long)]
+        port: Option<u16>,
     },
 }
 
@@ -72,7 +72,25 @@ enum DemoCommand {
 pub fn run(args: &DemoArgs) -> anyhow::Result<Outcome> {
     match args.command {
         DemoCommand::Start { port, detach } => start(port, detach),
-        DemoCommand::Stop { port } => stop(port),
+        DemoCommand::Stop { port } => match port {
+            Some(port) => stop(port),
+            None => stop_recorded(),
+        },
+    }
+}
+
+/// `vc demo stop` without `--port`: the demo on the default port, else the one recorded; with
+/// several recorded and none on the default port, names their ports.
+fn stop_recorded() -> anyhow::Result<Outcome> {
+    let ports = recorded();
+    match ports.as_slice() {
+        [] => stop(PORT),
+        [port] => stop(*port),
+        _ if ports.contains(&PORT) => stop(PORT),
+        _ => {
+            let list = ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
+            Ok(Outcome::Helped(format!("demos are running on ports {list}"), Some("pass `--port <port>` to stop one".into())))
+        }
     }
 }
 
