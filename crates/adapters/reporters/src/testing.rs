@@ -138,7 +138,8 @@ pub fn summary() -> RunSummary {
 pub fn caused_by_a_failed_action(events: Vec<Event>) -> Vec<Event> {
     let cause = |event| match event {
         Event::TestFinished { mut result } if result.status == vc_model::TestStatus::Blocked => {
-            result.failure = result.failure.map(|failure| vc_model::Failure { code: Some("V5101".to_owned()), ..failure });
+            result.failure =
+                result.failure.map(|failure| vc_model::Failure { code: Some("V5101".to_owned()), ..failure });
             Event::TestFinished { result }
         }
         other => other,

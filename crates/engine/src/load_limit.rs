@@ -6,7 +6,7 @@ use vc_model::{Pos, SourceFileId, SourceSpan};
 
 /// `limit` with each duration text of a latency threshold in milliseconds (`"1ms"` is `1.0`), the
 /// unit of its metric; every other value is as it was.
-pub(crate) fn in_unit(unit: Unit, limit: &Value) -> Value {
+pub fn in_unit(unit: Unit, limit: &Value) -> Value {
     match limit {
         Value::String(text) if unit == Unit::MS => {
             let at = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::START);

@@ -237,7 +237,8 @@ fn a_refused_json_run_prints_one_json_event() {
         let output = vc(dir.path(), &args).output().unwrap();
         assert_eq!(output.status.code(), Some(2));
         let out = String::from_utf8_lossy(&output.stdout);
-        let event: serde_json::Value = serde_json::from_str(out.trim()).unwrap_or_else(|error| panic!("{error}: {out}"));
+        let event: serde_json::Value =
+            serde_json::from_str(out.trim()).unwrap_or_else(|error| panic!("{error}: {out}"));
         assert_eq!(event["event"], "runRefused", "{out}");
         assert_eq!(event["check"]["summary"]["errors"], 1, "{out}");
         let said = String::from_utf8_lossy(&output.stderr);

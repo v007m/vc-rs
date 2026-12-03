@@ -254,7 +254,10 @@ impl Totals {
             (TestStatus::Flaky, self.flaky),
             (TestStatus::AllowedFailure, self.allowed_failures),
         ];
-        let shown = others.into_iter().filter(|(_, count)| *count > 0).map(|(status, count)| format!("{count} {}", status.word()));
+        let shown = others
+            .into_iter()
+            .filter(|(_, count)| *count > 0)
+            .map(|(status, count)| format!("{count} {}", status.word()));
         std::iter::once(format!("{} passed", self.passed)).chain(shown).collect::<Vec<_>>().join(" · ")
     }
 

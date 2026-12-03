@@ -152,9 +152,10 @@ impl Engine {
         Ok(match status {
             ApprovalStatus::Approved => Admission::Allowed { approved_by: decided_by(queue.as_ref(), id) },
             ApprovalStatus::Denied => Admission::Refused { reason: format!("request {id} was denied"), by_rule: false },
-            ApprovalStatus::Pending | ApprovalStatus::Expired => {
-                Admission::Refused { reason: format!("no one approved request {id} within {}", span(wait)), by_rule: false }
-            }
+            ApprovalStatus::Pending | ApprovalStatus::Expired => Admission::Refused {
+                reason: format!("no one approved request {id} within {}", span(wait)),
+                by_rule: false,
+            },
         })
     }
 

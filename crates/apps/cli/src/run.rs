@@ -9,8 +9,8 @@ use vc_engine::{CheckReport, Engine, EngineError, Render as _, ReportFlags, RunR
 use crate::Outcome;
 use crate::check::use_color;
 use crate::project::{self, Located};
-use crate::stdout;
 use crate::select::PlanArgs;
+use crate::stdout;
 
 #[derive(Args)]
 #[expect(clippy::struct_excessive_bools, reason = "each bool is one independent command-line flag")]

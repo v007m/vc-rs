@@ -12,9 +12,7 @@ use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
 use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
-use vc_adapter_system::{
-    DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig,
-};
+use vc_adapter_system::{DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig};
 use vc_diagnostics::Code;
 use vc_executor::MAX_FRESH_SEED;
 use vc_interfaces::{

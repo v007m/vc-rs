@@ -75,7 +75,10 @@ async fn a_denied_or_unanswered_call_is_refused() {
     assert_eq!(denied, Ok(Admission::Refused { reason: "request 1 was denied".into(), by_rule: false }));
     let queue = MemoryApprovals::new();
     let unanswered = agent_engine(&queue).admit(&delete("staging"), Duration::from_millis(30)).await;
-    assert_eq!(unanswered, Ok(Admission::Refused { reason: "no one approved request 1 within 0 seconds".into(), by_rule: false }));
+    assert_eq!(
+        unanswered,
+        Ok(Admission::Refused { reason: "no one approved request 1 within 0 seconds".into(), by_rule: false })
+    );
     assert_eq!(queue.list(false).unwrap()[0].status, ApprovalStatus::Expired);
 }
 

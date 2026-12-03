@@ -224,8 +224,8 @@ impl StoredRun {
     #[must_use]
     pub fn text(&self) -> String {
         let mut out = format!("{}\n{}", run_line(&self.run), load_findings::text(&self.findings));
-        let shown: Vec<(&TestRow, &str)> = self.tests.iter().map(|test| (test, word(test.status))).collect();
-        let shown: Vec<_> = shown.into_iter().filter(|(_, word)| *word != "passed").collect();
+        let words = self.tests.iter().map(|test| (test, word(test.status)));
+        let shown: Vec<_> = words.filter(|(_, word)| *word != "passed").collect();
         let width = shown.iter().map(|(_, word)| word.len()).fold(8, usize::max);
         for (test, word) in shown {
             let _ = writeln!(out, "  {word:<width$} {}", instance_label(test));

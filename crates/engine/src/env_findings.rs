@@ -13,7 +13,7 @@ use crate::settings;
 const ENVIRONMENT: &str = "<environment>";
 
 /// One name that is set and not read as written: the name only, never its value.
-pub(crate) struct EnvFinding {
+pub struct EnvFinding {
     pub code: Code,
     pub name: String,
     pub message: String,
@@ -24,14 +24,14 @@ pub(crate) struct EnvFinding {
 
 impl EnvFinding {
     /// The notice a run prints: `V4020: <message>; <help>`.
-    pub(crate) fn notice(&self) -> String {
+    pub fn notice(&self) -> String {
         format!("{}: {}{}{}", self.code, self.message, self.joiner, self.help)
     }
 }
 
 /// The findings for the names `process` and `dot_env` set, with the case-only mismatches of
 /// `VC_VAR_` names against the vars `program` declares.
-pub(crate) fn findings(process: &dyn Environment, dot_env: &DotEnv, program: Option<&Program>) -> Vec<EnvFinding> {
+pub fn findings(process: &dyn Environment, dot_env: &DotEnv, program: Option<&Program>) -> Vec<EnvFinding> {
     let process_names = process.names();
     let dotted = dot_env.vars().iter().map(|(name, _)| name.as_str());
     let names: Vec<&str> = process_names.iter().map(String::as_str).chain(dotted).collect();
@@ -42,7 +42,7 @@ pub(crate) fn findings(process: &dyn Environment, dot_env: &DotEnv, program: Opt
 }
 
 /// The notices of `findings`.
-pub(crate) fn notices(findings: &[EnvFinding]) -> Vec<String> {
+pub fn notices(findings: &[EnvFinding]) -> Vec<String> {
     findings.iter().map(EnvFinding::notice).collect()
 }
 
@@ -96,7 +96,8 @@ fn renamed_name(name: &str) -> Option<String> {
 fn wrong_case(names: &[&str], program: Option<&Program>) -> Vec<EnvFinding> {
     let Some(program) = program else { return Vec::new() };
     let declared = declared_vars(program);
-    let mut vars: Vec<(&str, &str)> = names.iter().filter_map(|name| Some((*name, name.strip_prefix("VC_VAR_")?))).collect();
+    let mut vars: Vec<(&str, &str)> =
+        names.iter().filter_map(|name| Some((*name, name.strip_prefix("VC_VAR_")?))).collect();
     vars.sort_unstable();
     vars.dedup();
     let finding = |(name, var): (&str, &str)| {
@@ -121,7 +122,7 @@ fn declared_vars(program: &Program) -> Vec<String> {
 
 /// `findings` as warnings: a `.env` name on its line of `.env`, any other on `<environment>`.
 /// `dot_env_text` is added to `files` with every value dropped, so the report never holds one.
-pub(crate) fn diagnostics(findings: &[EnvFinding], dot_env_text: Option<&str>, files: &mut SourceFiles) -> Vec<Diagnostic> {
+pub fn diagnostics(findings: &[EnvFinding], dot_env_text: Option<&str>, files: &mut SourceFiles) -> Vec<Diagnostic> {
     if findings.is_empty() {
         return Vec::new();
     }
@@ -132,7 +133,15 @@ pub(crate) fn diagnostics(findings: &[EnvFinding], dot_env_text: Option<&str>, f
         let at = dot_env.as_ref().and_then(|(id, text)| Some((*id, line_of(text, &finding.name)?)));
         let span = at.or_else(|| environment.as_ref().map(|(id, _)| (*id, (1, 0)))).map(|(id, (line, offset))| {
             let start = Pos::new(line, 1, offset);
-            SourceSpan::new(id, start, Pos::new(line, 1 + u32::try_from(finding.name.chars().count()).unwrap_or(1), offset + finding.name.len()))
+            SourceSpan::new(
+                id,
+                start,
+                Pos::new(
+                    line,
+                    1 + u32::try_from(finding.name.chars().count()).unwrap_or(1),
+                    offset + finding.name.len(),
+                ),
+            )
         });
         if let Some(span) = span {
             found.push(Diagnostic::new(finding.code, span, finding.message.clone()).help(finding.help.clone()));
@@ -161,7 +170,7 @@ fn names_only(text: &str) -> String {
 fn line_of(text: &str, name: &str) -> Option<(u32, usize)> {
     let mut offset = 0;
     for (index, line) in text.lines().enumerate() {
-        let bare = line.trim_start().strip_prefix("export ").unwrap_or(line.trim_start());
+        let bare = line.trim_start().strip_prefix("export ").unwrap_or_else(|| line.trim_start());
         if bare.split_once('=').is_some_and(|(found, _)| found.trim() == name) {
             return Some((u32::try_from(index + 1).ok()?, offset));
         }

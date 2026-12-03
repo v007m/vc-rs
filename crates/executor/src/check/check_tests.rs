@@ -351,7 +351,8 @@ fn a_failed_check_reports_expected_actual_a_diff_and_its_code() {
     assert_eq!(failure.message, "expect.body.match.missing: expected {\"$exists\":true}, got nothing");
     let second = super::verdict(&results[1..]).unwrap();
     assert!(
-        second.message.starts_with("expect.body.equals: expected {\"id\":\"u2\"}, got {") && second.message.contains(&diff)
+        second.message.starts_with("expect.body.equals: expected {\"id\":\"u2\"}, got {")
+            && second.message.contains(&diff)
     );
 }
 

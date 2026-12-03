@@ -387,7 +387,11 @@ async fn a_failed_before_run_blocks_the_users() {
     assert_eq!((report.exit, report.ending, report.iterations), (1, LoadEnding::Blocked, 0), "{report:?}");
     let blocked = report.blocked.clone().unwrap_or_default();
     assert!(blocked.starts_with("V5106: the shared action `call users#broken` failed: "), "{blocked}");
-    assert!(report.text().ends_with(&format!("\nerror[V5106]: {}\n", &blocked["V5106: ".len()..])), "{}", report.text());
+    assert!(
+        report.text().ends_with(&format!("\nerror[V5106]: {}\n", &blocked["V5106: ".len()..])),
+        "{}",
+        report.text()
+    );
     assert!(matches!(written(seen).last(), Some(Seen::End(RunStatus::Failed))));
 }
 
