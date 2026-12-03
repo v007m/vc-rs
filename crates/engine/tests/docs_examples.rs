@@ -357,7 +357,8 @@ fn shown_as(path: &str) -> String {
 /// The errors `vc check` reports on `files` (path, text) as they are, but for those `allowed`.
 fn reported(files: &[(String, String)], allowed: Allowed) -> Outcome<Vec<String>> {
     let report = support::check(files)?;
-    let refused = |found: &&Diagnostic| (found.severity == Severity::Error || REFUSED.contains(&found.code)) && !allowed(found);
+    let refused =
+        |found: &&Diagnostic| (found.severity == Severity::Error || REFUSED.contains(&found.code)) && !allowed(found);
     let errors = report.diagnostics.iter().filter(refused);
     Ok(errors.map(|found| describe(found, &report.files)).collect())
 }

@@ -32,7 +32,7 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
     if target.as_deref().is_some_and(|target| known.paths.contains(target)) {
         return None;
     }
-    if let Some(old) = at_root(source, node, written, known) {
+    if let Some(old) = at_root((source, node, written), known) {
         return Some(old);
     }
     let label = target.map_or_else(|| "leads out of the project".to_owned(), |target| format!("no file at {target}"));
@@ -44,7 +44,7 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
 
 /// V1019 when a bare `written` names no file beside the api file but does name one at the project
 /// root, where D875's first reading looked; the fix writes it from the root.
-fn at_root(source: &Source<'_>, node: &Node, written: &str, known: &Known<'_>) -> Option<Diagnostic> {
+fn at_root((source, node, written): (&Source<'_>, &Node, &str), known: &Known<'_>) -> Option<Diagnostic> {
     if written.starts_with('/') || written.starts_with("..") {
         return None;
     }

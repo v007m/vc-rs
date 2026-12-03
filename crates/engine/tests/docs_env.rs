@@ -109,5 +109,6 @@ fn the_env_guards_catch_what_they_name() {
     assert!(unknown_keys("$ vc run --set defaults.foo=1\nerror: --set: not a setting").is_empty(), "a shown failure");
     assert!(unknown_keys("--set defaults.retry=2 and --set defaults.retry.max=1").is_empty(), "a group's short form");
     assert_eq!(unknown_keys("--set defaults=2 --set defaults.re=1"), vec!["defaults", "defaults.re"]);
-    assert!(unknown_keys("`--set defaults.old=1` prints `--set 'defaults.old' is now 'defaults.new'`").is_empty());
+    let old = "`--set defaults.old=1` prints `--set 'defaults.old' is now 'defaults.new'`";
+    assert_eq!(unknown_keys(old), Vec::<&str>::new(), "the notice for an old key");
 }
