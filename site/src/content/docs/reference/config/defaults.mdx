@@ -21,7 +21,7 @@ defaults:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | [`timeout`](/vc-rs/reference/config/defaults-timeout/) | duration | `30s` | no | Limit for each request. |
-| [`retry`](/vc-rs/reference/config/defaults-retry/) | `max`, `delay` | none | no | Re-runs a failed test. |
+| [`retry`](/vc-rs/reference/config/defaults-retry/) | a count, or `max` and `delay` | none | no | Re-runs a failed test. `retry: 2` is `retry: {max: 2}`. |
 | [`headers`](/vc-rs/reference/config/defaults-headers/) | map of text | none | no | Sent with every request. |
 
 ## Examples

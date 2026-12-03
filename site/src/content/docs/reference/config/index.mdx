@@ -36,6 +36,7 @@ Only `syntaxVersion` and one profile are required. Everything else has a default
 | [`defaults`](/vc-rs/reference/config/defaults/) | map | see the page | no | `timeout`, `retry`, `headers`. |
 | [`limits`](/vc-rs/reference/config/limits/) | `concurrency`, `connectionsPerHost`, `hookThreads` | `16`, `8`, `1` | no | How much runs at once. |
 | [`http`](/vc-rs/reference/config/http-retry/) | `retry`, [`tls`](/vc-rs/reference/auth/mtls/) | retry off, no client certificates | no | Transport retry of one request; extra trusted roots and client certificates. |
+| [`grpc`](/vc-rs/reference/syntax/grpc/) | `protoRoots` | `[proto]` | no | Folders, relative to the project root, where `.proto` files and their imports are looked up. |
 | [`vars`](/vc-rs/reference/config/vars/) | map | — | no | Project-wide values. |
 | [`profiles`](/vc-rs/reference/config/profiles/) | list | — | yes | At least one, and one `default: true`. |
 | [`auth`](/vc-rs/reference/config/auth/) | list | — | no | Auth definitions. |
@@ -124,6 +125,8 @@ apis:
     vars:
       payload: {}
     body: ${var.payload}
+  - id: hdr
+    path: /echo
 ```
 
 ```yaml title="services/slow/par.test.yaml"
@@ -146,7 +149,7 @@ tests:
       ms: 2000
 ```
 
-`GET /slow?ms=n` answers after `n` milliseconds. `GET /flaky?key=k&failTimes=n` answers 503 to the first `n` calls for each key, then 200; the demo keeps a key's count for as long as it runs, so the tests build their keys from `${run.startedAt}`. `/status/n` answers status `n`. `POST /echo` answers with the request it got.
+`GET /echo` (the `hdr` api) answers with the headers it got; the pages on headers, auth, secrets and redaction add headers to it. `GET /slow?ms=n` answers after `n` milliseconds. `GET /flaky?key=k&failTimes=n` answers 503 to the first `n` calls for each key, then 200; the demo keeps a key's count for as long as it runs, so the tests build their keys from `${run.startedAt}`. `/status/n` answers status `n`. `POST /echo` answers with the request it got.
 
 ## Try it
 

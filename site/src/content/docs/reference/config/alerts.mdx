@@ -22,8 +22,8 @@ alerts:
 | --- | --- | --- |
 | `alerts[].id` | camelCase ID | Names the alert in messages. Optional. |
 | `alerts[].enabled` | boolean | `false` keeps the alert from sending. Default `true`. |
-| `alerts[].on` | list | `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`. |
-| `alerts[].profiles` | list | Only runs under these profiles. |
+| `alerts[].on` | one event or a list | `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`. |
+| `alerts[].profiles` | one profile ID or a list | Only runs under these profiles. |
 | `alerts[].tags` | list | Only tests with these tags. |
 | `alerts[].notify` | list | Channels: `slack`, `teams`, `pagerduty`, `webhook`. |
 

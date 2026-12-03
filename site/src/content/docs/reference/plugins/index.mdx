@@ -21,7 +21,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - slack:
-          url: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 

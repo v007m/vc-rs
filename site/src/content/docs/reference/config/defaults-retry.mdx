@@ -20,7 +20,8 @@ defaults:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `defaults.retry.max` | integer | — | yes | Further attempts after the first. `1` means up to two runs. |
+| `defaults.retry` | integer, or a map | — | no | A count is `max` alone: `retry: 2` is `retry: {max: 2}`. |
+| `defaults.retry.max` | integer | — | yes, in the map form | Further attempts after the first. `1` means up to two runs. |
 | `defaults.retry.delay` | duration | `0s` | no | Pause between attempts. |
 
 ## Examples
@@ -117,12 +118,14 @@ defaults:
 
 ```console
 $ vc check
-error[V1005]: a retry needs `max`
+error[V1005]: `retry` needs `max`
  --> vibranium.config.yaml:7:5
   |
 7 |     delay: 100ms
   |     ^^^^^ `max` is missing
   = help: add `max: 2`: Further attempts after the first
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Try it

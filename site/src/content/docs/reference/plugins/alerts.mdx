@@ -14,7 +14,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - slack:
-          url: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 
@@ -50,7 +50,7 @@ alerts:
     profiles: [staging]
     notify:
       - slack:
-          url: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 
@@ -72,7 +72,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - slack:
-          url: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
       - teams:
           url: ${secret.teamsWebhook}
       - webhook:
@@ -84,8 +84,8 @@ alerts:
 **What a failed send looks like.** It is a warning after the run; the exit code does not change.
 
 ```console
-warning: V5117: the `webhook` alert was not sent: cannot connect to 127.0.0.1:7999: Connection refused (os error 61)
-warning: V5117: the `webhook` alert was not sent: HTTP 500
+warning[V5117]: the `webhook` alert was not sent: cannot connect to 127.0.0.1:7999: Connection refused (os error 61)
+warning[V5117]: the `webhook` alert was not sent: HTTP 500
 ```
 
 ## Try it
@@ -101,7 +101,7 @@ alerts:
     tags: [smoke]
     notify:
       - slack:
-          url: \${secret.slackWebhook}
+          url: \${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
       - webhook:
           url: https://hooks.example.com/vibranium
@@ -139,14 +139,16 @@ warning[V5117]: no alert channel `email`; a run cannot send to it
 | [V2107](/vc-rs/reference/diagnostics/v2107/) | `${env.X}` reads a name `.env.schema` declares as a secret. Use `${secret.X}` |
 
 ```console
-error[V2107]: `${env.pdKey}` reads a secret that `.env.schema` declares
-  --> vibranium.config.yaml:81:16
+error[V2107]: `${env.PD_KEY}` reads a secret that `.env.schema` declares
+  --> vibranium.config.yaml:55:16
    |
-81 |           url: ${env.pdKey}
-   |                ^^^^^^^^^^^^ pdKey is a secret
+55 |           url: ${env.PD_KEY}
+   |                ^^^^^^^^^^^^^ PD_KEY is a secret
    = note: a declared secret is reachable only as `${secret.X}`, so it is masked everywhere
-   = help: write `${secret.pdKey}`
-   = fix: Replace with secret.pdKey (certain)
+   = help: write `${secret.PD_KEY}`
+   = fix: Replace with secret.PD_KEY (certain)
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Related

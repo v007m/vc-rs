@@ -62,12 +62,14 @@ http:
 
 ```console
 $ vc check
-error[V1004]: unknown key `proxy` in configHttp
+error[V1004]: unknown key `proxy` in the config's `http`
  --> vibranium.config.yaml:6:3
   |
 6 |   proxy: http://p:8080
   |   ^^^^^ not a known key
   = help: expected one of `tls`, `retry`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## How it behaves

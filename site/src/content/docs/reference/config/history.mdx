@@ -43,15 +43,15 @@ One run as JSON:
 $ vc history show last --json
 {
   "run": {
-    "finishedMs": 1794333371544,
-    "id": 72,
+    "finishedMs": 1796304136195,
+    "id": 1,
     "kind": "run",
     "profiles": [
       "dev"
     ],
-    "seed": 8842075909049134427,
+    "seed": 3609762092297987,
     "selector": "slow.par",
-    "startedMs": 1794333370502,
+    "startedMs": 1796304135684,
     "status": "passed",
     "totals": {
       "allowedFailures": 0,
@@ -67,9 +67,41 @@ $ vc history show last --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 488,
+      "durationMs": 505,
+      "id": "slow.par#waits4",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 505,
+      "id": "slow.par#waits3",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 505,
+      "id": "slow.par#waits1",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 506,
       "id": "slow.par#waits2",
-      ...
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    }
+  ]
+}
 ```
 
 Drop old runs now, without waiting for the next run:

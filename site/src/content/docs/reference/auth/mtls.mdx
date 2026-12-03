@@ -44,7 +44,7 @@ Here every value comes from a secret: `INTERNAL_CA`, `PAYMENTS_CLIENT_CERT` and 
 | `clients[].id` | camelCase text | — | yes | What `clientCert` names. Not `none`, which is reserved |
 | `clients[].name` | text | — | no | Shown in output |
 | `clients[].hosts` | list of `host`, `host:port` or `*.domain` | — | no | Hosts that get this certificate. `*` covers exactly one leftmost label. With none, only `clientCert` uses it |
-| `clients[].profiles` | list of profile IDs | every profile | no | Only under these profiles. Each must be a profile the config defines |
+| `clients[].profiles` | one profile ID or a list | every profile | no | Only under these profiles. Each must be a profile the config defines |
 | `clients[].cert` | PEM or `{$file: path}` | — | with `key` | The certificate chain, leaf first |
 | `clients[].key` | PEM or `{$file: path}` | — | with `cert` | Its private key. Use `${secret.X}` for inline PEM |
 | `clients[].pkcs12` | path | — | instead of `cert` and `key` | A `.p12` or `.pfx` bundle |

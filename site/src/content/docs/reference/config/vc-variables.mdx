@@ -12,6 +12,7 @@ A `VC_*` environment variable sets one config value. It beats the config file, t
 ```console
 $ VC_DEFAULTS_TIMEOUT=5s vc config explain defaults.timeout
 defaults.timeout = 5s  (VC_DEFAULTS_TIMEOUT)
+  over 30s  (vibranium.config.yaml)
   over 30s  (built-in)
 ```
 
@@ -25,10 +26,12 @@ A variable's name is its `--set` key in upper snake case.
 | `VC_LIMITS_CONCURRENCY` | `limits.concurrency` | whole number above 0 | `VC_LIMITS_CONCURRENCY=4` |
 | `VC_LIMITS_CONNECTIONS_PER_HOST` | `limits.connectionsPerHost` | whole number above 0 | `VC_LIMITS_CONNECTIONS_PER_HOST=2` |
 | `VC_DEFAULTS_TIMEOUT` | `defaults.timeout` | duration | `VC_DEFAULTS_TIMEOUT=5s` |
+| `VC_DEFAULTS_RETRY` | `defaults.retry` | a count, like `retry: N` | `VC_DEFAULTS_RETRY=2` |
 | `VC_DEFAULTS_RETRY_MAX` | `defaults.retry.max` | whole number, `0` or more | `VC_DEFAULTS_RETRY_MAX=1` |
 | `VC_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay` | duration | `VC_DEFAULTS_RETRY_DELAY=100ms` |
 | `VC_REPORTS_DIR` | `reports.dir` | folder | `VC_REPORTS_DIR=out` |
 | `VC_REPORTS_FORMATS` | `reports.formats` | comma list | `VC_REPORTS_FORMATS=junit,html` |
+| `VC_REPORTS_HTML_LAYOUT` | `reports.html.layout` | `folder` or `single` | `VC_REPORTS_HTML_LAYOUT=single` |
 | `VC_VAR_<name>` | `vars.<name>` | text | `VC_VAR_userId=7` |
 
 For a var, write the name exactly as in the config, case and all: `VC_VAR_userId`, not `VC_VAR_USERID`.
@@ -42,7 +45,7 @@ Pick a profile in CI:
 ```console
 $ VC_PROFILES=eu vc config explain profiles
 profiles = eu  (VC_PROFILES)
-  over default  (vibranium.config.yaml)
+  over dev  (vibranium.config.yaml)
 ```
 
 Override a var:
@@ -77,7 +80,7 @@ $ VC_DEFAULTS_TIMEOUT=abc vc run
 error: VC_DEFAULTS_TIMEOUT: `defaults.timeout`: `abc` is not a duration such as `250ms`, `2s` or `1m`
 $ VC_PROFILES=nope vc run
 error: VC_PROFILES: no profile `nope`
-  = help: the profiles are default, staging, eu
+  = help: the profiles are dev, staging, eu
 ```
 
 ## Try it

@@ -50,13 +50,13 @@ alerts:
       - teams:
           url: ${secret.teamsWebhook}
       - slack:
-          url: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
 ```
 
 **A URL that is not http or https.**
 
 ```console
-warning: V5117: the `teams` alert channel `url` is not an http or https URL
+warning[V5117]: the `teams` alert channel `url` is not an http or https URL
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.

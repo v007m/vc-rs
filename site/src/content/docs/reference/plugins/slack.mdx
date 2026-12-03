@@ -13,7 +13,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - slack:
-          url: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 
@@ -56,13 +56,13 @@ alerts:
     profiles: [nightly]
     notify:
       - slack:
-          url: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
 ```
 
 **A missing webhook.**
 
 ```console
-warning: V5117: the `slack` alert channel needs `url`
+warning[V5117]: the `slack` alert channel needs `url`
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
@@ -77,7 +77,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - slack:
-          url: \${secret.slackWebhook}
+          url: \${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 `} />
 
