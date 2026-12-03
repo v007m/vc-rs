@@ -181,14 +181,14 @@ tests:
 | Literal, `eq`, `ne` | `id: "2"`, `status: {$ne: 500}` |
 | `type` | `{$type: string}` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `null`) |
 | `exists`, `empty` | `{$exists: false}`, `{$empty: false}` |
-| `contains`, `startsWith`, `endsWith`, `regex`, `format` | `{$regex: "^ord_\\d+$"}`, `{$format: email}` |
-| `in`, `notIn` | `{$in: [pending, paid]}` |
-| `lt`, `lte`, `gt`, `gte`, `between` | `{$gte: 1}`, `{$between: [1, 10]}`, durations for `timing` (`{$lt: 500ms}`) |
-| `length` | `{$length: 2}`, `{$length: {$gte: 5}}` |
-| `every`, `some`, `none` | Over a list path such as `"[*].name"` |
-| `allOf`, `anyOf`, `not` | Combine other matchers |
+| `contains`, `$startsWith`, `$endsWith`, `regex`, `format` | `{$regex: "^ord_\\d+$"}`, `{$format: email}` |
+| `in`, `$notIn` | `{$in: [pending, paid]}` |
+| `$lt`, `$lte`, `$gt`, `$gte`, `$between` | `{$gte: 1}`, `{$between: [1, 10]}`, durations for `timing` (`{$lt: 500ms}`) |
+| `$length` | `{$length: 2}`, `{$length: {$gte: 5}}` |
+| `$every`, `$some`, `$none` | Over a list path such as `"[*].name"` |
+| `$allOf`, `$anyOf`, `$not` | Combine other matchers |
 | `body.equals` | The whole body, exactly |
-| `size` | The body's size, beside `body` under `expect`: `size: {$lt: 10kb}` (not a matcher inside `match`) |
+| `body.size` | The body's size: `body: {size: {$lt: 10kb}}` (not a matcher inside `match`) |
 | `body.schema` | A JSON Schema: `{$file: ../../schemas/user.json}` |
 | `cel` | Named CEL expressions over `response`, `request` and `var` |
 | `custom` | `- function: ../../hooks/checks.ts#name`, returning `true` or a message |
@@ -204,8 +204,8 @@ tests:
     vars:
       tags: []
     expect:
-      size: {$lt: 10kb}
       body:
+        size: {$lt: 10kb}
         match:
           body: {ok: true, tags: []}   # the echoed body, no more and no less
 ```
@@ -235,11 +235,11 @@ tests:
           body:
             match:
               id: ${step.create.body.id}
-    save:                    # a test-level save reads the last step's response
-      readId: ${response.body.id}
+        save:                # a step's save reads that step's response
+          readId: ${response.body.id}
 ```
 
-Test-level `auth`, `headers`, `query`, `body`, `poll` and `expect` are defaults for every step; a step's own value wins.
+A test's `defaults:` block holds `auth`, `headers`, `query` and `expect` for every `call` step; a step's own value wins. `body`, `poll`, `exchange` and `save` belong on a step (beside `steps` they are V2211). A `test:` step runs the reused test as written, so it takes none of these (V2213).
 
 Secrets come from the provider in the config (`secrets.provider: env` reads the environment and `.env`). Declare each name in `.env.schema` (`USERS_TOKEN=`) and keep the value in `.env`, which is not committed. A name used but not declared is a check error (V2106). A declared name with no value stops `vc run` and `vc load` before anything is sent (V5114, exit 2). More in `auth.md`.
 
@@ -276,7 +276,7 @@ An entry is one action:
 | --- | --- |
 | `call: <fileId>#<apiId>` | An api, with optional `vars`, `body`, `expect`, `save` |
 | `test: <fileId>#<testId>` | Another test's calls, with their saves |
-| `function: <path>#<export>` | A TypeScript or JavaScript function, path relative to the file; its returned fields become vars (`provides: [a, b]` declares them) |
+| `function: <path>#<export>` | A TypeScript or JavaScript function, path relative to the file; its returned fields become vars (`saves: [a, b]` declares them) |
 | `command: <shell>` | A shell command, for example `vc demo start --detach`; non-zero exit fails it (V5110) |
 
 `after`, `afterEach` and cleanups run even when something failed; a failed `before` or `beforeEach` marks the test blocked. `cache` belongs on `beforeAll` or `beforeRun` actions only (V3202 elsewhere); `vc cache list` and `vc cache clear` manage it. `vc plan` lists the blocks a selection needs.
@@ -318,7 +318,7 @@ tests:
 
   - id: toleratesAKnownBug
     name: A known failure that does not fail the run
-    allowFailure: true       # `vc run --strict` counts it again
+    allowFailure: {reason: upstream bug 123, until: 2027-01-31}   # `vc run --strict` counts it again
     call: users#listUsers
 ```
 
@@ -341,9 +341,6 @@ tests:
     name: Creates a user for each sign-up row
     examples: ${dataset.signups}   # one instance per row: users.data#createsEverySignup:1, :2
     call: users#createUser
-    vars:
-      name: ${example.name}
-      email: ${example.email}
     expect:
       body:
         match:
@@ -390,7 +387,7 @@ abortOn: [errorRate]
 - `mix` names existing tests; `weight` sets how often each is picked. A mix entry may have its own `thresholds`.
 - `stages` ramp virtual users to `users` over `duration`; the last stage to `0` ramps down.
 - `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate` and `rps`. `abortOn` stops the run as soon as one of them breaks.
-- `checks: api` (the default checks only each api's own `expect`) or `checks: full` (the tests' checks too).
+- `expect: api` (the default: only each api's own `expect` counts) or `expect: all` (the tests' checks too). `rps` is requests per second and `iterations` is iterations per second. `vc load --seed <n>` replays the data.
 - `vc load users.browse` exits 3 when a threshold is breached. `--json` prints one result object.
 
 ## Template sources

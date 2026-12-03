@@ -152,7 +152,7 @@ error: history: no run 999 is stored
 
 ## How it behaves
 
-- The config's `history` block sets how many runs are kept (`keep`, default `50`) and which request and response bodies are stored. See [history settings](/vc-rs/reference/config/history/).
+- The config's `history` block sets how many runs are kept (`keepRuns`, default `50`) and which request and response bodies are stored. See [history settings](/vc-rs/reference/config/history/).
 - `vc run --failed` and `vc report` read from history.
 
 ## Related
@@ -160,5 +160,5 @@ error: history: no run 999 is stored
 <CardGrid>
   <LinkCard title="vc report" href="/vc-rs/reference/cli/report/" description="Write a stored run's reports again." />
   <LinkCard title="Reporters and history" href="/vc-rs/guides/reporters-and-history/" description="Reports, history and how they fit together." />
-  <LinkCard title="History settings" href="/vc-rs/reference/config/history/" description="keep and bodies." />
+  <LinkCard title="History settings" href="/vc-rs/reference/config/history/" description="keepRuns and bodies." />
 </CardGrid>

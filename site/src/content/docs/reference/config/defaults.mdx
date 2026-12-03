@@ -21,7 +21,7 @@ defaults:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | [`timeout`](/vc-rs/reference/config/defaults-timeout/) | duration | `30s` | no | Limit for each request. |
-| [`retry`](/vc-rs/reference/config/defaults-retry/) | `attempts`, `delay` | none | no | Re-runs a failed test. |
+| [`retry`](/vc-rs/reference/config/defaults-retry/) | `max`, `delay` | none | no | Re-runs a failed test. |
 | [`headers`](/vc-rs/reference/config/defaults-headers/) | map of text | none | no | Sent with every request. |
 
 ## Examples
@@ -67,7 +67,7 @@ profiles:
 
 ## How it behaves
 
-- `timeout`, `retry.attempts` and `retry.delay` can be set from outside the file with `--set`, `VC_*` or the user config. `headers` cannot.
+- `timeout`, `retry.max` and `retry.delay` can be set from outside the file with `--set`, `VC_*` or the user config. `headers` cannot.
 - An unknown key under `defaults` is [V1004](/vc-rs/reference/diagnostics/v1004/).
 
 ## Common errors

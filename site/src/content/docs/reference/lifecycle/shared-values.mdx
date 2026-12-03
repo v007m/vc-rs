@@ -109,7 +109,7 @@ tests:
   - id: deletesItem
     before:
       - call: demo#createItem
-        keep: true             # the test deletes it itself
+        cleanup: false             # the test deletes it itself
     call: demo#deleteItem
 ```
 

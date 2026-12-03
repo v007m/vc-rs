@@ -31,7 +31,7 @@ Sizes in matchers are a whole number and a unit, with no space:
 | `mb` | 1024 × 1024 |
 | `gb` | 1024 × 1024 × 1024 |
 
-Units work in `gt`, `gte`, `lt`, `lte` and `between`. A bare number needs its unit: `vc check` reports V2301 with a certain fix that adds `b` (`1024` becomes `1024b`). A bare `0` is zero bytes, so `size: {$ne: 0}` works.
+Units work in `$gt`, `$gte`, `$lt`, `$lte` and `$between`. A bare number needs its unit: `vc check` reports V2301 with a certain fix that adds `b` (`1024` becomes `1024b`). A bare `0` is zero bytes, so `size: {$ne: 0}` works.
 
 ## Examples
 
@@ -116,7 +116,7 @@ $ vc call users#delete --var userId=15
 - **Merging.** `size` is one check. A more specific level replaces it.
 
 <Aside type="caution">
-Units are only converted inside `gt`, `gte`, `lt`, `lte` and `between`. A literal such as `size: 32b`, or `eq: 32b`, is compared as the text `"32b"` and fails with `expected "32b", got 32`. Write `size: 32` for an exact size.
+Units are only converted inside `$gt`, `$gte`, `$lt`, `$lte` and `$between`. A literal such as `size: 32b`, or `$eq: 32b`, is compared as the text `"32b"` and fails with `expected "32b", got 32`. Write `size: 32` for an exact size.
 </Aside>
 
 ## Common errors

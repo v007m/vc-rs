@@ -23,7 +23,7 @@ auth:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `type` | `apiKey` | — | yes | |
-| `in` | `header` or `query` | — | yes | |
+| `in` | `header` or `query` | — | yes | Where the key goes. OpenAPI's `apiKey` security scheme spells it `in` and `name`, so Vibranium does too |
 | `name` | text | — | yes | The header or parameter name |
 | `value` | text or template | — | yes | Use `${secret.X}` |
 | `vars` | map | — | no | Defaults for the templates here |

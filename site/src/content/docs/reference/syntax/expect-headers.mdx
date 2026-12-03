@@ -24,7 +24,7 @@ This page covers checks on the **response**. To send request headers, see [heade
 | --- | --- | --- | --- | --- |
 | `headers.<name>` | string or matcher | none | no | The name is case-insensitive. A string must equal the whole header value. Values can use templates. |
 
-Header values are always strings. The matchers that make sense are `eq`, `ne`, `in`, `notIn`, `exists`, `contains`, `startsWith`, `endsWith`, `regex`, `empty`, `length` and `not`.
+Header values are always strings. The matchers that make sense are `eq`, `ne`, `in`, `$notIn`, `exists`, `contains`, `$startsWith`, `$endsWith`, `regex`, `empty`, `length` and `not`.
 
 ## Examples
 
@@ -85,7 +85,7 @@ A literal compares the full text, so a parameter you did not expect makes it fai
      |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected "application/json; charset=utf-8", got "application/json"
 ```
 
-**Part of the value.** Use `contains` or `startsWith` when the server may add parameters such as `charset`.
+**Part of the value.** Use `contains` or `$startsWith` when the server may add parameters such as `charset`.
 
 ```yaml
 expect:
@@ -94,7 +94,7 @@ expect:
       $contains: json
 ```
 
-**Present or absent.** `exists: false` asserts a header is not sent.
+**Present or absent.** `$exists: false` asserts a header is not sent.
 
 ```yaml
 expect:
@@ -128,7 +128,7 @@ tests:
         Content-Type: ${var.ct}
 ```
 
-**Compare a header as a number.** Header values are text, so `gt`, `lt` and similar numeric matchers do not work on them. Convert in a `cel` check instead:
+**Compare a header as a number.** Header values are text, so `$gt`, `$lt` and similar numeric matchers do not work on them. Convert in a `cel` check instead:
 
 ```yaml
 expect:
@@ -155,7 +155,7 @@ expect:
 - **Merging.** Each header name is its own check. A more specific level replaces the check for that name only. Other inherited header checks still run.
 - **Literals** compare the full header value as text.
 - **Templates.** Values can use `${…}` templates. Names cannot.
-- **Missing headers** report `got nothing`. Only `exists: false` passes on a missing header.
+- **Missing headers** report `got nothing`. Only `$exists: false` passes on a missing header.
 
 <Aside type="caution">
 A numeric matcher on a header compares a string with a number and fails: `content-length: { $gt: 10 }` reports `expected {"gt":10}, got "301"`. Use the `cel` form above.
@@ -165,7 +165,7 @@ A numeric matcher on a header compares a string with a number and fails: `conten
 
 | Code | When |
 | --- | --- |
-| [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown matcher name next to a known one, such as `startWith` (with the fix `startsWith`). |
+| [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown matcher name next to a known one, such as `startWith` (with the fix `$startsWith`). |
 | [V2306](/vc-rs/reference/diagnostics/v2306/) | A matcher argument is invalid, such as a regex that does not compile. |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | A template reads a var that no level sets. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A header check failed at run time. |

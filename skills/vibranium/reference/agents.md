@@ -26,7 +26,7 @@ The full pages are at https://v007m.github.io/vc-rs/agents/.
 | `query_history` | `limit` (20), `run` (a number or `last`) | Runs, or one run with its tests |
 | `explain_failure` | `test` (required), `run` | Why the test failed: the failed checks, the request and response, diffs |
 | `run_tests` | `ids`, `tags`, `grep` | The run's result. With no selection it runs every test, so always pass one |
-| `call_api` | `api` (required), `vars` (`{"userId": 7}`), `keep` | The response; its cleanup runs unless `keep: true` |
+| `call_api` | `api` (required), `vars` (`{"userId": 7}`), `cleanup` | The response; its cleanup runs unless `cleanup: false` |
 | `write_definition` | `path`, `text` (both required; the whole file) | Writes after compiling the project with the change |
 
 - Input schemas are strict. A wrong or unknown argument comes back as an error of kind `arguments` that names the arguments the tool takes. Read the tool's schema and use those names.
@@ -59,7 +59,7 @@ profiles:
 ```
 
 - **No block means read only**: list, search, get, check and history work; `run_tests`, `call_api` and `write_definition` are refused.
-- **What a call needs**: `call_api` needs the effect of the api (read, change or delete; its `effect:` key wins) plus those of its cleanup chain (unless `keep: true`). `run_tests` needs `run` plus every effect the plan can send, lifecycle blocks and cleanups included. A run asks once for everything.
+- **What a call needs**: `call_api` needs the effect of the api (read, change or delete; its `effect:` key wins) plus those of its cleanup chain (unless `cleanup: false`). `run_tests` needs `run` plus every effect the plan can send, lifecycle blocks and cleanups included. A run asks once for everything.
 - **Code always asks**: a run or call that reaches a `command:` or `function:` action asks a person every time.
 - **Writes are compiled first**: a `write_definition` that would add an error is refused before anyone is asked. `vibranium.config.yaml` is never writable by an agent.
 - **Several profiles** (`--profile staging,eu`): each field is judged per profile and the strictest wins.
@@ -105,4 +105,4 @@ Run events, in order: `runStarted`, `fileStarted`, `actionStarted`, `exchanged` 
    - **The environment**: connection, DNS and TLS errors (V5105), timeouts (V5104), 5xx from a dependency, missing secrets (V5114). Report them; do not add retries to hide them.
 5. Blocked tests point at a failed `before*` action (`blockedBy`); fix that one first.
 6. `vc run --failed` reruns what failed; `--seed <n>` replays the same generated data.
-7. Flaky (passed on retry) tests are reported as such; investigate them instead of raising `retry.attempts`.
+7. Flaky (passed on retry) tests are reported as such; investigate them instead of raising `retry.max`.

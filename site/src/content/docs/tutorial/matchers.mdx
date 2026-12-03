@@ -75,7 +75,7 @@ reports  ~/shop/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 
 ## Make a matcher fail
 
-Change `length: 2` to `length: 3`, and run again:
+Change `$length: 2` to `$length: 3`, and run again:
 
 ```console
 $ vc run
@@ -103,7 +103,7 @@ A value under `match` is a literal, or a map whose key is a matcher. Paths read 
 
 ## Try it in the page
 
-Change a matcher, for example `startsWith: Ada` to `startsWith: Grace`, and run it. The runner holds the finished shop project and runs every test.
+Change a matcher, for example `$startsWith: Ada` to `$startsWith: Grace`, and run it. The runner holds the finished shop project and runs every test.
 
 <PlaygroundFull client:visible project={tutorial} file="services/users/crud.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
 

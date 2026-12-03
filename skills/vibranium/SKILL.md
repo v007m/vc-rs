@@ -191,9 +191,9 @@ tests:
 Key points:
 
 - A test's `expect` is merged over the api's `expect`, check by check: a test's `status` replaces the api's, other checks add up. `replace: true` drops every check the api states, keeping only the test's. `vc explain <test>` shows the merged result.
-- Template sources: `${var.x}`, `${secret.X}`, `${env.X}`, `${fake.person.fullName}`, `${response.body.id}` (in `save` and `cleanup`), `${<stepId>.body.id}`, `${example.name}`, `${item}` (in `forEach`), `${dataset.<id>}`. A `save:` in a `before` call makes the var available to the test.
+- Template sources: `${var.x}`, `${secret.X}`, `${env.X}`, `${fake.person.fullName}`, `${response.body.id}` (in `save` and `cleanup`), `${step.<stepId>.body.id}` (an earlier step's response), `${var.<actionId>.<name>}` (what an action saved), `${generator.<id>}` (a named generator), `${example.name}` (a column is also `${var.name}`), `${item}` (in `forEach`), `${dataset.<id>}`. A `save:` in a `before` call makes the var available to the test.
 - `body.match` paths are dotted (`user.address.city`), quoted when they start with `[`: `"[0].id"`, `"[*].name"`. Do not prefix them with `$`. `body.equals` compares the whole body.
-- Matchers: a plain value (equals), `eq`/`ne`, `type`, `exists`, `empty`, `contains`, `startsWith`/`endsWith`, `regex`, `format`, `in`/`notIn`, `between`, `lt`/`lte`/`gt`/`gte`, `length`, `every`/`some`/`none`, `allOf`/`anyOf`/`not`; `body.equals`, `body.schema`, `size`, `cel` and `custom` for the whole response, beside `body` under `expect`. See `reference/syntax.md`.
+- Matchers start with `$`: a plain value (equals), `$eq`/`$ne`, `$type`, `$exists`, `$empty`, `$contains`, `$startsWith`/`$endsWith`, `$regex`, `$format`, `$in`/`$notIn`, `$between`, `$lt`/`$lte`/`$gt`/`$gte`, `$length`, `$every`/`$some`/`$none`, `$allOf`/`$anyOf`/`$not`. A map of plain keys is a literal object; mixing plain and `$` keys is V2216. `body.equals`, `body.schema`, `body.size`, `cel` and `custom` check the whole response. See `reference/syntax.md`.
 - `headers:` belongs on a test, a step, an api or `defaults.headers` in the config, never at the top of a test file (V1004).
 - `auth: <id>` names an auth defined in the config, on a file, api, test, step or action; `auth: none` sends none. See `reference/auth.md`.
 - A failed `before*` action marks the test **blocked**, not failed. `after*` actions and cleanups run even when something failed.
@@ -242,7 +242,7 @@ Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown ap
 - **Assert what the test is about.** A status plus the fields that prove the behaviour (`body.match` with `type`, `exists`, `contains`), not the whole body. Use `body.equals` only for small, stable bodies. Leave timestamps and generated IDs to `type`/`regex`, or compare them with a saved var.
 - **Name the behaviour.** `id: rejectsExpiredCoupon`, `name: Rejects a coupon past its end date`. One behaviour per test; put variants in `examples` rows.
 - **Each test stands alone.** Create what it needs in `before` or `steps`, read it back, and let cleanups remove it. Never rely on another test having run first or on data someone left in the environment. Share an expensive setup with `beforeAll` (its saves read as `${var.<actionId>.<name>}`), and `cache: {for: 1h}` it across runs when it is slow.
-- **Every create gets a cleanup** on the api that creates it, so every caller cleans up. `vc call --keep` and `keep: true` leave data on purpose; say so when you use them.
+- **Every create gets a cleanup** on the api that creates it, so every caller cleans up. `vc call --no-cleanup` and `cleanup: false` leave data on purpose; say so when you use them.
 - **Generated data, not fixed data.** `${fake.internet.email}` keeps runs from colliding; `--seed` replays a failure. Fixed values belong where the value is the point of the test.
 - **Wait for state, do not sleep.** Use `poll: {until: …, every, timeout}` for eventual consistency. `retry:` on a test is a last resort and marks a pass after a fail as flaky; `http.retry` is for transport errors. Never add retries to hide a real bug.
 - **Environments live in profiles.** URLs, tenants and IDs that differ between local, CI and staging go in profile `vars`, never in tests. `baseUrl: ${var.<service>Url}`.
@@ -269,7 +269,7 @@ When the `vibranium` MCP server is connected (`claude mcp add vibranium -- vc mc
 | `list_definitions`, `search`, `get_definition` | Find tests and apis and read how one resolves |
 | `check` | Check the project or some paths |
 | `run_tests` | Run tests, selected with `ids` (`["users.crud"]`), `tags` or `grep`. With no selection it runs every test |
-| `call_api` | Send one api, with `vars` (and `keep`) |
+| `call_api` | Send one api, with `vars` (and `cleanup`) |
 | `write_definition` | Write a whole definition file (`path`, `text`). It compiles first and writes nothing if the change adds an error |
 | `query_history`, `explain_failure` | Read past runs and why a test failed |
 

@@ -275,7 +275,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
    | `readsCreatedUser` | A `before` action creates the user. Its `save` sets `${var.userId}`, so `users#get` reads the right user. `timing.total` fails the test if the answer takes 500 ms or more. |
    | `replacesUser` | `equals` checks the whole body, so an extra or missing field fails the test. |
    | `renamesUser` | `steps` run in order. The step `id: created` makes that response readable later as `${created.body.email}`. |
-   | `deletesUser` | `keep: true` tells vc not to register the cleanup for this create, because the test deletes the user itself. |
+   | `deletesUser` | `cleanup: false` tells vc not to register the cleanup for this create, because the test deletes the user itself. |
 
 5. **Check the files.** `vc check` reads every file and resolves every `${…}` before anything is sent:
 
@@ -354,8 +354,6 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
          - userId: 1
            status: 403
        call: users#delete
-       vars:
-         userId: ${example.userId}
        expect:
          status: ${example.status}
    ```
@@ -603,8 +601,6 @@ tests:
       - userId: 1
         status: 403
     call: users#delete
-    vars:
-      userId: ${example.userId}
     expect:
       status: ${example.status}
 ```
@@ -647,7 +643,7 @@ tests:
 - An **api file** describes each endpoint once. Tests call it by ID (`users#create`) and override only what differs.
 - **`vars`** with `${fake.*}` give every test fresh data. A test's own `vars` win.
 - **`save`** keeps a value from a response for later calls in the same test.
-- An api's **`cleanup`** runs after every test that created something, even when the test fails. `keep: true` skips it for one action.
+- An api's **`cleanup`** runs after every test that created something, even when the test fails. `cleanup: false` skips it for one action.
 - **`match`** checks the fields you list. **`equals`** checks the whole body.
 - **`examples`** run one test per row. Select one row with `:n`.
 - A failure points at your YAML line and shows a diff.

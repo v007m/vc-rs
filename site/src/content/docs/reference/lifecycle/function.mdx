@@ -53,7 +53,7 @@ The server received `GET /echo?tenant=t-822b33ad&profiles=default`.
 | `function` | `<path>#<export>` | — | yes | The path is relative to the file that holds the action |
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` when it saves | Shared values live under it |
 | `vars` | map | — | no | Values passed to the function, over every other level |
-| `provides` | list of names | — | no | The names it saves; see [provides](/vc-rs/reference/lifecycle/provides/) |
+| `saves` | list of names | — | no | The names it saves; see [saves](/vc-rs/reference/lifecycle/provides/) |
 | `timeout` | duration | `200ms` | no | The function's run budget |
 | `repeat`, `forEach`, `parallel` | number, list, number | — | no | Runs the function several times; see [loops](/vc-rs/reference/lifecycle/loops/) |
 
@@ -141,21 +141,21 @@ A function that runs past its budget is stopped:
 ## How it behaves
 
 - The function runs inside vc with a time budget. Use a `call` action for HTTP and a `command` action for other programs.
-- `vc check` cannot see what a function returns. Declare the names with `provides`, or a var read later is reported as never set (V2101).
+- `vc check` cannot see what a function returns. Declare the names with `saves`, or a var read later is reported as never set (V2101).
 - A failure in a `before` block blocks the test, as with any action.
 
 ## Common errors
 
 - [V5115](/vc-rs/reference/diagnostics/v5115/): the function threw, or returned a value that is not JSON.
 - [V5116](/vc-rs/reference/diagnostics/v5116/): the function ran past its `timeout`.
-- [V5109](/vc-rs/reference/diagnostics/v5109/): a name in `provides` was not returned, for example by a function that returns `42`.
-- [V5108](/vc-rs/reference/diagnostics/v5108/): a returned field is read but not declared in `provides`.
-- [V2101](/vc-rs/reference/diagnostics/v2101/): a var read later is never set, because `provides` is missing.
+- [V5109](/vc-rs/reference/diagnostics/v5109/): a name in `saves` was not returned, for example by a function that returns `42`.
+- [V5108](/vc-rs/reference/diagnostics/v5108/): a returned field is read but not declared in `saves`.
+- [V2101](/vc-rs/reference/diagnostics/v2101/): a var read later is never set, because `saves` is missing.
 
 ## Related
 
 <CardGrid>
-  <LinkCard title="provides" href="/vc-rs/reference/lifecycle/provides/" />
+  <LinkCard title="saves" href="/vc-rs/reference/lifecycle/provides/" />
   <LinkCard title="command action" href="/vc-rs/reference/lifecycle/command/" />
   <LinkCard title="Action timeout" href="/vc-rs/reference/lifecycle/timeout/" />
   <LinkCard title="Functions and hooks" href="/vc-rs/reference/data/functions-and-hooks/" />

@@ -103,7 +103,7 @@ stages:
 ## How it behaves
 
 - An iteration runs the whole test: its `before` actions and its call or steps. See [Lifecycle in load runs](/vc-rs/reference/load/lifecycle/).
-- By default only the apis' own `expect` decides whether an iteration failed. Set [`checks: full`](/vc-rs/reference/load/checks/) to use each test's `expect` too.
+- By default only the apis' own `expect` decides whether an iteration failed. Set [`expect: all`](/vc-rs/reference/load/checks/) to use each test's `expect` too.
 - A weight below 1 is an error (`V2302`): a test with weight `0` would never run. Remove it from the mix instead.
 
 ## Common errors
@@ -116,5 +116,5 @@ stages:
 ## Related
 
 - [`thresholds`](/vc-rs/reference/load/thresholds/)
-- [`checks`](/vc-rs/reference/load/checks/)
+- [`expect`](/vc-rs/reference/load/checks/)
 - [Full IDs](/vc-rs/reference/syntax/id/)

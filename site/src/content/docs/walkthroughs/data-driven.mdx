@@ -117,9 +117,6 @@ You will call the demo service. Two of its endpoints matter here:
          - name: Alan Turing
            email: alan@example.com
        call: people#create
-       vars:
-         name: ${example.name}
-         email: ${example.email}
        expect:
          body:
            match:
@@ -133,8 +130,6 @@ You will call the demo service. Two of its endpoints matter here:
          - email: true
          - email: null
        call: people#create
-       vars:
-         email: ${example.email}
        expect:
          status: 400
          body:
@@ -161,9 +156,6 @@ You will call the demo service. Two of its endpoints matter here:
        examples:
          $file: signup-rows.yaml
        call: people#create
-       vars:
-         name: ${example.name}
-         email: ${example.email}
        expect:
          body:
            match:

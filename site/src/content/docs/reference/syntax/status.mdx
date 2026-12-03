@@ -140,8 +140,6 @@ tests:
         code: 200
       - userId: "999"
         code: 404
-    vars:
-      userId: ${example.userId}
     expect:
       status: [2xx, 4xx]
       cel:

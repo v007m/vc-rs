@@ -165,7 +165,7 @@ tests:
 - A failed `before` action blocks the instance. A blocked test is not retried.
 - `after` and `afterEach` run even when the test failed or was blocked.
 - Test-level `headers`, `query`, `body` and `expect` are defaults for `steps` only. They do not reach `before` or `after` actions.
-- Prefer an api's [`cleanup`](/vc-rs/reference/syntax/cleanup/) to an `after` that deletes. It is tied to the call that made the data, and [`keep`](/vc-rs/reference/syntax/keep/) can turn it off.
+- Prefer an api's [`cleanup`](/vc-rs/reference/syntax/cleanup/) to an `after` that deletes. It is tied to the call that made the data, and [`cleanup: false`](/vc-rs/reference/syntax/keep/) can turn it off.
 
 ## Common errors
 

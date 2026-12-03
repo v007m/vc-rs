@@ -214,15 +214,15 @@ Paths use dots, `[n]` for an index (negative counts from the end), `[*]` for eve
 | --- | --- |
 | literal | `role: admin` |
 | `eq`, `ne` | `{ $ne: null }` |
-| `gt`, `gte`, `lt`, `lte`, `between` | `{ $between: [1, 10] }` |
-| `in`, `notIn` | `{ $in: [active, pending] }` |
+| `$gt`, `$gte`, `$lt`, `$lte`, `$between` | `{ $between: [1, 10] }` |
+| `in`, `$notIn` | `{ $in: [active, pending] }` |
 | `type` | `{ $type: string }` |
 | `exists`, `empty` | `{ $exists: false }` |
 | `length` | `{ $length: { $gte: 1 } }` |
-| `contains`, `startsWith`, `endsWith`, `regex` | `{ $endsWith: .com }` |
+| `contains`, `$startsWith`, `$endsWith`, `regex` | `{ $endsWith: .com }` |
 | `format` | `{ $format: uuid }` |
 | `every`, `some`, `none` | `{ $every: { $gt: 0 } }` |
-| `not`, `allOf`, `anyOf` | `{ $not: { $contains: test } }` |
+| `not`, `$allOf`, `$anyOf` | `{ $not: { $contains: test } }` |
 
 See [Matchers](/vc-rs/reference/matchers/) for every rule.
 

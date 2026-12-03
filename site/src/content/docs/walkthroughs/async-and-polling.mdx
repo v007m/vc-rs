@@ -163,7 +163,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    The failure shows the last value it saw. vc called at 0, 250, 500 and 750 ms, and stopped there because the next call would land past the 1 s limit.
 
-4. **Retry a flaky test.** `retry` on a test re-runs the whole test after a failure, including its cleanups. `attempts` is the number of extra tries, and `delay` is the pause before each one. A test that fails and then passes is reported as **flaky**, not passed.
+4. **Retry a flaky test.** `retry` on a test re-runs the whole test after a failure, including its cleanups. `max` is the number of extra tries (`retry: 2` is the short form), and `delay` is the pause before each one. A test that fails and then passes is reported as **flaky**, not passed.
 
    ```yaml title="services/jobs/retry.test.yaml"
    name: Retries
@@ -605,7 +605,7 @@ tests:
 ## What you learned
 
 - `poll` repeats one call until `until` holds. `every` and `timeout` are required, and a poll that runs out of time fails with V5104.
-- Test `retry` re-runs the whole test. `attempts` counts the extra tries. A pass after a failure is **flaky**, which still exits 0.
+- Test `retry` re-runs the whole test. `max` counts the extra tries. A pass after a failure is **flaky**, which still exits 0.
 - `http.retry` re-sends one request on a connection error, a timeout or a listed status, with backoff. It is off by default, skips `POST` unless you list it, and can be changed per api.
 - A test `timeout` limits the whole test. An action `timeout` limits each request attempt of that call.
 - `vc run --repeat N` runs a test N times so a flaky one shows itself.

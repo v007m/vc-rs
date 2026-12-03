@@ -53,15 +53,14 @@ These are programs on your machine, so there is nothing to run in the browser he
      caption="A stored run in the web UI, with a failed test opened. This is a different example project, not the shop."
    />
 
-3. **Decide what an agent may do.** An `agents` block sits inside a profile. `call` lists the methods an agent may send without asking, `approve` the ones that wait for a person, and `run` lets it run tests. `writeDefinitions: ask` lets it propose changes to your api and test files, which wait for you. A profile without `agents` is read-only for an agent. The default profile is the one you work in, so it is trusted a little more than `staging`:
+3. **Decide what an agent may do.** An `agents` block sits inside a profile. `call` says, for each effect (`read`, `change`, `delete`), whether an agent may send it (`allow`), must wait for a person (`ask`) or is refused (`deny`). `run` lets it run tests. `write: ask` lets it propose changes to your api and test files, which wait for you. A profile without `agents` is read-only for an agent. The default profile is the one you work in, so it is trusted a little more than `staging`:
 
    ```yaml title="vibranium.config.yaml (excerpt)"
    profiles:
      - id: default
        default: true
        agents:
-         call: [GET, POST]
-         approve: [PUT, PATCH, DELETE]
+         call: {read: allow, change: allow, delete: ask}
          run: allow
          write: ask
      - id: staging
@@ -97,7 +96,7 @@ These are programs on your machine, so there is nothing to run in the browser he
    {"exit": 0, "notices": [], "run": 82, "seed": 1503734418798765, "tests": [{"attempts": 1, "blockedBy": null, "durationMs": 4, "id": "users.crud#getsAda", "message": null, "reason": null, "status": "passed"}]}
    ```
 
-5. **Approve the write.** The agent's `write_definition` call doesn't write anything yet, because `writeDefinitions` is `ask`. It waits as a request, and shows up in `vc approvals` (or in the web UI's **Agents** space, if it is open). Here the agent proposed `services/users/agent.test.yaml`:
+5. **Approve the write.** The agent's `write_definition` call doesn't write anything yet, because `write` is `ask`. It waits as a request, and shows up in `vc approvals` (or in the web UI's **Agents** space, if it is open). Here the agent proposed `services/users/agent.test.yaml`:
 
    ```console
    $ vc approvals
@@ -110,7 +109,7 @@ These are programs on your machine, so there is nothing to run in the browser he
    no requests waiting
    [exit 0]
 
-   Note: tool arguments are `ids`/`grep`/`tags` (run_tests), `path`/`text` (write_definition), `api`/`vars`/`keep` (call_api).
+   Note: tool arguments are `ids`/`grep`/`tags` (run_tests), `path`/`text` (write_definition), `api`/`vars`/`cleanup` (call_api).
 
    Screenshots available for ch18 (site/src/assets/screenshots): web/{run,runs,client,editor,agents,agent-activity,load,live,overview}-{dark,light}.webp, tui/{explore,history,help,import}-dark.webp, cli/run-*.webp. `vc ui` and `vc tui` are interactive and were not run (a ui sign-in URL carries a token).
    ```

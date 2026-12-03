@@ -19,7 +19,7 @@ import Playground from '~/components/Playground.svelte';
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `fake.<module>.<name>` | text or number | — | yes | Such as `person.fullName`, `string.uuid`, `number.int(1, 100)`. |
-| `fake.<generatorId>` | text or number | — | no | A named generator from the config's `generators`. |
+| `generator.<id>` | text or number | — | no | A named generator from the config's `generators`, read as `${generator.<id>}`, not `${fake.<id>}`. |
 
 Arguments are literals: numbers, `true`, `false` and single-quoted text.
 

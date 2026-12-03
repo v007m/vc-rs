@@ -95,7 +95,7 @@ A test entry has either `call` or `steps`, never both. Each step is an action: e
 
 ## Step defaults
 
-A test's `defaults` block holds four keys that every `call` step starts from: `auth`, `headers`, `query` and `expect`. `test:`, `function` and `command` steps take none of them: a `test:` step runs the reused test as written.
+A test's `defaults` block holds four keys that every `call` step starts from: `auth`, `headers`, `query` and `expect`. `test:`, `function` and `command` steps take none of them: a `test:` step runs the reused test as written. Setting `headers`, `query`, `auth`, `expect`, `body`, `poll`, `exchange` or `save` on one is [V2213](/vc-rs/reference/diagnostics/v2213/): set it in the reused test, or on a step of this test.
 
 A step's own value wins:
 
@@ -265,13 +265,7 @@ error[V2211]: `body` beside `steps` is taken by no step
 
 **V1019**: `auth`, `headers`, `query` or `expect` written beside `steps`, as older versions did. `vc check --fix` moves them into `defaults`.
 
-**V2006**: a step `id` of `response` clashes with the `${response…}` template root.
-
-```console
-error[V2006]: `response` is a reserved name and cannot be an ID
-```
-
-See [V2211](/vc-rs/reference/diagnostics/v2211/), [V1019](/vc-rs/reference/diagnostics/v1019/) and [V2006](/vc-rs/reference/diagnostics/v2006/).
+See [V2211](/vc-rs/reference/diagnostics/v2211/) and [V1019](/vc-rs/reference/diagnostics/v1019/).
 
 ## Related
 

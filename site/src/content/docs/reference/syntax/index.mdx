@@ -113,8 +113,6 @@ tests:
         name: Ada Lovelace
       - userId: "2"
         name: Grace Hopper
-    vars:
-      userId: ${example.userId}
     expect:
       body:
         match:
@@ -299,7 +297,7 @@ Each entry in `tests`:
 | `skip` | Skip, with a reason and an end date | [skip](/vc-rs/reference/syntax/skip/) |
 | `allowFailure` | Fail without failing the run, with a reason and an end date | [allowFailure](/vc-rs/reference/syntax/allow-failure/) |
 | `before`, `after` | Actions around this test | [before](/vc-rs/reference/syntax/before/) |
-| `standalone` | Run only when another test reuses it with `test:` | [standalone](/vc-rs/reference/syntax/standalone/) |
+| `reuseOnly` | Run only when another test reuses it with `test:` | [reuseOnly](/vc-rs/reference/syntax/standalone/) |
 
 ### Actions
 
@@ -319,8 +317,8 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 | `parallel` | Run loop iterations at once | [parallel](/vc-rs/reference/syntax/parallel/) |
 | `poll`, `retry` | Wait for a state, or retry on failure | [poll](/vc-rs/reference/syntax/poll/), [retry](/vc-rs/reference/syntax/retry/) |
 | `cache` | Reuse the result across runs | [cache](/vc-rs/reference/syntax/cache/) |
-| `keep` | Skip the api's cleanup for this call | [keep](/vc-rs/reference/syntax/keep/) |
-| `provides` | Declare the values a `function` or reused test saves | [provides](/vc-rs/reference/syntax/provides/) |
+| `cleanup: false` | Skip the api's cleanup for this call | [cleanup: false](/vc-rs/reference/syntax/keep/) |
+| `saves` | Declare the values a `function` or reused test saves | [saves](/vc-rs/reference/syntax/provides/) |
 
 ### Checks
 

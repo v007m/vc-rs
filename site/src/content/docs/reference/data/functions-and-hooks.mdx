@@ -36,7 +36,7 @@ apis:
 | `function` | `path#export` | — | yes | Path relative to the YAML file that holds it, like a `$file` path. |
 | `vars` | map | — | no | Function actions only: extra vars for this call. |
 | `timeout` | duration | `200ms` | no | Function actions only: the run budget. Past it the function is stopped ([V5116](/vc-rs/reference/diagnostics/v5116/)). |
-| `provides` | list of names | — | no | Function actions only: the names it saves, so `vc check` knows they are set. |
+| `saves` | list of names | — | no | Function actions only: the names it saves, so `vc check` knows they are set. |
 | `id` | camelCase | — | in `beforeRun`/`beforeAll` | Shared values are saved under this ID. |
 
 ### What a hook file may import
@@ -260,7 +260,7 @@ export const isDocument: CustomCheck = ({ response }) => {
     error[V5115]: `hooks/peek.ts#readSecret`: the hook threw: ReferenceError: no secret `UPLOAD_KEY` (line 2)
        = at: call peek#upload
   ```
-- **`provides`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `provides` but not saved: `ownerId` ``.
+- **`provides`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `saves` but not saved: `ownerId` ``.
 - **Order.** The api file's hooks run before the api's own.
 
 ## Common errors

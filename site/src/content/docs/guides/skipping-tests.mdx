@@ -231,7 +231,7 @@ A skip says "this test is broken for now". To leave tests out of one run for oth
 | --- | --- |
 | Leave slow tests out of a quick run | Tag them, then `vc run -t '!slow'` |
 | Run only what a change touched | `vc run --changed origin/master` |
-| Keep a test that only other tests reuse | `standalone: false` on the test. It runs only when a step reuses it with `test:` |
+| Keep a test that only other tests reuse | `reuseOnly: true` on the test. It runs only when a step reuses it with `test:` |
 
 ```console
 $ vc run sample.parked -t '!slow'

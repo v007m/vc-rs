@@ -54,11 +54,12 @@ beforeEach:
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` when it saves | Names the action; shared values live under it |
 | `vars` | map | — | no | Values for this call; they beat every other level |
 | `auth` | auth ID, `none`, or `id` + `vars` | the api's | no | See [Using auth](/vc-rs/reference/auth/using-auth/) |
-| `headers`, `query`, `body` | map / any | the api's | no | Merged over the api's own |
+| `headers`, `query` | map | the api's | no | Merged over the api's own |
+| `body` | any | the api's | no | Replaces the api's body for this call |
 | `expect` | checks | the api's | no | Merged with the api's checks |
 | `save` | map of templates | — | no | Runs whatever the status, once checks hold |
 | `poll`, `retry` | object | — | no | As on a test |
-| `keep` | boolean | `false` | no | Skip the api's cleanup for this call |
+| `cleanup` | boolean | `true` | no | `false` skips the api's cleanup for this call |
 | `cache` | object | — | no | Reuse the result across runs; see [Cross-run cache](/vc-rs/reference/lifecycle/cache/) |
 | `repeat`, `forEach`, `parallel` | number / list / number | — | no | See [Loops on actions](/vc-rs/reference/lifecycle/loops/) |
 | `timeout` | duration | the api's, else `defaults.timeout` | no | Limit on each request attempt; see [Action timeout](/vc-rs/reference/lifecycle/timeout/) |
@@ -92,7 +93,7 @@ beforeAll:
 # later: ${var.shared.userId}
 ```
 
-Keep what the call made. With `keep: true` the api's cleanup does not run:
+Keep what the call made. With `cleanup: false` the api's cleanup does not run:
 
 ```yaml
 steps:
@@ -135,7 +136,7 @@ before:
 
 - An api's `save` runs on every call whose status matches its `saveOn`. A `call` action's own `save` runs once its checks hold.
 - A successful call registers its api's `cleanup`. It runs after the test, file or run that owns the call, newest first.
-- `vc call <api>` sends one api from the terminal the same way; `vc call --keep` skips its cleanup. See [Cleanups](/vc-rs/reference/lifecycle/cleanups/).
+- `vc call <api>` sends one api from the terminal the same way; `vc call --no-cleanup` skips its cleanup. See [Cleanups](/vc-rs/reference/lifecycle/cleanups/).
 
 ## Common errors
 

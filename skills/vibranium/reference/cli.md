@@ -82,7 +82,7 @@ Also read: `VC_CACHE_KEY` (signs the run cache, for CI), `HTTPS_PROXY`/`HTTP_PRO
 | `vc explain V2003` / `vc explain <test-or-api-id>` | A code's page; or the request as it would be sent, with where each value came from |
 | `vc plan [selector] [--json\|--dot]` | Order, lifecycle blocks, the instances, the profile |
 | `vc list tests\|apis\|files [selector] [--json]` | IDs and names; `vc list tests --skipped` shows skips and the ones that have ended |
-| `vc call <api> [--var k=v] [--keep]` | Sends one api and prints the response. Its cleanup runs unless `--keep`. `--save-as-test <fileId>#<id>` writes a test from it; `--expect-field body.id` adds checks |
+| `vc call <api> [--var k=v] [--no-cleanup]` | Sends one api and prints the response. Its cleanup runs unless `--no-cleanup`. `--save-as-test <fileId>#<id>` writes a test from it; `--expect-field body.id` adds checks |
 | `vc new api <fileId>#<id> --path /x [--method POST]` | `--from-curl '<curl>'` reads a copied command (credentials are left out) |
 | `vc new test <fileId>#<id> --from <api>` | `--negative` adds failing-input tests, `--auth` a no-auth test |
 | `vc new auth <id> --type bearer` | Adds an auth definition |

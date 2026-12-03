@@ -37,7 +37,7 @@ apis:
       failTimes: ${var.failTimes}
 ```
 
-An endpoint fails the first call and passes the second. With `attempts: 1` the test is flaky, and the run still passes (exit 0):
+An endpoint fails the first call and passes the second. With `max: 1` the test is flaky, and the run still passes (exit 0):
 
 ```yaml title="services/slow/tr.test.yaml"
 tests:
@@ -103,7 +103,7 @@ tests:
 
 The server saw one call, and the test failed.
 
-`attempts` is required:
+`max` is required:
 
 ```yaml wrong V1005 title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -117,12 +117,12 @@ defaults:
 
 ```console
 $ vc check
-error[V1005]: a retry needs `attempts`
+error[V1005]: a retry needs `max`
  --> vibranium.config.yaml:7:5
   |
 7 |     delay: 100ms
-  |     ^^^^^ `attempts` is missing
-  = help: add `attempts: 2`: Further attempts after the first
+  |     ^^^^^ `max` is missing
+  = help: add `max: 2`: Further attempts after the first
 ```
 
 ## Try it
@@ -145,7 +145,7 @@ profiles:
 - `--set defaults.retry.max=1` on a project with no `defaults.retry` retries with no delay.
 - It is not the same as [`http.retry`](/vc-rs/reference/config/http-retry/), which re-sends one request after a network error or a 502/503/504, before any check runs.
 
-<Aside>Retries hide real failures. Prefer fixing a flaky test over raising `attempts`.</Aside>
+<Aside>Retries hide real failures. Prefer fixing a flaky test over raising `max`.</Aside>
 
 ## Common errors
 

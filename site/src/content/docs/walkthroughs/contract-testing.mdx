@@ -124,7 +124,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    `rejectsInvalidCreateUser` sends two bodies the schema rejects, one per row, and expects a `400` for each. The demo checks every body it is sent, so it answers both with a `400`.
 
-4. **See how the tests use the spec.** `getsUser` and `deletesUser` need a user that exists, so each creates one in `before` and passes its saved ID to the path's `id`. `deletesUser` deletes that user itself, so its `before` call has `keep: true` and the cleanup does not try to delete the user a second time.
+4. **See how the tests use the spec.** `getsUser` and `deletesUser` need a user that exists, so each creates one in `before` and passes its saved ID to the path's `id`. `deletesUser` deletes that user itself, so its `before` call has `cleanup: false` and the cleanup does not try to delete the user a second time.
 
    ```yaml title="services/users/openapi.test.yaml"
      - id: getsUser

@@ -20,11 +20,11 @@ profiles:
     default: true
     agents:
       run: allow
-      call: [GET, POST]
+      call: {read: allow, change: allow}
       write: allow
 ```
 
-The `agents` block lets an MCP agent run tests, send GET and POST, and write definition files without asking. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) to tighten it.
+The `agents` block lets an MCP agent run tests, send reads and changes (not deletes), and write definition files without asking. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) to tighten it.
 
 The MCP server has no tool for import, sync or load. For those steps the agent runs `vc` in a shell, as you would.
 

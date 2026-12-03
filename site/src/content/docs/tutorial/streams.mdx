@@ -76,7 +76,7 @@ data: 2
    200 OK · 2 ms · api expect passed
    ```
 
-2. **Test it.** `expect.messages` checks the messages that arrived. `length: 3` wants exactly three, and `some` wants at least one that matches. `exchange` lists what the call waits for. For `resumesAfterDrop`, the call waits for event 4, which only exists if the reconnect worked.
+2. **Test it.** `expect.messages` checks the messages that arrived. `$length: 3` wants exactly three, and `$some` wants at least one that matches. `exchange` lists what the call waits for. For `resumesAfterDrop`, the call waits for event 4, which only exists if the reconnect worked.
 
    ```yaml title="services/events/feed.test.yaml"
    tests:
@@ -120,15 +120,15 @@ data: 2
        name: Joins the room, says hi and leaves
        call: chat#room
        exchange:
-         - send: {$type: join}
+         - send: {type: join}
          - receive:
-             data: {match: {$type: joined}}
-         - send: {$type: say, text: hi}
+             data: {match: {type: joined}}
+         - send: {type: say, text: hi}
          - receive:
-             - data: {match: {$type: seen}}
-             - data: {match: {$type: message, text: hi}}
+             - data: {match: {type: seen}}
+             - data: {match: {type: message, text: hi}}
          - send: bye
-         - receive: {$type: close, code: 1000, reason: bye}
+         - receive: {type: close, code: 1000, reason: bye}
        expect:
          status: 101
          messages:

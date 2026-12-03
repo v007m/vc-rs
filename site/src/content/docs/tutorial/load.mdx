@@ -54,7 +54,7 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
    abortOn: [errorRate]
    ```
 
-   The stages ramp up to 10 users over 4 seconds, hold for 4 seconds, and ramp down over 2. Each user waits 50 to 200 milliseconds between runs. `checks: full` counts a test's own `expect` as well as the api's, so a wrong answer counts as an error. `abortOn` stops the run early if the error rate threshold is breached. The two thresholds are the pass line: the 95th percentile under 200 milliseconds, and fewer than 1% errors.
+   The stages ramp up to 10 users over 4 seconds, hold for 4 seconds, and ramp down over 2. Each user waits 50 to 200 milliseconds between runs. `expect: all` counts a test's own `expect` as well as the api's, so a wrong answer counts as an error. `abortOn` stops the run early if the error rate threshold is breached. The two thresholds are the pass line: the 95th percentile under 200 milliseconds, and fewer than 1% errors.
 
 2. **Meet the name clash.** Run it:
 

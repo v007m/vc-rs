@@ -151,7 +151,7 @@ tests:
           data.user.secretNote: null
 ```
 
-`errors: []` expects no errors, which is what a call with no `expect.errors` does, and `errors: {$empty: false}` at least one. The old words `none` and `any` still read, and `vc check --fix` rewrites them (V1019). A matcher checks the list as a whole: `{$some: {code: TIMEOUT}}` passes when one error has that code, and `{$length: 2}` when there are two. Only `every`, `some` and `none` look at each error, so an expected error goes under one of them or in a list; `not`, `allOf` and `anyOf` still see the whole list, as in `{$not: {$some: {code: TIMEOUT}}}`. An expected error written straight on the list, such as `errors: {code: FORBIDDEN}`, is V2306, and so is a value that checks nothing (`errors: null`, `false`, `0`) or anything but an expected error under `every`, `some` or `none`.
+`errors: []` expects no errors, which is what a call with no `expect.errors` does, and `errors: {$empty: false}` at least one. The old words `none` and `any` still read, and `vc check --fix` rewrites them (V1019). A matcher checks the list as a whole: `{$some: {code: TIMEOUT}}` passes when one error has that code, and `{$length: 2}` when there are two. Only `every`, `some` and `none` look at each error, so an expected error goes under one of them or in a list; `not`, `$allOf` and `$anyOf` still see the whole list, as in `{$not: {$some: {code: TIMEOUT}}}`. An expected error written straight on the list, such as `errors: {code: FORBIDDEN}`, is V2306, and so is a value that checks nothing (`errors: null`, `false`, `0`) or anything but an expected error under `every`, `some` or `none`.
 
 ## Try it
 

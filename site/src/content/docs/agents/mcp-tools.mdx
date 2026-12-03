@@ -29,7 +29,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 
   | `kind` | Meaning | Example `reason` |
   | --- | --- | --- |
-  | `refused` | The agent rules or a person said no | `refused: default: agents.run is false` |
+  | `refused` | The agent rules or a person said no | `refused: dev: agents.run is deny` |
   | `arguments` | A bad argument | ``argument `query`: is required`` |
   | `error` | Anything else | ``no test or test file matches `nope.none` `` |
 
@@ -297,17 +297,17 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
 
 A failing test is not a tool error: `isError` is `false` and `exit` is 1. A selection that matches nothing is an error: ``no test or test file matches `nope.none` ``.
 
-The gate looks at the whole run before anything is sent: `agents.run` must be `true`, and every HTTP method the plan can send (tests, their steps, lifecycle blocks, cleanups and auth flows) must be allowed. The run asks once, not per request. A run that reaches a `command:` or `function:` action always asks. See [What a run reaches](/vc-rs/agents/policy-and-approvals/#what-a-run-or-call-reaches).
+The gate looks at the whole run before anything is sent: `agents.run` must be `allow` (or `ask`), and every effect the plan can send (tests, their steps, lifecycle blocks, cleanups and auth flows) must be allowed or asked for under `agents.call`. The run asks once, not per request. A run that reaches a `command:` or `function:` action always asks. See [What a run reaches](/vc-rs/agents/policy-and-approvals/#what-a-run-or-call-reaches).
 
 ### call_api
 
-> Sends one api with its auth and checks, then runs its cleanup unless `keep` is true. The project's agent rules may refuse the call or wait for a person to approve it.
+> Sends one api with its auth and checks, then runs its cleanup unless `cleanup` is false (`keep: true` is the old spelling). The project's agent rules may refuse the call or wait for a person to approve it.
 
 | Input | Type | Required | Description |
 | --- | --- | --- | --- |
 | `api` | string | yes | The api's full ID, such as `users#create` |
 | `vars` | object | no | Vars to send it with, over the api's own: `{"userId": 7}` |
-| `keep` | boolean | no | Leaves what the call made: its cleanup does not run |
+| `cleanup` | boolean | no | `false` leaves what the call made: its cleanup does not run. Default `true` |
 
 Output: `{exit, response: {status, headers, body, timing}, text, notices}`. `timing` is in milliseconds. `text` is what `vc call` prints.
 
@@ -333,7 +333,7 @@ Output: `{exit, response: {status, headers, body, timing}, text, notices}`. `tim
 }
 ```
 
-The gate judges the api's method and, unless `keep` is true, the methods of its cleanup. Calling `createUser` (POST) with a `cleanup` that calls `deleteUser` (DELETE) needs both POST and DELETE to be allowed or approved.
+The gate judges the api's method and, unless `cleanup` is false, the effects of its cleanup. Calling `createUser` (POST) with a `cleanup` that calls `deleteUser` (DELETE) needs `change` and `delete` to be allowed or approved.
 
 ### write_definition
 
@@ -368,7 +368,7 @@ The order of checks is:
 1. The path must end in `.api.yaml`, `.test.yaml` or `.load.yaml`. Otherwise: "`notes.txt` is not a definition file", help "give a project path ending in .api.yaml, .test.yaml or .load.yaml".
 2. It must not be `vibranium.config.yaml`: "an agent cannot write vibranium.config.yaml", help "it holds the agent rules; a person edits it".
 3. The project with the new text must compile with no errors. Otherwise nothing is written, and the first error comes back with its code, place and help, for example: `nothing was written: the change would add error[V2003] at services/sample/extra.test.yaml:4: unknown api "sample#listUser"`, help "did you mean `sample#listUsers`?".
-4. Then `agents.writeDefinitions` decides: `true` writes, `ask` waits for a person, `false` refuses.
+4. Then `agents.write` decides: `allow` writes, `ask` waits for a person, `deny` refuses.
 
 Because the compile check comes first, a person is never asked to approve a write that would break the project.
 

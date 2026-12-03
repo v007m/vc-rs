@@ -29,7 +29,7 @@ apis:
 | `cleanup.call` | api ID | — | yes | Short ID in the same file (`deleteUser`), or a full ID (`users#deleteUser`) |
 | `cleanup.vars` | map of templates | — | no | Vars for the cleanup call. `response` is the original call's response |
 
-`cleanup` is written on an `apis` entry. A step can opt out with [`keep: true`](/vc-rs/reference/syntax/keep/).
+`cleanup` is written on an `apis` entry. A step can opt out with [`cleanup: false`](/vc-rs/reference/syntax/keep/).
 
 ## Examples
 
@@ -59,7 +59,7 @@ apis:
 
 `deleteUser` accepts 404 too, so a test that deletes the user itself does not make the cleanup fail.
 
-### Order, `keep` and failures
+### Order, `cleanup: false` and failures
 
 This api's cleanup is built to fail, so the console shows each cleanup as it runs.
 
@@ -119,7 +119,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 Three things show here:
 
 - `second` is undone before `first`: newest first.
-- `kept` is never undone, because its step says `keep: true`.
+- `kept` is never undone, because its step says `cleanup: false`.
 - A failed cleanup is a warning (`!`). The test still passes.
 
 The JSON reporter emits one `cleanupFinished` event per cleanup:
@@ -210,7 +210,7 @@ apis:
 - **Owned by the caller.** A test instance's cleanups run when that instance ends, pass or fail. A `beforeAll` action's cleanups run when the file ends.
 - **Every repeat counts.** A step with `repeat: 3` registers three cleanups.
 - **A failed cleanup is a warning**, shown with `!` and reported as a `cleanupFinished` event with `status: failed`. It does not fail the test.
-- **`keep: true`** on a step skips that call's cleanup.
+- **`cleanup: false`** on a step skips that call's cleanup.
 - **What can be templated:** `cleanup.vars` values. They see the original call's `response`, not the cleanup call's own.
 
 ## Common errors
@@ -247,5 +247,5 @@ error[V2003]: unknown api "errs#undoIt"
 
 ## Related
 
-- [`keep`](/vc-rs/reference/syntax/keep/), [`save`](/vc-rs/reference/syntax/save/), [`saveOn`](/vc-rs/reference/syntax/save-on/)
+- [`cleanup: false`](/vc-rs/reference/syntax/keep/), [`save`](/vc-rs/reference/syntax/save/), [`saveOn`](/vc-rs/reference/syntax/save-on/)
 - [Lifecycle](/vc-rs/reference/lifecycle/)

@@ -46,7 +46,7 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 {"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/16/ctrf.json","teardownFailed":[],"trigger":"recovered"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1794332034557,"stop":1794332034566,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
-**flaky.** A test with `retry: {attempts: 2}` that failed once, then passed.
+**flaky.** A test with `retry: {max: 2}` that failed once, then passed.
 
 ```console
 ~ sample.wobble#passesOnRetry flaky (2 attempts)                306ms

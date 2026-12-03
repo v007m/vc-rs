@@ -52,7 +52,7 @@ On `initialize`, the server answers with:
 | `get_definition` | `id` | Shows a test or api resolved, like [`vc explain`](/vc-rs/reference/cli/explain/) |
 | `check` | `paths` | Returns every diagnostic, like [`vc check`](/vc-rs/reference/cli/check/) |
 | `run_tests` | `ids`, `tags`, `grep` | Runs tests and returns each status, like [`vc run`](/vc-rs/reference/cli/run/) |
-| `call_api` | `api`, `vars`, `keep` | Sends one api, like [`vc call`](/vc-rs/reference/cli/call/) |
+| `call_api` | `api`, `vars`, `cleanup` | Sends one api, like [`vc call`](/vc-rs/reference/cli/call/) |
 | `query_history` | `limit`, `run` | Lists stored runs, or one run's tests |
 | `explain_failure` | `run`, `test` | Shows how a test ended in a stored run, with its definition |
 | `write_definition` | `path`, `text` | Writes one api, test or load file whole, only if the project stays free of errors |
@@ -61,7 +61,7 @@ The server offers no resources or prompts. See [MCP tools](/vc-rs/agents/mcp-too
 
 ### A run, as the agent sees it
 
-A new project refuses `run_tests` until the profile's `agents` block sets `run: true` and lists, under `call`, every method the tests send (see [Policy and approvals](/vc-rs/agents/policy-and-approvals/)). With those, `run_tests` with `{"ids": ["sample.extra#echoesBody"]}` returns this `structuredContent`:
+A new project refuses `run_tests` until the profile's `agents` block sets `run: allow` and gives, under `call`, every effect (`read`, `change`, `delete`) the tests send (see [Policy and approvals](/vc-rs/agents/policy-and-approvals/)). With those, `run_tests` with `{"ids": ["sample.extra#echoesBody"]}` returns this `structuredContent`:
 
 ```json
 {
@@ -87,12 +87,12 @@ The run is stored in history and its report files are written, as for `vc run`.
 
 ### A refused write
 
-With no `writeDefinitions` in the profile's `agents` block, `write_definition` returns `isError: true` and:
+With no `write` in the profile's `agents` block, `write_definition` returns `isError: true` and:
 
 ```json
 {
   "kind": "refused",
-  "reason": "refused: default: agents.writeDefinitions is false",
+  "reason": "refused: dev: agents.write is deny",
   "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`"
 }
 ```

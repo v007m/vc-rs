@@ -175,7 +175,7 @@ tests:
 What changed:
 
 - The cached `01_list_categories` became a `beforeAll` call that runs once for the file, and the dependency became a `save` the test reads.
-- The JavaScript checks became [matchers](/vc-rs/reference/matchers/): `length` with `lte`, and `every` over `items[*].category`.
+- The JavaScript checks became [matchers](/vc-rs/reference/matchers/): `length` with `$lte`, and `every` over `items[*].category`.
 - `ignore: true` became `skip` with a reason.
 
 Read the generated test IDs. They are made from the v1 names, and some read oddly, like `legaciesSearch` above. [`vc rename`](/vc-rs/reference/cli/rename/) renames one and updates every reference.

@@ -18,7 +18,7 @@ $ vc call [OPTIONS] <API>
 | --- | --- | --- | --- |
 | `<API>` | api ID | | The api to call, as `file#id` (`users#listUsers`) |
 | `--var` | `<NAME=VALUE>` | | Sets one var for this call. Repeat it for more. It beats the vars the api and the config define |
-| `--keep` | | | Leaves what the call made: the api's `cleanup` does not run afterwards |
+| `--no-cleanup` | | | Leaves what the call made: the api's `cleanup` does not run afterwards. `--keep` is the old name |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value over every other config layer |
 | `--save-as-test` | `<TEST_ID>` | | Writes the call as a test with this ID (`users.crud#listsUsers`) that expects the status it got. No schema is inferred |
@@ -107,7 +107,7 @@ $ vc call sample#createUser
 }
 ```
 
-`sample#createUser` fills `name` and `email` with `${fake.…}` values and declares `cleanup: sample#deleteUser`, so the cleanup call runs after a successful call. Add `--keep` to leave what the call made.
+`sample#createUser` fills `name` and `email` with `${fake.…}` values and declares `cleanup: sample#deleteUser`, so the cleanup call runs after a successful call. Add `--no-cleanup` to leave what the call made.
 
 ### Save the call as a test
 
@@ -176,7 +176,7 @@ Write `vc call` output to a file rather than piping it into a command that stops
 ## How it behaves
 
 - **Check first.** Like `vc run`, `vc call` checks the whole project before it sends anything. Any error stops it with exit code 2 and `error: the project has 1 error(s); nothing ran`.
-- The api's `cleanup` runs after a successful call unless you pass `--keep`.
+- The api's `cleanup` runs after a successful call unless you pass `--no-cleanup`.
 - Agents get the same action through the [`call_api` MCP tool](/vc-rs/agents/mcp-tools/), with the project's `agents` rules applied.
 
 ## Related

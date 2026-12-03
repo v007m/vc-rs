@@ -61,7 +61,7 @@ $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.co
 | `examples` | `$file: <path>` | — | no | A YAML, JSON or CSV list in a file. The path is relative to the test file. |
 | `${var.<column>}` | any value | — | — | The current row's value, as a var. The test's own `vars` win over it (V4019). |
 | `${example.<column>}` | any value | — | — | The current row's value. Usable anywhere in the test. |
-| `name` (a column) | text | — | — | Also the row's label in reports. |
+| `name` (a column) | text | — | — | Both a var (`${var.name}`) and the row's label in reports. |
 
 Select one row from the command line with `:n`, counting from 1: `vc run 'sample.rows#createsUsers:2'`.
 

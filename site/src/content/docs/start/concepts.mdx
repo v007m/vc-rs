@@ -238,9 +238,6 @@ tests:
     name: Creates a user for each sign-up row
     examples: ${dataset.signups}
     call: users#createUser
-    vars:
-      name: ${example.name}
-      email: ${example.email}
     expect:
       body:
         match:

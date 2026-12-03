@@ -48,8 +48,6 @@ tests:
       - name: no at sign
         email: ada.example.com
     call: sample#createUser
-    vars:
-      email: ${example.email}
     expect:
       status: [201, 400]
 

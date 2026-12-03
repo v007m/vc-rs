@@ -71,8 +71,8 @@ apis:
 | --- | --- | --- | --- | --- |
 | `cleanup.call` | api ID | — | yes | An api in the same file can be named bare (`deleteItem`) |
 | `cleanup.vars` | map | — | no | Rendered from the response that created the thing |
-| `keep` (on a call or action) | boolean | `false` | no | Skip the cleanup for this one call |
-| `vc call --keep` | flag | off | no | Skip the cleanup of a call from the terminal |
+| `cleanup: false` (on a call or action) | boolean | `true` | no | Skip the cleanup for this one call |
+| `vc call --no-cleanup` | flag | off | no | Skip the cleanup of a call from the terminal |
 
 ## Examples
 
@@ -153,7 +153,7 @@ DELETE /users/10
 
 A second Ctrl-C ends the grace period, and the cleanups still run. A third stops them: vc lists the cleanups that did not finish, the one it stopped first (its request may already have reached the server), then the rest, newest first.
 
-`vc call` registers the cleanup too. Pass `--keep` to leave the item in place:
+`vc call` registers the cleanup too. Pass `--no-cleanup` to leave the item in place:
 
 ```console
 $ vc call demo#createItem --var label=adhoc
@@ -165,7 +165,7 @@ $ vc call demo#createItem --var label=adhoc
 }
 ```
 
-The server saw `POST /users` and then `DELETE /users/11`. With `vc call demo#createItem --keep`, no `DELETE` is sent.
+The server saw `POST /users` and then `DELETE /users/11`. With `vc call demo#createItem --no-cleanup`, no `DELETE` is sent.
 
 A cleanup that fails is a warning. The test keeps its result:
 

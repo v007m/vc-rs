@@ -113,7 +113,7 @@ Only the two seed users are there. Katherine was created and deleted.
 
 ## Leave one behind on purpose
 
-Sometimes you want the data to stay, to look at it. `keep: true` on a call skips the cleanup its api would register. It is a key on a call inside `steps`, so use a short test in the same file:
+Sometimes you want the data to stay, to look at it. `cleanup: false` on a call skips the cleanup its api would register. It is a key on a call inside `steps`, so use a short test in the same file:
 
 ```yaml title="services/users/crud.test.yaml (excerpt)"
   - id: keepsUser
@@ -177,5 +177,5 @@ Next: [chain calls](/vc-rs/tutorial/chaining/) so that one call's result feeds t
 ## Go deeper
 
 - [`save`](/vc-rs/reference/syntax/save/) and [`cleanup`](/vc-rs/reference/syntax/cleanup/)
-- [`keep`](/vc-rs/reference/syntax/keep/) and [`body`](/vc-rs/reference/syntax/body/)
+- [`cleanup: false`](/vc-rs/reference/syntax/keep/) and [`body`](/vc-rs/reference/syntax/body/)
 - [Cleanups](/vc-rs/reference/lifecycle/cleanups/)

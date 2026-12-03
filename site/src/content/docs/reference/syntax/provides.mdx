@@ -124,7 +124,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ### A reused test's saves
 
-`vc check` sees what `memberWithEcho`'s calls save (the flow from [`standalone`](/vc-rs/reference/syntax/standalone/#a-flow-that-only-runs-when-reused)), so the `test:` step declares `echoedName` and `userId` without a `saves`:
+`vc check` sees what `memberWithEcho`'s calls save (the flow from [`reuseOnly`](/vc-rs/reference/syntax/standalone/#a-flow-that-only-runs-when-reused)), so the `test:` step declares `echoedName` and `userId` without a `saves`:
 
 ```yaml title="services/flow/reuse2.test.yaml"
 tests:

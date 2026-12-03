@@ -110,7 +110,7 @@ tests:
 - `$cel` values have CEL types: whole numbers are `int`, decimals `double`. A time result becomes text. See [Computed values](/vc-rs/reference/templates/cel-values/).
 
 <Aside type="note">
-A request body written as a single template, such as `body: ${var.payload}`, is sent as JSON when it renders to an object, but is currently labeled `content-type: text/plain`. Write the body as nested YAML, or set the header, if your server checks it.
+A request body written as a single template, such as `body: ${var.payload}`, is sent as JSON when it renders to an object, and labeled `content-type: application/json`. Set a `content-type` header to send it under another label.
 </Aside>
 
 ## Common errors
