@@ -39,6 +39,7 @@ auth:
 | `clientSecret` | text or template | — | no | The client in HTTP Basic; needs `clientId` |
 | `clientAssertion` | map | — | no | The client signs a JWT instead; see [`oauth2ClientCredentials`](/vc-rs/reference/auth/oauth2-client-credentials/) |
 | `refreshBefore` | duration | `1m` | no | Capped at half the access token's lifetime |
+| `refreshOn` | a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `[401]` | no | Fetch again once and retry the request when a response has one of these |
 
 ## Examples
 

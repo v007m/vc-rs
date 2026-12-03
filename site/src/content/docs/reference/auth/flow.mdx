@@ -61,7 +61,7 @@ auth:
 | `apply.cookies` | map of templates | — | no | Sent as a `Cookie` header |
 | `expiresIn` | duration (a template is fine) | never | no | When the credentials go stale |
 | `refreshBefore` | duration | `1m` | no | Run the flow again this long before expiry, capped at half the lifetime |
-| `refreshOn` | status, class, `$` matcher or list of them | `[401]` | no | Run the flow again once and retry the request on these statuses; `4xx` is a class |
+| `refreshOn` | a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `[401]` | no | Run the flow again once and retry the request on these statuses; a matcher inside a list is V2302 |
 | `vars` | map | — | no | The starting values of the flow's frame |
 
 A request is written inline. A request that calls an api by ID is not supported yet. The old key was `steps`; `vc check --fix` renames it.

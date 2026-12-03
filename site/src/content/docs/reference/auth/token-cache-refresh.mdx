@@ -23,9 +23,9 @@ auth:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `refreshBefore` | duration | `1m` | no | Fetch again this long before expiry, capped at half the credential's lifetime |
-| `refreshOn` | status, class, `$` matcher or list of them | `[401]` | no | Fetch again once and retry the request when a response has one of these; `4xx` is a class; `[]` turns it off |
+| `refreshOn` | a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `[401]` | no | Fetch again once and retry the request when a response has one of these; `4xx` is a class; `[]` turns it off |
 
-A `flow` takes both keys; a `jwt` takes `refreshBefore` (it mints again that long before `exp`). The `oauth2*` types follow the same rules with the defaults: they fetch again `1m` before expiry (capped at half the lifetime) and once after a `401`.
+A `flow`, a `jwt`, an `oauth2*` type and a `plugin` take both keys (a `jwt` mints again that long before `exp`). `basic`, `apiKey`, `bearer`, `mtls` and `awsSigV4` take neither: V2213. The `oauth2*` types follow the same rules with the defaults: they fetch again `1m` before expiry (capped at half the lifetime) and once after a `401`.
 
 ## Examples
 

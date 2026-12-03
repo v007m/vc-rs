@@ -84,9 +84,17 @@ A rule that breaks masks more, never less. With `regex: '(['`, which does not co
      |                     ^ expected "••••", got "••••"
 ```
 
-<Aside type="caution">
-In this version, a check on a field listed in `redact.fields` prints the field's own value unmasked when it fails: `expect.body.match.password` shows `got "hunter22"`, in the terminal, in `vc history show` and in the reports. The field is masked when it appears inside a larger value. Do not write checks against such fields until this is fixed.
-</Aside>
+A failed check on a field listed in `redact.fields` masks both sides. With `fields: [password]` and a body of `{"password": "hunter22"}`:
+
+```console
+  error[V5101]: expect.body.match.password
+    --> services/lab/fields.test.yaml:10:25
+     |
+  10 |               password: x
+     |                         ^ expected "••••", got "••••"
+```
+
+`vc history show` prints the same `expected "••••", got "••••"`.
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:

@@ -81,7 +81,7 @@ error: cannot ask for approval: stdin is not a terminal
 ```
 
 <Aside type="caution">
-`vc` enforces the `secrets` a plugin may ask for. The `hosts` and `files` lists are shown and recorded but not enforced: a plugin runs with your user's rights. Add only plugins you trust. See [Permissions](/vc-rs/reference/plugins/permissions/).
+`vc` enforces the `secrets` a plugin may ask for. The OS enforces `hosts` and `files` where it can: macOS and Linux confine the plugin, Windows shows and records them but does not, and V5119 says when a plugin cannot be confined. Add only plugins you trust. See [Permissions](/vc-rs/reference/plugins/permissions/).
 </Aside>
 
 ## vc plugin list
@@ -91,7 +91,7 @@ $ vc plugin list
 summary  reporter 1.0.0  path:plugins/summary  ready  may reach: network reports.acme.io, secret REPORT_TOKEN
 ```
 
-The columns are the ID, kind, version, source, state, and what it may reach. The state is `ready` when a run can use it; otherwise it says what is wrong and which command fixes it:
+The columns are the ID, type, version, source, state, and what it may reach. The state is `ready` when a run can use it; otherwise it says what is wrong and which command fixes it:
 
 | State | Fix |
 | --- | --- |

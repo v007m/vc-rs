@@ -39,6 +39,7 @@ auth:
 | `name` | text | `authorization` | no | The header, or the query parameter with `in: query` |
 | `prefix` | text, or `none` | `Bearer` | no | `none` sends the bare token |
 | `refreshBefore` | duration | `1m` | no | Mint again this long before `exp`, capped at half the lifetime |
+| `refreshOn` | a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `[401]` | no | Mint again once and retry the request when a response has one of these |
 
 ## Examples
 

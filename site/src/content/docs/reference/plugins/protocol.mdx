@@ -34,7 +34,7 @@ A message that is not a framed JSON-RPC object stops the plugin for the rest of 
 | Step | Direction | Deadline | Params | Result |
 | --- | --- | --- | --- | --- |
 | `initialize` | host → plugin | 5 s | `{"protocolVersion": 1, "plugin": "<id>", "config": <plugins[].config or null>}` | Anything; any result means ready |
-| calls for its kind | host → plugin | 30 s each | see below | see below |
+| calls for its type | host → plugin | 30 s each | see below | see below |
 | `shutdown` | host → plugin | 1 s | none | ignored |
 
 An error or timeout in `initialize` fails every call to that plugin in the run.
@@ -45,7 +45,7 @@ Once `vc run` or `vc load` has written its reports and sent its alerts, and once
 
 ## Methods the host calls
 
-| Kind | Method | Params | Result |
+| Type | Method | Params | Result |
 | --- | --- | --- | --- |
 | reporter | `reporter/onEvent` | `{"event": <event>}` | ignored |
 | reporter | `reporter/finish` | `{"summary": <run summary>}` | `{"files": [{"name": "<relative path>", "content": "<text>"}]}` |
@@ -132,7 +132,7 @@ A refused secret comes back as `{"error": {"code": -32001, ...}}`.
 
 ## Try it
 
-The protocol has no YAML of its own. This is the config that starts both kinds of plugin.
+The protocol has no YAML of its own. This is the config that starts both types of plugin.
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:

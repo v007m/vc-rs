@@ -27,14 +27,14 @@ alerts:
 
 ## Plugins
 
-A plugin is a separate program, written in any language, that `vc` starts and talks to over stdin and stdout with JSON-RPC. Two kinds are in use today:
+A plugin is a separate program, written in any language, that `vc` starts and talks to over stdin and stdout with JSON-RPC. Two types are in use today:
 
-| Kind | What it does | How a project uses it |
+| Type | What it does | How a project uses it |
 | --- | --- | --- |
 | `reporter` | Gets every run event and writes report files | Its ID goes in `reports.formats` |
 | `auth` | Returns headers, query values or cookies for a request | An auth definition with `type: plugin` names it |
 
-A manifest may also say `importer` or `executor`. `vc` accepts those kinds, but has no methods for them yet, so they do nothing.
+A manifest may also say `importer` or `executor`. `vc` accepts those types, but has no methods for them yet, so they do nothing.
 
 You install a plugin with `vc plugin add`. It shows what the plugin asks to reach and records your approval in `vibranium.lock`, which you commit. A run refuses a plugin that asks for more than the lock grants.
 

@@ -31,7 +31,7 @@ plugins:
 | `type` | `plugin` | — | yes | |
 | `plugin` | plugin ID | — | yes | An `auth` plugin listed in `plugins:` |
 | `config` | any value | — | no | Sent with each `auth/credentials` call; templates are rendered |
-| `refreshBefore`, `refreshOn` | | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
+| `refreshBefore`, `refreshOn` | duration, a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
 | `vars` | map | — | no | |
 
 ## Examples

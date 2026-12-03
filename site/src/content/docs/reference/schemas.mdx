@@ -102,7 +102,7 @@ An agent that writes Vibranium YAML can catch most mistakes before it saves a fi
 
 1. Fetch the schema for the kind of file it is writing, such as `https://v007m.github.io/vc-rs/schema/test.schema.json`, or read the [catalog](/vc-rs/schema/index.json) to pick a schema by file name.
 2. Parse the YAML and validate it with any draft 2020-12 validator. Fix every error before writing the file.
-3. Run `vc check` on the project. The schema checks keys, types and allowed values in one file. `vc check` also resolves references across files, such as `users#create` and `${var.userId}`, checks that IDs match paths and parses durations.
+3. Run `vc check` on the project. The schema checks keys, types and allowed values in one file. `vc check` also resolves references across files, such as `users#create` and `${var.userId}`, checks conventions such as test and var names, and parses durations.
 
 Without network access, `vc schema export` prints the same four schemas as one JSON object keyed by kind (`api`, `config`, `load`, `test`), for the version of `vc` that is installed:
 

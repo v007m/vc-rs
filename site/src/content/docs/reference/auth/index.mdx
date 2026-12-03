@@ -47,8 +47,8 @@ auth: labBearer
 | `name` | text | — | no | Shown in output |
 | `type` | one of the types above | — | yes | |
 | `vars` | map | — | no | Defaults for the templates in this definition |
-| `refreshBefore` | duration | `1m` | no | `flow` and `jwt` only: fetch or mint again this long before expiry, capped at half the lifetime |
-| `refreshOn` | list of status codes | `[401]` | no | `flow` only: run the flow again once and retry when a response has one of these |
+| `refreshBefore` | duration | `1m` | no | `flow`, `jwt`, `oauth2*` and `plugin` only (V2213 elsewhere): fetch or mint again this long before expiry, capped at half the lifetime |
+| `refreshOn` | a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `[401]` | no | `flow`, `jwt`, `oauth2*` and `plugin` only (V2213 elsewhere): fetch again once and retry when a response has one of these |
 | `clientCert` | an `http.tls.clients` ID, or `none` | the host's | no | The [client certificate](/vc-rs/reference/auth/mtls/) every request under this definition presents; `none` presents none |
 
 ## Examples

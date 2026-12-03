@@ -35,7 +35,7 @@ auth:
 | `audience` | text | — | no | |
 | `pkce` | boolean | `true` | no | Sends an S256 code challenge; `false` turns it off |
 | `redirectPort` | number | a free port | no | vc listens on `127.0.0.1:<port>/callback`. Set it when your provider needs a fixed redirect URI |
-| `refreshBefore`, `refreshOn` | | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
+| `refreshBefore`, `refreshOn` | duration, a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
 
 ## Examples
 
