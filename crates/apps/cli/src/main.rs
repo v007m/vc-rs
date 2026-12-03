@@ -26,6 +26,7 @@ mod load;
 mod mcp;
 mod migrate;
 mod new;
+mod notice;
 mod outcome;
 mod plan;
 mod plugin;

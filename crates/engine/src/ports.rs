@@ -82,16 +82,20 @@ impl Engine {
         let entries = settings::ordered(&[&UnderProject::new(&user, &program), &dot_env, &vib, &set], flags)?;
         let settings = Settings::applied(&entries)?;
         let mut notices = notices;
-        let process_names = process.names();
-        let dotted = dot_env.vars().iter().map(|(name, _)| name.as_str());
-        let names: Vec<&str> = process_names.iter().map(String::as_str).chain(dotted).collect();
-        notices.extend(old_prefix_notices(&names));
-        notices.extend(unread_vc_notices(&names));
+        notices.extend(env_notices(process.as_ref(), &dot_env));
         notices.extend(old_key_notices(&entries));
         let unset = |(name, _): &&(String, String)| process.var(name).is_none();
         let dot_env: Vec<(String, String)> = dot_env.vars().iter().filter(unset).cloned().collect();
         let environment = SystemEnvironment::snapshot(process.as_ref()).with_fallback(dot_env.clone());
         Ok(Layered { program, notices, settings, environment: Arc::new(environment), dot_env, entries })
+    }
+
+    /// V4018 and V4020 for the names the process environment and the project's `.env` set, which
+    /// `vc check` reports as a run does; none when `.env` cannot be read (a run says why).
+    pub(crate) fn environment_notices(&self) -> Vec<String> {
+        let Ok(dot_env) = DotEnv::read(self.root()) else { return Vec::new() };
+        let process = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
+        env_notices(process.as_ref(), &dot_env)
     }
 
     /// Where the user config is: the builder's path, else the default one `environment` names;
@@ -191,6 +195,16 @@ impl Engine {
     }
 }
 
+/// V4018 and V4020 for the names the process environment and `.env` set: never a value.
+fn env_notices(process: &dyn Environment, dot_env: &DotEnv) -> Vec<String> {
+    let process_names = process.names();
+    let dotted = dot_env.vars().iter().map(|(name, _)| name.as_str());
+    let names: Vec<&str> = process_names.iter().map(String::as_str).chain(dotted).collect();
+    let mut notices = old_prefix_notices(&names);
+    notices.extend(unread_vc_notices(&names));
+    notices
+}
+
 /// V4018 for each old `VIB_*` variable the process environment or `.env` sets: its name only, never
 /// its value, and the `VC_` name to write instead, when vc reads one.
 fn old_prefix_notices(names: &[&str]) -> Vec<String> {
@@ -221,6 +235,9 @@ fn unread_help(name: &str, known: &[&str]) -> String {
     if name == vc_model::PROFILE_VARIABLE {
         return "it is what vc gives Varlock; to choose a profile set `VC_PROFILES`".to_owned();
     }
+    if let Some(new) = renamed_name(name) {
+        return format!("did you mean `{new}`?");
+    }
     let near = vc_planner::closest(name, known.iter().copied());
     near.first().map_or_else(
         || "see the vc-variables page for the names it reads".to_owned(),
@@ -228,13 +245,20 @@ fn unread_help(name: &str, known: &[&str]) -> String {
     )
 }
 
-/// V1019 for each setting a layer writes by its old key (D877, D878), naming the layer and never
-/// the value.
+/// The `VC_` name of the setting that the old key `name` spells was renamed to (D877, D878):
+/// `VC_DEFAULTS_RETRY_MAX` for `VC_DEFAULTS_RETRY_ATTEMPTS`.
+fn renamed_name(name: &str) -> Option<String> {
+    let (_, new) = settings::OLD_KEYS.iter().find(|(old, _)| settings::vc_spelling(old) == name)?;
+    Some(settings::vc_spelling(new))
+}
+
+/// A notice, with no code (D913), for each setting a layer writes by its old key (D877, D878),
+/// naming the layer and never the value.
 fn old_key_notices(entries: &[ConfigEntry]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for entry in entries {
         let new = settings::renamed_key(&entry.key);
-        let notice = format!("V1019: `{}` from {} is now `{new}`", entry.key, entry.origin);
+        let notice = format!("{} '{}' is now '{new}'; read as that", entry.origin, entry.key);
         if new != entry.key && !found.contains(&notice) {
             found.push(notice);
         }

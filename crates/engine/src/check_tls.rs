@@ -25,8 +25,9 @@ const SOON_DAYS: i64 = 30;
 const ROOT_HELP: &str = "paths are relative to the project root";
 
 /// What `http.tls` material must be.
-const LOAD_HELP: &str = "give a PEM certificate, an unencrypted PEM key or a PKCS#12 bundle, as a path from the \
-                         project root or inline; an encrypted key goes in a bundle with a `passphrase`";
+const LOAD_HELP: &str = "give a PEM certificate or an unencrypted PEM key as PEM text or `{$file: path}`, or a \
+                         PKCS#12 bundle as its path; a path is relative to the file, and a leading `/` is the \
+                         project root; an encrypted key goes in a bundle with a `passphrase`";
 
 /// What fits a certificate.
 const FIT_HELP: &str = "use the key issued with the certificate, or the bundle's own passphrase";

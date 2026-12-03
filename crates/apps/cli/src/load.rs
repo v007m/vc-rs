@@ -111,9 +111,7 @@ fn line(event: &Event) -> Option<String> {
 
 /// Prints the notices and the summary (or the JSON report), and ends with the run's exit code.
 fn finished(report: &LoadReport, json: bool) -> anyhow::Result<Outcome> {
-    for notice in &report.notices {
-        eprintln!("{}", crate::run::warning(notice));
-    }
+    crate::notice::print(&report.notices);
     let mut out = stdout::out();
     if json {
         writeln!(out, "{:#}", report.json())?;

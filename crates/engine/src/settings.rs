@@ -85,7 +85,7 @@ pub const OLD_KEYS: &[(&str, &str)] = &[
 
 /// The keys written shorter, as the config's YAML takes `retry: 2` for `retry: {max: 2}`: read as
 /// the full key, with no notice.
-const ALIAS_KEYS: &[(&str, &str)] = &[("defaults.retry", "defaults.retry.max")];
+pub const ALIAS_KEYS: &[(&str, &str)] = &[("defaults.retry", "defaults.retry.max")];
 
 /// `key` as it is called now: renamed or written shorter.
 #[must_use]
@@ -97,6 +97,24 @@ pub fn current_key(key: &str) -> &str {
 #[must_use]
 pub fn renamed_key(key: &str) -> &str {
     OLD_KEYS.iter().find(|(old, _)| *old == key).map_or(key, |(_, new)| new)
+}
+
+/// The `VC_*` variable that sets `key`, the key upper-snaked (D182, D876): `VC_LIMITS_CONNECTIONS_PER_HOST`
+/// for `limits.connectionsPerHost`.
+#[must_use]
+pub fn vc_spelling(key: &str) -> String {
+    let mut name = String::from("VC_");
+    for ch in key.chars() {
+        match ch {
+            '.' => name.push('_'),
+            upper if upper.is_ascii_uppercase() => {
+                name.push('_');
+                name.push(upper);
+            }
+            other => name.push(other.to_ascii_uppercase()),
+        }
+    }
+    name
 }
 
 /// The prefix of the keys that set config vars.

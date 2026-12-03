@@ -298,3 +298,17 @@ fn alert_settings_a_notifier_refuses_are_a_warning_unless_templated() {
     assert!(shown[1].2.contains("severity"), "{shown:?}");
     assert!(found.iter().all(|found| !found.is_error()), "an alert never fails a check");
 }
+
+#[test]
+fn check_reports_v4020_for_a_dotenv_name_and_v4018_for_a_process_one() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join(".env"), "VC_PROFILE=dev\nVC_REPORTS_DIR=out\n").unwrap();
+    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&[CONFIG, USERS]));
+    let environment = Arc::new(vc_testkit::MemoryEnvironment::new(&[("VIB_PROFILE", "dev")]));
+    let builder = EngineBuilder::new(root.path().to_path_buf()).sources(sources).environment(environment);
+    let engine = builder.compile_cache(Arc::new(MemoryCompileCache::new())).build().unwrap();
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    assert_eq!(report.notices.len(), 2, "{:?}", report.notices);
+    assert!(report.notices.iter().any(|notice| notice.starts_with("V4018: `VIB_PROFILE`")), "{:?}", report.notices);
+    assert!(report.notices.iter().any(|notice| notice.starts_with("V4020: `VC_PROFILE`")), "{:?}", report.notices);
+}

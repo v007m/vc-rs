@@ -68,9 +68,7 @@ impl CallArgs {
 }
 
 fn shown(report: &CallReport) -> anyhow::Result<()> {
-    for notice in &report.notices {
-        eprintln!("{}", crate::run::warning(notice));
-    }
+    crate::notice::print(&report.notices);
     write!(stdout::out(), "{}", report.text)?;
     Ok(())
 }

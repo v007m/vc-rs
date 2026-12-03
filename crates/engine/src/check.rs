@@ -86,7 +86,9 @@ impl Engine {
         let overlay = overlay.collect::<Result<Vec<_>, _>>()?;
         let mut compiled = self.with_check_findings(self.compiled_with(&overlay)?, &request.paths);
         fix_json::demote_untakable(&mut compiled.diagnostics, &compiled.files);
-        Self::selected(compiled, request)
+        let mut report = Self::selected(compiled, request)?;
+        report.notices.extend(self.environment_notices());
+        Ok(report)
     }
 
     /// `compiled` with what a check of `paths` finds beyond the compiler: alerts, profiles,

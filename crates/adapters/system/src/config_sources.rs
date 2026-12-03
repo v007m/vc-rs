@@ -13,10 +13,12 @@ const VC_VARS: &[(&str, &str)] = &[
     ("VC_LIMITS_CONCURRENCY", "limits.concurrency"),
     ("VC_LIMITS_CONNECTIONS_PER_HOST", "limits.connectionsPerHost"),
     ("VC_DEFAULTS_TIMEOUT", "defaults.timeout"),
+    ("VC_DEFAULTS_RETRY", "defaults.retry"),
     ("VC_DEFAULTS_RETRY_MAX", "defaults.retry.max"),
     ("VC_DEFAULTS_RETRY_DELAY", "defaults.retry.delay"),
     ("VC_REPORTS_DIR", "reports.dir"),
     ("VC_REPORTS_FORMATS", "reports.formats"),
+    ("VC_REPORTS_HTML_LAYOUT", "reports.html.layout"),
 ];
 
 /// The old `VIB_*` names, still read below the `VC_*` ones (D876).

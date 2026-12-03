@@ -389,3 +389,13 @@ fn a_fix_gathers_the_close_name_for_a_file_that_cannot_be_read() {
     assert_eq!(fixes.changes.titles, ["Write `cert: {$file: certs/god.pem}`", "Write `key: {$file: certs/good.key}`"]);
     assert!(fixes.report.diagnostics.iter().any(|found| found.code == Code::V1019 && found.is_error()));
 }
+
+#[test]
+fn v2012_help_states_the_path_rule() {
+    let reason = "it holds no PEM certificate".to_owned();
+    let (found, _) = one(GOOD, TlsFinding::Unusable { part: client("good", "cert"), reason });
+    let help = found.help.join(" ");
+    assert!(help.contains("PEM text or `{$file: path}`"), "{help}");
+    assert!(help.contains("a leading `/` is the project root"), "{help}");
+    assert!(!help.contains("or inline"), "{help}");
+}

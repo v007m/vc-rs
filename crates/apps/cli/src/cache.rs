@@ -63,8 +63,6 @@ fn clear(engine: &Engine, id: Option<&str>) -> anyhow::Result<Result<String, vc_
         Ok(cleared) => cleared,
         Err(error) => return Ok(Err(error)),
     };
-    for notice in &notices {
-        eprintln!("warning: {notice}");
-    }
+    crate::notice::print(&notices);
     Ok(Ok(format!("cleared {count} {}\n", if count == 1 { "entry" } else { "entries" })))
 }

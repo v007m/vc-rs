@@ -60,7 +60,9 @@ fn the_old_setting_names_are_read_as_the_new_ones_and_reported() {
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.starts_with("limits.concurrency = 3  (--set)"), "{text}");
-    assert!(said(&output).contains("V1019") && said(&output).contains("limits.concurrency"), "{}", said(&output));
+    let shown = said(&output);
+    assert!(shown.contains("--set 'defaults.concurrency' is now 'limits.concurrency'; read as that"), "{shown}");
+    assert!(!shown.contains("V1019"), "{shown}");
 }
 
 #[test]
@@ -141,5 +143,43 @@ fn old_key_defaults_retry_attempts_is_read_with_notice() {
     let output = project.vc(&set).output().unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
     assert!(String::from_utf8_lossy(&output.stdout).starts_with("defaults.retry.max = 2  (--set)"));
-    assert!(said(&output).contains("V1019") && said(&output).contains("defaults.retry.max"), "{}", said(&output));
+    assert!(
+        said(&output).contains("--set 'defaults.retry.attempts' is now 'defaults.retry.max'; read as that")
+            && !said(&output).contains("V1019"),
+        "{}",
+        said(&output)
+    );
+}
+
+#[test]
+fn check_and_every_command_print_the_env_notices_with_the_code_in_brackets() {
+    let project = Project::new(&[CONFIG]);
+    project.write(".env", "VC_PROFILE=dev\n");
+    let output = project.vc(&["check"]).output().unwrap();
+    assert!(said(&output).contains("warning[V4020]: `VC_PROFILE` is set"), "{}", said(&output));
+    for args in [&["plan"][..], &["config", "explain", "profiles"]] {
+        let output = project.vc(args).output().unwrap();
+        assert!(said(&output).contains("warning[V4020]:"), "{args:?}: {}", said(&output));
+        assert!(!said(&output).contains("warning: V4020"), "{args:?}: {}", said(&output));
+    }
+}
+
+#[test]
+fn vc_defaults_retry_and_html_layout_are_read() {
+    let project = Project::new(&[CONFIG]);
+    let text = explain(&project, "defaults.retry.max", Some(("VC_DEFAULTS_RETRY", "3")));
+    assert!(text.starts_with("defaults.retry.max = 3  (VC_DEFAULTS_RETRY)"), "{text}");
+    let text = explain(&project, "reports.html.layout", Some(("VC_REPORTS_HTML_LAYOUT", "single")));
+    assert!(text.contains("single") && text.contains("VC_REPORTS_HTML_LAYOUT"), "{text}");
+}
+
+#[test]
+fn an_old_set_key_prints_a_notice_without_a_code() {
+    let project = Project::new(&[CONFIG]);
+    let set = ["config", "explain", "limits.concurrency", "--set", "defaults.concurrency=3"];
+    let shown = said(&project.vc(&set).output().unwrap());
+    assert!(
+        shown.contains("warning: --set 'defaults.concurrency' is now 'limits.concurrency'; read as that"),
+        "{shown}"
+    );
 }

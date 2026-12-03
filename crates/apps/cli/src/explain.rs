@@ -96,9 +96,7 @@ fn explained(
         Ok(report) => report,
         Err(error) => return Ok(Outcome::Engine(error)),
     };
-    for notice in &report.notices {
-        eprintln!("warning: {notice}");
-    }
+    crate::notice::print(&report.notices);
     write!(stdout::out(), "{}", report.text)?;
     Ok(Outcome::Done)
 }

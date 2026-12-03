@@ -41,9 +41,7 @@ pub fn run(args: &CheckArgs, project: Option<&Path>) -> anyhow::Result<Outcome> 
         Ok(report) => report,
         Err(error) => return Ok(Outcome::Refused(error.to_string())),
     };
-    for notice in &report.notices {
-        eprintln!("warning: {notice}");
-    }
+    crate::notice::print(&report.notices);
     print(&report, args.json)?;
     Ok(outcome(&report))
 }
