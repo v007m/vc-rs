@@ -127,7 +127,7 @@ fn an_unset_var_in_variables_is_v2101() {
 }
 
 #[test]
-fn errors_an_empty_list_or_not_empty_is_an_errors_check_and_the_old_words_still_read_with_a_v1019() {
+fn errors_an_empty_list_or_not_empty_is_an_errors_check_and_the_old_words_are_a_v1019_error_with_a_fix() {
     let read = |program: &Program| {
         let [check] = api(program, "getUser").expect.checks.as_slice() else { panic!("one check") };
         assert_eq!((check.kind, check.target.as_ref()), (CheckKind::Errors, None));
@@ -138,9 +138,11 @@ fn errors_an_empty_list_or_not_empty_is_an_errors_check_and_the_old_words_still_
     let any = ("empty".to_owned(), MatcherArg::Value(TemplateValue::Bool(false)));
     for (word, written, expected) in [("none", "[]", none), ("any", "{$empty: false}", any)] {
         assert_eq!(read(&compiled(&with_errors_apis(written))), expected, "{written}");
-        let old = compile(&with_errors_apis(word), &format!("{CONFIG}    vars: {{userId: u1}}\n"));
+        let apis = with_errors_apis(word);
+        let old = compile(&apis, &format!("{CONFIG}    vars: {{userId: u1}}\n"));
         assert_eq!(codes(&old).iter().map(|(code, _)| *code).collect::<Vec<_>>(), [Code::V1019], "{word}");
-        assert_eq!(read(&old.program.unwrap()), expected, "{word} reads as {written}");
+        assert!(old.diagnostics.has_errors() && old.program.is_none(), "{word} is an error now");
+        assert_eq!(read(&compiled(&fixed(&apis, &old))), expected, "{word} is fixed to {written}");
     }
 }
 
@@ -273,14 +275,13 @@ fn old_spelling() -> String {
 }
 
 #[test]
-fn the_old_body_still_sends_and_v1019_moves_it_whole_with_a_certain_fix_that_writes_the_new_form() {
+fn the_old_body_is_a_v1019_error_that_moves_it_whole_with_a_certain_fix_that_writes_the_new_form() {
     let old = old_spelling();
-    let compiled = compile(&old, &format!("{CONFIG}    vars: {{userId: u1}}\n"));
-    let moved: Vec<&Diagnostic> = compiled.diagnostics.iter().filter(|found| found.code == Code::V1019).collect();
-    assert_eq!(moved.len(), 2, "{:?}", compiled.diagnostics);
+    let result = compile(&old, &format!("{CONFIG}    vars: {{userId: u1}}\n"));
+    let moved: Vec<&Diagnostic> = result.diagnostics.iter().filter(|found| found.code == Code::V1019).collect();
+    assert_eq!(moved.len(), 2, "{:?}", result.diagnostics);
     assert!(moved.iter().all(|found| found.fixes.iter().all(|fix| fix.certain) && found.fixes.len() == 1));
-    let program = compiled.program.as_ref().unwrap();
-    assert_eq!(body(api(program, "admin")).document, "query Admin { me { id } }");
+    assert!(result.program.is_none() && result.diagnostics.has_errors(), "an old spelling is an error");
     let mut edits: Vec<_> = moved.iter().flat_map(|found| found.fixes[0].edits.clone()).collect();
     edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
     let mut text = old;
@@ -289,6 +290,23 @@ fn the_old_body_still_sends_and_v1019_moves_it_whole_with_a_certain_fix_that_wri
     }
     assert_eq!(text, APIS, "the fix writes `graphql:` and `document:`");
     compiled_clean(&text);
+    assert_eq!(body(api(&compiled(&text), "admin")).document, "query Admin { me { id } }");
+}
+
+/// `apis` with the certain fix of every diagnostic in `compiled` applied.
+fn fixed(apis: &str, compiled: &Compiled) -> String {
+    let mut edits: Vec<_> = compiled
+        .diagnostics
+        .iter()
+        .flat_map(|d| d.fixes.iter().filter(|f| f.certain))
+        .flat_map(|f| f.edits.clone())
+        .collect();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
+    let mut text = apis.to_owned();
+    for edit in edits {
+        text.replace_range(edit.range, &edit.new_text);
+    }
+    text
 }
 
 fn compiled_clean(apis: &str) {

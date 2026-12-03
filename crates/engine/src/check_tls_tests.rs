@@ -147,10 +147,10 @@ const PEM: &str = "-----BEGIN CERTIFICATE-----";
 #[test]
 fn probes_each_value_written_as_text_under_every_profile() {
     let tls = format!(
-        "    ca:\n      - certs/ca.pem\n      - ${{env.CA}}\n      - |\n        {PEM}\n        AA==\n        -----END CERTIFICATE-----\n\
+        "    ca:\n      - {{$file: certs/ca.pem}}\n      - ${{env.CA}}\n      - |\n        {PEM}\n        AA==\n        -----END CERTIFICATE-----\n\
          \x20   clients:\n\
-         \x20     - id: good\n        cert: ' certs/good.pem '\n        key: ${{env.KEY}}\n\
-         \x20     - id: stage\n        profiles: [staging]\n        cert: certs/stage.pem\n        key: certs/stage.key\n\
+         \x20     - id: good\n        cert: {{$file: certs/good.pem}}\n        key: ${{env.KEY}}\n\
+         \x20     - id: stage\n        profiles: [staging]\n        cert: {{$file: certs/stage.pem}}\n        key: {{$file: certs/stage.key}}\n\
          \x20     - id: rendered\n        cert: ${{env.KEY}}\n        key: ${{env.KEY}}\n\
          \x20     - id: bank\n        pkcs12: certs/bank.p12\n        passphrase: fixture\n\
          \x20     - id: open\n        pkcs12: certs/open.p12\n\
@@ -383,9 +383,9 @@ fn a_fix_gathers_the_close_name_for_a_file_that_cannot_be_read() {
         GOOD.replace("{$file: certs/god.pem}", "certs/god.pem").replace("{$file: certs/good.key}", "certs/good.key");
     let (engine, told) = engine(&config(&old), vec![unreadable(client("good", "cert"), &["good.pem"])]);
     let fixes = engine.fix(&CheckRequest::default()).unwrap();
-    assert!(told.try_recv().is_ok(), "the fix reads the files as the check does");
-    // The old spelling's V1019 fix covers the same span, so it goes first (D875); the close name
-    // is offered again once the path is a `{$file}` (V2004).
+    // V1019 is an error, so the files are not read until the old spelling is fixed (D875); the
+    // close name is offered once the path is a `{$file}` (V2004), by the next pass of `--fix`.
+    assert!(told.try_recv().is_err(), "nothing is read while the file has an old spelling");
     assert_eq!(fixes.changes.titles, ["Write `cert: {$file: certs/god.pem}`", "Write `key: {$file: certs/good.key}`"]);
-    assert!(fixes.report.diagnostics.iter().any(|found| found.code == Code::V2011), "the check as it is now");
+    assert!(fixes.report.diagnostics.iter().any(|found| found.code == Code::V1019 && found.is_error()));
 }

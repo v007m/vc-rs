@@ -97,7 +97,9 @@ fn tried(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Trie
 /// and a literal is a possible value there (no unit).
 fn old_spelling(cx: &mut Cx<'_>, at: At<'_>, (entries, unit): (&[Entry], Unit)) -> Option<Matcher> {
     let read = tried(cx, at, (entries, unit));
-    if unit == Unit::Plain && (read.found.is_none() || read.diagnostics.has_errors()) {
+    if unit == Unit::Plain
+        && (read.found.is_none() || read.diagnostics.iter().any(|found| found.is_error() && found.code != Code::V1019))
+    {
         return value::lower(cx, at).map(Matcher::Equals);
     }
     cx.diagnostics.extend(read.diagnostics);

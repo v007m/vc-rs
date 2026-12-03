@@ -25,11 +25,11 @@ const JSON_GRAPH: (&str, &str) = (
 );
 
 #[test]
-fn the_old_body_warns_and_check_still_passes() {
+fn the_old_body_is_an_error_and_check_fails() {
     let project = Project::new(&[CONFIG, GRAPH]);
     let output = project.vc(&["check"]).output().unwrap();
     let shown = said(&output);
-    assert_eq!(output.status.code(), Some(0), "an old spelling is a warning\n{shown}");
+    assert_eq!(output.status.code(), Some(2), "an old spelling is an error\n{shown}");
     assert_eq!(shown.matches("V1019").count(), 2, "one per old body\n{shown}");
     assert!(shown.contains("written under `graphql`"), "{shown}");
 }
@@ -49,11 +49,11 @@ fn fix_moves_the_body_into_graphql_and_renames_query_to_document() {
 }
 
 #[test]
-fn a_json_api_file_warns_and_its_keys_are_renamed_by_fix() {
+fn a_json_api_file_is_an_error_and_its_keys_are_renamed_by_fix() {
     let project = Project::new(&[CONFIG, JSON_GRAPH]);
     let output = project.vc(&["check"]).output().unwrap();
     let shown = said(&output);
-    assert_eq!(output.status.code(), Some(0), "{shown}");
+    assert_eq!(output.status.code(), Some(2), "{shown}");
     assert!(shown.contains("V1019"), "{shown}");
     project.vc(&["check", "--fix", "--yes"]).assert().code(0);
     let json = project.read(JSON_GRAPH.0);

@@ -16,11 +16,11 @@ const OLD_CONFIG: (&str, &str) = (
 );
 
 #[test]
-fn the_old_config_spellings_warn_and_check_still_passes() {
+fn the_old_config_spellings_are_errors_and_check_fails() {
     let project = Project::new(&[OLD_CONFIG]);
     let output = project.vc(&["check"]).output().unwrap();
     let shown = said(&output);
-    assert_eq!(output.status.code(), Some(0), "an old spelling is a warning\n{shown}");
+    assert_eq!(output.status.code(), Some(2), "an old spelling is an error\n{shown}");
     for old in ["`keep` is now `keepRuns`", "`selector` is now `selectors`", "`profile` is now `profiles`"] {
         assert!(shown.contains(old), "{old}\n{shown}");
     }

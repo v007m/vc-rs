@@ -121,8 +121,8 @@ const BARE_MATCHERS: (&str, &str) = (
 fn fix_writes_bare_matchers_with_their_dollar_and_leaves_literal_objects() {
     let project = Project::new(&[CONFIG, USERS, BARE_MATCHERS]);
     let output = project.vc(&["check"]).output().unwrap();
-    assert!(said(&output).contains("warning[V1019]"), "{}", said(&output));
-    assert_eq!(output.status.code(), Some(0), "an old spelling is a warning");
+    assert!(said(&output).contains("error[V1019]"), "{}", said(&output));
+    assert_eq!(output.status.code(), Some(2), "an old spelling is an error");
     project.vc(&["check", "--fix"]).write_stdin("y\n").assert().code(0);
     let fixed = project.read(BARE_MATCHERS.0);
     assert!(fixed.contains("status: {$in: [200, 201]}") && fixed.contains("total: {$gt: 0}"), "{fixed}");

@@ -43,15 +43,20 @@ fn project() -> Project {
 }
 
 #[test]
-fn the_old_expect_spellings_warn_and_check_still_passes() {
+fn the_old_expect_spellings_are_errors_and_check_fails() {
     let output = project().vc(&["check"]).output().unwrap();
     let shown = said(&output);
-    assert_eq!(output.status.code(), Some(0), "an old spelling is a warning\n{shown}");
+    assert_eq!(output.status.code(), Some(2), "an old spelling is an error\n{shown}");
     for old in ["`size` moved to `body.size`", "`only` is now `operations`", "`errors` is written another way now"] {
         assert!(shown.contains(old), "{old}\n{shown}");
     }
-    assert!(shown.contains("V4016") && shown.contains("`$.id` starts with `$`"), "{shown}");
-    assert_eq!(shown.matches("V4016").count(), 1, "a lone `$` is the root, not a warning\n{shown}");
+    assert!(!shown.contains("V4016"), "the lints wait for the errors to be fixed\n{shown}");
+    let fixed = project();
+    let output = fixed.vc(&["check", "--fix", "--yes"]).output().unwrap();
+    let shown = said(&output);
+    assert!(shown.contains("`$.id` starts with `$`") || shown.contains("-          $.id: 1"), "{shown}");
+    assert!(!fixed.read(TESTS.0).contains("$.id"), "V4016 is fixed in a later pass of the same run");
+    assert_eq!(output.status.code(), Some(0), "{shown}");
 }
 
 #[test]

@@ -58,10 +58,12 @@ async fn a_200_with_errors_fails_unless_expect_errors_says_otherwise() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_old_words_none_and_any_still_mean_what_they_did() {
-    for (word, expected) in [("none", (Some(1), true)), ("any", (Some(0), false))] {
+async fn the_old_words_none_and_any_are_a_v1019_error_with_the_new_form_as_the_fix() {
+    for (word, fix) in [("none", "[]"), ("any", "{$empty: false}")] {
         let output = run("getSecretNote", &format!("      errors: {word}\n")).await;
-        assert_eq!(verdict(&output), expected, "{word}: {}", said(&output));
+        let shown = said(&output);
+        assert_eq!(output.status.code(), Some(2), "{word} runs nothing: {shown}");
+        assert!(shown.contains("error[V1019]") && shown.contains(fix), "{word} is fixed to {fix}: {shown}");
     }
 }
 

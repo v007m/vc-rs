@@ -39,7 +39,7 @@ code_table! {
     V1016 = 1016, Error, "Client certificate given two ways, or not at all";
     V1017 = 1017, Error, "Not a host pattern";
     V1018 = 1018, Error, "A `.proto` file does not compile";
-    V1019 = 1019, Warning, "Renamed or moved key";
+    V1019 = 1019, Error, "Renamed or moved key";
     // V2xxx: references and types
     V2001 = 2001, Error, "Duplicate ID";
     V2002 = 2002, Error, "Unknown auth, profile, dataset or generator";

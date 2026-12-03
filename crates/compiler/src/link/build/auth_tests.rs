@@ -179,7 +179,7 @@ fn an_empty_refresh_on_turns_the_retry_off_and_is_not_a_status_error() {
 }
 
 #[test]
-fn the_old_flow_spelling_builds_the_same_flow_and_warns_once_per_key() {
+fn the_old_flow_spelling_is_an_error_once_per_key_and_its_fixes_build_the_same_flow() {
     let config = CONFIG.replace("    requests:\n", "    cache: true\n    steps:\n");
     let files = vec![
         file("vibranium.config.yaml", &config),
@@ -190,10 +190,27 @@ fn the_old_flow_spelling_builds_the_same_flow_and_warns_once_per_key() {
         secret_schema: Some(file(".env.schema", SCHEMA)),
         ..CompileInput::default()
     });
-    assert!(!compiled.diagnostics.has_errors(), "{:?}", compiled.diagnostics);
+    assert!(compiled.program.is_none(), "an old spelling is an error, so no program is built");
+    assert!(compiled.diagnostics.iter().all(|d| d.code == Code::V1019 && d.is_error()), "{:?}", compiled.diagnostics);
     let mut old: Vec<_> =
         compiled.diagnostics.iter().filter(|d| d.code == Code::V1019).map(|d| d.message.clone()).collect();
     old.sort();
     assert_eq!(old, ["`cache` is no longer used", "`steps` is now `requests`"]);
-    assert_eq!(def(&compiled.program.unwrap(), "login").requests.len(), 1);
+    let mut edits: Vec<_> = compiled.diagnostics.iter().flat_map(|d| d.fixes[0].edits.clone()).collect();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
+    assert!(compiled.diagnostics.iter().all(|d| d.fixes[0].certain));
+    let mut fixed = config;
+    for edit in edits {
+        fixed.replace_range(edit.range, &edit.new_text);
+    }
+    let again = crate::compile(CompileInput {
+        files: vec![
+            file("vibranium.config.yaml", &fixed),
+            file("services/users/users.api.yaml", "apis:\n  - id: list\n    path: /users\n"),
+        ],
+        secret_schema: Some(file(".env.schema", SCHEMA)),
+        ..CompileInput::default()
+    });
+    assert_eq!(again.diagnostics.iter().count(), 0, "{:?}", again.diagnostics);
+    assert_eq!(def(&again.program.unwrap(), "login").requests.len(), 1);
 }

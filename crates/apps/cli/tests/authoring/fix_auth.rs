@@ -32,11 +32,11 @@ const SPEC: (&str, &str) = ("specs/users.yaml", "openapi: 3.1.0\ninfo: {title: u
 const SECRETS: (&str, &str) = (".env.schema", "# @sensitive\nAWS_KEY_ID=\n# @sensitive\nAWS_KEY=\n");
 
 #[test]
-fn the_old_auth_and_path_spellings_warn_and_check_still_passes() {
+fn the_old_auth_and_path_spellings_are_errors_and_check_fails() {
     let project = Project::new(&[OLD_CONFIG, SYNCED, SPEC, SECRETS]);
     let output = project.vc(&["check"]).output().unwrap();
     let shown = said(&output);
-    assert_eq!(output.status.code(), Some(0), "an old spelling is a warning\n{shown}");
+    assert_eq!(output.status.code(), Some(2), "an old spelling is an error\n{shown}");
     for old in
         ["`steps` is now `requests`", "`authorizeUrl` is now `authorizationUrl`", "`payload` is now `payloadSigning`"]
     {

@@ -25,11 +25,11 @@ const JSON_ORDERS: (&str, &str) = (
 );
 
 #[test]
-fn the_old_rpc_warns_and_check_still_passes() {
+fn the_old_rpc_is_an_error_and_check_fails() {
     let project = Project::new(&[CONFIG, ORDERS]);
     let output = project.vc(&["check"]).output().unwrap();
     let shown = said(&output);
-    assert_eq!(output.status.code(), Some(0), "an old spelling is a warning\n{shown}");
+    assert_eq!(output.status.code(), Some(2), "an old spelling is an error\n{shown}");
     assert_eq!(shown.matches("V1019").count(), 1, "{shown}");
 }
 
@@ -45,10 +45,10 @@ fn fix_moves_the_rpc_into_the_grpc_block_and_leaves_the_files_own_block() {
 }
 
 #[test]
-fn a_json_api_file_reads_the_block_and_warns_on_the_old_key_without_a_fix() {
+fn a_json_api_file_reads_the_block_and_errors_on_the_old_key_without_a_fix() {
     let project = Project::new(&[CONFIG, JSON_ORDERS]);
     let output = project.vc(&["check"]).output().unwrap();
-    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    assert_eq!(output.status.code(), Some(2), "{}", said(&output));
     assert!(said(&output).contains("V1019"), "{}", said(&output));
     let written = JSON_ORDERS.1.replace(r#""rpc": "GetOrder""#, r#""grpc": {"rpc": "GetOrder"}"#);
     project.write(JSON_ORDERS.0, &written);
