@@ -1,13 +1,13 @@
 //! One old spelling: the rewrite in the tree, and the V1019 with the fix that rewrites the text.
 
 use vc_diagnostics::{Code, Diagnostic, Fix};
-use vc_model::SourceSpan;
-use vc_parser::{Entry, Node, Scalar, Syntax, Value};
+use vc_model::{SourceFileId, SourceSpan};
+use vc_parser::{Entry, Node, Scalar, ScalarKind, Syntax, Value};
 
 use super::Cx;
 use super::edits::{self, Target};
 use super::merge;
-use crate::shapes::{Folded, Rename, Renamed, Written};
+use crate::shapes::{Folded, HandFn, Rename, Renamed, Written};
 
 /// What a rename does to the tree.
 pub(super) enum Tree {
@@ -37,8 +37,15 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     let Some(mut plan) = plan(entries, index, (rename, cx.text)) else { return };
     if cx.json && !matches!(rename.to, Renamed::Key(_) | Renamed::Word(..)) {
         plan.fix = None;
+        if let Some(entry) = entries.get(index).filter(|_| !plan.pairs.is_empty()) {
+            plan.help = json_help(edits::written(entry, &plan.pairs));
+        }
     }
     if !merge::fold(merge::Site { entries, index, plan: &mut plan }, cx) {
+        if let Renamed::Moved(_, by_hand) = rename.to {
+            let taken = plan.pairs.iter().map(|(key, _)| key.clone()).find(|key| entries.iter().enumerate().any(|(at, e)| at != index && e.key == *key));
+            by_hand_moves((entries, index), (by_hand, taken.unwrap_or_default()), cx);
+        }
         return;
     }
     let help = if matches!(rename.to, Renamed::Removed(_)) { plan.help } else { help_of(&plan) };
@@ -62,6 +69,44 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     }
 }
 
+/// What to write in a JSON file for the YAML `pairs`: `write "limits": {"concurrency": 4}`.
+fn json_help(pairs: &[(String, String)]) -> String {
+    let one = |(key, value): &(String, String)| {
+        let (node, _) = vc_parser::parse(SourceFileId::new(0), Syntax::Yaml, value);
+        node.map_or_else(|| format!("\"{key}\": {value}"), |node| format!("\"{key}\": {}", json_text(&node)))
+    };
+    format!("write `{}`", pairs.iter().map(one).collect::<Vec<_>>().join(", "))
+}
+
+/// `node` as JSON text.
+fn json_text(node: &Node) -> String {
+    match &node.value {
+        Value::Scalar(scalar) if scalar.kind == ScalarKind::String => {
+            format!("\"{}\"", scalar.text.replace('\\', "\\\\").replace('"', "\\\""))
+        }
+        Value::Scalar(scalar) => scalar.text.clone(),
+        Value::Seq(items) => format!("[{}]", items.iter().map(json_text).collect::<Vec<_>>().join(", ")),
+        Value::Map(entries) => {
+            let one = |entry: &Entry| format!("\"{}\": {}", entry.key, json_text(&entry.value));
+            format!("{{{}}}", entries.iter().map(one).collect::<Vec<_>>().join(", "))
+        }
+    }
+}
+
+/// Reports each entry the rewrite moves as a V1019 with no fix, and takes it out of the tree: the
+/// key `taken` it moves to is already written, so the author moves it (D963).
+fn by_hand_moves((entries, index): (&mut [Entry], usize), (by_hand, taken): (HandFn, String), cx: &mut Cx<'_>) {
+    let Some(entry) = entries.get_mut(index) else { return };
+    let moves = by_hand(&entry.value);
+    let help = format!("move it by hand: `{taken}` already exists");
+    for (at, message) in &moves {
+        cx.diagnostics.push(Diagnostic::new(Code::V1019, *at, message.clone()).label("old spelling").help(help.clone()));
+    }
+    if let Value::Map(children) = &mut entry.value.value {
+        children.retain(|child| moves.iter().all(|(at, _)| *at != child.key_span));
+    }
+}
+
 /// The help of `plan`: its fix's title, so what is said is what `--fix` writes (D942).
 pub(super) fn help_of(plan: &Plan) -> String {
     plan.fix.as_ref().map_or_else(|| plan.help.clone(), |fix| lower_first(&fix.title))
@@ -78,7 +123,7 @@ fn plan(entries: &[Entry], index: usize, (rename, text): (&Rename, &str)) -> Opt
     match rename.to {
         Renamed::Key(new) | Renamed::Path(&[new]) => by_key(entries, entry, (new, text)),
         Renamed::Path(path) => by_path(entries, entry, (path, text)),
-        Renamed::Value(rewrite) => by_value(entry, (rewrite(&entry.value)?, text)),
+        Renamed::Value(rewrite) | Renamed::Moved(rewrite, _) => by_value(entry, (rewrite(&entry.value)?, text)),
         Renamed::ValueAt(rewrite, focus) => {
             let mut plan = by_value(entry, (rewrite(&entry.value)?, text))?;
             if let Some((at, message)) = focus(&entry.value) {
@@ -144,7 +189,11 @@ fn removed(entry: &Entry, (text, why): (&str, &str)) -> Plan {
 
 fn by_value(entry: &Entry, (pairs, text): (Written, &str)) -> Option<Plan> {
     let new: Vec<Entry> = pairs.iter().map(|(key, value)| read(entry, key, value)).collect::<Option<_>>()?;
-    let written = pairs.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
+    let written = edits::written(entry, &pairs)
+        .iter()
+        .map(|(key, value)| format!("{key}: {value}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     let fix = edits::rewrite(text, entry, &pairs).map(|edits| Fix::certain(format!("Write `{written}`"), edits));
     let message = format!("`{}` is written another way now", entry.key);
     let help = if written.is_empty() { "remove it".to_owned() } else { format!("write `{written}`") };

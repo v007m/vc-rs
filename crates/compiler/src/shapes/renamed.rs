@@ -13,6 +13,10 @@ pub type RewriteFn = fn(&Node) -> Option<Written>;
 /// old key and the message, or `None` to report at the entry.
 pub type FocusFn = fn(&Node) -> Option<(vc_model::SourceSpan, String)>;
 
+/// The entries of a value that move to a key the author has already written, so the move is by hand:
+/// the span of each old key and the new place, as `limits.concurrency`.
+pub type HandFn = fn(&Node) -> Vec<(vc_model::SourceSpan, String)>;
+
 /// Entries to write: `(key, YAML value)` pairs.
 pub type Written = Vec<(String, String)>;
 
@@ -39,6 +43,9 @@ pub enum Renamed {
     Path(&'static [&'static str]),
     /// The entry the function returns, for a value that changes with the key (an inversion, a split).
     Value(RewriteFn),
+    /// As [`Renamed::Value`], and when the entries it writes are already written by the author the
+    /// second function names what moves, and each is reported with no fix.
+    Moved(RewriteFn, HandFn),
     /// As [`Renamed::Value`], reported at the key inside the value that the function names.
     ValueAt(RewriteFn, FocusFn),
     /// As [`Renamed::Path`], only when the map also writes the key `.0` (`headers` beside `steps`).

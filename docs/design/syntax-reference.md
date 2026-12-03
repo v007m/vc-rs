@@ -133,7 +133,7 @@ Settings are layered, lowest to highest: built-in defaults < user config (`~/.co
 | `project` | string | `vibranium` (`vc init` writes the folder name) | Display name in reports (CTRF's `environment.appName`, JUnit's `<testsuites name>`) and on the server |
 | `paths.include`, `paths.exclude` | lists of globs | everything except `node_modules` and `.vibranium` | Where definition files are found; written excludes replace the default ones, and `vibranium.config.yaml` itself is always read |
 | `defaults.timeout` | duration | `30s` | One request attempt; a test's or action's own `timeout` covers more (see Tests) |
-| `limits.concurrency` | integer, at least 1 | `16` | Test instances in flight (D877; `defaults.concurrency` is the old spelling, V1019) |
+| `limits.concurrency` | integer, at least 1 | `16` | Test instances in flight (D877; `defaults.concurrency` is the old spelling, V1019; `--fix` moves only that line and keeps the comments, D963; with `limits` already written the move is by hand) |
 | `limits.connectionsPerHost` | integer, at least 1 | `8` | Open connections per host, in functional and load runs (D877, `defaults.perHost` before) |
 | `limits.hookThreads` | integer, 1 to 64 | `1` | How many QuickJS runtimes run TypeScript and JavaScript hooks, each on its own thread: a call goes to a free runtime and never waits behind a busy one while another is free. Each runtime keeps its own module state, so a hook must not rely on module-level state across calls. The cap holds because each runtime costs memory and an OS thread (D325, `hooks.threads` before) |
 | `defaults.retry` | a count, or `max` and `delay` | none | Applied to every test unless overridden; re-runs the whole test instance (D126, D862) |

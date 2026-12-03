@@ -44,7 +44,7 @@ use vc_model::FileKind;
 pub use types::key;
 pub use types::{Key, Scope, Shape, ShapeFn, Ty, Unit};
 
-pub use renamed::{Folded, Rename, Renamed, Written};
+pub use renamed::{Folded, HandFn, Rename, Renamed, Written};
 pub use renamed::{renamed, renamed_value};
 
 pub use api::{api, sse};

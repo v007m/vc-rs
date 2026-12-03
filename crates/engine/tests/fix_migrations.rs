@@ -70,6 +70,33 @@ fn a_config_with_both_old_limit_spellings_is_fixed_into_one_limits() -> Outcome<
 }
 
 #[test]
+fn the_defaults_move_keeps_comments() -> Outcome<()> {
+    let old = format!("{CONFIG}defaults:\n  timeout: 30s   # per request\n  concurrency: 4\n  perHost: 2\n");
+    let (after, left) = fixed(&old, CALL)?;
+    let config = text_of(&after, CONFIG_PATH);
+    assert!(config.contains("defaults:\n  timeout: 30s   # per request\n"), "{config}");
+    assert!(config.contains("limits:\n  concurrency: 4\n  connectionsPerHost: 2\n"), "{config}");
+    assert!(!config.contains("perHost: 2\n  perHost") && !config.contains("defaults:\n  timeout: 30s   # per request\n  concurrency"), "{config}");
+    assert_eq!(left, [], "{config}");
+    Ok(())
+}
+
+#[test]
+fn defaults_keys_with_limits_present_say_move_by_hand() -> Outcome<()> {
+    let old = format!("{CONFIG}defaults:\n  timeout: 30s\n  concurrency: 4\n  perHost: 2\nlimits:\n  concurrency: 2\n");
+    let engine = engine(&[(CONFIG_PATH, &old), (API_PATH, API), (TESTS_PATH, CALL)])?;
+    let report = engine.check(&CheckRequest::default())?;
+    let moved: Vec<_> = report.diagnostics.iter().filter(|d| d.code == Code::V1019).collect();
+    assert_eq!(moved.len(), 2, "{:?}", report.diagnostics);
+    assert_eq!(moved[0].message, "`concurrency` is now `limits.concurrency`");
+    assert_eq!(moved[0].help, ["move it by hand: `limits` already exists"]);
+    assert_eq!(moved[1].message, "`perHost` is now `limits.connectionsPerHost`");
+    assert!(moved.iter().all(|d| d.fixes.is_empty()), "{moved:?}");
+    assert!(report.diagnostics.iter().all(|d| d.code != Code::V1004), "{:?}", report.diagnostics);
+    Ok(())
+}
+
+#[test]
 fn test_keys_beside_steps_are_fixed_into_defaults() -> Outcome<()> {
     let tests = "tests:\n  - id: getsUser\n    headers: {x-a: '1'}\n    expect:\n      status: 200\n    steps:\n      - call: users#get\n";
     let (after, left) = fixed(CONFIG, tests)?;

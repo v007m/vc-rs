@@ -38,7 +38,7 @@ shape! {
         types::key("afterRun", ACTIONS).doc("Actions run once after the last test"),
     ])
     .renamed(&[
-        renamed("defaults", Renamed::Value(config_moves::limits_from_defaults), "D877"),
+        renamed("defaults", Renamed::Moved(config_moves::limits_from_defaults, config_moves::defaults_by_hand), "D963"),
         renamed("hooks", Renamed::Value(config_moves::limits_from_hooks), "D877"),
     ])
 }

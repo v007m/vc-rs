@@ -45,6 +45,9 @@ pub fn rewrite(text: &str, entry: &Entry, pairs: &[(String, String)]) -> Option<
 
 /// As [`rewrite`], with the style given: `block` writes block style whatever `entry` is.
 pub fn rewrite_in(text: &str, (entry, block): (&Entry, bool), pairs: &[(String, String)]) -> Option<Vec<TextEdit>> {
+    if keeps_entry(entry, pairs) {
+        return split(text, (entry, block), pairs);
+    }
     let indent = indent(entry);
     if let [(key, value)] = pairs {
         let span = SourceSpan::new(entry.key_span.file, entry.key_span.start, entry.value.span.end);
@@ -65,6 +68,41 @@ pub fn rewrite_in(text: &str, (entry, block): (&Entry, bool), pairs: &[(String, 
         lines
     });
     Some(vec![TextEdit { file: entry.key_span.file, range, new_text: lines }])
+}
+
+/// Whether `pairs` write `entry` again under its own key, first, with what else it holds: the
+/// entry then stays in the text, and only what moves out of it changes.
+pub fn keeps_entry(entry: &Entry, pairs: &[(String, String)]) -> bool {
+    pairs.len() > 1 && pairs.first().is_some_and(|(key, _)| *key == entry.key) && entry.value.as_scalar().is_none()
+}
+
+/// The pairs a fix says it writes: without the entry that stays, when `pairs` keep it.
+pub fn written<'p>(entry: &Entry, pairs: &'p [(String, String)]) -> &'p [(String, String)] {
+    if keeps_entry(entry, pairs) { pairs.get(1..).unwrap_or_default() } else { pairs }
+}
+
+/// Deletes the lines of the entries of `entry` that the first pair no longer holds, and writes
+/// the other pairs after it, so the lines and comments that stay are not touched.
+fn split(text: &str, (entry, block): (&Entry, bool), pairs: &[(String, String)]) -> Option<Vec<TextEdit>> {
+    let (kept, moved) = pairs.split_first()?;
+    let (node, problems) = vc_parser::parse(entry.key_span.file, vc_parser::Syntax::Yaml, &kept.1);
+    let node = node.filter(|_| !problems.has_errors())?;
+    let gone: Vec<&Entry> = entry.value.entries().iter().filter(|child| node.get(&child.key).is_none()).collect();
+    let mut edits = Vec::new();
+    for child in &gone {
+        edits.extend(remove_in(text, child, entry.value.entries())?);
+    }
+    whole_lines(text, entry)?;
+    let indent = indent(entry);
+    let at = line_end(text, entry.value.span.end.offset);
+    let lines = moved.iter().fold(String::new(), |mut lines, (key, value)| {
+        let written = block.then(|| block::pair(key, value, indent.len())).flatten();
+        lines.push_str(&written.unwrap_or_else(|| format!("{indent}{key}: {value}\n")));
+        lines
+    });
+    let new_text = format!("{}{lines}", newline_before(text, at));
+    edits.push(TextEdit { file: entry.key_span.file, range: at..at, new_text });
+    Some(edits)
 }
 
 /// Deletes the lines of `entry`.

@@ -128,3 +128,15 @@ fn a_wrap_in_json_writes_a_json_list() -> Outcome<()> {
     assert_eq!(after[0], r#"{"tags": ["smoke"], "tests": [{"id": "getsUser", "call": "users#get"}]}"#);
     Ok(())
 }
+
+#[test]
+fn the_json_defaults_help_is_json_and_says_max() -> Outcome<()> {
+    let config = r#"{"syntaxVersion": 2, "profiles": [{"id": "dev", "default": true}], "defaults": {"retry": {"attempts": 1}, "concurrency": 4}}"#;
+    let engine = engine(&[("vibranium.config.json", config), ("services/users/users.api.json", API)])?;
+    let report = engine.check(&CheckRequest::default())?;
+    let helps: Vec<String> = report.diagnostics.iter().flat_map(|found| found.help.clone()).collect();
+    assert!(helps.iter().any(|help| help.contains(r#""limits": {"concurrency": 4}"#)), "{helps:?}");
+    assert!(helps.iter().all(|help| !help.contains("limits: {")), "{helps:?}");
+    assert!(helps.iter().any(|help| help.contains("max")), "{helps:?}");
+    Ok(())
+}

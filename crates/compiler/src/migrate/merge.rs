@@ -40,7 +40,8 @@ impl Product {
     fn fix(&self, text: &str) -> Option<Fix> {
         let mut edits = edits::rewrite_in(text, (&self.old, self.block), &self.pairs)?;
         edits.extend(self.extra.clone());
-        let written = self.pairs.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
+        let shown = edits::written(&self.old, &self.pairs);
+        let written = shown.iter().map(|(key, value)| format!("{key}: {value}")).collect::<Vec<_>>().join(", ");
         Some(Fix::certain(format!("Write `{written}`"), edits))
     }
 }

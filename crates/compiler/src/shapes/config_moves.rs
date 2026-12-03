@@ -29,6 +29,17 @@ pub fn limits_from_defaults(node: &Node) -> Option<Written> {
     Some(vec![("defaults".to_owned(), format!("{{{}}}", rest.join(", "))), limits])
 }
 
+/// The entries of `defaults` that move to `limits`, with where each goes, for when the author has
+/// written `limits` already (D963).
+pub fn defaults_by_hand(node: &Node) -> Vec<(vc_model::SourceSpan, String)> {
+    let moves = |entry: &&Entry| match entry.key.as_str() {
+        "concurrency" => Some((entry.key_span, "`concurrency` is now `limits.concurrency`".to_owned())),
+        "perHost" => Some((entry.key_span, "`perHost` is now `limits.connectionsPerHost`".to_owned())),
+        _ => None,
+    };
+    node.entries().iter().filter_map(|entry| moves(&entry)).collect()
+}
+
 /// `hooks: {threads: 4}` is `limits: {hookThreads: 4}`.
 pub fn limits_from_hooks(node: &Node) -> Option<Written> {
     let Value::Map(_) = &node.value else { return None };
