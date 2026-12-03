@@ -56,7 +56,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: test_list_users
@@ -67,9 +66,9 @@ tests:
 ```console
 $ vc check
 warning[V4001]: test ID `test_list_users` is not camelCase
- --> services/users/crud.test.yaml:4:9
+ --> services/users/crud.test.yaml:3:9
   |
-4 |   - id: test_list_users
+3 |   - id: test_list_users
   |         ^^^^^^^^^^^^^^^ rename it
   = help: test IDs are camelCase third-person verbs: `listsUsers`
   = fix: Rename to listsUsers (certain)

@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V4017` |
 | Category | V4xxx: Conventions |
 | Severity | warning |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 A `save` writes a var that a later call's api also sets as a default, so the call reads the saved value in place of the
 api's own. That is often intended, and often a surprise. Rename the save when it is not.

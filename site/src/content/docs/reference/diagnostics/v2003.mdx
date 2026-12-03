@@ -59,7 +59,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V2003 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -69,7 +68,6 @@ apis:
 ```
 
 ```yaml wrong V2003 title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: listsUsers
@@ -80,9 +78,9 @@ tests:
 ```console
 $ vc check
 error[V2003]: unknown api "users#listUser"
- --> services/users/crud.test.yaml:6:11
+ --> services/users/crud.test.yaml:5:11
   |
-6 |     call: users#listUser
+5 |     call: users#listUser
   |           ^^^^^^^^^^^^^^ no api has this ID
   = help: did you mean `users#listUsers`?
   = fix: Replace with users#listUsers (certain)

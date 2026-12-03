@@ -39,7 +39,6 @@ apis: []
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V1004 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -52,9 +51,9 @@ apis:
 ```console
 $ vc check
 error[V1004]: unknown key `methd` in apiEntry
- --> services/users/users.api.yaml:8:5
+ --> services/users/users.api.yaml:7:5
   |
-8 |     methd: GET
+7 |     methd: GET
   |     ^^^^^ not a known key
   = help: did you mean `method`?
   = fix: Replace with method (certain)

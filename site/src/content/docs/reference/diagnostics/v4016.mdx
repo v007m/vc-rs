@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V4016` |
 | Category | V4xxx: Conventions |
 | Severity | warning |
+| Certain fix | write the path without it |
 
 A path into a body is written from its root, `data.id`, not as JSONPath, `$.data.id`. A leading `$` is read as the
 root, so the path works, but the shorter spelling is the one the docs use. The fix removes the `$`. A lone `$` is the

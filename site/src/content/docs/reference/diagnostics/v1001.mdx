@@ -40,7 +40,6 @@ apis: []
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V1001 title="services/users/users.api.yaml"
-id: users
 name: "Users
 apis: []
 ```
@@ -48,9 +47,9 @@ apis: []
 ```console
 $ vc check
 error[V1001]: not valid YAML: invalid indentation in quoted scalar
- --> services/users/users.api.yaml:2:7
+ --> services/users/users.api.yaml:1:7
   |
-2 | name: "Users
+1 | name: "Users
   |       ^ here
   = help: quote values that contain `: ` or ` #` or start with a special character such as `*`, `&` or `!`
 

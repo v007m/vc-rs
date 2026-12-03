@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V1019` |
 | Category | V1xxx: Syntax |
 | Severity | warning |
+| Certain fix | the new spelling; certain for a rename, a rewrite, a removal and a move into an absent parent, suggested when it has to guess |
 
 A key or a value is written the way an older Vibranium spelled it. The file still runs, because `vc` reads the old
 spelling as the new one, but the old spelling will become an error. The `help:` line names the new spelling and the
@@ -26,8 +27,9 @@ the fix is only suggested, so it asks first.
 ```yaml skip title="services/users/crud.test.yaml"
 tests:
   - id: getsUser
-    call: users#getUser
-    keep: true
+    steps:
+      - call: users#createUser
+        keep: true
 ```
 
 ## Right
@@ -35,8 +37,9 @@ tests:
 ```yaml skip title="services/users/crud.test.yaml"
 tests:
   - id: getsUser
-    call: users#getUser
-    cleanup: false
+    steps:
+      - call: users#createUser
+        cleanup: false
 ```
 
 

@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2007` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | rename the ID and its references |
+| Certain fix | remove the `id:` line |
 
 A file's ID comes from its path (`services/users/users.api.yaml` is `users`, `services/users/crud.test.yaml` is
 `users.crud`). An `id:` key is optional, and when written it must match; rename the file to change its ID.
@@ -42,7 +42,6 @@ apis:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V2007 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -67,8 +66,8 @@ error[V2007]: the file ID is `users.crud` from its path, not `users.basics`
   |
 1 | id: users.basics
   |     ^^^^^^^^^^^^ does not match the path
-  = help: remove the `id:` key, or move the file to match it
-  = fix: Write users.crud (certain)
+  = help: remove the `id:` key; rename the file to change its ID
+  = fix: Remove `id:` (certain)
 
 1 error · 0 warnings · 3 files checked
 $ echo $?

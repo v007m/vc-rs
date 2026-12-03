@@ -55,7 +55,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V3204 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -65,7 +64,6 @@ apis:
 ```
 
 ```yaml wrong V3204 title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: listsUsers
@@ -77,9 +75,9 @@ tests:
 ```console
 $ vc check
 warning[V3204]: YAML reads `#212` as a comment, cutting the value short
- --> services/users/crud.test.yaml:7:11
+ --> services/users/crud.test.yaml:6:11
   |
-7 |     skip: flaky upstream, see #212
+6 |     skip: flaky upstream, see #212
   |           ^^^^^^^^^^^^^^^^^^^^^^^^ the value ends before the `#`
   = help: quote the value to keep the `#` and what follows it
   = fix: Quote the value

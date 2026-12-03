@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V4019` |
 | Category | V4xxx: Conventions |
 | Severity | warning |
+| Certain fix | delete the test var when it only repeats `${example.<same>}` (suggested) |
 
 A test's `examples` rows give each instance its columns as vars, below the test's own `vars`. When a test var has the
 same name as a column, the test var wins and the column is never read, so every row runs with the same value. When the
@@ -35,6 +36,8 @@ apis:
 tests:
   - id: findsUsers
     call: users#search
+    vars:
+      term: ${example.term}
     examples:
       - term: ana
       - term: bo

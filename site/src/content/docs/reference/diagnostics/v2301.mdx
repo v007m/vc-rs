@@ -23,7 +23,7 @@ and `gib` mean the same as `kb`, `mb` and `gb`); rates as a percentage (`1%`, no
 milliseconds. `vc check` offers `ms` and `s` for a bare duration, and `vc check --fix` writes a share as its percentage.
 
 A duration or size key also takes no template (`timeout: ${var.t}`): write the value out. To change the default timeout
-per run, use `--set defaults.timeout=10s` or `VIB_DEFAULTS_TIMEOUT`. Only a flow auth's `expiresIn` is rendered from a
+per run, use `--set defaults.timeout=10s` or `VC_DEFAULTS_TIMEOUT`. Only a flow auth's `expiresIn` is rendered from a
 template.
 
 ## Wrong
@@ -61,7 +61,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V2301 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -74,9 +73,9 @@ apis:
 ```console
 $ vc check
 error[V2301]: invalid duration `5 seconds`
- --> services/users/users.api.yaml:8:14
+ --> services/users/users.api.yaml:7:14
   |
-8 |     timeout: 5 seconds
+7 |     timeout: 5 seconds
   |              ^^^^^^^^^
   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 

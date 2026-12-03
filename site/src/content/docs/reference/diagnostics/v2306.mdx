@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2306` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | none; `vc check --fix` leaves this one to you |
+| Certain fix | `$type: int` and `bool` become `integer` and `boolean` |
 
 A matcher's argument is not one it accepts: an unknown `type`, a `regex` that does not compile, or a `between` without
 exactly two values. The diagnostic says what the matcher needs.

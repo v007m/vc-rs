@@ -15,6 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2215` |
 | Category | V2xxx: References and types |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 An action's `id` names the values it saves, as `${var.<id>.x}`, so an `id` that is also the name of a var in scope
 makes `${var.<id>}` mean two things. Rename the action or the var.

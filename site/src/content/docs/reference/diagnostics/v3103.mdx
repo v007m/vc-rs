@@ -62,7 +62,6 @@ apis:
 ```
 
 ```yaml wrong V3103 title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: listsUsers
@@ -74,9 +73,9 @@ tests:
 ```console
 $ vc check
 error[V3103]: `skip` needs a reason
- --> services/users/crud.test.yaml:7:11
+ --> services/users/crud.test.yaml:6:11
   |
-7 |     skip: ''
+6 |     skip: ''
   |           ^^ no reason given
   = help: say why, for the report: `skip: flaky upstream, see issue 123`
 
