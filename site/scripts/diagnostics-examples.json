@@ -37,7 +37,7 @@
       }
     ],
     "command": "vc check",
-    "output": "error[V2003]: unknown api \"users#listUser\"\n --> services/users/crud.test.yaml:5:11\n  |\n5 |     call: users#listUser\n  |           ^^^^^^^^^^^^^^ no api has this ID\n  = help: did you mean `users#listUsers`?\n  = fix: Replace with users#listUsers (certain)\n\n1 error · 0 warnings · 3 files checked",
+    "output": "error[V2003]: unknown api `users#listUser`\n --> services/users/crud.test.yaml:5:11\n  |\n5 |     call: users#listUser\n  |           ^^^^^^^^^^^^^^ no api has this ID\n  = help: did you mean `users#listUsers`?\n  = fix: Replace with users#listUsers (certain)\n\n1 error · 0 warnings · 3 files checked",
     "exit": 2
   },
   "V2101": {
@@ -54,7 +54,7 @@
       }
     ],
     "command": "vc check",
-    "output": "error[V2101]: ${var.userId} is used but never set\n --> services/users/users.api.yaml:6:18\n  |\n6 |     path: /users/${var.userId}\n  |                  ^^^^^^^^^^^^^ no level sets userId for profile default\n ::: services/users/crud.test.yaml:5:11\n  |\n5 |     call: users#getUser\n  |           ------------- called from here\n  = help: set it in this test's vars, in the file's vars, or in the config's vars\n\n1 error · 0 warnings · 3 files checked",
+    "output": "error[V2101]: ${var.userId} is used but never set\n --> services/users/users.api.yaml:6:18\n  |\n6 |     path: /users/${var.userId}\n  |                  ^^^^^^^^^^^^^ no level sets userId for profile dev\n ::: services/users/crud.test.yaml:5:11\n  |\n5 |     call: users#getUser\n  |           ------------- called from here\n  = help: set it in this test's vars, in the file's vars, or in the config's vars\n\n1 error · 0 warnings · 3 files checked",
     "exit": 2
   },
   "V2106": {
@@ -140,6 +140,11 @@
   "V4001": {
     "files": [
       {
+        "path": "services/users/users.api.yaml",
+        "lang": "yaml",
+        "code": "name: Users\nbaseUrl: http://localhost:7421\napis:\n  - id: listUsers\n    name: List users\n    path: /users"
+      },
+      {
         "path": "services/users/crud.test.yaml",
         "lang": "yaml",
         "code": "name: Users CRUD\ntests:\n  - id: test_list_users\n    name: Lists users\n    call: users#listUsers"
@@ -163,7 +168,7 @@
       }
     ],
     "command": "vc run users.crud#listsUsers",
-    "output": "plan  1 test in 1 file · profile default\n\nUsers CRUD\n✕ users.crud#listsUsers — Lists users                             2ms\n  error[V5101]: expect.status\n   --> services/users/crud.test.yaml:7:15\n    |\n  7 |       status: 201\n    |               ^^^ expected [201], got 200\n\n0 passed · 1 failed                                          3ms · profile default\nreports  …/.vibranium/reports/1/ctrf.json\nnext     vc run --failed",
+    "output": "plan  1 test in 1 file · profile dev\n\nUsers CRUD\n✕ users.crud#listsUsers — Lists users                             2ms\n  error[V5101]: expect.status\n   --> services/users/crud.test.yaml:7:15\n    |\n  7 |       status: 201\n    |               ^^^ expected [201], got 200\n\n0 passed · 1 failed                                          3ms · profile dev\nreports  …/.vibranium/reports/1/ctrf.json\nnext     vc run --failed",
     "exit": 1
   },
   "V5102": {
@@ -180,7 +185,7 @@
       }
     ],
     "command": "vc run users.crud#countsUsers",
-    "output": "plan  1 test in 1 file · profile default\n\nUsers CRUD\n✕ users.crud#countsUsers — Counts users                           7ms\n  error[V5102]: expect.cel.returns users\n    --> services/users/crud.test.yaml:13:24\n     |\n  13 |         returns users: response.body.users.size() > 0\n     |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ found no matching overload for '_._' applied to '(list, string)'\n\n0 passed · 1 failed                                          8ms · profile default\nreports  …/.vibranium/reports/1/ctrf.json\nnext     vc run --failed",
+    "output": "plan  1 test in 1 file · profile dev\n\nUsers CRUD\n✕ users.crud#countsUsers — Counts users                           7ms\n  error[V5102]: expect.cel.returns users\n    --> services/users/crud.test.yaml:13:24\n     |\n  13 |         returns users: response.body.users.size() > 0\n     |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ found no matching overload for '_._' applied to '(list, string)'\n\n0 passed · 1 failed                                          8ms · profile dev\nreports  …/.vibranium/reports/1/ctrf.json\nnext     vc run --failed",
     "exit": 1
   },
   "V5105": {
@@ -197,7 +202,7 @@
       }
     ],
     "command": "vc run",
-    "output": "plan  1 test in 1 file · profile default\n\nUsers CRUD\n✕ users.crud#listsUsers — Lists users                             4ms\n  error[V5105]: cannot connect to localhost:7499: Connection refused (os error 61)\n     = at: call users#listUsers\n\n0 passed · 1 failed                                          6ms · profile default\nreports  …/.vibranium/reports/1/ctrf.json\nnext     vc run --failed",
+    "output": "plan  1 test in 1 file · profile dev\n\nUsers CRUD\n✕ users.crud#listsUsers — Lists users                             4ms\n  error[V5105]: cannot connect to localhost:7499: Connection refused (os error 61)\n     = at: call users#listUsers\n\n0 passed · 1 failed                                          6ms · profile dev\nreports  …/.vibranium/reports/1/ctrf.json\nnext     vc run --failed",
     "exit": 1
   }
 }
