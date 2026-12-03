@@ -45,7 +45,7 @@ The imported `createUser` sends only an email. Change it so that it sends a name
 ```
 
 - `vars` gives the body defaults. A test can override either.
-- `save` stores a value from the response under a name. Later steps and the test itself can read it as `${var.userId}`.
+- `save` is a map on a call or an api. It stores a value from the response under a name, here `userId`. Later steps and the test itself read it as `${var.userId}`: a saved value is a var. (`saves`, with an `s`, is a different key: a list of names on a `test:` or `function:` action. The wrong one is a V1004 that tells you which to use.) Chapter 6 reaches into an earlier response without saving anything, with `${step.<id>…}`; the [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use which.
 - `cleanup` names another api to call after the test, with its own vars. `${response.body.id}` is read from this call's response, and `deleteUser` reads it as `${var.id}`, the var the import gave it.
 
 Now add a test that creates a user. The whole file is below, with `createsUser` at the end:
@@ -92,13 +92,13 @@ The test does not mention `201`. The api already requires it. It checks the resp
 
 ```console
 $ vc run
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✓ users.crud#listsSeedUsers — Lists the seed users                2ms
 ✓ users.crud#getsAda — Gets Ada by ID                             5ms
 ✓ users.crud#createsUser — Creates a user                         6ms
 
-3 passed                                                     7ms · profile default
+3 passed                                                     7ms · profile dev
 reports  ~/shop/.vibranium/reports/7/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -113,7 +113,7 @@ Only the two seed users are there. Katherine was created and deleted.
 
 ## Leave one behind on purpose
 
-Sometimes you want the data to stay, to look at it. `cleanup: false` on a call skips the cleanup its api would register. It is a key on a call inside `steps`, so use a short test in the same file:
+Sometimes you want the data to stay, to look at it. `cleanup` has two forms, and you have seen the first. On an api it is a map: the call to make afterwards. On a call inside `steps` it is `false`, which skips the cleanup the api would register. Use a short test in the same file:
 
 ```yaml title="services/users/crud.test.yaml (excerpt)"
   - id: keepsUser
@@ -125,11 +125,11 @@ Sometimes you want the data to stay, to look at it. `cleanup: false` on a call s
 
 ```console
 $ vc run users.crud#keepsUser
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ users.crud#keepsUser — Creates a user and keeps it              1ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                     3ms · profile dev
 reports  ~/shop/.vibranium/reports/8/{ctrf.json,junit.xml,index.html}
 
 $ curl localhost:7421/users
@@ -144,12 +144,12 @@ In `createUser`, change the cleanup's `id: ${response.body.id}` to `id: "1"`, so
 
 ```console
 $ vc run users.crud#createsUser
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ! cleanup call users#deleteUser (instance 0) failed: status: expected ["2xx"], got 403
 ✓ users.crud#createsUser — Creates a user                         2ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                     3ms · profile dev
 reports  ~/shop/.vibranium/reports/9/{ctrf.json,junit.xml,index.html}
 ```
 

@@ -144,13 +144,13 @@ data: 2
    0 errors · 0 warnings · 15 files checked
 
    $ vc run events.feed chat.room
-   plan  3 tests in 2 files · profile default
+   plan  3 tests in 2 files · profile dev
 
    ✓ events.feed#receivesThreeTicks — Receives the three ticks       6ms
    ✓ events.feed#resumesAfterDrop — Reconnects after a dropped connection and gets every tick   59ms
    ✓ chat.room#joinsAndSays — Joins the room, says hi and leaves     6ms
 
-   3 passed                                                     61ms · profile default
+   3 passed                                                     61ms · profile dev
    reports  ~/shop/.vibranium/reports/65/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -171,7 +171,7 @@ data: 2
 
    ```console
    $ vc run events.feed#receivesThreeTicks
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✕ events.feed#receivesThreeTicks — Receives the three ticks       4ms
      error[V5130]: expect.messages
@@ -182,7 +182,7 @@ data: 2
      7 |           id: "5"
        |           ^^^^^^^ no message matched before the stream closed
 
-   0 passed · 1 failed                                          5ms · profile default
+   0 passed · 1 failed                                          5ms · profile dev
    reports  ~/shop/.vibranium/reports/66/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    ```

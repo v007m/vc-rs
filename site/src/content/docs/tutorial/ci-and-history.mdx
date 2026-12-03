@@ -53,19 +53,19 @@ The browser runner writes no report files and keeps no history. This chapter run
 
    ```console
    $ vc run --report junit,ctrf,html --out reports
-   plan  21 tests (26 instances) in 8 files · lifecycle: beforeAll shared · profile default
+   plan  21 tests (26 instances) in 8 files · lifecycle: beforeAll shared · profile dev
 
    ✓ auth.session#rejectsMissingToken — Rejects a caller with no token    8ms
    ✓ auth.session#readsCurrentUser — Reads the signed-in user       11ms
    …
    ~ jobs.async#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  111ms
-   ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail  202ms
-     error[V5104]: the test ran past its `timeout`
+   ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail: the slow endpoint is slower than the limit on purpose  202ms
+     error[V5104]: test timeout 200ms passed: the test did not finish in time
         = at: call jobs#slow
    ✓ jobs.async#waitsForJob — Waits until the job is done          414ms
    ✓ jobs.async#buildsSlowReport — Builds a report that takes half a second  510ms
 
-   24 passed · 1 flaky · 1 allowed to fail                      514ms · profile default
+   24 passed · 1 flaky · 1 allowed to fail                      514ms · profile dev
    reports  ~/shop/reports/{junit.xml,ctrf.json,index.html}
    ```
 
@@ -91,22 +91,22 @@ The browser runner writes no report files and keeps no history. This chapter run
 
    ```console
    $ vc history --limit 5
-      80  2026-12-02 18:58Z  passed     24 passed · 0 failed · 0 blocked · 0 skipped  profile default
-      79  2026-12-02 18:57Z  passed     load · 557 iterations · 0 errors  profile default  smoke
-      78  2026-12-02 18:57Z  passed     1 passed · 0 failed · 0 blocked · 0 skipped  profile default  jobs.async#buildsSlowReport
-      77  2026-12-02 18:57Z  passed     load · 557 iterations · 0 errors  profile default  smoke
-      76  2026-12-02 18:57Z  failed     load · 323 iterations · 0 errors  profile default  smoke
+      80  2026-12-02 18:58Z  passed     24 passed · 0 failed · 0 blocked · 0 skipped  profile dev
+      79  2026-12-02 18:57Z  passed     load · 557 iterations · 0 errors  profile dev  smoke
+      78  2026-12-02 18:57Z  passed     1 passed · 0 failed · 0 blocked · 0 skipped  profile dev  jobs.async#buildsSlowReport
+      77  2026-12-02 18:57Z  passed     load · 557 iterations · 0 errors  profile dev  smoke
+      76  2026-12-02 18:57Z  failed     load · 323 iterations · 0 errors  profile dev  smoke
    ```
 
    `vc history show` opens the latest run and lists what didn't simply pass:
 
    ```console
    $ vc history show
-      80  2026-12-02 18:58Z  passed     24 passed · 0 failed · 0 blocked · 0 skipped  profile default
+      80  2026-12-02 18:58Z  passed     24 passed · 0 failed · 0 blocked · 0 skipped  profile dev
      flaky    jobs.async#passesOnSecondTry
               status: expected [200], got 503
      allowedfailure jobs.async#failsFastOnSlowEndpoint
-              the test ran past its `timeout`
+              test timeout 200ms passed: the test did not finish in time
    ```
 
    This is where a flaky test shows up before it starts failing for real, with the failure that the retry hid. `vc report` prints where the HTML report of the last run is. With `--format` and `--out` it writes the report files of a stored run again, in another format or folder:

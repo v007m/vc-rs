@@ -75,7 +75,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
    0 errors · 0 warnings · 8 files checked
 
    $ vc run auth.session
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✕ auth.session#readsCurrentUser — Reads the signed-in user        8ms
      error[V5101]: expect.status
@@ -90,7 +90,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
      8 |           user: demo
        |                 ^^^^ expected "demo", got nothing
 
-   0 passed · 1 failed                                          9ms · profile default
+   0 passed · 1 failed                                          9ms · profile dev
    reports  ~/shop/.vibranium/reports/40/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    ```
@@ -181,13 +181,13 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
    0 errors · 0 warnings · 8 files checked
 
    $ vc run auth.session
-   plan  3 tests in 1 file · profile default
+   plan  3 tests in 1 file · profile dev
 
    ✓ auth.session#rejectsMissingToken — Rejects a caller with no token    3ms
    ✓ auth.session#readsCurrentUser — Reads the signed-in user        7ms
    ✓ auth.session#signsInAgainAfterLogout — Signs in again once the token is revoked   13ms
 
-   3 passed                                                     14ms · profile default
+   3 passed                                                     14ms · profile dev
    reports  ~/shop/.vibranium/reports/41/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -201,7 +201,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
 
    ```console
    $ vc run auth.session#signsInAgainAfterLogout
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✕ auth.session#signsInAgainAfterLogout — Signs in again once the token is revoked    6ms
      error[V5101]: expect.status
@@ -210,7 +210,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
      27 |           status: 200
         |                   ^^^ expected [200], got 401
 
-   0 passed · 1 failed                                          6ms · profile default
+   0 passed · 1 failed                                          6ms · profile dev
    reports  ~/shop/.vibranium/reports/42/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    ```
@@ -219,11 +219,11 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
 
    ```console
    $ vc run auth.session#signsInAgainAfterLogout
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✓ auth.session#signsInAgainAfterLogout — Signs in again once the token is revoked    9ms
 
-   1 passed                                                     10ms · profile default
+   1 passed                                                     10ms · profile dev
    reports  ~/shop/.vibranium/reports/43/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -232,7 +232,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
    ```console
    $ vc explain auth.session#readsCurrentUser
    auth.session#readsCurrentUser  Reads the signed-in user
-   profile  default
+   profile  dev
    call auth#me
      GET http://localhost:7421/auth/me
      vars

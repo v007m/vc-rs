@@ -106,7 +106,7 @@ tests:
 
 ```console
 $ vc run
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✓ users.crud#listsSeedUsers — Lists the seed users                3ms
 ✕ users.crud#getsAda — Gets Ada by ID                             3ms
@@ -116,7 +116,7 @@ plan  2 tests in 1 file · profile default
   19 |           name: Ada Byron
      |                 ^^^^^^^^^ expected "Ada Byron", got "Ada Lovelace"
 
-1 passed · 1 failed                                          4ms · profile default
+1 passed · 1 failed                                          4ms · profile dev
 reports  ~/shop/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 3685390375787918: pass `--seed 3685390375787918` to run with the same generated data
@@ -128,11 +128,11 @@ Change it back to `Ada Lovelace`, then rerun only what failed:
 
 ```console
 $ vc run --failed
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ users.crud#getsAda — Gets Ada by ID                             4ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                     5ms · profile dev
 reports  ~/shop/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 ```
 

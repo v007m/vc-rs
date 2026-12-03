@@ -143,7 +143,7 @@ $ vc check
 0 errors · 0 warnings · 4 files checked
 
 $ vc plan users.profile
-plan  2 tests in 1 file · lifecycle: beforeAll shared · profile default
+plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
 users.profile
   beforeAll
     shared
@@ -151,12 +151,12 @@ users.profile
   users.profile#replacesOwnUser
 
 $ vc run users.profile
-plan  2 tests in 1 file · lifecycle: beforeAll shared · profile default
+plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
 
 ✓ users.profile#getsSharedUser — Reads the user made once for the file    2ms
 ✓ users.profile#replacesOwnUser — Replaces a user made just for this test    6ms
 
-2 passed                                                     142ms · profile default
+2 passed                                                     142ms · profile dev
 reports  ~/shop/.vibranium/reports/14/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -181,7 +181,7 @@ beforeAll:
 
 ```console
 $ vc run users.profile
-plan  2 tests in 1 file · lifecycle: beforeAll shared · profile default
+plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
 
 ✕ shared (file users.profile) failed
   error[V5101]: status: expected [201], got 400
@@ -191,7 +191,7 @@ plan  2 tests in 1 file · lifecycle: beforeAll shared · profile default
      = at: shared
 ✓ users.profile#replacesOwnUser — Replaces a user made just for this test   24ms
 
-1 passed · 1 blocked                                         77ms · profile default
+1 passed · 1 blocked                                         77ms · profile dev
 reports  ~/shop/.vibranium/reports/15/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 6302378360275900: pass `--seed 6302378360275900` to run with the same generated data

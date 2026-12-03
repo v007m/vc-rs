@@ -22,11 +22,11 @@ The in-browser runner can reach only `localhost:7421`, so it cannot run the `sta
 
 ## Add a profile
 
-A **profile** is a named set of var overrides, like an environment in Postman. `vc init` wrote one, `default`, and you have used it in every run. Change the `profiles:` part of `vibranium.config.yaml` to add `staging`:
+A **profile** is a named set of var overrides, like an environment in Postman. `vc init` wrote one, `dev`, and you have used it in every run. Change the `profiles:` part of `vibranium.config.yaml` to add `staging`:
 
 ```yaml title="vibranium.config.yaml (excerpt)"
 profiles:
-  - id: default
+  - id: dev
     default: true
   - id: staging
     vars:
@@ -75,18 +75,18 @@ profiles:
 
    ```console
    $ vc run --set vars.usersUrl=http://localhost:7422
-   plan  4 tests in 1 file · profile default
+   plan  4 tests in 1 file · profile dev
 
    ✓ users.crud#listsSeedUsers — Lists the seed users                2ms
    ✓ users.crud#createsUser — Creates a user                         2ms
    ✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    2ms
    ✓ users.crud#getsAda — Gets Ada by ID                             4ms
 
-   4 passed                                                     5ms · profile default
+   4 passed                                                     5ms · profile dev
    reports  ~/shop/.vibranium/reports/12/{ctrf.json,junit.xml,index.html}
    ```
 
-   The profile is still `default`; only the var changed. `--set` does not beat a `vars` block in a test file or an api file, because those are more specific.
+   The profile is still `dev`; only the var changed. `--set` does not beat a `vars` block in a test file or an api file, because those are more specific.
 </Steps>
 
 ## Prove the profile took effect
@@ -119,16 +119,16 @@ next     vc run --failed
 seed 5260687956005771: pass `--seed 5260687956005771` to run with the same generated data
 ```
 
-A connection error is `V5105`. Note that the line says which call was in flight (`= at: …`). Run with the default profile again and everything passes.
+A connection error is `V5105`. Note that the line says which call was in flight (`= at: …`). Run without `--profile` again and everything passes.
 
 <Aside type="note" title="What just happened">
-A setting can be written at several **layers**, and the highest one wins: the built-in default, your user config, the project config, the active profile, a `.env` file, environment variables and, last, `--set` on the command line. A test, api or file can also carry its own `vars`, which win over all of those for the tests that use them. `vc config explain` prints the winner and what it overrode. One profile is active per run: the one marked `default: true`, or the one you name with `--profile`. Real projects put a server address, a tenant or a feature switch in a profile, and keep tests free of any of them.
+A setting can be written at several **layers**, and the highest one wins: the built-in default, your user config, the project config, the active profile, a `.env` file, environment variables and, last, `--set` on the command line. A test, api or file can also carry its own `vars`, which win over all of those for the tests that use them. `vc config explain` prints the winner and what it overrode. One profile is active per run: the one marked `default: true`, or the one you name with `--profile` (or with the environment variable `VC_PROFILES`, in the plural: `VC_PROFILES=staging vc run`; a variable called `VC_PROFILE` is ignored). Real projects put a server address, a tenant or a feature switch in a profile, and keep tests free of any of them.
 </Aside>
 
 ## You now have
 
 ```text
-vibranium.config.yaml     profiles: default, staging (usersUrl on 7422)
+vibranium.config.yaml     profiles: dev, staging (usersUrl on 7422)
 ```
 
 No other file changed. Next: [set up shared data once](/vc-rs/tutorial/lifecycle/) with lifecycle blocks.

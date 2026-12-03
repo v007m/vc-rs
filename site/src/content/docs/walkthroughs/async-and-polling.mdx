@@ -46,7 +46,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
    vars:
      demoUrl: http://localhost:7421
    profiles:
-     - id: default
+     - id: dev
        default: true
    defaults:
      timeout: 5s
@@ -105,12 +105,12 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.polling
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Polling
    ✓ jobs.polling#waitsForJobToFinish — Waits until the job is done  415ms
 
-   1 passed                                                     418ms · profile default
+   1 passed                                                     418ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/1/ctrf.json
    ```
 
@@ -148,15 +148,15 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.polling
-   plan  2 tests in 1 file · profile default
+   plan  2 tests in 1 file · profile dev
 
    Polling
    ✓ jobs.polling#waitsForJobToFinish — Waits until the job is done  408ms
    ✕ jobs.polling#givesUpOnStuckJob — Gives up when the job never finishes  757ms
-     error[V5104]: `poll.until` did not hold within 1s: match.status: expected "done", got "pending"
+     error[V5104]: poll timeout 1s: `poll.until` did not hold: match.status: expected "done", got "pending"
         = at: call jobs#jobStatus
 
-   1 passed · 1 failed                                          758ms · profile default
+   1 passed · 1 failed                                          758ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/2/ctrf.json
    next     vc run --failed
    ```
@@ -183,12 +183,12 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.retry
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Retries
    ~ jobs.retry#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  105ms
 
-   0 passed · 1 flaky                                           105ms · profile default
+   0 passed · 1 flaky                                           105ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/3/ctrf.json
    $ echo $?
    0
@@ -226,7 +226,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.retry#readsWarmCache
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Retries
    ✕ jobs.retry#readsWarmCache — Reads from a warm cache             1ms
@@ -236,11 +236,11 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
      21 |       status: 200
         |               ^^^ expected [200], got 503
 
-   0 passed · 1 failed                                          2ms · profile default
+   0 passed · 1 failed                                          2ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/4/ctrf.json
    next     vc run --failed
    $ vc run jobs.retry#readsWarmCache --repeat 10
-   plan  1 test (10 instances) in 1 file · profile default
+   plan  1 test (10 instances) in 1 file · profile dev
 
    Retries
    ✕ jobs.retry#readsWarmCache [repeat 3] — Reads from a warm cache    5ms
@@ -269,7 +269,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
    ✓ jobs.retry#readsWarmCache [repeat 8] — Reads from a warm cache    6ms
    ✓ jobs.retry#readsWarmCache [repeat 9] — Reads from a warm cache    7ms
 
-   7 passed · 3 failed                                          7ms · profile default
+   7 passed · 3 failed                                          7ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/5/ctrf.json
    next     vc run --failed
    ```
@@ -308,12 +308,12 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.transport
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Transport retries
    ✓ jobs.transport#survivesTwoUnavailableAnswers — Survives two 503 answers in a row  239ms
 
-   1 passed                                                     240ms · profile default
+   1 passed                                                     240ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/6/ctrf.json
    ```
 
@@ -323,12 +323,12 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.retry#passesOnSecondTry
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Retries
    ✓ jobs.retry#passesOnSecondTry — Passes when the second try succeeds   74ms
 
-   1 passed                                                     75ms · profile default
+   1 passed                                                     75ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/7/ctrf.json
    ```
 
@@ -348,7 +348,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.retry#passesOnSecondTry jobs.transport
-   plan  2 tests in 2 files · profile default
+   plan  2 tests in 2 files · profile dev
 
    Retries
    ~ jobs.retry#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  105ms
@@ -356,7 +356,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
    Transport retries
    ✓ jobs.transport#survivesTwoUnavailableAnswers — Survives two 503 answers in a row  242ms
 
-   1 passed · 1 flaky                                           249ms · profile default
+   1 passed · 1 flaky                                           249ms · profile dev
    reports  /home/you/async-demo/.vibranium/reports/8/ctrf.json
    ```
 
@@ -392,17 +392,17 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
    ```console
    $ vc run jobs.timeouts
-   plan  2 tests in 1 file · profile default
+   plan  2 tests in 1 file · profile dev
 
    Timeouts
    ✕ jobs.timeouts#finishesReportInTime — Builds the report within a second   1.0s
-     error[V5104]: the test ran past its `timeout`
+     error[V5104]: test timeout 1s passed: the test did not finish in time
         = at: call jobs#slow
    ✕ jobs.timeouts#answersHealthCheckQuickly — Answers a quick check within 300ms   1.2s
-     error[V5104]: no response within 300ms
+     error[V5104]: request timeout 300ms (api `jobs#slow`, attempt 3/3)
         = at: call jobs#slow
 
-   0 passed · 2 failed                                          1.2s · profile default
+   0 passed · 2 failed                                          1.2s · profile dev
    reports  /home/you/async-demo/.vibranium/reports/9/ctrf.json
    next     vc run --failed
    ```
@@ -431,7 +431,7 @@ project: async-demo
 vars:
   demoUrl: http://localhost:7421
 profiles:
-  - id: default
+  - id: dev
     default: true
 defaults:
   timeout: 5s

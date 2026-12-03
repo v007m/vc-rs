@@ -109,7 +109,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```console
    $ vc run
-   plan  5 tests (6 instances) in 1 file · profile default
+   plan  5 tests (6 instances) in 1 file · profile dev
 
    ✓ users.openapi#rejectsInvalidCreateUser › email missing — Create user: rejects an invalid body   62ms
    ✓ users.openapi#listsUsers — List users                          83ms
@@ -118,7 +118,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
    ✓ users.openapi#getsUser — Get user                             130ms
    ✓ users.openapi#deletesUser — Delete user                       132ms
 
-   6 passed                                                     163ms · profile default
+   6 passed                                                     163ms · profile dev
    reports  /home/you/users-api/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -275,7 +275,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```console
    $ vc run users.contract
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✕ users.contract#returnsAUserWithARole — A created user reads back with a role   32ms
      error[V5101]: expect.body.schema
@@ -284,7 +284,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
      12 |           $file: ../../schemas/users/user.json
         |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /: "role" is a required property
 
-   0 passed · 1 failed                                          77ms · profile default
+   0 passed · 1 failed                                          77ms · profile dev
    reports  /home/you/users-api/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    seed 1687080327133313: pass `--seed 1687080327133313` to run with the same generated data
@@ -305,7 +305,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```console
    $ vc run
-   plan  6 tests (7 instances) in 2 files · profile default
+   plan  6 tests (7 instances) in 2 files · profile dev
 
    ✓ users.openapi#rejectsInvalidCreateUser › email is not a string — Create user: rejects an invalid body   11ms
    ✓ users.openapi#rejectsInvalidCreateUser › email missing — Create user: rejects an invalid body   13ms
@@ -315,7 +315,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
    ✓ users.openapi#createsUser — Create user                        42ms
    ✓ users.contract#returnsAUserWithARole — A created user reads back with a role   42ms
 
-   7 passed                                                     53ms · profile default
+   7 passed                                                     53ms · profile dev
    reports  /home/you/users-api/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
    $ vc sync --check
    fetched http://localhost:7421/openapi/users-v2.yaml (4 operations)

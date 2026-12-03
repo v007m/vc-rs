@@ -20,7 +20,7 @@ About 7 minutes.
 
 ## Matchers
 
-Under `body.match`, each key is a **path** into the response and each value is either a literal, which must be equal, or a **matcher**, written as a map with the matcher's name as its key. Change `crud.test.yaml` to this:
+Under `body.match`, each key is a **path** into the response and each value is either a literal, which must be equal, or a **matcher**. A key that starts with `$` is a matcher's name, so `{$length: 2}` reads "the length is 2". A plain value, such as `Ada Lovelace`, means "equals". Matchers always sit at the top of a value, under a path key; to check a nested field, put the path in the key (`payment.amount: {$gt: 0}`), not a matcher inside a plain map. Change `crud.test.yaml` to this:
 
 ```yaml title="services/users/crud.test.yaml"
 tests:
@@ -64,12 +64,12 @@ $ vc check
 0 errors · 0 warnings · 3 files checked
 
 $ vc run
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✓ users.crud#listsSeedUsers — Lists the seed users                2ms
 ✓ users.crud#getsAda — Gets Ada by ID                             5ms
 
-2 passed                                                     6ms · profile default
+2 passed                                                     6ms · profile dev
 reports  ~/shop/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -79,23 +79,22 @@ Change `$length: 2` to `$length: 3`, and run again:
 
 ```console
 $ vc run
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 ✕ users.crud#listsSeedUsers — Lists the seed users                1ms
   error[V5101]: expect.body.match
     --> services/users/crud.test.yaml:11:15
      |
   11 |           '': {$length: 3}
-     |               ^^^^^^^^^^^^ expected {"$length":3}, got [{"id":"1","name":"Ada Lovelace"},{"id":"2","name":"Grace Hopper"}]
+     |               ^^^^^^^^^^^^ expected {"$length":3}, got {"$length":2}
 ✓ users.crud#getsAda — Gets Ada by ID                             2ms
 
-1 passed · 1 failed                                          2ms · profile default
+1 passed · 1 failed                                          2ms · profile dev
 reports  ~/shop/.vibranium/reports/6/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 5530805089573380: pass `--seed 5530805089573380` to run with the same generated data
 ```
 
-The message shows the matcher you wrote and the whole value it was applied to. Here that is the array of two users, so you can see at once that the length is 2. Change it back to `2`.
+The message shows the matcher you wrote, then what it found, in the same shape: you asked for `{"$length":3}` and the body has `{"$length":2}`, so the list has two items, not three. Change it back to `2`.
 
 <Aside type="note" title="What just happened">
 A value under `match` is a literal, or a map whose key is a matcher. Paths read into the body, and fields you do not mention are ignored, so a new field in the response never breaks the test. Matchers say what a literal cannot: a type, a prefix, a length, a pattern, or "every element". CEL is for the rest, such as relating two values, and each CEL check has a label so that its failure is readable.

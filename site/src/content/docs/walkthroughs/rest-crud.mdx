@@ -274,7 +274,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
    | `createsUser` | Override one var (`email`) and keep the api's defaults for the rest. The api's `status: 201` still applies. `match` checks only the fields you list. |
    | `readsCreatedUser` | A `before` action creates the user. Its `save` sets `${var.userId}`, so `users#get` reads the right user. `timing.total` fails the test if the answer takes 500 ms or more. |
    | `replacesUser` | `equals` checks the whole body, so an extra or missing field fails the test. |
-   | `renamesUser` | `steps` run in order. The step `id: created` makes that response readable later as `${created.body.email}`. |
+   | `renamesUser` | `steps` run in order. The step `id: created` makes that response readable later as `${step.created.body.email}`. |
    | `deletesUser` | `cleanup: false` tells vc not to register the cleanup for this create, because the test deletes the user itself. |
 
 5. **Check the files.** `vc check` reads every file and resolves every `${…}` before anything is sent:
@@ -288,7 +288,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
 
    ```console
    $ vc run
-   plan  5 tests in 1 file · profile default
+   plan  5 tests in 1 file · profile dev
 
    User CRUD
    ✓ users.crud#createsUser — Creates a user and returns its ID     11ms
@@ -297,7 +297,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
    ✓ users.crud#renamesUser — PATCH changes the name and keeps the other fields   15ms
    ✓ users.crud#readsCreatedUser — Reads back the user that was just created   15ms
 
-   5 passed                                                     17ms · profile default
+   5 passed                                                     17ms · profile dev
    reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -368,7 +368,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
 
    ```console
    $ vc run
-   plan  7 tests (12 instances) in 1 file · profile default
+   plan  7 tests (12 instances) in 1 file · profile dev
 
    User CRUD
    ✓ users.crud#rejectsBadBody › a list, not an object — Rejects a create request whose body is not a user    6ms
@@ -384,7 +384,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
    ✓ users.crud#readsCreatedUser — Reads back the user that was just created   19ms
    ✓ users.crud#renamesUser — PATCH changes the name and keeps the other fields   22ms
 
-   12 passed                                                    25ms · profile default
+   12 passed                                                    25ms · profile dev
    reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -392,7 +392,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
 
    ```console
    $ vc plan users.crud
-   plan  7 tests (12 instances) in 1 file · profile default
+   plan  7 tests (12 instances) in 1 file · profile dev
    users.crud
      users.crud#createsUser
      users.crud#readsCreatedUser
@@ -412,12 +412,12 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
 
    ```console
    $ vc run users.crud#rejectsBadBody:2
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    User CRUD
    ✓ users.crud#rejectsBadBody › broken JSON — Rejects a create request whose body is not a user   16ms
 
-   1 passed                                                     20ms · profile default
+   1 passed                                                     20ms · profile dev
    reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -429,7 +429,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
 
    ```console
    $ vc run users.crud#replacesUser
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    User CRUD
    ✕ users.crud#replacesUser — PUT replaces every field of a user   14ms
@@ -456,7 +456,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
            }
           \ No newline at end of file
 
-   0 passed · 1 failed                                          15ms · profile default
+   0 passed · 1 failed                                          15ms · profile dev
    reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    seed 291888084915824: pass `--seed 291888084915824` to run with the same generated data

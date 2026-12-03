@@ -50,7 +50,7 @@ The `content-type` header and the `operationId` matter later. Chapter 12 uses th
 
 ## Write the chain
 
-A test with `steps:` runs its calls in order, in one frame. A step with an `id` makes its response readable by the steps after it, as `${<step id>.body…}`. Add this to `crud.test.yaml`:
+A test with `steps:` runs its calls in order, in one frame. A step with an `id` makes its response readable by the steps after it, as `${step.<step id>.body…}`. Add this to `crud.test.yaml`:
 
 ```yaml title="services/users/crud.test.yaml (excerpt)"
   - id: updatesUserEmail
@@ -76,19 +76,19 @@ A test with `steps:` runs its calls in order, in one frame. A step with an `id` 
 Step by step:
 
 1. `created` creates a user, using the api's default name and email.
-2. The update step has no `id` of its own. It passes `${created.body.id}`, the id from the first response, and a new email.
+2. The update step has no `id` of its own. It passes `${step.created.body.id}`, the id from the first response, and a new email.
 3. `reread` fetches the user again and checks that the name did not change and the email did.
 
 ```console
 $ vc run
-plan  4 tests in 1 file · profile default
+plan  4 tests in 1 file · profile dev
 
 ✓ users.crud#listsSeedUsers — Lists the seed users                2ms
 ✓ users.crud#createsUser — Creates a user                         2ms
 ✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    3ms
 ✓ users.crud#getsAda — Gets Ada by ID                             5ms
 
-4 passed                                                     6ms · profile default
+4 passed                                                     6ms · profile dev
 reports  ~/shop/.vibranium/reports/10/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -104,7 +104,7 @@ error[V2105]: `step.creatd` is not the id of a step
   --> services/users/crud.test.yaml:44:15
    |
 44 |           id: ${step.creatd.body.id}
-   |               ^^^^^^^^^^^^^^^^^^^^^ unknown root
+   |               ^^^^^^^^^^^^^^^^^^^^^^ unknown root
    = note: ran earlier here: created
    = help: start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
    = help: did you mean `created`?
@@ -114,7 +114,7 @@ error[V2105]: `step.creatd` is not the id of a step
   --> services/users/crud.test.yaml:49:15
    |
 49 |           id: ${step.creatd.body.id}
-   |               ^^^^^^^^^^^^^^^^^^^^^ unknown root
+   |               ^^^^^^^^^^^^^^^^^^^^^^ unknown root
    = note: ran earlier here: created
    = help: start it with a root (var, env, secret, response, request, example, item, field, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
    = help: did you mean `created`?
@@ -123,7 +123,7 @@ error[V2105]: `step.creatd` is not the id of a step
 2 errors · 0 warnings · 3 files checked
 ```
 
-The first word of `${…}` is a **root**: `var`, `response`, `secret`, `step` and so on. A step's response is read as `step.<id>`. The error lists the roots and offers the fix. `vc check --fix --yes` repairs both lines.
+The first word of `${…}` is a **root**: `var`, `response`, `secret`, `step` and so on. A step's response is read as `step.<id>`. The [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use each: `response` is the call being checked, `step.<id>` is a whole earlier response, and `var.x` is a value someone saved under a name. The error lists the roots and offers the fix. `vc check --fix --yes` repairs both lines.
 
 <Aside type="note" title="What just happened">
 Steps run in order inside one test, and a step's response is readable by the steps after it through its `id`. Nothing outside the test sees those values. The `cleanup` of the user created in step one is still registered and still runs when the test ends.

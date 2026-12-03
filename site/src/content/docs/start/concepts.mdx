@@ -104,6 +104,8 @@ The project comes from `vc init`, and its config adds `usersUrl: http://localhos
 
 A test **calls** an api by its ID and adds the checks it cares about. `createsUser` sets the email itself; the name stays a fake one.
 
+In a check, a plain value means "equals": `email: ada@example.com` passes when the body's `email` is exactly that. A key that starts with `$` is a **matcher**, a check that says more than "equals". `$type: string` passes for any text, and there are matchers for lengths, ranges, patterns and more (the [matchers reference](/vc-rs/reference/matchers/) lists them). A matcher sits at the top of a value, under a path key such as `id` or `payment.amount`, never inside a plain map: write `payment.amount: {$gt: 0}`.
+
 ```yaml title="services/users/accounts.test.yaml"
 name: User accounts
 tests:
@@ -139,7 +141,7 @@ When `createsUser` runs, one request goes out and four things happen:
 
 ## Steps: several calls in one test
 
-A test with `call` sends one request. A test with **`steps`** sends several, in order. Each step can have an `id`, and a later step reads an earlier one's response through it: `${create.body.id}` is the `id` in the body of the step called `create`.
+A test with `call` sends one request. A test with **`steps`** sends several, in order. Each step can have an `id`, and a later step reads an earlier one's response through the `step` root: `${step.create.body.id}` is the `id` in the body of the step called `create`. The [roots table](#which-root-do-i-use) below says when to use `step` and when to use a saved var.
 
 ```yaml title="services/users/flow.test.yaml"
 name: User flows
@@ -222,7 +224,7 @@ If setup fails, the tests that needed it are not run. They are marked **blocked*
 
 ## Data-driven tests: examples and datasets
 
-To run one test over many inputs, give it **`examples`**: a list of rows, written inline or read from a **dataset** file under `datasets/`. The test runs once per row, and `${example.<column>}` reads the current row.
+To run one test over many inputs, give it **`examples`**: a list of rows, written inline or read from a **dataset** file under `datasets/`. The test runs once per row. Each column of a row is also a var, so `${var.email}` works in the api, and `${example.<column>}` reads the current row from the test itself.
 
 ```csv title="datasets/signups.csv"
 name,email
@@ -263,7 +265,7 @@ reports  /home/you/shop/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 
 ## Values: vars, templates and profiles
 
-Every dynamic value is a **template**, `${namespace.path}`:
+Every dynamic value is a **template**, `${root.path}`. The first word is the **root**: it says where the value comes from. The rest is a path into it.
 
 | Template | Where the value comes from |
 | --- | --- |
@@ -271,9 +273,23 @@ Every dynamic value is a **template**, `${namespace.path}`:
 | `${secret.API_KEY}` | The secrets provider, such as the environment or a `.env` file. Always redacted |
 | `${env.CI_COMMIT_SHA}` | An environment variable |
 | `${response.body.id}` | The current response, in `expect`, `save`, `poll` and `cleanup` |
-| `${create.body.id}` | An earlier step's response, by the step's `id` |
+| `${step.create.body.id}` | An earlier step's response, by the step's `id`, in the same test |
 | `${fake.internet.email}` | Generated data, a new value on every call |
+| `${generator.teamName}` | A named generator from the config: a `fake` call with an ID |
 | `${example.email}` | The current row of `examples` |
+
+### Which root do I use?
+
+Four roots cause most of the questions. Pick by asking where the value lives right now:
+
+| Root | When to use it |
+| --- | --- |
+| `${var.x}` | A value that has a name: set in the config, a profile, a file, a call's `vars`, or saved earlier with `save`. Use it to build a request (`path: /users/${var.userId}`) and to pass a value from one call to a later one. Each `examples` column is a var too |
+| `${response.…}` | The call whose checks you are writing, and only there: in `expect`, `save`, `poll` and `cleanup`. `${response.body.id}` is the id in the answer to this call |
+| `${step.<id>.…}` | A whole earlier response in the same test, when a later step needs a value you did not save: `${step.create.body.id}`. The root is `step`, then the step's `id`, then the same paths as `response` |
+| `${generator.x}` | A value made up on the spot by a generator you declared once in the config under `generators`. Every use gets a fresh value. `${fake.…}` is the same idea, with the Faker call written in place |
+
+A rule of thumb: use `response` to check or save, `var` to carry a saved value to anything that comes later, and `step.<id>` to reach into one earlier response in a multi-step test. A word that is not a root is an error, and the message offers the close root.
 
 A **profile** is a named set of var overrides, such as `staging` or `public`, like an environment in Postman. Every run has one active profile: the one marked `default: true`, or the one you pass with `--profile`. The config's profiles override config vars, and any api or test file can carry its own `profiles` list for its own vars. `vc config explain vars.<name>` shows which value wins. The [tutorial](/vc-rs/tutorial/vars-and-profiles/) adds a profile step by step.
 
@@ -340,7 +356,8 @@ These IDs are what you pass to `vc run`, `vc call` and `vc explain`. See [Projec
 A few common words are kept because everyone knows them. Each has one meaning in its place:
 
 - **`timeout`** limits one request attempt on a config default, an api or a `call`, and a `poll` attempt. On a test or a `test:` action it limits the whole run of that test. There is no deadline on a test unless you set one. The run output says which limit expired, such as `request timeout 5s (api users#get, attempt 2/3)`, `poll timeout 30s` or `test timeout 60s`.
-- **`retry`** re-runs a test or a step. [`http.retry`](/vc-rs/reference/syntax/http-retry/) re-sends one request after a transport failure.
+- **`retry`** re-runs a test or a step, `max` more times after a failure: `retry: 2` is up to three runs in all. [`http.retry`](/vc-rs/reference/syntax/http-retry/) re-sends one request after a transport failure.
+- **`defaults`** appears twice, and the two blocks hold different keys. In the config it holds `timeout`, `retry` and `headers` for the whole project. On a test with `steps` it holds `auth`, `headers`, `query` and `expect` that every `call` step of that test starts from. A key in the wrong one is `unknown key`, and the error lists the keys that block takes.
 - **`exchange`** is the list of messages a streaming call sends and waits for.
 - **`apiKey` `in` and `name`** are spelled as in OpenAPI's `apiKey` security scheme: `in` is `header` or `query`, and `name` is the header or parameter name.
 - **`headers` on a `jwt` auth** are the JOSE header of the token, as JWT libraries call it, not the headers of a request.

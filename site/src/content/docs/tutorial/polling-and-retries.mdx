@@ -97,14 +97,14 @@ This takes about nine minutes.
        vars:
          ms: 1000
        timeout: 200ms
-       allowFailure: true
+       allowFailure: the slow endpoint is slower than the limit on purpose
    ```
 
 3. **Read the failure.** Run the flaky test alone:
 
    ```console
    $ vc run jobs.async#passesOnSecondTry
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✕ jobs.async#passesOnSecondTry — Passes when the second try succeeds    2ms
      error[V5101]: expect.status
@@ -113,14 +113,14 @@ This takes about nine minutes.
      26 |       status: 200
         |               ^^^ expected [200], got 503
 
-   0 passed · 1 failed                                          4ms · profile default
+   0 passed · 1 failed                                          4ms · profile dev
    reports  ~/shop/.vibranium/reports/62/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    ```
 
    The first call got a `503`, and one failed call fails the test.
 
-4. **Add `retry`.** Two attempts, 100 milliseconds apart. A retry runs the whole test again, after cleaning up the failed attempt, and a test that passes on a later attempt is reported as flaky, not as a plain pass:
+4. **Add `retry`.** `max: 2` allows up to two more runs after a failure, 100 milliseconds apart, so three attempts at most (`retry: 2` is the short form of `retry: {max: 2}`). A retry runs the whole test again, after cleaning up the failed attempt, and a test that passes on a later attempt is reported as flaky, not as a plain pass. Here the second attempt passes:
 
    ```yaml title="services/jobs/async.test.yaml"
    tests:
@@ -159,7 +159,7 @@ This takes about nine minutes.
        vars:
          ms: 1000
        timeout: 200ms
-       allowFailure: true
+       allowFailure: the slow endpoint is slower than the limit on purpose
    ```
 
    ```console
@@ -167,21 +167,21 @@ This takes about nine minutes.
    0 errors · 0 warnings · 11 files checked
 
    $ vc run jobs.async
-   plan  3 tests in 1 file · profile default
+   plan  3 tests in 1 file · profile dev
 
    ~ jobs.async#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  154ms
-   ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail  201ms
-     error[V5104]: the test ran past its `timeout`
+   ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail: the slow endpoint is slower than the limit on purpose  201ms
+     error[V5104]: test timeout 200ms passed: the test did not finish in time
         = at: call jobs#slow
    ✓ jobs.async#waitsForJob — Waits until the job is done          456ms
 
-   1 passed · 1 flaky · 1 allowed to fail                       459ms · profile default
+   1 passed · 1 flaky · 1 allowed to fail                       459ms · profile dev
    reports  ~/shop/.vibranium/reports/61/{ctrf.json,junit.xml,index.html}
    ```
 
-   Read the three lines. `~` marks `passesOnSecondTry` as **flaky**: it passed, but only on its second attempt. `⚠` marks `failsFastOnSlowEndpoint` as **allowed to fail**: it ran past its `timeout`, and `allowFailure: true` turned the failure into a warning. `✓` is `waitsForJob`, which polled until the job was done. The exit code is `0`.
+   Read the three lines. `~` marks `passesOnSecondTry` as **flaky**: it passed, but only on its second attempt. `⚠` marks `failsFastOnSlowEndpoint` as **allowed to fail**: it ran past its `timeout`, and `allowFailure` turned the failure into a warning. `allowFailure` takes the reason as its value, and the run prints it; `allowFailure: true` is an error (V3105), because a reason is what makes the next person trust the exception. `✓` is `waitsForJob`, which polled until the job was done. The exit code is `0`.
 
-5. **Take away the allowance.** Delete `allowFailure: true` from the third test and run it:
+5. **Take away the allowance.** Delete the `allowFailure` line from the third test and run it:
 
    ```yaml title="services/jobs/async.test.yaml (excerpt)"
      - id: failsFastOnSlowEndpoint
@@ -194,18 +194,20 @@ This takes about nine minutes.
 
    ```console
    $ vc run jobs.async#failsFastOnSlowEndpoint
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✕ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint  201ms
-     error[V5104]: the test ran past its `timeout`
+     error[V5104]: test timeout 200ms passed: the test did not finish in time
         = at: call jobs#slow
 
-   0 passed · 1 failed                                          202ms · profile default
+   0 passed · 1 failed                                          202ms · profile dev
    reports  ~/shop/.vibranium/reports/63/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    ```
 
-   Now the same timeout is a failure, with exit code `1`. The demo takes a second and the test allows 200 milliseconds, so the test stops at 200 and reports V5104. Put `allowFailure: true` back for the rest of the tutorial.
+   Now the same timeout is a failure, with exit code `1`. The demo takes a second and the test allows 200 milliseconds, so the test stops at 200 and reports V5104. Put the `allowFailure` line back for the rest of the tutorial.
+
+   Note which limit expired. `timeout: 200ms` sits on a test, so it limits the whole test, and the message says `test timeout`. The same key on a `call` inside `steps`, or on an api, limits one request, and the message says `request timeout`.
 
 </Steps>
 

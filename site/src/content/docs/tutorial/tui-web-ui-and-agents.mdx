@@ -53,11 +53,11 @@ These are programs on your machine, so there is nothing to run in the browser he
      caption="A stored run in the web UI, with a failed test opened. This is a different example project, not the shop."
    />
 
-3. **Decide what an agent may do.** An `agents` block sits inside a profile. `call` says, for each effect (`read`, `change`, `delete`), whether an agent may send it (`allow`), must wait for a person (`ask`) or is refused (`deny`). `run` lets it run tests. `write: ask` lets it propose changes to your api and test files, which wait for you. A profile without `agents` is read-only for an agent. The default profile is the one you work in, so it is trusted a little more than `staging`:
+3. **Decide what an agent may do.** An `agents` block sits inside a profile. `call` says, for each effect (`read`, `change`, `delete`), whether an agent may send it (`allow`), must wait for a person (`ask`) or is refused (`deny`). `run` lets it run tests. `write: ask` lets it propose changes to your api and test files, which wait for you. A profile without `agents` is read-only for an agent. The `dev` profile is the one you work in, so it is trusted a little more than `staging`:
 
    ```yaml title="vibranium.config.yaml (excerpt)"
    profiles:
-     - id: default
+     - id: dev
        default: true
        agents:
          call: {read: allow, change: allow, delete: ask}
@@ -100,7 +100,7 @@ These are programs on your machine, so there is nothing to run in the browser he
 
    ```console
    $ vc approvals
-   #1  t  write_definition  default  write services/users/agent.test.yaml
+   #1  t  write_definition  dev  write services/users/agent.test.yaml
 
    $ vc approve 1
    ✓ approved request #1

@@ -42,24 +42,24 @@ tests:
       status: ${example.status}
 ```
 
-Each entry under `examples` is a row, a map of columns. The test runs once per row, and `${example.body}` and `${example.status}` read that row's columns. The test's own `body` replaces the api's. A row's `name`, when it is plain text, labels the instance.
+Each entry under `examples` is a row, a map of columns. The test runs once per row, and `${example.body}` and `${example.status}` read that row's columns. Every column is also a var for that instance, so `${var.status}` reads the same value. A var the test writes with the same name hides the column, and `vc check` warns about it (V4019). The test's own `body` replaces the api's. A row's `name`, when it is plain text, labels the instance.
 
 ```console
 $ vc plan users.validation
-plan  1 test (3 instances) in 1 file · profile default
+plan  1 test (3 instances) in 1 file · profile dev
 users.validation
   users.validation#rejectsBadUser › no email
   users.validation#rejectsBadUser › bad role
   users.validation#rejectsBadUser › valid member
 
 $ vc run users.validation
-plan  1 test (3 instances) in 1 file · profile default
+plan  1 test (3 instances) in 1 file · profile dev
 
 ✓ users.validation#rejectsBadUser › no email — Rejects users the demo cannot accept   14ms
 ✓ users.validation#rejectsBadUser › bad role — Rejects users the demo cannot accept   14ms
 ✓ users.validation#rejectsBadUser › valid member — Rejects users the demo cannot accept   15ms
 
-3 passed                                                     21ms · profile default
+3 passed                                                     21ms · profile dev
 reports  ~/shop/.vibranium/reports/16/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -71,11 +71,11 @@ Add `:n` to a test's ID to run only row `n`, counting from 1:
 
 ```console
 $ vc run users.validation#rejectsBadUser:2
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ users.validation#rejectsBadUser › bad role — Rejects users the demo cannot accept    3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  ~/shop/.vibranium/reports/17/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -85,7 +85,7 @@ Change the `bad role` row's `status` from `400` to `201`, as if you believed `ow
 
 ```console
 $ vc run users.validation
-plan  1 test (3 instances) in 1 file · profile default
+plan  1 test (3 instances) in 1 file · profile dev
 
 ✕ users.validation#rejectsBadUser › bad role — Rejects users the demo cannot accept   60ms
   error[V5101]: expect.status
@@ -96,7 +96,7 @@ plan  1 test (3 instances) in 1 file · profile default
 ✓ users.validation#rejectsBadUser › no email — Rejects users the demo cannot accept   61ms
 ✓ users.validation#rejectsBadUser › valid member — Rejects users the demo cannot accept   64ms
 
-2 passed · 1 failed                                          65ms · profile default
+2 passed · 1 failed                                          65ms · profile dev
 reports  ~/shop/.vibranium/reports/18/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 173684068569096: pass `--seed 173684068569096` to run with the same generated data
@@ -149,18 +149,18 @@ tests:
       status: 400
 ```
 
-Each CSV column becomes a column of the row, so `${example.role}` reads the `role` column. The `name` column labels the instance.
+Each CSV column becomes a column of the row, so `${example.role}` (or `${var.role}`) reads the `role` column. The `name` column labels the instance.
 
 ```console
 $ vc run users.validation#rejectsEveryBadRole
-plan  1 test (4 instances) in 1 file · profile default
+plan  1 test (4 instances) in 1 file · profile dev
 
 ✓ users.validation#rejectsEveryBadRole › uppercase — Rejects every role in the bad-users dataset   27ms
 ✓ users.validation#rejectsEveryBadRole › empty — Rejects every role in the bad-users dataset   27ms
 ✓ users.validation#rejectsEveryBadRole › guest — Rejects every role in the bad-users dataset   27ms
 ✓ users.validation#rejectsEveryBadRole › root — Rejects every role in the bad-users dataset   28ms
 
-4 passed                                                     28ms · profile default
+4 passed                                                     28ms · profile dev
 reports  ~/shop/.vibranium/reports/19/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -170,7 +170,7 @@ Finally, run the whole project. Everything from this part, with its profile and 
 
 ```console
 $ vc run
-plan  8 tests (13 instances) in 3 files · lifecycle: beforeAll shared · profile default
+plan  8 tests (13 instances) in 3 files · lifecycle: beforeAll shared · profile dev
 
 ✓ users.validation#rejectsEveryBadRole › empty — Rejects every role in the bad-users dataset    2ms
 ✓ users.validation#rejectsBadUser › no email — Rejects users the demo cannot accept    2ms
@@ -186,7 +186,7 @@ plan  8 tests (13 instances) in 3 files · lifecycle: beforeAll shared · profil
 ✓ users.profile#getsSharedUser — Reads the user made once for the file    0ms
 ✓ users.profile#replacesOwnUser — Replaces a user made just for this test    2ms
 
-13 passed                                                    9ms · profile default
+13 passed                                                    9ms · profile dev
 reports  ~/shop/.vibranium/reports/20/{ctrf.json,junit.xml,index.html}
 ```
 

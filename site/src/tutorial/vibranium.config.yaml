@@ -19,7 +19,7 @@ limits:
   connectionsPerHost: 8   # open connections per host
 
 profiles:
-  - id: default
+  - id: dev
     default: true
     agents:
       call: {read: allow, change: ask, delete: ask}

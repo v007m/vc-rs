@@ -16,6 +16,12 @@ Two minutes from nothing to passing tests.
    $ mkdir shop && cd shop
    $ vc init
    ✓ created a Vibranium project in ~/shop
+     .env.schema
+     .gitignore
+     services/sample/basics.test.yaml
+     services/sample/sample.api.yaml
+     vibranium.config.yaml
+     schemas/  datasets/  hooks/  openapi/  load/
    next: vc run
    ```
 
@@ -34,7 +40,7 @@ Two minutes from nothing to passing tests.
    4 passed                                                     99ms · profile dev
    ```
 
-   Each line is a test: its ID, its name and how long it took. Open the sample file under `services/` to see what a test looks like. It is a few lines of YAML.
+   Each line is a test: its ID, its name and how long it took. Open the sample file under `services/` to see what a test looks like. It is a few lines of YAML. The config's one profile is `dev`, which is why every run says `profile dev`.
 
 <Aside type="tip" title="Prefer to learn by doing?">
 The [tutorial](/vc-rs/tutorial/) builds a project of your own, one idea at a time. You point it at the same demo API, break a test on purpose and read the error, then add data, auth, contracts, streams and load. Each chapter takes 5 to 10 minutes.

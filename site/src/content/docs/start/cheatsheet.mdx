@@ -187,14 +187,16 @@ Each block is a list of actions: `call: <apiId>`, `test: <testId>`, `function: <
 | `${secret.API_KEY}` | a secret, declared in `.env.schema`; always redacted |
 | `${env.CI_COMMIT_SHA}` | an environment variable |
 | `${response.body.items[0].id}` | the current response: `status`, `headers`, `body`, `timing` |
+| `${step.create.body.id}` | an earlier step's response, by the step's `id` |
 | `${request.headers["x-request-id"]}` | the request as sent |
 | `${fake.internet.email}` | generated data |
+| `${generator.teamName}` | a named generator from the config |
 | `${example.email}` | the current `examples` row |
 | `${item.sku}` · `${iteration.index}` | the current `forEach` element · the loop counter |
 | `${dataset.cities}` | a dataset's rows |
 | `${run.id}` | the run's `id`, `startedAt` or `profiles` |
 
-Paths use dots, `[n]` for an index (negative counts from the end), `[*]` for every element and quotes for unusual keys. See [Templates](/vc-rs/reference/templates/).
+The first word is the **root** (see [which root to use](/vc-rs/start/concepts/#which-root-do-i-use)). Paths use dots, `[n]` for an index (negative counts from the end), `[*]` for every element and quotes for unusual keys. See [Templates](/vc-rs/reference/templates/).
 
 ## Checks and matchers
 
@@ -206,25 +208,25 @@ Paths use dots, `[n]` for an index (negative counts from the end), `[*]` for eve
 | `body.equals` | `equals: { ok: true }` |
 | `body.schema` | `schema: { $file: schemas/user.json }` |
 | `timing.<phase>` | `total: { $lt: 500ms }` |
-| `size` | `size: { $lt: 100kb }` |
+| `body.size` | `size: { $lt: 100kb }` |
 | `cel.<label>` | `has items: size(response.body.items) > 0` |
 | `replace: true` | drop the checks inherited from the api |
 
 | Matcher | Example |
 | --- | --- |
 | literal | `role: admin` |
-| `eq`, `ne` | `{ $ne: null }` |
+| `$eq`, `$ne` | `{ $ne: null }` |
 | `$gt`, `$gte`, `$lt`, `$lte`, `$between` | `{ $between: [1, 10] }` |
-| `in`, `$notIn` | `{ $in: [active, pending] }` |
-| `type` | `{ $type: string }` |
-| `exists`, `empty` | `{ $exists: false }` |
-| `length` | `{ $length: { $gte: 1 } }` |
-| `contains`, `$startsWith`, `$endsWith`, `regex` | `{ $endsWith: .com }` |
-| `format` | `{ $format: uuid }` |
-| `every`, `some`, `none` | `{ $every: { $gt: 0 } }` |
-| `not`, `$allOf`, `$anyOf` | `{ $not: { $contains: test } }` |
+| `$in`, `$notIn` | `{ $in: [active, pending] }` |
+| `$type` | `{ $type: string }` |
+| `$exists`, `$empty` | `{ $exists: false }` |
+| `$length` | `{ $length: { $gte: 1 } }` |
+| `$contains`, `$startsWith`, `$endsWith`, `$regex` | `{ $endsWith: .com }` |
+| `$format` | `{ $format: uuid }` |
+| `$every`, `$some`, `$none` | `{ $every: { $gt: 0 } }` |
+| `$not`, `$allOf`, `$anyOf` | `{ $not: { $contains: test } }` |
 
-See [Matchers](/vc-rs/reference/matchers/) for every rule.
+A plain value means "equals"; a key that starts with `$` is a matcher. Put a matcher under a path key (`payment.amount: { $gt: 0 }`), not inside a plain map. See [Matchers](/vc-rs/reference/matchers/) for every rule.
 
 ## Naming
 
@@ -234,7 +236,8 @@ See [Matchers](/vc-rs/reference/matchers/) for every rule.
 | Test file | `services/<service>/<area>.test.yaml` | `users.crud` |
 | Full item ID | `<fileId>#<id>` | `users.crud#getsCreatedUser` |
 | Test ID | camelCase, third-person verb | `rejectsDeclinedCard` |
-| Profile, tag | lowercase, kebab-case | `staging`, `slow-path` |
+| Profile | camelCase word | `dev`, `staging` |
+| Tag | lowercase, kebab-case | `smoke`, `slow-path` |
 
 <Aside type="tip">
 Not sure about a key? `vc check` names the closest valid one, and `vc explain <code>` shows a wrong and a right example.

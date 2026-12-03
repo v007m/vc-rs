@@ -12,7 +12,7 @@ import { Aside } from '@astrojs/starlight/components';
 shop/
 ├── vibranium.config.yaml          # profiles, vars, auth, secrets, reports, history
 ├── .env.schema                    # the secret names the project uses (no values)
-├── .gitignore                     # .vibranium/
+├── .gitignore                     # .vibranium/ and .env
 ├── services/
 │   └── sample/
 │       ├── sample.api.yaml        # the sample api file, ID `sample`
@@ -76,21 +76,21 @@ Every item in a file has a camelCase `id`. Its full ID is `<fileId>#<id>`:
 
 A bare dotted word is always a file ID, so `vc run payments.refunds.partial` runs that whole file.
 
-### The optional `id:` key
+### A file has no `id:` key
 
-A file may say its own ID with a top-level `id:`. It must match the path. If it doesn't, `vc check` reports V2007 and offers a fix. Here the file is added to a `vc init` project:
+The path is the only source of a file's ID, so a file does not write one. A top-level `id:` is an error, V1019, with a certain fix that removes it. Here a test file in a `vc init` project starts with `id: sample.basics`:
 
 ```console
 $ vc check
-error[V2007]: the file ID is `payments.refunds.partial` from its path, not `payments.partial`
- --> services/payments/refunds/partial.test.yaml:1:5
+error[V1019]: the file ID comes from the path; `id:` is no longer used
+ --> services/sample/basics.test.yaml:1:1
   |
-1 | id: payments.partial
-  |     ^^^^^^^^^^^^^^^^ does not match the path
-  = help: remove the `id:` key, or move the file to match it
-  = fix: Write payments.refunds.partial (certain)
+1 | id: sample.basics
+  | ^^ old spelling
+  = help: remove it (D886)
+  = fix: Remove `id:` (certain)
 
-1 error · 0 warnings · 4 files checked
+1 error · 0 warnings · 3 files checked
 ```
 
 `vc check --fix` shows the change as a diff and asks before it writes anything. To rename a file or an item and update every reference to it, use [`vc rename`](/vc-rs/reference/cli/rename/).
@@ -102,7 +102,7 @@ error[V2007]: the file ID is `payments.refunds.partial` from its path, not `paym
 | Item IDs | camelCase | `createUser`, `partnerLogin` |
 | Test IDs | camelCase, a third-person verb | `rejectsDeclinedCard`, `getsCreatedUser` |
 | Var names | camelCase, ending in `Id` or `Url` where that fits | `userId`, `ordersUrl` |
-| Profiles | lowercase | `default`, `staging`, `eu` |
+| Profiles | camelCase words | `dev`, `staging`, `euWest` |
 | Tags | kebab-case | `smoke`, `slow-path` |
 | Test file names | the area they cover | `crud.test.yaml`, `checkout.test.yaml` |
 
@@ -126,14 +126,14 @@ You can delete the whole folder at any time. You lose only past reports and hist
 
 ## What to commit
 
-Commit everything except `.vibranium/`:
+Commit everything except `.vibranium/` and `.env`:
 
 - `vibranium.config.yaml`, all `*.api.yaml`, `*.test.yaml` and `*.load.yaml` files (or their `.json` forms)
 - `.env.schema`, which lists secret **names** only
 - `schemas/`, `datasets/`, `hooks/` and `openapi/`
 
-Never commit secret **values**. The default `env` secrets provider reads them from the environment and from a `.env` file at the project root. `vc init` does not ignore `.env` for you, so add it yourself:
+Never commit secret **values**. The default `env` secrets provider reads them from the environment and from a `.env` file at the project root. `vc init` lists `.env` in `.gitignore` for you, next to `.vibranium/`. If your project did not come from `vc init`, add both:
 
 ```console
-echo .env >> .gitignore
+$ printf '.vibranium/\n.env\n' >> .gitignore
 ```

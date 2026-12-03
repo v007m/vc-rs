@@ -45,11 +45,11 @@ This takes about eight minutes.
    0 errors · 0 warnings · 9 files checked
 
    $ vc run users.crud#getsAda
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✓ users.crud#getsAda — Gets Ada by ID                             2ms
 
-   1 passed                                                     4ms · profile default
+   1 passed                                                     4ms · profile dev
    reports  ~/shop/.vibranium/reports/58/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -66,7 +66,7 @@ This takes about eight minutes.
 
    ```console
    $ vc run users.crud#getsAda
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    ✕ users.crud#getsAda — Gets Ada by ID                             2ms
      error[V5101]: expect.body.schema
@@ -75,7 +75,7 @@ This takes about eight minutes.
      25 |           $file: ../../openapi/users.yaml#/components/schemas/User
         |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /id: value is not of type "integer"
 
-   0 passed · 1 failed                                          3ms · profile default
+   0 passed · 1 failed                                          3ms · profile dev
    reports  ~/shop/.vibranium/reports/59/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    seed 4599340022540646: pass `--seed 4599340022540646` to run with the same generated data
