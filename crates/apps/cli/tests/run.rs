@@ -194,3 +194,34 @@ fn a_relative_path_with_no_base_url_names_the_api_and_how_to_set_one() {
                    the config, a profile, or with `--set vars.usersUrl=http://…`";
     vc(dir.path(), &["run"]).assert().code(1).stdout(str::contains(message));
 }
+
+#[test]
+fn run_tag_nope_exits_2_with_the_reason_and_no_report() {
+    let dir = project(&[CONFIG, USERS, PASSING]).unwrap();
+    vc(dir.path(), &["run", "--tag", "nope", "--out", "out"])
+        .assert()
+        .code(2)
+        .stderr(str::contains("error: no test has the tag `nope`"))
+        .stderr(str::contains("help: `vc list tests` lists the tests and their tags"));
+    assert!(!dir.path().join("out").exists(), "no report was written");
+    assert!(!dir.path().join(".vibranium/history.db").exists(), "no history row was stored");
+    vc(dir.path(), &["plan", "--tag", "nope"]).assert().code(2).stderr(str::contains("no test has the tag `nope`"));
+    vc(dir.path(), &["run", "--grep", "zzz"]).assert().code(2).stderr(str::contains("no test matches `--grep zzz`"));
+}
+
+#[test]
+fn list_tests_tag_nope_exits_0_with_a_note() {
+    let dir = project(&[CONFIG, USERS, PASSING]).unwrap();
+    vc(dir.path(), &["list", "tests", "-t", "nope"])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr(str::contains("no test has the tag `nope`"));
+}
+
+#[test]
+fn a_project_with_no_tests_is_refused_by_run_and_noted_by_list() {
+    let dir = project(&[CONFIG, USERS]).unwrap();
+    vc(dir.path(), &["run"]).assert().code(2).stderr(str::contains("the project has no tests"));
+    vc(dir.path(), &["list", "tests"]).assert().code(0).stderr(str::contains("the project has no tests"));
+}

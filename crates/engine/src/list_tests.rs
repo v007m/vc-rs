@@ -211,3 +211,11 @@ fn files_carry_the_name_each_file_declares() {
     assert_eq!(crud["name"], "User CRUD", "not null, as it was before");
     assert!(report.text().contains("users.crud  User CRUD\n"), "{}", report.text());
 }
+
+#[test]
+fn a_list_of_a_tag_that_matches_nothing_is_empty_with_the_reason_as_a_note() {
+    let select = SelectRequest { tags: vec!["nope".into()], ..SelectRequest::default() };
+    let report = engine(FakeVcs::default()).list(&ListRequest { select, ..ListRequest::default() }).unwrap();
+    assert_eq!(report.items.len(), 0);
+    assert_eq!(report.notices, ["no test has the tag `nope`"]);
+}

@@ -155,6 +155,8 @@ fn old_key_defaults_retry_attempts_is_read_with_notice() {
 fn check_and_every_command_print_the_env_notices_with_the_code_in_brackets() {
     let project = Project::new(&[CONFIG]);
     project.write(".env", "VC_PROFILE=dev\n");
+    project.write("services/u/u.api.yaml", "apis:\n  - id: list\n    path: /u\n");
+    project.write("services/u/u.test.yaml", "tests:\n  - id: listsU\n    call: u#list\n");
     let output = project.vc(&["check"]).output().unwrap();
     assert!(said(&output).contains("warning[V4020]: `VC_PROFILE` is set"), "{}", said(&output));
     for args in [&["plan"][..], &["config", "explain", "profiles"]] {

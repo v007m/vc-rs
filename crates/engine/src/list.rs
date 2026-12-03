@@ -121,9 +121,9 @@ impl Engine {
     /// [`EngineError::Invalid`] when the project has errors, and [`EngineError::Selection`]
     /// when a selector cannot be read or matches nothing, or a tag filters apis.
     pub fn list(&self, request: &ListRequest) -> Result<ListReport, EngineError> {
-        let (program, notices) = self.program()?;
+        let (program, mut notices) = self.program()?;
         let items = match request.kind {
-            ListKind::Tests => self.tests(&program, request)?,
+            ListKind::Tests => self.tests(&program, request, &mut notices)?,
             ListKind::Apis => self.apis(&program, request)?,
             ListKind::Files => self.files(&program, request)?,
         };
@@ -139,19 +139,32 @@ impl Engine {
     /// [`EngineError::Invalid`] when the project has errors, and [`EngineError::Selection`] when
     /// `select` cannot be read or matches nothing, or `--changed-since` cannot ask git.
     pub fn catalog(&self, select: &SelectRequest) -> Result<ListReport, EngineError> {
-        let (program, notices) = self.program()?;
+        let (program, mut notices) = self.program()?;
         let request = ListRequest { select: select.clone(), ..ListRequest::default() };
         let mut items = self.apis(&program, &request)?;
-        items.extend(self.tests(&program, &request)?);
+        items.extend(self.tests(&program, &request, &mut notices)?);
         Ok(ListReport { items, notices })
     }
 
-    /// The selected tests, in project order, each once however many instances it has.
-    fn tests(&self, program: &Program, request: &ListRequest) -> Result<Vec<Listed>, EngineError> {
+    /// The selected tests, in project order, each once however many instances it has. A
+    /// selection that picks none lists none and says why in `notices` (D960).
+    fn tests(
+        &self,
+        program: &Program,
+        request: &ListRequest,
+        notices: &mut Vec<String>,
+    ) -> Result<Vec<Listed>, EngineError> {
         let selection = self.selection(&request.select)?;
         let (today, example_rows) = (Some(self.clock.today().to_string()), unread_rows(program));
         let options = PlanOptions { today, example_rows, ..PlanOptions::default() };
-        let plan = vc_planner::plan(program, &selection, &options).map_err(|error| selection_error(&error))?;
+        let plan = match vc_planner::plan(program, &selection, &options) {
+            Ok(plan) => plan,
+            Err(PlanError::NothingSelected { reason }) => {
+                notices.push(reason);
+                return Ok(Vec::new());
+            }
+            Err(error) => return Err(selection_error(&error)),
+        };
         let skipped: BTreeMap<TestId, &SkippedTest> =
             plan.skipped.iter().map(|skipped| (skipped.test, skipped)).collect();
         let runs: BTreeSet<TestId> = plan.files.iter().flat_map(|file| &file.instances).map(|i| i.test).collect();

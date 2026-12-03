@@ -1,6 +1,7 @@
 //! Selection: positional selectors joined with "or", then the flags filtering with "and". Tests
 //! are selected for a plan; apis and definition files for `vc list`.
 
+mod empty;
 mod kinds;
 mod spec;
 mod suggest;
@@ -34,7 +35,12 @@ pub fn select(program: &Program, selection: &Selection) -> Result<BTreeMap<TestI
     positionals.iter().try_for_each(|positional| runnable(positional, &candidates))?;
     let picked = candidates.iter().filter(|candidate| filter.matches(candidate));
     let test = |candidate: &Candidate<'_>| if let Item::Test(test) = candidate.item { Some(test.id) } else { None };
-    Ok(picked.filter_map(|candidate| Some((test(candidate)?, pick(&positionals, candidate)?))).collect())
+    let picked: BTreeMap<TestId, Pick> =
+        picked.filter_map(|candidate| Some((test(candidate)?, pick(&positionals, candidate)?))).collect();
+    match empty::nothing_selected(program, selection) {
+        Some(error) if picked.is_empty() => Err(error),
+        _ => Ok(picked),
+    }
 }
 
 /// The apis `selection` picks, in project order. Apis have no tags, so a tag never holds.

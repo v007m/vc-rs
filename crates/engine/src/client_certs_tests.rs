@@ -21,6 +21,10 @@ fn config(tls: &str) -> String {
     format!("syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nhttp:\n  tls:\n{tls}")
 }
 
+/// An api and a test calling it: a run of a project with no test is refused (D960).
+const API: (&str, &[u8]) = ("services/u/u.api.yaml", b"baseUrl: http://x\napis:\n  - id: list\n    path: /u\n");
+const TEST: (&str, &[u8]) = ("services/u/u.test.yaml", b"tests:\n  - id: listsUsers\n    call: u#list\n");
+
 /// A profile, and the environment's variables.
 type Under<'a> = (&'a str, &'a [(&'a str, &'a str)]);
 
@@ -33,7 +37,7 @@ async fn run_tls(root: &Path, tls: &str, under: Under<'_>) -> Result<Secured, En
 async fn run_with(builder: EngineBuilder, tls: &str, (profile, env): Under<'_>) -> Result<Secured, EngineError> {
     let config = config(tls);
     let named = named_files(&config);
-    let mut files = vec![("vibranium.config.yaml", config.as_bytes())];
+    let mut files = vec![("vibranium.config.yaml", config.as_bytes()), API, TEST];
     files.extend(named.iter().map(|path| (path.as_str(), b"".as_slice())));
     let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
     let engine = builder

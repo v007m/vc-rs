@@ -690,6 +690,7 @@ pub struct PlanOptions {
 pub enum PlanError {
     Diagnostics(Vec<Diagnostic>),
     UnknownSelector { selector: String, suggestions: Vec<String> },  // did-you-mean over test and file IDs (strsim)
+    NothingSelected { reason: String },            // no test has the tag, matches the grep, or the project has none (D960)
     NoSuchInstance { selector: String, count: u32 },
     ReuseOnly { selector: String, test: String },  // every test the selector picks has `reuseOnly: true`
     BadTagExpr { expr: String, reason: String },
@@ -697,7 +698,7 @@ pub enum PlanError {
     RowsNotLoaded { test: String },               // the engine did not preload a test's example rows
     NotSupportedYet { kind: &'static str, action: ActionId },  // `function:` until M4
 }
-// `PlanError::help()` gives the `help:` line. An empty result is `Ok` with no instances; the engine maps it to exit 2.
+// `PlanError::help()` gives the `help:` line. A selection that picks no test is `NothingSelected` (exit 2, no report, no history row; `vc list` prints its reason and exits 0, D960); a `--changed` one that picks nothing is `Ok` with no instances.
 
 // vc-model (D103). The active profile is the engine's choice, not part of the plan.
 pub struct Plan {
@@ -1521,7 +1522,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 
 | Code | Severity | Problem | Certain fix |
 | --- | --- | --- | --- |
-| V1001 | error | File is not valid YAML or JSON, or its suffix is not a known kind | — |
+| V1001 | error | File is not valid YAML or JSON | — |
 | V1002 | error | YAML structure error (indentation, a mapping expected) | when one reading is possible |
 | V1003 | error | `syntaxVersion` newer than this Vibranium, or missing | — |
 | V1004 | error | Unknown key | rename when one known key is close |
@@ -1602,7 +1603,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V3210 | warning | A `jwt`, `oauth2JwtBearer` or `clientAssertion` HS256/384/512 `key` written as text is shorter than its hash (32, 48 or 64 bytes; RFC 7518 section 3.2). A JWK is measured at run time (D774, D778) | — |
 | V4001 | warning | Test ID breaks the convention | rename from the name, with references |
 | V4002 | warning | Api ID is not camelCase | rename with references |
-| V4003 | warning | A file ID has a character outside lowercase letters, digits and dashes (a capital included), or a test file's area repeats its service (`users.users`) | — (`vc rename` moves it) |
+| V4003 | warning | A file ID has a character outside lowercase letters, digits and dashes (a capital included), a test file's area repeats its service (`users.users`), or a definition file is named `*.api.yml`, `*.test.yml`, `*.load.yml` or `vibranium.config.yml`, which is not read (D956) | — (`vc rename` moves it; help: rename a `.yml` file to `.yaml`) |
 | V4004 | warning | A tag is not lower kebab-case, or a profile ID is not camelCase (D886) | a tag renames with references when written whole; a profile gets help only |
 | V4005 | warning | `baseUrl` ends in `/`, or a `path` does not start with one | remove or add the `/` |
 | V4006 | warning | A `path` holds a `{name}` placeholder (OpenAPI style), sent as literal text | write `${var.name}` (suggested fix) |
