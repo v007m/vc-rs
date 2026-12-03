@@ -205,21 +205,21 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## How it behaves
 
-- A map is a matcher when at least one of its keys is a matcher name, such as `{gt: 1}`. Otherwise the whole map is a literal object.
+- A map whose keys all start with `$`, such as `{$gt: 1}`, is a matcher. A map with only plain keys is a literal object. A map that mixes the two is [V2216](/vc-rs/reference/diagnostics/v2216/).
 - A misspelled `$` matcher, such as `{$gtt: 1}`, is [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix. A plain key is never read as a matcher: `{gtt: 1}` is the object `{"gtt": 1}`.
-- To compare with an object whose keys are matcher names, use `eq`: `{eq: {gt: 1}}`.
+- To compare with an object whose keys are matcher names, use `$eq`: `{$eq: {gt: 1}}`.
 - Lists compare element by element, in order. Objects compare key by key, in any order.
-- Equality is the same as [eq](/vc-rs/reference/matchers/eq/): numbers by value, `"3"` is not `3`, and a missing path fails even against `null`.
+- Equality is the same as [$eq](/vc-rs/reference/matchers/eq/): numbers by value, `"3"` is not `3`, and a missing path fails even against `null`.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [eq](/vc-rs/reference/matchers/eq/)
+- [$eq](/vc-rs/reference/matchers/eq/)
 - [body.equals](/vc-rs/reference/matchers/body-equals/)
-- [contains](/vc-rs/reference/matchers/contains/)
+- [$contains](/vc-rs/reference/matchers/contains/)
 - [All matchers](/vc-rs/reference/matchers//)

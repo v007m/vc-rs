@@ -71,7 +71,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object}
+            schema: {$type: object}
       responses: {"201": {description: ok}}
 ```
 
@@ -101,7 +101,7 @@ Remove `operationId` and the api is no longer tracked. `vc sync` does not touch 
 <Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
 apis:
   - id: list
     path: /pets

@@ -162,10 +162,10 @@ tests:
       body:
         match:
           items:
-            length:
-              lte: ${var.pageSize}
+            $length:
+              $lte: ${var.pageSize}
           items[*].category:
-            every: ${var.categoryCode}
+            $every: ${var.categoryCode}
   - id: legaciesSearch
     name: Old search endpoint, kept for reference
     call: catalog#legacySearch
@@ -195,7 +195,7 @@ Read the generated test IDs. They are made from the v1 names, and some read oddl
 | `{response.all.id}`, `any` | Paths with `[*]`, plus `every`, `some` and `none`, or the `random` pipe |
 | `expect.response` with JavaScript strings | `expect.body.match`, `expect.body.schema`, `expect.cel` or `expect.custom` |
 | `"!userSchemas/allUsers"` | `expect.body.schema` with the schema inlined |
-| `timing: { total: "<700" }` | `timing: { total: { lt: 700ms } }` |
+| `timing: { total: "<700" }` | `timing: { total: { $lt: 700ms } }` |
 | `delay: 500`, `timeout: 120000` | Durations with units: `500ms`, `2m` |
 | `status: 200` only | Also `2xx`, `[200, 204]` or a matcher |
 | `cache: true` | A `beforeAll` call with `save`, once per run. `cache: { for: 12h }` on an action keeps it across runs |

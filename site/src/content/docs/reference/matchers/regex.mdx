@@ -1,25 +1,25 @@
 ---
-title: "`regex`"
+title: "`$regex`"
 description: "The regex matcher checks a string against a regular expression."
 sidebar: { order: 28 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`regex` passes when a string matches the pattern anywhere in it.
+`$regex` passes when a string matches the pattern anywhere in it.
 
 ```yaml
 expect:
   body:
     match:
-      body.id: {regex: "^ord_\\d+$"}
+      body.id: {$regex: "^ord_\\d+$"}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `regex` | string | — | yes | Rust regex syntax. Not anchored: add `^` and `$` to match the whole string. |
+| `$regex` | string | — | yes | Rust regex syntax. Not anchored: add `^` and `$` to match the whole string. |
 
 ## The API
 
@@ -63,7 +63,7 @@ tests:
     expect:
       body:
         match:
-          body.id: {regex: "^ord_\\d+$"}
+          body.id: {$regex: "^ord_\\d+$"}
 ```
 
 ```console
@@ -88,7 +88,7 @@ tests:
     expect:
       body:
         match:
-          body.id: {regex: "(?i)^ORD"}
+          body.id: {$regex: "(?i)^ORD"}
 ```
 
 ```console
@@ -113,7 +113,7 @@ tests:
     expect:
       body:
         match:
-          body.id: {regex: "^ORD"}
+          body.id: {$regex: "^ORD"}
 ```
 
 ```console
@@ -124,8 +124,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.id
     --> services/sample/regex.test.yaml:22:20
      |
-  22 |           body.id: {regex: "^ORD"}
-     |                    ^^^^^^^^^^^^^^^ expected {"regex":"^ORD"}, got "ord_123"
+  22 |           body.id: {$regex: "^ORD"}
+     |                    ^^^^^^^^^^^^^^^^ expected {"regex":"^ORD"}, got "ord_123"
 
 0 passed · 1 failed                                          17ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -134,7 +134,7 @@ next     vc run --failed
 
 ### Numbers do not match
 
-`regex` reads strings only. To check a number, use a comparison.
+`$regex` reads strings only. To check a number, use a comparison.
 
 ```yaml title="services/sample/regex.test.yaml"
 tests:
@@ -144,7 +144,7 @@ tests:
     expect:
       body:
         match:
-          body.qty: {regex: "3"}
+          body.qty: {$regex: "3"}
 ```
 
 ```console
@@ -155,8 +155,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.qty
     --> services/sample/regex.test.yaml:29:21
      |
-  29 |           body.qty: {regex: "3"}
-     |                     ^^^^^^^^^^^^ expected {"regex":"3"}, got 3
+  29 |           body.qty: {$regex: "3"}
+     |                     ^^^^^^^^^^^^^ expected {"regex":"3"}, got 3
 
 0 passed · 1 failed                                          25ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -174,7 +174,7 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.id: {regex: "^ord_\\\\d+$"}
+          body.id: {$regex: "^ord_\\\\d+$"}
 `} />
 
 ## How it behaves
@@ -191,7 +191,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Related
 
-- [format](/vc-rs/reference/matchers/format/)
-- [startsWith](/vc-rs/reference/matchers/starts-with/)
-- [contains](/vc-rs/reference/matchers/contains/)
+- [$format](/vc-rs/reference/matchers/format/)
+- [$startsWith](/vc-rs/reference/matchers/starts-with/)
+- [$contains](/vc-rs/reference/matchers/contains/)
 - [All matchers](/vc-rs/reference/matchers//)

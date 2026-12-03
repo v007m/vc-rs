@@ -30,7 +30,7 @@ With no selector, every test in the project runs. Selectors are test IDs (`users
 | `--seed` | `<N>` | random | The seed for generated data. A failing run prints its seed so you can pass it here |
 | `--bail` | | | Starts no more tests after the first failure |
 | `--strict` | | | Ignores every `allowFailure`, so each allowed failure counts as a failure |
-| `--concurrency` | `<N>` | `defaults.concurrency` | Test instances at once |
+| `--concurrency` | `<N>` | `limits.concurrency` | Test instances at once |
 | `--reporter` | `<FORMAT>` | `spec` | The console format: `spec` or `json` (one JSON event per line) |
 | `--json` | | | An alias of `--reporter json` |
 | `--report` | `<FORMATS>` | `reports.formats`, else `ctrf` | The report files to write, as a comma list or repeated: `ctrf`, `junit`, `html` |
@@ -153,7 +153,7 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 {"action":"call sample#listUsers","event":"exchanged","method":"GET","ms":2,"owner":{"instance":0,"kind":"instance"},"status":200,"url":"http://localhost:7421/users"}
 {"action":"call sample#listUsers","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":12,"path":"services/sample/extra.test.yaml"},"origin":"test sample.extra#echoesBody","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
 {"action":"call sample#listUsers","event":"actionFinished","failure":null,"owner":{"instance":0,"kind":"instance"},"status":"passed"}
-{"attempts":1,"durationMs":22,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","skipReason":null,"status":"passed","test":"sample.extra#echoesBody"}
+{"attempts":1,"durationMs":22,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
 {"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 {"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":23,"event":"summary","profileNames":{},"profiles":["default"],"startedMs":1794332843979,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
@@ -190,12 +190,12 @@ error: --changed: cannot list the files changed since nosuchref: fatal: Needed a
 | `exchanged` | `action`, `owner`, `method`, `url`, `status`, `ms`; `messages` (the count, for a stream call that received any) |
 | `checkEvaluated` | `action`, `owner`, `check` `{key, expected, actual, passed, diff, error, code, origin, location {path, line, column}}` |
 | `actionFinished` | `action`, `owner`, `status`, `failure` |
-| `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `skipReason` |
+| `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `reason` |
 | `cleanupFinished` | A cleanup action finished |
 | `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures}` |
 | `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed) |
 
-`status` on a test is `passed`, `failed`, `blocked`, `skipped`, `flaky` or `allowedFailure`. For an allowed failure, `skipReason` holds the `allowFailure` reason.
+`status` on a test is `passed`, `failed`, `blocked`, `skipped`, `flaky` or `allowedFailure`. For an allowed failure, `reason` holds the `allowFailure` reason.
 
 ## How it behaves
 

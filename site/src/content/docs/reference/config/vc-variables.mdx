@@ -25,7 +25,7 @@ A variable's name is its `--set` key in upper snake case.
 | `VC_LIMITS_CONCURRENCY` | `limits.concurrency` | whole number above 0 | `VC_LIMITS_CONCURRENCY=4` |
 | `VC_LIMITS_CONNECTIONS_PER_HOST` | `limits.connectionsPerHost` | whole number above 0 | `VC_LIMITS_CONNECTIONS_PER_HOST=2` |
 | `VC_DEFAULTS_TIMEOUT` | `defaults.timeout` | duration | `VC_DEFAULTS_TIMEOUT=5s` |
-| `VC_DEFAULTS_RETRY_ATTEMPTS` | `defaults.retry.attempts` | whole number, `0` or more | `VC_DEFAULTS_RETRY_ATTEMPTS=1` |
+| `VC_DEFAULTS_RETRY_MAX` | `defaults.retry.max` | whole number, `0` or more | `VC_DEFAULTS_RETRY_MAX=1` |
 | `VC_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay` | duration | `VC_DEFAULTS_RETRY_DELAY=100ms` |
 | `VC_REPORTS_DIR` | `reports.dir` | folder | `VC_REPORTS_DIR=out` |
 | `VC_REPORTS_FORMATS` | `reports.formats` | comma list | `VC_REPORTS_FORMATS=junit,html` |
@@ -106,8 +106,8 @@ profiles:
 
 ## How it behaves
 
-- The old `VIB_*` names are still read, below the `VC_*` ones, and `vc` warns with [V4018](/vc-rs/reference/diagnostics/v4018/) naming the `VC_` spelling. `VIB_PROFILE` is now `VC_PROFILES`, `VIB_DEFAULTS_CONCURRENCY` is `VC_LIMITS_CONCURRENCY` and `VIB_DEFAULTS_PER_HOST` is `VC_LIMITS_CONNECTIONS_PER_HOST`.
-- A command run from a `command:` action gets each var as `VC_VAR_<name>` and, for now, `VIB_VAR_<name>`.
+- The old `VC_*` names are still read, below the `VC_*` ones, and `vc` warns with [V4018](/vc-rs/reference/diagnostics/v4018/) naming the `VC_` spelling. `VC_PROFILES` is now `VC_PROFILES`, `VC_LIMITS_CONCURRENCY` is `VC_LIMITS_CONCURRENCY` and `VC_LIMITS_CONNECTIONS_PER_HOST` is `VC_LIMITS_CONNECTIONS_PER_HOST`.
+- A command run from a `command:` action gets each var as `VC_VAR_<name>` and, for now, `VC_VAR_<name>`.
 - A `VC_*` line in [`.env`](/vc-rs/reference/config/dotenv/) sets the same value one layer lower.
 - `--set` beats every `VC_*` variable.
 - Values are checked the same way as `--set` values.

@@ -12,9 +12,9 @@ import Playground from '~/components/Playground.svelte';
 ```yaml
 thresholds:
   p99:
-    lt: 500ms
+    $lt: 500ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 ```
 
 ## Syntax
@@ -53,7 +53,7 @@ mix:
     weight: 1
     thresholds:
       p95:
-        lt: 2ms
+        $lt: 2ms
 stages:
   - duration: 3s
     users: 3
@@ -61,9 +61,9 @@ stages:
     users: 0
 thresholds:
   p99:
-    lt: 1ms
+    $lt: 1ms
   rps:
-    gte: 10
+    $gte: 10
 ```
 
 ```console
@@ -107,15 +107,15 @@ stages:
     users: 50
 thresholds:
   p50:
-    lt: 200ms
+    $lt: 200ms
   p99:
-    lt: 800ms
+    $lt: 800ms
   max:
-    lt: 2s
+    $lt: 2s
   errorRate:
-    lt: 0.5%
+    $lt: 0.5%
   rps:
-    gte: 20
+    $gte: 20
 `} />
 
 ## How it behaves

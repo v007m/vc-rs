@@ -50,7 +50,6 @@ defaults:
 ```
 
 ```yaml title="services/req/req.api.yaml"
-id: req
 baseUrl: ${var.sampleUrl}
 headers:
   x-team: payments
@@ -100,7 +99,7 @@ tests:
         match:
           headers.x-trace: test-level
           headers.x-team:
-            exists: false
+            $exists: false
 ```
 
 ```console

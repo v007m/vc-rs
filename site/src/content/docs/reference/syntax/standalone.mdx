@@ -78,7 +78,6 @@ tests:
 ### A flow that only runs when reused
 
 ```yaml title="services/shared/flows.test.yaml"
-id: shared.flows
 name: Reusable flows
 tests:
   - id: memberWithEcho
@@ -108,7 +107,6 @@ A file that also holds standalone tests runs those and leaves this one out. `vc 
 ### Running it through another test
 
 ```yaml title="services/flow/reuse2.test.yaml"
-id: flow.reuse2
 tests:
   - id: readsDeclared
     steps:

@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   timing:
     total:
-      lt: 500ms
+      $lt: 500ms
 ```
 
 ## Syntax
@@ -37,7 +37,7 @@ Durations are a whole number and a unit, with no space: `250ms`, `2s`, `1m`, `12
 expect:
   timing:
     total:
-      lt: 500ms
+      $lt: 500ms
 ```
 
 A failure shows both sides in milliseconds:
@@ -57,11 +57,11 @@ A failure shows both sides in milliseconds:
 expect:
   timing:
     total:
-      lt: 500ms
+      $lt: 500ms
     firstByte:
-      lt: 2s
+      $lt: 2s
     download:
-      lte: 100ms
+      $lte: 100ms
 ```
 
 **A budget on every call of an api.** Put it on the api, and every test that calls it inherits it. A test can loosen it for one slow case by writing `timing.total` again.
@@ -103,9 +103,9 @@ expect:
     expect:
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
         firstByte:
-          lt: 300ms
+          $lt: 300ms
 `} />
 
 ## How it behaves

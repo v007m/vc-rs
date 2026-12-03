@@ -42,7 +42,6 @@ Every command takes `--project <dir>`. See the [CLI reference](/vc-rs/reference/
 ## An api file
 
 ```yaml title="services/users/users.api.yaml"
-id: users
 name: Users service
 baseUrl: ${var.usersUrl}
 
@@ -83,7 +82,6 @@ apis:
 Every test below passes against `vc demo`.
 
 ```yaml title="services/users/crud.test.yaml"
-id: users.crud
 name: User CRUD
 tags: [smoke]
 
@@ -97,13 +95,13 @@ tests:
       status: 200
       headers:
         content-type:
-          contains: json
+          $contains: json
       body:
         match:
           id: ${var.userId}
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
 
   - id: rejectsBadEmail                # one instance per example row
     name: Rejects a user without a valid email
@@ -121,12 +119,12 @@ tests:
       body:
         match:
           error:
-            contains: email
+            $contains: email
 
   - id: createsThenReads               # several steps in order
     name: Creates a user, then reads it
     retry:
-      attempts: 2
+      max: 2
       delay: 1s
     steps:
       - call: users#create
@@ -203,28 +201,28 @@ Paths use dots, `[n]` for an index (negative counts from the end), `[*]` for eve
 | Under `expect` | Example |
 | --- | --- |
 | `status` | `status: 200` · `status: [200, 201]` · `status: 2xx` |
-| `headers.<name>` | `content-type: { contains: json }` |
-| `body.match.<path>` | `"[*].price": { every: { gt: 0 } }` |
+| `headers.<name>` | `content-type: { $contains: json }` |
+| `body.match.<path>` | `"[*].price": { $every: { $gt: 0 } }` |
 | `body.equals` | `equals: { ok: true }` |
 | `body.schema` | `schema: { $file: schemas/user.json }` |
-| `timing.<phase>` | `total: { lt: 500ms }` |
-| `size` | `size: { lt: 100kb }` |
+| `timing.<phase>` | `total: { $lt: 500ms }` |
+| `size` | `size: { $lt: 100kb }` |
 | `cel.<label>` | `has items: size(response.body.items) > 0` |
 | `replace: true` | drop the checks inherited from the api |
 
 | Matcher | Example |
 | --- | --- |
 | literal | `role: admin` |
-| `eq`, `ne` | `{ ne: null }` |
-| `gt`, `gte`, `lt`, `lte`, `between` | `{ between: [1, 10] }` |
-| `in`, `notIn` | `{ in: [active, pending] }` |
-| `type` | `{ type: string }` |
-| `exists`, `empty` | `{ exists: false }` |
-| `length` | `{ length: { gte: 1 } }` |
-| `contains`, `startsWith`, `endsWith`, `regex` | `{ endsWith: .com }` |
-| `format` | `{ format: uuid }` |
-| `every`, `some`, `none` | `{ every: { gt: 0 } }` |
-| `not`, `allOf`, `anyOf` | `{ not: { contains: test } }` |
+| `eq`, `ne` | `{ $ne: null }` |
+| `gt`, `gte`, `lt`, `lte`, `between` | `{ $between: [1, 10] }` |
+| `in`, `notIn` | `{ $in: [active, pending] }` |
+| `type` | `{ $type: string }` |
+| `exists`, `empty` | `{ $exists: false }` |
+| `length` | `{ $length: { $gte: 1 } }` |
+| `contains`, `startsWith`, `endsWith`, `regex` | `{ $endsWith: .com }` |
+| `format` | `{ $format: uuid }` |
+| `every`, `some`, `none` | `{ $every: { $gt: 0 } }` |
+| `not`, `allOf`, `anyOf` | `{ $not: { $contains: test } }` |
 
 See [Matchers](/vc-rs/reference/matchers/) for every rule.
 

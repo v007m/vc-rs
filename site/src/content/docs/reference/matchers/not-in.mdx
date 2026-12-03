@@ -1,25 +1,25 @@
 ---
-title: "`notIn`"
+title: "`$notIn`"
 description: "The notIn matcher passes when a value is none of a list."
 sidebar: { order: 19 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`notIn` passes when the value equals none of the values in the list.
+`$notIn` passes when the value equals none of the values in the list.
 
 ```yaml
 expect:
   body:
     match:
-      body.status: {notIn: [closed, cancelled]}
+      body.status: {$notIn: [closed, cancelled]}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `notIn` | list | — | yes | Each element is compared deeply, like `eq`. |
+| `$notIn` | list | — | yes | Each element is compared deeply, like `$eq`. |
 
 ## The API
 
@@ -63,7 +63,7 @@ tests:
     expect:
       body:
         match:
-          body.status: {notIn: [closed, cancelled]}
+          body.status: {$notIn: [closed, cancelled]}
 ```
 
 ```console
@@ -88,7 +88,7 @@ tests:
     expect:
       body:
         match:
-          body.qty: {notIn: [3]}
+          body.qty: {$notIn: [3]}
 ```
 
 ```console
@@ -99,8 +99,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.qty
     --> services/sample/notin.test.yaml:15:21
      |
-  15 |           body.qty: {notIn: [3]}
-     |                     ^^^^^^^^^^^^ expected {"notIn":[3]}, got 3
+  15 |           body.qty: {$notIn: [3]}
+     |                     ^^^^^^^^^^^^^ expected {"notIn":[3]}, got 3
 
 0 passed · 1 failed                                          5ms · profile default
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -119,7 +119,7 @@ tests:
     expect:
       body:
         match:
-          body.state: {notIn: [closed]}
+          body.state: {$notIn: [closed]}
 ```
 
 ```console
@@ -143,7 +143,7 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.status: {notIn: [closed, cancelled]}
+          body.status: {$notIn: [closed, cancelled]}
 `} />
 
 ## How it behaves
@@ -159,7 +159,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Related
 
-- [in](/vc-rs/reference/matchers/in/)
-- [ne](/vc-rs/reference/matchers/ne/)
-- [not](/vc-rs/reference/matchers/not/)
+- [$in](/vc-rs/reference/matchers/in/)
+- [$ne](/vc-rs/reference/matchers/ne/)
+- [$not](/vc-rs/reference/matchers/not/)
 - [All matchers](/vc-rs/reference/matchers//)

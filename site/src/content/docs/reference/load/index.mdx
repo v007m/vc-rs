@@ -18,7 +18,7 @@ mix:
     weight: 1
     thresholds:
       p95:
-        lt: 300ms
+        $lt: 300ms
 stages:
   - duration: 5s
     users: 5
@@ -29,7 +29,7 @@ thinkTime:
   max: 200ms
 thresholds:
   p99:
-    lt: 500ms
+    $lt: 500ms
 ```
 
 ## Syntax
@@ -81,9 +81,9 @@ thinkTime:
   max: 2s
 thresholds:
   p99:
-    lt: 800ms
+    $lt: 800ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 `} />
 
 ## How it behaves

@@ -102,7 +102,6 @@ error[V2101]: ${var.userEmail} is used but never set
 Add `saves: [userEmail]` to the function and the check passes. The same works for `userId` below:
 
 ```yaml title="services/flow/fn.test.yaml"
-id: flow.fn
 tests:
   - id: getsSeededUser
     before:
@@ -128,7 +127,6 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 `vc check` sees what `memberWithEcho`'s calls save (the flow from [`standalone`](/vc-rs/reference/syntax/standalone/#a-flow-that-only-runs-when-reused)), so the `test:` step declares `echoedName` and `userId` without a `saves`:
 
 ```yaml title="services/flow/reuse2.test.yaml"
-id: flow.reuse2
 tests:
   - id: readsDeclared
     steps:

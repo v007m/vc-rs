@@ -99,7 +99,7 @@ http:
     on: [timeout, 429, 503]
     methods: [GET, POST]
     backoff:
-      base: 50ms
+      delay: 50ms
       max: 200ms
       jitter: false
 ```
@@ -180,7 +180,7 @@ http:
     on: [connect, timeout, 503]
     methods: [GET, PUT]
     backoff:
-      base: 100ms
+      delay: 100ms
       max: 1s
       jitter: true
 profiles:

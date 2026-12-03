@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 ```yaml title="vibranium.config.yaml"
 defaults:
   retry:
-    attempts: 1
+    max: 1
     delay: 100ms
 ```
 
@@ -20,7 +20,7 @@ defaults:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `defaults.retry.attempts` | integer | — | yes | Further attempts after the first. `1` means up to two runs. |
+| `defaults.retry.max` | integer | — | yes | Further attempts after the first. `1` means up to two runs. |
 | `defaults.retry.delay` | duration | `0s` | no | Pause between attempts. |
 
 ## Examples
@@ -77,8 +77,8 @@ A test that fails every attempt, such as `failsAfterThree503s` from [`http.retry
 `--set`, `VC_DEFAULTS_RETRY_ATTEMPTS` and `VC_DEFAULTS_RETRY_DELAY` set either field for one run, over the file's. `vc config explain defaults.retry` shows both and where each came from:
 
 ```console
-$ vc config explain defaults.retry --set defaults.retry.attempts=3
-defaults.retry.attempts = 3  (--set)
+$ vc config explain defaults.retry --set defaults.retry.max=3
+defaults.retry.max = 3  (--set)
   over 1  (vibranium.config.yaml)
   over 0  (built-in)
 defaults.retry.delay = 100ms  (vibranium.config.yaml)
@@ -96,7 +96,7 @@ tests:
       key: off-${run.startedAt}
       failTimes: 1
     retry:
-      attempts: 0
+      max: 0
     expect:
       status: 200
 ```
@@ -130,7 +130,7 @@ error[V1005]: a retry needs `attempts`
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 defaults:
   retry:
-    attempts: 2
+    max: 2
     delay: 1s
 profiles:
   - id: dev
@@ -142,7 +142,7 @@ profiles:
 - It re-runs the whole test instance: setup, the call, checks and cleanup.
 - Each attempt generates fresh `${fake.*}` data.
 - A test's own [`retry`](/vc-rs/reference/syntax/retry/) replaces it, even when `--set` sets `defaults.retry`.
-- `--set defaults.retry.attempts=1` on a project with no `defaults.retry` retries with no delay.
+- `--set defaults.retry.max=1` on a project with no `defaults.retry` retries with no delay.
 - It is not the same as [`http.retry`](/vc-rs/reference/config/http-retry/), which re-sends one request after a network error or a 502/503/504, before any check runs.
 
 <Aside>Retries hide real failures. Prefer fixing a flaky test over raising `attempts`.</Aside>

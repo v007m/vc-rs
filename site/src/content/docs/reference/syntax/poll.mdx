@@ -78,7 +78,6 @@ apis:
 `waitsForJob` polls until the body says `done`, then checks that it took four requests:
 
 ```yaml title="services/sample/poll.test.yaml"
-id: sample.poll
 name: Poll
 
 tests:
@@ -140,7 +139,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
             body:
               match:
                 name:
-                  type: string
+                  $type: string
           every: 500ms
           timeout: 10s
         save:

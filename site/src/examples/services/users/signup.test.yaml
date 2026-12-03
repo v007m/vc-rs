@@ -12,9 +12,6 @@ tests:
       - name: Alan Turing
         email: alan@example.com
     call: users#create
-    vars:
-      name: ${example.name}
-      email: ${example.email}
     expect:
       body:
         match:
@@ -33,4 +30,4 @@ tests:
       body:
         match:
           error:
-            contains: email
+            $contains: email

@@ -139,10 +139,10 @@ apis:
         email: ada@example.com
     - call: users#get
       vars:
-        userId: ${created.body.id}
+        userId: ${step.created.body.id}
       expect:
         cel:
-          same user: response.body.id == created.body.id
+          same user: response.body.id == step.created.body.id
 ```
 
 **A header as a number.** Header values are text. Convert them in CEL.

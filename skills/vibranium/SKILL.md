@@ -19,7 +19,7 @@ This file covers the everyday work. The details live next to it, in `reference/`
 | [`reference/syntax.md`](https://v007m.github.io/vc-rs/skill/reference/syntax.md) | Writing tests beyond the basics: matchers, lifecycle blocks, datasets, `forEach`, `poll`, `retry`, `cache`, `saveOn`, CEL and function checks, `$extend` |
 | [`reference/protocols.md`](https://v007m.github.io/vc-rs/skill/reference/protocols.md) | The api is GraphQL, server-sent events (SSE) or a WebSocket |
 | [`reference/auth.md`](https://v007m.github.io/vc-rs/skill/reference/auth.md) | The api needs credentials: `auth:` types, secrets, `.env.schema`, OAuth 2, flow logins, mTLS, AWS SigV4, redaction |
-| [`reference/cli.md`](https://v007m.github.io/vc-rs/skill/reference/cli.md) | You need a command's flags, selectors, exit codes, `--set`, `VIB_*` variables, imports, reports or a CI recipe |
+| [`reference/cli.md`](https://v007m.github.io/vc-rs/skill/reference/cli.md) | You need a command's flags, selectors, exit codes, `--set`, `VC_*` variables, imports, reports or a CI recipe |
 | [`reference/agents.md`](https://v007m.github.io/vc-rs/skill/reference/agents.md) | You work through MCP, hit a policy refusal or approval, parse `--json` output or the event stream, or triage a failed run |
 
 ## File kinds
@@ -133,10 +133,10 @@ tests:
       body:
         match:
           "[0].id":
-            type: string
+            $type: string
           "[*].name":
-            every:
-              type: string
+            $every:
+              $type: string
 
   - id: getsCreatedUser
     name: Returns the user that was just created
@@ -152,7 +152,7 @@ tests:
           id: ${var.userId}
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
 
   - id: rejectsBadEmail
     name: Rejects a user without an email
@@ -172,8 +172,7 @@ name: User flows
 tests:
   - id: createsThenReadsUser
     name: Creates a user, then reads it back
-    headers:                         # on the test; a test file has no top-level headers
-      authorization: Bearer ${secret.USERS_TOKEN}
+    defaults: {headers: {authorization: "Bearer ${secret.USERS_TOKEN}"}}
     steps:
       - id: create
         call: users#createUser
@@ -182,11 +181,11 @@ tests:
       - id: read
         call: users#getUser
         vars:
-          userId: ${create.body.id}  # an earlier step's response, by step id
+          userId: ${step.create.body.id}  # an earlier step's response, by step id
         expect:
           body:
             match:
-              id: ${create.body.id}
+              id: ${step.create.body.id}
 ```
 
 Key points:

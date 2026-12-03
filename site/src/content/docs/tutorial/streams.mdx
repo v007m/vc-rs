@@ -86,7 +86,7 @@ data: 2
        expect:
          status: 200
          messages:
-           length: 3
+           $length: 3
 
      - id: resumesAfterDrop
        name: Reconnects after a dropped connection and gets every tick
@@ -96,7 +96,7 @@ data: 2
              id: "4"
        expect:
          messages:
-           some:
+           $some:
              id: "3"
    ```
 
@@ -120,22 +120,22 @@ data: 2
        name: Joins the room, says hi and leaves
        call: chat#room
        exchange:
-         - send: {type: join}
+         - send: {$type: join}
          - receive:
-             data: {match: {type: joined}}
-         - send: {type: say, text: hi}
+             data: {match: {$type: joined}}
+         - send: {$type: say, text: hi}
          - receive:
-             - data: {match: {type: seen}}
-             - data: {match: {type: message, text: hi}}
+             - data: {match: {$type: seen}}
+             - data: {match: {$type: message, text: hi}}
          - send: bye
-         - receive: {type: close, code: 1000, reason: bye}
+         - receive: {$type: close, code: 1000, reason: bye}
        expect:
          status: 101
          messages:
-           length: 4
+           $length: 4
    ```
 
-   `status: 101` is the HTTP status of the upgrade. `messages: {length: 4}` counts what the server sent: `joined`, `seen`, `message` and the close.
+   `status: 101` is the HTTP status of the upgrade. `messages: {$length: 4}` counts what the server sent: `joined`, `seen`, `message` and the close.
 
 4. **Run them.** The selectors are file IDs, so name both files:
 
@@ -166,7 +166,7 @@ data: 2
        expect:
          status: 200
          messages:
-           length: 3
+           $length: 3
    ```
 
    ```console

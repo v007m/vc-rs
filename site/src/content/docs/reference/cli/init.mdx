@@ -93,7 +93,7 @@ error: services/sample/basics.test.yaml already exists
 
 | Path | Contents |
 | --- | --- |
-| `vibranium.config.yaml` | `syntaxVersion: 2`, `project` (the folder name), `defaults` (timeout `30s`, concurrency `16`, perHost `8`, `accept` and `user-agent` headers), `vars.sampleUrl`, a `default` profile, `secrets` (provider `env`, schema `.env.schema`), `reports` (`.vibranium/reports`, formats ctrf, junit and html) and `history` settings. Commented examples show auth and a second profile |
+| `vibranium.config.yaml` | `syntaxVersion: 2`, `project` (the folder name), `defaults` (timeout `30s`, `accept` and `user-agent` headers), `limits` (concurrency `16`, connectionsPerHost `8`), `vars.sampleUrl`, a `dev` profile, `secrets` (provider `env`, schema `.env.schema`), `reports` (`.vibranium/reports`, formats ctrf, junit and html) and `history` settings. Commented examples show auth and a second profile |
 | `.env.schema` | Where you list the secret names the project uses, one `NAME=` line each, never values. It starts with comments only |
 | `.gitignore` | Adds `.vibranium/` (reports, history and cache stay local) and `.env` (secret values stay out of git), each only when it is missing |
 | `services/sample/sample.api.yaml` | Four apis against the demo service: `listUsers`, `createUser`, `getUser`, `deleteUser` |

@@ -109,7 +109,7 @@ tests:
     name: Status is from 200 to 299
     call: sample#listUsers
     expect:
-      status: {gte: 200, lt: 300}
+      status: {$gte: 200, $lt: 300}
 ```
 
 ```console
@@ -216,6 +216,6 @@ Edit the test below. The editor checks it against the real schema as you type.
 ## Related
 
 - [Merging and replace](/vc-rs/reference/matchers/merging/)
-- [in](/vc-rs/reference/matchers/in/)
+- [$in](/vc-rs/reference/matchers/in/)
 - [headers](/vc-rs/reference/matchers/headers/)
 - [All matchers](/vc-rs/reference/matchers//)

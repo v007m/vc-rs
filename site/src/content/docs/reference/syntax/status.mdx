@@ -22,7 +22,7 @@ expect:
 | quoted code | `status: "201"` | the same as the number |
 | class | `status: 4xx` | the status is from 400 to 499 |
 | list | `status: [200, 201, 3xx]` | the status matches any item |
-| matcher | `status: { gte: 200, lt: 300 }` | the matcher passes on the number |
+| matcher | `status: { $gte: 200, $lt: 300 }` | the matcher passes on the number |
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
@@ -67,21 +67,21 @@ expect:
 ```yaml
 expect:
   status:
-    gte: 200
-    lt: 300
+    $gte: 200
+    $lt: 300
 ```
 
 ```yaml
 expect:
   status:
-    in: [200, 204]
+    $in: [200, 204]
 ```
 
 ```yaml
 expect:
   status:
-    not:
-      eq: 500
+    $not:
+      $eq: 500
 ```
 
 **Override the api's status in a negative test.** The test's `status` replaces the api's. The api's other checks still run (see [expect](/vc-rs/reference/syntax/expect/)).

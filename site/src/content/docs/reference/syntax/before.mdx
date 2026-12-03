@@ -61,7 +61,7 @@ tests:
   - id: getsSeededUser
     before:
       - function: ../../hooks/seed.ts#seedUser
-        provides: [userId, userEmail]
+        saves: [userId, userEmail]
     call: sample#getUser
 ```
 
@@ -120,7 +120,6 @@ afterAll
 ### after runs when before fails
 
 ```yaml title="services/flow/order2.test.yaml"
-id: flow.order2
 afterEach:
   - command: echo afterEach-ran >> build/order2.txt
 tests:

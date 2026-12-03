@@ -58,11 +58,11 @@ apis:
       status: 201
       headers:
         content-type:
-          contains: json
+          $contains: json
       body:
         match:
           id:
-            type: string
+            $type: string
 ```
 
 **Add a check in the test.** The test keeps the api's checks and adds one for the email. `vc explain` shows the merged list and where each check came from:
@@ -102,9 +102,9 @@ $ vc explain users.crud#createsMember
       body:
         match:
           id:
-            exists: false
+            $exists: false
           error:
-            contains: email
+            $contains: email
 ```
 
 Without the `id` override the run reports the inherited check:
@@ -138,19 +138,19 @@ expect:
   status: [200, 201]
   headers:
     content-type:
-      contains: json
+      $contains: json
   body:
     schema:
       $file: ../../schemas/user.json
     match:
       tags:
-        length:
-          gte: 1
+        $length:
+          $gte: 1
   size:
-    lt: 100kb
+    $lt: 100kb
   timing:
     total:
-      lt: 500ms
+      $lt: 500ms
   cel:
     has tags: size(response.body.tags) > 0
   custom:
@@ -168,12 +168,12 @@ expect:
       status: 201
       headers:
         content-type:
-          contains: json
+          $contains: json
       body:
         match:
           email: ada@example.com
           id:
-            type: string
+            $type: string
       cel:
         has an id: has(response.body.id)
 `} />

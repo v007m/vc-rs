@@ -91,7 +91,7 @@ tests:
     expect:
       body:
         match:
-          '[*].name': { every: { type: string } }
+          '[*].name': { $every: { $type: string } }
           '[0].name': Ada Lovelace
           '[-1].id': "2"
 ```

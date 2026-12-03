@@ -72,7 +72,6 @@ vars:
 <TabItem label="api file">
 
 ```yaml title="services/prec/prec.api.yaml"
-id: prec
 baseUrl: ${var.sampleUrl}
 vars:
   a: from-api-file
@@ -80,7 +79,7 @@ vars:
   c: from-api-file
   d: from-api-file
 profiles:
-  - id: default
+  - profile: default
     vars:
       d: from-api-file-profile
 apis:

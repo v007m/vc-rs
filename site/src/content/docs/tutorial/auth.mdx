@@ -104,7 +104,7 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
      - id: demoLogin
        name: Log in to the demo, then send the token as a bearer header
        type: flow
-       steps:
+       requests:
          - id: login
            method: POST
            url: ${var.usersUrl}/auth/token

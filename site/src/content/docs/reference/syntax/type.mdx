@@ -110,7 +110,7 @@ tests:
       - receive: {id: '4', data: {equals: 4}}
     expect:
       status: 200
-      messages: {length: 4}
+      messages: {$length: 4}
     save:
       lastTickId: ${response.exchange[0].id}
 ```
@@ -135,17 +135,17 @@ tests:
   - id: echoesEachMessageToTheRoom
     call: chat#room
     exchange:
-      - send: {type: join}
-      - receive: {data: {match: {type: joined}}}
-      - send: {type: say, text: hi}
+      - send: {$type: join}
+      - receive: {data: {match: {$type: joined}}}
+      - send: {$type: say, text: hi}
       - receive:
-          - data: {match: {type: message, text: hi}}
-          - data: {match: {type: seen}}
+          - data: {match: {$type: message, text: hi}}
+          - data: {match: {$type: seen}}
       - send: bye
-      - receive: {type: close, code: 1000, reason: bye}
+      - receive: {$type: close, code: 1000, reason: bye}
     expect:
       status: 101
-      messages: {length: 4}
+      messages: {$length: 4}
     save:
       memberId: ${response.exchange[1].data.memberId}
 ```

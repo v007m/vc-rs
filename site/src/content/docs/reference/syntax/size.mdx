@@ -11,8 +11,9 @@ import Playground from '~/components/Playground.svelte';
 
 ```yaml
 expect:
-  size:
-    lt: 100kb
+  body:
+    size:
+      $lt: 100kb
 ```
 
 ## Syntax
@@ -30,7 +31,7 @@ Sizes in matchers are a whole number and a unit, with no space:
 | `mb` | 1024 × 1024 |
 | `gb` | 1024 × 1024 × 1024 |
 
-Units work in `gt`, `gte`, `lt`, `lte` and `between`. A bare number needs its unit: `vc check` reports V2301 with a certain fix that adds `b` (`1024` becomes `1024b`). A bare `0` is zero bytes, so `size: {ne: 0}` works.
+Units work in `gt`, `gte`, `lt`, `lte` and `between`. A bare number needs its unit: `vc check` reports V2301 with a certain fix that adds `b` (`1024` becomes `1024b`). A bare `0` is zero bytes, so `size: {$ne: 0}` works.
 
 ## Examples
 
@@ -42,8 +43,9 @@ tests:
     call: users#list
     query: {limit: 2}
     expect:
-      size:
-        lt: 50b
+      body:
+        size:
+          $lt: 50b
 ```
 
 ```console
@@ -61,8 +63,9 @@ The expected value is shown in bytes.
 
 ```yaml
 expect:
-  size:
-    between: [100b, 2kb]
+  body:
+    size:
+      $between: [100b, 2kb]
 ```
 
 **An exact size.** Write the byte count as a plain number. This example calls `users#delete` from the users api file in [the project these pages use](/vc-rs/reference/syntax/#the-project-these-pages-use). It sends `DELETE /users/<userId>`. The demo answers `204` when the user existed and `404` when it did not, both with no body. Users 1 and 2 are the demo's own and get a `403`, so the test creates a user to delete:
@@ -87,10 +90,12 @@ $ vc call users#delete --var userId=15
 - id: emptyBody
   before:
     - call: users#create
-      keep: true
+      cleanup: false
   call: users#delete
   expect:
-    size: 0
+    body:
+      size: 0
+
 ```
 
 ## Try it
@@ -100,8 +105,9 @@ $ vc call users#delete --var userId=15
     call: users#list
     query: {limit: 2}
     expect:
-      size:
-        lte: 1kb
+      body:
+        size:
+          $lte: 1kb
 `} />
 
 ## How it behaves

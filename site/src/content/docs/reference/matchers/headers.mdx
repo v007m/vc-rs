@@ -11,7 +11,7 @@ import Playground from '~/components/Playground.svelte';
 ```yaml
 expect:
   headers:
-    content-type: {contains: json}
+    content-type: {$contains: json}
 ```
 
 ## Syntax
@@ -59,7 +59,7 @@ tests:
     call: sample#listUsers
     expect:
       headers:
-        Content-Type: {contains: json}
+        Content-Type: {$contains: json}
 ```
 
 ```console
@@ -104,7 +104,7 @@ next     vc run --failed
 
 ### A missing header
 
-Use `exists` to require a header, or `exists: false` to forbid one.
+Use `$exists` to require a header, or `$exists: false` to forbid one.
 
 ```yaml title="services/sample/headers.test.yaml"
 tests:
@@ -113,7 +113,7 @@ tests:
     call: sample#listUsers
     expect:
       headers:
-        x-request-id: {exists: true}
+        x-request-id: {$exists: true}
 ```
 
 ```console
@@ -124,8 +124,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.headers.x-request-id
     --> services/sample/headers.test.yaml:19:23
      |
-  19 |         x-request-id: {exists: true}
-     |                       ^^^^^^^^^^^^^^ expected {"exists":true}, got nothing
+  19 |         x-request-id: {$exists: true}
+     |                       ^^^^^^^^^^^^^^^ expected {"exists":true}, got nothing
 
 0 passed · 1 failed                                          4ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -143,7 +143,7 @@ tests:
     call: sample#listUsers
     expect:
       headers:
-        x-powered-by: {exists: false}
+        x-powered-by: {$exists: false}
 ```
 
 ```console
@@ -166,24 +166,24 @@ Edit the test below. The editor checks it against the real schema as you type.
     call: sample#listUsers
     expect:
       headers:
-        Content-Type: {contains: json}
+        Content-Type: {$contains: json}
 `} />
 
 ## How it behaves
 
 - Header names are matched without regard to case.
-- Header values are strings. Use `regex`, `contains` or `startsWith` for partial matches.
+- Header values are strings. Use `$regex`, `$contains` or `$startsWith` for partial matches.
 - Each header is its own check, keyed by its name, so a test can replace one header check from the api and keep the rest.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [contains](/vc-rs/reference/matchers/contains/)
-- [exists](/vc-rs/reference/matchers/exists/)
+- [$contains](/vc-rs/reference/matchers/contains/)
+- [$exists](/vc-rs/reference/matchers/exists/)
 - [status](/vc-rs/reference/matchers/status/)
 - [All matchers](/vc-rs/reference/matchers//)

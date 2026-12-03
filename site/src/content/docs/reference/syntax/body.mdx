@@ -340,7 +340,7 @@ vc adds a boundary to the header (`multipart/form-data; boundary=vc-…`). The b
       body:
         match:
           "headers['content-type']":
-            startsWith: "multipart/form-data; boundary="
+            $startsWith: "multipart/form-data; boundary="
 ```
 
 ### A test replaces the body
@@ -359,7 +359,7 @@ tests:
           body:
             only: this
           body.name:
-            exists: false
+            $exists: false
 ```
 
 With `typedValues` and `replacesBody` in `extend.test.yaml`, and the `fixtures/` files that the `$file` examples name in place:

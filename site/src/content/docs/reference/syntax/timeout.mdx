@@ -204,7 +204,7 @@ tests:
 - `after` and `afterEach` actions are outside a test's `timeout`. Their own `timeout` means what it means on any action: on a call it limits each attempt, so the call's `http.retry` and `poll` still run in full.
 - Durations are a whole number and a unit: `ms`, `s`, `m` or `h`. Decimals and words are rejected.
 
-- A `timeout` is written out; a template such as `timeout: ${var.t}` is V2301. To change the default per run, use `--set defaults.timeout=10s` or `VIB_DEFAULTS_TIMEOUT`.
+- A `timeout` is written out; a template such as `timeout: ${var.t}` is V2301. To change the default per run, use `--set defaults.timeout=10s` or `VC_DEFAULTS_TIMEOUT`.
 
 ## Common errors
 

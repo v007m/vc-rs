@@ -1,25 +1,25 @@
 ---
-title: "`startsWith`"
+title: "`$startsWith`"
 description: "The startsWith matcher checks that a string begins with a prefix."
 sidebar: { order: 26 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`startsWith` passes when a string begins with the argument.
+`$startsWith` passes when a string begins with the argument.
 
 ```yaml
 expect:
   body:
     match:
-      body.id: {startsWith: ord_}
+      body.id: {$startsWith: ord_}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `startsWith` | string | — | yes | Case-sensitive. Strings only. |
+| `$startsWith` | string | — | yes | Case-sensitive. Strings only. |
 
 ## The API
 
@@ -74,7 +74,7 @@ tests:
     expect:
       body:
         match:
-          body.id: {startsWith: ord_}
+          body.id: {$startsWith: ord_}
 ```
 
 ```console
@@ -89,7 +89,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ### Check every element
 
-Combine with [every](/vc-rs/reference/matchers/every/) over a list path.
+Combine with [$every](/vc-rs/reference/matchers/every/) over a list path.
 
 ```yaml title="services/sample/startswith.test.yaml"
 tests:
@@ -99,7 +99,7 @@ tests:
     expect:
       body:
         match:
-          body.items[*].sku: {every: {regex: "^[AB]"}}
+          body.items[*].sku: {$every: {$regex: "^[AB]"}}
 ```
 
 ```console
@@ -124,7 +124,7 @@ tests:
     expect:
       body:
         match:
-          body.id: {startsWith: inv_}
+          body.id: {$startsWith: inv_}
 ```
 
 ```console
@@ -135,8 +135,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.id
     --> services/sample/startswith.test.yaml:22:20
      |
-  22 |           body.id: {startsWith: inv_}
-     |                    ^^^^^^^^^^^^^^^^^^ expected {"startsWith":"inv_"}, got "ord_123"
+  22 |           body.id: {$startsWith: inv_}
+     |                    ^^^^^^^^^^^^^^^^^^^ expected {"startsWith":"inv_"}, got "ord_123"
 
 0 passed · 1 failed                                          49ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -154,7 +154,7 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.id: {startsWith: ord_}
+          body.id: {$startsWith: ord_}
 `} />
 
 ## How it behaves
@@ -164,13 +164,13 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [endsWith](/vc-rs/reference/matchers/ends-with/)
-- [contains](/vc-rs/reference/matchers/contains/)
-- [regex](/vc-rs/reference/matchers/regex/)
+- [$endsWith](/vc-rs/reference/matchers/ends-with/)
+- [$contains](/vc-rs/reference/matchers/contains/)
+- [$regex](/vc-rs/reference/matchers/regex/)
 - [All matchers](/vc-rs/reference/matchers//)

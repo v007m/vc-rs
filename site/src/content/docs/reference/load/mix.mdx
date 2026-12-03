@@ -37,7 +37,7 @@ mix:
     weight: 1
     thresholds:
       p95:
-        lt: 300ms
+        $lt: 300ms
 ```
 
 ```console
@@ -61,7 +61,7 @@ mix:
     weight: 1
     thresholds:
       p95:
-        lt: 2ms
+        $lt: 2ms
 ```
 
 ```console
@@ -94,7 +94,7 @@ error[V2003]: unknown test "sample.basics#listUser"
     weight: 1
     thresholds:
       p95:
-        lt: 1200ms
+        $lt: 1200ms
 stages:
   - duration: 1m
     users: 50

@@ -20,35 +20,36 @@ profiles:
   - id: dev
     default: true
     agents:
-      run: true
-      call: [GET, POST, PUT, DELETE]
-      writeDefinitions: true
+      run: allow
+      call: {read: allow, change: allow, delete: allow}
+      write: allow
   - id: staging
     vars:
       usersUrl: https://users.staging.shop.example
     agents:
-      run: true
-      call: [GET, POST]
-      approve: [PUT, PATCH, DELETE]
-      writeDefinitions: ask
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: ask
   - id: prod
     vars:
       usersUrl: https://users.shop.example
     agents:
-      run: true
-      call: [GET]
-      approve: [POST, PUT, PATCH, DELETE]
-      writeDefinitions: false
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: deny
 ```
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `run` | boolean | `false` | The agent may run tests with `run_tests` |
-| `call` | list of methods | `[]` | Methods its requests send without asking |
-| `approve` | list of methods | `[]` | Methods sent only once a person approves |
-| `writeDefinitions` | `true`, `false` or `ask` | `false` | Whether `write_definition` writes, refuses, or asks first |
+| `run` | `allow`, `ask` or `deny` | `deny` | Whether the agent may run tests with `run_tests` |
+| `write` | `allow`, `ask` or `deny` | `deny` | Whether `write_definition` writes, asks first or refuses |
+| `call.read` | `allow`, `ask` or `deny` | `deny` | Requests that change nothing |
+| `call.change` | `allow`, `ask` or `deny` | `deny` | Requests that create or update something |
+| `call.delete` | `allow`, `ask` or `deny` | `deny` | Requests that remove something |
 
-Methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and `OPTIONS`. A method in neither `call` nor `approve` is refused.
+`allow` goes ahead, `ask` waits for a person, `deny` refuses. An effect left out is `deny`.
+
+Each request has an effect. `GET`, `HEAD` and `OPTIONS` are `read`; `POST`, `PUT` and `PATCH` are `change`; `DELETE` is `delete`. A GraphQL query is `read` and a mutation is `change`. gRPC calls and stream sends are `change`, and anything `vc` cannot classify is `change`, so a new protocol fails closed. An api can state its own `effect: read|change|delete`, which wins over all of these. See [`agents`](/vc-rs/reference/config/agents/).
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 project: shop
@@ -60,10 +61,9 @@ profiles:
   - id: local
     default: true
     agents:
-      run: true
-      call: [GET]
-      approve: [POST, PUT, PATCH, DELETE]
-      writeDefinitions: ask
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: ask
 `} />
 
 ### Rules
@@ -72,15 +72,15 @@ profiles:
 - **The agent cannot pick the profile.** It is fixed when `vc mcp` or `vc ui` starts (`--profile`). With several active profiles (`--profile staging,eu`), each field is judged on its own and the strictest profile wins.
 - **The config is off limits.** `write_definition` never writes `vibranium.config.yaml`, since it holds these rules. A person edits it.
 - **Writes are compiled first.** A write that would add an error is refused before any approval is asked, so you never approve a broken file.
-- **Code always asks.** A run or call that reaches a `command:` or `function:` action asks a person every time, even if `run` is `true` and every method is in `call`, and no "always allow" rule skips that ask. Request hooks (`beforeRequest`, `afterResponse`) do not count as code here.
+- **Code always asks.** A run or call that reaches a `command:` or `function:` action asks a person every time, even if `run` and every effect in `call` are `allow`, and no "always allow" rule skips that ask. Request hooks (`beforeRequest`, `afterResponse`) do not count as code here.
 - **The same rules cover every agent route**: MCP over stdio, MCP over HTTP, and anything else that reaches the engine as an agent. A person running `vc run` or `vc call` in a terminal is never gated.
 
 ### What a run or call reaches
 
 The gate judges everything a call could send, before it sends anything:
 
-- **`call_api`**: the api's method, plus the methods of its `cleanup` chain unless `keep: true`. Calling `users#createUser`, whose cleanup calls `deleteUser`, needs POST and DELETE.
-- **`run_tests`**: `run: true`, plus every method the plan can send: `beforeRun`, each file's `beforeAll`, `beforeEach`, the tests and their steps, `afterEach`, `afterAll`, `afterRun`, and every cleanup. The steps of any `type: flow` auth those calls use count too.
+- **`call_api`**: the api's effect, plus the effects of its `cleanup` chain unless `cleanup: false`. Calling `users#createUser`, whose cleanup calls `deleteUser`, needs `change` and `delete`.
+- **`run_tests`**: `run`, plus every effect the plan can send: `beforeRun`, each file's `beforeAll`, `beforeEach`, the tests and their steps, `afterEach`, `afterAll`, `afterRun`, and every cleanup. The steps of any `type: flow` auth those calls use count too.
 - A run asks **once** for everything it needs, not once per request.
 
 ## What refusals look like
@@ -88,15 +88,15 @@ The gate judges everything a call could send, before it sends anything:
 With no `agents` block, all three act tools are refused. These are the real tool results (`isError: true`):
 
 ```json title="run_tests"
-{ "kind": "refused", "reason": "refused: default: agents.run is false", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: dev: agents.run is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
 ```
 
 ```json title="call_api on a GET api"
-{ "kind": "refused", "reason": "refused: default: agents.call and agents.approve leave out GET", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: dev: agents.call.read is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
 ```
 
 ```json title="write_definition"
-{ "kind": "refused", "reason": "refused: default: agents.writeDefinitions is false", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: dev: agents.write is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
 ```
 
 A hard refusal creates no approval request. To let the agent go ahead, a person widens the `agents` block.
@@ -106,16 +106,16 @@ A hard refusal creates no approval request. To let the agent go ahead, a person 
 When a call needs approval, the tool call does not return. The agent waits while the request sits in the queue in `.vibranium/history.db`. Every process on the project shares that queue, so you can decide from any terminal or from the web UI.
 
 <Steps>
-1. The agent calls something that needs approval. For example, with `call: [GET]` and `approve: [POST, DELETE]`, it calls `call_api` on `sample#createUser` (POST, with a DELETE cleanup).
+1. The agent calls something that needs approval. For example, with `call: {read: allow, change: ask, delete: ask}`, it calls `call_api` on `sample#createUser` (POST, with a DELETE cleanup).
 
 2. List the waiting requests:
 
    ```console
    $ vc approvals
-   #1  docs-agent  call_api  default  POST sample#createUser
+   #1  docs-agent  call_api  dev  change+delete  POST sample#createUser
    ```
 
-   Each row is the request number, the agent's name (from its MCP client), the tool, the profile and a one-line summary. The approval covers every method the call reaches, so this one covers the cleanup's DELETE too.
+   Each row is the request number, the agent's name (from its MCP client), the tool, the profile, the effects that need approval and a one-line summary. The approval covers every effect the call reaches, so this one covers the cleanup's DELETE too.
 
 3. Decide:
 
@@ -132,7 +132,7 @@ When a call needs approval, the tool call does not return. The agent waits while
 | Command | Effect | Output |
 | --- | --- | --- |
 | `vc approve <id>` | Lets this one call through | `✓ approved request #1` |
-| `vc approve <id> --always` | Lets it through and saves a standing rule for the same profile, tool and method, so similar calls stop asking | `✓ approved request #2, and POST calls like it from now on; a write or code still asks` |
+| `vc approve <id> --always` | Lets it through and saves a standing rule for the same profile, tool and effect, so similar calls stop asking | `✓ approved request #2, and change calls like it from now on; a write or code still asks` |
 | `vc approve <id> --deny` | Refuses it. The agent gets `refused: request 3 was denied` | `✓ denied request #3` |
 | `vc approvals --all` | Also lists decided and expired requests | rows end in `(waiting)`, `(approved)`, `(denied)` or `(expired)` |
 
@@ -148,10 +148,10 @@ The person who decided is recorded under your OS user name (`USER` or `USERNAME`
 
 ### What "always allow" covers
 
-Standing rules are stored in `.vibranium/history.db` (table `approval_rules`), one per profile, tool and method. They are not written to `vibranium.config.yaml`, so they are not in git. They apply only to calls that write no file and reach no `command:` or `function:` action:
+Standing rules are stored in `.vibranium/history.db` (table `approval_rules`), one per profile, tool and effect, so a rule given on a `POST` also covers a `PUT` or a gRPC call. They are not written to `vibranium.config.yaml`, so they are not in git. They apply only to calls that write no file and reach no `command:` or `function:` action:
 
-- `call_api` and `run_tests` calls that only need methods with a standing rule go through without asking.
-- `write_definition` with `writeDefinitions: ask` asks every time, even after `--always`.
+- `call_api` and `run_tests` calls that only need effects with a standing rule go through without asking.
+- `write_definition` with `write: ask` asks every time, even after `--always`.
 - A run that reaches a `command:` or `function:` action asks every time.
 
 For a write, or a run that reaches code, `--always` approves the call once and says so: `✓ approved request #4 once; no rule kept: a write or a run that reaches code asks every time`.
@@ -162,7 +162,7 @@ The sample project from `vc init` starts and stops the demo service with `comman
 
 ```console
 $ vc approvals
-#4  docs-agent  run_tests  default  run 4 tests sample.basics; runs sample.basics beforeAll: command `vc demo start --port 7421 --detach`; sample.basics afterAll: command `vc demo stop --port 7421`
+#4  docs-agent  run_tests  dev  run 4 tests sample.basics; runs sample.basics beforeAll: command `vc demo start --port 7421 --detach`; sample.basics afterAll: command `vc demo stop --port 7421`
 ```
 
 The summary lists every command the run would start, so you know what you approve.
@@ -217,7 +217,7 @@ The agent token works only on `/mcp`, so an agent cannot use it to reach the bro
 
 ## Common errors
 
-- [V2302](/vc-rs/reference/diagnostics/v2302/): a method or `writeDefinitions` value that is not known, such as `call: [GET, FETCH]`.
+- [V2302](/vc-rs/reference/diagnostics/v2302/): a `run`, `write` or `call` value that is not `allow`, `ask` or `deny`, such as `write: maybe`.
 
 ## Related
 

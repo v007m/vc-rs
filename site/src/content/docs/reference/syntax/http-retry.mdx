@@ -72,7 +72,7 @@ With `attempts: 2`, a request that gets 503 twice succeeds on the third try:
       retry:
         attempts: 2
         backoff:
-          base: 100ms
+          delay: 100ms
           max: 1s
     vars:
       key: ${fake.string.uuid}
@@ -224,7 +224,7 @@ apis:
         attempts: 2
         on: [connect, timeout, 503]
         backoff:
-          base: 100ms
+          delay: 100ms
           max: 1s
 `} />
 

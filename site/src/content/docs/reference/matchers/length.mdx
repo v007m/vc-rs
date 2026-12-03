@@ -1,25 +1,25 @@
 ---
-title: "`length`"
+title: "`$length`"
 description: "The length matcher checks the length of a string, list or object."
 sidebar: { order: 23 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`length` passes when the number of characters, items or keys equals the argument, or matches a nested matcher.
+`$length` passes when the number of characters, items or keys equals the argument, or matches a nested matcher.
 
 ```yaml
 expect:
   body:
     match:
-      body.tags: {length: 2}
+      body.tags: {$length: 2}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `length` | whole number or matcher | — | yes | Counts characters in a string, items in a list, keys in an object. |
+| `$length` | whole number or matcher | — | yes | Counts characters in a string, items in a list, keys in an object. |
 
 ## The API
 
@@ -79,7 +79,7 @@ tests:
     expect:
       body:
         match:
-          body.tags: {length: 2}
+          body.tags: {$length: 2}
 ```
 
 ```console
@@ -104,7 +104,7 @@ tests:
     expect:
       body:
         match:
-          body.id: {length: {gte: 5}}
+          body.id: {$length: {$gte: 5}}
 ```
 
 ```console
@@ -119,7 +119,7 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 
 ### Count keys and list paths
 
-An object's length is its number of keys. A `[*]` path makes a list, so `length` counts its items.
+An object's length is its number of keys. A `[*]` path makes a list, so `$length` counts its items.
 
 ```yaml title="services/sample/length.test.yaml"
 tests:
@@ -129,8 +129,8 @@ tests:
     expect:
       body:
         match:
-          body.items[0]: {length: 2}
-          body.items[*].sku: {length: 2}
+          body.items[0]: {$length: 2}
+          body.items[*].sku: {$length: 2}
 ```
 
 ```console
@@ -155,7 +155,7 @@ tests:
     expect:
       body:
         match:
-          body.items: {length: 3}
+          body.items: {$length: 3}
 ```
 
 ```console
@@ -166,8 +166,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.items
     --> services/sample/length.test.yaml:30:23
      |
-  30 |           body.items: {length: 3}
-     |                       ^^^^^^^^^^^ expected {"length":3}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
+  30 |           body.items: {$length: 3}
+     |                       ^^^^^^^^^^^^ expected {"length":3}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
 
 0 passed · 1 failed                                          77ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -185,14 +185,14 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.tags: {length: 2}
+          body.tags: {$length: 2}
 `} />
 
 ## How it behaves
 
 - Strings count characters, lists count items, objects count keys.
 - A missing value, a number or `null` fails.
-- With a nested matcher, the length is checked with that matcher, such as `{length: {between: [1, 10]}}`.
+- With a nested matcher, the length is checked with that matcher, such as `{$length: {$between: [1, 10]}}`.
 
 ## Common errors
 
@@ -201,7 +201,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Related
 
-- [empty](/vc-rs/reference/matchers/empty/)
-- [between](/vc-rs/reference/matchers/between/)
-- [every](/vc-rs/reference/matchers/every/)
+- [$empty](/vc-rs/reference/matchers/empty/)
+- [$between](/vc-rs/reference/matchers/between/)
+- [$every](/vc-rs/reference/matchers/every/)
 - [All matchers](/vc-rs/reference/matchers//)

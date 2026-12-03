@@ -191,11 +191,11 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
        expect:
          headers:
            content-type:
-             contains: json
+             $contains: json
          body:
            match:
              id:
-               type: string
+               $type: string
              email: ada@example.com
              role: member
 
@@ -214,7 +214,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
              name: Grace Hopper
          timing:
            total:
-             lt: 500ms
+             $lt: 500ms
 
      - id: replacesUser
        name: PUT replaces every field of a user
@@ -252,13 +252,13 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
                match:
                  name: Countess of Lovelace
                  role: admin
-                 email: ${created.body.email}
+                 email: ${step.created.body.email}
 
      - id: deletesUser
        name: A deleted user is gone
        steps:
          - call: users#create
-           keep: true
+           cleanup: false
          - call: users#delete
            expect:
              status: 204
@@ -489,11 +489,11 @@ tests:
     expect:
       headers:
         content-type:
-          contains: json
+          $contains: json
       body:
         match:
           id:
-            type: string
+            $type: string
           email: ada@example.com
           role: member
 
@@ -512,7 +512,7 @@ tests:
           name: Grace Hopper
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
 
   - id: replacesUser
     name: PUT replaces every field of a user
@@ -550,13 +550,13 @@ tests:
             match:
               name: Countess of Lovelace
               role: admin
-              email: ${created.body.email}
+              email: ${step.created.body.email}
 
   - id: deletesUser
     name: A deleted user is gone
     steps:
       - call: users#create
-        keep: true
+        cleanup: false
       - call: users#delete
         expect:
           status: 204

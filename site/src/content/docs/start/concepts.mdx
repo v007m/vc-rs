@@ -126,7 +126,7 @@ tests:
         match:
           email: ada@example.com
           id:
-            type: string
+            $type: string
 ```
 
 When `createsUser` runs, one request goes out and four things happen:
@@ -154,11 +154,11 @@ tests:
       - id: read
         call: users#getUser
         vars:
-          userId: ${create.body.id}
+          userId: ${step.create.body.id}
         expect:
           body:
             match:
-              id: ${create.body.id}
+              id: ${step.create.body.id}
 ```
 
 Steps run in order, and each step's own `expect` is checked as it goes. The cleanups the steps register, here the deletion of the created user, run after the test, whether it passed or not.
@@ -300,9 +300,9 @@ stages:
     users: 0
 thresholds:
   p95:
-    lt: 300ms
+    $lt: 300ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 

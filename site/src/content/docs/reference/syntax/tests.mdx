@@ -127,7 +127,7 @@ tags: [users]
 tests:
   - id: createsMember
     name: Creates a member
-    standalone: false
+    reuseOnly: true
     call: sample#createUser
     vars:
       email: member@example.com

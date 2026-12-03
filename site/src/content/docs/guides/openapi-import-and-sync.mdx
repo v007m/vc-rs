@@ -36,7 +36,7 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
   /users/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: id, $in: path, required: true, schema: { $type: string } }
     get:
       operationId: getUser
       summary: Get user
@@ -50,10 +50,10 @@ components:
     NewUser:
       type: object
       required: [email]
-      properties: { email: { type: string, format: email } }
+      properties: { email: { $type: string, $format: email } }
     User:
       type: object
-      properties: { id: { type: string } }
+      properties: { id: { $type: string } }
 ```
 
 ## Import

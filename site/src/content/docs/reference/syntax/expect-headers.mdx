@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   headers:
     content-type:
-      contains: json
+      $contains: json
 ```
 
 This page covers checks on the **response**. To send request headers, see [headers](/vc-rs/reference/syntax/headers/).
@@ -91,7 +91,7 @@ A literal compares the full text, so a parameter you did not expect makes it fai
 expect:
   headers:
     content-type:
-      contains: json
+      $contains: json
 ```
 
 **Present or absent.** `exists: false` asserts a header is not sent.
@@ -100,9 +100,9 @@ expect:
 expect:
   headers:
     x-request-id:
-      exists: false
+      $exists: false
     content-length:
-      regex: "^[0-9]+$"
+      $regex: "^[0-9]+$"
 ```
 
 A missing header reports `got nothing`:
@@ -144,9 +144,9 @@ expect:
     expect:
       headers:
         content-type:
-          contains: json
+          $contains: json
         x-powered-by:
-          exists: false
+          $exists: false
 `} />
 
 ## How it behaves
@@ -158,7 +158,7 @@ expect:
 - **Missing headers** report `got nothing`. Only `exists: false` passes on a missing header.
 
 <Aside type="caution">
-A numeric matcher on a header compares a string with a number and fails: `content-length: { gt: 10 }` reports `expected {"gt":10}, got "301"`. Use the `cel` form above.
+A numeric matcher on a header compares a string with a number and fails: `content-length: { $gt: 10 }` reports `expected {"gt":10}, got "301"`. Use the `cel` form above.
 </Aside>
 
 ## Common errors

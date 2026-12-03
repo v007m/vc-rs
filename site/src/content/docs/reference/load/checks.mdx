@@ -68,7 +68,7 @@ thinkTime: 100ms
 expect: all
 thresholds:
   errorRate:
-    lt: 1%
+    $lt: 1%
 ```
 
 Every iteration fails, the `errorRate` threshold is breached and the exit code is 3:
@@ -109,7 +109,7 @@ stages:
 expect: all
 thresholds:
   errorRate:
-    lt: 1%
+    $lt: 1%
 `} />
 
 ## How it behaves

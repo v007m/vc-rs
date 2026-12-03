@@ -186,7 +186,7 @@ Without `run`, the output is `{runs: [...]}`, newest first. `kind` is `run` for 
 }
 ```
 
-With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status, attempts, durationMs, message, blockedBy, skipReason}`.
+With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status, attempts, durationMs, message, blockedBy, reason}`.
 
 ```json title="call"
 { "name": "query_history", "arguments": { "run": "last" } }
@@ -201,7 +201,7 @@ With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status
       "durationMs": 3,
       "id": "people.diff#getsGraceExactly",
       "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-      "skipReason": null,
+      "reason": null,
       "status": "failed"
     }
   ]
@@ -239,7 +239,7 @@ Output: `{run, results, definition}`. `results` holds one row per instance of th
       "durationMs": 3,
       "id": "people.diff#getsGraceExactly",
       "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-      "skipReason": null,
+      "reason": null,
       "status": "failed"
     }
   ],
@@ -269,7 +269,7 @@ These send requests or write files, so the [agent rules](/vc-rs/agents/policy-an
 | `tags` | string[] | no | Only tests with one of these tags |
 | `grep` | string | no | Only tests whose name contains this |
 
-Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, blockedBy, skipReason}], notices}`. `exit` is the exit code `vc run` would have (0 pass, 1 fail or blocked, 2 nothing ran). `run` is the run's number in the history, for `query_history` and `explain_failure`.
+Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, blockedBy, reason}], notices}`. `exit` is the exit code `vc run` would have (0 pass, 1 fail or blocked, 2 nothing ran). `run` is the run's number in the history, for `query_history` and `explain_failure`.
 
 ```json title="call"
 { "name": "run_tests", "arguments": { "ids": ["people.diff"] } }
@@ -288,7 +288,7 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
       "durationMs": 3,
       "id": "people.diff#getsGraceExactly",
       "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-      "skipReason": null,
+      "reason": null,
       "status": "failed"
     }
   ]

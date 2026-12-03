@@ -234,7 +234,7 @@ You will call the demo service. Two of its endpoints matter here:
            match:
              body.city: ${example.name}
              body.population:
-               type: integer
+               $type: integer
    ```
 
    CSV cells are always text. The `int` pipe turns `"37400000"` into the number `37400000`. Without it, the check fails:
@@ -279,7 +279,7 @@ You will call the demo service. Two of its endpoints matter here:
              body:
                match:
                  body.ids:
-                   length: 3
+                   $length: 3
    ```
 
    - `${item}` is the current element; `${item.name}` reads a column.
@@ -388,17 +388,17 @@ You will call the demo service. Two of its endpoints matter here:
              body.first: ${var.email}
              body.again: ${var.email}
              body.fresh:
-               ne: ${var.email}
+               $ne: ${var.email}
              body.ticket:
-               regex: "^TCK-[A-Z]{3}-[0-9]{4}$"
+               $regex: "^TCK-[A-Z]{3}-[0-9]{4}$"
              body.plan:
-               in: [free, pro, team]
+               $in: [free, pro, team]
              body.seats:
-               between: [1, 50]
+               $between: [1, 50]
              body.city.name:
-               type: string
+               $type: string
              body.sample:
-               length: 2
+               $length: 2
    ```
 
    The two rules to remember:
@@ -427,7 +427,7 @@ You will call the demo service. Two of its endpoints matter here:
             match:
               body.email: ${var.email}
               body.round:
-                between: [1, 3]
+                $between: [1, 3]
     ```
 
     ```console

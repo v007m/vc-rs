@@ -1,25 +1,25 @@
 ---
-title: "`ne`"
+title: "`$ne`"
 description: "The ne matcher passes when a value does not equal its argument."
 sidebar: { order: 12 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`ne` passes when the value at the path is not equal to the argument.
+`$ne` passes when the value at the path is not equal to the argument.
 
 ```yaml
 expect:
   body:
     match:
-      body.status: {ne: closed}
+      body.status: {$ne: closed}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `ne` | any value | — | yes | Compared deeply, like `eq`. |
+| `$ne` | any value | — | yes | Compared deeply, like `$eq`. |
 
 ## The API
 
@@ -65,7 +65,7 @@ tests:
     expect:
       body:
         match:
-          body.status: {ne: closed}
+          body.status: {$ne: closed}
 ```
 
 ```console
@@ -80,7 +80,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ### Require a value that is not null
 
-`ne: null` passes for any value other than null.
+`$ne: null` passes for any value other than null.
 
 ```yaml title="services/sample/ne.test.yaml"
 tests:
@@ -90,7 +90,7 @@ tests:
     expect:
       body:
         match:
-          body.email: {ne: null}
+          body.email: {$ne: null}
 ```
 
 ```console
@@ -105,7 +105,7 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 
 ### A failing check
 
-`note` is null, so `ne: null` fails.
+`note` is null, so `$ne: null` fails.
 
 ```yaml title="services/sample/ne.test.yaml"
 tests:
@@ -115,7 +115,7 @@ tests:
     expect:
       body:
         match:
-          body.note: {ne: null}
+          body.note: {$ne: null}
 ```
 
 ```console
@@ -126,8 +126,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.note
     --> services/sample/ne.test.yaml:22:22
      |
-  22 |           body.note: {ne: null}
-     |                      ^^^^^^^^^^ expected {"ne":null}, got null
+  22 |           body.note: {$ne: null}
+     |                      ^^^^^^^^^^^ expected {"ne":null}, got null
 
 0 passed · 1 failed                                          4ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -146,14 +146,14 @@ tests:
     expect:
       body:
         match:
-          body.state: {ne: closed}
+          body.state: {$ne: closed}
   - id: needsTheField
     name: State is present and not closed
     call: sample#echoOrder
     expect:
       body:
         match:
-          body.state: {exists: true, ne: closed}
+          body.state: {$exists: true, $ne: closed}
 ```
 
 ```console
@@ -165,8 +165,8 @@ plan  2 tests in 1 file · profile default
   error[V5101]: expect.body.match.body.state
     --> services/sample/ne.test.yaml:36:23
      |
-  36 |           body.state: {exists: true, ne: closed}
-     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"exists":true,"ne":"closed"}, got nothing
+  36 |           body.state: {$exists: true, $ne: closed}
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"exists":true,"ne":"closed"}, got nothing
 
 1 passed · 1 failed                                          9ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -186,25 +186,25 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.status: {ne: closed}
+          body.status: {$ne: closed}
 `} />
 
 ## How it behaves
 
-- `ne` is the opposite of [eq](/vc-rs/reference/matchers/eq/): deep comparison, numbers by value.
+- `$ne` is the opposite of [$eq](/vc-rs/reference/matchers/eq/): deep comparison, numbers by value.
 - A missing path fails `$ne`. Use `$not: {$eq: …}` to pass on one.
-- To rule out several values, use [notIn](/vc-rs/reference/matchers/not-in/).
+- To rule out several values, use [$notIn](/vc-rs/reference/matchers/not-in/).
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [eq](/vc-rs/reference/matchers/eq/)
-- [notIn](/vc-rs/reference/matchers/not-in/)
-- [not](/vc-rs/reference/matchers/not/)
-- [exists](/vc-rs/reference/matchers/exists/)
+- [$eq](/vc-rs/reference/matchers/eq/)
+- [$notIn](/vc-rs/reference/matchers/not-in/)
+- [$not](/vc-rs/reference/matchers/not/)
+- [$exists](/vc-rs/reference/matchers/exists/)
 - [All matchers](/vc-rs/reference/matchers//)

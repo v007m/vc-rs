@@ -110,7 +110,6 @@ A step's own value wins:
 ### Headers merge per key
 
 ```yaml title="services/flow/merge.test.yaml"
-id: flow.merge
 tests:
   - id: mergesHeadersPerKey
     defaults:
@@ -158,7 +157,7 @@ A body is not a default: the step that sends one writes it. A `body` beside `ste
       expect:
         headers:
           content-type:
-            contains: json
+            $contains: json
     steps:
       - call: echo#json
       - call: echo#text

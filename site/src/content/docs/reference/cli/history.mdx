@@ -35,7 +35,7 @@ $ vc history prune [OPTIONS]
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `--keep` | `<N>` | the config's `history.keep` | How many runs to keep, newest first. Older runs, their report snapshots and their report folders (those holding `.vc-run`) are dropped |
+| `--keep` | `<N>` | the config's `history.keepRuns` | How many runs to keep, newest first. Older runs, their report snapshots and their report folders (those holding `.vc-run`) are dropped |
 
 ## Examples
 
@@ -96,7 +96,7 @@ $ vc history show 80 --json
       "durationMs": 8,
       "id": "sample.extra#echoesBody",
       "message": null,
-      "skipReason": null,
+      "reason": null,
       "status": "passed"
     },
     {
@@ -105,7 +105,7 @@ $ vc history show 80 --json
       "durationMs": 8,
       "id": "sample.extra#findsAda",
       "message": "match[0].name: expected \"Grace Hopper\", got \"Ada Lovelace\"",
-      "skipReason": null,
+      "reason": null,
       "status": "failed"
     },
     ...
@@ -148,7 +148,7 @@ error: history: no run 999 is stored
 | `profiles`, `selector`, `seed` | What the run used |
 | `startedMs`, `finishedMs` | Unix time in milliseconds |
 | `vcVersion` | The `vc` version that ran it |
-| `tests[]` (`show` only) | `{id, status, attempts, durationMs, message, blockedBy, skipReason}` for every test instance. `id` is the instance's label as the run printed it, masked: `sample.extra#rejectsBadEmail › empty`. A run stored by an older `vc` shows `[row n]` and `[repeat n]` instead |
+| `tests[]` (`show` only) | `{id, status, attempts, durationMs, message, blockedBy, reason}` for every test instance. `id` is the instance's label as the run printed it, masked: `sample.extra#rejectsBadEmail › empty`. A run stored by an older `vc` shows `[row n]` and `[repeat n]` instead |
 
 ## How it behaves
 

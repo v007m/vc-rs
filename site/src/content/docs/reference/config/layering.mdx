@@ -26,7 +26,7 @@ Lowest to highest:
 | 3 | project | `vibranium.config.yaml` | everything |
 | 4 | [profiles](/vc-rs/reference/config/profiles/) | `profiles[].vars` | vars, in the order the profiles are given |
 | 5 | [`.env`](/vc-rs/reference/config/dotenv/) | `.env` at the project root | `VC_*` lines |
-| 6 | [`VC_*` variables](/vc-rs/reference/config/vib-variables/) | the process environment | the settable keys below |
+| 6 | [`VC_*` variables](/vc-rs/reference/config/vc-variables/) | the process environment | the settable keys below |
 | 7 | `--set key=value` | the command line | the settable keys below |
 
 ### Settable keys
@@ -39,7 +39,7 @@ Layers 5 to 7 reach only these keys:
 | `limits.concurrency` | `--set limits.concurrency=4` | `VC_LIMITS_CONCURRENCY` |
 | `limits.connectionsPerHost` | `--set limits.connectionsPerHost=2` | `VC_LIMITS_CONNECTIONS_PER_HOST` |
 | `defaults.timeout` | `--set defaults.timeout=5s` | `VC_DEFAULTS_TIMEOUT` |
-| `defaults.retry.attempts` | `--set defaults.retry.attempts=1` | `VC_DEFAULTS_RETRY_ATTEMPTS` |
+| `defaults.retry.max` | `--set defaults.retry.max=1` | `VC_DEFAULTS_RETRY_ATTEMPTS` |
 | `defaults.retry.delay` | `--set defaults.retry.delay=100ms` | `VC_DEFAULTS_RETRY_DELAY` |
 | `reports.dir` | `--set reports.dir=out` | `VC_REPORTS_DIR` |
 | `reports.formats` | `--set reports.formats=junit,html` | `VC_REPORTS_FORMATS` |
@@ -73,9 +73,9 @@ vars.region = eu  (profile eu)
 A `--set` on a key that is not settable:
 
 ```console
-$ vc run --set history.keep=3
-error: --set: `history.keep`: not a setting
-  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.attempts, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
+$ vc run --set history.keepRuns=3
+error: --set: `history.keepRuns`: not a setting
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
 ```
 
 A bad value is refused before anything runs (exit 2):
@@ -124,7 +124,7 @@ profiles:
 
 <CardGrid>
   <LinkCard title="vc config explain" href="/vc-rs/reference/config/config-explain/" />
-  <LinkCard title="VC_* variables" href="/vc-rs/reference/config/vib-variables/" />
+  <LinkCard title="VC_* variables" href="/vc-rs/reference/config/vc-variables/" />
   <LinkCard title="User config" href="/vc-rs/reference/config/user-config/" />
   <LinkCard title=".env" href="/vc-rs/reference/config/dotenv/" />
 </CardGrid>

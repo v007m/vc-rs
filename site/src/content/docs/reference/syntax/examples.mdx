@@ -72,7 +72,6 @@ Select one row from the command line with `:n`, counting from 1: `vc run 'sample
 Each row can hold any value, including a whole request body:
 
 ```yaml title="services/sample/rows.test.yaml"
-id: sample.rows
 name: Example rows
 
 tests:
@@ -211,7 +210,7 @@ A test with both `examples` and [`repeat`](/vc-rs/reference/syntax/repeat/) runs
 ## How it behaves
 
 - Each row is its own test instance. It gets its own `beforeEach`, `before`, cleanups and report entry.
-- Instances of one test run in parallel, like any other tests, up to `defaults.concurrency`.
+- Instances of one test run in parallel, like any other tests, up to `limits.concurrency`.
 - A column is a var one level below the test's `vars`, so a test var of the same name wins and the column is never read. `vc check` warns ([V4019](/vc-rs/reference/diagnostics/v4019/)) and offers to delete the var when it only repeats the column (`email: ${example.email}`).
 - `vc check` knows the columns of inline rows. A misspelled `${example.*}` is an error before the run.
 - A `$file` path is relative to the test file, not the project root.

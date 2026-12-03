@@ -125,7 +125,7 @@ Rows run in parallel, so they can finish in any order. To pick one row, add `:n`
           body:
             match:
               body.ids:
-                length: 2
+                $length: 2
 ```
 
 ```json title="datasets/users/admins.json"

@@ -46,9 +46,9 @@ The browser runner writes no report files and keeps no history. This chapter run
        - html
 
    history:
-     bodies: failures         # store request/response bodies for failures only
+     bodies: failed         # store request/response bodies for failures only
      maxBodySize: 4kb         # cut longer bodies (default 64kb)
-     keep: 50                 # runs kept after each run, or `all`
+     keepRuns: 50                 # runs kept after each run, or `all`
    ```
 
    ```console

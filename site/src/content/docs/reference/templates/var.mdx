@@ -116,7 +116,7 @@ tests:
 
 - `vc check` knows every level, so a var that no level sets for the active profile is an error before the run.
 - A path inside a var that is missing at run time fails the action with V5111 and shows the value it found. Add [`default`](/vc-rs/reference/pipes/default/) to make the field optional.
-- `--set vars.<name>=value` and `VIB_VAR_<name>` set the config's var (level 8), so a closer level still wins.
+- `--set vars.<name>=value` and `VC_VAR_<name>` set the config's var (level 8), so a closer level still wins.
 - Vars saved inside a `forEach` or `repeat` become lists, one entry per iteration.
 
 ## Common errors

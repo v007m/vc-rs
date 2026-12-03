@@ -74,7 +74,7 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
   /users/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: id, $in: path, required: true, schema: { $type: string } }
     get:
       operationId: getUser
       summary: Get user
@@ -96,13 +96,13 @@ components:
       type: object
       required: [email, name]
       properties:
-        email: { type: string, format: email }
-        name: { type: string }
+        email: { $type: string, $format: email }
+        name: { $type: string }
     User:
       type: object
       required: [id]
       properties:
-        id: { type: string }
+        id: { $type: string }
 ```
 
 ```console
@@ -272,7 +272,6 @@ $ vc import grpc grpc://localhost:7421
 ```
 
 ```yaml title="services/greeter/greeter.api.yaml"
-id: greeter
 name: demo.v1.GreeterService
 type: grpc
 baseUrl: ${var.greeterUrl}

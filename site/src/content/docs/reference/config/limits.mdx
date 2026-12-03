@@ -20,9 +20,91 @@ limits:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| [`concurrency`](/vc-rs/reference/config/defaults-concurrency/) | integer | `16` | no | Test instances running at once. A whole number above 0. |
-| [`connectionsPerHost`](/vc-rs/reference/config/defaults-per-host/) | integer | `8` | no | Connections open to one host at a time, in test runs and load runs. |
-| [`hookThreads`](/vc-rs/reference/config/hooks/) | integer, 1 to 64 | `1` | no | Hook runtimes, each on its own thread. |
+| `concurrency` | integer | `16` | no | Test instances running at once. A whole number above 0. |
+| `connectionsPerHost` | integer | `8` | no | Connections open to one host at a time, in test runs and load runs. A whole number above 0. |
+| `hookThreads` | integer, 1 to 64 | `1` | no | Hook runtimes, each on its own thread. |
+
+## Examples
+
+In [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), four tests each wait 500ms on the same host.
+
+### `concurrency`
+
+One test at a time takes two seconds:
+
+```console
+$ vc run slow.par --set limits.concurrency=1
+4 passed                                                     2.0s · profile default
+reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+```
+
+Four at a time takes half a second:
+
+```console
+$ vc run slow.par --set limits.concurrency=4
+4 passed                                                     510ms · profile default
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+```
+
+A value that is not a whole number above 0 is refused on the command line:
+
+```console
+$ vc run --set limits.concurrency=x
+error: --set: `limits.concurrency`: `x` is not a whole number above 0
+```
+
+### `connectionsPerHost`
+
+Use it to stay gentle with a small server. With the default concurrency of 16, one connection at a time:
+
+```console
+$ vc run slow.par --set limits.connectionsPerHost=1
+4 passed                                                     2.0s · profile default
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
+```
+
+Two at a time:
+
+```console
+$ vc run slow.par --set limits.connectionsPerHost=2
+4 passed                                                     1.0s · profile default
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+```
+
+### `hookThreads`
+
+Hooks (a [`function:`](/vc-rs/reference/syntax/function/) step, a [request hook](/vc-rs/reference/syntax/request-hooks/) or a [custom matcher](/vc-rs/reference/syntax/custom/)) run in QuickJS runtimes inside `vc`. With the default of one runtime, hooks take turns: a slow hook makes every other test's hooks wait for it. With two runtimes, a second hook runs while the first is still going.
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+limits:
+  hookThreads: 2
+  concurrency: 4
+profiles:
+  - id: dev
+    default: true
+```
+
+A value outside the range is an error:
+
+```yaml wrong V2302 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+limits:
+  hookThreads: 65
+```
+
+```console
+$ vc check
+error[V2302]: `hookThreads` takes a whole number of at most 64, found 65
+ --> vibranium.config.yaml:6:16
+  |
+6 |   hookThreads: 65
+  |                ^^ above 64
+  = help: write 64 or less
+```
 
 ## Try it
 
@@ -30,6 +112,7 @@ limits:
 limits:
   concurrency: 4
   connectionsPerHost: 2
+  hookThreads: 2
 profiles:
   - id: dev
     default: true
@@ -38,13 +121,17 @@ profiles:
 ## How it behaves
 
 - `concurrency` and `connectionsPerHost` can be set from outside the file: `--set limits.concurrency=4`, `VC_LIMITS_CONCURRENCY=4`, `VC_LIMITS_CONNECTIONS_PER_HOST=2` or the user config.
+- Tests may be ready to run, but they wait for a free connection to their host. The lower of `concurrency` and `connectionsPerHost` decides how many run at once against one host.
 - A load run keeps to `connectionsPerHost` too; the lower of it and the load's users decides how many requests are in flight to one host.
+- A number below 1 in a file is an error, [V2302](/vc-rs/reference/diagnostics/v2302/). So is a `hookThreads` above 64: each runtime costs memory and an OS thread.
+- A hook goes to a runtime that is free. Each runtime keeps its own module state, so a hook must not rely on module-level state across calls. Return values instead, and save them with [`saves`](/vc-rs/reference/syntax/provides/).
+- A hook that runs past its budget is stopped ([V5116](/vc-rs/reference/diagnostics/v5116/)). If its runtime can't be stopped, it is replaced. The other runtimes keep serving in the meantime.
+- More runtimes help only when hooks run at the same time, for example when `concurrency` is above 1, or in a load test.
 - These keys were `defaults.concurrency`, `defaults.perHost` and `hooks.threads`. The old spellings still read, `vc check` warns with [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` writes the new ones.
 
 ## Related
 
 <CardGrid>
-  <LinkCard title="limits.concurrency" href="/vc-rs/reference/config/defaults-concurrency/" />
-  <LinkCard title="limits.connectionsPerHost" href="/vc-rs/reference/config/defaults-per-host/" />
-  <LinkCard title="limits.hookThreads" href="/vc-rs/reference/config/hooks/" />
+  <LinkCard title="defaults" href="/vc-rs/reference/config/defaults/" />
+  <LinkCard title="Hooks" href="/vc-rs/reference/syntax/function/" />
 </CardGrid>

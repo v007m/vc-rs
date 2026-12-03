@@ -19,9 +19,9 @@ profiles:
   - id: local
     default: true
     agents:
-      run: true
+      run: allow
       call: [GET, POST]
-      writeDefinitions: true
+      write: allow
 ```
 
 The `agents` block lets an MCP agent run tests, send GET and POST, and write definition files without asking. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) to tighten it.
@@ -86,7 +86,7 @@ The MCP server has no tool for import, sync or load. For those steps the agent r
    {
      "definition": "people.openapi#listsPeople  List people\nprofile  local\ncall people#listPeople\n  GET http://localhost:7531/users\n  vars\n    peopleUrl  http://localhost:7531  (vibranium.config.yaml)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    status: 200  (test people.openapi#listsPeople)\n    schema: openapi/people.yaml#/paths/~1users/get/responses/200/content/application~1json/schema  (test people.openapi#listsPeople)\n",
      "results": [
-       { "attempts": 1, "blockedBy": null, "durationMs": 9, "id": "people.openapi#listsPeople", "message": "schema: /0: \"email\" is a required property; /1: \"email\" is a required property", "skipReason": null, "status": "failed" }
+       { "attempts": 1, "blockedBy": null, "durationMs": 9, "id": "people.openapi#listsPeople", "message": "schema: /0: \"email\" is a required property; /1: \"email\" is a required property", "reason": null, "status": "failed" }
      ]
    }
    ```
@@ -320,7 +320,7 @@ tests:
          "attempts": 1, "blockedBy": null, "durationMs": 1,
          "id": "people.diff#getsGraceExactly",
          "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-         "skipReason": null, "status": "failed"
+         "reason": null, "status": "failed"
        }
      ]
    }
@@ -452,9 +452,9 @@ stages:
     users: 0
 thresholds:
   p95:
-    lt: 200ms
+    $lt: 200ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 
@@ -472,7 +472,7 @@ test people.openapi#listsPeople · 4681 iterations · 936.2 rps · 0 errors · p
 test people.openapi#getsPerson · 1594 iterations · 318.8 rps · 0 errors · p50 2.1 ms · p90 3.7 ms · p95 5.0 ms · p99 8.2 ms · max 11.6 ms
 ```
 
-To see a breach, the same scenario with `p95: { lt: 1ms }` exits 3:
+To see a breach, the same scenario with `p95: { $lt: 1ms }` exits 3:
 
 ```console
 $ vc load people.browse

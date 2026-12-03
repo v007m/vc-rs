@@ -68,7 +68,6 @@ $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.co
 `sample#createUser` has `cleanup: call: sample#deleteUser`. This test makes two users and keeps the first.
 
 ```yaml title="services/flow/keep.test.yaml"
-id: flow.keep
 tests:
   - id: keepsUser
     steps:

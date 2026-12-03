@@ -150,7 +150,7 @@ This walkthrough keeps the load tiny: five users for ten seconds against the dem
        weight: 1
        thresholds:
          p95:
-           lt: 300ms
+           $lt: 300ms
    stages:
      - duration: 3s
        users: 5
@@ -161,12 +161,12 @@ This walkthrough keeps the load tiny: five users for ten seconds against the dem
    thinkTime:
      min: 50ms
      max: 200ms
-   checks: full
+   expect: all
    thresholds:
      p99:
-       lt: 500ms
+       $lt: 500ms
      errorRate:
-       lt: 1%
+       $lt: 1%
    abortOn: [errorRate]
    ```
 
@@ -292,13 +292,13 @@ mix:
     weight: 1
     thresholds:
       p95:
-        lt: 20ms
+        $lt: 20ms
 # ...
 thresholds:
   p99:
-    lt: 30ms
+    $lt: 30ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 

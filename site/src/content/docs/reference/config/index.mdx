@@ -61,7 +61,7 @@ A setting can come from several places. From lowest to highest:
 3. `vibranium.config.yaml`
 4. The active [profiles](/vc-rs/reference/config/profiles/), in the order given
 5. [`.env`](/vc-rs/reference/config/dotenv/) at the project root
-6. [`VC_*` environment variables](/vc-rs/reference/config/vib-variables/)
+6. [`VC_*` environment variables](/vc-rs/reference/config/vc-variables/)
 7. `--set key=value` on the command line
 
 [`vc config explain`](/vc-rs/reference/config/config-explain/) shows which layer won. Here it runs in [the project these pages use](#the-project-these-pages-use), with `VC_VAR_region=dotenv` in `.env`:
@@ -100,7 +100,6 @@ profiles:
 The tests that run call a `slow` service on the demo server (`vc demo start`):
 
 ```yaml title="services/slow/slow.api.yaml"
-id: slow
 baseUrl: ${var.sampleUrl}
 apis:
   - id: wait

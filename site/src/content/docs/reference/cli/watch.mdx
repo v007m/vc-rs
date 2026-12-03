@@ -29,7 +29,7 @@ $ vc watch [OPTIONS] [SELECTORS]...
 | `--repeat` | `<N>` | | Runs every selected test this many times |
 | `--seed` | `<N>` | random | The seed for generated data |
 | `--bail` | | | Starts no more tests after the first failure |
-| `--concurrency` | `<N>` | `defaults.concurrency` | Test instances at once |
+| `--concurrency` | `<N>` | `limits.concurrency` | Test instances at once |
 | `--reporter` | `<FORMAT>` | `spec` | The console format: `spec` or `json` |
 | `--report` | `<FORMATS>` | `reports.formats`, else `ctrf` | The report files to write: `ctrf`, `junit`, `html` |
 | `--out` | `<DIR>` | `<reports.dir>/<run>/` | The folder the report files go in |

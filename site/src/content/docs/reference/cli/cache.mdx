@@ -70,23 +70,23 @@ $ vc cache clear
 cleared 0 entries
 ```
 
-Clearing runs each entry's cleanup, so what the cached action created is removed too. An ID with no entries clears nothing and still exits 0. An entry sealed under another `VIB_CACHE_KEY` cannot open, so it is removed and counted without its cleanups, with one warning: `warning: cache: 1 entry sealed under another key was removed; its cleanups did not run`. A cleanup that fails is a warning too; neither changes the exit code.
+Clearing runs each entry's cleanup, so what the cached action created is removed too. An ID with no entries clears nothing and still exits 0. An entry sealed under another `VC_CACHE_KEY` cannot open, so it is removed and counted without its cleanups, with one warning: `warning: cache: 1 entry sealed under another key was removed; its cleanups did not run`. A cleanup that fails is a warning too; neither changes the exit code.
 
 ## Exit codes
 
 | Code | When |
 | --- | --- |
 | `0` | Listed or cleared |
-| `2` | The cache cannot be opened, for example because `VIB_CACHE_KEY` is not 64 hex digits |
+| `2` | The cache cannot be opened, for example because `VC_CACHE_KEY` is not 64 hex digits |
 
 ```console
-$ VIB_CACHE_KEY=nothex vc cache list
-error: cache: V5113: no cache key: `VIB_CACHE_KEY` is not 64 hex digits
-  = help: set `VIB_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked
+$ VC_CACHE_KEY=nothex vc cache list
+error: cache: V5113: no cache key: `VC_CACHE_KEY` is not 64 hex digits
+  = help: set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked
 ```
 
 <Aside type="note">
-Cache entries are encrypted. The key comes from the OS keychain, or from `VIB_CACHE_KEY` where there is no keychain, as in CI. See [Running in CI](/vc-rs/guides/ci/#cache-between-ci-runs).
+Cache entries are encrypted. The key comes from the OS keychain, or from `VC_CACHE_KEY` where there is no keychain, as in CI. See [Running in CI](/vc-rs/guides/ci/#cache-between-ci-runs).
 </Aside>
 
 ## Related

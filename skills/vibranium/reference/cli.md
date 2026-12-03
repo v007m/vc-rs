@@ -60,19 +60,19 @@ A selection that matches nothing exits 2. `vc plan <selector>` shows what it pic
 | `--report ctrf,junit,html --out reports` | Report files; `--single-file` for one self-contained HTML |
 | `--no-cache` | Ignore cached `beforeAll`/`beforeRun` results |
 
-## Settings: layers, `--set` and `VIB_*`
+## Settings: layers, `--set` and `VC_*`
 
-Lowest to highest: built-in defaults < user config (`~/.config/vibranium`) < `vibranium.config.yaml` < the active profiles, in order < `.env` < `VIB_*` variables < `--set`. `vc config explain <key>` says which layer a value came from.
+Lowest to highest: built-in defaults < user config (`~/.config/vibranium`) < `vibranium.config.yaml` < the active profiles, in order < `.env` < `VC_*` variables < `--set`. `vc config explain <key>` says which layer a value came from.
 
 | `--set` key | Environment variable |
 | --- | --- |
-| `profile` | `VIB_PROFILE` |
-| `defaults.concurrency`, `defaults.perHost`, `defaults.timeout` | `VIB_DEFAULTS_CONCURRENCY`, … |
-| `defaults.retry.attempts`, `defaults.retry.delay` | `VIB_DEFAULTS_RETRY_ATTEMPTS`, … |
-| `reports.dir`, `reports.formats`, `reports.html.layout` | `VIB_REPORTS_DIR`, `VIB_REPORTS_FORMATS` |
-| `vars.<name>` | `VIB_VAR_<name>` |
+| `profile` | `VC_PROFILES` |
+| `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout` | `VC_LIMITS_CONCURRENCY`, … |
+| `defaults.retry.max`, `defaults.retry.delay` | `VC_DEFAULTS_RETRY_MAX`, … |
+| `reports.dir`, `reports.formats`, `reports.html.layout` | `VC_REPORTS_DIR`, `VC_REPORTS_FORMATS` |
+| `vars.<name>` | `VC_VAR_<name>` |
 
-Also read: `VIB_CACHE_KEY` (signs the run cache, for CI), `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`, `NO_COLOR`.
+Also read: `VC_CACHE_KEY` (signs the run cache, for CI), `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`, `NO_COLOR`.
 
 ## Writing and checking
 
@@ -120,7 +120,7 @@ jobs:
       - run: vc sync --check
       - run: vc run --profile ci --report junit,ctrf,html --out reports
         env:
-          VIB_CACHE_KEY: ${{ secrets.VIB_CACHE_KEY }}
+          VC_CACHE_KEY: ${{ secrets.VC_CACHE_KEY }}
           USERS_TOKEN: ${{ secrets.USERS_TOKEN }}
       - uses: actions/upload-artifact@v4
         if: always()

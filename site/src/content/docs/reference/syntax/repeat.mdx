@@ -95,7 +95,6 @@ apis:
 ### Repeat a whole test
 
 ```yaml title="services/sample/repeat.test.yaml"
-id: sample.repeat
 name: Repeat
 
 tests:
@@ -212,7 +211,7 @@ reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 
 ## How it behaves
 
-- A repeated test's instances run in parallel, like any other tests, up to `defaults.concurrency`.
+- A repeated test's instances run in parallel, like any other tests, up to `limits.concurrency`.
 - A repeated step runs one iteration after another, in order. Use [`parallel`](/vc-rs/reference/syntax/parallel/) to run several at once.
 - Every name saved inside a repeated step is a list, in iteration order.
 - If one iteration of a step fails, the step fails. The cleanups of the iterations that passed still run.

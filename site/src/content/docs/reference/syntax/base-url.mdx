@@ -10,7 +10,6 @@ import Playground from '~/components/Playground.svelte';
 `baseUrl` sits at the top of an api file. vc puts it in front of every api's [`path`](/vc-rs/reference/syntax/path/) in that file.
 
 ```yaml title="services/sample/sample.api.yaml"
-id: sample
 baseUrl: ${var.sampleUrl}
 apis:
   - id: listUsers
@@ -37,7 +36,6 @@ vars:
 ```
 
 ```yaml title="services/req/req.api.yaml"
-id: req
 baseUrl: ${var.sampleUrl}
 apis:
   - id: defaultMethod

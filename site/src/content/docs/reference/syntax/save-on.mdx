@@ -36,7 +36,7 @@ apis:
 | Code | `saveOn: 201` | 201 only |
 | Class | `saveOn: 4xx` | any 400–499 |
 | List | `saveOn: [400, 422]` | 400 or 422 |
-| Matcher | `saveOn: {in: [400, 409]}`, `saveOn: {between: [400, 499]}` | what the matcher accepts |
+| Matcher | `saveOn: {$in: [400, 409]}`, `saveOn: {$between: [400, 499]}` | what the matcher accepts |
 
 ## Examples
 
@@ -170,7 +170,7 @@ apis:
     expect:
       status: [201, 400]
     saveOn:
-      in: [400, 409]
+      $in: [400, 409]
     save:
       problem: ${response.body.error}
 ```

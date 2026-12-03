@@ -11,7 +11,7 @@ import Playground from '~/components/Playground.svelte';
 ```yaml
 thresholds:
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 
@@ -34,11 +34,11 @@ mix:
 stages:
   - duration: 20s
     users: 2
-checks: full
+expect: all
 thinkTime: 100ms
 thresholds:
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 
@@ -75,9 +75,9 @@ stages:
     users: 200
 thresholds:
   p99:
-    lt: 2s
+    $lt: 2s
   errorRate:
-    lt: 5%
+    $lt: 5%
 abortOn: [errorRate, p99]
 `} />
 

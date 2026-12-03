@@ -30,7 +30,6 @@ Unless a page shows its own files, the examples in this section run in a project
 ```yaml title="services/sample/extra.test.yaml"
 # More tests on the vc init sample. They have no beforeAll, so start
 # the demo service first: vc demo start
-id: sample.extra
 tags: [extra]
 
 tests:
@@ -75,9 +74,9 @@ stages:
     users: 1
 thresholds:
   p95:
-    lt: 1ms
+    $lt: 1ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 ```
 
 ## Commands by job
@@ -168,12 +167,12 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 | `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, config explain | Sets one config value over every other config layer |
 | `--json` | | check, plan, list, history, cache list, load, new auth | Prints JSON instead of text |
 
-`--set` accepts these keys: `profile`, `defaults.concurrency`, `defaults.perHost`, `defaults.timeout`, `defaults.retry.attempts`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
+`--set` accepts these keys: `profile`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
 
 ```console
 $ vc run --set defaults.foo=1
 error: --set: `defaults.foo`: not a setting
-  = help: the settings are profile, defaults.concurrency, defaults.perHost, defaults.timeout, defaults.retry.attempts, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
 ```
 
 ## Selectors
@@ -230,34 +229,34 @@ error: no test or test file matches `sample.nope`
 
 | Variable | Effect |
 | --- | --- |
-| `VIB_VAR_<name>` | Sets the var `<name>`, over the config and profiles. `VIB_VAR_sampleUrl=http://x:1` sets `vars.sampleUrl` |
-| `VIB_PROFILE` | The active profiles, like `--profile` |
-| `VIB_DEFAULTS_CONCURRENCY` | `defaults.concurrency` |
-| `VIB_DEFAULTS_PER_HOST` | `defaults.perHost` |
-| `VIB_DEFAULTS_TIMEOUT` | `defaults.timeout`, for example `9s` |
-| `VIB_DEFAULTS_RETRY_ATTEMPTS` | `defaults.retry.attempts`, for example `1` |
-| `VIB_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay`, for example `100ms` |
-| `VIB_REPORTS_DIR` | `reports.dir` |
-| `VIB_REPORTS_FORMATS` | `reports.formats`, for example `ctrf,junit` |
-| `VIB_CACHE_KEY` | The key for the cross-run cache, as 64 hex digits. Set it in CI, where there is no OS keychain |
+| `VC_VAR_<name>` | Sets the var `<name>`, over the config and profiles. `VC_VAR_sampleUrl=http://x:1` sets `vars.sampleUrl` |
+| `VC_PROFILES` | The active profiles, like `--profile` |
+| `VC_LIMITS_CONCURRENCY` | `limits.concurrency` |
+| `VC_LIMITS_CONNECTIONS_PER_HOST` | `limits.connectionsPerHost` |
+| `VC_DEFAULTS_TIMEOUT` | `defaults.timeout`, for example `9s` |
+| `VC_DEFAULTS_RETRY_MAX` | `defaults.retry.max`, for example `1` |
+| `VC_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay`, for example `100ms` |
+| `VC_REPORTS_DIR` | `reports.dir` |
+| `VC_REPORTS_FORMATS` | `reports.formats`, for example `ctrf,junit` |
+| `VC_CACHE_KEY` | The key for the cross-run cache, as 64 hex digits. Set it in CI, where there is no OS keychain |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Proxy settings for requests (lowercase names work too) |
 | `NO_COLOR` | Any non-empty value turns off colored output |
 | `XDG_CONFIG_HOME` | Where the user config lives: `$XDG_CONFIG_HOME/vibranium/config.yaml`, else `~/.config/vibranium/config.yaml` (`%APPDATA%\vibranium\config.yaml` on Windows) |
 
-Config values come from layers. From lowest to highest: built-in defaults, the user config, `vibranium.config.yaml`, the active profiles, `.env`, `VIB_*` variables, then `--set`. `vc config explain` shows which layer won:
+Config values come from layers. From lowest to highest: built-in defaults, the user config, `vibranium.config.yaml`, the active profiles, `.env`, `VC_*` variables, then `--set`. `vc config explain` shows which layer won:
 
 ```console
-$ VIB_DEFAULTS_TIMEOUT=9s vc config explain defaults.timeout
-defaults.timeout = 9s  (VIB_DEFAULTS_TIMEOUT)
+$ VC_DEFAULTS_TIMEOUT=9s vc config explain defaults.timeout
+defaults.timeout = 9s  (VC_DEFAULTS_TIMEOUT)
   over 30s  (vibranium.config.yaml)
   over 30s  (built-in)
 ```
 
-A `VIB_*` variable can also go in `.env` at the project root. An unknown profile in `VIB_PROFILE` stops the command:
+A `VC_*` variable can also go in `.env` at the project root. An unknown profile in `VC_PROFILES` stops the command:
 
 ```console
-$ VIB_PROFILE=nope vc plan
-error: VIB_PROFILE: no profile `nope`
+$ VC_PROFILES=nope vc plan
+error: VC_PROFILES: no profile `nope`
   = help: the profiles are default
 ```
 

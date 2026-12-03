@@ -54,7 +54,6 @@ $ vc call sample#listUsers
 ```
 
 ```yaml title="services/flow/order.test.yaml"
-id: flow.order
 beforeEach:
   - command: echo beforeEach >> build/order.txt
 afterEach:
@@ -81,7 +80,6 @@ Each entry is a [`call`](/vc-rs/reference/syntax/call/), [`test`](/vc-rs/referen
 - A failed `beforeEach` blocks that instance. `afterEach` still runs:
 
 ```yaml title="services/flow/each2.test.yaml"
-id: flow.each2
 beforeEach:
   - command: exit 4
 afterEach:

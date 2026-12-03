@@ -15,7 +15,7 @@ A file's `profiles` list changes that file's `vars` when a profile is active. Us
 vars:
   currency: USD
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       currency: EUR
 ```
@@ -29,7 +29,7 @@ profiles:
 | `profiles[].id` | profile ID | — | yes | Must be a profile the config declares (V2002) |
 | `profiles[].vars` | map | — | no | Overrides the file's `vars` while this profile is active |
 
-Pick the active profile with `--profile <id>` (or `VIB_PROFILE`). Without it, the config profile marked `default: true` applies. Several profiles apply in order, later ones winning: `--profile staging,eu`.
+Pick the active profile with `--profile <id>` (or `VC_PROFILES`). Without it, the config profile marked `default: true` applies. Several profiles apply in order, later ones winning: `--profile staging,eu`.
 
 ## Examples
 
@@ -68,7 +68,7 @@ The test file overrides its own `currency` under `eu`:
 vars:
   currency: USD
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       currency: EUR
 tests:
@@ -135,7 +135,7 @@ vars:
   tier: free
   zone: from-api-file
 profiles:
-  - id: staging
+  - profile: staging
     vars:
       region: us
       tier: pro
@@ -189,7 +189,7 @@ $ vc explain prof#show --profile staging
 vars:
   currency: USD
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       currency: EUR
 tests:

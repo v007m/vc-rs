@@ -29,7 +29,7 @@ tests:
       - function: ../../hooks/seed.ts#seedTenant
         vars:
           name: acme
-        provides: [tenantId, profiles]
+        saves: [tenantId, profiles]
     call: demo#whoami
     query:
       tenant: ${var.tenantId}
@@ -83,7 +83,7 @@ before:
   - function: ../../hooks/seed.ts#seedTenant
     vars:
       name: acme
-    provides: [tenantId]
+    saves: [tenantId]
 call: demo#whoami
 query:
   tenant: ${var.tenantId}
@@ -131,7 +131,7 @@ A function that runs past its budget is stopped:
       - function: ../../hooks/seed.ts#seedTenant
         vars:
           name: acme
-        provides: [tenantId]
+        saves: [tenantId]
         timeout: 500ms
     call: demo#whoami
     query:

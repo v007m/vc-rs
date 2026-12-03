@@ -122,7 +122,7 @@ tests:
         call: sample#createUser
       - call: prec#show
         vars:
-          c: ${made.body.id}          # the step's response
+          c: ${step.made.body.id}          # the step's response
           d: ${var.shared.userId}     # saved by the beforeAll action
 ```
 
@@ -151,15 +151,15 @@ tests:
         call: sample#createUser
       - call: sample#getUser
         vars:
-          userId: \${created.body.id}
+          userId: \${step.created.body.id}
 `} />
 
 ## How it behaves
 
 - **IDs are unique within a file across every kind.** An api, a test, a step and a `beforeAll` action cannot share an `id` in the same file (V2001).
 - **File IDs must be unique across the project.** `services/prec/saveon.api.yaml` and `services/prec/saveon.test.yaml` both have the ID `prec.saveon`, which is error V2001. Rename one.
-- **The `id:` key at the top of a file is optional.** If you write it, it must match the path, or `vc check` reports V2007 with a certain fix.
-- **Some words are reserved.** An item cannot be called `var`, `env`, `secret`, `response`, `request`, `example`, `item`, `iteration`, `fake`, `dataset` or `run` (V2006). These are template roots, so a step with that ID would be ambiguous.
+- **A file has no `id:` key.** Its ID comes from the path only. An `id:` line that matches the path is [V1019](/vc-rs/reference/diagnostics/v1019/), one that does not is [V2007](/vc-rs/reference/diagnostics/v2007/), and `vc check --fix` removes the line. To change a file's ID, rename the file.
+- **A step or action ID can be any word.** A step's response is read as `${step.<id>.…}` and its saved values as `${var.<id>.…}`, so an ID such as `response` or `item` does not clash with a template root. Only two kinds of ID are reserved ([V2006](/vc-rs/reference/diagnostics/v2006/)): a plugin ID that is a built-in report format, and the client certificate ID `none`.
 - **Naming is linted.** `vc check` warns when a test ID is not a camelCase third-person verb (V4001: `getUser` and `userTest` warn, `getsUser` does not) or an api ID is not camelCase (V4002). `vc check --fix` renames the item and every reference: a test from its `name`, or, when the name does not give a good ID, with its first word conjugated, which `--fix` asks about first. A plural noun such as `usersList` reads as a verb and is not flagged.
 
 ## Common errors
@@ -181,8 +181,8 @@ error[V2007]: the file ID is `prec.clean` from its path, not `clean`
   |
 1 | id: clean
   |     ^^^^^ does not match the path
-  = help: remove the `id:` key, or move the file to match it
-  = fix: Write prec.clean (certain)
+  = help: remove the `id:` key; rename the file to change its ID
+  = fix: Remove `id:` (certain)
 
 1 error · 0 warnings · 4 files checked
 ```
@@ -225,7 +225,7 @@ warning[V4002]: api ID `get_user` is not camelCase
 | [V1005](/vc-rs/reference/diagnostics/v1005/) | An api or test entry has no `id` |
 | [V2001](/vc-rs/reference/diagnostics/v2001/) | Duplicate ID in a file, or two files with one file ID |
 | [V2003](/vc-rs/reference/diagnostics/v2003/) | A call names an api that does not exist |
-| [V2006](/vc-rs/reference/diagnostics/v2006/) | The ID is a reserved word such as `response` |
+| [V2006](/vc-rs/reference/diagnostics/v2006/) | The ID is a reserved word, such as a plugin ID that is a built-in report format |
 | [V2007](/vc-rs/reference/diagnostics/v2007/) | The file's `id:` does not match its path |
 | [V2210](/vc-rs/reference/diagnostics/v2210/) | A `beforeAll` action saves values but has no `id` |
 | [V4001](/vc-rs/reference/diagnostics/v4001/) | A test ID is not camelCase |

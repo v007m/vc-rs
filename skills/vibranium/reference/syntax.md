@@ -95,14 +95,14 @@ tests:
     expect:
       headers:
         content-type:
-          contains: application/json
+          $contains: application/json
       body:
         match:
           "[0].id":
-            type: string
+            $type: string
           "[*].name":
-            every:
-              type: string
+            $every:
+              $type: string
 
   - id: getsCreatedUser
     name: Returns the user that was just created
@@ -119,7 +119,7 @@ tests:
           email: ada@example.com
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
 
   - id: rejectsBadEmail
     name: Rejects a user without an email
@@ -162,33 +162,33 @@ tests:
         match:
           method: POST                    # a literal: equality
           body.ok: true                   # a dotted path into the JSON
-          path: {startsWith: /ec}
-          body.tags: {length: 2}
-          "body.tags[0]": {in: [a, b, c]}
+          path: {$startsWith: /ec}
+          body.tags: {$length: 2}
+          "body.tags[0]": {$in: [a, b, c]}
           "body.tags[*]":
-            every:
-              type: string
+            $every:
+              $type: string
           headers:
-            exists: true
+            $exists: true
           body.missing:
-            exists: false
+            $exists: false
       cel:
         echoes two tags: response.body.body.tags.size() == 2
 ```
 
 | Matcher | Example |
 | --- | --- |
-| Literal, `eq`, `ne` | `id: "2"`, `status: {ne: 500}` |
-| `type` | `{type: string}` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `null`) |
-| `exists`, `empty` | `{exists: false}`, `{empty: false}` |
-| `contains`, `startsWith`, `endsWith`, `regex`, `format` | `{regex: "^ord_\\d+$"}`, `{format: email}` |
-| `in`, `notIn` | `{in: [pending, paid]}` |
-| `lt`, `lte`, `gt`, `gte`, `between` | `{gte: 1}`, `{between: [1, 10]}`, durations for `timing` (`{lt: 500ms}`) |
-| `length` | `{length: 2}`, `{length: {gte: 5}}` |
+| Literal, `eq`, `ne` | `id: "2"`, `status: {$ne: 500}` |
+| `type` | `{$type: string}` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `null`) |
+| `exists`, `empty` | `{$exists: false}`, `{$empty: false}` |
+| `contains`, `startsWith`, `endsWith`, `regex`, `format` | `{$regex: "^ord_\\d+$"}`, `{$format: email}` |
+| `in`, `notIn` | `{$in: [pending, paid]}` |
+| `lt`, `lte`, `gt`, `gte`, `between` | `{$gte: 1}`, `{$between: [1, 10]}`, durations for `timing` (`{$lt: 500ms}`) |
+| `length` | `{$length: 2}`, `{$length: {$gte: 5}}` |
 | `every`, `some`, `none` | Over a list path such as `"[*].name"` |
 | `allOf`, `anyOf`, `not` | Combine other matchers |
 | `body.equals` | The whole body, exactly |
-| `size` | The body's size, beside `body` under `expect`: `size: {lt: 10kb}` (not a matcher inside `match`) |
+| `size` | The body's size, beside `body` under `expect`: `size: {$lt: 10kb}` (not a matcher inside `match`) |
 | `body.schema` | A JSON Schema: `{$file: ../../schemas/user.json}` |
 | `cel` | Named CEL expressions over `response`, `request` and `var` |
 | `custom` | `- function: ../../hooks/checks.ts#name`, returning `true` or a message |
@@ -204,7 +204,7 @@ tests:
     vars:
       tags: []
     expect:
-      size: {lt: 10kb}
+      size: {$lt: 10kb}
       body:
         match:
           body: {ok: true, tags: []}   # the echoed body, no more and no less
@@ -221,8 +221,7 @@ name: User flows
 tests:
   - id: createsThenReadsUser
     name: Creates a user, then reads it back
-    headers:                 # on the test, not at the top of the file
-      authorization: Bearer ${secret.USERS_TOKEN}
+    defaults: {headers: {authorization: "Bearer ${secret.USERS_TOKEN}"}}
     steps:
       - id: create
         call: users#createUser
@@ -231,11 +230,11 @@ tests:
       - id: read
         call: users#getUser
         vars:
-          userId: ${create.body.id}   # a step's response, by step id
+          userId: ${step.create.body.id}   # a step's response, by step id
         expect:
           body:
             match:
-              id: ${create.body.id}
+              id: ${step.create.body.id}
     save:                    # a test-level save reads the last step's response
       readId: ${response.body.id}
 ```
@@ -313,7 +312,7 @@ tests:
   - id: passesOnSecondTry
     name: Passes on a retry (reported as flaky)
     retry:
-      attempts: 2            # further attempts after the first
+      max: 2            # further attempts after the first
       delay: 200ms
     call: users#listUsers
 
@@ -382,9 +381,9 @@ thinkTime:
   max: 300ms
 thresholds:
   p95:
-    lt: 200ms
+    $lt: 200ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 

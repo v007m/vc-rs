@@ -167,7 +167,7 @@ tests:
         match:
           headers.authorization: Basic YWRtaW46czNjcmV0
           headers.x-api-key:
-            exists: false
+            $exists: false
   - id: testNone
     call: authlab#apiOverride
     auth: none
@@ -175,7 +175,7 @@ tests:
       body:
         match:
           headers.authorization:
-            exists: false
+            $exists: false
   - id: queryAuth
     call: authlab#inQuery
     expect:
@@ -190,7 +190,7 @@ A test-level `auth` is the default for each `call` step. A step's own `auth` win
 
 ```yaml title="services/authlab/who.test.yaml"
   - id: stepDefaults
-    auth: fixedToken
+    defaults: {auth: fixedToken}
     steps:
       - call: authlab#fromFile
         expect:
@@ -213,7 +213,7 @@ An auth definition can declare `vars` with defaults. Pass `id` and `vars` to cha
   - id: simpleWithVars
     path: /echo
     auth:
-      id: simpleKey
+      use: simpleKey
       vars:
         apiKey: from-auth-use
 ```

@@ -1,25 +1,25 @@
 ---
-title: "`type`"
+title: "`$type`"
 description: "The type matcher passes when a value has a given JSON type."
 sidebar: { order: 20 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`type` passes when the value has the named JSON type.
+`$type` passes when the value has the named JSON type.
 
 ```yaml
 expect:
   body:
     match:
-      body.id: {type: string}
+      body.id: {$type: string}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `type` | `string`, `number`, `integer`, `boolean`, `object`, `array` or `null` | — | yes | `integer` is a number with no fraction. Quote `"null"`. |
+| `$type` | `string`, `number`, `integer`, `boolean`, `object`, `array` or `null` | — | yes | `integer` is a number with no fraction. Quote `"null"`. |
 
 ## The API
 
@@ -85,7 +85,7 @@ tests:
     expect:
       body:
         match:
-          body.id: {type: string}
+          body.id: {$type: string}
 ```
 
 ```console
@@ -110,8 +110,8 @@ tests:
     expect:
       body:
         match:
-          body.qty: {type: integer}
-          body.total: {type: number}
+          body.qty: {$type: integer}
+          body.total: {$type: number}
 ```
 
 ```console
@@ -136,9 +136,9 @@ tests:
     expect:
       body:
         match:
-          body.tags: {type: array}
-          body.items[0]: {type: object}
-          body.note: {type: "null"}
+          body.tags: {$type: array}
+          body.items[0]: {$type: object}
+          body.note: {$type: "null"}
 ```
 
 ```console
@@ -163,7 +163,7 @@ tests:
     expect:
       body:
         match:
-          body.total: {type: integer}
+          body.total: {$type: integer}
 ```
 
 ```console
@@ -174,8 +174,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.total
     --> services/sample/type.test.yaml:32:23
      |
-  32 |           body.total: {type: integer}
-     |                       ^^^^^^^^^^^^^^^ expected {"type":"integer"}, got 42.5
+  32 |           body.total: {$type: integer}
+     |                       ^^^^^^^^^^^^^^^^ expected {"type":"integer"}, got 42.5
 
 0 passed · 1 failed                                          12ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -193,7 +193,7 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.id: {type: string}
+          body.id: {$type: string}
 `} />
 
 ## How it behaves
@@ -209,7 +209,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Related
 
-- [format](/vc-rs/reference/matchers/format/)
-- [exists](/vc-rs/reference/matchers/exists/)
+- [$format](/vc-rs/reference/matchers/format/)
+- [$exists](/vc-rs/reference/matchers/exists/)
 - [body.schema](/vc-rs/reference/matchers/body-schema/)
 - [All matchers](/vc-rs/reference/matchers//)

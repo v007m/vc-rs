@@ -60,12 +60,12 @@ A test with `steps:` runs its calls in order, in one frame. A step with an `id` 
         call: users#createUser
       - call: users#updateUser
         vars:
-          id: ${created.body.id}
+          id: ${step.created.body.id}
           email: katherine@nasa.example
       - id: reread
         call: users#getUser
         vars:
-          id: ${created.body.id}
+          id: ${step.created.body.id}
         expect:
           body:
             match:

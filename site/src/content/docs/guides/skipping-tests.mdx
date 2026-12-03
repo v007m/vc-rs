@@ -149,7 +149,7 @@ users.crud#deletesUser  Deletes a user  [smoke]  (skipped: auth broken in stagin
 The reports keep the reason too:
 
 - JUnit: `<skipped message="demo service has no search yet"/>`, so the CI test tab shows it.
-- `--reporter json`: each skipped test's `testFinished` event has `"status":"skipped"` and a `skipReason`.
+- `--reporter json`: each skipped test's `testFinished` event has `"status":"skipped"` and a `reason`.
 - CTRF and the HTML report count the test as skipped.
 
 ## When the date passes

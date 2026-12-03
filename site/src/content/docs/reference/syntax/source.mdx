@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 
 ```yaml title="services/pets/pets.api.yaml"
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 ```
@@ -55,14 +55,14 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: { type: object }
+            schema: { $type: object }
   /pets/{petId}:
     get:
       operationId: getPet
       summary: Get pet
       tags: [pets]
       parameters:
-        - { name: petId, in: path, required: true, schema: { type: string } }
+        - { name: petId, $in: path, required: true, schema: { $type: string } }
   /admin/stats:
     get:
       operationId: getStats
@@ -78,11 +78,10 @@ $ vc import openapi specs/pets.yaml --id pets --include pets
 The new api file:
 
 ```yaml title="services/pets/pets.api.yaml"
-id: pets
 name: Pets
 baseUrl: ${var.sampleUrl}
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 
@@ -184,7 +183,7 @@ The headers are rendered under the active profiles (`--profile`, else the `defau
 <Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 apis:

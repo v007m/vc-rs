@@ -1,25 +1,25 @@
 ---
-title: "`empty`"
+title: "`$empty`"
 description: "The empty matcher checks whether a string, list or object is empty."
 sidebar: { order: 22 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`empty: true` passes for an empty string, list or object. `empty: false` passes when it has content.
+`$empty: true` passes for an empty string, list or object. `$empty: false` passes when it has content.
 
 ```yaml
 expect:
   body:
     match:
-      body.tags: {empty: false}
+      body.tags: {$empty: false}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `empty` | `true` or `false` | — | yes | Works on strings, lists and objects. |
+| `$empty` | `true` or `false` | — | yes | Works on strings, lists and objects. |
 
 ## The API
 
@@ -66,7 +66,7 @@ tests:
     expect:
       body:
         match:
-          body.tags: {empty: false}
+          body.tags: {$empty: false}
 ```
 
 ```console
@@ -91,7 +91,7 @@ tests:
     expect:
       body:
         match:
-          body.empty: {empty: true}
+          body.empty: {$empty: true}
 ```
 
 ```console
@@ -116,7 +116,7 @@ tests:
     expect:
       body:
         match:
-          body.tags: {empty: true}
+          body.tags: {$empty: true}
 ```
 
 ```console
@@ -127,8 +127,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.tags
     --> services/sample/empty.test.yaml:22:22
      |
-  22 |           body.tags: {empty: true}
-     |                      ^^^^^^^^^^^^^ expected {"empty":true}, got ["new","vip"]
+  22 |           body.tags: {$empty: true}
+     |                      ^^^^^^^^^^^^^^ expected {"empty":true}, got ["new","vip"]
 
 0 passed · 1 failed                                          85ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -147,7 +147,7 @@ tests:
     expect:
       body:
         match:
-          body.missing: {empty: false}
+          body.missing: {$empty: false}
 ```
 
 ```console
@@ -158,8 +158,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.missing
     --> services/sample/empty.test.yaml:29:25
      |
-  29 |           body.missing: {empty: false}
-     |                         ^^^^^^^^^^^^^^ expected {"empty":false}, got nothing
+  29 |           body.missing: {$empty: false}
+     |                         ^^^^^^^^^^^^^^^ expected {"empty":false}, got nothing
 
 0 passed · 1 failed                                          48ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -177,14 +177,14 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.tags: {empty: false}
+          body.tags: {$empty: false}
 `} />
 
 ## How it behaves
 
 - A string is empty when it has no characters; a list when it has no items; an object when it has no keys.
-- A missing value, a number, a boolean or `null` fails both `empty: true` and `empty: false`.
-- To check an exact size, use [length](/vc-rs/reference/matchers/length/).
+- A missing value, a number, a boolean or `null` fails both `$empty: true` and `$empty: false`.
+- To check an exact size, use [$length](/vc-rs/reference/matchers/length/).
 
 ## Common errors
 
@@ -193,6 +193,6 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Related
 
-- [length](/vc-rs/reference/matchers/length/)
-- [exists](/vc-rs/reference/matchers/exists/)
+- [$length](/vc-rs/reference/matchers/length/)
+- [$exists](/vc-rs/reference/matchers/exists/)
 - [All matchers](/vc-rs/reference/matchers//)

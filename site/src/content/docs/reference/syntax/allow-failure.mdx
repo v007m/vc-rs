@@ -52,7 +52,6 @@ $ vc call sample#listUsers
 ```
 
 ```yaml title="services/sample/allow.test.yaml"
-id: sample.allow
 name: Allow failure
 
 tests:
@@ -196,12 +195,12 @@ next     vc run --failed
 
 ### In reports
 
-With `--reporter json`, the test's `status` is `allowedFailure`, `failure` holds what went wrong, and `skipReason` holds the reason. Totals count it under `allowedFailures`:
+With `--reporter json`, the test's `status` is `allowedFailure`, `failure` holds what went wrong, and `reason` holds the reason. Totals count it under `allowedFailures`:
 
 ```console
 $ vc run payments.refunds --reporter json
 ...
-{"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call payments#listRefunds","code":"V5101","message":"status: expected [201], got 200"},"instance":1,"label":"payments.refunds#refundsInFull","name":null,"skipReason":"refunds sandbox is down, see #340","status":"allowedFailure","test":"payments.refunds#refundsInFull"}
+{"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call payments#listRefunds","code":"V5101","message":"status: expected [201], got 200"},"instance":1,"label":"payments.refunds#refundsInFull","name":null,"reason":"refunds sandbox is down, see #340","status":"allowedFailure","test":"payments.refunds#refundsInFull"}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":1,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 ...
 ```

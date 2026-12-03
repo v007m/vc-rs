@@ -108,7 +108,7 @@ jobs:
       - run: vc sync --check
       - run: vc run --profile ci --report junit,ctrf,html --out reports
         env:
-          VIB_CACHE_KEY: ${{ secrets.VIB_CACHE_KEY }}
+          VC_CACHE_KEY: ${{ secrets.VC_CACHE_KEY }}
           SHOP_API_TOKEN: ${{ secrets.SHOP_API_TOKEN }}
       - if: always()
         uses: actions/upload-artifact@v4
@@ -140,14 +140,14 @@ api-tests:
     reports:
       junit: reports/junit.xml
 ```
-Set `VIB_CACHE_KEY` and your secrets as masked CI/CD variables. GitLab passes them to the job as environment variables.
+Set `VC_CACHE_KEY` and your secrets as masked CI/CD variables. GitLab passes them to the job as environment variables.
   </TabItem>
   <TabItem label="Jenkins">
 ```groovy title="Jenkinsfile"
 pipeline {
   agent any
   environment {
-    VIB_CACHE_KEY  = credentials('vib-cache-key')
+    VC_CACHE_KEY  = credentials('vc-cache-key')
     SHOP_API_TOKEN = credentials('shop-api-token')
   }
   stages {
@@ -190,17 +190,17 @@ Install `vc` on the agent once, with the `cargo install` line above. A Jenkins w
 
 Keep it with your CI system's cache, as in the pipelines above.
 
-### VIB_CACHE_KEY
+### VC_CACHE_KEY
 
 The `cache:` entries are encrypted. On a laptop the key lives in the OS keychain. A CI runner has no keychain, so without a key the cross-run cache is off: every `cache:` action runs each time, and the run warns. Here the project has a `beforeAll` that calls `sample#createUser` with a `cache:` of `for: 24h`:
 
 ```console
 $ vc run
 ...
-warning: cache: V5113: no cache key: the OS keychain cannot be used: Platform failure: A default keychain could not be found.; `cache:` actions run every time this run (set `VIB_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
+warning: cache: V5113: no cache key: the OS keychain cannot be used: Platform failure: A default keychain could not be found.; `cache:` actions run every time this run (set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
 ```
 
-Make a key once, store it as a CI secret, and pass it to the job as `VIB_CACHE_KEY`:
+Make a key once, store it as a CI secret, and pass it to the job as `VC_CACHE_KEY`:
 
 ```console
 $ openssl rand -hex 32
@@ -209,9 +209,9 @@ $ openssl rand -hex 32
 It must be 64 hex digits and the same on every run. With another key, existing entries are not readable and count as misses, so they are made again; nothing fails. A malformed key prints the same V5113 warning:
 
 ```console
-$ VIB_CACHE_KEY=nothex vc run
+$ VC_CACHE_KEY=nothex vc run
 ...
-warning: cache: V5113: no cache key: `VIB_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (...)
+warning: cache: V5113: no cache key: `VC_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (...)
 ```
 
 With a good key, the second run takes the cached result and skips the call. `vc cache list` shows what is kept:
@@ -224,7 +224,7 @@ sample#createUser  expires 2026-11-11 06:19Z  profile default
 Pass `--no-cache` to ignore the cache for one run.
 
 <Aside type="caution">
-A pull request from a fork can read the cache of the branch it targets in some CI systems. Do not give fork builds the `VIB_CACHE_KEY` secret if cached values include anything sensitive.
+A pull request from a fork can read the cache of the branch it targets in some CI systems. Do not give fork builds the `VC_CACHE_KEY` secret if cached values include anything sensitive.
 </Aside>
 
 ## Related

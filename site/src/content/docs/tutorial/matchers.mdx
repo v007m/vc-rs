@@ -33,8 +33,8 @@ tests:
       status: 200
       body:
         match:
-          '': {length: 2}
-          '[*].id': {every: {type: string}}
+          '': {$length: 2}
+          '[*].id': {$every: {$type: string}}
           '[0].name': Ada Lovelace
 
   - id: getsAda
@@ -45,16 +45,16 @@ tests:
     expect:
       body:
         match:
-          name: {startsWith: Ada}
+          name: {$startsWith: Ada}
       cel:
         has a first and last name: response.body.name.contains(' ')
 ```
 
 What changed:
 
-- **`'': {length: 2}`**: an empty path means the whole body. Its length, the number of items in a list, must be 2.
-- **`'[*].id': {every: {type: string}}`**: `[*]` is every element. `every` requires its matcher, here `type: string`, to hold for each of them. Matchers nest.
-- **`name: {startsWith: Ada}`**: the name starts with `Ada` and may continue.
+- **`'': {$length: 2}`**: an empty path means the whole body. Its length, the number of items in a list, must be 2.
+- **`'[*].id': {$every: {$type: string}}`**: `[*]` is every element. `every` requires its matcher, here `type: string`, to hold for each of them. Matchers nest.
+- **`name: {$startsWith: Ada}`**: the name starts with `Ada` and may continue.
 - **`cel:`**: a [CEL](/vc-rs/reference/templates/cel-in-one-minute/) expression, for what no matcher says. Its key is a label that appears in a failure, and it can contain spaces. `response.body.name` is the parsed body. The expression must be true.
 
 `query: {limit: 2}` asks the demo for the first two users. Later chapters create users while the tests run at once, and without a limit the length check could see a third user and fail now and then.
@@ -85,8 +85,8 @@ plan  2 tests in 1 file · profile default
   error[V5101]: expect.body.match
     --> services/users/crud.test.yaml:11:15
      |
-  11 |           '': {length: 3}
-     |               ^^^^^^^^^^^ expected {"length":3}, got [{"id":"1","name":"Ada Lovelace"},{"id":"2","name":"Grace Hopper"}]
+  11 |           '': {$length: 3}
+     |               ^^^^^^^^^^^^ expected {"length":3}, got [{"id":"1","name":"Ada Lovelace"},{"id":"2","name":"Grace Hopper"}]
 ✓ users.crud#getsAda — Gets Ada by ID                             2ms
 
 1 passed · 1 failed                                          2ms · profile default

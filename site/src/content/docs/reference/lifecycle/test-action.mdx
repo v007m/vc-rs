@@ -44,7 +44,7 @@ apis:
 ```yaml title="services/demo/reuse.test.yaml"
 tests:
   - id: makesAnItem
-    standalone: false        # only for reuse; never runs on its own
+    reuseOnly: true        # only for reuse; never runs on its own
     call: demo#createItem
     vars:
       label: reused
@@ -52,7 +52,7 @@ tests:
   - id: reusesWithProvides
     before:
       - test: demo.reuse#makesAnItem
-        provides: [itemId]
+        saves: [itemId]
     call: demo#whoami
     query:
       item: ${var.itemId}
@@ -95,7 +95,7 @@ Reuse a multi-step flow with a time budget for all of its calls:
 ```yaml title="services/demo/flow.test.yaml"
 tests:
   - id: makesThreeItems
-    standalone: false
+    reuseOnly: true
     steps:
       - call: demo#createItem
         repeat: 3
@@ -121,7 +121,7 @@ The reused test's own test-level `expect` is checked, as when it runs on its own
 
 <Playground client:visible kind="test" code={`tests:
   - id: makesAnItem
-    standalone: false
+    reuseOnly: true
     call: demo#createItem
     vars:
       label: reused
@@ -129,7 +129,7 @@ The reused test's own test-level `expect` is checked, as when it runs on its own
   - id: usesTheItem
     before:
       - test: demo.reuse#makesAnItem
-        provides: [itemId]
+        saves: [itemId]
     call: demo#whoami
     query:
       item: \${var.itemId}

@@ -6,7 +6,7 @@ sidebar: { order: 17 }
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-A setting can come from several [layers](/vc-rs/reference/config/layering/): the built-in default, your user config, `vibranium.config.yaml`, the active profiles, `.env`, `VIB_*` environment variables and `--set`. `vc config explain` shows which one won.
+A setting can come from several [layers](/vc-rs/reference/config/layering/): the built-in default, your user config, `vibranium.config.yaml`, the active profiles, `.env`, `VC_*` environment variables and `--set`. `vc config explain` shows which one won.
 
 ```console
 $ vc config explain [OPTIONS] <KEY>
@@ -16,7 +16,7 @@ $ vc config explain [OPTIONS] <KEY>
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `<KEY>` | | | A setting or a var, by its `--set` key: `profile`, `defaults.concurrency`, `defaults.perHost`, `defaults.timeout`, `defaults.retry.attempts`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, or `vars.<name>` |
+| `<KEY>` | | | A setting or a var, by its `--set` key: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, or `vars.<name>` |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value over every other config layer, as on `vc run` |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
@@ -40,8 +40,8 @@ $ vc config explain defaults.timeout --set defaults.timeout=5s
 defaults.timeout = 5s  (--set)
   over 30s  (vibranium.config.yaml)
   over 30s  (built-in)
-$ VIB_DEFAULTS_TIMEOUT=9s vc config explain defaults.timeout
-defaults.timeout = 9s  (VIB_DEFAULTS_TIMEOUT)
+$ VC_DEFAULTS_TIMEOUT=9s vc config explain defaults.timeout
+defaults.timeout = 9s  (VC_DEFAULTS_TIMEOUT)
   over 30s  (vibranium.config.yaml)
   over 30s  (built-in)
 ```
@@ -68,21 +68,21 @@ profile = default  (vibranium.config.yaml)
 ```console
 $ vc config explain defaults.timeoot
 error: no setting `defaults.timeoot`
-  = help: did you mean `defaults.timeout` or `defaults.perHost`?
-$ vc config explain history.keep
-error: no setting `history.keep`
-  = help: the settings are profile, defaults.concurrency, defaults.perHost, defaults.timeout, defaults.retry.attempts, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, vars.sampleUrl and vars.<name>
+  = help: did you mean `defaults.timeout` or `limits.connectionsPerHost`?
+$ vc config explain history.keepRuns
+error: no setting `history.keepRuns`
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, vars.sampleUrl and vars.<name>
 $ vc config explain reports.dir --profile nope
 error: --profile: no profile `nope`
   = help: the profiles are default
 ```
 
-Only the keys listed above can be explained. Other settings, such as `history.keep`, are not covered yet; read them in `vibranium.config.yaml`.
+Only the keys listed above can be explained. Other settings, such as `history.keepRuns`, are not covered yet; read them in `vibranium.config.yaml`.
 
 ## Related
 
 <CardGrid>
   <LinkCard title="Config layering" href="/vc-rs/reference/config/layering/" description="Every layer, in order." />
-  <LinkCard title="VIB_ variables" href="/vc-rs/reference/config/vib-variables/" description="Set config from the environment." />
+  <LinkCard title="VC_ variables" href="/vc-rs/reference/config/vc-variables/" description="Set config from the environment." />
   <LinkCard title="config explain in depth" href="/vc-rs/reference/config/config-explain/" description="More examples with profiles and the user config." />
 </CardGrid>

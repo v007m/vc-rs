@@ -14,7 +14,7 @@ expect:
   body:
     match:
       id:
-        type: string
+        $type: string
       name: Ada Lovelace
 ```
 
@@ -110,12 +110,12 @@ expect:
       body.tags[0]: a
       body.tags[-1]: b
       body.tags[*]:
-        every:
-          in: [a, b]
+        $every:
+          $in: [a, b]
       headers["user-agent"]:
-        startsWith: vibranium
+        $startsWith: vibranium
       query:
-        empty: true
+        $empty: true
 ```
 
 Each failing path is its own error, with the expected and the actual value:
@@ -145,8 +145,8 @@ A path that is not in the body reports `got nothing`. Only `exists: false` passe
     body:
       match:
         "[*].id":
-          every:
-            type: string
+          $every:
+            $type: string
         "[0]":
           id: "1"
           name: Ada Lovelace
@@ -241,10 +241,10 @@ A failure names the JSON pointer and the rule that failed:
       body:
         match:
           "[*].id":
-            every:
-              type: string
+            $every:
+              $type: string
           "[0].name":
-            startsWith: Ada
+            $startsWith: Ada
 `} />
 
 ## How it behaves
@@ -258,7 +258,7 @@ A failure names the JSON pointer and the rule that failed:
 Some mistakes are not caught by `vc check` yet and only fail at run time:
 
 - A misspelt `$` matcher, such as `{ $startWith: A }`, is the error [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix; a plain key such as `{ startWith: A }` is a literal map.
-- A scalar matcher on a `[*]` path, such as `tags[*]: { gt: 1 }`, is the error [V2306](/vc-rs/reference/diagnostics/v2306/); wrap it in `every` or `some`.
+- A scalar matcher on a `[*]` path, such as `tags[*]: { $gt: 1 }`, is the error [V2306](/vc-rs/reference/diagnostics/v2306/); wrap it in `every` or `some`.
 - A schema file that is not a valid JSON Schema fails with `is not a valid JSON Schema`.
 - A JSONPath-style `$.id` is read as a field named `$` and reports `got nothing`. Write `id`.
 </Aside>

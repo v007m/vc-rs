@@ -89,7 +89,6 @@ These keys sit next to `call` and override or extend the api for this one call:
 The api already knows how to call the endpoint, so the test only states what it expects.
 
 ```yaml title="services/flow/call.test.yaml"
-id: flow.call
 tests:
   - id: listsUsers
     call: sample#listUsers
@@ -192,7 +191,7 @@ Inside [`steps`](/vc-rs/reference/syntax/steps/), each `call` is one request. Gi
           status: 200
           body:
             match:
-              id: ${created.body.id}
+              id: ${step.created.body.id}
 ```
 
 `sample#createUser` saves `userId`, so `sample#getUser` (path `/users/${var.userId}`) reads the user that was just made.

@@ -148,7 +148,7 @@ This takes about nine minutes.
          key: flaky-${run.id}
          failTimes: 1
        retry:
-         attempts: 2
+         max: 2
          delay: 100ms
        expect:
          status: 200

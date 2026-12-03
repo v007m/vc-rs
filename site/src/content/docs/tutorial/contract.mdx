@@ -33,7 +33,7 @@ This takes about eight minutes.
        expect:
          body:
            match:
-             name: {startsWith: Ada}
+             name: {$startsWith: Ada}
            schema:
              $file: ../../openapi/users.yaml#/components/schemas/User
          cel:
@@ -173,7 +173,7 @@ After `vc sync`, `vc check` warns V3203, because `createUser` still calls the de
 
 ## Try it in the browser
 
-The schema check runs in the browser. Press **Run**, then change `name: {startsWith: Ada}` in `crud.test.yaml` and run it again. The browser holds `openapi/users.yaml` but its editor shows only definition files, so the schema break from step 2 needs vc on your machine. So does `vc sync`, which fetches the spec over the network.
+The schema check runs in the browser. Press **Run**, then change `name: {$startsWith: Ada}` in `crud.test.yaml` and run it again. The browser holds `openapi/users.yaml` but its editor shows only definition files, so the schema break from step 2 needs vc on your machine. So does `vc sync`, which fetches the spec over the network.
 
 <PlaygroundFull client:visible project={tutorial} file="services/users/crud.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
 

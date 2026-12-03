@@ -7,7 +7,7 @@ sidebar: { order: 10 }
 import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-Tests run in parallel, up to `defaults.concurrency`. Values saved in `beforeRun` and `beforeAll` are computed once and shared by every test, so treat them as read-only. When a shared action fails, only the tests that read its values are blocked.
+Tests run in parallel, up to `limits.concurrency`. Values saved in `beforeRun` and `beforeAll` are computed once and shared by every test, so treat them as read-only. When a shared action fails, only the tests that read its values are blocked.
 
 The example calls the demo server (`vc demo start`) through a small api file, `demo`. `demo#createItem` is a `POST /users` that saves the new user's ID as `itemId`, and `demo#deleteItem` deletes it; `demo#status` is a `GET /status/${var.code}` that answers with that status, so `code: 503` makes it fail; `demo#whoami` is a `GET /echo`, which sends the request back:
 

@@ -169,7 +169,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
          body:
            match:
              headers.authorization:
-               startsWith: "Bearer "
+               $startsWith: "Bearer "
 
      - id: logsInWithBasicAuth
        name: Logs in with HTTP basic auth
@@ -184,7 +184,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
        name: Rejects basic auth for another user
        call: demo#token
        auth:
-         id: clientBasic
+         use: clientBasic
          vars:
            user: someone
        expect:
@@ -198,7 +198,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
          body:
            match:
              headers.x-api-key:
-               exists: true
+               $exists: true
 
      - id: sendsKeyInQuery
        name: Sends the API key in the query string
@@ -208,7 +208,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
          body:
            match:
              query.api_key:
-               exists: true
+               $exists: true
 
      - id: rejectsMissingCredentials
        name: Rejects a token request without credentials
@@ -620,7 +620,7 @@ auth:
     type: flow
     vars:
       lifetime: 60          # a default; the login step saves the real value
-    steps:
+    requests:
       - id: login
         method: POST
         url: ${var.demoUrl}/auth/token

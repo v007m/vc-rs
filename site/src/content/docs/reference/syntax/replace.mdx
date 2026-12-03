@@ -38,7 +38,7 @@ apis:
       status: 200
       headers:
         content-type:
-          contains: json
+          $contains: json
       body:
         match:
           method: POST
@@ -136,16 +136,14 @@ $ vc explain lab.expect#replacesAll
 
 ```yaml
 - id: testReplace
-  expect:
-    replace: true
-    status: 200
+  defaults: {expect: {replace: true, status: 200}}
   steps:
     - call: checked#post
     - call: checked#post
       expect:
         headers:
           content-type:
-            contains: json
+            $contains: json
 ```
 
 ```console

@@ -97,7 +97,7 @@ before:
   - function: ../../hooks/seed.ts#seedTenant
     vars:
       name: acme
-    provides: [tenantId]
+    saves: [tenantId]
 call: demo#whoami
 query:
   tenant: ${var.tenantId}

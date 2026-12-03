@@ -71,7 +71,7 @@ tests:
     expect:
       body:
         match:
-          error: {contains: email}
+          error: {$contains: email}
 ```
 
 ```console
@@ -107,7 +107,7 @@ tests:
       status: 400
       body:
         match:
-          error: {contains: email}
+          error: {$contains: email}
 ```
 
 ```console
@@ -133,7 +133,7 @@ tests:
       replace: true
       body:
         match:
-          id: {exists: true}
+          id: {$exists: true}
 ```
 
 ```console
@@ -159,7 +159,7 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          error: {contains: email}
+          error: {$contains: email}
 `} />
 
 ## How it behaves

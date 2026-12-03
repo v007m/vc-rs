@@ -73,14 +73,14 @@ auth:
 
   - id: browserLogin           # opens the browser once, then caches the token
     type: oauth2AuthorizationCode
-    authorizeUrl: ${var.idpUrl}/authorize
+    authorizationUrl: ${var.idpUrl}/authorize
     tokenUrl: ${var.idpUrl}/oauth/token
     clientId: shop-cli
     pkce: true
     redirectPort: 8765
 
   - id: refreshLogin
-    type: oauth2Refresh
+    type: oauth2RefreshToken
     tokenUrl: ${var.idpUrl}/oauth/token
     clientId: shop-cli
     refreshToken: ${secret.SHOP_REFRESH_TOKEN}
@@ -89,7 +89,7 @@ auth:
     type: flow
     refreshBefore: 30s
     refreshOn: [401, 419]
-    steps:
+    requests:
       - id: login
         method: POST
         url: ${var.shopUrl}/login

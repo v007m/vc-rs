@@ -431,7 +431,6 @@ After any of the three, `vc sync --check` exits `0` again. `--take` and `--resol
 ```yaml title="services/users/users.api.yaml"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
 # users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
-id: users
 name: Users
 baseUrl: ${var.usersUrl}
 source:
@@ -488,7 +487,6 @@ apis:
 ```yaml title="services/users/openapi.test.yaml"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/test.schema.json
 # users.openapi · test file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#tests
-id: users.openapi
 
 tests:
   - id: listsUsers
@@ -535,7 +533,7 @@ tests:
     name: Delete user
     before:
       - call: users#createUser
-        keep: true
+        cleanup: false
     call: users#deleteUser
     vars:
       id: ${var.userId}

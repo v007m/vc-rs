@@ -1,25 +1,25 @@
 ---
-title: "`every`"
+title: "`$every`"
 description: "The every matcher checks that all elements of a list match."
 sidebar: { order: 29 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`every` passes when each element of a list matches the nested matcher.
+`$every` passes when each element of a list matches the nested matcher.
 
 ```yaml
 expect:
   body:
     match:
-      body.items[*].price: {every: {gt: 0}}
+      body.items[*].price: {$every: {$gt: 0}}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `every` | matcher or value | — | yes | A plain value means each element equals it. |
+| `$every` | matcher or value | — | yes | A plain value means each element equals it. |
 
 ## The API
 
@@ -79,7 +79,7 @@ tests:
     expect:
       body:
         match:
-          body.items[*].price: {every: {gt: 0}}
+          body.items[*].price: {$every: {$gt: 0}}
 ```
 
 ```console
@@ -104,7 +104,7 @@ tests:
     expect:
       body:
         match:
-          body.tags: {every: {type: string, length: {lte: 5}}}
+          body.tags: {$every: {$type: string, $length: {$lte: 5}}}
 ```
 
 ```console
@@ -129,7 +129,7 @@ tests:
     expect:
       body:
         match:
-          body.empty: {every: {gt: 0}}
+          body.empty: {$every: {$gt: 0}}
 ```
 
 ```console
@@ -154,7 +154,7 @@ tests:
     expect:
       body:
         match:
-          body.items[*].price: {every: {lt: 20}}
+          body.items[*].price: {$every: {$lt: 20}}
 ```
 
 ```console
@@ -165,8 +165,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.items[*].price
     --> services/sample/every.test.yaml:29:32
      |
-  29 |           body.items[*].price: {every: {lt: 20}}
-     |                                ^^^^^^^^^^^^^^^^^ expected {"every":{"lt":20}}, got [10,32.5]
+  29 |           body.items[*].price: {$every: {$lt: 20}}
+     |                                ^^^^^^^^^^^^^^^^^^^ expected {"every":{"lt":20}}, got [10,32.5]
 
 0 passed · 1 failed                                          5ms · profile default
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
@@ -175,7 +175,7 @@ next     vc run --failed
 
 ### Use a list path for fields
 
-Inside `every`, the matcher applies to the element itself. A map whose keys are not matcher names is a literal object, so this compares each item to the object `{price: {gt: 0}}`.
+Inside `$every`, the matcher applies to the element itself. A map whose keys are not matcher names is a literal object, so this compares each item to the object `{price: {$gt: 0}}`.
 
 ```yaml title="services/sample/every.test.yaml"
 tests:
@@ -185,7 +185,7 @@ tests:
     expect:
       body:
         match:
-          body.items: {every: {price: {gt: 0}}}
+          body.items: {$every: {price: {$gt: 0}}}
 ```
 
 ```console
@@ -196,15 +196,15 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.items
     --> services/sample/every.test.yaml:36:23
      |
-  36 |           body.items: {every: {price: {gt: 0}}}
-     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"every":{"price":{"gt":0}}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
+  36 |           body.items: {$every: {price: {$gt: 0}}}
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"every":{"price":{"gt":0}}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
 
 0 passed · 1 failed                                          7ms · profile default
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-Write `body.items[*].price: {every: {gt: 0}}` instead.
+Write `body.items[*].price: {$every: {$gt: 0}}` instead.
 
 ## Try it
 
@@ -217,7 +217,7 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.items[*].price: {every: {gt: 0}}
+          body.items[*].price: {$every: {$gt: 0}}
 `} />
 
 ## How it behaves
@@ -228,14 +228,14 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
-- [V2306](/vc-rs/reference/diagnostics/v2306/): a scalar matcher written straight on a `[*]` path, such as `body.items[*].price: {gt: 0}`. It would compare the whole list, so `vc check` refuses it. Wrap it in `every`, `some` or `none`.
+- [V2306](/vc-rs/reference/diagnostics/v2306/): a scalar matcher written straight on a `[*]` path, such as `body.items[*].price: {$gt: 0}`. It would compare the whole list, so `vc check` refuses it. Wrap it in `$every`, `$some` or `$none`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [some](/vc-rs/reference/matchers/some/)
-- [none](/vc-rs/reference/matchers/none/)
-- [length](/vc-rs/reference/matchers/length/)
+- [$some](/vc-rs/reference/matchers/some/)
+- [$none](/vc-rs/reference/matchers/none/)
+- [$length](/vc-rs/reference/matchers/length/)
 - [All matchers](/vc-rs/reference/matchers//)

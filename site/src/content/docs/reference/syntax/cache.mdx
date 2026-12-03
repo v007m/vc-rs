@@ -70,7 +70,6 @@ beforeAll:
 ### Create an admin once an hour
 
 ```yaml title="services/flow/cache.test.yaml"
-id: flow.cache
 beforeAll:
   - id: admin
     call: sample#createUser
@@ -146,10 +145,10 @@ tests:
 - A hit returns only the saved values. The action sends no request and its `expect` is not checked. The `verify` call is reported like any other, hit or miss.
 - Only a passed result is stored.
 - A cached action's cleanup runs when you clear the entry with `vc cache clear`, not at the end of the run. A replaced or expired entry's cleanup runs outside any test, so it shows only when it fails, as a warning.
-- Entries are encrypted with ChaCha20-Poly1305. The key comes from `VIB_CACHE_KEY` (64 hex digits) or the OS keychain. With neither, the cache is off and `vc` prints V5113.
+- Entries are encrypted with ChaCha20-Poly1305. The key comes from `VC_CACHE_KEY` (64 hex digits) or the OS keychain. With neither, the cache is off and `vc` prints V5113.
 
 <Aside type="tip">
-In CI, set `VIB_CACHE_KEY` from a secret, or pass `--no-cache`. A runner with no keychain otherwise runs without the cache.
+In CI, set `VC_CACHE_KEY` from a secret, or pass `--no-cache`. A runner with no keychain otherwise runs without the cache.
 </Aside>
 
 ## Common errors

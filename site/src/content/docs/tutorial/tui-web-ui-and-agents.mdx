@@ -62,16 +62,15 @@ These are programs on your machine, so there is nothing to run in the browser he
        agents:
          call: [GET, POST]
          approve: [PUT, PATCH, DELETE]
-         run: true
-         writeDefinitions: ask
+         run: allow
+         write: ask
      - id: staging
        vars:
          usersUrl: http://localhost:7422
          greeterUrl: grpc://localhost:7422
        agents:
-         call: [GET]
-         approve: [POST, PUT, PATCH, DELETE]
-         run: true
+         call: {read: allow, change: ask, delete: ask}
+         run: allow
    ```
 
    ```console
@@ -95,7 +94,7 @@ These are programs on your machine, so there is nothing to run in the browser he
 
    ```text
    run_tests {"ids": ["users.crud#getsAda"]}
-   {"exit": 0, "notices": [], "run": 82, "seed": 1503734418798765, "tests": [{"attempts": 1, "blockedBy": null, "durationMs": 4, "id": "users.crud#getsAda", "message": null, "skipReason": null, "status": "passed"}]}
+   {"exit": 0, "notices": [], "run": 82, "seed": 1503734418798765, "tests": [{"attempts": 1, "blockedBy": null, "durationMs": 4, "id": "users.crud#getsAda", "message": null, "reason": null, "status": "passed"}]}
    ```
 
 5. **Approve the write.** The agent's `write_definition` call doesn't write anything yet, because `writeDefinitions` is `ask`. It waits as a request, and shows up in `vc approvals` (or in the web UI's **Agents** space, if it is open). Here the agent proposed `services/users/agent.test.yaml`:

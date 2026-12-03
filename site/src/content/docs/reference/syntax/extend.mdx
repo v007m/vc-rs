@@ -89,7 +89,7 @@ tests:
         call: bodylab#post
       - call: bodylab#post
         body:
-          $extend: ${original.body.body}
+          $extend: ${step.original.body.body}
           shipping:
             city: Pune
           items: [z]
@@ -105,9 +105,9 @@ tests:
                 items: [z]
                 name: null
               body.label:
-                exists: false
+                $exists: false
               body.shipping.zip:
-                exists: false
+                $exists: false
               headers.content-type: application/json
 ```
 
@@ -155,7 +155,7 @@ tests:
             address:
               city: Paris
           body.address.zip:
-            exists: false
+            $exists: false
 ```
 
 ### Save a changed copy
@@ -194,7 +194,7 @@ When a value is a JSON string, convert it with the [`json`](/vc-rs/reference/pip
           payload: ${response.body.body.payload}
       - call: bodylab#post
         body:
-          $extend: ${var.payload | json}
+          $extend: ${var.payload | fromJson}
           b:
             d: 3
         expect:
@@ -229,7 +229,7 @@ tests:
         call: bodylab#post
       - call: bodylab#post
         body:
-          $extend: \${original.body.body}
+          $extend: \${step.original.body.body}
           shipping:
             city: Pune
           $remove: [label]

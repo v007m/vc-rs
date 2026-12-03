@@ -10,7 +10,6 @@ import Playground from '~/components/Playground.svelte';
 When YAML can't say it, a function can: every hook is `function: path#exportName`, an exported function in a `.ts`, `.mts`, `.js` or `.mjs` file that runs inside the engine.
 
 ```yaml title="services/signed/signed.api.yaml"
-id: signed
 baseUrl: ${var.sampleUrl}
 apis:
   - id: upload
@@ -78,7 +77,7 @@ tests:
       body:
         match:
           headers.x-content-sha256:
-            regex: "^[0-9a-f]{64}$"
+            $regex: "^[0-9a-f]{64}$"
           headers.x-signature: 05adb6136df81e3e602f08cc5dc869eaebe29840103fa0be61c89e3aa04091ce
 ```
 
@@ -121,7 +120,6 @@ export const failOnServerError = ({ request, response }) => {
 ```
 
 ```yaml title="services/signed/signed.api.yaml"
-id: signed
 name: Signed uploads on the demo
 baseUrl: ${var.sampleUrl}
 afterResponse:                  # every api in this file
@@ -154,7 +152,7 @@ tests:
       - function: ../../hooks/seed.ts#makeAccount
         vars:
           prefix: demo
-        provides: [accountId, token, query]
+        saves: [accountId, token, query]
     call: sample#echo
     body:
       accountId: ${var.accountId}
@@ -234,7 +232,7 @@ export const isDocument: CustomCheck = ({ response }) => {
       - function: ../../hooks/seed.ts#makeAccount
         vars:
           prefix: demo
-        provides: [accountId]
+        saves: [accountId]
         timeout: 500ms
     call: sample#echo
     body:

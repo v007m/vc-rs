@@ -19,7 +19,7 @@ plugins:
     resolved: plugins/summary
     integrity: blake3-a11084702bbbbdcc343769f53f65a837ba6bdb6cec8505937e79a93b3082b386
     permissions:
-      network: []
+      hosts: []
       secrets: [reportToken]
       files: []
 ```
@@ -33,7 +33,7 @@ plugins:
 | `plugins[].source` | text | As written in the config: `npm:…` or `path:…` |
 | `plugins[].resolved` | text | The folder for a `path:` source, or the exact package version for `npm:` |
 | `plugins[].integrity` | text | `blake3-…` over the folder's files for `path:`, npm's own hash for `npm:` |
-| `plugins[].permissions` | `network`, `secrets`, `files` lists | What you approved |
+| `plugins[].permissions` | `hosts`, `secrets`, `files` lists | What you approved |
 
 You never edit this file by hand.
 
@@ -49,7 +49,7 @@ plugins:
     resolved: plugins/stamp
     integrity: blake3-5d2b236bd2f863cf6f724276c99c6bead89a55c72638b0da32478b52fbfcaf80
     permissions:
-      network: []
+      hosts: []
       secrets: [stampKey]
       files: []
   - id: summary
@@ -57,7 +57,7 @@ plugins:
     resolved: plugins/summary
     integrity: blake3-a11084702bbbbdcc343769f53f65a837ba6bdb6cec8505937e79a93b3082b386
     permissions:
-      network: []
+      hosts: []
       secrets: [reportToken]
       files: []
 ```
@@ -65,7 +65,7 @@ plugins:
 **Files changed after approval.** Someone edited the installed copy of a `path:` plugin. The run refuses it on its first call:
 
 ```console
-warning[V5118]: cannot write the `summary` report: plugin `summary` could not start: V5118: its installed files changed since vibranium.lock approved them: write state to $VIB_PLUGIN_DATA; re-approve with `vc plugin add` if the change was intended
+warning[V5118]: cannot write the `summary` report: plugin `summary` could not start: V5118: its installed files changed since vibranium.lock approved them: write state to $VC_PLUGIN_DATA; re-approve with `vc plugin add` if the change was intended
 ```
 
 **The manifest asks for more than the lock grants.** A new secret was added to the `permissions` of the `summary` plugin from [Write a plugin](/vc-rs/reference/plugins/writing-a-plugin/#the-plugins-the-other-pages-use):
@@ -104,7 +104,7 @@ reports:
 
 - For a `path:` plugin, the hash covers the installed files, skipping `.git`, `.vibranium` and `__pycache__`. The run checks it again on the plugin's first call, and only for a plugin the run uses.
 - For an `npm:` plugin, the integrity is npm's hash of the tarball, checked when it is fetched.
-- A plugin must not write into its install folder, because that changes the hash. It keeps its files in `$VIB_PLUGIN_DATA` instead.
+- A plugin must not write into its install folder, because that changes the hash. It keeps its files in `$VC_PLUGIN_DATA` instead.
 - A run refuses a plugin whose manifest asks for more than its lock entry grants, and one that is not in the lock at all.
 
 <Aside>
@@ -120,5 +120,5 @@ The lock is a review point. It decides which secrets a plugin gets, records the 
 ## Related
 
 - [vc plugin commands](/vc-rs/reference/plugins/commands/)
-- [vibranium-plugin.yaml](/vc-rs/reference/plugins/manifest/)
+- [vibranium.plugin.yaml](/vc-rs/reference/plugins/manifest/)
 - [Permissions](/vc-rs/reference/plugins/permissions/)

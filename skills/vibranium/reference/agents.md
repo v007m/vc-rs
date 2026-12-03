@@ -88,7 +88,7 @@ Never run `vc approve` yourself, edit the `agents` block, or switch to a wider p
 | `vc plan --json` | Files, lifecycle actions and test instances, in order |
 | `vc list tests\|apis\|files --json` | An array of definitions |
 | `vc history --json` | Runs: `id`, `kind` (`run`, `load`, `adhoc`), `status`, `seed`, `startedMs`, `finishedMs` |
-| `vc history show [run] --json` | `{run, tests: [{id, status, message, blockedBy, skipReason, attempts, durationMs}]}`. `message` holds the first failure with its diff |
+| `vc history show [run] --json` | `{run, tests: [{id, status, message, blockedBy, reason, attempts, durationMs}]}`. `message` holds the first failure with its diff |
 | `vc load <id> --json` | The final load report |
 | `vc run --json` (`--reporter json`) | One event per line (NDJSON) |
 

@@ -1,25 +1,25 @@
 ---
-title: "`not`"
+title: "`$not`"
 description: "The not matcher passes when its nested matcher fails."
 sidebar: { order: 32 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`not` passes when the nested matcher does not.
+`$not` passes when the nested matcher does not.
 
 ```yaml
 expect:
   body:
     match:
-      body.status: {not: {in: [closed, cancelled]}}
+      body.status: {$not: {$in: [closed, cancelled]}}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `not` | matcher or value | — | yes | A plain value means the value does not equal it. |
+| `$not` | matcher or value | — | yes | A plain value means the value does not equal it. |
 
 ## The API
 
@@ -63,7 +63,7 @@ tests:
     expect:
       body:
         match:
-          body.status: {not: {in: [closed, cancelled]}}
+          body.status: {$not: {$in: [closed, cancelled]}}
 ```
 
 ```console
@@ -88,7 +88,7 @@ tests:
     expect:
       body:
         match:
-          body.email: {not: {contains: test}}
+          body.email: {$not: {$contains: test}}
 ```
 
 ```console
@@ -113,7 +113,7 @@ tests:
     expect:
       body:
         match:
-          body.status: {not: {eq: active}}
+          body.status: {$not: {$eq: active}}
 ```
 
 ```console
@@ -124,8 +124,8 @@ plan  1 test in 1 file · profile default
   error[V5101]: expect.body.match.body.status
     --> services/sample/not.test.yaml:22:24
      |
-  22 |           body.status: {not: {eq: active}}
-     |                        ^^^^^^^^^^^^^^^^^^^ expected {"not":{"eq":"active"}}, got "active"
+  22 |           body.status: {$not: {$eq: active}}
+     |                        ^^^^^^^^^^^^^^^^^^^^^ expected {"not":{"eq":"active"}}, got "active"
 
 0 passed · 1 failed                                          18ms · profile default
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
@@ -134,7 +134,7 @@ next     vc run --failed
 
 ### A missing path passes
 
-The nested matcher fails on a missing value, so `not` passes. Add `exists: true` when the field is required.
+The nested matcher fails on a missing value, so `$not` passes. Add `$exists: true` when the field is required.
 
 ```yaml title="services/sample/not.test.yaml"
 tests:
@@ -144,14 +144,14 @@ tests:
     expect:
       body:
         match:
-          body.state: {not: {eq: 1}}
+          body.state: {$not: {$eq: 1}}
   - id: needsTheField
     name: Status is present and not closed
     call: sample#echoOrder
     expect:
       body:
         match:
-          body.status: {exists: true, not: {eq: closed}}
+          body.status: {$exists: true, $not: {$eq: closed}}
 ```
 
 ```console
@@ -176,24 +176,24 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          body.status: {not: {in: [closed, cancelled]}}
+          body.status: {$not: {$in: [closed, cancelled]}}
 `} />
 
 ## How it behaves
 
-- `not` inverts the result of its nested matcher, whatever it is.
+- `$not` inverts the result of its nested matcher, whatever it is.
 - A missing value passes, because the nested matcher fails on it.
-- For simple cases, [ne](/vc-rs/reference/matchers/ne/) and [notIn](/vc-rs/reference/matchers/not-in/) read better.
+- For simple cases, [$ne](/vc-rs/reference/matchers/ne/) and [$notIn](/vc-rs/reference/matchers/not-in/) read better.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [ne](/vc-rs/reference/matchers/ne/)
-- [notIn](/vc-rs/reference/matchers/not-in/)
-- [none](/vc-rs/reference/matchers/none/)
+- [$ne](/vc-rs/reference/matchers/ne/)
+- [$notIn](/vc-rs/reference/matchers/not-in/)
+- [$none](/vc-rs/reference/matchers/none/)
 - [All matchers](/vc-rs/reference/matchers//)

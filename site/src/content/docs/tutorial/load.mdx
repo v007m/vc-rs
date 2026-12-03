@@ -45,12 +45,12 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
    thinkTime:
      min: 50ms
      max: 200ms
-   checks: full
+   expect: all
    thresholds:
      p95:
-       lt: 200ms
+       $lt: 200ms
      errorRate:
-       lt: 1%
+       $lt: 1%
    abortOn: [errorRate]
    ```
 
@@ -100,12 +100,12 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
    thinkTime:
      min: 50ms
      max: 200ms
-   checks: full
+   expect: all
    thresholds:
      p95:
-       lt: 200ms
+       $lt: 200ms
      errorRate:
-       lt: 1%
+       $lt: 1%
    abortOn: [errorRate]
    ```
 

@@ -61,8 +61,8 @@ tests:
       status: 200
       body:
         match:
-          '': {length: 2}
-          '[*].id': {every: {type: string}}
+          '': {$length: 2}
+          '[*].id': {$every: {$type: string}}
           '[0].name': Ada Lovelace
 
   - id: getsAda
@@ -73,7 +73,7 @@ tests:
     expect:
       body:
         match:
-          name: {startsWith: Ada}
+          name: {$startsWith: Ada}
       cel:
         has a first and last name: response.body.name.contains(' ')
 
@@ -83,7 +83,7 @@ tests:
     expect:
       body:
         match:
-          id: {type: string}
+          id: {$type: string}
           name: Katherine Johnson
           email: katherine@example.com
 ```
@@ -120,7 +120,7 @@ Sometimes you want the data to stay, to look at it. `keep: true` on a call skips
     name: Creates a user and keeps it
     steps:
       - call: users#createUser
-        keep: true
+        cleanup: false
 ```
 
 ```console
