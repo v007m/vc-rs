@@ -66,7 +66,7 @@ tests:
 | `beforeAll` | list of actions | — | no | Runs once, before the file's first test. |
 | `afterAll` | list of actions | — | no | Runs once, after the file's last test, then the file's cleanups. |
 | action `id` | camelCase | — | when it saves | Values are read as `${var.<id>.<name>}`. Without an `id`, a saving action is error V2210. |
-| action `cache` | map | — | no | Reuse the result across runs. See [cache](/vc-rs/reference/syntax/cache/). |
+| action `cache` | map, or a duration (`cache: 12h`) | — | no | Reuse the result across runs. See [cache](/vc-rs/reference/syntax/cache/). |
 
 ## How it behaves
 

@@ -95,7 +95,7 @@ steps:
   - call: prec#show
     vars:
       b: ${var.buyer.email}       # ada@example.com
-      c: ${made.body.id}          # the step's response, no save needed
+      c: ${step.made.body.id}     # the step's response, no save needed
 ```
 
 A step `id` gives you `${step.made.body...}` without a save. Use `save` when you want a short name, or when the value must outlive the step's response.

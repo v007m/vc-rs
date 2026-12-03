@@ -121,17 +121,17 @@ expect:
 Each failing path is its own error, with the expected and the actual value:
 
 ```console
-✕ lab.fails#badMatch                                              3ms
+✕ lab.fails#badMatch                                              2ms
   error[V5101]: expect.body.match.body.name
-    --> services/lab/fails.test.yaml:19:22
-     |
-  19 |           body.name: Grace
-     |                      ^^^^^ expected "Grace", got "Ada"
+   --> services/lab/fails.test.yaml:7:22
+    |
+  7 |           body.name: Grace
+    |                      ^^^^^ expected "Grace", got "Ada"
   error[V5101]: expect.body.match.body.tags
-    --> services/lab/fails.test.yaml:21:13
-     |
-  21 |             length: 5
-     |             ^^^^^^^^^ expected {"$length":5}, got ["a","b"]
+   --> services/lab/fails.test.yaml:9:13
+    |
+  9 |             $length: 5
+    |             ^^^^^^^^^^ expected {"$length":5}, got {"$length":2}
 ```
 
 A path that is not in the body reports `got nothing`. Only `$exists: false` passes there.
@@ -182,21 +182,34 @@ A path that is not in the body reports `got nothing`. Only `$exists: false` pass
 A failure prints a diff of the expected and the actual body:
 
 ```console
-✕ lab.fails#badEquals                                             4ms
+✕ lab.fails#badEquals                                             2ms
   error[V5101]: expect.body.equals
-    --> services/lab/fails.test.yaml:30:11
+    --> services/lab/fails.test.yaml:15:11
      |
-  30 |           method: POST
-     |           ^^^^^^^^^^^^ expected {"method":"POST"}, got {"body":"plain words", ...}
+  15 |           method: POST
+     |           ^^^^^^^^^^^^ expected {"method":"POST"}, got {"body":{"word":"plain words"},"headers":{"accept":"application/json","accept-encoding":"gzip, br, zstd, deflate","content-length":"22","content-type":"application/json","host":"localhost:7421","user-agent":"vibranium/2"},"method":"POST","path":"/echo","query":{}}
      = diff:
        --- expected
        +++ actual
-       @@ -1,3 +1,15 @@
+       @@ -1,3 +1,16 @@
         {
        -  "method": "POST"
-       +  "body": "plain words",
+       +  "body": {
+       +    "word": "plain words"
+       +  },
        +  "headers": {
-       ...
+       +    "accept": "application/json",
+       +    "accept-encoding": "gzip, br, zstd, deflate",
+       +    "content-length": "22",
+       +    "content-type": "application/json",
+       +    "host": "localhost:7421",
+       +    "user-agent": "vibranium/2"
+       +  },
+       +  "method": "POST",
+       +  "path": "/echo",
+       +  "query": {}
+        }
+       \ No newline at end of file
 ```
 
 **A JSON Schema, from a file or inline.**
@@ -224,11 +237,11 @@ expect:
 A failure names the JSON pointer and the rule that failed:
 
 ```console
-✕ lab.fails#badSchema                                             4ms
+✕ lab.fails#badSchema                                             2ms
   error[V5101]: expect.body.schema
-    --> services/lab/fails.test.yaml:36:11
+    --> services/lab/fails.test.yaml:21:11
      |
-  36 |           $file: ../../schemas/echo.json
+  21 |           $file: ../../schemas/echo.json
      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /body/word: value is not of type "integer"
 ```
 
@@ -251,7 +264,7 @@ A failure names the JSON pointer and the rule that failed:
 
 - **Merging.** Each `match` path is its own check, keyed by the path as written. A more specific level replaces the check for the same path only. `equals` and `schema` are one check each.
 - **Paths are compared as written.** `body: { word: hi }` is the path `body` with a literal map, and `body.word: hi` is the path `body.word`. They are different checks, so both run. The first also requires `body` to have no other fields.
-- **`[*]` yields a list.** Use a list matcher on it: `every`, `some`, `none`, `length` or `contains`.
+- **`[*]` yields a list.** Use a list matcher on it: `$every`, `$some`, `$none`, `$length` or `$contains`.
 - **Templates.** `match` and `equals` values can use `${…}`. Schema files are read as written.
 
 <Aside type="caution">

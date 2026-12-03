@@ -21,7 +21,7 @@ body:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `$extend` | template that renders an object | — | yes | The starting object. Usually `${<stepId>.body}`, `${response.body}` or `${var.<name>}`. |
+| `$extend` | template that renders an object | — | yes | The starting object. Usually `${step.<stepId>.body}`, `${response.body}` or `${var.<name>}`. |
 | other keys | any | — | no | Changes. Maps merge deeply. Lists and plain values replace. `null` sets a field to `null`. |
 | `$remove` | list of paths | — | no | Dotted paths to drop, such as `shipping.zip` or `"items[0]"`. Applied after the changes. |
 
@@ -182,7 +182,7 @@ In `save`, `$extend` keeps a modified response for later steps. A path with an i
 
 ### Extend JSON that arrived as text
 
-When a value is a JSON string, convert it with the [`json`](/vc-rs/reference/pipes/) pipe first:
+When a value is a JSON string, convert it with the [`fromJson`](/vc-rs/reference/pipes/) pipe first:
 
 ```yaml title="services/bodylab/extend2.test.yaml"
   - id: extendsParsedText
@@ -309,4 +309,4 @@ See [V2101](/vc-rs/reference/diagnostics/v2101/), [V1001](/vc-rs/reference/diagn
 - [save](/vc-rs/reference/syntax/save/): keep a changed copy
 - [vars](/vc-rs/reference/syntax/vars/)
 - [steps](/vc-rs/reference/syntax/steps/): read an earlier step's response by its `id`
-- [Pipes](/vc-rs/reference/pipes/): `json`
+- [Pipes](/vc-rs/reference/pipes/): `fromJson`

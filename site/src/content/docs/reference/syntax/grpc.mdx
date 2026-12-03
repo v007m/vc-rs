@@ -72,7 +72,7 @@ On each api, a `grpc` block of its own, which is not the file's `grpc` block abo
 | --- | --- | --- | --- | --- |
 | `grpc.rpc` | text | | yes | The method's name as the `.proto` writes it; one the service does not declare is V2319 |
 
-A `grpc` api always posts to `/<service>/<rpc>`, so `method`, `path` and `query` are V2213; `headers` are sent as metadata. A `grpc` block on an api of another type is V2213 too. The old `rpc: GetOrder` beside `id` is still read, as V1019, and `vc check --fix` moves it into `grpc`.
+A `grpc` api always posts to `/<service>/<rpc>`, so `method`, `path` and `query` are V2213; `headers` are sent as metadata. A `grpc` block on an api of another type is V2213 too. The old `rpc: GetOrder` beside `id` is V1019, an error, and `vc check --fix` moves it into `grpc`.
 
 ## What a call reads
 

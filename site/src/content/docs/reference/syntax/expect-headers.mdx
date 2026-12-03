@@ -24,7 +24,7 @@ This page covers checks on the **response**. To send request headers, see [heade
 | --- | --- | --- | --- | --- |
 | `headers.<name>` | string or matcher | none | no | The name is case-insensitive. A string must equal the whole header value. Values can use templates. |
 
-Header values are always strings. The matchers that make sense are `eq`, `ne`, `in`, `$notIn`, `exists`, `contains`, `$startsWith`, `$endsWith`, `regex`, `empty`, `length` and `not`.
+Header values are always strings. The matchers that make sense are `$eq`, `$ne`, `$in`, `$notIn`, `$exists`, `$contains`, `$startsWith`, `$endsWith`, `$regex`, `$empty`, `$length` and `$not`.
 
 ## Examples
 
@@ -77,15 +77,15 @@ expect:
 A literal compares the full text, so a parameter you did not expect makes it fail:
 
 ```console
-✕ hd.headers#literalMismatch                                      4ms
+✕ hd.headers#mismatchesLiteral                                    2ms
   error[V5101]: expect.headers.content-type
-    --> services/hd/headers.test.yaml:31:23
-     |
-  31 |         content-type: application/json; charset=utf-8
-     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected "application/json; charset=utf-8", got "application/json"
+   --> services/hd/headers.test.yaml:6:23
+    |
+  6 |         content-type: application/json; charset=utf-8
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected "application/json; charset=utf-8", got "application/json"
 ```
 
-**Part of the value.** Use `contains` or `$startsWith` when the server may add parameters such as `charset`.
+**Part of the value.** Use `$contains` or `$startsWith` when the server may add parameters such as `charset`.
 
 ```yaml
 expect:
@@ -108,11 +108,12 @@ expect:
 A missing header reports `got nothing`:
 
 ```console
+✕ hd.headers#misses                                               2ms
   error[V5101]: expect.headers.x-missing
-    --> services/lab/fails.test.yaml:13:11
+    --> services/hd/headers.test.yaml:12:11
      |
-  13 |           exists: true
-     |           ^^^^^^^^^^^^ expected {"$exists":true}, got nothing
+  12 |           $exists: true
+     |           ^^^^^^^^^^^^^ expected {"$exists":true}, got nothing
 ```
 
 **From a var.** A value can be a template. The name can be written in any case.
@@ -158,7 +159,7 @@ expect:
 - **Missing headers** report `got nothing`. Only `$exists: false` passes on a missing header.
 
 <Aside type="caution">
-A numeric matcher on a header compares a string with a number and fails: `content-length: { $gt: 10 }` reports `expected {"$gt":10}, got "301"`. Use the `cel` form above.
+A numeric matcher on a header compares a string with a number and fails: `content-length: { $gt: 10 }` reports `expected {"$gt":10}, got "273"`. Use the `cel` form above.
 </Aside>
 
 ## Common errors

@@ -72,7 +72,7 @@ These keys sit next to `call` and override or extend the api for this one call:
 | `call` | api ID | — | yes | The full `fileId#id`. Inside the same file the short `id` works too. |
 | `id` | camelCase | — | no | Names the call so a later step can read its response, such as `${step.created.body.id}`. Required on a `beforeAll` or `beforeRun` action that saves values. |
 | `vars` | map | — | no | Replaces the api's vars of the same name. See [vars](/vc-rs/reference/syntax/vars/). |
-| `auth` | string or map | api, then config | no | An auth name from the config, `none`, or `use` and `vars`. See [auth](/vc-rs/reference/syntax/auth/). |
+| `auth` | string or map | the api's, else the file's | no | An auth name from the config, `none`, or `use` and `vars`. See [auth](/vc-rs/reference/syntax/auth/). |
 | `headers` | map | — | no | Merged per key over the api's headers. |
 | `query` | map | — | no | Merged per key over the api's query. |
 | `body` | any | api body | no | Replaces the api's body. |
@@ -229,16 +229,25 @@ tests:
 An api ID with a typo fails `vc check` and suggests the closest match:
 
 ```console
-error[V2003]: unknown api "sample#listUser"
-   = help: did you mean `sample#listUsers`?
-   = fix: Replace with sample#listUsers (certain)
+error[V2003]: unknown api `sample#listUser`
+ --> services/sample/bad1.test.yaml:3:11
+  |
+3 |     call: sample#listUser
+  |           ^^^^^^^^^^^^^^^ no api has this ID
+  = help: did you mean `sample#listUsers`?
+  = fix: Replace with sample#listUsers (certain)
 ```
 
-A bare ID is never resolved against the current file. Write the api's full ID:
+A bare ID is read as an api of the same file. A test file defines no apis, so there it names nothing; write the api's full ID:
 
 ```console
-error[V2003]: unknown api "flow.bad2#listUsers"
-   = help: another file's item is `fileId#id`
+error[V2003]: unknown api `sample.bad2#listUsers`
+ --> services/sample/bad2.test.yaml:3:11
+  |
+3 |     call: listUsers
+  |           ^^^^^^^^^ no api has this ID
+  = help: did you mean `sample#listUsers`?
+  = fix: Replace with sample#listUsers (certain)
 ```
 
 A test entry needs exactly one of `call` and `steps`:

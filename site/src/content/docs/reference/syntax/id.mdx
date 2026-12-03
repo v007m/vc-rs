@@ -109,7 +109,7 @@ The fix is `call: prec.clean#make`.
 
 ### Step IDs name a response
 
-Give a step an `id` and later steps can read its response as `${<stepId>.body...}`. In a `beforeAll` block, the `id` also groups the action's saved values: `${var.shared.userId}`. `prec#show` sends `c` and `d` in a `POST /echo` body.
+Give a step an `id` and later steps can read its response as `${step.<stepId>.body...}`. In a `beforeAll` block, the `id` also groups the action's saved values: `${var.shared.userId}`. `prec#show` sends `c` and `d` in a `POST /echo` body.
 
 ```yaml title="services/prec/saves.test.yaml"
 beforeAll:

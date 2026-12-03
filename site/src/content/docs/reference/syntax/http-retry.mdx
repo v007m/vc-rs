@@ -91,10 +91,10 @@ The body shows the 200 came on the third request for that key.
 `vc call` reports the time of the last attempt. `vc run` reports the whole test, backoff included:
 
 ```console
-$ vc run slow.time#retriesTransport slow.time#noRetryByDefault slow.time#postNotRetried
+$ vc run slow.time#retriesTransport slow.time#skipsRetryByDefault slow.time#sendsPostOnce
 plan  3 tests in 1 file · profile dev
 
-✕ slow.time#postNotRetried                                        3ms
+✕ slow.time#sendsPostOnce                                         2ms
   error[V5101]: expect.status
     --> services/slow/slow.api.yaml:23:5
      |
@@ -106,7 +106,7 @@ plan  3 tests in 1 file · profile dev
   28 |         max: 3
      |         ^^^^^^ expected ["2xx"], got 503
      = note: expected by api slow#flakyPost
-✕ slow.time#noRetryByDefault                                      2ms
+✕ slow.time#skipsRetryByDefault                                   2ms
   error[V5101]: expect.status
    --> services/slow/slow.api.yaml:3:5
     |
@@ -118,16 +118,16 @@ plan  3 tests in 1 file · profile dev
   9 |       key: ${fake.string.uuid}
     |       ^^^^^^^^^^^^^^^^^^^^^^^^ expected ["2xx"], got 503
     = note: expected by api slow#flakyOff
-✓ slow.time#retriesTransport                                    271ms
+✓ slow.time#retriesTransport                                    227ms
 
-1 passed · 2 failed                                              274ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed · 2 failed                                          228ms · profile dev
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 8386810112310141: pass `--seed 8386810112310141` to run with the same generated data
+seed 8399795144143173: pass `--seed 8399795144143173` to run with the same generated data
 ```
 
 <Aside>
-The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep them; `/status/503` answers 503 every time. A rerun with the same `--seed` sends `/flaky` keys the demo has already counted, so `noRetryByDefault` passes on its first request, while `postNotRetried` fails the same way. To reproduce a run exactly, restart the demo first: `vc demo stop`, then `vc demo start --detach`. `stop` ends the demo, and so clears its counts, only once no other project has joined it; see [Share a running demo](/vc-rs/reference/cli/demo/#share-a-running-demo). `/flaky` and `/poll` each count at most 1024 keys, so a long-running demo that gets a new key on every call eventually answers new keys with 400; see [what the demo serves](/vc-rs/reference/cli/demo/#what-it-serves).
+The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep them; `/status/503` answers 503 every time. A rerun with the same `--seed` sends `/flaky` keys the demo has already counted, so `skipsRetryByDefault` passes on its first request, while `sendsPostOnce` fails the same way. To reproduce a run exactly, restart the demo first: `vc demo stop`, then `vc demo start --detach`. `stop` ends the demo, and so clears its counts, only once no other project has joined it; see [Share a running demo](/vc-rs/reference/cli/demo/#share-a-running-demo). `/flaky` and `/poll` each count at most 1024 keys, so a long-running demo that gets a new key on every call eventually answers new keys with 400; see [what the demo serves](/vc-rs/reference/cli/demo/#what-it-serves).
 </Aside>
 
 ### POST is not retried unless you say so

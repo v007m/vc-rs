@@ -79,7 +79,7 @@ vars:
   c: from-api-file
   d: from-api-file
 profiles:
-  - profile: default
+  - profile: dev
     vars:
       d: from-api-file-profile
 apis:
@@ -122,7 +122,7 @@ tests:
 ```console
 $ vc explain prec.levels#showsLevels
 prec.levels#showsLevels
-profile  default
+profile  dev
 call prec#show
   POST http://localhost:7421/echo
   vars
@@ -132,7 +132,7 @@ call prec#show
     a  from-test  (test)
     b  from-test-file  (file prec.levels)
     c  from-api-file  (file prec)
-    d  from-api-file-profile  (file prec, profile default)
+    d  from-api-file-profile  (file prec, profile dev)
   headers
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
@@ -148,7 +148,7 @@ Call the api on its own and the api's defaults win instead:
 ```console
 $ vc explain prec#show
 prec#show
-profile  default
+profile  dev
   POST http://localhost:7421/echo
   vars
     sampleUrl  http://localhost:7421  (vibranium.config.yaml)
@@ -157,7 +157,7 @@ profile  default
     a  from-api  (api prec#show)
     b  from-api  (api prec#show)
     c  from-api-file  (file prec)
-    d  from-api-file-profile  (file prec, profile default)
+    d  from-api-file-profile  (file prec, profile dev)
   headers
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
@@ -258,8 +258,10 @@ error[V2101]: ${var.nickname} is used but never set
  --> services/layer/unset.test.yaml:5:23
   |
 5 |       greeting: hello ${var.nickname}
-  |                       ^^^^^^^^^^^^^^^ no level sets nickname for profile default
+  |                       ^^^^^^^^^^^^^^^ no level sets nickname for profile dev
   = help: set it in this test's vars, in the file's vars, or in the config's vars
+
+1 error · 0 warnings · 7 files checked
 ```
 
 A template root used where it does not exist yet is V2105:

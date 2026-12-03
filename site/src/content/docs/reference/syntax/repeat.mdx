@@ -217,7 +217,7 @@ reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 - If one iteration of a step fails, the step fails. The cleanups of the iterations that passed still run.
 - Every instance of a repeated test is labeled `[repeat n]`, the first one too, whether the count comes from `repeat` or from `vc run --repeat`.
 - With both [`examples`](/vc-rs/reference/syntax/examples/) and `repeat`, every row runs `repeat` times: `[row 1, repeat 1]`, `[row 1, repeat 2]`, `[row 2, repeat 1]` and so on.
-- `repeat` and [`forEach`](/vc-rs/reference/syntax/for-each/) on the same step are V2214; on a test, `repeat` with `examples` runs every row that many times: write the one you mean.
+- `repeat` and [`forEach`](/vc-rs/reference/syntax/for-each/) on the same step are V2214; on a test, `repeat` with `examples` runs every row that many times.
 - `repeat: 0`, or any number below 1, is an error (`V2302`). Use [`skip`](/vc-rs/reference/syntax/skip/) to park a test.
 
 <Aside type="note">

@@ -87,9 +87,10 @@ $ vc explain users.crud#createsMember
 ...
   expect
     status: 201  (api users#create)
-    header content-type: contains json  (api users#create)
-    match id: type string  (api users#create)
+    header content-type: $contains json  (api users#create)
+    match id: $type string  (api users#create)
     match email: ada@example.com  (test users.crud#createsMember)
+  cleanup  users#delete
 ```
 
 **A negative test.** Writing `status` in the test replaces the api's `status: 201`. The api's other checks still apply, so the body check on `id` would fail on a 400 response. Override that check too, by writing the same path:
@@ -112,12 +113,12 @@ $ vc explain users.crud#createsMember
 Without the `id` override the run reports the inherited check:
 
 ```console
-✕ users.crud#rejectsMissingEmail                                  3ms
+✕ users.crud#rejectsMissingEmail                                  2ms
   error[V5101]: expect.body.match.id
-    --> services/users/users.api.yaml:20:13
+    --> services/users/users.api.yaml:27:13
      |
-  20 |             type: string
-     |             ^^^^^^^^^^^^ expected {"$type":"string"}, got nothing
+  27 |             $type: string
+     |             ^^^^^^^^^^^^^ expected {"$type":"string"}, got nothing
      = note: expected by api users#create
 ```
 

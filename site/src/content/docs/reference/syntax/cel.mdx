@@ -34,6 +34,8 @@ CEL reads like a one-line JavaScript expression. It has no loops, network or fil
 | `item`, `iteration` | the current `forEach` item and `repeat` index |
 | `example` | the current `examples` row |
 | `step` | the response of an earlier step, such as `step.created.body.id` |
+| `dataset` | one of your datasets: its whole list of rows, such as `size(dataset.capitals)` |
+| `run` | `id`, `startedAt` and `profiles` of the run |
 
 `secret`, `fake` and `generator` are not available in CEL (V2105). Set a var from a template and read it as `var.<name>`.
 

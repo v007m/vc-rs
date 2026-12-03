@@ -47,7 +47,7 @@ apis:
 ```console
 $ vc explain req#defaultMethod
 req#defaultMethod
-profile  default
+profile  dev
   GET http://localhost:7421/echo
   vars
     sampleUrl  http://localhost:7421  (vibranium.config.yaml)
@@ -72,7 +72,7 @@ apis:
 ```console
 $ vc explain prefix#first
 prefix#first
-profile  default
+profile  dev
   GET http://localhost:7421/users/1
   vars
     sampleUrl  http://localhost:7421  (vibranium.config.yaml)
@@ -83,7 +83,7 @@ profile  default
     status: 2xx  (default)
 
 $ vc call prefix#first
-200 OK · 7 ms · api expect passed
+200 OK · 1 ms · api expect passed
 {
   "id": "1",
   "name": "Ada Lovelace"
@@ -96,7 +96,7 @@ A [profile](/vc-rs/reference/syntax/profiles/) replaces the var, so the same tes
 
 ```yaml title="vibranium.config.yaml"
 profiles:
-  - id: default
+  - id: dev
     default: true
   - id: staging
     vars:
@@ -122,7 +122,7 @@ For one run only, use `--set`:
 ```console
 $ vc explain req#defaultMethod --set vars.sampleUrl=http://localhost:9000
 req#defaultMethod
-profile  default
+profile  dev
   GET http://localhost:9000/echo
   vars
     sampleUrl  http://localhost:9000  (--set)
@@ -150,7 +150,7 @@ tests:
 ```console
 $ vc explain nobase.urls#pointsElsewhere
 nobase.urls#pointsElsewhere
-profile  default
+profile  dev
 call req#defaultMethod
   GET http://localhost:7421/users/echo
   vars
@@ -162,12 +162,12 @@ call req#defaultMethod
     status: 404  (test nobase.urls#pointsElsewhere)
 
 $ vc run nobase.urls
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✓ nobase.urls#pointsElsewhere                                     0ms
+✓ nobase.urls#pointsElsewhere                                     1ms
 
-1 passed                                                     55ms · profile default
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed                                                     2ms · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
 ### No baseUrl
@@ -213,7 +213,7 @@ A relative path with no `baseUrl` also passes `vc check`, then fails when sent:
 ```console
 $ vc explain nobase#rel
 nobase#rel
-profile  default
+profile  dev
   GET /echo
   vars
     sampleUrl  http://localhost:7421  (vibranium.config.yaml)
@@ -224,7 +224,7 @@ profile  default
     status: 2xx  (default)
 
 $ vc call nobase#rel
-✗ `nobase#rel` sends to `/echo`, which is not a full URL: no `baseUrl` is set for `nobase` (profile default); help: add `baseUrl: ${var.nobaseUrl}` to its api file and set `nobaseUrl` in the config, a profile, or with `--set vars.nobaseUrl=http://…`
+✗ `nobase#rel` sends to `/echo`, which is not a full URL: no `baseUrl` is set for `nobase` (profile dev); help: add `baseUrl: ${var.nobaseUrl}` to its api file and set `nobaseUrl` in the config, a profile, or with `--set vars.nobaseUrl=http://…`
 ```
 
 A `baseUrl` var that no level sets fails `vc check` with [V2101](/vc-rs/reference/diagnostics/v2101/). A host that can't be reached fails the call with [V5105](/vc-rs/reference/diagnostics/v5105/).
