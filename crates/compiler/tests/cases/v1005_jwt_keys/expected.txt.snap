@@ -23,7 +23,7 @@ error[V1005]: an `oauth2JwtBearer` auth needs `tokenUrl`
    |           ^^^^^^^^^^^^^^^ `tokenUrl` is missing
    = help: add `tokenUrl:` with the token endpoint's URL
 
-error[V1005]: a `oauth2JwtBearer` auth needs `claims.iss`
+error[V1005]: an `oauth2JwtBearer` auth needs `claims.iss`
   --> vibranium.config.yaml:14:11
    |
 14 |     type: oauth2JwtBearer
