@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use vc_model::{Alert, AlertChannel, AlertTrigger, Program, ScheduleRunner, Tag, TemplateValue};
 
-const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: staging\n    default: true\nplugins:\n  - id: acmeAuth\n    source: npm:@acme/vibranium-auth@2\n    config: {realm: partners, retries: 2}\n  - id: localReport\n    source: path:plugins/report\nalerts:\n  - on: [failed, recovered]\n    profiles: [staging, prod]\n    tags: [smoke]\n    notify:\n      - webhook: {url: https://hooks.example/vibranium}\n      - pagerduty: {routingKey: '${secret.PD_KEY}'}\n  - notify:\n      - slack: {channel: '#qa', url: '${secret.SLACK_HOOK}'}\n";
+const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: staging\n    default: true\n  - id: prod\nplugins:\n  - id: acmeAuth\n    source: npm:@acme/vibranium-auth@2\n    config: {realm: partners, retries: 2}\n  - id: localReport\n    source: path:plugins/report\nalerts:\n  - on: [failed, recovered]\n    profiles: [staging, prod]\n    tags: [smoke]\n    notify:\n      - webhook: {url: https://hooks.example/vibranium}\n      - pagerduty: {routingKey: '${secret.PD_KEY}'}\n  - notify:\n      - slack: {channel: '#qa', url: '${secret.SLACK_HOOK}'}\n";
 
 const SCHEMA: &str = "# @sensitive\nPD_KEY=\nSLACK_HOOK=\n";
 

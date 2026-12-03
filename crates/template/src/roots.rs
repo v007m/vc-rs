@@ -3,7 +3,7 @@ use vc_model::{Namespace, Reference, Segment, StringTable, Sym};
 
 use crate::codes;
 use crate::parse;
-use crate::response_parts;
+use crate::root_parts;
 
 /// Roots available everywhere (D125).
 const EVERYWHERE: &[Namespace] = &[
@@ -158,10 +158,7 @@ impl Roots {
         if let Some((roots, why)) = self.only {
             return if roots.contains(&ns) { Ok(()) } else { Err(Box::new(outside(reference, strings, why))) };
         }
-        if EVERYWHERE.contains(&ns) {
-            return Ok(());
-        }
-        if self.added.contains(&ns) {
+        if EVERYWHERE.contains(&ns) || self.added.contains(&ns) {
             return Self::unknown_part(reference, strings).map_or(Ok(()), |found| Err(Box::new(found)));
         }
         if let Some(close) = self.close(reference, strings) {
@@ -181,11 +178,11 @@ impl Roots {
 }
 
 impl Roots {
-    /// V2105 when the first key after `response` or `step.<id>` is not a part of a response
-    /// (D943), with the close part as a certain fix when the reference is written plainly.
+    /// V2105 when the first key after `response`, `request`, `run`, `iteration` or `step.<id>` is
+    /// not one of its parts, with the close part as a suggested fix when the reference is written plainly.
     #[must_use]
     pub fn unknown_part(reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
-        response_parts::unknown(reference, strings)
+        root_parts::unknown(reference, strings)
     }
 
     /// The diagnostic for a root of [`CLOSE_ROOTS`] written where the root it stands for is

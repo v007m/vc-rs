@@ -30,6 +30,7 @@ pub fn check<'p, 'a>(project: &'p Project<'a>, data: &'p Data<'a>) -> Diagnostic
     for source in project.sources.iter().filter(|source| source.kind == FileKind::Test) {
         flow.test_file(source, &run);
     }
+    flow.uncalled(&run);
     flow.checker.finish()
 }
 
@@ -219,6 +220,20 @@ impl<'p, 'a> Flow<'p, 'a> {
         let source = self.checker.project.source(api);
         let spot = Spot { source, span: api.node.span, holes: &[], site: Some(site) };
         self.checker.check_refs(&spot, &called.refs, scope);
+    }
+
+    /// The apis no test called, each on its own with the config's and its file's vars and no
+    /// steps in scope (D957).
+    fn uncalled(&mut self, run: &Scope<'a>) {
+        let project = self.checker.project;
+        let mut apis: Vec<Item<'a>> = project.apis.values().copied().collect();
+        apis.retain(|api| !self.apis.contains_key(&api.node.span) && !project.source(*api).broken);
+        apis.sort_by_key(|api| (api.source, api.node.span.start.offset));
+        for api in apis {
+            let called = self.called(api);
+            let scope = run.with_shared(called.layer.clone());
+            self.checker.uncalled(&called.refs, &scope);
+        }
     }
 
     /// What `api` gives its call sites, worked out on its first call.

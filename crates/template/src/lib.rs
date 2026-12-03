@@ -49,7 +49,7 @@ mod pipe_synonyms;
 mod pipes;
 mod regex_gen;
 mod render;
-mod response_parts;
+mod root_parts;
 mod roots;
 mod rows;
 mod select;

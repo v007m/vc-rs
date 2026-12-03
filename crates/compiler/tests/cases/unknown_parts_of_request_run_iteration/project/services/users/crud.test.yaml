@@ -1,0 +1,9 @@
+tests:
+  - id: getsUser
+    name: Gets a user
+    call: users#getUser
+    repeat: 2
+    expect:
+      status: 200
+      body: {match: {a: "${request.nope}", b: "${run.profile}", c: "${iteration.total}"}}
+      cel: {x: "run.nope == 1"}

@@ -15,7 +15,8 @@ use super::{Lookup, Senders, previous};
 use crate::sample::builder;
 use crate::{Engine, EngineBuilder, RunReport, RunRequest, interrupts};
 
-const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\n";
+const CONFIG: &str =
+    "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nvars: {baseUrl: 'http://x'}\n";
 const USERS: (&str, &[u8]) = (
     "services/users/users.api.yaml",
     b"baseUrl: ${var.baseUrl}\napis:\n  - id: get\n    path: /users/1\n    expect: {status: 200}\n",

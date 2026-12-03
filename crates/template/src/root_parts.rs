@@ -1,5 +1,5 @@
-//! The parts of a response a template or CEL expression can read: `response.<part>` and
-//! `step.<id>.<part>` (D943).
+//! The parts of a root a template or CEL expression can read: `response.<part>` and
+//! `step.<id>.<part>` (D943), and the parts of `request`, `run` and `iteration` (D958).
 
 use vc_diagnostics::{Diagnostic, Fix, TextEdit};
 use vc_model::{Namespace, Pos, Reference, Segment, SourceSpan, StringTable};
@@ -11,41 +11,70 @@ use crate::{codes, select};
 pub const RESPONSE_PARTS: &[&str] =
     &["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange"];
 
+/// What a request exposes: the request as sent. Below `headers` and `body` is free.
+pub const REQUEST_PARTS: &[&str] = &["method", "url", "headers", "body"];
+
+/// What `run` exposes.
+pub const RUN_PARTS: &[&str] = &["id", "profiles", "startedAt"];
+
+/// What `iteration` exposes.
+pub const ITERATION_PARTS: &[&str] = &["index", "count"];
+
+/// A root with a fixed list of parts.
+struct Parts {
+    ns: Namespace,
+    /// The root as written.
+    name: &'static str,
+    /// How to say what it is.
+    phrase: &'static str,
+    list: &'static [&'static str],
+}
+
+/// The roots with a fixed list of parts. A step is a response, so it reads the first row's.
+const ROOT_PARTS: [Parts; 4] = [
+    Parts { ns: Namespace::Response, name: "response", phrase: "a response", list: RESPONSE_PARTS },
+    Parts { ns: Namespace::Request, name: "request", phrase: "a request", list: REQUEST_PARTS },
+    Parts { ns: Namespace::Run, name: "run", phrase: "the run", list: RUN_PARTS },
+    Parts { ns: Namespace::Iteration, name: "iteration", phrase: "an iteration", list: ITERATION_PARTS },
+];
+
 /// The part of a response that a step already is.
 const RESPONSE: &str = "response";
 
 /// How long `step.` is.
 const STEP_PREFIX: usize = 5;
 
-/// V2105 when the first key after `response` or `step.<id>` is not a part of a response.
+/// V2105 when the first key after `response`, `request`, `run`, `iteration` or `step.<id>` is not
+/// one of its parts.
 ///
 /// The fix is certain only when the reference is written in its plain form, so the key's bytes
 /// are known.
 pub fn unknown(reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
     let Some(Segment::Key(part)) = reference.path.segments.first() else { return None };
     let (head, step) = match reference.ns {
-        Namespace::Response => (RESPONSE.len(), None),
         Namespace::Step(id) => {
             let name = strings.resolve(id)?;
             (if reference.bare { name.len() } else { STEP_PREFIX + name.len() }, Some(name))
         }
-        _ => return None,
+        ns => (ROOT_PARTS.iter().find(|root| root.ns == ns)?.name.len(), None),
     };
-    if RESPONSE_PARTS.contains(&part.as_str()) {
+    let root = ROOT_PARTS.iter().find(|root| root.ns == reference.ns).unwrap_or(&ROOT_PARTS[0]);
+    if root.list.contains(&part.as_str()) {
         return None;
     }
-    let at = Written { reference, head, part };
+    let at = Written { reference, head, part, root };
     Some(match step {
         Some(name) if part == RESPONSE => already(&at, name),
         _ => not_a_part(&at, step),
     })
 }
 
-/// A reference's first key, and where it is written when that is known.
+/// A reference's first key, where it is written when that is known, and the parts it may be.
 struct Written<'r> {
     reference: &'r Reference,
     head: usize,
     part: &'r str,
+    root: &'r Parts,
 }
 
 impl Written<'_> {
@@ -90,18 +119,19 @@ fn already(at: &Written<'_>, name: &str) -> Diagnostic {
 }
 
 fn not_a_part(at: &Written<'_>, step: Option<&str>) -> Diagnostic {
-    let part = at.part;
+    let (part, root) = (at.part, at.root);
     let shown = match step {
-        None => format!("response.{part}"),
+        None => format!("{}.{part}", root.name),
         Some(name) if at.reference.bare => format!("{name}.{part}"),
         Some(name) => format!("step.{name}.{part}"),
     };
     let span = at.key().unwrap_or(at.reference.span);
-    let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, span, format!("`{shown}` is not a part of a response"));
-    let diagnostic = diagnostic.label("unknown part");
-    let diagnostic = diagnostic.help(format!("a response has {}", RESPONSE_PARTS.join(", ")));
+    let message = format!("`{shown}` is not a part of {}", root.phrase);
+    let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message).label("unknown part");
+    let diagnostic = diagnostic.help(format!("{} has {}", root.phrase, root.list.join(", ")));
     let limit = (part.chars().count() / 3).max(1);
-    let close: Vec<&str> = RESPONSE_PARTS
+    let close: Vec<&str> = root
+        .list
         .iter()
         .copied()
         .filter(|known| strsim::damerau_levenshtein(&part.to_lowercase(), &known.to_lowercase()) <= limit)

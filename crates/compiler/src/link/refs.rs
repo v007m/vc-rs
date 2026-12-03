@@ -79,14 +79,15 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     diagnostics.extend(project.config().map(|config| in_config(config.root, &globals)).unwrap_or_default());
 }
 
-/// The config's references: each auth's `clientCert`, the profiles of each client certificate
-/// and schedule, and `reports.formats`.
+/// The config's references: each auth's `clientCert`, the profiles of each client certificate,
+/// schedule and alert, and `reports.formats`.
 fn in_config(root: &Node, globals: &Globals<'_>) -> Vec<Diagnostic> {
     let mut diagnostics: Vec<Diagnostic> =
         project::list(root, "auth").iter().filter_map(|auth| globals.client_cert(auth)).collect();
     let clients = project::tls_clients(root).iter().flat_map(|client| project::one_or_more(client, "profiles"));
     let schedules = project::schedules(root).iter().flat_map(|schedule| project::one_or_more(schedule, "profiles"));
-    diagnostics.extend(clients.chain(schedules).filter_map(|profile| globals.profile(profile)));
+    let alerts = project::list(root, "alerts").iter().flat_map(|alert| project::one_or_more(alert, "profiles"));
+    diagnostics.extend(clients.chain(schedules).chain(alerts).filter_map(|profile| globals.profile(profile)));
     if let Some(reports) = root.get("reports") {
         diagnostics.extend(project::list(reports, "formats").iter().filter_map(|name| globals.format(name)));
     }

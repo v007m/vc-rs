@@ -68,6 +68,23 @@ impl<'p, 'a> Checker<'p, 'a> {
         }
     }
 
+    /// Checks the references of an api no test calls: V2105 for a first word that is not a root
+    /// and not the `id` of any action, with `var.<word>` offered when a var has that name. An
+    /// unset var and a `step.<id>` are not reported, since a caller may supply them.
+    pub fn uncalled(&mut self, found: &[&Reference], scope: &Scope<'_>) {
+        for &reference in found {
+            let Namespace::Step(id) = reference.ns else { continue };
+            let Some(name) = self.project.strings.resolve(id).filter(|_| reference.bare) else { continue };
+            let mut actions = self.project.sources.iter().flat_map(project::actions);
+            if actions.any(|action| project::text(action, "id") == Some(name)) {
+                continue;
+            }
+            let diagnostic = Roots::undeclared(reference, name, &[]);
+            let diagnostic = self.var_word(diagnostic, (reference, name), scope);
+            self.report(reference.span, diagnostic);
+        }
+    }
+
     /// Everything found.
     pub fn finish(mut self) -> Diagnostics {
         self.diagnostics.extend(self.found);

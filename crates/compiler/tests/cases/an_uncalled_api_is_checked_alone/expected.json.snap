@@ -1,0 +1,108 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
+---
+{
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`userId` is not a root or a step id",
+      "primary": {
+        "span": {
+          "path": "services/sample/sample.api.yaml",
+          "line": 4,
+          "column": 18,
+          "endLine": 4,
+          "endColumn": 27
+        },
+        "text": "unknown root"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
+        "`userId` is a var here: write `var.userId`"
+      ],
+      "fixes": [
+        {
+          "title": "Write var.userId",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/sample.api.yaml",
+              "range": {
+                "start": 72,
+                "end": 78
+              },
+              "newText": "var.userId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`vars` is not a root or a step id",
+      "primary": {
+        "span": {
+          "path": "services/sample/sample.api.yaml",
+          "line": 6,
+          "column": 18,
+          "endLine": 6,
+          "endColumn": 32
+        },
+        "text": "unknown root"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
+        "did you mean `var`?"
+      ],
+      "fixes": [
+        {
+          "title": "Replace with var",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/sample.api.yaml",
+              "range": {
+                "start": 115,
+                "end": 119
+              },
+              "newText": "var"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`first` is not a root or a step id",
+      "primary": {
+        "span": {
+          "path": "services/sample/sample.api.yaml",
+          "line": 7,
+          "column": 16,
+          "endLine": 7,
+          "endColumn": 32
+        },
+        "text": "unknown root"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id"
+      ],
+      "fixes": []
+    }
+  ]
+}
