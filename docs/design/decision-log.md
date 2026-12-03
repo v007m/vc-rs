@@ -1534,6 +1534,7 @@ Round 126 (3 December 2026; the round-3 spec review fixes; decided under the sta
 | D928 | Load output shows the rate | The load summary and each test line print `N iterations (x/s)`; `thresholds.iterations` keeps its name and is "iterations per second", as its schema description says. The TUI history line (`load · N iterations · M errors`) has no duration and is unchanged. | D882 |
 | D929 | Timing failures round | A failed `timing` check prints the measured value in ms with two decimals (`got 1.24ms`), not the raw float. | |
 | D930 | Two gates on a response | A response passes two gates that D856 and D387 set apart: `saveOn` (default: the api type's success status, plus every check) gates what is saved, and the api's success status alone gates whether `cleanup` registers. A check failing blocks the default save and not the cleanup; `expect.status` moves neither default. No behaviour changes; this row only states both gates in one place. | D856, D387 (wording) |
+| D931 | V1019s show in one pass | A file unit whose only errors are V1019 is linked, since its tree is already migrated in memory, so link-stage V1019s (step roots, template roots, pipes, fakes) show beside the key-level ones in the first `vc check`. The program stays `None` while any unit has an error, V1019 included, so an old spelling still builds nothing. `vc check --fix` clears a mixed old project in one run. | |
 
 ## Open
 
