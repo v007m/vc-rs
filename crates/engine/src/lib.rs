@@ -77,6 +77,7 @@ mod failed;
 mod fetch;
 mod file_refs;
 mod fix;
+mod fix_json;
 mod format;
 mod history;
 mod import;
