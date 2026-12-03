@@ -67,9 +67,9 @@ pub fn parse(text: &str, source: ScalarSource, strings: &mut StringTable) -> Res
     let raw = grammar::template(text).map_err(|error| {
         let message = format!("invalid template: {}", grammar::describe(error.inner()));
         let diagnostic = Diagnostic::new(codes::TEMPLATE_SYNTAX, map.char_span(error.offset()), message);
-        TemplateError::Syntax(Box::new(
-            diagnostic.help("write `${namespace.path | pipe}`; write `$${` for a literal `${`"),
-        ))
+        let diagnostic = diagnostic.help("write `${namespace.path | pipe}`; write `$${` for a literal `${`");
+        let diagnostic = dashed_header(text, error.offset()).into_iter().fold(diagnostic, Diagnostic::help);
+        TemplateError::Syntax(Box::new(diagnostic))
     })?;
     let mut parts: Vec<Part> = Vec::with_capacity(raw.len());
     for part in raw {
@@ -80,6 +80,20 @@ pub fn parse(text: &str, source: ScalarSource, strings: &mut StringTable) -> Res
         }
     }
     Ok(Template { parts })
+}
+
+/// The help for a `-` after `headers.<word>`, such as `${response.headers.Content-Length}`: a
+/// name with a dash is written in brackets.
+fn dashed_header(text: &str, offset: usize) -> Option<String> {
+    if text.get(offset..)?.chars().next() != Some('-') {
+        return None;
+    }
+    let open = text.get(..offset)?.rfind("${")?;
+    let written = text.get(open + 2..)?;
+    let (root, after) = written.split_once(".headers.")?;
+    let name: String = after.chars().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect();
+    let plain = !name.is_empty() && !root.contains(['}', ' ']);
+    plain.then(|| format!("a header name with a dash is written `{root}.headers[\"{}\"]`", name.to_lowercase()))
 }
 
 fn reference(raw: RawRef, map: &SpanMap<'_>, strings: &mut StringTable) -> Result<Reference, TemplateError> {

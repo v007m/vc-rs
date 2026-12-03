@@ -37,6 +37,8 @@ pub struct Checker<'p, 'a> {
     found: Vec<Diagnostic>,
     /// What else was found.
     pub diagnostics: Diagnostics,
+    /// The shared actions that ran before the spot checked, with the names each saves.
+    pub shared: Vec<(String, Vec<String>)>,
 }
 
 impl<'p, 'a> Checker<'p, 'a> {
@@ -44,7 +46,15 @@ impl<'p, 'a> Checker<'p, 'a> {
     pub fn new(project: &'p Project<'a>, profiles: Vec<String>) -> Self {
         let profiles = if profiles.is_empty() { vec![String::new()] } else { profiles };
         let pipes = PipeRegistry::builtin();
-        Self { project, profiles, pipes, reported: HashMap::new(), found: Vec::new(), diagnostics: Diagnostics::new() }
+        Self {
+            project,
+            profiles,
+            pipes,
+            reported: HashMap::new(),
+            found: Vec::new(),
+            diagnostics: Diagnostics::new(),
+            shared: Vec::new(),
+        }
     }
 
     /// Checks every reference in `spot` against `scope`.
@@ -198,11 +208,18 @@ impl<'p, 'a> Checker<'p, 'a> {
             Some(site) => diagnostic.secondary(site, "called from here"),
             None => diagnostic,
         };
+        let diagnostic = self.saved_by_shared(name).into_iter().fold(diagnostic, Diagnostic::help);
         let first = missing.first().copied().unwrap_or_default();
         let place =
             if set.is_empty() { "in the config's vars".to_owned() } else { format!("under profiles.{first}.vars") };
         let diagnostic = diagnostic.help(format!("set it in this test's vars, in the file's vars, or {place}"));
         did_you_mean(diagnostic, (spot.source, reference, name), &scope.names(first))
+    }
+
+    /// The help for a name that a shared action saves, which is read as `${var.<id>.<name>}`.
+    fn saved_by_shared(&self, name: &str) -> Option<String> {
+        let (id, _) = self.shared.iter().find(|(_, saved)| saved.iter().any(|saved| saved == name))?;
+        Some(format!("`{id}` saves it: write `${{var.{id}.{name}}}`"))
     }
 
     fn label(&self, name: &str, missing: &[&str]) -> String {

@@ -76,7 +76,11 @@ fn the_defaults_move_keeps_comments() -> Outcome<()> {
     let config = text_of(&after, CONFIG_PATH);
     assert!(config.contains("defaults:\n  timeout: 30s   # per request\n"), "{config}");
     assert!(config.contains("limits:\n  concurrency: 4\n  connectionsPerHost: 2\n"), "{config}");
-    assert!(!config.contains("perHost: 2\n  perHost") && !config.contains("defaults:\n  timeout: 30s   # per request\n  concurrency"), "{config}");
+    assert!(
+        !config.contains("perHost: 2\n  perHost")
+            && !config.contains("defaults:\n  timeout: 30s   # per request\n  concurrency"),
+        "{config}"
+    );
     assert_eq!(left, [], "{config}");
     Ok(())
 }

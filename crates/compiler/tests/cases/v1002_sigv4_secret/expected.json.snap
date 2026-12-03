@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1002_sigv4_secret/project
       "secondary": [],
       "notes": [],
       "help": [
-        "check the indentation: a nested key needs more spaces than its parent, and siblings line up"
+        "quote the text: write `secretAccessKey: \"…\"` with the whole text between the quotes"
       ],
       "fixes": []
     }

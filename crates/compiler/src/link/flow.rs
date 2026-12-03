@@ -117,6 +117,7 @@ impl<'p, 'a> Flow<'p, 'a> {
     /// A test file: its values, its lifecycle blocks and its tests.
     fn test_file(&mut self, source: &'p Source<'a>, run: &Scope<'a>) {
         let root = source.root;
+        let shared_before = self.checker.shared.len();
         let mut file = run.with(Layer::vars(source, root));
         let mut keys = vec!["tests"];
         keys.extend(FILE_BLOCKS);
@@ -130,6 +131,7 @@ impl<'p, 'a> Flow<'p, 'a> {
         }
         self.block(source, project::list(root, "afterEach"), (&mut per_test.clone(), Saved::Plain));
         self.block(source, project::list(root, "afterAll"), (&mut file, Saved::Plain));
+        self.checker.shared.truncate(shared_before);
     }
 
     /// One test: its `examples`, `before`, its call or steps, then `after`.
@@ -156,6 +158,9 @@ impl<'p, 'a> Flow<'p, 'a> {
         for action in actions {
             let names = self.action(source, action, scope);
             let id = project::text(action, "id");
+            if let (Saved::Shared, Some(id)) = (saved, id) {
+                self.checker.shared.push((id.to_owned(), names.clone()));
+            }
             self.clash(action, scope);
             let names = published(saved, id, names);
             let layer = Layer::names(names);

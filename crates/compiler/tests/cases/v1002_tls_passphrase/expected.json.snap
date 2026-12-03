@@ -1,6 +1,5 @@
 ---
 source: crates/compiler/tests/golden.rs
-assertion_line: 58
 input_file: crates/compiler/tests/cases/v1002_tls_passphrase/project
 ---
 {
@@ -27,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1002_tls_passphrase/project
       "secondary": [],
       "notes": [],
       "help": [
-        "check the indentation: a nested key needs more spaces than its parent, and siblings line up"
+        "quote the text: write `passphrase: \"…\"` with the whole text between the quotes"
       ],
       "fixes": []
     }

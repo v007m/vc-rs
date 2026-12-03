@@ -21,6 +21,9 @@ const DEFAULTS_HELP: &str = "a test's `defaults` holds what every `call` step st
 
 const CLEANUP_HELP: &str = "a test's own call always cleans up; write the call as a step to keep what it made";
 
+/// Why `retry` is not a key of an api (R5.10).
+const API_RETRY_HELP: &str = "a test's `retry` goes on the test; the transport retry is `http.retry`";
+
 const NOUNS: &[Noun] = &[
     plain("config", "the config"),
     plain("api", "an api file"),
@@ -69,7 +72,7 @@ const NOUNS: &[Noun] = &[
     plain("grpcRequest", "a `grpc` call"),
     plain("sse", "`sse`"),
     plain("grpc", "`grpc`"),
-    plain("apiEntry", "an api"),
+    Noun { title: "apiEntry", phrase: "an api", any_key: None, keys: &[("retry", API_RETRY_HELP)] },
     plain("generator", "a generator"),
     plain("expect", "`expect`"),
     plain("exchangeItem", "an exchange step"),

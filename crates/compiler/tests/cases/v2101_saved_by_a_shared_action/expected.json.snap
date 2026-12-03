@@ -1,0 +1,35 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2101_saved_by_a_shared_action/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2101",
+      "severity": "error",
+      "message": "${var.userId} is used but never set",
+      "primary": {
+        "span": {
+          "path": "services/sample/users.test.yaml",
+          "line": 8,
+          "column": 12,
+          "endLine": 8,
+          "endColumn": 25
+        },
+        "text": "no level sets userId for profile dev"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "`seed` saves it: write `${var.seed.userId}`",
+        "set it in this test's vars, in the file's vars, or in the config's vars"
+      ],
+      "fixes": []
+    }
+  ]
+}

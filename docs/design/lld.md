@@ -1523,7 +1523,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | Code | Severity | Problem | Certain fix |
 | --- | --- | --- | --- |
 | V1001 | error | File is not valid YAML or JSON | — |
-| V1002 | error | YAML structure error (indentation, a mapping expected) | when one reading is possible |
+| V1002 | error | YAML structure error (indentation, a mapping expected); a plain text with `: ` in it says to quote it, without repeating the text | when one reading is possible |
 | V1003 | error | `syntaxVersion` newer than this Vibranium, or missing | — |
 | V1004 | error | Unknown key | rename when one known key is close |
 | V1005 | error | Required key missing | — |
@@ -1551,7 +1551,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2009 | error | A `graphql` api's `operationName` names no operation of its document; the document holds several operations and none is named, or no operation (only fragments or type definitions); two of its operations share a name; or the operation is a subscription | the one close operation name |
 | V2011 | error | A path written as text in `http.tls` (a `ca` entry, a client's `cert`, `key` or `pkcs12`) names a file `vc check` cannot read (D408, D409) | the one close name in its folder with the same extension (suggested fix, when the path is written plainly, D952, D955) |
 | V2012 | error | `http.tls` material written as text does not load (not PEM, an encrypted PEM key, a bundle that does not decode), or its parts do not fit: a key that is not the certificate's, a wrong passphrase (D408, D409); a key written alone is loaded alone (D430) | — |
-| V2101 | error | Var used but never set for some profile | close var name |
+| V2101 | error | Var used but never set for some profile; the help names a shared action that saves it (`${var.seed.userId}`) | close var name |
 | V2102 | error | `${item}` outside `forEach`, `${example}` without `examples`, `${iteration}` outside a loop (D137) | — |
 | V2103 | error | Unknown example or dataset column | close column |
 | V2105 | error | Template or CEL root not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | — |
@@ -1572,7 +1572,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2302 | error | Wrong value type (`"3"` for an integer; one text where a list of text goes, with a certain wrap fix, D954; a map or a list where the other goes says what to write, "`notify` takes a list: write `notify: [{slack: …}]`", D962); also wrong generator arguments or settings, a named generator given arguments (D174), an `$extend` base that is no template, and a `reports.formats` name that is an installed plugin other than a reporter (from `vc check`, which reads the manifest); a load file with `mix: []` (D959) | convert |
 | V2303 | error | Invalid status code or class, or an empty status map or list; or a status of the wrong kind for the api's type: a gRPC code (`NOT_FOUND`) on another type, or an HTTP code or class on a `grpc` api (D824, lint `StatusKinds`) | an upper-case class (`2XX`) is written `2xx` (D861) |
 | V2304 | error | Pipe or path cannot apply to that value's type | — |
-| V2305 | error | Template or CEL does not parse (unclosed `${`, empty `${}`, bad path segment, malformed pipe arguments; D144) | — |
+| V2305 | error | Template or CEL does not parse (unclosed `${`, empty `${}`, bad path segment, malformed pipe arguments; D144); a dash in a header name says to write `headers["content-length"]` | — |
 | V2306 | error | Matcher argument invalid (bad regex, `$between` with one value, `$type: int`); also a literal regex given to CEL `matches()`; a load threshold that is a bare value or not `$lt`, `$lte`, `$gt` or `$gte` (D959) | `$type: int` and `bool` become `integer` and `boolean` (D859) |
 | V2308 | error | Unknown pipe or wrong pipe arguments (arity, argument type; D145) | the closest pipe name, when one is close |
 | V2309 | error | A `fromRegExp` pattern the generator cannot make text for: lookarounds, backreferences, `\b`, named groups, Unicode classes, `^`/`$` inside the pattern, a count over 256 or text over 10,000 characters (D174) | — |

@@ -43,7 +43,11 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     }
     if !merge::fold(merge::Site { entries, index, plan: &mut plan }, cx) {
         if let Renamed::Moved(_, by_hand) = rename.to {
-            let taken = plan.pairs.iter().map(|(key, _)| key.clone()).find(|key| entries.iter().enumerate().any(|(at, e)| at != index && e.key == *key));
+            let taken = plan
+                .pairs
+                .iter()
+                .map(|(key, _)| key.clone())
+                .find(|key| entries.iter().enumerate().any(|(at, e)| at != index && e.key == *key));
             by_hand_moves((entries, index), (by_hand, taken.unwrap_or_default()), cx);
         }
         return;
@@ -100,7 +104,8 @@ fn by_hand_moves((entries, index): (&mut [Entry], usize), (by_hand, taken): (Han
     let moves = by_hand(&entry.value);
     let help = format!("move it by hand: `{taken}` already exists");
     for (at, message) in &moves {
-        cx.diagnostics.push(Diagnostic::new(Code::V1019, *at, message.clone()).label("old spelling").help(help.clone()));
+        cx.diagnostics
+            .push(Diagnostic::new(Code::V1019, *at, message.clone()).label("old spelling").help(help.clone()));
     }
     if let Value::Map(children) = &mut entry.value.value {
         children.retain(|child| moves.iter().all(|(at, _)| *at != child.key_span));
