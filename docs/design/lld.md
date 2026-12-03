@@ -1617,15 +1617,15 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4015 | warning | An auth's or `clientAssertion`'s signing `key` is written as text in the config (D778, D779); the value is masked in this and every other excerpt | read it with `${secret.NAME}` declared in `.env.schema` |
 | V4016 | warning | A `body.match` path starts with `$`, written as JSONPath (`$.data.id`); `$` and `$.` are the body root (D860) | write the path without it |
 | V4017 | warning | A name an earlier action saved is also one of the called api's own `vars` defaults (D872) | — |
-| V4018 | warning | A `VIB_*` environment variable is set; the prefix is now `VC_` and the old one is read for one round (D876) | rename it |
+| V4018 | warning | A `VIB_*` environment variable is set; the prefix is now `VC_` and the old one is read for one round (D876). `vc check` counts it and puts it in `--json`, on its `.env` line or on `<environment>` (D964) | rename it |
 | V4019 | warning | An `examples` column is hidden by a test var of the same name (D850) | delete the test var when it only repeats `${example.<same>}` (suggested) |
-| V4020 | warning | A `VC_*` environment variable is set that vc does not read (`VC_PROFILE` is vc's output to Varlock) | write the name it reads |
+| V4020 | warning | A `VC_*` environment variable is set that vc does not read (`VC_PROFILE` is vc's output to Varlock), or a `VC_VAR_<name>` that matches a declared var only in case (D965); counted by `vc check` as V4018 is | write the name it reads |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |
 | V5104 | failure | Timeout (request, poll or test) | — |
 | V5105 | failure | Transport error (DNS, connect, TLS, reset) | — |
-| V5106 | blocked | A lifecycle action this test needs failed | — |
+| V5106 | blocked | A lifecycle action this test needs failed; the console prints `blocked by <action>` above the cause and the JSON `testFinished` carries the code (D966) | — |
 | V5107 | warning | Cleanup failed (reported, results unchanged) | — |
 | V5108 | warning | A dynamically saved value is used but its `function:` or `test:` does not declare it in `saves`; a resolved `test:` declares what its test is seen to save (D128, D282) | — |
 | V5109 | failure | A value declared in `saves` was not saved (D128, D868) | — |

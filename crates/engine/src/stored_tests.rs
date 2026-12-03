@@ -46,7 +46,7 @@ fn lists_the_runs_newest_first() {
     assert_eq!(lines.len(), 2, "{text}");
     assert!(lines[0].starts_with("    2  2026-11-05 10:23Z  running"), "{text}");
     assert!(
-        lines[1].contains("failed     1 passed · 1 failed · 0 blocked · 0 skipped  profile staging  users.crud"),
+        lines[1].contains("failed     1 passed · 1 failed  profile staging  users.crud"),
         "{text}"
     );
     let json = report.json();
@@ -76,6 +76,43 @@ fn shows_a_run_and_the_tests_that_did_not_pass() {
     assert!(shown.json().get("findings").is_none(), "a test run has no load findings");
     assert_eq!(engine().stored("9").unwrap_err().to_string(), "history: no run 9 is stored");
     assert_eq!(engine().stored("x").unwrap_err().to_string(), "history: `x` is not a run");
+}
+
+/// A finished run whose totals have a flaky and an allowed to fail test, and its two tests.
+fn flaky_allowed_engine() -> (Engine, Totals) {
+    let history = Arc::new(MemoryHistory::new());
+    let run = history.begin(&RunStart { started_ms: STARTED, ..RunStart::default() }).unwrap();
+    let row = |id: &str, status| TestRow { test_id: id.into(), status: Some(status), ..TestRow::default() };
+    let rows = vec![
+        Row::Test(row("sample.t#flakes", TestStatus::Flaky)),
+        Row::Test(row("sample.t#allowsFailure", TestStatus::AllowedFailure)),
+    ];
+    history.record(run, rows).unwrap();
+    let totals = Totals { passed: 1, flaky: 1, allowed_failures: 1, ..Totals::default() };
+    let end = RunEnd { status: RunStatus::Passed, totals, finished_ms: STARTED + 1_000, snapshot: Vec::new() };
+    history.finish(run, end).unwrap();
+    (sample::builder(FakeVcs::default()).history(history.clone(), history).build().unwrap(), totals)
+}
+
+#[test]
+fn history_and_run_share_one_summary() {
+    let (engine, totals) = flaky_allowed_engine();
+    let listed = engine.history(10, &RunFilter::default()).unwrap().text();
+    assert!(listed.contains(&format!("  {}", totals.summary())), "{listed}");
+    assert_eq!(totals.summary(), "1 passed · 1 flaky · 1 allowed to fail");
+    let shown = engine.stored("1").unwrap().text();
+    assert!(shown.contains(&totals.summary()), "{shown}");
+}
+
+#[test]
+fn history_show_says_allowed_to_fail_in_the_status_column() {
+    let (engine, _) = flaky_allowed_engine();
+    let shown = engine.stored("1").unwrap();
+    let text = shown.text();
+    assert!(text.contains("allowed to fail sample.t#allowsFailure"), "{text}");
+    assert!(text.contains("flaky           sample.t#flakes"), "{text}");
+    assert!(!text.contains("allowedFailure"), "{text}");
+    assert_eq!(shown.json()["tests"][1]["status"], "allowedFailure", "the JSON name is unchanged");
 }
 
 #[test]
@@ -186,5 +223,5 @@ fn history_prints_allowed_failure_in_words() {
     };
     assert_eq!(test_json(&allowed)["status"], "allowedFailure");
     let shown = StoredRun { run: engine().stored("1").unwrap().run, tests: vec![allowed], findings: Vec::new() };
-    assert!(shown.text().contains("  allowedFailure jobs.async#failsFast\n"), "{}", shown.text());
+    assert!(shown.text().contains("  allowed to fail jobs.async#failsFast\n"), "{}", shown.text());
 }

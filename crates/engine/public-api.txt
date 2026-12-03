@@ -66,11 +66,13 @@ pub use vc_engine::Verdict
 pub use vc_engine::check_detail
 pub use vc_engine::check_label
 pub use vc_engine::check_parts
+pub use vc_engine::coded_line
 pub use vc_engine::cut_body
 pub enum vc_engine::Admission
 pub vc_engine::Admission::Allowed
 pub vc_engine::Admission::Allowed::approved_by: core::option::Option<alloc::string::String>
 pub vc_engine::Admission::Refused
+pub vc_engine::Admission::Refused::by_rule: bool
 pub vc_engine::Admission::Refused::reason: alloc::string::String
 impl core::clone::Clone for vc_engine::Admission
 pub fn vc_engine::Admission::clone(&self) -> Self
@@ -591,6 +593,7 @@ pub vc_engine::CheckReport::files: vc_model::files::SourceFiles
 pub vc_engine::CheckReport::notices: alloc::vec::Vec<alloc::string::String>
 impl vc_engine::CheckReport
 pub fn vc_engine::CheckReport::has_errors(&self) -> bool
+pub fn vc_engine::CheckReport::refused_event(&self) -> core::result::Result<alloc::string::String, vc_diagnostics::error::DiagnosticsError>
 pub fn vc_engine::CheckReport::summary(&self) -> vc_diagnostics::collection::Summary
 impl core::clone::Clone for vc_engine::CheckReport
 pub fn vc_engine::CheckReport::clone(&self) -> Self
@@ -1186,6 +1189,7 @@ pub fn vc_engine::LiveIo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt
 #[non_exhaustive] pub struct vc_engine::LoadBreach
 pub vc_engine::LoadBreach::actual: f64
 pub vc_engine::LoadBreach::limit: serde_json::value::Value
+pub vc_engine::LoadBreach::limit_value: serde_json::value::Value
 pub vc_engine::LoadBreach::metric: alloc::string::String
 pub vc_engine::LoadBreach::shown: alloc::string::String
 pub vc_engine::LoadBreach::test: core::option::Option<alloc::string::String>

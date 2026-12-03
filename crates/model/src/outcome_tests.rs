@@ -23,6 +23,22 @@ fn a_result_stored_with_skip_reason_still_reads() {
 }
 
 #[test]
+fn totals_summary_leaves_out_zeros_after_passed() {
+    let totals = Totals { passed: 0, blocked: 1, skipped: 1, allowed_failures: 1, ..Totals::default() };
+    assert_eq!(totals.summary(), "0 passed · 1 blocked · 1 skipped · 1 allowed to fail");
+    let totals = Totals { passed: 1, flaky: 1, allowed_failures: 1, ..Totals::default() };
+    assert_eq!(totals.summary(), "1 passed · 1 flaky · 1 allowed to fail");
+    assert_eq!(Totals::default().summary(), "0 passed");
+}
+
+#[test]
+fn a_status_has_one_word_and_serde_names_do_not_change() {
+    assert_eq!(TestStatus::AllowedFailure.word(), "allowed to fail");
+    assert_eq!(TestStatus::AllowedFailure.to_string(), "allowedFailure");
+    assert_eq!([TestStatus::Passed.word(), TestStatus::Blocked.word()], ["passed", "blocked"]);
+}
+
+#[test]
 fn totals_count_each_status_in_its_own_field() {
     let mut totals = Totals::default();
     let statuses = [

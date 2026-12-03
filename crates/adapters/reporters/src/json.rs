@@ -3,9 +3,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
 use vc_interfaces::{Artifact, ReportError, Reporter, RunSummary};
-use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey};
+use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, TestResult, TestStatus};
 
 use crate::collect::Collector;
+use crate::failure::BLOCKED;
 use crate::teardown::Teardown;
 use crate::{Destination, ReporterContext, encode, text};
 
@@ -94,7 +95,8 @@ impl JsonReporter {
     fn test(&self) -> Value {
         let Some(record) = self.collector.tests.last() else { return json!({}) };
         let result = &record.result;
-        json!({
+        let blocked = self.blocked_by(result).map_or(json!({}), |action| json!({"code": BLOCKED, "blockedBy": action}));
+        with(json!({
             "test": self.names.test(result.test),
             "instance": result.instance.map(InstanceId::index),
             "label": self.names.instance(result),
@@ -104,7 +106,13 @@ impl JsonReporter {
             "durationMs": text::millis(record.duration()),
             "failure": result.failure.as_ref().map(|failure| encode::failure(&self.names, failure)),
             "reason": result.reason,
-        })
+        }), blocked)
+    }
+
+    /// The action a blocked test waited for.
+    fn blocked_by(&self, result: &TestResult) -> Option<String> {
+        let action = result.failure.as_ref().and_then(|failure| failure.action);
+        action.filter(|_| result.status == TestStatus::Blocked).map(|action| self.names.action(action))
     }
 }
 

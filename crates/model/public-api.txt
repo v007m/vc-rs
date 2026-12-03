@@ -903,6 +903,8 @@ pub vc_model::TestStatus::Failed
 pub vc_model::TestStatus::Flaky
 pub vc_model::TestStatus::Passed
 pub vc_model::TestStatus::Skipped
+impl vc_model::TestStatus
+pub const fn vc_model::TestStatus::word(self) -> &'static str
 impl core::clone::Clone for vc_model::TestStatus
 pub fn vc_model::TestStatus::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::TestStatus
@@ -2959,6 +2961,7 @@ impl vc_model::Totals
 pub const fn vc_model::Totals::add(&mut self, vc_model::TestStatus)
 pub const fn vc_model::Totals::failures(&self) -> usize
 pub const fn vc_model::Totals::merge(&mut self, Self)
+pub fn vc_model::Totals::summary(&self) -> alloc::string::String
 pub const fn vc_model::Totals::total(&self) -> usize
 impl core::clone::Clone for vc_model::Totals
 pub fn vc_model::Totals::clone(&self) -> Self

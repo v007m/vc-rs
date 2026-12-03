@@ -113,6 +113,22 @@ impl fmt::Display for TestStatus {
     }
 }
 
+impl TestStatus {
+    /// The status as a person reads it: `allowed to fail` where [`fmt::Display`] writes the name
+    /// stored and sent, `allowedFailure`.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Blocked => "blocked",
+            Self::Flaky => "flaky",
+            Self::Skipped => "skipped",
+            Self::AllowedFailure => "allowed to fail",
+        }
+    }
+}
+
 /// How a whole run ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[expect(
@@ -225,6 +241,21 @@ impl Totals {
         self.flaky += other.flaky;
         self.skipped += other.skipped;
         self.allowed_failures += other.allowed_failures;
+    }
+
+    /// The counts as every surface words them: `9 passed · 1 failed · 1 blocked · 1 skipped · 1
+    /// flaky · 1 allowed to fail`, leaving out zeros after `passed`.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        let others = [
+            (TestStatus::Failed, self.failed),
+            (TestStatus::Blocked, self.blocked),
+            (TestStatus::Skipped, self.skipped),
+            (TestStatus::Flaky, self.flaky),
+            (TestStatus::AllowedFailure, self.allowed_failures),
+        ];
+        let shown = others.into_iter().filter(|(_, count)| *count > 0).map(|(status, count)| format!("{count} {}", status.word()));
+        std::iter::once(format!("{} passed", self.passed)).chain(shown).collect::<Vec<_>>().join(" · ")
     }
 
     /// Every instance and skipped test counted.

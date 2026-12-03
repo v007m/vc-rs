@@ -5,7 +5,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use vc_interfaces::{Artifact, ReportError, Reporter, RunSummary};
 use vc_model::{
-    ActionId, ActionOutcome, CleanupRecord, Event, Names, OwnerKey, RunStatus, TestId, TestStatus, Totals, one_line,
+    ActionId, ActionOutcome, CleanupRecord, Event, Names, OwnerKey, RunStatus, TestId, TestStatus, one_line,
 };
 
 use crate::blocks::FileBlocks;
@@ -113,7 +113,7 @@ impl SpecReporter {
     }
 
     fn summary(&self, run: &RunSummary) -> String {
-        let mut counts = counts(run.totals);
+        let mut counts = run.totals.summary();
         if run.status == RunStatus::Cancelled {
             counts.push_str(" · cancelled");
         }
@@ -188,7 +188,7 @@ const fn mark(status: TestStatus) -> (&'static str, Tone) {
 /// failure, ` skipped: rewrite pending`.
 fn suffix(record: &TestRecord) -> String {
     let result = &record.result;
-    let attempts = || text::count(usize::try_from(result.attempts).unwrap_or(0), "attempt");
+    let attempts = || text::count(usize::try_from(most_attempts(record)).unwrap_or(0), "attempt");
     match result.status {
         TestStatus::Failed if result.attempts > 1 => format!(" ({})", attempts()),
         TestStatus::Passed | TestStatus::Failed => String::new(),
@@ -203,18 +203,14 @@ fn suffix(record: &TestRecord) -> String {
     }
 }
 
-/// `9 passed · 1 failed · 1 blocked · 1 skipped · 1 flaky · 1 allowed to fail`, leaving out
-/// zeros after `passed`.
-fn counts(totals: Totals) -> String {
-    let others = [
-        ("failed", totals.failed),
-        ("blocked", totals.blocked),
-        ("skipped", totals.skipped),
-        ("flaky", totals.flaky),
-        ("allowed to fail", totals.allowed_failures),
-    ];
-    let shown = others.into_iter().filter(|(_, n)| *n > 0).map(|(name, n)| format!("{n} {name}"));
-    std::iter::once(format!("{} passed", totals.passed)).chain(shown).collect::<Vec<_>>().join(" · ")
+/// The most attempts the test or any one of its steps took: a step retried three times is three
+/// attempts of that step, whatever the test's own count.
+fn most_attempts(record: &TestRecord) -> u32 {
+    let mut ran: std::collections::BTreeMap<(ActionId, OwnerKey), u32> = std::collections::BTreeMap::new();
+    for step in &record.steps {
+        *ran.entry((step.action, step.owner)).or_default() += 1;
+    }
+    ran.into_values().fold(record.result.attempts, u32::max)
 }
 
 /// `profile dev`, `profiles staging "Staging (us-east)", eu` with each profile's `name`, or

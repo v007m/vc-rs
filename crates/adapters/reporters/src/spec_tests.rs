@@ -381,3 +381,39 @@ async fn prints_each_test_as_it_finishes_when_files_run_one_after_another() {
     assert!(printed[1].starts_with("\nUsers \u{fffd}[2J\u{fffd}crud\n✓ users.crud#getsUser"), "{printed:?}");
     assert!(printed[2].starts_with("✓ users.crud#listsUsers"), "{printed:?}");
 }
+
+#[tokio::test]
+async fn a_blocked_test_prints_v5106_above_the_cause() {
+    let (mut reporter, captured, events) = spec(Color::Plain);
+    testing::run(&mut reporter, &testing::caused_by_a_failed_action(events), &testing::summary()).await;
+    let printed = captured.take().0;
+    let blocked = printed.find("⊘ users.crud#rejectsBadEmail [row 2] blocked\n").expect("the blocked test");
+    let after = &printed[blocked..];
+    let (blocking, cause) = (after.find("error[V5106]: blocked by seed"), after.find("error[V5101]: needs seed"));
+    assert!(blocking.is_some() && cause.is_some() && blocking < cause, "{after}");
+}
+
+#[tokio::test]
+async fn a_step_retried_three_times_is_flaky_with_3_attempts() {
+    let (mut reporter, captured, _) = spec(Color::Plain);
+    let context = testing::context(Capture::new().0);
+    let mut events: Vec<Event> = [503, 503, 500].into_iter().flat_map(|actual| attempt(&context, actual)).collect();
+    let test = context.plan().files[0].instances[0].test;
+    let (instance, status) = (Some(vc_model::InstanceId::new(0)), vc_model::TestStatus::Flaky);
+    let (attempts, failure, duration) = (1, None, Duration::ZERO);
+    let result = vc_model::TestResult { test, instance, status, attempts, failure, reason: None, duration };
+    events.push(Event::TestFinished { result });
+    for event in &events {
+        reporter.on_event(event).await.unwrap();
+    }
+    let printed = captured.take().0;
+    assert!(printed.contains("users.crud#getsUser flaky (3 attempts)"), "{printed}");
+}
+
+#[tokio::test]
+async fn the_summary_is_the_totals_summary() {
+    let (mut reporter, captured, events) = spec(Color::Plain);
+    let summary = testing::summary();
+    testing::run(&mut reporter, &events, &summary).await;
+    assert!(captured.take().0.contains(&summary.totals.summary()));
+}

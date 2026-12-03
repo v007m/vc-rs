@@ -133,6 +133,19 @@ pub fn summary() -> RunSummary {
         .profiles(["dev"])
 }
 
+/// The script's blocked test, its cause the failed action's own failure as the executor hands it
+/// on (V5101), not the V5106 the script gives it.
+pub fn caused_by_a_failed_action(events: Vec<Event>) -> Vec<Event> {
+    let cause = |event| match event {
+        Event::TestFinished { mut result } if result.status == vc_model::TestStatus::Blocked => {
+            result.failure = result.failure.map(|failure| vc_model::Failure { code: Some("V5101".to_owned()), ..failure });
+            Event::TestFinished { result }
+        }
+        other => other,
+    };
+    events.into_iter().map(cause).collect()
+}
+
 /// The script's events with its failed test allowed to fail for `upstream sandbox` (D248).
 pub fn allowing(events: Vec<Event>) -> Vec<Event> {
     let allow = |mut result: TestResult| {

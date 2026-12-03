@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use vc_adapter_reporters::{RunSnapshot, millis};
 use vc_interfaces::{ApiTrend, FindingRow, RunFilter, RunRow, TestRow, TestTrend};
-use vc_model::{Date, Program, instance_marks, one_line, printable};
+use vc_model::{Date, Program, TestStatus, instance_marks, one_line, printable};
 
 use crate::history::history_error;
 use crate::load::LOAD_KIND;
@@ -224,11 +224,13 @@ impl StoredRun {
     #[must_use]
     pub fn text(&self) -> String {
         let mut out = format!("{}\n{}", run_line(&self.run), load_findings::text(&self.findings));
-        let shown = self.tests.iter().filter(|test| text(test.status.as_ref()) != "passed");
-        for test in shown {
-            let _ = writeln!(out, "  {:<8} {}", text(test.status.as_ref()), instance_label(test));
+        let shown: Vec<(&TestRow, &str)> = self.tests.iter().map(|test| (test, word(test.status))).collect();
+        let shown: Vec<_> = shown.into_iter().filter(|(_, word)| *word != "passed").collect();
+        let width = shown.iter().map(|(_, word)| word.len()).fold(8, usize::max);
+        for (test, word) in shown {
+            let _ = writeln!(out, "  {word:<width$} {}", instance_label(test));
             if let Some(why) = test.message.as_ref().or(test.blocked_by.as_ref()).or(test.reason.as_ref()) {
-                let _ = writeln!(out, "           {}", printable(why));
+                let _ = writeln!(out, "  {:width$} {}", "", printable(why));
             }
         }
         out
@@ -255,10 +257,7 @@ fn run_line(run: &RunRow) -> String {
             counted(totals.failed as u64, "error")
         )
     } else {
-        format!(
-            "{} passed · {} failed · {} blocked · {} skipped",
-            totals.passed, totals.failed, totals.blocked, totals.skipped
-        )
+        totals.summary()
     };
     let mut line = format!("{:>5}  {}  {:<9}  {counts}", run.id.get(), started(run.start.started_ms), status(run));
     if !run.start.profiles.is_empty() {
@@ -303,6 +302,11 @@ fn test_json(test: &TestRow) -> Value {
 /// A run's status in lower case; `running` until it ends.
 fn status(run: &RunRow) -> String {
     if run.finished_ms.is_none() { "running".to_owned() } else { text(run.status.as_ref()) }
+}
+
+/// A test's status as a person reads it (`allowed to fail`); empty when there is none.
+fn word(status: Option<TestStatus>) -> &'static str {
+    status.map_or("", TestStatus::word)
 }
 
 /// A status as the reports name it (`failed`, `allowedFailure`); empty when there is none.
