@@ -142,8 +142,10 @@ pub struct LoadTestReport {
     pub iterations: u64,
     /// Those that failed.
     pub errors: u64,
-    /// Its iterations per second.
+    /// Its requests per second.
     pub rps: f64,
+    /// Its iterations per second.
+    pub iterations_per_second: f64,
     /// Its median latency, in ms.
     pub p50_ms: f64,
     /// Its 90th percentile latency, in ms.
@@ -159,8 +161,9 @@ pub struct LoadTestReport {
 impl LoadTestReport {
     fn new(test: String, tally: &Tally, seconds: u64) -> Self {
         let [p50_ms, p90_ms, p95_ms, p99_ms, max_ms] = quantiles(tally.latencies());
-        let (iterations, errors, rps) = (tally.count(), tally.errors(), rate(tally.count(), seconds));
-        Self { test, iterations, errors, rps, p50_ms, p90_ms, p95_ms, p99_ms, max_ms }
+        let (iterations, errors, rps) = (tally.count(), tally.errors(), rate(tally.requests(), seconds));
+        let iterations_per_second = rate(tally.count(), seconds);
+        Self { test, iterations, errors, rps, iterations_per_second, p50_ms, p90_ms, p95_ms, p99_ms, max_ms }
     }
 
     /// `test users.crud#getsUser · 120 iterations · 40.0 rps · 2 errors · p50 … · max 9.1 ms`.
@@ -176,7 +179,8 @@ impl LoadTestReport {
     fn json(&self) -> Value {
         let ms = |value: f64| Unit::MS.round(value);
         json!({"test": self.test, "iterations": self.iterations, "errors": self.errors,
-               "rps": Unit::PER_SECOND.round(self.rps), "p50Ms": ms(self.p50_ms), "p90Ms": ms(self.p90_ms),
+               "rps": Unit::PER_SECOND.round(self.rps),
+               "iterationsPerSecond": Unit::PER_SECOND.round(self.iterations_per_second), "p50Ms": ms(self.p50_ms), "p90Ms": ms(self.p90_ms),
                "p95Ms": ms(self.p95_ms), "p99Ms": ms(self.p99_ms), "maxMs": ms(self.max_ms)})
     }
 }
@@ -200,8 +204,10 @@ pub struct LoadReport {
     pub iterations: u64,
     /// Iterations that failed.
     pub errors: u64,
-    /// Iterations per second.
+    /// Requests per second.
     pub rps: f64,
+    /// Iterations per second.
+    pub iterations_per_second: f64,
     /// The median iteration latency, in ms.
     pub p50_ms: f64,
     /// The 90th percentile latency, in ms.
@@ -300,6 +306,7 @@ impl LoadReport {
             "iterations": self.iterations,
             "errors": self.errors,
             "rps": Unit::PER_SECOND.round(self.rps),
+            "iterationsPerSecond": Unit::PER_SECOND.round(self.iterations_per_second),
             "p50Ms": ms(self.p50_ms),
             "p90Ms": ms(self.p90_ms),
             "p95Ms": ms(self.p95_ms),
@@ -321,7 +328,8 @@ pub fn fill(report: &mut LoadReport, program: &Program, outcome: &LoadOutcome) -
     let (all, seconds) = (outcome.totals.all(), outcome.totals.seconds());
     report.seconds = seconds;
     (report.iterations, report.errors) = (all.count(), all.errors());
-    report.rps = rate(all.count(), seconds);
+    report.rps = rate(all.requests(), seconds);
+    report.iterations_per_second = rate(all.count(), seconds);
     [report.p50_ms, report.p90_ms, report.p95_ms, report.p99_ms, report.max_ms] = quantiles(all.latencies());
     let name = |test: vc_model::TestId| program.str(test.sym()).unwrap_or_default().to_owned();
     report.tests =

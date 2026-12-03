@@ -73,8 +73,10 @@ pub async fn user(crew: Arc<Crew>, seat: Seat) {
             return;
         }
         let end = Instant::now();
+        let requests = u64::try_from(report.calls.len()).unwrap_or(u64::MAX);
         let second = end.duration_since(crew.start).as_secs();
-        let sample = Sample { test, second, latency: end.duration_since(scheduled), failed: !report.passed, late };
+        let sample =
+            Sample { test, second, latency: end.duration_since(scheduled), failed: !report.passed, requests, late };
         if crew.samples.send(sample).is_err() {
             return;
         }

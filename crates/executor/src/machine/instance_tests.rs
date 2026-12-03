@@ -130,17 +130,17 @@ fn a_failure_under_allow_failure_is_allowed_after_its_retries_with_its_reason() 
     let log = run_allowed(Some(retry(1)), &[11], Some("see 212"));
     let verdict = sim::verdict(&log);
     assert_eq!((verdict.status, verdict.attempts), (TestStatus::AllowedFailure, 2), "retried first");
-    assert_eq!(verdict.skip_reason.as_deref(), Some("see 212"));
+    assert_eq!(verdict.reason.as_deref(), Some("see 212"));
     assert_eq!(verdict.failure.and_then(|f| f.action).map(vc_model::ActionId::index), Some(11), "the failure is kept");
     let plain = sim::verdict(&run_allowed(None, &[11], None));
-    assert_eq!((plain.status, plain.skip_reason), (TestStatus::AllowedFailure, None));
+    assert_eq!((plain.status, plain.reason), (TestStatus::AllowedFailure, None));
 }
 
 #[test]
 fn allow_failure_leaves_a_pass_and_a_block_as_they_are() {
     assert_eq!(sim::verdict(&run_allowed(None, &[], Some("x"))).status, TestStatus::Passed);
     let blocked = sim::verdict(&run_allowed(None, &[1], Some("x")));
-    assert_eq!((blocked.status, blocked.skip_reason), (TestStatus::Blocked, None), "a failed setup still blocks");
+    assert_eq!((blocked.status, blocked.reason), (TestStatus::Blocked, None), "a failed setup still blocks");
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn cancelled_before_start_is_skipped() {
         let log = sim::drive_instance(InstanceWorkflow::new(script(None)), input, &mut failing(&[]));
         let verdict = sim::verdict(&log);
         assert_eq!((verdict.status, verdict.attempts), (TestStatus::Skipped, 0));
-        assert_eq!(verdict.skip_reason.as_deref(), Some("cancelled"));
+        assert_eq!(verdict.reason.as_deref(), Some("cancelled"));
     }
 }
 
@@ -193,7 +193,7 @@ fn cancel_in_flight_lets_the_action_finish_then_runs_cleanups_and_skips() {
     let (workflow, _) = workflow.transition(InstanceInput::CleanupDone);
     let (workflow, commands) = workflow.transition(InstanceInput::CleanupDone);
     assert_eq!(workflow.phase(), InstancePhase::Done(TestStatus::Skipped));
-    assert!(matches!(&commands[..], [InstanceCommand::Finish(v)] if v.skip_reason.as_deref() == Some("cancelled")));
+    assert!(matches!(&commands[..], [InstanceCommand::Finish(v)] if v.reason.as_deref() == Some("cancelled")));
 }
 
 #[test]

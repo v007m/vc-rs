@@ -195,12 +195,11 @@ fn suffix(record: &TestRecord) -> String {
         TestStatus::Blocked => " blocked".to_owned(),
         TestStatus::Flaky => format!(" flaky ({})", attempts()),
         TestStatus::Skipped => {
-            result.skip_reason.as_ref().map_or_else(|| " skipped".to_owned(), |r| format!(" skipped: {r}"))
+            result.reason.as_ref().map_or_else(|| " skipped".to_owned(), |r| format!(" skipped: {r}"))
         }
-        TestStatus::AllowedFailure => result
-            .skip_reason
-            .as_ref()
-            .map_or_else(|| " allowed to fail".to_owned(), |r| format!(" allowed to fail: {r}")),
+        TestStatus::AllowedFailure => {
+            result.reason.as_ref().map_or_else(|| " allowed to fail".to_owned(), |r| format!(" allowed to fail: {r}"))
+        }
     }
 }
 

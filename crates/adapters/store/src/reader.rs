@@ -231,7 +231,7 @@ fn test_row(row: &SqlRow<'_>) -> rusqlite::Result<TestRow> {
         duration_ms: row.get(5)?,
         attempts: row.get(6)?,
         blocked_by: row.get(7)?,
-        skip_reason: row.get(8)?,
+        reason: row.get(8)?,
         message: row.get(9)?,
         label: row.get(10)?,
         checks: Vec::new(),

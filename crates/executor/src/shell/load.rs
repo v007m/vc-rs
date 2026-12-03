@@ -28,7 +28,7 @@ pub struct IterationSetup {
     /// The run's root (Ctrl-C): cancelling it cuts the iterations; `afterAll` and `afterRun`
     /// are skipped then, cleanups still run.
     pub cancel: CancelTree,
-    /// `checks: full`: each call judges the test's and the step's checks too, not only its
+    /// `expect: all`: each call judges the test's and the step's checks too, not only its
     /// api's own `expect`.
     pub full_checks: bool,
 }

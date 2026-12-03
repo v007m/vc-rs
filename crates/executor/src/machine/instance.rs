@@ -101,7 +101,7 @@ pub struct Verdict {
     /// The failure behind a failed or blocked status, or the failed attempt before a flaky pass.
     pub failure: Option<Failure>,
     /// Why it was skipped.
-    pub skip_reason: Option<String>,
+    pub reason: Option<String>,
 }
 
 /// One test instance: `before`, body, `after`, cleanups, and `retry` of the whole (D126).
@@ -303,8 +303,8 @@ impl InstanceWorkflow {
         let status = if allowed.is_some() { TestStatus::AllowedFailure } else { status };
         self.phase = InstancePhase::Done(status);
         let cancelled = || (status == TestStatus::Skipped).then(|| CANCELLED.to_owned());
-        let skip_reason = allowed.map_or_else(cancelled, |allowed| allowed.reason.clone());
-        out.push(InstanceCommand::Finish(Verdict { status, attempts: self.attempt, failure, skip_reason }));
+        let reason = allowed.map_or_else(cancelled, |allowed| allowed.reason.clone());
+        out.push(InstanceCommand::Finish(Verdict { status, attempts: self.attempt, failure, reason }));
     }
 }
 

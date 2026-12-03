@@ -94,7 +94,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
           "id": "users.crud#getsUser",
           "instance": 0,
           "name": null,
-          "skipReason": null,
+          "reason": null,
           "steps": [
             {
               "action": "call users#get",
@@ -185,7 +185,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
           "id": "users.crud#rejectsBadEmail",
           "instance": 1,
           "name": null,
-          "skipReason": null,
+          "reason": null,
           "steps": [
             {
               "action": "call users#create",
@@ -264,7 +264,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
           "id": "users.crud#rejectsBadEmail",
           "instance": 2,
           "name": null,
-          "skipReason": null,
+          "reason": null,
           "steps": []
         },
         "filePath": "services/users/crud.test.yaml",
@@ -328,7 +328,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
           "id": "users.crud#listsUsers",
           "instance": 3,
           "name": "Lists every user",
-          "skipReason": null,
+          "reason": null,
           "steps": [
             {
               "action": "call users#get",
@@ -414,7 +414,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
           "id": "users.crud#listsUsers",
           "instance": 4,
           "name": "Lists every user",
-          "skipReason": null,
+          "reason": null,
           "steps": [
             {
               "action": "call users#get",
@@ -453,7 +453,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
           "id": "users.crud#parksLegacy",
           "instance": null,
           "name": null,
-          "skipReason": "rewrite pending",
+          "reason": "rewrite pending",
           "steps": []
         },
         "filePath": "services/users/crud.test.yaml",

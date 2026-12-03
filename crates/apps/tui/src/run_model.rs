@@ -225,7 +225,7 @@ fn finished(names: &Names, result: &TestResult, checks: Vec<CheckLine>) -> Finis
     let label = instance.split_once('#').map_or(instance.as_str(), |(_, label)| label).to_owned();
     let location = names.test_location(result.test).map(|at| format!("{}:{}", at.path, at.line));
     let failure = result.failure.as_ref().map(|failure| failure.message.clone());
-    let reason = failure.or_else(|| result.skip_reason.clone()).map(|reason| clean(&reason));
+    let reason = failure.or_else(|| result.reason.clone()).map(|reason| clean(&reason));
     Finished { test, label, status: result.status, attempts: result.attempts, location, reason, checks }
 }
 

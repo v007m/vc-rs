@@ -97,9 +97,7 @@ fn outcome(view: &TestView) -> String {
         TestStatus::Passed => return String::new(),
         TestStatus::Failed => xml::element("failure", &[("message", message), ("type", code)], Some(&view.detail)),
         TestStatus::Blocked => xml::element("error", &[("message", message), ("type", code)], Some(&view.detail)),
-        TestStatus::Skipped => {
-            xml::element("skipped", &[("message", view.skip_reason.clone().unwrap_or_default())], None)
-        }
+        TestStatus::Skipped => xml::element("skipped", &[("message", view.reason.clone().unwrap_or_default())], None),
         TestStatus::Flaky => xml::element("system-out", &[], Some(&flaky(view, &message))),
         TestStatus::AllowedFailure => {
             xml::element("skipped", &[("message", allowed(view, &message))], Some(&view.detail))
@@ -110,7 +108,7 @@ fn outcome(view: &TestView) -> String {
 
 /// `allowed to fail (reason): message`, a skipped case with its failure (D248).
 fn allowed(view: &TestView, message: &str) -> String {
-    let reason = view.skip_reason.as_ref().map(|reason| format!(" ({reason})")).unwrap_or_default();
+    let reason = view.reason.as_ref().map(|reason| format!(" ({reason})")).unwrap_or_default();
     format!("allowed to fail{reason}: {message}")
 }
 

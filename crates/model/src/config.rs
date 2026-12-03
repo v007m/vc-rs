@@ -264,7 +264,7 @@ pub struct LoadScenario {
     pub stages: Vec<LoadStage>,
     /// `thinkTime`: fixed, or `min` and `max`.
     pub think_time: (Duration, Duration),
-    /// `checks: full`.
+    /// `expect: all`.
     pub full_checks: bool,
     /// `thresholds`: metric to matcher.
     pub thresholds: IndexMap<String, Matcher>,

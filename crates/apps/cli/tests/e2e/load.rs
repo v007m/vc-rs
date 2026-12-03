@@ -88,6 +88,46 @@ async fn a_breach_shows_its_value_and_limit_in_the_metrics_unit() {
     assert!(report["p90Ms"].as_f64().is_some_and(|ms| ms >= 80.0), "{report:#}");
 }
 
+/// `scripted.twice#sleepsTwice` sends two requests an iteration.
+const TWICE: (&str, &str) = (
+    "services/scripted/twice.test.yaml",
+    "tests:\n  - id: sleepsTwice\n    steps:\n      - call: scripted#slow\n        vars: {ms: 60}\n      - call: scripted#slow\n        vars: {ms: 60}\n",
+);
+
+/// `vc load scripted.peak --json` of two-request iterations with `extra` as flags, and its report.
+async fn load_twice(thresholds: &str, extra: &[&str]) -> (Option<i32>, Value) {
+    let server = MockServer::start().await.unwrap();
+    let peak = format!(
+        "mix:\n  - {{test: scripted.twice#sleepsTwice, weight: 1}}\nstages:\n  - {{duration: 2s, users: 2}}\nthresholds: {{{thresholds}}}\n"
+    );
+    let project = Project::new(&[CONFIG, SCRIPTED, TWICE, ("load/scripted/peak.load.yaml", &peak)]);
+    let base = format!("vars.baseUrl={}", server.base_url());
+    let mut args = vec!["load", "scripted.peak", "--set", &base, "--json"];
+    args.extend_from_slice(extra);
+    let output = project.vc(&args).output().unwrap();
+    let report = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", said(&output)));
+    (output.status.code(), report)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rps_counts_requests_and_iterations_counts_iterations() {
+    let (code, report) = load_twice("iterations: {gte: 0}, rps: {gte: 0}", &[]).await;
+    assert_eq!(code, Some(0), "{report:#}");
+    let (rps, iterations) = (report["rps"].as_f64().unwrap(), report["iterationsPerSecond"].as_f64().unwrap());
+    assert!(iterations > 0.0 && (rps / iterations - 2.0).abs() < 0.01, "{report:#}");
+    // Two requests an iteration put `rps` above any bar `iterations` clears: 1000 is far above both.
+    let (code, report) = load_twice("rps: {lt: 1}, iterations: {lt: 1000}", &[]).await;
+    assert_eq!(code, Some(3), "{report:#}");
+    let found: Vec<_> = report["breaches"].as_array().unwrap().iter().map(|breach| breach["metric"].clone()).collect();
+    assert_eq!(found, [json!("rps")], "{report:#}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_seed_is_the_runs_seed() {
+    let (_, report) = load_twice("rps: {gte: 0}", &["--seed", "7"]).await;
+    assert_eq!(report["seed"], 7, "{report:#}");
+}
+
 /// `users.browse#addsThenLists` creates a user (cleaned up after) and then lists the users,
 /// expecting a 500 the mock never sends.
 const BROWSE: (&str, &str) = (
@@ -100,7 +140,7 @@ const BROWSE: (&str, &str) = (
 const BROWSING: (&str, &str) = (
     "load/users/peak.load.yaml",
     "name: Browsing\nmix:\n  - {test: users.browse#addsThenLists, weight: 1}\nstages:\n  - {duration: 2s, users: 1}\n\
-     checks: full\nthresholds: {errorRate: {lt: 0.5}}\n",
+     expect: all\nthresholds: {errorRate: {lt: 50%}}\n",
 );
 
 #[tokio::test(flavor = "multi_thread")]

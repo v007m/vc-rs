@@ -131,8 +131,10 @@ pub struct TestResult {
     /// The failure that decided a failed or blocked status, or the failed attempt before a
     /// flaky pass.
     pub failure: Option<Failure>,
-    /// Why it was skipped, or for an allowed failure, the `allowFailure` reason (D248).
-    pub skip_reason: Option<String>,
+    /// Why it was skipped, or for an allowed failure, the `allowFailure` reason (D248, D865). A
+    /// result stored before the field was renamed reads as `skip_reason`.
+    #[serde(alias = "skip_reason")]
+    pub reason: Option<String>,
     /// How long the instance ran, by the executor's clock, from when it got its turn to its
     /// verdict, across its retries; zero for a test that never ran.
     #[serde(default)]

@@ -43,7 +43,7 @@
         "cache": {
           "anyOf": [
             {
-              "pattern": "^[0-9]+(ms|s|m|h)$",
+              "pattern": "^([0-9]+(ms|s|m|h|d))+$",
               "type": "string"
             },
             {
@@ -178,7 +178,7 @@
           "examples": [
             "30s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "vars": {
@@ -470,7 +470,7 @@
         "refreshBefore": {
           "default": "1m",
           "description": "`flow`, `jwt`: re-run or re-mint this long before expiry",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "refreshOn": {
@@ -597,7 +597,7 @@
         "delay": {
           "default": "100ms",
           "description": "First pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "jitter": {
@@ -608,7 +608,7 @@
         "max": {
           "default": "2s",
           "description": "Longest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },
@@ -658,7 +658,7 @@
           "examples": [
             "12h"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "verify": {
@@ -702,7 +702,7 @@
         "expiresIn": {
           "default": "1m",
           "description": "How long each assertion is good for",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "headers": {
@@ -839,7 +839,7 @@
         "timeout": {
           "default": "30s",
           "description": "Per request",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },
@@ -1067,7 +1067,7 @@
           "examples": [
             "5s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "url": {
@@ -1176,7 +1176,7 @@
           "examples": [
             "1mb"
           ],
-          "pattern": "^[0-9]+(b|kb|mb|gb)$",
+          "pattern": "^[0-9]+(b|kb|mb|gb|kib|mib|gib)$",
           "type": "string"
         }
       },
@@ -1392,7 +1392,7 @@
           "examples": [
             "2s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "timeout": {
@@ -1400,7 +1400,7 @@
           "examples": [
             "1m"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "until": {
@@ -1535,7 +1535,7 @@
           "examples": [
             "1s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "max": {

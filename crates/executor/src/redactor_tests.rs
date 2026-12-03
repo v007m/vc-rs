@@ -184,7 +184,7 @@ async fn masks_failures_in_action_test_and_cleanup_events() {
         status: TestStatus::Failed,
         attempts: 1,
         failure: Some(failure()),
-        skip_reason: Some("needs s3cr3t-key".to_owned()),
+        reason: Some("needs s3cr3t-key".to_owned()),
         duration: std::time::Duration::ZERO,
     };
     let tested = Event::TestFinished { result };

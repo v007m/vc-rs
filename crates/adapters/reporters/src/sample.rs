@@ -59,7 +59,7 @@ fn test(index: usize) -> TestView {
         tags: vec!["smoke".to_owned()],
         failure: failed.then(|| FailureView { message: "expected 200, got 500".to_owned(), code: None, action: None }),
         blocked_by: None,
-        skip_reason: None,
+        reason: None,
         message: failed.then(|| "expected 200, got 500".to_owned()),
         detail: String::new(),
         steps: vec![step(&id, failed)],

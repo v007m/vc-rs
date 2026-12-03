@@ -28,7 +28,7 @@ pub struct TestRow {
     /// The lifecycle action whose failure blocked it.
     pub blocked_by: Option<String>,
     /// Why it was skipped.
-    pub skip_reason: Option<String>,
+    pub reason: Option<String>,
     /// Its failure's message.
     pub message: Option<String>,
     /// Its checks, in order.

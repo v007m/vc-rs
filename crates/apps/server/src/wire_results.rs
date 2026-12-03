@@ -86,7 +86,8 @@ pub fn test(names: &Names, result: &TestResult) -> results::Test {
         duration_ms: millis(result.duration),
         failure: result.failure.as_ref().map(|found| failure(names, found)),
         blocked_by: None,
-        skip_reason: result.skip_reason.clone(),
+        skip_reason: result.reason.clone(),
+        reason: result.reason.clone(),
         checks: Vec::new(),
         exchanges: Vec::new(),
     }

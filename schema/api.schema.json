@@ -150,7 +150,7 @@
         },
         "timeout": {
           "description": "Per request attempt",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "type": {
@@ -203,7 +203,7 @@
         "delay": {
           "default": "100ms",
           "description": "First pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "jitter": {
@@ -214,7 +214,7 @@
         "max": {
           "default": "2s",
           "description": "Longest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },

@@ -168,7 +168,7 @@ message LoadTick {
   // The second that closed, from 1.
   uint64 second = 1;
   uint32 users = 2;
-  // Iterations per second, rounded.
+  // Requests per second, rounded.
   uint64 rps = 3;
   double p50_ms = 4;
   double p90_ms = 9;

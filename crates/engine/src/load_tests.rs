@@ -42,7 +42,7 @@ const CRUD: (&str, &[u8]) = (
 /// A scenario `users.peak` mixing only `test`, through `stage`, failing above half errors.
 fn scenario(test: &str, stage: &str) -> Vec<u8> {
     let mix = format!("mix:\n  - {{test: users.crud#{test}, weight: 1}}\n");
-    format!("{mix}stages:\n  - {stage}\nthinkTime: 1s\nthresholds: {{errorRate: {{lt: 0.5}}}}\n").into_bytes()
+    format!("{mix}stages:\n  - {stage}\nthinkTime: 1s\nthresholds: {{errorRate: {{lt: 50%}}}}\n").into_bytes()
 }
 
 /// What the engine wrote to the history.
@@ -194,7 +194,7 @@ async fn a_failing_api_breaches_the_error_rate_and_is_counted_by_kind() {
 async fn a_breach_s_json_actual_is_the_measured_value_not_rounded() {
     let every_third = FakeTransport::new(|_: &RenderedRequest, call| Ok(status(if call % 3 == 0 { 500 } else { 200 })));
     let file =
-        String::from_utf8_lossy(&scenario("listsUsers", "{duration: 3s, users: 3}")).replace("lt: 0.5", "lt: 0.01");
+        String::from_utf8_lossy(&scenario("listsUsers", "{duration: 3s, users: 3}")).replace("lt: 50%", "lt: 1%");
     let (engine, _seen) = engine_over(CONFIG, file.as_bytes(), Arc::new(every_third));
     let (_interrupter, interrupts) = interrupts();
     let report = load(&engine, interrupts, None).await;
@@ -216,7 +216,7 @@ fn v5101() -> String {
 #[tokio::test(start_paused = true)]
 async fn a_failed_check_on_a_tests_second_call_is_counted_under_that_call_not_the_ones_around_it() {
     let mut file = scenario("checksSecond", "{duration: 3s, users: 2}");
-    file.extend_from_slice(b"checks: full\n");
+    file.extend_from_slice(b"expect: all\n");
     let (engine, _) = engine(CONFIG, &file);
     let (_interrupter, interrupts) = interrupts();
     let report = load(&engine, interrupts, None).await;

@@ -243,7 +243,7 @@ pub struct LoadTick {
     pub second: u64,
     #[prost(uint32, tag="2")]
     pub users: u32,
-    /// Iterations per second, rounded.
+    /// Requests per second, rounded.
     #[prost(uint64, tag="3")]
     pub rps: u64,
     #[prost(double, tag="4")]
@@ -652,6 +652,7 @@ pub struct LoadReport {
     /// Iterations that failed.
     #[prost(uint64, tag="7")]
     pub errors: u64,
+    /// Requests per second.
     #[prost(double, tag="8")]
     pub rps: f64,
     #[prost(double, tag="9")]
@@ -685,6 +686,9 @@ pub struct LoadReport {
     /// Problems that did not change the result, such as a history that could not be written.
     #[prost(string, repeated, tag="20")]
     pub notices: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Iterations per second; `rps` counts requests.
+    #[prost(double, tag="21")]
+    pub iterations_per_second: f64,
 }
 /// A threshold the run breached.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -718,6 +722,7 @@ pub struct LoadTestReport {
     pub iterations: u64,
     #[prost(uint64, tag="3")]
     pub errors: u64,
+    /// Requests per second.
     #[prost(double, tag="4")]
     pub rps: f64,
     #[prost(double, tag="5")]
@@ -730,6 +735,9 @@ pub struct LoadTestReport {
     pub p99_ms: f64,
     #[prost(double, tag="9")]
     pub max_ms: f64,
+    /// Iterations per second; `rps` counts requests.
+    #[prost(double, tag="10")]
+    pub iterations_per_second: f64,
 }
 /// Failed iterations of one kind.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

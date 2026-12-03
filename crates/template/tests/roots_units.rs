@@ -137,15 +137,28 @@ fn durations_take_a_unit() {
     assert_eq!(ok("3m"), Duration::from_secs(180));
     assert_eq!(ok("12h"), Duration::from_hours(12));
     assert_eq!(ok("0s"), Duration::ZERO);
+    assert_eq!(ok("2d"), Duration::from_hours(48));
 }
 
 #[test]
-fn a_bare_number_gets_a_certain_fix() {
+fn durations_may_be_compound() {
+    let ok = |text| vc_template::parse_duration(text, span()).unwrap().get();
+    assert_eq!(ok("1m30s"), Duration::from_secs(90));
+    assert_eq!(ok("1d2h3m4s5ms"), Duration::from_millis(93_784_005));
+    for text in ["30s1m", "1m1m", "1m30", "1m 30s", "s30", "1m30x"] {
+        let diagnostic = *vc_template::parse_duration(text, span()).unwrap_err();
+        assert_eq!((diagnostic.code, diagnostic.fixes.len()), (Code::V2301, 0), "{text}");
+    }
+}
+
+#[test]
+fn a_bare_number_gets_two_suggested_fixes() {
     let diagnostic = *vc_template::parse_duration("500", span()).unwrap_err();
     assert_eq!((diagnostic.code, diagnostic.message.as_str()), (Code::V2301, "invalid duration `500`"));
-    let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix") };
-    assert!(fix.certain);
-    assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), ("500ms", 50..55));
+    let [ms, s] = &diagnostic.fixes[..] else { panic!("expected two fixes") };
+    assert!(!ms.certain && !s.certain);
+    assert_eq!((ms.edits[0].new_text.as_str(), ms.edits[0].range.clone()), ("500ms", 50..55));
+    assert_eq!(s.edits[0].new_text, "500s");
 }
 
 #[test]
@@ -172,6 +185,7 @@ fn bad_durations_have_no_fix() {
 fn sizes_are_binary() {
     let ok = |text| vc_template::parse_size(text, span()).unwrap().bytes();
     assert_eq!((ok("512b"), ok("4kb"), ok("1mb"), ok("2gb")), (512, 4096, 1_048_576, 2_147_483_648));
+    assert_eq!((ok("4kib"), ok("1mib"), ok("2gib")), (4096, 1_048_576, 2_147_483_648));
     for text in ["4", "4k", "4KB", "kb", "4 kb", "18446744073709551615kb", "99999999999999999999", "+4", ""] {
         let diagnostic = *vc_template::parse_size(text, span()).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.message.clone()), (Code::V2301, format!("invalid size `{text}`")));
@@ -184,15 +198,25 @@ fn sizes_are_binary() {
 }
 
 #[test]
-fn rates_are_percentages_or_shares() {
+fn rates_are_percentages() {
     let ok = |text| vc_template::parse_rate(text, span()).unwrap();
     let share = |value| serde_json::Number::from_f64(value).unwrap();
     assert_eq!([ok("1%"), ok("0.5%"), ok("100%"), ok("0%")], [share(0.01), share(0.005), share(1.0), share(0.0)]);
-    assert_eq!([ok("0.01"), ok("1"), ok("0")], [share(0.01), share(1.0), share(0.0)]);
     for text in ["101%", "-1%", "1.5", "50", "%", "1 %", "1e-2", "NaN", "inf", "1%%", ""] {
         let diagnostic = *vc_template::parse_rate(text, span()).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.message.clone()), (Code::V2301, format!("invalid rate `{text}`")));
         assert_eq!(diagnostic.primary.span, span());
+        assert!(diagnostic.fixes.is_empty(), "{text}");
+    }
+}
+
+#[test]
+fn a_share_is_a_percentage_with_a_certain_fix() {
+    for (text, percent) in [("0.01", "1%"), ("1", "100%"), ("0", "0%"), ("0.005", "0.5%"), ("0.07", "7%")] {
+        let diagnostic = *vc_template::parse_rate(text, span()).unwrap_err();
+        let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix for {text}") };
+        assert!(fix.certain, "{text}");
+        assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), (percent, 50..55), "{text}");
     }
 }
 
@@ -207,10 +231,21 @@ fn statuses_are_codes_or_classes() {
         (ok("1xx"), ok("2xx"), ok("5xx")),
         (StatusPattern::Class(1), StatusPattern::Class(2), StatusPattern::Class(5))
     );
-    for text in ["", "99", "099", "600", "2000", "+20", "+99", "+1xx", "0xx", "6xx", "22xx", "xx", "2XX", "+xx", "20x"]
+    for text in ["", "99", "099", "600", "2000", "+20", "+99", "+1xx", "0xx", "6xx", "22xx", "xx", "+xx", "20x", "6XX"]
     {
         let diagnostic = *vc_template::parse_status(text, span()).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.primary.span), (Code::V2303, span()), "{text}");
+        assert!(diagnostic.fixes.is_empty(), "{text}");
+    }
+}
+
+#[test]
+fn an_upper_case_class_gets_a_certain_fix() {
+    for (text, fixed) in [("2XX", "2xx"), ("5Xx", "5xx")] {
+        let diagnostic = *vc_template::parse_status(text, span()).unwrap_err();
+        let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix for {text}") };
+        assert!(fix.certain);
+        assert_eq!(fix.edits[0].new_text, fixed);
     }
 }
 

@@ -127,7 +127,7 @@ export class Report {
       test: {
         location: test?.location ?? null,
         blockedBy: test?.blockedBy ?? null,
-        skipReason: test?.skipReason ?? null,
+        reason: test?.reason ?? null,
         message: test?.message ?? null,
       },
       checks: (test?.checks ?? []).map(checkLine),

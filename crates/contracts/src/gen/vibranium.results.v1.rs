@@ -172,12 +172,16 @@ pub struct Test {
     /// The shared action whose failure blocked it.
     #[prost(string, optional, tag="9")]
     pub blocked_by: ::core::option::Option<::prost::alloc::string::String>,
+    /// The same as `reason`, kept so a client built before D865 still reads it. Removed one round later.
     #[prost(string, optional, tag="10")]
     pub skip_reason: ::core::option::Option<::prost::alloc::string::String>,
     #[prost(message, repeated, tag="11")]
     pub checks: ::prost::alloc::vec::Vec<Check>,
     #[prost(message, repeated, tag="12")]
     pub exchanges: ::prost::alloc::vec::Vec<Exchange>,
+    /// Why a skipped test did not run, or the reason an allowed failure was allowed (D865).
+    #[prost(string, optional, tag="13")]
+    pub reason: ::core::option::Option<::prost::alloc::string::String>,
 }
 /// A run as the history keeps it.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

@@ -42,7 +42,7 @@ const PEAK: &[u8] = b"mix:
 stages:
   - {duration: 1s, users: 1}
 thinkTime: 1s
-thresholds: {errorRate: {lt: 0.5}}
+thresholds: {errorRate: {lt: 50%}}
 ";
 
 /// Where [`importing`] serves [`CURLS`].

@@ -242,10 +242,10 @@ impl InstanceShell {
 
     /// Publishes the result and waits until the run has carried out the status, or is gone.
     async fn finish(&self, verdict: Verdict) -> TestStatus {
-        let Verdict { status, attempts, failure, skip_reason } = verdict;
+        let Verdict { status, attempts, failure, reason } = verdict;
         let instance = &self.ticket.launch.instance;
         let (test, duration) = (instance.test, self.started.elapsed());
-        let result = TestResult { test, instance: Some(instance.id), status, attempts, failure, skip_reason, duration };
+        let result = TestResult { test, instance: Some(instance.id), status, attempts, failure, reason, duration };
         self.crew.bus.publish(Event::TestFinished { result }).await;
         let (carried_out, done) = oneshot::channel();
         self.crew.run.send(Inbound { input: RunInput::Tested(status), carried_out: Some(carried_out) }).ok();

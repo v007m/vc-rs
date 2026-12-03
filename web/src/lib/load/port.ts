@@ -44,7 +44,9 @@ export type LoadTestLine = Readonly<{
   test: string;
   iterations: number;
   errors: number;
+  /** Requests a second. */
   rps: number;
+  iterationsPerSecond: number;
   latency: Latency;
 }>;
 
@@ -62,7 +64,9 @@ export type LoadReport = Readonly<{
   seconds: number;
   iterations: number;
   errors: number;
+  /** Requests a second. */
   rps: number;
+  iterationsPerSecond: number;
   latency: Latency;
   breaches: readonly LoadBreach[];
   tests: readonly LoadTestLine[];

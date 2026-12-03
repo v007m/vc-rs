@@ -18,7 +18,7 @@ pub struct Breach {
     /// What the metric measured, in `unit`.
     pub actual: f64,
     /// The metric's unit: milliseconds for latencies, a share for `errorRate`, per second
-    /// for `rps`.
+    /// for `rps` and `iterations`.
     pub unit: Unit,
     /// The threshold as its matcher renders it, in `unit`: `{"lt": 30.0}` for `lt: 30ms`.
     pub limit: Value,
@@ -35,7 +35,8 @@ const METRICS: &[(&str, Unit, MetricFn)] = &[
     ("p99", Unit::MS, |tally, _| tally.latencies().quantile_ms(0.99)),
     ("max", Unit::MS, |tally, _| tally.latencies().max_ms()),
     ("errorRate", Unit::SHARE, |tally, _| ratio(tally.errors(), tally.count())),
-    ("rps", Unit::PER_SECOND, |tally, seconds| ratio(tally.count(), seconds)),
+    ("rps", Unit::PER_SECOND, |tally, seconds| ratio(tally.requests(), seconds)),
+    ("iterations", Unit::PER_SECOND, |tally, seconds| ratio(tally.count(), seconds)),
 ];
 
 /// The thresholds of `scenario` that `totals` breach: the scenario's on every mix test

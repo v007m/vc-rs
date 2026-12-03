@@ -25,7 +25,7 @@ fn result(test: TestId, instance: Option<u32>) -> TestResult {
         status: TestStatus::Passed,
         attempts: 1,
         failure: None,
-        skip_reason: None,
+        reason: None,
         duration: std::time::Duration::ZERO,
     }
 }

@@ -122,7 +122,7 @@ struct TestExtra<'a> {
     attempts: u32,
     failure: Option<&'a FailureView>,
     blocked_by: Option<&'a str>,
-    skip_reason: Option<&'a str>,
+    reason: Option<&'a str>,
     checks: Vec<&'a CheckView>,
     steps: &'a [StepView],
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -196,7 +196,7 @@ fn test_extra(view: &TestView) -> TestExtra<'_> {
         attempts: view.attempts,
         failure: view.failure.as_ref(),
         blocked_by: view.blocked_by.as_deref(),
-        skip_reason: view.skip_reason.as_deref(),
+        reason: view.reason.as_deref(),
         checks: view.checks().collect(),
         steps: &view.steps,
         streams: streamed.map(stream).collect(),

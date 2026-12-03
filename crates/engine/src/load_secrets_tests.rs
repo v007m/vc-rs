@@ -34,7 +34,7 @@ const TESTS: &str = concat!(
 const LOAD: &str = concat!(
     "mix:\n  - {test: echo.send#sendsFromEnv, weight: 1}\n  - {test: echo.send#sendsFromVar, weight: 1}\n",
     "  - {test: echo.send#sendsFromDataset, weight: 1}\nstages:\n  - {duration: 3s, users: 3}\nthinkTime: 1s\n",
-    "thresholds: {errorRate: {lt: 0.5}}\n",
+    "thresholds: {errorRate: {lt: 50%}}\n",
 );
 
 /// A seed whose 3 iterations pick each test of the 1:1:1 mix once, so every row label reaches the

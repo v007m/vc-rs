@@ -256,7 +256,7 @@ fn a_skipped_test_is_reported_after_the_file_starts_and_counted_in_its_totals() 
     let trace = sim::drive_file(FileOrchestrator::new(file, 1), &mut passing, &mut |_| TestStatus::Passed);
     assert!(matches!(trace.log.first(), Some(FileCommand::Emit(Event::FileStarted { .. }))));
     assert!(matches!(trace.log.get(1), Some(FileCommand::Emit(Event::TestFinished { result }))
-        if result.status == TestStatus::Skipped && result.skip_reason.as_deref() == Some("flaky upstream")));
+        if result.status == TestStatus::Skipped && result.reason.as_deref() == Some("flaky upstream")));
     let totals = finished(&trace.log);
     assert_eq!((totals.passed, totals.skipped), (1, 1));
 }

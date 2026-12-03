@@ -22,6 +22,9 @@ mod config_moves;
 mod expect_words;
 mod generators;
 mod load;
+mod load_words;
+#[cfg(test)]
+mod migrated_tests;
 mod paths;
 mod renamed;
 mod test;

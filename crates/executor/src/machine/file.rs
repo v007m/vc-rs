@@ -339,7 +339,7 @@ fn skipped(instance: &Instance) -> TestResult {
         status: TestStatus::Skipped,
         attempts: 0,
         failure: None,
-        skip_reason: Some(CANCELLED.to_owned()),
+        reason: Some(CANCELLED.to_owned()),
         duration: std::time::Duration::ZERO,
     }
 }

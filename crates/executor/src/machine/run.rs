@@ -361,7 +361,7 @@ pub(super) fn skipped(test: &SkippedTest) -> TestResult {
         status: TestStatus::Skipped,
         attempts: 0,
         failure: None,
-        skip_reason: Some(test.reason.clone()),
+        reason: Some(test.reason.clone()),
         duration: std::time::Duration::ZERO,
     }
 }

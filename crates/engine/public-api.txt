@@ -1202,6 +1202,7 @@ pub vc_engine::LoadReport::error_kinds: alloc::vec::Vec<vc_engine::ErrorKind>
 pub vc_engine::LoadReport::errors: u64
 pub vc_engine::LoadReport::exit: u8
 pub vc_engine::LoadReport::iterations: u64
+pub vc_engine::LoadReport::iterations_per_second: f64
 pub vc_engine::LoadReport::max_ms: f64
 pub vc_engine::LoadReport::name: core::option::Option<alloc::string::String>
 pub vc_engine::LoadReport::notices: alloc::vec::Vec<alloc::string::String>
@@ -1245,6 +1246,7 @@ impl core::marker::StructuralPartialEq for vc_engine::LoadRequest
 #[non_exhaustive] pub struct vc_engine::LoadTestReport
 pub vc_engine::LoadTestReport::errors: u64
 pub vc_engine::LoadTestReport::iterations: u64
+pub vc_engine::LoadTestReport::iterations_per_second: f64
 pub vc_engine::LoadTestReport::max_ms: f64
 pub vc_engine::LoadTestReport::p50_ms: f64
 pub vc_engine::LoadTestReport::p90_ms: f64

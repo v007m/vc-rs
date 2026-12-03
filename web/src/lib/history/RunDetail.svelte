@@ -59,7 +59,7 @@
             : ''}
         </p>
         {#if open.blockedBy}<p>Blocked by <span class="vc-mono">{open.blockedBy}</span></p>{/if}
-        {#if open.skipReason}<p>Skipped: {open.skipReason}</p>{/if}
+        {#if open.reason}<p>Skipped: {open.reason}</p>{/if}
         {#if open.failure}<pre class="message vc-mono">{open.failure}</pre>{/if}
         <Tabs
           label="Test result"

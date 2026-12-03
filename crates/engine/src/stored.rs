@@ -226,7 +226,7 @@ impl StoredRun {
         let shown = self.tests.iter().filter(|test| text(test.status.as_ref()) != "passed");
         for test in shown {
             let _ = writeln!(out, "  {:<8} {}", text(test.status.as_ref()), instance_label(test));
-            if let Some(why) = test.message.as_ref().or(test.blocked_by.as_ref()).or(test.skip_reason.as_ref()) {
+            if let Some(why) = test.message.as_ref().or(test.blocked_by.as_ref()).or(test.reason.as_ref()) {
                 let _ = writeln!(out, "           {}", printable(why));
             }
         }
@@ -291,7 +291,7 @@ fn test_json(test: &TestRow) -> Value {
         "attempts": test.attempts,
         "message": test.message,
         "blockedBy": test.blocked_by,
-        "skipReason": test.skip_reason,
+        "reason": test.reason,
     })
 }
 

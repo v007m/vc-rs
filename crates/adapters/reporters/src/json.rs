@@ -103,7 +103,7 @@ impl JsonReporter {
             "attempts": result.attempts,
             "durationMs": text::millis(record.duration()),
             "failure": result.failure.as_ref().map(|failure| encode::failure(&self.names, failure)),
-            "skipReason": result.skip_reason,
+            "reason": result.reason,
         })
     }
 }

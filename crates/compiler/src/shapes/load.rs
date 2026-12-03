@@ -2,9 +2,10 @@
 
 use super::types;
 use super::types::{Shape, Ty, Unit};
+use super::{Renamed, load_words, renamed};
 
 /// Metrics a load threshold or `abortOn` names.
-const METRICS: &[&str] = &["p50", "p90", "p95", "p99", "max", "errorRate", "rps"];
+const METRICS: &[&str] = &["p50", "p90", "p95", "p99", "max", "errorRate", "rps", "iterations"];
 
 shape! {
     load_file = Shape::new("load", "A load file: existing tests as a traffic mix", &[
@@ -14,10 +15,11 @@ shape! {
         types::key("stages", Ty::List(&Ty::Obj(stage))).required().doc("Users ramp from the previous stage's count"),
         types::key("thinkTime", Ty::Either(&[Ty::Duration, Ty::Obj(think_time)])).default("0s")
             .doc("Pause between iterations"),
-        types::key("checks", Ty::Enum(&["api", "full"])).default("api").doc("`full` evaluates every test's `expect`"),
+        types::key("expect", Ty::Enum(&["api", "all"])).default("api").doc("`all` evaluates every test's `expect`"),
         types::key("thresholds", Ty::Obj(thresholds)).doc("Matchers on load metrics"),
-        types::key("abortOn", Ty::List(&Ty::Enum(METRICS))).default("[]").doc("Stop early when one of these is breached"),
+        types::key("abortOn", Ty::List(&Ty::Enum(METRICS))).default("[]").doc("Stop early when one of these scenario thresholds is breached"),
     ])
+    .renamed(&[renamed("checks", Renamed::Value(load_words::checks), "D882")])
 }
 
 shape! {
@@ -51,5 +53,10 @@ shape! {
         types::key("max", Ty::Matcher(Unit::Duration)).doc("Slowest request"),
         types::key("errorRate", Ty::Matcher(Unit::Rate)).doc("Share of failed iterations").example("{$lt: 1%}"),
         types::key("rps", Ty::Matcher(Unit::Plain)).doc("Requests per second").example("{$gte: 100}"),
+        types::key("iterations", Ty::Matcher(Unit::Plain)).doc("Iterations per second").example("{$gte: 20}"),
     ])
 }
+
+#[cfg(test)]
+#[path = "load_tests.rs"]
+mod tests;

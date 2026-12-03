@@ -107,7 +107,7 @@ fn test(view: &TestView, bodies: &mut BTreeMap<String, String>) -> Value {
     json!({
         "location": view.location.as_ref().map(place),
         "blockedBy": view.blocked_by,
-        "skipReason": view.skip_reason,
+        "reason": view.reason,
         "message": if view.detail.is_empty() { view.message.clone() } else { Some(view.detail.clone()) },
         "checks": checks,
         "exchanges": exchanges,

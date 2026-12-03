@@ -446,6 +446,7 @@ message LoadReport {
   uint64 iterations = 6;
   // Iterations that failed.
   uint64 errors = 7;
+  // Requests per second.
   double rps = 8;
   double p50_ms = 9;
   double p90_ms = 10;
@@ -466,6 +467,8 @@ message LoadReport {
   uint64 seed = 19;
   // Problems that did not change the result, such as a history that could not be written.
   repeated string notices = 20;
+  // Iterations per second; `rps` counts requests.
+  double iterations_per_second = 21;
 }
 
 // A threshold the run breached.
@@ -490,12 +493,15 @@ message LoadTestReport {
   string test = 1;
   uint64 iterations = 2;
   uint64 errors = 3;
+  // Requests per second.
   double rps = 4;
   double p50_ms = 5;
   double p90_ms = 6;
   double p95_ms = 7;
   double p99_ms = 8;
   double max_ms = 9;
+  // Iterations per second; `rps` counts requests.
+  double iterations_per_second = 10;
 }
 
 // Failed iterations of one kind.

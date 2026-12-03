@@ -50,6 +50,7 @@ const REPORT: LoadReport = {
   iterations: 144000,
   errors: 720,
   rps: 1200,
+  iterationsPerSecond: 1200,
   latency: LATENCY,
   breaches: [{ metric: 'p99', shown: '612 ms (lt 500 ms)' }],
   tests: [
@@ -58,6 +59,7 @@ const REPORT: LoadReport = {
       iterations: 144000,
       errors: 720,
       rps: 1200,
+      iterationsPerSecond: 1200,
       latency: LATENCY,
     },
   ],

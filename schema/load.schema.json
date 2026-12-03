@@ -39,7 +39,7 @@
           "examples": [
             "2m"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "users": {
@@ -63,12 +63,12 @@
       "properties": {
         "max": {
           "description": "Longest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "min": {
           "description": "Shortest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },
@@ -87,6 +87,14 @@
           "examples": [
             {
               "$lt": "1%"
+            }
+          ]
+        },
+        "iterations": {
+          "description": "Iterations per second",
+          "examples": [
+            {
+              "$gte": 20
             }
           ]
         },
@@ -133,7 +141,7 @@
     },
     "abortOn": {
       "default": [],
-      "description": "Stop early when one of these is breached",
+      "description": "Stop early when one of these scenario thresholds is breached",
       "items": {
         "enum": [
           "p50",
@@ -142,17 +150,18 @@
           "p99",
           "max",
           "errorRate",
-          "rps"
+          "rps",
+          "iterations"
         ]
       },
       "type": "array"
     },
-    "checks": {
+    "expect": {
       "default": "api",
-      "description": "`full` evaluates every test's `expect`",
+      "description": "`all` evaluates every test's `expect`",
       "enum": [
         "api",
-        "full"
+        "all"
       ]
     },
     "id": {
@@ -180,7 +189,7 @@
     "thinkTime": {
       "anyOf": [
         {
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         {

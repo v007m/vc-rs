@@ -7,7 +7,7 @@ error[V2301]: invalid duration `soon`
   |
 5 |     timeout: soon
   |              ^^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 
 error[V2301]: invalid size `10 kilobytes`
  --> services/users/crud.test.yaml:7:26

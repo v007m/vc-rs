@@ -43,7 +43,7 @@
         "cache": {
           "anyOf": [
             {
-              "pattern": "^[0-9]+(ms|s|m|h)$",
+              "pattern": "^([0-9]+(ms|s|m|h|d))+$",
               "type": "string"
             },
             {
@@ -178,7 +178,7 @@
           "examples": [
             "30s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "vars": {
@@ -280,7 +280,7 @@
           "examples": [
             "12h"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "verify": {
@@ -486,7 +486,7 @@
           "examples": [
             "2s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "timeout": {
@@ -494,7 +494,7 @@
           "examples": [
             "1m"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "until": {
@@ -541,7 +541,7 @@
           "examples": [
             "1s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "max": {
@@ -751,7 +751,7 @@
           "examples": [
             "30s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "vars": {

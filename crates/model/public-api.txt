@@ -2821,7 +2821,7 @@ pub vc_model::TestResult::attempts: u32
 pub vc_model::TestResult::duration: core::time::Duration
 pub vc_model::TestResult::failure: core::option::Option<vc_model::Failure>
 pub vc_model::TestResult::instance: core::option::Option<vc_model::InstanceId>
-pub vc_model::TestResult::skip_reason: core::option::Option<alloc::string::String>
+pub vc_model::TestResult::reason: core::option::Option<alloc::string::String>
 pub vc_model::TestResult::status: vc_model::TestStatus
 pub vc_model::TestResult::test: vc_model::TestId
 impl core::clone::Clone for vc_model::TestResult

@@ -44,9 +44,21 @@ fn totals(fixture: &Fixture) -> Totals {
     for i in 0..40_u64 {
         let (test, millis, failed) = if i % 4 == 3 { (fixture.slow, 400, i < 8) } else { (fixture.fast, 10, false) };
         recorder
-            .record(Sample { test, second: i % 2, latency: StdDuration::from_millis(millis), failed, late: false })
+            .record(Sample {
+                test,
+                second: i % 2,
+                latency: StdDuration::from_millis(millis),
+                failed,
+                requests: 1,
+                late: false,
+            })
             .unwrap();
     }
+    closed_over_two_seconds(recorder)
+}
+
+/// What `recorder` holds of the first two seconds, as the totals of a 2 s run.
+fn closed_over_two_seconds(mut recorder: Recorder) -> Totals {
     let mut totals = Totals::new().unwrap();
     for row in recorder.close(2) {
         totals.add(&row).unwrap();
@@ -141,6 +153,7 @@ fn the_window_keeps_the_last_ten_seconds() {
                 second,
                 latency: StdDuration::from_millis(second + 1),
                 failed: false,
+                requests: 1,
                 late: false,
             })
             .unwrap();
@@ -165,7 +178,9 @@ fn the_live_rate_follows_the_last_three_seconds() {
     for second in 0..6 {
         for _ in 0..=second {
             let latency = StdDuration::from_millis(1);
-            recorder.record(Sample { test: fixture.fast, second, latency, failed: false, late: false }).unwrap();
+            recorder
+                .record(Sample { test: fixture.fast, second, latency, failed: false, requests: 1, late: false })
+                .unwrap();
         }
         window.advance(second + 1, recorder.close(second + 1));
         rates.push(window.rps());
@@ -180,11 +195,63 @@ fn the_window_takes_in_no_row_for_a_second_still_open() {
     let mut recorder = Recorder::new();
     for second in 0..3 {
         let latency = StdDuration::from_millis(1);
-        recorder.record(Sample { test: fixture.fast, second, latency, failed: false, late: false }).unwrap();
+        recorder
+            .record(Sample { test: fixture.fast, second, latency, failed: false, requests: 1, late: false })
+            .unwrap();
     }
     let mut window = Window::new();
     window.advance(2, recorder.close(3));
     let totals = window.totals().unwrap();
     assert_eq!((totals.seconds(), totals.all().count()), (2, 2), "second 2 is still open at end 2");
     assert_eq!(window.rps(), 1, "2 iterations over 2 seconds");
+}
+
+/// 10 iterations of `fast` over 2 seconds, each sending two requests.
+fn two_requests_each(fixture: &Fixture) -> Totals {
+    let mut recorder = Recorder::new();
+    for i in 0..10_u64 {
+        let sample = Sample {
+            test: fixture.fast,
+            second: i % 2,
+            latency: StdDuration::from_millis(5),
+            failed: false,
+            requests: 2,
+            late: false,
+        };
+        recorder.record(sample).unwrap();
+    }
+    closed_over_two_seconds(recorder)
+}
+
+#[test]
+fn rps_counts_requests_and_iterations_counts_iterations() {
+    // 10 iterations and 20 requests over 2 seconds: 5 iterations/s, 10 requests/s.
+    let on = |metric, floor| {
+        let fixture = fixture(thresholds(&[(metric, number("gte", floor))]), IndexMap::new());
+        judged(&fixture, &two_requests_each(&fixture)).unwrap()
+    };
+    assert!(on("rps", 10.0).is_empty(), "20 requests over 2 s meet 10/s");
+    assert_eq!(on("rps", 10.5).len(), 1);
+    assert!(on("iterations", 5.0).is_empty(), "10 iterations over 2 s meet 5/s");
+    assert_eq!(on("iterations", 5.5).len(), 1);
+}
+
+#[test]
+fn the_live_rate_counts_requests() {
+    let fixture = fixture(IndexMap::new(), IndexMap::new());
+    let mut recorder = Recorder::new();
+    let mut window = Window::new();
+    for second in 0..2 {
+        let sample = Sample {
+            test: fixture.fast,
+            second,
+            latency: StdDuration::from_millis(1),
+            failed: false,
+            requests: 4,
+            late: false,
+        };
+        recorder.record(sample).unwrap();
+    }
+    window.advance(2, recorder.close(2));
+    assert_eq!(window.rps(), 4, "8 requests over 2 seconds");
 }

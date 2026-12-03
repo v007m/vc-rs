@@ -158,7 +158,7 @@ fn test_view(names: &Names, record: &TestRecord, exchanges: Vec<ExchangeView>) -
         tags: names.tags(result.test),
         failure: result.failure.as_ref().map(|failed| encode::failure(names, failed)),
         blocked_by: blocked.and_then(|failed| failed.action).map(|action| names.action(action)),
-        skip_reason: result.skip_reason.clone(),
+        reason: result.reason.clone(),
         message: message(result),
         detail: if failed { failure::block(names, record, Color::Plain) } else { String::new() },
         steps: record.steps.iter().map(|step| encode::step(names, step)).collect(),
@@ -169,7 +169,7 @@ fn test_view(names: &Names, record: &TestRecord, exchanges: Vec<ExchangeView>) -
 /// The failure that decided the status, or the skip reason.
 fn message(result: &TestResult) -> Option<String> {
     match result.status {
-        TestStatus::Skipped => result.skip_reason.clone(),
+        TestStatus::Skipped => result.reason.clone(),
         TestStatus::Passed => None,
         TestStatus::Failed | TestStatus::Blocked | TestStatus::Flaky | TestStatus::AllowedFailure => {
             result.failure.as_ref().map(|failure| failure.message.clone())

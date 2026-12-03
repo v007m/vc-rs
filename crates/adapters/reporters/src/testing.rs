@@ -137,7 +137,7 @@ pub fn summary() -> RunSummary {
 pub fn allowing(events: Vec<Event>) -> Vec<Event> {
     let allow = |mut result: TestResult| {
         result.status = TestStatus::AllowedFailure;
-        result.skip_reason = Some("upstream sandbox".to_owned());
+        result.reason = Some("upstream sandbox".to_owned());
         result
     };
     let event = |event| match event {
@@ -336,10 +336,10 @@ fn finished(test: TestId, instance: Option<u32>, status: TestStatus, failure: Op
         TestStatus::Skipped | TestStatus::Blocked => 0,
         TestStatus::Passed | TestStatus::Failed | TestStatus::AllowedFailure => 1,
     };
-    let skip_reason = (status == TestStatus::Skipped).then(|| "rewrite pending".to_owned());
+    let reason = (status == TestStatus::Skipped).then(|| "rewrite pending".to_owned());
     let instance = instance.map(InstanceId::new);
     let duration = Duration::from_millis(150 * u64::from(attempts));
-    let result = TestResult { test, instance, status, attempts, failure, skip_reason, duration };
+    let result = TestResult { test, instance, status, attempts, failure, reason, duration };
     Event::TestFinished { result }
 }
 

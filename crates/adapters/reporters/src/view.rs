@@ -150,7 +150,9 @@ pub struct TestView {
     pub tags: Vec<String>,
     pub failure: Option<FailureView>,
     pub blocked_by: Option<String>,
-    pub skip_reason: Option<String>,
+    /// A snapshot stored before the rename (D865) calls it `skipReason`.
+    #[serde(alias = "skipReason")]
+    pub reason: Option<String>,
     pub message: Option<String>,
     /// The failed checks or the failure as plain text, with source excerpts.
     pub detail: String,
@@ -328,6 +330,18 @@ mod tests {
         let bytes = snapshot.to_json().unwrap();
         assert_eq!(RunSnapshot::from_json(&bytes).unwrap(), snapshot);
         assert_eq!(snapshot.run().id, 7);
+    }
+
+    /// A stored run's snapshot from before `skipReason` was `reason` (D865) still reads.
+    #[test]
+    fn a_snapshot_stored_with_skip_reason_still_loads() {
+        let snapshot = crate::sample_snapshot(1);
+        let mut stored: serde_json::Value = serde_json::from_slice(&snapshot.to_json().unwrap()).unwrap();
+        let test = stored["tests"][0].as_object_mut().unwrap();
+        test.remove("reason");
+        test.insert("skipReason".to_owned(), serde_json::json!("parked upstream"));
+        let read = RunSnapshot::from_json(&serde_json::to_vec(&stored).unwrap()).unwrap();
+        assert_eq!(read.tests[0].reason.as_deref(), Some("parked upstream"));
     }
 
     #[test]

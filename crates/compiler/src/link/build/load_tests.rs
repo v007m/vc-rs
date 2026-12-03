@@ -14,7 +14,7 @@ const APIS: &str = "baseUrl: ${var.baseUrl}\nsource:\n  openapi: /specs/users.ya
 
 const TESTS: &str = "tests:\n  - id: listsUsers\n    call: users#list\n  - id: getsUser\n    call: users#get\n";
 
-const LOAD: &str = "name: Peak\nmix:\n  - test: users.crud#listsUsers\n    weight: 3\n    thresholds: {p95: {$lt: 200ms}}\n  - {test: users.crud#getsUser, weight: 1}\nstages:\n  - {duration: 1m, users: 10}\n  - {duration: 30s, users: 0}\nthinkTime: {min: 1s, max: 3s}\nchecks: full\nthresholds: {errorRate: {$lt: 0.01}, p99: {$lt: 1s}}\nabortOn: [errorRate]\n";
+const LOAD: &str = "name: Peak\nmix:\n  - test: users.crud#listsUsers\n    weight: 3\n    thresholds: {p95: {$lt: 200ms}}\n  - {test: users.crud#getsUser, weight: 1}\nstages:\n  - {duration: 1m, users: 10}\n  - {duration: 30s, users: 0}\nthinkTime: {min: 1s, max: 3s}\nexpect: all\nthresholds: {errorRate: {$lt: 1%}, p99: {$lt: 1s}}\nabortOn: [errorRate]\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
@@ -80,7 +80,7 @@ fn an_unknown_mix_test_is_v2003() {
 }
 
 #[test]
-fn an_error_rate_takes_a_percentage_or_a_share() {
+fn an_error_rate_takes_a_percentage() {
     let rate = |threshold: &str| {
         let program = build(&format!(
             "mix:\n  - {{test: users.crud#getsUser, weight: 1}}\nstages:\n  - {{duration: 2s, users: 1}}\nthresholds: {{errorRate: {threshold}}}\n"
@@ -91,11 +91,22 @@ fn an_error_rate_takes_a_percentage_or_a_share() {
         share.clone()
     };
     let share = |value| serde_json::Number::from_f64(value).unwrap();
-    assert_eq!([rate("{$lt: 1%}"), rate("{$lt: 0.01}"), rate("{$gte: 100%}")], [share(0.01), share(0.01), share(1.0)]);
+    assert_eq!([rate("{$lt: 1%}"), rate("{$lt: 0.5%}"), rate("{$gte: 100%}")], [share(0.01), share(0.005), share(1.0)]);
     let compiled =
         compile("mix:\n  - {test: users.crud#getsUser, weight: 1}\nstages: []\nthresholds: {errorRate: {$lt: 150%}}\n");
     let codes: Vec<_> = compiled.diagnostics.iter().map(|found| found.code).collect();
     assert_eq!(codes, [Code::V2301]);
+}
+
+#[test]
+fn a_share_for_an_error_rate_is_v2301_with_a_percentage_fix() {
+    let compiled =
+        compile("mix:\n  - {test: users.crud#getsUser, weight: 1}\nstages: []\nthresholds: {errorRate: {$lt: 0.01}}\n");
+    let all: Vec<_> = compiled.diagnostics.iter().collect();
+    let [found] = &all[..] else { panic!("{all:?}") };
+    assert_eq!(found.code, Code::V2301);
+    assert_eq!(found.fixes[0].edits[0].new_text, "1%");
+    assert!(found.fixes[0].certain);
 }
 
 #[test]

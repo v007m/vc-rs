@@ -19,7 +19,7 @@ impl Unit {
     pub const MS: Self = Self { name: "ms", scale: 1.0, suffix: " ms", places: 3 };
     /// A share of the iterations, from 0 to 1, shown as a percentage: `errorRate`.
     pub const SHARE: Self = Self { name: "share", scale: 100.0, suffix: "%", places: 4 };
-    /// Iterations per second: `rps`.
+    /// Requests or iterations per second: `rps`, `iterations`.
     pub const PER_SECOND: Self = Self { name: "perSecond", scale: 1.0, suffix: "/s", places: 3 };
 
     /// The unit's name in JSON: `ms`, `share` or `perSecond`.

@@ -42,8 +42,7 @@ fn describes_keys_with_types_defaults_and_examples() {
     assert_eq!(version["examples"], json!([2]));
     assert_eq!(version["description"], "File-format version");
     let defaults = &config["$defs"]["defaults"]["properties"];
-    let timeout =
-        json!({ "type": "string", "description": "Per request", "default": "30s", "pattern": "^[0-9]+(ms|s|m|h)$" });
+    let timeout = json!({ "type": "string", "description": "Per request", "default": "30s", "pattern": "^([0-9]+(ms|s|m|h|d))+$" });
     assert_eq!(defaults["timeout"], timeout, "a duration names its form");
     let limits = &config["$defs"]["limits"]["properties"];
     assert_eq!(limits["concurrency"]["default"], 16);

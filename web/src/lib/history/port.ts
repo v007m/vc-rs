@@ -37,7 +37,7 @@ export type TestDetail = Readonly<{
   attempts: number;
   failure?: string;
   blockedBy?: string;
-  skipReason?: string;
+  reason?: string;
   checks: readonly CheckLine[];
   exchanges: readonly ExchangeLine[];
 }>;
@@ -118,7 +118,7 @@ export function testDetail(test: Test): TestDetail {
     attempts: test.attempts,
     failure: test.failure?.message,
     blockedBy: test.blockedBy,
-    skipReason: test.skipReason,
+    reason: test.reason ?? test.skipReason,
     checks: test.checks.map(checkLine),
     exchanges: test.exchanges.map(exchangeLine),
   };

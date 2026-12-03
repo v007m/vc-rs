@@ -2,30 +2,17 @@
 //! D878, D879, D881): each is read as the new one, reported as V1019, and the fix gives a file with
 //! none.
 
-use vc_diagnostics::{Code, Diagnostics, TextEdit};
-use vc_model::{FileKind, SourceFileId};
-use vc_parser::{Document, Syntax};
+use vc_diagnostics::{Code, Diagnostics};
+use vc_model::FileKind;
 
-use crate::{migrate, shape_check, shapes};
+use crate::shapes::migrated_tests;
 
 fn migrated(text: &str) -> (vc_parser::Node, Diagnostics) {
-    let (root, _) = vc_parser::parse(SourceFileId::new(0), Syntax::Yaml, text);
-    let mut root = root.unwrap();
-    let found = migrate::run(&mut root, shapes::root(FileKind::Config), (text, Syntax::Yaml));
-    (root, found)
+    migrated_tests::migrated(FileKind::Config, text)
 }
 
-/// `text` with every fix applied, and what is left to report afterwards.
 fn fixed(text: &str) -> (String, Vec<Code>) {
-    let (_, found) = migrated(text);
-    assert!(found.iter().all(|d| d.code == Code::V1019 && d.fixes.first().is_some_and(|fix| fix.certain)), "{found:?}");
-    let edits: Vec<TextEdit> = found.iter().flat_map(|d| d.fixes[0].edits.clone()).collect();
-    let document = Document::parse(SourceFileId::new(0), Syntax::Yaml, text).unwrap();
-    let text = document.apply(&edits).unwrap().text().to_owned();
-    let (root, again) = migrated(&text);
-    let walk = shape_check::check(&root, shapes::root(FileKind::Config));
-    let left = again.iter().map(|d| d.code).chain(walk.diagnostics.iter().map(|d| d.code));
-    (text, left.collect())
+    migrated_tests::fixed(FileKind::Config, text)
 }
 
 const HEAD: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n";

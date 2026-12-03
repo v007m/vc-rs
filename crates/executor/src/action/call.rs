@@ -279,7 +279,7 @@ pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
     Subject { response, size: u64::try_from(exchange.response.body.len()).unwrap_or(u64::MAX) }
 }
 
-/// The checks a call judges: all of the action's merged ones, or with `checks: api` in a load
+/// The checks a call judges: all of the action's merged ones, or with `expect: api` in a load
 /// iteration only those from the api's own `expect`; either way after the api's default status
 /// check.
 fn judged<'a>(request: &ActionRequest, action: &'a Action, api: &Api) -> Cow<'a, [Check]> {

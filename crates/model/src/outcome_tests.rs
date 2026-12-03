@@ -1,4 +1,4 @@
-use super::{ActionOutcome, Failure, TestStatus, Totals};
+use super::{ActionOutcome, Failure, TestResult, TestStatus, Totals};
 use crate::ActionId;
 
 #[test]
@@ -9,6 +9,17 @@ fn failures_carry_code_and_action() {
     assert_eq!(failure.message, "boom");
     assert_eq!(ActionOutcome::Failed(failure.clone()).failure(), Some(&failure));
     assert_eq!(ActionOutcome::Passed.failure(), None);
+}
+
+/// A result stored before `skip_reason` was `reason` (D865) still reads.
+#[test]
+fn a_result_stored_with_skip_reason_still_reads() {
+    let stored = serde_json::json!({
+        "test": 1, "instance": null, "status": "Skipped", "attempts": 0, "failure": null,
+        "skip_reason": "parked", "duration": {"secs": 0, "nanos": 0}
+    });
+    let result: TestResult = serde_json::from_value(stored).unwrap();
+    assert_eq!(result.reason.as_deref(), Some("parked"));
 }
 
 #[test]

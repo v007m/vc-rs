@@ -161,7 +161,7 @@ async fn a_retried_failure_shows_each_different_failure_once_under_its_attempts(
     let failure = vc_model::Failure::new("expected 200, got 500").with_code("V5101");
     let (instance, status) = (Some(vc_model::InstanceId::new(0)), vc_model::TestStatus::Failed);
     let (attempts, failure, duration) = (3, Some(failure), Duration::ZERO);
-    let result = vc_model::TestResult { test, instance, status, attempts, failure, skip_reason: None, duration };
+    let result = vc_model::TestResult { test, instance, status, attempts, failure, reason: None, duration };
     events.push(Event::TestFinished { result });
     for event in &events {
         reporter.on_event(event).await.unwrap();
@@ -279,10 +279,8 @@ fn two_files() -> (Arc<vc_model::Program>, Arc<vc_model::Plan>, usize, usize) {
 fn passed(plan: &vc_model::Plan, (n, at): (usize, usize)) -> Event {
     let instance = &plan.files[n].instances[at];
     let (status, failure, duration) = (TestStatus::Passed, None, Duration::ZERO);
-    let (test, instance, attempts, skip_reason) = (instance.test, Some(instance.id), 1, None);
-    Event::TestFinished {
-        result: vc_model::TestResult { test, instance, status, attempts, failure, skip_reason, duration },
-    }
+    let (test, instance, attempts, reason) = (instance.test, Some(instance.id), 1, None);
+    Event::TestFinished { result: vc_model::TestResult { test, instance, status, attempts, failure, reason, duration } }
 }
 
 /// What the reporter printed after each of `events`, then after the summary.

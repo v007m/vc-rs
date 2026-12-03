@@ -13,6 +13,7 @@ use crate::{Latencies, LoadError};
 pub struct Tally {
     count: u64,
     errors: u64,
+    requests: u64,
     latencies: Latencies,
 }
 
@@ -23,7 +24,7 @@ impl Tally {
     ///
     /// [`LoadError::Histogram`] if the latency histogram cannot be made.
     pub fn new() -> Result<Self, LoadError> {
-        Ok(Self { count: 0, errors: 0, latencies: Latencies::new()? })
+        Ok(Self { count: 0, errors: 0, requests: 0, latencies: Latencies::new()? })
     }
 
     /// Records one iteration that took `latency` and failed or not.
@@ -31,6 +32,11 @@ impl Tally {
         self.count = self.count.saturating_add(1);
         self.errors = self.errors.saturating_add(u64::from(failed));
         self.latencies.record(latency);
+    }
+
+    /// Counts `requests` more sent, by the iteration just recorded or any other.
+    pub const fn count_requests(&mut self, requests: u64) {
+        self.requests = self.requests.saturating_add(requests);
     }
 
     /// Adds every iteration of `other`.
@@ -41,6 +47,7 @@ impl Tally {
     pub fn merge(&mut self, other: &Self) -> Result<(), LoadError> {
         self.count = self.count.saturating_add(other.count);
         self.errors = self.errors.saturating_add(other.errors);
+        self.requests = self.requests.saturating_add(other.requests);
         self.latencies.merge(&other.latencies)
     }
 
@@ -54,6 +61,12 @@ impl Tally {
     #[must_use]
     pub const fn errors(&self) -> u64 {
         self.errors
+    }
+
+    /// How many requests they sent, cleanups included.
+    #[must_use]
+    pub const fn requests(&self) -> u64 {
+        self.requests
     }
 
     /// How long they took.
@@ -76,6 +89,8 @@ pub struct Sample {
     pub latency: Duration,
     /// Whether it failed.
     pub failed: bool,
+    /// How many requests it sent, cleanups included.
+    pub requests: u64,
     /// Whether it started more than [`crate::LATE`] after its scheduled start: the generator
     /// fell behind, as an open-model tool would have dropped it.
     pub late: bool,
@@ -121,6 +136,7 @@ impl Recorder {
             Entry::Vacant(slot) => slot.insert(Tally::new()?),
         };
         tally.record(sample.latency, sample.failed);
+        tally.count_requests(sample.requests);
         Ok(())
     }
 

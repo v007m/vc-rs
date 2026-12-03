@@ -99,7 +99,7 @@ fn skipped_tests_are_reported_and_counted() {
     });
     let log = sim::drive_run(RunOrchestrator::new(plan, false), &mut |_| ActionReport::passed(), &[]);
     assert!(log.iter().any(|c| matches!(c, RunCommand::Emit(Event::TestFinished { result })
-        if result.status == TestStatus::Skipped && result.skip_reason.as_deref() == Some("flaky upstream"))));
+        if result.status == TestStatus::Skipped && result.reason.as_deref() == Some("flaky upstream"))));
     assert_eq!(finish(&log).totals.skipped, 1);
 }
 

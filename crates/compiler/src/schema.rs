@@ -18,9 +18,9 @@ pub struct FileSchema {
 }
 
 /// What a duration is written as: a whole number and `ms`, `s`, `m` or `h`.
-const DURATION: &str = "^[0-9]+(ms|s|m|h)$";
+const DURATION: &str = "^([0-9]+(ms|s|m|h|d))+$";
 /// What a size is written as: a whole number and `b`, `kb`, `mb` or `gb`.
-const SIZE: &str = "^[0-9]+(b|kb|mb|gb)$";
+const SIZE: &str = "^[0-9]+(b|kb|mb|gb|kib|mib|gib)$";
 
 /// Where the docs site publishes the schemas (D258); `<kind>.schema.json` is appended.
 const BASE_URL: &str = "https://v007m.github.io/vc-rs/schema/";
