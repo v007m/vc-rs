@@ -1,6 +1,6 @@
 ---
 title: "Metrics"
-description: "What p50, p90, p95, p99, max, errorRate and rps measure in a load run, and where each one is shown."
+description: "What p50, p90, p95, p99, max, errorRate, rps and iterations measure in a load run, and where each one is shown."
 sidebar: { order: 9 }
 ---
 
@@ -21,8 +21,9 @@ latency p50 3.7 ms · p90 8.4 ms · p95 9.9 ms · p99 22.9 ms · max 50.9 ms
 | `p95` | 95th percentile | duration | yes | yes | `p95Ms` |
 | `p99` | 99th percentile | duration | yes | yes | `p99Ms` |
 | `max` | Slowest iteration | duration | no | yes | `maxMs` |
-| `errorRate` | Failed iterations ÷ iterations | rate (`lt: 1%` or `lt: 0.01`) | as an `errors` count | as an `errors` count | `errors`, with `iterations` |
-| `rps` | Iterations per second | number (`gte: 100`) | yes | yes | `rps` |
+| `errorRate` | Failed iterations ÷ iterations | rate (`lt: 1%`) | as an `errors` count | as an `errors` count | `errors`, with `iterations` |
+| `rps` | Requests per second, cleanups included | number (`gte: 100`) | yes | yes | `rps` |
+| `iterations` | Iterations per second | number (`gte: 20`) | no | no | `iterationsPerSecond` |
 
 The live line leaves `p90` out; the summary and the JSON have it.
 
@@ -30,7 +31,7 @@ The live line leaves `p90` out; the summary and the JSON have it.
 
 ### The live line
 
-One line a second, on stderr. `rps` is the iterations per second over the last 3 seconds, so one slow second does not make it jump; latency, over the last 10 seconds, is rounded to whole milliseconds; `breaching:` appears only when a threshold is breached on the last 10 seconds:
+One line a second, on stderr. `rps` is the requests per second over the last 3 seconds, so one slow second does not make it jump; latency, over the last 10 seconds, is rounded to whole milliseconds; `breaching:` appears only when a threshold is breached on the last 10 seconds:
 
 ```console
     4s  3 users  1286 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95

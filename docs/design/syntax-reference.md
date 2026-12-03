@@ -24,7 +24,7 @@ These rules govern every file; `vc check` enforces each one with a diagnostic.
 6. **Sections are plural, references are singular.** `vars:` is read as `${var.x}`, `secrets` as `${secret.X}`, `examples:` as `${example.x}`.
 7. **One template syntax:** `${namespace.path}`, optionally followed by pipes that convert the value (`${var.count | number}`), plus generator calls with literal arguments (`${fake.lorem.words(5)}`). No other code inside templates.
 8. **One check form.** `expect` looks the same on apis, tests, steps, actions, polling and load thresholds. A literal means "equals"; anything else is a matcher such as `lt: 500ms`.
-9. **Units are written out.** Durations `250ms`, `2s`, `1m`; sizes `4kb`, `1mb` (binary: `kb` is 1024 bytes, `mb` 1024², `gb` 1024³; D146); rates `1%`. A bare number is never milliseconds or bytes: `vc check` reports V2301 with a certain fix that adds `ms` or `b`. The one exception is a bare `0` in a check or threshold (`size: {ne: 0}`, `connect: {eq: 0}`, `p95: {eq: 0}`), which is zero in any unit.
+9. **Units are written out.** Durations `250ms`, `2s`, `1m`, `12h`, `2d`, or several from the largest to the smallest, `1m30s` (D887); sizes `4kb`, `1mb` (binary: `kb` is 1024 bytes, `mb` 1024², `gb` 1024³; `kib`, `mib` and `gib` are aliases; D146, D887); rates `1%` (a share such as `0.01` is V2301 with a certain fix to `1%`). A bare number is never milliseconds or bytes: `vc check` reports V2301, with two suggested fixes for a duration (add `ms` or add `s`) and a certain one for a size (add `b`). The one exception is a bare `0` in a check or threshold (`size: {ne: 0}`, `connect: {eq: 0}`, `p95: {eq: 0}`), which is zero in any unit.
 10. **One flexible `body`.** Nested YAML or pasted JSON is sent as JSON, a string as text, `$file` as file bytes, `$base64` as raw bytes, `$extend` as an existing object with your changes; the `content-type` header decides the encoding.
 11. **Logic lives in two places only:** CEL one-liners (under `expect.cel`, or as a computed value with `$cel`), and functions in code files referenced with `function:`.
 12. **Placement decides lifetime.** Data made in `beforeRun` lives for the run, in `beforeAll` for one test file, in `beforeEach` or `before` for one test. There is no separate scope setting.
@@ -1105,9 +1105,9 @@ A load file turns existing tests into a traffic mix; it adds no request or check
 | `mix` | list | required | Each: `test` (ID), `weight` (integer, at least 1), optional `thresholds` for that test |
 | `stages` | list, at least one | required | Each: `duration`, `users` (at least 0); users ramp from the previous stage's count |
 | `thinkTime` | duration, or `min` and `max` (`min` no longer than `max`) | `0s` | Pause between iterations |
-| `checks` | `api` \| `full` | `api` | `full` evaluates every test's `expect`; `api` evaluates only the apis' own `expect`, to keep the tool fast |
-| `thresholds` | map of metric → matcher | — | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`; rolling thresholds use the last 10 s; the final verdict uses the whole run |
-| `abortOn` | list of metrics, each with a threshold (V2211) | `[]` | Stop early when one of these thresholds is breached on the rolling window; exit code 3 comes from the final verdict |
+| `expect` | `api` \| `all` | `api` | `all` evaluates every test's `expect`; `api` evaluates only the apis' own `expect`, to keep the tool fast (`checks: full` was the old spelling, V1019; D882) |
+| `thresholds` | map of metric → matcher | — | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations`; rolling thresholds use the last 10 s; the final verdict uses the whole run |
+| `abortOn` | list of metrics, each with a scenario threshold (V2211) | `[]` | Stop early when one of these thresholds is breached on the rolling window; exit code 3 comes from the final verdict |
 
 The metrics count one sample per iteration of a mix test, timed from its scheduled start, so a tool that falls behind cannot hide a slow server. Scenario `thresholds` cover every mix test together; a mix entry's `thresholds` cover only that test. Requests made by `beforeEach` and `before` are not samples.
 
@@ -1115,8 +1115,9 @@ The metrics count one sample per iteration of a mix test, timed from its schedul
 | --- | --- |
 | `p50`, `p90`, `p95`, `p99` | Latency percentile, in ms (written as a duration: `lt: 800ms`) |
 | `max` | Slowest iteration, in ms |
-| `errorRate` | Failed iterations ÷ iterations; errorRate takes `1%` or a share such as `0.01` |
-| `rps` | Iterations per second |
+| `errorRate` | Failed iterations ÷ iterations, written as a percentage: `1%` |
+| `rps` | Requests per second: every request an iteration sent, cleanups included (D882) |
+| `iterations` | Iterations per second (D882) |
 
 Each test's iterations and errors are stored per second, as one row per test per second. A failed iteration is counted under the call that failed it, with that call's status and the failure's code (`users#list 200 V5101`), not under a `before` call or cleanup around it. A breach is reported in its metric's unit, with its limit: `breached p99 at 45.471 ms (lt 30 ms)`, `breached errorRate at 2.5% (lt 1%)`.
 

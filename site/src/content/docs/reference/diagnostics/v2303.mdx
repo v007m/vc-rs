@@ -15,10 +15,10 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2303` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | none; `vc check --fix` leaves this one to you |
+| Certain fix | an upper-case class (`2XX`) is written `2xx` |
 
 A status is neither a code from 100 to 599 nor a class such as `2xx`. Write the exact code, or the class to accept any
-code in it. A status map or list with nothing in it (`status: {}`, `saveOn: []`) checks nothing, so it is V2303 too.
+code in it, in lower case (`2xx`; `vc check --fix` rewrites `2XX`). A status map or list with nothing in it (`status: {}`, `saveOn: []`) checks nothing, so it is V2303 too.
 
 ## Wrong
 

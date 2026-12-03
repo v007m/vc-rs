@@ -19,6 +19,7 @@ $ vc load [OPTIONS] <SCENARIO>
 | `<SCENARIO>` | file ID | | The load file's ID: `checkout.peak` for `load/checkout/peak.load.yaml` |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value over every other config layer |
+| `--seed` | `<N>` | a fresh one | The seed for the mix picks and generated data. The report gives the seed of a run; pass it to run with the same data |
 | `--json` | | | Prints the final report as JSON on stdout, with no live line |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
@@ -61,7 +62,7 @@ test sample.basics#createsUser · 1846 iterations · 369.2 rps · 0 errors · p5
 test sample.extra#echoesBody · 5751 iterations · 1150.2 rps · 0 errors · p50 1.5 ms · p90 2.2 ms · p95 2.6 ms · p99 3.8 ms · max 11.4 ms
 ```
 
-The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, iterations per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency.
+The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency.
 
 ### A breached threshold
 
@@ -121,6 +122,7 @@ $ vc load sample.strict --json
   "errors": 0,
   "exit": 3,
   "iterations": 619,
+  "iterationsPerSecond": 309.5,
   "maxMs": 5.491,
   "name": "Too strict on purpose",
   "notices": [],
@@ -137,6 +139,7 @@ $ vc load sample.strict --json
     {
       "errors": 0,
       "iterations": 619,
+      "iterationsPerSecond": 309.5,
       "maxMs": 5.491,
       "p50Ms": 1.54,
       "p90Ms": 1.918,
@@ -171,11 +174,11 @@ error: no load scenario has the ID `sample.nope`
 | `scenario`, `runId`, `seed` | The scenario ID, its history run number, and the data seed |
 | `ending` | How it ended, such as `finished` |
 | `exit` | The exit code |
-| `seconds`, `iterations`, `rps` | Duration, iterations run, and requests per second |
+| `seconds`, `iterations`, `rps`, `iterationsPerSecond` | Duration, iterations run, requests per second and iterations per second |
 | `p50Ms`, `p90Ms`, `p95Ms`, `p99Ms`, `maxMs` | Latency in milliseconds |
 | `errors` | How many iterations failed |
 | `errorKinds[]` | `{api, test, status, code, count}` for each kind of error: the test that failed, the api of the call that failed (`null` when none did, as for a `command` action), the status it got and the diagnostic code |
-| `tests[]` | `{test, iterations, rps, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs}` for each test of the mix |
+| `tests[]` | `{test, iterations, rps, iterationsPerSecond, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs}` for each test of the mix |
 | `breaches[]` | `{metric, test, actual, unit, limit}` for each breached threshold; `test` is set for a per-test threshold, `unit` is `ms`, `share` (0 to 1) or `perSecond`, and `limit` is the matcher's arguments in that unit (`{"lt": 1.0}`) |
 | `blocked` | Why the scenario could not start, or `null` |
 | `notices[]` | Warnings raised during the run |

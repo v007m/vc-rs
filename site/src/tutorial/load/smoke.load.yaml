@@ -14,7 +14,7 @@ stages:
 thinkTime:
   min: 50ms
   max: 200ms
-checks: full
+expect: all
 thresholds:
   p95:
     $lt: 200ms

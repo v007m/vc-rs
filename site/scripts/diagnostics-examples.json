@@ -100,7 +100,7 @@
       }
     ],
     "command": "vc check",
-    "output": "error[V2301]: invalid duration `5 seconds`\n --> services/users/users.api.yaml:8:14\n  |\n8 |     timeout: 5 seconds\n  |              ^^^^^^^^^\n  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`\n\n1 error · 0 warnings · 2 files checked",
+    "output": "error[V2301]: invalid duration `5 seconds`\n --> services/users/users.api.yaml:8:14\n  |\n8 |     timeout: 5 seconds\n  |              ^^^^^^^^^\n  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`\n\n1 error · 0 warnings · 2 files checked",
     "exit": 2
   },
   "V2306": {

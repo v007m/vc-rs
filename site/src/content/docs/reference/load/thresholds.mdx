@@ -23,8 +23,9 @@ thresholds:
 | --- | --- | --- |
 | `p50`, `p90`, `p95`, `p99` | matcher on a duration: `lt: 500ms` | Latency percentiles. |
 | `max` | matcher on a duration | Slowest iteration. |
-| `errorRate` | matcher on a rate: `lt: 1%` or `lt: 0.01` | Failed iterations ÷ iterations. 0% to 100%, or 0 to 1. |
-| `rps` | matcher on a number: `gte: 10` | Iterations per second. |
+| `errorRate` | matcher on a rate: `lt: 1%` | Failed iterations ÷ iterations, as a percentage from 0% to 100%. A share such as `0.01` is [V2301](/vc-rs/reference/diagnostics/v2301/), and `vc check --fix` writes it as `1%`. |
+| `rps` | matcher on a number: `gte: 10` | Requests per second: every request an iteration sent, cleanups included. A test that sends two requests counts two. |
+| `iterations` | matcher on a number: `gte: 5` | Iterations per second. |
 
 Each metric takes a [matcher](/vc-rs/reference/matchers/) such as `lt`, `lte`, `gt` or `gte`. Thresholds are optional; a scenario without them passes whenever it isn't blocked. A mix entry can have its own `thresholds`, measured on that test only (see [`mix`](/vc-rs/reference/load/mix/)).
 
@@ -140,7 +141,7 @@ error[V2301]: invalid rate `200%`
    |
 13 |     lt: 200%
    |         ^^^^
-   = help: write a percentage from 0% to 100% (`1%`) or a share from 0 to 1 (`0.01`)
+   = help: write a percentage from 0% to 100%: `1%`
 ```
 
 | Code | When |

@@ -1,22 +1,22 @@
 ---
-title: "`checks`"
-description: "Whether a load iteration fails only on the apis' own expect (api, the default) or on each test's expect as well (full)."
+title: "`expect`"
+description: "Whether a load iteration fails only on the apis' own expect (api, the default) or on each test's expect as well (all)."
 sidebar: { order: 6 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`checks` decides which `expect` blocks count during a load run: `api` (the default) uses only the apis' own, `full` adds each test's.
+`expect` decides which `expect` blocks count during a load run: `api` (the default) uses only the apis' own, `all` adds each test's. It was called `checks`, with `full` for `all`, before; `vc check --fix` rewrites it ([V1019](/vc-rs/reference/diagnostics/v1019/)).
 
 ```yaml
-checks: full
+expect: all
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `checks` | `api` or `full` | `api` | no | Any other value is [V2302](/vc-rs/reference/diagnostics/v2302/). |
+| `expect` | `api` or `all` | `api` | no | Any other value is [V2302](/vc-rs/reference/diagnostics/v2302/). |
 
 ## Examples
 
@@ -41,7 +41,7 @@ stages:
 thinkTime: 100ms
 ```
 
-### `checks: api` (default)
+### `expect: api` (default)
 
 The test's `expect` is skipped, so nothing fails:
 
@@ -55,7 +55,7 @@ latency p50 4.2 ms · p90 4.7 ms · p95 7.6 ms · p99 7.6 ms · max 7.6 ms
 test sample.wrong#expectsWrongStatus · 10 iterations · 5.0 rps · 0 errors · p50 4.2 ms · p90 4.7 ms · p95 7.6 ms · p99 7.6 ms · max 7.6 ms
 ```
 
-### `checks: full`
+### `expect: all`
 
 ```yaml title="load/sample/full.load.yaml"
 mix:
@@ -65,7 +65,7 @@ stages:
   - duration: 2s
     users: 2
 thinkTime: 100ms
-checks: full
+expect: all
 thresholds:
   errorRate:
     lt: 1%
@@ -90,12 +90,12 @@ The indented `errors` line, under the test that failed, groups its failures by a
 ### A wrong value
 
 ```console
-error[V2302]: expected one of api, full, found `some`
+error[V2302]: expected one of api, all, found `some`
  --> load/bad/one.load.yaml:8:9
   |
-8 | checks: some
+8 | expect: some
   |         ^^^^ not a known value
-  = help: expected one of `api`, `full`
+  = help: expected one of `api`, `all`
 ```
 
 ## Try it
@@ -106,7 +106,7 @@ error[V2302]: expected one of api, full, found `some`
 stages:
   - duration: 30s
     users: 10
-checks: full
+expect: all
 thresholds:
   errorRate:
     lt: 1%
@@ -115,7 +115,7 @@ thresholds:
 ## How it behaves
 
 - `api` keeps the load tool fast: it checks what every call of that api must satisfy, such as a schema or status on the api.
-- `full` is closer to a functional run under load, at the cost of evaluating every matcher on every iteration.
+- `all` is closer to a functional run under load, at the cost of evaluating every matcher on every iteration.
 
 ## Related
 
