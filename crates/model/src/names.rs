@@ -228,9 +228,24 @@ impl Names {
 #[must_use]
 pub fn check_label(check: &CheckResult) -> String {
     match check_parts(check) {
+        (key, Some(target)) if target.starts_with('[') => format!("{key}{target}"),
         (key, Some(target)) => format!("{key}.{target}"),
         (key, None) => key.to_owned(),
     }
+}
+
+/// What a failed check says, the same on every surface (D945): `expected 201, got 200`, a timing
+/// as `expected {"$lt":"1ms"}, got 3.87ms`, or the error the check hit.
+#[must_use]
+pub fn check_detail(check: &CheckResult) -> String {
+    if let Some(error) = &check.error {
+        return error.clone();
+    }
+    let got = check.actual.as_ref().map_or_else(
+        || "nothing".to_owned(),
+        |actual| check.kind.readout(actual).unwrap_or_else(|| actual.to_string()),
+    );
+    format!("expected {}, got {got}", check.expected)
 }
 
 /// The `expect` key of a check and the path it targets, when the key takes one:

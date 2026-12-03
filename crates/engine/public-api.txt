@@ -63,6 +63,7 @@ pub use vc_engine::VcsCommit
 pub use vc_engine::VcsFile
 pub use vc_engine::VcsStatus
 pub use vc_engine::Verdict
+pub use vc_engine::check_detail
 pub use vc_engine::check_label
 pub use vc_engine::check_parts
 pub use vc_engine::cut_body

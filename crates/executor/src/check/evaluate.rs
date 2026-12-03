@@ -153,19 +153,22 @@ pub fn diff(expected: &Value, actual: &Value) -> Option<String> {
 
 /// What a check read, for its message: timings are milliseconds, rounded to two places (P7e).
 fn shown(kind: CheckKind, actual: &Value) -> String {
-    match (kind, actual.as_f64()) {
-        (CheckKind::Timing, Some(ms)) => format!("{ms:.2}ms"),
-        _ => vc_template::preview(actual),
+    kind.readout(actual).unwrap_or_else(|| vc_template::preview(actual))
+}
+
+/// A check's `expect` key, the one its run label and its history row carry; a `custom` check
+/// adds the function it names.
+fn check_label(result: &CheckResult) -> String {
+    let label = vc_model::check_label(result);
+    match (result.kind, &result.target) {
+        (CheckKind::Custom, Some(path)) => format!("{label}{}", vc_template::path_text(&path.segments)),
+        _ => label,
     }
 }
 
 /// `status: expected ["2xx"], got 404`, with the diff or the reason it could not be evaluated.
 fn message(result: &CheckResult) -> String {
-    let kind = format!("{:?}", result.kind).to_lowercase();
-    let label = format!(
-        "{kind}{}",
-        result.target.as_ref().map_or_else(String::new, |path| vc_template::path_text(&path.segments))
-    );
+    let label = check_label(result);
     if let Some(error) = &result.error {
         return format!("{label}: {error}");
     }

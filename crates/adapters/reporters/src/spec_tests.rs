@@ -178,6 +178,43 @@ async fn a_retried_failure_shows_each_different_failure_once_under_its_attempts(
 }
 
 #[tokio::test]
+async fn console_timing_failure_shows_ms_both_sides() {
+    let (mut reporter, captured, _) = spec(Color::Plain);
+    let context = testing::context(Capture::new().0);
+    let (action, owner) = (ActionId::new(0), OwnerKey::Instance(vc_model::InstanceId::new(0)));
+    let mut check = testing::sample_check(context.plan().files[0].instances[0].test);
+    check.kind = vc_model::CheckKind::Timing;
+    check.target = Some(vc_model::Path { segments: vec![vc_model::Segment::Key("total".into())] });
+    (check.passed, check.code) = (false, Some("V5101".into()));
+    (check.expected, check.actual) =
+        (serde_json::json!({"$lt": "1ms"}), Some(serde_json::json!(3.866_167_000_000_000_4)));
+    let failed = vc_model::Failure::new("timing.total: expected {\"$lt\":\"1ms\"}, got 3.87ms").with_code("V5101");
+    let outcome = vc_model::ActionOutcome::Failed(failed.clone().at(action));
+    let test = context.plan().files[0].instances[0].test;
+    let (instance, status) = (Some(vc_model::InstanceId::new(0)), vc_model::TestStatus::Failed);
+    let result = vc_model::TestResult {
+        test,
+        instance,
+        status,
+        attempts: 1,
+        failure: Some(failed),
+        reason: None,
+        duration: Duration::ZERO,
+    };
+    let events = [
+        Event::ActionStarted { action, owner },
+        Event::CheckEvaluated { action, owner, check: Box::new(check) },
+        Event::ActionFinished { action, owner, outcome },
+        Event::TestFinished { result },
+    ];
+    for event in &events {
+        reporter.on_event(event).await.unwrap();
+    }
+    let printed = captured.take().0;
+    assert!(printed.contains("expected {\"$lt\":\"1ms\"}, got 3.87ms"), "{printed}");
+}
+
+#[tokio::test]
 async fn follows_a_named_test_and_profile_with_their_names() {
     let (mut reporter, captured, events) = spec(Color::Plain);
     testing::run(&mut reporter, &events, &testing::summary()).await;

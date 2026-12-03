@@ -143,3 +143,13 @@ fn labels_checks_by_their_expect_key() {
     check.target = Some(Path { segments: Vec::new() });
     assert_eq!(check_label(&check), "body.match");
 }
+
+#[test]
+fn a_list_index_label_has_no_dot() {
+    let (program, _) = testing::project();
+    let test = *program.tests.keys().next().unwrap();
+    let mut check = testing::sample_check(test);
+    check.kind = CheckKind::Match;
+    check.target = Some(Path { segments: vec![Segment::Index(0), Segment::Key("name".into())] });
+    assert_eq!(check_label(&check), "body.match[0].name");
+}

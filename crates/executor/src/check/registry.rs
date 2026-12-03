@@ -254,11 +254,11 @@ impl<'j> Judge<'j> {
         Ok(match matcher {
             Matcher::Equals(value) => self.render(value)?,
             Matcher::All(calls) => match calls.as_slice() {
-                [call] if self.registry.internal.contains(call.name.as_str()) => self.value(&call.arg)?,
+                [call] if self.registry.internal.contains(call.name.as_str()) => self.described(&call.arg)?,
                 _ => {
                     let mut described = Map::new();
                     for call in calls {
-                        described.insert(format!("${}", call.name), self.value(&call.arg)?);
+                        described.insert(format!("${}", call.name), self.described(&call.arg)?);
                     }
                     Value::Object(described)
                 }
@@ -270,6 +270,19 @@ impl<'j> Judge<'j> {
                     .map_or(rendered, |patterns| Value::Array(patterns.into_iter().map(status).collect()))
             }
         })
+    }
+
+    /// `arg` as a report shows it: a duration as its text (`"1ms"`, D945), a range of them
+    /// likewise; anything else as [`Self::value`] reads it.
+    fn described(&self, arg: &MatcherArg) -> Result<Value, String> {
+        match arg {
+            MatcherArg::Duration(duration) => Ok(Value::String(duration.to_string())),
+            MatcherArg::Range(range) => {
+                let [low, high] = range.as_ref();
+                Ok(json!([self.described(low)?, self.described(high)?]))
+            }
+            other => self.value(other),
+        }
     }
 
     /// `arg` as text, for matchers that take a word or a pattern.

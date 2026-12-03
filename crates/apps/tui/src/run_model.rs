@@ -231,17 +231,8 @@ fn finished(names: &Names, result: &TestResult, checks: Vec<CheckLine>) -> Finis
 
 fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
     let line = names.location(check.span).map(|at| at.line);
-    let detail = (!check.passed).then(|| clean(&check_detail(check)));
+    let detail = (!check.passed).then(|| clean(&vc_engine::check_detail(check)));
     CheckLine { passed: check.passed, label: clean(&vc_engine::check_label(check)), line, detail }
-}
-
-/// `expected 201, got 200`, or the error the check hit.
-fn check_detail(check: &CheckResult) -> String {
-    if let Some(error) = &check.error {
-        return error.clone();
-    }
-    let actual = check.actual.as_ref().map_or_else(|| "nothing".to_owned(), ToString::to_string);
-    format!("expected {}, got {actual}", check.expected)
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {

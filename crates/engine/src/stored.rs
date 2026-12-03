@@ -1,7 +1,7 @@
 //! The stored runs (D170): `vc history` lists them and shows one, `vc report` renders a
 //! stored run's report files again from its snapshot (D167).
 
-use std::fmt::{Debug, Write as _};
+use std::fmt::{Display, Write as _};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -300,9 +300,9 @@ fn status(run: &RunRow) -> String {
     if run.finished_ms.is_none() { "running".to_owned() } else { text(run.status.as_ref()) }
 }
 
-/// A status enum's name in lower case.
-fn text(status: Option<&impl Debug>) -> String {
-    status.map_or_else(String::new, |status| format!("{status:?}").to_lowercase())
+/// A status as the reports name it (`failed`, `allowedFailure`); empty when there is none.
+fn text(status: Option<&impl Display>) -> String {
+    status.map_or_else(String::new, ToString::to_string)
 }
 
 /// A stored test instance as the run labelled it: `users.crud#listsUsers › Oslo [repeat 3]`.

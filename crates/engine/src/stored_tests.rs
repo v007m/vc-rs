@@ -176,3 +176,15 @@ fn a_test_lasts_whole_milliseconds_as_the_json_reporter_writes_them() {
     assert_eq!(lasted(59.6), 59);
     assert_eq!((lasted(0.102_166), lasted(-1.0), lasted(f64::NAN)), (0.into(), 0.into(), 0.into()));
 }
+
+#[test]
+fn history_prints_allowed_failure_in_words() {
+    let allowed = TestRow {
+        test_id: "jobs.async#failsFast".into(),
+        status: Some(TestStatus::AllowedFailure),
+        ..TestRow::default()
+    };
+    assert_eq!(test_json(&allowed)["status"], "allowedFailure");
+    let shown = StoredRun { run: engine().stored("1").unwrap().run, tests: vec![allowed], findings: Vec::new() };
+    assert!(shown.text().contains("  allowedFailure jobs.async#failsFast\n"), "{}", shown.text());
+}

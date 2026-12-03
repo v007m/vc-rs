@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{ActionId, FileId, InstanceId, TestId};
@@ -97,6 +99,20 @@ pub enum TestStatus {
     AllowedFailure,
 }
 
+/// A status as reports and the history name it: `passed`, `allowedFailure`.
+impl fmt::Display for TestStatus {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(match self {
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Blocked => "blocked",
+            Self::Flaky => "flaky",
+            Self::Skipped => "skipped",
+            Self::AllowedFailure => "allowedFailure",
+        })
+    }
+}
+
 /// How a whole run ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[expect(
@@ -111,6 +127,16 @@ pub enum RunStatus {
     /// Cancelled by a signal (cleanups ran unless aborted), or stopped by an engine error
     /// before it had a result.
     Cancelled,
+}
+
+impl fmt::Display for RunStatus {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(match self {
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+        })
+    }
 }
 
 /// The result of one test instance, or of a skipped test.

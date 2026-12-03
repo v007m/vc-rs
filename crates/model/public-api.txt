@@ -173,6 +173,7 @@ impl vc_model::CheckKind
 pub const vc_model::CheckKind::ALL: [Self; 13]
 pub fn vc_model::CheckKind::from_key(&str) -> core::option::Option<Self>
 pub const fn vc_model::CheckKind::key(self) -> &'static str
+pub fn vc_model::CheckKind::readout(self, &serde_json::value::Value) -> core::option::Option<alloc::string::String>
 impl core::clone::Clone for vc_model::CheckKind
 pub fn vc_model::CheckKind::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::CheckKind
@@ -758,6 +759,8 @@ impl core::cmp::PartialEq for vc_model::RunStatus
 pub fn vc_model::RunStatus::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_model::RunStatus
 pub fn vc_model::RunStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for vc_model::RunStatus
+pub fn vc_model::RunStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for vc_model::RunStatus
 pub fn vc_model::RunStatus::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for vc_model::RunStatus
@@ -906,6 +909,8 @@ impl core::cmp::Eq for vc_model::TestStatus
 impl core::cmp::PartialEq for vc_model::TestStatus
 pub fn vc_model::TestStatus::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_model::TestStatus
+pub fn vc_model::TestStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for vc_model::TestStatus
 pub fn vc_model::TestStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for vc_model::TestStatus
 pub fn vc_model::TestStatus::hash<__H: core::hash::Hasher>(&self, &mut __H)
@@ -1531,6 +1536,8 @@ pub fn vc_model::Duration::partial_cmp(&self, &Self) -> core::option::Option<cor
 impl core::default::Default for vc_model::Duration
 pub fn vc_model::Duration::default() -> Self
 impl core::fmt::Debug for vc_model::Duration
+pub fn vc_model::Duration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for vc_model::Duration
 pub fn vc_model::Duration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for vc_model::Duration
 pub fn vc_model::Duration::hash<__H: core::hash::Hasher>(&self, &mut __H)
@@ -3024,6 +3031,7 @@ pub const vc_model::STREAM_SHAPES: [(vc_model::Protocol, vc_model::StreamShape);
 pub fn vc_model::auth_needs(&str) -> core::option::Option<&'static [&'static str]>
 pub fn vc_model::auth_own_needs(&str) -> &'static [&'static str]
 pub fn vc_model::basename(&str) -> &str
+pub fn vc_model::check_detail(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_parts(&vc_model::CheckResult) -> (&'static str, core::option::Option<alloc::string::String>)
 pub fn vc_model::credential(&str) -> bool

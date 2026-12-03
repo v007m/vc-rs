@@ -48,3 +48,22 @@ fn merged_totals_add_field_by_field() {
     totals.merge(Totals { passed: 10, failed: 20, blocked: 30, flaky: 40, skipped: 50, allowed_failures: 60 });
     assert_eq!(totals, Totals { passed: 11, failed: 22, blocked: 33, flaky: 44, skipped: 55, allowed_failures: 66 });
 }
+
+#[test]
+fn a_status_reads_as_one_word_everywhere() {
+    use super::RunStatus;
+    let tests = [
+        TestStatus::Passed,
+        TestStatus::Failed,
+        TestStatus::Blocked,
+        TestStatus::Flaky,
+        TestStatus::Skipped,
+        TestStatus::AllowedFailure,
+    ];
+    assert_eq!(
+        tests.map(|status| status.to_string()),
+        ["passed", "failed", "blocked", "flaky", "skipped", "allowedFailure"]
+    );
+    let runs = [RunStatus::Passed, RunStatus::Failed, RunStatus::Cancelled];
+    assert_eq!(runs.map(|status| status.to_string()), ["passed", "failed", "cancelled"]);
+}

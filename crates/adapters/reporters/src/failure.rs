@@ -75,7 +75,8 @@ fn heading(attempts: &[usize], total: u32) -> String {
 pub fn check(names: &Names, check: &CheckResult, color: Color) -> String {
     let code = check.code.as_deref().and_then(|code| code.parse::<Code>().ok()).unwrap_or(Code::V5101);
     let message = format!("expect.{}", vc_model::check_label(check));
-    let mut diagnostic = Diagnostic::new(code, check.span, message).label(detail(check));
+    let mut diagnostic =
+        Diagnostic::new(code, check.span, message).label(text::sanitize(&vc_model::check_detail(check)).into_owned());
     if let Origin::Api(_) = check.origin {
         diagnostic = diagnostic.note(format!("expected by {}", encode::origin(names, check.origin)));
     }
@@ -88,15 +89,6 @@ pub fn check(names: &Names, check: &CheckResult, color: Color) -> String {
         }
     }
     out
-}
-
-/// `expected 400, got 201`, or the error the check hit.
-fn detail(check: &CheckResult) -> String {
-    if let Some(error) = &check.error {
-        return error.clone();
-    }
-    let actual = check.actual.as_ref().map_or_else(|| "nothing".to_owned(), text::value);
-    format!("expected {}, got {actual}", text::value(&check.expected))
 }
 
 /// A failure no check explains: a transport error, a timeout, a setup that failed.

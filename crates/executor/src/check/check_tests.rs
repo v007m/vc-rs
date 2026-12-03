@@ -279,7 +279,7 @@ fn expected_values_show_units_ranges_and_status_classes() {
         ("anyOf", MatcherArg::Matchers(vec![one("eq", json!(0))])),
     ]);
     let expected = judge(|judge| judge.expected(&matcher));
-    assert_eq!(expected, Ok(json!({"$lt": 500.0, "$lte": 2048, "$between": [1, 2], "$anyOf": [{"$eq": 0}]})));
+    assert_eq!(expected, Ok(json!({"$lt": "500ms", "$lte": 2048, "$between": [1, 2], "$anyOf": [{"$eq": 0}]})));
     let status = Matcher::Status(vec![StatusPattern::Class(2), StatusPattern::Code(201)]);
     assert_eq!(judge(|judge| judge.expected(&status)), Ok(json!(["2xx", 201])));
     let gone = Matcher::Equals(TemplateValue::String(vc_model::Template { parts: vec![] }));
@@ -348,9 +348,11 @@ fn a_failed_check_reports_expected_actual_a_diff_and_its_code() {
     assert!(diff.contains("-  \"id\": \"u2\"") && diff.contains("+  \"id\": \"u1\""), "{diff}");
     let failure = super::verdict(&results).unwrap();
     assert_eq!(failure.code.as_deref(), Some("V5101"));
-    assert_eq!(failure.message, "match.missing: expected {\"$exists\":true}, got nothing");
+    assert_eq!(failure.message, "body.match.missing: expected {\"$exists\":true}, got nothing");
     let second = super::verdict(&results[1..]).unwrap();
-    assert!(second.message.starts_with("equals: expected {\"id\":\"u2\"}, got {") && second.message.contains(&diff));
+    assert!(
+        second.message.starts_with("body.equals: expected {\"id\":\"u2\"}, got {") && second.message.contains(&diff)
+    );
 }
 
 #[test]
@@ -403,7 +405,7 @@ fn a_failed_length_names_the_matcher_and_the_length_it_measured() {
         (json!({"$length": 3}), Some(json!({"$length": 2})))
     );
     let failure = super::verdict(&results).unwrap();
-    assert_eq!(failure.message, "match.tags: expected {\"$length\":3}, got {\"$length\":2}");
+    assert_eq!(failure.message, "body.match.tags: expected {\"$length\":3}, got {\"$length\":2}");
 }
 
 #[test]
@@ -428,10 +430,23 @@ fn status_message_and_trailer_checks_read_the_responses_own_parts_and_a_wrong_va
 }
 
 #[test]
-fn timing_failure_prints_rounded_ms() {
+fn timing_shows_ms_with_two_decimals_and_the_written_limit() {
     let response = json!({"status": 200, "timing": {"total": 1.2398}});
-    let checks = [check(CheckKind::Timing, &["total"], one("lt", json!(1)))];
+    let limit = MatcherArg::Duration(Duration::new(std::time::Duration::from_millis(1)));
+    let checks = [check(CheckKind::Timing, &["total"], all(vec![("lt", limit)]))];
     let results = judge(|judge| super::evaluate(judge, &checks, Subject { response: &response, size: 0 }));
     let failure = super::verdict(&results).unwrap();
-    assert!(failure.message.ends_with("got 1.24ms"), "{}", failure.message);
+    assert_eq!(failure.message, r#"timing.total: expected {"$lt":"1ms"}, got 1.24ms"#);
+}
+
+#[test]
+fn history_label_equals_run_label() {
+    let response = json!({"status": 200, "body": [{"name": "bob"}]});
+    let mut broken = check(CheckKind::Match, &[], Matcher::Equals(template(json!("alice"))));
+    broken.target = Some(Path { segments: vec![Segment::Index(0), Segment::Key("name".into())] });
+    let results = judge(|judge| super::evaluate(judge, &[broken], Subject { response: &response, size: 0 }));
+    let label = vc_model::check_label(&results[0]);
+    let message = super::verdict(&results).unwrap().message;
+    assert_eq!(label, "body.match[0].name");
+    assert!(message.starts_with(&format!("{label}: expected")), "{message}");
 }

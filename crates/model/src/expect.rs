@@ -110,6 +110,16 @@ impl CheckKind {
         }
     }
 
+    /// What a check of this kind read, as it prints: a timing as milliseconds with two decimals
+    /// (`3.87ms`, D945); `None` for every other value, which prints as JSON.
+    #[must_use]
+    pub fn readout(self, actual: &Value) -> Option<String> {
+        match (self, actual.as_f64()) {
+            (Self::Timing, Some(millis)) => Some(format!("{millis:.2}ms")),
+            _ => None,
+        }
+    }
+
     /// The kind written under `key`, as [`CheckKind::key`] gives it; `size`, its key before
     /// D860, still reads.
     #[must_use]

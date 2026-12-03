@@ -222,5 +222,6 @@ pub use vc_interfaces::{
 pub use vc_model::{
     ActionId, Bodies, CheckKind, CheckResult, CleanupRecord, Effect, Event, Exchange, Failure, FileKind, HostStats,
     InstanceId, Location, Method, Names, Origin, OwnerKey, Planned, RunStatus, ScheduleRunner, Sequenced, SourceFileId,
-    SourceFiles, SourcePath, SourceSpan, TestResult, TestStatus, Totals, check_label, check_parts, cut_body,
+    SourceFiles, SourcePath, SourceSpan, TestResult, TestStatus, Totals, check_detail, check_label, check_parts,
+    cut_body,
 };
