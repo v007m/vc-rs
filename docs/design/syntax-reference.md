@@ -23,7 +23,7 @@ These rules govern every file; `vc check` enforces each one with a diagnostic.
 5. **One kind of value: vars.** Defaults, inputs to an api, environment values and values saved from a response are all vars, read as `${var.x}`. Values set closer to the call win (see Vars and profiles).
 6. **Sections are plural, references are singular.** `vars:` is read as `${var.x}`, `secrets` as `${secret.X}`, `examples:` as `${example.x}`.
 7. **One template syntax:** `${namespace.path}`, optionally followed by pipes that convert the value (`${var.count | number}`), plus generator calls with literal arguments (`${fake.lorem.words(5)}`). No other code inside templates.
-8. **One check form.** `expect` looks the same on apis, tests, steps, actions, polling and load thresholds. A literal means "equals"; anything else is a matcher such as `$lt: 500ms`.
+8. **One check form.** `expect` looks the same on apis, tests, steps, actions, polling and load thresholds. A literal means "equals"; anything else is a matcher such as `$lt: 500ms`. One exception: a load file's `expect` is a mode word, `api` or `all`.
 9. **Units are written out.** Durations `250ms`, `2s`, `1m`, `12h`, `2d`, or several from the largest to the smallest, `1m30s` (D887); sizes `4kb`, `1mb` (binary: `kb` is 1024 bytes, `mb` 1024², `gb` 1024³; `kib`, `mib` and `gib` are aliases; D146, D887); rates `1%` (a share such as `0.01` is V2301 with a certain fix to `1%`). A bare number is never milliseconds or bytes: `vc check` reports V2301, with two suggested fixes for a duration (add `ms` or add `s`) and a certain one for a size (add `b`). The one exception is a bare `0` in a check or threshold (`size: {$ne: 0}`, `connect: {$eq: 0}`, `p95: {$eq: 0}`), which is zero in any unit.
 10. **One flexible `body`.** Nested YAML or pasted JSON is sent as JSON, a string as text, `$file` as file bytes, `$base64` as raw bytes, `$extend` as an existing object with your changes; the `content-type` header decides the encoding.
 11. **Logic lives in two places only:** CEL one-liners (under `expect.cel`, or as a computed value with `$cel`), and functions in code files referenced with `function:`.
@@ -37,7 +37,7 @@ A project is one `vibranium.config.yaml` (or `.json`) at the root plus api, test
 
 | File | Holds | Top-level keys | Item IDs |
 | --- | --- | --- | --- |
-| `vibranium.config.yaml` | Project settings, vars, profiles (at least one), auth, secrets, generators, datasets, reports, history, alerts, schedules, plugins, run-level lifecycle blocks | `syntaxVersion`, `project`, `paths`, `defaults`, `limits`, `vars`, `profiles`, `auth`, `secrets`, `generators`, `datasets`, `reports`, `history`, `alerts`, `schedules`, `plugins`, `redact`, `beforeRun`, `afterRun` | auth: `partnerLogin` |
+| `vibranium.config.yaml` | Project settings, vars, profiles (at least one), auth, secrets, generators, datasets, reports, history, alerts, schedules, plugins, run-level lifecycle blocks | `syntaxVersion`, `project`, `paths`, `defaults`, `limits`, `http`, `grpc`, `vars`, `profiles`, `auth`, `secrets`, `generators`, `datasets`, `reports`, `history`, `alerts`, `schedules`, `plugins`, `redact`, `beforeRun`, `afterRun` | auth: `partnerLogin` |
 | `*.api.yaml` | How to call endpoints, and how to undo them | `name`, `type`, `baseUrl`, `auth`, `headers`, `vars`, `profiles`, `source`, `graphql`, `grpc`, `sse`, `beforeRequest`, `afterResponse`, `apis` | `users#create` |
 | `*.test.yaml` | Tests and the lifecycle blocks around them | `name`, `tags`, `vars`, `profiles`, `beforeAll`, `afterAll`, `beforeEach`, `afterEach`, `tests` | `users.crud#getsCreatedUser` |
 | `*.load.yaml` | A load scenario built from tests | `name`, `mix`, `stages`, `thinkTime`, `expect`, `thresholds`, `abortOn` | `checkout.peak` |
@@ -135,7 +135,7 @@ Settings are layered, lowest to highest: built-in defaults < user config (`~/.co
 | `limits.hookThreads` | integer, 1 to 64 | `1` | How many QuickJS runtimes run TypeScript and JavaScript hooks, each on its own thread: a call goes to a free runtime and never waits behind a busy one while another is free. Each runtime keeps its own module state, so a hook must not rely on module-level state across calls. The cap holds because each runtime costs memory and an OS thread (D325, `hooks.threads` before) |
 | `defaults.retry` | a count, or `max` and `delay` | none | Applied to every test unless overridden; re-runs the whole test instance (D126, D862) |
 | `defaults.headers` | map | none | Sent with every request; each name an HTTP token, never a template (V2310) |
-| `http.retry` | a count, or `max`, `on`, `methods`, `backoff` | `max: 0` (off) | Transport retry of one request (D143), not the test `retry` below. `max` is the number of further attempts after the first, as `retry.max` is (`http: {retry: 2}` is `retry: {max: 2}`; `attempts` is the old name, V1019, D926). `on` defaults to `[connect, timeout, 502, 503, 504]` and takes `connect`, `timeout`, status codes and status classes (`5xx`); `methods` defaults to `[GET, HEAD, OPTIONS, PUT, DELETE]`; `backoff` to `{ delay: 100ms, max: 2s, jitter: true }` (exponential; `base` is the old name for `delay`, V1019). Each attempt gets the full `timeout` |
+| `http.retry` | a count, or `max`, `on`, `methods`, `backoff` | `max: 0` (off) | Transport retry of one request (D143), not the test `retry` below. `max` is the number of further attempts after the first, as `retry.max` is (`http: {retry: 2}` is `retry: {max: 2}`; `attempts` is the old name, V1019, D926). `on` defaults to `[connect, timeout, 502, 503, 504]` and takes `connect`, `timeout`, status codes and status classes (`5xx`), and no `$` matcher (V2302), where `saveOn` and `refreshOn` take anything `expect.status` takes; `methods` defaults to `[GET, HEAD, OPTIONS, PUT, DELETE]`; `backoff` to `{ delay: 100ms, max: 2s, jitter: true }` (exponential; `base` is the old name for `delay`, V1019). Each attempt gets the full `timeout` |
 | `grpc.protoRoots` | list of folders | `[proto]` | Where `.proto` files and their imports are looked up, relative to the project root (D782); see Api types |
 | `http.tls` | `ca`, `clients` | none | Trusted roots and client certificates (mTLS, D350); see Client certificates under Authentication. Config only: an api's `http` has only `retry` |
 | `vars` | map | — | Project-wide values |
@@ -277,10 +277,10 @@ vars:
   currency: USD
   couponCode: WELCOME10
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       currency: EUR
-  - id: prod
+  - profile: prod
     vars:
       couponCode: PROD-SMOKE
 ```
@@ -356,7 +356,7 @@ Each item in `apis`:
 
 ### Api types
 
-An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.check` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix.
+An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.verify` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix.
 
 Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `graphql.document`, a `grpc` api needs `grpc.rpc`. One that leaves its key out is V1005.
 
@@ -367,7 +367,7 @@ Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `
 - `method` does not apply (V2213): the request is always `POST`. Nor does `body`, on the api or on a test or step that calls it (V2213); a test changes the operation through `vars`. `query` keeps its meaning of the URL's query string.
 - `path` is the api's own, else its file's `graphql.path`, else `/graphql`.
 - `graphql` (D852) takes `document` (required; the GraphQL document, a query or a mutation), `variables` (a map of templates, default `{}`) and `operationName` (text). The request body is `{"query": …, "variables": …, "operationName": …}`; `variables` is always sent, `operationName` only when set. Any other key is V2213, with the close key as its certain fix (`varibles` → `variables`). A `document` that is not text is V2302. `body: {query, variables, operationName}` is the old spelling: V1019, whose certain fix moves it into `graphql` and renames `query` to `document`. `document: {$file: getUser.graphql}` reads the document from a `.graphql` or `.gql` file, relative to the api file; its path is literal, so a `${…}` in it, or another suffix, is V2302, as is any key beside `$file` in that map; a file that does not exist is V2004.
-- The document must parse (D356): a syntax error is V1014, underlined at the token where the parser stopped, in the `.graphql` file or in the YAML of an inline `query` (the whole value for a folded `>` block or a quoted one with escapes). Checking it against the GraphQL rules and a schema comes later (D347).
+- The document must parse (D356): a syntax error is V1014, underlined at the token where the parser stopped, in the `.graphql` file or in the YAML of an inline `document` (the whole value for a folded `>` block or a quoted one with escapes). Checking it against the GraphQL rules and a schema comes later (D347).
 - `graphql.schema: {$file: schema.graphql}` names the file's schema (D347): SDL in a `.graphql`, `.gql` or `.graphqls` file, or an introspection result in a `.json` file (`{"data": {"__schema": …}}` or `{"__schema": …}`), which is read as the SDL of the same schema. Its path is literal and relative to the api file, so a `${…}` or a `#` in it, another suffix, or a key beside `$file` is V2302, as for a data `$file`; a file that does not exist is V2004. SDL must hold only type definitions, which validate: an operation or a fragment in it is V1015, at its first line, and so is a type it uses but never defines, a type with nothing in it, or no `Query` type; a syntax error is V1014, as in any GraphQL file. JSON without `__schema`, without its `types` list, or with a value that is not what an introspection result holds there (a type kind that is not one, a name that is not a GraphQL name, a type reference nested more than 16 `NON_NULL` and `LIST` wrappers deep, an object with no fields) is V1015, underlined at that value. A file several api files name is reported once, and a schema file under `datasets/` is not a dataset. With a schema, each api's document is checked against it (V2314: an unknown field, with the type's close field as the fix, a missing required argument, a variable of the wrong type, a selection on a leaf, a fragment no operation uses; what V2009 reports of the document is not reported again, D368), and so is each literal value in `graphql.variables` against its variable's type (V2315: `limit: "3"` for an `Int`, while `limit: 10.0` is one, D370); a value with a `${…}`, a `{$cel: …}`, an `$extend` or a `$remove` in it is not checked (a `$cel` key beside others is a key like any other, a key is literal text, and a `$${` is a literal `${`), nor is a variable whose type is not an input type.
 - `operationName` must name an operation of the document, and is needed when it holds more than one (V2009, with the close name as its fix). The operation must be a query or a mutation: a subscription is V2009 too, as are a document with no operation (only fragments or type definitions) and two operations of one name.
 - `graphql.variables` must give a value for each variable the operation declares as non-null with no default (V2108, an error). A value for a variable the operation does not declare is V2109, a warning, since a server ignores it (D357, D358), with the close declared name as its fix. A `variables` written as one template (`variables: ${var.filters}`) is not checked.
@@ -375,7 +375,7 @@ Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `
 - The `document` is literal text, never a template (D344): a `${…}` in it is sent as written and checked by nothing. Values reach the document only through `variables`. `operationName` names an operation in that document, so it is literal too: a `${…}` in it, or a value that is not text, is V2302.
 - `content-type: application/json` and `accept: application/graphql-response+json, application/json;q=0.9` are added only when no level (config, api file, api, test or step) sets that header, and a header you set is never overwritten, so a test can send a deliberately wrong `content-type` to see how the server answers.
 - Auth, `headers`, `query`, `http.retry`, `timeout`, `expect`, `save`, `saveOn`, `cleanup`, hooks and `deprecated` keep their meaning.
-- `expect.errors` checks the response's GraphQL `errors` (D345, D360, D362, D363, D855); it applies only to a `graphql` api, so on an `http` one it is V2213. When it is not written, a response with `errors` fails with V5123 (D855), so a GraphQL error is never silently passed. It takes `[]` (no errors), `{ $empty: false }` (at least one), a list of expected errors, or a matcher on the list (`{ $some: { code: TIMEOUT } }`, `{ $length: 2 }`); `none` and `any` are the old spellings (V1019) and another word is V2302. An expected error writes `message`, `path`, `code` or `extensions`, each a literal or a matcher on that field of one error, and the keys it leaves out are not compared; another key is V1004, with the close key as its fix, and a list item that is not a map is V2306, as is a scalar that is no check on the list (`null`, `false`, `0`) and anything but an expected error under `every`, `some` or `none`. In the list form the response must have as many errors as the list has entries, and each entry is paired with its own error, in any order (D362): `[{code: FORBIDDEN}, {code: FORBIDDEN}]` needs two such errors, and one error never fills two entries; `$some`, `$every` and `$none` match loosely. A failed list reports the errors with their `count` when the counts differ, or with the entries no error was left for (`unpaired`). Only `$every`, `$some` and `$none` hand each error to an expected error; `$not`, `$allOf` and `$anyOf` keep the whole list, so `{ $not: { $some: { code: X } } }` holds and an expected error written straight on the list (`errors: { code: FORBIDDEN }`, `{ $not: { code: X } }`) is V2306, its help naming `$some:` or a list. Errors are compared normalised: `path` dotted as body paths are (`["user", "notes", 0]` reads `user.notes[0]`; a key that is not a name is quoted, `["a.b"]`, or `['say "hi"']` when it holds `"`. Since quoted keys have no escapes, a key holding both quotes is written `["…"]` and does not read back) and `code` the error's `extensions.code`. An expected error's `path` is written dotted too; one written as a list is V2306, with the dotted text as a certain fix when every part is text or a whole number. A body that is not a JSON object, or whose `errors` is not a list, fails the check (V5123); a body without `errors`, or with `errors: null`, has none (D363). `errors` is one check for D123, and the default one when it is unwritten (D855), so a test's `errors` replaces its api's; a test-level `errors` that reaches a step whose api is not `graphql` is V2213 at the test's key (a step whose `expect` has `replace: true` inherits nothing, so it is not counted), and so is one in a `flow` auth step's `expect`, which is always `http`. A check that fails is V5123.
+- `expect.errors` checks the response's GraphQL `errors` (D345, D360, D362, D363, D855); it applies only to a `graphql` api, so on an `http` one it is V2213. When it is not written, a response with `errors` fails with V5123 (D855), so a GraphQL error is never silently passed. It takes `[]` (no errors), `{ $empty: false }` (at least one), a list of expected errors, or a matcher on the list (`{ $some: { code: TIMEOUT } }`, `{ $length: 2 }`); `none` and `any` are the old spellings (V1019) and another word is V2302. An expected error writes `message`, `path`, `code` or `extensions`, each a literal or a matcher on that field of one error, and the keys it leaves out are not compared; another key is V1004, with the close key as its fix, and a list item that is not a map is V2306, as is a scalar that is no check on the list (`null`, `false`, `0`) and anything but an expected error under `$every`, `$some` or `$none`. In the list form the response must have as many errors as the list has entries, and each entry is paired with its own error, in any order (D362): `[{code: FORBIDDEN}, {code: FORBIDDEN}]` needs two such errors, and one error never fills two entries; `$some`, `$every` and `$none` match loosely. A failed list reports the errors with their `count` when the counts differ, or with the entries no error was left for (`unpaired`). Only `$every`, `$some` and `$none` hand each error to an expected error; `$not`, `$allOf` and `$anyOf` keep the whole list, so `{ $not: { $some: { code: X } } }` holds and an expected error written straight on the list (`errors: { code: FORBIDDEN }`, `{ $not: { code: X } }`) is V2306, its help naming `$some:` or a list. Errors are compared normalised: `path` dotted as body paths are (`["user", "notes", 0]` reads `user.notes[0]`; a key that is not a name is quoted, `["a.b"]`, or `['say "hi"']` when it holds `"`. Since quoted keys have no escapes, a key holding both quotes is written `["…"]` and does not read back) and `code` the error's `extensions.code`. An expected error's `path` is written dotted too; one written as a list is V2306, with the dotted text as a certain fix when every part is text or a whole number. A body that is not a JSON object, or whose `errors` is not a list, fails the check (V5123); a body without `errors`, or with `errors: null`, has none (D363). `errors` is one check for D123, and the default one when it is unwritten (D855), so a test's `errors` replaces its api's; a test-level `errors` that reaches a step whose api is not `graphql` is V2213 at the test's key (a step whose `expect` has `replace: true` inherits nothing, so it is not counted), and so is one in a `flow` auth step's `expect`, which is always `http`. A check that fails is V5123.
 - A `graphql` response with errors registers no `cleanup`, and the default `save` waits for every check, which includes the errors check (D855, D856); an explicit `saveOn` is status only, so `saveOn: 200` saves whatever the errors. A 2xx response whose body is not a JSON object with `data` or `errors`, or whose `errors` is not a list, fails the step with V5124 even without `expect.errors` and registers no cleanup; another status is left to the status check, since a GraphQL server answers 400 to a document it cannot run.
 
 ```yaml
@@ -594,7 +594,7 @@ OpenAPI import and sync (`vc import openapi`, `vc sync users`) are described in 
             same items: response.body.items == step.original.body.items
 ```
 
-If a value arrives as text but you need it as JSON, or the other way round, convert it with a pipe (see Converting types with pipes): `$extend: ${response.body.payload | json}`.
+If a value arrives as text but you need it as JSON, or the other way round, convert it with a pipe (see Converting types with pipes): `$extend: ${response.body.payload | fromJson}`.
 
 ### Cleanup on an api
 
@@ -690,12 +690,14 @@ Every step sends `x-request-source` and checks the `content-type`; only the last
 
 Retries and statuses (D126): `retry` on a test re-runs the whole test instance, with its cleanups run between attempts. A pass after a failure is reported as **flaky**, and so is a pass after a step's own `retry` (D862). A **blocked** instance is never retried. Retrying a single request on a 5xx or a timeout is a transport setting, `http.retry` (D143, off by default), not a test retry; both are called retry because that is the word everyone knows (D845). Every test instance ends as passed, failed, blocked, skipped or flaky.
 
-Two words mean two things here, and each says which in the output (D845, D848):
+Two words mean several things here, and each says which in the output (D845, D848, D929):
 
-| Word | Where | Scope |
+| Word | Written on | Limits |
 | --- | --- | --- |
-| `timeout` | `defaults`, an api, a `call`, a `poll` | one request attempt; a retried request gets it again |
-| `timeout` | a test, a `test:` action | the whole span, per retry attempt; no deadline unless it is set |
+| `timeout` | `defaults`, an api, a `call` step or action, a flow request | one request attempt; each `http.retry` attempt and each poll request gets it again |
+| `timeout` | a `poll` | the whole wait for `until` |
+| `timeout` | a test (with `call` or `steps`), a `test:` action | the whole test or action, per retry attempt; no deadline unless it is set |
+| `timeout` | a `command` action | the process (`command timeout 300ms: \`sh\` did not finish`); a `function` action's `timeout` is its run budget |
 | `retry` | `http.retry` (config or api) | one request, on a transport failure or a listed status |
 | `retry` | a test, an action, `defaults.retry` | the whole test instance or action, after a failure |
 
@@ -742,8 +744,6 @@ tests:
       - email: no-at-sign
       - email: ""
     call: users#create
-    vars:
-      email: ${example.email}
     expect:
       status: 400
       cel:
@@ -821,7 +821,7 @@ An action is one entry in a lifecycle block or in a test's `steps`. Most actions
 | `function: path#export` | Runs a function from a code file | Work no api does: seeding a database, reading a mailbox; it may return an object whose fields are saved |
 | `command: <shell command>` | Runs a command through `sh -c` (`cmd /C` on Windows) in the project root; a non-zero exit fails the action (V5110), and its output is attached to the report (details below) | Starting services, `docker compose up -d --wait` |
 
-**`command:` safety (D181).** The text you write runs as written; each `${…}` in it is quoted. On unix every rendered value becomes one POSIX word in single quotes (a `'` inside is written `'\''`), so `--set "vars.word=it's; touch x"` echoes that text and runs nothing else. On Windows a value is wrapped in double quotes, and a value holding any of `& | < > ^ % ! " ( )` or a newline fails the action with V5111 before anything runs; pass such a value through an environment variable instead. The child's environment is the process environment, plus the `.env` lines the process does not set, plus `VIB_VAR_<name>` for each config var; it is never logged. The folder of the running `vc` goes on the end of its `PATH` when it is not there yet, so `vc …` in a line finds the running vc even when vc was started by its path; a `vc` already on `PATH` is still the one found. It keeps the last 64 KiB of stdout and of stderr, both passing through the redactor, and a V5110 failure shows the exit code and the last 20 lines. The limit is the action's own `timeout`, else `defaults.timeout` (30 s when unset); past it the whole process group is killed (unix) and the action fails with V5104. Ctrl-C ends the command the same way. The action ends when the command exits: a process it leaves in the background (`./server &`) keeps running while vc runs, and what that process writes after the command's exit (and a further 200 ms) is discarded. Once vc exits, such a process ends at its next write to that output; one that must outlive vc should send its output elsewhere (`./server > server.log 2>&1 &`).
+**`command:` safety (D181).** The text you write runs as written; each `${…}` in it is quoted. On unix every rendered value becomes one POSIX word in single quotes (a `'` inside is written `'\''`), so `--set "vars.word=it's; touch x"` echoes that text and runs nothing else. On Windows a value is wrapped in double quotes, and a value holding any of `& | < > ^ % ! " ( )` or a newline fails the action with V5111 before anything runs; pass such a value through an environment variable instead. The child's environment is the process environment, plus the `.env` lines the process does not set, plus `VC_VAR_<name>` (and the old `VIB_VAR_<name>`) for each config var; it is never logged. The folder of the running `vc` goes on the end of its `PATH` when it is not there yet, so `vc …` in a line finds the running vc even when vc was started by its path; a `vc` already on `PATH` is still the one found. It keeps the last 64 KiB of stdout and of stderr, both passing through the redactor, and a V5110 failure shows the exit code and the last 20 lines. The limit is the action's own `timeout`, else `defaults.timeout` (30 s when unset); past it the whole process group is killed (unix) and the action fails with V5104. Ctrl-C ends the command the same way. The action ends when the command exits: a process it leaves in the background (`./server &`) keeps running while vc runs, and what that process writes after the command's exit (and a further 200 ms) is discarded. Once vc exits, such a process ends at its next write to that output; one that must outlive vc should send its output elsewhere (`./server > server.log 2>&1 &`).
 
 `call` actions also take `id`, `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `retry`, `cleanup`, `cache` and the loop keys `repeat`, `forEach` and `parallel`, each meaning the same as on a test; `cleanup: false` keeps what the call made. A `test:` action runs the reused test as written (D270), so it takes `id`, `vars`, `retry`, `cleanup`, `cache`, `timeout`, `saves` and the loop keys, and the request keys (`headers`, `expect`, `auth`, `query`, `body`, `poll`, `exchange`) are V2213: set them in the reused test or in a step of the test that holds the action (D851). `function` and `command` take `id`, `vars`, `timeout` and the same loop keys; a loop runs any action kind once per turn. `timeout` on an action is that action's own limit (D192): a `command`'s process timeout, a `function`'s run budget (200 ms by default), a `call`'s limit on each request attempt (it wins over the api's `timeout` and `defaults.timeout`), and a reused `test`'s limit on all its calls together (past it the call in flight fails with V5104). Without it, each kind keeps its usual limit. `function` and `test` actions may also declare `saves` (below); on another action it is V1004.
 
@@ -861,7 +861,7 @@ Tests run in parallel, up to `limits.concurrency`; within one test, actions and 
 
 ### Loops: repeat and forEach
 
-Any `call` or `test` action can run several times without being written several times.
+Any action can run several times without being written several times.
 
 | Key | Runs the action | Available inside it |
 | --- | --- | --- |
@@ -1102,7 +1102,7 @@ Matchers (D846). Every matcher name starts with `$`: plain keys in a map are you
 | `$not` | inverts a matcher | `{ $not: { $contains: test } }` |
 | `$allOf`, `$anyOf` | combines matchers | `{ $anyOf: [{ $eq: 0 }, { $gt: 10 }] }` |
 
-Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. A map with only plain keys is a literal object, compared for equality, so `payment: {type: card, last4: "4242"}` just works. A map with only `$` keys is a matcher. A map that mixes the two (`{ $gt: 1, name: x }`) is V2216. A `$` matcher below a plain map or list (`payment: {amount: {$gt: 0}}`, `{$every: {price: {$gt: 0}}}`) is V2217, with no fix: name the field by its path (`body.payment.amount: {$gt: 0}`, `items[*].price: {$every: {$gt: 0}}`) or write the object under `$eq:`; the arguments of `$eq` and the fields of `expect.errors` and `messages`, which are matched field by field, are exempt. An unknown `$` key is V1004, with the close matcher as a certain fix (`$gtt` is `$gt`). To compare against a literal object whose keys are all matcher names, write it under `$eq:` (`$eq: {type: string}`). The old spelling, a map whose keys are all bare matcher names (`{ gt: 1 }`), still reads as that matcher and is V1019 with a certain fix that adds the `$`; D276's near-miss lint (V3208) is retired. The keys of `expect.body` (`match`, `equals`, `schema`, `size`) are Vibranium's own shape and stay plain. A map at a status (`expect.status`, `saveOn`) takes only matchers, so any other key there is V1004, and it needs at least one (`status: {}` is V2303). A path with `[*]` yields a list, so it takes a list matcher (`$every`, `$some`, `$none`, `$length`, `$contains`); a scalar matcher there (`$gt`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`), even inside `$not`, `$allOf` or `$anyOf`, is V2306 with a help to put it under `$every:`. A matcher that fails names itself and the measured value (`$length 5, expected 3`).
+Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. A map with only plain keys is a literal object, compared for equality, so `payment: {type: card, last4: "4242"}` just works. A map with only `$` keys is a matcher. A map that mixes the two (`{ $gt: 1, name: x }`) is V2216. A `$` matcher below a plain map or list (`payment: {amount: {$gt: 0}}`, `{$every: {price: {$gt: 0}}}`) is V2217, with no fix: name the field by its path (`body.payment.amount: {$gt: 0}`, `items[*].price: {$every: {$gt: 0}}`) or write the object under `$eq:`; the arguments of `$eq` and the fields of `expect.errors` and `messages`, which are matched field by field, are exempt. An unknown `$` key is V1004, with the close matcher as a certain fix when there is exactly one (`$containss` is `$contains`); two close names (`$gtt`: `$gt`, `$gte`) are only a help. To compare against a literal object whose keys are all matcher names, write it under `$eq:` (`$eq: {type: string}`). The old spelling, a map whose keys are all bare matcher names (`{ gt: 1 }`), still reads as that matcher and is V1019 with a certain fix that adds the `$`; D276's near-miss lint (V3208) is retired. The keys of `expect.body` (`match`, `equals`, `schema`, `size`) are Vibranium's own shape and stay plain. A map at a status (`expect.status`, `saveOn`) takes only matchers, so any other key there is V1004, and it needs at least one (`status: {}` is V2303). A path with `[*]` yields a list, so it takes a list matcher (`$every`, `$some`, `$none`, `$length`, `$contains`); a scalar matcher there (`$gt`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`), even inside `$not`, `$allOf` or `$anyOf`, is V2306 with a help to put it under `$every:`. A matcher that fails names itself and the measured value (`expected {"$length":3}, got …`).
 
 Every evaluated check is reported on its own, with its source line, expected value, actual value and a diff for objects.
 
@@ -1116,7 +1116,7 @@ A load file turns existing tests into a traffic mix; it adds no request or check
 | `mix` | list | required | Each: `test` (ID), `weight` (integer, at least 1), optional `thresholds` for that test |
 | `stages` | list, at least one | required | Each: `duration`, `users` (at least 0); users ramp from the previous stage's count |
 | `thinkTime` | duration, or `min` and `max` (`min` no longer than `max`) | `0s` | Pause between iterations |
-| `expect` | `api` \| `all` | `api` | `all` evaluates every test's `expect`; `api` evaluates only the apis' own `expect`, to keep the tool fast (`checks: api\|full` is the old spelling, V1019; D882) |
+| `expect` | `api` \| `all` | `api` | The one `expect` that is not a map of checks (rule 8): a mode word. `all` evaluates every test's `expect`; `api` evaluates only the apis' own `expect`, to keep the tool fast (`checks: api\|full` is the old spelling, V1019; D882) |
 | `thresholds` | map of metric → matcher | — | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations`; rolling thresholds use the last 10 s; the final verdict uses the whole run |
 | `abortOn` | list of metrics, each with a scenario threshold (V2211) | `[]` | Stop early when one of these thresholds is breached on the rolling window; exit code 3 comes from the final verdict |
 
@@ -1124,11 +1124,11 @@ The metrics count one sample per iteration of a mix test, timed from its schedul
 
 | Metric | Measures |
 | --- | --- |
-| `p50`, `p90`, `p95`, `p99` | Latency percentile, in ms (written as a duration: `lt: 800ms`) |
+| `p50`, `p90`, `p95`, `p99` | Latency percentile, in ms (a matcher on a duration: `$lt: 800ms`) |
 | `max` | Slowest iteration, in ms |
 | `errorRate` | Failed iterations ÷ iterations, written as a percentage: `1%` |
 | `rps` | Requests per second: every request an iteration sent, cleanups included (D882). Before D882 it counted iterations; a stored load run keeps that meaning |
-| `iterations` | Iterations per second (D882); the summary prints the count with the rate, `4139 iterations (827.8/s)` (D928) |
+| `iterations` | Iterations per second, not a count (D882); the summary prints the count with the rate, `4139 iterations (827.8/s)` (D928), and V2302's help says "per second" |
 
 `vc load --seed <n>` repeats the mix picks and the generated data (D882). `thinkTime` and `stages` take the compound durations of the units rule (`1m30s`).
 
@@ -1215,7 +1215,7 @@ A `flow` runs requests, then applies what they saved to every request that uses 
 | `apply.headers`, `apply.query`, `apply.cookies` | maps of templates | — | What is added to each request |
 | `expiresIn` | duration (a template is fine) | never | When the credentials go stale |
 | `refreshBefore` | duration | `1m` | Re-run the flow this long before expiry, capped at half the credential's lifetime (D193) |
-| `refreshOn` | list of status codes, classes (`4xx`) or `$` matchers | `[401]` | Re-run the flow once and retry the request when a response has one of these; `[]` turns it off |
+| `refreshOn` | list of anything `expect.status` takes: status codes, classes (`4xx`) or `$` matchers | `[401]` | Re-run the flow once and retry the request when a response has one of these; `[]` turns it off |
 
 ```yaml
 # vibranium.config.yaml (excerpt)
@@ -1311,7 +1311,7 @@ auth:
 
 `vc check` checks names against `.env.schema`: a `${secret.X}` it does not declare is V2106 (with the closest declared name as the fix), and a `${env.X}` that reads a declared secret is V2107, because it would bypass the redactor (the certain fix is `${secret.X}`).
 
-Varlock is told the run's profile as `VC_PROFILE` in its environment: the last profile given, else the last `default: true` one (vc never passes `--env`, D306). A schema selects its Varlock environment with `# @currentEnv=$VC_PROFILE` and declares the flag as an item, such as `VC_PROFILE=dev` for runs without a profile. That line is Varlock's environment flag, not a secret: vc leaves it out of the declared secrets, never loads, masks or requires it, and `${secret.VC_PROFILE}` is V2106.
+Varlock is told the run's profile as `VC_PROFILE` in its environment: the last profile given, else the `default: true` one (vc never passes `--env`, D306). A schema selects its Varlock environment with `# @currentEnv=$VC_PROFILE` and declares the flag as an item, such as `VC_PROFILE=dev` for runs without a profile. That line is Varlock's environment flag, not a secret: vc leaves it out of the declared secrets, never loads, masks or requires it, and `${secret.VC_PROFILE}` is V2106.
 
 Every `${secret.*}` value of four characters or more is redacted everywhere it appears, including inside response bodies, and shows as `••••`. So are the values of `Authorization`, `Cookie`, `Set-Cookie` and `redact.headers`, and the JSON fields named in `redact.fields`, at any depth. `redact.rules` add masks of your own, applied after those:
 
@@ -1527,7 +1527,7 @@ entry:
   args: [dist/index.js]
 permissions:
   hosts: [reports.acme.io]
-  secrets: [reportToken]
+  secrets: [REPORT_TOKEN]
   files: [reports/]
 ```
 
@@ -1544,7 +1544,7 @@ plugins:
     integrity: sha512-…
     permissions:
       hosts: [reports.acme.io]
-      secrets: [reportToken]
+      secrets: [REPORT_TOKEN]
       files: [reports/]
 ```
 
@@ -1565,7 +1565,7 @@ auth:
 
 Each plugin runs as one process per run, started the first time the run uses it; a plugin that fails or is not ready fails only the work that used it. `plugin-protocol.md` is the contract a plugin author writes against.
 
-Alert channels: `webhook`, `slack`, `teams`, `pagerduty`, `email`. A `slack` or `teams` channel takes its address as `url` (`webhook` is the old key, V1019; D879). A reporter plugin may not have the ID of a built-in report format (V2006). PagerDuty's dedup key joins its parts with `/` (D885).
+Alert channels: `webhook`, `slack`, `teams`, `pagerduty`. A `slack` or `teams` channel takes its address as `url` (`webhook` is the old key, V1019; D879). A reporter plugin may not have the ID of a built-in report format (V2006). PagerDuty's dedup key joins its parts with `/` (D885).
 
 ## Schedules
 
@@ -1577,7 +1577,7 @@ schedules:
     name: Nightly smoke             # optional, free text
     cron: "0 2 * * 1-5"            # required: five fields, in UTC
     selectors: [users.crud, payments.refunds]   # vc run's selector words; every test when absent
-    profiles: staging               # a profile ID, or a list of them; the default profiles when absent
+    profiles: staging               # a profile ID, or a list of them; the default profile when absent
     notify:                         # told when a scheduled run fails or is blocked
       - slack:
           url: ${secret.SLACK_WEBHOOK}
@@ -1614,12 +1614,12 @@ Every duplicate or inconsistent construct in v1 has exactly one replacement; `vc
 | `dependencies: [{ api, scenario, collection, variable }]` | Re-ran the whole dependency, assertions included, on every use | `before`, `beforeEach`, `beforeAll` or `beforeRun` with `call: <api>`: only the api runs, with its own checks, once per block |
 | `variable: "response.id"` vs `variable: { id: "all.id" }` | String or map; paths with or without `response.` | `save: {id: ${response.body.id}}`, then `${var.id}` |
 | `variables`, `generate`, dependency `variables` | One word, three meanings | `vars` everywhere, with one lookup order; `generators` and `datasets` for fake data |
-| `{response.all.id}`, `any`, `any_n` | A custom path language | Paths with `[*]` plus `every`, `some`, `none`, or CEL |
+| `{response.all.id}`, `any`, `any_n` | A custom path language | Paths with `[*]` plus `$every`, `$some`, `$none`, or CEL |
 | `expect.response: { "desc": "JS expression" }`, `schema` mixed in | JavaScript strings run through vm2 | `expect.body.match`, `expect.body.schema`, `expect.cel.<label>`, `expect.custom` |
-| `timing: { total: "<700" }`, `delay: 500`, `timeout: 120000` | Unitless numbers, comparison strings | `lt: 700ms`, `500ms`, `2m` |
+| `timing: { total: "<700" }`, `delay: 500`, `timeout: 120000` | Unitless numbers, comparison strings | `$lt: 700ms`, `500ms`, `2m` |
 | `status: 200` only | No ranges or alternatives | `status: 2xx`, `[200, 204]` or a matcher |
 | `cache: true` | Cache ignored input values | A `beforeAll` call with `save` (one response per run, as in v1, D200); `cache: {for: 12h}` on a lifecycle action for reuse across runs, keyed by api, vars and profile |
-| `async: true` | Meant "run repeats in parallel" | `parallel: N` on a looped action; the scheduler and `defaults.concurrency` for tests |
+| `async: true` | Meant "run repeats in parallel" | `parallel: N` on a looped action; the scheduler and `limits.concurrency` for tests |
 | `repeat-until` | Separate loop construct | `poll` with `until`, `every`, `timeout` |
 | `ignore: true` | No reason recorded | `skip: "reason"` |
 | `system`, `accounts`, `default_account` | Three names for credentials, copied per environment | `auth` definitions in the config, values switched by profiles |

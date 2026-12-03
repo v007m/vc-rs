@@ -170,7 +170,7 @@ A wizard with six steps: Source (OpenAPI, HAR, Postman, Bruno, .http, cURL paste
   - a **per-test history strip** of the last N results, with a duration sparkline and flake rate; both fill the card (D525);
   - Run (a check run), Edit, and Quarantine in ⋯.
 - A **file** shows its lifecycle and its tests. A **load test** shows its scenario, stages and thresholds, with Edit and a Quick check.
-- **Quarantine** writes `allowFailure: true` plus an `until:` date into the test's YAML, shown as a diff first. There is no new model concept.
+- **Quarantine** writes `allowFailure: {reason, until}` (a reason and an end date) into the test's YAML, shown as a diff first. There is no new model concept.
 
 ### Check run (D517)
 - Run in Tests checks one test inline: status, time, each check and the exchange, labelled "Check run, not saved to Runs".
@@ -331,7 +331,7 @@ One stack at the bottom centre, at most three (D724): writes, palette actions, f
 | D476 | Live SSE and WS in the client (`CallStream`) |
 | D477 | Load tests get full UI: an editor, a live run with a Hosts panel, and a report |
 | D478 | Call history lives in `history.db` as `adhoc` runs |
-| D479 | Quarantine = `allowFailure: true` + `until:`, written as a diff |
+| D479 | Quarantine = `allowFailure: {reason, until}`, written as a diff |
 | D480 | Profile picker: one main profile plus optional stacked layers |
 | D481 | File operations include delete to the OS trash |
 | D482 | Settings edit both the project config and the user config |
