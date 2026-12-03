@@ -56,22 +56,22 @@ shape! {
     /// `expect`: the checks (D123).
     expect = Shape::new("expect", "Checks on a response; each value is a literal (equals) or a matcher", &[
         types::key("status", Ty::Status).doc("Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16").example("[200, 201]"),
-        types::key("statusMessage", Ty::Matcher(Unit::Plain)).doc("A `grpc` response's `grpc-message` (D784)")
+        types::key("statusMessage", Ty::Matcher(Unit::Plain)).doc("A `grpc` response's `grpc-message`")
             .example("{$contains: not found}"),
         types::key("headers", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
             .doc("Matcher per header; names are case-insensitive").example("{content-type: {$contains: json}}"),
         types::key("trailers", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
-            .doc("Matcher per `grpc` trailer; names are case-insensitive (D784)").example("{x-request-id: {$exists: true}}"),
+            .doc("Matcher per `grpc` trailer; names are case-insensitive").example("{x-request-id: {$exists: true}}"),
         types::key("body", Ty::Obj(body_expect)).doc("Checks on the body: schema, match, equals, size"),
         types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {$lt: 500ms}}"),
         types::key("cel", Ty::MapOf(&Ty::Cel)).doc("CEL expressions that must be true, by label")
             .example("{has items: size(response.body.items) > 0}"),
         types::key("custom", Ty::List(&Ty::Obj(function_ref))).doc("Functions that check the response"),
         types::key("errors", Ty::Matcher(Unit::Errors))
-            .doc("A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any (D855)")
+            .doc("A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any")
             .example("[{code: FORBIDDEN, path: user.secretNote}]"),
         types::key("messages", Ty::Matcher(Unit::Messages))
-            .doc("A stream call's messages, in order: `every`, `some`, `none` or `length` (D380)")
+            .doc("A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`")
             .example("{none: {data: {match: {type: error}}}}"),
         types::key("replace", Ty::Bool).default("false").doc("Drop every inherited check and keep only these"),
     ])

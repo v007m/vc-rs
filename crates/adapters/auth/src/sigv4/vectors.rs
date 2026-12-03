@@ -26,12 +26,12 @@ const SUITE_TIME: &str = "2015-08-30T12:36:00Z";
 const SKIPPED: [(&str, &str); 5] = [
     (
         "get-space-normalized",
-        "the raw space in the path is signed unencoded; a rendered path is already encoded once (D278), so \
+        "the raw space in the path is signed unencoded; a rendered path is already encoded once, so \
          double encoding gives `%2520`, as AWS does for that wire path",
     ),
     (
         "get-utf8",
-        "the raw UTF-8 in the path is signed unencoded; a rendered path is already encoded once (D278), so \
+        "the raw UTF-8 in the path is signed unencoded; a rendered path is already encoded once, so \
          double encoding gives `%25E1`, as AWS does for that wire path",
     ),
     ("post-sts-header-after", "`omit_session_token` adds the token after signing, which `awsSigV4` does not offer"),

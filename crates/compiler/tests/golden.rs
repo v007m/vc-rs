@@ -87,6 +87,8 @@ cases!(
     an_uncalled_api_is_checked_alone,
     unknown_parts_of_request_run_iteration,
     an_unknown_alert_profile,
+    v2302_says_what_to_write,
+    v1019_bare_matcher_help_has_no_decision_number,
     load_settings_that_cannot_work,
     a_valid_threshold_set_is_clean,
     grpc_clean,

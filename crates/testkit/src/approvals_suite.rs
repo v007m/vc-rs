@@ -149,7 +149,7 @@ fn keeps_always_allow_per_profile_tool_and_effect(queue: &dyn Approvals) {
     assert_eq!(queue.always_allowed(&rule("staging", "run_tests", Effect::Change)), Ok(false));
     let code = ask(queue, "staging", &[]);
     let nothing = Ok(settled(ApprovalStatus::Approved, &[]));
-    assert_eq!(queue.decide(&decision(code, Verdict::AlwaysAllow)), nothing, "no effect, no rule (D202)");
+    assert_eq!(queue.decide(&decision(code, Verdict::AlwaysAllow)), nothing, "no effect, no rule");
 }
 
 async fn waits_for_a_decision_or_expires(queue: &dyn Approvals) {

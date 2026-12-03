@@ -13,7 +13,7 @@ gives a snapshot of the process environment ([`SystemEnvironment`], an `Environm
 [`UserConfig`] below them and [`DotEnv`], [`EnvVars`] and [`SetFlags`] above them, each a
 `ConfigSource` (D129, D182). [`ProcessRunner`] runs a program with its arguments as a list,
 never through a shell of its own (a `CommandRunner`), keeping the tail of each output stream
-and ending the whole process group on a timeout (D181); [`SystemHostProbe`] reads the process's CPU time and resident memory for a load run's Hosts
+and ending the whole process group on a timeout; [`SystemHostProbe`] reads the process's CPU time and resident memory for a load run's Hosts
 panel (a `HostProbe`, D676). [`SystemBrowser`] opens a sign-in
 URL with `open` or `xdg-open` through it (a `Browser`). [`NotifyWatcher`] reports the
 project files saved, in batches 200 ms apart, for `vc watch` (a `FileWatcher`, D180, D190).

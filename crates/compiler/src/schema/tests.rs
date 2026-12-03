@@ -143,3 +143,26 @@ fn thresholds_max_is_the_slowest_iteration() {
     let max = &schema(FileKind::Load)["$defs"]["thresholds"]["properties"]["max"];
     assert_eq!(max["description"], "Slowest iteration");
 }
+
+#[test]
+fn no_description_cites_a_decision() {
+    fn cites(text: &str) -> bool {
+        text.match_indices("(D").any(|(at, _)| {
+            let digits = text[at + 2..].bytes().take_while(u8::is_ascii_digit).count();
+            digits > 0 && text[at + 2 + digits..].starts_with(')')
+        })
+    }
+    fn walk(value: &Value, found: &mut Vec<String>) {
+        match value {
+            Value::String(text) if cites(text) => found.push(text.clone()),
+            Value::Array(items) => items.iter().for_each(|item| walk(item, found)),
+            Value::Object(map) => map.values().for_each(|item| walk(item, found)),
+            _ => {}
+        }
+    }
+    for schema in super::schemas() {
+        let mut found = Vec::new();
+        walk(&schema.schema, &mut found);
+        assert!(found.is_empty(), "{:?} cites a decision number: {found:?}", schema.kind);
+    }
+}

@@ -767,7 +767,7 @@
     },
     "configGrpc": {
       "additionalProperties": false,
-      "description": "Where `grpc` api files find their `.proto` files (D782)",
+      "description": "Where `grpc` api files find their `.proto` files",
       "properties": {
         "protoRoots": {
           "description": "Import paths, relative to the project root",
@@ -969,7 +969,7 @@
           "type": "array"
         },
         "errors": {
-          "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any (D855)",
+          "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any",
           "examples": [
             [
               {
@@ -992,7 +992,7 @@
           "type": "object"
         },
         "messages": {
-          "description": "A stream call's messages, in order: `every`, `some`, `none` or `length` (D380)",
+          "description": "A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`",
           "examples": [
             {
               "none": {
@@ -1026,7 +1026,7 @@
           ]
         },
         "statusMessage": {
-          "description": "A `grpc` response's `grpc-message` (D784)",
+          "description": "A `grpc` response's `grpc-message`",
           "examples": [
             {
               "$contains": "not found"
@@ -1046,7 +1046,7 @@
         },
         "trailers": {
           "additionalProperties": {},
-          "description": "Matcher per `grpc` trailer; names are case-insensitive (D784)",
+          "description": "Matcher per `grpc` trailer; names are case-insensitive",
           "examples": [
             {
               "x-request-id": {
@@ -1078,7 +1078,7 @@
           "type": "object"
         },
         "id": {
-          "description": "Names the step",
+          "description": "Names the request",
           "examples": [
             "login"
           ],
@@ -1106,7 +1106,7 @@
         },
         "save": {
           "additionalProperties": {},
-          "description": "Values for later steps and `apply`",
+          "description": "Values for later requests and `apply`",
           "type": "object"
         },
         "timeout": {
@@ -1321,7 +1321,7 @@
         },
         "hookThreads": {
           "default": 1,
-          "description": "Hook runtimes, each on its own thread, so that many hooks run at once (D325)",
+          "description": "Hook runtimes, each on its own thread, so that many hooks run at once",
           "examples": [
             4
           ],
@@ -1882,7 +1882,7 @@
       "description": "Output formats and folder"
     },
     "schedules": {
-      "description": "Runs started on a cron (D520)",
+      "description": "Runs started on a cron",
       "items": {
         "$ref": "#/$defs/schedule"
       },

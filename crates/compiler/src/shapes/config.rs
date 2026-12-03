@@ -32,7 +32,7 @@ shape! {
         types::key("history", Ty::Obj(history)).doc("Run history and retention"),
         types::key("alerts", Ty::List(&Ty::Obj(alert))).doc("Notifications"),
         types::key("plugins", Ty::List(&Ty::Obj(plugin))).doc("Third-party plugins"),
-        types::key("schedules", Ty::List(&Ty::Obj(schedule))).doc("Runs started on a cron (D520)"),
+        types::key("schedules", Ty::List(&Ty::Obj(schedule))).doc("Runs started on a cron"),
         types::key("redact", Ty::Obj(redact)).default("auth headers and secrets").doc("Extra values to mask"),
         types::key("beforeRun", ACTIONS).doc("Actions run once before any test starts"),
         types::key("afterRun", ACTIONS).doc("Actions run once after the last test"),
@@ -44,7 +44,7 @@ shape! {
 }
 
 shape! {
-    config_grpc = Shape::new("configGrpc", "Where `grpc` api files find their `.proto` files (D782)", &[
+    config_grpc = Shape::new("configGrpc", "Where `grpc` api files find their `.proto` files", &[
         types::key("protoRoots", TEXTS).default("[proto]").doc("Import paths, relative to the project root").example("[proto, vendor/googleapis]"),
     ])
 }
@@ -104,7 +104,7 @@ shape! {
         types::key("connectionsPerHost", Ty::Int).default("8").min(1)
             .doc("Connections open to one host at a time, in test runs and load runs"),
         types::key("hookThreads", Ty::Int).default("1").min(1).max(64)
-            .doc("Hook runtimes, each on its own thread, so that many hooks run at once (D325)").example("4"),
+            .doc("Hook runtimes, each on its own thread, so that many hooks run at once").example("4"),
     ])
 }
 

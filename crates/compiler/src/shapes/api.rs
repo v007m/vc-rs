@@ -43,14 +43,14 @@ shape! {
 }
 
 shape! {
-    graphql = Shape::new("graphql", "The defaults of a `type: graphql` api file (D343)", &[
+    graphql = Shape::new("graphql", "The defaults of a `type: graphql` api file", &[
         types::key("path", Ty::Template).default("/graphql").doc("The `path` of each `graphql` api that sets none").example("/api/graphql"),
         types::key("schema", Ty::Value).doc("The schema the documents are checked against: `$file` of SDL (`.graphql`, `.graphqls`) or an introspection result (`.json`)").example("{$file: schema.graphql}"),
     ])
 }
 
 shape! {
-    graphql_request = Shape::new("graphqlRequest", "The request of a `graphql` api: a document, its variables and the operation to run (D852)", &[
+    graphql_request = Shape::new("graphqlRequest", "The request of a `graphql` api: a document, its variables and the operation to run", &[
         types::key("document", Ty::Either(&[Ty::Text, Ty::Obj(document_file)])).required()
             .doc("The GraphQL document, sent as written, never a template: text, or `{$file: query.graphql}`").example("{$file: getUser.graphql}"),
         types::key("variables", Ty::Value).doc("The operation's variables; templates").example("{id: '${var.userId}'}"),
@@ -65,14 +65,14 @@ shape! {
 }
 
 shape! {
-    grpc_request = Shape::new("grpcRequest", "The call of a `grpc` api: the rpc of its file's service (D852)", &[
+    grpc_request = Shape::new("grpcRequest", "The call of a `grpc` api: the rpc of its file's service", &[
         types::key("rpc", Ty::Text).required().doc("The rpc of the file's service the api calls").example("GetOrder"),
     ])
 }
 
 shape! {
     /// `sse`: an `sse` api's stream settings, on the api or its file (D385).
-    sse = Shape::new("sse", "The stream settings of an `sse` api, or of every `sse` api in a `type: sse` file (D385)", &[
+    sse = Shape::new("sse", "The stream settings of an `sse` api, or of every `sse` api in a `type: sse` file", &[
         types::key("reconnect", Ty::Bool).default("false")
             .doc("Open the stream once more, sending `last-event-id`, when it ends before the exchange is done"),
     ])
@@ -80,7 +80,7 @@ shape! {
 
 shape! {
     /// `grpc`: where a `type: grpc` file's service is described (D782).
-    grpc = Shape::new("grpc", "The service of a `type: grpc` api file and where its descriptors come from (D782)", &[
+    grpc = Shape::new("grpc", "The service of a `type: grpc` api file and where its descriptors come from", &[
         types::key("service", Ty::Text).required().doc("The full name of the service its apis call").example("orders.v1.OrderService"),
         types::key("proto", Ty::Text).doc("The `.proto` that declares the service, under a `grpc.protoRoots` folder")
             .example("orders/v1/orders.proto"),
@@ -100,17 +100,17 @@ shape! {
         types::key("query", TEMPLATES).doc("Query string"),
         types::key("headers", TEMPLATES).doc("Merged over the file's headers"),
         types::key("body", Ty::Value).doc("Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql`, which has its own block"),
-        types::key("graphql", Ty::Obj(graphql_request)).doc("The document, variables and operation of a `graphql` api (D852)"),
-        types::key("grpc", Ty::Obj(grpc_request)).doc("The rpc of the file's service that a `grpc` api calls (D852); the file's own `grpc` block names the service"),
+        types::key("graphql", Ty::Obj(graphql_request)).doc("The document, variables and operation of a `graphql` api"),
+        types::key("grpc", Ty::Obj(grpc_request)).doc("The rpc of the file's service that a `grpc` api calls; the file's own `grpc` block names the service"),
         types::key("auth", AUTH).default("the file's").doc("Overrides the file's auth"),
         types::key("timeout", Ty::Duration).default("defaults.timeout").doc("Per request attempt"),
         types::key("http", Ty::Obj(common::http)).doc("Transport retry for this api; keys replace the config's"),
         types::key("sse", Ty::Obj(sse)).default("the file's").doc("Stream settings; only on an `sse` api"),
         types::key("exchange", EXCHANGE).doc("What the stream sends and waits for, in order; only on `sse`, `websocket` and a streaming `grpc` rpc"),
-        types::key("expect", Ty::Obj(common::expect)).default("a status check of 2xx, 101 on `websocket` (D386), `OK` on `grpc` (D784)").scope(Scope::CALL).doc("Checks that hold on every call"),
+        types::key("expect", Ty::Obj(common::expect)).default("a status check of 2xx, 101 on `websocket`, `OK` on `grpc`").scope(Scope::CALL).doc("Checks that hold on every call"),
         types::key("save", VARS).scope(Scope::CALL).doc("Values every caller gets as vars"),
-        types::key("saveOn", Ty::Status).default("2xx, 101 on `websocket`, `OK` on `grpc` (D386)").scope(Scope::CALL).doc("The statuses on which `save` runs, once every check holds").example("201"),
-        types::key("effect", Ty::Enum(EFFECTS)).default("from the method or operation (D849)").doc("What a call changes on the server: the agents policy asks per effect").example("read"),
+        types::key("saveOn", Ty::Status).default("2xx, 101 on `websocket`, `OK` on `grpc`").scope(Scope::CALL).doc("The statuses on which `save` runs, once every check holds").example("201"),
+        types::key("effect", Ty::Enum(EFFECTS)).default("from the method or operation").doc("What a call changes on the server: the agents policy asks per effect").example("read"),
         types::key("cleanup", Ty::Obj(common::cleanup)).scope(Scope::CALL).doc("How to undo a successful call"),
         types::key("operationId", Ty::Text).doc("Link to the OpenAPI operation, kept by sync"),
         types::key("beforeRequest", HOOKS).doc("Functions run before this api's requests, after the file's"),

@@ -14,8 +14,19 @@ use vc_testkit::MemoryCompileCache;
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
-/// Folders no project of ours is in.
-const SKIPPED: [&str; 7] = ["node_modules", "target", ".git", "to_be_deleted", ".claude", ".vibranium", "dist"];
+/// Folders no project of ours is in, and the golden cases that write an old spelling on purpose,
+/// to see what V1019 says of it.
+const SKIPPED: [&str; 9] = [
+    "node_modules",
+    "target",
+    ".git",
+    "to_be_deleted",
+    ".claude",
+    ".vibranium",
+    "dist",
+    "v1019_bare_matcher_help_has_no_decision_number",
+    "v2302_says_what_to_write",
+];
 
 /// The repository root.
 fn root() -> PathBuf {

@@ -42,10 +42,10 @@ pub fn manifest(text: &str) -> Result<PluginManifest, String> {
 /// Refuses `kind` and `permissions.network`, the old names of `type` and `permissions.hosts`.
 fn renamed(root: &Node) -> Result<(), String> {
     if root.get("kind").is_some() {
-        return Err("it has `kind`, which is now `type` (D880): rename the key".to_owned());
+        return Err("it has `kind`, which is now `type`: rename the key".to_owned());
     }
     if root.get("permissions").is_some_and(|permissions| permissions.get("network").is_some()) {
-        return Err("it has `permissions.network`, which is now `permissions.hosts` (D885): rename the key".to_owned());
+        return Err("it has `permissions.network`, which is now `permissions.hosts`: rename the key".to_owned());
     }
     Ok(())
 }
@@ -144,10 +144,10 @@ mod tests {
     #[test]
     fn the_old_key_names_are_refused_with_the_new_ones() {
         let old = "id: a\nversion: 1\nkind: reporter\nentry: {command: x}\n";
-        assert_eq!(manifest(old).unwrap_err(), "it has `kind`, which is now `type` (D880): rename the key");
+        assert_eq!(manifest(old).unwrap_err(), "it has `kind`, which is now `type`: rename the key");
         let network = "id: a\nversion: 1\ntype: auth\nentry: {command: x}\npermissions: {network: [api.acme.dev]}\n";
         let error = manifest(network).unwrap_err();
-        assert_eq!(error, "it has `permissions.network`, which is now `permissions.hosts` (D885): rename the key");
+        assert_eq!(error, "it has `permissions.network`, which is now `permissions.hosts`: rename the key");
         let hosts = "id: a\nversion: 1\ntype: auth\nentry: {command: x}\npermissions: {hosts: [api.acme.dev]}\n";
         assert_eq!(manifest(hosts).unwrap().permissions.network, ["api.acme.dev"]);
     }

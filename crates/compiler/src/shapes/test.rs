@@ -56,7 +56,7 @@ shape! {
 }
 
 shape! {
-    defaults = Shape::new("testDefaults", "What every `call` step of a test starts from (D851)", &[
+    defaults = Shape::new("testDefaults", "What every `call` step of a test starts from", &[
         types::key("auth", AUTH).doc("Auth ID, `none`, or `use` + `vars`; a step's own `auth` replaces it"),
         types::key("headers", TEMPLATES).doc("Merged over the api's headers; a step's own merge over these"),
         types::key("query", TEMPLATES).doc("Merged over the api's query; a step's own merge over these"),

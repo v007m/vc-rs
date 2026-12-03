@@ -49,7 +49,7 @@ const CLOSE_ROOTS: &[Close] = &[
         right: "field",
         when: Namespace::Field,
         code: Code::V1019,
-        why: "a redact rule reads the matched value as `field` (D883)",
+        why: "a redact rule reads the matched value as `field`",
     },
     Close {
         written: "body",

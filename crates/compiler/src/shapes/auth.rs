@@ -95,14 +95,14 @@ shape! {
 
 shape! {
     flow_step = Shape::new("flowRequest", "One request of a flow auth", &[
-        types::key("id", Ty::Id).doc("Names the step").example("login"),
+        types::key("id", Ty::Id).doc("Names the request").example("login"),
         types::key("method", Ty::Enum(METHODS)).default("GET").doc("HTTP method"),
         types::key("url", Ty::Template).required().doc("The whole URL").example("${var.identityUrl}/login"),
         types::key("headers", TEMPLATES).doc("Request headers"),
         types::key("query", TEMPLATES).doc("Query string"),
         types::key("body", Ty::Value).doc("Request body"),
         types::key("expect", Ty::Obj(common::expect)).scope(Scope::CALL).doc("Checks on the response"),
-        types::key("save", VARS).scope(Scope::CALL).doc("Values for later steps and `apply`"),
+        types::key("save", VARS).scope(Scope::CALL).doc("Values for later requests and `apply`"),
         types::key("timeout", Ty::Duration).default("defaults.timeout").doc("Per request attempt").example("5s"),
     ])
 }

@@ -65,11 +65,11 @@
         },
         "graphql": {
           "$ref": "#/$defs/graphqlRequest",
-          "description": "The document, variables and operation of a `graphql` api (D852)"
+          "description": "The document, variables and operation of a `graphql` api"
         },
         "grpc": {
           "$ref": "#/$defs/grpcRequest",
-          "description": "The rpc of the file's service that a `grpc` api calls (D852); the file's own `grpc` block names the service"
+          "description": "The rpc of the file's service that a `grpc` api calls; the file's own `grpc` block names the service"
         },
         "headers": {
           "additionalProperties": {
@@ -368,7 +368,7 @@
           "type": "array"
         },
         "errors": {
-          "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any (D855)",
+          "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any",
           "examples": [
             [
               {
@@ -391,7 +391,7 @@
           "type": "object"
         },
         "messages": {
-          "description": "A stream call's messages, in order: `every`, `some`, `none` or `length` (D380)",
+          "description": "A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`",
           "examples": [
             {
               "none": {
@@ -425,7 +425,7 @@
           ]
         },
         "statusMessage": {
-          "description": "A `grpc` response's `grpc-message` (D784)",
+          "description": "A `grpc` response's `grpc-message`",
           "examples": [
             {
               "$contains": "not found"
@@ -445,7 +445,7 @@
         },
         "trailers": {
           "additionalProperties": {},
-          "description": "Matcher per `grpc` trailer; names are case-insensitive (D784)",
+          "description": "Matcher per `grpc` trailer; names are case-insensitive",
           "examples": [
             {
               "x-request-id": {
@@ -477,7 +477,7 @@
     },
     "graphql": {
       "additionalProperties": false,
-      "description": "The defaults of a `type: graphql` api file (D343)",
+      "description": "The defaults of a `type: graphql` api file",
       "properties": {
         "path": {
           "description": "The `path` of each `graphql` api that sets none",
@@ -499,7 +499,7 @@
     },
     "graphqlRequest": {
       "additionalProperties": false,
-      "description": "The request of a `graphql` api: a document, its variables and the operation to run (D852)",
+      "description": "The request of a `graphql` api: a document, its variables and the operation to run",
       "properties": {
         "document": {
           "anyOf": [
@@ -540,7 +540,7 @@
     },
     "grpc": {
       "additionalProperties": false,
-      "description": "The service of a `type: grpc` api file and where its descriptors come from (D782)",
+      "description": "The service of a `type: grpc` api file and where its descriptors come from",
       "oneOf": [
         {
           "required": [
@@ -581,7 +581,7 @@
     },
     "grpcRequest": {
       "additionalProperties": false,
-      "description": "The call of a `grpc` api: the rpc of its file's service (D852)",
+      "description": "The call of a `grpc` api: the rpc of its file's service",
       "properties": {
         "rpc": {
           "description": "The rpc of the file's service the api calls",
@@ -756,7 +756,7 @@
     },
     "sse": {
       "additionalProperties": false,
-      "description": "The stream settings of an `sse` api, or of every `sse` api in a `type: sse` file (D385)",
+      "description": "The stream settings of an `sse` api, or of every `sse` api in a `type: sse` file",
       "properties": {
         "reconnect": {
           "default": false,
