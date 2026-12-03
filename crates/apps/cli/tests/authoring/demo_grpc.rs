@@ -27,7 +27,7 @@ fn reflection_drafts_the_greeter_and_its_tests_pass() {
     assert_eq!(import.status.code(), Some(0), "{}", said(&import));
     let api = fs::read_to_string(project.path().join("services/greeter/greeter.api.yaml")).unwrap();
     assert!(api.contains("  service: demo.v1.GreeterService\n  reflection: true\n"), "{api}");
-    assert!(api.contains("  - id: sayHello\n    name: Say hello\n    rpc: SayHello\n"), "{api}");
+    assert!(api.contains("  - id: sayHello\n    name: Say hello\n    grpc:\n      rpc: SayHello\n"), "{api}");
     project.write(TESTS.0, TESTS.1);
     let (code, finished) = run(&project);
     assert_eq!(code, Some(0), "{finished:#?}");

@@ -49,7 +49,8 @@ The browser runner can't open a gRPC connection, so this chapter runs with `vc` 
    apis:
      - id: sayHello
        name: Say hello
-       rpc: SayHello
+       grpc:
+         rpc: SayHello
        body:
          name: ""
    ```
@@ -130,7 +131,7 @@ The browser runner can't open a gRPC connection, so this chapter runs with `vc` 
 
    The label you gave the check (`says why`) is the name in the error, so write one that reads well. Change it back.
 
-4. **Misspell the rpc.** Change `rpc: SayHello` to `rpc: SayHelo`. `vc check` can't know that, because it never calls the server. The run asks the server, and it knows:
+4. **Misspell the rpc.** Change `rpc: SayHello` to `rpc: SayHelo` under `grpc:`. `vc check` can't know that, because it never calls the server. The run asks the server, and it knows:
 
    ```console
    $ vc run greeter.hello

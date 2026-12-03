@@ -5,10 +5,10 @@ grpc:
   proto: shop/v1/orders.proto
 apis:
   - id: getOrder
-    rpc: GetOrder
+    grpc: {rpc: GetOrder}
     body: {orderId: o-1}
     exchange:
       - receive: {data: {match: {status: PLACED}}}
   - id: watchOrder
-    rpc: WatchOrder
+    grpc: {rpc: WatchOrder}
     body: {orderId: o-1}

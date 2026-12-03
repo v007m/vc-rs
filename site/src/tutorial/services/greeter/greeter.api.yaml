@@ -10,6 +10,7 @@ grpc:
 apis:
   - id: sayHello
     name: Say hello
-    rpc: SayHello
+    grpc:
+      rpc: SayHello
     body:
       name: ""

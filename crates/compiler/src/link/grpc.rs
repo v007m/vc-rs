@@ -69,7 +69,7 @@ fn file(source: &Source<'_>, apis: &[&Node], pool: &DescriptorPool) -> Diagnosti
 
 /// V2319 for an `rpc` the service does not declare; else V2321 and V2320.
 fn rpc(api: &Node, service: &ServiceDescriptor) -> Vec<Diagnostic> {
-    let Some(node) = api.get("rpc") else { return Vec::new() };
+    let Some(node) = api.get("grpc").and_then(|block| block.get("rpc")) else { return Vec::new() };
     let Some(name) = node.as_str() else { return Vec::new() };
     let Some(method) = service.methods().find(|method| method.name() == name) else {
         let names: Vec<String> = service.methods().map(|method| method.name().to_owned()).collect();

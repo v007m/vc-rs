@@ -1,5 +1,6 @@
 ---
 source: crates/compiler/tests/golden.rs
+assertion_line: 70
 input_file: crates/compiler/tests/cases/v2319_unknown_rpc/project
 ---
 {
@@ -17,9 +18,9 @@ input_file: crates/compiler/tests/cases/v2319_unknown_rpc/project
         "span": {
           "path": "services/orders/orders.api.yaml",
           "line": 8,
-          "column": 10,
+          "column": 17,
           "endLine": 8,
-          "endColumn": 17
+          "endColumn": 24
         },
         "text": "no such rpc"
       },
@@ -38,8 +39,8 @@ input_file: crates/compiler/tests/cases/v2319_unknown_rpc/project
             {
               "path": "services/orders/orders.api.yaml",
               "range": {
-                "start": 131,
-                "end": 138
+                "start": 138,
+                "end": 145
               },
               "newText": "GetOrder"
             }

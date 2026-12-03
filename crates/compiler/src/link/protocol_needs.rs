@@ -29,8 +29,9 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 /// `graphql` block that leaves out `document` is the shape check's V1005.
 fn written(node: &Node, path: &str) -> bool {
     let set = |path: &str| path.split('.').try_fold(node, |node, key| node.get(key)).is_some();
-    let block =
-        path == "graphql.document" && (node.get(graphql::BLOCK).is_some() || graphql::legacy_body(node).is_some());
+    let block = path == "graphql.document"
+        && (node.get(graphql::BLOCK).is_some() || graphql::legacy_body(node).is_some())
+        || path == "grpc.rpc" && node.get("grpc").is_some();
     set(path) || block
 }
 

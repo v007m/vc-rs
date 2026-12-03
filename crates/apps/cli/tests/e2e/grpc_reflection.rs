@@ -18,9 +18,9 @@ const ORDERS: (&str, &str) = (
     concat!(
         "type: grpc\nbaseUrl: ${var.baseUrl}\ngrpc:\n  service: orders.v1.OrderService\n",
         "  reflection: true\napis:\n",
-        "  - id: getOrder\n    rpc: GetOrder\n    timeout: 5s\n    body: {orderId: o-1}\n",
-        "  - id: watchOrder\n    rpc: WatchOrder\n    timeout: 5s\n    body: {orderId: o-2}\n",
-        "  - id: listOrders\n    rpc: ListOrders\n    timeout: 5s\n",
+        "  - id: getOrder\n    grpc: {rpc: GetOrder}\n    timeout: 5s\n    body: {orderId: o-1}\n",
+        "  - id: watchOrder\n    grpc: {rpc: WatchOrder}\n    timeout: 5s\n    body: {orderId: o-2}\n",
+        "  - id: listOrders\n    grpc: {rpc: ListOrders}\n    timeout: 5s\n",
     ),
 );
 

@@ -1,5 +1,6 @@
 ---
 source: crates/compiler/tests/golden.rs
+assertion_line: 70
 input_file: crates/compiler/tests/cases/v2320_body_field/project
 ---
 {
@@ -38,8 +39,8 @@ input_file: crates/compiler/tests/cases/v2320_body_field/project
             {
               "path": "services/orders/orders.api.yaml",
               "range": {
-                "start": 160,
-                "end": 170
+                "start": 168,
+                "end": 178
               },
               "newText": "customerId"
             }
@@ -112,8 +113,8 @@ input_file: crates/compiler/tests/cases/v2320_body_field/project
             {
               "path": "services/orders/orders.api.yaml",
               "range": {
-                "start": 235,
-                "end": 241
+                "start": 243,
+                "end": 249
               },
               "newText": "SHIPPED"
             }

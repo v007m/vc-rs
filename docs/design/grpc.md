@@ -38,7 +38,7 @@ grpc:
   service: orders.v1.OrderService
 apis:
   - id: getOrder
-    rpc: GetOrder
+    grpc: {rpc: GetOrder}
     headers: {x-tenant: ${var.tenantId}}   # request metadata
     body: {orderId: ${var.orderId}}
     expect:
@@ -47,7 +47,7 @@ apis:
         match: {state: SHIPPED}
 
   - id: watchOrder                     # server streaming
-    rpc: WatchOrder
+    grpc: {rpc: WatchOrder}
     body: {orderId: ${var.orderId}}
     exchange:
       - receive: {data: {match: {state: PACKED}}}

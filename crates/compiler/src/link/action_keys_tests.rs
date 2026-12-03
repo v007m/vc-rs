@@ -43,7 +43,8 @@ fn each_request_key_family_on_a_test_action_is_v2213_without_a_fix() {
 
 #[test]
 fn the_keys_a_test_action_takes_check_clean() {
-    let keys = "        id: made\n        vars: {a: 1}\n        retry: 2\n        timeout: 5s\n        cleanup: false\n";
+    let keys =
+        "        id: made\n        vars: {a: 1}\n        retry: 2\n        timeout: 5s\n        cleanup: false\n";
     assert_eq!(codes(&reusing(keys)), []);
 }
 

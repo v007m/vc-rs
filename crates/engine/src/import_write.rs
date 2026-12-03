@@ -130,10 +130,10 @@ fn grpc_block(out: &mut String, grpc: &DraftGrpc) {
     }
 }
 
-/// One rpc's api: `id`, `name`, `rpc`, `body` and `exchange`.
+/// One rpc's api: `id`, `name`, `grpc`, `body` and `exchange`.
 fn rpc_fields(rpc: &DraftRpc) -> Vec<(&'static str, Value)> {
     let name = rpc.name.clone().unwrap_or_else(|| sentence(&rpc.id));
-    let mut fields = vec![("id", json!(rpc.id)), ("name", json!(name)), ("rpc", json!(rpc.rpc))];
+    let mut fields = vec![("id", json!(rpc.id)), ("name", json!(name)), ("grpc", json!({ "rpc": rpc.rpc }))];
     fields.extend(rpc.body.clone().map(|body| ("body", body)));
     if !rpc.exchange.is_empty() {
         fields.push(("exchange", json!(rpc.exchange)));

@@ -45,7 +45,7 @@ grpc:
   proto: shop/v1/orders.proto
 apis:
   - id: getOrder
-    rpc: GetOrder
+    grpc: {rpc: GetOrder}
     body: {orderId: o-1}
 ```
 
@@ -76,7 +76,7 @@ grpc:
   proto: shop/v1/orders.proto
 apis:
   - id: getOrder
-    rpc: GetOrder
+    grpc: {rpc: GetOrder}
     body: {orderId: o-1}
 ```
 

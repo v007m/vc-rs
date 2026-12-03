@@ -5,7 +5,7 @@ grpc:
   proto: shop/v1/orders.proto
 apis:
   - id: placeOrder
-    rpc: PlaceOrder
+    grpc: {rpc: PlaceOrder}
     body:
       customerID: c-1
       total: {cents: 19.99}

@@ -64,7 +64,7 @@ pub fn codes(compiled: &Compiled) -> Vec<(Code, String)> {
 
 #[test]
 fn a_grpc_api_posts_to_its_rpc_with_the_descriptors_of_its_proto() {
-    let compiled = shop(&api_file(BLOCK, "  - id: getOrder\n    rpc: GetOrder\n    body: {orderId: o-1}\n"));
+    let compiled = shop(&api_file(BLOCK, "  - id: getOrder\n    grpc: {rpc: GetOrder}\n    body: {orderId: o-1}\n"));
     let program = compiled.program.unwrap_or_else(|| panic!("{:?}", compiled.diagnostics));
     let api = program.apis.values().next().unwrap();
     assert_eq!(api.method, Method::Post);
@@ -80,7 +80,7 @@ fn a_grpc_api_posts_to_its_rpc_with_the_descriptors_of_its_proto() {
 
 #[test]
 fn the_proto_files_under_the_roots_are_wanted_once_an_api_file_names_one() {
-    let api = api_file(BLOCK, "  - id: getOrder\n    rpc: GetOrder\n");
+    let api = api_file(BLOCK, "  - id: getOrder\n    grpc: {rpc: GetOrder}\n");
     let files = [file("vibranium.config.yaml", CONFIG), file("services/orders/orders.api.yaml", &api)];
     let listed = ["proto/shop/v1/orders.proto", "proto/common/money.proto", "elsewhere/x.proto", "proto/notes.txt"];
     let assets: BTreeSet<SourcePath> = listed.iter().map(|path| SourcePath::new(path).unwrap()).collect();
@@ -94,7 +94,7 @@ fn the_proto_files_under_the_roots_are_wanted_once_an_api_file_names_one() {
 
 #[test]
 fn a_proto_not_given_yet_is_not_checked() {
-    let api = api_file(BLOCK, "  - id: getOrder\n    rpc: Nope\n");
+    let api = api_file(BLOCK, "  - id: getOrder\n    grpc: {rpc: Nope}\n");
     let files = vec![file("vibranium.config.yaml", CONFIG), file("services/orders/orders.api.yaml", &api)];
     let assets = Some(BTreeSet::from([SourcePath::new("proto/shop/v1/orders.proto").unwrap()]));
     let compiled = crate::compile(CompileInput { files, assets, ..CompileInput::default() });
@@ -105,7 +105,7 @@ fn a_proto_not_given_yet_is_not_checked() {
 
 #[test]
 fn a_file_of_grpc_apis_without_a_grpc_block_is_v1005() {
-    let compiled = shop(&api_file("", "  - id: getOrder\n    rpc: GetOrder\n"));
+    let compiled = shop(&api_file("", "  - id: getOrder\n    grpc: {rpc: GetOrder}\n"));
     let found = codes(&compiled);
     assert!(found.iter().any(|(code, message)| *code == Code::V1005 && message.contains("`grpc`")), "{found:?}");
 }
@@ -113,7 +113,7 @@ fn a_file_of_grpc_apis_without_a_grpc_block_is_v1005() {
 #[test]
 fn a_proto_under_no_root_is_v2004_with_the_close_name() {
     let block = "grpc:\n  service: shop.v1.Orders\n  proto: shop/v1/order.proto\n";
-    let compiled = shop(&api_file(block, "  - id: getOrder\n    rpc: GetOrder\n"));
+    let compiled = shop(&api_file(block, "  - id: getOrder\n    grpc: {rpc: GetOrder}\n"));
     let found: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2004).collect();
     let [absent] = found.as_slice() else { panic!("{:?}", compiled.diagnostics) };
     assert_eq!(absent.message, "`grpc.proto` names shop/v1/order.proto, which is under no `grpc.protoRoots` folder");
@@ -123,7 +123,7 @@ fn a_proto_under_no_root_is_v2004_with_the_close_name() {
 #[test]
 fn the_config_moves_the_roots() {
     let config = format!("{CONFIG}grpc:\n  protoRoots: [api/protos, vendor]\n");
-    let api = api_file(BLOCK, "  - id: getOrder\n    rpc: GetOrder\n");
+    let api = api_file(BLOCK, "  - id: getOrder\n    grpc: {rpc: GetOrder}\n");
     let protos = [("api/protos/shop/v1/orders.proto", ORDERS), ("vendor/common/money.proto", MONEY)];
     let mut files = vec![file("vibranium.config.yaml", &config), file("services/orders/orders.api.yaml", &api)];
     files.extend(protos.iter().map(|(path, text)| file(path, text)));
@@ -137,7 +137,7 @@ fn the_config_moves_the_roots() {
 #[test]
 fn a_proto_that_does_not_build_is_v1018_in_the_proto_once() {
     let broken = ORDERS.replace("Money total = 2; Status", "Mony total = 2; Status");
-    let apis = "  - id: getOrder\n    rpc: GetOrder\n  - id: watch\n    rpc: Watch\n";
+    let apis = "  - id: getOrder\n    grpc: {rpc: GetOrder}\n  - id: watch\n    grpc: {rpc: Watch}\n";
     let compiled = compile(
         &api_file(BLOCK, apis),
         &[("proto/shop/v1/orders.proto", &broken), ("proto/common/money.proto", MONEY)],
@@ -156,9 +156,9 @@ fn a_proto_that_does_not_build_is_v1018_in_the_proto_once() {
 #[test]
 fn an_unknown_service_or_rpc_is_v2319_with_the_close_name() {
     let block = "grpc:\n  service: shop.v1.Order\n  proto: shop/v1/orders.proto\n";
-    let found = codes(&shop(&api_file(block, "  - id: getOrder\n    rpc: GetOrder\n")));
+    let found = codes(&shop(&api_file(block, "  - id: getOrder\n    grpc: {rpc: GetOrder}\n")));
     assert_eq!(found, [(Code::V2319, "the `.proto` declares no service `shop.v1.Order`".to_owned())]);
-    let compiled = shop(&api_file(BLOCK, "  - id: getOrder\n    rpc: GetOrdr\n"));
+    let compiled = shop(&api_file(BLOCK, "  - id: getOrder\n    grpc: {rpc: GetOrdr}\n"));
     let [unknown] = compiled.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", compiled.diagnostics) };
     assert_eq!((unknown.code, unknown.message.as_str()), (Code::V2319, "the `.proto` declares no rpc `GetOrdr`"));
     assert_eq!(unknown.fixes[0].title, "Replace with GetOrder");
@@ -166,15 +166,16 @@ fn an_unknown_service_or_rpc_is_v2319_with_the_close_name() {
 
 #[test]
 fn a_streaming_rpc_needs_an_exchange_and_a_unary_one_refuses_it() {
-    let found = codes(&shop(&api_file(BLOCK, "  - id: watch\n    rpc: Watch\n")));
+    let found = codes(&shop(&api_file(BLOCK, "  - id: watch\n    grpc: {rpc: Watch}\n")));
     assert_eq!(found, [(Code::V2321, "`Watch` streams, so the api needs an `exchange`".to_owned())]);
-    let unary = "  - id: getOrder\n    rpc: GetOrder\n    exchange:\n      - receive: {id: o-1}\n";
+    let unary = "  - id: getOrder\n    grpc: {rpc: GetOrder}\n    exchange:\n      - receive: {id: o-1}\n";
     let found = codes(&shop(&api_file(BLOCK, unary)));
     assert!(
         found.contains(&(Code::V2321, "`GetOrder` is unary, so the api takes no `exchange`".to_owned())),
         "{found:?}"
     );
-    let streaming = "  - id: watch\n    rpc: Watch\n    exchange:\n      - receive: {data: {match: {id: o-1}}}\n";
+    let streaming =
+        "  - id: watch\n    grpc: {rpc: Watch}\n    exchange:\n      - receive: {data: {match: {id: o-1}}}\n";
     let compiled = shop(&api_file(BLOCK, streaming));
     assert!(!codes(&compiled).iter().any(|(code, _)| *code == Code::V2321), "{:?}", compiled.diagnostics);
     assert!(compiled.program.is_some(), "{:?}", compiled.diagnostics);
@@ -184,7 +185,7 @@ fn a_streaming_rpc_needs_an_exchange_and_a_unary_one_refuses_it() {
 
 #[test]
 fn a_send_on_an_rpc_whose_client_does_not_stream_is_v2213_and_a_message_has_data_or_error() {
-    let api = "  - id: watch\n    rpc: Watch\n    exchange:\n      - send: {orderId: o-1}\n      - receive: {dta: {id: o-1}}\n";
+    let api = "  - id: watch\n    grpc: {rpc: Watch}\n    exchange:\n      - send: {orderId: o-1}\n      - receive: {dta: {id: o-1}}\n";
     let found = codes(&shop(&api_file(BLOCK, api)));
     let refused = (Code::V2213, "`send` does not apply to `Watch`, which takes one request".to_owned());
     let stray = (Code::V1004, "a `grpc` message has no field `dta`".to_owned());
@@ -194,9 +195,28 @@ fn a_send_on_an_rpc_whose_client_does_not_stream_is_v2213_and_a_message_has_data
 #[test]
 fn reflection_leaves_the_rpc_to_the_run() {
     let block = "grpc:\n  service: shop.v1.Orders\n  reflection: true\n";
-    let compiled = compile(&api_file(block, "  - id: getOrder\n    rpc: Anything\n"), &[]);
+    let compiled = compile(&api_file(block, "  - id: getOrder\n    grpc: {rpc: Anything}\n"), &[]);
     let program = compiled.program.unwrap_or_else(|| panic!("{:?}", compiled.diagnostics));
     let call = program.apis.values().next().unwrap().grpc.clone().unwrap();
     assert_eq!((call.rpc.as_str(), call.proto, call.kind), ("Anything", None, None));
     assert!(program.descriptors.is_empty());
+}
+
+#[test]
+fn the_old_rpc_key_is_v1019_and_a_grpc_block_without_an_rpc_is_v1005() {
+    let old = shop(&api_file(BLOCK, "  - id: getOrder\n    rpc: GetOrder\n"));
+    assert_eq!(codes(&old).iter().map(|(code, _)| *code).collect::<Vec<_>>(), [Code::V1019]);
+    let bare = shop(&api_file(BLOCK, "  - id: getOrder\n    grpc: {}\n"));
+    assert_eq!(codes(&bare).iter().map(|(code, _)| *code).collect::<Vec<_>>(), [Code::V1005]);
+}
+
+#[test]
+fn an_api_level_grpc_block_on_another_type_is_v2213() {
+    for kind in ["", "type: graphql\n", "type: sse\n", "type: websocket\n"] {
+        let apis = "apis:\n  - id: getOrder\n    path: /o\n    grpc: {rpc: GetOrder}\n";
+        let compiled = compile(&format!("{kind}baseUrl: ${{var.baseUrl}}\n{apis}"), &[]);
+        let strays: Vec<_> = codes(&compiled).into_iter().filter(|(code, _)| *code == Code::V2213).collect();
+        assert_eq!(strays.len(), 1, "{kind}: {:?}", codes(&compiled));
+        assert!(strays[0].1.contains("`grpc` does not apply to"), "{strays:?}");
+    }
 }

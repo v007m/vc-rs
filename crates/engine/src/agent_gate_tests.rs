@@ -196,7 +196,7 @@ const PROTOCOLS: [(&str, &str); 6] = [
     ),
     (
         "services/order/order.api.yaml",
-        "type: grpc\nbaseUrl: ${var.baseUrl}\ngrpc:\n  service: orders.v1.OrderService\n  proto: orders/v1/orders.proto\napis:\n  - id: getOrder\n    rpc: GetOrder\n    body: {orderId: x}\n",
+        "type: grpc\nbaseUrl: ${var.baseUrl}\ngrpc:\n  service: orders.v1.OrderService\n  proto: orders/v1/orders.proto\napis:\n  - id: getOrder\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n",
     ),
     (
         "services/feed/feed.test.yaml",

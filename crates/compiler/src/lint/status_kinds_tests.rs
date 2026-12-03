@@ -15,7 +15,7 @@ const PROTO: &str = "syntax = \"proto3\";\npackage shop.v1;\nservice Orders { rp
 /// whose one api has `http`, and a test file of `tests`.
 fn compile(grpc: &str, http: &str, tests: &str) -> Compiled {
     let orders = format!(
-        "type: grpc\nbaseUrl: ${{var.baseUrl}}\ngrpc:\n  service: shop.v1.Orders\n  proto: shop/v1/orders.proto\napis:\n  - id: getOrder\n    rpc: GetOrder\n{grpc}"
+        "type: grpc\nbaseUrl: ${{var.baseUrl}}\ngrpc:\n  service: shop.v1.Orders\n  proto: shop/v1/orders.proto\napis:\n  - id: getOrder\n    grpc: {{rpc: GetOrder}}\n{grpc}"
     );
     let users = format!("baseUrl: ${{var.baseUrl}}\napis:\n  - id: getUser\n    path: /users/1\n{http}");
     let files = vec![

@@ -67,6 +67,10 @@
           "$ref": "#/$defs/graphqlRequest",
           "description": "The document, variables and operation of a `graphql` api (D852)"
         },
+        "grpc": {
+          "$ref": "#/$defs/grpcRequest",
+          "description": "The rpc of the file's service that a `grpc` api calls (D852); the file's own `grpc` block names the service"
+        },
         "headers": {
           "additionalProperties": {
             "type": "string"
@@ -119,13 +123,6 @@
           },
           "description": "Query string",
           "type": "object"
-        },
-        "rpc": {
-          "description": "The rpc of the file's service a `grpc` api calls",
-          "examples": [
-            "GetOrder"
-          ],
-          "type": "string"
         },
         "save": {
           "additionalProperties": {},
@@ -579,6 +576,23 @@
       },
       "required": [
         "service"
+      ],
+      "type": "object"
+    },
+    "grpcRequest": {
+      "additionalProperties": false,
+      "description": "The call of a `grpc` api: the rpc of its file's service (D852)",
+      "properties": {
+        "rpc": {
+          "description": "The rpc of the file's service the api calls",
+          "examples": [
+            "GetOrder"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "rpc"
       ],
       "type": "object"
     },

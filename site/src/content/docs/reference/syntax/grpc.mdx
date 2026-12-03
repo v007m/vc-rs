@@ -36,13 +36,15 @@ vars:
   ordersUrl: grpc://localhost:50051
 apis:
   - id: getOrder
-    rpc: GetOrder
+    grpc:
+      rpc: GetOrder
     body: {orderId: o-1}
     expect:
       body:
         match: {status: PLACED}
   - id: watchOrder
-    rpc: WatchOrder
+    grpc:
+      rpc: WatchOrder
     body: {orderId: o-1}
     exchange:
       - receive: {data: {match: {status: SHIPPED}}}
@@ -64,7 +66,13 @@ In the config:
 | --- | --- | --- | --- |
 | `grpc.protoRoots` | list of folders | `[proto]` | Where `.proto` files and their imports are looked up, relative to the project root. The well-known types (`google/protobuf/*.proto`) are built in |
 
-On each api: `rpc`, the method's name as the `.proto` writes it. A `grpc` api always posts to `/<service>/<rpc>`, so `method`, `path` and `query` are V2213; `headers` are sent as metadata.
+On each api, a `grpc` block of its own, which is not the file's `grpc` block above:
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `grpc.rpc` | text | | yes | The method's name as the `.proto` writes it; one the service does not declare is V2319 |
+
+A `grpc` api always posts to `/<service>/<rpc>`, so `method`, `path` and `query` are V2213; `headers` are sent as metadata. A `grpc` block on an api of another type is V2213 too. The old `rpc: GetOrder` beside `id` is still read, as V1019, and `vc check --fix` moves it into `grpc`.
 
 ## What a call reads
 
@@ -79,7 +87,7 @@ On each api: `rpc`, the method's name as the `.proto` writes it. A `grpc` api al
 
 ### A refused call
 
-A test checks the code by name and the message with CEL:
+A test checks the code by name and the message with `statusMessage`:
 
 ```yaml title="services/orders/orders.test.yaml"
 tests:
@@ -88,8 +96,7 @@ tests:
     body: {orderId: does-not-exist}
     expect:
       status: NOT_FOUND
-      cel:
-        says why: 'response.statusMessage.contains("not found")'
+      statusMessage: {$contains: not found}
 ```
 
 ### Reflection
@@ -106,7 +113,8 @@ vars:
   greeterUrl: grpc://localhost:7421
 apis:
   - id: sayHello
-    rpc: SayHello
+    grpc:
+      rpc: SayHello
     body: {name: Ada}
     expect:
       body:

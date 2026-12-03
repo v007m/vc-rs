@@ -131,7 +131,7 @@ pub const PROTOCOL_NEEDS: [(Protocol, &[&str]); 5] = [
     (Protocol::Graphql, &["graphql.document"]),
     (Protocol::Sse, &["path"]),
     (Protocol::Websocket, &["path"]),
-    (Protocol::Grpc, &["rpc"]),
+    (Protocol::Grpc, &["grpc.rpc"]),
 ];
 
 /// What a stream type's `exchange` holds (D377, D379): whether it sends, and the fields of the
@@ -169,7 +169,7 @@ impl Protocol {
 /// An `http` api takes every key but `expect.errors`, a `graphql` response's (D345), and `sse`,
 /// an `sse` api's settings (D385), and the stream keys `exchange` and `expect.messages` (D377).
 const HTTP_NOT: AllowedKeys = AllowedKeys {
-    api: &["sse", "exchange", "rpc", "graphql"],
+    api: &["sse", "exchange", "grpc", "graphql"],
     expect: &["errors", "messages", "statusMessage", "trailers"],
     call: &["exchange"],
 };
@@ -177,11 +177,11 @@ const HTTP_NOT: AllowedKeys = AllowedKeys {
 /// An `sse` api sends its request as an `http` one does, and reads a stream instead of polling
 /// it (D376).
 const SSE_NOT: AllowedKeys =
-    AllowedKeys { api: &["rpc", "graphql"], expect: &["errors", "statusMessage", "trailers"], call: &["poll"] };
+    AllowedKeys { api: &["grpc", "graphql"], expect: &["errors", "statusMessage", "trailers"], call: &["poll"] };
 
 /// A `websocket` api opens with a `GET` and no body: its messages are what it sends (D376).
 const WEBSOCKET_NOT: AllowedKeys = AllowedKeys {
-    api: &["method", "body", "sse", "rpc", "graphql"],
+    api: &["method", "body", "sse", "grpc", "graphql"],
     expect: &["errors", "statusMessage", "trailers"],
     call: &["body", "poll"],
 };
@@ -223,7 +223,7 @@ const GRPC_KEYS: AllowedKeys = AllowedKeys {
         "id",
         "name",
         "type",
-        "rpc",
+        "grpc",
         "vars",
         "headers",
         "body",
@@ -358,7 +358,7 @@ mod tests {
         assert_eq!((grpc, Protocol::from_key("grpc")), (Protocol::Grpc, Some(Protocol::Grpc)));
         let (api, expect, call) =
             (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect, |keys: &AllowedKeys| keys.call);
-        let api_keys = ["rpc", "body", "headers", "exchange", "timeout", "auth", "expect"];
+        let api_keys = ["grpc", "body", "headers", "exchange", "timeout", "auth", "expect"];
         assert_eq!(api_keys.map(|key| keys.takes(api, key)), [true; 7]);
         let refused = ["method", "query", "path", "http", "sse", "operationId"];
         assert_eq!(refused.map(|key| keys.takes(api, key)), [false; 6]);
@@ -366,6 +366,6 @@ mod tests {
         assert_eq!(checks.map(|key| keys.takes(expect, key)), [true; 6]);
         assert!(!keys.takes(expect, "errors"));
         assert_eq!(["body", "exchange", "poll", "query"].map(|key| keys.takes(call, key)), [true, true, false, false]);
-        assert_eq!(PROTOCOL_NEEDS[4], (Protocol::Grpc, &["rpc"][..]));
+        assert_eq!(PROTOCOL_NEEDS[4], (Protocol::Grpc, &["grpc.rpc"][..]));
     }
 }

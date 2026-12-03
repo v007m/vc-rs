@@ -23,7 +23,7 @@ impl ProtocolRules for GrpcRules {
     }
 
     fn path(&self, source: &Source<'_>, api: &Node) -> Option<Template> {
-        let (service, rpc) = (service(source)?, project::text(api, "rpc")?);
+        let (service, rpc) = (service(source)?, rpc_name(api)?);
         Some(Template { parts: vec![Part::Literal(format!("/{service}/{rpc}"))] })
     }
 }
@@ -33,7 +33,7 @@ pub fn call((source, data): (&Source<'_>, &Data<'_>), api: &Node) -> Option<Grpc
     if project::protocol(source.root, api) != Protocol::Grpc {
         return None;
     }
-    let (service, rpc) = (service(source)?.to_owned(), project::text(api, "rpc")?.to_owned());
+    let (service, rpc) = (service(source)?.to_owned(), rpc_name(api)?.to_owned());
     let Some((name, _)) = grpc::named(source) else { return Some(GrpcCall { service, rpc, proto: None, kind: None }) };
     let protos = data.protos();
     let pool = protos.built(name).and_then(|built| built.as_ref().ok());
@@ -41,6 +41,11 @@ pub fn call((source, data): (&Source<'_>, &Data<'_>), api: &Node) -> Option<Grpc
         pool.and_then(|pool| pool.get_service_by_name(&service)?.methods().find(|method| method.name() == rpc));
     let proto = protos.path(name).map(str::to_owned);
     Some(GrpcCall { service, rpc, proto, kind: method.as_ref().map(kind) })
+}
+
+/// The api's `grpc.rpc`.
+fn rpc_name(api: &Node) -> Option<&str> {
+    project::text(api.get("grpc")?, "rpc")
 }
 
 /// The file's `grpc.service`.

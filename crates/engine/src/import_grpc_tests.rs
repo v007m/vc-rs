@@ -23,12 +23,14 @@ grpc:
 apis:
   - id: getOrder
     name: Get order
-    rpc: GetOrder
+    grpc:
+      rpc: GetOrder
     body:
       orderId: ""
   - id: watchOrder
     name: Watch order
-    rpc: WatchOrder
+    grpc:
+      rpc: WatchOrder
     body:
       orderId: ""
     exchange:
@@ -37,7 +39,8 @@ apis:
             match: {}
   - id: placeOrders
     name: Place orders
-    rpc: PlaceOrders
+    grpc:
+      rpc: PlaceOrders
     exchange:
       - send:
           id: ""
@@ -48,7 +51,8 @@ apis:
             match: {}
   - id: trackOrders
     name: Track orders
-    rpc: TrackOrders
+    grpc:
+      rpc: TrackOrders
     exchange:
       - send:
           orderId: ""
@@ -86,6 +90,16 @@ async fn a_proto_becomes_an_api_file_of_its_rpcs_that_passes_the_compile_guard()
     assert_eq!(paths, ["services/order/order.api.yaml", "vibranium.config.yaml"]);
     let api = file(&changes, "services/order/order.api.yaml");
     assert!(api.ends_with(WRITTEN), "{api}");
+    let files = ["vibranium.config.yaml", "services/order/order.api.yaml"].map(|path| {
+        let text = file(&changes, path);
+        vc_model::SourceFile {
+            path: vc_model::SourcePath::new(path).unwrap(),
+            text: text.to_owned(),
+            hash: vc_model::ContentHash::new([0; 32]),
+        }
+    });
+    let compiled = vc_compiler::compile(vc_compiler::CompileInput { files: files.to_vec(), ..Default::default() });
+    assert!(compiled.diagnostics.iter().all(|found| found.code != vc_diagnostics::Code::V1019), "no old spelling");
     assert!(file(&changes, "vibranium.config.yaml").contains("orderUrl: grpc://localhost:50051"));
     assert_eq!(changes.titles[0], format!("Import 4 apis from {AT}"));
     assert!(changes.titles.iter().any(|title| title.contains("grpc://localhost:50051")), "{:?}", changes.titles);

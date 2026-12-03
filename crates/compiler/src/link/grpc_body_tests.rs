@@ -6,7 +6,7 @@ const BLOCK: &str = "grpc:\n  service: shop.v1.Orders\n  proto: shop/v1/orders.p
 
 /// The V2320 messages of a `PlaceOrder` call whose `body` is `body`, with the fix titles.
 fn found(body: &str) -> Vec<(String, Vec<String>)> {
-    let apis = format!("  - id: place\n    rpc: PlaceOrder\n    body:\n{body}");
+    let apis = format!("  - id: place\n    grpc: {{rpc: PlaceOrder}}\n    body:\n{body}");
     let compiled = compile(
         &api_file(BLOCK, &apis),
         &[("proto/shop/v1/orders.proto", ORDERS), ("proto/common/money.proto", MONEY)],
