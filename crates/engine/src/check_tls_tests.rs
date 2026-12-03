@@ -139,7 +139,8 @@ fn valid(from: i64, until: i64) -> TlsFinding {
     TlsFinding::Validity { part: client("good", "cert"), not_before: at(from, 43_200), not_after: at(until, 43_200) }
 }
 
-const GOOD: &str = "    clients:\n      - id: good\n        cert: {$file: certs/god.pem}\n        key: {$file: certs/good.key}\n";
+const GOOD: &str =
+    "    clients:\n      - id: good\n        cert: {$file: certs/god.pem}\n        key: {$file: certs/good.key}\n";
 
 const PEM: &str = "-----BEGIN CERTIFICATE-----";
 
@@ -378,7 +379,8 @@ fn reads_nothing_for_a_check_of_paths_that_leave_out_the_config() {
 
 #[test]
 fn a_fix_gathers_the_close_name_for_a_file_that_cannot_be_read() {
-    let old = GOOD.replace("{$file: certs/god.pem}", "certs/god.pem").replace("{$file: certs/good.key}", "certs/good.key");
+    let old =
+        GOOD.replace("{$file: certs/god.pem}", "certs/god.pem").replace("{$file: certs/good.key}", "certs/good.key");
     let (engine, told) = engine(&config(&old), vec![unreadable(client("good", "cert"), &["good.pem"])]);
     let fixes = engine.fix(&CheckRequest::default()).unwrap();
     assert!(told.try_recv().is_ok(), "the fix reads the files as the check does");
