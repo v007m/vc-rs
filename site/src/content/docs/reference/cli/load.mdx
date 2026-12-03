@@ -52,15 +52,15 @@ thresholds:
 ```console
 $ vc load sample.smoke
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  562 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
-    3s  3 users  1021 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-    4s  5 users  1962 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
-    5s  3 users  2157 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
-    5s  0 users  2157 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors
-sample.smoke — Sample smoke load · finished after 5 s · 7597 iterations (1519.4/s) · 1519.4 rps · 0 errors
-latency p50 1.6 ms · p90 2.4 ms · p95 2.8 ms · p99 4.1 ms · max 11.7 ms
-test sample.basics#createsUser · 1846 iterations (369.2/s) · 369.2 rps · 0 errors · p50 1.7 ms · p90 2.7 ms · p95 3.3 ms · p99 4.8 ms · max 11.7 ms
-test sample.extra#echoesBody · 5751 iterations (1150.2/s) · 1150.2 rps · 0 errors · p50 1.5 ms · p90 2.2 ms · p95 2.6 ms · p99 3.8 ms · max 11.4 ms
+    2s  2 users  553 rps  p50 2 ms  p95 3 ms  p99 3 ms  0 errors
+    3s  3 users  954 rps  p50 2 ms  p95 3 ms  p99 4 ms  0 errors
+    4s  5 users  2089 rps  p50 1 ms  p95 3 ms  p99 3 ms  0 errors
+    5s  3 users  2344 rps  p50 1 ms  p95 3 ms  p99 3 ms  0 errors
+    5s  0 users  2344 rps  p50 1 ms  p95 3 ms  p99 3 ms  0 errors
+sample.smoke — Sample smoke load · finished after 5 s · 6531 iterations (1306.2/s) · 1630.6 rps · 0 errors
+latency p50 2.0 ms · p90 2.9 ms · p95 3.2 ms · p99 3.8 ms · max 7.6 ms
+test sample.basics#createsUser · 1622 iterations (324.4/s) · 648.8 rps · 0 errors · p50 2.5 ms · p90 3.4 ms · p95 3.7 ms · p99 4.4 ms · max 7.6 ms
+test sample.extra#echoesBody · 4909 iterations (981.8/s) · 981.8 rps · 0 errors · p50 1.9 ms · p90 2.6 ms · p95 2.8 ms · p99 3.2 ms · max 6.6 ms
 ```
 
 The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency.
@@ -72,12 +72,12 @@ The live lines go to stderr; the summary goes to stdout. Each live line shows th
 ```console
 $ vc load sample.strict
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  323 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p95
-    2s  0 users  323 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors
-sample.strict — Too strict on purpose · finished after 2 s · 646 iterations (323.0/s) · 323.0 rps · 0 errors
-latency p50 1.4 ms · p90 1.8 ms · p95 2.2 ms · p99 2.9 ms · max 5.8 ms
-breached p95 at 2.193 ms ($lt 1 ms)
-test sample.basics#listsUsers · 646 iterations (323.0/s) · 323.0 rps · 0 errors · p50 1.4 ms · p90 1.8 ms · p95 2.2 ms · p99 2.9 ms · max 5.8 ms
+    2s  1 users  217 rps  p50 2 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p95
+    2s  0 users  217 rps  p50 2 ms  p95 2 ms  p99 2 ms  0 errors
+sample.strict — Too strict on purpose · finished after 2 s · 435 iterations (217.5/s) · 217.5 rps · 0 errors
+latency p50 2.4 ms · p90 2.6 ms · p95 2.7 ms · p99 3.0 ms · max 5.7 ms
+breached p95 at 2.677 ms ($lt "1ms")
+test sample.basics#listsUsers · 435 iterations (217.5/s) · 217.5 rps · 0 errors · p50 2.4 ms · p90 2.6 ms · p95 2.7 ms · p99 3.0 ms · max 5.7 ms
 $ echo $?
 3
 ```
@@ -91,12 +91,12 @@ When iterations fail, the summary groups them under the test that failed, by the
 ```console
 $ vc load sample.strict --set vars.sampleUrl=http://127.0.0.1:9
 ...
-sample.strict — Too strict on purpose · finished after 2 s · 611 iterations (305.5/s) · 305.5 rps · 611 errors
-latency p50 1.5 ms · p90 1.9 ms · p95 2.3 ms · p99 3.3 ms · max 5.6 ms
-breached p95 at 2.271 ms ($lt 1 ms)
+sample.strict — Too strict on purpose · finished after 2 s · 567 iterations (283.5/s) · 0.0 rps · 567 errors
+latency p50 1.9 ms · p90 2.0 ms · p95 2.1 ms · p99 2.3 ms · max 2.5 ms
+breached p95 at 2.131 ms ($lt "1ms")
 breached errorRate at 100% ($lt 1%)
-test sample.basics#listsUsers · 611 iterations (305.5/s) · 305.5 rps · 611 errors · p50 1.5 ms · p90 1.9 ms · p95 2.3 ms · p99 3.3 ms · max 5.6 ms
-  errors sample#listUsers V5105 × 611
+test sample.basics#listsUsers · 567 iterations (283.5/s) · 0.0 rps · 567 errors · p50 1.9 ms · p90 2.0 ms · p95 2.1 ms · p99 2.3 ms · max 2.5 ms
+  errors sample#listUsers V5105 × 567
 ```
 
 A failed check is `V5101` with the status the call got (`errors sample#listUsers 200 V5101 × 10`). The failure is counted under the call that failed, not under a `before` call or a cleanup around it. A failure with no api, such as a `command` action's, shows just its status and code under its test.
@@ -109,9 +109,9 @@ $ vc load sample.strict --json
   "blocked": null,
   "breaches": [
     {
-      "actual": 2.303,
+      "actual": 2.695,
       "limit": {
-        "lt": 1.0
+        "$lt": "1ms"
       },
       "metric": "p95",
       "test": null,
@@ -122,31 +122,31 @@ $ vc load sample.strict --json
   "errorKinds": [],
   "errors": 0,
   "exit": 3,
-  "iterations": 619,
-  "iterationsPerSecond": 309.5,
-  "maxMs": 5.491,
+  "iterations": 518,
+  "iterationsPerSecond": 259.0,
+  "maxMs": 3.747,
   "name": "Too strict on purpose",
   "notices": [],
-  "p50Ms": 1.54,
-  "p90Ms": 1.918,
-  "p95Ms": 2.303,
-  "p99Ms": 3.131,
-  "rps": 309.5,
-  "runId": 4,
+  "p50Ms": 1.746,
+  "p90Ms": 2.553,
+  "p95Ms": 2.695,
+  "p99Ms": 3.109,
+  "rps": 259.0,
+  "runId": 8,
   "scenario": "sample.strict",
   "seconds": 2,
-  "seed": 4198991845218770,
+  "seed": 6240936371819725,
   "tests": [
     {
       "errors": 0,
-      "iterations": 619,
-      "iterationsPerSecond": 309.5,
-      "maxMs": 5.491,
-      "p50Ms": 1.54,
-      "p90Ms": 1.918,
-      "p95Ms": 2.303,
-      "p99Ms": 3.131,
-      "rps": 309.5,
+      "iterations": 518,
+      "iterationsPerSecond": 259.0,
+      "maxMs": 3.747,
+      "p50Ms": 1.746,
+      "p90Ms": 2.553,
+      "p95Ms": 2.695,
+      "p99Ms": 3.109,
+      "rps": 259.0,
       "test": "sample.basics#listsUsers"
     }
   ]
@@ -158,6 +158,7 @@ $ vc load sample.strict --json
 | Code | When |
 | --- | --- |
 | `0` | The scenario finished within every threshold |
+| `1` | Blocked: a shared action (`beforeRun` or `beforeAll`) failed |
 | `2` | The project has errors, or there is no such scenario |
 | `3` | A threshold was breached |
 | `130` | Cancelled with Ctrl-C |
@@ -180,7 +181,7 @@ error: no load scenario has the ID `sample.nope`
 | `errors` | How many iterations failed |
 | `errorKinds[]` | `{api, test, status, code, count}` for each kind of error: the test that failed, the api of the call that failed (`null` when none did, as for a `command` action), the status it got and the diagnostic code |
 | `tests[]` | `{test, iterations, rps, iterationsPerSecond, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs}` for each test of the mix |
-| `breaches[]` | `{metric, test, actual, unit, limit}` for each breached threshold; `test` is set for a per-test threshold, `unit` is `ms`, `share` (0 to 1) or `perSecond`, and `limit` is the matcher's arguments in that unit (`{"$lt": 1.0}`) |
+| `breaches[]` | `{metric, test, actual, unit, limit}` for each breached threshold; `test` is set for a per-test threshold, `unit` is `ms`, `share` (0 to 1) or `perSecond`, and `limit` is the matcher: a duration as written (`{"$lt": "1ms"}`), a rate as a share (`{"$lt": 0.01}`) |
 | `blocked` | Why the scenario could not start, or `null` |
 | `notices[]` | Warnings raised during the run |
 

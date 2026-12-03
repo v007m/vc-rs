@@ -42,11 +42,21 @@ mix:
 
 ```console
 $ vc load sample.smoke
-...
-sample.smoke — Sample smoke load · finished after 10 s · 206 iterations (20.6/s) · 32.4 rps · 0 errors
-latency p50 4.6 ms · p90 7.2 ms · p95 8.6 ms · p99 9.7 ms · max 10.5 ms
-test sample.basics#listsUsers · 147 iterations (14.7/s) · 14.7 rps · 0 errors · p50 4.1 ms · p90 5.7 ms · p95 6.2 ms · p99 7.4 ms · max 8.8 ms
-test sample.basics#getsCreatedUser · 59 iterations (5.9/s) · 17.7 rps · 0 errors · p50 6.3 ms · p90 8.8 ms · p95 9.7 ms · p99 10.5 ms · max 10.5 ms
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    2s  1 users  6 rps  p50 3 ms  p95 4 ms  p99 4 ms  0 errors
+    3s  2 users  11 rps  p50 3 ms  p95 4 ms  p99 4 ms  0 errors
+    4s  3 users  24 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+    5s  4 users  34 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+    6s  5 users  46 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+    7s  4 users  48 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+    8s  3 users  45 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+    9s  2 users  34 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+   10s  1 users  23 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+   10s  0 users  23 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+sample.smoke — Sample smoke load · finished after 10 s · 196 iterations (19.6/s) · 28.6 rps · 0 errors
+latency p50 3.4 ms · p90 4.4 ms · p95 4.8 ms · p99 5.1 ms · max 5.4 ms
+test sample.basics#listsUsers · 151 iterations (15.1/s) · 15.1 rps · 0 errors · p50 3.3 ms · p90 4.1 ms · p95 4.2 ms · p99 4.5 ms · max 4.9 ms
+test sample.basics#getsCreatedUser · 45 iterations (4.5/s) · 13.5 rps · 0 errors · p50 4.1 ms · p90 5.0 ms · p95 5.0 ms · p99 5.4 ms · max 5.4 ms
 ```
 
 ### A threshold on one test
@@ -66,8 +76,18 @@ mix:
 
 ```console
 $ vc load sample.strict
-...
-breached sample.basics#getsCreatedUser: p95 at 4.799 ms ($lt 2 ms)
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors  breaching: rps
+    2s  1 users  447 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    3s  2 users  918 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1858 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  2 users  2187 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  0 users  2187 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 4977 iterations (995.4/s) · 1491.4 rps · 0 errors
+latency p50 1.6 ms · p90 2.1 ms · p95 2.2 ms · p99 2.4 ms · max 3.7 ms
+breached p99 at 2.445 ms ($lt "1ms")
+breached sample.basics#getsCreatedUser: p95 at 2.419 ms ($lt "2ms")
+test sample.basics#listsUsers · 3737 iterations (747.4/s) · 747.4 rps · 0 errors · p50 1.5 ms · p90 1.9 ms · p95 2.0 ms · p99 2.1 ms · max 3.7 ms
+test sample.basics#getsCreatedUser · 1240 iterations (248.0/s) · 744.0 rps · 0 errors · p50 2.0 ms · p90 2.3 ms · p95 2.4 ms · p99 2.6 ms · max 2.7 ms
 ```
 
 ### A test that doesn't exist

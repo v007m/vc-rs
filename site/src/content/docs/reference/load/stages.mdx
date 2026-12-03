@@ -46,13 +46,24 @@ The live line shows the user count each second (from `vc load sample.smoke`):
 
 ### A slow ramp
 
-The count is rounded down, so a slow ramp starts late. With one stage of `20s` to `2` users, the first user starts after about 5 seconds:
+The user count is rounded to the nearest whole user, so a slow ramp starts late. With one stage of `20s` to `2` users, the first user starts after about 5 seconds and the second after about 15:
+
+```yaml title="load/sample/ramp.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 20s
+    users: 2
+```
 
 ```console
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    ...
+    2s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    3s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    4s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     5s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    6s  1 users  2 rps  p50 3 ms  p95 5 ms  p99 5 ms  10 errors  breaching: errorRate
+    6s  1 users  132 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors
 ```
 
 ### Hold a level

@@ -62,9 +62,14 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 
 ```console
 $ vc load sample.burst
-...
-breached p95 at 4.107 ms ($lt 1 ms)
-...
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    2s  1 users  257 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
+    3s  1 users  349 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
+    3s  0 users  349 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
+sample.burst finished after 3 s · 1049 iterations (349.7/s) · 349.7 rps · 0 errors
+latency p50 1.7 ms · p90 2.6 ms · p95 2.8 ms · p99 3.3 ms · max 7.3 ms
+breached p95 at 2.799 ms ($lt "1ms")
+test sample.basics#listsUsers · 1049 iterations (349.7/s) · 349.7 rps · 0 errors · p50 1.7 ms · p90 2.6 ms · p95 2.8 ms · p99 3.3 ms · max 7.3 ms
 ```
 
 ```json

@@ -37,7 +37,7 @@ Options:
 | --- | --- |
 | 0 | Finished within every threshold |
 | 1 | Blocked: a shared action (`beforeRun` or `beforeAll`) failed |
-| 2 | Nothing ran: the project has errors, no scenario has that ID, or no mix test has a weight above 0 |
+| 2 | Nothing ran: the project has errors, or no scenario has that ID (a mix `weight` below 1 is a check error) |
 | 3 | A threshold was breached over the whole run, aborted or not |
 | 130 | Cancelled |
 
@@ -50,20 +50,20 @@ These run in [the project these pages use](/vc-rs/reference/load/#the-project-th
 ```console
 $ vc load sample.smoke; echo "exit $?"
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  8 rps  p50 4 ms  p95 13 ms  p99 13 ms  0 errors
-    3s  2 users  12 rps  p50 4 ms  p95 11 ms  p99 13 ms  0 errors
-    4s  3 users  24 rps  p50 4 ms  p95 9 ms  p99 13 ms  0 errors
-    5s  4 users  36 rps  p50 4 ms  p95 9 ms  p99 13 ms  0 errors
-    6s  5 users  47 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
-    7s  4 users  51 rps  p50 4 ms  p95 7 ms  p99 11 ms  0 errors
-    8s  3 users  46 rps  p50 4 ms  p95 7 ms  p99 11 ms  0 errors
-    9s  2 users  38 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
-   10s  1 users  25 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
-   10s  0 users  25 rps  p50 4 ms  p95 8 ms  p99 11 ms  0 errors
-sample.smoke — Sample smoke load · finished after 10 s · 196 iterations (19.6/s) · 30.0 rps · 0 errors
-latency p50 4.7 ms · p90 7.6 ms · p95 8.3 ms · p99 11.3 ms · max 13.8 ms
-test sample.basics#listsUsers · 144 iterations (14.4/s) · 14.4 rps · 0 errors · p50 4.2 ms · p90 5.7 ms · p95 6.0 ms · p99 6.6 ms · max 6.9 ms
-test sample.basics#getsCreatedUser · 52 iterations (5.2/s) · 15.6 rps · 0 errors · p50 7.3 ms · p90 9.1 ms · p95 9.7 ms · p99 13.8 ms · max 13.8 ms
+    2s  1 users  5 rps  p50 4 ms  p95 7 ms  p99 7 ms  0 errors
+    3s  2 users  11 rps  p50 5 ms  p95 8 ms  p99 8 ms  0 errors
+    4s  3 users  24 rps  p50 4 ms  p95 8 ms  p99 9 ms  0 errors
+    5s  4 users  35 rps  p50 4 ms  p95 8 ms  p99 9 ms  0 errors
+    6s  5 users  48 rps  p50 4 ms  p95 8 ms  p99 8 ms  0 errors
+    7s  4 users  51 rps  p50 4 ms  p95 8 ms  p99 9 ms  0 errors
+    8s  3 users  47 rps  p50 3 ms  p95 8 ms  p99 9 ms  0 errors
+    9s  2 users  35 rps  p50 3 ms  p95 7 ms  p99 9 ms  0 errors
+   10s  1 users  24 rps  p50 3 ms  p95 7 ms  p99 8 ms  0 errors
+   10s  0 users  24 rps  p50 3 ms  p95 7 ms  p99 8 ms  0 errors
+sample.smoke — Sample smoke load · finished after 10 s · 201 iterations (20.1/s) · 29.5 rps · 0 errors
+latency p50 3.9 ms · p90 5.8 ms · p95 7.5 ms · p99 8.9 ms · max 9.5 ms
+test sample.basics#listsUsers · 154 iterations (15.4/s) · 15.4 rps · 0 errors · p50 3.6 ms · p90 5.4 ms · p95 5.7 ms · p99 6.5 ms · max 8.6 ms
+test sample.basics#getsCreatedUser · 47 iterations (4.7/s) · 14.1 rps · 0 errors · p50 4.8 ms · p90 8.4 ms · p95 8.9 ms · p99 9.5 ms · max 9.5 ms
 exit 0
 ```
 
@@ -73,13 +73,18 @@ Each live line is: seconds since the start, users, `rps` over the last 3 seconds
 
 ```console
 $ vc load sample.strict; echo "exit $?"
-...
-sample.strict — Too strict on purpose · finished after 5 s · 3887 iterations (777.4/s) · 1176.2 rps · 0 errors
-latency p50 1.9 ms · p90 3.1 ms · p95 3.6 ms · p99 4.7 ms · max 8.5 ms
-breached p99 at 4.671 ms ($lt 1 ms)
-breached sample.basics#getsCreatedUser: p95 at 4.539 ms ($lt 2 ms)
-test sample.basics#listsUsers · 2890 iterations (578.0/s) · 578.0 rps · 0 errors · p50 1.8 ms · p90 2.4 ms · p95 2.6 ms · p99 3.1 ms · max 5.1 ms
-test sample.basics#getsCreatedUser · 997 iterations (199.4/s) · 598.2 rps · 0 errors · p50 2.8 ms · p90 4.1 ms · p95 4.5 ms · p99 5.4 ms · max 8.5 ms
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors  breaching: rps
+    2s  1 users  448 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    3s  2 users  912 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1696 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  2 users  1878 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  0 users  1878 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 4344 iterations (868.8/s) · 1308.4 rps · 0 errors
+latency p50 1.8 ms · p90 2.6 ms · p95 2.9 ms · p99 3.9 ms · max 5.3 ms
+breached p99 at 3.881 ms ($lt "1ms")
+breached sample.basics#getsCreatedUser: p95 at 3.767 ms ($lt "2ms")
+test sample.basics#listsUsers · 3245 iterations (649.0/s) · 649.0 rps · 0 errors · p50 1.6 ms · p90 2.1 ms · p95 2.3 ms · p99 2.8 ms · max 4.2 ms
+test sample.basics#getsCreatedUser · 1099 iterations (219.8/s) · 659.4 rps · 0 errors · p50 2.3 ms · p90 3.4 ms · p95 3.8 ms · p99 4.4 ms · max 5.3 ms
 exit 3
 ```
 
@@ -116,28 +121,28 @@ $ vc load sample.full --json
   "exit": 3,
   "iterations": 10,
   "iterationsPerSecond": 5.0,
-  "maxMs": 7.339,
+  "maxMs": 3.945,
   "name": null,
   "notices": [],
-  "p50Ms": 5.335,
-  "p90Ms": 5.971,
-  "p95Ms": 7.339,
-  "p99Ms": 7.339,
+  "p50Ms": 3.865,
+  "p90Ms": 3.923,
+  "p95Ms": 3.945,
+  "p99Ms": 3.945,
   "rps": 5.0,
-  "runId": 4,
+  "runId": 31,
   "scenario": "sample.full",
   "seconds": 2,
-  "seed": 7028357738044443,
+  "seed": 8933434762825335,
   "tests": [
     {
       "errors": 10,
       "iterations": 10,
       "iterationsPerSecond": 5.0,
-      "maxMs": 7.339,
-      "p50Ms": 5.335,
-      "p90Ms": 5.971,
-      "p95Ms": 7.339,
-      "p99Ms": 7.339,
+      "maxMs": 3.945,
+      "p50Ms": 3.865,
+      "p90Ms": 3.923,
+      "p95Ms": 3.945,
+      "p99Ms": 3.945,
       "rps": 5.0,
       "test": "sample.wrong#expectsWrongStatus"
     }
@@ -188,7 +193,7 @@ thresholds:
 
 - `vc load` checks the whole project first. Any error, even in another file, stops it before a request is sent: `error: the project has 1 error; nothing ran`, exit code 2.
 - `--profile` and `--set` work as for `vc run`.
-- `vc load` has no `--seed` flag; the seed it used is in the JSON report. See [Generation and seeds](/vc-rs/reference/data/seeds/).
+- `--seed <N>` fixes the seed of the mix picks and generated data; the seed a run used is in the JSON report. See [Generation and seeds](/vc-rs/reference/data/seeds/).
 - Every load run gets a run ID (`runId`), like a functional run.
 
 ## Related

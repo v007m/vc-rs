@@ -69,17 +69,17 @@ thresholds:
 ```console
 $ vc load sample.strict; echo "exit $?"
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors  breaching: rps
-    2s  1 users  248 rps  p50 2 ms  p95 5 ms  p99 5 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    3s  2 users  617 rps  p50 2 ms  p95 4 ms  p99 5 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    4s  3 users  1455 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    5s  2 users  1777 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    5s  0 users  1777 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors
-sample.strict — Too strict on purpose · finished after 5 s · 3895 iterations (779.0/s) · 1167.8 rps · 0 errors
-latency p50 1.9 ms · p90 3.0 ms · p95 3.8 ms · p99 5.0 ms · max 9.8 ms
-breached p99 at 4.955 ms ($lt 1 ms)
-breached sample.basics#getsCreatedUser: p95 at 4.799 ms ($lt 2 ms)
-test sample.basics#listsUsers · 2923 iterations (584.6/s) · 584.6 rps · 0 errors · p50 1.8 ms · p90 2.5 ms · p95 2.6 ms · p99 3.2 ms · max 8.6 ms
-test sample.basics#getsCreatedUser · 972 iterations (194.4/s) · 583.2 rps · 0 errors · p50 2.7 ms · p90 4.5 ms · p95 4.8 ms · p99 5.8 ms · max 9.8 ms
+    2s  1 users  267 rps  p50 2 ms  p95 4 ms  p99 5 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    3s  2 users  649 rps  p50 2 ms  p95 4 ms  p99 5 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1441 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  2 users  1708 rps  p50 2 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  0 users  1708 rps  p50 2 ms  p95 3 ms  p99 4 ms  0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 3755 iterations (751.0/s) · 1133.4 rps · 0 errors
+latency p50 2.0 ms · p90 3.2 ms · p95 3.8 ms · p99 4.9 ms · max 8.3 ms
+breached p99 at 4.851 ms ($lt "1ms")
+breached sample.basics#getsCreatedUser: p95 at 4.675 ms ($lt "2ms")
+test sample.basics#listsUsers · 2799 iterations (559.8/s) · 559.8 rps · 0 errors · p50 1.8 ms · p90 2.5 ms · p95 2.7 ms · p99 3.2 ms · max 4.2 ms
+test sample.basics#getsCreatedUser · 956 iterations (191.2/s) · 573.6 rps · 0 errors · p50 2.9 ms · p90 4.3 ms · p95 4.7 ms · p99 5.5 ms · max 8.3 ms
 exit 3
 ```
 
@@ -95,7 +95,7 @@ test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 e
 
 Each failure kind is listed under the test that made it, with the api it called, the status and the code.
 
-The value after `at` is in the metric's unit, with the threshold's limit in brackets: milliseconds for latency metrics, a percentage for `errorRate` (`100%` means every iteration failed) and requests per second for `rps`.
+The value after `at` is in the metric's unit, with the threshold's limit in brackets (a duration limit is shown as written, in quotes): milliseconds for latency metrics, a percentage for `errorRate` (`100%` means every iteration failed) and requests per second for `rps`.
 
 ## Try it
 
@@ -122,9 +122,9 @@ thresholds:
 
 - **Live:** each second, the live line's `breaching:` list shows the thresholds breached on the last 10 seconds.
 - **Final:** the verdict and the exit code use the whole run. Only the final breaches are printed as `breached …`.
-- A mix entry's breach names its test: `breached sample.basics#getsCreatedUser: p95 at 11.215 ms ($lt 2 ms)`.
-- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1) or `perSecond`, `actual` is not rounded, and `limit` is the matcher's arguments in that unit.
-- A breach and its limit are printed with the same decimals: three, or up to six where fewer would round the limit or show the breach as the limit (or as 0), and past six both exactly, so a breach never reads as a pass: `breached p95 at 30.0004 ms ($lte 30 ms)`, `breached p95 at 1.0006 ms ($lte 1.0005 ms)`, `breached errorRate at 0.0001% ($lte 0%)`.
+- A mix entry's breach names its test: `breached sample.basics#getsCreatedUser: p95 at 4.675 ms ($lt "2ms")`.
+- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1) or `perSecond`, `actual` is not rounded, and `limit` is the matcher: a duration as written (`{"$lt": "1ms"}`), a rate as a share (`{"$lt": 0.01}`), a number as is.
+- A breach and its limit are printed with the same decimals: three, or up to six where fewer would round the limit or show the breach as the limit (or as 0), and past six both exactly, so a breach never reads as a pass: `breached p95 at 30.0004 ms ($lte "30ms")`, `breached errorRate at 0.0001% ($lte 0%)`.
 
 ## Common errors
 
