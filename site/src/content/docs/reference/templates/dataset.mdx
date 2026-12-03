@@ -61,7 +61,7 @@ The three ways to use a dataset:
 
 - Datasets are read once per run.
 - `random` and `shuffle` follow `--seed`, so a run can be repeated with the same rows.
-- `dataset` is not available in `$cel`. Set a var from the template and read the var.
+- `dataset` is available in `$cel` too: `{$cel: size(dataset.capitals)}` is the row count.
 
 ## Common errors
 

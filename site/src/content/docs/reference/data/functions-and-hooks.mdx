@@ -260,7 +260,7 @@ export const isDocument: CustomCheck = ({ response }) => {
     error[V5115]: `hooks/peek.ts#readSecret`: the hook threw: ReferenceError: no secret `UPLOAD_KEY` (line 2)
        = at: call peek#upload
   ```
-- **`provides`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `saves` but not saved: `ownerId` ``.
+- **`saves`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `saves` but not saved: `ownerId` ``.
 - **Order.** The api file's hooks run before the api's own.
 
 ## Common errors

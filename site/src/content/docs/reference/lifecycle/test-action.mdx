@@ -66,7 +66,8 @@ tests:
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` | Shared saves live under it |
 | `saves` | list of names | — | no | The names it saves; see [saves](/vc-rs/reference/lifecycle/provides/) |
 | `timeout` | duration | — | no | Limit on all the reused test's calls together |
-| `vars`, `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `retry`, `cleanup`, `cache` | | | no | Same meaning as on a `call` action |
+| `vars`, `retry`, `cleanup`, `cache` | | | no | Same meaning as on a `call` action |
+| `auth`, `headers`, `query`, `body`, `expect`, `save`, `poll`, `exchange` | | | not allowed | The reused test runs as written, so each is [V2213](/vc-rs/reference/diagnostics/v2213/). Set it in the reused test, or on a step of the test that holds this action |
 | `repeat`, `forEach`, `parallel` | | | no | See [Loops on actions](/vc-rs/reference/lifecycle/loops/) |
 
 On the reused test, `reuseOnly: true` keeps it out of runs and reports.
@@ -160,7 +161,7 @@ error[V2205]: `test:` reuse forms a cycle: demo.cyc#one → demo.cyc#two → dem
 
 ## Common errors
 
-- [V2003](/vc-rs/reference/diagnostics/v2003/): the test ID does not exist (`unknown test "demo.cyc#nope"`, with close names).
+- [V2003](/vc-rs/reference/diagnostics/v2003/): the test ID does not exist (the message reads unknown test and the ID, as in `` unknown test `demo.cyc#nope` ``, with close names).
 - [V2205](/vc-rs/reference/diagnostics/v2205/): the reuse forms a cycle.
 - [V5108](/vc-rs/reference/diagnostics/v5108/): a value the reused test saved from a `function:` step is read without `saves`.
 - [V5109](/vc-rs/reference/diagnostics/v5109/): a name in `saves` was not saved.

@@ -4,7 +4,7 @@ description: "Read the request as it was sent, its method, url, headers and body
 sidebar: { order: 5 }
 ---
 
-import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
 `${request.…}` reads the request the current call actually sent, after every template and default was applied.
@@ -76,15 +76,11 @@ tests:
 ```json
 {
   "sentMethod": "POST",
-  "sentUrl": "http://localhost:7463/echo",
-  "sentType": "text/plain; charset=utf-8",
+  "sentUrl": "http://localhost:7421/echo",
+  "sentType": "application/json",
   "reqBody": { "n": 1 }
 }
 ```
-
-<Aside type="note">
-The `content-type` above is a known issue: a body written as a single `${…}` template that renders to an object is sent as JSON text but labeled `text/plain`. Write the body as nested YAML, or set the `content-type` header, until it is fixed.
-</Aside>
 
 Check that a header you set was sent:
 

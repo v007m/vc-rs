@@ -50,10 +50,10 @@ beforeEach:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `call` | api ID | — | yes | The full ID, `<service>#<api>` (`demo#createItem`) |
+| `call` | api ID | — | yes | The full ID, `<fileId>#<id>` (`demo#createItem`) |
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` when it saves | Names the action; shared values live under it |
 | `vars` | map | — | no | Values for this call; they beat every other level |
-| `auth` | auth ID, `none`, or `id` + `vars` | the api's | no | See [Using auth](/vc-rs/reference/auth/using-auth/) |
+| `auth` | auth ID, `none`, or `use` + `vars` | the api's | no | See [Using auth](/vc-rs/reference/auth/using-auth/) |
 | `headers`, `query` | map | the api's | no | Merged over the api's own |
 | `body` | any | the api's | no | Replaces the api's body for this call |
 | `expect` | checks | the api's | no | Merged with the api's checks |
@@ -140,7 +140,7 @@ before:
 
 ## Common errors
 
-- [V2003](/vc-rs/reference/diagnostics/v2003/): the api ID does not exist (`unknown api "demo#nope"`). A bare `whoami` is read as an item of this file, and the fix suggests `demo#whoami`.
+- [V2003](/vc-rs/reference/diagnostics/v2003/): the api ID does not exist (the message reads unknown api and the ID, as in `` unknown api `demo#nope` ``). A bare `whoami` is read as an item of this file, and the fix suggests the close ID, `demo#whoami`.
 - [V2210](/vc-rs/reference/diagnostics/v2210/): a `beforeRun` or `beforeAll` call saves values but has no `id`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): a check failed. [V5104](/vc-rs/reference/diagnostics/v5104/): no response within the timeout. [V5105](/vc-rs/reference/diagnostics/v5105/): the connection failed.
 

@@ -63,7 +63,7 @@ tests:
 | --- | --- | --- | --- | --- |
 | `beforeEach` | list of actions | — | no | Top level of a `*.test.yaml` file |
 | `afterEach` | list of actions | — | no | Top level of a `*.test.yaml` file |
-| `id` (on an action) | camelCase text | — | no | Names the action in output. Saved values are plain names here, not under the `id` |
+| `id` (on an action) | camelCase text | — | no | Names the action in output. Saved values are plain names (`${var.userId}`), and with an `id` also under it (`${var.mk.userId}`) |
 
 ## Examples
 
