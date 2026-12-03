@@ -75,7 +75,7 @@ impl<'a> Build<'_, 'a> {
         let mut rejected = Diagnostics::new();
         for named in fakes::lower(source, &FakeRegistry::builtin(), &mut rejected) {
             let id = self.sym(named.id)?;
-            self.builder.generator(GeneratorDef { id, fake: named.call.name.to_owned(), args: named.call.args });
+            self.builder.generator(GeneratorDef { id, fake: named.call.name, args: named.call.args });
         }
         Ok(())
     }
@@ -211,7 +211,7 @@ impl<'a> Build<'_, 'a> {
             after,
             body,
             vars: self.vars(source, node)?,
-            expect: expect::read(source, node.get("expect"), Origin::Test(id)),
+            expect: expect::read(source, Self::checks_of(node), Origin::Test(id)),
             examples: self
                 .rows(source, node.get("examples"))
                 .map(Examples::Data)
@@ -226,27 +226,25 @@ impl<'a> Build<'_, 'a> {
         }))
     }
 
-    /// The test's call, or its steps with the test's keys as defaults for each `call` step; a
-    /// test-level `save` reads the last step's response (D124, D270).
+    /// The test's call, or its steps with the test's `defaults` for each `call` step (D851, D270).
     fn body(&mut self, source: &Source<'a>, node: &Node, id: TestId) -> Built<Option<TestBody>> {
         if node.get("call").is_some() {
             let place = Place { owner: Owner::Instance, defaults: None, test: Some(id) };
             let Some(action) = self.action(source, node, &place)? else { return Ok(None) };
             return Ok(Some(TestBody::Call(self.builder.action(action)?)));
         }
-        let place = Place { owner: Owner::Instance, defaults: Some((id, node)), test: None };
-        let steps = project::list(node, "steps");
-        let mut ids = Vec::with_capacity(steps.len());
-        for (index, step) in steps.iter().enumerate() {
-            let Some(mut action) = self.action(source, step, &place)? else { continue };
-            if index + 1 == steps.len() {
-                for (name, value) in self.values(source, node.get("save"))? {
-                    action.save.values.entry(name).or_insert(value);
-                }
-            }
+        let place = Place { owner: Owner::Instance, defaults: node.get("defaults").map(|node| (id, node)), test: None };
+        let mut ids = Vec::new();
+        for step in project::list(node, "steps") {
+            let Some(action) = self.action(source, step, &place)? else { continue };
             ids.push(self.builder.action(action)?);
         }
         Ok(Some(TestBody::Steps(ids)))
+    }
+
+    /// The test's own `expect`, or the `defaults` one of a test with steps.
+    fn checks_of(node: &Node) -> Option<&Node> {
+        if node.get("steps").is_some() { node.get("defaults")?.get("expect") } else { node.get("expect") }
     }
 }
 

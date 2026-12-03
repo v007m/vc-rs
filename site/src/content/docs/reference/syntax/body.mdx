@@ -398,39 +398,28 @@ apis:
 - A template that is the whole value keeps its type, such as a number or a map. A template inside other text makes a string.
 - `body: ${var.payload}` sends the whole var. A map var is sent as JSON.
 - A test's or step's `body` replaces the api's. It does not merge. Use [`$extend`](/vc-rs/reference/syntax/extend/) to change part of a body.
-- A test-level `body` is a default for every `call` step.
-- vc sends a body on any method, including `GET`, without a warning on the api. It warns only when a test-level `body` default reaches a GET or HEAD step.
+- A body belongs to the step or test that sends it. A `body` beside `steps` is [V2211](/vc-rs/reference/diagnostics/v2211/): it is not a test default.
+- vc sends a body on any method, including `GET`, without a warning.
 
 ## Common errors
 
-A test-level `body` default that reaches a `GET` step. Here `bodylab#get` is a minimal api that sends `GET /echo`:
-
-```yaml title="services/bodylab/bodylab.api.yaml (excerpt)"
-baseUrl: ${var.sampleUrl}
-apis:
-  - id: get
-    path: /echo
-```
+A `body` beside `steps`. Only `auth`, `headers`, `query` and `expect` can be shared across steps, in `defaults`:
 
 ```yaml title="services/bodylab/e.test.yaml"
-  - id: defaultOnGet
+  - id: bodyBesideSteps
     body:
       a: 1
     steps:
-      - call: bodylab#get
       - call: bodylab#post
 ```
 
 ```console
-warning[V3205]: the test's `body` is sent with `bodylab#get`, a call that takes no body
-  --> services/bodylab/e.test.yaml:18:15
+error[V2211]: `body` beside `steps` is taken by no step
+  --> services/bodylab/e.test.yaml:15:5
    |
 15 |     body:
-   |     ---- the test-level default
-...
-18 |       - call: bodylab#get
-   |               ^^^^^^^^^^^ a GET or HEAD call
-   = help: move `body` onto the steps that send one
+   |     ^^^^ needs a step of its own
+   = help: write `body` on the step that needs it
 ```
 
 `$base64` text that does not decode fails when sent:
@@ -441,7 +430,7 @@ warning[V3205]: the test's `body` is sent with `bodylab#get`, a call that takes 
      = at: call bodylab#post
 ```
 
-See [V3205](/vc-rs/reference/diagnostics/v3205/), [V5111](/vc-rs/reference/diagnostics/v5111/) and [V2101](/vc-rs/reference/diagnostics/v2101/) for a var no level sets.
+See [V2211](/vc-rs/reference/diagnostics/v2211/), [V5111](/vc-rs/reference/diagnostics/v5111/) and [V2101](/vc-rs/reference/diagnostics/v2101/) for a var no level sets.
 
 ## Related
 

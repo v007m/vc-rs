@@ -1102,44 +1102,26 @@
     },
     "generator": {
       "additionalProperties": false,
-      "description": "A named fake-data generator; write one kind key",
+      "description": "A named fake-data generator: an ID for a Faker call",
       "properties": {
-        "fromRegExp": {
-          "description": "Text matching a pattern",
+        "fake": {
+          "description": "The Faker call, written as in `${fake.…}` without the wrapper",
           "examples": [
-            "[A-Z][a-z]{4,12} Team"
+            "string.fromRegExp('[A-Z][a-z]{4,12} Team')"
           ],
           "type": "string"
         },
         "id": {
-          "description": "Used as `${fake.<id>}`",
+          "description": "Used as `${generator.<id>}`",
           "examples": [
             "teamName"
           ],
           "type": "string"
-        },
-        "int": {
-          "$ref": "#/$defs/intRange",
-          "description": "A whole number in a range"
-        },
-        "lorem": {
-          "$ref": "#/$defs/lorem",
-          "description": "Placeholder text"
-        },
-        "oneOf": {
-          "description": "One of the values",
-          "examples": [
-            [
-              "PRIVATE",
-              "PUBLIC"
-            ]
-          ],
-          "items": {},
-          "type": "array"
         }
       },
       "required": [
-        "id"
+        "id",
+        "fake"
       ],
       "type": "object"
     },
@@ -1274,21 +1256,6 @@
       },
       "type": "object"
     },
-    "intRange": {
-      "additionalProperties": false,
-      "description": "A range of whole numbers",
-      "properties": {
-        "max": {
-          "description": "Largest value",
-          "type": "integer"
-        },
-        "min": {
-          "description": "Smallest value",
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
     "limits": {
       "additionalProperties": false,
       "description": "How much runs at once",
@@ -1313,17 +1280,6 @@
           ],
           "maximum": 64,
           "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
-    "lorem": {
-      "additionalProperties": false,
-      "description": "Placeholder text",
-      "properties": {
-        "words": {
-          "description": "How many words",
           "type": "integer"
         }
       },

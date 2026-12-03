@@ -1,29 +1,29 @@
-//! One action, with the test-level defaults a `call` step inherits (D124, D270) and its checks
+//! One action, with the test's `defaults` a `call` step inherits (D851, D270) and its checks
 //! merged over the api's (D123).
 
 use vc_model::{
-    Action, ActionKind, ApiId, AuthRef, BodySpec, CacheSpec, ExchangeItem, Expect, Origin, Owner, PROTOCOL_KEYS, Poll,
-    SaveSpec, TestId, VarDefs, VarName,
+    Action, ActionKind, ApiId, AuthRef, BodySpec, CacheSpec, ExchangeItem, Expect, Origin, Owner, Poll, SaveSpec,
+    TestId, VarDefs, VarName,
 };
 use vc_parser::Node;
 
 use super::{Build, Built, auth, exchange, expect, read};
+use crate::link::project;
 use crate::link::project::Source;
-use crate::link::{project, protocol_keys};
 use crate::shapes;
 
 /// What a step sends, checks and polls for.
 type Sent = (Request, Expect, Option<Poll>);
 
-/// The test a step takes its defaults from, and its node.
+/// The test a step takes its defaults from, and the node of its `defaults`.
 pub type Defaults<'n> = Option<(TestId, &'n Node)>;
 
 /// Where an action sits and what it inherits.
 pub struct Place<'n> {
     /// Who owns its results.
     pub owner: Owner,
-    /// The test whose `auth`, `headers`, `query`, `body`, `exchange`, `poll` and `expect` are this
-    /// step's defaults when it is a `call` (D124); a `test:` step runs the reused test as written (D270).
+    /// The test whose `defaults` (`auth`, `headers`, `query`, `expect`) are this step's when it is a
+    /// `call` (D851); a `test:` step runs the reused test as written (D270).
     pub defaults: Defaults<'n>,
     /// Set when the node is a test with `call`: its vars, checks, retry and repeat belong to the
     /// test.
@@ -112,7 +112,7 @@ impl<'a> Build<'_, 'a> {
     }
 
     /// What the step sends, checks and polls for. A `test:` step has none of it: it runs the
-    /// reused test as written (D270), and V3207 reports the keys it ignores.
+    /// reused test as written (D270).
     fn sent(
         &mut self,
         source: &Source<'a>,
@@ -124,11 +124,10 @@ impl<'a> Build<'_, 'a> {
         }
         let request = self.request(source, node, defaults.map(|(_, test)| test))?;
         let expect = self.checks(source, (node, kind), (origin, defaults));
-        let poll = node.get("poll").or_else(|| defaults.and_then(|(_, test)| test.get("poll")));
-        Ok((request, expect, poll.and_then(|poll| poll_of(source, poll, origin))))
+        Ok((request, expect, node.get("poll").and_then(|poll| poll_of(source, poll, origin))))
     }
 
-    /// The step's own request parts, over the test's defaults; headers and query merge by name.
+    /// The step's own request parts, over the test's `defaults`; headers and query merge by name.
     fn request(&mut self, source: &Source<'a>, node: &Node, defaults: Option<&Node>) -> Built<Request> {
         let auth = match self.auth(source, node)? {
             Some(auth) => Some(auth),
@@ -139,12 +138,8 @@ impl<'a> Build<'_, 'a> {
             map.extend(read::templates(source, node, key));
             map
         };
-        let inherited = |key: &str| {
-            let takes = |_: &&Node| protocol_keys::call_takes(self.project, (source, node), (&PROTOCOL_KEYS, key));
-            node.get(key).or_else(|| defaults.filter(takes).and_then(|test| test.get(key)))
-        };
-        let body = inherited("body").and_then(|body| read::body(source, body));
-        let exchange = inherited("exchange").map(|items| exchange::read(source, items));
+        let body = node.get("body").and_then(|body| read::body(source, body));
+        let exchange = node.get("exchange").map(|items| exchange::read(source, items));
         Ok(Request { auth, headers: merged("headers"), query: merged("query"), body, exchange })
     }
 
@@ -163,7 +158,7 @@ impl<'a> Build<'_, 'a> {
                 return own;
             }
         };
-        let test = defaults.map(|(id, test)| expect::read(source, test.get("expect"), Origin::Test(id)));
+        let test = defaults.map(|(id, defaults)| expect::read(source, defaults.get("expect"), Origin::Test(id)));
         let empty = Expect::default();
         expect::merge(&[api.unwrap_or(&empty), test.as_ref().unwrap_or(&empty), &own])
     }

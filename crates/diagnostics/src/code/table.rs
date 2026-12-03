@@ -101,9 +101,6 @@ code_table! {
     V3202 = 3202, Warning, "`cache` on a per-test action";
     V3203 = 3203, Warning, "Call to a `deprecated` api";
     V3204 = 3204, Warning, "Unquoted value that YAML cut at `  # ` (a comment)";
-    V3205 = 3205, Warning, "A test-level `body` default reaches a GET or HEAD step";
-    V3206 = 3206, Warning, "A test-level default that no step uses";
-    V3207 = 3207, Warning, "A key a `test:` action ignores";
     V3210 = 3210, Warning, "An HS* signing secret is shorter than its hash";
     // V4xxx: conventions
     V4001 = 4001, Warning, "Test ID breaks the convention";

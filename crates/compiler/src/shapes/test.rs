@@ -3,7 +3,8 @@
 use vc_diagnostics::Code;
 
 use super::common;
-use super::common::{ACTIONS, ALLOW_FAILURE, PROFILES, SKIP, TEXTS, VARS};
+use super::common::{ACTIONS, ALLOW_FAILURE, AUTH, PROFILES, SKIP, TEMPLATES, TEXTS, VARS};
+use super::test_defaults;
 use super::test_words;
 use super::types;
 use super::types::{Scope, Shape, Ty};
@@ -35,6 +36,7 @@ shape! {
         types::key("after", ACTIONS).doc("Run after this test, inside `afterEach`"),
         types::key("call", Ty::Ref).doc("The api to call").example("users#get"),
         types::key("steps", ACTIONS).doc("Several actions in order"),
+        types::key("defaults", Ty::Obj(defaults)).doc("What every `call` step starts from; only with `steps`"),
         types::key("examples", Ty::Value).scope(Scope::ROWS).doc("One test instance per row: a list of maps, `$file` or a template"),
         types::key("repeat", Ty::Int).default("1").min(1).doc("Run the whole test this many times"),
         types::key("skip", SKIP).doc("Skip with a reason, optionally until a date"),
@@ -44,5 +46,20 @@ shape! {
     .mixins(&[common::request])
     .one_of(&["call", "steps"], Code::V2201)
     .scopes(&[("examples", Scope::EXAMPLES), ("repeat", Scope::LOOP)])
-    .renamed(&[renamed("standalone", Renamed::Value(test_words::standalone), "D867")])
+    .renamed(&[
+        renamed("standalone", Renamed::Value(test_words::standalone), "D867"),
+        renamed("auth", Renamed::PathBeside("steps", &["defaults", "auth"], test_defaults::auth), "D851"),
+        renamed("headers", Renamed::PathBeside("steps", &["defaults", "headers"], test_defaults::headers), "D851"),
+        renamed("query", Renamed::PathBeside("steps", &["defaults", "query"], test_defaults::query), "D851"),
+        renamed("expect", Renamed::PathBeside("steps", &["defaults", "expect"], test_defaults::expect), "D851"),
+    ])
+}
+
+shape! {
+    defaults = Shape::new("testDefaults", "What every `call` step of a test starts from (D851)", &[
+        types::key("auth", AUTH).doc("Auth ID, `none`, or `use` + `vars`; a step's own `auth` replaces it"),
+        types::key("headers", TEMPLATES).doc("Merged over the api's headers; a step's own merge over these"),
+        types::key("query", TEMPLATES).doc("Merged over the api's query; a step's own merge over these"),
+        types::key("expect", Ty::Obj(common::expect)).scope(Scope::CALL).doc("Merged with the api's checks; a step's own merge over these"),
+    ])
 }

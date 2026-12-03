@@ -93,7 +93,7 @@ expression: json
       ]
     },
     {
-      "code": "V3205",
+      "code": "V3203",
       "severity": "warning",
       "message": "a body default reaches a GET step",
       "primary": {

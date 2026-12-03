@@ -62,8 +62,8 @@ pub const CASES: &[&str] = &[
         expect:
           cel:
             keeps the new label: response.body.label == step.renameStep.body.label
-    save:
-      finalLabel: ${response.body.label}
+        save:
+          finalLabel: ${response.body.label}
 ",
     "
   - id: rejectsMissingItem

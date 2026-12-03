@@ -144,7 +144,6 @@ impl<'p, 'a> Flow<'p, 'a> {
         } else {
             self.block(source, project::list(test, "steps"), (&mut run, Saved::Plain));
             self.spot(source, (test, &project::holes(test, &TEST_BLOCKS)), &run);
-            run.push(Layer::names(saves::keys(test.get("save"))));
         }
         self.block(source, project::list(test, "after"), (&mut run, Saved::Plain));
     }

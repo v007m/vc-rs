@@ -23,6 +23,11 @@ A key is written, but it does something only when another key is there too, and 
   does not loop has one.
 - An `abortOn` metric that no `thresholds` entry names, in the scenario or in a mix test. A run stops early only when a
   threshold on the metric is breached, so the run would never stop for it.
+- On a test, `defaults` without `steps`: `defaults` is what every step starts from, so a test that calls one api has
+  none, and its keys go on the test itself.
+- On a test, `body`, `poll`, `exchange` or `save` beside `steps`. A step sends its own body, polls on its own and saves its
+  own values, so write them on the step that needs them; only `auth`, `headers`, `query` and `expect` can be shared,
+  inside `defaults`.
 - `$remove` in a map without `$extend`. It drops paths from the object `$extend` starts from; without one, it would be
   sent as a key named `$remove`.
 

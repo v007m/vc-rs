@@ -583,6 +583,42 @@
       ],
       "type": "object"
     },
+    "testDefaults": {
+      "additionalProperties": false,
+      "description": "What every `call` step of a test starts from (D851)",
+      "properties": {
+        "auth": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/authUse"
+            }
+          ],
+          "description": "Auth ID, `none`, or `use` + `vars`; a step's own `auth` replaces it"
+        },
+        "expect": {
+          "$ref": "#/$defs/expect",
+          "description": "Merged with the api's checks; a step's own merge over these"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Merged over the api's headers; a step's own merge over these",
+          "type": "object"
+        },
+        "query": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Merged over the api's query; a step's own merge over these",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "testEntry": {
       "additionalProperties": false,
       "description": "One test: a call or steps, with checks",
@@ -647,6 +683,10 @@
             "users#get"
           ],
           "type": "string"
+        },
+        "defaults": {
+          "$ref": "#/$defs/testDefaults",
+          "description": "What every `call` step starts from; only with `steps`"
         },
         "examples": {
           "description": "One test instance per row: a list of maps, `$file` or a template"

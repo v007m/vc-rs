@@ -184,20 +184,7 @@ call checked#post
 
 | Code | When |
 | --- | --- |
-| [V3206](/vc-rs/reference/diagnostics/v3206/) | Warning. A test-level `expect` that no step uses, for example because the only step writes `replace: true`. |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | `replace` is misspelt, or used outside `expect`. |
-
-The V3206 warning looks like this:
-
-```console
-warning[V3206]: no step uses the test-level `expect`
-  --> services/lab/merge.test.yaml:36:11
-   |
-36 |           exists: false
-   |           ^^^^^^^^^^^^^ unused default
-   = note: `call` steps take the test's defaults and their own values win; `test:`, `function` and `command` steps take none
-   = help: remove it, or remove the steps' own values that replace it
-```
 
 ## Related
 

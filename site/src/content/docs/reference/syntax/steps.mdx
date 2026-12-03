@@ -1,6 +1,6 @@
 ---
 title: "`steps`"
-description: Run several actions in order inside one test, with test-level auth, headers, query, body, poll and expect as defaults for each step.
+description: Run several actions in order inside one test, with a defaults block of auth, headers, query and expect for each step.
 sidebar: { order: 211, badge: { text: 'test', variant: 'note' } }
 ---
 
@@ -80,7 +80,7 @@ tests:
         expect:
           body:
             match:
-              id: ${created.body.id}
+              id: ${step.created.body.id}
 ```
 
 ## Syntax
@@ -90,23 +90,22 @@ A test entry has either `call` or `steps`, never both. Each step is an action: e
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `steps` | list of actions | — | yes (or `call`) | Run in order. The test fails at the first step that fails. |
-| step `id` | camelCase | — | no | Exposes that step's response as `${<id>.status}`, `${<id>.body…}`, `${<id>.headers…}`. `response` is reserved. |
-| test `auth`, `headers`, `query`, `body`, `poll`, `expect` | | — | no | Defaults for every `call` step. See below. |
-| test `save` | map | — | no | Reads `${response…}` of the **last** step. |
+| step `id` | camelCase | — | no | Exposes that step's response as `${step.<id>.status}`, `${step.<id>.body…}`, `${step.<id>.headers…}`. |
+| test `defaults` | map | — | no | What every `call` step starts from: `auth`, `headers`, `query` and `expect`. See below. Not the config's `defaults`, which is a different block. |
 
 ## Step defaults
 
-Six test-level keys are defaults for the steps: `auth`, `headers`, `query`, `body`, `poll` and `expect`. They reach every `call` step. `test:`, `function` and `command` steps take none of them: a `test:` step runs the reused test as written.
+A test's `defaults` block holds four keys that every `call` step starts from: `auth`, `headers`, `query` and `expect`. `test:`, `function` and `command` steps take none of them: a `test:` step runs the reused test as written.
 
 A step's own value wins:
 
 | Key | How a step's own value combines with the default |
 | --- | --- |
-| `headers`, `query` | Merged per key. The step wins on a clash; the test's other keys stay. |
-| `expect` | Merged. Both the test's checks and the step's checks apply. |
-| `auth`, `body`, `poll` | Replaced whole by the step's value. |
+| `headers`, `query` | Merged per key. The step wins on a clash; the default's other keys stay. |
+| `expect` | Merged. Both the default's checks and the step's checks apply. |
+| `auth` | Replaced whole by the step's value. |
 
-The defaults do not reach `before` or `after` actions. They apply to `steps` only.
+`defaults` applies to `steps` only: it does not reach `before` or `after` actions, and `defaults` on a test without `steps` is [V2211](/vc-rs/reference/diagnostics/v2211/). `body`, `poll`, `exchange` and `save` are not defaults: write them on the step that needs them. Written beside `steps` they are also V2211.
 
 ### Headers merge per key
 
@@ -114,9 +113,10 @@ The defaults do not reach `before` or `after` actions. They apply to `steps` onl
 id: flow.merge
 tests:
   - id: mergesHeadersPerKey
-    headers:
-      x-a: test
-      x-b: test
+    defaults:
+      headers:
+        x-a: test
+        x-b: test
     steps:
       - call: echo#json
         headers:
@@ -131,13 +131,10 @@ tests:
 
 The demo's `/echo` returns the request it got. The step sees `x-a` from the test, its own `x-b`, and the `x-file-header` set at the top of `echo.api.yaml`.
 
-### A step body replaces the default
+### A step sends its own body
 
 ```yaml title="services/flow/merge.test.yaml"
-  - id: stepBodyReplacesDefault
-    body:
-      name: Ada
-      role: admin
+  - id: sendsItsOwnBody
     steps:
       - call: echo#json
         body:
@@ -147,22 +144,21 @@ The demo's `/echo` returns the request it got. The step sees `x-a` from the test
             match:
               body:
                 name: Grace
-              body.role:
-                exists: false
 ```
 
-`role` is not sent: the step's body replaces the test's body, it is not merged into it. Because no step uses the default, `vc check` warns V3206 (see below).
+A body is not a default: the step that sends one writes it. A `body` beside `steps` is V2211, because no step would take it.
 
 ### Expect is merged
 
 ```yaml title="services/flow/steps.test.yaml"
   - id: sendsDefaultsToEveryStep
-    headers:
-      x-request-source: vibranium-docs
-    expect:
+    defaults:
       headers:
-        content-type:
-          contains: json
+        x-request-source: vibranium-docs
+      expect:
+        headers:
+          content-type:
+            contains: json
     steps:
       - call: echo#json
       - call: echo#text
@@ -182,7 +178,7 @@ header content-type: contains json  (test flow.steps#sendsDefaultsToEveryStep)
 match headers.x-request-source: step-wins  (step call echo#text)
 ```
 
-### Test-level save reads the last step
+### Save on the step that has the value
 
 ```yaml title="services/flow/steps.test.yaml"
   - id: createsThenReads
@@ -197,12 +193,12 @@ match headers.x-request-source: step-wins  (step call echo#text)
           status: 200
           body:
             match:
-              id: ${created.body.id}
-    save:
-      readId: ${response.body.id}
+              id: ${step.created.body.id}
+        save:
+          readId: ${response.body.id}
 ```
 
-`${response…}` in the test's `save` is the response of `sample#getUser`, the last step. To keep a value from an earlier step, put `save` on that step, or read it by step `id`.
+`save` is a key of a step, and `${response…}` in it is that step's response. To read an earlier step's response, use its `id`: `${step.created.body.id}`.
 
 ```console
 $ vc run flow.steps
@@ -220,8 +216,9 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 <Playground client:visible kind="test" code={`id: flow.steps
 tests:
   - id: createsThenReads
-    headers:
-      x-request-source: vibranium-docs
+    defaults:
+      headers:
+        x-request-source: vibranium-docs
     steps:
       - id: created
         call: sample#createUser
@@ -230,9 +227,9 @@ tests:
           status: 200
           body:
             match:
-              id: \${created.body.id}
-    save:
-      readId: \${response.body.id}
+              id: \${step.created.body.id}
+        save:
+          readId: \${response.body.id}
 `} />
 
 ## How it behaves
@@ -249,40 +246,25 @@ tests:
 ```
 
 - A value saved by one step is visible to every later step as `${var.<name>}`. An api's own `save` counts too: `sample#createUser` saves `userId`.
-- A step `id` gives later steps the step's response: `${created.body.id}`, `${created.status}`. `${created.status}` is a number.
+- A step `id` gives later steps the step's response: `${step.created.body.id}`, `${step.created.status}`. `${step.created.status}` is a number.
 - Step IDs are unique across the whole file, like test IDs. Two tests cannot both name a step `created` (V2001, duplicate ID).
 - Cleanups registered by steps run after the test, newest first. See [cleanup](/vc-rs/reference/syntax/cleanup/).
-- Step defaults reach `call` steps only. `after` actions do not get the test's headers or query.
+- `defaults` reach `call` steps only. `after` actions do not get the test's headers or query.
 
 ## Common errors
 
-**V3205**: a test-level `body` would be sent with a GET or HEAD step.
+**V2211**: `body`, `poll`, `exchange` or `save` beside `steps`, or `defaults` on a test without `steps`. Only `auth`, `headers`, `query` and `expect` can be shared, inside `defaults`.
 
 ```console
-warning[V3205]: the test's `body` is sent with `sample#listUsers`, a call that takes no body
-  --> services/flow/defaults.test.yaml:30:15
+error[V2211]: `body` beside `steps` is taken by no step
+  --> services/flow/defaults.test.yaml:26:5
    |
 26 |     body:
-   |     ---- the test-level default
-...
-30 |       - call: sample#listUsers
-   |               ^^^^^^^^^^^^^^^^ a GET or HEAD call
-   = help: move `body` onto the steps that send one
+   |     ^^^^ needs a step of its own
+   = help: write `body` on the step that needs it
 ```
 
-**V3206**: a test-level default that every step replaces, so it is never used. It is reported per key.
-
-```console
-warning[V3206]: no step uses the test-level `headers.x-trace`
-  --> services/flow/defaults.test.yaml:33:7
-   |
-33 |       x-trace: "1"
-   |       ^^^^^^^ unused default
-   = note: `call` steps take the test's defaults and their own values win; `test:`, `function` and `command` steps take none
-   = help: remove it, or remove the steps' own values that replace it
-```
-
-**V3207**: `auth`, `headers`, `query`, `body`, `poll` or `expect` on a `test:` step. The reused test runs as written, so the key has no effect. Set it in the reused test instead. See [V3207](/vc-rs/reference/diagnostics/v3207/).
+**V1019**: `auth`, `headers`, `query` or `expect` written beside `steps`, as older versions did. `vc check --fix` moves them into `defaults`.
 
 **V2006**: a step `id` of `response` clashes with the `${response…}` template root.
 
@@ -290,7 +272,7 @@ warning[V3206]: no step uses the test-level `headers.x-trace`
 error[V2006]: `response` is a reserved name and cannot be an ID
 ```
 
-See [V3205](/vc-rs/reference/diagnostics/v3205/), [V3206](/vc-rs/reference/diagnostics/v3206/) and [V2006](/vc-rs/reference/diagnostics/v2006/).
+See [V2211](/vc-rs/reference/diagnostics/v2211/), [V1019](/vc-rs/reference/diagnostics/v1019/) and [V2006](/vc-rs/reference/diagnostics/v2006/).
 
 ## Related
 

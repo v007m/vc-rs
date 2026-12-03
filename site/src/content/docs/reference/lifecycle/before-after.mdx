@@ -125,7 +125,7 @@ A failure in `before` blocks the test. Its `after` still runs, and so do the cle
 
 - Order: `beforeEach` → `before` → the call or steps → the test-level `save` → `after` → `afterEach` → cleanups.
 - `before` runs again for every instance of the test (each `examples` row, each `repeat`).
-- Test-level `auth`, `headers`, `query` and `body` are defaults for the test's own call and steps. They do not reach the actions in `before` and `after`.
+- A test's `defaults` (`auth`, `headers`, `query` and `expect`) apply to its steps. They do not reach the actions in `before` and `after`.
 
 ## Common errors
 

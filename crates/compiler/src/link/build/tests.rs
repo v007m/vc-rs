@@ -12,7 +12,7 @@ const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nvars: {baseUrl: 'http://x
 
 const APIS: &str = "name: Users\nbaseUrl: ${var.baseUrl}\nheaders: {accept: json}\nvars: {page: 1}\nprofiles:\n  - profile: dev\n    vars: {page: 2}\napis:\n  - id: list\n    path: /users\n    expect: {status: 200}\n  - id: create\n    method: POST\n    path: /users\n    body: {name: Ada}\n    expect:\n      status: 201\n      headers: {Content-Type: {$contains: json}}\n      cel: {named: response.body.name == 'Ada'}\n    save: {userId: '${response.body.id}'}\n    cleanup: {call: remove, vars: {id: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.id}\n    saveOn: [200, 404]\n    deprecated: true\n";
 
-const TESTS: &str = "name: Crud\ntags: [smoke]\nbeforeAll:\n  - id: seed\n    call: users#create\nbeforeEach:\n  - function: hooks/a.ts#reset\ntests:\n  - id: listsUsers\n    call: users#list\n    vars: {limit: 2}\n    retry: {max: 2}\n    repeat: 3\n    expect: {status: 202}\n  - id: createsTwice\n    auth: admin\n    headers: {x-a: '1', x-b: '2'}\n    body: {name: Bo}\n    expect: {status: 299, body: {size: {$lt: 1kb}}}\n    save: {last: '${response.status}'}\n    steps:\n      - call: users#create\n        headers: {x-b: '3'}\n        expect: {status: 201, cel: {more: response.body.name == 'Bo'}}\n      - id: again\n        call: users#create\n        auth: none\n        body: {name: Cy}\n        expect: {replace: true, body: {size: {$lt: 2kb}}}\n        save: {last: '${response.body.id}'}\n      - function: hooks/a.ts#check\n";
+const TESTS: &str = "name: Crud\ntags: [smoke]\nbeforeAll:\n  - id: seed\n    call: users#create\nbeforeEach:\n  - function: hooks/a.ts#reset\ntests:\n  - id: listsUsers\n    call: users#list\n    vars: {limit: 2}\n    retry: {max: 2}\n    repeat: 3\n    expect: {status: 202}\n  - id: createsTwice\n    defaults:\n      auth: admin\n      headers: {x-a: '1', x-b: '2'}\n      expect: {status: 299, body: {size: {$lt: 1kb}}}\n    steps:\n      - call: users#create\n        headers: {x-b: '3'}\n        body: {name: Bo}\n        expect: {status: 201, cel: {more: response.body.name == 'Bo'}}\n      - id: again\n        call: users#create\n        auth: none\n        body: {name: Cy}\n        expect: {replace: true, body: {size: {$lt: 2kb}}}\n        save: {last: '${response.body.id}'}\n      - function: hooks/a.ts#check\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
@@ -129,7 +129,7 @@ fn a_call_test_merges_its_checks_over_the_apis_and_keeps_its_own_vars() {
 }
 
 #[test]
-fn steps_take_the_tests_keys_as_defaults() {
+fn steps_take_the_tests_defaults() {
     let program = program();
     let twice = test(&program, "users.crud#createsTwice");
     let [first, again, check] = steps(&program, twice)[..] else { panic!("three steps") };
@@ -137,19 +137,9 @@ fn steps_take_the_tests_keys_as_defaults() {
     assert_eq!(headers, ["x-a", "x-b"]);
     assert_eq!(first.headers["x-b"].parts.len(), 1);
     assert!(matches!(first.auth, Some(AuthRef::Use { .. })));
-    assert!(matches!(&first.body, Some(BodySpec::Json(_))));
+    assert!(matches!(&first.body, Some(BodySpec::Json(_))), "a step's body is its own");
     assert_eq!(again.auth, Some(AuthRef::None));
     assert!(check.headers.is_empty() && check.auth.is_none() && check.expect.checks.is_empty());
-}
-
-#[test]
-fn the_tests_save_goes_to_its_last_step_unless_the_step_saves_the_name() {
-    let program = program();
-    let twice = test(&program, "users.crud#createsTwice");
-    let [first, again, check] = steps(&program, twice)[..] else { panic!("three steps") };
-    assert_eq!(again.save.values.len(), 1);
-    assert_eq!(check.save.values.len(), 1);
-    assert!(first.save.values.is_empty());
 }
 
 #[test]
@@ -173,7 +163,7 @@ const MORE_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default
 
 const ORDERS: &str = "baseUrl: http://o\nbeforeRequest:\n  - function: ../../hooks/a.ts#sign\napis:\n  - id: upload\n    method: POST\n    path: /orders\n    body: {$file: data/o.json}\n    afterResponse:\n      - function: hooks/a.ts#log\n  - id: mixed\n    method: POST\n    path: /orders\n    body: {$file: data/o.json, name: x}\n";
 
-const FLOW: &str = "skip: {reason: later, until: 2026-12-01}\ntests:\n  - id: waitsForOrder\n    call: orders#upload\n    skip: flaky\n    timeout: 9s\n    poll:\n      until: {status: 200}\n      every: 2s\n      timeout: 30s\n    expect:\n      body: {equals: {ok: true}}\n      custom:\n        - function: hooks/a.ts#isSorted\n  - id: reusesTheWait\n    headers: {x-t: '1'}\n    expect: {status: 202}\n    steps:\n      - test: waitsForOrder\n        expect: {body: {size: {$lt: 1kb}}}\n        headers: {x-s: '2'}\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        timeout: 3s\n      - function: hooks/a.ts#check\n";
+const FLOW: &str = "skip: {reason: later, until: 2026-12-01}\ntests:\n  - id: waitsForOrder\n    call: orders#upload\n    skip: flaky\n    timeout: 9s\n    poll:\n      until: {status: 200}\n      every: 2s\n      timeout: 30s\n    expect:\n      body: {equals: {ok: true}}\n      custom:\n        - function: hooks/a.ts#isSorted\n  - id: reusesTheWait\n    defaults:\n      headers: {x-t: '1'}\n      expect: {status: 202}\n    steps:\n      - test: waitsForOrder\n        expect: {body: {size: {$lt: 1kb}}}\n        headers: {x-s: '2'}\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        timeout: 3s\n      - function: hooks/a.ts#check\n";
 
 fn more() -> Arc<Program> {
     let files = vec![
@@ -240,11 +230,7 @@ fn test_and_function_steps_take_none_of_the_tests_defaults() {
     let [reuse, hook] = steps(&program, reuses)[..] else { panic!("two steps") };
     assert!(matches!(reuse.kind, ActionKind::Test(_)));
     let sent = (reuse.headers.is_empty(), checks(reuse).is_empty(), reuse.poll.is_none());
-    assert_eq!(
-        sent,
-        (true, true, true),
-        "D270: a `test:` step runs the reused test as written; V3207 reports its keys"
-    );
+    assert_eq!(sent, (true, true, true), "D270: a `test:` step runs the reused test as written");
     assert_eq!((reuse.timeout, hook.timeout), (Some(seconds(3)), None));
     assert!(hook.headers.is_empty() && hook.expect.checks.is_empty());
 }

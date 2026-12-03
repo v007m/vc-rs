@@ -361,7 +361,7 @@ Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `
 
 `graphql` (D343) sends one GraphQL operation as a JSON `POST` and reads the response as HTTP:
 
-- `method` does not apply (V2213): the request is always `POST`. Nor does `body` on a test or step that calls a `graphql` api (V2213); a test changes the operation through `vars`. A test-level `body` that a `call` step without its own would inherit, when that step calls a `graphql` api, is V2213 too, with no fix, since its other steps may send it; it is never sent to the `graphql` api.
+- `method` does not apply (V2213): the request is always `POST`. Nor does `body` on a test or step that calls a `graphql` api (V2213); a test changes the operation through `vars`.
 - `path` is the api's own, else its file's `graphql.path`, else `/graphql`.
 - `body` takes `query` (required; the GraphQL document, a query or a mutation), `variables` (a map of templates, default `{}`) and `operationName` (text). The request body is `{"query": …, "variables": …, "operationName": …}`; `variables` is always sent, `operationName` only when set. Any other `body` key is V2213, with the close key as its certain fix (`varibles` → `variables`). A `query` that is not text is V2302. `query: {$file: getUser.graphql}` reads the document from a `.graphql` or `.gql` file, relative to the api file; its path is literal, so a `${…}` in it, or another suffix, is V2302, as is any key beside `$file` in that map; a file that does not exist is V2004.
 - The document must parse (D356): a syntax error is V1014, underlined at the token where the parser stopped, in the `.graphql` file or in the YAML of an inline `query` (the whole value for a folded `>` block or a quoted one with escapes). Checking it against the GraphQL rules and a schema comes later (D347).
@@ -402,7 +402,7 @@ apis:
 
 - `sse` sends its request as `http` does: its own `method` (else `GET`), `path` and `body`. `poll` does not apply on a test or step that calls it (V2213), nor does `expect.errors`.
 - `sse.reconnect: true`, on the api or else on a `type: sse` file, opens the stream once more when it ends before the call is done (D385); it is `false` when neither sets it, and an api's `sse: {}` keeps its file's. An `sse` block on an api or a file of another type is V2213, with the certain fix that removes it; a key it does not know is V1004, with the close key as its fix.
-- `websocket` opens with a `GET` and no body to the api's `path`, so `method` and `body` do not apply on the api, nor `body` on a test or step that calls it (V2213); a test-level `body` that such a step would inherit is V2213 at the test, with no fix, as for `graphql`. `poll`, `sse` and `expect.errors` do not apply either.
+- `websocket` opens with a `GET` and no body to the api's `path`, so `method` and `body` do not apply on the api, nor `body` on a test or step that calls it (V2213); `poll`, `sse` and `expect.errors` do not apply either.
 
 ```yaml
 # services/feed/feed.api.yaml
@@ -450,7 +450,7 @@ apis:
 
 #### Streams
 
-`exchange` (D377, D417, D418) is a list of items run over one connection, in order. Each item writes exactly one of `send` and `receive` (V2201 otherwise). It is written on the api, a test or a step; the most specific one replaces the others whole, as `body` does, and a test-level `exchange` is a default for its `call` steps (D124). With no `exchange`, a call reads until the server closes.
+`exchange` (D377, D417, D418) is a list of items run over one connection, in order. Each item writes exactly one of `send` and `receive` (V2201 otherwise). It is written on the api, a test or a step; the most specific one replaces the others whole, as `body` does; beside `steps` it is V2211 (D851). With no `exchange`, a call reads until the server closes.
 
 - `send` (`websocket` only) is a value, templates included, rendered before the stream opens: a map or list is sent as one JSON text frame, any other value as text. On an `sse` api it is V2213 at the item, with no fix (D416).
 - `receive` waits for the next message its check matches and skips the ones before it that do not (D378). A list is a group: its checks pair one to one with distinct messages, in any order. An empty list is V2306 (D419).
@@ -642,13 +642,14 @@ Each item in `tests`:
 | `before`, `after` | lists of actions | — | Run around this test only, inside `beforeEach` and `afterEach` |
 | `call` | api ID | one of `call` or `steps` | The api to call |
 | `steps` | list of actions | — | Several actions in order (see Actions); usually `call`s, each with its own `id`, `vars`, `expect`, `save` |
+| `defaults` | `auth`, `headers`, `query`, `expect` | — | Only with `steps` (V2211 otherwise): what every `call` step starts from (D851). Not the config's `defaults` |
 | `vars` | map | — | Values for this test and its call; each is evaluated once per test instance |
-| `auth` | auth ID, `none`, or `id` + `vars` | the api's | Call as a different identity |
+| `auth` | auth ID, `none`, or `id` + `vars` | the api's | Call as a different identity (a test with `call`; with `steps` it goes in `defaults` or on a step) |
 | `headers`, `query` | maps of templates | — | Merged over the api's headers and query |
 | `body` | as an api's `body` | the api's | Replaces the api's body for this test |
 | `exchange` | as an api's `exchange` | the api's | Replaces the api's exchange whole for this test (D417) |
 | `expect` | checks | the api's `expect` | Merged with the api's checks (see Checks and matchers) |
-| `save` | map of templates over `response` | — | Name values for later steps, `after` and `afterEach`; with `steps`, reads the last step's response (D124) |
+| `save` | map of templates over `response` | — | Name values for later steps, `after` and `afterEach`; on a test with `call` only (beside `steps` it is V2211; write it on a step) |
 | `poll` | `until`, `every`, `timeout` | none: all three are required (D156) | Re-send until `until` (checks) holds, then check `expect`. Only the last exchange is reported, also when the poll gives up (V5104) |
 | `examples` | list of maps, `$file`, or one template giving a list of maps | — | One test instance per row; values in `${example.*}`. A row's `name` labels its instance (`users.pages#listsEachPage › first page`), inline, from a template or from a `$file`; a row without one is labelled by its number (`[row 2]`), and rows of one test sharing a `name` carry both (`› Bob [row 3]`). A row's `name` goes through the run's redactor first, a `vc load` run's too, so one holding a secret's value reads `› ••••`. A `$file` row's `name` is its `name` column. The history keeps each label as the run printed it. `vc plan`, which never loads secrets and never shows a value drawn from the environment, shows only names written inline in the test file, masked by `redact.rules` (a `function` rule masks the whole name), and rows from a `$file`, a dataset or a template by number (D316). A template is read once before the run, from `var`, `env` and `dataset` only. A run skips a test given no rows, with a warning |
 | `repeat` | integer, at least 1 | `1` | Run the whole test this many times, each reported as its own instance and labelled `[repeat n]`, the same as with `vc run --repeat` |
@@ -658,17 +659,18 @@ Each item in `tests`:
 | `allowFailure` | `true`, or reason and until | the file's | Run and report the test, but a failure does not fail the run (see Allowing a failure) |
 | `standalone` | boolean | `true` | `false`: runs only when reused with `test:`, never on its own |
 
-With `steps`, the test-level `auth`, `headers`, `query`, `body`, `exchange`, `poll` and `expect` are defaults for every `call` step, and a step's own value wins; `test:`, `function` and `command` steps take none (D124). A `test:` step runs the reused test as written, so neither the defaults nor those keys written on the step itself reach its calls (D270). A test-level `save` reads the last step's response. `vc check` warns when a `body` default reaches a `GET` or `HEAD` step (V3205), when no step uses a default (V3206), and when a `test:` action has one of those keys (V3207).
+With `steps`, `defaults` holds what every `call` step starts from (D851): `auth`, `headers`, `query` and `expect`. A step's own `auth` replaces the default, its `headers` and `query` merge over it by name, and its `expect` merges with it and with the api's (D123). `test:`, `function` and `command` steps take none; a `test:` step runs the reused test as written (D270). `body`, `poll`, `exchange` and `save` are written on the step that needs them: beside `steps` they are V2211, and so is `defaults` on a test without `steps`. The four defaults written beside `steps` (the old spelling) are V1019, and the fix moves them into `defaults`. This is the test's `defaults`; the config's `defaults` (timeout, retry, headers) are a different block.
 
 ```yaml
   - id: renamesUser
     name: A renamed user reads back with the new name
-    headers:
-      x-request-source: vibranium-tests
-    expect:
+    defaults:
       headers:
-        content-type:
-          contains: json
+        x-request-source: vibranium-tests
+      expect:
+        headers:
+          content-type:
+            contains: json
     steps:
       - call: users#create
       - call: users#rename
@@ -679,15 +681,15 @@ With `steps`, the test-level `auth`, `headers`, `query`, `body`, `exchange`, `po
           body:
             match:
               name: Ada Lovelace
-    save:
-      finalName: ${response.body.name}
+        save:
+          finalName: ${response.body.name}
 ```
 
 Every step sends `x-request-source` and checks the `content-type`; only the last step checks the name, and `finalName` comes from `users#get`.
 
 Retries and statuses (D126): `retry` on a test re-runs the whole test instance, with its cleanups run between attempts. A pass after a failure is reported as **flaky**. A **blocked** instance is never retried. Retrying a single request on a 5xx or a timeout is a transport setting, `http.retry` (D143, off by default), not a test retry. Every test instance ends as passed, failed, blocked, skipped or flaky.
 
-Order of work: the file's `beforeAll` runs once, before any of its selected tests starts (D122). Then, for each test instance: `beforeEach` → `before` → the call or steps (each: request, the api's `expect` merged with the test's and the step's, `poll`, `save`, cleanup registered) → the test-level `save` → `after` → `afterEach` → registered cleanups, newest first → record. `after` and `afterEach` run even when something before them failed. After the file's last test: `afterAll`, then the file's cleanups.
+Order of work: the file's `beforeAll` runs once, before any of its selected tests starts (D122). Then, for each test instance: `beforeEach` → `before` → the call or steps (each: request, the api's `expect` merged with the test's and the step's, `poll`, `save`, cleanup registered) → `after` → `afterEach` → registered cleanups, newest first → record. `after` and `afterEach` run even when something before them failed. After the file's last test: `afterAll`, then the file's cleanups.
 
 ```yaml
 # services/users/crud.test.yaml
@@ -1341,26 +1343,23 @@ Rules:
 - `vc run --seed 42` makes generated data repeatable; the seed is recorded in the run's report files (D131): CTRF's `results.extra.seed`, a `seed` property of each JUnit testsuite and the HTML report. A failed run prints it (`seed 42: pass --seed 42 to run with the same generated data`) only when it generates data: a `${fake.…}`, or a `random` or `shuffle` pipe, in anything it runs. A seed the run picks itself is below 2^53, so it reads exactly as a JSON number.
 - A name that is not a generator is V2002, with the close names and the list of generators. Wrong arguments are V2302: `string.alphanumeric`, `lorem.words` and `lorem.paragraphs` take one count up to 10,000 (defaults 1, 3 and 3); `number.int` takes two whole numbers, the first no larger (default 0 to 9,007,199,254,740,991); `number.float` and `commerce.price` take two numbers (defaults 0 to 1 and 1 to 1000); `helpers.arrayElement` takes one or more values; the rest take none.
 - What they give: `number.int` and `number.float` are numbers, `commerce.price` is a number with two decimals, `helpers.arrayElement` is the argument it picked, and everything else is text. Dates are RFC 3339 in UTC, counted from the run's start: `date.recent` within the day before, `date.past` within the year before, `date.future` within the year after. Text is in English.
-- `string.fromRegExp` (and a `fromRegExp` generator) follows a bounded subset of regex: literals, escapes (`\d`, `\w`, `\s`, `\D`, `\W`, `\S`, `\.`), `.` (printable ASCII), classes and ranges (`[A-Z0-9_]`, `[^,]`), groups (`(…)`, `(?:…)`), alternation (`a|b`), and quantifiers (`?`, `*`, `+`, `{n}`, `{n,m}`, `{n,}`). An open repeat adds at most 16 copies; a count is at most 256 and the text at most 10,000 characters; groups nest at most 32 deep; `^` and `$` only at the ends. Lookarounds, backreferences, `\b`, named groups and Unicode classes are V2309.
+- `string.fromRegExp` (and a named generator that calls it) follows a bounded subset of regex: literals, escapes (`\d`, `\w`, `\s`, `\D`, `\W`, `\S`, `\.`), `.` (printable ASCII), classes and ranges (`[A-Z0-9_]`, `[^,]`), groups (`(…)`, `(?:…)`), alternation (`a|b`), and quantifiers (`?`, `*`, `+`, `{n}`, `{n,m}`, `{n,}`). An open repeat adds at most 16 copies; a count is at most 256 and the text at most 10,000 characters; groups nest at most 32 deep; `^` and `$` only at the ends. Lookarounds, backreferences, `\b`, named groups and Unicode classes are V2309.
 
-Named generators, for settings you reuse, are declared once in `vibranium.config.yaml` and used in the same `fake` namespace:
+Named generators, for settings you reuse, are declared once in `vibranium.config.yaml` and read as `${generator.<id>}` (D854):
 
 ```yaml
 generators:
   - id: teamName
-    fromRegExp: "[A-Z][a-z]{4,12} Team"
+    fake: "string.fromRegExp('[A-Z][a-z]{4,12} Team')"
   - id: visibility
-    oneOf: [PRIVATE, PUBLIC]
+    fake: helpers.arrayElement('PRIVATE', 'PUBLIC')
   - id: quantity
-    int:
-      min: 1
-      max: 5
+    fake: number.int(1, 5)
   - id: longBio
-    lorem:
-      words: 500
+    fake: lorem.words(500)
 ```
 
-Then `${fake.teamName}`, `${fake.quantity}`. Each generator has exactly one kind: `fromRegExp` (a pattern, as `string.fromRegExp`), `oneOf` (a list, as `helpers.arrayElement`), `int` (`min` and `max`, either optional, as `number.int`) or `lorem` (`words`, as `lorem.words`). None is V1005; several, or settings of the wrong shape, are V2302, once per problem (an unknown settings key such as `lorem: {wordz: 3}` is V1004). A named generator takes no arguments (`${fake.quantity(2)}` is V2302) and cannot reuse a Faker module name such as `person` (V2006).
+Then `${generator.teamName}`, `${generator.quantity}`. `fake` is one Faker call, written as in `${fake.…}` without the wrapper, so its name and literal arguments are checked as there: an unknown name is V2002, wrong arguments are V2302 (V2309 for a `string.fromRegExp` pattern the subset cannot make text for), and text that is no call is V2305. A missing `fake` is V1005. `${generator.<id>}` names a generator that is not declared: V2002, with the close IDs. A named generator takes no arguments, and cannot reuse a Faker module name such as `person` (V2006). The old spellings, a kind key (`fromRegExp`, `oneOf`, `int`, `lorem`) in place of `fake`, and `${fake.<id>}` in place of `${generator.<id>}`, are V1019 with certain fixes.
 
 ### Datasets
 

@@ -80,7 +80,7 @@ fn webhook_to_url(settings: &mut Node) -> bool {
 }
 
 /// `node` as one line of YAML flow text.
-fn flow(node: &Node) -> String {
+pub(super) fn flow(node: &Node) -> String {
     match &node.value {
         Value::Scalar(scalar) if scalar.kind == ScalarKind::String => write_text(&scalar.text, true),
         Value::Scalar(scalar) => scalar.text.clone(),

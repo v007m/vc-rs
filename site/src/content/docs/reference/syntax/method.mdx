@@ -154,7 +154,7 @@ apis:
 ## How it behaves
 
 - The method is part of the api. Tests, steps and actions can override `vars`, `headers`, `query`, `body` and `auth`, but never `method`.
-- A method that takes no body (`GET`, `HEAD`) still sends one if you write one. `vc check` warns with [V3205](/vc-rs/reference/diagnostics/v3205/) only when a test-level `body` default reaches a GET or HEAD step. See [body](/vc-rs/reference/syntax/body/).
+- A method that takes no body (`GET`, `HEAD`) still sends one if you write one. See [body](/vc-rs/reference/syntax/body/).
 - [`http.retry`](/vc-rs/reference/syntax/http-retry/) retries `GET`, `HEAD`, `OPTIONS`, `PUT` and `DELETE` by default. `POST` and `PATCH` are retried only when you list them in `methods`.
 
 ## Common errors

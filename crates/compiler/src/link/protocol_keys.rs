@@ -21,9 +21,6 @@ use crate::shapes::{self, Shape};
 /// Each type with the keys it allows.
 pub type Table = [(Protocol, ProtocolKeys)];
 
-/// The keys a test with `steps` hands each `call` step that does not write its own (D124).
-const INHERITED: [&str; 6] = ["auth", "headers", "query", "body", "exchange", "poll"];
-
 /// Where a test-level default sits: whether a step writes its own, the keys its type takes
 /// there, and where the help says to move it.
 pub(super) struct Inherited {
@@ -31,10 +28,6 @@ pub(super) struct Inherited {
     at: At,
     onto: &'static str,
 }
-
-/// A key of the test itself, such as `body`.
-pub(super) const ON_THE_TEST: Inherited =
-    Inherited { own: |step, key| step.get(key).is_some(), at: |keys| keys.call, onto: "onto the steps that send one" };
 
 /// A key of the test's `expect`, such as `errors`, which merges into each step's (D123); a step
 /// whose `expect` has `replace: true` inherits none.
@@ -116,24 +109,16 @@ pub fn reached(project: &Project<'_>, source: &Source<'_>, node: &Node) -> Optio
     Some(project::protocol(project.source(*item).root, item.node))
 }
 
-/// Whether the `call` at `node` takes `key` under the type of the api it reaches. A call that
-/// reaches no api takes every key, since V2003 reports it. The build asks this too before a step
-/// inherits a test's key, so a `graphql` call never sends a test-level `body` (D343).
-pub fn call_takes(project: &Project<'_>, (source, node): (&Source<'_>, &Node), (table, key): (&Table, &str)) -> bool {
-    let keys = reached(project, source, node).and_then(|protocol| allowed(table, protocol));
-    keys.is_none_or(|keys| keys.takes(|keys| keys.call, key))
-}
-
-/// V2213 at each key a test with `steps` hands its `call` steps (D124), or merges into their
-/// `expect` (D123), that reaches a step whose api's type does not take it.
+/// V2213 at each key of a test's `defaults.expect`, which merges into its `call` steps' `expect`
+/// (D123, D851), that reaches a step whose api's type does not take it.
 fn defaults(project: &Project<'_>, source: &Source<'_>, table: &Table) -> Vec<Diagnostic> {
     let tests = project::list(source.root, "tests").iter().filter(|_| source.kind == FileKind::Test);
     let mut found = Vec::new();
     for test in tests.filter(|test| test.get("call").is_none()) {
         let steps = call_steps(project, source, test);
-        let keys = test.entries().iter().filter(|entry| INHERITED.contains(&entry.key.as_str()));
-        found.extend(keys.filter_map(|entry| refused(&steps, (table, entry, &ON_THE_TEST))));
-        let checks = test.get("expect").map(Node::entries).unwrap_or_default().iter().filter(known(shapes::expect()));
+        let Some(defaults) = test.get("defaults") else { continue };
+        let checks =
+            defaults.get("expect").map(Node::entries).unwrap_or_default().iter().filter(known(shapes::expect()));
         found.extend(checks.filter_map(|entry| refused(&steps, (table, entry, &IN_EXPECT))));
     }
     found

@@ -28,6 +28,7 @@ mod migrated_tests;
 mod paths;
 mod renamed;
 mod test;
+mod test_defaults;
 mod test_words;
 mod types;
 
@@ -44,7 +45,6 @@ pub use agents::agents;
 pub use api::{api, sse};
 pub use common::{action, expect, request};
 pub use config::profile;
-pub use generators::generator;
 pub use test::test;
 
 /// The root shape of each file kind, in [`FileKind::ALL`] order.

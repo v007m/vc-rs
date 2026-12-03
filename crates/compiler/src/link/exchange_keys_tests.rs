@@ -91,35 +91,30 @@ fn a_calls_exchange_is_checked_against_the_type_it_reaches() {
 const DEFAULTS: &str = "\
 tests:
   - id: chatsAndTicks
-    exchange:
-      - send: hi
-      - receive: {kind: joined}
-    expect:
-      messages: {$every: {reason: done}}
+    defaults:
+      expect:
+        messages: {$every: {kind: joined, reason: done}}
     steps:
       - call: feed#ticks
       - call: feed#chat
       - call: feed#ticks
-        exchange:
-          - receive: {event: tick}
         expect:
           messages: {$some: {event: tick}}
 ";
 
 #[test]
-fn a_test_level_default_is_checked_once_against_each_type_a_step_that_inherits_it_reaches() {
+fn a_default_message_check_is_checked_once_against_each_type_a_step_that_inherits_it_reaches() {
     let compiled = compile(&apis("", ""), DEFAULTS);
     assert_eq!(
         found(&compiled),
         [
-            row(Code::V2213, 4, "`send` does not apply to an `sse` api", None),
             row(Code::V1004, 5, "an `sse` message has no field `kind`", None),
-            row(Code::V1004, 7, "an `sse` message has no field `reason`", None),
+            row(Code::V1004, 5, "an `sse` message has no field `reason`", None),
         ],
         "`kind`, which neither type has, is reported once; `reason` is a websocket field only"
     );
     let own = DEFAULTS.replace("      - call: feed#ticks\n      - call: feed#chat\n", "      - call: feed#chat\n");
-    let own = own.replace("{kind: joined}", "{type: joined}");
+    let own = own.replace("kind: joined", "type: joined");
     assert_eq!(found(&compile(&apis("", ""), &own)), [], "the sse step writes its own, so it inherits neither");
 }
 
@@ -172,7 +167,11 @@ fn an_empty_receive_list_and_a_data_check_that_is_not_one_are_v2306() {
     );
     let unused = "tests:\n  - id: waits\n    exchange:\n      - receive: []\n    steps:\n      - call: feed#chat\n        exchange:\n          - send: hi\n";
     let unused = found(&compile(&apis("", ""), unused));
-    assert_eq!(unused, [row(Code::V3206, 3, "no step uses the test-level `exchange`", None)], "so it is not walked");
+    assert_eq!(
+        unused,
+        [row(Code::V2211, 3, "`exchange` beside `steps` is taken by no step", None)],
+        "so it is not walked"
+    );
     let stray = "{data: {match: {id: 1}, equals: {}, mtach: {}}}";
     let found = found(&compile(&apis(&format!("    exchange:\n      - receive: {stray}\n"), ""), "tests: []\n"));
     let codes: Vec<_> = found.iter().map(|row| row.0).collect();

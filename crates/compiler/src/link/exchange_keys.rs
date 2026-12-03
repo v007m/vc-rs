@@ -1,7 +1,7 @@
 //! What a stream call writes of its messages, against its type's [`StreamShape`] (D376–D380): a
 //! `send` on a type that only receives is V2213, and a field its messages lack is V1004, in an
-//! `exchange` and in `expect.messages`: on the api, on a call that reaches it, and on a test whose
-//! `call` steps inherit them (D123, D124). A type that does not stream takes neither key, which
+//! `exchange` and in `expect.messages`: on the api, on a call that reaches it, and on the `defaults` of a test
+//! whose `call` steps inherit them (D123, D851). A type that does not stream takes neither key, which
 //! [`protocol_keys`](super::protocol_keys) reports.
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
@@ -10,7 +10,7 @@ use vc_parser::{Entry, Node, Value};
 
 use super::project;
 use super::project::{Project, Source};
-use super::protocol_keys::{self, IN_EXPECT, Inherited, ON_THE_TEST};
+use super::protocol_keys::{self, IN_EXPECT, Inherited};
 use crate::matchers;
 use crate::suggest::{self, Misspelling};
 
@@ -39,7 +39,7 @@ fn written(node: &Node, protocol: Protocol) -> Vec<Diagnostic> {
     found
 }
 
-/// The `exchange` and `expect.messages` of each test with `steps`, against each type a `call`
+/// The `expect.messages` of each test's `defaults`, against each type a `call`
 /// step reaches that does not write its own; a problem two types share is reported once, for
 /// the first.
 fn defaults(project: &Project<'_>, source: &Source<'_>) -> Vec<Diagnostic> {
@@ -47,10 +47,9 @@ fn defaults(project: &Project<'_>, source: &Source<'_>) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for test in tests.filter(|test| test.get("call").is_none()) {
         let steps = protocol_keys::call_steps(project, source, test);
-        let exchanges = inheriting(&steps, (&ON_THE_TEST, "exchange"));
+        let expect = test.get("defaults").and_then(|defaults| defaults.get("expect"));
         let checks = inheriting(&steps, (&IN_EXPECT, "messages"));
-        let problems = exchanges.into_iter().flat_map(|protocol| exchange(test.get("exchange"), protocol));
-        let problems = problems.chain(checks.into_iter().flat_map(|protocol| messages(test.get("expect"), protocol)));
+        let problems = checks.into_iter().flat_map(|protocol| messages(expect, protocol));
         for problem in problems {
             let same = |seen: &Diagnostic| seen.code == problem.code && seen.primary.span == problem.primary.span;
             if !found.iter().any(same) {
@@ -75,7 +74,7 @@ fn inheriting(steps: &[(&Node, Protocol)], (place, key): (&Inherited, &str)) -> 
 
 /// V2213 at each `send` of the `exchange` at `node` when `protocol` only receives, V2306 at an
 /// empty `receive` list, and V1004 at each field its `receive` checks that `protocol`'s messages
-/// lack. A test's `exchange` that no step inherits is V3206 instead, so it is not walked.
+/// lack.
 fn exchange(node: Option<&Node>, protocol: Protocol) -> Vec<Diagnostic> {
     let (Some(node), Some(shape)) = (node, protocol.stream_shape()) else { return Vec::new() };
     let mut found = Vec::new();

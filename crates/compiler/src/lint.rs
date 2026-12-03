@@ -2,7 +2,6 @@
 //! rule is a [`Lint`] in a file of its own, listed once in [`LintRegistry::builtin`].
 
 mod allow_reasons;
-mod body_on_read;
 mod body_paths;
 mod body_schemas;
 #[cfg(test)]
@@ -26,7 +25,6 @@ mod names;
 mod path_encode;
 mod placeholders;
 mod redact_rules;
-mod reuse_keys;
 mod shared_writes;
 mod sigv4_scopes;
 mod sigv4_secrets;
@@ -37,7 +35,6 @@ mod test_cache;
 #[cfg(test)]
 mod tests;
 mod tls_literals;
-mod unused_defaults;
 mod urls;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
@@ -88,9 +85,6 @@ impl LintRegistry {
             Box::new(shared_writes::SharedWrites),
             Box::new(test_cache::TestCache),
             Box::new(deprecated_calls::DeprecatedCalls),
-            Box::new(body_on_read::BodyOnRead),
-            Box::new(unused_defaults::UnusedDefaults),
-            Box::new(reuse_keys::ReuseKeys),
             Box::new(lone_keys::LoneKeys),
             Box::new(load_ranges::LoadRanges),
             Box::new(header_names::HeaderNames),

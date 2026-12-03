@@ -1,7 +1,8 @@
 //! V2211: a key that does something only beside another one that is missing: `parallel`
 //! without `repeat` or `forEach`, an `abortOn` metric no threshold names, and in an
 //! `http.tls.clients` entry `cert` without `key`, `key` without `cert`, or `passphrase` without
-//! `pkcs12` (D350).
+//! `pkcs12` (D350); on a test, `defaults` without `steps`, and `body`, `poll`, `exchange` and `save`
+//! beside `steps`, which no step takes from the test (D851).
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_model::FileKind;
@@ -18,6 +19,13 @@ const TLS_PARTNERS: [(&str, &str, &str); 3] = [
     ("passphrase", "pkcs12", "`passphrase` unlocks a `pkcs12` bundle: add `pkcs12`, or remove `passphrase`"),
 ];
 
+/// The keys a test with `steps` cannot write beside them: a step sends its own `body`, `poll` and
+/// `exchange` and saves its own values; the other four have moved into `defaults` (D851).
+const BESIDE_STEPS: [&str; 8] = ["body", "poll", "exchange", "save", "auth", "headers", "query", "expect"];
+
+/// The keys of [`BESIDE_STEPS`] that `defaults` can hold.
+const SHAREABLE: [&str; 4] = ["auth", "headers", "query", "expect"];
+
 /// Reports every key whose partner is missing.
 pub struct LoneKeys;
 
@@ -30,6 +38,9 @@ impl Lint for LoneKeys {
         let mut found = Vec::new();
         for source in &cx.project.sources {
             found.extend(link::actions(source).into_iter().filter_map(|action| self.parallel(action)));
+            if source.kind == FileKind::Test {
+                found.extend(link::list(source.root, "tests").iter().flat_map(|test| self.defaults(test)));
+            }
             if source.kind == FileKind::Load {
                 found.extend(self.abort_on(source));
             }
@@ -53,6 +64,32 @@ impl LoneKeys {
         Some(diagnostic.help(
             "`parallel` sets how many iterations run at a time: add `repeat: 10` or `forEach`, or remove `parallel`",
         ))
+    }
+
+    /// `defaults` on a test without `steps`, and the keys a test with `steps` cannot write beside them.
+    fn defaults(&self, test: &Node) -> Vec<Diagnostic> {
+        if test.get("steps").is_none() {
+            let entry = test.entry("defaults");
+            return entry.map(|entry| self.unneeded(entry)).into_iter().collect();
+        }
+        BESIDE_STEPS.iter().filter_map(|key| test.entry(key)).map(|entry| self.beside(entry)).collect()
+    }
+
+    fn unneeded(&self, entry: &Entry) -> Diagnostic {
+        Diagnostic::new(self.code(), entry.key_span, "`defaults` on a test without `steps`")
+            .label("needs `steps`")
+            .help("`defaults` is what every step starts from: use `steps`, or write its keys on the test itself")
+    }
+
+    fn beside(&self, entry: &Entry) -> Diagnostic {
+        let key = entry.key.as_str();
+        let message = format!("`{key}` beside `steps` is taken by no step");
+        let help = if SHAREABLE.contains(&key) {
+            format!("write `{key}` inside `defaults`, which already holds keys")
+        } else {
+            format!("write `{key}` on the step that needs it")
+        };
+        Diagnostic::new(self.code(), entry.key_span, message).label("needs a step of its own").help(help)
     }
 
     /// The `abortOn` metrics that neither the scenario's nor a mix test's `thresholds` name.
