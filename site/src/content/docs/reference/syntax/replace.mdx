@@ -173,7 +173,7 @@ call checked#post
 
 ## How it behaves
 
-- **What is dropped.** Every inherited check, including `cel` and `custom` checks, which are otherwise never replaced.
+- **What is dropped.** Every inherited check, including `cel` checks under other labels and `custom` checks, which merging otherwise keeps.
 - **What is kept.** The checks written at the same level as `replace`. More specific levels still merge on top: a step under a test with `replace: true` adds its own checks.
 - **The default status stays.** When no level writes `status`, the response must still be `2xx`, even with `replace: true`. Write `status` next to `replace` if another status is expected.
 - **Steps.** A step's `replace: true` drops the test-level checks as well as its api's.
