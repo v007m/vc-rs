@@ -29,6 +29,13 @@ pub struct Flight {
     refused: watch::Receiver<Option<Failure>>,
     matchers: Arc<MatcherRegistry>,
     runtime: Arc<dyn ProtocolRuntime>,
+    named: Option<Named>,
+}
+
+/// What a request timeout names (D848): the api, and how many attempts `http.retry` allows.
+struct Named {
+    api: String,
+    tries: u32,
 }
 
 /// Why a call stopped before its checks: the failure, and the exchanges it got until then,
@@ -103,7 +110,13 @@ impl Flight {
         let opens = parts.streams.clone().zip(mode);
         let streams = opens.map(|opens| crate::stream_pipeline(parts.clone(), opens));
         let pipeline = crate::pipeline(parts);
-        Self { pipeline, streams, bridge, after: hooks.after_response, refused, matchers, runtime }
+        Self { pipeline, streams, bridge, after: hooks.after_response, refused, matchers, runtime, named: None }
+    }
+
+    /// The same flight whose request timeouts name `api` and the `tries` an attempt may be one of.
+    #[must_use]
+    pub fn naming(self, api: String, tries: u32) -> Self {
+        Self { named: Some(Named { api, tries }), ..self }
     }
 
     /// The runtime of the api type called.
@@ -129,7 +142,7 @@ impl Flight {
             Ok(delivery) => delivery,
             Err(never) => match never {},
         };
-        delivery.result.map_err(|error| self.failed(&error))
+        delivery.result.map_err(|error| self.failed(&error, delivery.attempts))
     }
 
     /// Sends `call`, then runs the `afterResponse` hooks on the exchange; what they return is
@@ -144,7 +157,7 @@ impl Flight {
             Ok(delivery) => delivery,
             Err(never) => match never {},
         };
-        let exchange = delivery.result.map_err(|error| self.failed(&error))?;
+        let exchange = delivery.result.map_err(|error| self.failed(&error, delivery.attempts))?;
         self.after(&exchange, || self.runtime.response(&exchange)).await?;
         Ok(exchange)
     }
@@ -180,7 +193,8 @@ impl Flight {
             let results = self.judge(render, (poll.until.checks.as_slice(), subject(&response, &exchange))).await;
             let Some(failure) = check::verdict(&results) else { return Ok(exchange) };
             if Instant::now() + poll.every.get() > deadline {
-                let message = format!("`poll.until` did not hold within {:?}: {}", poll.timeout.get(), failure.message);
+                let limit = poll.timeout.get();
+                let message = format!("poll timeout {limit:?}: `poll.until` did not hold: {}", failure.message);
                 let failure = Failure::new(message).with_code(Code::V5104.to_string());
                 return Err(Halted { failure, exchanges: vec![exchange] });
             }
@@ -221,9 +235,19 @@ impl Flight {
 
     /// A transport error as a failure; a refused attempt is the failure of the hook that
     /// refused it.
-    fn failed(&self, error: &TransportError) -> Failure {
+    fn failed(&self, error: &TransportError, attempt: u32) -> Failure {
         let refusal = || self.refused.borrow().clone();
         let refused = if matches!(error, TransportError::InvalidRequest { .. }) { refusal() } else { None };
-        refused.unwrap_or_else(|| Failure::new(error.to_string()).with_code(error.code().to_string()))
+        refused.unwrap_or_else(|| Failure::new(self.said(error, attempt)).with_code(error.code().to_string()))
+    }
+
+    /// The error's message; a timeout names the limit, the api and the attempt (D848).
+    fn said(&self, error: &TransportError, attempt: u32) -> String {
+        match (error, &self.named) {
+            (TransportError::Timeout { after }, Some(Named { api, tries })) => {
+                format!("request timeout {after:?} (api `{api}`, attempt {attempt}/{tries})")
+            }
+            _ => error.to_string(),
+        }
     }
 }

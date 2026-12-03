@@ -189,7 +189,10 @@ impl InstanceWorkflow {
     fn action_done(&mut self, report: ActionReport, out: &mut Vec<InstanceCommand>) {
         self.cleanups.extend(report.cleanups);
         match report.outcome {
-            ActionOutcome::Passed => self.phase = next_index(self.phase),
+            ActionOutcome::Passed => {
+                self.earlier = self.earlier.take().or_else(|| report.retried.map(|failure| *failure));
+                self.phase = next_index(self.phase);
+            }
             ActionOutcome::Failed(failure) => self.record(failure),
         }
         if self.cancelled { self.cut(out) } else { self.resume(out) }

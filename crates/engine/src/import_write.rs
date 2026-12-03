@@ -214,9 +214,9 @@ fn test(out: &mut String, test: &DraftTest, spec: Option<&str>) {
     }
 }
 
-/// A `before` action: its `call`, and `keep: true` when the test's own call removes the item.
+/// A `before` action: its `call`, and `cleanup: false` when the test's own call removes the item.
 fn before(action: &DraftBefore) -> Value {
-    if action.keep { json!({ "call": action.call, "keep": true }) } else { json!({ "call": action.call }) }
+    if action.keep { json!({ "call": action.call, "cleanup": false }) } else { json!({ "call": action.call }) }
 }
 
 /// `examples`, each row's `name` before its `body`.

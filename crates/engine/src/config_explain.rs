@@ -30,7 +30,7 @@ const SETTINGS: &[Setting] = &[
     ("limits.concurrency", Some("16"), concurrency),
     ("limits.connectionsPerHost", Some("8"), per_host),
     ("defaults.timeout", Some(TIMEOUT), timeout),
-    ("defaults.retry.attempts", Some("0"), retry_attempts),
+    ("defaults.retry.max", Some("0"), retry_max),
     ("defaults.retry.delay", Some("0s"), retry_delay),
     ("reports.dir", Some(reporting::REPORTS_DIR), reports_dir),
     ("reports.formats", Some("ctrf"), formats),
@@ -165,7 +165,7 @@ fn timeout(program: &Program) -> Option<String> {
     program.config.defaults.timeout.map(|timeout| duration(timeout.get()))
 }
 
-fn retry_attempts(program: &Program) -> Option<String> {
+fn retry_max(program: &Program) -> Option<String> {
     program.config.defaults.retry.map(|retry| retry.attempts.to_string())
 }
 

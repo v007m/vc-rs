@@ -44,17 +44,22 @@ pub struct Job {
     pub deadline: Option<Deadline>,
 }
 
-/// When a job must be done by, and what its V5104 failure says it ran past.
+/// When a job must be done by, and the limit its V5104 failure names (D848).
 #[derive(Clone, Copy, Debug)]
 pub struct Deadline {
     pub at: Instant,
-    pub past: &'static str,
+    pub limit: Duration,
 }
 
 impl Deadline {
     /// An attempt's: the test's `timeout` from now.
     pub fn attempt(timeout: Duration) -> Self {
-        Self { at: Instant::now() + timeout, past: "the test ran past its `timeout`" }
+        Self { at: Instant::now() + timeout, limit: timeout }
+    }
+
+    /// What the V5104 failure of a job that ran past it says.
+    fn past(self) -> String {
+        format!("test timeout {:?} passed: the test did not finish in time", self.limit)
     }
 }
 
@@ -121,7 +126,7 @@ impl Crew {
         let work = unwound(action, self.cx.executors.execute(request));
         let Some(deadline) = deadline else { return work.await };
         time::timeout_at(deadline.at, work).await.unwrap_or_else(|_| {
-            let failure = Failure::new(deadline.past).with_code(Code::V5104.to_string());
+            let failure = Failure::new(deadline.past()).with_code(Code::V5104.to_string());
             ActionReport::failed(failure.at(action))
         })
     }

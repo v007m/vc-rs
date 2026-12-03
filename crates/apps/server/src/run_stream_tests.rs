@@ -285,7 +285,7 @@ async fn a_run_writes_the_report_files_it_asks_for_in_the_folder_it_names() {
 async fn a_strict_run_fails_on_an_allowed_failure() {
     for (strict, exit) in [(false, 0), (true, 1)] {
         let (root, api) = project();
-        let tests = format!("allowFailure: true\n{}", crate::engine_fixture::CRUD);
+        let tests = format!("allowFailure: tolerated\n{}", crate::engine_fixture::CRUD);
         std::fs::write(root.path().join(crate::engine_fixture::TESTS), tests).unwrap();
         let (events, _) = parse(&stream_from(api, &wire::RunRequest { strict, ..Default::default() }).await);
         let Some(Kind::Report(report)) = events.last().and_then(|event| event.kind.clone()) else { panic!() };

@@ -11,7 +11,7 @@ const CONFIG: (&str, &[u8]) = (
 );
 const USERS: (&str, &[u8]) = (
     "services/users/users.api.yaml",
-    b"baseUrl: ${var.baseUrl}\nvars: {version: v1}\nprofiles:\n  - id: dev\n    vars: {version: v2}\napis:\n  - id: create\n    method: POST\n    path: /${var.version}/users\n    expect: {status: 201}\n    cleanup: {call: remove, vars: {userId: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.userId}\n    vars: {userId: 0}\n",
+    b"baseUrl: ${var.baseUrl}\nvars: {version: v1}\nprofiles:\n  - profile: dev\n    vars: {version: v2}\napis:\n  - id: create\n    method: POST\n    path: /${var.version}/users\n    expect: {status: 201}\n    cleanup: {call: remove, vars: {userId: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.userId}\n    vars: {userId: 0}\n",
 );
 const CRUD: (&str, &[u8]) = (
     "services/users/crud.test.yaml",

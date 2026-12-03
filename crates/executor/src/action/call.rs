@@ -130,7 +130,7 @@ impl CallExecutor {
     ) -> Result<ActionReport, Failure> {
         let Answered { request, action, api, status } = *answered;
         let succeeded = api.success_status().matches(status);
-        let registers = !action.keep && request.frame.given.is_none() && succeeded;
+        let registers = !action.keep && !request.frame.keep && request.frame.given.is_none() && succeeded;
         let cleanups = if registers && held.clean() { cleanup(render, api)? } else { None };
         let mut checks = held.reported(checks, (Origin::Action(request.action), action.span));
         let default = held.defaulted(&checks, (Origin::Api(api.id), api.span));
@@ -170,7 +170,9 @@ impl CallExecutor {
         let bridge = HookBridge::new(self.parts.hook_runner.clone(), program)
             .with_secrets(request.cx.values.inputs().secrets.clone());
         let read = (Arc::clone(&self.matchers), runtime);
-        Ok(Flight::new(parts, (hooks::request_hooks(program, api), bridge), read))
+        let spec = api.http_retry.as_ref().unwrap_or(&program.config.http_retry);
+        let named = program.str(api.id.sym()).unwrap_or_default().to_owned();
+        Ok(Flight::new(parts, (hooks::request_hooks(program, api), bridge), read).naming(named, spec.attempts + 1))
     }
 }
 

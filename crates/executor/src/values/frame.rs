@@ -50,6 +50,8 @@ pub struct Frame {
     /// no status, the call is judged by `status: 2xx` (`101` on a `websocket` api) first, as
     /// every call is.
     pub api_checks_only: bool,
+    /// Inside a `test:` action written `cleanup: false`: its calls register no cleanup (D866).
+    pub keep: bool,
 }
 
 /// One turn of a `repeat` or `forEach` loop.

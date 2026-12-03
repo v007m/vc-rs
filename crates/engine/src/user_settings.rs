@@ -32,7 +32,7 @@ const SHAPES: &[(&str, &str)] = &[
     ("limits.concurrency", "a whole number above 0"),
     ("limits.connectionsPerHost", "a whole number above 0"),
     ("defaults.timeout", "a duration such as `250ms`, `2s` or `1m`"),
-    ("defaults.retry.attempts", "a whole number"),
+    ("defaults.retry.max", "a whole number"),
     ("defaults.retry.delay", "a duration such as `250ms`, `2s` or `1m`"),
     ("reports.dir", "a folder inside this project, written as plain names"),
     ("reports.formats", "report formats joined with `,`, such as `ctrf,html`"),

@@ -193,7 +193,7 @@ fn agent_call(request: &CallRequest) -> Option<AgentCall> {
         tool: CALL_TOOL.to_owned(),
         profiles: request.profiles.clone(),
         summary: adhoc::target(request).to_owned(),
-        arguments: json!({"api": request.api, "vars": vars, "keep": request.keep}),
+        arguments: json!({"api": request.api, "vars": vars, "cleanup": !request.keep}),
         ..AgentCall::default()
     })
 }

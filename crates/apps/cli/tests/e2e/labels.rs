@@ -158,7 +158,7 @@ async fn a_skipped_test_is_reported_inside_its_file_and_counted_in_its_totals() 
 async fn a_retried_failure_is_shown_once_under_its_attempts() {
     let server = MockServer::start().await.unwrap();
     let test = "tests:\n  - id: wantsAnError\n    call: users#list\n    expect: {status: 500}\n\
-                \x20   retry: {attempts: 2, delay: 10ms}\n";
+                \x20   retry: {max: 2, delay: 10ms}\n";
     let project = Project::new(&[CONFIG, USERS, ("services/users/retried.test.yaml", test)]);
     let run = project.run(&server.base_url(), &[]).output().unwrap();
     let printed = String::from_utf8_lossy(&run.stdout);

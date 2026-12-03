@@ -162,6 +162,47 @@ async fn a_test_that_passes_on_retry_is_flaky() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_test_whose_step_passed_only_after_its_own_retry_is_flaky() {
+    let mut fixture = Fixture::new();
+    let flaky = fixture.call("/flaky");
+    fixture.action_mut(flaky).retry = Some(Retry { attempts: 2, delay: vc_model::Duration::new(SECOND) });
+    let test = fixture.test(vec![flaky], None);
+    let plan = fixture.plan(&[], &[(test, 1)]);
+    let outcome = run(fixture, plan, RunOptions::default(), &[]).await;
+    assert_eq!(outcome.summary, RunSummary { status: RunStatus::Passed, totals: totals([0, 0, 0, 1, 0]) });
+    let result = outcome.results()[0];
+    assert_eq!((result.status, result.attempts, outcome.sent("/flaky")), (TestStatus::Flaky, 1, 2));
+    assert!(result.failure.is_some(), "the failed attempt before the pass is kept");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_step_that_passes_first_time_stays_passed_whatever_its_retry() {
+    let mut fixture = Fixture::new();
+    let users = fixture.call("/users");
+    fixture.action_mut(users).retry = Some(Retry { attempts: 2, delay: vc_model::Duration::new(SECOND) });
+    let test = fixture.test(vec![users], None);
+    let plan = fixture.plan(&[], &[(test, 1)]);
+    let outcome = run(fixture, plan, RunOptions::default(), &[]).await;
+    assert_eq!((outcome.results()[0].status, outcome.sent("/users")), (TestStatus::Passed, 1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn cleanup_false_on_a_test_action_keeps_what_the_reused_steps_made() {
+    for (keep, cleaned) in [(false, 1), (true, 0)] {
+        let mut fixture = Fixture::new();
+        let delete = fixture.call("/users/delete");
+        let create = fixture.creating("/users", delete);
+        let flow = fixture.test(vec![create], None);
+        let reuse = fixture.action(ActionKind::Test(flow));
+        fixture.action_mut(reuse).keep = keep;
+        let test = fixture.test(vec![reuse], None);
+        let plan = fixture.plan(&[], &[(test, 1)]);
+        let outcome = run(fixture, plan, RunOptions::default(), &[]).await;
+        assert_eq!((outcome.cleaned().len(), outcome.sent("/users/delete")), (cleaned, cleaned), "keep: {keep}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn cancelling_during_a_retry_wait_gives_up_with_the_failure() {
     let mut fixture = Fixture::new();
     let fail = fixture.call("/fail");
@@ -262,6 +303,8 @@ async fn a_test_past_its_timeout_fails_and_each_attempt_gets_the_whole_timeout()
     let result = outcome.results()[0];
     let code = result.failure.as_ref().and_then(|failure| failure.code.clone());
     assert_eq!((result.attempts, code), (2, Some(Code::V5104.to_string())));
+    let message = result.failure.as_ref().map(|failure| failure.message.as_str()).unwrap_or_default();
+    assert!(message.starts_with("test timeout 2s passed"), "the run output names the limit that expired: {message}");
     assert_eq!((outcome.sent("/slow"), outcome.elapsed), (2, 5 * SECOND), "2 s, the 1 s delay, then 2 s");
     assert_eq!(result.duration, 5 * SECOND, "both attempts and the delay, on the executor's clock (D305)");
 }

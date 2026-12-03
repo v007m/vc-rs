@@ -6,8 +6,8 @@ fn made(before: Option<&str>, edits: &[(&str, Option<&str>)]) -> String {
 
 #[test]
 fn a_new_file_starts_with_its_comment_and_takes_nested_settings() {
-    let text = made(None, &[("defaults.timeout", Some("12s")), ("defaults.retry.attempts", Some("2"))]);
-    assert_eq!(text, format!("{HEADER}defaults:\n  timeout: 12s\n  retry:\n    attempts: 2\n"));
+    let text = made(None, &[("defaults.timeout", Some("12s")), ("defaults.retry.max", Some("2"))]);
+    assert_eq!(text, format!("{HEADER}defaults:\n  timeout: 12s\n  retry:\n    max: 2\n"));
 }
 
 #[test]
@@ -27,11 +27,11 @@ fn a_list_setting_with_several_values_is_written_as_a_list_over_a_scalar() {
 
 #[test]
 fn a_removal_takes_the_maps_it_leaves_empty_and_a_missing_key_is_no_change() {
-    let before = "profile: dev\ndefaults:\n  retry:\n    attempts: 2\n";
-    assert_eq!(made(Some(before), &[("defaults.retry.attempts", None)]), "profile: dev\n");
+    let before = "profile: dev\ndefaults:\n  retry:\n    max: 2\n";
+    assert_eq!(made(Some(before), &[("defaults.retry.max", None)]), "profile: dev\n");
     assert_eq!(made(Some(before), &[("vars.none", None)]), before);
-    let kept = "defaults:\n  timeout: 5s\n  retry:\n    attempts: 2\n";
-    assert_eq!(made(Some(kept), &[("defaults.retry.attempts", None)]), "defaults:\n  timeout: 5s\n");
+    let kept = "defaults:\n  timeout: 5s\n  retry:\n    max: 2\n";
+    assert_eq!(made(Some(kept), &[("defaults.retry.max", None)]), "defaults:\n  timeout: 5s\n");
 }
 
 #[test]

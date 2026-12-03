@@ -197,7 +197,7 @@ pub struct CallRequest {
     pub api: String,
     /// `--var name=value`, in order; each beats the vars the api and the config define.
     pub vars: Vec<String>,
-    /// `--keep`: the api's cleanup does not run afterwards.
+    /// `--no-cleanup` (`--keep`): the api's cleanup does not run afterwards.
     pub keep: bool,
     /// `--profile`, in order; later ones win. Each may be a comma list.
     pub profiles: Vec<String>,

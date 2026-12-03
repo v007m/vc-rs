@@ -50,7 +50,7 @@ async fn hooks_sign_the_request_save_values_and_judge_the_response() {
     let server = MockServer::start().await.unwrap();
     let test = concat!(
         "tests:\n  - id: sendsSignedOrder\n    steps:\n",
-        "      - function: ../../hooks/seed.ts#seed\n        provides: [orderId]\n",
+        "      - function: ../../hooks/seed.ts#seed\n        saves: [orderId]\n",
         "      - call: signed#echo\n        body: {orderId: '${var.orderId}'}\n",
         "        expect:\n          custom:\n            - function: ../../hooks/checks.ts#echoed\n",
         "          cel:\n            signed: \"size(response.body.headers['x-signature']) == 64\"\n",
@@ -107,7 +107,7 @@ async fn hooks_read_the_run_s_secrets_and_never_show_them() {
     );
     let test = concat!(
         "tests:\n  - id: signsWithTheKey\n    steps:\n",
-        "      - function: ../../hooks/sign.ts#seed\n        provides: [keyed]\n",
+        "      - function: ../../hooks/sign.ts#seed\n        saves: [keyed]\n",
         "      - call: signed#echo\n        body: {keyed: '${var.keyed}'}\n",
         "        expect:\n          body: {match: {body.keyed: 'yes'}}\n",
         "          cel:\n            signed: \"size(response.body.headers['x-signature']) == 64\"\n",
@@ -128,12 +128,12 @@ async fn hooks_read_the_run_s_secrets_and_never_show_them() {
 }
 
 /// A value a reused test saves is declared by the `test:` step (D282); one a `function:` step
-/// saves without `provides` is still V5108 when it is read (the file's `vars` let `vc check` pass).
+/// saves without `saves` is still V5108 when it is read (the file's `vars` let `vc check` pass).
 #[tokio::test(flavor = "multi_thread")]
 async fn only_an_undeclared_function_save_is_v5108_when_read() {
     let server = MockServer::start().await.unwrap();
     let test = concat!(
-        "vars: {orderId: none}\ntests:\n  - id: makesOrder\n    standalone: false\n    steps:\n",
+        "vars: {orderId: none}\ntests:\n  - id: makesOrder\n    reuseOnly: true\n    steps:\n",
         "      - call: signed#echo\n        body: {orderId: o-1}\n",
         "        save: {madeId: '${response.body.body.orderId}'}\n",
         "  - id: reusesTheOrder\n    steps:\n      - test: makesOrder\n",
@@ -148,7 +148,7 @@ async fn only_an_undeclared_function_save_is_v5108_when_read() {
     let said = crate::said(&output);
     assert_eq!(output.status.code(), Some(0), "{said}");
     assert_eq!(said.matches("V5108").count(), 1, "only the function's undeclared `orderId`: {said}");
-    assert!(said.contains("add `provides: [orderId]`"), "{said}");
+    assert!(said.contains("add `saves: [orderId]`"), "{said}");
     assert!(!said.contains("madeId` was saved"), "the reused test's save is declared: {said}");
 }
 

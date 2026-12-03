@@ -63,7 +63,7 @@ impl Tool for RunTests {
     }
 }
 
-/// `call_api {api, vars?, keep?}`: sends one api, as `vc call` does.
+/// `call_api {api, vars?, cleanup?}`: sends one api, as `vc call` does.
 struct CallApi;
 
 #[async_trait]
@@ -73,7 +73,7 @@ impl Tool for CallApi {
     }
 
     fn description(&self) -> &'static str {
-        "Sends one api with its auth and checks, then runs its cleanup unless `keep` is true. \
+        "Sends one api with its auth and checks, then runs its cleanup unless `cleanup` is false (`keep: true` is the old spelling). \
          The project's agent rules may refuse the call or wait for a person to approve it."
     }
 
@@ -85,15 +85,15 @@ impl Tool for CallApi {
         let api = json!({"type": "string", "description": "The api's full ID, such as users#create."});
         let vars =
             json!({"type": "object", "description": "Vars to send it with, over the api's own: {\"userId\": 7}."});
-        let keep = json!({"type": "boolean", "description": "Leaves what the call made: its cleanup does not run."});
-        object(json!({ "api": api, "vars": vars, "keep": keep }), &["api"])
+        let cleanup = json!({"type": "boolean", "description": "False leaves what the call made: its cleanup does not run. Default true."});
+        object(json!({ "api": api, "vars": vars, "cleanup": cleanup }), &["api"])
     }
 
     async fn call(&self, cx: &Cx, args: &Args) -> Result<Value, McpError> {
         let request = CallRequest {
             api: text(args, "api")?,
             vars: pairs(args, "vars")?,
-            keep: flag(args, "keep")?,
+            keep: leaves(args)?,
             profiles: cx.profiles.clone(),
             sets: cx.sets.clone(),
             agent: Some(cx.agent.clone()),
@@ -103,6 +103,12 @@ impl Tool for CallApi {
         let report = cx.engine.call(&request).await?;
         Ok(json!({ "exit": report.exit, "response": report.response, "text": report.text, "notices": report.notices }))
     }
+}
+
+/// Whether the call leaves what it made: `cleanup: false`, or the old `keep: true` (D866).
+fn leaves(args: &Args) -> Result<bool, McpError> {
+    let cleanup = if args.get("cleanup").is_some_and(|value| !value.is_null()) { flag(args, "cleanup")? } else { true };
+    Ok(!cleanup || flag(args, "keep")?)
 }
 
 /// `write_definition {path, text}`: writes one api, test or load file whole, once it compiles.

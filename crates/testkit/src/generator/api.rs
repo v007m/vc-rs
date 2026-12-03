@@ -9,7 +9,7 @@ headers:
 vars:
   term: %word%
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       term: %word%-eu
 

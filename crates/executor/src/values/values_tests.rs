@@ -383,7 +383,7 @@ fn reading_a_value_a_function_saved_undeclared_is_one_v5108_warning() {
     assert_eq!(found, [(Some(Code::V5108.to_string()), Some(seed))], "`n` is not read; `userId` is declared");
     assert_eq!(
         warnings[0].message,
-        "`var.token` was saved by a `function:` step that does not declare it; add `provides: [token]` to that step"
+        "`var.token` was saved by a `function:` step that does not declare it; add `saves: [token]` to that step"
     );
     let hook = Render::new(&request).unwrap();
     assert_eq!((hook.hook_vars()["n"].clone(), hook.warnings()), (json!(2), vec![]), "a hook's vars are not reads");

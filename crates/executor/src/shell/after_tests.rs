@@ -44,6 +44,8 @@ async fn an_after_call_s_timeout_is_per_attempt_so_its_http_retry_runs() {
     let (code, message) = failure(&outcome).unwrap_or_default();
     assert_eq!(code, Some(Code::V5104.to_string()));
     assert!(!message.contains("ran past its own"), "the request's own timeout, not a whole-action one: {message}");
+    assert!(message.starts_with("request timeout 2s (api `"), "{message}");
+    assert!(message.ends_with(", attempt 2/2)"), "the second of the two tries http.retry allows: {message}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -61,5 +63,5 @@ async fn an_after_call_s_poll_stops_at_its_poll_timeout_not_the_call_s() {
     assert_eq!((outcome.sent("/fail"), outcome.elapsed), (4, 3 * SECOND), "sent at 0, 1, 2 and 3 s");
     let (code, message) = failure(&outcome).unwrap_or_default();
     assert_eq!(code, Some(Code::V5104.to_string()));
-    assert!(message.starts_with("`poll.until` did not hold within 3s"), "{message}");
+    assert!(message.starts_with("poll timeout 3s: `poll.until` did not hold"), "{message}");
 }

@@ -61,15 +61,15 @@ async fn each_setting_reads_the_config() {
 async fn the_retry_group_explains_each_of_its_settings() {
     let config: (&str, &[u8]) = (
         "vibranium.config.yaml",
-        b"syntaxVersion: 2\ndefaults: {retry: {attempts: 1}}\nprofiles:\n  - id: dev\n    default: true\n",
+        b"syntaxVersion: 2\ndefaults: {retry: {max: 1}}\nprofiles:\n  - id: dev\n    default: true\n",
     );
     let retrying = builder(FakeVcs::default()).sources(Arc::new(MemorySources::new(&[config]))).build().unwrap();
     let request = ExplainRequest { sets: vec!["defaults.retry.delay=50ms".into()], ..ExplainRequest::default() };
-    let expected = "defaults.retry.attempts = 1  (vibranium.config.yaml)\n  over 0  (built-in)\n\
+    let expected = "defaults.retry.max = 1  (vibranium.config.yaml)\n  over 0  (built-in)\n\
                     defaults.retry.delay = 50ms  (--set)\n  over 0s  (vibranium.config.yaml)\n  over 0s  (built-in)\n";
     assert_eq!(explained(&retrying, "defaults.retry", &request).await, expected);
-    let bare = explained(&engine(FakeVcs::default()), "defaults.retry.attempts", &ExplainRequest::default()).await;
-    assert_eq!(bare, "defaults.retry.attempts = 0  (built-in)\n");
+    let bare = explained(&engine(FakeVcs::default()), "defaults.retry.max", &ExplainRequest::default()).await;
+    assert_eq!(bare, "defaults.retry.max = 0  (built-in)\n");
 }
 
 #[tokio::test]

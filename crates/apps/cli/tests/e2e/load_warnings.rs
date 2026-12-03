@@ -1,5 +1,5 @@
 //! `vc load` keeps the warnings its iterations raise (#128, D770): a `function:` step that saves a
-//! value without `provides` warns V5108 on every iteration, and the run lists that warning once
+//! value without `saves` warns V5108 on every iteration, and the run lists that warning once
 //! with its count, in the JSON report's notices and on stderr.
 
 use serde_json::Value;
@@ -28,7 +28,7 @@ const SEED: (&str, &str) = (
     "hooks/seed.ts",
     "export function seed({ vars }: { vars: { word: string } }) {\n  return { orderId: `o-${vars.word}` };\n}\n",
 );
-/// A `function:` step saves `orderId` without `provides`, and the call after it reads it: V5108.
+/// A `function:` step saves `orderId` without `saves`, and the call after it reads it: V5108.
 const TESTS: (&str, &str) = (
     "services/signed/flow.test.yaml",
     concat!(
@@ -42,7 +42,7 @@ const PEAK: (&str, &str) = (
     "mix:\n  - {test: signed.flow#readsSeed, weight: 1}\nstages:\n  - {duration: 2s, users: 2}\n",
 );
 
-const WARNING: &str = "V5108: `var.orderId` was saved by a `function:` step that does not declare it; add `provides: [orderId]` to that step (";
+const WARNING: &str = "V5108: `var.orderId` was saved by a `function:` step that does not declare it; add `saves: [orderId]` to that step (";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_warning_every_iteration_raises_is_listed_once_with_its_count() {

@@ -53,7 +53,7 @@ fn warning(program: &Program, name: &str, origin: ActionId) -> Failure {
     let saver = program.actions.get(usize::try_from(origin.index()).unwrap_or(usize::MAX));
     let kind = saver.map_or("function", |saver| ActionKindTag::of(&saver.kind).as_str());
     let message = format!(
-        "`var.{name}` was saved by a `{kind}:` step that does not declare it; add `provides: [{name}]` to that step"
+        "`var.{name}` was saved by a `{kind}:` step that does not declare it; add `saves: [{name}]` to that step"
     );
     Failure::new(message).with_code(Code::V5108.to_string()).at(origin)
 }

@@ -90,7 +90,7 @@ fn new_get_test_sets_no_var(project: &Project, why: &str) {
 
 #[test]
 fn new_test_leaves_a_var_the_api_file_sets_at_its_root_or_in_a_profile() {
-    for vars in ["vars: {userId: u_1}\n", "profiles:\n  - id: dev\n    vars: {userId: u_1}\n"] {
+    for vars in ["vars: {userId: u_1}\n", "profiles:\n  - profile: dev\n    vars: {userId: u_1}\n"] {
         let api = users_api(vars);
         new_get_test_sets_no_var(&Project::new(&[CONFIG, (api.0, &api.1)]), vars);
     }

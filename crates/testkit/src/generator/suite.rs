@@ -13,7 +13,7 @@ vars:
   label: %area%-%word%
   quantity: %qty%
 profiles:
-  - id: staging
+  - profile: staging
     vars:
       quantity: %double%
 

@@ -69,7 +69,7 @@ pub struct Test {
     pub skip: Option<Skip>,
     /// `allowFailure` (D248).
     pub allow_failure: Option<AllowFailure>,
-    /// `standalone`; true when not written.
+    /// Not `reuseOnly`; true when not written.
     pub standalone: bool,
     /// The whole item.
     pub span: SourceSpan,

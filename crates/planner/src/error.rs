@@ -22,9 +22,9 @@ pub enum PlanError {
         /// Test and file IDs close to it, closest first.
         suggestions: Vec<String>,
     },
-    /// A positional selector picks only tests with `standalone: false`, which run only when a
+    /// A positional selector picks only tests with `reuseOnly: true`, which run only when a
     /// `test:` action reuses them.
-    #[error("`{selector}` picks only tests with `standalone: false`, which run only when a `test:` action reuses them")]
+    #[error("`{selector}` picks only tests with `reuseOnly: true`, which run only when a `test:` action reuses them")]
     ReuseOnly {
         /// The selector as given.
         selector: String,
@@ -86,7 +86,7 @@ impl PlanError {
                 suggestions.first().map(|best| format!("did you mean `{best}`?"))
             }
             Self::ReuseOnly { test, .. } => {
-                Some(format!("run a test that has a `test: {test}` action, or remove `standalone: false`"))
+                Some(format!("run a test that has a `test: {test}` action, or remove `reuseOnly: true`"))
             }
             Self::NoSuchInstance { count, .. } => Some(format!("pick an instance from 1 to {count}")),
             Self::BadTagExpr { .. } => {
@@ -120,7 +120,7 @@ mod tests {
         let reuse = PlanError::ReuseOnly { selector: "a.b".into(), test: "a.b#c".into() };
         assert_eq!(
             reuse.help().as_deref(),
-            Some("run a test that has a `test: a.b#c` action, or remove `standalone: false`")
+            Some("run a test that has a `test: a.b#c` action, or remove `reuseOnly: true`")
         );
     }
 }

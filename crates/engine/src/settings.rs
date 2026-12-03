@@ -35,8 +35,8 @@ pub struct Settings {
     pub per_host: Option<u32>,
     /// `defaults.timeout`.
     pub timeout: Option<Duration>,
-    /// `defaults.retry.attempts`: further attempts of a failed test instance.
-    pub retry_attempts: Option<u32>,
+    /// `defaults.retry.max`: further attempts of a failed test instance.
+    pub retry_max: Option<u32>,
     /// `defaults.retry.delay`: the pause between them.
     pub retry_delay: Option<Duration>,
     /// `reports.dir`, absolute or relative to the root.
@@ -62,7 +62,7 @@ pub const KEYS: &[(&str, Apply)] = &[
     ("limits.concurrency", concurrency),
     ("limits.connectionsPerHost", per_host),
     ("defaults.timeout", timeout),
-    ("defaults.retry.attempts", retry_attempts),
+    ("defaults.retry.max", retry_max),
     ("defaults.retry.delay", retry_delay),
     ("reports.dir", reports_dir),
     ("reports.formats", formats),
@@ -106,14 +106,14 @@ impl Settings {
     /// `program` with the `defaults` these settings set in place of its config's: the timeout,
     /// and the retry's attempts and delay, each over the config's own.
     pub fn apply(&self, program: &mut Arc<Program>) {
-        if self.timeout.is_none() && self.retry_attempts.is_none() && self.retry_delay.is_none() {
+        if self.timeout.is_none() && self.retry_max.is_none() && self.retry_delay.is_none() {
             return;
         }
         let defaults = &mut Arc::make_mut(program).config.defaults;
         defaults.timeout = self.timeout.or(defaults.timeout);
-        if self.retry_attempts.is_some() || self.retry_delay.is_some() {
+        if self.retry_max.is_some() || self.retry_delay.is_some() {
             let written = defaults.retry.unwrap_or(Retry { attempts: 0, delay: Duration::new(StdDuration::ZERO) });
-            let attempts = self.retry_attempts.unwrap_or(written.attempts);
+            let attempts = self.retry_max.unwrap_or(written.attempts);
             defaults.retry = Some(Retry { attempts, delay: self.retry_delay.unwrap_or(written.delay) });
         }
     }
@@ -223,9 +223,9 @@ fn timeout(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
     Ok(())
 }
 
-fn retry_attempts(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
+fn retry_max(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
     let attempts = entry.value.trim().parse::<u32>().map_err(|_| format!("`{}` is not a whole number", entry.value))?;
-    settings.retry_attempts = Some(attempts);
+    settings.retry_max = Some(attempts);
     Ok(())
 }
 

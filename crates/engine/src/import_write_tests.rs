@@ -49,7 +49,7 @@ const TESTS: &str = "tests:
     name: List
     before:
       - call: pets#create
-        keep: true
+        cleanup: false
     call: pets#list
     expect:
       status: 200

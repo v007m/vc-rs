@@ -46,6 +46,14 @@ async fn call_api_sends_an_allowed_api() {
     assert!(called["text"].is_string());
 }
 
+#[test]
+fn a_call_leaves_what_it_made_on_cleanup_false_and_on_the_old_keep_true() {
+    let leaves = |given: serde_json::Value| super::leaves(&args(given)).unwrap();
+    assert!(!leaves(json!({})) && !leaves(json!({"cleanup": true})));
+    assert!(leaves(json!({"cleanup": false})) && leaves(json!({"keep": true})));
+    assert!(!leaves(json!({"keep": false})));
+}
+
 #[tokio::test]
 async fn write_definition_writes_a_file_that_compiles() {
     let (dir, engine) = project();

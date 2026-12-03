@@ -21,8 +21,8 @@ pub struct CallArgs {
     /// the api and the config define.
     #[arg(long = "var", value_name = "NAME=VALUE")]
     vars: Vec<String>,
-    /// Leaves what the call made: the api's cleanup does not run afterwards.
-    #[arg(long)]
+    /// Leaves what the call made: the api's cleanup does not run afterwards (`--keep` is the old name).
+    #[arg(long = "no-cleanup", alias = "keep")]
     keep: bool,
     #[command(flatten)]
     layers: LayerArgs,
@@ -30,7 +30,7 @@ pub struct CallArgs {
     save: SaveArgs,
 }
 
-/// `vc call <apiId> [--var] [--keep] [--profile] [--set]`: exit 0 the api's expect held, 1 it
+/// `vc call <apiId> [--var] [--no-cleanup] [--profile] [--set]`: exit 0 the api's expect held, 1 it
 /// did not, 2 unknown api or bad flag.
 pub fn run(args: &CallArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let located = match project::locate(project)? {

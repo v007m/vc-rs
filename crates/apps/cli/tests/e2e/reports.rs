@@ -18,7 +18,7 @@ const MIXED: (&str, &str) = (
      \x20 - id: wantsAnError\n    call: users#list\n    expect: {status: 500}\n\
      \x20 - id: isParked\n    call: users#list\n    skip: {reason: later}\n\
      \x20 - id: passesSecondTime\n    call: scripted#flaky\n    expect: {status: 200}\n\
-     \x20   retry: {attempts: 2, delay: 10ms}\n",
+     \x20   retry: {max: 2, delay: 10ms}\n",
 );
 
 const STATUSES: &[&str] = &["passed", "failed", "skipped", "pending", "other"];
@@ -110,7 +110,7 @@ fn attr(tag: &str, name: &str) -> Option<String> {
 const RETRIED: (&str, &str) = (
     "services/scripted/retried.test.yaml",
     "name: Retried\ntests:\n  - id: passesSecondTime\n    call: scripted#flaky\n    expect: {status: 200}\n\
-     \x20   retry: {attempts: 2, delay: 50ms}\n  - id: listsUsers\n    call: users#list\n",
+     \x20   retry: {max: 2, delay: 50ms}\n  - id: listsUsers\n    call: users#list\n",
 );
 const QUICK: (&str, &str) = (
     "services/users/quick.test.yaml",

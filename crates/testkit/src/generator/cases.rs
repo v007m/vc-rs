@@ -2,7 +2,7 @@
 pub const PREPARE: &str = "
   - id: preparesItem
     name: Prepares a record for the other files
-    standalone: false
+    reuseOnly: true
     steps:
       - call: %svc%#create
       - id: checkStep

@@ -47,7 +47,7 @@ fn every_key_reads_its_value() {
     let pairs = [
         ("limits.connectionsPerHost", "3"),
         ("defaults.timeout", "2s"),
-        ("defaults.retry.attempts", "0"),
+        ("defaults.retry.max", "0"),
         ("defaults.retry.delay", "250ms"),
         ("reports.dir", "out"),
         ("reports.formats", "ctrf,junit"),
@@ -56,7 +56,7 @@ fn every_key_reads_its_value() {
     let settings = Settings::resolve(&[&layer("--set", &pairs)], &[]).unwrap();
     assert_eq!(settings.per_host, Some(3));
     assert_eq!(settings.timeout.map(vc_model::Duration::get), Some(Duration::from_secs(2)));
-    assert_eq!(settings.retry_attempts, Some(0));
+    assert_eq!(settings.retry_max, Some(0));
     assert_eq!(settings.retry_delay.map(vc_model::Duration::get), Some(Duration::from_millis(250)));
     assert_eq!(settings.reports_folder(), Some("out"));
     assert!(!settings.project_reports_dir(), "`--set` is the user's");
@@ -86,7 +86,7 @@ fn an_unknown_key_or_a_bad_value_names_its_layer() {
         ("limits.concurrency", "0"),
         ("limits.connectionsPerHost", "x"),
         ("defaults.timeout", "soon"),
-        ("defaults.retry.attempts", "-1"),
+        ("defaults.retry.max", "-1"),
         ("defaults.retry.delay", "soon"),
         ("reports.dir", " "),
         ("reports.html.layout", "x"),
@@ -102,7 +102,7 @@ fn applied_settings_replace_the_configs_defaults_field_by_field() {
     let mut program = Program::default();
     program.config.defaults.retry = Some(written);
     let mut program = Arc::new(program);
-    let attempts = Settings { retry_attempts: Some(5), ..Settings::default() };
+    let attempts = Settings { retry_max: Some(5), ..Settings::default() };
     attempts.apply(&mut program);
     assert_eq!(program.config.defaults.retry, Some(Retry { attempts: 5, ..written }));
     let mut bare = Arc::new(Program::default());
