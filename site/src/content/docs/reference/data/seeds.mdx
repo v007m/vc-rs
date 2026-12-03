@@ -77,8 +77,8 @@ tests:
 The demo echoed back:
 
 ```json
-{ "sameEmail1": "ara@example.com", "sameEmail2": "ara@example.com",
-  "inline1": "quod", "inline2": "repellendus" }
+{ "inline1": "minima", "inline2": "nisi",
+  "sameEmail1": "naomie@example.com", "sameEmail2": "naomie@example.com" }
 ```
 
 ### Once per loop iteration
@@ -119,9 +119,9 @@ Every failing run ends with its seed. Here a step of `sample.memo` failed its `e
 $ vc run sample.memo
 ...
 next     vc run --failed
-seed 1400448962129958462: pass `--seed 1400448962129958462` to run with the same generated data
+seed 7513224239756542: pass `--seed 7513224239756542` to run with the same generated data
 
-$ vc run sample.memo --seed 1400448962129958462
+$ vc run sample.memo --seed 7513224239756542
 ```
 
 Running `--seed 42` twice in a row gave byte-for-byte the same request bodies.

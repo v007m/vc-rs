@@ -65,7 +65,8 @@ tests:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `cache.for` | duration | — | yes | How long the result is reused |
+| `cache` | duration or map | — | no | `cache: 12h` is the same as `cache: {for: 12h}` |
+| `cache.for` | duration | — | yes | How long the result is reused, when `cache` is a map |
 | `cache.verify` | an action | — | no | A quick call that confirms the data still exists. If it fails, the action runs again |
 
 `cache` works on `call` and `test` actions.

@@ -138,7 +138,7 @@ error[V2105]: `fake` is not available in CEL
    |
 35 |         $cel: fake.person.firstName
    |               ^^^^^^^^^^^^^^^^^^^^^
-   = help: CEL reads response, request, var, env, item, iteration, example and step ids; set a var from a `${…}` template and read it as `var.<name>`
+   = help: CEL reads response, request, var, env, run, dataset, item, iteration, example and `step.<id>`; set a var from a `${…}` template and read it as `var.<name>`
 ```
 
 An `int` times a `double`, at run time:
@@ -146,6 +146,7 @@ An `int` times a `double`, at run time:
 ```console
 ✕ tpl.bad#mixesIntAndDouble                                       0ms
   error[V5111]: Unsupported binary operator 'mul': Float(19.5), Int(2)
+     = at: call tpl#echo
 ```
 
 An expression that does not parse:
