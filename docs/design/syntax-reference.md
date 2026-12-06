@@ -634,7 +634,7 @@ File-level keys of a test file:
 | `beforeEach`, `afterEach` | lists of actions | Run around every test instance in the file |
 | `tests` | list | The tests |
 | `skip` | a reason, or reason and until | Skip every test in the file (see Skipping) |
-| `allowFailure` | a reason, or reason and until | Every test in the file may fail without failing the run (see Allowing a failure) |
+| `allowFailure` | a reason, reason and until, or `false` | Every test in the file may fail without failing the run (see Allowing a failure) |
 
 Each item in `tests`:
 
@@ -660,7 +660,7 @@ Each item in `tests`:
 | `retry` | a count, or `max` and `delay` | `defaults.retry` | Re-run the whole test instance after a failure, up to `max` more times (`retry: 2` is `retry: {max: 2}`), cleanups included; a pass after a failure is reported as flaky (D126, D862). `attempts` is the old name for `max`, V1019. A failure that repeats across attempts is shown once, under the attempts it happened in (`attempts 1, 2 and 3 of 3:`) |
 | `timeout` | duration | none | Limit on the whole test, per retry attempt: there is no deadline unless one is set, and each request still has its own (`defaults.timeout`, the api's or the call's `timeout`). The run output says which limit expired: `request timeout 5s (api users#get, attempt 2/3)`, `poll timeout 30s` or `test timeout 60s` (D848). `after` and `afterEach` actions are outside it: each is limited only by its own `timeout`, as for its kind (on a call, per attempt, so its `http.retry` and `poll` run in full; D324), else by its kind's default |
 | `skip` | a reason, or reason and until | — | Skip with a reason, optionally until a date; reported as skipped (see Skipping) |
-| `allowFailure` | a reason, or reason and until | the file's | Run and report the test, but a failure does not fail the run (see Allowing a failure) |
+| `allowFailure` | a reason, reason and until, or `false` | the file's | Run and report the test, but a failure does not fail the run (see Allowing a failure) |
 | `reuseOnly` | boolean | `false` | `true`: runs only when reused with `test:`, never on its own (D867; `standalone: false` is the old spelling, V1019) |
 
 With `steps`, `defaults` holds what every `call` step starts from (D851): `auth`, `headers`, `query` and `expect`. A step's own `auth` replaces the default, its `headers` and `query` merge over it by name, and its `expect` merges with it and with the api's (D123). `test:`, `function` and `command` steps take none; a `test:` step runs the reused test as written (D270). `body`, `poll`, `exchange` and `save` are written on the step that needs them: beside `steps` they are V2211, and so is `defaults` on a test without `steps`. The four defaults written beside `steps` (the old spelling) are V1019, and the fix moves them into `defaults`. This is the test's `defaults`; the config's `defaults` (timeout, retry, headers) are a different block.
@@ -691,7 +691,7 @@ With `steps`, `defaults` holds what every `call` step starts from (D851): `auth`
 
 Every step sends `x-request-source` and checks the `content-type`; only the last step checks the name, and `finalName` comes from `users#get`.
 
-Retries and statuses (D126): `retry` on a test re-runs the whole test instance, with its cleanups run between attempts. A pass after a failure is reported as **flaky**, and so is a pass after a step's own `retry` (D862). A **blocked** instance is never retried. Retrying a single request on a 5xx or a timeout is a transport setting, `http.retry` (D143, off by default), not a test retry; both are called retry because that is the word everyone knows (D845). Every test instance ends as passed, failed, blocked, skipped or flaky.
+Retries and statuses (D126): `retry` on a test re-runs the whole test instance, with its cleanups run between attempts. A pass after a failure is reported as **flaky**, and so is a pass after a step's own `retry` (D862). A **blocked** instance is never retried. Retrying a single request on a 5xx or a timeout is a transport setting, `http.retry` (D143, off by default), not a test retry; both are called retry because that is the word everyone knows (D845). Every test instance ends as passed, failed, blocked, skipped, flaky or allowed to fail.
 
 Two words mean several things here, and each says which in the output (D845, D848, D929):
 
@@ -1053,7 +1053,7 @@ beforeEach:
 | `custom` | list of functions, `- function: path#export` | `- function: ../../hooks/checks.ts#isSorted` |
 | `errors` | `[]`, `{$empty: false}`, a list of expected errors, or a matcher on them; only on a `graphql` api (else V2213, D345, D360); unwritten, errors fail the call (D855) | `errors: [{code: FORBIDDEN, path: user.secretNote}]` |
 | `messages` | a matcher on the list of messages a stream call received; each message check is a map of its fields (see Streams); only on an `sse`, `websocket` or streaming `grpc` api (else V2213, D380, D389) | `messages: {$none: {type: close}}` |
-| `replace` | `true` | Drop every inherited check and keep only the ones written here (D123) | `replace: true` |
+| `replace` | `true`: drop every inherited check and keep only the ones written here (D123) | `replace: true` |
 
 Merging (D123): checks are inherited from the api, then the test, then the step, and the more specific level wins. Each check is keyed by its kind and leaf path, such as `status`, `headers.content-type` or `body.id`; a check with the same key replaces the inherited one, and every other inherited check still applies. A `cel` check with the same label replaces the inherited one of that label, and a different label is added (D858); `custom` checks are only added. `replace: true` drops everything inherited. That is how a negative test expects 400 from an api whose normal result is 201.
 

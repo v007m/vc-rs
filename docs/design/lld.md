@@ -609,7 +609,7 @@ When nothing is an error, `link/build` fills a `ProgramBuilder` (in `vc-model`: 
 pub struct Diagnostic {
     pub code: Code,                       // V2003
     pub severity: Severity,               // Info < Warning < Error; worst = max()
-    pub message: String,                  // unknown api "orders#plcae"
+    pub message: String,                  // unknown api `orders#plcae`
     pub primary: Label,                   // span + short label under the caret
     pub secondary: Vec<Label>,            // other places involved (e.g. the earlier duplicate)
     pub notes: Vec<String>,               // = note: …
@@ -630,7 +630,7 @@ pub struct TextEdit { pub file: SourceFileId, pub range: Range<usize>, pub new_t
 `Code` is a registry of associated consts (`Code::V2003`), each with its number, default severity and title, and a category (V1 to V5) derived from the number's first digit; `Code::ALL` lists them in numeric order and `"V2003".parse::<Code>()` looks one up. The table is the one under [Diagnostic codes](#diagnostic-codes); a failure or blocked result there has severity `Error`. Diagnostics are built step by step, taking the severity from the code:
 
 ```rust
-Diagnostic::new(Code::V2003, span, "unknown api \"orders#plcae\"")
+Diagnostic::new(Code::V2003, span, "unknown api `orders#plcae`")
     .label("not defined").help("did you mean orders#place?")
     .fix(Fix::certain("Replace with orders#place", vec![TextEdit::replace(span, "orders#place")]))
 ```
@@ -643,9 +643,9 @@ Diagnostics render through the `Render` trait (`render(&Diagnostics, &SourceFile
 {
   "summary": { "errors": 1, "warnings": 0, "infos": 0 },
   "diagnostics": [{
-    "code": "V2003", "severity": "error", "message": "unknown api \"orders#plcae\"",
+    "code": "V2003", "severity": "error", "message": "unknown api `orders#plcae`",
     "primary": { "span": { "path": "services/orders/checkout.test.yaml", "line": 4, "column": 11, "endLine": 4, "endColumn": 23 }, "text": "not defined" },
-    "secondary": [], "notes": [], "help": ["did you mean orders#place?"],
+    "secondary": [], "notes": [], "help": ["did you mean `orders#place`?"],
     "fixes": [{ "title": "Replace with orders#place", "certain": true,
                 "edits": [{ "path": "services/orders/checkout.test.yaml", "range": { "start": 57, "end": 69 }, "newText": "orders#place" }] }]
   }]
@@ -1525,7 +1525,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V1001 | error | File is not valid YAML or JSON | — |
 | V1002 | error | YAML structure error (indentation, a mapping expected); a plain text with `: ` in it says to quote it, without repeating the text | when one reading is possible |
 | V1003 | error | `syntaxVersion` newer than this Vibranium, or missing | — |
-| V1004 | error | Unknown key | rename when one known key is close |
+| V1004 | error | Unknown key | a difference in case alone, or a singular or plural key whose value fits, is a certain rename; any other close key or matcher is suggested |
 | V1005 | error | Required key missing | — |
 | V1006 | error | Duplicate key in a map; labels the first one (D149) | — |
 | V1007 | error | YAML alias or anchor not supported: an alias (`*x`), including one naming a missing anchor; an anchor alone is ignored (D147, D149) | — |
@@ -1537,32 +1537,32 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V1013 | error | A hook file that a `function:` reference reaches is not valid TypeScript or JavaScript; underlined where the parser stopped | — |
 | V1014 | error | A GraphQL document, a `graphql` api's `graphql.document` or its `$file`, or an SDL schema file, does not parse (D356); underlined where the parser stopped | — |
 | V1015 | error | A `graphql.schema` file is not a schema (D347): SDL that holds an operation or a fragment or does not validate, or JSON that is not an introspection result; underlined at what is wrong, once per file | — |
-| V1016 | error | An `http.tls.clients` entry gives `pkcs12` beside `cert` or `key`, or none of them (D350) | give `cert` and `key` (PEM) or `pkcs12` |
+| V1016 | error | An `http.tls.clients` entry gives `pkcs12` beside `cert` or `key`, or none of them (D350) | — (help: give `cert` and `key` (PEM) or `pkcs12`) |
 | V1017 | error | An `http.tls.clients[].hosts` item is not `host`, `host:port` or `*.domain` (D350) | write the host; a URL gets its host as a certain fix |
 | V1018 | error | A `.proto` file that a `grpc.proto` names does not compile: it does not parse, imports a file that is not there, or names a type nothing declares; underlined where the compiler stopped, and once at the `proto:` that names it | — |
 | V1019 | error | A key, value or word written the way an older Vibranium spelled it (a renamed, moved or removed key, a bare matcher name or step id, an old pipe, a file `id:`, a graphql `body`); it still loads as the new spelling, so the fix is known, but it is an error. Declared per shape (`Renamed`) or emitted where the value is read (D844) | the new spelling; certain for a rename, a rewrite, a removal and a move into an absent parent, suggested when it has to guess; the `defaults` move edits only the moving lines and, when `limits` exists, says to move it by hand with no fix (D963) |
 | V2001 | error | Duplicate ID | — |
-| V2002 | error | Unknown auth, profile (also in an `http.tls.clients` entry's, a schedule's and an alert's `profiles`, D373, D957), dataset, generator or client certificate (an auth's `clientCert`; `none` is not one) | close match |
-| V2003 | error | Unknown api or test | one close match in the named file, or by whole ID for a bare ID; a moved file's new ID (D139) |
+| V2002 | error | Unknown auth, profile (also in an `http.tls.clients` entry's, a schedule's and an alert's `profiles`, D373, D957), dataset, generator or client certificate (an auth's `clientCert`; `none` is not one) | a `generator.` prefix or a registered old spelling is certain; a close name is suggested |
+| V2003 | error | Unknown api or test | a difference in case alone is certain; the one close match in the named file, or by whole ID for a bare ID, is suggested |
 | V2004 | error | `$file`, `function:`, `source.openapi` spec or snapshot reference not found | a certain `/…` fix when the path exists from the project root, else a close file name in the same folder and extension (suggested, D955) |
-| V2005 | error | Hook export not found | close export |
+| V2005 | error | Hook export not found | the close export (suggested) |
 | V2006 | error | Reserved ID: an `http.tls.clients` ID `none` (D372), or a reporter plugin whose ID is a built-in report format (D879). An action or test ID is free (D847) | — |
 | V2008 | error | A hook imports something a hook may not (a package, a `node:` module, `import()`), or a `function:` names a file that is not `.ts`, `.mts`, `.js` or `.mjs`; only project files, `vibranium:std` and `import type` from `@v007m/vibranium-sdk` are allowed | — |
-| V2009 | error | A `graphql` api's `operationName` names no operation of its document; the document holds several operations and none is named, or no operation (only fragments or type definitions); two of its operations share a name; or the operation is a subscription | the one close operation name |
+| V2009 | error | A `graphql` api's `operationName` names no operation of its document; the document holds several operations and none is named, or no operation (only fragments or type definitions); two of its operations share a name; or the operation is a subscription | the one close operation name (suggested) |
 | V2011 | error | A path written as text in `http.tls` (a `ca` entry, a client's `cert`, `key` or `pkcs12`) names a file `vc check` cannot read (D408, D409) | the one close name in its folder with the same extension (suggested fix, when the path is written plainly, D952, D955) |
 | V2012 | error | `http.tls` material written as text does not load (not PEM, an encrypted PEM key, a bundle that does not decode), or its parts do not fit: a key that is not the certificate's, a wrong passphrase (D408, D409); a key written alone is loaded alone (D430) | — |
-| V2101 | error | Var used but never set for some profile; the help names a shared action that saves it (`${var.seed.userId}`) | close var name |
+| V2101 | error | Var used but never set for some profile; the help names a shared action that saves it (`${var.seed.userId}`) | the close var name (suggested) |
 | V2102 | error | `${item}` outside `forEach`, `${example}` without `examples`, `${iteration}` outside a loop, `${field}` outside a redact `cel` rule (D137) | — |
-| V2103 | error | Unknown example or dataset column | close column |
+| V2103 | error | Unknown example or dataset column | the close column (suggested) |
 | V2105 | error | Unknown root, step or part, or one not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | — |
-| V2106 | error | `${secret.X}` names a secret `.env.schema` does not declare | the closest declared name, when one is close |
+| V2106 | error | `${secret.X}` names a secret `.env.schema` does not declare | the closest declared name, when one is close (suggested) |
 | V2107 | error | `${env.X}` reads a secret declared in `.env.schema`, around the redactor | `${secret.X}` |
 | V2108 | error | A `graphql` operation's non-null variable with no default is missing from `graphql.variables` (D358) | — |
-| V2109 | warning | `graphql.variables` of a `graphql` api gives a value for a variable the operation does not declare, which a server ignores (D357, D358) | the one close declared name |
+| V2109 | warning | `graphql.variables` of a `graphql` api gives a value for a variable the operation does not declare, which a server ignores (D357, D358) | the one close declared name (suggested) |
 | V2201 | error | Exactly one of `call` or `steps` needed | — |
 | V2205 | error | Cycle through `test:` reuse | — |
 | V2210 | error | Shared action saves values but has no `id` | add an id derived from the api |
-| V2211 | error | A key that works only beside another one that is missing (`parallel` without a loop, an `abortOn` metric with no threshold, `$remove` without `$extend`, an `http.tls.clients` entry's `cert` without `key` or `key` without `cert` when it has no `pkcs12`, `passphrase` without `pkcs12`; on a test, `defaults` without `steps`, and `body`, `poll`, `exchange` or `save` beside `steps`, D851) | add the partner, or remove the key |
+| V2211 | error | A key that works only beside another one that is missing (`parallel` without a loop, an `abortOn` metric with no threshold, `$remove` without `$extend`, an `http.tls.clients` entry's `cert` without `key` or `key` without `cert` when it has no `pkcs12`, `passphrase` without `pkcs12`; on a test, `defaults` without `steps`, and `body`, `poll`, `exchange` or `save` beside `steps`, D851) | — (help: add the partner, or remove the key) |
 | V2213 | error | A key that does not apply where it is written (D342): `body` on a `graphql` api, a `grpc` block left on an `http` one, a request key on a `test:`, `command` or `function` action (D270, D851, D852, D937) | remove the key |
 | V2214 | error | Two keys that exclude each other: `repeat` with `forEach` on a step or action (D863, D915; a test with `repeat` and `examples` runs rows × repeat) | — |
 | V2215 | error | An action `id` equals a var name in scope, so `${var.<id>.…}` is ambiguous (D869) | — |
@@ -1573,20 +1573,20 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2303 | error | Invalid status code or class, or an empty status map or list; or a status of the wrong kind for the api's type: a gRPC code (`NOT_FOUND`) on another type, or an HTTP code or class on a `grpc` api (D824, lint `StatusKinds`) | an upper-case class (`2XX`) is written `2xx` (D861) |
 | V2304 | error | Pipe or path cannot apply to that value's type | — |
 | V2305 | error | Template or CEL does not parse (unclosed `${`, empty `${}`, bad path segment, malformed pipe arguments; D144); a dash in a header name says to write `headers["content-length"]` | — |
-| V2306 | error | Matcher argument invalid (bad regex, `$between` with one value, `$type: int`); also a literal regex given to CEL `matches()`; a load threshold that is a bare value or not `$lt`, `$lte`, `$gt` or `$gte` (D959) | `$type: int` and `bool` become `integer` and `boolean` (D859) |
-| V2308 | error | Unknown pipe or wrong pipe arguments (arity, argument type; D145) | the closest pipe name, when one is close |
+| V2306 | error | Matcher argument invalid (bad regex, `$between` with one value, `$type: int`); also a literal regex given to CEL `matches()`; a load threshold that is a bare value or not `$lt`, `$lte`, `$gt` or `$gte` (D959) | a difference in case alone (`Integer`) is certain; `int` and `bool` for `integer` and `boolean`, and a close name, are suggested |
+| V2308 | error | Unknown pipe or wrong pipe arguments (arity, argument type; D145) | the closest pipe name, when one is close (suggested) |
 | V2309 | error | A `fromRegExp` pattern the generator cannot make text for: lookarounds, backreferences, `\b`, named groups, Unicode classes, `^`/`$` inside the pattern, a count over 256 or text over 10,000 characters (D174) | — |
 | V2310 | error | A `headers` key that is not an HTTP header name (RFC 9110 token): a space, a colon, another character outside the token, or a `${…}` template, since a name is never rendered | — |
 | V2311 | error | A `redact.rules` `regex` that does not compile, compiled as a run compiles it; the run's redactor would fail closed and mask every text | — |
 | V2312 | error | A `body.schema` written inline or in a named file that is not a valid JSON Schema, compiled as a run compiles it (D307); a templated path is left to the run's V5101 | — |
 | V2313 | error | `reports.dir` in the project config is an absolute path, a drive or has a `..` part, so it leaves the project; the help names the file and line and suggests `--out` (D327) | — |
-| V2314 | error | A `graphql` api's document does not fit the schema its file's `graphql.schema` names (D347, D368): an unknown field, a missing required argument, a value of the wrong type, a selection on a leaf; at the part at fault, once per document and schema | the one close field of the type |
+| V2314 | error | A `graphql` api's document does not fit the schema its file's `graphql.schema` names (D347, D368): an unknown field, a missing required argument, a value of the wrong type, a selection on a leaf; at the part at fault, once per document and schema | the one close field of the type (suggested) |
 | V2315 | error | A literal value in a `graphql` api's `graphql.variables` does not fit the type its operation declares for the variable, by the schema (`limit: "3"` for `Int`; D347, D368, D370); a value with a template (a `$${` is literal), `$cel`, `$extend` or `$remove` is not checked | — |
 | V2316 | error | An `awsSigV4` auth's `region` or `service` is written as text that is not lowercase letters, digits and `-`, or is empty (D440, D445); `vc check` does not check a value with a template | certain fix when lowercasing is enough |
 | V2317 | error | A schedule's `cron` is not five cron fields in UTC (minute, hour, day of the month, month, day of the week), each `*`, a number, a range, a step or a list of those within its field's values; the label names the field that is wrong (D700, D701) | — |
 | V2318 | error | An `oauth2*` auth sets both `clientAssertion` and `clientSecret`; the client authenticates one way (D777) | — |
-| V2319 | error | A `grpc` file's `service`, or an api's `rpc`, is not declared by its `.proto`; the message lists what is declared | the close name |
-| V2320 | error | A `grpc` api's `body` has a key that is no field of the request message, or a value of the wrong kind; values with a template, `$file` or a well-known type are checked when the call is encoded | the close field or enum name |
+| V2319 | error | A `grpc` file's `service`, or an api's `rpc`, is not declared by its `.proto`; the message lists what is declared | the close name (suggested) |
+| V2320 | error | A `grpc` api's `body` has a key that is no field of the request message, or a value of the wrong kind; values with a template, `$file` or a well-known type are checked when the call is encoded | a difference in case alone is certain; a close field or enum name is suggested |
 | V2321 | error | An `exchange` does not fit the rpc: a streaming rpc without one, or a unary rpc with one | — |
 | V2322 | error | A `jwt` auth's or a `clientAssertion`'s `headers` set `alg`, which is always the signing `alg` (D797) | remove the entry |
 | V3101 | error | No profile defined, or no active profile for this run | — (help: add `profiles:` with one profile marked `default: true`) |
@@ -1612,14 +1612,14 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4009 | warning | A sensitive header in `source.headers` has a literal value (D314) | — |
 | V4010 | warning | A `graphql` api's operation has no name; once per document, however many apis use it | name it after the api, `getUser` → `query GetUser` (certain fix, when the document holds that one operation and no other api uses it) |
 | V4012 | warning | A client `key` or `pkcs12` file can be read or written by its group or others, after following links; Unix only (D353, D411); from `vc check`, and as a run notice (D412) | — (help: `chmod 600 <path>`) |
-| V4013 | warning | An `http.tls.clients` entry's `key` is inline PEM, or its `passphrase` is text, written in the config (D353, D374); the value is masked in this and every other excerpt | read it with `${secret.NAME}` declared in `.env.schema` |
-| V4014 | warning | An auth's `secretAccessKey` or `sessionToken` is written as text in the config (D440, D446); the value is masked in this and every other excerpt | read it with `${secret.NAME}` declared in `.env.schema` |
-| V4015 | warning | An auth's or `clientAssertion`'s signing `key` is written as text in the config (D778, D779); the value is masked in this and every other excerpt | read it with `${secret.NAME}` declared in `.env.schema` |
+| V4013 | warning | An `http.tls.clients` entry's `key` is inline PEM, or its `passphrase` is text, written in the config (D353, D374); the value is masked in this and every other excerpt | — (help: read it with `${secret.NAME}` declared in `.env.schema`) |
+| V4014 | warning | An auth's `secretAccessKey` or `sessionToken` is written as text in the config (D440, D446); the value is masked in this and every other excerpt | — (help: read it with `${secret.NAME}` declared in `.env.schema`) |
+| V4015 | warning | An auth's or `clientAssertion`'s signing `key` is written as text in the config (D778, D779); the value is masked in this and every other excerpt | — (help: read it with `${secret.NAME}` declared in `.env.schema`) |
 | V4016 | warning | A `body.match` path starts with `$`, written as JSONPath (`$.data.id`); `$` and `$.` are the body root (D860) | write the path without it |
 | V4017 | warning | A name an earlier action saved is also one of the called api's own `vars` defaults (D872) | — |
-| V4018 | warning | A `VIB_*` environment variable is set; the prefix is now `VC_` and the old one is read for one round (D876). `vc check` counts it and puts it in `--json`, on its `.env` line or on `<environment>` (D964) | rename it |
+| V4018 | warning | A `VIB_*` environment variable is set; the prefix is now `VC_` and the old one is read for one round (D876). `vc check` counts it and puts it in `--json`, on its `.env` line or on `<environment>` (D964) | — (help: the `VC_` name that replaces it) |
 | V4019 | warning | An `examples` column is hidden by a test var of the same name (D850) | delete the test var when it only repeats `${example.<same>}` (suggested) |
-| V4020 | warning | A `VC_*` environment variable is set that vc does not read (`VC_PROFILE` is vc's output to Varlock), or a `VC_VAR_<name>` that matches a declared var only in case (D965); counted by `vc check` as V4018 is | write the name it reads |
+| V4020 | warning | A `VC_*` environment variable is set that vc does not read (`VC_PROFILE` is vc's output to Varlock), or a `VC_VAR_<name>` that matches a declared var only in case (D965); counted by `vc check` as V4018 is | — (help: write the name it reads) |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |
@@ -1641,7 +1641,6 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V5119 | failure | A plugin cannot be confined to its permissions on macOS (`sandbox-exec` cannot start, for example when `vc` itself runs sandboxed), so it is not started. The message says why and names the opt-out, `plugins.allowUnconfined: true` in the user config or `VC_PLUGINS_ALLOW_UNCONFINED=1`, never read from the project (D260). Only the work that used it fails | — |
 | V5120 | warning | `vc check` finds a `plugins` item a run would leave out: `vibranium.lock` cannot be read or does not approve it, it is not installed, its manifest asks for more than the lock grants, or its `config` holds a `${…}` value. The run warns the same way and goes on without it. A `reports.formats` name that is an installed plugin other than a reporter is V2302 | — |
 | V5121 | warning | The project's report folder (its `reports.dir`, or the project `.env`'s `VC_REPORTS_DIR`, else `.vibranium/reports`) leads outside the project through a link or a path, or cannot be resolved: a run and `vc report` write no report files, and `vc history prune` exits 2 and removes nothing (D327) | — |
-| V5122 | error | `vc build` finds no SDK in the project: no `@v007m/vibranium-sdk` in `package.json`'s dependencies or devDependencies, and no requirement named `vibranium` in `pyproject.toml` or a requirements file; help says how to install one, and it exits 2 (planned, #100, D335) | — |
 | V5123 | failure | An `expect.errors` check on a `graphql` api failed, or a response with errors had no such check: the default check, which fails any errors (D855). The response's errors, normalised to `{message, path, code, extensions}` with `path` dotted and `code` its `extensions.code`, did not match `[]`, `{$empty: false}`, the listed errors (as many errors as entries, each entry paired with its own error; the actual then gives the errors with their `count`, or the `unpaired` entries as written) or the matcher, or the body is not a JSON object or its `errors` (other than `null`, which is no errors) not a list. Only that call fails (D345, D360, D362, D363, D855) | — |
 | V5124 | failure | A 2xx response to a `graphql` api whose body is not a GraphQL response: not a JSON object with `data` or a non-null `errors`, or one whose `errors` is not a list. It fails the call even without `expect.errors`: it is the first failed check (the call's own, in place of any judged `expect.errors`, which cannot be judged on that body), so it shows with any other that failed, and no cleanup is registered; another status is left to the status check (D345). A `grpc` reply that is not whole uncompressed frames of the rpc's output message is V5124 too, whatever its status (D827) | — |
 | V5125 | error | `http.tls` material cannot be read when the run starts: a value that does not render, a file that is missing, unreadable, not a regular file or over 1 MiB, or text that is not a PEM certificate or key or a PKCS#12 bundle (an encrypted PEM key too). The run stops before any request, exit 2; the message names the entry and its key (`cert`, `key`, `pkcs12`), and the file only when the config wrote its path literally, never the key or a rendered value (D354, D390, D394) | — |

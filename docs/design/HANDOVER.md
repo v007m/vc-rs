@@ -5,7 +5,7 @@ The design was worked out between Sarath and Claude in one long claude.ai conver
 ## State on handover
 
 - **Done:** PRD, technical design, Rust LLD, syntax reference, CLI and workflow spec, and a decision log with D1–D95. The implementation kick-off grill (Round 15, D96–D137, plus D138–D140 in Round 16 and D141–D143 in Round 17) then settled the toolchain, repo layout, crate names, engineering rules and the open semantics for M0–M2. Also done: a Rust feasibility spike (passed) and clickable mockups of every CLI, TUI, web UI and report screen.
-- **Built since:** the engine, the CLI, TUI, MCP server and web UI, the plugin host, the `.proto` contracts and the docs site. The decision log runs to Round 125; the milestones are in the LLD.
+- **Built since:** the engine, the CLI, TUI, MCP server and web UI, the plugin host, the `.proto` contracts and the docs site. The decision log runs to Round 128 (D968); the milestones are in the LLD.
 - **Round 124 (D844–D888) is the YAML language review.** It renamed many keys and reworked a few blocks: `$` matchers, `${step.<id>}`, test `defaults:`, `graphql:` and `grpc: {rpc}` api blocks, `limits`, `VC_` env names, agents by effect (`run`, `write`, `call: {read, change, delete}`), `cleanup: false`, `reuseOnly`, `saves`, `retry: n`. The old spellings are not read as they were: each is error V1019 with a fix, so nothing runs until `vc check --fix` rewrites them (D844). Read the syntax reference for the current spellings; the older decision rows keep the words they used.
 
 ## The documents

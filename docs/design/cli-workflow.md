@@ -2,7 +2,7 @@
 
 Oct 23, 2026 · @Sarath
 
-This is how a developer works with Vibranium day to day from the terminal: starting a project, adding apis and tests, keeping them in step with OpenAPI, and running exactly the tests they want. The command is `vibranium`, with the short alias `vc`. The file formats themselves are in the Vibranium v2 Syntax Reference; terminal mockups of every flow below are on the **CLI** page of the Vibranium v2 Interface Mockups, next to the existing **Terminal UI**, **Web UI** and **HTML report** pages.
+This is how a developer works with Vibranium day to day from the terminal: starting a project, adding apis and tests, keeping them in step with OpenAPI, and running exactly the tests they want. The command is `vc`, also installed as `vibranium`. The file formats themselves are in the Vibranium v2 Syntax Reference; terminal mockups of every flow below are on the **CLI** page of the Vibranium v2 Interface Mockups, next to the existing **Terminal UI**, **Web UI** and **HTML report** pages.
 
 ## Everyday workflows
 
@@ -100,7 +100,7 @@ history:
   keepRuns: 50             # runs kept after each run, or `all`
 ```
 
-Any value here can be set from several places. Layers apply lowest to highest: built-in defaults < user config (`~/.config/vibranium/config.yaml`) < `vibranium.config.yaml` < the active profiles, in the order given < `.env` < `VC_*` environment variables < `--set key=value` on the command line, so `vc run --set defaults.timeout=60s` wins over every other config layer for one run. `--set vars.<name>` sets a config var, so a file's, test's or step's own `vars` still win over it (D287). A setting's `VC_*` variable is its `--set` key upper-snaked (`VC_LIMITS_CONNECTIONS_PER_HOST=4`, `VC_DEFAULTS_RETRY_MAX=1`, `VC_REPORTS_DIR=out`), and a var's is `VC_VAR_<name>` with the name as written (`VC_VAR_userId=7`, D182, D876). The old `VIB_*` names are still read, below the `VC_*` ones, with warning V4018, which names the `VC_` variable that replaces each (`VIB_DEFAULTS_RETRY_ATTEMPTS` → `VC_DEFAULTS_RETRY_MAX`). A `VC_*` name vc does not read is warning V4020 (`VC_PROFILE` is what vc gives Varlock, not a setting; `VC_PROFILES` chooses profiles). `--set defaults.retry=2` is `--set defaults.retry.max=2`; the old `defaults.retry.attempts` is read as it, with V1019. The user config is `$XDG_CONFIG_HOME/vibranium/config.yaml` (else `~/.config/…`, or `%APPDATA%` on Windows); its `profiles`, `defaults`, `limits`, `reports` and `vars` count only where the project's config is silent. `vc config explain <key>` shows the value and the layer that set it (D129); a secret's value is shown as `••••` (D232).
+Any value here can be set from several places. Layers apply lowest to highest: built-in defaults < user config (`~/.config/vibranium/config.yaml`) < `vibranium.config.yaml` < the active profiles, in the order given < `.env` < `VC_*` environment variables < `--set key=value` on the command line, so `vc run --set defaults.timeout=60s` wins over every other config layer for one run. `--set vars.<name>` sets a config var, so a file's, test's or step's own `vars` still win over it (D287). A setting's `VC_*` variable is its `--set` key upper-snaked (`VC_LIMITS_CONNECTIONS_PER_HOST=4`, `VC_DEFAULTS_RETRY_MAX=1`, `VC_REPORTS_DIR=out`), and a var's is `VC_VAR_<name>` with the name as written (`VC_VAR_userId=7`, D182, D876). The old `VIB_*` names are still read, below the `VC_*` ones, with warning V4018, which names the `VC_` variable that replaces each (`VIB_DEFAULTS_RETRY_ATTEMPTS` → `VC_DEFAULTS_RETRY_MAX`). A `VC_*` name vc does not read is warning V4020 (`VC_PROFILE` is what vc gives Varlock, not a setting; `VC_PROFILES` chooses profiles). `--set defaults.retry=2` is `--set defaults.retry.max=2`; the old `defaults.retry.attempts` is read as it, with a notice on stderr (no code) that names the new key. The user config is `$XDG_CONFIG_HOME/vibranium/config.yaml` (else `~/.config/…`, or `%APPDATA%` on Windows); its `profiles`, `defaults`, `limits`, `reports` and `vars` count only where the project's config is silent. `vc config explain <key>` shows the value and the layer that set it (D129); a secret's value is shown as `••••` (D232).
 
 ### `services/sample/sample.api.yaml`
 
@@ -283,7 +283,7 @@ Every way of creating something (`vc new`, `vc import`, the terminal UI and the 
 | Schemas | `schemas/<service>/<thing>.json`, kebab-case | `schemas/orders/order.json` |
 | Hooks | `hooks/<purpose>.ts`, camelCase exports | `hooks/sign.ts#addUploadSignature` |
 
-One service per folder keeps an api file next to the tests that use it, and test files split by area (`checkout`, `history`, `coupons`) stay small enough to read in one sitting. Lifecycle blocks that several files need belong in the config's `beforeRun`; a multi-step flow reused across files goes in `services/shared/flows.test.yaml` with `standalone: false` (a test that is planned only when another test's `test:` action reuses it).
+One service per folder keeps an api file next to the tests that use it, and test files split by area (`checkout`, `history`, `coupons`) stay small enough to read in one sitting. Lifecycle blocks that several files need belong in the config's `beforeRun`; a multi-step flow reused across files goes in `services/shared/flows.test.yaml` with `reuseOnly: true` (a test that is planned only when another test's `test:` action reuses it).
 
 ## Commands
 
@@ -325,7 +325,7 @@ Commands are grouped by the job they do. `vc help <command>` shows every flag wi
 | --- | --- |
 | `vc run [selector...]` | Runs tests (see Selecting what to run) |
 | `vc watch [selector...]` | Runs the selection, then re-runs the affected tests 200 ms after a definition file, `.env` or `.env.schema` is saved. Takes `vc run`'s flags; a flag value the first run refuses (`--profile nope`) ends it with exit 2, since no save can fix it; Ctrl-C ends it with exit 130; a file watcher that stops ends it with exit 70 and says so, since no save can be seen after it (D406) |
-| `vc load <scenarioId>` | Runs a load scenario: `beforeRun` and `beforeAll` once, the stages with a live line each second on stderr (its requests per second over the last 3 s), `afterAll` and `afterRun` once, then the summary: latency p50/p90/p95/p99/max, each breach in its unit with its limit (`breached p99 at 45.471 ms ($lt 30 ms)`) and a line per mix test with its own iterations, rps, errors and latency (`test users.crud#listsUsers · 40 iterations · …`), each error kind indented under its test by the api that failed, its status and code (`  errors users#list 200 V5101 × 12`); `--json` for the report as JSON, each breach as `{metric, test, actual, unit, limit, limitValue}` (`limit` as written, `limitValue` with each number in the metric's unit: milliseconds for a duration, per second for a rate, a share from 0 to 1), each error kind as `{api, test, status, code, count}` and each test as `{test, iterations, rps, iterationsPerSecond, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs}` in `tests`; `--seed <n>` replays the mix picks and generated data of an earlier run (its report gives the seed). Exit 0 within thresholds, 1 blocked by a shared action, 2 unknown scenario, 3 a threshold breached, 130 cancelled |
+| `vc load <scenarioId>` | Runs a load scenario: `beforeRun` and `beforeAll` once, the stages with a live line each second on stderr (its requests per second over the last 3 s), `afterAll` and `afterRun` once, then the summary: latency p50/p90/p95/p99/max, each breach in its unit with its limit (`breached p99 at 45.471ms ($lt 30ms)`) and a line per mix test with its own iterations, rps, errors and latency (`test users.crud#listsUsers · 40 iterations · …`), each error kind indented under its test by the api that failed, its status and code (`  errors users#list 200 V5101 × 12`); `--json` for the report as JSON, each breach as `{metric, test, actual, unit, limit, limitValue}` (`limit` as written, `limitValue` with each number in the metric's unit: milliseconds for a duration, per second for a rate, a share from 0 to 1), each error kind as `{api, test, status, code, count}` and each test as `{test, iterations, rps, iterationsPerSecond, errors, p50Ms, p90Ms, p95Ms, p99Ms, maxMs}` in `tests`; `--seed <n>` replays the mix picks and generated data of an earlier run (its report gives the seed). Exit 0 within thresholds, 1 blocked by a shared action, 2 unknown scenario, 3 a threshold breached, 130 cancelled |
 | `vc skip <testId\|fileId> --reason <text> [--until <date>]`, `vc unskip <id>` | Writes or removes a `skip` in the YAML (see Skipping). An `--until` before today (UTC) is refused with V3104, as the skip would have expired already |
 
 **Keep in sync**
@@ -731,7 +731,7 @@ Nothing runs until every file compiles, so `vc check` (also run at the start of 
 
 | Part | Example |
 | --- | --- |
-| Code and title | `error[V2003]: unknown api "orders#plcae"` |
+| Code and title | ``error[V2003]: unknown api `orders#plcae` `` |
 | Location | `--> services/orders/checkout.test.yaml:41:15` |
 | Source excerpt with the exact span underlined | the offending line, with `^^^^` under the name |
 | Plain explanation | what was expected and what was found |
@@ -739,13 +739,12 @@ Nothing runs until every file compiles, so `vc check` (also run at the start of 
 | `fix:` | when the fix is certain, what `vc check --fix` will change |
 
 ```
-error[V2101]: ${var.couponCode} is used but never set
+error[V2101]: `${var.couponCode}` is used but never set
   --> services/orders/checkout.test.yaml:58:21
    |
 58 |       couponCode: ${var.couponCode}
-   |                   ^^^^^^^^^^^^^^^^^ no level sets couponCode for profile staging
-   = note: profile prod sets it (vibranium.config.yaml:44); staging and dev don't
-   = help: set it in this test's vars, in the file's vars, or under profiles.staging.vars
+   |                   ^^^^^^^^^^^^^^^^^ no level sets `couponCode` for the profile `staging`
+   = help: set it in this test's vars, in the file's vars, or in the config's vars
 ```
 
 - **Fixes:** `vc check --fix` shows a diff of every certain fix and asks before applying. Certain fixes include a difference in case alone, a registered old spelling, a singular or plural key whose value fits (`tag: smoke` becomes `tags: [smoke]`, D954), a bare path that exists from the project root (written `/…`, D955), a quoted number, an indentation error with one reading, a naming-convention rename (references included) and an expired skip removed. A close name (by edit distance), a close file and a synonym are suggested fixes, shown with `help:` and never applied by `--fix` (D952). Anything with more than one reasonable answer stays a `help:`.
@@ -762,7 +761,7 @@ error[V2101]: ${var.couponCode} is used but never set
 
 ## Output, exit codes and CI
 
-`vc run` prints a plan line, one line per test as it finishes, a detailed block for each failure, and a summary. Tests are grouped by file, under the file's `name` when it has one, dimmed in colour. When files run one after another, each test prints as it finishes. When they run in parallel, one file prints live and the others' tests wait until it finishes, so each file's block appears once; a cancelled or bailed run prints whatever is waiting before the summary. A file without a `name` gets no heading, and the `json` reporter prints none (D321). The detailed block reads like a compiler error: the file, line and column of the failing check, expected and actual values, and where an expected value came from.
+`vc run` prints a plan line, one line per test as it finishes, a detailed block for each failure, and a summary. Tests are grouped by file, under the file's `name` when it has one, dimmed in colour. When files run one after another, each test prints as it finishes. When they run in parallel, one file prints live and the others' tests wait until it finishes, so each file's block appears once; a cancelled or bailed run prints whatever is waiting before the summary. A file without a `name` gets no heading, and the `json` reporter prints none (D321). The detailed block reads like a compiler error: the file, line and column of the failing check, and the expected and actual values.
 
 ```
 ✕ orders.checkout#placesOrder — A cart with two items becomes a paid order   6.4s
@@ -770,7 +769,7 @@ error[V2101]: ${var.couponCode} is used but never set
     --> services/orders/checkout.test.yaml:33:11
      |
   33 |           total: ${var.orderTotal}
-     |                  ^^^^^^^^^^^^^^^^^ expected 59.98 (saved by orders#place), got 64.78
+     |                  ^^^^^^^^^^^^^^^^^ expected 59.98, got 64.78
   error[V5102]: expect.cel.total equals sum of lines
     --> services/orders/checkout.test.yaml:35:9
 
