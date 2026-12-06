@@ -41,7 +41,7 @@ A new project: `vc init` writes a config and a sample that runs green offline (`
 ## IDs
 
 - Every item has a camelCase `id` and a free-text `name`.
-- A file's ID comes from its path: `services/users/crud.test.yaml` is `users.crud`, `services/users/users.api.yaml` is `users`, `load/users/browse.load.yaml` is `users.browse`. Deeper folders add words (`services/payments/refunds/partial.test.yaml` is `payments.refunds.partial`). A file has no `id:` key of its own: do not write one (an `id:` key is V1019 with a certain fix that removes it).
+- A file's ID comes from its path: `services/users/crud.test.yaml` is `users.crud`, `services/users/users.api.yaml` is `users`, `load/users/browse.load.yaml` is `users.browse`. Deeper folders add words (`services/payments/refunds/partial.test.yaml` is `payments.refunds.partial`). A file has no `id:` key of its own: do not write one (an `id:` key is V1019 with a certain fix that removes it). Definition files end in `.yaml` (or `.json`); a `.yml` file is not read and gets warning V4003 (`rename it to ….yaml`).
 - A full item ID is `<fileId>#<id>`: `users.crud#getsCreatedUser`, `users#createUser`. A bare dotted word is always a file ID. Inside one api file, `cleanup: {call: deleteUser}` names a sibling api without the file ID.
 - One example row or repeat: `users.crud#rejectsBadEmail:2` (rows count from 1).
 - Test IDs are third-person verbs: `getsCreatedUser`, `rejectsBadEmail`, `listsUsers`. Api IDs are imperative: `createUser`, `getUser`.
@@ -229,8 +229,8 @@ Every problem has a code (V1 syntax, V2 references and types, V3 lifecycle, V4 c
 
 - Read the `help:` line first. It usually names the right ID or key ("did you mean `people#getPerson`?").
 - `vc explain V2003` explains any code with a wrong and a right example. Every code also has a page at https://v007m.github.io/vc-rs/reference/diagnostics/.
-- `vc check --fix` shows the certain fixes as a diff and asks before writing. Without a terminal, add `--yes`: `vc check --fix --yes` applies them and checks again. Read the diff: a certain fix can rename a reference to a different api when only one name is close.
-- `vc check --json` gives each fix as byte-range `edits`, if you prefer to apply them yourself.
+- `vc check --fix` shows the certain fixes as a diff and asks before writing. Without a terminal, add `--yes`: `vc check --fix --yes` applies them and checks again. A certain fix has one possible meaning (an old spelling rewritten). A close-name rename, such as `did you mean `people#getPerson`?`, is a suggested fix: `--fix` does not apply it and says `no certain fixes to apply`. Read the `fix:` line and make that edit yourself if it is what you meant.
+- `vc check --json` gives each fix, certain or suggested, as byte-range `edits`, if you prefer to apply them yourself.
 - V4 warnings (conventions, such as V4001 for an ID that is not camelCase) appear only once there are no errors. Fix them too; they are cheap.
 
 Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown api or test ID), V2101 (a var nothing sets), V2106 (a secret not declared in `.env.schema`), V1019 (an old spelling, such as a file `id:`, which the path makes redundant), V2213 (a key this api type does not take), V5114 (credentials or a secret value missing at run time).

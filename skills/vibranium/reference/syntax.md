@@ -395,7 +395,7 @@ abortOn: [errorRate]
 
 - `mix` names existing tests; `weight` sets how often each is picked. A mix entry may have its own `thresholds`.
 - `stages` ramp virtual users to `users` over `duration`; the last stage to `0` ramps down.
-- `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps` and `iterations`. `abortOn` stops the run as soon as one of them breaks.
+- `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps` (requests per second) and `iterations` (per second). `abortOn` stops the run as soon as one of them breaks.
 - `expect: api` (the default: only each api's own `expect` counts) or `expect: all` (the tests' checks too). `rps` is requests per second and `iterations` is iterations per second. `vc load --seed <n>` replays the data.
 - `vc load users.browse` exits 3 when a threshold is breached. `--json` prints one result object.
 

@@ -43,7 +43,7 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | `--failed` | What failed or was blocked in the last run |
 | `--include-skipped` | Also the tests marked `skip` |
 
-A selection that matches nothing exits 2. `vc plan <selector>` shows what it picks without sending anything.
+A selection that matches nothing exits 2 for `vc run` and `vc plan` (`vc list` prints a note and exits 0). `vc plan <selector>` shows what it picks without sending anything.
 
 ## `vc run`
 
@@ -79,14 +79,14 @@ Also read: `VC_CACHE_KEY` (encrypts the run cache, for CI), `HTTPS_PROXY`/`HTTP_
 
 | Command | Notes |
 | --- | --- |
-| `vc check [paths] [--json]` | Exit 0 clean, 2 errors. `--fix` shows certain fixes and asks; add `--yes` without a terminal |
+| `vc check [paths] [--json]` | Exit 0 clean, 2 errors. `--fix` shows the certain fixes (one possible meaning) and asks, and leaves suggested ones for you to apply; add `--yes` without a terminal |
 | `vc explain V2003` / `vc explain <test-or-api-id>` | A code's page; or the request as it would be sent, with where each value came from |
 | `vc plan [selector] [--json\|--dot]` | Order, lifecycle blocks, the instances, the profile |
 | `vc list tests\|apis\|files [selector] [--json]` | IDs and names; `vc list tests --skipped` shows skips and the ones that have ended |
 | `vc call <api> [--var k=v] [--no-cleanup]` | Sends one api and prints the response. Its cleanup runs unless `--no-cleanup`. `--save-as-test <fileId>#<id>` writes a test from it; `--expect-field body.id` adds checks |
 | `vc new api <fileId>#<id> --path /x [--method POST]` | `--from-curl '<curl>'` reads a copied command (credentials are left out) |
 | `vc new test <fileId>#<id> --from <api>` | `--negative` adds failing-input tests, `--auth` a no-auth test |
-| `vc new auth <id> --type bearer` | Adds an auth definition |
+| `vc new auth <id> --type bearer` | Adds an auth definition; `--field key=value` sets a key (repeat it), a credential only as a template such as `${secret.PARTNER_TOKEN}` |
 | `vc import openapi <spec-or-url> --id <service>` | `--tests`, `--negative`, `--auth`, `--include <tag-or-path>`, `--operation <operationId>` (repeat for more), `--header` (for a spec URL), `--dry-run`. Keeps a snapshot in `openapi/<service>.yaml` |
 | `vc import grpc <file.proto \| grpc(s)://host:port> [--id <fileId>]` | Writes an api file per service: the `grpc` block (`service` and `proto` or `reflection: true`), one api per rpc with a zero-value `body`, an `exchange` stub for streaming rpcs. A `.proto` must sit under a `grpc.protoRoots` folder (default `proto/`); a server is asked by reflection. No tests are written; a `.proto` of several services needs `--id` |
 | `vc import har\|curl\|http\|postman\|bruno <file>` | `--flow <fileId>#<testId>` also writes a test replaying the recording (har, postman, bruno); `--dry-run` |

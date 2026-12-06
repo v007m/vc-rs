@@ -175,7 +175,6 @@ tests:
     call: shop#listOrders
     auth: none
     expect:
-      replace: true
       status: 401
 
   - id: forbidsOtherTenant
