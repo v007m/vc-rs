@@ -80,7 +80,7 @@ profiles:
 The gate judges everything a call could send, before it sends anything:
 
 - **`call_api`**: the api's effect, plus the effects of its `cleanup` chain unless `cleanup: false`. Calling `users#createUser`, whose cleanup calls `deleteUser`, needs `change` and `delete`.
-- **`run_tests`**: `run`, plus every effect the plan can send: `beforeRun`, each file's `beforeAll`, `beforeEach`, the tests and their steps, `afterEach`, `afterAll`, `afterRun`, and every cleanup. The steps of any `type: flow` auth those calls use count too.
+- **`run_tests`**: `run`, plus every effect the plan can send: `beforeRun`, each file's `beforeAll`, `beforeEach`, the tests and their steps, `afterEach`, `afterAll`, `afterRun`, and every cleanup. The requests of any `type: flow` auth those calls use count too.
 - A run asks **once** for everything it needs, not once per request.
 
 ## What refusals look like
@@ -88,18 +88,18 @@ The gate judges everything a call could send, before it sends anything:
 With no `agents` block, all three act tools are refused. These are the real tool results (`isError: true`):
 
 ```json title="run_tests"
-{ "kind": "refused", "reason": "refused: dev: agents.run is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: dev: agents.run is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml" }
 ```
 
 ```json title="call_api on a GET api"
-{ "kind": "refused", "reason": "refused: dev: agents.call.read is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: dev: agents.call.read is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml" }
 ```
 
 ```json title="write_definition"
-{ "kind": "refused", "reason": "refused: dev: agents.write is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: dev: agents.write is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml" }
 ```
 
-A hard refusal creates no approval request. To let the agent go ahead, a person widens the `agents` block.
+A hard refusal creates no approval request, and its help does not offer one. To let the agent go ahead, a person widens the `agents` block.
 
 ## Approving requests
 

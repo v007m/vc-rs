@@ -27,7 +27,7 @@ When an agent calls a tool that its profile's policy holds for approval, the age
 - **Always allow on &lt;profile&gt;**: keeps a rule in `.vibranium/history.db` on this machine, never in the YAML. Later calls of that tool on that profile that have only the same effects run without asking. Confirm with **Save rule and approve**. A write, or a run that reaches a `command:` or `function:` action, can't be covered by a rule and asks every time; for those the confirm button is **Approve this once**.
 - **Deny**: refuse the call.
 
-With no browser open, `vc mcp` asks in its terminal instead. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) for how the policy decides.
+With no browser open, the call waits until you run `vc approve <id>` in another terminal (`vc approvals` lists the waiting requests). See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) for how the policy decides.
 
 ### Connect an agent
 
@@ -122,7 +122,7 @@ Two more sections sit under the form:
 
 ### Your settings
 
-**Your settings** edits your own config file, `~/.config/vibranium/config.yaml`, which applies to every project on this machine. You can set `profile`, `defaults.<name>`, `reports.<name>` and `vars.<name>`. Where the project's config sets the same key, the project wins, and the key is marked **Shadowed by the project**.
+**Your settings** edits your own config file, `~/.config/vibranium/config.yaml`, which applies to every project on this machine. You can set `profiles`, `defaults.<name>`, `reports.<name>` and `vars.<name>`. Where the project's config sets the same key, the project wins, and the key is marked **Shadowed by the project**.
 
 <Steps>
 

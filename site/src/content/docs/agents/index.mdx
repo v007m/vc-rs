@@ -15,7 +15,7 @@ Vibranium was built so that an AI agent can write, run and fix API tests as well
     Tests, apis and load scenarios are YAML files with a JSON Schema. An agent reads and edits them like any other source file, and every change shows up in a diff.
   </Card>
   <Card title="Diagnostics that say how to fix" icon="warning">
-    `vc check` reports each problem with a code (`V2003`), a file, line and column, an underlined excerpt, a `help:` line and, where one exists, a certain `fix:`. `vc check --fix` applies the certain fixes.
+    `vc check` reports each problem with a code (`V2003`), a file, line and column, an underlined excerpt, a `help:` line and, where one exists, a `fix:`. A fix marked `(certain)` has one possible meaning, and `vc check --fix` applies it. A close name is a suggested fix, which an agent reads before it applies it.
   </Card>
   <Card title="Explain anything" icon="information">
     `vc explain V2003` explains a code with a wrong and a right example. `vc explain users.crud#getsUser` shows a test as the run will see it, with the source of every var.

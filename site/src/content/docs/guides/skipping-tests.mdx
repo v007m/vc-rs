@@ -54,8 +54,8 @@ tests:
 1. **Skip it with a reason, and a date if you know one.**
 
    ```console
-   $ vc skip sample.parked#getsUser --reason "flaky upstream, see #7" --until 2026-11-30
-   ✓ skipped sample.parked#getsUser until 2026-11-30: flaky upstream, see #7
+   $ vc skip sample.parked#getsUser --reason "flaky upstream, see #7" --until 2027-01-31
+   ✓ skipped sample.parked#getsUser until 2027-01-31: flaky upstream, see #7
    ```
 
    `vc skip` writes the [`skip`](/vc-rs/reference/syntax/skip/) block into the YAML. You can also write it yourself:
@@ -68,7 +68,7 @@ tests:
          userId: "1"
        skip:
          reason: "flaky upstream, see #7"
-         until: 2026-11-30
+         until: 2027-01-31
    ```
 
    Without a date, the short form is enough: `skip: demo service has no search yet`.
@@ -83,9 +83,9 @@ tests:
 
    - sample.parked#searchesUsers — Searches users by name skipped: demo service has no search yet
    - sample.parked#getsUser — Gets a user skipped: flaky upstream, see #7
-   ✓ sample.parked#listsUsers                                        8ms
+   ✓ sample.parked#listsUsers                                       15ms
 
-   1 passed · 2 skipped                                         15ms · profile dev
+   1 passed · 2 skipped                                         16ms · profile dev
    reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -105,14 +105,14 @@ Skipped tests never fail a run. A run where every test is skipped exits `0`.
 Pass a file ID to skip every test in the file. Its `beforeAll` and `afterAll` do not run either. Here `users.crud` is the [cheatsheet's test file](/vc-rs/start/cheatsheet/#a-test-file):
 
 ```console
-$ vc skip users.crud --reason "auth broken in staging" --until 2026-12-01
-✓ skipped users.crud until 2026-12-01: auth broken in staging
+$ vc skip users.crud --reason "auth broken in staging" --until 2027-02-01
+✓ skipped users.crud until 2027-02-01: auth broken in staging
 ```
 
 ```yaml title="services/users/crud.test.yaml"
 skip:
   reason: auth broken in staging
-  until: 2026-12-01
+  until: 2027-02-01
 tests:
   ...
 ```
@@ -138,11 +138,11 @@ skipped
 ```console
 $ vc list tests --skipped
 sample.parked#searchesUsers  Searches users by name  [slow]  (skipped: demo service has no search yet)
-sample.parked#getsUser  Gets a user  (skipped: flaky upstream, see #7, until 2026-11-30)
-users.crud#getsCreatedUser  Reads back a created user  [smoke]  (skipped: auth broken in staging, until 2026-12-01)
-users.crud#rejectsBadEmail  Rejects a user without a valid email  [smoke]  (skipped: auth broken in staging, until 2026-12-01)
-users.crud#createsThenReads  Creates a user, then reads it  [smoke]  (skipped: auth broken in staging, until 2026-12-01)
-users.crud#deletesUser  Deletes a user  [smoke]  (skipped: auth broken in staging, until 2026-12-01)
+sample.parked#getsUser  Gets a user  (skipped: flaky upstream, see #7, until 2027-01-31)
+users.crud#getsCreatedUser  Reads back a created user  [smoke]  (skipped: auth broken in staging, until 2027-02-01)
+users.crud#rejectsBadEmail  Rejects a user without a valid email  [smoke]  (skipped: auth broken in staging, until 2027-02-01)
+users.crud#createsThenReads  Creates a user, then reads it  [smoke]  (skipped: auth broken in staging, until 2027-02-01)
+users.crud#deletesUser  Deletes a user  [smoke]  (skipped: auth broken in staging, until 2027-02-01)
 ```
 
 The reports keep the reason too:
@@ -161,12 +161,12 @@ warning[V3104]: this skip expired after 2026-11-01
   --> services/sample/parked.test.yaml:18:14
    |
 18 |       until: 2026-11-01
-   |              ^^^^^^^^^^ today is 2026-11-10
+   |              ^^^^^^^^^^ today is 2026-12-06
    = note: an expired skip is ignored, so the test runs again
    = help: remove the skip, or move `until` later if the reason still holds
-   = fix: Remove the skip (certain)
+   = fix: Drop `skip` (certain)
 
-0 errors · 1 warning · 6 files checked
+0 errors · 1 warning · 5 files checked
 ```
 
 `vc check --fix` shows the fix as a diff and removes the skip when you confirm:

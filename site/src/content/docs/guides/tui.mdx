@@ -89,6 +89,9 @@ The screen has three panes:
 | `⊘` | Blocked |
 | `↻` | Flaky (passed on a retry) |
 | `–` | Skipped |
+| `⚠` | Failed, but allowed to fail |
+
+These marks are the TUI's own. `vc run` prints `~` for a flaky test and `-` for a skipped one.
 
 The status line tracks progress (`running 12/40` with counts and the number of requests). When the run ends, it shows the outcome and the run number: `passed`, `failed`, `nothing ran (exit 2)` or `cancelled (130)`. If the screen couldn't keep up and dropped events, it says `missed N events; vc history has them`.
 

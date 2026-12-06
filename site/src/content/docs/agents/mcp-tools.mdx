@@ -117,7 +117,7 @@ Output: `{id, text, notices}`. `text` is exactly what `vc explain <id>` prints.
 {
   "id": "people.openapi#getsPerson",
   "notices": [],
-  "text": "people.openapi#getsPerson  Get a person returns 200\nprofile  default\ncall people#getPerson\n  GET http://localhost:7531/users/1\n  vars\n    sampleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  1  (test)\n  expect\n    status: 200  (test people.openapi#getsPerson)\n    match name: Ada Lovelace  (test people.openapi#getsPerson)\n"
+  "text": "people.openapi#getsPerson  Get a person\nprofile  local\nbefore  call people#createPerson\ncall people#getPerson\n  GET http://localhost:7531/users/${var.userId}\n  vars\n    peopleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  ${var.userId}  (test)\n    userId  ${response.body.id}  (saved by call people#createPerson)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    status: 200  (test people.openapi#getsPerson)\n    schema: openapi/people.yaml#/components/schemas/Person  (test people.openapi#getsPerson)\n"
 }
 ```
 
@@ -148,7 +148,7 @@ Output: `{summary: {checked, errors, warnings}, diagnostics: {diagnostics: [...]
 }
 ```
 
-A project with errors is still a successful tool call (`isError: false`); read `summary.errors`. Each diagnostic's `fixes` holds the edits for its certain fixes, so an agent can apply them itself or ask you to run `vc check --fix`.
+A project with errors is still a successful tool call (`isError: false`); read `summary.errors`. Each diagnostic's `fixes` holds the edits for its fixes. `certain: true` marks the ones `vc check --fix` applies, and a fix without it is a suggestion, such as a close name, that the agent reads before it applies it.
 
 ### query_history
 
@@ -228,7 +228,7 @@ With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status
       "blockedBy": null,
       "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
-      "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
       "reason": null,
       "status": "failed"
     }
@@ -266,7 +266,7 @@ Output: `{run, results, definition}`. `results` holds one row per instance of th
       "blockedBy": null,
       "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
-      "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
       "reason": null,
       "status": "failed"
     }
@@ -329,7 +329,7 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
       "blockedBy": null,
       "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
-      "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
       "reason": null,
       "status": "failed"
     }
@@ -366,12 +366,12 @@ Output: `{exit, response: {status, headers, body, timing}, text, notices}`. `tim
     "headers": {
       "content-length": "32",
       "content-type": "application/json",
-      "date": "Tue, 10 Nov 2026 17:38:00 GMT"
+      "date": "Sun, 06 Dec 2026 17:58:38 GMT"
     },
     "status": 200,
-    "timing": { "connect": 0.63875, "dns": 2.785167, "download": 0.014208, "firstByte": 4.306082999999999, "total": 4.320291 }
+    "timing": { "connect": 0.281875, "dns": 0.817875, "download": 0.009209, "firstByte": 1.467416, "tls": 0.0, "total": 1.476625 }
   },
-  "text": "200 OK · 4 ms · api expect passed\n{\n  \"id\": \"1\",\n  \"name\": \"Ada Lovelace\"\n}\n"
+  "text": "200 OK · 1 ms · api expect passed\n{\n  \"id\": \"1\",\n  \"name\": \"Ada Lovelace\"\n}\n"
 }
 ```
 
@@ -409,7 +409,7 @@ The order of checks is:
 
 1. The path must end in `.api.yaml`, `.test.yaml` or `.load.yaml`, or the same with `.json`. Otherwise: "`notes.txt` is not a definition file", help "give a project path ending in .api.yaml, .test.yaml or .load.yaml".
 2. It must not be `vibranium.config.yaml`: "an agent cannot write vibranium.config.yaml", help "it holds the agent rules; a person edits it".
-3. The project with the new text must compile with no errors. Otherwise nothing is written, and the first error comes back with its code, place and help, for example: `nothing was written: the change would add error[V2003] at services/sample/extra.test.yaml:4: unknown api "sample#listUser"`, help "did you mean `sample#listUsers`?".
+3. The project with the new text must compile with no errors. Otherwise nothing is written, and the first error comes back with its code, place and help, for example: ``nothing was written: the change would add error[V2003] at services/people/listing.test.yaml:4: unknown api `people#listPeeple` ``, help "did you mean `people#listPeople`?".
 4. Then `agents.write` decides: `allow` writes, `ask` waits for a person, `deny` refuses.
 
 Because the compile check comes first, a person is never asked to approve a write that would break the project.
