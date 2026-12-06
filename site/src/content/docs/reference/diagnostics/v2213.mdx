@@ -21,7 +21,7 @@ An api's `type` decides which keys it takes: on the api item, in an `expect`, an
 A key that the type does not use is an error, since it would be ignored. The fix removes it.
 
 The same holds for a key a test with `steps` hands its `call` steps, such as `body`, when a step without its
-own calls an api whose type does not take it. Other steps may still send it, so that one has no fix: move the key
+own calls an api whose type does not take it. Other steps may still send it, so that one has a help and no fix: move the key
 onto the steps that send it. A `graphql` api writes its request under `graphql`, which takes only `document`,
 `variables` and `operationName`, so `body` does not apply to it; an old `body: {query: …}` is moved there by V1019
 instead. A `graphql` or `sse` block is read only on a file or an api of that type; elsewhere the fix removes it. A `grpc` api writes its rpc under `grpc: {rpc: …}`, which is the api's own block, apart from the file's `grpc` block that names the service; either one is read only on a `grpc` file or api.

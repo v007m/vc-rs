@@ -15,13 +15,12 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2004` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | close path |
+| Certain fix | a certain `/…` fix when the path exists from the project root, else a close file name in the same folder and extension (suggested, D955) |
 
-A `$file` names a file that is not in the project. The path is relative to the file that holds the `$file`, and a
-`#/pointer` after it points inside the file. When exactly one file has a close name, the fix rewrites the path.
+A `$file` names a file that is not in the project. A path is read from this file's folder; one that starts with `/` is read from the project root. A
+`#/pointer` after it points inside the file. When the path exists from the project root, the certain fix writes it with a leading `/`. When exactly one file has a close name, it is suggested as the fix; `vc check --fix` does not apply it.
 
-An api file's `source.openapi` that is a path, not a URL, must name a file in the project too. That path is relative
-to the file that holds it, as a `$file` is, unless it starts with `/`, which is relative to the project root.
+An api file's `source.openapi` that is a path, not a URL, must name a file in the project too. The same rule holds for it.
 
 ## Wrong
 

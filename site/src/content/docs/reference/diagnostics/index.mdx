@@ -18,13 +18,13 @@ Here is real output from `vc check` for a test that calls an api ID with a typo 
 
 ```console
 $ vc check
-error[V2003]: unknown api "users#listUser"
- --> services/users/crud.test.yaml:6:11
+error[V2003]: unknown api `users#listUser`
+ --> services/users/crud.test.yaml:5:11
   |
-6 |     call: users#listUser
+5 |     call: users#listUser
   |           ^^^^^^^^^^^^^^ no api has this ID
   = help: did you mean `users#listUsers`?
-  = fix: Replace with users#listUsers (certain)
+  = fix: Write `users#listUsers`
 
 1 error · 0 warnings · 3 files checked
 ```
@@ -32,29 +32,30 @@ error[V2003]: unknown api "users#listUser"
 | Part | Example | What it tells you |
 | --- | --- | --- |
 | Severity and code | `error[V2003]` | `error` stops a run; `warning` does not. The code links to its page here. |
-| Message | `unknown api "users#listUser"` | The problem, in one line. |
-| Location | `--> services/users/crud.test.yaml:6:11` | File, line and column, relative to the project root. |
+| Message | `` unknown api `users#listUser` `` | The problem, in one line. |
+| Location | `--> services/users/crud.test.yaml:5:11` | File, line and column, relative to the project root. |
 | Excerpt | the numbered lines | The source, with `^^^` under the exact span and a label beside it. A `:::` line and `---` marks show a second, related place (for example, `called from here`). |
 | `help:` | `did you mean ...?` | What to do about it. A diagnostic can have more than one. |
-| `fix:` | `Replace with users#listUsers (certain)` | An edit Vibranium can make for you. `(certain)` means `vc check --fix` applies it; a fix without it is only a suggestion. |
+| `fix:` | `` Write `users#listUsers` `` | An edit Vibranium can make for you. A fix marked `(certain)` is one `vc check --fix` applies; a fix without it, like this one, is only a suggestion. |
 | Summary | `1 error · 0 warnings · 3 files checked` | Totals for the whole project. |
 
 `vc check` exits with code 2 when there is at least one error and 0 when there are only warnings. `vc run`, `vc plan` and `vc list` refuse to start while the project has errors, and say `nothing ran`.
 
 ## Applying fixes
 
-`vc check --fix` prints each certain fix as a diff and asks before writing:
+`vc check --fix` prints each certain fix as a diff and asks before writing. A certain fix has one right answer, such as renaming a test ID to camelCase (see [V4001](/vc-rs/reference/diagnostics/v4001/#seen-in-practice)). A guess at a close name, like the `users#listUser` above, is only suggested, so `--fix` leaves it for you to apply.
 
 ```console
 $ vc check --fix
 --- a/services/users/crud.test.yaml
 +++ b/services/users/crud.test.yaml
-@@ -3,4 +3,4 @@
+@@ -1,5 +1,5 @@
+ name: Users CRUD
  tests:
-   - id: listsUsers
+-  - id: test_list_users
++  - id: listsUsers
      name: Lists users
--    call: users#listUser
-+    call: users#listUsers
+     call: users#listUsers
 Apply 1 fix? [y/N] ✓ applied 1 fix
 0 errors · 0 warnings · 3 files checked
 ```
@@ -72,9 +73,9 @@ Nothing is written when you answer no. The exit code is that of the final check.
     {
       "code": "V2003",
       "severity": "error",
-      "message": "unknown api \"users#listUser\"",
+      "message": "unknown api `users#listUser`",
       "primary": {
-        "span": { "path": "services/users/crud.test.yaml", "line": 6, "column": 11, "endLine": 6, "endColumn": 25 },
+        "span": { "path": "services/users/crud.test.yaml", "line": 5, "column": 11, "endLine": 5, "endColumn": 25 },
         "text": "no api has this ID"
       },
       "secondary": [],
@@ -82,10 +83,10 @@ Nothing is written when you answer no. The exit code is that of the final check.
       "help": ["did you mean `users#listUsers`?"],
       "fixes": [
         {
-          "title": "Replace with users#listUsers",
-          "certain": true,
+          "title": "Write `users#listUsers`",
+          "certain": false,
           "edits": [
-            { "path": "services/users/crud.test.yaml", "range": { "start": 90, "end": 104 }, "newText": "users#listUsers" }
+            { "path": "services/users/crud.test.yaml", "range": { "start": 75, "end": 89 }, "newText": "users#listUsers" }
           ]
         }
       ]
@@ -135,7 +136,7 @@ Syntax codes: the file cannot be read as YAML of the right shape.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| [V1001](/vc-rs/reference/diagnostics/v1001/) | error | File is not valid YAML or JSON, or its suffix is not a known kind |
+| [V1001](/vc-rs/reference/diagnostics/v1001/) | error | File is not valid YAML or JSON |
 | [V1002](/vc-rs/reference/diagnostics/v1002/) | error | YAML structure error (indentation, a mapping expected) |
 | [V1003](/vc-rs/reference/diagnostics/v1003/) | error | `syntaxVersion` newer than this Vibranium, or missing |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | error | Unknown key |
@@ -172,9 +173,9 @@ References and types codes: an ID, var, secret or value does not resolve or has 
 | [V2011](/vc-rs/reference/diagnostics/v2011/) | error | A client certificate, key or trusted root file cannot be read |
 | [V2012](/vc-rs/reference/diagnostics/v2012/) | error | A client certificate, key or trusted root does not load |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | error | Var used but never set for some profile |
-| [V2102](/vc-rs/reference/diagnostics/v2102/) | error | `${item}`, `${example}` or `${iteration}` used outside its block |
+| [V2102](/vc-rs/reference/diagnostics/v2102/) | error | `${item}`, `${example}`, `${iteration}` or `${field}` used outside its block |
 | [V2103](/vc-rs/reference/diagnostics/v2103/) | error | Unknown example or dataset column |
-| [V2105](/vc-rs/reference/diagnostics/v2105/) | error | Template or CEL root not available at that spot |
+| [V2105](/vc-rs/reference/diagnostics/v2105/) | error | Unknown root, step or part, or one not available at that spot |
 | [V2106](/vc-rs/reference/diagnostics/v2106/) | error | `${secret.X}` names a secret `.env.schema` does not declare |
 | [V2107](/vc-rs/reference/diagnostics/v2107/) | error | `${env.X}` names a secret declared in `.env.schema` |
 | [V2108](/vc-rs/reference/diagnostics/v2108/) | error | GraphQL variable missing from `variables` |
@@ -188,7 +189,7 @@ References and types codes: an ID, var, secret or value does not resolve or has 
 | [V2215](/vc-rs/reference/diagnostics/v2215/) | error | An action `id` equals a var name in scope |
 | [V2216](/vc-rs/reference/diagnostics/v2216/) | error | Matcher and literal keys in one map |
 | [V2217](/vc-rs/reference/diagnostics/v2217/) | error | A matcher inside a literal object |
-| [V2301](/vc-rs/reference/diagnostics/v2301/) | error | Invalid duration or size |
+| [V2301](/vc-rs/reference/diagnostics/v2301/) | error | Invalid duration, size or rate |
 | [V2302](/vc-rs/reference/diagnostics/v2302/) | error | Wrong value type |
 | [V2303](/vc-rs/reference/diagnostics/v2303/) | error | Invalid status code or class, or an empty status map or list |
 | [V2304](/vc-rs/reference/diagnostics/v2304/) | error | Pipe or path cannot apply to that value's type |
@@ -237,8 +238,8 @@ Conventions codes: names that break the house naming rules.
 | --- | --- | --- |
 | [V4001](/vc-rs/reference/diagnostics/v4001/) | warning | Test ID breaks the convention |
 | [V4002](/vc-rs/reference/diagnostics/v4002/) | warning | Api ID breaks the convention |
-| [V4003](/vc-rs/reference/diagnostics/v4003/) | warning | File name or folder breaks the convention |
-| [V4004](/vc-rs/reference/diagnostics/v4004/) | warning | Tag or profile name breaks the convention |
+| [V4003](/vc-rs/reference/diagnostics/v4003/) | warning | File name breaks the convention |
+| [V4004](/vc-rs/reference/diagnostics/v4004/) | warning | Tag or profile ID breaks the convention |
 | [V4005](/vc-rs/reference/diagnostics/v4005/) | warning | `baseUrl` ends in `/`, or a `path` does not start with one |
 | [V4006](/vc-rs/reference/diagnostics/v4006/) | warning | A `path` holds a `{name}` placeholder |
 | [V4007](/vc-rs/reference/diagnostics/v4007/) | warning | A value in a `path` ends in the `urlEncode` pipe, which a run applies already |

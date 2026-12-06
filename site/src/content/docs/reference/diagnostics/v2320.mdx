@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2320` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | the close field or enum name |
+| Certain fix | a difference in case alone is certain; a close field or enum name is suggested |
 
 A `grpc` api's `body` is its request message written as the proto3 JSON mapping writes it: a map of the input
 message's fields, named by their JSON name (`orderId`) or their proto name (`order_id`). A key that names no field,
@@ -23,7 +23,7 @@ or a value of the wrong kind (text for a `bool`, a fraction for an `int32`, a ma
 `repeated` field), cannot be encoded, so it is an error. An enum takes one of its value names or a number; a 64-bit
 integer may be written as text. A value with a `${...}` template, a `$file`, and the well-known types such as
 `google.protobuf.Timestamp` are checked when the call is encoded. The fix for an unknown field or enum name is the
-close one.
+close one: certain when the name differs only in case, otherwise suggested.
 
 ## Wrong
 

@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2003` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | one close match in the named file, or by whole ID for a bare ID; a moved file's new ID |
+| Certain fix | a difference in case alone is certain; the one close match in the named file, or by whole ID for a bare ID, is suggested |
 
 A `call`, `test` or `cleanup.call` names an api or test that does not exist. Another file's items are referred to by
 their full ID, `fileId#id`; the diagnostic suggests the closest ID of the right kind, same-file IDs first. The file ID
@@ -83,7 +83,7 @@ error[V2003]: unknown api `users#listUser`
 5 |     call: users#listUser
   |           ^^^^^^^^^^^^^^ no api has this ID
   = help: did you mean `users#listUsers`?
-  = fix: Replace with users#listUsers (certain)
+  = fix: Write `users#listUsers`
 
 1 error · 0 warnings · 3 files checked
 $ echo $?

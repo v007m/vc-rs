@@ -89,15 +89,15 @@ $ vc run users.crud#countsUsers
 plan  1 test in 1 file · profile dev
 
 Users CRUD
-✕ users.crud#countsUsers — Counts users                           7ms
+✕ users.crud#countsUsers — Counts users                           2ms
   error[V5102]: expect.cel.returns users
     --> services/users/crud.test.yaml:13:24
      |
   13 |         returns users: response.body.users.size() > 0
      |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ found no matching overload for '_._' applied to '(list, string)'
 
-0 passed · 1 failed                                          8ms · profile dev
-reports  …/.vibranium/reports/1/ctrf.json
+0 passed · 1 failed                                          3ms · profile dev
+reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 $ echo $?
 1

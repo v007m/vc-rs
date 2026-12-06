@@ -1,8 +1,8 @@
 ---
-title: "V4004 — Tag or profile name breaks the convention"
+title: "V4004 — Tag or profile ID breaks the convention"
 description: "Tags are lowercase, with a dash between words (smoke, slow-network); profile IDs are camelCase (dev, staging, euWest)."
 sidebar:
-  label: "V4004 Tag or profile name breaks the convention"
+  label: "V4004 Tag or profile ID breaks the convention"
   order: 4004
 ---
 
@@ -18,7 +18,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | a tag renames with references when written whole; a profile gets help only |
 
 Tags are lowercase, with a dash between words (`smoke`, `slow-network`); profile IDs are camelCase (`dev`, `staging`,
-`euWest`). A tag has a certain fix, which `vc check --fix` applies. A profile has a help line and no fix, because
+`euWest`). A tag has a certain fix, which `vc check --fix` applies. A profile has a help line that names the new ID and no fix, because
 renaming it means changing every place it is used. Dataset IDs are not checked.
 
 ## Wrong

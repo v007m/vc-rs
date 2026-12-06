@@ -15,10 +15,10 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V1004` |
 | Category | V1xxx: Syntax |
 | Severity | error |
-| Certain fix | rename when one known key is close |
+| Certain fix | a difference in case alone, or a singular or plural key whose value fits, is a certain rename; any other close key or matcher is suggested |
 
-The key is not one this place accepts. It is usually a typo, and the diagnostic suggests the closest key with a certain
-fix. Keys are checked so that a misspelt setting is reported instead of silently ignored. A matcher map is checked the same way: a `$` key that is not a matcher's name (`{$gtt: 1}`) is V1004 with the close name as its fix, and so is any key that is not a matcher's name in a status map or `saveOn`, which are never literal objects. A map of plain keys is a literal object, never a matcher.
+The key is not one this place accepts. It is usually a typo, and the diagnostic suggests the closest key as a fix to
+confirm; `vc check --fix` applies it only when the key differs in case alone. Keys are checked so that a misspelt setting is reported instead of silently ignored. A matcher map is checked the same way: a `$` key that is not a matcher's name (`{$gtt: 1}`) is V1004 with the close name as a suggested fix, and so is any key that is not a matcher's name in a status map or `saveOn`, which are never literal objects. A map of plain keys is a literal object, never a matcher.
 
 ## Wrong
 
@@ -56,7 +56,7 @@ error[V1004]: unknown key `methd` in an api
 7 |     methd: GET
   |     ^^^^^ not a known key
   = help: did you mean `method`?
-  = fix: Replace with method (certain)
+  = fix: Write `method`
 
 1 error · 0 warnings · 2 files checked
 $ echo $?

@@ -15,12 +15,12 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2319` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | the close name |
+| Certain fix | the close name (suggested) |
 
 A `grpc` api file's `grpc.service` is the full name of a service its `.proto` declares, package included
 (`shop.v1.Orders`), and each api's `rpc` is the name of one of that service's methods. A name the `.proto` does not
-declare could never be called, so it is an error. The message lists what the file declares, and the fix is the close
-name when there is one. Names are compared as written: `getOrder` is not `GetOrder`. An api file that asks for its
+declare could never be called, so it is an error. The message lists what the file declares, and a close
+name is suggested as the fix when there is one. Names are compared as written: `getOrder` is not `GetOrder`. An api file that asks for its
 service by `reflection` is checked when it runs instead (V5135).
 
 ## Wrong

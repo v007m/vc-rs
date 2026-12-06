@@ -20,7 +20,7 @@ import { Badge } from '@astrojs/starlight/components';
 
 A `custom` check's function returned a failure, or threw. The report shows the message the function gave. A check
 function receives the response and returns `true`, or a message that says what is wrong; here the function is given
-the wrong export, one that checks orders rather than users.
+the wrong export, one that checks orders rather than users. A path that starts with `/` is read from the project root.
 
 ## Wrong
 
@@ -36,7 +36,19 @@ tests:
     call: users#listUsers
     expect:
       custom:
-        - function: hooks/checks.ts#ordersAreSorted
+        - function: /hooks/checks.ts#ordersAreSorted
+```
+
+```ts title="hooks/checks.ts"
+export function usersAreSorted({ response }: { response: { body: { name: string }[] } }): boolean | string {
+  const names = response.body.map((user) => user.name);
+  return names.every((name, i) => i === 0 || names[i - 1] <= name) || "the users are not sorted";
+}
+
+export function ordersAreSorted({ response }: { response: { body: { total: number }[] } }): boolean | string {
+  const totals = response.body.map((order) => order.total);
+  return totals.every((total, i) => i === 0 || totals[i - 1] <= total) || "the orders are not sorted";
+}
 ```
 
 ## Right
@@ -53,7 +65,19 @@ tests:
     call: users#listUsers
     expect:
       custom:
-        - function: hooks/checks.ts#usersAreSorted
+        - function: /hooks/checks.ts#usersAreSorted
+```
+
+```ts title="hooks/checks.ts"
+export function usersAreSorted({ response }: { response: { body: { name: string }[] } }): boolean | string {
+  const names = response.body.map((user) => user.name);
+  return names.every((name, i) => i === 0 || names[i - 1] <= name) || "the users are not sorted";
+}
+
+export function ordersAreSorted({ response }: { response: { body: { total: number }[] } }): boolean | string {
+  const totals = response.body.map((order) => order.total);
+  return totals.every((total, i) => i === 0 || totals[i - 1] <= total) || "the orders are not sorted";
+}
 ```
 
 

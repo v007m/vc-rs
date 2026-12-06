@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2306` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | `$type: int` and `bool` become `integer` and `boolean` |
+| Certain fix | a difference in case alone (`Integer`) is certain; `int` and `bool` for `integer` and `boolean`, and a close name, are suggested |
 
 A matcher's argument is not one it accepts: an unknown `$type`, a `$regex` that does not compile, or a `$between` without
 exactly two values. The diagnostic says what the matcher needs.
@@ -89,7 +89,7 @@ error[V2306]: `$type` does not know `strng`
 9 |           id: {$type: strng}
   |                       ^^^^^
   = help: did you mean `string`?
-  = fix: Replace with string (certain)
+  = fix: Write `string`
 
 1 error · 0 warnings · 3 files checked
 $ echo $?

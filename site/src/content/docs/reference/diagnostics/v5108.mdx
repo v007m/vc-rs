@@ -38,9 +38,15 @@ tests:
     vars:
       userId: 0
     before:
-      - function: hooks/seed.ts#seedUser
+      - function: /hooks/seed.ts#seedUser
         saves: [userEmail]
     call: users#getUser
+```
+
+```ts title="hooks/seed.ts"
+export function seedUser() {
+  return { userId: 7, userEmail: "a@example.com" };
+}
 ```
 
 ## Right
@@ -57,9 +63,15 @@ tests:
     vars:
       userId: 0
     before:
-      - function: hooks/seed.ts#seedUser
+      - function: /hooks/seed.ts#seedUser
         saves: [userId, userEmail]
     call: users#getUser
+```
+
+```ts title="hooks/seed.ts"
+export function seedUser() {
+  return { userId: 7, userEmail: "a@example.com" };
+}
 ```
 
 
