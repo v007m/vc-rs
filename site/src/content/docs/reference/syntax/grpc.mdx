@@ -77,7 +77,7 @@ A `grpc` api always posts to `/<service>/<rpc>`, so `method`, `path` and `query`
 ## What a call reads
 
 - `baseUrl` is `grpc://host:port` for HTTP/2 without TLS, or `grpcs://` with it; an `http(s)://` one is read the same way.
-- `body` is the input message. A key names a field by its JSON name (`orderId`) or its proto name (`order_id`), and a value must be what proto3 JSON reads for that field; a wrong one is V2320, with the close field or enum value as its fix.
+- `body` is the input message. A key names a field by its JSON name (`orderId`) or its proto name (`order_id`), and a value must be what proto3 JSON reads for that field; a wrong one is V2320, with the close field or enum value as a suggested fix.
 - `response.status` is the gRPC code's name (`OK`, `NOT_FOUND`), `response.statusMessage` the decoded `grpc-message`, `response.trailers` the trailing metadata and `response.body` the reply, with every field shown (`int64` as text, enums by name).
 - `expect.status` and `saveOn` take a code by name or by number (`0`–`16`), and default to `OK`. An HTTP status on a `grpc` api is V2303.
 - `timeout` is sent as `grpc-timeout` too.
@@ -89,7 +89,7 @@ A `grpc` api always posts to `/<service>/<rpc>`, so `method`, `path` and `query`
 
 A test checks the code by name and the message with `statusMessage`:
 
-```yaml title="services/orders/orders.test.yaml"
+```yaml title="services/orders/lookup.test.yaml"
 tests:
   - id: rejectsAnUnknownOrder
     call: orders#getOrder

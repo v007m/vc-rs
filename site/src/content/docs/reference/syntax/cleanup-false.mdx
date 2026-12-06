@@ -65,7 +65,7 @@ $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.co
 
 ## Examples
 
-`sample#createUser` has `cleanup: call: sample#deleteUser`. This test makes two users and keeps the first.
+`sample#createUser` has `cleanup: call: deleteUser`. This test makes two users and keeps the first.
 
 ```yaml title="services/flow/keep.test.yaml"
 tests:
@@ -82,7 +82,7 @@ plan  1 test in 1 file · profile dev
 
 ✓ flow.keep#keepsUser                                             3ms
 
-1 passed                                                         5ms · profile dev
+1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 

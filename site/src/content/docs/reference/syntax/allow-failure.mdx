@@ -125,10 +125,10 @@ warning[V4008]: this allowFailure expired after 2026-01-31
   --> services/sample/allow.test.yaml:28:14
    |
 28 |       until: 2026-01-31
-   |              ^^^^^^^^^^ today is 2026-12-03
+   |              ^^^^^^^^^^ today is 2026-12-06
    = note: an expired allowFailure is ignored, so a failure fails the run again
    = help: remove the allowFailure, or move `until` later if the reason still holds
-   = fix: Remove the allowFailure (certain)
+   = fix: Drop `allowFailure` (certain)
 
 0 errors · 1 warning · 8 files checked
 ```
@@ -175,7 +175,7 @@ plan  2 tests in 1 file · profile dev
      |               ^^^ expected [201], got 200
 ✓ payments.refunds#listsRefunds                                   3ms
 
-1 passed · 1 allowed to fail                                     4ms · profile dev
+1 passed · 1 allowed to fail                                 4ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 $ echo $?
 0
@@ -188,7 +188,7 @@ $ echo $?
 ```console
 $ vc run sample.allow --strict
 ...
-1 passed · 3 failed                                              5ms · profile dev
+1 passed · 3 failed                                          5ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -200,13 +200,13 @@ With `--reporter json`, the test's `status` is `allowedFailure`, `failure` holds
 ```console
 $ vc run payments.refunds --reporter json
 ...
-{"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call payments#listRefunds","code":"V5101","message":"status: expected [201], got 200"},"instance":1,"label":"payments.refunds#refundsInFull","name":null,"reason":"refunds sandbox is down, see #340","status":"allowedFailure","test":"payments.refunds#refundsInFull"}
+{"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call payments#listRefunds","code":"V5101","message":"expect.status: expected [201], got 200"},"instance":1,"label":"payments.refunds#refundsInFull","name":null,"reason":"refunds sandbox is down, see #340","status":"allowedFailure","test":"payments.refunds#refundsInFull"}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":1,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 ...
 ```
 
 - **CTRF** gives the test status `other`, with `rawStatus: allowedFailure`. `summary.other` counts these tests, and `extra.totals.allowedFailures` holds the same count.
-- **JUnit** writes the test as a skipped case, with the reason and the failure in its message: `<skipped message="allowed to fail (refunds sandbox is down, see #340): status: expected [201], got 200">`.
+- **JUnit** writes the test as a skipped case, with the reason and the failure in its message: `<skipped message="allowed to fail (refunds sandbox is down, see #340): expect.status: expected [201], got 200">`.
 
 ## Try it
 

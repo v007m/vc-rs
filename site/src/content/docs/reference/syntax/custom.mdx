@@ -20,7 +20,7 @@ expect:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `custom` | list | none | no | Each item is one check. |
-| `custom[].function` | `path#export` | none | yes | The path is relative to the YAML file. The file ends in `.ts`, `.mts`, `.js` or `.mjs`. |
+| `custom[].function` | `path#export` | none | yes | The path is read from this file's folder, or from the project root when it starts with `/`. The file ends in `.ts`, `.mts`, `.js` or `.mjs`. |
 
 ### The function
 
@@ -167,7 +167,7 @@ A function that never finishes is stopped:
 
 | Code | When |
 | --- | --- |
-| [V2004](/vc-rs/reference/diagnostics/v2004/) | The file is not in the project. `vc check` suggests a close match with a certain fix. |
+| [V2004](/vc-rs/reference/diagnostics/v2004/) | The file is not in the project. `vc check` suggests a close file name as a fix, which `--fix` does not apply. |
 | [V2005](/vc-rs/reference/diagnostics/v2005/) | The file has no such export. The help lists the exports it has. |
 | [V2008](/vc-rs/reference/diagnostics/v2008/) | The file is not a hook file (`.ts`, `.mts`, `.js`, `.mjs`), or it imports something a hook may not. |
 | [V5103](/vc-rs/reference/diagnostics/v5103/) | The function returned a failure, or threw. |

@@ -26,7 +26,7 @@ This page covers checks on the **response**. To send a request body, see [body](
 | --- | --- | --- | --- | --- |
 | `body.match` | map of path to literal or matcher | none | no | Each path is its own check. Values can use templates. |
 | `body.equals` | any value | none | no | The whole body must equal it, compared deeply. |
-| `body.schema` | JSON Schema, or `$file: <path>` | none | no | The path is relative to the file that holds it. |
+| `body.schema` | JSON Schema, or `$file: <path>` | none | no | The path is read from this file's folder, or from the project root when it starts with `/`. |
 
 The three can be used together. All of them run, and each failure is reported on its own.
 
@@ -270,7 +270,7 @@ A failure names the JSON pointer and the rule that failed:
 <Aside type="caution">
 Mistakes to watch for:
 
-- A misspelt `$` matcher, such as `{ $startWith: A }`, is the error [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix; a bare name such as `{ startWith: A }` is a literal map.
+- A misspelt `$` matcher, such as `{ $startWith: A }`, is the error [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name in its help and as a suggested fix (`--fix` does not apply it); a bare name such as `{ startWith: A }` is a literal map.
 - A scalar matcher on a `[*]` path, such as `tags[*]: { $gt: 1 }`, is the error [V2306](/vc-rs/reference/diagnostics/v2306/); wrap it in `$every` or `$some`.
 - A schema file that is not a valid JSON Schema fails with `is not a valid JSON Schema`.
 - A JSONPath-style `$.id` is the warning [V4016](/vc-rs/reference/diagnostics/v4016/), with `id` as a certain fix.
@@ -281,7 +281,7 @@ Mistakes to watch for:
 | Code | When |
 | --- | --- |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown key under `body`, or an unknown matcher next to a known one. |
-| [V2306](/vc-rs/reference/diagnostics/v2306/) | A matcher argument is invalid: a `type` that is not a JSON type, a `format` that is not known, or a regex that does not compile. |
+| [V2306](/vc-rs/reference/diagnostics/v2306/) | A matcher argument is invalid: a `$type` that is not a JSON type, a `$format` that is not known, or a regex that does not compile. |
 | [V2004](/vc-rs/reference/diagnostics/v2004/) | The `$file` of a schema is not in the project. |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | A template reads a var that no level sets. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A body check failed at run time. |

@@ -287,7 +287,7 @@ tests:
 
 ## Common errors
 
-An auth ID that the config doesn't define fails `vc check`, with a fix when the name is close:
+An auth ID that the config doesn't define fails `vc check`. A name that differs only in case has a certain fix; another close name is a suggested fix:
 
 ```console
 error[V2002]: unknown auth `demokey`
@@ -296,19 +296,19 @@ error[V2002]: unknown auth `demokey`
 2 | auth: demokey
   |       ^^^^^^^ the config has no such auth
   = help: did you mean `demoKey`?
-  = fix: Replace with demoKey (certain)
+  = fix: Write `demoKey` (certain)
 ```
 
 The key is `vars`, not `var`:
 
 ```console
-error[V1004]: unknown key `var` in authUse
+error[V1004]: unknown key `var` in an auth override
  --> services/au/au.api.yaml:8:7
   |
 8 |       var:
   |       ^^^ not a known key
   = help: did you mean `vars`?
-  = fix: Replace with vars (certain)
+  = fix: Write `vars` (certain)
 ```
 
 See [V2002](/vc-rs/reference/diagnostics/v2002/), [V1004](/vc-rs/reference/diagnostics/v1004/) and [V5111](/vc-rs/reference/diagnostics/v5111/).

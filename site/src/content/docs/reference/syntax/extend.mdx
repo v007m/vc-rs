@@ -119,7 +119,7 @@ plan  1 test in 1 file · profile dev
 
 ✓ bodylab.extend#extendsResponse                                  5ms
 
-1 passed                                                         6ms · profile dev
+1 passed                                                     6ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -215,7 +215,7 @@ plan  3 tests in 1 file · profile dev
 ✓ bodylab.extend2#extendsSave                                    10ms
 ✓ bodylab.extend2#extendsParsedText                              11ms
 
-3 passed                                                         13ms · profile dev
+3 passed                                                     13ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -258,11 +258,11 @@ tests:
 A base var that no level sets fails `vc check`:
 
 ```console
-error[V2101]: ${var.nope} is used but never set
+error[V2101]: `${var.nope}` is used but never set
  --> services/m/m.api.yaml:7:16
   |
 7 |       $extend: ${var.nope}
-  |                ^^^^^^^^^^^ no level sets nope for profile dev
+  |                ^^^^^^^^^^^ no level sets `nope` for the profile `dev`
  ::: services/m/t.test.yaml:3:11
   |
 3 |     call: m#extendMissing

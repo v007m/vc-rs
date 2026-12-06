@@ -202,11 +202,11 @@ expect:
 - **Merging.** A test's check with the same label as the api's replaces it, and a different label is added. `replace: true` removes every inherited CEL check.
 - **Order.** Every CEL check runs, even after another check fails.
 - **Templates.** Expressions do not use `${…}`. Read values through the roots instead: `var.userId`, not `${var.userId}`.
-- **Numbers.** `response.timing.total` is a double, so compare it with `1000.0`.
+- **Numbers.** `response.timing.total` is a number of milliseconds. Compare it as you would any number: `response.timing.total < 1000` works.
 - **The same language computes values.** `$cel` in a template uses the same roots. See [Templates](/vc-rs/reference/templates/).
 
 <Aside type="note">
-`vc explain` lists CEL checks as `cel <label>: equals`. The check passes when the expression is `true`.
+`vc explain` lists each CEL check as `cel <label>: <expression>`, with the level it came from. The check passes when the expression is `true`.
 </Aside>
 
 ## Common errors

@@ -145,7 +145,7 @@ tests:
 - A hit returns only the saved values. The action sends no request and its `expect` is not checked. The `verify` call is reported like any other, hit or miss.
 - Only a passed result is stored.
 - A cached action's cleanup runs when you clear the entry with `vc cache clear`, not at the end of the run. A replaced or expired entry's cleanup runs outside any test, so it shows only when it fails, as a warning.
-- Entries are encrypted with ChaCha20-Poly1305. The key comes from `VC_CACHE_KEY` (64 hex digits) or the OS keychain. With neither, the cache is off and `vc` prints V5113.
+- Entries are encrypted with ChaCha20-Poly1305. The key comes from `VC_CACHE_KEY` (64 hex digits) or the OS keychain. With neither, or when the keychain does not answer within 5 seconds, the cache is off and `vc` prints the warning V5113, which says to set `VC_CACHE_KEY`.
 
 <Aside type="tip">
 In CI, set `VC_CACHE_KEY` from a secret, or pass `--no-cache`. A runner with no keychain otherwise runs without the cache.
@@ -169,8 +169,8 @@ A duration needs a unit:
 ```console
 error[V2301]: invalid duration `12`
    = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
-   = fix: Write 12ms
-   = fix: Write 12s
+   = fix: Write `12ms`
+   = fix: Write `12s`
 ```
 
 Neither suggested fix is applied by `--fix`. `12` meant as hours should be `12h`.

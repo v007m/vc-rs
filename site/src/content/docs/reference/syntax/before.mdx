@@ -106,7 +106,7 @@ tests:
 ```console
 $ mkdir -p build && vc run flow.order
 ...
-1 passed                                                         206ms · profile dev
+1 passed                                                     206ms · profile dev
 $ cat build/order.txt
 beforeAll
 beforeEach
@@ -135,12 +135,13 @@ tests:
 $ vc run flow.order2
 plan  1 test in 1 file · profile dev
 
-⊘ flow.order2#blocksOnBefore blocked                             17ms
+⊘ flow.order2#blocksOnBefore blocked                             46ms
+  error[V5106]: blocked by command
   error[V5110]: the command exited with 3
      = at: command
 
-0 passed · 1 blocked                                         17ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+0 passed · 1 blocked                                         47ms · profile dev
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 

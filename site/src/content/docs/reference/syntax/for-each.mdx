@@ -60,7 +60,7 @@ $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.co
 | --- | --- | --- | --- | --- |
 | `forEach` | list | — | no | A literal list. One iteration per element. |
 | `forEach` | template | — | no | A template that gives a list: `${var.emails}` or `${dataset.people}`. |
-| `forEach` | `$file: <path>` | — | no | A YAML, JSON or CSV list in a file. The path is relative to the test file. |
+| `forEach` | `$file: <path>` | — | no | A YAML, JSON or CSV list in a file. The path is read from this file's folder, or from the project root when it starts with `/`. |
 | `${item}` | any value | — | — | The current element. `${item.email}` reads a field of a row. |
 | `${iteration.index}`, `${iteration.count}` | integer | — | — | The current iteration, from 1, and the list's length. |
 
@@ -140,7 +140,7 @@ Loops
 ✓ sample.loops#createsOneUserPerEmail — Creates one user per email    5ms
 ✓ sample.loops#keepsEveryCreatedUser — Saves one entry per iteration, in order    5ms
 
-3 passed                                                         46ms · profile dev
+3 passed                                                     46ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 

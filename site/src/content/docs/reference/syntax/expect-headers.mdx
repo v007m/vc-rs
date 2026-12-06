@@ -166,7 +166,8 @@ A numeric matcher on a header compares a string with a number and fails: `conten
 
 | Code | When |
 | --- | --- |
-| [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown matcher name next to a known one, such as `startWith` (with the fix `$startsWith`). |
+| [V2216](/vc-rs/reference/diagnostics/v2216/) | A plain key next to `$` matchers in one map, such as `startWith` beside `$contains`. It has no fix: put the matchers in one map and the data in another. |
+| [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown `$` matcher, such as `$startWith`, with the close name as a suggested fix. |
 | [V2306](/vc-rs/reference/diagnostics/v2306/) | A matcher argument is invalid, such as a regex that does not compile. |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | A template reads a var that no level sets. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A header check failed at run time. |

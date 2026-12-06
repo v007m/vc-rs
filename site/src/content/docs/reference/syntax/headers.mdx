@@ -108,7 +108,7 @@ plan  1 test in 1 file · profile dev
 
 ✓ req.shape#overridesHeaders                                      3ms
 
-1 passed                                                         3ms · profile dev
+1 passed                                                     3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -206,11 +206,11 @@ apis:
 A literal `null` fails `vc check`. Use a var that holds `null` instead:
 
 ```console
-error[V2302]: expected template, found null
+error[V2302]: expected a template, found null
   --> services/m/m.api.yaml:12:12
    |
 12 |       x-a: null
-   |            ^^^^ expected template
+   |            ^^^^ expected a template
 ```
 
 A header name with a space or a colon, or a template as a name, fails `vc check`. A name is never rendered, so it must be the header's own name:
@@ -231,7 +231,7 @@ error[V2310]: `x bad` is not an HTTP header name, so no request can send it
    = help: a header name has letters, digits and !#$%&'*+-.^_`|~ only, such as `X-Request-Id`
 ```
 
-A header var that no level sets fails `vc check` with [V2101](/vc-rs/reference/diagnostics/v2101/) once a test calls the api. `vc call` on an api no test calls reports it only when sent, as `` ✗ `var.n` is not set ``.
+A header var that no level sets fails `vc check` with [V2101](/vc-rs/reference/diagnostics/v2101/) once a test calls the api. `vc call` on an api no test calls reports it only when sent, as `` ✕ `var.n` is not set ``. A first word that is not a root, such as `${respnse.body.id}`, is V2105 even in an api no test calls, because each api is checked on its own, with no steps in scope.
 
 See [V2302](/vc-rs/reference/diagnostics/v2302/), [V2310](/vc-rs/reference/diagnostics/v2310/) and [V5111](/vc-rs/reference/diagnostics/v5111/).
 

@@ -91,7 +91,10 @@ tests:
 
 ```console
 $ vc run flow.each2
-⊘ flow.each2#blocksOnBeforeEach blocked                          11ms
+plan  1 test in 1 file · lifecycle: beforeEach ×1 action · profile dev
+
+⊘ flow.each2#blocksOnBeforeEach blocked                          33ms
+  error[V5106]: blocked by command
   error[V5110]: the command exited with 4
      = at: command
 ```

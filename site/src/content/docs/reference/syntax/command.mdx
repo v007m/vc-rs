@@ -105,18 +105,20 @@ No file named `hacked` is created. The text reached `echo` as one argument.
 $ vc run flow.cmd
 plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 
-⊘ flow.cmd#failsOnExit blocked                                   14ms
+✓ flow.cmd#seesConfigVars                                        11ms
+✓ flow.cmd#quotesValues                                          12ms
+⊘ flow.cmd#failsOnExit blocked                                   18ms
+  error[V5106]: blocked by command
   error[V5110]: the command exited with 1:
   ls: no-such-dir: No such file or directory
      = at: command
-✓ flow.cmd#seesConfigVars                                        15ms
-✓ flow.cmd#quotesValues                                          15ms
 ⊘ flow.cmd#timesOut blocked                                      1.0s
+  error[V5106]: blocked by command
   error[V5104]: command timeout 1s: `sh` did not finish
      = at: command
 
 2 passed · 2 blocked                                         1.0s · profile dev
-reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 

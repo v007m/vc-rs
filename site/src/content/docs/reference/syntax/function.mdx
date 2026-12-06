@@ -43,11 +43,11 @@ tests:
 
 ## Syntax
 
-`function` takes a path from the test file to the hook file, then `#` and the export name.
+`function` takes a path to the hook file: from this file's folder, or from the project root when it starts with `/`, then `#` and the export name.
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `function` | `path#export` | — | yes | A `./` or `../` path. The file ends in `.ts`, `.mts`, `.js` or `.mjs`. |
+| `function` | `path#export` | — | yes | A path from this file's folder (`../../hooks/seed.ts`), or from the project root when it starts with `/` (`/hooks/seed.ts`). The file ends in `.ts`, `.mts`, `.js` or `.mjs`. |
 | `id` | camelCase | — | in `beforeAll` and `beforeRun` | Shares the returned values as `${var.<id>.<name>}`. |
 | `vars` | map | — | no | Extra vars passed in as `input.vars`. |
 | `timeout` | duration | `200ms` | no | The function's run budget. It is stopped when the budget runs out. |
@@ -85,7 +85,7 @@ plan  1 test in 1 file · profile dev
 
 ✓ flow.fn#getsSeededUser                                          3ms
 
-1 passed                                                         4ms · profile dev
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -129,16 +129,19 @@ With `sampleUrl` set in the config, this returns `keys` = `run,vars`, `varKeys` 
 ```
 
 ```console
-⊘ flow.fn3#loopsForever blocked                                 200ms
-  error[V5116]: `hooks/seed.ts#slow`: the hook ran past its time budget and was stopped (line 4)
+⊘ flow.fn3#loopsForever blocked                                 201ms
+  error[V5106]: blocked by function hooks/seed.ts#slow
+  error[V5116]: `hooks/seed.ts#slow`: the hook ran past its time budget and was stopped (line 5)
      = at: function hooks/seed.ts#slow
 ```
 
 Set `timeout: 1s` on the action to give it more time. A function that throws is reported the same way, with V5115:
 
 ```console
-⊘ flow.fn3#throws blocked
-  error[V5115]: `hooks/seed.ts#boom`: the hook threw: Error: seed database unreachable (line 9)
+⊘ flow.fn3#throws blocked                                       201ms
+  error[V5106]: blocked by function hooks/seed.ts#boom
+  error[V5115]: `hooks/seed.ts#boom`: the hook threw: Error: seed database unreachable (line 8)
+     = at: function hooks/seed.ts#boom
 ```
 
 ## Try it
@@ -171,24 +174,27 @@ tests:
 ```console
 error[V2005]: ../../hooks/seed.ts exports no function `seedUsr`
    = help: did you mean `seedUser`?
-   = fix: Replace with seedUser (certain)
+   = fix: Write `seedUser`
 ```
 
 ```console
-error[V2004]: ../../hooks/sed.ts is not in the project
-   = help: did you mean one of `../../hooks/seed.ts`, `../../hooks/inspect.ts`?
+error[V2004]: `../../hooks/sed.ts` is not in the project
+   = help: did you mean `../../hooks/seed.ts`?
+   = fix: Write `../../hooks/seed.ts`
 ```
 
 ```console
-error[V2008]: ../../hooks/seed.py is not a TypeScript or JavaScript module
+error[V2008]: `../../hooks/seed.py` is not a TypeScript or JavaScript module
    = help: hook files are ES modules ending in .ts, .mts, .js or .mjs
 ```
 
 At run time:
 
 ```console
-⊘ flow.fn3#declaresMissing blocked
+⊘ flow.fn3#declaresMissing blocked                              201ms
+  error[V5106]: blocked by function hooks/seed.ts#partial
   error[V5109]: declared in `saves` but not saved: `orderId`
+     = at: function hooks/seed.ts#partial
 ```
 
 ```console

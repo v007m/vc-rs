@@ -108,12 +108,12 @@ tests:
 $ vc run prec.order
 plan  1 test in 1 file · profile dev
 
-! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "second"
-! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "first"
-✓ prec.order#undoesNewestFirst                                    3ms
+! cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "second"
+! cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "first"
+✓ prec.order#undoesNewestFirst                                    6ms
 
-1 passed                                                     4ms · profile dev
-reports  …/.vibranium/reports/8/{ctrf.json,junit.xml,index.html}
+1 passed                                                     7ms · profile dev
+reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
 Three things show here:
@@ -126,8 +126,8 @@ The JSON reporter emits one `cleanupFinished` event per cleanup:
 
 ```console
 $ vc run prec.order --reporter json | grep cleanupFinished
-{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"body.match.query.label: expected \"never\", got \"second\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
-{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"body.match.query.label: expected \"never\", got \"first\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
+{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"expect.body.match.query.label: expected \"never\", got \"second\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
+{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"expect.body.match.query.label: expected \"never\", got \"first\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
 ```
 
 ### Cleanups run even when the test fails
@@ -155,17 +155,17 @@ tests:
 $ vc run prec.fails
 plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
 
-! cleanup call prec.clean#undo (instance 0) failed: body.match.query.label: expected "never", got "before-failure"
-✕ prec.fails#cleansUpAfterFailure                                 1ms
+! cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "before-failure"
+✕ prec.fails#cleansUpAfterFailure                                 2ms
   error[V5101]: expect.status
     --> services/prec/fails.test.yaml:14:19
      |
   14 |           status: 500
      |                   ^^^ expected [500], got 200
-! cleanup call prec.clean#undo (file prec.fails) failed: body.match.query.label: expected "never", got "from-before-all"
+! cleanup call prec.clean#undo (file prec.fails) failed: expect.body.match.query.label: expected "never", got "from-before-all"
 
-0 passed · 1 failed                                          4ms · profile dev
-reports  …/.vibranium/reports/9/{ctrf.json,junit.xml,index.html}
+0 passed · 1 failed                                          7ms · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -174,7 +174,7 @@ next     vc run --failed
 A call that does not return `2xx` creates nothing, so it registers no cleanup. This test expects a 400 from `createUser`; its JSON events contain an `exchanged` event and no `cleanupFinished`.
 
 ```yaml title="services/prec/loops.test.yaml (excerpt)"
-  - id: noCleanupOn400
+  - id: skipsCleanupOn400
     call: sample#createUser
     body:
       name: nobody
@@ -229,15 +229,15 @@ apis:
 
 ```console
 $ vc check
-error[V2003]: unknown api "errs#undoIt"
+error[V2003]: unknown api `errs#undoIt`
  --> services/errs/errs.api.yaml:7:13
   |
 7 |       call: undoIt
   |             ^^^^^^ no api has this ID
   = help: did you mean `errs#doIt`?
-  = fix: Replace with doIt (certain)
+  = fix: Write `doIt`
 
-1 error · 0 warnings · 2 files checked
+1 error · 0 warnings · 4 files checked
 ```
 
 | Code | When |

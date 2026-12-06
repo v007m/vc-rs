@@ -58,7 +58,7 @@ $ vc call sample#createUser --var name="Ada Lovelace" --var email=ada@example.co
 | --- | --- | --- | --- | --- |
 | `examples` | list of maps | — | no | One test instance per row. Written on a test only. |
 | `examples` | `${dataset.<name>}` | — | no | One row per dataset row. CSV columns become keys. |
-| `examples` | `$file: <path>` | — | no | A YAML, JSON or CSV list in a file. The path is relative to the test file. |
+| `examples` | `$file: <path>` | — | no | A YAML, JSON or CSV list in a file. The path is read from this file's folder, or from the project root when it starts with `/`. |
 | `${var.<column>}` | any value | — | — | The current row's value, as a var. The test's own `vars` win over it (V4019). |
 | `${example.<column>}` | any value | — | — | The current row's value. Usable anywhere in the test. |
 | `name` (a column) | text | — | — | Both a var (`${var.name}`) and the row's label in reports. |
@@ -131,7 +131,7 @@ Example rows
 ✓ sample.rows#createsUsers › Bob — Creates a user from each row    4ms
 ✓ sample.rows#createsFromFile › Ann — Creates a user from each row of a file    4ms
 
-8 passed                                                         7ms · profile dev
+8 passed                                                     7ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -182,7 +182,7 @@ plan  1 test in 1 file · profile dev
 Example rows
 ✓ sample.rows#createsUsers › Bob — Creates a user from each row    3ms
 
-1 passed                                                         4ms · profile dev
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -213,7 +213,7 @@ A test with both `examples` and [`repeat`](/vc-rs/reference/syntax/repeat/) runs
 - Instances of one test run in parallel, like any other tests, up to `limits.concurrency`.
 - A column is a var one level below the test's `vars`, so a test var of the same name wins and the column is never read. `vc check` warns ([V4019](/vc-rs/reference/diagnostics/v4019/)) and offers to delete the var when it only repeats the column (`email: ${example.email}`).
 - `vc check` knows the columns of inline rows. A misspelled `${example.*}` is an error before the run.
-- A `$file` path is relative to the test file, not the project root.
+- A `$file` path is read from this file's folder, or from the project root when it starts with `/`.
 - A row's `name` key is a column like any other, and it also labels the row's instance in reports: `sample.rows#createsUsers › Ann`. A row read from a `$file` is labeled the same way. Rows of one test that share a `name` keep their numbers too, so no two labels match: `› Bob [row 1]` and `› Bob [row 3]`. A row without a `name`, or whose `name` is not plain text, is labeled by its number: `[row 1]`, `[row 2]` and so on. An inline row's `name` labels it only when written as plain text; a `${…}` in it is not rendered for the label. A `name` that holds a secret's value, such as a dataset row named with a token, is masked: `› ••••`. `vc plan` names only the rows written in the test file; it lists rows from a dataset, `$file` or a template by number.
 
 <Aside type="note">
@@ -225,7 +225,7 @@ A test with both `examples` and [`repeat`](/vc-rs/reference/syntax/repeat/) runs
 A column that no row has:
 
 ```console
-error[V2103]: ${example.mail} names no column of this test's examples
+error[V2103]: `${example.mail}` names no column of this test's examples
  --> services/sample/rowerr.test.yaml:7:13
   |
 4 |       - email: ann@example.com
@@ -235,7 +235,7 @@ error[V2103]: ${example.mail} names no column of this test's examples
   |             ^^^^^^^^^^^^^^^ no row has `mail`
   = help: the columns are `email`
   = help: did you mean `email`?
-  = fix: Replace with email (certain)
+  = fix: Write `email`
 ```
 
 `${example.*}` in a test without `examples`:
