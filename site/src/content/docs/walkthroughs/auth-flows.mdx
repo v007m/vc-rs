@@ -17,10 +17,6 @@ By the end you will know how to:
 - confirm that a token is fetched once per run, not once per call
 - override auth for one test, or turn it off with `auth: none`
 
-<Aside type="caution" title="Needs the demo from master">
-This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/auth/me`, `/auth/logout` and `/oauth/token`. Until the next release, install `vc` and `vc-demo` from `master`: `brew install --HEAD v007m/tap/vibranium` (see [Homebrew](/vc-rs/start/install/#homebrew)), or `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked` (see [Cargo](/vc-rs/start/install/#cargo)).
-</Aside>
-
 ## Before you start
 
 - `vc` and `vc-demo` are on your `PATH` (see [Install](/vc-rs/start/install/)).
@@ -127,7 +123,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
       |            ^^^^^^^^^^^^^^^^^^^^^ SHOP_APIKEY is not in .env.schema
       = help: add the line `SHOP_APIKEY=` to `.env.schema` at the project root, or fix the name
       = help: did you mean `SHOP_API_KEY`?
-      = fix: Replace with SHOP_API_KEY (certain)
+      = fix: Write `SHOP_API_KEY`
 
    1 error · 0 warnings · 1 file checked
    ```
@@ -470,11 +466,11 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc history show last
-       5  2026-11-18 09:57Z  failed     0 passed · 2 failed · 0 blocked · 0 skipped  profile dev  demo.leak
+       5  2026-11-18 09:57Z  failed     0 passed · 2 failed  profile dev  demo.leak
      failed   demo.leak#echoesBearerToken
-              body.match.headers.authorization: expected "Bearer nope", got "••••"
+              expect.body.match.headers.authorization: expected "Bearer nope", got "••••"
      failed   demo.leak#echoesQueryKey
-              body.match.query.api_key: expected "nothing", got "••••"
+              expect.body.match.query.api_key: expected "nothing", got "••••"
    ```
 
    Delete `leak.test.yaml` when you are done.
@@ -483,7 +479,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run
-   error: secrets: V5114: the declared secret `OAUTH_CLIENT_SECRET` has no value
+   error[V5114]: secrets: the declared secret `OAUTH_CLIENT_SECRET` has no value
      = help: set it in the environment or the project's `.env` (or in the `secrets.provider`), or remove it from `.env.schema`
    $ echo $?
    2

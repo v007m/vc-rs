@@ -7,10 +7,6 @@ sidebar: { order: 1 }
 import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-<Aside type="caution" title="Needs the demo from master">
-This page uses `vc demo` routes that are newer than v0.1.0: the users store with `PUT`, `PATCH` and `DELETE`. Until the next release, install `vc` and `vc-demo` from `master`: `brew install --HEAD v007m/tap/vibranium` (see [Homebrew](/vc-rs/start/install/#homebrew)), or `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked` (see [Cargo](/vc-rs/start/install/#cargo)).
-</Aside>
-
 ## Goal
 
 You will test a small `/users` REST API from end to end:
@@ -388,7 +384,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
    reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
    ```
 
-   `vc plan` lists the instances without sending anything. It labels the rows as the run does:
+   `vc plan` lists the instances without sending anything. It labels inline rows as the run does. A row read from a file (`$file` or a dataset) shows as `[row n]` in the plan, even when it has a `name`:
 
    ```console
    $ vc plan users.crud
@@ -422,7 +418,7 @@ The demo's `/users` collection behaves like a typical REST API (all of it is in 
    ```
 
    <Aside type="note">
-   The console, the reports and `vc plan` label a row by its `name`, but `:n` always takes the row's position in the file: `:2` is the `broken JSON` row.
+   The console, the reports and `vc plan` label an inline row by its `name`, but `:n` always takes the row's position in the file: `:2` is the `broken JSON` row.
    </Aside>
 
 9. **See a failure.** Change `role: admin` to `role: owner` in the `equals` block of `replacesUser` and run it:

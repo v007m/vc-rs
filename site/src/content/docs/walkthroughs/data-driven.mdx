@@ -505,7 +505,7 @@ You will call the demo service. Two of its endpoints matter here:
        |             ^^^^^^^^^^^^^^^ no row has `nmae`
        = help: the columns are `country`, `name`, `population`
        = help: did you mean `name`?
-       = fix: Replace with name (certain)
+       = fix: Write `name`
 
     error[V2103]: ${example.nmae} names no column of this test's examples
       --> services/people/datasets.test.yaml:18:22
@@ -517,19 +517,21 @@ You will call the demo service. Two of its endpoints matter here:
        |                      ^^^^^^^^^^^^^^^ no row has `nmae`
        = help: the columns are `country`, `name`, `population`
        = help: did you mean `name`?
-       = fix: Replace with name (certain)
+       = fix: Write `name`
 
     error[V2002]: `dataset.users.admin` names no dataset
-      --> services/people/datasets.test.yaml:25:18
+      --> services/people/datasets.test.yaml:26:18
        |
-    25 |         forEach: ${dataset.users.admin}
+    26 |         forEach: ${dataset.users.admin}
        |                  ^^^^^^^^^^^^^^^^^^^^^^ no dataset has this ID
        = note: the datasets are `cities`, `users.admins`; a dataset is a file under `datasets/` or an entry of `datasets.files` in the config
        = help: did you mean `users.admins`?
-       = fix: Replace with users.admins (certain)
+       = fix: Write `users.admins`
 
     3 errors · 0 warnings · 8 files checked
     ```
+
+    The `fix:` lines have no `(certain)` mark: a close name is a suggested fix, so `vc check --fix` leaves it for you to apply.
 
 13. **Run one row.** `vc plan` shows each row's position; add `:n` to a test ID to run just that row. The run still labels the row by its `name`:
 

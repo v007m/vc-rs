@@ -179,7 +179,7 @@ This walkthrough keeps the load tiny: five users for ten seconds against the dem
    | `stages` | Users ramp from the previous stage's count: up to 5 over 3 s, hold 5 for 5 s, down to 0 over 2 s |
    | `thinkTime` | A random pause of 50–200 ms between one user's iterations. A single duration such as `thinkTime: 1s` also works |
    | `expect` | `all` evaluates every test's `expect`. The default, `api`, evaluates only the apis' own `expect`, which keeps the tool fast at high rates |
-   | `thresholds` | Across the whole mix: p99 under 500 ms, and fewer than 1% of iterations failing. You can also use `p50`, `p90`, `p95`, `max` and `rps` |
+   | `thresholds` | Across the whole mix: p99 under 500 ms, and fewer than 1% of iterations failing. You can also use `p50`, `p90`, `p95`, `max`, `rps` and `iterations` (iterations per second, a number with no unit) |
    | `abortOn` | Stop early when the error rate breaches its threshold over the last 10 seconds |
 
    `vc check` validates load files too:
@@ -309,23 +309,23 @@ abortOn: [errorRate]
 ```console
 $ vc load shop.tight
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  11 rps  p50 7 ms  p95 48 ms  p99 48 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-    3s  3 users  23 rps  p50 5 ms  p95 46 ms  p99 48 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-    4s  5 users  41 rps  p50 5 ms  p95 45 ms  p99 48 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-    5s  5 users  52 rps  p50 5 ms  p95 46 ms  p99 47 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-    6s  5 users  54 rps  p50 5 ms  p95 46 ms  p99 48 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-    7s  5 users  57 rps  p50 5 ms  p95 46 ms  p99 48 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-    8s  5 users  58 rps  p50 4 ms  p95 46 ms  p99 47 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-    9s  5 users  60 rps  p50 4 ms  p95 46 ms  p99 47 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-   10s  3 users  50 rps  p50 4 ms  p95 46 ms  p99 47 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
-   10s  0 users  50 rps  p50 4 ms  p95 46 ms  p99 47 ms  0 errors
-shop.tight — Shop smoke load, tight · finished after 10 s · 283 iterations (28.3/s) · 44.5 rps · 0 errors
-latency p50 4.5 ms · p90 44.8 ms · p95 46.4 ms · p99 47.9 ms · max 48.7 ms
-breached p99 at 47.903 ms ($lt 30 ms)
-breached shop.browse#buildsReport: p95 at 48.319 ms ($lt 20 ms)
-test shop.browse#listsUsers · 165 iterations (16.5/s) · 16.5 rps · 0 errors · p50 3.8 ms · p90 6.4 ms · p95 6.8 ms · p99 11.6 ms · max 12.3 ms
-test shop.browse#readsCreatedUser · 81 iterations (8.1/s) · 24.3 rps · 0 errors · p50 5.3 ms · p90 9.3 ms · p95 10.2 ms · p99 11.7 ms · max 11.7 ms
-test shop.browse#buildsReport · 37 iterations (3.7/s) · 3.7 rps · 0 errors · p50 45.9 ms · p90 47.5 ms · p95 48.3 ms · p99 48.7 ms · max 48.7 ms
+    2s  2 users  10 rps  p50 28 ms  p95 49 ms  p99 49 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    3s  3 users  19 rps  p50 26 ms  p95 49 ms  p99 49 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    4s  5 users  36 rps  p50 27 ms  p95 46 ms  p99 52 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    5s  5 users  48 rps  p50 26 ms  p95 46 ms  p99 59 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    6s  5 users  54 rps  p50 26 ms  p95 49 ms  p99 59 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    7s  5 users  57 rps  p50 27 ms  p95 47 ms  p99 59 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    8s  5 users  58 rps  p50 26 ms  p95 47 ms  p99 55 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    9s  5 users  55 rps  p50 26 ms  p95 47 ms  p99 59 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+   10s  3 users  45 rps  p50 27 ms  p95 47 ms  p99 59 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+   10s  0 users  45 rps  p50 27 ms  p95 47 ms  p99 59 ms  0 errors
+shop.tight — Shop smoke load, tight · finished after 10 s · 256 iterations (25.6/s) · 41.2 rps · 0 errors
+latency p50 27.1 ms · p90 45.0 ms · p95 47.8 ms · p99 60.0 ms · max 69.8 ms
+breached p99 at 59.967ms ($lt 30ms)
+breached shop.browse#buildsReport: p95 at 66.111ms ($lt 20ms)
+test shop.browse#listsUsers · 156 iterations (15.6/s) · 15.6 rps · 0 errors · p50 28.4 ms · p90 39.2 ms · p95 40.9 ms · p99 52.0 ms · max 53.5 ms
+test shop.browse#readsCreatedUser · 78 iterations (7.8/s) · 23.4 rps · 0 errors · p50 6.4 ms · p90 25.0 ms · p95 36.0 ms · p99 52.2 ms · max 52.2 ms
+test shop.browse#buildsReport · 22 iterations (2.2/s) · 2.2 rps · 0 errors · p50 46.9 ms · p90 60.0 ms · p95 66.1 ms · p99 69.8 ms · max 69.8 ms
 $ echo $?
 3
 ```
@@ -343,26 +343,29 @@ abortOn: [errorRate, p99]
 ```console
 $ vc load shop.abort
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  14 rps  p50 3 ms  p95 4 ms  p99 4 ms  0 errors
-    2s  2 users  14 rps  p50 3 ms  p95 4 ms  p99 4 ms  0 errors
-shop.abort — Shop smoke load, tight · aborted after 3 s · 34 iterations (11.3/s) · 20.0 rps · 0 errors
-latency p50 3.6 ms · p90 8.6 ms · p95 14.4 ms · p99 46.7 ms · max 46.7 ms
-breached p99 at 46.687 ms ($lt 30 ms)
-breached shop.browse#buildsReport: p95 at 46.687 ms ($lt 20 ms)
-test shop.browse#listsUsers · 20 iterations (6.7/s) · 6.7 rps · 0 errors · p50 3.4 ms · p90 4.7 ms · p95 8.6 ms · p99 8.8 ms · max 8.8 ms
-test shop.browse#readsCreatedUser · 13 iterations (4.3/s) · 13.0 rps · 0 errors · p50 4.2 ms · p90 5.0 ms · p95 14.4 ms · p99 14.4 ms · max 14.4 ms
-test shop.browse#buildsReport · 1 iterations (0.3/s) · 0.3 rps · 0 errors · p50 46.7 ms · p90 46.7 ms · p95 46.7 ms · p99 46.7 ms · max 46.7 ms
+    2s  2 users  10 rps  p50 29 ms  p95 46 ms  p99 46 ms  0 errors  breaching: p99, shop.browse#buildsReport: p95
+    2s  0 users  10 rps  p50 29 ms  p95 46 ms  p99 46 ms  0 errors
+shop.abort — Shop smoke load, tight · aborted after 2 s · 12 iterations (6.0/s) · 10.0 rps · 0 errors
+latency p50 29.0 ms · p90 37.5 ms · p95 46.6 ms · p99 46.6 ms · max 46.6 ms
+breached p99 at 46.559ms ($lt 30ms)
+breached shop.browse#buildsReport: p95 at 46.559ms ($lt 20ms)
+test shop.browse#listsUsers · 7 iterations (3.5/s) · 3.5 rps · 0 errors · p50 30.2 ms · p90 37.5 ms · p95 37.5 ms · p99 37.5 ms · max 37.5 ms
+test shop.browse#readsCreatedUser · 4 iterations (2.0/s) · 6.0 rps · 0 errors · p50 5.4 ms · p90 10.7 ms · p95 10.7 ms · p99 10.7 ms · max 10.7 ms
+test shop.browse#buildsReport · 1 iteration (0.5/s) · 0.5 rps · 0 errors · p50 46.6 ms · p90 46.6 ms · p95 46.6 ms · p99 46.6 ms · max 46.6 ms
 $ echo $?
 3
 ```
 
-In the JSON report (`vc load shop.abort --json`, a second run), each breach names its metric, the measured value, the limit with its unit and, for a per-test threshold, its test:
+In the JSON report (`vc load shop.abort --json`, a second run), each breach names its metric, the measured value, the limit as written (`limit`), the same limit in the metric's unit (`limitValue`, with its `unit`) and, for a per-test threshold, its test:
 
 ```json
 "breaches": [
   {
-    "actual": 47.359,
+    "actual": 50.655,
     "limit": {
+      "$lt": "30ms"
+    },
+    "limitValue": {
       "$lt": 30.0
     },
     "metric": "p99",
@@ -370,8 +373,11 @@ In the JSON report (`vc load shop.abort --json`, a second run), each breach name
     "unit": "ms"
   },
   {
-    "actual": 47.359,
+    "actual": 50.655,
     "limit": {
+      "$lt": "20ms"
+    },
+    "limitValue": {
       "$lt": 20.0
     },
     "metric": "p95",
