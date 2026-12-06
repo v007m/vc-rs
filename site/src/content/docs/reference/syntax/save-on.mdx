@@ -134,7 +134,7 @@ plan  3 tests in 1 file · profile dev
 ✓ prec.status#skipsSaveOn400                                     30ms
 ✓ prec.status#savesOn400                                         30ms
 
-3 passed                                                         35ms · profile dev
+3 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -225,12 +225,12 @@ apis:
 ## How it behaves
 
 - `saveOn` gates the api's `save` only. It does not change the api's checks, and it does not affect [`cleanup`](/vc-rs/reference/syntax/cleanup/): cleanup is registered on the success status (`2xx`; `101` for a `websocket` api; `OK` for a `grpc` api), whatever `saveOn` or `expect.status` says.
-- The default is the api type's success status, not the api's `expect.status` and not the caller's (D856). An api that expects `[204, 404]` saves on the 204 only; to save on the 404 write `saveOn`. A call that expects another status skips the api's save unless `saveOn` covers it, and a save never runs when a check failed.
+- The default is the api type's success status, not the api's `expect.status` and not the caller's. An api that expects `[204, 404]` saves on the 204 only; to save on the 404 write `saveOn`. A call that expects another status skips the api's save unless `saveOn` covers it, and a save never runs when a check failed.
 - A skipped save leaves the var at its next level down, such as the test file's `vars`. If no level sets it, `vc check` already reported V2101.
 - Test and step `save` blocks ignore `saveOn`.
 
 <Aside type="caution">
-A map with a key that is not a matcher, such as `saveOn: {oneOf: [400, 409]}`, is [V1004](/vc-rs/reference/diagnostics/v1004/): ``unknown matcher `oneOf` ``, with `$anyOf` as the close name. To save on several statuses write a list or `$in`: `saveOn: {$in: [400, 409]}`.
+A map with a key that is not a matcher, such as `saveOn: {oneOf: [400, 409]}`, is [V1004](/vc-rs/reference/diagnostics/v1004/): ``unknown matcher `oneOf` ``, with `$anyOf` as the close name in its help, and no fix. To save on several statuses write a list or `$in`: `saveOn: {$in: [400, 409]}`.
 </Aside>
 
 ## Common errors

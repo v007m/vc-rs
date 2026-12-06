@@ -92,10 +92,10 @@ warning[V3104]: this skip expired after 2026-01-31
   --> services/sample/skip.test.yaml:20:14
    |
 20 |       until: 2026-01-31
-   |              ^^^^^^^^^^ today is 2026-11-10
+   |              ^^^^^^^^^^ today is 2026-12-06
    = note: an expired skip is ignored, so the test runs again
    = help: remove the skip, or move `until` later if the reason still holds
-   = fix: Remove the skip (certain)
+   = fix: Drop `skip` (certain)
 
 0 errors · 1 warning · 4 files checked
 ```
@@ -123,7 +123,7 @@ Skip
 ✓ sample.skip#getsUser — Gets a user                              0ms
 ✓ sample.skip#listsUsers — Lists users                            0ms
 
-2 passed · 2 skipped                                             4ms · profile dev
+2 passed · 2 skipped                                         4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -139,7 +139,7 @@ Skip
 ✓ sample.skip#searchesUsers — Searches users by name              3ms
 ✓ sample.skip#listsUsersPaged — Lists users a page at a time      3ms
 
-4 passed                                                         5ms · profile dev
+4 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -176,8 +176,8 @@ A run where every test is skipped exits with 0.
 `vc skip` writes the `skip` block for you:
 
 ```console
-$ vc skip 'sample.skip#getsUser' --reason "demo restarts at noon, see #7" --until 2026-11-30
-✓ skipped sample.skip#getsUser until 2026-11-30: demo restarts at noon, see #7
+$ vc skip 'sample.skip#getsUser' --reason "demo restarts at noon, see #7" --until 2027-03-31
+✓ skipped sample.skip#getsUser until 2027-03-31: demo restarts at noon, see #7
 ```
 
 The test now reads:
@@ -190,7 +190,7 @@ The test now reads:
       userId: "1"
     skip:
       reason: "demo restarts at noon, see #7"
-      until: 2026-11-30
+      until: 2027-03-31
 ```
 
 `vc unskip` removes it again:
@@ -249,20 +249,20 @@ warning[V3204]: YAML reads `#212` as a comment, cutting the value short
 4 |       reason: flaky, see #212
   |               ^^^^^^^^^^^^^^^ the value ends before the `#`
   = help: quote the value to keep the `#` and what follows it
-  = fix: Quote the value
+  = fix: Write the value in quotes
 ```
 
 An `until` that is not a date:
 
 ```console
-error[V2302]: expected date (YYYY-MM-DD), found text
+error[V2302]: expected a date (YYYY-MM-DD), found text
  --> services/sample/skipbad.test.yaml:9:14
   |
 9 |       until: next week
-  |              ^^^^^^^^^ expected date (YYYY-MM-DD)
+  |              ^^^^^^^^^ expected a date (YYYY-MM-DD)
 ```
 
-A map without `reason` is V1005: ``a skip needs `reason` ``.
+A map without `reason` is V1005: ``` `skip` needs `reason` ```.
 
 An empty reason, `skip: ""`, is [V3103](/vc-rs/reference/diagnostics/v3103/):
 

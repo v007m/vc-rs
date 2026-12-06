@@ -25,7 +25,7 @@ Both keys take a list of functions. Write them at the top of an api file (for ev
 | `beforeRequest[].function` | `<path>#<export>` | — | yes | Runs before the request is sent; may return a changed request |
 | `afterResponse[].function` | `<path>#<export>` | — | yes | Runs after the response arrives; its return value is ignored |
 
-The path is relative to the YAML file and ends in `.ts`, `.mts`, `.js` or `.mjs` (ES modules only). The export must be a named function.
+The path is read from the YAML file's folder, or from the project root when it starts with `/`, and ends in `.ts`, `.mts`, `.js` or `.mjs` (ES modules only). The export must be a named function.
 
 | Hook | Receives | Returns |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ export function rejectNotFound({ request, response }) {
 
 ```console
 $ vc call hooked#missing
-✗ `hooks/sign.ts#rejectNotFound`: the hook threw: Error: GET http://localhost:7421/users/999 returned 404 (line 20)
+✕ `hooks/sign.ts#rejectNotFound`: the hook threw: Error: GET http://localhost:7421/users/999 returned 404 (line 20)
 ```
 
 The `expect` passed, but the hook's throw still fails the call.
@@ -206,15 +206,14 @@ error[V2005]: ../../hooks/sign.ts exports no function `addSignatur`
 6 |       - function: ../../hooks/sign.ts#addSignatur
   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
   = help: did you mean `addSignature`?
-  = fix: Replace with addSignature (certain)
+  = fix: Write `addSignature`
 
-error[V2004]: ../../hooks/nope.ts is not in the project
+error[V2004]: `../../hooks/nope.ts` is not in the project
   --> services/errs/errs.api.yaml:10:19
    |
 10 |       - function: ../../hooks/nope.ts#check
    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^ no file at hooks/nope.ts
-   = help: did you mean `../../hooks/sign.ts`?
-   = fix: Replace with ../../hooks/sign.ts (certain)
+   = help: a path is read from this file's folder; one that starts with `/` is read from the project root
 
 2 errors · 0 warnings · 5 files checked
 ```
@@ -236,7 +235,7 @@ export function logStatus({ response }) {
 
 ```console
 $ vc call hooked#logged
-✗ `hooks/sign.ts#logStatus`: the hook threw: ReferenceError: console is not defined (line 25)
+✕ `hooks/sign.ts#logStatus`: the hook threw: ReferenceError: console is not defined (line 25)
 ```
 
 | Code | When |

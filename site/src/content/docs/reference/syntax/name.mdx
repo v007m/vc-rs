@@ -131,7 +131,7 @@ warning[V4001]: test ID `Lists_Twice` is not camelCase
 2 |   - id: Lists_Twice
   |         ^^^^^^^^^^^ rename it
   = help: test IDs are camelCase third-person verbs: `rejectsADeclinedCard`
-  = fix: Rename to rejectsADeclinedCard (certain)
+  = fix: Write `rejectsADeclinedCard` (certain)
 
 0 errors · 1 warning · 1 file checked
 ```
@@ -168,14 +168,14 @@ tests:
 ```
 
 ```console
-$ vc check
-error[V2302]: expected text, found a list
+$ vc check services/layer
+error[V2302]: expected a text, found a list
  --> services/layer/named.test.yaml:3:11
   |
 3 |     name: [a, b]
-  |           ^^^^^^ expected text
+  |           ^^^^^^ expected a text
 
-1 error · 0 warnings · 6 files checked
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Related

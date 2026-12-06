@@ -97,7 +97,7 @@ $ vc call demo#flaky
 {
   "attempt": 1
 }
-✗ status: expected ["2xx"], got 503
+✕ expect.status: expected ["2xx"], got 503
 ```
 
 ```console
@@ -149,10 +149,7 @@ $ vc run sample.retry
 plan  3 tests in 1 file · profile dev
 
 Retry
-⊘ sample.retry#blocksWithoutRetry — Is blocked by its before, so is not retried blocked    5ms
-  error[V5110]: the command exited with 1
-     = at: command
-✕ sample.retry#failsEveryAttempt — Fails on every attempt (3 attempts)    9ms
+✕ sample.retry#failsEveryAttempt — Fails on every attempt (3 attempts)   10ms
   attempts 1, 2 and 3 of 3:
   error[V5101]: expect.status
     --> services/sample/sample.api.yaml:42:5
@@ -164,10 +161,14 @@ Retry
   44 |     path: /users/${var.userId}
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected ["2xx"], got 404
      = note: expected by api sample#getUser
-~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  209ms
+⊘ sample.retry#blocksWithoutRetry — Is blocked by its before, so is not retried blocked   11ms
+  error[V5106]: blocked by command
+  error[V5110]: the command exited with 1
+     = at: command
+~ sample.retry#passesOnSecondTry — Passes on the second attempt flaky (2 attempts)  210ms
 
-0 passed · 1 failed · 1 blocked · 1 flaky                    209ms · profile dev
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+0 passed · 1 failed · 1 blocked · 1 flaky                    210ms · profile dev
+reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -246,7 +247,7 @@ The project default is `defaults.retry`. `vc config explain defaults.retry` show
 `retry` without `max`:
 
 ```console
-error[V1005]: a retry needs `max`
+error[V1005]: `retry` needs `max`
   --> services/sample/pollbad.test.yaml:18:7
    |
 18 |       delay: 1s

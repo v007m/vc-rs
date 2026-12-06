@@ -90,11 +90,11 @@ tests:
 ```
 
 ```console
-error[V2101]: ${var.userEmail} is used but never set
+error[V2101]: `${var.userEmail}` is used but never set
  --> services/flow/prov.test.yaml:8:13
   |
 8 |       name: ${var.userEmail}
-  |             ^^^^^^^^^^^^^^^^ no level sets userEmail for profile dev
+  |             ^^^^^^^^^^^^^^^^ no level sets `userEmail` for the profile `dev`
   = help: set it in this test's vars, in the file's vars, or in the config's vars
 ```
 
@@ -117,7 +117,7 @@ plan  1 test in 1 file · profile dev
 
 ✓ flow.fn#getsSeededUser                                          3ms
 
-1 passed                                                         4ms · profile dev
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -140,8 +140,10 @@ tests:
 A name in `saves` that the action did not save fails it. In `before`, that blocks the test:
 
 ```console
-⊘ flow.fn3#declaresMissing blocked
+⊘ flow.fn3#declaresMissing blocked                              201ms
+  error[V5106]: blocked by function hooks/seed.ts#partial
   error[V5109]: declared in `saves` but not saved: `orderId`
+     = at: function hooks/seed.ts#partial
 ```
 
 A saved name that `saves` does not list is a warning. The run goes on, and the value is still set:

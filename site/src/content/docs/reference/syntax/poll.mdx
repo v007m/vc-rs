@@ -119,7 +119,7 @@ plan  2 tests in 1 file · profile dev
 Poll
 ✓ sample.poll#waitsForJob — Waits for a job to finish           766ms
 ✕ sample.poll#givesUp — Gives up on a user that never appears   818ms
-  error[V5104]: poll timeout 1s: `poll.until` did not hold: status: expected [200], got 404
+  error[V5104]: poll timeout 1s: `poll.until` did not hold: expect.status: expected [200], got 404
      = at: call sample#getUser
 
 1 passed · 1 failed                                          819ms · profile dev
@@ -208,7 +208,7 @@ User 1 already has a name, so the first call ends the polling and the step takes
 A missing key:
 
 ```console
-error[V1005]: a poll needs `every`
+error[V1005]: `poll` needs `every`
  --> services/sample/pollbad.test.yaml:5:7
   |
 5 |       until:
@@ -216,7 +216,7 @@ error[V1005]: a poll needs `every`
   = help: add `every: 2s`: Pause between calls
 ```
 
-A missing `timeout` or `until` gives the same error: ``a poll needs `timeout` `` or ``a poll needs `until` ``.
+A missing `timeout` or `until` gives the same error: ``` `poll` needs `timeout` ``` or ``` `poll` needs `until` ```.
 
 A duration without a unit:
 
@@ -227,8 +227,8 @@ error[V2301]: invalid duration `2`
 13 |       every: 2
    |              ^
    = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
-   = fix: Write 2ms
-   = fix: Write 2s
+   = fix: Write `2ms`
+   = fix: Write `2s`
 ```
 
 <Aside type="caution">

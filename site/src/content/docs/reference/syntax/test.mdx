@@ -130,7 +130,7 @@ plan  1 test in 1 file · profile dev
 
 ✓ flow.reuse2#readsDeclared                                       4ms
 
-1 passed                                                         5ms · profile dev
+1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -176,7 +176,13 @@ flow.reuse
 If the shared flow fails, only the tests that read it are blocked, with the flow's error:
 
 ```console
+✕ shared (file flow.reuse) failed
+  error[V5101]: expect.status: expected [418], got 201
+     = at: call sample#createUser
 ⊘ flow.reuse#readsSharedMember blocked
+  error[V5106]: blocked by call sample#createUser
+  error[V5101]: expect.status: expected [418], got 201
+     = at: call sample#createUser
 ```
 
 ## Try it
@@ -209,7 +215,7 @@ A reused test with `expect: {status: 418}` fails the caller with `expected [418]
 An unknown test ID fails `vc check`:
 
 ```console
-error[V2003]: unknown test "shared.flows#nope"
+error[V2003]: unknown test `shared.flows#nope`
 ```
 
 A `beforeAll` action that saves values needs an `id`:
@@ -221,7 +227,7 @@ error[V2210]: this beforeAll action saves values but has no `id`
 3 |   - call: sample#createUser
   |     ^^^^ needs an `id`
   = help: shared values are read as `${var.<id>.<name>}`; give the action an `id`
-  = fix: Add id: createUser (certain)
+  = fix: Add `id: createUser` (certain)
 ```
 
 A test that reuses itself, directly or through other tests, is a cycle:

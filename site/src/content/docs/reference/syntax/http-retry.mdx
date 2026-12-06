@@ -55,7 +55,7 @@ $ vc call slow#flakyOff
 {
   "attempt": 1
 }
-✗ status: expected ["2xx"], got 503
+✕ expect.status: expected ["2xx"], got 503
 ```
 
 ### Retry an api
@@ -88,25 +88,23 @@ $ vc call slow#flaky
 
 The body shows the 200 came on the third request for that key.
 
-`vc call` reports the time of the last attempt. `vc run` reports the whole test, backoff included:
+`vc call` reports the time of the last attempt. `vc run` reports the whole test, backoff included. This test file runs `flaky` with its retry, `flakyOff` with none, and `flakyPost`, which the [POST section](#post-is-not-retried-unless-you-say-so) below defines in the same api file, after `flaky`:
+
+```yaml title="services/slow/time.test.yaml"
+tests:
+  - id: retriesTransport
+    call: slow#flaky
+  - id: skipsRetryByDefault
+    call: slow#flakyOff
+  - id: sendsPostOnce
+    call: slow#flakyPost
+```
 
 ```console
-$ vc run slow.time#retriesTransport slow.time#skipsRetryByDefault slow.time#sendsPostOnce
+$ vc run slow.time
 plan  3 tests in 1 file · profile dev
 
-✕ slow.time#sendsPostOnce                                         2ms
-  error[V5101]: expect.status
-    --> services/slow/slow.api.yaml:23:5
-     |
-  23 |   - id: flakyPost
-     |     ^^^^^^^^^^^^^
-  24 |     method: POST
-     |     ^^^^^^^^^^^^
-  ...
-  28 |         max: 3
-     |         ^^^^^^ expected ["2xx"], got 503
-     = note: expected by api slow#flakyPost
-✕ slow.time#skipsRetryByDefault                                   2ms
+✕ slow.time#skipsRetryByDefault                                  14ms
   error[V5101]: expect.status
    --> services/slow/slow.api.yaml:3:5
     |
@@ -118,12 +116,24 @@ plan  3 tests in 1 file · profile dev
   9 |       key: ${fake.string.uuid}
     |       ^^^^^^^^^^^^^^^^^^^^^^^^ expected ["2xx"], got 503
     = note: expected by api slow#flakyOff
-✓ slow.time#retriesTransport                                    227ms
+✕ slow.time#sendsPostOnce                                        17ms
+  error[V5101]: expect.status
+    --> services/slow/slow.api.yaml:23:5
+     |
+  23 |   - id: flakyPost
+     |     ^^^^^^^^^^^^^
+  24 |     method: POST
+     |     ^^^^^^^^^^^^
+  ...
+  28 |         max: 3
+     |         ^^^^^^ expected ["2xx"], got 503
+     = note: expected by api slow#flakyPost
+✓ slow.time#retriesTransport                                    250ms
 
-1 passed · 2 failed                                          228ms · profile dev
-reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+1 passed · 2 failed                                          252ms · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 8399795144143173: pass `--seed 8399795144143173` to run with the same generated data
+seed 5011378922629743: pass `--seed 5011378922629743` to run with the same generated data
 ```
 
 <Aside>
@@ -187,8 +197,8 @@ tests:
 $ vc run slow.retry
 plan  3 tests in 1 file · profile dev
 
-✓ slow.retry#retriesFromConfig                                   56ms
-✕ slow.retry#methodsOverrideKeepsAttempts                       206ms
+✓ slow.retry#retriesFromConfig                                   59ms
+✕ slow.retry#methodsOverrideKeepsAttempts                       218ms
   error[V5101]: expect.status
     --> services/slow/slow.api.yaml:29:5
      |
@@ -200,14 +210,14 @@ plan  3 tests in 1 file · profile dev
   34 |         methods: [POST]
      |         ^^^^^^^^^^^^^^^ expected ["2xx"], got 503
      = note: expected by api slow#postRetried
-✕ slow.retry#retriesTimeouts                                    662ms
+✕ slow.retry#retriesTimeouts                                    682ms
   error[V5104]: request timeout 300ms (api `slow#slowRetry`, attempt 2/2)
      = at: call slow#slowRetry
 
-1 passed · 2 failed                                          663ms · profile dev
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+1 passed · 2 failed                                          682ms · profile dev
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 7858363004662365: pass `--seed 7858363004662365` to run with the same generated data
+seed 5413232915173409: pass `--seed 5413232915173409` to run with the same generated data
 ```
 
 `flakyOff` now passes, thanks to the config. `postRetried` still fails, after three sends: `/status/503` always answers 503. `retriesTimeouts` took about 700 ms: two attempts of 300 ms each, plus the backoff. The api's `max: 1` replaced the config's `2`.

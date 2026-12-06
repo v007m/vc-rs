@@ -154,12 +154,14 @@ warning[V4004]: tag `Bad_Tag` is not lower kebab-case
 11 |     tags: [nightly, Bad_Tag]
    |                     ^^^^^^^ rename it
    = help: tags are lower case, with a dash between words: `bad-tag`
-   = fix: Rename to bad-tag (certain)
+   = fix: Write `bad-tag` (certain)
 
 0 errors · 1 warning · 3 files checked
 ```
 
 `vc check --fix` applies the rename.
+
+`tags` takes a list, even for one tag. A single text, `tags: smoke`, is V2302 with the help ``write a list: `tags: [smoke]` `` and a certain fix that wraps it, so `vc check --fix` writes `tags: [smoke]`. Every key that takes a list of text works this way, such as `abortOn`. The few that take one text or a list say so on their page, such as `profiles` and `on` of an alert.
 
 | Code | When |
 | --- | --- |

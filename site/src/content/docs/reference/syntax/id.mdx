@@ -95,7 +95,7 @@ tests:
 
 ```console
 $ vc check
-error[V2003]: unknown api "clean#make"
+error[V2003]: unknown api `clean#make`
  --> services/prec/order.test.yaml:4:15
   |
 4 |       - call: clean#make
@@ -160,7 +160,7 @@ tests:
 - **File IDs must be unique across the project.** `services/prec/saveon.api.yaml` and `services/prec/saveon.test.yaml` both have the ID `prec.saveon`, which is error V2001. Rename one.
 - **A file has no `id:` key.** Its ID comes from the path only. An `id:` line, whatever it says, is [V1019](/vc-rs/reference/diagnostics/v1019/), and `vc check --fix` removes the line. To change a file's ID, rename the file.
 - **A step or action ID can be any word.** A step's response is read as `${step.<id>.…}` and its saved values as `${var.<id>.…}`, so an ID such as `response` or `item` does not clash with a template root. Only two kinds of ID are reserved ([V2006](/vc-rs/reference/diagnostics/v2006/)): a plugin ID that is a built-in report format, and the client certificate ID `none`.
-- **Naming is linted.** `vc check` warns when a test ID is not a camelCase third-person verb (V4001: `getUser` and `userTest` warn, `getsUser` does not) or an api ID is not camelCase (V4002). `vc check --fix` renames the item and every reference: a test from its `name`, or, when the name does not give a good ID, with its first word conjugated, which `--fix` asks about first. A plural noun such as `usersList` reads as a verb and is not flagged.
+- **Naming is linted.** `vc check` warns when a test ID is not a camelCase third-person verb (V4001: `getUser` and `userTest` warn, `getsUser` does not) or an api ID is not camelCase (V4002). `vc check --fix` renames the item and every reference when the new ID is certain: an api ID written in another case, or a test whose `name` starts with a verb (`Returns the user` gives `returnsTheUser`). When the name gives no verb, the warning only suggests a form such as `getsUser` in its help, and you rename the test. A plural noun such as `usersList` reads as a verb and is not flagged.
 
 ## Common errors
 
@@ -181,8 +181,8 @@ error[V1019]: `id` is no longer used
   |
 1 | id: clean
   | ^^ old spelling
-  = help: remove it (D886): the file ID comes from its path, so the key had no effect
-  = fix: Remove `id` (certain)
+  = help: remove it: the file ID comes from its path, so the key had no effect
+  = fix: Drop `id` (certain)
 
 1 error · 0 warnings · 4 files checked
 ```
@@ -215,7 +215,7 @@ $ vc check
 warning[V4002]: api ID `get_user` is not camelCase
 ...
   = help: api IDs are camelCase: `getUser`
-  = fix: Rename to getUser (certain)
+  = fix: Write `getUser` (certain)
 
 0 errors · 1 warning · 4 files checked
 ```

@@ -40,7 +40,7 @@ expect:
       $lt: 500ms
 ```
 
-A failure shows both sides in milliseconds:
+A failure shows the limit as you wrote it and the measured time:
 
 ```console
 ✕ users.tm#failsTooFast                                           2ms
@@ -48,7 +48,7 @@ A failure shows both sides in milliseconds:
    --> services/users/tm.test.yaml:7:11
     |
   7 |           $gt: 1s
-    |           ^^^^^^^ expected {"$gt":"1s"}, got 1.66ms
+    |           ^^^^^^^ expected {"$gt":"1s"}, got 2.05ms
 ```
 
 **Several phases.** Each phase is its own check.

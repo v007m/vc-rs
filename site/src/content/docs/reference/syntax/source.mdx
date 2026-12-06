@@ -24,9 +24,9 @@ source:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `source.openapi` | path or URL | — | yes | The spec. A path is relative to the api file's folder, or to the project root when it starts with `/` |
+| `source.openapi` | path or URL | — | yes | The spec. A path is read from the api file's folder, or from the project root when it starts with `/` |
 | `source.include` | list of tags or path prefixes | every operation | no | Only operations with one of these tags or under one of these paths are imported and synced |
-| `source.operations` | list of operation IDs | every operation | no | Only these operations are imported and synced. `vc import --only` writes it |
+| `source.operations` | list of operation IDs | every operation | no | Only these operations are imported and synced. `vc import --operation` writes it |
 | `source.headers` | map of templates | — | no | Headers sent when fetching a protected spec URL, such as an auth token. They read `${var.…}`, `${env.…}` and `${secret.…}`, and go only to the spec URL's own scheme, host and port |
 
 Each api that came from the spec also carries an [`operationId`](/vc-rs/reference/syntax/operation-id/). That is how `vc sync` matches an api to its operation.
@@ -144,7 +144,7 @@ source:
     - pets
 ```
 
-`operations` takes operation IDs. `vc import openapi specs/pets.yaml --only listPets --only getPet` writes it, and `vc sync` then leaves out an operation the spec adds later. With both keys, an operation must match both.
+`operations` takes operation IDs. `vc import openapi specs/pets.yaml --operation listPets --operation getPet` writes it, and `vc sync` then leaves out an operation the spec adds later. With both keys, an operation must match both.
 
 ```yaml title="services/pets/pets.api.yaml (excerpt)"
 source:
@@ -218,12 +218,12 @@ apis:
 
 ```console
 $ vc check
-error[V1005]: a source needs `openapi`
+error[V1005]: `source` needs `openapi`
  --> services/src1/src1.api.yaml:3:3
   |
 3 |   include: [pets]
   |   ^^^^^^^ `openapi` is missing
-  = help: add `openapi: specs/users.yaml`: A URL or a file, JSON or YAML
+  = help: add `openapi: /specs/users.yaml`: A URL, or a file from this file's folder or, starting with `/`, from the project root; JSON or YAML
 
 1 error · 0 warnings · 3 files checked
 ```
@@ -238,7 +238,7 @@ error[V2004]: `source.openapi` names specs/nope.yaml, which is not in the projec
 3 |   openapi: specs/nope.yaml
   |            ^^^^^^^^^^^^^^^ no file at services/src1/specs/nope.yaml
   = note: `vc sync` reads the spec from it
-  = help: `source.openapi` paths are relative to the file that holds them, here services/src1
+  = help: a path is read from this file's folder; one that starts with `/` is read from the project root
 ```
 
 | Code | When |

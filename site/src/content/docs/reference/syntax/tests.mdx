@@ -168,7 +168,7 @@ Sign-up flows
 ✓ flows.signup#rejectsMissingEmail                               81ms
 ✓ flows.signup#getsMember — Gets the member it just created      81ms
 
-2 passed                                                         129ms · profile dev
+2 passed                                                     129ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -208,7 +208,7 @@ tests:
 
 - **Exactly one of `call` and `steps`.** Both, or neither, is error V2201.
 - **Checks merge.** The api's `expect` still applies, and the test's `expect` adds to it. A test's `status` replaces the api's status check. `expect.replace: true` drops every inherited check. See [`expect`](/vc-rs/reference/syntax/expect/).
-- **Tests run in parallel** within the project's `concurrency` limit. Do not rely on file order; use `steps` for things that must happen in order.
+- **Tests run in parallel** within the project's `limits.concurrency`. Do not rely on file order; use `steps` for things that must happen in order.
 - **Each test instance gets its own vars and cleanups.** Saved values do not leak between tests, except those saved by `beforeAll`.
 - **A reused test's own `expect` is checked**, as when it runs on its own, and so are its apis' checks and cleanups. If it does not hold, the test that reuses it is blocked (V5101).
 
@@ -225,7 +225,7 @@ tests:
 
 ```console
 $ vc check
-error[V2201]: write only one of `call`, `steps`
+error[V2201]: write only one of `call` or `steps`
  --> services/e2/both.test.yaml:4:5
   |
 3 |     call: sample#listUsers
@@ -233,7 +233,7 @@ error[V2201]: write only one of `call`, `steps`
 4 |     steps:
   |     ^^^^^ `steps` is also written
 
-error[V2201]: a test needs one of `call`, `steps`
+error[V2201]: a test needs `call` or `steps`
  --> services/e2/both.test.yaml:6:5
   |
 6 |   - id: doesNeither

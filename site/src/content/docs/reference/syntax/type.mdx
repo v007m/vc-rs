@@ -33,7 +33,7 @@ apis:
 | `websocket` | messages over one WebSocket connection, opened with a `GET` | `path` | `method`, `body` and an `sse` block on the api; `expect.errors`; `body` and `poll` on a test or step that calls it |
 | `grpc` | one rpc of the file's `grpc.service`, over HTTP/2; see [`grpc`](/vc-rs/reference/syntax/grpc/) | `grpc.rpc`, and `grpc.service` on the file | `method`, `path` and `query`; `expect.errors`; an `sse` block |
 
-`sse` calls run over HTTP: the call reads the events as they arrive and checks them with its `exchange` and `expect.messages`. `websocket` calls open a WebSocket with an HTTP/1.1 upgrade, then send and receive their `exchange` over it; their `baseUrl` may be `ws://`, `wss://`, `http://` or `https://`. `grpc` calls send and read protobuf, written as proto3 JSON, and a streaming rpc runs its `exchange` too, with each message as `{data: …}`. JSON-RPC follows in its own issue.
+`sse` calls run over HTTP: the call reads the events as they arrive and checks them with its `exchange` and `expect.messages`. `websocket` calls open a WebSocket with an HTTP/1.1 upgrade, then send and receive their `exchange` over it; their `baseUrl` may be `ws://`, `wss://`, `http://` or `https://`. `grpc` calls send and read protobuf, written as proto3 JSON, and a streaming rpc runs its `exchange` too, with each message as `{data: …}`.
 
 An `sse` api, or a `type: sse` file for all of its apis, may set `sse.reconnect: true`: when the stream ends early the call opens it once more, sending `last-event-id`. It is `false` when left out, and an `sse` block anywhere else is V2213.
 
@@ -177,7 +177,7 @@ apis:
 - The type is read once, when the file is checked: an api's own `type`, else its file's, else `http`. A value that is not a known type counts as unset, so it falls back the same way.
 - The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.verify` call inside it). A key the type does not use is an error, V2213, whose fix removes the key. `http` uses every key but `expect.errors` and an `sse` block.
 - Each type needs its own keys: an `http`, `sse` or `websocket` api without `path`, or a `graphql` api without `graphql.document`, is V1005.
-- A value that is not a known type is V2302, with the close type as its fix.
+- A value that is not a known type is V2302, with the close type as a suggested fix.
 
 ```yaml wrong V2302 title="services/billing/billing.api.yaml"
 baseUrl: ${var.baseUrl}
@@ -195,7 +195,7 @@ error[V2302]: expected one of http, graphql, sse, websocket, grpc, found `htp`
 4 |     type: htp
   |           ^^^ not a known value
   = help: did you mean `http`?
-  = fix: Replace with http (certain)
+  = fix: Write `http`
 ```
 
 ## Common errors
