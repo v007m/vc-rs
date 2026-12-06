@@ -146,7 +146,7 @@ In `createUser`, change the cleanup's `id: ${response.body.id}` to `id: "1"`, so
 $ vc run users.crud#createsUser
 plan  1 test in 1 file · profile dev
 
-! cleanup call users#deleteUser (instance 0) failed: status: expected ["2xx"], got 403
+! cleanup call users#deleteUser (instance 1) failed: expect.status: expected ["2xx"], got 403
 ✓ users.crud#createsUser — Creates a user                         2ms
 
 1 passed                                                     3ms · profile dev

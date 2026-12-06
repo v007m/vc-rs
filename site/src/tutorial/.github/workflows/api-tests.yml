@@ -16,7 +16,7 @@ jobs:
       - name: Install vc and the demo service
         run: |
           rustup toolchain install 1.99 --profile minimal
-          cargo +1.99 install --git https://github.com/v007m/vc-rs --branch master vc-cli vc-demo --locked
+          cargo +1.99 install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli vc-demo --locked
 
       - name: Start the demo
         run: vc demo start --detach

@@ -24,7 +24,7 @@ The v1 spec has no update operation, so `users` has no api for it. `vc new api` 
 
 ```console
 $ vc new api users#updateUser --method PATCH --path '/users/{id}'
-✓ added users#updateUser to services/users/users.api.yaml:47
+✓ added users#updateUser to services/users/users.api.yaml:60
 ```
 
 It writes a stub. Edit it so that it sends a merge patch, a PATCH that changes only the keys you send. Add the header, a body, a default for `email` and a status check:
@@ -83,12 +83,12 @@ Step by step:
 $ vc run
 plan  4 tests in 1 file · profile dev
 
-✓ users.crud#listsSeedUsers — Lists the seed users                2ms
-✓ users.crud#createsUser — Creates a user                         2ms
-✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    3ms
-✓ users.crud#getsAda — Gets Ada by ID                             5ms
+✓ users.crud#listsSeedUsers — Lists the seed users                8ms
+✓ users.crud#getsAda — Gets Ada by ID                             9ms
+✓ users.crud#createsUser — Creates a user                        10ms
+✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back   10ms
 
-4 passed                                                     6ms · profile dev
+4 passed                                                     12ms · profile dev
 reports  ~/shop/.vibranium/reports/10/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -101,29 +101,29 @@ Change `${step.created.body.id}` to `${step.creatd.body.id}` in the update step 
 ```console
 $ vc check
 error[V2105]: `step.creatd` is not the id of a step
-  --> services/users/crud.test.yaml:44:15
+  --> services/users/crud.test.yaml:46:15
    |
-44 |           id: ${step.creatd.body.id}
+46 |           id: ${step.creatd.body.id}
    |               ^^^^^^^^^^^^^^^^^^^^^^ unknown step
    = note: ran earlier here: created
    = help: `step.<id>` reads the action that ran earlier with that id
    = help: did you mean `created`?
-   = fix: Replace with created (certain)
+   = fix: Write `created`
 
 error[V2105]: `step.creatd` is not the id of a step
-  --> services/users/crud.test.yaml:49:15
+  --> services/users/crud.test.yaml:51:15
    |
-49 |           id: ${step.creatd.body.id}
+51 |           id: ${step.creatd.body.id}
    |               ^^^^^^^^^^^^^^^^^^^^^^ unknown step
    = note: ran earlier here: created
    = help: `step.<id>` reads the action that ran earlier with that id
    = help: did you mean `created`?
-   = fix: Replace with created (certain)
+   = fix: Write `created`
 
-2 errors · 0 warnings · 3 files checked
+2 errors · 0 warnings · 4 files checked
 ```
 
-The first word of `${…}` is a **root**: `var`, `response`, `secret`, `step` and so on. A step's response is read as `step.<id>`. The [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use each: `response` is the call being checked, `step.<id>` is a whole earlier response, and `var.x` is a value someone saved under a name. The error lists the roots and offers the fix. `vc check --fix --yes` repairs both lines.
+The first word of `${…}` is a **root**: `var`, `response`, `secret`, `step` and so on. A step's response is read as `step.<id>`. The [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use each: `response` is the call being checked, `step.<id>` is a whole earlier response, and `var.x` is a value someone saved under a name. The error names the step ids that ran earlier and suggests the close one. That fix is a suggestion, not a certain fix, so `vc check --fix` leaves it: change both lines yourself.
 
 <Aside type="note" title="What just happened">
 Steps run in order inside one test, and a step's response is readable by the steps after it through its `id`. Nothing outside the test sees those values. The `cleanup` of the user created in step one is still registered and still runs when the test ends.

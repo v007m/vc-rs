@@ -37,7 +37,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Every command takes `--project <dir>`. See the [CLI reference](/vc-rs/reference/cli/) for all flags.
 
-**Exit codes:** `0` passed · `1` failed or blocked · `2` nothing ran (bad input, errors in files) · `3` load threshold breached · `4` sync drift · `70` internal error · `130` cancelled.
+**Exit codes:** `0` passed · `1` failed or blocked · `2` nothing ran (bad input, errors in files, a selection that matches no test) · `3` load threshold breached · `4` sync drift · `70` internal error · `130` cancelled.
 
 ## An api file
 
@@ -206,7 +206,7 @@ The first word is the **root** (see [which root to use](/vc-rs/start/concepts/#w
 | `headers.<name>` | `content-type: { $contains: json }` |
 | `body.match.<path>` | `"[*].price": { $every: { $gt: 0 } }` |
 | `body.equals` | `equals: { ok: true }` |
-| `body.schema` | `schema: { $file: schemas/user.json }` |
+| `body.schema` | `schema: { $file: /schemas/user.json }` |
 | `timing.<phase>` | `total: { $lt: 500ms }` |
 | `body.size` | `size: { $lt: 100kb }` |
 | `cel.<label>` | `has items: size(response.body.items) > 0` |

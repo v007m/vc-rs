@@ -32,12 +32,13 @@ Two minutes from nothing to passing tests.
    plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 
    Sample tests
-   ✓ sample.basics#listsUsers — Lists users                          5ms
-   ✓ sample.basics#rejectsMissingEmail — Rejects a user without an email    5ms
-   ✓ sample.basics#createsUser — Creates a user with the given email    6ms
-   ✓ sample.basics#getsCreatedUser — Returns the user that was just created    7ms
+   ✓ sample.basics#rejectsMissingEmail — Rejects a user without an email    1ms
+   ✓ sample.basics#listsUsers — Lists users                          1ms
+   ✓ sample.basics#createsUser — Creates a user with the given email    2ms
+   ✓ sample.basics#getsCreatedUser — Returns the user that was just created    2ms
 
-   4 passed                                                     99ms · profile dev
+   4 passed                                                     41ms · profile dev
+   reports  ~/shop/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 
    Each line is a test: its ID, its name and how long it took. Open the sample file under `services/` to see what a test looks like. It is a few lines of YAML. The config's one profile is `dev`, which is why every run says `profile dev`.

@@ -18,9 +18,9 @@ You will:
 
 About 6 minutes. You need `crud.test.yaml` from [chapter 2](/vc-rs/tutorial/first-test/).
 
-## A typo in an ID
+## A slip in an ID
 
-In `crud.test.yaml`, change `getsAda`'s call from `users#getUser` to `users#getUsr`:
+IDs are case-sensitive. In `crud.test.yaml`, change `getsAda`'s call from `users#getUser` to `users#getuser`:
 
 ```yaml wrong V2003 title="services/users/crud.test.yaml"
 tests:
@@ -35,7 +35,7 @@ tests:
 
   - id: getsAda
     name: Gets Ada by ID
-    call: users#getUsr
+    call: users#getuser
     vars:
       id: "1"
     expect:
@@ -48,18 +48,18 @@ tests:
 
 ```console
 $ vc check
-error[V2003]: unknown api "users#getUsr"
+error[V2003]: unknown api `users#getuser`
   --> services/users/crud.test.yaml:13:11
    |
-13 |     call: users#getUsr
-   |           ^^^^^^^^^^^^ no api has this ID
+13 |     call: users#getuser
+   |           ^^^^^^^^^^^^^ no api has this ID
    = help: did you mean `users#getUser`?
-   = fix: Replace with users#getUser (certain)
+   = fix: Write `users#getUser` (certain)
 
 1 error · 0 warnings · 3 files checked
 ```
 
-Every diagnostic has the same parts: a **code** (`V2003`), the file, line and column, the offending text underlined, a `help:` line, and, when `vc` is sure, a `fix:`. The exit code is 2, so a CI job stops here. When a fix is marked **certain**, `--fix` applies it. It shows the change first, and `--yes` skips the question.
+Every diagnostic has the same parts: a **code** (`V2003`), the file, line and column, the offending text underlined, a `help:` line, and, when `vc` is sure, a `fix:`. The exit code is 2, so a CI job stops here. A fix is **certain** when it writes the same word with only its case changed, or an old spelling the project has since renamed. `--fix` applies only certain fixes. It shows the change first, and `--yes` skips the question.
 
 ```console
 $ vc check --fix --yes
@@ -69,7 +69,7 @@ $ vc check --fix --yes
  
    - id: getsAda
      name: Gets Ada by ID
--    call: users#getUsr
+-    call: users#getuser
 +    call: users#getUser
      vars:
        id: "1"
@@ -77,6 +77,8 @@ $ vc check --fix --yes
 ✓ applied 1 fix
 0 errors · 0 warnings · 3 files checked
 ```
+
+A misspelling such as `users#getUsr` gets the same help, `did you mean users#getUser?`, but its fix is only a suggestion: it has no `(certain)` mark, and `vc check --fix` says `no certain fixes to apply` and leaves the file alone. Make that edit yourself when the suggestion is right.
 
 ## A wrong expected value
 
@@ -155,7 +157,7 @@ test's `status` replaces the api's.
 The text goes on with a wrong and a right example, as the [diagnostics index](/vc-rs/reference/diagnostics/) does for every code.
 
 <Aside type="note" title="What just happened">
-Codes are grouped by family: V1 is syntax, V2 is references and types, V3 is lifecycle, V4 is conventions and V5 is run time. The first four are caught by `vc check` before anything is sent. A fix marked **certain** is safe to apply by machine; one that is not certain is shown as a suggestion only. A failed test exits with 1 and a project that does not check exits with 2, so CI can tell the two apart.
+Codes are grouped by family: V1 is syntax, V2 is references and types, V3 is lifecycle, V4 is conventions and V5 is run time. The first four are caught by `vc check` before anything is sent. A fix marked **certain** writes the one thing the text can only mean, so `--fix` applies it; any other fix is a suggestion, and you decide. A failed test exits with 1 and a project that does not check exits with 2, so CI can tell the two apart.
 </Aside>
 
 ## Try it in the page

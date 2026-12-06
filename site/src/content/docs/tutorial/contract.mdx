@@ -151,16 +151,16 @@ The snapshot is the spec as it was when you last synced. `vc sync` compares the 
 </Aside>
 
 <Aside type="tip" title="Optional: a spec that drops an api">
-The demo also serves `users-v2.yaml`, a spec that has no `DELETE /users/{id}`. Pointing `source.openapi` at it shows what sync does with an operation that is gone: it keeps your api and marks it `deprecated: true`.
+The demo also serves `users-v2.yaml`, a spec that has no `DELETE /users/{id}` and no `PUT /users/{id}`. Pointing `source.openapi` at it shows what sync does with an operation that is gone: it keeps your api and marks it `deprecated: true`. After step 5 the new `limit` parameter is already taken in, so only the removals are listed:
 
 ```console
 $ vc sync --check
 fetched http://localhost:7421/openapi/users-v2.yaml (4 operations)
-  ~ users#listUsers optional query limit added to the spec: not sent, add `query.limit` to send it
   - users#deleteUser removed from the spec: kept, marked deprecated
+  - users#replaceUser removed from the spec: kept, marked deprecated
 ```
 
-After `vc sync`, `vc check` warns V3203, because `createUser` still calls the deprecated `deleteUser` in its `cleanup`. Syncing onward to `users.yaml` does not remove the mark, so delete the `deprecated: true` line yourself, or skip this detour and stay on the path of the tutorial.
+After `vc sync`, `vc check` warns V3203 for each call to a deprecated api: `createUser` still calls `deleteUser` in its `cleanup`, and a test still calls `replaceUser`. Syncing onward to `users.yaml` does not remove the marks, so delete the `deprecated: true` lines yourself, or skip this detour and stay on the path of the tutorial.
 </Aside>
 
 ## Go deeper

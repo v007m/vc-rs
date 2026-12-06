@@ -38,6 +38,8 @@ The browser runner can't open a gRPC connection, so this chapter runs with `vc` 
    It asks the server to describe itself, writes an api file for the service, and adds the server's address to the config as a var:
 
    ```yaml title="services/greeter/greeter.api.yaml"
+   # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+   # greeter · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
    name: demo.v1.GreeterService
    type: grpc
    baseUrl: ${var.greeterUrl}

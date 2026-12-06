@@ -88,6 +88,8 @@ A project is a folder with a `vibranium.config.yaml` in it. `vc init` creates on
 3. **Read what it wrote.** The import made one api per operation:
 
    ```yaml title="services/users/users.api.yaml"
+   # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+   # users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
    name: Users
    baseUrl: ${var.usersUrl}
    source:
