@@ -69,13 +69,13 @@ Quoted, so it is text, not a number:
 
 ```console
 $ vc check
-error[V2302]: expected integer, found text
+error[V2302]: expected an integer, found text
  --> vibranium.config.yaml:1:16
   |
 1 | syntaxVersion: "2"
-  |                ^^^ expected integer
+  |                ^^^ expected an integer
   = help: write `2` without quotes
-  = fix: Write 2 without quotes (certain)
+  = fix: Write `2` (certain)
 
 1 error · 0 warnings · 1 file checked
 ```

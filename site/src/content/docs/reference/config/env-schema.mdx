@@ -31,7 +31,7 @@ Reading a declared secret:
 
 ```yaml title="services/slow/slow.api.yaml"
   - id: hdr
-    path: /hdr
+    path: /echo
     headers:
       x-token: ${secret.API_TOKEN}
 ```
@@ -47,7 +47,7 @@ A name the schema does not declare:
 baseUrl: ${var.sampleUrl}
 apis:
   - id: hdr
-    path: /hdr
+    path: /echo
     headers:
       x-token: ${secret.OTHER}
 ```
@@ -55,11 +55,13 @@ apis:
 ```console
 $ vc check
 error[V2106]: `${secret.OTHER}` is not declared in `.env.schema`
- --> services/slow/slow.api.yaml:7:16
+ --> services/slow/slow.api.yaml:6:16
   |
-7 |       x-token: ${secret.OTHER}
+6 |       x-token: ${secret.OTHER}
   |                ^^^^^^^^^^^^^^^ OTHER is not in .env.schema
   = help: add the line `OTHER=` to `.env.schema` at the project root, or fix the name
+
+1 error · 0 warnings · 4 files checked
 ```
 
 A secret only some runs need, marked optional:
@@ -79,7 +81,7 @@ Reading a declared secret through `env` would skip the masking, so it is refused
 baseUrl: ${var.sampleUrl}
 apis:
   - id: hdr
-    path: /hdr
+    path: /echo
     headers:
       x-token: ${env.API_TOKEN}
 ```
@@ -87,13 +89,15 @@ apis:
 ```console
 $ vc check
 error[V2107]: `${env.API_TOKEN}` reads a secret that `.env.schema` declares
- --> services/slow/slow.api.yaml:7:16
+ --> services/slow/slow.api.yaml:6:16
   |
-7 |       x-token: ${env.API_TOKEN}
+6 |       x-token: ${env.API_TOKEN}
   |                ^^^^^^^^^^^^^^^^ API_TOKEN is a secret
   = note: a declared secret is reachable only as `${secret.X}`, so it is masked everywhere
   = help: write `${secret.API_TOKEN}`
-  = fix: Replace with secret.API_TOKEN (certain)
+  = fix: Write `secret.API_TOKEN` (certain)
+
+1 error · 0 warnings · 4 files checked
 ```
 
 `vc check --fix` offers that fix and asks before it writes.

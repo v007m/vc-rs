@@ -56,9 +56,11 @@ error[V2002]: `generator.teamNam` is not a named generator
   |
 6 |         team: ${generator.teamNam}
   |               ^^^^^^^^^^^^^^^^^^^^ no generator has this ID
-  = help: did you mean `teamName`?
   = note: the named generators are `seats`, `teamName`, `visibility`
-  = fix: Replace with teamName (certain)
+  = help: did you mean `teamName`?
+  = fix: Write `teamName`
+
+1 error · 0 warnings · 6 files checked
 ```
 
 The Faker calls a generator can make are in the data reference.

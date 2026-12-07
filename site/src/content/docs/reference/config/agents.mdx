@@ -108,7 +108,7 @@ error[V2302]: expected one of allow, ask, deny, found `maybe`
   = help: expected one of `allow`, `ask`, `deny`
 ```
 
-The old spelling, `run: true`, `call: [GET]` with `approve: [POST]` and `writeDefinitions`, still reads and gets a V1019 whose fix writes the new one. Where a method list splits an effect, the fix is a suggestion that takes the most restrictive value.
+The old spelling, `run: true`, `call: [GET]` with `approve: [POST]` and `writeDefinitions`, is not read any more: each key is a V1019 error, and `vc check` exits 2 until you write the new one. The fix writes it: certain for `run: true`, and a suggestion where a method list splits an effect, which takes the most restrictive value.
 
 ## Try it
 

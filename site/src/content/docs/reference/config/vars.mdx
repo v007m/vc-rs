@@ -85,7 +85,7 @@ $ vc config explain vars.owner
 vars.owner = {name: ana, team: core}  (vibranium.config.yaml)
 ```
 
-A typo is caught before anything runs, with a certain fix:
+A typo is caught before anything runs, with a suggested fix:
 
 ```yaml wrong V2101 title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -101,14 +101,16 @@ profiles:
 
 ```console
 $ vc check
-error[V2101]: ${var.regoin} is used but never set
+error[V2101]: `${var.regoin}` is used but never set
  --> vibranium.config.yaml:6:13
   |
 6 |     x-team: ${var.regoin}
-  |             ^^^^^^^^^^^^^ no level sets regoin for profile dev
+  |             ^^^^^^^^^^^^^ no level sets `regoin` for the profile `dev`
   = help: set it in this test's vars, in the file's vars, or in the config's vars
   = help: did you mean `region`?
-  = fix: Replace with region (certain)
+  = fix: Write `region`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Try it

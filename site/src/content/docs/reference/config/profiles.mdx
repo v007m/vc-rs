@@ -86,6 +86,8 @@ error[V3102]: profile `staging` is a second default profile
 6 |     default: true
   |              ^^^^ also `default: true`
   = help: mark one profile `default: true`; pick another for a run with `--profile`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 No profiles at all:
@@ -102,6 +104,8 @@ error[V3101]: the config defines no profile
 1 | syntaxVersion: 2
   | ^^^^^^^^^^^^^ in this config
   = help: add `profiles:` with one profile marked `default: true`, such as `- id: dev`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 A profile ID that is not camelCase is a warning:
@@ -121,7 +125,9 @@ warning[V4004]: profile `Eu` is not camelCase
   |
 5 |   - id: Eu
   |         ^^ rename it
-  = help: profiles are camelCase, like every ID: `eu`, also where it is used
+  = help: profile IDs are camelCase: `eu`, also where it is used
+
+0 errors · 1 warning · 1 file checked
 ```
 
 ## Try it

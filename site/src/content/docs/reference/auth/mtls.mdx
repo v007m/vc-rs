@@ -127,7 +127,8 @@ http:
 
 | Finding | From `vc check` | When a run starts |
 | --- | --- | --- |
-| A file is missing or cannot be read | error V2011 | stops the run, V5125 |
+| A `{$file}` names a file that is not in the project | error V2004 | stops the run, V5125 |
+| A file (or a `pkcs12` path) is missing, or is there but cannot be read | error V2011 | stops the run, V5125 |
 | A file does not load (not PEM, no key, an encrypted key, a bad bundle) | error V2012 | stops the run, V5125 |
 | A key is not the certificate's, or a bundle's passphrase is wrong | error V2012 | stops the run, V5126 |
 | A client certificate expires within 30 days, or today | warning V3107 | warning V3107 |
@@ -139,8 +140,9 @@ Days are counted in UTC, and only the client's own certificate is dated, not the
 ```console
 $ vc run
 ...
-warning[V3107]: client certificate `paymentsClient`, its `cert` expires on 2026-12-01, within 30 days; renew it before then and point the config at the new one; after that servers refuse it at the handshake
+warning[V3107]: client certificate `paymentsClient`, its `cert` expires on 2026-12-17, within 30 days; renew it before then and point the config at the new one; after that servers refuse it at the handshake
 warning[V4012]: client certificate `tenantB`, its `pkcs12`: its file is open to other users (mode 644); make it readable by you alone with `chmod 600`
+warning[V3107]: client certificate `tenantB`, its `pkcs12` expires on 2026-12-17, within 30 days; renew it before then and point the config at the new one; after that servers refuse it at the handshake
 ```
 
 ## How it behaves
@@ -158,7 +160,8 @@ warning[V4012]: client certificate `tenantB`, its `pkcs12`: its file is open to 
 - [V1017](/vc-rs/reference/diagnostics/v1017/): a `hosts` item is not a host pattern.
 - [V2002](/vc-rs/reference/diagnostics/v2002/): `clientCert` names no `clients` entry, or an entry's `profiles` names no profile.
 - [V2006](/vc-rs/reference/diagnostics/v2006/): an entry's `id` is `none`.
-- [V2011](/vc-rs/reference/diagnostics/v2011/): a `{$file}` or a `pkcs12` path names a file that cannot be read.
+- [V2004](/vc-rs/reference/diagnostics/v2004/): a `{$file}` names a file that is not in the project.
+- [V2011](/vc-rs/reference/diagnostics/v2011/): a `pkcs12` path names a file that is missing, or a file that is there cannot be read.
 - [V2012](/vc-rs/reference/diagnostics/v2012/): a file does not load, or its parts do not fit.
 - [V2105](/vc-rs/reference/diagnostics/v2105/): a setting, or a var it reads, reads a root other than `var`, `secret` or `env`.
 - [V2211](/vc-rs/reference/diagnostics/v2211/): `cert` without `key`, `key` without `cert`, or `passphrase` without `pkcs12`.

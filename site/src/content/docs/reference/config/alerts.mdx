@@ -23,9 +23,36 @@ alerts:
 | `alerts[].id` | camelCase ID | Names the alert in messages. Optional. |
 | `alerts[].enabled` | boolean | `false` keeps the alert from sending. Default `true`. |
 | `alerts[].on` | one event or a list | `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`. |
-| `alerts[].profiles` | one profile ID or a list | Only runs under these profiles. |
-| `alerts[].tags` | list | Only tests with these tags. |
+| `alerts[].profiles` | one profile ID or a list | Only runs under these profiles. A profile the config does not have is V2002. |
+| `alerts[].tags` | list | Only tests with these tags. One tag alone is V2302: write `tags: [smoke]`. |
 | `alerts[].notify` | list | Channels: `slack`, `teams`, `pagerduty`, `webhook`. |
+
+An unknown profile:
+
+```yaml wrong V2002 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+alerts:
+  - on: [failed]
+    profiles: [prod, dev]
+    notify:
+      - slack:
+          url: ${secret.SLACK_WEBHOOK}
+```
+
+```console
+$ vc check
+error[V2002]: unknown profile `prod`
+  --> vibranium.config.yaml:7:16
+   |
+7 |     profiles: [prod, dev]
+   |                ^^^^ the config has no such profile
+   = help: expected `dev`
+
+1 error · 0 warnings · 1 file checked
+```
 
 An unknown event:
 
@@ -57,9 +84,9 @@ There is no `email` channel yet. `vc check` warns:
 
 ```console
 warning[V5117]: no alert channel `email`; a run cannot send to it
-  --> vibranium.config.yaml:90:9
+  --> vibranium.config.yaml:62:9
    |
-90 |       - email:
+62 |       - email:
    |         ^^^^^ unknown channel
    = help: the alert channels are pagerduty, slack, teams, webhook
 ```

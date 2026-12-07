@@ -30,9 +30,9 @@ After three `vc run slow.par` runs in [the project these pages use](/vc-rs/refer
 
 ```console
 $ vc history
-   72  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile dev  slow.par
-   71  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile dev  slow.par
-   70  2026-11-10 17:56Z  passed     4 passed · 0 failed · 0 blocked · 0 skipped  profile dev  slow.par
+    5  2026-12-07 05:36Z  passed     4 passed  profile dev  slow.par
+    4  2026-12-07 05:36Z  passed     4 passed  profile dev  slow.par
+    3  2026-12-07 05:36Z  passed     4 passed  profile dev  slow.par
 ```
 
 With `keepRuns: 3`, only three runs are listed however many you have made.
@@ -43,15 +43,15 @@ One run as JSON:
 $ vc history show last --json
 {
   "run": {
-    "finishedMs": 1796304136195,
-    "id": 1,
+    "finishedMs": 1796621804648,
+    "id": 5,
     "kind": "run",
     "profiles": [
       "dev"
     ],
-    "seed": 3609762092297987,
+    "seed": 7726145472100926,
     "selector": "slow.par",
-    "startedMs": 1796304135684,
+    "startedMs": 1796621804141,
     "status": "passed",
     "totals": {
       "allowedFailures": 0,
@@ -67,7 +67,7 @@ $ vc history show last --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 505,
+      "durationMs": 504,
       "id": "slow.par#waits4",
       "message": null,
       "reason": null,
@@ -76,7 +76,7 @@ $ vc history show last --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 505,
+      "durationMs": 504,
       "id": "slow.par#waits3",
       "message": null,
       "reason": null,
@@ -85,7 +85,7 @@ $ vc history show last --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 505,
+      "durationMs": 504,
       "id": "slow.par#waits1",
       "message": null,
       "reason": null,
@@ -94,7 +94,7 @@ $ vc history show last --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 506,
+      "durationMs": 504,
       "id": "slow.par#waits2",
       "message": null,
       "reason": null,
@@ -148,6 +148,8 @@ error[V2301]: invalid size `lots`
 7 |   maxBodySize: lots
   |                ^^^^
   = help: write a whole number and a unit: `512b`, `4kb`, `1mb` or `2gb`
+
+2 errors · 0 warnings · 1 file checked
 ```
 
 ## Try it

@@ -7,7 +7,7 @@ sidebar: { order: 0 }
 import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-An auth definition says how to get credentials. You write it once under `auth` in `vibranium.config.yaml` and use it by ID on an api file, an api, a test, a step or an action.
+An auth definition says how to get credentials. You write it once under `auth` in `vibranium.config.yaml` and use it by ID on an api file, an api, a test, a step or an action. A test with `steps` writes `defaults.auth`.
 
 ```yaml title="vibranium.config.yaml (excerpt)"
 auth:
