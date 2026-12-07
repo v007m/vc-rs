@@ -171,7 +171,7 @@ async fn a_test_whose_step_passed_only_after_its_own_retry_is_flaky() {
     let outcome = run(fixture, plan, RunOptions::default(), &[]).await;
     assert_eq!(outcome.summary, RunSummary { status: RunStatus::Passed, totals: totals([0, 0, 0, 1, 0]) });
     let result = outcome.results()[0];
-    assert_eq!((result.status, result.attempts, outcome.sent("/flaky")), (TestStatus::Flaky, 1, 2));
+    assert_eq!((result.status, result.attempts, outcome.sent("/flaky")), (TestStatus::Flaky, 2, 2));
     assert!(result.failure.is_some(), "the failed attempt before the pass is kept");
 }
 

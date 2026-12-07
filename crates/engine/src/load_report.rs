@@ -361,7 +361,9 @@ fn breach(program: &Program, breach: &Breach) -> LoadBreach {
     let (unit, limit) = (breach.unit, breach.limit.clone());
     let (shown, actual) = (unit.breach(breach.actual, &limit), breach.actual);
     let limit_value = crate::load_limit::in_unit(unit, &limit);
-    LoadBreach { metric: breach.metric.clone(), test, actual, unit: unit.name().to_owned(), limit, limit_value, shown }
+    let (metric, unit, limit) =
+        (breach.metric.clone(), unit.name().to_owned(), crate::load_limit::as_written(breach.unit, &limit));
+    LoadBreach { metric, test, actual, unit, limit, limit_value, shown }
 }
 
 /// The p50, p90, p95 and p99 of `latencies` and their max, in ms.

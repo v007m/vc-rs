@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::labels::InstanceLabels;
 use crate::{
-    ActionId, ActionKind, CheckKind, CheckResult, FileId, InstanceId, OwnerKey, Plan, Program, Segment, SourceSpan,
-    Sym, TestId, TestResult,
+    ActionId, ActionKind, CheckKind, CheckResult, FileId, InstanceId, OwnerKey, Path, Plan, Program, Segment,
+    SourceSpan, Sym, TestId, TestResult,
 };
 
 /// Text shown for an ID the program does not know.
@@ -227,7 +227,14 @@ impl Names {
 /// The `expect` key a check was written under: `status`, `body.match.items[*].price`.
 #[must_use]
 pub fn check_label(check: &CheckResult) -> String {
-    match check_parts(check) {
+    check_label_of(check.kind, check.target.as_ref())
+}
+
+/// The label of a check of `kind` that targets `target`, as [`check_label`] gives a result's:
+/// the one form every surface prints (D966, D977).
+#[must_use]
+pub fn check_label_of(kind: CheckKind, target: Option<&Path>) -> String {
+    match parts_of(kind, target) {
         (key, Some(target)) if target.starts_with('[') => format!("{key}{target}"),
         (key, Some(target)) => format!("{key}.{target}"),
         (key, None) => key.to_owned(),
@@ -252,12 +259,14 @@ pub fn check_detail(check: &CheckResult) -> String {
 /// `("body.match", Some("errors[0].field"))`.
 #[must_use]
 pub fn check_parts(check: &CheckResult) -> (&'static str, Option<String>) {
-    let target = check.target.as_ref().map(|path| path_text(&path.segments)).unwrap_or_default();
-    let with_target = matches!(
-        check.kind,
-        CheckKind::Header | CheckKind::Trailer | CheckKind::Match | CheckKind::Timing | CheckKind::Cel
-    );
-    (check.kind.key(), (with_target && !target.is_empty()).then_some(target))
+    parts_of(check.kind, check.target.as_ref())
+}
+
+fn parts_of(kind: CheckKind, target: Option<&Path>) -> (&'static str, Option<String>) {
+    let target = target.map(|path| path_text(&path.segments)).unwrap_or_default();
+    let with_target =
+        matches!(kind, CheckKind::Header | CheckKind::Trailer | CheckKind::Match | CheckKind::Timing | CheckKind::Cel);
+    (kind.key(), (with_target && !target.is_empty()).then_some(target))
 }
 
 /// A path as written: `items[*].price`.

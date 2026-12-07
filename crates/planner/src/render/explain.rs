@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use vc_model::{Check, CheckKind, Expect, Origin, Path, Plan, Program, Segment, TemplateValue};
+use vc_model::{Check, Expect, Origin, Path, Plan, Program, Segment, TemplateValue};
 
 use super::matcher::{self, Show};
 use crate::visit;
@@ -28,14 +28,14 @@ pub fn explain(program: &Program, plan: &Plan) -> String {
     out
 }
 
-/// Each check of `expect` on a line, with where it came from: `status: 201  (api users#create)`.
+/// Each check of `expect` on a line, with where it came from: `expect.status: 201  (api users#create)`.
 #[must_use]
 pub fn check_lines(program: &Program, expect: &Expect) -> Vec<String> {
     lines(program, expect, None)
 }
 
 /// [`check_lines`] with the value each matcher expects, shown by `show`:
-/// `body: equals {id: 1}  (api users#get)`, `timing total: lt 500ms  (test …)`.
+/// `expect.body.equals: {id: 1}  (api users#get)`, `expect.timing.total: lt 500ms  (test …)`.
 #[must_use]
 pub fn shown_check_lines(program: &Program, expect: &Expect, show: &dyn Fn(&TemplateValue) -> String) -> Vec<String> {
     lines(program, expect, Some(show))
@@ -46,29 +46,10 @@ fn lines(program: &Program, expect: &Expect, show: Show<'_>) -> Vec<String> {
     expect.checks.iter().map(line).collect()
 }
 
-/// `header content-type: contains` or `status: 200, 2xx`.
+/// `expect.header.content-type: contains` or `expect.status: 200, 2xx`: the check as the run
+/// labels it (D977).
 fn check_text(check: &Check, show: Show<'_>) -> String {
-    let target = check.target.as_ref().map(path).filter(|text| !text.is_empty());
-    let kind = target.map_or_else(|| kind(check.kind).to_owned(), |target| format!("{} {target}", kind(check.kind)));
-    format!("{kind}: {}", matcher::text(check, show))
-}
-
-const fn kind(kind: CheckKind) -> &'static str {
-    match kind {
-        CheckKind::Status => "status",
-        CheckKind::Header => "header",
-        CheckKind::Schema => "schema",
-        CheckKind::Match => "match",
-        CheckKind::Equals => "equals",
-        CheckKind::Size => "size",
-        CheckKind::Timing => "timing",
-        CheckKind::Cel => "cel",
-        CheckKind::Custom => "custom",
-        CheckKind::Errors => "errors",
-        CheckKind::Messages => "messages",
-        CheckKind::StatusMessage => "statusMessage",
-        CheckKind::Trailer => "trailer",
-    }
+    format!("expect.{}: {}", vc_model::check_label_of(check.kind, check.target.as_ref()), matcher::text(check, show))
 }
 
 /// A path as written: `items[*].id`.

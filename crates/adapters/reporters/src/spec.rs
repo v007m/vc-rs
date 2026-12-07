@@ -69,7 +69,9 @@ impl SpecReporter {
             }
             Event::CleanupFinished { cleanup } => self.cleanup(cleanup),
             Event::Warned { warning, .. } => {
-                let line = format!("{}: {}", warning.code.as_deref().unwrap_or("warning"), warning.message);
+                let head =
+                    warning.code.as_deref().map_or_else(|| "warning".to_owned(), |code| format!("warning[{code}]"));
+                let line = format!("{head}: {}", warning.message);
                 format!("{} {}\n", self.paint("!", Tone::Warn), text::sanitize(&line))
             }
             Event::CleanupsAbandoned { owner, cleanups } => {
@@ -108,7 +110,8 @@ impl SpecReporter {
     fn cleanup(&self, cleanup: &CleanupRecord) -> String {
         let Some(failed) = cleanup.outcome.failure() else { return String::new() };
         let action = self.names.action(cleanup.action);
-        let line = format!("cleanup {action} ({}) failed: {}", self.names.owner(cleanup.owner), failed.message);
+        let owner = self.names.owner(cleanup.owner);
+        let line = format!("error[V5107]: cleanup {action} ({owner}) failed: {}", failed.message);
         format!("{} {}\n", self.paint("!", Tone::Warn), text::sanitize(&line))
     }
 
@@ -120,6 +123,10 @@ impl SpecReporter {
         let mut tail = vec![text::duration(run.duration)];
         tail.extend(profiles(&self.names, &run.profiles));
         let mut out = format!("\n{counts:<NAME_WIDTH$} {}\n", tail.join(" · "));
+        let setup = self.teardown.setup_failed(&self.collector.lifecycle);
+        if !setup.is_empty() {
+            let _ = writeln!(out, "setup failed: {}", setup.join(", "));
+        }
         let teardown = self.teardown.failed(&self.collector.lifecycle);
         if !teardown.is_empty() {
             let _ = writeln!(out, "teardown failed: {}", teardown.join(", "));
@@ -188,7 +195,7 @@ const fn mark(status: TestStatus) -> (&'static str, Tone) {
 /// failure, ` skipped: rewrite pending`.
 fn suffix(record: &TestRecord) -> String {
     let result = &record.result;
-    let attempts = || text::count(usize::try_from(most_attempts(record)).unwrap_or(0), "attempt");
+    let attempts = || text::count(usize::try_from(result.attempts).unwrap_or(0), "attempt");
     match result.status {
         TestStatus::Failed if result.attempts > 1 => format!(" ({})", attempts()),
         TestStatus::Passed | TestStatus::Failed => String::new(),
@@ -201,16 +208,6 @@ fn suffix(record: &TestRecord) -> String {
             result.reason.as_ref().map_or_else(|| " allowed to fail".to_owned(), |r| format!(" allowed to fail: {r}"))
         }
     }
-}
-
-/// The most attempts the test or any one of its steps took: a step retried three times is three
-/// attempts of that step, whatever the test's own count.
-fn most_attempts(record: &TestRecord) -> u32 {
-    let mut ran: std::collections::BTreeMap<(ActionId, OwnerKey), u32> = std::collections::BTreeMap::new();
-    for step in &record.steps {
-        *ran.entry((step.action, step.owner)).or_default() += 1;
-    }
-    ran.into_values().fold(record.result.attempts, u32::max)
 }
 
 /// `profile dev`, `profiles staging "Staging (us-east)", eu` with each profile's `name`, or

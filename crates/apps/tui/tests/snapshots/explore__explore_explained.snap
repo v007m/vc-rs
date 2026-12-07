@@ -1,6 +1,5 @@
 ---
 source: crates/apps/tui/tests/explore.rs
-assertion_line: 89
 expression: "screen(&tui, SIZE)"
 ---
 ◆ vibranium shop  profile staging                1 Run   2 Explore   3 History   4 Load   5 Import
@@ -20,7 +19,7 @@ expression: "screen(&tui, SIZE)"
 │                                           ││  vars                                               │
 │                                           ││    baseUrl  http://x  (vibranium.config.yaml)       │
 │                                           ││  expect                                             │
-│                                           ││    status: 2xx  (default)                           │
+│                                           ││    expect.status: 2xx  (default)                    │
 │                                           ││                                                     │
 │                                           ││                                                     │
 │                                           ││                                                     │

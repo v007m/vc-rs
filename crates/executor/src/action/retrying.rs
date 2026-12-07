@@ -11,13 +11,16 @@ use crate::{ActionReport, CleanupCollector, PendingCleanup};
 pub async fn attempt(executors: &ActionExecutors, request: ActionRequest, retry: Retry) -> ActionReport {
     let mut report = one_attempt(executors, &request).await;
     let mut first = None;
+    let mut tries = 1;
     for _ in 0..retry.attempts {
         let ActionOutcome::Failed(failure) = &report.outcome else { break };
         first.get_or_insert_with(|| Box::new(failure.clone()));
         undo(executors, &request, &report.cleanups).await;
         tokio::time::sleep(retry.delay.get()).await;
         report = one_attempt(executors, &request).await;
+        tries += 1;
     }
+    report.attempts = tries;
     report.retried = first.filter(|_| report.outcome == ActionOutcome::Passed);
     report
 }

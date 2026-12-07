@@ -74,7 +74,7 @@ fn a_test_shows_each_call_with_its_url_vars_checks_and_cleanup() {
         "    region  eu  (profile dev)\n",
         "    version  v2  (file users, profile dev)\n",
         "    userId  eu-${env.USER_TAG | default('x')}  (call)\n",
-        "  expect\n    status: 201  (api users#create)\n  cleanup  users#remove\n",
+        "  expect\n    expect.status: 201  (api users#create)\n  cleanup  users#remove\n",
     );
     assert!(text.starts_with(call), "{text}");
     assert!(text.ends_with("\ncommand\n"), "a step that is no call is named alone: {text}");
@@ -87,7 +87,7 @@ fn an_api_shows_its_own_levels_under_the_profiles_and_settings_given() {
     let expected = concat!(
         "users#remove\nprofile  dev\n  DELETE http://y/users/0\n  vars\n",
         "    baseUrl  http://y  (--set)\n    region  eu  (profile dev)\n    version  v2  (file users, profile dev)\n",
-        "    userId  0  (api users#remove)\n  expect\n    status: 2xx  (default)\n",
+        "    userId  0  (api users#remove)\n  expect\n    expect.status: 2xx  (default)\n",
     );
     assert_eq!(text, expected);
 }
@@ -125,11 +125,11 @@ fn a_step_shows_its_headers_auth_and_the_values_its_checks_expect() {
         "  headers\n    X-TRACE  step  (call)\n    Accept  text/plain  (api sample#getUser)\n",
         "    X-Team  core  (file sample)\n",
         "  auth  none  (api sample#getUser)\n",
-        "  expect\n    status: 2xx  (default)\n",
-        "    match name: a b  (step call sample#getUser)\n",
-        "    equals: {id: 1}  (step call sample#getUser)\n",
-        "    timing total: $lt 500ms  (step call sample#getUser)\n",
-        "    cel echoes the path: response.body.path == '/users'  (step call sample#getUser)\n",
+        "  expect\n    expect.status: 2xx  (default)\n",
+        "    expect.body.match.name: a b  (step call sample#getUser)\n",
+        "    expect.body.equals: {id: 1}  (step call sample#getUser)\n",
+        "    expect.timing.total: $lt 500ms  (step call sample#getUser)\n",
+        "    expect.cel.echoes the path: response.body.path == '/users'  (step call sample#getUser)\n",
         "afterAll  command\n",
     );
     assert_eq!(text, expected);
@@ -146,14 +146,14 @@ fn a_test_shows_its_lifecycle_and_the_values_earlier_calls_save() {
         saved,
         file_headers,
         "    accept  application/json  (vibranium.config.yaml)\n    X-Team  core  (file sample)\n",
-        "  auth  svc  (file sample)\n  expect\n    status: 2xx  (default)\n",
+        "  auth  svc  (file sample)\n  expect\n    expect.status: 2xx  (default)\n",
         "call sample#getUser\n  GET http://x/users/${var.userId | urlEncode}\n  vars\n",
         "    baseUrl  http://x  (vibranium.config.yaml)\n",
         saved,
         "    a  ${var.userId}  (call)\n",
         file_headers,
         "    Accept  text/plain  (api sample#getUser)\n    X-Team  core  (file sample)\n",
-        "  auth  none  (api sample#getUser)\n  expect\n    status: 2xx  (default)\n",
+        "  auth  none  (api sample#getUser)\n  expect\n    expect.status: 2xx  (default)\n",
         "after  command\nafterAll  command\n",
     ];
     assert_eq!(text, expected.concat());
@@ -170,7 +170,7 @@ fn a_websocket_api_is_judged_by_101_by_default_and_an_sse_api_by_2xx() {
     let engine = builder(FakeVcs::default()).sources(Arc::new(sources)).build().unwrap();
     let request = ExplainRequest::default();
     let chat = explained(&engine, "live#chat", &request);
-    assert!(chat.ends_with("  expect\n    status: 101  (default)\n"), "{chat}");
+    assert!(chat.ends_with("  expect\n    expect.status: 101  (default)\n"), "{chat}");
     let ticks = explained(&engine, "live#ticks", &request);
-    assert!(ticks.ends_with("  expect\n    status: 2xx  (default)\n"), "{ticks}");
+    assert!(ticks.ends_with("  expect\n    expect.status: 2xx  (default)\n"), "{ticks}");
 }

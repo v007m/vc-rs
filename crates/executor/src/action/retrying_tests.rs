@@ -37,6 +37,7 @@ async fn a_failed_action_runs_again_after_its_delay_and_passes() {
     assert_eq!(report.outcome, ActionOutcome::Passed);
     assert_eq!(sent.counts().get("/flaky"), Some(&2), "a 503, then a 200 ends the retrying");
     assert!(started.elapsed() >= std::time::Duration::from_millis(50), "it waited out the delay");
+    assert_eq!(report.attempts, 2, "the report counts the tries (D976)");
 }
 
 #[tokio::test]

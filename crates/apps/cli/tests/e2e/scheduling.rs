@@ -37,7 +37,7 @@ async fn a_step_s_number_retry_makes_three_tries_and_the_test_is_flaky() {
     let output = project.run(&server.base_url(), &["--reporter", "json"]).assert().code(0).get_output().clone();
     let events = events(&output.stdout);
     let finished = of_kind(&events, "testFinished");
-    assert_eq!((&finished[0]["status"], &finished[0]["attempts"]), (&"flaky".into(), &1.into()), "{events:#?}");
+    assert_eq!((&finished[0]["status"], &finished[0]["attempts"]), (&"flaky".into(), &3.into()), "{events:#?}");
     assert_eq!(server.stats().await.unwrap().count("GET /flaky"), 3);
 }
 

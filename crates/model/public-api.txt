@@ -3037,6 +3037,7 @@ pub fn vc_model::auth_own_needs(&str) -> &'static [&'static str]
 pub fn vc_model::basename(&str) -> &str
 pub fn vc_model::check_detail(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label(&vc_model::CheckResult) -> alloc::string::String
+pub fn vc_model::check_label_of(vc_model::CheckKind, core::option::Option<&vc_model::Path>) -> alloc::string::String
 pub fn vc_model::check_parts(&vc_model::CheckResult) -> (&'static str, core::option::Option<alloc::string::String>)
 pub fn vc_model::credential(&str) -> bool
 pub fn vc_model::cut_body(&[u8], usize) -> (core::option::Option<alloc::string::String>, bool)

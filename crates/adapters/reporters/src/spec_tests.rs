@@ -98,7 +98,7 @@ async fn shows_a_warning_with_its_code_as_it_happens() {
     reporter.on_event(&warned).await.unwrap();
     let printed = captured.take().0;
     assert!(!printed.contains('\u{1b}'), "{printed:?}");
-    assert!(printed.starts_with("! V5108: `var.token` was saved"), "{printed:?}");
+    assert!(printed.starts_with("! warning[V5108]: `var.token` was saved"), "{printed:?}");
 }
 
 #[tokio::test]
@@ -282,7 +282,8 @@ async fn names_each_failed_teardown_block_once_in_the_summary() {
     testing::run(&mut reporter, &events, &summary).await;
     let printed = captured.take().0;
     let tail = printed.rsplit_once("\n\n").map_or(printed.as_str(), |(_, tail)| tail);
-    assert_eq!(tail, format!("{:<60} 12ms\nteardown failed: afterAll in users.crud, afterRun\n", "1 passed"));
+    let (counts, setup) = (format!("{:<60} 12ms\n", "1 passed"), "setup failed: beforeAll in users.crud\n");
+    assert_eq!(tail, format!("{counts}{setup}teardown failed: afterAll in users.crud, afterRun\n"));
     assert!(printed.contains("✕ sweep (file users.crud) failed"), "the action is shown as it fails: {printed}");
 }
 
@@ -400,7 +401,7 @@ async fn a_step_retried_three_times_is_flaky_with_3_attempts() {
     let mut events: Vec<Event> = [503, 503, 500].into_iter().flat_map(|actual| attempt(&context, actual)).collect();
     let test = context.plan().files[0].instances[0].test;
     let (instance, status) = (Some(vc_model::InstanceId::new(0)), vc_model::TestStatus::Flaky);
-    let (attempts, failure, duration) = (1, None, Duration::ZERO);
+    let (attempts, failure, duration) = (3, None, Duration::ZERO);
     let result = vc_model::TestResult { test, instance, status, attempts, failure, reason: None, duration };
     events.push(Event::TestFinished { result });
     for event in &events {
