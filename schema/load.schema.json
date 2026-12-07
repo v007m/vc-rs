@@ -88,7 +88,16 @@
             {
               "$lt": "1%"
             }
-          ]
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "iterations": {
           "description": "Iterations completed per second; the summary prints it as `(x/s)`",
@@ -96,10 +105,28 @@
             {
               "$gte": 20
             }
-          ]
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "max": {
-          "description": "Slowest iteration"
+          "description": "Slowest iteration",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p50": {
           "description": "Median latency",
@@ -107,16 +134,52 @@
             {
               "$lt": "200ms"
             }
-          ]
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p90": {
-          "description": "90th percentile latency"
+          "description": "90th percentile latency",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p95": {
-          "description": "95th percentile latency"
+          "description": "95th percentile latency",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p99": {
-          "description": "99th percentile latency"
+          "description": "99th percentile latency",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "rps": {
           "description": "Requests per second",
@@ -124,7 +187,16 @@
             {
               "$gte": 100
             }
-          ]
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         }
       },
       "type": "object"

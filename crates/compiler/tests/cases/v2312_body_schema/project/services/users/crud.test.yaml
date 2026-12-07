@@ -34,9 +34,9 @@ tests:
     call: users#get
     expect:
       body:
-        schema: ../../schemas/remote.json
+        schema: {$file: ../../schemas/remote.json}
   - id: namesItsFileByAVar
     call: users#get
     expect:
       body:
-        schema: ${var.schemaFile}
+        schema: {$file: "${var.schemaFile}"}

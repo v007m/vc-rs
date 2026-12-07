@@ -32,6 +32,7 @@ pub fn check(project: &Project<'_>, files: &SourceFiles, assets: &BTreeSet<Sourc
         let mut found = Vec::new();
         file_refs(source.root, &mut found);
         diagnostics.extend(found.into_iter().filter_map(|node| missing(source, node, &known)));
+        diagnostics.extend(super::body_schema::text_schemas(source, &known));
     }
     diagnostics
 }

@@ -7,7 +7,7 @@ const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n
 
 const APIS: &str = "baseUrl: ${var.baseUrl}\napis:\n  - id: get\n    path: /users/1\n    expect:\n      body:\n        schema: {$file: ../../schemas/user.json#/definitions/user}\n  - id: list\n    path: /users\n";
 
-const TESTS: &str = "tests:\n  - id: getsUser\n    call: users#get\n  - id: listsUsers\n    call: users#list\n    expect:\n      body:\n        schema:\n          type: array\n          minItems: 1\n  - id: waitsForUsers\n    call: users#list\n    poll:\n      until: {body: {schema: ../../schemas/list.json}}\n      every: 1s\n      timeout: 5s\n";
+const TESTS: &str = "tests:\n  - id: getsUser\n    call: users#get\n  - id: listsUsers\n    call: users#list\n    expect:\n      body:\n        schema:\n          type: array\n          minItems: 1\n  - id: waitsForUsers\n    call: users#list\n    poll:\n      until: {body: {schema: {$file: ../../schemas/list.json}}}\n      every: 1s\n      timeout: 5s\n";
 
 const USER: &str = "{\"$schema\": \"http://json-schema.org/draft-06/schema#\", \"definitions\": {\"user\": {\"type\": \"object\", \"required\": [\"id\"]}}}\n";
 

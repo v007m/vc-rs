@@ -1,0 +1,3 @@
+tests:
+  - id: readsUsers
+    call: sample#listUsers

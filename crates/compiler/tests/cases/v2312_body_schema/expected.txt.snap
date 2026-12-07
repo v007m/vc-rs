@@ -19,6 +19,6 @@ error[V2312]: `body.schema` is not a valid JSON Schema: 5 is not of types "strin
 error[V2312]: `body.schema` is not a valid JSON Schema: `$ref` `https://schemas.example/user.json` is outside the file, and vc never fetches one
   --> services/users/crud.test.yaml:37:17
    |
-37 |         schema: ../../schemas/remote.json
-   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^ not a valid JSON Schema
+37 |         schema: {$file: ../../schemas/remote.json}
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a valid JSON Schema
    = help: fix `schemas/remote.json` as a whole: a `$ref` must point into the same file, and a `$schema` must name draft-04 to 2020-12

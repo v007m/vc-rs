@@ -3,7 +3,7 @@
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_model::FileKind;
-use vc_parser::{Entry, Node};
+use vc_parser::{Entry, Node, Value};
 
 use super::{Lint, LintCx};
 use crate::link;
@@ -61,6 +61,10 @@ impl ThresholdMatchers {
         if entry.value.as_scalar().is_some() {
             let message = format!("`{metric}` is a bare value: a threshold is a matcher");
             return vec![Diagnostic::new(self.code(), entry.value.span, message).label("not a matcher").help(help)];
+        }
+        if matches!(entry.value.value, Value::Map(_)) && entry.value.entries().is_empty() {
+            let message = format!("`{metric}` is an empty threshold: it needs `$lt`, `$lte`, `$gt` or `$gte`");
+            return vec![Diagnostic::new(self.code(), entry.value.span, message).label("no limit").help(help)];
         }
         let other = entry.value.entries().iter().filter(|matcher| !ORDERING.contains(&matcher.key.as_str()));
         let wrong = |matcher: &Entry| {

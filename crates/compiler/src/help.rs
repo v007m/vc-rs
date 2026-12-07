@@ -49,7 +49,8 @@ pub fn value_words(kind: FileKind, path: &[&str]) -> Vec<&'static str> {
 /// Whether the value at `path` can be a map of matchers (`{lt: 500ms}`).
 #[must_use]
 pub fn takes_matchers(kind: FileKind, path: &[&str]) -> bool {
-    shapes::ty_at(kind, path).is_some_and(|ty| any(ty, |ty| matches!(ty, Ty::Matcher(_) | Ty::Status)))
+    shapes::ty_at(kind, path)
+        .is_some_and(|ty| any(ty, |ty| matches!(ty, Ty::Matcher(_) | Ty::Ordering(_) | Ty::Status)))
 }
 
 /// Every matcher's name, in docs order.

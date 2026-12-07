@@ -1,0 +1,34 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/an_empty_threshold/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2306",
+      "severity": "error",
+      "message": "`p90` is an empty threshold: it needs `$lt`, `$lte`, `$gt` or `$gte`",
+      "primary": {
+        "span": {
+          "path": "load/sample/empty.load.yaml",
+          "line": 9,
+          "column": 8,
+          "endLine": 9,
+          "endColumn": 10
+        },
+        "text": "no limit"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "write an ordering matcher: `p90: {$lt: 200ms}`"
+      ],
+      "fixes": []
+    }
+  ]
+}

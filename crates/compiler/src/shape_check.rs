@@ -235,7 +235,7 @@ fn sibling_scope(shape: &Shape, entries: &[Entry], key: &Key) -> Scope {
 pub fn accepts(ty: Ty, node: &Node) -> bool {
     match ty {
         Ty::Either(alternatives) => alternatives.iter().any(|ty| accepts(*ty, node)),
-        Ty::Status | Ty::Value | Ty::Matcher(_) => true,
+        Ty::Status | Ty::Value | Ty::Matcher(_) | Ty::Ordering(_) => true,
         Ty::Obj(_) | Ty::MapOf(_) => matches!(node.value, Value::Map(_)),
         Ty::List(_) => matches!(node.value, Value::Seq(_)),
         Ty::Schema => matches!(node.value, Value::Map(_)) || node.as_str().is_some(),
@@ -259,7 +259,7 @@ const fn leaf_ty(ty: Ty) -> Option<LeafTy> {
         Ty::Duration => Some(LeafTy::Duration),
         Ty::Size => Some(LeafTy::Size),
         Ty::Status => Some(LeafTy::Status),
-        Ty::Matcher(unit) => Some(LeafTy::Matcher(unit)),
+        Ty::Matcher(unit) | Ty::Ordering(unit) => Some(LeafTy::Matcher(unit)),
         Ty::Cel => Some(LeafTy::Cel),
         Ty::Value => Some(LeafTy::Value),
         _ => None,

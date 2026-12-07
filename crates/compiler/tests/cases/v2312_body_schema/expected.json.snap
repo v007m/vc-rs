@@ -61,7 +61,7 @@ input_file: crates/compiler/tests/cases/v2312_body_schema/project
           "line": 37,
           "column": 17,
           "endLine": 37,
-          "endColumn": 42
+          "endColumn": 51
         },
         "text": "not a valid JSON Schema"
       },

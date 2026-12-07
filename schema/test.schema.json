@@ -255,10 +255,7 @@
               "$file": "schemas/user.json"
             }
           ],
-          "type": [
-            "object",
-            "string"
-          ]
+          "type": "object"
         },
         "size": {
           "description": "Matcher on the body size",

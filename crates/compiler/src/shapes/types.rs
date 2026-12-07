@@ -31,6 +31,8 @@ pub enum Ty {
     Value,
     /// A literal (equals) or a map of matchers, comparing in this unit.
     Matcher(Unit),
+    /// A map of ordering matchers only (`$lt`, `$lte`, `$gt`, `$gte`), comparing in this unit.
+    Ordering(Unit),
     /// A CEL expression.
     Cel,
     /// A JSON Schema, inline or `$file`.
@@ -296,6 +298,7 @@ impl Ty {
             Self::Enum(words) => format!("one of {}", words.join(", ")),
             Self::Either(alternatives) => alternatives.iter().map(|ty| ty.describe()).collect::<Vec<_>>().join(" or "),
             Self::Matcher(_) => "value or matcher".to_owned(),
+            Self::Ordering(_) => "ordering matcher".to_owned(),
             simple => simple_name(simple).to_owned(),
         }
     }
