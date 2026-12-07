@@ -15,6 +15,8 @@
 //! fragment whatever its first line or the heading over it. A block in another language
 //! (`dotenv`, `ts`, `js`, `json`) is a whole file when its title is the project file it is: the
 //! secret schema (`.env.schema`), a hook (`hooks/sign.ts`) or a body (`services/users/data/a.json`).
+//! A title may carry a note in parentheses (`services/users/users.api.yaml (as imported)`): the
+//! block is still that whole file, unless the note is `(excerpt)`.
 //!
 //! A page's whole files are checked together as one project. Writing a path again (a walkthrough
 //! growing a file, or a reference page showing one file several ways) starts a new version of the
@@ -27,7 +29,9 @@
 //! - V1012: a dataset (`datasets/cities.csv`) not written out;
 //! - V2002: an auth from a config the page does not show;
 //! - V2003: an api or test from a file the page does not show;
-//! - V2004: a body, schema or fixture (`$file: ../../schemas/user.json`) not written out;
+//! - V2004: a body, schema or fixture (`$file: /schemas/user.json`) not written out, but not a
+//!   path read from the file's folder that names a root folder (`schemas`, `hooks`, `certs`,
+//!   `specs`, `datasets`) under `services/<service>/`: that is a mistake, not a file elsewhere;
 //! - V2011: an `http.tls` certificate, key or root, which a page cannot write out;
 //! - V2101: a var set by such a config, or saved by such an api.
 //!
@@ -301,6 +305,10 @@ fn entry(config: &str, key: &str) -> String {
 
 /// Whether `found` is about a name defined in a file a page does not show.
 fn elsewhere(found: &Diagnostic) -> bool {
+    let root_folder = || found.primary.text.strip_prefix("no file at ").is_some_and(docs::nested_root_folder);
+    if found.code == Code::V2004 && root_folder() {
+        return false;
+    }
     ELSEWHERE.contains(&found.code) || (found.code == Code::V1012 && found.message.ends_with("no such file"))
 }
 
@@ -630,4 +638,16 @@ fn an_untitled_wrong_block_after_the_first_under_a_path_heading_is_a_fragment_of
     assert!(problems.len() == 1 && problems[0].contains(WHOLE), "{problems:?}");
     assert!(problems[0].contains("-- services/a/a.api.yaml (p:3)\n") && problems[0].contains("-- a fragment (p:9)\n"));
     Ok(())
+}
+
+#[test]
+fn a_title_with_a_note_names_a_whole_file_and_a_root_folder_under_a_service_is_not_excused() {
+    let block = |info: &str| Block { line: 1, info: info.to_owned(), first: "id: x".to_owned(), body: String::new() };
+    let path = "services/users/users.api.yaml";
+    let noted = format!(r#"yaml title="{path} (as imported)""#);
+    assert_eq!(named_path("", &block(&noted)).as_deref(), Some(path));
+    assert_eq!(named_path("", &block(&format!(r#"yaml title="{path} (excerpt)""#))), None);
+    assert!(docs::nested_root_folder("services/users/schemas/user.json"));
+    assert!(docs::nested_root_folder("services/users/hooks/checks.ts"));
+    assert!(!docs::nested_root_folder("schemas/user.json") && !docs::nested_root_folder("services/users/data/a.json"));
 }

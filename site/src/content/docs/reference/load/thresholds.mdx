@@ -33,6 +33,24 @@ Each metric takes an ordering [matcher](/vc-rs/reference/matchers/): `$lt`, `$lt
 
 ### Passing thresholds
 
+The examples on this page mix in the demo project's `sample.basics` tests. If you build the project by hand, these two files stand in for them:
+
+```yaml title="services/sample/sample.api.yaml"
+apis:
+  - id: listUsers
+    path: /users
+  - id: getUser
+    path: /users/1
+```
+
+```yaml title="services/sample/basics.test.yaml"
+tests:
+  - id: listsUsers
+    call: sample#listUsers
+  - id: getsCreatedUser
+    call: sample#getUser
+```
+
 `sample.smoke` sets `p99` below `500ms`, and `getsCreatedUser`'s `p95` below `300ms`. The run stays well within them and exits 0:
 
 ```console

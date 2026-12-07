@@ -288,7 +288,7 @@ This walkthrough keeps the load tiny: five users for ten seconds against the dem
 
 A load run fails with exit code `3` when any threshold is breached over the whole run. To see it, copy the scenario to `load/shop/tight.load.yaml` with thresholds the slow report cannot meet:
 
-```yaml title="load/shop/tight.load.yaml (changed lines)"
+```yaml title="load/shop/tight.load.yaml (excerpt)"
 name: Shop smoke load, tight
 mix:
   # ...
@@ -336,7 +336,7 @@ The live line names every threshold that is breaching right now. The run keeps g
 
 Copy the tight scenario to `load/shop/abort.load.yaml` and add `p99` to `abortOn`. Now the run stops at the first second the rolling p99 is over its limit. The exit code is still `3`, and `ending` is `aborted`:
 
-```yaml title="load/shop/abort.load.yaml (changed line)"
+```yaml title="load/shop/abort.load.yaml (excerpt)"
 abortOn: [errorRate, p99]
 ```
 

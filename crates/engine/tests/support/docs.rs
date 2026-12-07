@@ -23,6 +23,17 @@ pub const ATTACHED: [&str; 6] = ["dotenv", "ts", "js", "json", "graphql", "proto
 /// The mark at the end of a title that makes its block a fragment.
 pub const EXCERPT: &str = "(excerpt)";
 
+/// The folders a project keeps at its root, which a path written from a file under
+/// `services/<service>/` does not reach without a leading `/` or `../../`.
+pub const ROOT_FOLDERS: [&str; 5] = ["schemas", "hooks", "certs", "specs", "datasets"];
+
+/// Whether `path` (a project path) is a root folder nested under `services/<service>/`: a path
+/// that was meant from the project root and was read from the file's folder.
+pub fn nested_root_folder(path: &str) -> bool {
+    let mut parts = path.split('/');
+    parts.next() == Some("services") && parts.nth(1).is_some_and(|folder| ROOT_FOLDERS.contains(&folder))
+}
+
 /// The repository root.
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -49,6 +60,17 @@ pub fn definition(text: &str) -> Option<String> {
     FileKind::from_path(&path).map(|_| text.to_owned())
 }
 
+/// The path a title names: the title, less a note in parentheses other than [`EXCERPT`] (`(as imported)`).
+fn titled_path(title: &str) -> Option<&str> {
+    if title.ends_with(EXCERPT) {
+        return None;
+    }
+    match title.rsplit_once(" (") {
+        Some((path, note)) if note.ends_with(')') && !path.contains(' ') => Some(path),
+        _ => Some(title),
+    }
+}
+
 /// Whether the check reads `block`: fenced as `yaml`, or in an [`ATTACHED`] language and titled
 /// with its path, without [`SKIP`].
 pub fn checked(block: &Block) -> bool {
@@ -61,7 +83,7 @@ pub fn checked(block: &Block) -> bool {
 /// The project file a block in another language than YAML is, by its title: the secret schema
 /// or a path in a folder, not marked [`EXCERPT`].
 pub fn attached(block: &Block) -> Option<String> {
-    let title = title(&block.info).filter(|title| !title.ends_with(EXCERPT))?;
+    let title = title(&block.info).and_then(titled_path)?;
     SourcePath::new(title).ok()?;
     (title == SCHEMA || title.contains('/')).then(|| title.to_owned())
 }
@@ -87,7 +109,7 @@ pub fn named_path(heading: &str, block: &Block) -> Option<String> {
     if given.is_some_and(|title| title.ends_with(EXCERPT)) {
         return None;
     }
-    let titled = given.and_then(definition);
+    let titled = given.and_then(titled_path).and_then(definition);
     let first = block.first.strip_prefix("# ").and_then(definition);
     let headed = || heading.strip_prefix('`').and_then(|rest| rest.strip_suffix('`')).and_then(definition);
     titled.or(first).or_else(headed)

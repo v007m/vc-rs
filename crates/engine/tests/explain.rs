@@ -10,6 +10,9 @@
 //! nor any error. Both are checked through the engine on 2026-11-03, so V1012 (a file discovery
 //! cannot read) and V3104 (an expired skip) can be shown too.
 //!
+//! A V5 page's projects are wrong only when they run, so `check` reports nothing on them (but for what
+//! a project cannot hold, [`unheld_on_a_v5_page`]).
+//!
 //! A [`PENDING`] code's examples need an api `type` that has not landed yet, so its wrong
 //! example is held to having an error until it reports the code.
 //!
@@ -184,5 +187,37 @@ fn the_lint_check_sees_a_right_example_that_hides_an_example_column() -> Outcome
     let api = ("services/a/a.api.yaml".to_owned(), "apis:\n  - id: x\n    path: /x\n".to_owned());
     let found = codes(&support::check(&[api, files[0].clone()])?.diagnostics);
     assert!(found.contains(&Code::V4019), "{found:?}");
+    Ok(())
+}
+
+/// What a page's project cannot hold, beyond the files of [`unheld`]: whether a plugin is approved
+/// (V5120) is kept on the machine that runs, not in the project.
+fn unheld_on_a_v5_page(found: &Diagnostic) -> bool {
+    unheld(found) || found.code == Code::V5120
+}
+
+/// The diagnostics `check` reports on `code`'s `section` project, when it is a project, but for
+/// those its project cannot hold; none for a page whose section is not one.
+fn reports_on(code: Code, section: &str) -> Outcome<Option<Vec<String>>> {
+    let Ok(files) = project(&page(code)?, section) else { return Ok(None) };
+    let report = support::check(&files)?.diagnostics;
+    let kept = report.iter().filter(|found| !unheld_on_a_v5_page(found));
+    Ok(Some(kept.map(|found| format!("{} {}", found.code, found.message)).collect()))
+}
+
+#[test]
+fn a_v5_pages_projects_check_clean() -> Outcome<()> {
+    let (mut found, mut checked) = (Vec::new(), 0);
+    for code in paged().filter(|code| code.number() >= 5000) {
+        for section in ["Wrong", "Right"] {
+            let Some(said) = reports_on(code, section)? else { continue };
+            checked += 1;
+            if !said.is_empty() {
+                found.push(format!("{code} {section}: {said:?}"));
+            }
+        }
+    }
+    assert!(checked > 20, "only {checked} V5 sections are projects");
+    assert!(found.is_empty(), "a V5 page's project is wrong only when it runs, so `check` is clean:\n{found:#?}");
     Ok(())
 }
