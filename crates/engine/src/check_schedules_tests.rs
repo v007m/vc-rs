@@ -1,0 +1,60 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use vc_diagnostics::Code;
+use vc_interfaces::SourceProvider;
+use vc_testkit::{MemoryCompileCache, MemorySources};
+
+use crate::{CheckRequest, EngineBuilder};
+
+const API: (&str, &str) = ("services/sample/sample.api.yaml", "apis:\n  - id: createUser\n    path: /users\n");
+const TESTS: (&str, &str) = (
+    "services/sample/nits.test.yaml",
+    "tests:\n  - id: makesUser\n    tags: [smoke-test]\n    call: sample#createUser\n",
+);
+
+/// What a check of a project with `config`'s lines after the profile finds, as code, line and message.
+fn found(config: &str) -> Vec<(Code, u32, String)> {
+    let config = format!("syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n{config}");
+    let files =
+        [("vibranium.config.yaml", config.as_bytes()), (API.0, API.1.as_bytes()), (TESTS.0, TESTS.1.as_bytes())];
+    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
+    let engine = EngineBuilder::new(PathBuf::from("/project"))
+        .sources(sources)
+        .compile_cache(Arc::new(MemoryCompileCache::new()))
+        .build()
+        .unwrap();
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    report.diagnostics.iter().map(|d| (d.code, d.primary.span.start.line, d.message.clone())).collect()
+}
+
+#[test]
+fn a_schedule_selector_that_names_nothing_is_v2003_and_one_that_selects_nothing_v4021() {
+    let config = concat!(
+        "schedules:\n  - id: nightly\n    cron: \"0 2 * * *\"\n",
+        "    selectors: [sample.nits#makesUser, nope.nope, \"-t smoke\", \"--grep zzz\", \"-t smoke-test\", \"sample.*\", \"nope.*\"]\n",
+    );
+    let shown = found(config);
+    let codes: Vec<(Code, u32)> = shown.iter().map(|(code, line, _)| (*code, *line)).collect();
+    assert_eq!(codes, [(Code::V2003, 8), (Code::V4021, 8), (Code::V4021, 8), (Code::V4021, 8)], "{shown:?}");
+    assert!(shown[0].2.contains("nope.nope"), "{shown:?}");
+    assert!(shown[1].2.contains("smoke") && shown[2].2.contains("zzz") && shown[3].2.contains("nope.*"), "{shown:?}");
+}
+
+#[test]
+fn an_alert_tag_no_test_has_is_v4021() {
+    let config = "alerts:\n  - on: failed\n    tags: [Smoke_Test, smoke-test]\n    notify: [{webhook: {url: 'https://x.test/h'}}]\n";
+    let shown = found(config);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!((shown[0].0, shown[0].1), (Code::V4021, 7), "{shown:?}");
+    assert!(shown[0].2.contains("Smoke_Test"), "{shown:?}");
+}
+
+#[test]
+fn a_literal_setting_is_checked_beside_a_templated_one() {
+    let config = "alerts:\n  - on: failed\n    notify:\n      - pagerduty: {routingKey: '${secret.PD_KEY}', severity: fatal}\n      - pagerduty: {routingKey: '${secret.PD_KEY}'}\n";
+    let shown = found(config);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!((shown[0].0, shown[0].1), (Code::V5117, 8), "{shown:?}");
+    assert!(shown[0].2.contains("severity"), "{shown:?}");
+}

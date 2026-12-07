@@ -122,6 +122,7 @@ code_table! {
     V4018 = 4018, Warning, "A `VIB_*` environment variable is set; the prefix is now `VC_`";
     V4019 = 4019, Warning, "An example column is hidden by a test var";
     V4020 = 4020, Warning, "A `VC_*` environment variable is set that vc does not read";
+    V4021 = 4021, Warning, "A config tag or selector matches no test";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";

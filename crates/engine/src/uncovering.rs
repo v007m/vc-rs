@@ -64,8 +64,8 @@ impl Uncovering {
             let path = files.get(edit.file).map(|source| source.path.to_string()).unwrap_or_default();
             regions.push((path, start..start + edit.new_text.len(), *owner));
         }
-        let changed = changes.files.iter().map(|c| (c.path.clone(), items::ranges(&c.path, &c.after))).collect();
-        Self { known, regions, changed }
+        let fixed = changes.files.iter().map(|c| (c.path.clone(), items::ranges(&c.path, &c.after))).collect();
+        Self { known, regions, changed: fixed }
     }
 
     /// Whether the new error `new`, in the file at `path`, is one the fixes leave for the author:

@@ -26,7 +26,10 @@ fn engine(files: &[(&str, &str)]) -> Outcome<Engine> {
 
 /// The text of each of `files` after one `--fix`, the titles not applied and the codes a check of
 /// the fixed project still reports.
-fn fixed(files: &[(&str, &str)]) -> Outcome<(Vec<(String, String)>, Vec<String>, Vec<Code>)> {
+/// Each file's path and text, the reasons given for fixes left out, and the codes still reported.
+type Fixed = (Vec<(String, String)>, Vec<String>, Vec<Code>);
+
+fn fixed(files: &[(&str, &str)]) -> Outcome<Fixed> {
     let report = engine(files)?.fix(&CheckRequest::default())?;
     let after: Vec<(String, String)> = files
         .iter()

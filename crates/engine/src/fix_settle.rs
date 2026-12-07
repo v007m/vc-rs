@@ -119,8 +119,8 @@ mod tests {
     use vc_model::{ContentHash, Pos, SourceFile, SourceFileId, SourceFiles, SourcePath, SourceSpan};
 
     use super::{Pick, settle};
-    use crate::uncovering::Known;
     use crate::edit::Added;
+    use crate::uncovering::Known;
 
     const TEXT: &str = "tags: smoke\nrepeat: '3'\n";
 
@@ -152,7 +152,8 @@ mod tests {
             calls.set(calls.get() + 1);
             Ok((calls.get() == 1).then(|| (error_at(0, 7), "a.test.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
+        let (changes, dropped) =
+            settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert_eq!(changes.titles, ["Write 3"]);
         assert_eq!(changes.files[0].after, "tags: smoke\nrepeat: 3\n");
         assert!(dropped[0].reason.contains("V2302"), "{:?}", dropped[0]);
@@ -167,7 +168,8 @@ mod tests {
             let a_changed = changes.files.iter().any(|file| file.path == "a.test.yaml");
             Ok(a_changed.then(|| (error_at(0, 0), "a.test.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
+        let (changes, dropped) =
+            settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert_eq!(changes.titles, ["B"]);
         assert_eq!(dropped.len(), 1);
     }
@@ -180,7 +182,8 @@ mod tests {
             let a_changed = changes.titles.iter().any(|title| title == "A");
             Ok(a_changed.then(|| (error_at(1, 0), "b.api.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
+        let (changes, dropped) =
+            settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert_eq!(changes.titles, ["B"]);
         assert_eq!(dropped.iter().map(|left| left.title.as_str()).collect::<Vec<_>>(), ["A"]);
     }
@@ -194,7 +197,8 @@ mod tests {
             calls.set(calls.get() + 1);
             Ok(Some((error_at(0, 100), "other.test.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
+        let (changes, dropped) =
+            settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert!(changes.is_empty());
         assert_eq!(dropped.len(), 2);
         assert!(calls.get() <= 3, "one check, then one for each fix alone: {}", calls.get());

@@ -145,3 +145,20 @@ fn the_comment_vc_new_wrote_follows_a_renamed_auth() {
     project.vc(&["rename", "auth.partnerToken", "auth.partnerAuth"]).assert().code(0);
     assert_eq!(generated(&project, CONFIG.0), ["# partnerAuth · bearer"]);
 }
+
+#[test]
+fn renaming_a_test_or_a_file_rewrites_the_schedule_selectors_that_name_it() {
+    let config = CONFIG.1.to_owned()
+        + "schedules:\n  - id: nightly\n    cron: \"0 2 * * *\"\n    selectors: [users.crud#listsUsers, users.crud, \"-t smoke\", users.crud#other]\n";
+    let project = Project::new(&[(CONFIG.0, config.as_str()), USERS, CRUD]);
+    project.vc(&["rename", "users.crud#listsUsers", "users.crud#listsAllUsers"]).assert().code(0);
+    let after = project.read(CONFIG.0);
+    assert!(
+        after.contains("selectors: [users.crud#listsAllUsers, users.crud, \"-t smoke\", users.crud#other]"),
+        "{after}"
+    );
+    project.vc(&["rename", "users.crud", "users.accounts"]).assert().code(0);
+    let after = project.read(CONFIG.0);
+    let expected = "selectors: [users.accounts#listsAllUsers, users.accounts, \"-t smoke\", users.crud#other]";
+    assert!(after.contains(expected), "{after}");
+}

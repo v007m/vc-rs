@@ -98,6 +98,14 @@ impl Payload for Teams {
 }
 
 impl Payload for PagerDuty {
+    fn stand_in(&self, key: &str) -> Value {
+        match key {
+            "severity" => Value::String(SEVERITIES[0].to_owned()),
+            "url" => Value::String("https://example.invalid/hook".to_owned()),
+            _ => Value::String("stand-in".to_owned()),
+        }
+    }
+
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String> {
         text_at(settings, "routingKey").ok_or_else(|| "needs `routingKey`".to_owned())?;
         let severity = text_at(settings, "severity").unwrap_or("error");

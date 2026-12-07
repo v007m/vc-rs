@@ -37,6 +37,12 @@ pub trait NotifierFactory: Send + Sync {
     /// [`NotifyError::Unknown`] for a channel it does not build, [`NotifyError::Settings`] when
     /// a setting is missing or has the wrong type.
     fn create(&self, channel: &str, settings: &Value) -> Result<Box<dyn Notifier>, NotifyError>;
+
+    /// A value `channel` accepts for its setting `key`, to stand in for one written as a template
+    /// when a check builds the channel before any secret is read (D975).
+    fn stand_in(&self, _channel: &str, _key: &str) -> Value {
+        Value::String("stand-in".to_owned())
+    }
 }
 
 /// What one alert rule says about a run: why it fired and the run's outcome, already redacted.

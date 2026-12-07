@@ -20,6 +20,12 @@ pub trait Payload: Send + Sync {
     /// Why the settings are not usable, naming keys but never their values.
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String>;
 
+    /// A value this channel accepts for its setting `key`, for a check to stand in for a setting
+    /// written as a template: a placeholder URL for `url`, any text otherwise.
+    fn stand_in(&self, key: &str) -> Value {
+        Value::String(if key == "url" { "https://example.invalid/hook" } else { "stand-in" }.to_owned())
+    }
+
     /// The JSON body announcing `notice`.
     fn body(&self, notice: &Notice, settings: &Map<String, Value>) -> Value;
 
@@ -105,6 +111,12 @@ impl NotifierFactory for NotifierRegistry {
             payload: Arc::clone(payload),
             transport: Arc::clone(&self.transport),
         }))
+    }
+
+    fn stand_in(&self, channel: &str, key: &str) -> Value {
+        self.by_channel
+            .get(channel)
+            .map_or_else(|| Value::String("stand-in".to_owned()), |payload| payload.stand_in(key))
     }
 }
 

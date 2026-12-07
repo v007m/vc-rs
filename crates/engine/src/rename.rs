@@ -128,7 +128,9 @@ fn rename_file(project: &Authoring, from: &str, to: &str) -> Result<Vec<FileChan
     let moved =
         FileChange { path: path.to_string(), moved_from: Some(found.1.path.to_string()), ..opened.change(&edits)? };
     let mut files = vec![moved];
-    files.extend(referrers(project, &found.1.path, &renames)?);
+    let mut words = renames;
+    words.push((from.to_owned(), to.to_owned()));
+    files.extend(referrers(project, &found.1.path, &words)?);
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
 }
@@ -166,6 +168,7 @@ fn renamed_refs(document: &Document, file_id: &str, renames: &Renames) -> Result
     let mut edits = Vec::new();
     for (from, to) in renames {
         edits.extend(document.rename_refs(file_id, from, to).map_err(internal)?);
+        edits.extend(document.rename_words(from, to).map_err(internal)?);
         edits.extend(document.rename_in_comments((from, to), &is_generated));
     }
     Ok(edits)
