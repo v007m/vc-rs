@@ -135,7 +135,7 @@ fn ends_in_a_camel_word(line: &str) -> bool {
     let Some((front, word)) = line.rsplit_once(' ') else { return false };
     let camel = word.chars().all(|ch| ch.is_alphanumeric() || ch == '_')
         && word.chars().take_while(char::is_ascii_lowercase).count() > 0
-        && word.chars().skip_while(char::is_ascii_lowercase).next().is_some_and(|ch| ch.is_ascii_uppercase());
+        && word.chars().find(|ch| !ch.is_ascii_lowercase()).is_some_and(|ch| ch.is_ascii_uppercase());
     camel && (front == "in" || front.ends_with(" in"))
 }
 
@@ -217,8 +217,8 @@ fn each_retired_phrase_is_caught_in_a_capture_and_left_alone_in_a_file() {
     assert!(hits[0].starts_with("p:2 ") && hits[1].starts_with("p:3 ") && hits[2].starts_with("p:4 "));
     assert!(!needs_a_quoted_word("error[V1005]: an api needs `id`") && !needs_a_quoted_word("`poll` needs `every`"));
     assert!(ends_in_a_camel_word("sent in getsUser") && !ends_in_a_camel_word("sent in users"));
-    assert!(retired_hits("p", "```text\nReplace with `x` (certain)\nWrite `x` (certain)\n```\n").len() == 1);
-    assert!(retired_hits("p", "```console\nexpected \"equals: 5\"\n```\n").len() == 1);
+    assert_eq!(retired_hits("p", "```text\nReplace with `x` (certain)\nWrite `x` (certain)\n```\n").len(), 1);
+    assert_eq!(retired_hits("p", "```console\nexpected \"equals: 5\"\n```\n").len(), 1);
 }
 
 #[test]
