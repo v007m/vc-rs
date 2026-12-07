@@ -11,6 +11,7 @@ use vc_model::{ActionId, BodySpec, Duration, HttpResponse, OwnerKey, TemplateVal
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
 use super::grpc_wire::framed;
+use super::{GrpcRuntime, ProtocolRuntime, decoded};
 use crate::fixture::Fixture;
 use crate::grpc_fixture::{descriptors, grpc_call};
 use crate::{ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts};
@@ -126,4 +127,43 @@ async fn a_call_whose_rpc_has_no_descriptors_fails_before_sending() {
     let message = failure(&report).map(|(_, message)| message);
     assert_eq!(message.as_deref(), Some("no descriptors were compiled for other.proto"));
     assert!(sent.is_empty(), "nothing is sent");
+}
+
+/// An rpc `Say` from `google.protobuf.Empty` to `output`, bound as the gRPC runtime.
+fn runtime_returning(output: &str) -> GrpcRuntime {
+    use prost_reflect::prost_types::{FileDescriptorProto, MethodDescriptorProto, ServiceDescriptorProto};
+    let method = MethodDescriptorProto {
+        name: Some("Say".to_owned()),
+        input_type: Some(".google.protobuf.Empty".to_owned()),
+        output_type: Some(format!(".google.protobuf.{output}")),
+        ..MethodDescriptorProto::default()
+    };
+    let file = FileDescriptorProto {
+        name: Some("say.proto".to_owned()),
+        package: Some("say.v1".to_owned()),
+        dependency: ["empty", "wrappers", "timestamp"].map(|name| format!("google/protobuf/{name}.proto")).to_vec(),
+        service: vec![ServiceDescriptorProto { name: Some("Say".to_owned()), method: vec![method], options: None }],
+        syntax: Some("proto3".to_owned()),
+        ..FileDescriptorProto::default()
+    };
+    let mut pool = DescriptorPool::new();
+    for name in &file.dependency {
+        let known = DescriptorPool::global().get_file_by_name(name).unwrap();
+        pool.add_file_descriptor_proto(known.file_descriptor_proto().clone()).unwrap();
+    }
+    pool.add_file_descriptor_proto(file).unwrap();
+    let method = pool.get_service_by_name("say.v1.Say").unwrap().methods().next().unwrap();
+    GrpcRuntime { method: Some(method), reflected: false }
+}
+
+#[test]
+fn a_good_reply_whose_json_form_is_a_string_is_not_v5124() {
+    for (output, message) in [("StringValue", json!("hello")), ("Timestamp", json!("2026-12-07T10:00:00Z"))] {
+        let runtime = runtime_returning(output);
+        let output = runtime.method.as_ref().unwrap().output();
+        let wire = DynamicMessage::deserialize(output.clone(), &message).unwrap().encode_to_vec();
+        let body = decoded(&output, &framed(&wire).unwrap());
+        assert_eq!(body, message);
+        assert!(runtime.errors(&json!({ "body": body })).is_ok(), "{message}");
+    }
 }

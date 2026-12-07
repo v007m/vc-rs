@@ -94,10 +94,12 @@ impl ProtocolRuntime for GrpcRuntime {
     }
 
     /// None: a non-`OK` status is the status check's to judge. A body that is not a run of the
-    /// output message's frames (the text [`Self::response`] put there) is V5124.
+    /// output message's frames (the text [`Self::response`] put there) is V5124, unless the
+    /// output message's own JSON form is text (`google.protobuf.StringValue` and the like).
     fn errors(&self, response: &Value) -> Result<Vec<Value>, Failure> {
+        let text_message = |method: &MethodDescriptor| TEXT_MESSAGES.contains(&method.output().full_name());
         match response.get("body").and_then(Value::as_str) {
-            Some(why) if self.method.is_some() => {
+            Some(why) if self.method.as_ref().is_some_and(|method| !text_message(method)) => {
                 Err(Failure::new(format!("The response is not a gRPC response: {why}"))
                     .with_code(Code::V5124.to_string()))
             }
@@ -190,6 +192,19 @@ fn json_of(output: &MessageDescriptor, message: &[u8]) -> Result<Value, String> 
         .serialize_with_options(serde_json::value::Serializer, &options)
         .map_err(|error| format!("a `{named}` message has no JSON form: {error}"))
 }
+
+/// The well-known messages whose proto3 JSON form is a string (or any value), so a reply of one
+/// has a text `body` that is not a decode failure.
+const TEXT_MESSAGES: [&str; 8] = [
+    "google.protobuf.StringValue",
+    "google.protobuf.BytesValue",
+    "google.protobuf.Int64Value",
+    "google.protobuf.UInt64Value",
+    "google.protobuf.Timestamp",
+    "google.protobuf.Duration",
+    "google.protobuf.FieldMask",
+    "google.protobuf.Value",
+];
 
 #[path = "grpc_stream.rs"]
 mod streaming;
