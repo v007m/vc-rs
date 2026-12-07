@@ -6,7 +6,7 @@ use crate::{CONFIG, CRUD, Project, USERS, checks_clean, said};
 
 /// One file that breaks a naming convention, and the code `vc check` warns with.
 const LINTS: [(&str, &str, &str); 5] = [
-    ("services/users/crud.test.yaml", "tests:\n  - id: Lists_users\n    call: users#list\n", "V4001"),
+    ("services/users/crud.test.yaml", "tests:\n  - id: ListsUsers\n    call: users#list\n", "V4001"),
     ("services/more/more.api.yaml", "apis:\n  - id: ListAll\n    path: /users\n", "V4002"),
     ("services/users/CRUD.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n", "V4003"),
     (
@@ -24,14 +24,12 @@ const LINTS: [(&str, &str, &str); 5] = [
 /// A test whose ID breaks the convention but whose name gives the right one.
 const BAD_ID: (&str, &str) = (
     "services/users/crud.test.yaml",
-    "tests:\n  - id: Lists_users  # keep me\n    name: Lists users\n    call: users#list\n",
+    "tests:\n  - id: ListsUsers  # keep me\n    name: Lists users\n    call: users#list\n",
 );
 
 /// `users.flows`, reusing the badly named test.
-const FLOWS: (&str, &str) = (
-    "services/users/flows.test.yaml",
-    "tests:\n  - id: listsTwice\n    steps:\n      - test: users.crud#Lists_users\n",
-);
+const FLOWS: (&str, &str) =
+    ("services/users/flows.test.yaml", "tests:\n  - id: listsTwice\n    steps:\n      - test: users.crud#ListsUsers\n");
 
 #[test]
 fn each_naming_convention_is_a_warning_and_check_still_passes() {
@@ -59,9 +57,9 @@ fn fix_previews_a_diff_then_renames_with_every_reference_when_confirmed() {
     let output = project.vc(&["check", "--fix"]).write_stdin("y\n").output().unwrap();
     let shown = said(&output);
     assert_eq!(output.status.code(), Some(0), "{shown}");
-    assert!(shown.contains("-  - id: Lists_users") && shown.contains("+  - id: listsUsers"), "a diff:\n{shown}");
-    assert_eq!(project.read(BAD_ID.0), BAD_ID.1.replace("Lists_users", "listsUsers"));
-    assert_eq!(project.read(FLOWS.0), FLOWS.1.replace("Lists_users", "listsUsers"));
+    assert!(shown.contains("-  - id: ListsUsers") && shown.contains("+  - id: listsUsers"), "a diff:\n{shown}");
+    assert_eq!(project.read(BAD_ID.0), BAD_ID.1.replace("ListsUsers", "listsUsers"));
+    assert_eq!(project.read(FLOWS.0), FLOWS.1.replace("ListsUsers", "listsUsers"));
     checks_clean(&project);
 }
 
@@ -71,7 +69,7 @@ fn fix_with_yes_applies_without_asking() {
     let output = project.vc(&["check", "--fix", "--yes"]).write_stdin("").output().unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
     assert!(!said(&output).contains("[y/N]"), "no question with --yes:\n{}", said(&output));
-    assert_eq!(project.read(FLOWS.0), FLOWS.1.replace("Lists_users", "listsUsers"));
+    assert_eq!(project.read(FLOWS.0), FLOWS.1.replace("ListsUsers", "listsUsers"));
     let alone = project.vc(&["check", "--yes"]).output().unwrap();
     assert_eq!(alone.status.code(), Some(2), "--yes needs --fix: {}", said(&alone));
 }

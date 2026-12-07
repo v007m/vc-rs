@@ -1,0 +1,8 @@
+tests:
+  - id: getUser
+    name: Reads one user
+    tags: [Smoke_Test, Smoke]
+    call: sample#getUser
+    vars: {userId: 1}
+  - id: PlacesOrder
+    call: sample#createUser

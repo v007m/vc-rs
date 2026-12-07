@@ -1,0 +1,14 @@
+syntaxVersion: 2
+project: shop
+profiles:
+  - id: dev
+    default: true
+alerts:
+  - on: failed
+    tags: [Smoke]
+    notify:
+      - webhook: {url: "https://example.invalid/hook"}
+schedules:
+  - id: nightly
+    cron: "0 2 * * *"
+    selectors: [-t Smoke, sample.crud#PlacesOrder]

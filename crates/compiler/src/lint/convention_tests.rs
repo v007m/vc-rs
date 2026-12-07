@@ -92,7 +92,7 @@ fn a_test_id_that_is_not_a_third_person_verb_is_renamed_from_its_name_and_a_gues
     assert_eq!(
         warnings,
         [
-            ("test ID `getUser` does not start with a third-person verb", Some(true)),
+            ("test ID `getUser` does not start with a third-person verb", Some(false)),
             ("test ID `get_all` is not camelCase", None),
             ("test ID `userTest` does not start with a third-person verb", None),
         ]

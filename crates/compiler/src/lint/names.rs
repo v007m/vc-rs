@@ -4,7 +4,7 @@ use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
 use vc_model::{FileKind, SourceSpan};
 use vc_parser::Node;
 
-use super::{Lint, LintCx};
+use super::{Lint, LintCx, config_uses};
 use crate::link::{self, Source};
 use crate::naming;
 
@@ -71,7 +71,7 @@ impl Lint for Labels {
             std::iter::once(source.root).chain(tests)
         });
         let tags = tagged.flat_map(|node| link::list(node, "tags").iter());
-        let mut found: Vec<Diagnostic> = tags.filter_map(|tag| self.tag(tag)).collect();
+        let mut found: Vec<Diagnostic> = tags.filter_map(|tag| self.tag(tag, cx.project.config())).collect();
         if let Some(config) = cx.project.config() {
             let profiles = link::list(config.root, "profiles").iter();
             found.extend(profiles.filter_map(|profile| self.profile(profile.get("id")?)));
@@ -81,7 +81,7 @@ impl Lint for Labels {
 }
 
 impl Labels {
-    fn tag(&self, node: &Node) -> Option<Diagnostic> {
+    fn tag(&self, node: &Node, config: Option<&Source<'_>>) -> Option<Diagnostic> {
         let written = node.as_str()?;
         if naming::is_tag(written) {
             return None;
@@ -93,8 +93,12 @@ impl Labels {
             return Some(diagnostic.help("tags are lower case, with a dash between words: `slow-network`"));
         }
         let diagnostic = diagnostic.help(format!("tags are lower case, with a dash between words: `{better}`"));
-        let edit = TextEdit::replace(node.span, better.clone());
-        Some(diagnostic.fix(Fix::certain(format!("Write `{better}`"), vec![edit])))
+        let mut edits = vec![TextEdit::replace(node.span, better.clone())];
+        edits.extend(config.map(|config| config_uses::tag_edits(config, written, &better)).unwrap_or_default());
+        if !better.eq_ignore_ascii_case(written) {
+            return Some(diagnostic.fix(Fix::suggested(format!("Rename `{written}` to `{better}`"), edits)));
+        }
+        Some(diagnostic.fix(Fix::certain(format!("Write `{better}`"), edits)))
     }
 
     fn profile(&self, node: &Node) -> Option<Diagnostic> {

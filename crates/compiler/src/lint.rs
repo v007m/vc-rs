@@ -4,6 +4,7 @@
 mod allow_reasons;
 mod body_paths;
 mod body_schemas;
+mod config_uses;
 #[cfg(test)]
 mod convention_tests;
 mod default_profiles;

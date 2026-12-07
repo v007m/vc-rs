@@ -251,3 +251,29 @@ fn fix_leaves_a_near_matcher_name_alone() -> Outcome<()> {
     assert!(still.iter().all(|found| found.fixes.iter().all(|fix| !fix.certain)) && !still.is_empty(), "{still:?}");
     Ok(())
 }
+
+#[test]
+fn fix_leaves_a_name_derived_id_alone() -> Outcome<()> {
+    let tests = "tests:\n  - id: getUser\n    name: Reads one user\n    call: users#get\n";
+    let engine = engine(&[(CONFIG_PATH, CONFIG), (API_PATH, API), (TESTS_PATH, tests)])?;
+    let report = engine.fix(&CheckRequest::default())?;
+    assert!(report.changes.files.is_empty(), "{:?}", report.changes.files);
+    let left = engine.check(&CheckRequest::default())?;
+    let found: Vec<_> = left.diagnostics.iter().filter(|found| found.code == Code::V4001).collect();
+    assert!(found.iter().all(|found| found.fixes.iter().all(|fix| !fix.certain)) && !found.is_empty(), "{found:?}");
+    Ok(())
+}
+
+#[test]
+fn a_case_only_tag_fix_also_edits_the_alert_and_the_schedule() -> Outcome<()> {
+    let config = format!(
+        "{CONFIG}alerts:\n  - on: failed\n    tags: [Smoke]\n    notify:\n      - webhook: {{url: \"https://example.invalid/hook\"}}\n\
+         schedules:\n  - id: nightly\n    cron: \"0 2 * * *\"\n    selectors: [\"-t Smoke\", \"users.crud#getsUser\"]\n"
+    );
+    let tests = "tests:\n  - id: getsUser\n    tags: [Smoke]\n    call: users#get\n";
+    let (after, _) = fixed(&config, tests)?;
+    let config = text_of(&after, CONFIG_PATH);
+    assert!(config.contains("tags: [smoke]") && config.contains("\"-t smoke\""), "{config}");
+    assert!(text_of(&after, TESTS_PATH).contains("tags: [smoke]"));
+    Ok(())
+}

@@ -82,6 +82,7 @@ macro_rules! cases {
 
 cases!(
     clean_sample,
+    convention_renames_are_suggestions,
     near_names_are_suggestions,
     a_near_step_id_suggests_the_step_root,
     an_uncalled_api_is_checked_alone,

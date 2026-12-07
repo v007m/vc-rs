@@ -1,0 +1,181 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/convention_renames_are_suggestions/project
+---
+{
+  "summary": {
+    "errors": 0,
+    "warnings": 4,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V4001",
+      "severity": "warning",
+      "message": "test ID `getUser` does not start with a third-person verb",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 2,
+          "column": 9,
+          "endLine": 2,
+          "endColumn": 16
+        },
+        "text": "rename it"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "test IDs are camelCase third-person verbs: `readsOneUser`"
+      ],
+      "fixes": [
+        {
+          "title": "Rename `getUser` to `readsOneUser`",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/crud.test.yaml",
+              "range": {
+                "start": 15,
+                "end": 22
+              },
+              "newText": "readsOneUser"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V4004",
+      "severity": "warning",
+      "message": "tag `Smoke_Test` is not lower kebab-case",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 4,
+          "column": 12,
+          "endLine": 4,
+          "endColumn": 22
+        },
+        "text": "rename it"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "tags are lower case, with a dash between words: `smoke-test`"
+      ],
+      "fixes": [
+        {
+          "title": "Rename `Smoke_Test` to `smoke-test`",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/crud.test.yaml",
+              "range": {
+                "start": 59,
+                "end": 69
+              },
+              "newText": "smoke-test"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V4004",
+      "severity": "warning",
+      "message": "tag `Smoke` is not lower kebab-case",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 4,
+          "column": 24,
+          "endLine": 4,
+          "endColumn": 29
+        },
+        "text": "rename it"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "tags are lower case, with a dash between words: `smoke`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `smoke`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/crud.test.yaml",
+              "range": {
+                "start": 71,
+                "end": 76
+              },
+              "newText": "smoke"
+            },
+            {
+              "path": "vibranium.config.yaml",
+              "range": {
+                "start": 105,
+                "end": 110
+              },
+              "newText": "smoke"
+            },
+            {
+              "path": "vibranium.config.yaml",
+              "range": {
+                "start": 244,
+                "end": 252
+              },
+              "newText": "-t smoke"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V4001",
+      "severity": "warning",
+      "message": "test ID `PlacesOrder` is not camelCase",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 7,
+          "column": 9,
+          "endLine": 7,
+          "endColumn": 20
+        },
+        "text": "rename it"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "test IDs are camelCase third-person verbs: `placesOrder`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `placesOrder`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/crud.test.yaml",
+              "range": {
+                "start": 133,
+                "end": 144
+              },
+              "newText": "placesOrder"
+            },
+            {
+              "path": "vibranium.config.yaml",
+              "range": {
+                "start": 254,
+                "end": 277
+              },
+              "newText": "sample.crud#placesOrder"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

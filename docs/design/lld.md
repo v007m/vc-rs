@@ -1601,10 +1601,10 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V3203 | warning | Call to a `deprecated` api | — |
 | V3204 | warning | Unquoted text value that YAML cut at `  # ` (a comment) | — (suggested: quote it) |
 | V3210 | warning | A `jwt`, `oauth2JwtBearer` or `clientAssertion` HS256/384/512 `key` written as text is shorter than its hash (32, 48 or 64 bytes; RFC 7518 section 3.2). A JWK is measured at run time (D774, D778) | — |
-| V4001 | warning | Test ID breaks the convention | rename from the name, with references |
-| V4002 | warning | Api ID is not camelCase | rename with references |
+| V4001 | warning | Test ID breaks the convention | a case-only rename is certain; a rename from the name or a separator change is a suggested ``Rename `a` to `b` `` (D970); either also edits the references |
+| V4002 | warning | Api ID is not camelCase | a case-only rename is certain, any other rename is suggested (D970); either also edits the references |
 | V4003 | warning | A file ID has a character outside lowercase letters, digits and dashes (a capital included), a test file's area repeats its service (`users.users`), or a definition file is named `*.api.yml`, `*.test.yml`, `*.load.yml` or `vibranium.config.yml`, which is not read (D956) | — (`vc rename` moves it; help: rename a `.yml` file to `.yaml`) |
-| V4004 | warning | A tag is not lower kebab-case, or a profile ID is not camelCase (D886) | a tag renames with references when written whole; a profile gets help only |
+| V4004 | warning | A tag is not lower kebab-case, or a profile ID is not camelCase (D886) | a case-only tag rename is certain and also edits the same tag in `alerts[].tags` and in an exact `-t`/`--tag` schedule selector; any other tag rename is suggested (D970); a profile gets help only |
 | V4005 | warning | `baseUrl` ends in `/`, or a `path` does not start with one | remove or add the `/` |
 | V4006 | warning | A `path` holds a `{name}` placeholder (OpenAPI style), sent as literal text | write `${var.name}` (suggested fix) |
 | V4007 | warning | A value in a `path` ends in the `urlEncode` pipe, which a run applies already (D278) | remove the pipe (certain fix) |
