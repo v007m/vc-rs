@@ -132,7 +132,8 @@ pub fn site_pages() -> Outcome<Vec<(String, String)>> {
     paths.push(root.join("README.md"));
     let mut pages = Vec::new();
     for path in paths {
-        let name = path.strip_prefix(&root).unwrap_or(&path).display().to_string();
+        // Forward slashes on every OS, so a page name compares equal to a path written in a test.
+        let name = path.strip_prefix(&root).unwrap_or(&path).display().to_string().replace('\\', "/");
         pages.push((name, fs::read_to_string(&path)?));
     }
     Ok(pages)
