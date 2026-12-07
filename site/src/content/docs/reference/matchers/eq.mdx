@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.status: {$eq: active}
+      status: {$eq: active}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       status: active
       total: 42.5
@@ -42,26 +42,23 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 5 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "items": [
-      {
-        "price": 10,
-        "sku": "A1"
-      },
-      {
-        "price": 32.5,
-        "sku": "B2"
-      }
-    ],
-    "note": null,
-    "qty": 3,
-    "status": "active",
-    "total": 42.5,
-    ...
-  },
+  "items": [
+    {
+      "price": 10,
+      "sku": "A1"
+    },
+    {
+      "price": 32.5,
+      "sku": "B2"
+    }
+  ],
+  "note": null,
+  "qty": 3,
+  "status": "active",
+  "total": 42.5,
   ...
 }
 ```
@@ -76,11 +73,11 @@ The simplest use. A bare value does the same thing; see [literal equality](/vc-r
 tests:
   - id: matchesStatus
     name: Order is active
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$eq: active}
+          status: {$eq: active}
 ```
 
 ```console
@@ -101,12 +98,12 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 tests:
   - id: matchesNullNote
     name: Note is null
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.note: {$eq: null}
-          body.total: {$eq: 42.50}
+          note: {$eq: null}
+          total: {$eq: 42.50}
 ```
 
 ```console
@@ -127,11 +124,11 @@ Objects are equal when they have the same keys and values. Key order does not ma
 tests:
   - id: matchesFirstItem
     name: First item is A1
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items[0]: {$eq: {price: 10, sku: A1}}
+          items[0]: {$eq: {price: 10, sku: A1}}
 ```
 
 ```console
@@ -152,25 +149,25 @@ When the values differ, the report shows both.
 tests:
   - id: failsOnQty
     name: Quantity is 4
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {$eq: 4}
+          qty: {$eq: 4}
 ```
 
 ```console
 $ vc run sample.eq#failsOnQty
 plan  1 test in 1 file · profile dev
 
-✕ sample.eq#failsOnQty — Quantity is 4                            0ms
-  error[V5101]: expect.body.match.body.qty
-    --> services/sample/eq.test.yaml:30:21
+✕ sample.eq#failsOnQty — Quantity is 4                            2ms
+  error[V5101]: expect.body.match.qty
+    --> services/sample/eq.test.yaml:30:16
      |
-  30 |           body.qty: {$eq: 4}
-     |                     ^^^^^^^^ expected {"$eq":4}, got 3
+  30 |           qty: {$eq: 4}
+     |                ^^^^^^^^ expected {"$eq":4}, got 3
 
-0 passed · 1 failed                                          59ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -183,25 +180,25 @@ A path that is not in the body has no value at all, so `$eq: null` fails. Use [$
 tests:
   - id: failsOnMissing
     name: deletedAt is null
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.deletedAt: {$eq: null}
+          deletedAt: {$eq: null}
 ```
 
 ```console
 $ vc run sample.eq#failsOnMissing
 plan  1 test in 1 file · profile dev
 
-✕ sample.eq#failsOnMissing — deletedAt is null                    0ms
-  error[V5101]: expect.body.match.body.deletedAt
-    --> services/sample/eq.test.yaml:37:27
+✕ sample.eq#failsOnMissing — deletedAt is null                    2ms
+  error[V5101]: expect.body.match.deletedAt
+    --> services/sample/eq.test.yaml:37:22
      |
-  37 |           body.deletedAt: {$eq: null}
-     |                           ^^^^^^^^^^^ expected {"$eq":null}, got nothing
+  37 |           deletedAt: {$eq: null}
+     |                      ^^^^^^^^^^^ expected {"$eq":null}, got nothing
 
-0 passed · 1 failed                                          100ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -213,11 +210,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: matchesStatus
     name: Order is active
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$eq: active}
+          status: {$eq: active}
 `} />
 
 ## How it behaves
@@ -225,11 +222,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 - Equality is deep: every key and every list element must match. List order matters; object key order does not.
 - Numbers compare as numbers, so `3` and `3.0` are equal. A string `"3"` is not equal to the number `3`.
 - A missing path fails, even against `null`. The report says `got nothing`.
-- Writing the value on its own, `body.status: active`, is the same check. Use `$eq` when you combine it with other matchers in one map.
+- Writing the value on its own, `status: active`, is the same check. Use `$eq` when you combine it with other matchers in one map.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help lists the close names (`did you mean one of $gt, $gte?`); `vc check --fix` applies no fix when there are two.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 

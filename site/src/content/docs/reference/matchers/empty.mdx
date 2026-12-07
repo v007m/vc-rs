@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.tags: {$empty: false}
+      tags: {$empty: false}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       tags: [new, vip]
       empty: []
@@ -37,17 +37,14 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 3 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "empty": [],
-    "tags": [
-      "new",
-      "vip"
-    ],
-    ...
-  },
+  "empty": [],
+  "tags": [
+    "new",
+    "vip"
+  ],
   ...
 }
 ```
@@ -62,11 +59,11 @@ $ vc call sample#echoOrder
 tests:
   - id: hasTags
     name: Tags are set
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.tags: {$empty: false}
+          tags: {$empty: false}
 ```
 
 ```console
@@ -87,11 +84,11 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 tests:
   - id: rejectsExtras
     name: The empty list is empty
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.empty: {$empty: true}
+          empty: {$empty: true}
 ```
 
 ```console
@@ -112,25 +109,25 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnTags
     name: Tags are empty
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.tags: {$empty: true}
+          tags: {$empty: true}
 ```
 
 ```console
 $ vc run sample.empty#failsOnTags
 plan  1 test in 1 file · profile dev
 
-✕ sample.empty#failsOnTags — Tags are empty                       0ms
-  error[V5101]: expect.body.match.body.tags
-    --> services/sample/empty.test.yaml:22:22
+✕ sample.empty#failsOnTags — Tags are empty                       1ms
+  error[V5101]: expect.body.match.tags
+    --> services/sample/empty.test.yaml:22:17
      |
-  22 |           body.tags: {$empty: true}
-     |                      ^^^^^^^^^^^^^^ expected {"$empty":true}, got ["new","vip"]
+  22 |           tags: {$empty: true}
+     |                 ^^^^^^^^^^^^^^ expected {"$empty":true}, got ["new","vip"]
 
-0 passed · 1 failed                                          85ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -143,25 +140,25 @@ A path that is not there is neither empty nor non-empty.
 tests:
   - id: failsOnMissing
     name: Missing list has items
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.missing: {$empty: false}
+          missing: {$empty: false}
 ```
 
 ```console
 $ vc run sample.empty#failsOnMissing
 plan  1 test in 1 file · profile dev
 
-✕ sample.empty#failsOnMissing — Missing list has items           25ms
-  error[V5101]: expect.body.match.body.missing
-    --> services/sample/empty.test.yaml:29:25
+✕ sample.empty#failsOnMissing — Missing list has items            1ms
+  error[V5101]: expect.body.match.missing
+    --> services/sample/empty.test.yaml:29:20
      |
-  29 |           body.missing: {$empty: false}
-     |                         ^^^^^^^^^^^^^^^ expected {"$empty":false}, got nothing
+  29 |           missing: {$empty: false}
+     |                    ^^^^^^^^^^^^^^^ expected {"$empty":false}, got nothing
 
-0 passed · 1 failed                                          48ms · profile dev
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -173,11 +170,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: hasTags
     name: Tags are set
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.tags: {$empty: false}
+          tags: {$empty: false}
 `} />
 
 ## How it behaves
