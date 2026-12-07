@@ -52,20 +52,20 @@ Running the file above against the demo server. After the whole run's latency, e
 ```console
 $ vc load sample.smoke
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  6 rps  p50 4 ms  p95 4 ms  p99 4 ms  0 errors
-    3s  2 users  10 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-    4s  3 users  23 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-    5s  4 users  37 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-    6s  5 users  51 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-    7s  4 users  51 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-    8s  3 users  48 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-    9s  2 users  36 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-   10s  1 users  29 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-   10s  0 users  29 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
-sample.smoke — Sample smoke load · finished after 10 s · 202 iterations (20.2/s) · 30.8 rps · 0 errors
-latency p50 3.6 ms · p90 4.5 ms · p95 4.6 ms · p99 5.1 ms · max 5.4 ms
-test sample.basics#listsUsers · 149 iterations (14.9/s) · 14.9 rps · 0 errors · p50 3.5 ms · p90 4.4 ms · p95 4.5 ms · p99 4.8 ms · max 5.4 ms
-test sample.basics#getsCreatedUser · 53 iterations (5.3/s) · 15.9 rps · 0 errors · p50 4.2 ms · p90 4.7 ms · p95 4.9 ms · p99 5.3 ms · max 5.3 ms
+    2s  1 users  4 rps  p50 2 ms  p95 11 ms  p99 11 ms  0 errors
+    3s  2 users  11 rps  p50 2 ms  p95 5 ms  p99 11 ms  0 errors
+    4s  3 users  23 rps  p50 2 ms  p95 5 ms  p99 11 ms  0 errors
+    5s  4 users  38 rps  p50 2 ms  p95 3 ms  p99 11 ms  0 errors
+    6s  5 users  50 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    7s  4 users  52 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    8s  3 users  46 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    9s  2 users  35 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+   10s  1 users  22 rps  p50 2 ms  p95 3 ms  p99 5 ms  0 errors
+   10s  0 users  22 rps  p50 2 ms  p95 3 ms  p99 5 ms  0 errors
+sample.smoke — Sample smoke load · finished after 10 s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
+latency p50 2.6 ms · p90 3.5 ms · p95 3.8 ms · p99 5.3 ms · max 11.7 ms
+test sample.basics#listsUsers · 156 iterations (15.6/s) · 15.6 rps · 0 errors · p50 2.5 ms · p90 3.3 ms · p95 3.5 ms · p99 3.8 ms · max 11.7 ms
+test sample.basics#getsCreatedUser · 46 iterations (4.6/s) · 13.8 rps · 0 errors · p50 3.1 ms · p90 4.2 ms · p95 4.4 ms · p99 9.4 ms · max 9.4 ms
 ```
 
 ## Try it
@@ -93,7 +93,8 @@ thresholds:
 
 ## How it behaves
 
-- Load files live under `load/`, and their file IDs share one namespace with test files. A load file and a test file with the same ID are [V2001](/vc-rs/reference/diagnostics/v2001/).
+- Load files live under `load/`, and their file IDs are in the same set as test file IDs. A load file and a test file with the same ID are [V2001](/vc-rs/reference/diagnostics/v2001/).
+- A load file ends in `.load.yaml` or `.load.json`. A `.load.yml` file is not read, and `vc check` warns with [V4003](/vc-rs/reference/diagnostics/v4003/): `rename it to nightly.load.yaml`.
 - `vc check` checks load files like any other file: unknown tests, bad durations and rates, unknown keys.
 - One iteration is one run of one mix test, picked by weight. Each iteration is one sample for the [metrics](/vc-rs/reference/load/metrics/).
 - The exit code is 3 when a threshold is breached. See [`vc load`](/vc-rs/reference/load/vc-load/).
@@ -104,7 +105,7 @@ The examples on these pages run in a `vc init` project against the demo server, 
 
 - `load/sample/smoke.load.yaml`: at the top of this page.
 - `load/sample/strict.load.yaml`: [thresholds](/vc-rs/reference/load/thresholds/#a-deliberate-breach-exit-code-3).
-- `services/sample/wrong.test.yaml`, `load/sample/checks.load.yaml` and `load/sample/full.load.yaml`: [expect](/vc-rs/reference/load/expect/#examples).
+- `services/sample/wrong.test.yaml`, `load/sample/api.load.yaml` and `load/sample/all.load.yaml`: [expect](/vc-rs/reference/load/expect/#examples).
 - `load/sample/abort.load.yaml`: [abortOn](/vc-rs/reference/load/abort-on/#stop-when-everything-fails).
 - `services/sample/life.test.yaml` and `load/sample/lifecycle.load.yaml`: [Lifecycle in load runs](/vc-rs/reference/load/lifecycle/#create-once-read-many-times).
 

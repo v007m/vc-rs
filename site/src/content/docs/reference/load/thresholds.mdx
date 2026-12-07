@@ -27,7 +27,7 @@ thresholds:
 | `rps` | matcher on a number: `$gte: 10` | Requests per second: every request an iteration sent, cleanups included. A test that sends two requests counts two. |
 | `iterations` | matcher on a number: `$gte: 5` | Iterations per second. |
 
-Each metric takes a [matcher](/vc-rs/reference/matchers/) such as `$lt`, `$lte`, `$gt` or `$gte`. Thresholds are optional; a scenario without them passes whenever it isn't blocked. A mix entry can have its own `thresholds`, measured on that test only (see [`mix`](/vc-rs/reference/load/mix/)).
+Each metric takes an ordering [matcher](/vc-rs/reference/matchers/): `$lt`, `$lte`, `$gt` or `$gte`, because a threshold is a limit. A bare value (`p99: 200ms`) or another matcher (`$eq`, `$between`) is [V2306](/vc-rs/reference/diagnostics/v2306/). `rps` and `iterations` take a number without a unit; `rps: {$gte: 10%}` is [V2301](/vc-rs/reference/diagnostics/v2301/). Thresholds are optional; a scenario without them passes whenever it isn't blocked. A mix entry can have its own `thresholds`, measured on that test only (see [`mix`](/vc-rs/reference/load/mix/)).
 
 ## Examples
 
@@ -36,10 +36,10 @@ Each metric takes a [matcher](/vc-rs/reference/matchers/) such as `$lt`, `$lte`,
 `sample.smoke` sets `p99` below `500ms`, and `getsCreatedUser`'s `p95` below `300ms`. The run stays well within them and exits 0:
 
 ```console
-sample.smoke — Sample smoke load · finished after 10 s · 200 iterations (20.0/s) · 32.8 rps · 0 errors
-latency p50 3.8 ms · p90 5.5 ms · p95 6.3 ms · p99 16.8 ms · max 33.5 ms
-test sample.basics#listsUsers · 136 iterations (13.6/s) · 13.6 rps · 0 errors · p50 3.6 ms · p90 4.9 ms · p95 6.3 ms · p99 16.8 ms · max 19.6 ms
-test sample.basics#getsCreatedUser · 64 iterations (6.4/s) · 19.2 rps · 0 errors · p50 4.3 ms · p90 5.6 ms · p95 7.0 ms · p99 33.5 ms · max 33.5 ms
+sample.smoke — Sample smoke load · finished after 10 s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
+latency p50 2.6 ms · p90 3.5 ms · p95 3.8 ms · p99 5.3 ms · max 11.7 ms
+test sample.basics#listsUsers · 156 iterations (15.6/s) · 15.6 rps · 0 errors · p50 2.5 ms · p90 3.3 ms · p95 3.5 ms · p99 3.8 ms · max 11.7 ms
+test sample.basics#getsCreatedUser · 46 iterations (4.6/s) · 13.8 rps · 0 errors · p50 3.1 ms · p90 4.2 ms · p95 4.4 ms · p99 9.4 ms · max 9.4 ms
 ```
 
 ### A deliberate breach: exit code 3
@@ -69,33 +69,98 @@ thresholds:
 ```console
 $ vc load sample.strict; echo "exit $?"
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors  breaching: rps
-    2s  1 users  267 rps  p50 2 ms  p95 4 ms  p99 5 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    3s  2 users  649 rps  p50 2 ms  p95 4 ms  p99 5 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    4s  3 users  1441 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    5s  2 users  1708 rps  p50 2 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
-    5s  0 users  1708 rps  p50 2 ms  p95 3 ms  p99 4 ms  0 errors
-sample.strict — Too strict on purpose · finished after 5 s · 3755 iterations (751.0/s) · 1133.4 rps · 0 errors
-latency p50 2.0 ms · p90 3.2 ms · p95 3.8 ms · p99 4.9 ms · max 8.3 ms
-breached p99 at 4.851 ms ($lt "1ms")
-breached sample.basics#getsCreatedUser: p95 at 4.675 ms ($lt "2ms")
-test sample.basics#listsUsers · 2799 iterations (559.8/s) · 559.8 rps · 0 errors · p50 1.8 ms · p90 2.5 ms · p95 2.7 ms · p99 3.2 ms · max 4.2 ms
-test sample.basics#getsCreatedUser · 956 iterations (191.2/s) · 573.6 rps · 0 errors · p50 2.9 ms · p90 4.3 ms · p95 4.7 ms · p99 5.5 ms · max 8.3 ms
+    2s  1 users  162 rps  p50 3 ms  p95 11 ms  p99 20 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    3s  2 users  235 rps  p50 4 ms  p95 14 ms  p99 22 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  438 rps  p50 5 ms  p95 15 ms  p99 22 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  2 users  483 rps  p50 5 ms  p95 15 ms  p99 21 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  0 users  483 rps  p50 5 ms  p95 15 ms  p99 21 ms  0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 1184 iterations (236.8/s) · 356.0 rps · 0 errors
+latency p50 5.6 ms · p90 12.9 ms · p95 15.5 ms · p99 21.2 ms · max 38.7 ms
+breached p99 at 21.151ms ($lt 1ms)
+breached sample.basics#getsCreatedUser: p95 at 19.903ms ($lt 2ms)
+test sample.basics#listsUsers · 886 iterations (177.2/s) · 177.2 rps · 0 errors · p50 4.7 ms · p90 9.7 ms · p95 11.8 ms · p99 16.2 ms · max 18.0 ms
+test sample.basics#getsCreatedUser · 298 iterations (59.6/s) · 178.8 rps · 0 errors · p50 10.4 ms · p90 17.7 ms · p95 19.9 ms · p99 28.7 ms · max 38.7 ms
 exit 3
 ```
 
-`rps` was "breaching" in the first second, while no user had started yet, but the whole run made 1168 rps, so it is not in the final list.
+`rps` was "breaching" in the first second, while no user had started yet, but the whole run made 356 rps, so it is not in the final list.
 
 ### An error-rate breach
 
 ```console
 breached errorRate at 100% ($lt 1%)
-test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 3.9 ms · p90 4.8 ms · p95 4.9 ms · p99 4.9 ms · max 4.9 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 2.9 ms · p90 3.0 ms · p95 3.2 ms · p99 3.2 ms · max 3.2 ms
   errors sample#listUsers 200 V5101 × 10
 ```
 
 Each failure kind is listed under the test that made it, with the api it called, the status and the code.
 
-The value after `at` is in the metric's unit, with the threshold's limit in brackets (a duration limit is shown as written, in quotes): milliseconds for latency metrics, a percentage for `errorRate` (`100%` means every iteration failed) and requests per second for `rps`.
+The value after `at` is in the metric's unit, with the threshold's limit in brackets, as written (`$lt 1ms`): milliseconds for latency metrics, a percentage for `errorRate` (`100%` means every iteration failed) and requests per second for `rps`.
+
+### Limits that cannot work
+
+A threshold that is not a limit, or has a unit its metric does not take, is an error before anything runs:
+
+```yaml wrong V2306 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 5s
+    users: 5
+thresholds:
+  p99: 200ms
+  p95:
+    $eq: 200ms
+  max:
+    $between: [100ms, 200ms]
+  rps:
+    $gte: 10%
+  iterations:
+    $lt: 1s
+```
+
+```console
+$ vc check
+error[V2306]: `p99` is a bare value: a threshold is a matcher
+ --> load/bad/one.load.yaml:8:8
+  |
+8 |   p99: 200ms
+  |        ^^^^^ not a matcher
+  = help: write an ordering matcher: `p99: {$lt: 200ms}`
+
+error[V2306]: `$eq` is not an ordering matcher, so it cannot be a threshold on `p95`
+  --> load/bad/one.load.yaml:10:5
+   |
+10 |     $eq: 200ms
+   |     ^^^ not an ordering matcher
+   = note: a threshold is a limit: `$lt`, `$lte`, `$gt` or `$gte`
+   = help: write an ordering matcher: `p95: {$lt: 200ms}`
+
+error[V2306]: `$between` is not an ordering matcher, so it cannot be a threshold on `max`
+  --> load/bad/one.load.yaml:12:5
+   |
+12 |     $between: [100ms, 200ms]
+   |     ^^^^^^^^ not an ordering matcher
+   = note: a threshold is a limit: `$lt`, `$lte`, `$gt` or `$gte`
+   = help: write an ordering matcher: `max: {$lt: 200ms}`
+
+error[V2301]: `rps` is a count per second: `10%` has a unit
+  --> load/bad/one.load.yaml:14:11
+   |
+14 |     $gte: 10%
+   |           ^^^ not a plain number
+   = help: write a number without a unit: `rps: {$gte: 10}`
+
+error[V2301]: `iterations` is a count per second: `1s` has a unit
+  --> load/bad/one.load.yaml:16:10
+   |
+16 |     $lt: 1s
+   |          ^^ not a plain number
+   = help: write a number without a unit: `iterations: {$lt: 10}`
+
+5 errors · 0 warnings · 15 files checked
+```
 
 ## Try it
 
@@ -122,9 +187,9 @@ thresholds:
 
 - **Live:** each second, the live line's `breaching:` list shows the thresholds breached on the last 10 seconds.
 - **Final:** the verdict and the exit code use the whole run. Only the final breaches are printed as `breached …`.
-- A mix entry's breach names its test: `breached sample.basics#getsCreatedUser: p95 at 4.675 ms ($lt "2ms")`.
-- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1) or `perSecond`, `actual` is not rounded, and `limit` is the matcher: a duration as written (`{"$lt": "1ms"}`), a rate as a share (`{"$lt": 0.01}`), a number as is.
-- A breach and its limit are printed with the same decimals: three, or up to six where fewer would round the limit or show the breach as the limit (or as 0), and past six both exactly, so a breach never reads as a pass: `breached p95 at 30.0004 ms ($lte "30ms")`, `breached errorRate at 0.0001% ($lte 0%)`.
+- A mix entry's breach names its test: `breached sample.basics#getsCreatedUser: p95 at 19.903ms ($lt 2ms)`.
+- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.01}, "limitValue": {"$lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1) or `perSecond`, `actual` is not rounded, `limit` is the matcher as written (`{"$lt": "1ms"}`), and `limitValue` is the same matcher in the unit of `actual` (`{"$lt": 1.0}`, in milliseconds).
+- A breach and its limit are printed with the same decimals: three, or up to six where fewer would round the limit or show the breach as the limit (or as 0), and past six both exactly, so a breach never reads as a pass: `breached p95 at 30.0004ms ($lte 30ms)`, `breached errorRate at 0.0001% ($lte 0%)`.
 
 ## Common errors
 
@@ -143,7 +208,7 @@ thresholds:
 ```
 
 ```console
-error[V1004]: unknown key `p98` in thresholds
+error[V1004]: unknown key `p98` in `thresholds`
  --> load/bad/one.load.yaml:8:3
   |
 8 |   p98:
@@ -156,12 +221,15 @@ error[V2301]: invalid rate `200%`
 11 |     $lt: 200%
    |          ^^^^
    = help: write a percentage from 0% to 100%: `1%`
+
+2 errors · 0 warnings · 15 files checked
 ```
 
 | Code | When |
 | --- | --- |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | A metric that doesn't exist |
-| [V2301](/vc-rs/reference/diagnostics/v2301/) | A duration or rate that can't be read |
+| [V2301](/vc-rs/reference/diagnostics/v2301/) | A duration or rate that can't be read, or a unit on `rps` or `iterations`, which take a plain number |
+| [V2306](/vc-rs/reference/diagnostics/v2306/) | A threshold that is a bare value, or a matcher that is not an ordering one (`$eq`, `$between`, `$contains`) |
 
 ## Related
 

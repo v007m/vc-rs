@@ -56,14 +56,14 @@ thinkTime: 200ms
 ```console
 $ vc load sample.lifecycle
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  5 rps  p50 6 ms  p95 12 ms  p99 12 ms  0 errors
-    2s  0 users  5 rps  p50 6 ms  p95 12 ms  p99 12 ms  0 errors
+    2s  1 users  5 rps  p50 3 ms  p95 3 ms  p99 3 ms  0 errors
+    2s  0 users  5 rps  p50 3 ms  p95 3 ms  p99 3 ms  0 errors
 sample.lifecycle finished after 2 s · 5 iterations (2.5/s) · 5.0 rps · 0 errors
-latency p50 6.7 ms · p90 12.1 ms · p95 12.1 ms · p99 12.1 ms · max 12.1 ms
-test sample.life#readsOwner · 5 iterations (2.5/s) · 5.0 rps · 0 errors · p50 6.7 ms · p90 12.1 ms · p95 12.1 ms · p99 12.1 ms · max 12.1 ms
+latency p50 3.2 ms · p90 3.3 ms · p95 3.3 ms · p99 3.3 ms · max 3.3 ms
+test sample.life#readsOwner · 5 iterations (2.5/s) · 5.0 rps · 0 errors · p50 3.2 ms · p90 3.3 ms · p95 3.3 ms · p99 3.3 ms · max 3.3 ms
 ```
 
-The demo hands out user IDs in order. A user created just before this run got ID `3518` and one created just after got `3520`: the five iterations made only one user, so `beforeAll` ran once. The five `beforeEach` calls to `sample#listUsers` are not iterations, so `iterations` stays at 5, but they are requests: `rps` counts them, which is why 2.5 iterations a second read as 5.0 rps.
+The demo hands out user IDs in order. A user created just before this run got ID `2582` and one created just after got `2584`: the five iterations made only one user, so `beforeAll` ran once. The five `beforeEach` calls to `sample#listUsers` are not iterations, so `iterations` stays at 5, but they are requests: `rps` counts them, which is why 2.5 iterations a second read as 5.0 rps.
 
 A value saved by `beforeAll` is read as `${var.<actionId>.<name>}`, here `${var.owner.userId}`.
 
@@ -95,7 +95,7 @@ stages:
 $ vc load bad.blocked; echo "exit $?"
 bad.blocked blocked after 0 s · 0 iterations (0.0/s) · 0.0 rps · 0 errors
 latency p50 0.0 ms · p90 0.0 ms · p95 0.0 ms · p99 0.0 ms · max 0.0 ms
-blocked: V5106: the shared action `owner` failed: status: expected [418], got 200
+error[V5106]: the shared action `owner` failed: expect.status: expected [418], got 200
 exit 1
 ```
 

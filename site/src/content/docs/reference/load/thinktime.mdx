@@ -32,12 +32,12 @@ Think time sets how hard a few users push. Two real runs against the demo:
 
 ### No think time
 
-`sample.strict` has no `thinkTime`. Three users made 4829 iterations in 5 seconds:
+`sample.strict` has no `thinkTime`. Three users made 4367 iterations in 5 seconds:
 
 ```console
-    4s  3 users  1778 rps  p50 1 ms  p95 2 ms  p99 2 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1699 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
 ...
-sample.strict — Too strict on purpose · finished after 5 s · 4829 iterations (965.8/s) · 1444.2 rps · 0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 4367 iterations (873.4/s) · 1319.8 rps · 0 errors
 ```
 
 ### A random pause
@@ -45,14 +45,14 @@ sample.strict — Too strict on purpose · finished after 5 s · 4829 iterations
 `sample.smoke` has `thinkTime` from `50ms` to `200ms`. Five users made about 20 iterations a second:
 
 ```console
-    6s  5 users  58 rps  p50 3 ms  p95 4 ms  p99 5 ms  0 errors
+    6s  5 users  50 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
 ...
-sample.smoke — Sample smoke load · finished after 10 s · 200 iterations (20.0/s) · 32.8 rps · 0 errors
+sample.smoke — Sample smoke load · finished after 10 s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
 ```
 
 ### A fixed pause
 
-```yaml title="load/sample/checks.load.yaml (excerpt)"
+```yaml title="load/sample/api.load.yaml (excerpt)"
 thinkTime: 100ms
 ```
 
