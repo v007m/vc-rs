@@ -34,7 +34,9 @@ pub(super) struct Plan {
 pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
     let Value::Map(entries) = &mut map.value else { return };
     let Some(index) = entries.iter().position(|entry| entry.key == rename.old) else { return };
-    let Some(mut plan) = plan(entries, index, (rename, cx.text)) else { return };
+    let Some(mut plan) = plan(entries, index, (rename, cx.text)) else {
+        return by_hand_rename((entries, index), rename, cx);
+    };
     if cx.json && !matches!(rename.to, Renamed::Key(_) | Renamed::Word(..)) {
         plan.fix = None;
         if let Some(entry) = entries.get(index).filter(|_| !plan.pairs.is_empty()) {
@@ -71,6 +73,28 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
             put(entries, path, moved);
         }
     }
+}
+
+/// Reports an old key whose new spelling the author also wrote as a V1019 with no fix, and takes
+/// it out of the tree so the unknown-key check does not say it again: they merge it by hand.
+fn by_hand_rename((entries, index): (&mut Vec<Entry>, usize), rename: &Rename, cx: &mut Cx<'_>) {
+    let (to, name) = match rename.to {
+        Renamed::Key(new) | Renamed::Path(&[new]) => (new.to_owned(), new),
+        Renamed::Path(path @ &[.., name]) if taken_path(entries, rename) => (path.join("."), name),
+        _ => return,
+    };
+    let Some(entry) = entries.get(index) else { return };
+    let message = format!("`{}` is now `{to}`, which is also written", entry.key);
+    let help = format!("merge it into `{to}` by hand: `{name}` is already written");
+    cx.diagnostics.push(Diagnostic::new(Code::V1019, entry.key_span, message).label("old spelling").help(help));
+    entries.remove(index);
+}
+
+/// Whether the map a `Renamed::Path` names is written with the key the path ends in.
+fn taken_path(entries: &[Entry], rename: &Rename) -> bool {
+    let Renamed::Path(path) = rename.to else { return false };
+    let Some((name, parent)) = path.split_last() else { return false };
+    matches!(locate(entries, parent), Target::Map(map) if map.get(name).is_some())
 }
 
 /// What to write in a JSON file for the YAML `pairs`: `write "limits": {"concurrency": 4}`.

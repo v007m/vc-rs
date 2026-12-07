@@ -93,9 +93,14 @@ fn renames_a_key_and_keeps_its_span() {
 }
 
 #[test]
-fn leaves_the_old_key_when_the_new_one_is_written() {
-    let (root, found) = migrate("name: a\nold: x\n");
-    assert!(found.is_empty() && root.get("old").is_some());
+fn reports_the_old_key_by_hand_when_the_new_one_is_written() {
+    let text = "name: a\nold: x\n";
+    let (root, found) = migrate(text);
+    let found = only(&found);
+    assert_eq!((found.code, underlined(text, found)), (Code::V1019, "old"));
+    assert!(found.fixes.is_empty(), "no certain fix: the author merges by hand");
+    assert_eq!(found.help, ["merge it into `name` by hand: `name` is already written"]);
+    assert!(root.get("old").is_none() && root.get("name").is_some(), "one diagnostic, not also an unknown key");
 }
 
 #[test]
@@ -194,11 +199,14 @@ fn moves_a_key_into_a_written_flow_map_with_a_certain_fix() {
 }
 
 #[test]
-fn leaves_a_key_whose_target_is_taken_or_blocked() {
-    for text in ["size: 5\nbody:\n  size: 1\n", "size: 5\nbody: text\n"] {
-        let (root, found) = migrate(text);
-        assert!(found.is_empty() && root.get("size").is_some(), "{text}");
-    }
+fn leaves_a_key_whose_target_is_blocked_and_reports_one_whose_target_is_taken() {
+    let (root, found) = migrate("size: 5\nbody: text\n");
+    assert!(found.is_empty() && root.get("size").is_some());
+    let text = "size: 5\nbody:\n  size: 1\n";
+    let (root, found) = migrate(text);
+    let found = only(&found);
+    assert_eq!((found.code, underlined(text, found)), (Code::V1019, "size"));
+    assert!(found.fixes.is_empty() && root.get("size").is_none());
 }
 
 #[test]
