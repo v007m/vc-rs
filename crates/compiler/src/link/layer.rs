@@ -106,6 +106,14 @@ impl Layer {
             || self.by_profile.get(profile).is_some_and(|names| names.contains_key(name))
     }
 
+    /// Whether this level sets `name` for `profile` other than by the definition whose value
+    /// holds `within`: a value that reads its own name sets nothing for itself (D974).
+    fn sets_outside(&self, name: &str, profile: &str, within: SourceSpan) -> bool {
+        let own = |def: &Def| def.written.is_some_and(|at| holds(at, within));
+        let profiled = self.by_profile.get(profile).and_then(|names| names.get(name));
+        self.open || self.columns.contains(name) || self.all.get(name).into_iter().chain(profiled).any(|def| !own(def))
+    }
+
     fn types<'s>(&'s self, name: &'s str) -> impl Iterator<Item = Type> + 's {
         let profiles = self.by_profile.values().filter_map(move |names| names.get(name)).map(|def| def.ty);
         self.all.get(name).map(|def| def.ty).into_iter().chain(profiles)
@@ -115,6 +123,11 @@ impl Layer {
         let profiles = self.by_profile.get(profile).into_iter().flat_map(HashMap::keys);
         self.all.keys().chain(&self.columns).chain(profiles).map(String::as_str)
     }
+}
+
+/// Whether `outer` holds `inner`, in the same file.
+fn holds(outer: SourceSpan, inner: SourceSpan) -> bool {
+    outer.file == inner.file && outer.start.offset <= inner.start.offset && inner.end.offset <= outer.end.offset
 }
 
 /// The name in each entry of a `vars` map, with its type and value.
@@ -175,6 +188,12 @@ impl<'a> Scope<'a> {
     /// Whether some level sets `name` for `profile`.
     pub fn sets(&self, name: &str, profile: &str) -> bool {
         self.layers.iter().any(|layer| layer.sets(name, profile))
+    }
+
+    /// Whether some level sets `name` for `profile`, not counting the definition whose value
+    /// holds `within`.
+    pub fn sets_outside(&self, name: &str, profile: &str, within: SourceSpan) -> bool {
+        self.layers.iter().any(|layer| layer.sets_outside(name, profile, within))
     }
 
     /// Every name set for `profile`, sorted.

@@ -1,0 +1,12 @@
+baseUrl: http://localhost:8080
+apis:
+  - id: listUsers
+    path: /users
+  - id: getUser
+    path: /users/${var.userId}
+  - id: createUser
+    method: POST
+    path: /users
+    body: {name: Ada}
+    save:
+      userId: ${response.body.id}

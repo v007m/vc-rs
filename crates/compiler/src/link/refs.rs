@@ -84,6 +84,7 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
 fn in_config(root: &Node, globals: &Globals<'_>) -> Vec<Diagnostic> {
     let mut diagnostics: Vec<Diagnostic> =
         project::list(root, "auth").iter().filter_map(|auth| globals.client_cert(auth)).collect();
+    diagnostics.extend(project::list(root, "auth").iter().filter_map(|auth| globals.auth_plugin(auth)));
     let clients = project::tls_clients(root).iter().flat_map(|client| project::one_or_more(client, "profiles"));
     let schedules = project::schedules(root).iter().flat_map(|schedule| project::one_or_more(schedule, "profiles"));
     let alerts = project::list(root, "alerts").iter().flat_map(|alert| project::one_or_more(alert, "profiles"));
@@ -239,6 +240,24 @@ impl<'a> Globals<'a> {
         let id = auth.get("clientCert")?;
         (id.as_str()? != NO_CLIENT_CERT).then_some(())?;
         self.unknown(id, &self.clients, "client certificate")
+    }
+
+    /// V2002 for a `type: plugin` auth whose `plugin:` the config's `plugins` does not list.
+    fn auth_plugin(&self, auth: &Node) -> Option<Diagnostic> {
+        (auth.get("type")?.as_str()? == "plugin").then_some(())?;
+        let node = auth.get("plugin")?;
+        let name = node.as_scalar()?.text.as_str();
+        if !self.known || self.plugins.contains(name) {
+            return None;
+        }
+        let message = format!("no plugin `{name}` is listed in `plugins`");
+        let diagnostic = Diagnostic::new(Code::V2002, node.span, message).label("the config lists no such plugin");
+        let mut names: Vec<&str> = self.plugins.iter().copied().collect();
+        names.sort_unstable();
+        if names.is_empty() {
+            return Some(diagnostic.help("list the plugin in `plugins` in the config first"));
+        }
+        Some(suggest::hint(diagnostic, &suggest::Misspelling { word: name, span: node.span, known: &names }))
     }
 
     /// V2002 for an `auth` naming no auth; `none` turns auth off.

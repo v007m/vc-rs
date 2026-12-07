@@ -1,0 +1,34 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/an_auth_plugin_must_be_listed/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2002",
+      "severity": "error",
+      "message": "no plugin `acmeSso` is listed in `plugins`",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 9,
+          "column": 13,
+          "endLine": 9,
+          "endColumn": 20
+        },
+        "text": "the config lists no such plugin"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "list the plugin in `plugins` in the config first"
+      ],
+      "fixes": []
+    }
+  ]
+}

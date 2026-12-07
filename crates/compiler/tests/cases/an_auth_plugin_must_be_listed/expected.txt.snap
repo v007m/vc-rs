@@ -1,0 +1,10 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/an_auth_plugin_must_be_listed/project
+---
+error[V2002]: no plugin `acmeSso` is listed in `plugins`
+ --> vibranium.config.yaml:9:13
+  |
+9 |     plugin: acmeSso
+  |             ^^^^^^^ the config lists no such plugin
+  = help: list the plugin in `plugins` in the config first

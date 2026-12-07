@@ -344,6 +344,8 @@ impl Cx<'_> {
 
     fn check_reference(&mut self, reference: &Reference, roots: &Roots) {
         reference.pipes.iter().filter_map(PipeRegistry::old_spelling).for_each(|found| self.push(found));
+        let chain = self.tools.pipes.check_chain(&reference.pipes, ValueType::Any);
+        self.check(chain);
         if let Namespace::Step(id) = reference.ns {
             if self.steps.contains(&id) {
                 self.part(reference);
@@ -353,8 +355,6 @@ impl Cx<'_> {
         if let Err(diagnostic) = roots.check(reference, self.strings) {
             self.push(*diagnostic);
         }
-        let chain = self.tools.pipes.check_chain(&reference.pipes, ValueType::Any);
-        self.check(chain);
     }
 
     /// V2105 for a step read whose first key is not a part of a response.

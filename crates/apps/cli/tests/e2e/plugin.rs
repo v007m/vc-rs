@@ -125,7 +125,7 @@ fn stamped() -> Project {
 
 /// `type: plugin` sends the rendered `config` to the plugin `plugin` names and applies its
 /// headers and cookies; with no `expiresIn` its answer is kept for the run. Before the plugin is
-/// added, the call fails with V5114.
+/// listed, the check refuses the run with V2002.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_auth_plugin_signs_every_request_with_what_it_answered_once() {
     if !has_python() {
@@ -134,8 +134,8 @@ async fn an_auth_plugin_signs_every_request_with_what_it_answered_once() {
     let server = MockServer::start().await.unwrap();
     let project = stamped();
     let refused = project.run(&server.base_url(), &[]).env("STAMP_KEY", "k3y").output().unwrap();
-    assert_eq!(refused.status.code(), Some(1), "{}", said(&refused));
-    assert!(said(&refused).contains("V5114"), "{}", said(&refused));
+    assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
+    assert!(said(&refused).contains("V2002"), "{}", said(&refused));
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
     let run = project.run(&server.base_url(), &["--concurrency", "1"]).env("STAMP_KEY", "k3y").output().unwrap();

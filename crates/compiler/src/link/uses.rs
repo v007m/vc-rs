@@ -163,8 +163,12 @@ impl<'p, 'a> Checker<'p, 'a> {
 
     fn var(&self, spot: &Spot<'_, '_>, reference: &Reference, scope: &Scope<'_>) -> Option<Diagnostic> {
         let Some(Segment::Key(name)) = reference.path.segments.first() else { return None };
-        let missing: Vec<&str> =
-            self.profiles.iter().map(String::as_str).filter(|profile| !scope.sets(name, profile)).collect();
+        let missing: Vec<&str> = self
+            .profiles
+            .iter()
+            .map(String::as_str)
+            .filter(|profile| !scope.sets_outside(name, profile, reference.span))
+            .collect();
         if !missing.is_empty() {
             return (!self.takes_missing(reference)).then(|| self.unset(spot, (reference, name), (&missing, scope)));
         }
@@ -219,7 +223,8 @@ impl<'p, 'a> Checker<'p, 'a> {
         let place =
             if set.is_empty() { "in the config's vars".to_owned() } else { format!("under profiles.{first}.vars") };
         let diagnostic = diagnostic.help(format!("set it in this test's vars, in the file's vars, or {place}"));
-        did_you_mean(diagnostic, (spot.source, reference, name), &scope.names(first))
+        let others: Vec<&str> = scope.names(first).into_iter().filter(|other| *other != name).collect();
+        did_you_mean(diagnostic, (spot.source, reference, name), &others)
     }
 
     /// The help for a name that a shared action saves, which is read as `${var.<id>.<name>}`.

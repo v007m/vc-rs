@@ -1,0 +1,9 @@
+syntaxVersion: 2
+project: shop
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: p1
+    type: plugin
+    plugin: acmeSso
