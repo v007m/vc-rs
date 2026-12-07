@@ -1,13 +1,13 @@
 ---
 title: "Templates"
-description: "Write dynamic values as ${namespace.path}, with pipes to convert them and $cel for arithmetic."
+description: "Write dynamic values as ${root.path}, with pipes to convert them and $cel for arithmetic."
 sidebar: { order: 0 }
 ---
 
 import { Aside, Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-A template puts a dynamic value into any field: `${namespace.path}`, optionally followed by pipes.
+A template puts a dynamic value into any field: `${root.path}`, optionally followed by pipes.
 
 The example calls the `vc init` sample apis on the demo. `sample#createUser` is a `POST /users` that answers 201 and saves `userId`; `sample#getUser` is a `GET /users/${var.userId}`:
 

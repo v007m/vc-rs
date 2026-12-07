@@ -89,15 +89,15 @@ After those two `vc run demo.cached` runs (with a cache key, see below), list th
 
 ```console
 $ vc cache list
-demo#createItem  expires 2026-11-11 05:56Z  profile dev
+demo#createItem  expires 2026-12-07 17:25Z  profile dev
 ```
 
 ```console
 $ vc cache list --json
 [
   {
-    "createdMs": 1794333389355,
-    "expiresMs": 1794376589355,
+    "createdMs": 1796621111281,
+    "expiresMs": 1796664311281,
     "label": "demo#createItem",
     "profiles": [
       "dev"
@@ -121,10 +121,10 @@ Skip the cache for one run. Nothing is read or written:
 $ vc run --no-cache
 ```
 
-Without a usable key the cache is off, and the run says so:
+Without a usable key the cache is off, and the run says so. Here `VC_CACHE_KEY` is set to a short value; when it is not set and the OS keychain does not answer within 5 seconds, the same warning reads `cache: no cache key: the OS keychain cannot be used: the OS keychain did not answer within 5s`:
 
 ```console
-warning: cache: V5113: no cache key: `VC_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
+warning[V5113]: cache: no cache key: `VC_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
 ```
 
 In CI, set a key from your secret store:

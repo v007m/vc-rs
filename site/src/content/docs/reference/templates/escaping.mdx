@@ -96,7 +96,7 @@ error[V2305]: invalid template: expected `}` or `|`
    |
 12 |       payload: ${var.order
    |                           ^
-   = help: write `${namespace.path | pipe}`; write `$${` for a literal `${`
+   = help: write `${root.path | pipe}`; write `$${` for a literal `${`
 ```
 
 - [V2305](/vc-rs/reference/diagnostics/v2305/): the template does not parse.

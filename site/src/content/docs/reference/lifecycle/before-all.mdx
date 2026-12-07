@@ -112,12 +112,13 @@ tests:
 ```console
 $ vc run demo.blocked
 ✕ seed (file demo.blocked) failed
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: seed
 ⊘ demo.blocked#needsSeed blocked
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5106]: blocked by seed
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: seed
-✓ demo.blocked#ignoresSeed                                        0ms
+✓ demo.blocked#ignoresSeed                                        1ms
 ```
 
 `vc check` warns when a test changes a value that `beforeAll` shares, because every test running at the same moment sees that change:

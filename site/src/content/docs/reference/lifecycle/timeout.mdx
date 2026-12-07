@@ -67,6 +67,7 @@ before:
 
 ```console
 ⊘ demo.fails#timesOutACommand blocked                            1.0s
+  error[V5106]: blocked by command
   error[V5104]: command timeout 1s: `sh` did not finish
      = at: command
 ```
@@ -81,6 +82,7 @@ before:
 
 ```console
 ⊘ demo.slowreuse#budgetsTheFlow blocked                          1.0s
+  error[V5106]: blocked by test demo.slowreuse#slowFlow
   error[V5104]: test timeout 1s: the reused test did not finish
      = at: test demo.slowreuse#slowFlow
 ```
@@ -89,6 +91,7 @@ A function past its budget:
 
 ```console
 ⊘ demo.fails#timesOutAFunction blocked                          204ms
+  error[V5106]: blocked by function hooks/seed.ts#spins
   error[V5116]: `hooks/seed.ts#spins`: the hook ran past its time budget and was stopped (line 11)
      = at: function hooks/seed.ts#spins
 ```

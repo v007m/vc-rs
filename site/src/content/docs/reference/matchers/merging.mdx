@@ -47,11 +47,11 @@ The examples call `sample#createUser` from the `vc init` sample. It sends `POST 
 
 ```console
 $ vc call sample#createUser
-201 Created · 4 ms · api expect passed
+201 Created · 1 ms · api expect passed
 {
-  "email": "george@example.org",
-  "id": "10",
-  "name": "Carmela Hartmann"
+  "email": "melyna@example.org",
+  "id": "5",
+  "name": "Lourdes Mayer"
 }
 ```
 
@@ -78,18 +78,18 @@ tests:
 $ vc run sample.merging#keepsApiStatus
 plan  1 test in 1 file · profile dev
 
-✕ sample.merging#keepsApiStatus — Missing email, api status still expected    0ms
+✕ sample.merging#keepsApiStatus — Missing email, api status still expected    1ms
   error[V5101]: expect.status
-    --> services/sample/sample.api.yaml:35:15
+    --> services/sample/sample.api.yaml:34:15
      |
-  35 |       status: 201
+  34 |       status: 201
      |               ^^^ expected [201], got 400
      = note: expected by api sample#createUser
 
-0 passed · 1 failed                                          33ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 5998138905167938: pass `--seed 5998138905167938` to run with the same generated data
+seed 409481854828238: pass `--seed 409481854828238` to run with the same generated data
 ```
 
 ### A check with the same key replaces it

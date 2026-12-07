@@ -67,12 +67,15 @@ Inside text, the id becomes part of the string: `user-${run.id}` gives `"user-7"
 ## Common errors
 
 ```console
-✕ tpl.run#readsRunName                                             0ms
-  error[V5111]: `run.name` is missing: `run` is {"id":40,"profiles":["dev"],"startedAt":"2026-11-11T09:30:00.123Z"}
-     = at: call sample#echo
+error[V2105]: `run.name` is not a part of the run
+ --> services/tpl/v.test.yaml:6:18
+  |
+6 |         x: ${run.name}
+  |                  ^^^^ unknown part
+  = help: the run has id, profiles, startedAt
 ```
 
-- [V5111](/vc-rs/reference/diagnostics/v5111/): a field `run` does not have.
+- [V2105](/vc-rs/reference/diagnostics/v2105/): a field `run` does not have. `vc check` finds it before the run and lists the parts the run has.
 - [V2006](/vc-rs/reference/diagnostics/v2006/): `run` used as an id.
 
 ## Related

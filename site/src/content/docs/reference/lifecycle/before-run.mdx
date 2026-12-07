@@ -96,12 +96,12 @@ An action that saves values must have an `id`. Without one (here `- call: sample
 ```console
 $ vc check
 error[V2210]: this beforeRun action saves values but has no `id`
-  --> vibranium.config.yaml:53:5
+  --> vibranium.config.yaml:55:5
    |
-53 |   - call: sample#createUser
+55 |   - call: sample#createUser
    |     ^^^^ needs an `id`
    = help: shared values are read as `${var.<id>.<name>}`; give the action an `id`
-   = fix: Add id: createUser (certain)
+   = fix: Add `id: createUser` (certain)
 ```
 
 When a `beforeRun` action fails, it is reported once, and only the tests that read its values are blocked. Here, on the demo server through the `demo` api file the [cleanups](/vc-rs/reference/lifecycle/cleanups/) examples use, `admin` gets a 503, `readsAdmin` reads `${var.admin.code}` and `ignoresAdmin` reads nothing from it:
@@ -130,14 +130,15 @@ $ vc run demo.needsadmin
 plan  2 tests in 1 file · lifecycle: beforeRun command, admin · profile dev
 
 ✕ admin (run) failed
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: admin
 ⊘ demo.needsadmin#readsAdmin blocked
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5106]: blocked by admin
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: admin
-✓ demo.needsadmin#ignoresAdmin                                    1ms
+✓ demo.needsadmin#ignoresAdmin                                    0ms
 
-1 passed · 1 blocked                                         74ms · profile dev
+1 passed · 1 blocked                                         39ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```

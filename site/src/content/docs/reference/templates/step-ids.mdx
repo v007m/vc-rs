@@ -145,7 +145,7 @@ error[V2105]: `later` is not available here
   = help: `later` is available only after that action, in the same test or block
 ```
 
-A `step.<id>` that no action in the file or the config declares. The help lists the roots, a note lists the steps that ran earlier there, and a close id is offered as a fix (`${step.fecth.body.id}` gets "did you mean `fetch`?"):
+A `step.<id>` that no action in the file or the config declares. The help says what `step.<id>` reads, a note lists the steps that ran earlier there, and a close id is offered as a suggested fix (`${step.fecth.body.id}` gets "did you mean `fetch`?"):
 
 ```console
 error[V2105]: `step.fecth` is not the id of a step
@@ -156,7 +156,7 @@ error[V2105]: `step.fecth` is not the id of a step
    = note: ran earlier here: fetch
    = help: `step.<id>` reads the action that ran earlier with that id
    = help: did you mean `fetch`?
-   = fix: Replace with fetch (certain)
+   = fix: Write `fetch`
 ```
 
 The old form, without `step.`, is [V1019](/vc-rs/reference/diagnostics/v1019/), an error with a certain fix. `vc check --fix` inserts `step.`:
@@ -168,7 +168,7 @@ error[V1019]: `fetch` is now read as `step.fetch`
 22 |           payload: ${fetch.status}
    |                      ^^^^^ old spelling
    = help: a step's response is read under the `step` root
-   = fix: Write step.fetch (certain)
+   = fix: Write `step.fetch` (certain)
 ```
 
 - [V2105](/vc-rs/reference/diagnostics/v2105/): the step has not run yet here, or no step has that id.

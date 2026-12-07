@@ -139,9 +139,9 @@ $ vc run demo.cleanup#cleansUpOnCtrlC
 plan  1 test in 1 file · profile dev
 
 ^C
-- demo.cleanup#cleansUpOnCtrlC skipped: cancelled                7.4s
+- demo.cleanup#cleansUpOnCtrlC skipped: cancelled                6.9s
 
-0 passed · 1 skipped · cancelled                             7.4s · profile dev
+0 passed · 1 skipped · cancelled                             6.9s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -170,7 +170,7 @@ The server saw `POST /users` and then `DELETE /users/11`. With `vc call demo#cre
 A cleanup that fails is a warning. The test keeps its result:
 
 ```console
-! cleanup call demo#status (instance 0) failed: status: expected ["2xx"], got 500
+! cleanup call demo#status (instance 1) failed: expect.status: expected ["2xx"], got 500
 ✓ demo.cfail#warnsOnFailedCleanup                                 6ms
 ```
 

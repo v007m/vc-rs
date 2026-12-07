@@ -58,9 +58,10 @@ beforeEach:
 | `body` | any | the api's | no | Replaces the api's body for this call |
 | `expect` | checks | the api's | no | Merged with the api's checks |
 | `save` | map of templates | — | no | Runs whatever the status, once checks hold |
-| `poll`, `retry` | object | — | no | As on a test |
+| `poll` | map | — | no | As on a test |
+| `retry` | integer or map | — | no | As on a test: `retry: 2` is `retry: {max: 2}` |
 | `cleanup` | boolean | `true` | no | `false` skips the api's cleanup for this call |
-| `cache` | object | — | no | Reuse the result across runs; see [Cross-run cache](/vc-rs/reference/lifecycle/cache/) |
+| `cache` | duration or map | — | no | Reuse the result across runs; see [Cross-run cache](/vc-rs/reference/lifecycle/cache/) |
 | `repeat`, `forEach`, `parallel` | number / list / number | — | no | See [Loops on actions](/vc-rs/reference/lifecycle/loops/) |
 | `timeout` | duration | the api's, else `defaults.timeout` | no | Limit on each request attempt; see [Action timeout](/vc-rs/reference/lifecycle/timeout/) |
 
@@ -140,7 +141,7 @@ before:
 
 ## Common errors
 
-- [V2003](/vc-rs/reference/diagnostics/v2003/): the api ID does not exist (the message reads unknown api and the ID, as in `` unknown api `demo#nope` ``). A bare `whoami` is read as an item of this file, and the fix suggests the close ID, `demo#whoami`.
+- [V2003](/vc-rs/reference/diagnostics/v2003/): the api ID does not exist (the message reads unknown api and the ID, as in `` unknown api `demo#nope` ``). A bare `whoami` is read as an item of this file, and a close ID such as `demo#whoami` is a suggested fix.
 - [V2210](/vc-rs/reference/diagnostics/v2210/): a `beforeRun` or `beforeAll` call saves values but has no `id`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): a check failed. [V5104](/vc-rs/reference/diagnostics/v5104/): no response within the timeout. [V5105](/vc-rs/reference/diagnostics/v5105/): the connection failed.
 

@@ -118,7 +118,7 @@ error[V2305]: invalid template: text arguments take single quotes
 14 |         f: ${var.name | default("x")}
    |                                 ^^^
    = help: use single quotes
-   = fix: Write 'x' (certain)
+   = fix: Write `'x'` (certain)
 ```
 
 - [V2305](/vc-rs/reference/diagnostics/v2305/): the argument is not a literal, or uses double quotes.

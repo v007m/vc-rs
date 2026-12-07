@@ -60,6 +60,7 @@ before:
 
 ```console
 ⊘ demo.fails#showsCommandOutput blocked                           7ms
+  error[V5106]: blocked by command
   error[V5110]: the command exited with 3:
   token=it's; touch pwned
      = at: command
@@ -75,6 +76,7 @@ before:
 
 ```console
 ⊘ demo.fails#timesOutACommand blocked                            1.0s
+  error[V5106]: blocked by command
   error[V5104]: command timeout 1s: `sh` did not finish
      = at: command
 ```

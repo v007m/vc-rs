@@ -155,13 +155,14 @@ error[V2205]: `test:` reuse forms a cycle: demo.cyc#one → demo.cyc#two → dem
 
 ```console
 ⊘ demo.slowreuse#budgetsTheFlow blocked                          1.0s
+  error[V5106]: blocked by test demo.slowreuse#slowFlow
   error[V5104]: test timeout 1s: the reused test did not finish
      = at: test demo.slowreuse#slowFlow
 ```
 
 ## Common errors
 
-- [V2003](/vc-rs/reference/diagnostics/v2003/): the test ID does not exist (the message reads unknown test and the ID, as in `` unknown test `demo.cyc#nope` ``, with close names).
+- [V2003](/vc-rs/reference/diagnostics/v2003/): the test ID does not exist (the message reads unknown test and the ID, as in `` unknown test `demo.cyc#nope` ``; a close ID is a suggested fix).
 - [V2205](/vc-rs/reference/diagnostics/v2205/): the reuse forms a cycle.
 - [V5108](/vc-rs/reference/diagnostics/v5108/): a value the reused test saved from a `function:` step is read without `saves`.
 - [V5109](/vc-rs/reference/diagnostics/v5109/): a name in `saves` was not saved.

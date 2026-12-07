@@ -118,14 +118,14 @@ tests:
 $ vc run sample.size#failsOnSize
 plan  1 test in 1 file · profile dev
 
-✕ sample.size#failsOnSize — The list is over 1 KiB                6ms
+✕ sample.size#failsOnSize — The list is over 1 KiB                1ms
   error[V5101]: expect.body.size
    --> services/sample/size.test.yaml:8:15
     |
   8 |         size: {$gt: 1kb}
     |               ^^^^^^^^^^ expected {"$gt":1024}, got 67
 
-0 passed · 1 failed                                          8ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -153,7 +153,7 @@ error[V2301]: invalid size `2KB`
   |                     ^^^
   = help: write a whole number and a unit: `512b`, `4kb`, `1mb` or `2gb`
 
-1 error · 0 warnings · 41 files checked
+1 error · 0 warnings · 5 files checked
 ```
 
 ## Try it

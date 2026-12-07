@@ -85,7 +85,7 @@ Check with CEL. `response` is the same object there:
 ## How it behaves
 
 - `response` always means the current call. To read an earlier call, give it an `id` and use a [step id](/vc-rs/reference/templates/step-ids/).
-- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers` or `body` is V2105, with a certain fix that inserts `response.`.
+- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers` or `body` is V2105. The help lists the roots; there is no fix, because `vc` cannot tell which root you meant.
 - A header name written in another case is read as lowercase: `response.headers["Content-Type"]` reads `content-type`. Names are stored lowercase.
 - In CEL, `response.timing.total` is a number of milliseconds, so compare it with a number such as `2000.0`, not with `duration('2s')`. In `expect.timing`, write durations (`total: { $lt: 500ms }`).
 
@@ -105,7 +105,7 @@ error[V2105]: `response` is not available here
 A bare `status`. There are no shorthands, so every word that is not a root is V2105:
 
 ```console
-error[V2105]: `status` is not a root or a step id
+error[V2105]: `status` is not a root or a step ID
  --> services/tpl/bad.test.yaml:5:16
   |
 5 |       payload: ${status}
@@ -113,7 +113,7 @@ error[V2105]: `status` is not a root or a step id
   = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
 ```
 
-A part a response does not have, with the close part as a certain fix:
+A part a response does not have, with the close part as a suggested fix:
 
 ```console
 error[V2105]: `response.stauts` is not a part of a response
@@ -123,7 +123,7 @@ error[V2105]: `response.stauts` is not a part of a response
   |                         ^^^^^^ unknown part
   = help: a response has status, statusMessage, headers, trailers, body, timing, messages, exchange
   = help: did you mean `status`?
-  = fix: Replace with status (certain)
+  = fix: Write `status`
 ```
 
 A header that is not there (a name written in any case, such as `response.headers["Content-Type"]`, is read as lowercase):
