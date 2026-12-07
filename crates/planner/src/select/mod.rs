@@ -37,10 +37,14 @@ pub fn select(program: &Program, selection: &Selection) -> Result<BTreeMap<TestI
     let test = |candidate: &Candidate<'_>| if let Item::Test(test) = candidate.item { Some(test.id) } else { None };
     let picked: BTreeMap<TestId, Pick> =
         picked.filter_map(|candidate| Some((test(candidate)?, pick(&positionals, candidate)?))).collect();
-    match empty::nothing_selected(program, selection) {
-        Some(error) if picked.is_empty() => Err(error),
-        _ => Ok(picked),
+    if !picked.is_empty() {
+        return Ok(picked);
     }
+    let touched = selection.changed.as_ref().is_some_and(|files| {
+        let changed = Changed(files.clone());
+        candidates.iter().any(|candidate| matches!(candidate.item, Item::Test(_)) && changed.matches(candidate))
+    });
+    Err(empty::nothing_selected(program, selection, touched))
 }
 
 /// The apis `selection` picks, in project order. Apis have no tags, so a tag never holds.

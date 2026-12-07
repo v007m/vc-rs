@@ -80,6 +80,12 @@ pub fn run(args: &RunArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     close(runtime, stops.interrupted());
     match report {
         Err(EngineError::Invalid(check)) if request.console.as_deref() == Some("json") => refused_as_event(&check),
+        Err(error) if request.console.as_deref() == Some("json") => {
+            if let Some(event) = error.selection_event() {
+                writeln!(stdout::out(), "{event}")?;
+            }
+            Ok(Outcome::Engine(error))
+        }
         report => Ok(report.map_or_else(Outcome::Engine, |report| finished(&report))),
     }
 }

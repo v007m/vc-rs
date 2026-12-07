@@ -123,10 +123,13 @@ fn every_filter_names_itself_in_the_reason_of_an_empty_selection() {
 }
 
 #[test]
-fn a_changed_selection_that_picks_nothing_still_plans_nothing() {
+fn a_changed_selection_that_touches_no_test_is_not_a_failure() {
     let program = common::project();
-    let plan = common::planned(&program, &changed(&["nothing.here"]));
-    assert_eq!((plan.instance_count(), plan.files.len()), (0, 0));
+    let error = common::try_plan(&program, &changed(&["nothing.here"])).unwrap_err();
+    assert_eq!(error, PlanError::NothingChanged);
+    let touched = Selection { tags: vec!["nope".into()], ..changed(&["users"]) };
+    let error = common::try_plan(&program, &touched).unwrap_err();
+    assert_eq!(error, PlanError::NothingSelected { reason: "no test has the tag `nope`".into() });
 }
 
 #[test]

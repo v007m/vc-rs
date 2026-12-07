@@ -44,6 +44,21 @@ pub enum EngineError {
         /// What to do instead, when the engine knows.
         help: Option<String>,
     },
+    /// The flags select no test, or the project has none (D960).
+    #[error("{reason}")]
+    NothingSelected {
+        /// What matched nothing: "no test has the tag `nope`", "the project has no tests".
+        reason: String,
+        /// What to do instead.
+        help: Option<String>,
+    },
+    /// `--changed` or `--changed-since` found no test touched by the changes. Not a failure:
+    /// nothing ran and nothing is reported (D972).
+    #[error("no test is touched by the changes since {since}")]
+    NothingChanged {
+        /// What the changes are counted from, as written for the user: "`HEAD`", "`7d`".
+        since: String,
+    },
     /// A setting from `.env`, `VIB_*`, `--set` or a flag is not one the run knows, or its
     /// value does not fit.
     #[error("{origin}: {reason}")]
@@ -142,6 +157,7 @@ impl EngineError {
                 Some(format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ))
             }
             Self::Selection { help, .. }
+            | Self::NothingSelected { help, .. }
             | Self::Setting { help, .. }
             | Self::Reporter { help, .. }
             | Self::History { help, .. }
@@ -154,6 +170,14 @@ impl EngineError {
             }
             _ => None,
         }
+    }
+
+    /// The `nothingSelected` line a JSON run prints on stdout when it selects no test: one JSON
+    /// object with the reason; `None` for any other error (D977).
+    #[must_use]
+    pub fn selection_event(&self) -> Option<String> {
+        let (Self::NothingSelected { .. } | Self::NothingChanged { .. }) = self else { return None };
+        Some(serde_json::json!({"event": "nothingSelected", "reason": self.to_string()}).to_string())
     }
 
     /// Whether this is a bug in the engine rather than something the user can fix.

@@ -28,6 +28,10 @@ pub enum PlanError {
         /// What matched nothing: "no test has the tag `nope`", "the project has no tests".
         reason: String,
     },
+    /// `--changed` or `--changed-since` found no test touched by the changes; the engine adds the
+    /// ref (D972). Not a failure: nothing ran, and nothing is reported.
+    #[error("no test is touched by the changes")]
+    NothingChanged,
     /// A positional selector picks only tests with `reuseOnly: true`, which run only when a
     /// `test:` action reuses them.
     #[error("`{selector}` picks only tests with `reuseOnly: true`, which run only when a `test:` action reuses them")]
@@ -105,7 +109,7 @@ impl PlanError {
             }
             Self::UnknownProfile { known, .. } => Some(format!("the profiles are {known}")),
             Self::NoProfile { known } => Some(format!("pass `--profile <id>`; the profiles are {known}")),
-            Self::Diagnostics(_) | Self::BadGlob { .. } | Self::RowsNotLoaded { .. } => None,
+            Self::NothingChanged | Self::Diagnostics(_) | Self::BadGlob { .. } | Self::RowsNotLoaded { .. } => None,
         }
     }
 }

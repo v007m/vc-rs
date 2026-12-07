@@ -4,14 +4,14 @@ use vc_model::Program;
 
 use crate::{PlanError, Selection};
 
-/// The refusal for a selection that picked nothing, naming the flags that filtered; `None` for a
-/// `--changed` selection, which plans nothing when no file changed.
-pub fn nothing_selected(program: &Program, selection: &Selection) -> Option<PlanError> {
-    if selection.changed.is_some() {
-        return None;
+/// The refusal for a selection that picked nothing, naming the flags that filtered; when
+/// `--changed` alone touched no test (`touched` is false), that is not a failure (D972).
+pub fn nothing_selected(program: &Program, selection: &Selection, touched: bool) -> PlanError {
+    if selection.changed.is_some() && !touched {
+        return PlanError::NothingChanged;
     }
     let reason = if program.tests.is_empty() { "the project has no tests".to_owned() } else { filtered(selection) };
-    Some(PlanError::NothingSelected { reason })
+    PlanError::NothingSelected { reason }
 }
 
 /// "no test has the tag `nope`", "no test matches `--grep zzz`", or both joined by "and"; the

@@ -40,7 +40,11 @@ fn committed() -> Project {
 fn nothing_changed_selects_nothing() {
     let project = committed();
     project.vc(&["list", "tests", "--changed"]).assert().code(0).stdout("");
-    project.vc(&["run", "--changed"]).assert().code(2);
+    project
+        .vc(&["run", "--changed"])
+        .assert()
+        .code(0)
+        .stderr(str::contains("note: no test is touched by the changes since `HEAD`"));
 }
 
 #[test]

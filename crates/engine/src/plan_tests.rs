@@ -132,7 +132,8 @@ async fn changed_wins_over_changed_since() {
     let vcs = FakeVcs::new("main", &[]).with_recent(&["services/orders/flow.test.yaml"]);
     let mut request = changed_since(7);
     request.select.changed = Some("main".to_owned());
-    assert_eq!(engine(vcs).plan(&request).await.unwrap().instance_count(), 0);
+    let error = engine(vcs).plan(&request).await.unwrap_err();
+    assert_eq!(error, EngineError::NothingChanged { since: "`main`".to_owned() });
 }
 
 fn tagged(tag: &str) -> PlanRequest {
@@ -148,7 +149,11 @@ async fn run_with_an_unknown_tag_stores_nothing() {
     let error = engine.run(&request, interrupts().1).await.unwrap_err();
     assert_eq!(error.to_string(), "no test has the tag `nope`");
     assert_eq!(error.help().as_deref(), Some("`vc list tests` lists the tests and their tags"));
-    assert!(matches!(error, EngineError::Selection { .. }), "{error:?}");
+    assert!(matches!(error, EngineError::NothingSelected { .. }), "{error:?}");
+    assert_eq!(
+        error.selection_event().unwrap(),
+        r#"{"event":"nothingSelected","reason":"no test has the tag `nope`"}"#
+    );
     assert_eq!(history.runs(10, &RunFilter::default()).unwrap(), []);
     assert!(engine.plan(&tagged("nope")).await.is_err(), "plan refuses it too");
 }

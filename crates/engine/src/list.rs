@@ -163,6 +163,10 @@ impl Engine {
                 notices.push(reason);
                 return Ok(Vec::new());
             }
+            Err(error @ PlanError::NothingChanged) => {
+                notices.push(error.to_string());
+                return Ok(Vec::new());
+            }
             Err(error) => return Err(selection_error(&error)),
         };
         let skipped: BTreeMap<TestId, &SkippedTest> =

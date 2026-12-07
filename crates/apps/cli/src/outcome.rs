@@ -22,7 +22,8 @@ pub enum Outcome {
 }
 
 /// Prints what the user needs to know and turns the result into the exit code: 0, 1, 2, 130,
-/// or 70 with a "please report" hint for an error inside Vibranium (D127).
+/// or 70 with a "please report" hint for an error inside Vibranium (D127). A selection that
+/// `--changed` leaves with no test touched is a note and exit 0 (D972).
 pub fn finish(result: anyhow::Result<Outcome>) -> ExitCode {
     match result {
         Ok(Outcome::Done) => ExitCode::SUCCESS,
@@ -30,6 +31,10 @@ pub fn finish(result: anyhow::Result<Outcome>) -> ExitCode {
         Ok(Outcome::Exit(code)) => ExitCode::from(code),
         Ok(Outcome::Refused(reason)) => refuse(&reason, None),
         Ok(Outcome::Helped(reason, help)) => refuse(&reason, help.as_deref()),
+        Ok(Outcome::Engine(error @ EngineError::NothingChanged { .. })) => {
+            eprintln!("note: {error}");
+            ExitCode::SUCCESS
+        }
         Ok(Outcome::Engine(error)) if error.is_internal() => internal(&anyhow::Error::new(error)),
         Ok(Outcome::Engine(error)) => engine(&error),
         Err(error) => internal(&error),
