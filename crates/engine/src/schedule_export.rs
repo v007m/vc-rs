@@ -56,10 +56,7 @@ impl Engine {
 fn workflow(schedule: &Schedule) -> String {
     let id = &schedule.id;
     let named = schedule.name.as_deref().map_or_else(String::new, |name| format!(" ({})", one_line(name)));
-    let install = format!(
-        "cargo install --git https://github.com/v007m/vc-rs --tag v{} vc-cli --locked",
-        env!("CARGO_PKG_VERSION")
-    );
+    let install = "cargo install --git https://github.com/v007m/vc-rs vc-cli --locked";
     [
         format!("# The Vibranium schedule `{id}`{named}, exported from vibranium.config.yaml."),
         "# GitHub runs it on the cron below, in UTC. Set the schedule's `runner: githubActions` so".to_owned(),

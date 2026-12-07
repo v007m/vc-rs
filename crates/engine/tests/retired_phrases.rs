@@ -100,10 +100,7 @@ const RETIRED: [Retired; 11] = [
     ("`` `vc demo stop` stops it `` at the end of a line", |line| {
         line.contains("vc demo stop") && line.trim_end().ends_with("stops it")
     }),
-    (
-        "the retired `✗` mark (`vc call` prints `✕`; `vc alerts test` still prints `✗ <channel> (rule N)`)",
-        |line| line.contains('✗') && !line.contains("(rule "),
-    ),
+    ("the retired `✗` mark (`vc call` and `vc alerts test` print `✕`)", |line| line.contains('✗')),
 ];
 
 /// The keys whose shapes a message now names with the key in backticks (`poll` needs `every`); a

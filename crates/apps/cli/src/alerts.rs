@@ -82,17 +82,17 @@ fn dry_run_of(engine: &vc_engine::Engine, layers: &LayerArgs) -> anyhow::Result<
 fn block(preview: &AlertPreview) -> String {
     let (channel, rule) = (&preview.channel, preview.rule);
     if let Some(error) = &preview.error {
-        return format!("✗ {channel} (rule {rule}): {error}\n");
+        return format!("✕ {channel} (rule {rule}): {error}\n");
     }
     let body = format!("{:#}", preview.body);
     let body = body.lines().collect::<Vec<_>>().join("\n  ");
     format!("{channel} (rule {rule}) would post to {}\n  {body}\n", preview.endpoint)
 }
 
-/// `✓ slack (rule 1)`, or `✗ webhook (rule 2): <why>`.
+/// `✓ slack (rule 1)`, or `✕ webhook (rule 2): <why>`.
 fn line(sent: &AlertSent) -> String {
     let (channel, rule) = (&sent.channel, sent.rule);
     sent.error
         .as_ref()
-        .map_or_else(|| format!("✓ {channel} (rule {rule})"), |error| format!("✗ {channel} (rule {rule}): {error}"))
+        .map_or_else(|| format!("✓ {channel} (rule {rule})"), |error| format!("✕ {channel} (rule {rule}): {error}"))
 }

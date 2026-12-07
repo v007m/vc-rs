@@ -374,8 +374,8 @@ fn assert_nightly_workflow(workflow: &str) {
     assert!(workflow.starts_with("# The Vibranium schedule `nightly` (Nightly smoke), exported"), "{workflow}");
     assert!(workflow.contains("on:\n  schedule:\n    - cron: 0 2 * * *\n  workflow_dispatch:\n"), "{workflow}");
     assert!(workflow.contains("permissions:\n  contents: read\n"), "{workflow}");
-    let install = format!("--tag v{} vc-cli --locked\n", env!("CARGO_PKG_VERSION"));
-    assert!(workflow.contains(&install), "{workflow}");
+    let install = "cargo install --git https://github.com/v007m/vc-rs vc-cli --locked\n";
+    assert!(workflow.contains(install), "{workflow}");
     assert!(workflow.contains("        run: vc run users.crud '#listsUsers' --profile staging\n"), "{workflow}");
 }
 
