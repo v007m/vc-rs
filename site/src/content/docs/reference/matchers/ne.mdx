@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.status: {$ne: closed}
+      status: {$ne: closed}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       status: active
       email: ada@example.com
@@ -38,15 +38,12 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 2 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "email": "ada@example.com",
-    "note": null,
-    "status": "active",
-    ...
-  },
+  "email": "ada@example.com",
+  "note": null,
+  "status": "active",
   ...
 }
 ```
@@ -61,11 +58,11 @@ Check that an order is not closed.
 tests:
   - id: isNotClosed
     name: Order is not closed
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$ne: closed}
+          status: {$ne: closed}
 ```
 
 ```console
@@ -86,11 +83,11 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 tests:
   - id: hasEmail
     name: Email is set
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.email: {$ne: null}
+          email: {$ne: null}
 ```
 
 ```console
@@ -111,25 +108,25 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnNullNote
     name: Note is set
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.note: {$ne: null}
+          note: {$ne: null}
 ```
 
 ```console
 $ vc run sample.ne#failsOnNullNote
 plan  1 test in 1 file · profile dev
 
-✕ sample.ne#failsOnNullNote — Note is set                         3ms
-  error[V5101]: expect.body.match.body.note
-    --> services/sample/ne.test.yaml:22:22
+✕ sample.ne#failsOnNullNote — Note is set                         2ms
+  error[V5101]: expect.body.match.note
+    --> services/sample/ne.test.yaml:22:17
      |
-  22 |           body.note: {$ne: null}
-     |                      ^^^^^^^^^^^ expected {"$ne":null}, got null
+  22 |           note: {$ne: null}
+     |                 ^^^^^^^^^^^ expected {"$ne":null}, got null
 
-0 passed · 1 failed                                          4ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -142,18 +139,18 @@ A path that is not in the body has no value to compare, so `$ne` fails: a check 
 tests:
   - id: failsOnMissing
     name: A missing field fails
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.state: {$ne: closed}
+          state: {$ne: closed}
   - id: needsTheField
     name: State is present and not closed
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.state: {$exists: true, $ne: closed}
+          state: {$exists: true, $ne: closed}
 ```
 
 ```console
@@ -161,20 +158,20 @@ $ vc run sample.ne#failsOnMissing sample.ne#needsTheField
 plan  2 tests in 1 file · profile dev
 
 ✕ sample.ne#failsOnMissing — A missing field fails                2ms
-  error[V5101]: expect.body.match.body.state
-   --> services/sample/ne.test.yaml:8:23
-    |
-  8 |           body.state: {$ne: closed}
-    |                       ^^^^^^^^^^^^^ expected {"$ne":"closed"}, got nothing
-✕ sample.ne#needsTheField — State is present and not closed       2ms
-  error[V5101]: expect.body.match.body.state
-    --> services/sample/ne.test.yaml:15:23
+  error[V5101]: expect.body.match.state
+    --> services/sample/ne.test.yaml:29:18
      |
-  15 |           body.state: {$exists: true, $ne: closed}
-     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$exists":true,"$ne":"closed"}, got nothing
+  29 |           state: {$ne: closed}
+     |                  ^^^^^^^^^^^^^ expected {"$ne":"closed"}, got nothing
+✕ sample.ne#needsTheField — State is present and not closed       2ms
+  error[V5101]: expect.body.match.state
+    --> services/sample/ne.test.yaml:36:18
+     |
+  36 |           state: {$exists: true, $ne: closed}
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$exists":true,"$ne":"closed"}, got nothing
 
-0 passed · 2 failed                                          2ms · profile dev
-reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
+0 passed · 2 failed                                          3ms · profile dev
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -187,11 +184,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: isNotClosed
     name: Order is not closed
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$ne: closed}
+          status: {$ne: closed}
 `} />
 
 ## How it behaves
@@ -202,7 +199,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help lists the close names (`did you mean one of $gt, $gte?`); `vc check --fix` applies no fix when there are two.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 

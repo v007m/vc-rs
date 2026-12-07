@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.status: {$notIn: [closed, cancelled]}
+      status: {$notIn: [closed, cancelled]}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       status: active
       qty: 3
@@ -37,14 +37,11 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
+$ vc call sample#reflectOrder
 200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "qty": 3,
-    "status": "active",
-    ...
-  },
+  "qty": 3,
+  "status": "active",
   ...
 }
 ```
@@ -59,11 +56,11 @@ $ vc call sample#echoOrder
 tests:
   - id: isOpen
     name: Order is not closed or cancelled
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$notIn: [closed, cancelled]}
+          status: {$notIn: [closed, cancelled]}
 ```
 
 ```console
@@ -84,25 +81,25 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnQty
     name: Quantity is not 3
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {$notIn: [3]}
+          qty: {$notIn: [3]}
 ```
 
 ```console
 $ vc run sample.notin#failsOnQty
 plan  1 test in 1 file · profile dev
 
-✕ sample.notin#failsOnQty — Quantity is not 3                     4ms
-  error[V5101]: expect.body.match.body.qty
-    --> services/sample/notin.test.yaml:15:21
+✕ sample.notin#failsOnQty — Quantity is not 3                     2ms
+  error[V5101]: expect.body.match.qty
+    --> services/sample/notin.test.yaml:15:16
      |
-  15 |           body.qty: {$notIn: [3]}
-     |                     ^^^^^^^^^^^^^ expected {"$notIn":[3]}, got 3
+  15 |           qty: {$notIn: [3]}
+     |                ^^^^^^^^^^^^^ expected {"$notIn":[3]}, got 3
 
-0 passed · 1 failed                                          5ms · profile dev
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -115,26 +112,26 @@ A missing path has no value to look up, so `$notIn` fails: a check never passes 
 tests:
   - id: failsOnMissing
     name: A missing field fails
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.state: {$notIn: [closed]}
+          state: {$notIn: [closed]}
 ```
 
 ```console
 $ vc run sample.notin#failsOnMissing
 plan  1 test in 1 file · profile dev
 
-✕ sample.notin#failsOnMissing — A missing field fails             2ms
-  error[V5101]: expect.body.match.body.state
-   --> services/sample/notin.test.yaml:8:23
-    |
-  8 |           body.state: {$notIn: [closed]}
-    |                       ^^^^^^^^^^^^^^^^^^ expected {"$notIn":["closed"]}, got nothing
+✕ sample.notin#failsOnMissing — A missing field fails             1ms
+  error[V5101]: expect.body.match.state
+    --> services/sample/notin.test.yaml:22:18
+     |
+  22 |           state: {$notIn: [closed]}
+     |                  ^^^^^^^^^^^^^^^^^^ expected {"$notIn":["closed"]}, got nothing
 
-0 passed · 1 failed                                          3ms · profile dev
-reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+0 passed · 1 failed                                          2ms · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -145,11 +142,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: isOpen
     name: Order is not closed or cancelled
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$notIn: [closed, cancelled]}
+          status: {$notIn: [closed, cancelled]}
 `} />
 
 ## How it behaves
