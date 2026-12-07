@@ -691,6 +691,7 @@ pub enum PlanError {
     Diagnostics(Vec<Diagnostic>),
     UnknownSelector { selector: String, suggestions: Vec<String> },  // did-you-mean over test and file IDs (strsim)
     NothingSelected { reason: String },            // no test has the tag, matches the grep, or the project has none (D960)
+    NothingChanged,                                // `--changed` touched no test: a note, exit 0 (D972)
     NoSuchInstance { selector: String, count: u32 },
     ReuseOnly { selector: String, test: String },  // every test the selector picks has `reuseOnly: true`
     BadTagExpr { expr: String, reason: String },
@@ -698,7 +699,7 @@ pub enum PlanError {
     RowsNotLoaded { test: String },               // the engine did not preload a test's example rows
     NotSupportedYet { kind: &'static str, action: ActionId },  // `function:` until M4
 }
-// `PlanError::help()` gives the `help:` line. A selection that picks no test is `NothingSelected` (exit 2, no report, no history row; `vc list` prints its reason and exits 0, D960); a `--changed` one that picks nothing is `Ok` with no instances.
+// `PlanError::help()` gives the `help:` line. A selection that picks no test is `NothingSelected` (exit 2, no report, no history row; `vc list` prints its reason and exits 0, D960); a `--changed` one that touches no test is `NothingChanged`, which the engine fills with the ref and the apps print as `note: no test is touched by the changes since <ref>` with exit 0, no report and no history row (D972).
 
 // vc-model (D103). The active profile is the engine's choice, not part of the plan.
 pub struct Plan {
@@ -1620,6 +1621,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4018 | warning | A `VIB_*` environment variable is set; the prefix is now `VC_` and the old one is read for one round (D876). `vc check` counts it and puts it in `--json`, on its `.env` line or on `<environment>` (D964) | — (help: the `VC_` name that replaces it) |
 | V4019 | warning | An `examples` column is hidden by a test var of the same name (D850) | delete the test var when it only repeats `${example.<same>}` (suggested) |
 | V4020 | warning | A `VC_*` environment variable is set that vc does not read (`VC_PROFILE` is vc's output to Varlock), or a `VC_VAR_<name>` that matches a declared var only in case (D965); counted by `vc check` as V4018 is | — (help: write the name it reads) |
+| V4021 | warning | A schedule's `selectors` word (a tag, `--grep` text or glob) or an `alerts[].tags` entry matches no test (D975); an ID that names no test or file is V2003; the engine checks them once the program is built (`check_schedules.rs`, the planner's selection on each word) | — |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |
