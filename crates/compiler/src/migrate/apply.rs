@@ -44,15 +44,7 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
         }
     }
     if !merge::fold(merge::Site { entries, index, plan: &mut plan }, cx) {
-        if let Renamed::Moved(_, by_hand) = rename.to {
-            let taken = plan
-                .pairs
-                .iter()
-                .map(|(key, _)| key.clone())
-                .find(|key| entries.iter().enumerate().any(|(at, e)| at != index && e.key == *key));
-            by_hand_moves((entries, index), (by_hand, taken.unwrap_or_default()), cx);
-        }
-        return;
+        return refused_move((entries, index), (rename, &plan), cx);
     }
     let help = if matches!(rename.to, Renamed::Removed(_)) { plan.help } else { help_of(&plan) };
     let diagnostic = Diagnostic::new(Code::V1019, plan.at, plan.message).label("old spelling").help(help);
@@ -73,6 +65,17 @@ pub(super) fn rename(map: &mut Node, rename: &Rename, cx: &mut Cx<'_>) {
             put(entries, path, moved);
         }
     }
+}
+
+/// Points a move whose target the author already wrote at the keys to move by hand.
+fn refused_move((entries, index): (&mut Vec<Entry>, usize), (rename, plan): (&Rename, &Plan), cx: &mut Cx<'_>) {
+    let Renamed::Moved(_, by_hand) = rename.to else { return };
+    let taken = plan
+        .pairs
+        .iter()
+        .map(|(key, _)| key.clone())
+        .find(|key| entries.iter().enumerate().any(|(at, e)| at != index && e.key == *key));
+    by_hand_moves((entries, index), (by_hand, taken.unwrap_or_default()), cx);
 }
 
 /// Reports an old key whose new spelling the author also wrote as a V1019 with no fix, and takes
