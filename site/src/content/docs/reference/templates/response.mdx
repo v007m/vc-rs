@@ -85,7 +85,7 @@ Check with CEL. `response` is the same object there:
 ## How it behaves
 
 - `response` always means the current call. To read an earlier call, give it an `id` and use a [step ID](/vc-rs/reference/templates/step-ids/).
-- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers` or `body` is V2105. In a template (`${body.id}`) the help lists the roots and there is no fix. In a CEL expression (`body.id != ''`) the help says the reply is read under `response`, and the fix `Write response.body` is certain.
+- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers` or `body` is V2105. In a template (a bare `body.id` inside `${…}`) the help lists the roots and there is no fix. In a CEL expression (`body.id != ''`) the help says the reply is read under `response`, and the fix `Write response.body` is certain.
 - A header name written in another case is read as lowercase: `response.headers["Content-Type"]` reads `content-type`. Names are stored lowercase.
 - In CEL, `response.timing.total` is a number of milliseconds, so compare it with a number such as `2000.0`, not with `duration('2s')`. In `expect.timing`, write durations (`total: { $lt: 500ms }`).
 

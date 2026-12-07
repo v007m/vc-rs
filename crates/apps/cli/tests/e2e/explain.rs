@@ -79,3 +79,68 @@ fn config_explain_refuses_an_unknown_key() {
     assert_eq!(output.status.code(), Some(2), "{}", said(&output));
     assert!(said(&output).contains("defaults.timeout"), "{}", said(&output));
 }
+
+/// The files of the `## <section>` of an explain page: each fenced block whose first line is
+/// `# file: <path>`, as (path, text).
+fn page_files(page: &str, section: &str) -> Vec<(String, String)> {
+    let mut files = Vec::new();
+    let (mut in_section, mut lines) = (false, page.lines());
+    while let Some(line) = lines.next() {
+        if let Some(title) = line.strip_prefix("## ") {
+            in_section = title.trim() == section;
+        } else if in_section && line.starts_with("```") {
+            let body: Vec<&str> = lines.by_ref().take_while(|line| !line.starts_with("```")).collect();
+            if let Some(path) = body.first().and_then(|first| first.strip_prefix("# file: ")) {
+                files.push((path.to_owned(), body[1..].iter().fold(String::new(), |text, line| text + line + "\n")));
+            }
+        }
+    }
+    files
+}
+
+/// The V5 pages whose Wrong project runs with no service: running it prints the page's code.
+const RUNS_OFFLINE: [&str; 3] = ["V5106", "V5109", "V5113"];
+
+/// The V5 pages whose Wrong project runs against the demo, which the mock server stands in for:
+/// each api file with no `baseUrl` gets the server's. A page whose Wrong project needs a real
+/// service, a plugin or a secret is on neither list.
+const RUNS_AGAINST_THE_DEMO: [&str; 6] = ["V5101", "V5102", "V5108", "V5112", "V5116", "V5123"];
+
+/// `vc run` in the Wrong project of `code`'s explain page, as the page's reader would, with
+/// `base` as the base URL of each api file that names none; what it printed.
+fn run_wrong_project(code: &str, base: Option<&str>) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../diagnostics/explain/{code}.md"));
+    let files = page_files(&std::fs::read_to_string(path).unwrap(), "Wrong");
+    assert!(!files.is_empty(), "{code}: the Wrong section holds no file");
+    let project = Project::new(&[]);
+    let config = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: dev\n    default: true\n";
+    if !files.iter().any(|(path, _)| path.starts_with("vibranium.config")) {
+        project.write("vibranium.config.yaml", config);
+    }
+    for (path, text) in &files {
+        let text = match base {
+            Some(base) if path.ends_with(".api.yaml") && !text.contains("baseUrl") => {
+                format!("baseUrl: {base}\n{text}")
+            }
+            _ => text.clone(),
+        };
+        project.write(path, &text);
+    }
+    said(&project.vc(&["run"]).timeout(std::time::Duration::from_secs(30)).output().unwrap())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_v5_pages_wrong_project_prints_its_own_code_when_it_runs() {
+    let server = vc_mock_server::MockServer::start().await.unwrap();
+    let base = server.base_url();
+    let ran = tokio::task::spawn_blocking(move || {
+        let offline = RUNS_OFFLINE.iter().map(|code| (*code, run_wrong_project(code, None)));
+        let demo = RUNS_AGAINST_THE_DEMO.iter().map(|code| (*code, run_wrong_project(code, Some(&base))));
+        offline.chain(demo).collect::<Vec<_>>()
+    })
+    .await
+    .unwrap();
+    let missing: Vec<String> =
+        ran.iter().filter(|(code, said)| !said.contains(code)).map(|(code, said)| format!("{code}:\n{said}")).collect();
+    assert!(missing.is_empty(), "a run of the Wrong project never prints its own code:\n{}", missing.join("\n"));
+}

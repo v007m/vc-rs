@@ -100,8 +100,20 @@ function readLldRows() {
   return map;
 }
 
-/** `text` without the decision numbers the LLD cites, `(D139)`, which mean nothing to a reader of the site. */
-const withoutDecisions = (text) => text.replace(/\s*\(D\d+(?:, D\d+)*\)/g, '').trim();
+/**
+ * `text` without the decision numbers the LLD cites, which mean nothing to a reader of the site:
+ * a `D139` item inside parentheses goes (`(D139)`, `(D139, D140)`, `(suggested, D955)`), and a
+ * pair of parentheses it empties goes with it.
+ */
+const withoutDecisions = (text) =>
+  text
+    .replace(/(\s*)\(([^()]*)\)/g, (group, space, inner) => {
+      const items = inner.split(/\s*,\s*/);
+      const kept = items.filter((item) => !/^D\d{2,3}$/.test(item.trim()));
+      if (kept.length === items.length) return group;
+      return kept.length ? `${space}(${kept.join(', ')})` : '';
+    })
+    .trim();
 
 /** Escapes MDX-hostile characters in prose, leaving inline code spans as they are. */
 function escapeProse(line) {

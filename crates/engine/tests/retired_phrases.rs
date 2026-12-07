@@ -10,19 +10,22 @@ mod support;
 use docs::{files_under, root, site_pages};
 use support::Outcome;
 
-/// The line numbers in `text` that hold `(D` and digits and `)`.
+/// Whether `item` is a decision number: `D` and two or three digits.
+fn decision_item(item: &str) -> bool {
+    let item = item.trim();
+    item.strip_prefix('D')
+        .is_some_and(|digits| (2..=3).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Whether `line` has a decision number as an item inside parentheses: `(D139)`,
+/// `(D139, D140)` or `(suggested, D955)`.
+fn cites_a_decision(line: &str) -> bool {
+    line.split('(').skip(1).any(|rest| rest.split(')').next().unwrap_or_default().split(',').any(decision_item))
+}
+
+/// The line numbers in `text` that hold a decision number inside parentheses.
 fn cited_lines(text: &str) -> Vec<usize> {
-    let mut found = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let hit = line.match_indices("(D").any(|(at, _)| {
-            let digits = line[at + 2..].bytes().take_while(u8::is_ascii_digit).count();
-            digits > 0 && line[at + 2 + digits..].starts_with(')')
-        });
-        if hit {
-            found.push(index + 1);
-        }
-    }
-    found
+    text.lines().enumerate().filter(|(_, line)| cites_a_decision(line)).map(|(index, _)| index + 1).collect()
 }
 
 /// Whether `path` holds tests, or generated code, which the scan leaves out.
@@ -36,16 +39,19 @@ fn left_out(path: &str) -> bool {
         || name.ends_with("_tests.rs")
 }
 
-/// The lines of Rust source in `text` that are not comments, not a `reason =` attribute and
-/// come before the file's test module.
+/// The lines of Rust source in `text` that are not comments (a raw `doc = r"` attribute is one),
+/// not a `reason =` attribute and come before the file's test module.
 fn source_lines(text: &str) -> String {
     let mut kept = Vec::new();
+    let mut raw_doc = false;
     for line in text.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("#[cfg(test)]") {
             break;
         }
-        let comment = trimmed.starts_with("//");
+        let opens = trimmed.starts_with("doc = r\"") && !trimmed[8..].contains('"');
+        let comment = trimmed.starts_with("//") || raw_doc || opens;
+        raw_doc = (raw_doc || opens) && !(raw_doc && trimmed.trim_end().ends_with('"'));
         kept.push(if comment || line.contains("reason =") { "" } else { line });
     }
     kept.join("\n")
@@ -81,13 +87,23 @@ const FILE_LANGUAGES: [&str; 4] = ["yaml", "json", "ts", "js"];
 type Retired = (&'static str, fn(&str) -> bool);
 
 /// The messages the binary no longer prints, which a capture must not show.
-const RETIRED: [Retired; 6] = [
+const RETIRED: [Retired; 11] = [
     ("an unknown api or test in quotes", |line| line.contains("unknown api \"") || line.contains("unknown test \"")),
     ("`a <key> needs` for a key now written in backticks", needs_a_quoted_word),
     ("`in <camelCase>` at the end of a line", ends_in_a_camel_word),
     ("a quoted `equals: `", |line| line.contains("\"equals: ")),
     ("`$lt <n> ms`", lt_with_a_unit),
     ("a certain `Replace with` fix", |line| line.contains("Replace with") && line.contains("(certain)")),
+    ("a V2101 or V2103 message that starts with `${`", starts_with_a_template),
+    ("`for profile <name>` at the end of a line", ends_in_a_profile),
+    ("`: V5113: ` in a run warning", |line| line.contains(": V5113: ")),
+    ("`` `vc demo stop` stops it `` at the end of a line", |line| {
+        line.contains("vc demo stop") && line.trim_end().ends_with("stops it")
+    }),
+    (
+        "the retired `✗` mark (`vc call` prints `✕`; `vc alerts test` still prints `✗ <channel> (rule N)`)",
+        |line| line.contains('✗') && !line.contains("(rule "),
+    ),
 ];
 
 /// The keys whose shapes a message now names with the key in backticks (`poll` needs `every`); a
@@ -139,6 +155,20 @@ fn ends_in_a_camel_word(line: &str) -> bool {
     camel && (front == "in" || front.ends_with(" in"))
 }
 
+/// Whether `line` is a V2101 or V2103 message whose text starts with `${`.
+fn starts_with_a_template(line: &str) -> bool {
+    ["[V2101]: ${", "[V2103]: ${"].iter().any(|start| line.contains(start))
+}
+
+/// Whether `line` ends with `for profile ` and one word.
+fn ends_in_a_profile(line: &str) -> bool {
+    let words: Vec<&str> = line.trim_end().rsplitn(3, ' ').collect();
+    words.len() == 3
+        && words[1] == "profile"
+        && words[2].ends_with("for")
+        && words[0].chars().all(char::is_alphanumeric)
+}
+
 /// Whether `line` has `$lt`, a space, digits, a space and `ms`.
 fn lt_with_a_unit(line: &str) -> bool {
     line.match_indices("$lt ").any(|(at, _)| {
@@ -164,10 +194,41 @@ fn capture_lines(text: &str) -> Vec<(usize, &str)> {
     lines
 }
 
+/// The first word in backticks in `line`.
+fn first_quoted(line: &str) -> Option<&str> {
+    line.split('`').nth(1)
+}
+
+/// The lines of a capture that give a certain `Write` fix to a V4001 or V4004 word that does not
+/// differ from the written word in case alone: such a rename is only suggested.
+fn certain_renames(lines: &[(usize, &str)]) -> Vec<usize> {
+    let (mut hits, mut word) = (Vec::new(), None);
+    for (at, line) in lines {
+        let header = line.trim_start().starts_with("warning[") || line.trim_start().starts_with("error[");
+        if header {
+            word = ["[V4001]", "[V4004]"].iter().any(|code| line.contains(code)).then(|| first_quoted(line)).flatten();
+        }
+        let written = line.split_once("Write `").and_then(|(_, rest)| rest.split('`').next());
+        if let (Some(old), Some(new)) = (word, written)
+            && line.contains("(certain)")
+            && !old.eq_ignore_ascii_case(new)
+        {
+            hits.push(*at);
+        }
+    }
+    hits
+}
+
 /// The captures in `text` that show a retired message, as `name:line (what)`.
 fn retired_hits(name: &str, text: &str) -> Vec<String> {
     let mut hits = Vec::new();
-    for (line, content) in capture_lines(text) {
+    let lines = capture_lines(text);
+    hits.extend(
+        certain_renames(&lines)
+            .into_iter()
+            .map(|line| format!("{name}:{line} (a certain V4001 or V4004 rename that is not a case change)")),
+    );
+    for (line, content) in lines {
         for (what, held) in RETIRED {
             if held(content) {
                 hits.push(format!("{name}:{line} ({what})"));
@@ -202,6 +263,62 @@ fn no_retired_message_in_a_capture() -> Outcome<()> {
     Ok(())
 }
 
+/// Phrases no page says anywhere, in a capture, a table or prose: an install recipe that pins the
+/// `v0.1.0` tag or calls it the stable release, and the retired `a load needs` message.
+const ANYWHERE: [&str; 3] = ["--tag v0.1.0", "This installs the stable release", "a load needs"];
+
+/// The pages and sources that must not name a tag `v0.1.0` to install: no tagged release carries
+/// this language, so every recipe builds `master`.
+fn install_texts() -> Outcome<Vec<(String, String)>> {
+    let mut pages = site_pages()?;
+    pages
+        .push(("site/src/lib/install.ts".to_owned(), std::fs::read_to_string(root().join("site/src/lib/install.ts"))?));
+    Ok(pages)
+}
+
+/// The paragraphs of `text` in which `vc check --fix` is said to rename or to apply a rename, with
+/// no word about case: only a case-only rename is certain, so `--fix` applies no other.
+fn fix_renames(name: &str, text: &str) -> Vec<String> {
+    let mut hits = Vec::new();
+    let mut start = 0;
+    for block in text.split("\n\n") {
+        let flat = block.replace('\n', " ");
+        let says = [
+            "--fix` renames the api",
+            "--fix` renames the test",
+            "--fix` applies the rename",
+            "Rename every ID that breaks",
+        ]
+        .iter()
+        .any(|phrase| flat.contains(phrase));
+        if says && !flat.contains("case") && !flat.contains("suggested") {
+            hits.push(format!("{name}:{}", text[..start].lines().count() + 1));
+        }
+        start += block.len() + 2;
+    }
+    hits
+}
+
+#[test]
+fn no_retired_phrase_anywhere_and_no_blanket_fix_rename_on_a_page() -> Outcome<()> {
+    let mut hits = Vec::new();
+    for (name, text) in install_texts()? {
+        for (at, line) in text.lines().enumerate() {
+            hits.extend(
+                ANYWHERE
+                    .iter()
+                    .filter(|phrase| line.contains(**phrase))
+                    .map(|phrase| format!("{name}:{} (`{phrase}`)", at + 1)),
+            );
+        }
+        hits.extend(
+            fix_renames(&name, &text).into_iter().map(|at| format!("{at} (`--fix` renames with no word about case)")),
+        );
+    }
+    assert!(hits.is_empty(), "a retired phrase or an overstated `--fix` rename:\n{}", hits.join("\n"));
+    Ok(())
+}
+
 #[test]
 fn no_decision_number_in_site_prose() -> Outcome<()> {
     let hits: Vec<String> = site_pages()?.iter().flat_map(|(name, text)| prose_decisions(name, text)).collect();
@@ -224,4 +341,26 @@ fn each_retired_phrase_is_caught_in_a_capture_and_left_alone_in_a_file() {
 #[test]
 fn a_decision_number_in_prose_is_found_but_not_in_a_block() {
     assert_eq!(prose_decisions("p", "text (D856) more\n```yaml\n# (D12)\n```\n"), vec!["p:1"]);
+}
+
+#[test]
+fn the_round_six_patterns_catch_the_lines_they_retired() {
+    let page = "```console\nerror[V2101]: ${var.nope} is used but never set\nwarning: x for profile dev\nwarning: cache: V5113: no cache key\ndemo running on http://localhost:7421; `vc demo stop` stops it\n✗ status: expected\n```\n";
+    assert_eq!(retired_hits("p", page).len(), 5, "{:?}", retired_hits("p", page));
+    assert!(ANYWHERE.iter().any(|phrase| "| V1005 | ``a load needs `stages` `` |".contains(phrase)));
+    assert!(!ends_in_a_profile("for profile dev (default)") && ends_in_a_profile("no baseUrl for profile dev"));
+    let rename = "```console\nwarning[V4001]: test ID `getUser` is not a verb\n  = fix: Write `getsUser` (certain)\nwarning[V4001]: test ID `GetUser` is not camelCase\n  = fix: Write `getUser` (certain)\n```\n";
+    assert_eq!(retired_hits("p", rename).len(), 1, "{:?}", retired_hits("p", rename));
+    assert_eq!(fix_renames("p", "`vc check --fix` renames the api").len(), 1);
+    assert_eq!(fix_renames("p", "`vc check --fix` renames the api when the case differs").len(), 0);
+    assert!(
+        cites_a_decision("text (D856)")
+            && cites_a_decision("text (D139, D140)")
+            && cites_a_decision("(suggested, D955)")
+    );
+    assert!(
+        !cites_a_decision("a D955 outside")
+            && !cites_a_decision("(Dec 5)")
+            && !cites_a_decision("(\"it leaves D435 out\", x)")
+    );
 }
