@@ -1,14 +1,14 @@
 //! `vc check --fix`'s guard, fix by fix (D953): the fixes are checked together, and the ones whose
 //! new text meets an error the check did not have before are left out, until the rest pass.
 
-use vc_diagnostics::{Stages, TextEdit};
+use vc_diagnostics::TextEdit;
 use vc_model::{SourceFileId, SourceFiles};
 use vc_parser::{Document, Syntax};
 
 use crate::EngineError;
 use crate::edit::{Added, Changes, FileChange, internal};
 use crate::fix::NotApplied;
-use crate::uncovering::Uncovering;
+use crate::uncovering::{Known, Uncovering};
 
 /// One certain fix: its title and its edits.
 pub struct Pick {
@@ -22,7 +22,7 @@ pub type Check<'c> = &'c dyn Fn(&Changes, &Uncovering) -> Result<Added, EngineEr
 /// What one guard run needs besides the fixes.
 struct Round<'r> {
     files: &'r SourceFiles,
-    stages: Stages,
+    known: Known,
     check: Check<'r>,
 }
 
@@ -35,7 +35,7 @@ impl Round<'_> {
         let changes = changes_of(self.files, picks)?;
         let owned: Vec<(usize, TextEdit)> =
             picks.iter().flat_map(|(at, pick)| pick.edits.iter().map(move |edit| (*at, edit.clone()))).collect();
-        let uncovering = Uncovering::new(self.stages.clone(), &owned, self.files);
+        let uncovering = Uncovering::new(self.known.clone(), &owned, (self.files, &changes));
         let added = (self.check)(&changes, &uncovering)?;
         Ok((changes, uncovering, added))
     }
@@ -54,14 +54,14 @@ impl Round<'_> {
 
 /// The changes of `picks` that pass `check`, and each fix left out with its reason. While the
 /// check finds a new error, the fixes whose new text it meets are left out; when none does, the
-/// fixes of its file; when no fix touches that file, the fixes that add an error alone, else all.
+/// fixes that add an error alone; when there are none, the fixes of its file, else all (D973).
 /// Each round leaves out at least one fix, so the loop ends within the number of fixes.
 pub fn settle(
     mut picks: Vec<Pick>,
-    (files, stages): (&SourceFiles, Stages),
+    (files, known): (&SourceFiles, Known),
     check: Check<'_>,
 ) -> Result<(Changes, Vec<NotApplied>), EngineError> {
-    let (round, mut dropped) = (Round { files, stages, check }, Vec::new());
+    let (round, mut dropped) = (Round { files, known, check }, Vec::new());
     while !picks.is_empty() {
         let all: Vec<Indexed<'_>> = picks.iter().enumerate().collect();
         let (changes, uncovering, added) = round.probe(&all)?;
@@ -70,10 +70,10 @@ pub fn settle(
         };
         let mut blamed = uncovering.meeting(&error, &path);
         if blamed.is_empty() {
-            blamed = uncovering.in_file(&path);
+            blamed = round.failing_alone(&all)?;
         }
         if blamed.is_empty() {
-            blamed = round.failing_alone(&all)?;
+            blamed = uncovering.in_file(&path);
         }
         if blamed.is_empty() {
             blamed = (0..picks.len()).collect();
@@ -115,10 +115,11 @@ fn changed_file(files: &SourceFiles, id: SourceFileId, taken: &[&TextEdit]) -> R
 mod tests {
     use std::cell::Cell;
 
-    use vc_diagnostics::{Code, Diagnostic, Stages, TextEdit};
+    use vc_diagnostics::{Code, Diagnostic, Diagnostics, Stages, TextEdit};
     use vc_model::{ContentHash, Pos, SourceFile, SourceFileId, SourceFiles, SourcePath, SourceSpan};
 
     use super::{Pick, settle};
+    use crate::uncovering::Known;
     use crate::edit::Added;
 
     const TEXT: &str = "tags: smoke\nrepeat: '3'\n";
@@ -151,7 +152,7 @@ mod tests {
             calls.set(calls.get() + 1);
             Ok((calls.get() == 1).then(|| (error_at(0, 7), "a.test.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Stages::new()), &check).unwrap();
+        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert_eq!(changes.titles, ["Write 3"]);
         assert_eq!(changes.files[0].after, "tags: smoke\nrepeat: 3\n");
         assert!(dropped[0].reason.contains("V2302"), "{:?}", dropped[0]);
@@ -166,7 +167,7 @@ mod tests {
             let a_changed = changes.files.iter().any(|file| file.path == "a.test.yaml");
             Ok(a_changed.then(|| (error_at(0, 0), "a.test.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Stages::new()), &check).unwrap();
+        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert_eq!(changes.titles, ["B"]);
         assert_eq!(dropped.len(), 1);
     }
@@ -179,7 +180,7 @@ mod tests {
             let a_changed = changes.titles.iter().any(|title| title == "A");
             Ok(a_changed.then(|| (error_at(1, 0), "b.api.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Stages::new()), &check).unwrap();
+        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert_eq!(changes.titles, ["B"]);
         assert_eq!(dropped.iter().map(|left| left.title.as_str()).collect::<Vec<_>>(), ["A"]);
     }
@@ -193,7 +194,7 @@ mod tests {
             calls.set(calls.get() + 1);
             Ok(Some((error_at(0, 100), "other.test.yaml".to_owned())))
         };
-        let (changes, dropped) = settle(picks, (&files, Stages::new()), &check).unwrap();
+        let (changes, dropped) = settle(picks, (&files, Known::new(Stages::new(), &Diagnostics::new(), &files)), &check).unwrap();
         assert!(changes.is_empty());
         assert_eq!(dropped.len(), 2);
         assert!(calls.get() <= 3, "one check, then one for each fix alone: {}", calls.get());

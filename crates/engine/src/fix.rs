@@ -7,7 +7,7 @@ use vc_parser::{Document, Syntax};
 use crate::edit::Changes;
 use crate::fix_json::for_syntax;
 use crate::fix_settle::{Pick, settle};
-use crate::uncovering::Uncovering;
+use crate::uncovering::{Known, Uncovering};
 use crate::{CheckReport, CheckRequest, Engine, EngineError};
 
 /// What `vc check --fix` found and would change.
@@ -59,13 +59,14 @@ impl Engine {
     /// As [`Engine::fix`].
     pub fn fix_codes(&self, request: &CheckRequest, codes: &[Code]) -> Result<FixReport, EngineError> {
         let compiled = self.with_check_findings(self.compiled()?, &request.paths);
-        let (before, stages) = (compiled.diagnostics.clone(), compiled.stages.clone());
+        let before = compiled.diagnostics.clone();
+        let known = Known::new(compiled.stages.clone(), &before, &compiled.files);
         let report = Self::selected(compiled, request)?;
         let (picks, mut not_applied) = certain_fixes(&report.diagnostics, &report.files, codes);
         let check = |changes: &Changes, uncovering: &Uncovering| {
             self.first_added(&before, (changes, &|new, path| uncovering.takes(new, path)))
         };
-        let (changes, dropped) = settle(picks, (&report.files, stages), &check)?;
+        let (changes, dropped) = settle(picks, (&report.files, known), &check)?;
         not_applied.extend(dropped);
         Ok(FixReport { report, changes, not_applied })
     }

@@ -147,6 +147,7 @@ mod sync_snapshot;
 mod test_auth;
 mod test_history;
 mod uncovering;
+mod uncovering_items;
 mod user;
 mod user_settings;
 mod user_settings_text;
