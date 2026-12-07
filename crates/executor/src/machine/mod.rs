@@ -83,6 +83,8 @@ pub struct ActionReport {
     /// The failure of an earlier attempt that the action's `retry` got past: a test whose action
     /// passed only after one is flaky (D862).
     pub retried: Option<Box<Failure>>,
+    /// How many times the action ran for this report: one, plus each `retry` it took (D976).
+    pub attempts: u32,
 }
 
 impl ActionReport {
@@ -100,6 +102,7 @@ impl ActionReport {
             warnings: Vec::new(),
             failing: None,
             retried: None,
+            attempts: 1,
         }
     }
 

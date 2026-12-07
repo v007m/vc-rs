@@ -11,6 +11,8 @@ use serde_json::Value;
 use vc_interfaces::{ExchangeRow, ReportError, RunSummary};
 use vc_model::{Location, RunStatus, TestStatus, Totals};
 
+use crate::teardown::TeardownView;
+
 /// The snapshot layout; a snapshot of another version is refused, not misread.
 const VERSION: u32 = 1;
 
@@ -72,22 +74,6 @@ pub struct CleanupView {
 pub struct AbandonedView {
     pub action: String,
     pub owner: OwnerView,
-}
-
-/// A teardown block that failed (D304): `afterAll` with its file, or `afterRun` with none, and
-/// the masked message of its first failed action.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TeardownView {
-    pub block: String,
-    pub file: Option<String>,
-    pub message: String,
-}
-
-impl TeardownView {
-    /// The block as the console names it: `afterAll in users.crud`, `afterRun`.
-    pub fn label(&self) -> String {
-        self.file.as_ref().map_or_else(|| self.block.clone(), |file| format!("{} in {file}", self.block))
-    }
 }
 
 /// Per-phase timings in milliseconds.
@@ -230,6 +216,9 @@ pub struct RunSnapshot {
     /// The teardown blocks that failed; a snapshot from before they were kept has none.
     #[serde(default)]
     pub(crate) teardown_failures: Vec<TeardownView>,
+    /// The setup blocks (`beforeAll`, `beforeRun`) that failed (D971); older snapshots have none.
+    #[serde(default)]
+    pub(crate) setup_failures: Vec<TeardownView>,
 }
 
 /// The parts of a snapshot the recorder gathers, before the run facts are known.
@@ -243,14 +232,43 @@ pub struct Gathered {
     pub cleanups: Vec<CleanupView>,
     pub abandoned: Vec<AbandonedView>,
     pub teardown_failures: Vec<TeardownView>,
+    pub setup_failures: Vec<TeardownView>,
 }
 
 impl RunSnapshot {
     pub(crate) fn new(run: RunFacts, gathered: Gathered) -> Self {
-        let Gathered { project, profile_names, files, tests, lifecycle, cleanups, abandoned, teardown_failures } =
-            gathered;
+        let Gathered {
+            project,
+            profile_names,
+            files,
+            tests,
+            lifecycle,
+            cleanups,
+            abandoned,
+            teardown_failures,
+            setup_failures,
+        } = gathered;
         let version = VERSION;
-        Self { version, run, project, profile_names, files, tests, lifecycle, cleanups, abandoned, teardown_failures }
+        Self {
+            version,
+            run,
+            project,
+            profile_names,
+            files,
+            tests,
+            lifecycle,
+            cleanups,
+            abandoned,
+            teardown_failures,
+            setup_failures,
+        }
+    }
+
+    /// The setup blocks that failed, as the console names them: `beforeAll in users.crud`,
+    /// `beforeRun` (D971).
+    #[must_use]
+    pub fn setup_failed(&self) -> Vec<String> {
+        self.setup_failures.iter().map(TeardownView::label).collect()
     }
 
     /// The teardown blocks that failed, as the console names them: `afterAll in users.crud`,

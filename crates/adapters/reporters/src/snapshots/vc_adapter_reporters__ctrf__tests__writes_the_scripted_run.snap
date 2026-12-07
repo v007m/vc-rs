@@ -44,6 +44,7 @@ expression: "serde_json::to_string_pretty(&document).unwrap()"
         "dev"
       ],
       "seed": null,
+      "setupFailures": [],
       "status": "failed",
       "teardownFailures": [],
       "totals": {

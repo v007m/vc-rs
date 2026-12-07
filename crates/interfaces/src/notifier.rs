@@ -43,6 +43,16 @@ pub trait NotifierFactory: Send + Sync {
     fn stand_in(&self, _channel: &str, _key: &str) -> Value {
         Value::String("stand-in".to_owned())
     }
+
+    /// What `channel` would post for `notice` from `settings` as written, `${secret.*}` left as
+    /// text: `{"endpoint": "<url as written, or where it posts by default>", "body": <JSON>}`.
+    /// It builds no notifier, opens no connection and reads no secret (D981).
+    ///
+    /// # Errors
+    ///
+    /// [`NotifyError::Unknown`] for a channel it does not build, [`NotifyError::Settings`] when
+    /// `settings` is not a mapping.
+    fn preview(&self, channel: &str, settings: &Value, notice: &Notice) -> Result<Value, NotifyError>;
 }
 
 /// What one alert rule says about a run: why it fired and the run's outcome, already redacted.
@@ -65,6 +75,9 @@ pub struct Notice {
     /// The teardown blocks that failed, as the console names them: `afterAll in users.crud`,
     /// `afterRun` (D304).
     pub teardown: Vec<String>,
+    /// The setup blocks that failed, as the console names them: `beforeAll in users.crud`,
+    /// `beforeRun` (D971).
+    pub setup: Vec<String>,
     /// Where the run's report is: a file path or a URL.
     pub report: Option<String>,
     /// A sample `vc alerts test` sends, not a run's: titled `[test]`, and a `PagerDuty`
@@ -83,6 +96,7 @@ impl Notice {
             failures: Vec::new(),
             breaches: Vec::new(),
             teardown: Vec::new(),
+            setup: Vec::new(),
             report: None,
             test: false,
         }
@@ -110,6 +124,12 @@ impl Notice {
     #[must_use]
     pub fn teardown(self, teardown: Vec<String>) -> Self {
         Self { teardown, ..self }
+    }
+
+    /// The same notice naming the failed `setup` blocks.
+    #[must_use]
+    pub fn setup(self, setup: Vec<String>) -> Self {
+        Self { setup, ..self }
     }
 
     /// The same notice pointing at `report`.

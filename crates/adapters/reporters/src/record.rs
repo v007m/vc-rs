@@ -84,6 +84,7 @@ impl Recorder {
             cleanups: collector.cleanups.iter().map(|cleanup| encode::cleanup(names, cleanup)).collect(),
             abandoned: abandoned.collect(),
             teardown_failures: self.teardown.failures(&collector.lifecycle),
+            setup_failures: self.teardown.setup_failures(&collector.lifecycle),
             tests: self.tests,
         };
         RunSnapshot::new(run, gathered)

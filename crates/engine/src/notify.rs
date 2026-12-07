@@ -131,6 +131,7 @@ pub async fn send(alerting: Option<Alerting>, run: RunSummary, ending: Ending) -
         breaches: ending.breaches,
         ran: ending.ran,
         teardown: ending.teardown,
+        setup: ending.setup,
         report: report.map(|path| path.to_string_lossy().replace('\\', "/")),
     };
     let mut problems = Vec::new();

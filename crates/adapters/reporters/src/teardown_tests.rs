@@ -162,3 +162,31 @@ fn the_html_summary_lists_them() {
     let summary = entries.iter().find(|(key, _)| key == "summary").map(|(_, value)| value).unwrap();
     assert_eq!(summary["teardownFailures"], expected());
 }
+
+/// A project with a `beforeRun` and a `beforeAll` that both fail.
+#[test]
+fn setup_blocks_are_listed_apart_from_teardown_and_named_in_the_json_and_junit_reports() {
+    let config = CONFIG.replace("afterRun:", "beforeRun:\n  - id: warm\n    call: users#get\nafterRun:");
+    let crud = CRUD.replace("afterAll:", "beforeAll:\n  - id: seed\n    call: users#get\nafterAll:");
+    let (program, plan) = testing::project_of(&[
+        ("vibranium.config.yaml", &config),
+        ("services/users/users.api.yaml", USERS),
+        ("services/users/crud.test.yaml", &crud),
+    ]);
+    let context = ReporterContext::new(program, plan, Capture::new().0);
+    let (plan, file) = (context.plan(), &context.plan().files[0]);
+    let failed = |action, owner| Event::ActionFinished {
+        action,
+        owner,
+        outcome: ActionOutcome::Failed(Failure::new(MESSAGE).with_code("V5101")),
+    };
+    let events =
+        [failed(plan.before_run[0].action, OwnerKey::Run), failed(file.before_all[0].action, OwnerKey::File(file.id))];
+    let snapshot = testing::record(&context, &events).1;
+    assert_eq!(snapshot.setup_failed(), ["beforeRun", "beforeAll in users.crud"]);
+    assert!(snapshot.teardown_failures.is_empty(), "setup is not teardown");
+    let ctrf: Value = serde_json::from_str(&written(&CtrfFormat, &snapshot)).unwrap();
+    assert_eq!(ctrf["results"]["extra"]["setupFailures"][1]["block"], "beforeAll");
+    let junit = written(&JunitFormat, &snapshot);
+    assert!(junit.contains(&format!("<system-err>beforeRun failed: {MESSAGE}</system-err>")), "{junit}");
+}

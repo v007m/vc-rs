@@ -57,7 +57,13 @@ impl Payload for Slack {
         let line = |failure: NoticeFailure| format!("• {}: {}", failure.test, failure.message);
         let lines = text::listed(notice).into_iter().map(line).chain(text::more(notice)).collect::<Vec<_>>();
         blocks.extend((!lines.is_empty()).then(|| section(&lines.join("\n"))));
-        blocks.extend(text::breaches(notice).into_iter().chain(text::teardown(notice)).map(|line| section(&line)));
+        blocks.extend(
+            text::breaches(notice)
+                .into_iter()
+                .chain(text::setup(notice))
+                .chain(text::teardown(notice))
+                .map(|line| section(&line)),
+        );
         let context = |report: String| json!({"type": "context", "elements": [{"type": "mrkdwn", "text": report}]});
         blocks.extend(text::report(notice).map(context));
         let mut message = json!({"text": headline, "blocks": blocks});
@@ -86,6 +92,7 @@ impl Payload for Teams {
             text::more(notice)
                 .into_iter()
                 .chain(text::breaches(notice))
+                .chain(text::setup(notice))
                 .chain(text::teardown(notice))
                 .chain(text::report(notice))
                 .map(block),
@@ -104,6 +111,10 @@ impl Payload for PagerDuty {
             "url" => Value::String("https://example.invalid/hook".to_owned()),
             _ => Value::String("stand-in".to_owned()),
         }
+    }
+
+    fn default_endpoint(&self) -> Option<&'static str> {
+        Some("the PagerDuty Events API")
     }
 
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String> {
@@ -151,6 +162,7 @@ fn details(notice: &Notice) -> Value {
         "failures": failures.collect::<Vec<_>>(),
         "moreFailures": notice.failures.len().saturating_sub(text::listed(notice).len()),
         "breaches": notice.breaches,
+        "setupFailed": notice.setup,
         "teardownFailed": notice.teardown,
         "report": notice.report,
         "test": notice.test,

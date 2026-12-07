@@ -81,11 +81,13 @@ pub struct FileEnd {
     pub totals: Totals,
     /// The `afterAll` actions that failed.
     pub teardown_failures: usize,
+    /// The `beforeAll` actions that failed, which fails the run even when no test was blocked (D971).
+    pub setup_failures: usize,
 }
 
 impl From<Totals> for FileEnd {
     fn from(totals: Totals) -> Self {
-        Self { totals, teardown_failures: 0 }
+        Self { totals, teardown_failures: 0, setup_failures: 0 }
     }
 }
 
@@ -103,6 +105,7 @@ pub struct FileOrchestrator {
     cleaning: Option<ActionId>,
     totals: Totals,
     teardown_failures: usize,
+    setup_failures: usize,
     cancelled: bool,
     aborted: bool,
 }
@@ -123,6 +126,7 @@ impl FileOrchestrator {
             cleaning: None,
             totals: Totals::default(),
             teardown_failures: 0,
+            setup_failures: 0,
             cancelled: false,
             aborted: false,
         }
@@ -188,6 +192,7 @@ impl FileOrchestrator {
         self.cleanups.extend(report.cleanups);
         match self.phase {
             FilePhase::BeforeAll(index) => {
+                self.setup_failures += usize::from(report.outcome.failure().is_some());
                 self.shared.record(self.file.before_all.get(index), report.outcome);
                 self.phase = FilePhase::BeforeAll(index + 1);
                 if self.cancelled { self.wind_down(out) } else { self.resume_before(out) }
@@ -328,7 +333,11 @@ impl FileOrchestrator {
     fn finish(&mut self, out: &mut Vec<FileCommand>) {
         self.phase = FilePhase::Done;
         out.push(FileCommand::Emit(Event::FileFinished { file: self.file.id, totals: self.totals }));
-        out.push(FileCommand::Finish(FileEnd { totals: self.totals, teardown_failures: self.teardown_failures }));
+        out.push(FileCommand::Finish(FileEnd {
+            totals: self.totals,
+            teardown_failures: self.teardown_failures,
+            setup_failures: self.setup_failures,
+        }));
     }
 }
 

@@ -64,6 +64,7 @@ fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
         "totals": encode::totals(run.totals),
         "lifecycle": lifecycle(snapshot),
         "teardownFailures": snapshot.teardown_failures,
+        "setupFailures": snapshot.setup_failures,
         "files": files,
         "shardSize": SHARD,
     })

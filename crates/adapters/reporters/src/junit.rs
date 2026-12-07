@@ -8,7 +8,8 @@ use std::fmt::Write as _;
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::{TestStatus, Totals};
 
-use crate::view::{TeardownView, TestView};
+use crate::teardown::TeardownView;
+use crate::view::TestView;
 use crate::{Destination, Format, RunSnapshot, text, xml};
 
 /// The file the format writes.
@@ -29,7 +30,8 @@ fn document(snapshot: &RunSnapshot) -> String {
     let run = &snapshot.run;
     let suites: String = suites(snapshot).iter().map(|(file, tests)| suite(file, tests, run.seed)).collect();
     let head = xml::open("testsuites", &counts(snapshot.project(), run.totals, run.duration_ms));
-    let teardown: String = snapshot.teardown_failures.iter().map(teardown_failure).collect();
+    let lifecycle = snapshot.setup_failures.iter().chain(&snapshot.teardown_failures);
+    let teardown: String = lifecycle.map(teardown_failure).collect();
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{head}\n{suites}{teardown}</testsuites>\n")
 }
 

@@ -96,6 +96,7 @@ pub struct RunOrchestrator {
     cleaning: Option<ActionId>,
     totals: Totals,
     teardown_failures: usize,
+    setup_failures: usize,
     files_left: usize,
     interrupts: u8,
     cancelled: bool,
@@ -115,6 +116,7 @@ impl RunOrchestrator {
             cleaning: None,
             totals: Totals::default(),
             teardown_failures: 0,
+            setup_failures: 0,
             files_left: 0,
             interrupts: 0,
             cancelled: false,
@@ -183,6 +185,7 @@ impl RunOrchestrator {
         self.cleanups.extend(report.cleanups);
         match self.phase {
             RunPhase::BeforeRun(index) => {
+                self.setup_failures += usize::from(report.outcome.failure().is_some());
                 self.shared.record(self.plan.before_run.get(index), report.outcome);
                 self.phase = RunPhase::BeforeRun(index + 1);
                 self.resume_before(out);
@@ -227,6 +230,7 @@ impl RunOrchestrator {
     fn file_done(&mut self, end: FileEnd, out: &mut Vec<RunCommand>) {
         self.totals.merge(end.totals);
         self.teardown_failures += end.teardown_failures;
+        self.setup_failures += end.setup_failures;
         self.files_left = self.files_left.saturating_sub(1);
         if self.files_left == 0 {
             self.after_files(out);
@@ -344,7 +348,7 @@ impl RunOrchestrator {
     const fn summary(&self) -> RunSummary {
         let status = if self.interrupts > 0 {
             RunStatus::Cancelled
-        } else if self.totals.failures() > 0 || self.teardown_failures > 0 {
+        } else if self.totals.failures() > 0 || self.teardown_failures > 0 || self.setup_failures > 0 {
             RunStatus::Failed
         } else {
             RunStatus::Passed

@@ -37,7 +37,8 @@ impl JsonReporter {
     #[must_use]
     pub fn summary(&self, run: &RunSummary) -> Value {
         let failures = self.teardown.failures(&self.collector.lifecycle);
-        with(summary(&self.names, run), json!({"teardownFailures": failures}))
+        let setup = self.teardown.setup_failures(&self.collector.lifecycle);
+        with(summary(&self.names, run), json!({"teardownFailures": failures, "setupFailures": setup}))
     }
 
     /// `event` as its line, after the collector has seen it (a `testFinished` line reads the

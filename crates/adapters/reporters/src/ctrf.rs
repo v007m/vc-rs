@@ -9,8 +9,9 @@ use serde_json::Value;
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::TestStatus;
 
+use crate::teardown::TeardownView;
+use crate::view::TestView;
 use crate::view::{AbandonedView, CheckView, CleanupView, ExchangeView, FailureView, RunFacts, StepView};
-use crate::view::{TeardownView, TestView};
 use crate::{Destination, Format, RunSnapshot, encode, text};
 
 /// The file the format writes.
@@ -90,6 +91,7 @@ struct RunExtra<'a> {
     cleanups: &'a [CleanupView],
     abandoned: &'a [AbandonedView],
     teardown_failures: &'a [TeardownView],
+    setup_failures: &'a [TeardownView],
 }
 
 #[derive(Serialize)]
@@ -162,6 +164,7 @@ fn extra(snapshot: &RunSnapshot) -> RunExtra<'_> {
         cleanups: &snapshot.cleanups,
         abandoned: &snapshot.abandoned,
         teardown_failures: &snapshot.teardown_failures,
+        setup_failures: &snapshot.setup_failures,
     }
 }
 

@@ -75,6 +75,21 @@ fn failed_before_run_actions_reach_the_files_and_block_dependants() {
     assert_eq!(failed, Some(vec![sim::act(1), sim::act(2)]));
 }
 
+/// A failed `beforeRun` action, or a file whose `beforeAll` failed, fails a run whose tests all
+/// passed (D971).
+#[test]
+fn a_failed_setup_fails_the_run_even_when_no_test_was_blocked() {
+    let mut respond = |action: vc_model::ActionId| sim::fail(action.index());
+    let log = sim::drive_run(RunOrchestrator::new(plan(&[(1, &[])], 1, &[]), false), &mut respond, &[passed(1)]);
+    assert_eq!(finish(&log), RunSummary { status: RunStatus::Failed, totals: passed(1) });
+    let end = FileEnd { setup_failures: 1, ..FileEnd::from(passed(1)) };
+    let (run, _) = running().transition(RunInput::FileDone(end));
+    let (run, _) = run.transition(RunInput::ActionDone(ActionReport::passed()));
+    let (_, commands) = run.transition(RunInput::CleanupDone);
+    let finished = Event::RunFinished { status: RunStatus::Failed, totals: passed(1) };
+    assert!(matches!(&commands[..], [RunCommand::Emit(event), RunCommand::Report(_)] if *event == finished));
+}
+
 #[test]
 fn the_status_follows_the_totals() {
     let cases = [
