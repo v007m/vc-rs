@@ -49,7 +49,7 @@ pub struct DemoArgs {
 
 #[derive(Subcommand)]
 enum DemoCommand {
-    /// Starts the demo service on localhost: `/users` and token auth, `/echo`, the `/events` (SSE) and
+    /// Starts the demo service on localhost: `/users` and token auth, `/echo`, `/reflect`, the `/events` (SSE) and
     /// `/ws` (WebSocket) streams, and gRPC with reflection (`demo.v1.GreeterService`).
     Start {
         /// The port to listen on.

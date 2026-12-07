@@ -68,8 +68,8 @@ struct AuthArgs {
     /// Its type: `bearer`, `basic`, `apiKey`, `oauth2ClientCredentials`, …
     #[arg(long = "type", value_name = "TYPE")]
     auth_type: Option<String>,
-    /// Sets one key of the auth (`--field username=${var.user}`); repeat it for more. A credential
-    /// is written only as a template.
+    /// Sets one key of the auth (`--field username=ada`; `--field claims.iss=me` for a nested
+    /// one); repeat it for more. A credential is written only as a template.
     #[arg(long = "field", value_name = "KEY=VALUE", value_parser = field_pair)]
     fields: Vec<(String, String)>,
     /// Prints what was added as JSON, and never asks.
@@ -81,7 +81,7 @@ struct AuthArgs {
 fn field_pair(text: &str) -> Result<(String, String), String> {
     match text.split_once('=') {
         Some((key, value)) if !key.trim().is_empty() => Ok((key.trim().to_owned(), value.to_owned())),
-        _ => Err("`--field` takes `key=value`, such as `--field username=${var.user}`".to_owned()),
+        _ => Err("`--field` takes `key=value`, such as `--field username=ada`".to_owned()),
     }
 }
 

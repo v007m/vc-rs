@@ -61,3 +61,29 @@ fn no_rule_for_the_profiles_exits_2() {
     let output = project.vc(&["alerts", "test"]).assert().code(2).get_output().clone();
     assert!(said(&output).contains("no alert rule matches these profiles"), "{}", said(&output));
 }
+
+/// `--dry-run` prints each channel's endpoint as written and its body, and sends nothing: a
+/// webhook at a closed port and a `PagerDuty` key that is set nowhere still exit 0, and a server
+/// the third channel points at sees no request (D981).
+#[tokio::test(flavor = "multi_thread")]
+async fn alerts_dry_run_sends_nothing() {
+    let server = MockServer::start().await.unwrap();
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let alerts = format!(
+        "alerts:\n  - on: [failed]\n    notify:\n      - webhook: {{url: 'http://127.0.0.1:{closed}/hook'}}\n\
+         \x20     - pagerduty: {{routingKey: '${{secret.PD_KEY}}'}}\n      - slack: {{url: '{}/echo'}}\n",
+        server.base_url()
+    );
+    let project = Project::new(&[]);
+    project.write(CONFIG.0, &format!("{}{alerts}", CONFIG.1));
+    project.write(".env.schema", "# @sensitive\nPD_KEY=\n");
+    let output = project.vc(&["alerts", "test", "--dry-run"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains(&format!("webhook (rule 1) would post to http://127.0.0.1:{closed}/hook\n")), "{stdout}");
+    assert!(stdout.contains("pagerduty (rule 1) would post to the PagerDuty Events API\n"), "{stdout}");
+    assert!(stdout.contains("\"routing_key\": \"${secret.PD_KEY}\""), "the key is shown as written: {stdout}");
+    assert!(stdout.contains("slack (rule 1) would post to ") && !stdout.contains('✓'), "{stdout}");
+    let stats = server.stats().await.unwrap();
+    assert_eq!(stats.count("POST /echo"), 0, "nothing was sent: {stats:?}");
+}

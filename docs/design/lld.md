@@ -1193,7 +1193,7 @@ When a run ends, `engine/src/alerts.rs` decides which rules fire. It is pure: `d
 - The channels come from `EngineBuilder::notifiers`, else `NotifierRegistry::standard` over the transport the run secured (D402); no second transport is built. `vc run` and `vc load` set their alerting up right after the secured step, before any reporter or history run begins, so `previous` is the last run already stored.
 - Every channel that cannot be built or sent to adds a `V5117: <reason>` line to `RunReport.notices`; the exit code is unchanged.
 
-`vc alerts test` sends a sample instead of a run's notice (`Engine::test_alerts`, `engine/src/alert_samples.rs`; D257).
+`vc alerts test` sends a sample instead of a run's notice (`Engine::test_alerts`, `engine/src/alert_samples.rs`; D257); with `--dry-run` (`Engine::preview_alerts`, `engine/src/alert_preview.rs`) it asks `NotifierFactory::preview` for each channel's endpoint and body from the settings as written, and sends nothing (D981).
 - The settings and profiles load as for `vc call`; nothing is planned, run or recorded.
 - The rules are those whose `profiles` match, ignoring `tags` and `on`; none gives an empty list (exit 2).
 - The notice is a `failure` with `Notice.test` set: one passed and one failed test, the failure `<project>#sampleTest`. Every channel's headline starts `[test] `.

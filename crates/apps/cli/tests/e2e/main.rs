@@ -12,6 +12,7 @@
 mod alerts;
 mod allowed;
 mod approvals;
+mod attempts;
 mod auth;
 mod bodies;
 mod cache;
@@ -50,6 +51,7 @@ mod redaction;
 mod report_dir;
 mod reports;
 mod scheduling;
+mod setup;
 mod sigv4;
 mod spec_headers;
 mod sse;

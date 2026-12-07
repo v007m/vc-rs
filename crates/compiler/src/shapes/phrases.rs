@@ -15,6 +15,7 @@ const SCALAR_HELP: &[(&str, &str)] = &[("expect", "{status: 200}")];
 const LIST_HELP: &[(&str, &str)] = &[("notify", "[{slack: …}]")];
 
 /// `word` with "a" or "an" before it.
+#[must_use]
 pub fn article(word: &str) -> String {
     let bare = word.trim_start_matches('`');
     let vowel = bare.starts_with(['a', 'e', 'i', 'o', 'u']) || bare.starts_with("ID");

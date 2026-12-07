@@ -60,6 +60,13 @@ impl NotifierFactory for FakeNotifiers {
         self.channels.iter().cloned().collect()
     }
 
+    fn preview(&self, channel: &str, settings: &Value, _: &Notice) -> Result<Value, NotifyError> {
+        if !self.channels.contains(channel) {
+            return Err(NotifyError::Unknown { channel: channel.to_owned(), known: self.channels().join(", ") });
+        }
+        Ok(serde_json::json!({"endpoint": settings.get("url"), "body": {"channel": channel}}))
+    }
+
     fn create(&self, channel: &str, settings: &Value) -> Result<Box<dyn Notifier>, NotifyError> {
         if !self.channels.contains(channel) {
             return Err(NotifyError::Unknown { channel: channel.to_owned(), known: self.channels().join(", ") });

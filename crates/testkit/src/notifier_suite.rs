@@ -70,6 +70,7 @@ pub fn notifier_factory_suite(factory: &dyn NotifierFactory, case: &ChannelCase)
     let channels = factory.channels();
     assert!(channels.is_sorted() && channels.iter().any(|known| known == channel), "lists {channel}: {channels:?}");
     assert!(factory.create(channel, settings).is_ok(), "builds {channel} from {settings}");
+    assert_previews(factory, (channel, settings));
     let unknown = factory.create("carrierPigeon", settings).err();
     let known = channels.join(", ");
     assert_eq!(unknown, Some(NotifyError::Unknown { channel: "carrierPigeon".to_owned(), known }));
@@ -79,6 +80,15 @@ pub fn notifier_factory_suite(factory: &dyn NotifierFactory, case: &ChannelCase)
         assert_eq!(error.code().to_string(), "V5117", "every notifier failure is V5117");
         assert_holds_none(&error.to_string(), &[settings, bad]);
     }
+}
+
+/// A factory previews a channel it builds, with a `body`, and not one it does not know.
+fn assert_previews(factory: &dyn NotifierFactory, (channel, settings): (&str, &Value)) {
+    let notice = full_notice(AlertTrigger::Failure);
+    let preview = factory.preview(channel, settings, &notice);
+    assert!(preview.as_ref().is_ok_and(|shown| shown.get("body").is_some()), "previews {channel}: {preview:?}");
+    let unseen = factory.preview("carrierPigeon", settings, &notice).err();
+    assert!(matches!(unseen, Some(NotifyError::Unknown { .. })), "previews no unknown channel: {unseen:?}");
 }
 
 /// Checks `message` holds no string of `values` longer than three characters.

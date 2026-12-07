@@ -432,6 +432,19 @@ pub fn vc_engine::AgentUsage::default() -> Self
 impl core::fmt::Debug for vc_engine::AgentUsage
 pub fn vc_engine::AgentUsage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::AgentUsage
+#[non_exhaustive] pub struct vc_engine::AlertPreview
+pub vc_engine::AlertPreview::body: serde_json::value::Value
+pub vc_engine::AlertPreview::channel: alloc::string::String
+pub vc_engine::AlertPreview::endpoint: alloc::string::String
+pub vc_engine::AlertPreview::error: core::option::Option<alloc::string::String>
+pub vc_engine::AlertPreview::rule: usize
+impl core::clone::Clone for vc_engine::AlertPreview
+pub fn vc_engine::AlertPreview::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_engine::AlertPreview
+pub fn vc_engine::AlertPreview::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::AlertPreview
+pub fn vc_engine::AlertPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::AlertPreview
 #[non_exhaustive] pub struct vc_engine::AlertSent
 pub vc_engine::AlertSent::channel: alloc::string::String
 pub vc_engine::AlertSent::error: core::option::Option<alloc::string::String>
@@ -856,6 +869,8 @@ pub fn vc_engine::Engine::plugin_list(&self) -> core::result::Result<alloc::vec:
 pub fn vc_engine::Engine::plugin_remove(&self, &str) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::policy_check(&self, &vc_engine::AgentCall) -> core::result::Result<vc_engine::Permission, vc_engine::EngineError>
+impl vc_engine::Engine
+pub fn vc_engine::Engine::preview_alerts(&self, &vc_engine::ExplainRequest) -> core::result::Result<alloc::vec::Vec<vc_engine::AlertPreview>, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::preview_digest(&self, &vc_engine::Changes) -> core::result::Result<alloc::string::String, vc_engine::EngineError>
 pub fn vc_engine::Engine::write(&self, &vc_engine::Changes) -> core::result::Result<(), vc_engine::EngineError>

@@ -49,7 +49,7 @@ impl Engine {
     }
 
     /// The sample: one passed test and one failed, `<project>#sampleTest`, under `profiles`.
-    fn sample(&self, program: &Program, profiles: &[String]) -> Notice {
+    pub(crate) fn sample(&self, program: &Program, profiles: &[String]) -> Notice {
         let project = self.project_name(program);
         let totals = Totals { passed: 1, failed: 1, ..Totals::default() };
         let summary = RunSummary::new(RunStatus::Failed, totals).timed(self.clock.now_ms(), Duration::ZERO);
