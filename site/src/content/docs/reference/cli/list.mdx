@@ -123,11 +123,18 @@ $ vc list apis --json
 | Code | When |
 | --- | --- |
 | `0` | The list printed |
-| `2` | `<KIND>` is missing, the project has errors, or a selector matches nothing |
+| `2` | `<KIND>` is missing, the project has errors, or a selector names no test or file |
 
 ```console
 $ vc list tests zzz
 error: no test or test file matches `zzz`
+```
+
+A filter that leaves no test is a note, not an error: `vc list` prints the reason on stderr and exits 0 (with `--json`, stdout is `[]`). `vc run` and `vc plan` refuse the same filter with exit 2.
+
+```console
+$ vc list tests --tag nope
+warning: no test has the tag `nope`
 ```
 
 ## JSON output

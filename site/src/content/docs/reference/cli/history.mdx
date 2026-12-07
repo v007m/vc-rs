@@ -45,9 +45,9 @@ In the [sample project](/vc-rs/reference/cli/#the-project-these-pages-use), afte
 
 ```console
 $ vc history --limit 3
-   22  2026-12-03 13:21Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
-   21  2026-12-03 13:21Z  cancelled  load · 248 iterations · 0 errors  profile dev  sample.strict
-   20  2026-12-03 13:21Z  failed     load · 618 iterations · 0 errors  profile dev  sample.strict
+   24  2026-12-07 05:36Z  failed     3 passed · 1 failed  profile dev  sample.extra
+   23  2026-12-07 05:36Z  cancelled  load · 44 iterations · 0 errors  profile dev  sample.strict
+   22  2026-12-07 05:36Z  failed     load · 442 iterations · 0 errors  profile dev  sample.strict
 ```
 
 The columns are the run number, when it started (UTC), the status, the totals, the profiles and the selector. The status is `passed`, `failed` or `cancelled`. A load run (here `sample.strict`) shows its iterations and errors instead of tests; a breached threshold makes it `failed`.
@@ -56,9 +56,9 @@ The columns are the run number, when it started (UTC), the status, the totals, t
 
 ```console
 $ vc history show
-   22  2026-12-03 13:21Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile dev  sample.extra
+   24  2026-12-07 05:36Z  failed     3 passed · 1 failed  profile dev  sample.extra
   failed   sample.extra#findsAda
-           body.match[0].name: expected "Grace Hopper", got "Ada Lovelace"
+           expect.body.match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```
 
 Only the tests that did not pass are listed, with their failure message. Pass a run number to see an older run: `vc history show 20`.
@@ -66,18 +66,18 @@ Only the tests that did not pass are listed, with their failure message. Pass a 
 ### JSON
 
 ```console
-$ vc history show 22 --json
+$ vc history show 24 --json
 {
   "run": {
-    "finishedMs": 1796304105407,
-    "id": 22,
+    "finishedMs": 1796621781207,
+    "id": 24,
     "kind": "run",
     "profiles": [
       "dev"
     ],
-    "seed": 4623277916525219,
+    "seed": 3474821357907052,
     "selector": "sample.extra",
-    "startedMs": 1796304105403,
+    "startedMs": 1796621781203,
     "status": "failed",
     "totals": {
       "allowedFailures": 0,
@@ -90,15 +90,6 @@ $ vc history show 22 --json
     "vcVersion": "0.1.0"
   },
   "tests": [
-    {
-      "attempts": 1,
-      "blockedBy": null,
-      "durationMs": 1,
-      "id": "sample.extra#findsAda",
-      "message": "body.match[0].name: expected \"Grace Hopper\", got \"Ada Lovelace\"",
-      "reason": null,
-      "status": "failed"
-    },
     {
       "attempts": 1,
       "blockedBy": null,
@@ -121,6 +112,15 @@ $ vc history show 22 --json
       "attempts": 1,
       "blockedBy": null,
       "durationMs": 2,
+      "id": "sample.extra#findsAda",
+      "message": "expect.body.match[0].name: expected \"Grace Hopper\", got \"Ada Lovelace\"",
+      "reason": null,
+      "status": "failed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 2,
       "id": "sample.extra#rejectsBadEmail › empty",
       "message": null,
       "reason": null,
@@ -134,11 +134,11 @@ $ vc history show 22 --json
 
 ### Drop old runs
 
-With 27 runs stored:
+With 24 runs stored:
 
 ```console
 $ vc history prune --keep 20
-pruned 7 runs
+pruned 4 runs
 ```
 
 ## Exit codes

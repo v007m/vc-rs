@@ -6,7 +6,7 @@ sidebar: { order: 10 }
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-Creates definitions for you, in the right file and following the [naming conventions](/vc-rs/start/project-layout/). Each subcommand derives the file from the ID, appends to it (creating it when needed), and refuses to write an api or a test that would leave the project with an error. An auth definition can still need keys you add yourself; see [`vc new auth`](#vc-new-auth).
+Creates definitions for you, in the right file and following the [naming conventions](/vc-rs/start/project-layout/). Each subcommand derives the file from the ID, appends to it (creating it when needed), and refuses to write an api or a test that would leave the project with an error. An auth definition can still need keys you add yourself, or give with `--field`; see [`vc new auth`](#vc-new-auth).
 
 ```console
 $ vc new api [OPTIONS] <ID>
@@ -157,11 +157,12 @@ Adds an auth definition to the config's `auth` list. On a terminal it asks for t
 | --- | --- | --- |
 | `<ID>` | | The auth's ID: `partnerToken` |
 | `--type` | `<TYPE>` | `basic`, `bearer`, `apiKey`, `oauth2ClientCredentials`, `oauth2Password`, `oauth2AuthorizationCode`, `oauth2RefreshToken`, `flow`, `mtls`, `plugin`, `awsSigV4`, `jwt` or `oauth2JwtBearer`. Required when it cannot ask |
+| `--field` | `<KEY=VALUE>` | Sets one key of the auth, such as `--field tokenUrl=https://id.example.com/oauth/token`. Repeat it for more keys. A credential key (`password`, `token`, `clientSecret` and the like) is written only as a template: `--field password=${secret.SVC_PASSWORD}` |
 | `--json` | | Prints what was added as JSON, and never asks |
 
 ```console
 $ vc new auth partnerToken --type bearer --json
-{"added":"partnerToken","line":55,"path":"vibranium.config.yaml"}
+{"added":"partnerToken","line":58,"missing":[],"path":"vibranium.config.yaml"}
   Declare PARTNER_TOKEN_TOKEN in .env.schema
   set `PARTNER_TOKEN_TOKEN` in `.env` or the environment; runs stop with V5114 until it has a value
 ```
@@ -174,7 +175,23 @@ auth:
     token: ${secret.PARTNER_TOKEN_TOKEN}
 ```
 
-When it does not ask, `id` and `type` are written, plus a secret reference for each credential the type needs: `token: ${secret.PARTNER_TOKEN_TOKEN}` for `bearer`, `password` for `basic` and `oauth2Password`, `value` for `apiKey` and `refreshToken` for `oauth2RefreshToken`. When the project has a `.env.schema`, the name is declared there as a `NAME=` line; without one, a note says to add it. A note per name then says to set it in `.env` or the environment: until it has a value, runs stop with V5114. The notes go to stderr with `--json`, so stdout stays one JSON object. Add the other fields yourself; `vc check` reports a needed key that is still missing (V1005), such as a `flow`'s `requests` or an `oauth2ClientCredentials`'s `tokenUrl`. See [Auth](/vc-rs/reference/auth/).
+When it does not ask, `id` and `type` are written, plus a secret reference for each credential the type needs: `token: ${secret.PARTNER_TOKEN_TOKEN}` for `bearer`, `password` for `basic` and `oauth2Password`, `value` for `apiKey` and `refreshToken` for `oauth2RefreshToken`. When the project has a `.env.schema`, the name is declared there as a `NAME=` line; without one, a note says to add it. A note per name then says to set it in `.env` or the environment: until it has a value, runs stop with V5114. The notes go to stderr with `--json`, so stdout stays one JSON object. `--field` sets the other keys without asking. A key the type needs that nobody gave is listed in a note, and in the JSON `missing` list, and the auth is still written (a `flow`'s `requests` or an `oauth2ClientCredentials`'s `tokenUrl`, say), so the file can fail `vc check` with V1005 until you add it:
+
+```console
+$ vc new auth oauthSvc --type oauth2ClientCredentials --field clientId=abc --json
+{"added":"oauthSvc","line":62,"missing":["tokenUrl"],"path":"vibranium.config.yaml"}
+  `tokenUrl` is not set: add it, or run again with `--field tokenUrl=…`
+```
+
+A credential given as plain text is refused, and nothing is written (exit 2):
+
+```console
+$ vc new auth badSecret --type basic --field password=hunter2 --json
+error: `password` is a credential, so it is never written to YAML as itself
+  = help: write it as a template, such as `${secret.PARTNER_TOKEN}`, and declare the secret in `.env.schema`
+```
+
+See [Auth](/vc-rs/reference/auth/).
 
 ## vc new file
 

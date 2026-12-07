@@ -93,11 +93,11 @@ With no `write` in the profile's `agents` block, `write_definition` returns `isE
 {
   "kind": "refused",
   "reason": "refused: dev: agents.write is deny",
-  "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`"
+  "help": "a person can widen the profile's `agents` block in vibranium.config.yaml"
 }
 ```
 
-A tool that needs a person's approval waits until someone runs [`vc approve`](/vc-rs/reference/cli/approve/).
+A refusal like this creates no approval request, and its help does not offer one. A tool that needs a person's approval waits until someone runs [`vc approve`](/vc-rs/reference/cli/approve/).
 
 ## Exit codes
 

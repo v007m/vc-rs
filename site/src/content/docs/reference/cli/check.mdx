@@ -55,11 +55,11 @@ error[V2003]: unknown api `sample#creatUser`
   |           ^^^^^^^^^^^^^^^^ no api has this ID
   = help: did you mean one of `sample#createUser`, `sample#getUser`?
 
-error[V2101]: ${var.userId} is used but never set
+error[V2101]: `${var.userId}` is used but never set
   --> services/sample/sample.api.yaml:44:18
    |
 44 |     path: /users/${var.userId}
-   |                  ^^^^^^^^^^^^^ no level sets userId for profile dev
+   |                  ^^^^^^^^^^^^^ no level sets `userId` for the profile `dev`
   ::: services/orders/checkout.test.yaml:8:11
    |
  8 |     call: sample#getUser
@@ -85,7 +85,7 @@ warning[V4004]: tag `Slow_Net` is not lower kebab-case
 1 | tags: [Slow_Net]
   |        ^^^^^^^^ rename it
   = help: tags are lower case, with a dash between words: `slow-net`
-  = fix: Rename to slow-net (certain)
+  = fix: Write `slow-net` (certain)
 
 warning[V4001]: test ID `PlacesOrder` is not camelCase
  --> services/orders/checkout.test.yaml:3:9
@@ -93,21 +93,21 @@ warning[V4001]: test ID `PlacesOrder` is not camelCase
 3 |   - id: PlacesOrder
   |         ^^^^^^^^^^^ rename it
   = help: test IDs are camelCase third-person verbs: `placesAnOrder`
-  = fix: Rename to placesAnOrder (certain)
+  = fix: Write `placesAnOrder` (certain)
 
 warning[V3104]: this skip expired after 2026-01-01
   --> services/orders/checkout.test.yaml:11:14
    |
 11 |       until: 2026-01-01
-   |              ^^^^^^^^^^ today is 2026-12-03
+   |              ^^^^^^^^^^ today is 2026-12-07
    = note: an expired skip is ignored, so the test runs again
    = help: remove the skip, or move `until` later if the reason still holds
-   = fix: Remove the skip (certain)
+   = fix: Drop `skip` (certain)
 
 0 errors · 3 warnings · 4 files checked
 ```
 
-Warnings do not change the exit code. A `fix:` marked `(certain)` is one `--fix` can apply.
+Warnings do not change the exit code. A `fix:` marked `(certain)` is one `--fix` can apply: it writes the same word (a difference in case, an old spelling, a plural), or rewrites one value that has only one meaning. A close name, such as `sample#createUser` for `sample#creatUser`, is a suggestion: it appears in `help:` as "did you mean", and `--fix` leaves it for you to decide.
 
 ### Apply the fixes
 
@@ -135,6 +135,33 @@ Apply 3 fixes? [y/N] y
 ```
 
 Answer `n` (or press Enter) and it prints `nothing changed`. With nothing to fix it prints the diagnostics, then `no certain fixes to apply`.
+
+`--fix` applies a fix only when its new text meets no new error. A fix that would add one is not applied, and a line says why: `not applied: <the fix> (it would add error[V2302] at services/orders/checkout.test.yaml:5: …)`. A JSON file takes the fixes that edit a value, and the rest are `not applied`. Each pass that wrote prints `✓ applied N fixes`, and the check that follows shows what is left.
+
+### Environment variables
+
+`vc check` also reads the process environment and the project's `.env`. A `VIB_` name (the old prefix) is V4018, and a `VC_` name that vc does not read is V4020. They are warnings, counted in the summary and listed in `--json`, with the `.env` line they point at:
+
+```console
+$ vc check
+warning[V4018]: `VIB_PROFILE` is set; the prefix is now `VC_`
+ --> .env:1:1
+  |
+1 | VIB_PROFILE=
+  | ^^^^^^^^^^^
+  = help: rename it `VC_PROFILES`
+
+warning[V4020]: `VC_PROFILE` is set, but vc does not read a variable of that name
+ --> .env:2:1
+  |
+2 | VC_PROFILE=
+  | ^^^^^^^^^^
+  = help: it is what vc gives Varlock; to choose a profile set `VC_PROFILES`
+
+0 errors · 2 warnings · 4 files checked
+```
+
+The values are never printed. A variable of the process environment, not of `.env`, has no line to point at, so its diagnostic names the variable alone.
 
 ### JSON for scripts and editors
 
@@ -185,7 +212,7 @@ $ vc check --json
 ## How it behaves
 
 - `vc run`, `vc watch` and `vc plan` run the same check first and stop on any error.
-- Codes start with a letter and a digit for their group: V1 syntax, V2 references and types, V3 lifecycle, V4 conventions, V5 run time. `vc check` prints V1 to V4. V5 codes appear during a run.
+- Codes start with a letter and a digit for their group: V1 syntax, V2 references and types, V3 lifecycle, V4 conventions, V5 run time. `vc check` prints V1 to V4, and the few V5 codes it can tell before a run: V5117 for an alert channel's settings and V5120 for a plugin a run cannot use. The other V5 codes appear during a run.
 - `NO_COLOR` turns off colors. Output to a pipe has no colors either.
 
 ## Related

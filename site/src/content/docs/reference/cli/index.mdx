@@ -165,7 +165,7 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 | `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, sync, mcp, tui, ui, alerts test, config explain | The active profiles, as a comma list or repeated; later ones win |
 | `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, alerts test, config explain | Sets one config value over every other config layer |
 | `--var` | `<NAME=VALUE>` | run, watch, load, call | Sets one var for this run, over every other level; repeat it for more |
-| `--json` | | check, plan, list, history, cache list, load, new auth | Prints JSON instead of text |
+| `--json` | | check, run, watch, plan, list, history, cache list, load, new auth | Prints JSON instead of text (on run and watch, one event per line) |
 
 `--set` accepts these keys: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry` (a count), `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
 

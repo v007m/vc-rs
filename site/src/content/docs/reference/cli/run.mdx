@@ -178,7 +178,12 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 
 In a project that is a git repository:
 
+An empty selection is refused before anything runs: no report is written and no history row is added.
+
 ```console
+$ vc run --tag nope
+error: no test has the tag `nope`
+  = help: `vc list tests` lists the tests and their tags
 $ vc run --profile staging
 error: --profile: no profile `staging`
   = help: the profiles are dev
@@ -198,6 +203,7 @@ error: --changed: cannot list the files changed since nosuchref: fatal: Needed a
 | `exchanged` | `action`, `owner`, `method`, `url`, `status`, `ms`; `messages` (the count, for a stream call that received any) |
 | `checkEvaluated` | `action`, `owner`, `check` `{key, expected, actual, passed, diff, error, code, origin, location {path, line, column}}` |
 | `actionFinished` | `action`, `owner`, `status`, `failure` |
+| `runRefused` | `check` (the check report: `diagnostics` and `summary`). Printed alone when the project has errors, so nothing ran; the human text goes to stderr and the exit code is 2 |
 | `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `reason` |
 | `cleanupFinished` | A cleanup action finished |
 | `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures}` |
