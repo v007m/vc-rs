@@ -55,7 +55,7 @@ At least one of `headers`, `query` or `cookies` must hold a value.
 **The request it signed.** Every value an auth plugin returns is treated as a secret.
 
 ```console
-$ stampKey=s3cr3tkey vc call sample#echoStamped
+$ STAMP_KEY=s3cr3tkey vc call sample#echoStamped
 stamp: credentials for partnerStamp (tenant eu)
 200 OK · 2 ms · api expect passed
 {
@@ -80,9 +80,9 @@ stamp: credentials for partnerStamp (tenant eu)
 **An empty answer.** When `auth/credentials` returns `{}`, the request fails:
 
 ```console
-$ stampKey=s3cr3tkey vc call sample#echoStamped
+$ STAMP_KEY=s3cr3tkey vc call sample#echoStamped
 stamp: credentials for partnerStamp (tenant eu)
-✗ credentials could not be obtained: the `partnerStamp` auth plugin failed: `auth/credentials` returned no headers, query or cookies
+✕ credentials could not be obtained: the `partnerStamp` auth plugin failed: `auth/credentials` returned no headers, query or cookies
 ```
 
 In a run, the test fails with `error[V5114]: credentials could not be obtained: ...` and the same reason.
@@ -90,7 +90,7 @@ In a run, the test fails with `error[V5114]: credentials could not be obtained: 
 **A plugin that is not approved.**
 
 ```console
-✗ credentials could not be obtained: the `partnerStamp` auth plugin failed: plugin `stamp` cannot be used: not approved: `vc plugin add` it
+✕ credentials could not be obtained: the `partnerStamp` auth plugin failed: plugin `stamp` cannot be used: not approved: `vc plugin add` it
 ```
 
 ## Try it
@@ -110,7 +110,7 @@ auth:
     plugin: stamp
     config:
       tenant: eu
-      apiKey: \${secret.partnerKey}
+      apiKey: \${secret.PARTNER_KEY}
 `} />
 
 ## How it behaves

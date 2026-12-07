@@ -13,7 +13,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
 ```
 
 ## Syntax
@@ -41,13 +41,13 @@ The event:
 **A failed run triggers.**
 
 ```json
-{"dedup_key":"try-syntax-b/dev","event_action":"trigger","payload":{"custom_details":{"breaches":[],"failures":[{"message":"status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/18/ctrf.json","teardownFailed":[],"trigger":"failed"},"severity":"error","source":"try-syntax-b","summary":"try-syntax-b: run failed (default) — 0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
+{"dedup_key":"try-syntax-b/dev","event_action":"trigger","payload":{"custom_details":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","teardownFailed":[],"test":false,"trigger":"failed"},"severity":"error","source":"try-syntax-b","summary":"try-syntax-b: run failed (dev) — 0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
 ```
 
 **The next passing run resolves.** It has the same `dedup_key`, so PagerDuty closes the same incident. This rule set `severity: critical`.
 
 ```json
-{"dedup_key":"try-syntax-b/dev","event_action":"resolve","payload":{"custom_details":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/33/ctrf.json","teardownFailed":[],"trigger":"recovered"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run recovered (default) — 1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTE"}
+{"dedup_key":"try-syntax-b/dev","event_action":"resolve","payload":{"custom_details":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/6/ctrf.json","teardownFailed":[],"test":false,"trigger":"recovered"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run recovered (dev) — 1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
 ```
 
 **Page only for load breaches.**
@@ -57,15 +57,15 @@ alerts:
   - on: [thresholdBreached]
     notify:
       - pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
           severity: warning
 ```
 
 **A missing key, and a severity PagerDuty does not know.**
 
 ```console
-warning[V5117]: the `pagerduty` alert channel needs `routingKey`
-warning[V5117]: the `pagerduty` alert channel `severity` is one of critical, error, warning, info
+warning[V5117]: the `pagerduty` alert channel needs `routingKey`; a run cannot send to it
+warning[V5117]: the `pagerduty` alert channel `severity` is one of critical, error, warning, info; a run cannot send to it
 ```
 
 `vc check` reports these too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
@@ -82,7 +82,7 @@ alerts:
     profiles: [prod]
     notify:
       - pagerduty:
-          routingKey: \${secret.pdRoutingKey}
+          routingKey: \${secret.PD_ROUTING_KEY}
           severity: critical
 `} />
 

@@ -22,9 +22,9 @@ alerts:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `on` | list of `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached` | `[failed]` | no | The [triggers](/vc-rs/reference/plugins/triggers/) this rule fires on |
-| `profiles` | list of profile IDs | all | no | The rule applies only to runs under one of these profiles |
-| `tags` | list of tags | all | no | The rule sees only tests with one of these tags (a test's own tags or its file's) |
+| `on` | one text or a list of `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached` | `[failed]` | no | The [triggers](/vc-rs/reference/plugins/triggers/) this rule fires on |
+| `profiles` | one profile ID or a list of them | all | no | The rule applies only to runs under one of these profiles. A profile the config does not have is [V2002](/vc-rs/reference/diagnostics/v2002/) |
+| `tags` | list of tags | all | no | One tag alone is [V2302](/vc-rs/reference/diagnostics/v2302/): write `[smoke]`. The rule sees only tests with one of these tags (a test's own tags or its file's) |
 | `id` | camelCase ID | — | no | Names the alert in messages |
 | `enabled` | boolean | `true` | no | `false` keeps it from sending |
 | `notify` | list of channel maps | — | yes | Each key is a channel: `webhook`, `slack`, `teams` or `pagerduty`, with its settings |
@@ -62,7 +62,7 @@ alerts:
     tags: [smoke]
     notify:
       - pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
 ```
 
 **Several channels.** Channels are sent in the order written. You can list them as separate items, or as several keys of one item.
@@ -74,11 +74,11 @@ alerts:
       - slack:
           url: ${secret.SLACK_WEBHOOK}
       - teams:
-          url: ${secret.teamsWebhook}
+          url: ${secret.TEAMS_WEBHOOK}
       - webhook:
           url: ${env.QA_HOOK_URL}
         pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
 ```
 
 **What a failed send looks like.** It is a warning after the run; the exit code does not change.
@@ -122,9 +122,9 @@ alerts:
 
 ```console
 warning[V5117]: no alert channel `email`; a run cannot send to it
-  --> vibranium.config.yaml:72:9
+  --> vibranium.config.yaml:62:9
    |
-72 |       - email:
+62 |       - email:
    |         ^^^^^ unknown channel
    = help: the alert channels are pagerduty, slack, teams, webhook
 ```
@@ -139,14 +139,14 @@ warning[V5117]: no alert channel `email`; a run cannot send to it
 | [V2107](/vc-rs/reference/diagnostics/v2107/) | `${env.X}` reads a name `.env.schema` declares as a secret. Use `${secret.X}` |
 
 ```console
-error[V2107]: `${env.PD_KEY}` reads a secret that `.env.schema` declares
-  --> vibranium.config.yaml:55:16
-   |
-55 |           url: ${env.PD_KEY}
-   |                ^^^^^^^^^^^^^ PD_KEY is a secret
-   = note: a declared secret is reachable only as `${secret.X}`, so it is masked everywhere
-   = help: write `${secret.PD_KEY}`
-   = fix: Replace with secret.PD_KEY (certain)
+error[V2107]: `${env.PD_ROUTING_KEY}` reads a secret that `.env.schema` declares
+ --> vibranium.config.yaml:9:16
+  |
+9 |           url: ${env.PD_ROUTING_KEY}
+  |                ^^^^^^^^^^^^^^^^^^^^^ PD_ROUTING_KEY is a secret
+  = note: a declared secret is reachable only as `${secret.X}`, so it is masked everywhere
+  = help: write `${secret.PD_ROUTING_KEY}`
+  = fix: Write `secret.PD_ROUTING_KEY` (certain)
 
 1 error · 0 warnings · 1 file checked
 ```

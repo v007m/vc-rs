@@ -50,7 +50,7 @@ plugins:
     integrity: blake3-5d2b236bd2f863cf6f724276c99c6bead89a55c72638b0da32478b52fbfcaf80
     permissions:
       hosts: []
-      secrets: [stampKey]
+      secrets: [STAMP_KEY]
       files: []
   - id: summary
     source: path:plugins/summary
@@ -83,8 +83,8 @@ Run `vc plugin add path:plugins/summary` again to approve it.
 $ vc plugin list
 stamp  auth 0.1.0  path:plugins/stamp  not approved: `vc plugin add` it  may reach: nothing
 
-$ stampKey=s3cr3tkey vc call sample#echoStamped
-✗ credentials could not be obtained: the `partnerStamp` auth plugin failed: plugin `stamp` cannot be used: not approved: `vc plugin add` it
+$ STAMP_KEY=s3cr3tkey vc call sample#echoStamped
+✕ credentials could not be obtained: the `partnerStamp` auth plugin failed: plugin `stamp` cannot be used: not approved: `vc plugin add` it
 ```
 
 ## Try it

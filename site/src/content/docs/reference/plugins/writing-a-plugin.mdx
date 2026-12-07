@@ -118,19 +118,19 @@ This page builds two small plugins in Python, using only the standard library: a
    ```console
    $ vc run sample.basics sample.flip sample.wobble
    ...
-   4 passed · 1 failed · 1 flaky                                104ms · profile dev
-   reports  …/.vibranium/reports/28/{ctrf.json,digest.md}
+   4 passed · 1 failed · 1 flaky                                107ms · profile dev
+   reports  …/.vibranium/reports/2/{ctrf.json,digest.md}
    next     vc run --failed
-   seed 2405169031753500: pass `--seed 2405169031753500` to run with the same generated data
+   seed 1314028740357125: pass `--seed 1314028740357125` to run with the same generated data
    ```
 
-   ```markdown title=".vibranium/reports/28/digest.md"
+   ```markdown title=".vibranium/reports/2/digest.md"
    # Nightly digest: failed
 
    0 allowedFailures, 0 blocked, 1 failed, 1 flaky, 4 passed, 0 skipped
 
-   - [x] sample.basics#listsUsers (passed)
    - [ ] sample.flip#listsUsersWithStatus (failed)
+   - [x] sample.basics#listsUsers (passed)
    - [x] sample.basics#rejectsMissingEmail (passed)
    - [x] sample.basics#createsUser (passed)
    - [x] sample.basics#getsCreatedUser (passed)
@@ -147,7 +147,7 @@ For a `path:` plugin, `vibranium.lock` holds a hash of its installed files. Afte
 
 <Steps>
 
-1. **Declare the secret it needs.** The plugin will read `stampKey` with `secrets/get`.
+1. **Declare the secret it needs.** The plugin will read `STAMP_KEY` with `secrets/get`.
 
    ```yaml title="plugins/stamp/vibranium.plugin.yaml"
    id: stamp
@@ -157,7 +157,7 @@ For a `path:` plugin, `vibranium.lock` holds a hash of its installed files. Afte
      command: python3
      args: [stamp.py]
    permissions:
-     secrets: [stampKey]
+     secrets: [STAMP_KEY]
    ```
 
 2. **Answer `auth/credentials`.** It uses the same `read` and `send` as the reporter, plus a `secret` helper.
@@ -183,7 +183,7 @@ For a `path:` plugin, `vibranium.lock` holds a hash of its installed files. Afte
            tenant = config.get("tenant", "none")
            print(f"stamp: credentials for {params['auth']} (tenant {tenant})", file=sys.stderr)
            return {
-               "headers": {"x-stamp": f"{tenant}:{secret('stampKey')}"},
+               "headers": {"x-stamp": f"{tenant}:{secret('STAMP_KEY')}"},
                "query": {"realm": settings.get("realm", "default")},
                "expiresIn": 300,
            }
@@ -197,7 +197,7 @@ For a `path:` plugin, `vibranium.lock` holds a hash of its installed files. Afte
    ```
 
    ```text title=".env.schema"
-   stampKey=
+   STAMP_KEY=
    ```
 
    ```yaml title="vibranium.config.yaml"
@@ -225,7 +225,7 @@ For a `path:` plugin, `vibranium.lock` holds a hash of its installed files. Afte
 4. **Call it.** The plugin's stderr line shows in your terminal, and the values it returned are redacted.
 
    ```console
-   $ stampKey=s3cr3tkey vc call sample#echoStamped
+   $ STAMP_KEY=s3cr3tkey vc call sample#echoStamped
    stamp: credentials for partnerStamp (tenant eu)
    200 OK · 2 ms · api expect passed
    {

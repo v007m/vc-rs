@@ -58,7 +58,7 @@ summary  reporter 1.0.0  path:plugins/summary  asks for more: secret REPORT_TOKE
 
 $ vc run
 ...
-warning: plugin `summary`: asks for more: secret REPORT_TOKEN; `vc plugin add` it again; its report is not written
+warning[V5120]: plugin `summary`: asks for more: secret REPORT_TOKEN; `vc plugin add` it again; its report is not written
 ```
 
 **What the OS stops.** A reporter with `permissions: {}` tries four things and writes what happened, run on macOS:
@@ -95,7 +95,7 @@ auth:
     plugin: stamp
     config:
       tenant: eu
-      apiKey: ${secret.partnerKey}
+      apiKey: ${secret.PARTNER_KEY}
 ```
 
 ## Try it
@@ -113,7 +113,7 @@ auth:
     plugin: stamp
     config:
       tenant: eu
-      apiKey: \${secret.partnerKey}
+      apiKey: \${secret.PARTNER_KEY}
 `} />
 
 ## How it behaves

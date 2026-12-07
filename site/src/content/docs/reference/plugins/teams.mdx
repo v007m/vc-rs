@@ -13,7 +13,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - teams:
-          url: ${secret.teamsWebhook}
+          url: ${secret.TEAMS_WEBHOOK}
 ```
 
 ## Syntax
@@ -38,7 +38,7 @@ The message is a `message` with one Adaptive Card (version 1.4) attachment. The 
 **A failed run.**
 
 ```json
-{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Medium","text":"try-syntax-b: run failed (default)","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"TextBlock","wrap":true},{"facts":[{"title":"sample.flip#listsUsersWithStatus","value":"status: expected [418], got 200"}],"type":"FactSet"},{"text":"Report: .vibranium/reports/18/ctrf.json","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive"}],"type":"message"}
+{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Medium","text":"try-syntax-b: run failed (dev)","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"TextBlock","wrap":true},{"facts":[{"title":"sample.flip#listsUsersWithStatus","value":"expect.status: expected [418], got 200"}],"type":"FactSet"},{"text":"Report: .vibranium/reports/5/ctrf.json","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive"}],"type":"message"}
 ```
 
 **Teams next to Slack.** Both get the same alert.
@@ -48,7 +48,7 @@ alerts:
   - on: [failed]
     notify:
       - teams:
-          url: ${secret.teamsWebhook}
+          url: ${secret.TEAMS_WEBHOOK}
       - slack:
           url: ${secret.SLACK_WEBHOOK}
 ```
@@ -56,7 +56,7 @@ alerts:
 **A URL that is not http or https.**
 
 ```console
-warning[V5117]: the `teams` alert channel `url` is not an http or https URL
+warning[V5117]: the `teams` alert channel `url` is not an http or https URL; a run cannot send to it
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
@@ -71,7 +71,7 @@ alerts:
   - on: [failed, recovered]
     notify:
       - teams:
-          url: \${secret.teamsWebhook}
+          url: \${secret.TEAMS_WEBHOOK}
 `} />
 
 ## How it behaves

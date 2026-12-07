@@ -57,7 +57,7 @@ entry:
   command: python3
   args: [stamp.py]
 permissions:
-  secrets: [stampKey]
+  secrets: [STAMP_KEY]
 ```
 
 **A Node plugin that declares everything it touches.**
@@ -104,10 +104,10 @@ reports:
 
 - The command runs in the plugin's installed folder, `.vibranium/plugins/<id>/`. `entry.command` is a program started directly, with `entry.args`, and never through a shell: the same way Docker and Kubernetes run an exec-form command.
 - A manifest that says `kind` or `permissions.network`, the old names of `type` and `permissions.hosts`, is refused with a help line that names the new key. A plugin folder holds `vibranium.plugin.yaml`; the old `vibranium-plugin.yaml` is not read.
-- `vc plugin add` checks the manifest's shape, and warns, but still adds the plugin, when `entry.command` cannot be found. The run then cannot start it. On macOS:
+- `vc plugin add` checks the manifest's shape, and warns, but still adds the plugin, when `entry.command` cannot be found: the add prints ``warning: its entry program `ghost-program` cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml``. The run then cannot start it:
 
   ```console
-  warning[V5118]: cannot write the `ghost` report: plugin `ghost` could not start: `initialize` failed: plugin `ghost` stopped: it exited with exit status: 71
+  warning[V5118]: cannot write the `ghost` report: plugin `ghost` could not start: cannot run `ghost-program`: it cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml
   ```
 - When you change `permissions`, run `vc plugin add` again. Until then the run refuses the plugin, because it asks for more than `vibranium.lock` grants.
 

@@ -34,17 +34,17 @@ reports:
 **Events a one-test run sends.** In order: `runStarted`, `fileStarted`, `actionStarted`, `exchanged`, `checkEvaluated`, `actionFinished`, `testFinished`, `fileFinished`, `runFinished`. Two of them:
 
 ```json
-{"event": "testFinished", "test": "sample.basics#listsUsers", "label": "sample.basics#listsUsers", "instance": 0, "status": "passed", "attempts": 1, "durationMs": 0, "failure": null, "reason": null}
+{"attempts": 1, "durationMs": 1, "event": "testFinished", "failure": null, "instance": 0, "label": "sample.basics#listsUsers", "name": "Lists users", "reason": null, "status": "passed", "test": "sample.basics#listsUsers"}
 ```
 
 ```json
-{"event": "exchanged", "action": "call sample#listUsers", "method": "GET", "url": "http://localhost:7421/users", "status": 200, "ms": 2, "owner": {"instance": 0, "kind": "instance"}}
+{"action": "call sample#listUsers", "event": "exchanged", "method": "GET", "ms": 1, "owner": {"instance": 0, "kind": "instance"}, "status": 200, "url": "http://localhost:7421/users"}
 ```
 
 **The summary sent to `reporter/finish`.**
 
 ```json
-{"event": "summary", "status": "passed", "profiles": ["dev"], "startedMs": 1794332389609, "durationMs": 26, "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}, "artifacts": []}
+{"artifacts": [], "durationMs": 2, "event": "summary", "profileNames": {}, "profiles": ["dev"], "startedMs": 1796621689477, "status": "passed", "teardownFailures": [], "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}}
 ```
 
 **A file in a subfolder.** The sample reporter returns `plugin/report.txt`; the run lists it with the other reports:
@@ -63,12 +63,19 @@ warning[V5118]: cannot write the `escape` report: `../../escape.txt` is not a fi
 
 ```console
 error[V2302]: `stamp` is an `auth` plugin, not a reporter, so it writes no report
+  --> vibranium.config.yaml:44:19
+   |
+44 |   formats: [ctrf, stamp]
+   |                   ^^^^^ not a reporter
+   = help: `reports.formats` takes ctrf, junit, html and reporter plugins' IDs: remove `stamp`
+
+1 error · 0 warnings · 3 files checked
 ```
 
 A run that goes ahead anyway warns and writes no report for it:
 
 ```console
-warning: plugin `stamp` is an `auth` plugin, not `reporter`; its report is not written
+warning[V5120]: plugin `stamp` is an `auth` plugin, not `reporter`; its report is not written
 ```
 
 ## Try it
@@ -103,11 +110,13 @@ reports:
 
 ```console
 error[V2302]: expected one of ctrf, junit, html or a reporter plugin's ID, found `nosuch`
-  --> vibranium.config.yaml:49:35
+  --> vibranium.config.yaml:44:19
    |
-49 |   formats: [ctrf, summary, ghost, nosuch]
-   |                                   ^^^^^^ not a report format or plugin
+44 |   formats: [ctrf, nosuch]
+   |                   ^^^^^^ not a report format or plugin
    = help: expected one of `ctrf`, `junit`, `html`
+
+1 error · 0 warnings · 3 files checked
 ```
 
 ## Related

@@ -37,25 +37,25 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 **failed.** A test expected `418` and got `200`.
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/15/ctrf.json","teardownFailed":[],"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1794332027009,"stop":1794332027017,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/5/ctrf.json","teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796621328453,"stop":1796621328455,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **recovered.** The next run, after fixing the test. A third passing run sends nothing, because the previous run did not fail.
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/16/ctrf.json","teardownFailed":[],"trigger":"recovered"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1794332034557,"stop":1794332034566,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/6/ctrf.json","teardownFailed":[],"test":false,"trigger":"recovered"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796621328579,"stop":1796621328581,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **flaky.** A test with `retry: {max: 2}` that failed once, then passed.
 
 ```console
-~ sample.wobble#passesOnRetry flaky (2 attempts)                306ms
+~ sample.wobble#passesOnRetry flaky (2 attempts)                104ms
 
-0 passed · 1 flaky                                           310ms · profile dev
+0 passed · 1 flaky                                           105ms · profile dev
 ```
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/20/ctrf.json","teardownFailed":[],"trigger":"flaky"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1794332094217,"stop":1794332094527,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/3/ctrf.json","teardownFailed":[],"test":false,"trigger":"flaky"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796621313054,"stop":1796621313159,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **thresholdBreached.** A `vc load` scenario, `load/sample/burst.load.yaml`, that runs `sample.basics#listsUsers` with 2 users for 3 s and `p95: {$lt: 1ms}`, which a real server cannot meet. `vc load` exits 3, and the alert lists the breach.
@@ -63,17 +63,17 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 ```console
 $ vc load sample.burst
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  257 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
-    3s  1 users  349 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
-    3s  0 users  349 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-sample.burst finished after 3 s · 1049 iterations (349.7/s) · 349.7 rps · 0 errors
-latency p50 1.7 ms · p90 2.6 ms · p95 2.8 ms · p99 3.3 ms · max 7.3 ms
-breached p95 at 2.799 ms ($lt "1ms")
-test sample.basics#listsUsers · 1049 iterations (349.7/s) · 349.7 rps · 0 errors · p50 1.7 ms · p90 2.6 ms · p95 2.8 ms · p99 3.3 ms · max 7.3 ms
+    2s  1 users  234 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
+    3s  1 users  294 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
+    3s  0 users  294 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors
+sample.burst finished after 3 s · 883 iterations (294.3/s) · 294.3 rps · 0 errors
+latency p50 2.3 ms · p90 2.8 ms · p95 3.0 ms · p99 3.3 ms · max 6.5 ms
+breached p95 at 2.985ms ($lt 1ms)
+test sample.basics#listsUsers · 883 iterations (294.3/s) · 294.3 rps · 0 errors · p50 2.3 ms · p90 2.8 ms · p95 3.0 ms · p99 3.3 ms · max 6.5 ms
 ```
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":["p95"],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":null,"trigger":"thresholdBreached"},"summary":{"failed":0,"other":0,"passed":0,"pending":0,"skipped":0,"start":1794332109570,"stop":1794332112843,"tests":0},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":["p95"],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":null,"teardownFailed":[],"test":false,"trigger":"thresholdBreached"},"summary":{"failed":0,"other":0,"passed":883,"pending":0,"skipped":0,"start":1796621313202,"stop":1796621316326,"tests":883},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 ## Try it
@@ -90,7 +90,7 @@ alerts:
   - on: [thresholdBreached]
     notify:
       - pagerduty:
-          routingKey: \${secret.pdRoutingKey}
+          routingKey: \${secret.PD_ROUTING_KEY}
 `} />
 
 ## How it behaves
@@ -115,6 +115,8 @@ error[V2302]: expected one of failed, blocked, recovered, flaky, thresholdBreach
 6 |   - on: [crashed]
   |          ^^^^^^^ not a known value
   = help: expected one of `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Related

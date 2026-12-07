@@ -49,7 +49,7 @@ In `results.summary`, `passed` counts flaky tests as passed.
 **A failed run.**
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/15/ctrf.json","teardownFailed":[],"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1794332027009,"stop":1794332027017,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/5/ctrf.json","teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796621328453,"stop":1796621328455,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **The URL from the environment.** `${env.X}` and `${secret.X}` are rendered when the run ends.
@@ -76,7 +76,7 @@ warning[V5117]: the `webhook` alert was not sent: cannot connect to 127.0.0.1:79
 **A URL that is not http or https.**
 
 ```console
-warning[V5117]: the `webhook` alert channel `url` is not an http or https URL
+warning[V5117]: the `webhook` alert channel `url` is not an http or https URL; a run cannot send to it
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
