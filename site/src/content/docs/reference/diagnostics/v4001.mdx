@@ -15,13 +15,14 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V4001` |
 | Category | V4xxx: Conventions |
 | Severity | warning |
-| Certain fix | rename from the name, with references |
+| Certain fix | a case-only rename is certain; a rename from the name or a separator change is a suggested ``Rename `a` to `b` ``; either also edits the references |
 
 A test ID describes the behaviour in the third person, in camelCase, with the subject implied: `getsUser`,
 `rejectsDeclinedCard`. An imperative or a noun (`getUser`, `userTest`) reads badly in reports. When the test's
-`name` gives a good ID, `vc check --fix` renames the test to it (the name `Gets a user` makes `getsAUser`) and updates
-every reference. A test with no usable `name` gets only a help line with its first word conjugated (`getUser`
-becomes `getsUser`): that is a guess, so there is no fix. The first word ends at a capital
+`name` gives a good ID, the fix renames the test to it (the name `Gets a user` makes `getsAUser`) and updates
+every reference. That rename is a suggested fix, which `vc check --fix` leaves for you to apply; only a change of case
+alone is certain. A test with no usable `name` gets only a help line, which gives the first word conjugated as an
+example (`getUser` becomes `getsUser`): that is a guess, so there is no fix. The first word ends at a capital
 or a digit (`waits2` starts with `waits`), and a leading `should` is dropped (`shouldRejectCard` becomes `rejectsCard`).
 
 ## Wrong
@@ -81,7 +82,7 @@ warning[V4001]: test ID `test_list_users` is not camelCase
 3 |   - id: test_list_users
   |         ^^^^^^^^^^^^^^^ rename it
   = help: test IDs are camelCase third-person verbs: `listsUsers`
-  = fix: Write `listsUsers` (certain)
+  = fix: Rename `test_list_users` to `listsUsers`
 
 0 errors · 1 warning · 3 files checked
 $ echo $?

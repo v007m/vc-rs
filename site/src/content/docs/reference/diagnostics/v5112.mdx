@@ -29,8 +29,6 @@ apis:
   - id: createUser
     method: POST
     path: /users
-    body:
-      email: ${var.email}
 ```
 
 ```yaml title="services/users/crud.test.yaml"
@@ -40,6 +38,8 @@ tests:
       - email: no-at-sign
       - name: Ada
     call: users#createUser
+    body:
+      email: ${example.email}
     expect:
       status: 400
 ```
@@ -51,8 +51,6 @@ apis:
   - id: createUser
     method: POST
     path: /users
-    body:
-      email: ${var.email}
 ```
 
 ```yaml title="services/users/crud.test.yaml"
@@ -62,6 +60,8 @@ tests:
       - email: no-at-sign
       - email: ""
     call: users#createUser
+    body:
+      email: ${example.email}
     expect:
       status: 400
 ```

@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2105` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | none; `vc check --fix` leaves this one to you |
+| Certain fix | ``Drop `.response` `` and ``Write `step` `` are certain; a close part or root is suggested |
 
 A template root is used where it does not exist yet: `response` and `request` only once a call has been made, and
 `step.<id>` only after the action with that `id` has run, in the same test or block. Move the use later, or the action

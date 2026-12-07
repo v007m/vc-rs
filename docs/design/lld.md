@@ -619,7 +619,7 @@ pub struct Diagnostic {
 }
 
 pub struct Fix {
-    pub title: String,                    // Replace with orders#place
+    pub title: String,                    // Rename `orders#plcae` to `orders#place`
     pub certain: bool,                    // true: vc check --fix may apply it without asking per fix
     pub edits: Vec<TextEdit>,             // byte-range replacements, possibly across several files
 }
@@ -631,8 +631,8 @@ pub struct TextEdit { pub file: SourceFileId, pub range: Range<usize>, pub new_t
 
 ```rust
 Diagnostic::new(Code::V2003, span, "unknown api `orders#plcae`")
-    .label("not defined").help("did you mean orders#place?")
-    .fix(Fix::certain("Replace with orders#place", vec![TextEdit::replace(span, "orders#place")]))
+    .label("not defined").help("did you mean `orders#place`?")
+    .fix(Fix::suggested("Rename `orders#plcae` to `orders#place`", vec![TextEdit::replace(span, "orders#place")]))
 ```
 
 A `Diagnostics` collection gathers them (`push`, `extend`, `has_errors`) and `sort()`s them for display by file-table order (the compiler adds files in path order), then position, then code. These types serialize with serde (camelCase keys, codes as `"V2003"`, severities in lowercase), but that is not the `vc check --json` shape: spans hold a `SourceFileId` index, which the JSON renderer replaces with the file path.
@@ -646,7 +646,7 @@ Diagnostics render through the `Render` trait (`render(&Diagnostics, &SourceFile
     "code": "V2003", "severity": "error", "message": "unknown api `orders#plcae`",
     "primary": { "span": { "path": "services/orders/checkout.test.yaml", "line": 4, "column": 11, "endLine": 4, "endColumn": 23 }, "text": "not defined" },
     "secondary": [], "notes": [], "help": ["did you mean `orders#place`?"],
-    "fixes": [{ "title": "Replace with orders#place", "certain": true,
+    "fixes": [{ "title": "Rename `orders#plcae` to `orders#place`", "certain": false,
                 "edits": [{ "path": "services/orders/checkout.test.yaml", "range": { "start": 57, "end": 69 }, "newText": "orders#place" }] }]
   }]
 }
@@ -1524,7 +1524,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | Code | Severity | Problem | Certain fix |
 | --- | --- | --- | --- |
 | V1001 | error | File is not valid YAML or JSON | — |
-| V1002 | error | YAML structure error (indentation, a mapping expected); a plain text with `: ` in it says to quote it, without repeating the text | when one reading is possible |
+| V1002 | error | YAML structure error (indentation, a mapping expected); a plain text with `: ` in it says to quote it, without repeating the text | — |
 | V1003 | error | `syntaxVersion` newer than this Vibranium, or missing | — |
 | V1004 | error | Unknown key | a difference in case alone, or a singular or plural key whose value fits, is a certain rename; any other close key or matcher is suggested |
 | V1005 | error | Required key missing | — |
@@ -1555,7 +1555,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2101 | error | Var used but never set for some profile; the help names a shared action that saves it (`${var.seed.userId}`) | the close var name (suggested) |
 | V2102 | error | `${item}` outside `forEach`, `${example}` without `examples`, `${iteration}` outside a loop, `${field}` outside a redact `cel` rule (D137) | — |
 | V2103 | error | Unknown example or dataset column | the close column (suggested) |
-| V2105 | error | Unknown root, step or part, or one not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | — |
+| V2105 | error | Unknown root, step or part, or one not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | ``Drop `.response` `` and ``Write `step` `` are certain; a close part or root is suggested |
 | V2106 | error | `${secret.X}` names a secret `.env.schema` does not declare | the closest declared name, when one is close (suggested) |
 | V2107 | error | `${env.X}` reads a secret declared in `.env.schema`, around the redactor | `${secret.X}` |
 | V2108 | error | A `graphql` operation's non-null variable with no default is missing from `graphql.variables` (D358) | — |
@@ -1592,7 +1592,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2322 | error | A `jwt` auth's or a `clientAssertion`'s `headers` set `alg`, which is always the signing `alg` (D797) | remove the entry |
 | V3101 | error | No profile defined, or no active profile for this run | — (help: add `profiles:` with one profile marked `default: true`) |
 | V3102 | error | More than one default profile | — |
-| V3103 | error | `skip` without a reason | — |
+| V3103 | error | `skip` without a reason | — (suggested: write a reason in place of `true`) |
 | V3104 | warning | Skip expired; the test runs again | remove the skip |
 | V3105 | error | `allowFailure` without a reason: `true` or a blank one (D865) | a suggested fix asks for one |
 | V3107 | warning | A client certificate's leaf expires within 30 days, by UTC day against today (D353, D410); from `vc check`, and as a run notice (D412) | — |

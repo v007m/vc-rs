@@ -595,7 +595,7 @@ $ vc call users#deactivate --var id=u_7f3k29qp --profile staging --save-as-test 
 ✓ wrote users.crud#deactivatesUser to services/users/crud.test.yaml:72
 ```
 
-Without `--save-as-test` it prints the status line, then the body (indented when it is JSON) and, when the api's `expect` fails, the failed check after `✗`; secrets are masked as in reports. `--var` values are strings and beat the vars the api and the config define. A cleanup that fails is a warning; it does not change the exit code.
+Without `--save-as-test` it prints the status line, then the body (indented when it is JSON) and, when the api's `expect` fails, the failed check after `✕`; secrets are masked as in reports. `--var` values are strings and beat the vars the api and the config define. A cleanup that fails is a warning; it does not change the exit code.
 
 ### Importing from a HAR file
 
@@ -736,7 +736,7 @@ Nothing runs until every file compiles, so `vc check` (also run at the start of 
 | Source excerpt with the exact span underlined | the offending line, with `^^^^` under the name |
 | Plain explanation | what was expected and what was found |
 | `help:` | what to do, with the likely options: "did you mean orders#place?", or the three places a missing var could be set |
-| `fix:` | when the fix is certain, what `vc check --fix` will change |
+| `fix:` | the edit that would fix it, when there is one: a fix that has one possible meaning ends in `(certain)` and `vc check --fix` applies it; any other is a suggested fix with no mark, which `--fix` leaves for you |
 
 ```
 error[V2101]: `${var.couponCode}` is used but never set
@@ -747,7 +747,7 @@ error[V2101]: `${var.couponCode}` is used but never set
    = help: set it in this test's vars, in the file's vars, or in the config's vars
 ```
 
-- **Fixes:** `vc check --fix` shows a diff of every certain fix and asks before applying. Certain fixes include a difference in case alone, a registered old spelling, a singular or plural key whose value fits (`tag: smoke` becomes `tags: [smoke]`, D954), a bare path that exists from the project root (written `/…`, D955), a quoted number, an indentation error with one reading, a naming-convention rename that changes case alone (references, `alerts[].tags` and exact schedule selectors included) and an expired skip removed. A rename that changes more than case, such as a test ID taken from its name, is suggested (D970). A close name (by edit distance), a close file and a synonym are suggested fixes, shown with `help:` and never applied by `--fix` (D952). Anything with more than one reasonable answer stays a `help:`.
+- **Fixes:** `vc check --fix` shows a diff of every certain fix and asks before applying. Certain fixes include a difference in case alone, a registered old spelling, a singular or plural key whose value fits (`tag: smoke` becomes `tags: [smoke]`, D954), a bare path that exists from the project root (written `/…`, D955), a quoted number, an indentation error with one reading, a naming-convention rename that changes case alone (references, `alerts[].tags` and exact schedule selectors included) and an expired skip removed. A rename that changes more than case, such as a test ID taken from its name, is suggested (D970). A close name (by edit distance), a close file and a synonym are suggested fixes: a `fix:` line without `(certain)`, which `--fix` never applies (D952). Anything with more than one reasonable answer stays a `help:`.
 - **Explanations:** `vc explain <code>` prints a longer explanation of a diagnostic code, with a wrong and a right example. The same text appears on hover in editors and in the web UI's Problems panel.
 - **Same diagnostics everywhere:** the terminal UI and web UI show these diagnostics live, as you type, with the same codes, and offer the fix as a button.
 

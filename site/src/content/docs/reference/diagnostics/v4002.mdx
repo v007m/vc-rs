@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V4002` |
 | Category | V4xxx: Conventions |
 | Severity | warning |
-| Certain fix | rename with references |
+| Certain fix | a case-only rename is certain, any other rename is suggested; either also edits the references |
 
 An api ID is camelCase: words joined with no `-` or `_`, the first one lower case (`getUser`). Only that is checked.
 Starting the ID with a verb and leaving the service out of it (`users#getUser`, not `users#usersGet`) is the
