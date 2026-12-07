@@ -78,9 +78,9 @@ call sample#getUser
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 200  (test sample.basics#getsCreatedUser)
-    match id: ${var.userId}  (test sample.basics#getsCreatedUser)
-    timing total: $lt 500ms  (test sample.basics#getsCreatedUser)
+    expect.status: 200  (test sample.basics#getsCreatedUser)
+    expect.body.match.id: ${var.userId}  (test sample.basics#getsCreatedUser)
+    expect.timing.total: $lt 500ms  (test sample.basics#getsCreatedUser)
 afterAll  command
 ```
 
@@ -100,7 +100,7 @@ profile  dev
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 ```
 
 An api that checks no status is judged by `status: 2xx`, as a run would judge it.
@@ -120,7 +120,7 @@ profile  dev
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 201  (api sample#createUser)
+    expect.status: 201  (api sample#createUser)
   cleanup  sample#deleteUser
 ```
 

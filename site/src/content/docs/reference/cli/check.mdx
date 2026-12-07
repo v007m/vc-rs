@@ -67,15 +67,30 @@ error[V2101]: `${var.userId}` is used but never set
    = help: set it in this test's vars, in the file's vars, or in the config's vars
 
 2 errors · 0 warnings · 4 files checked
+more checks run once these are fixed
 $ echo $?
 2
 ```
 
-Each diagnostic has a code, the file, line and column, the lines it points at, and a `help:` line. A `:::` block shows a second place that matters, here the test whose call needs the var. Run [`vc explain V2101`](/vc-rs/reference/cli/explain/) for a longer explanation, or open the [diagnostics reference](/vc-rs/reference/diagnostics/).
+Each diagnostic has a code, the file, line and column, the lines it points at, and a `help:` line. A `:::` block shows a second place that matters, here the test whose call needs the var. The last line appears when errors stopped the later checks from running: a file that does not compile is not linked, so fixing these two can show more. In `--json` the same fact is `"complete": false`. Run [`vc explain V2101`](/vc-rs/reference/cli/explain/) for a longer explanation, or open the [diagnostics reference](/vc-rs/reference/diagnostics/).
 
 ### Warnings with fixes
 
 Here `checkout.test.yaml` is the file the `--fix` diff below starts from:
+
+```yaml title="services/orders/checkout.test.yaml"
+tags: [Slow_Net]
+tests:
+  - id: PlacesAnOrder
+    name: Places an order
+    call: sample#createUser
+  - id: findsUser
+    name: Finds a user
+    call: sample#listUsers
+    skip:
+      reason: flaky upstream
+      until: 2026-01-01
+```
 
 ```console
 $ vc check
@@ -85,13 +100,13 @@ warning[V4004]: tag `Slow_Net` is not lower kebab-case
 1 | tags: [Slow_Net]
   |        ^^^^^^^^ rename it
   = help: tags are lower case, with a dash between words: `slow-net`
-  = fix: Write `slow-net` (certain)
+  = fix: Rename `Slow_Net` to `slow-net`
 
-warning[V4001]: test ID `PlacesOrder` is not camelCase
+warning[V4001]: test ID `PlacesAnOrder` is not camelCase
  --> services/orders/checkout.test.yaml:3:9
   |
-3 |   - id: PlacesOrder
-  |         ^^^^^^^^^^^ rename it
+3 |   - id: PlacesAnOrder
+  |         ^^^^^^^^^^^^^ rename it
   = help: test IDs are camelCase third-person verbs: `placesAnOrder`
   = fix: Write `placesAnOrder` (certain)
 
@@ -107,7 +122,7 @@ warning[V3104]: this skip expired after 2026-01-01
 0 errors · 3 warnings · 4 files checked
 ```
 
-Warnings do not change the exit code. A `fix:` marked `(certain)` is one `--fix` can apply: it writes the same word (a difference in case, an old spelling, a plural), or rewrites one value that has only one meaning. A close name, such as `sample#createUser` for `sample#creatUser`, is a suggestion: it appears in `help:` as "did you mean", and `--fix` leaves it for you to decide.
+Warnings do not change the exit code. Every fix prints a `fix:` line, and a certain fix ends in `(certain)`. A certain fix writes the same word (a difference in case alone, an old spelling, a plural), or rewrites one value that has only one meaning. A suggested fix has no marker: the new name is derived from the old one, or the separator changes, as in `Slow_Net` to `slow-net`. `--fix` leaves a suggested fix for you to decide. For a test, api or file ID, `vc rename` applies it everywhere the ID is used. A close name, such as `sample#createUser` for `sample#creatUser`, is a suggestion too: it appears in `help:` as "did you mean".
 
 ### Apply the fixes
 
@@ -116,10 +131,9 @@ $ vc check --fix
 --- a/services/orders/checkout.test.yaml
 +++ b/services/orders/checkout.test.yaml
 @@ -1,11 +1,8 @@
--tags: [Slow_Net]
-+tags: [slow-net]
+ tags: [Slow_Net]
  tests:
--  - id: PlacesOrder
+-  - id: PlacesAnOrder
 +  - id: placesAnOrder
      name: Places an order
      call: sample#createUser
@@ -129,14 +143,22 @@ $ vc check --fix
 -    skip:
 -      reason: flaky upstream
 -      until: 2026-01-01
-Apply 3 fixes? [y/N] y
-✓ applied 3 fixes
-0 errors · 0 warnings · 4 files checked
+Apply 2 fixes? [y/N] y
+✓ applied 2 fixes
+warning[V4004]: tag `Slow_Net` is not lower kebab-case
+ --> services/orders/checkout.test.yaml:1:8
+  |
+1 | tags: [Slow_Net]
+  |        ^^^^^^^^ rename it
+  = help: tags are lower case, with a dash between words: `slow-net`
+  = fix: Rename `Slow_Net` to `slow-net`
+
+0 errors · 1 warning · 4 files checked
 ```
 
 Answer `n` (or press Enter) and it prints `nothing changed`. With nothing to fix it prints the diagnostics, then `no certain fixes to apply`.
 
-`--fix` applies a fix only when its new text meets no new error. A fix that would add one is not applied, and a line says why: `not applied: <the fix> (it would add error[V2302] at services/orders/checkout.test.yaml:5: …)`. A JSON file takes the fixes that edit a value, and the rest are `not applied`. Each pass that wrote prints `✓ applied N fixes`, and the check that follows shows what is left.
+`--fix` applies a fix only when it adds no error. An error that a fix only uncovers does not count as added: one from a stage that did not run before, a link error after a file that now loads, or an error in an item that already had one. Such a fix applies, and the check that follows shows what is left. A fix that would add an error is not applied, and a line says why: `not applied: <the fix> (it would add error[V2302] at services/orders/checkout.test.yaml:5: …)`. A JSON file takes the fixes that edit a value, and the rest are `not applied`. Each pass that wrote prints `✓ applied N fixes`, and the check that follows shows what is left.
 
 ### Environment variables
 
@@ -168,12 +190,13 @@ The values are never printed. A variable of the process environment, not of `.en
 ```console
 $ vc check --json
 {
+  "complete": true,
+  "diagnostics": [],
   "summary": {
     "errors": 0,
-    "warnings": 0,
-    "infos": 0
-  },
-  "diagnostics": []
+    "infos": 0,
+    "warnings": 0
+  }
 }
 ```
 
@@ -188,6 +211,7 @@ $ vc check --json
 
 ```json
 {
+  "complete": false,
   "summary": { "errors": 1, "warnings": 0, "infos": 0 },
   "diagnostics": [
     {
@@ -207,7 +231,7 @@ $ vc check --json
 }
 ```
 
-`severity` is `error`, `warning` or `info`. `secondary` holds the `:::` spans, each with a `span` and `text`. Lines and columns start at 1.
+`complete` is `false` when errors stopped later checks from running, the case in which the console prints `more checks run once these are fixed`. `severity` is `error`, `warning` or `info`. `secondary` holds the `:::` spans, each with a `span` and `text`. Lines and columns start at 1.
 
 ## How it behaves
 

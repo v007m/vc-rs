@@ -190,7 +190,7 @@ An old key is read as its new name, with a notice: `vc plan --set defaults.retry
 | Path | `services/sample/extra.test.yaml`, `services/users` | The tests in a file, or in every test file under a folder |
 | `-t`, `--tag` | `-t smoke`, `-t '!slow'`, `-t 'smoke,slow'` | Tests with this tag expression. `!` excludes, `,` means or. Repeat `-t` to require every expression |
 | `-g`, `--grep` | `-g ada` | Tests whose full ID or name contains the text, ignoring case |
-| `--changed [<REF>]` | `--changed`, `--changed origin/master` | Tests in files changed since the git ref, or in uncommitted and untracked files when no ref is given |
+| `--changed [<REF>]` | `--changed`, `--changed origin/master` | Tests in files changed since the git ref, or in uncommitted and untracked files when no ref is given. When no test is touched, `vc run` and `vc plan` print a note and exit 0, and `vc list` warns and exits 0 |
 | `--changed-since <DURATION>` | `--changed-since 7d` | Tests in files committed in the last hours (`h`), days (`d`) or weeks (`w`), at most 10 years, merges included, plus uncommitted and untracked files, and the tests that call apis in them. Not with `--changed`. Needs git 2.37 or later |
 | `--failed` | `--failed` | The tests that failed or were blocked in the last run, under its profiles (`vc run` and `vc watch`) |
 | `--include-skipped` | | Also plans the tests marked `skip` |

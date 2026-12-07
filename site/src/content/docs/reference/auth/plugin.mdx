@@ -87,6 +87,37 @@ plugins:
 
 ## Common errors
 
+The `plugin` of an auth must be listed in `plugins:`. `vc check` stops on any other name, with the close one as a suggested fix:
+
+```yaml wrong V2002 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerStamp
+    type: plugin
+    plugin: stmap
+plugins:
+  - id: stamp
+    source: path:plugins/stamp
+```
+
+```console
+$ vc check
+error[V2002]: no plugin `stmap` is listed in `plugins`
+ --> vibranium.config.yaml:8:13
+  |
+8 |     plugin: stmap
+  |             ^^^^^ the config lists no such plugin
+  = help: did you mean `stamp`?
+  = fix: Write `stamp`
+
+1 error · 0 warnings · 3 files checked
+more checks run once these are fixed
+```
+
+- [V2002](/vc-rs/reference/diagnostics/v2002/): the auth names a plugin that `plugins:` does not list.
 - [V5114](/vc-rs/reference/diagnostics/v5114/): the plugin returned no credentials or was not ready.
 - [V5118](/vc-rs/reference/diagnostics/v5118/): the plugin failed or ran past its deadline.
 

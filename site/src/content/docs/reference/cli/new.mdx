@@ -162,7 +162,7 @@ Adds an auth definition to the config's `auth` list. On a terminal it asks for t
 
 ```console
 $ vc new auth partnerToken --type bearer --json
-{"added":"partnerToken","line":58,"missing":[],"path":"vibranium.config.yaml"}
+{"added":"partnerToken","line":55,"missing":[],"path":"vibranium.config.yaml"}
   Declare PARTNER_TOKEN_TOKEN in .env.schema
   set `PARTNER_TOKEN_TOKEN` in `.env` or the environment; runs stop with V5114 until it has a value
 ```
@@ -175,12 +175,45 @@ auth:
     token: ${secret.PARTNER_TOKEN_TOKEN}
 ```
 
-When it does not ask, `id` and `type` are written, plus a secret reference for each credential the type needs: `token: ${secret.PARTNER_TOKEN_TOKEN}` for `bearer`, `password` for `basic` and `oauth2Password`, `value` for `apiKey` and `refreshToken` for `oauth2RefreshToken`. When the project has a `.env.schema`, the name is declared there as a `NAME=` line; without one, a note says to add it. A note per name then says to set it in `.env` or the environment: until it has a value, runs stop with V5114. The notes go to stderr with `--json`, so stdout stays one JSON object. `--field` sets the other keys without asking. A key the type needs that nobody gave is listed in a note, and in the JSON `missing` list, and the auth is still written (a `flow`'s `requests` or an `oauth2ClientCredentials`'s `tokenUrl`, say), so the file can fail `vc check` with V1005 until you add it:
+When it does not ask, `id` and `type` are written, plus a secret reference for each credential the type needs: `token: ${secret.PARTNER_TOKEN_TOKEN}` for `bearer`, `password` for `basic` and `oauth2Password`, `value` for `apiKey` and `refreshToken` for `oauth2RefreshToken`. When the project has a `.env.schema`, the name is declared there as a `NAME=` line; without one, a note says to add it. A note per name then says to set it in `.env` or the environment: until it has a value, runs stop with V5114. The notes go to stderr with `--json`, so stdout stays one JSON object. `--field` sets the other keys without asking, and a nested key takes a dotted name. A key the type needs that nobody gave is listed in a note, and in the JSON `missing` list, and the auth is still written (a `flow`'s `requests` or an `oauth2ClientCredentials`'s `tokenUrl`, say), so the file can fail `vc check` with V1005 until you add it:
 
 ```console
 $ vc new auth oauthSvc --type oauth2ClientCredentials --field clientId=abc --json
-{"added":"oauthSvc","line":62,"missing":["tokenUrl"],"path":"vibranium.config.yaml"}
+{"added":"oauthSvc","line":59,"missing":["tokenUrl"],"path":"vibranium.config.yaml"}
   `tokenUrl` is not set: add it, or run again with `--field tokenUrl=…`
+```
+
+A key of a nested map is written with dots. An `oauth2JwtBearer` auth keeps its `iss` under `claims`, so `--field claims.iss=me` writes it there. `vc new auth` lists every key the type needs that was not given, and says `--field` only for a key it can take:
+
+```console
+$ vc new auth bearerSvc --type oauth2JwtBearer --field claims.iss=me --field tokenUrl=https://id.example.com/token --field key='${secret.JB_KEY}' --json
+{"added":"bearerSvc","line":72,"missing":["alg"],"path":"vibranium.config.yaml"}
+  `alg` is not set: add it, or run again with `--field alg=…`
+```
+
+```yaml title="vibranium.config.yaml"
+auth:
+  # bearerSvc · oauth2JwtBearer · keys: https://v007m.github.io/vc-rs/reference/config/auth/
+  - id: bearerSvc
+    type: oauth2JwtBearer
+    claims:
+      iss: me
+    tokenUrl: https://id.example.com/token
+    key: ${secret.JB_KEY}
+```
+
+A key the type does not take is refused, and the note lists the keys it does take. A value that names a var or a cert that does not exist is still written, and the note lists the reference, so you can add it after:
+
+```console
+$ vc new auth ccSvc --type oauth2ClientCredentials --field clientId=abc --field 'tokenUrl=${var.identityUrl}/token' --json
+{"added":"ccSvc","line":85,"missing":[],"path":"vibranium.config.yaml"}
+  `vc check` will report V2101: `${var.identityUrl}` is used but never set
+```
+
+```console
+$ vc new auth jwtX --type jwt --field claims.iss=me --json
+error: a `jwt` auth has no `claims.iss`
+  = help: it takes alg, key
 ```
 
 A credential given as plain text is refused, and nothing is written (exit 2):

@@ -26,7 +26,7 @@ $ vc list [OPTIONS] <KIND> [SELECTORS]...
 | --- | --- | --- | --- |
 | `-t`, `--tag` | `<TAGS>` | | Only tests with this tag expression. `!` excludes, `,` means or. Repeat to require every one |
 | `-g`, `--grep` | `<TEXT>` | | Only tests whose full ID or name contains this text, ignoring case |
-| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given |
+| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given. When no test is touched, it prints `warning: no test is touched by the changes` and exits 0 |
 | `--changed-since` | `<DURATION>` | | Only files committed in the last hours, days or weeks (`12h`, `7d`, `2w`, at most 10 years), merges included, plus the uncommitted and untracked changes. Not with `--changed`. Needs git 2.37 or later |
 | `--include-skipped` | | | Also lists the skipped tests, without the `(skipped: …)` marker |
 | `--skipped` | | | Lists only the skipped tests, and the tests whose skip has ended |
@@ -130,7 +130,7 @@ $ vc list tests zzz
 error: no test or test file matches `zzz`
 ```
 
-A filter that leaves no test is a note, not an error: `vc list` prints the reason on stderr and exits 0 (with `--json`, stdout is `[]`). `vc run` and `vc plan` refuse the same filter with exit 2.
+A filter that leaves no test is a warning, not an error: `vc list` prints the reason on stderr and exits 0 (with `--json`, stdout is `[]`). `vc run` and `vc plan` refuse the same filter with exit 2. The one exception is `--changed` and `--changed-since`, where a change that touches no test is not a mistake: they print a note and exit 0.
 
 ```console
 $ vc list tests --tag nope

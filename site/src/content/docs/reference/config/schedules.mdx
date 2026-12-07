@@ -69,6 +69,42 @@ error[V2317]: `0 25 * * MON-FRI` is not a cron
 1 error · 0 warnings · 1 file checked
 ```
 
+## Selectors are checked
+
+`vc check` reads each selector word as `vc run` does, once the project compiles. A full ID or file ID that names no test or file is an error (V2003), with the close name in `help:`. A glob, or a word that is a tag or `--grep` text, that selects no test is a warning (V4021). With a test `users.crud#listsUsers` that has the tag `smoke`:
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+schedules:
+  - id: nightlySmoke
+    cron: "0 2 * * 1-5"
+    selectors: [users.crud#listUsres, "nightly*"]
+```
+
+```console
+$ vc check
+error[V2003]: no test or test file matches `users.crud#listUsres`
+ --> vibranium.config.yaml:8:17
+  |
+8 |     selectors: [users.crud#listUsres, "nightly*"]
+  |                 ^^^^^^^^^^^^^^^^^^^^ no such test or file
+  = help: did you mean `users.crud#listsUsers`?
+
+warning[V4021]: no test or test file matches `nightly*`
+ --> vibranium.config.yaml:8:39
+  |
+8 |     selectors: [users.crud#listUsres, "nightly*"]
+  |                                       ^^^^^^^^^^ matches no test
+  = help: write a tag, ID or pattern that a test has, or remove it; `vc list tests` lists the tests and their tags
+
+1 error · 1 warning · 3 files checked
+```
+
+`vc rename` follows a selector that is exactly the renamed test ID or file ID, so `vc rename users.crud#listsUsers users.crud#listsAllUsers` rewrites `selectors: [users.crud#listsUsers, …]` too.
+
 ## How a schedule runs
 
 At the start of every minute, `vc ui`'s server starts each enabled `vcServer` schedule whose cron

@@ -90,7 +90,7 @@ $ vc call sample#getUser --var userId=1
 ```console
 $ vc call sample#getUser --var userId=999
 404 Not Found · 1 ms · api expect failed
-✗ status: expected ["2xx"], got 404
+✕ expect.status: expected ["2xx"], got 404
 $ echo $?
 1
 ```
@@ -165,7 +165,7 @@ error: `body.nope` is missing: `body` is {"id":"1","name":"Ada Lovelace"}
   = help: name a field in the JSON body: `--expect-field body.id` or `body.items[0].id`
 ```
 
-When the server cannot be reached, `vc call` prints `✗ cannot connect to localhost:7421: Connection refused (os error 61)` and exits 1.
+When the server cannot be reached, `vc call` prints `✕ cannot connect to localhost:7421: Connection refused (os error 61)` and exits 1.
 
 `--expect-field` needs `--save-as-test`; without it, the command stops with a usage error.
 

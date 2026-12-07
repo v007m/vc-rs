@@ -42,7 +42,7 @@ thresholds:
 | [`stages`](/vc-rs/reference/load/stages/) | list of `duration`, `users` | — | yes | Users ramp from the previous stage's count. |
 | [`thinkTime`](/vc-rs/reference/load/thinktime/) | duration, or `min` and `max` | `0s` | no | Pause after each iteration. |
 | [`expect`](/vc-rs/reference/load/expect/) | `api` or `all` | `api` | no | `all` also runs each test's own `expect`. |
-| [`thresholds`](/vc-rs/reference/load/thresholds/) | metric → matcher | — | no | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations`. |
+| [`thresholds`](/vc-rs/reference/load/thresholds/) | metric → matcher | — | no | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations` (per second). |
 | [`abortOn`](/vc-rs/reference/load/abort-on/) | list of metrics | `[]` | no | Stop early when one of these thresholds is breached. |
 
 ## Example

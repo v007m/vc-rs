@@ -30,7 +30,7 @@ In [the project these pages use](/vc-rs/reference/config/#the-project-these-page
 
 ```console
 $ HTTP_PROXY=http://127.0.0.1:9 vc call slow#wait
-✗ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
+✕ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
 ```
 
 `NO_PROXY` lets local calls skip it:
@@ -46,7 +46,7 @@ The lower-case name works too:
 
 ```console
 $ http_proxy=http://127.0.0.1:9 vc call slow#wait
-✗ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
+✕ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
 ```
 
 Adding a proxy key to the config is an error:

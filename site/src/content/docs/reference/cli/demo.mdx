@@ -27,7 +27,7 @@ $ vc demo stop [--port <PORT>]
 
 ```console
 $ vc demo start --detach
-demo running on http://localhost:7421 (pid 71526); `vc demo stop` stops it
+demo running on http://localhost:7421 (pid 13075); stop it with `vc demo stop --port 7421`
 $ vc run
 ```
 
@@ -35,7 +35,7 @@ Without `--detach`, it stays in the foreground, says where it listens once it an
 
 ```console
 $ vc demo start
-demo running on http://localhost:7421 (pid 71530); Ctrl-C stops it
+demo running on http://localhost:7421 (pid 13088); Ctrl-C stops it
 ```
 
 ### Share a running demo
@@ -44,7 +44,7 @@ If the demo already answers on the port, `start` does not start a second one. It
 
 ```console
 $ vc demo start --detach
-demo running on http://localhost:7421 (pid 71526); `vc demo stop` stops it
+demo running on http://localhost:7421 (pid 13075); stop it with `vc demo stop --port 7421`
 $ vc run
 $ vc demo stop
 stopped the demo on port 7421
@@ -82,6 +82,7 @@ error: port 7454 is taken by a program that is not the demo
 | `GET /auth/me` | `200` `{"user":"demo"}` with `authorization: Bearer <token>` for a token from either; else `401` |
 | `POST /auth/logout` | `204` with `authorization: Bearer <token>` for a valid token, which is then revoked, so a [`refreshOn`](/vc-rs/reference/auth/token-cache-refresh/) flow has to sign in again; else `401` as for `/auth/me` |
 | `GET /openapi/users.yaml` | The users API as the demo serves it, in OpenAPI 3.0.3, with the server it was asked on; `users-v1.yaml` and `users-v2.yaml` are two older versions, for trying [`vc sync`](/vc-rs/reference/cli/sync/) |
+| any `/reflect` | `200` with the request's body as the body of the reply, so a matcher at the root of the body (`items[*].price`) reads what the test sent. Text that is not JSON comes back as a text value |
 | any `/echo` | `200` with the method, path, query, headers and body it received, and the demo's pid in the `x-vc-demo-pid` header |
 | `GET /slow?ms=N` | `200` `{"sleptMs":N}` after N milliseconds (0 when `ms` is not given; `ms=` with no value is refused); N is at most `10000` |
 | `GET /flaky?key=K&failTimes=N` | `{"attempt":n}`, counted per key: `503` for the first N attempts, then `200` |

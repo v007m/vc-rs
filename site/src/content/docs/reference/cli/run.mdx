@@ -20,7 +20,7 @@ With no selector, every test in the project runs. Selectors are test IDs (`users
 | --- | --- | --- | --- |
 | `-t`, `--tag` | `<TAGS>` | | Only tests with this tag expression. `!` excludes, `,` means or. Repeat to require every one |
 | `-g`, `--grep` | `<TEXT>` | | Only tests whose full ID or name contains this text, ignoring case |
-| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given |
+| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given. When no test is touched, it prints `note: no test is touched by the changes since <ref>`, writes no report and no history row, and exits 0 |
 | `--changed-since` | `<DURATION>` | | Only files committed in the last hours, days or weeks (`12h`, `7d`, `2w`, at most 10 years), merges included, plus the uncommitted and untracked changes. Not with `--changed`. Needs git 2.37 or later |
 | `--include-skipped` | | | Also runs the tests marked `skip` |
 | `--failed` | | | Runs the tests that failed or were blocked in the last run, under its profiles. A `vc call` since then does not count as the last run |
@@ -164,7 +164,7 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 {"attempts":1,"durationMs":3,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
 {"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"startedMs":1796303822115,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
+{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"setupFailures":[],"startedMs":1796303822115,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 ```
 
 ## Exit codes
@@ -172,13 +172,13 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 | Code | When |
 | --- | --- |
 | `0` | Every instance passed, was skipped, was flaky (failed, then passed on a retry) or was allowed to fail |
-| `1` | An instance failed or was blocked, or an `afterAll` or `afterRun` action failed |
-| `2` | Nothing ran: the project has errors, the selection is empty, or a flag is wrong (an unknown profile, a bad `--set` key, a bad `--changed` ref) |
+| `1` | An instance failed or was blocked, a `beforeAll` or `beforeRun` action failed (`setup failed:`), or an `afterAll` or `afterRun` action failed (`teardown failed:`) |
+| `2` | Nothing ran: the project has errors, the selection is empty, or a flag is wrong (an unknown profile, a bad `--set` key, a bad `--changed` ref). `--changed` and `--changed-since` with no test touched exit 0 instead |
 | `130` | Cancelled with Ctrl-C |
 
 In a project that is a git repository:
 
-An empty selection is refused before anything runs: no report is written and no history row is added.
+An empty selection is refused before anything runs: no report is written and no history row is added. With `--reporter json`, it also prints one `{"event":"nothingSelected","reason":…}` line on stdout.
 
 ```console
 $ vc run --tag nope
@@ -189,6 +189,17 @@ error: --profile: no profile `staging`
   = help: the profiles are dev
 $ vc run --changed nosuchref
 error: --changed: cannot list the files changed since nosuchref: fatal: Needed a single revision
+```
+
+Changes that touch no test are not an empty selection that went wrong. `--changed` and `--changed-since` print a note, write no report and no history row, and exit 0, so a CI step on a branch that changed only docs passes:
+
+```console
+$ vc run --changed
+note: no test is touched by the changes since `HEAD`
+$ echo $?
+0
+$ vc run --changed --reporter json
+{"event":"nothingSelected","reason":"no test is touched by the changes since `HEAD`"}
 ```
 
 ## JSON output
@@ -207,7 +218,8 @@ error: --changed: cannot list the files changed since nosuchref: fatal: Needed a
 | `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `reason` |
 | `cleanupFinished` | A cleanup action finished |
 | `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures}` |
-| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed) |
+| `nothingSelected` | `reason`. Printed alone when the selection is empty, so nothing ran |
+| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `setupFailures` `[{block, file, message}]` (each `beforeAll` or `beforeRun` block that failed), `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed) |
 
 `status` on a test is `passed`, `failed`, `blocked`, `skipped`, `flaky` or `allowedFailure`. For an allowed failure, `reason` holds the `allowFailure` reason.
 
@@ -219,6 +231,8 @@ error: --changed: cannot list the files changed since nosuchref: fatal: Needed a
 - **Skipped tests.** A test with `skip` prints `- <id> — <name> skipped: <reason>` and does not run, unless you pass `--include-skipped`.
 - **Allowed failures.** A test with [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) that fails prints `⚠ <id> — <name> allowed to fail: <reason>` and does not fail the run, unless you pass `--strict`.
 - **Blocked tests.** When a `before` action or a lifecycle action a test needs fails, the test is blocked rather than failed.
+- **Setup failures.** A failed `beforeAll` or `beforeRun` action fails the run even when no test was blocked: the summary prints `setup failed: beforeAll in <file>` (or `setup failed: beforeRun`) and the exit code is 1. Reports and alerts name it too.
+- **Counting.** The JSON events count test instances from 0 (`"instance": 0`), where the console counts rows and repeats from 1 (`[row 1]`).
 - **Seed.** Generated data (`${fake.…}`) comes from a seed. Pass `--seed` with the printed value to get the same data again.
 
 ## Related

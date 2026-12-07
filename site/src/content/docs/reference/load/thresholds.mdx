@@ -132,6 +132,7 @@ thresholds:
     $eq: 200ms
   max:
     $between: [100ms, 200ms]
+  p90: {}
   rps:
     $gte: 10%
   iterations:
@@ -163,22 +164,31 @@ error[V2306]: `$between` is not an ordering matcher, so it cannot be a threshold
    = note: a threshold is a limit: `$lt`, `$lte`, `$gt` or `$gte`
    = help: write an ordering matcher: `max: {$lt: 200ms}`
 
-error[V2301]: `rps` is a count per second: `10%` has a unit
-  --> load/bad/one.load.yaml:14:11
+error[V2306]: `p90` is an empty threshold: it needs `$lt`, `$lte`, `$gt` or `$gte`
+  --> load/bad/one.load.yaml:13:8
    |
-14 |     $gte: 10%
+13 |   p90: {}
+   |        ^^ no limit
+   = help: write an ordering matcher: `p90: {$lt: 200ms}`
+
+error[V2301]: `rps` is a count per second: `10%` has a unit
+  --> load/bad/one.load.yaml:15:11
+   |
+15 |     $gte: 10%
    |           ^^^ not a plain number
    = help: write a number without a unit: `rps: {$gte: 10}`
 
 error[V2301]: `iterations` is a count per second: `1s` has a unit
-  --> load/bad/one.load.yaml:16:10
+  --> load/bad/one.load.yaml:17:10
    |
-16 |     $lt: 1s
+17 |     $lt: 1s
    |          ^^ not a plain number
    = help: write a number without a unit: `iterations: {$lt: 10}`
 
-5 errors · 0 warnings · 15 files checked
+6 errors · 0 warnings · 15 files checked
 ```
+
+An empty map, `p90: {}`, is the same error: a threshold needs one of the four ordering matchers, even when it has nothing else to say.
 
 ## Try it
 
