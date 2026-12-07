@@ -1,15 +1,12 @@
 //! `vc check --fix` on files written in the old spellings of D851, D854 and D877: the certain
 //! fixes give files that check clean, also when several old keys write the same new one.
 
-use std::path::PathBuf;
-use std::sync::Arc;
+#[path = "support/memory_engine.rs"]
+mod memory_engine;
 
+use memory_engine::{Outcome, memory_engine};
 use vc_diagnostics::Code;
-use vc_engine::{CheckRequest, Engine, EngineBuilder};
-use vc_model::Date;
-use vc_testkit::{FixedClock, MemoryCompileCache, MemorySources};
-
-type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
+use vc_engine::{CheckRequest, Engine};
 
 /// The files a fix changes, as path and text after.
 type Changed = Vec<(String, String)>;
@@ -21,13 +18,7 @@ const TESTS_PATH: &str = "services/users/crud.test.yaml";
 const CONFIG_PATH: &str = "vibranium.config.yaml";
 
 fn engine(files: &[(&str, &str)]) -> Outcome<Engine> {
-    let owned: Vec<(&str, &[u8])> = files.iter().map(|(path, text)| (*path, text.as_bytes())).collect();
-    let today = Date::parse("2026-12-03").ok_or("not a date")?;
-    Ok(EngineBuilder::new(PathBuf::from("/project"))
-        .sources(Arc::new(MemorySources::new(&owned)))
-        .compile_cache(Arc::new(MemoryCompileCache::new()))
-        .clock(Arc::new(FixedClock(today)))
-        .build()?)
+    memory_engine(files, "2026-12-03")
 }
 
 /// The files after one `--fix`, and the codes that a check of them still reports.

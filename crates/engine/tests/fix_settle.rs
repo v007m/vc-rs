@@ -1,27 +1,19 @@
 //! `vc check --fix` applies a certain fix whose only effect is to uncover an error a check
 //! before it had hidden (D973), and leaves that error for the next check.
 
-use std::path::PathBuf;
-use std::sync::Arc;
+#[path = "support/memory_engine.rs"]
+mod memory_engine;
 
+use memory_engine::{Outcome, memory_engine};
 use vc_diagnostics::Code;
-use vc_engine::{CheckRequest, Engine, EngineBuilder};
-use vc_model::Date;
-use vc_testkit::{FixedClock, MemoryCompileCache, MemorySources};
-
-type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
+use vc_engine::{CheckRequest, Engine};
 
 const CONFIG: (&str, &str) = ("vibranium.config.yaml", "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n");
 
 fn engine(files: &[(&str, &str)]) -> Outcome<Engine> {
-    let mut owned: Vec<(&str, &[u8])> = vec![(CONFIG.0, CONFIG.1.as_bytes())];
-    owned.extend(files.iter().map(|(path, text)| (*path, text.as_bytes())));
-    let today = Date::parse("2026-12-07").ok_or("not a date")?;
-    Ok(EngineBuilder::new(PathBuf::from("/project"))
-        .sources(Arc::new(MemorySources::new(&owned)))
-        .compile_cache(Arc::new(MemoryCompileCache::new()))
-        .clock(Arc::new(FixedClock(today)))
-        .build()?)
+    let mut all = vec![CONFIG];
+    all.extend_from_slice(files);
+    memory_engine(&all, "2026-12-07")
 }
 
 /// The text of each of `files` after one `--fix`, the titles not applied and the codes a check of
