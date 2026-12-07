@@ -18,11 +18,11 @@ expect:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `body.schema` | JSON Schema, or `$file` | — | no | The `$file` path is relative to the file that holds it. Add `#/pointer` to use part of a file. |
+| `body.schema` | JSON Schema, or `$file` | — | no | The `$file` path is read from this file's folder, or from the project root when it starts with `/`. Add `#/pointer` to use part of a file. |
 
 ## The API
 
-The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder` and `sample#listUsers`. `reflectOrder` posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
   - id: listUsers
@@ -30,10 +30,10 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
     method: GET
     path: /users
   ...
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       status: active
@@ -44,20 +44,17 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 2 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "id": "ord_123",
-    "qty": 3,
-    "status": "active",
-    "tags": [
-      "new",
-      "vip"
-    ],
-    "total": 42.5,
-    ...
-  },
+  "id": "ord_123",
+  "qty": 3,
+  "status": "active",
+  "tags": [
+    "new",
+    "vip"
+  ],
+  "total": 42.5,
   ...
 }
 ```
@@ -66,13 +63,13 @@ $ vc call sample#echoOrder
 
 ### Validate with a schema file
 
-The schema lives in `schemas/order.json` at the project root. The path is relative to the test file in `services/sample/`.
+The schema lives in `schemas/order.json` at the project root. The path is read from the test file's folder, `services/sample/`, so it is `../../schemas/order.json`; `/schemas/order.json` reads it from the project root.
 
 ```yaml title="services/sample/bodyschema.test.yaml"
 tests:
   - id: matchesOrderSchema
     name: Body matches the order schema
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         schema: {$file: ../../schemas/order.json}
@@ -84,27 +81,21 @@ Save `schemas/order.json` (below) first, then run:
 $ vc run sample.bodyschema#matchesOrderSchema
 plan  1 test in 1 file · profile dev
 
-✓ sample.bodyschema#matchesOrderSchema — Body matches the order schema    4ms
+✓ sample.bodyschema#matchesOrderSchema — Body matches the order schema    1ms
 
-1 passed                                                     5ms · profile dev
+1 passed                                                     2ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
 ```json title="schemas/order.json"
 {
   "type": "object",
-  "required": ["body"],
+  "required": ["id", "total", "tags"],
   "properties": {
-    "body": {
-      "type": "object",
-      "required": ["id", "total", "tags"],
-      "properties": {
-        "id": { "type": "string", "pattern": "^ord_" },
-        "total": { "type": "number", "minimum": 0 },
-        "qty": { "type": "integer" },
-        "tags": { "type": "array", "items": { "type": "string" } }
-      }
-    }
+    "id": { "type": "string", "pattern": "^ord_" },
+    "total": { "type": "number", "minimum": 0 },
+    "qty": { "type": "integer" },
+    "tags": { "type": "array", "items": { "type": "string" } }
   }
 }
 ```
@@ -129,9 +120,9 @@ Save `schemas/users.json` (below) first, then run:
 $ vc run sample.bodyschema#matchesUserList
 plan  1 test in 1 file · profile dev
 
-✓ sample.bodyschema#matchesUserList — Body is a list of users     3ms
+✓ sample.bodyschema#matchesUserList — Body is a list of users     1ms
 
-1 passed                                                     3ms · profile dev
+1 passed                                                     2ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -174,7 +165,7 @@ tests:
 $ vc run sample.bodyschema#usersHaveEmails
 plan  1 test in 1 file · profile dev
 
-✕ sample.bodyschema#usersHaveEmails — Every user has an email    30ms
+✕ sample.bodyschema#usersHaveEmails — Every user has an email     1ms
   error[V5101]: expect.body.schema
     --> services/sample/bodyschema.test.yaml:20:11
      |
@@ -183,7 +174,7 @@ plan  1 test in 1 file · profile dev
   21 |           items: {type: object, required: [id, name, email]}
      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /0: "email" is a required property; /1: "email" is a required property
 
-0 passed · 1 failed                                          39ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -196,7 +187,7 @@ Each error starts with the JSON Pointer of the failing value. The report shows u
 tests:
   - id: failsOnStrictSchema
     name: Order is paid
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         schema: {$file: ../../schemas/strict-order.json}
@@ -208,14 +199,14 @@ Save `schemas/strict-order.json` (below) first, then run:
 $ vc run sample.bodyschema#failsOnStrictSchema
 plan  1 test in 1 file · profile dev
 
-✕ sample.bodyschema#failsOnStrictSchema — Order is paid           0ms
+✕ sample.bodyschema#failsOnStrictSchema — Order is paid           1ms
   error[V5101]: expect.body.schema
     --> services/sample/bodyschema.test.yaml:27:17
      |
   27 |         schema: {$file: ../../schemas/strict-order.json}
-     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /body: "currency" is a required property; /body/status: value is not one of "paid" or "shipped"; /body/total: value is not of type "integer"
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /: "currency" is a required property; /status: value is not one of "paid" or "shipped"; /total: value is not of type "integer"
 
-0 passed · 1 failed                                          54ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -223,15 +214,10 @@ next     vc run --failed
 ```json title="schemas/strict-order.json"
 {
   "type": "object",
+  "required": ["currency"],
   "properties": {
-    "body": {
-      "type": "object",
-      "required": ["currency"],
-      "properties": {
-        "total": { "type": "integer" },
-        "status": { "enum": ["paid", "shipped"] }
-      }
-    }
+    "total": { "type": "integer" },
+    "status": { "enum": ["paid", "shipped"] }
   }
 }
 ```
@@ -244,7 +230,7 @@ next     vc run --failed
 tests:
   - id: rejectsWrongPath
     name: A path from the file
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         schema: {$file: schemas/order.json}
@@ -257,10 +243,10 @@ error[V2004]: `$file` names schemas/order.json, which is not in the project
   |
 7 |         schema: {$file: schemas/order.json}
   |                         ^^^^^^^^^^^^^^^^^^ no file at services/sample/schemas/order.json
-  = help: did you mean `../../schemas/order.json`?
-  = fix: Replace with ../../schemas/order.json (certain)
+  = help: a path is read from this file's folder; one that starts with `/` is read from the project root
+  = fix: Write `/schemas/order.json` (certain)
 
-1 error · 0 warnings · 42 files checked
+1 error · 0 warnings · 8 files checked
 ```
 
 ## Try it
@@ -270,7 +256,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: matchesOrderSchema
     name: Body matches the order schema
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         schema: {$file: ../../schemas/order.json}
@@ -279,7 +265,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 ## How it behaves
 
 - The schema is applied to the whole body.
-- `$file` paths are relative to the file that holds them. In `services/<service>/`, that is `../../schemas/<name>.json`.
+- A `$file` path is read from this file's folder, or from the project root when it starts with `/`. In `services/<service>/`, that is `../../schemas/<name>.json` or `/schemas/<name>.json`.
 - A `#/pointer` after the path picks one part of the file, such as a definition.
 - Up to five errors are shown, each as `<pointer>: <message>`, with `(and N more)` after that.
 - `vc check` reports a schema that is not a valid JSON Schema, written inline or in a named file, as V2312. A `$ref` must point into the same file: one to another file or a URL is never fetched.
@@ -287,7 +273,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V2004](/vc-rs/reference/diagnostics/v2004/): the `$file` is not in the project. The path is relative to the file that holds it.
+- [V2004](/vc-rs/reference/diagnostics/v2004/): the `$file` is not in the project. A path is read from this file's folder, or from the project root when it starts with `/`.
 - [V2312](/vc-rs/reference/diagnostics/v2312/): the schema is not a valid JSON Schema.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the body did not validate, or a schema known only at run time is not valid.
 

@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.qty: {$anyOf: [{$eq: 0}, {$gt: 2}]}
+      qty: {$anyOf: [{$eq: 0}, {$gt: 2}]}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       qty: 3
       note: null
@@ -37,14 +37,11 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
+$ vc call sample#reflectOrder
 200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "note": null,
-    "qty": 3,
-    ...
-  },
+  "note": null,
+  "qty": 3,
   ...
 }
 ```
@@ -59,11 +56,11 @@ $ vc call sample#echoOrder
 tests:
   - id: appliesQtyRule
     name: Quantity is 0 or above 2
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {$anyOf: [{$eq: 0}, {$gt: 2}]}
+          qty: {$anyOf: [{$eq: 0}, {$gt: 2}]}
 ```
 
 ```console
@@ -84,11 +81,11 @@ Allow a field that is either empty or well formed.
 tests:
   - id: acceptsNoteOrDate
     name: Note is null or a date
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.note: {$anyOf: [{$eq: null}, {$format: date}]}
+          note: {$anyOf: [{$eq: null}, {$format: date}]}
 ```
 
 ```console
@@ -109,25 +106,25 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnQty
     name: Quantity is 0 or above 10
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {$anyOf: [{$eq: 0}, {$gt: 10}]}
+          qty: {$anyOf: [{$eq: 0}, {$gt: 10}]}
 ```
 
 ```console
 $ vc run sample.anyof#failsOnQty
 plan  1 test in 1 file · profile dev
 
-✕ sample.anyof#failsOnQty — Quantity is 0 or above 10             8ms
-  error[V5101]: expect.body.match.body.qty
-    --> services/sample/anyof.test.yaml:22:21
+✕ sample.anyof#failsOnQty — Quantity is 0 or above 10             1ms
+  error[V5101]: expect.body.match.qty
+    --> services/sample/anyof.test.yaml:22:16
      |
-  22 |           body.qty: {$anyOf: [{$eq: 0}, {$gt: 10}]}
-     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$anyOf":[{"$eq":0},{"$gt":10}]}, got 3
+  22 |           qty: {$anyOf: [{$eq: 0}, {$gt: 10}]}
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$anyOf":[{"$eq":0},{"$gt":10}]}, got 3
 
-0 passed · 1 failed                                          28ms · profile dev
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -139,11 +136,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: appliesQtyRule
     name: Quantity is 0 or above 2
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {$anyOf: [{$eq: 0}, {$gt: 2}]}
+          qty: {$anyOf: [{$eq: 0}, {$gt: 2}]}
 `} />
 
 ## How it behaves

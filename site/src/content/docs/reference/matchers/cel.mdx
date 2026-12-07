@@ -22,7 +22,7 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. `listUsers` sends `GET /users`. The demo starts with two users, Ada Lovelace and Grace Hopper, and other tests can add more, so the list tests add `query: {limit: 2}`: the demo then returns the first two users by ID, which are always those two. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder` and `sample#listUsers`. `reflectOrder` posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. `listUsers` sends `GET /users`. The demo starts with two users, Ada Lovelace and Grace Hopper, and other tests can add more, so the list tests add `query: {limit: 2}`: the demo then returns the first two users by ID, which are always those two. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
   - id: listUsers
@@ -30,10 +30,10 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
     method: GET
     path: /users
   ...
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       total: 42.5
       items:
@@ -43,23 +43,20 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 36 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 2 ms · api expect passed
 {
-  "body": {
-    "items": [
-      {
-        "price": 10,
-        "sku": "A1"
-      },
-      {
-        "price": 32.5,
-        "sku": "B2"
-      }
-    ],
-    "total": 42.5,
-    ...
-  },
+  "items": [
+    {
+      "price": 10,
+      "sku": "A1"
+    },
+    {
+      "price": 32.5,
+      "sku": "B2"
+    }
+  ],
+  "total": 42.5,
   ...
 }
 ```
@@ -100,10 +97,10 @@ CEL can relate values that a matcher checks one at a time.
 tests:
   - id: addsUpTotal
     name: Total is the sum of item prices
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       cel:
-        total matches items: response.body.body.items.map(i, i.price).sum() == response.body.body.total
+        total matches items: response.body.items.map(i, i.price).sum() == response.body.total
 ```
 
 ```console
@@ -167,10 +164,11 @@ error[V2105]: `body` is not available here
  --> services/sample/celerrors.test.yaml:7:24
   |
 7 |         twoUsers: size(body) == 2
-  |                        ^^^^
-  = help: `body` is available only after that action, in the same test or block
+  |                        ^^^^ not a root
+  = help: the call's reply is read under `response`
+  = fix: Write response.body (certain)
 
-1 error · 0 warnings · 41 files checked
+1 error · 0 warnings · 5 files checked
 ```
 
 ### A syntax error
@@ -196,7 +194,7 @@ error[V2305]: invalid CEL: mismatched input '<EOF>' expecting {'[', '{', '(', '.
   |                                         ^
   = help: for example `response.body.items.size() > 0`
 
-1 error · 0 warnings · 41 files checked
+1 error · 0 warnings · 5 files checked
 ```
 
 ## Try it

@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
+      id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
 ```
 
 ## Syntax
@@ -23,26 +23,23 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       ...
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 9 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "id": "ord_123",
-    ...
-  },
+  "id": "ord_123",
   ...
 }
 ```
@@ -57,11 +54,11 @@ $ vc call sample#echoOrder
 tests:
   - id: checksIdShape
     name: ID starts with ord_ and has 7 characters
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
+          id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
 ```
 
 ```console
@@ -82,11 +79,11 @@ Several matchers in one map must all pass too, so this is equivalent and shorter
 tests:
   - id: checksIdShapeMap
     name: ID is a 7-character string starting with ord_
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$type: string, $length: 7, $startsWith: ord_}
+          id: {$type: string, $length: 7, $startsWith: ord_}
 ```
 
 ```console
@@ -107,25 +104,25 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnLength
     name: ID has 8 characters
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
+          id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
 ```
 
 ```console
 $ vc run sample.allof#failsOnLength
 plan  1 test in 1 file · profile dev
 
-✕ sample.allof#failsOnLength — ID has 8 characters                0ms
-  error[V5101]: expect.body.match.body.id
-    --> services/sample/allof.test.yaml:22:20
+✕ sample.allof#failsOnLength — ID has 8 characters                2ms
+  error[V5101]: expect.body.match.id
+    --> services/sample/allof.test.yaml:22:15
      |
-  22 |           body.id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$allOf":[{"$startsWith":"ord_"},{"$length":8}]}, got "ord_123"
+  22 |           id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$allOf":[{"$startsWith":"ord_"},{"$length":8}]}, got "ord_123"
 
-0 passed · 1 failed                                          15ms · profile dev
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -137,11 +134,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: checksIdShape
     name: ID starts with ord_ and has 7 characters
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
+          id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
 `} />
 
 ## How it behaves

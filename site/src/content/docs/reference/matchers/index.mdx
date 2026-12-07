@@ -14,7 +14,7 @@ expect:
   status: 200
   body:
     match:
-      body.total: {$gt: 40}
+      total: {$gt: 40}
 ```
 
 ## The expect shape
@@ -49,11 +49,11 @@ $ vc demo start
 The `vc init` sample already has `sample#listUsers` and `sample#createUser`. Most matcher examples also use this api, added to `services/sample/sample.api.yaml`:
 
 ```yaml title="services/sample/sample.api.yaml"
-  # POST /echo: the demo sends the request back, so the order shows up under `body`.
-  - id: echoOrder
-    name: Echo a sample order
+  # POST /reflect: the demo sends the request body back as the response.
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       status: active
@@ -74,7 +74,7 @@ The `vc init` sample already has `sample#listUsers` and `sample#createUser`. Mos
       empty: []
 ```
 
-The demo answers `/echo` with the request it got: `{"body": <the order>, "headers": ..., "method": "POST", "path": "/echo", "query": ...}`. That is why the paths in the examples start with `body.`, as in `body.total`: the first `body` is a key in the echoed response.
+The demo answers `/reflect` with the body it got, so the order is the response body and a path such as `total` or `items[*].price` starts at the order's own fields. The demo's `/echo` route, which other pages use, wraps what it received as `{"body": <the request body>, "headers": …, "method": …, "path": …, "query": …}`, so a path through it starts with `body.`, as in `body.total`.
 
 ## A full example
 
@@ -83,48 +83,48 @@ One test can mix every kind of check. Here is one that passes and one that fails
 ```yaml title="services/sample/overview.test.yaml"
 tests:
   - id: checksAnOrder
-    name: Checks an echoed order
-    call: sample#echoOrder
+    name: Checks a reflected order
+    call: sample#reflectOrder
     expect:
       status: 200
       headers:
         content-type: {$contains: json}
       body:
         match:
-          body.id: {$type: string, $startsWith: ord_, $length: 7}
-          body.status: active
-          body.total: {$between: [40, 50]}
-          body.items[*].price: {$every: {$gt: 0}}
+          id: {$type: string, $startsWith: ord_, $length: 7}
+          status: active
+          total: {$between: [40, 50]}
+          items[*].price: {$every: {$gt: 0}}
       timing:
         total: {$lt: 2s}
   - id: failsTwoWays
     name: Fails two checks
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$type: string, $length: 9}
-          body.total: {$lt: 40}
+          id: {$type: string, $length: 9}
+          total: {$lt: 40}
 ```
 
 ```console
 $ vc run sample.overview
 plan  2 tests in 1 file · profile dev
 
-✓ sample.overview#checksAnOrder — Checks an echoed order          0ms
-✕ sample.overview#failsTwoWays — Fails two checks                 0ms
-  error[V5101]: expect.body.match.body.id
-    --> services/sample/overview.test.yaml:23:20
+✓ sample.overview#checksAnOrder — Checks a reflected order        2ms
+✕ sample.overview#failsTwoWays — Fails two checks                 2ms
+  error[V5101]: expect.body.match.id
+    --> services/sample/overview.test.yaml:23:15
      |
-  23 |           body.id: {$type: string, $length: 9}
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$length":9,"$type":"string"}, got {"$length":7}
-  error[V5101]: expect.body.match.body.total
-    --> services/sample/overview.test.yaml:24:23
+  23 |           id: {$type: string, $length: 9}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$length":9,"$type":"string"}, got {"$length":7}
+  error[V5101]: expect.body.match.total
+    --> services/sample/overview.test.yaml:24:18
      |
-  24 |           body.total: {$lt: 40}
-     |                       ^^^^^^^^^ expected {"$lt":40}, got 42.5
+  24 |           total: {$lt: 40}
+     |                  ^^^^^^^^^ expected {"$lt":40}, got 42.5
 
-1 passed · 1 failed                                          183ms · profile dev
+1 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -133,13 +133,13 @@ next     vc run --failed
 
 Every value in `expect` is either a literal or a matcher.
 
-- A **literal** is a plain value: `body.status: active`, `body.tags: [new, vip]`. The check passes when the response value equals it, deeply. See [literal equality](/vc-rs/reference/matchers/literal/).
-- A **matcher** is a map whose keys are matcher names: `body.total: {$gt: 40}`.
+- A **literal** is a plain value: `status: active`, `tags: [new, vip]`. The check passes when the response value equals it, deeply. See [literal equality](/vc-rs/reference/matchers/literal/).
+- A **matcher** is a map whose keys are matcher names: `total: {$gt: 40}`.
 
 A map is a matcher when its keys start with `$`: `{$gt: 40}`, `{$type: string, $length: 9}`. A map of plain keys is always a literal object, whatever the keys are called, so `payment: {type: card, last4: "4242"}` compares the object. Plain keys are your data and `$` keys are Vibranium's. To compare an object whose keys are all matcher names, write it under [$eq](/vc-rs/reference/matchers/eq/): `{$eq: {type: string}}`. A matcher below a plain key (`payment: {amount: {$gt: 0}}`) is [V2217](/vc-rs/reference/diagnostics/v2217/): under `body.match`, name the field by its path, `payment.amount: {$gt: 0}`, or write the object under `$eq`.
 
 <Aside type="caution" title="One map is one kind">
-A map with both kinds of key, such as `{$gt: 1, name: x}`, is [V2216](/vc-rs/reference/diagnostics/v2216/): `vc` cannot tell whether `name` was data or a matcher. A misspelled `$` key, such as `{$gtt: 40}`, is [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name as its fix.
+A map with both kinds of key, such as `{$gt: 1, name: x}`, is [V2216](/vc-rs/reference/diagnostics/v2216/): `vc` cannot tell whether `name` was data or a matcher. A misspelled `$` key, such as `{$gtt: 40}`, is [V1004](/vc-rs/reference/diagnostics/v1004/). The help lists the close names (`did you mean one of $gt, $gte?`) and there is no fix. With one close name, as in `{$startWith: a}`, the fix is suggested (``Write `$startsWith` ``) and `vc check --fix` leaves it alone; only a slip in case, such as `$Gt`, is certain.
 
 Matchers once had no `$`: `{gt: 40}`. A map whose keys are all bare matcher names is [V1019](/vc-rs/reference/diagnostics/v1019/), with a certain fix that writes the `$`; `vc check --fix` applies it.
 
@@ -151,7 +151,7 @@ A map at a [status](/vc-rs/reference/matchers/status/) is never a literal, so an
 All matchers in one map must pass. This is the same as [$allOf](/vc-rs/reference/matchers/all-of/), and shorter:
 
 ```yaml
-body.id: {$type: string, $startsWith: ord_, $length: 7}
+id: {$type: string, $startsWith: ord_, $length: 7}
 ```
 
 A failure reports the whole map, as in `expected {"$length":9,"$type":"string"}` above.
@@ -162,9 +162,9 @@ A `body.match` path starts at the root of the response body.
 
 | Path | Reads |
 | --- | --- |
-| `body.status` | A key, then a key inside it |
-| `body.items[0].sku` | The first element of a list, then a key |
-| `body.items[*].price` | One field from every element, collected into a list |
+| `status` | A key at the top |
+| `items[0].sku` | The first element of a list, then a key |
+| `items[*].price` | One field from every element, collected into a list |
 
 A `[*]` path gives a list, so it takes a list matcher: [$every](/vc-rs/reference/matchers/every/), [$some](/vc-rs/reference/matchers/some/), [$none](/vc-rs/reference/matchers/none/), [$length](/vc-rs/reference/matchers/length/), [$contains](/vc-rs/reference/matchers/contains/) or a literal list. A scalar matcher (`$gt`, `$gte`, `$lt`, `$lte`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`) on a `[*]` path would compare the whole list, so `vc check` reports it as [V2306](/vc-rs/reference/diagnostics/v2306/), even inside `$not`, `$allOf` or `$anyOf`. Write `{$every: {$gt: 0}}` instead.
 
@@ -203,15 +203,15 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
   - id: checksAnOrder
-    name: Checks an echoed order
-    call: sample#echoOrder
+    name: Checks a reflected order
+    call: sample#reflectOrder
     expect:
       status: 200
       body:
         match:
-          body.id: {$type: string, $startsWith: ord_}
-          body.total: {$between: [40, 50]}
-          body.items[*].price: {$every: {$gt: 0}}
+          id: {$type: string, $startsWith: ord_}
+          total: {$between: [40, 50]}
+          items[*].price: {$every: {$gt: 0}}
 `} />
 
 ## Common errors
