@@ -2,7 +2,7 @@ use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use vc_engine::{CheckReport, CheckRequest, JsonRenderer, Render, TextRenderer};
+use vc_engine::{CheckReport, CheckRequest, Render, TextRenderer};
 
 use crate::Outcome;
 use crate::project;
@@ -55,11 +55,14 @@ pub fn outcome(report: &CheckReport) -> Outcome {
 pub fn print(report: &CheckReport, json: bool) -> anyhow::Result<()> {
     let mut out = stdout::out();
     if json {
-        writeln!(out, "{}", JsonRenderer.render(&report.diagnostics, &report.files)?)?;
+        writeln!(out, "{}", report.json()?)?;
     } else {
         let renderer = TextRenderer::default().color(use_color(&std::io::stdout()));
         write!(out, "{}", renderer.render(&report.diagnostics, &report.files)?)?;
         writeln!(out, "{}", report.summary().line(report.checked))?;
+        if report.more_checks_follow() {
+            writeln!(out, "more checks run once these are fixed")?;
+        }
     }
     Ok(())
 }

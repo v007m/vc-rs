@@ -195,7 +195,7 @@ pub fn invalid(diagnostics: Diagnostics, files: SourceFiles, notices: Vec<String
     let mut diagnostics = diagnostics;
     diagnostics.sort();
     let checked = files.len();
-    EngineError::Invalid(Box::new(CheckReport { diagnostics, files, checked, notices }))
+    EngineError::Invalid(Box::new(CheckReport { diagnostics, files, checked, notices, complete: true }))
 }
 
 pub fn sources_error(error: impl std::fmt::Display) -> EngineError {

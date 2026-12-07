@@ -227,11 +227,16 @@ fn scenario(program: &Program, id: &str) -> Result<LoadScenario, EngineError> {
         return Ok(found.clone());
     }
     let known: Vec<&str> = program.loads.values().filter_map(|scenario| program.str(scenario.id.sym())).collect();
-    let help = if known.is_empty() {
-        "add a load file, such as `load/checkout/peak.load.yaml` (scenario `checkout.peak`)".to_owned()
-    } else {
-        format!("the scenarios are: {}", known.join(", "))
-    };
+    let help = vc_model::yml_renamed(id).map_or_else(
+        || {
+            if known.is_empty() {
+                "add a load file, such as `load/checkout/peak.load.yaml` (scenario `checkout.peak`)".to_owned()
+            } else {
+                format!("the scenarios are: {}", known.join(", "))
+            }
+        },
+        |right| format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ),
+    );
     Err(EngineError::Selection { reason: format!("no load scenario has the ID `{id}`"), help: Some(help) })
 }
 
