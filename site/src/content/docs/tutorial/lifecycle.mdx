@@ -193,12 +193,13 @@ plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
 ✓ users.profile#replacesOwnUser — Replaces a user made just for this test    1ms
 
 1 passed · 1 blocked                                         3ms · profile dev
+setup failed: beforeAll in users.profile
 reports  ~/shop/.vibranium/reports/15/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 8845475141762623: pass `--seed 8845475141762623` to run with the same generated data
 ```
 
-The test that needed `shared` is **blocked** (`⊘`): it did not run, and `error[V5106]: blocked by shared` names the failed setup, with its error below. The test that did not need it ran and passed. The run exits with 1. Restore the `vars` and the file is back to the version above.
+The test that needed `shared` is **blocked** (`⊘`): it did not run, and `error[V5106]: blocked by shared` names the failed setup, with its error below. The test that did not need it ran and passed. The summary adds `setup failed: beforeAll in users.profile`, because a failed `beforeAll` fails the run even when another test passed, and the run exits with 1. Restore the `vars` and the file is back to the version above.
 
 <Aside type="note" title="What just happened">
 Lifecycle blocks wrap tests: `beforeAll` runs once for the file, `before` runs before one test, and each registers its cleanups, which run afterwards. A failed setup blocks only the tests that depend on it, so one broken fixture does not hide every other result. Share what is read-only, and give each test what it changes.

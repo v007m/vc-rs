@@ -49,7 +49,7 @@ You will call the demo service. Two of its endpoints matter here:
      schemas/  datasets/  hooks/  openapi/  load/
    next: vc new api <service>#<id> --path /…
    $ vc demo start --port 7481 --detach
-   demo running on http://localhost:7481 (pid 5603); `vc demo stop` stops it
+   demo running on http://localhost:7481 (pid 5603); stop it with `vc demo stop --port 7481`
    ```
 
    `vc init --no-sample` writes no `vars:`. Add a `vars:` block to the end of `vibranium.config.yaml`, with a var for the demo:
@@ -495,7 +495,7 @@ You will call the demo service. Two of its endpoints matter here:
 
     ```console
     $ vc check
-    error[V2103]: ${example.nmae} names no column of this test's examples
+    error[V2103]: `${example.nmae}` names no column of this test's examples
       --> services/people/datasets.test.yaml:11:13
        |
      8 |     examples: ${dataset.cities}
@@ -507,7 +507,7 @@ You will call the demo service. Two of its endpoints matter here:
        = help: did you mean `name`?
        = fix: Write `name`
 
-    error[V2103]: ${example.nmae} names no column of this test's examples
+    error[V2103]: `${example.nmae}` names no column of this test's examples
       --> services/people/datasets.test.yaml:18:22
        |
      8 |     examples: ${dataset.cities}
@@ -528,7 +528,8 @@ You will call the demo service. Two of its endpoints matter here:
        = help: did you mean `users.admins`?
        = fix: Write `users.admins`
 
-    3 errors · 0 warnings · 8 files checked
+    3 errors · 0 warnings · 5 files checked
+    more checks run once these are fixed
     ```
 
     The `fix:` lines have no `(certain)` mark: a close name is a suggested fix, so `vc check --fix` leaves it for you to apply.

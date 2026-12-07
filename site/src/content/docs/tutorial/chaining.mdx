@@ -14,7 +14,7 @@ You will:
 
 - add an api that updates a user,
 - write a test with `steps` that creates, updates and reads back,
-- read what a wrong step id looks like.
+- read what a wrong step ID looks like.
 
 About 8 minutes.
 
@@ -50,7 +50,7 @@ The `content-type` header and the `operationId` matter later. Chapter 12 uses th
 
 ## Write the chain
 
-A test with `steps:` runs its calls in order, in one frame. A step with an `id` makes its response readable by the steps after it, as `${step.<step id>.body…}`. Add this to `crud.test.yaml`:
+A test with `steps:` runs its calls in order, in one frame. A step with an `id` makes its response readable by the steps after it, as `${step.<step ID>.body…}`. Add this to `crud.test.yaml`:
 
 ```yaml title="services/users/crud.test.yaml (excerpt)"
   - id: updatesUserEmail
@@ -94,7 +94,7 @@ reports  ~/shop/.vibranium/reports/10/{ctrf.json,junit.xml,index.html}
 
 The created user was deleted afterwards. The cleanup that `createUser` carries still runs, though the call was a step.
 
-## Misspell a step id
+## Misspell a step ID
 
 Change `${step.created.body.id}` to `${step.creatd.body.id}` in the update step and in `reread`, and run `vc check`. It finds the mistake before anything is sent:
 
@@ -121,9 +121,10 @@ error[V2105]: `step.creatd` is not the id of a step
    = fix: Write `created`
 
 2 errors · 0 warnings · 4 files checked
+more checks run once these are fixed
 ```
 
-The first word of `${…}` is a **root**: `var`, `response`, `secret`, `step` and so on. A step's response is read as `step.<id>`. The [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use each: `response` is the call being checked, `step.<id>` is a whole earlier response, and `var.x` is a value someone saved under a name. The error names the step ids that ran earlier and suggests the close one. That fix is a suggestion, not a certain fix, so `vc check --fix` leaves it: change both lines yourself.
+The first word of `${…}` is a **root**: `var`, `response`, `secret`, `step` and so on. A step's response is read as `step.<id>`. The [roots table](/vc-rs/start/concepts/#which-root-do-i-use) says when to use each: `response` is the call being checked, `step.<id>` is a whole earlier response, and `var.x` is a value someone saved under a name. The error names the step IDs that ran earlier and suggests the close one. That fix is a suggestion, not a certain fix, so `vc check --fix` leaves it: change both lines yourself.
 
 <Aside type="note" title="What just happened">
 Steps run in order inside one test, and a step's response is readable by the steps after it through its `id`. Nothing outside the test sees those values. The `cleanup` of the user created in step one is still registered and still runs when the test ends.
@@ -146,6 +147,6 @@ Next: [run the same suite against a second environment](/vc-rs/tutorial/vars-and
 
 ## Go deeper
 
-- [`steps`](/vc-rs/reference/syntax/steps/) and [step ids](/vc-rs/reference/templates/step-ids/)
+- [`steps`](/vc-rs/reference/syntax/steps/) and [step IDs](/vc-rs/reference/templates/step-ids/)
 - [`saveOn`](/vc-rs/reference/syntax/save-on/)
 - The [REST CRUD walkthrough](/vc-rs/walkthroughs/rest-crud/) builds a longer chain

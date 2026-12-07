@@ -24,7 +24,7 @@ By the end you will know how to:
 
   ```console
   $ vc demo start --detach
-  demo running on http://localhost:7421 (pid 61554); `vc demo stop` stops it
+  demo running on http://localhost:7421 (pid 61554); stop it with `vc demo stop --port 7421`
   ```
 
   It has a few routes this page uses (all of them are in [`vc demo`](/vc-rs/reference/cli/demo/#what-it-serves)):
@@ -126,6 +126,7 @@ By the end you will know how to:
       = fix: Write `SHOP_API_KEY`
 
    1 error · 0 warnings · 1 file checked
+   more checks run once these are fixed
    ```
 
    Put the name back to `SHOP_API_KEY` before you go on.
@@ -248,7 +249,7 @@ By the end you will know how to:
        content-type  application/x-www-form-urlencoded  (api demo#token)
      auth  clientBasic  (call)
      expect
-       status: 401  (test demo.auth#rejectsWrongUser)
+       expect.status: 401  (test demo.auth#rejectsWrongUser)
    ```
 
    The `auth` line names the auth in effect and the level that chose it: `(call)` is the test's own `auth:`. For `logsInWithBasicAuth` it reads `(api demo#token)`. It does not list the `vars` the test passes to the auth, so `user: someone` is not shown.

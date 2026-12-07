@@ -37,7 +37,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Every command takes `--project <dir>`. See the [CLI reference](/vc-rs/reference/cli/) for all flags.
 
-**Exit codes:** `0` passed · `1` failed or blocked · `2` nothing ran (bad input, errors in files, a selection that matches no test) · `3` load threshold breached · `4` sync drift · `70` internal error · `130` cancelled.
+**Exit codes:** `0` passed · `1` failed or blocked · `2` nothing ran (bad input, errors in files, a selection that matches no test, except `--changed` with no test touched, which prints a note and exits `0`) · `3` load threshold breached · `4` sync drift · `70` internal error · `130` cancelled.
 
 ## An api file
 

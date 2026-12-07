@@ -24,7 +24,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
 
   ```console
   $ vc demo start --detach
-  demo running on http://localhost:7421 (pid 71526); `vc demo stop` stops it
+  demo running on http://localhost:7421 (pid 71526); stop it with `vc demo stop --port 7421`
   ```
 
   This page uses three of its [test routes](/vc-rs/reference/cli/demo/#what-it-serves):
@@ -270,7 +270,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
    ✓ jobs.retry#readsWarmCache [repeat 9] — Reads from a warm cache    2ms
 
    7 passed · 3 failed                                          3ms · profile dev
-   reports  /home/you/async-demo/.vibranium/reports/6/ctrf.json
+   reports  /home/you/async-demo/.vibranium/reports/5/ctrf.json
    next     vc run --failed
    ```
 

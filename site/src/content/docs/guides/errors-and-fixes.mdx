@@ -27,6 +27,7 @@ The examples use the project from [Secrets](/vc-rs/guides/secrets/), with the `c
      = fix: Write `sample#whoAmI` (certain)
 
    1 error · 0 warnings · 4 files checked
+   more checks run once these are fixed
    ```
 
 2. **Fix.** A `fix:` marked `(certain)` has one possible meaning, such as the same word in the right case or an old spelling. `vc check --fix` shows every certain fix as a diff and applies them when you confirm. A `fix:` without the mark is a suggested fix, such as a close name: `--fix` leaves it, so read it and make the edit yourself if it is what you meant:
@@ -95,11 +96,11 @@ The first line has the severity, the code and the message. Below it:
 - `:::` with `---` marks shows a second place that matters, such as the call that reached an unset var:
 
   ```console
-  error[V2101]: ${var.userId} is used but never set
-    --> services/sample/sample.api.yaml:45:18
+  error[V2101]: `${var.userId}` is used but never set
+    --> services/sample/sample.api.yaml:44:18
      |
-  45 |     path: /users/${var.userId}
-     |                  ^^^^^^^^^^^^^ no level sets userId for profile dev
+  44 |     path: /users/${var.userId}
+     |                  ^^^^^^^^^^^^^ no level sets `userId` for the profile `dev`
     ::: services/sample/oops.test.yaml:4:11
      |
    4 |     call: sample#getUser

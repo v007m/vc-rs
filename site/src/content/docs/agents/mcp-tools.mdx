@@ -117,7 +117,7 @@ Output: `{id, text, notices}`. `text` is exactly what `vc explain <id>` prints.
 {
   "id": "people.openapi#getsPerson",
   "notices": [],
-  "text": "people.openapi#getsPerson  Get a person\nprofile  local\nbefore  call people#createPerson\ncall people#getPerson\n  GET http://localhost:7531/users/${var.userId}\n  vars\n    peopleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  ${var.userId}  (test)\n    userId  ${response.body.id}  (saved by call people#createPerson)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    status: 200  (test people.openapi#getsPerson)\n    schema: openapi/people.yaml#/components/schemas/Person  (test people.openapi#getsPerson)\n"
+  "text": "people.openapi#getsPerson  Get a person\nprofile  local\nbefore  call people#createPerson\ncall people#getPerson\n  GET http://localhost:7531/users/${var.userId}\n  vars\n    peopleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  ${var.userId}  (test)\n    userId  ${response.body.id}  (saved by call people#createPerson)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    expect.status: 200  (test people.openapi#getsPerson)\n    expect.body.schema: openapi/people.yaml#/components/schemas/Person  (test people.openapi#getsPerson)\n"
 }
 ```
 

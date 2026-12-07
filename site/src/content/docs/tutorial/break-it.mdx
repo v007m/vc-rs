@@ -57,9 +57,10 @@ error[V2003]: unknown api `users#getuser`
    = fix: Write `users#getUser` (certain)
 
 1 error · 0 warnings · 3 files checked
+more checks run once these are fixed
 ```
 
-Every diagnostic has the same parts: a **code** (`V2003`), the file, line and column, the offending text underlined, a `help:` line, and, when `vc` is sure, a `fix:`. The exit code is 2, so a CI job stops here. A fix is **certain** when it writes the same word with only its case changed, or an old spelling the project has since renamed. `--fix` applies only certain fixes. It shows the change first, and `--yes` skips the question.
+Every diagnostic has the same parts: a **code** (`V2003`), the file, line and column, the offending text underlined, a `help:` line, and, when `vc` is sure, a `fix:`. The exit code is 2, so a CI job stops here. A fix is **certain** when it has one possible meaning: the same word with only its case changed, a registered old spelling, a fitting plural, or a value with one meaning. `--fix` applies only certain fixes. It shows the change first, and `--yes` skips the question.
 
 ```console
 $ vc check --fix --yes

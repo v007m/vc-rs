@@ -24,6 +24,7 @@ JSON goes to stdout. Errors that stop a command before it starts go to stderr as
 
 ```json
 {
+  "complete": true,
   "summary": { "errors": 0, "warnings": 1, "infos": 0 },
   "diagnostics": [
     {
@@ -39,8 +40,8 @@ JSON goes to stdout. Errors that stop a command before it starts go to stderr as
       "help": ["test IDs are camelCase third-person verbs: `getsGraceById`"],
       "fixes": [
         {
-          "title": "Write `getsGraceById`",
-          "certain": true,
+          "title": "Rename `gets-grace` to `getsGraceById`",
+          "certain": false,
           "edits": [
             { "path": "services/people/lookup.test.yaml", "range": { "start": 36, "end": 46 }, "newText": "getsGraceById" }
           ]
@@ -60,7 +61,7 @@ JSON goes to stdout. Errors that stop a command before it starts go to stderr as
 | `help` | What to do, as text |
 | `fixes` | Machine edits. `certain: true` marks the ones `vc check --fix` applies. `range` is a byte range in the file, end exclusive |
 
-A clean project prints `{"summary": {"errors": 0, "warnings": 0, "infos": 0}, "diagnostics": []}`. `vc check` exits 2 when there are errors, and 0 otherwise.
+A clean project prints `{"complete": true, "summary": {"errors": 0, "warnings": 0, "infos": 0}, "diagnostics": []}`. `complete` is `false` when errors stopped the later checks from running, as the console says `more checks run once these are fixed`: fix the errors and check again before you trust a clean result. `vc check` exits 2 when there are errors, and 0 otherwise.
 
 ## `vc plan --json`
 
@@ -278,7 +279,7 @@ A failing run, line by line:
 {"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call people#getPerson","code":"V5101","message":"expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n"},"instance":0,"label":"people.diff#getsGraceExactly","name":"Gets Grace exactly","reason":null,"status":"failed","test":"people.diff#getsGraceExactly"}
 {"event":"fileFinished","file":"people.diff","totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
 {"event":"runFinished","status":"failed","totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
-{"artifacts":[{"path":"/home/you/people/.vibranium/reports/5/ctrf.json","reporter":"ctrf"},{"path":"/home/you/people/.vibranium/reports/5/junit.xml","reporter":"junit"},{"path":"/home/you/people/.vibranium/reports/5/index.html","reporter":"html"}],"durationMs":3,"event":"summary","profileNames":{},"profiles":["local"],"startedMs":1796579756274,"status":"failed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
+{"artifacts":[{"path":"/home/you/people/.vibranium/reports/5/ctrf.json","reporter":"ctrf"},{"path":"/home/you/people/.vibranium/reports/5/junit.xml","reporter":"junit"},{"path":"/home/you/people/.vibranium/reports/5/index.html","reporter":"html"}],"durationMs":3,"event":"summary","profileNames":{},"profiles":["local"],"setupFailures":[],"startedMs":1796579756274,"status":"failed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
 [exit 1]
 ```
 
@@ -301,13 +302,15 @@ A passing test with a cleanup adds a `cleanupFinished` line after the test's act
 | `actionFinished` | An action ended | `status`, `failure` |
 | `cleanupFinished` | A cleanup ran | `cleanup`: `action`, `status`, `failure`, `owner` |
 | `cleanupsAbandoned` | Cleanups an abort left unfinished: the one it stopped first, then the rest newest first | `owner`, `cleanups` |
-| `testFinished` | A test instance ended; a skipped test's comes inside its file, between `fileStarted` and `fileFinished`, and counts in that file's totals | `test`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure`, `reason` |
+| `testFinished` | A test instance ended; a skipped test's comes inside its file, between `fileStarted` and `fileFinished`, and counts in that file's totals | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts` (the most tries of the test or any of its steps), `durationMs`, `failure`, `reason`, and, on a blocked test, `blockedBy` (the failed setup action) and `code` (`V5106`) |
 | `fileFinished` | A file's work ended | `file`, `totals` |
 | `runFinished` | All work ended | `status`, `totals` |
 | `runRefused` | Once, alone, when the project has errors and nothing runs | `check`: the same report as `vc check --json` |
-| `summary` | Last line | `status`, `totals`, `durationMs`, `profiles`, `profileNames` (the `name` of each profile that has one, by ID), `artifacts` (the report files written), `teardownFailures` (each `afterAll` or `afterRun` block that failed, as `{block, file, message}`) |
+| `nothingSelected` | Once, alone, when the selection is empty and nothing runs: a selector that matches no test, or `--changed` with no test touched | `reason` |
+| `summary` | Last line | `status`, `totals`, `durationMs`, `profiles`, `profileNames` (the `name` of each profile that has one, by ID), `artifacts` (the report files written), `setupFailures` (each `beforeAll` or `beforeRun` block that failed, as `{block, file, message}`; a failed one fails the run), `teardownFailures` (each `afterAll` or `afterRun` block that failed, in the same shape) |
 
 - `owner` says whose action it is: `{"kind": "instance", "instance": 0}` for a test instance, or a lifecycle owner.
+- Instance numbers in JSON, here and in the plan's `id`, count from 0. The console counts from 1: `cleanup call users#deleteUser (instance 1)` is `"instance": 0`.
 - `check.origin` says where the expectation came from: `test <id>` or `api <id>`. `check.location` points at it in the YAML.
 - `check.code` is set on a failed check (`V5101`). `check.error` is set when the check could not be evaluated.
 - Events from tests that run in parallel interleave. Group them by `owner`.
@@ -319,6 +322,16 @@ When the project has errors, `vc run --reporter json` sends nothing and prints o
 ```json
 {"check":{"diagnostics":[{"code":"V2003","fixes":[{"certain":true,"edits":[{"newText":"sample#whoAmI","path":"services/sample/secret.test.yaml","range":{"end":78,"start":65}}],"title":"Write `sample#whoAmI`"}],"help":["did you mean `sample#whoAmI`?"],"message":"unknown api `sample#whoAmi`","notes":[],"primary":{"span":{"column":11,"endColumn":24,"endLine":4,"line":4,"path":"services/sample/secret.test.yaml"},"text":"no api has this ID"},"secondary":[],"severity":"error"}],"summary":{"errors":1,"infos":0,"warnings":0}},"event":"runRefused"}
 ```
+
+### An empty selection
+
+When a selector matches no test, `vc run --reporter json` runs nothing and prints one `nothingSelected` event on stdout. The text goes to stderr, and the exit code is 2:
+
+```json
+{"event":"nothingSelected","reason":"no test has the tag `nope`"}
+```
+
+`--changed` with no test touched prints the same event with the reason ``no test is touched by the changes since `origin/master` ``, but exits 0.
 
 ### The seed and exit code
 

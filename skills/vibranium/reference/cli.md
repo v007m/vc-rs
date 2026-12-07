@@ -19,7 +19,7 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | --- | --- |
 | 0 | Everything selected passed (flaky passes and allowed failures included) |
 | 1 | A test failed or was blocked |
-| 2 | Nothing ran: check errors, an empty selection, a bad flag, a missing secret |
+| 2 | Nothing ran: check errors, an empty selection (but `--changed` with no test touched exits 0), a bad flag, a missing secret |
 | 3 | `vc load`: a threshold was breached |
 | 4 | `vc sync --check`: the spec and the api files have drifted |
 | 70 | Internal error. The message asks for a bug report |
@@ -38,12 +38,12 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | `services/users/` | Files under a path |
 | `-t smoke`, `-t 'users,!slow'` | A tag expression: `,` is or, `!` is not; repeat `-t` to require every one |
 | `-g email` | Tests whose ID or name contains the text |
-| `--changed [ref]` | Files changed since a git ref, or uncommitted changes |
+| `--changed [ref]` | Files changed since a git ref, or uncommitted changes. With no test touched it prints a note, writes no report and exits `0` (any other empty selection exits `2`) |
 | `--changed-since 7d` | Files committed in the last hours, days or weeks |
 | `--failed` | What failed or was blocked in the last run |
 | `--include-skipped` | Also the tests marked `skip` |
 
-A selection that matches nothing exits 2 for `vc run` and `vc plan` (`vc list` prints a note and exits 0). `vc plan <selector>` shows what it picks without sending anything.
+A selection that matches nothing exits 2 (except `--changed` with no test touched: a note and 0) for `vc run` and `vc plan` (`vc list` prints a note and exits 0). `vc plan <selector>` shows what it picks without sending anything.
 
 ## `vc run`
 
@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli --locked
+      - run: cargo install --git https://github.com/v007m/vc-rs vc-cli --locked
       - uses: actions/cache@v4
         with:
           path: .vibranium

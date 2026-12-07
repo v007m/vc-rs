@@ -242,8 +242,8 @@ This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutoria
        user-agent  vibranium/2  (vibranium.config.yaml)
      auth  demoLogin  (file auth)
      expect
-       status: 200  (api auth#me)
-       match user: demo  (test auth.session#readsCurrentUser)
+       expect.status: 200  (api auth#me)
+       expect.body.match.user: demo  (test auth.session#readsCurrentUser)
    ```
 
    The `auth  demoLogin  (file auth)` line tells you which definition the call uses, and that the file chose it.

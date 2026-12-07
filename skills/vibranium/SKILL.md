@@ -180,7 +180,7 @@ tests:
       - id: read
         call: users#getUser
         vars:
-          userId: ${step.create.body.id}  # an earlier step's response, by step id
+          userId: ${step.create.body.id}  # an earlier step's response, by step ID
         expect:
           body:
             match:
@@ -229,7 +229,7 @@ Every problem has a code (V1 syntax, V2 references and types, V3 lifecycle, V4 c
 
 - Read the `help:` line first. It usually names the right ID or key ("did you mean `people#getPerson`?").
 - `vc explain V2003` explains any code with a wrong and a right example. Every code also has a page at https://v007m.github.io/vc-rs/reference/diagnostics/.
-- `vc check --fix` shows the certain fixes as a diff and asks before writing. Without a terminal, add `--yes`: `vc check --fix --yes` applies them and checks again. A certain fix has one possible meaning (an old spelling rewritten). A close-name rename, such as `did you mean `people#getPerson`?`, is a suggested fix: `--fix` does not apply it and says `no certain fixes to apply`. Read the `fix:` line and make that edit yourself if it is what you meant.
+- `vc check --fix` shows the certain fixes as a diff and asks before writing. Without a terminal, add `--yes`: `vc check --fix --yes` applies them and checks again. A certain fix has one possible meaning: a case-only change, a registered old spelling, a fitting plural or a one-meaning value. A rename to a different word, or a name-derived ID, is a suggested fix. A close-name rename, such as `did you mean `people#getPerson`?`, is a suggested fix: `--fix` does not apply it and says `no certain fixes to apply`. Read the `fix:` line and make that edit yourself if it is what you meant.
 - `vc check --json` gives each fix, certain or suggested, as byte-range `edits`, if you prefer to apply them yourself.
 - V4 warnings (conventions, such as V4001 for an ID that is not camelCase) appear only once there are no errors. Fix them too; they are cheap.
 

@@ -14,18 +14,18 @@ A git-native API testing engine: functional, contract and load tests of HTTP API
 
 ## Install
 
-The current release is **v0.1.0**. On macOS and Linux, Homebrew builds it from source with the web UI, and installs `vc`, `vibranium` (the same command) and the `vc-demo` service:
+No tagged release carries this language yet, so every recipe below builds `master`. On macOS and Linux, Homebrew builds it from source with the web UI, and installs `vc`, `vibranium` (the same command) and the `vc-demo` service:
 
 ```console
-brew install v007m/tap/vibranium
+brew install --HEAD v007m/tap/vibranium
 ```
 
-`brew install --HEAD v007m/tap/vibranium` builds the latest `master` instead. There are no prebuilt downloads yet.
+There are no prebuilt downloads yet.
 
-Without Homebrew, build with Cargo (Rust 1.99 or later). Drop `--tag v0.1.0` to build `master`:
+Without Homebrew, build with Cargo (Rust 1.99 or later):
 
 ```console
-cargo install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli vc-demo --locked
+cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
 ```
 
 That `vc` is built without the web UI (`vc ui`). For the UI, build from a clone with Node and pnpm:
@@ -71,7 +71,7 @@ reports  /home/ada/shop/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 
 ## Status
 
-v0.1.0 ships milestones M0–M9 of the [implementation plan](docs/design/lld.md#implementation-plan): `vc` with functional, contract and load tests, the terminal UI, the local web UI, MCP for agents, import from OpenAPI, HAR, cURL, Postman and Bruno, and plugins with alerts. The self-hosted team server (`vc serve`, M10) is not built.
+`master` has milestones M0–M9 of the [implementation plan](docs/design/lld.md#implementation-plan): `vc` with functional, contract and load tests, the terminal UI, the local web UI, MCP for agents, import from OpenAPI, HAR, cURL, Postman and Bruno, and plugins with alerts. The self-hosted team server (M10) was dropped.
 
 ## Contribute
 

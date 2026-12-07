@@ -18,13 +18,13 @@ Each one fails the step with a non-zero exit code, so you need no extra scriptin
 
 ## Install vc
 
-There is no prebuilt binary or setup action yet, so build the v0.1.0 release with Cargo (Rust 1.99 or later):
+There is no prebuilt binary or setup action yet, so build `master` with Cargo (Rust 1.99 or later):
 
 ```console
-$ cargo install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli vc-demo --locked
+$ cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
 ```
 
-On a runner with Homebrew, `brew install v007m/tap/vibranium` installs the same release. `vc-demo` is only needed if your tests call the [demo service](/vc-rs/reference/cli/demo/), like the `vc init` sample does.
+On a runner with Homebrew, `brew install --HEAD v007m/tap/vibranium` builds the same code. `vc-demo` is only needed if your tests call the [demo service](/vc-rs/reference/cli/demo/), like the `vc init` sample does.
 
 ## Exit codes
 
@@ -71,13 +71,14 @@ plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 ...
 ```
 
-The ref must exist in the clone, so fetch the history (`fetch-depth: 0` in GitHub Actions, `GIT_DEPTH: 0` in GitLab). When nothing relevant changed, the selection is empty and `vc run` exits `2`. Guard it with `vc list tests --changed`, which prints nothing and exits `0` in that case:
+The ref must exist in the clone, so fetch the history (`fetch-depth: 0` in GitHub Actions, `GIT_DEPTH: 0` in GitLab). When no test is touched, `vc run` says so, writes no report and no history row, and exits `0`, so the job needs no guard. Every other selector that matches nothing, such as `--tag nope`, still exits `2`:
 
-```bash
-if [ -n "$(vc list tests --changed origin/master)" ]; then
-  vc run --changed origin/master --profile ci --report junit --out reports
-fi
+```console
+$ vc run --changed origin/master --profile ci
+note: no test is touched by the changes since `origin/master`
 ```
+
+An upload step that needs a report file should accept an empty folder after such a run.
 
 ## Pipelines
 
@@ -98,7 +99,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install vc
-        run: cargo install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli vc-demo --locked
+        run: cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
       - uses: actions/cache@v4
         with:
           path: .vibranium
@@ -128,7 +129,7 @@ api-tests:
     paths:
       - .vibranium/
   before_script:
-    - cargo install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli vc-demo --locked
+    - cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
   script:
     - vc check
     - vc sync --check
@@ -197,7 +198,7 @@ The `cache:` entries are encrypted. On a laptop the key lives in the OS keychain
 ```console
 $ vc run
 ...
-warning: cache: V5113: no cache key: the OS keychain cannot be used: Platform failure: A default keychain could not be found.; `cache:` actions run every time this run (set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
+warning[V5113]: cache: no cache key: the OS keychain cannot be used: the OS keychain did not answer within 5s; `cache:` actions run every time this run (set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
 ```
 
 Make a key once, store it as a CI secret, and pass it to the job as `VC_CACHE_KEY`:
@@ -211,7 +212,7 @@ It must be 64 hex digits and the same on every run. With another key, existing e
 ```console
 $ VC_CACHE_KEY=nothex vc run
 ...
-warning: cache: V5113: no cache key: `VC_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (...)
+warning[V5113]: cache: no cache key: `VC_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
 ```
 
 With a good key, the second run takes the cached result and skips the call. `vc cache list` shows what is kept:

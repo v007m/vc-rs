@@ -17,7 +17,7 @@ You first run each command locally, so you know what the job will print and whic
 - A project in a git repo with a GitHub remote. This page uses the sample project from `vc init`, because it runs anywhere: its test file starts the demo service in `beforeAll` and stops it in `afterAll`. A project that tests your own service works the same way, with a profile that points at it.
 
 <Aside type="caution" title="No prebuilt binary or setup action yet">
-There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The workflow below builds the v0.1.0 release from the repo with `cargo install`, which needs Rust 1.99 or later. GitHub's hosted runners come with `rustup`.
+There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The workflow below builds `master` from the repo with `cargo install`, which needs Rust 1.99 or later. GitHub's hosted runners come with `rustup`.
 </Aside>
 
 ## Build the pipeline
@@ -183,7 +183,7 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
    ```json
    {"event":"runStarted","files":1,"instances":4}
    {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
-   {"artifacts":[{"path":"/home/you/shop/reports/ctrf.json","reporter":"ctrf"}],"durationMs":235,"event":"summary","profileNames":{},"profiles":["ci"],"startedMs":1794996353920,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
+   {"artifacts":[{"path":"/home/you/shop/reports/ctrf.json","reporter":"ctrf"}],"durationMs":235,"event":"summary","profileNames":{},"profiles":["ci"],"setupFailures":[],"startedMs":1794996353920,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
    ```
 
    A failed test carries its diagnostic code and message:
@@ -206,20 +206,16 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
    sample.basics#rejectsMissingEmail  Rejects a user without an email  [sample]
    ```
 
-   When nothing relevant changed, the selection is empty and `vc run` exits `2`:
+   When no test is touched, `vc run` says so, writes no report and no history row, and exits `0`, so the workflow below needs no guard. Every other selector that matches nothing, such as `--tag nope`, still exits `2`:
 
    ```console
    $ vc run --changed origin/master --profile ci
-   plan  0 tests in 0 files · profile ci
-
-
-   0 passed                                                     13ms · profile ci
-   reports  /home/you/shop/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
+   note: no test is touched by the changes since `origin/master`
    $ echo $?
-   2
+   0
    ```
 
-   `vc list tests --changed` prints nothing and exits `0` in that case, so the workflow below uses it to decide whether to run at all. The ref must exist in the clone. Without it, the run stops with `error: --changed: cannot list the files changed since origin/master: fatal: Needed a single revision` and exit `2`. In Actions, check out with `fetch-depth: 0`.
+   With `--reporter json` the same case also prints one `{"event":"nothingSelected",…}` line on stdout. `vc list tests --changed` prints nothing and exits `0` in that case too. The ref must exist in the clone. Without it, the run stops with `error: --changed: cannot list the files changed since origin/master: fatal: Needed a single revision` and exit `2`. In Actions, check out with `fetch-depth: 0`.
 </Steps>
 
 ## The workflow
@@ -245,7 +241,7 @@ jobs:
       - name: Install vc and vc-demo
         run: |
           rustup toolchain install 1.99 --profile minimal
-          cargo +1.99 install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli vc-demo --locked
+          cargo +1.99 install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
 
       - name: Check the definitions
         run: vc check
@@ -259,12 +255,7 @@ jobs:
 
       - name: Run the tests this pull request touches
         if: github.event_name == 'pull_request'
-        run: |
-          if [ -n "$(vc list tests --changed origin/master)" ]; then
-            vc run --changed origin/master --profile ci --report junit,ctrf,html --out reports
-          else
-            echo "No test or api files changed."
-          fi
+        run: vc run --changed origin/master --profile ci --report junit,ctrf,html --out reports
 
       - name: Upload reports
         if: always()
@@ -306,7 +297,7 @@ Every `vc` command uses the same codes, so a CI step can branch on them.
 | --- | --- | --- |
 | `0` | Everything passed | `vc check`, `vc run`, `vc sync --check` with no drift |
 | `1` | A test failed or was blocked | `vc run` against a service that is down |
-| `2` | Nothing ran: errors in the files, an empty selection or a bad flag value | `vc run` with a V1004 error, an empty `--changed` selection |
+| `2` | Nothing ran: errors in the files, a selector that matches no test or a bad flag value | `vc run` with a V1004 error |
 | `3` | A load threshold was breached | `vc load` (see [Load testing](/vc-rs/walkthroughs/load-testing/)) |
 | `4` | Sync drift: a spec changed, or a conflict is left | `vc sync --check` |
 | `70` | Internal error in `vc` | — |
@@ -318,11 +309,11 @@ Every `vc` command uses the same codes, so a CI step can branch on them.
 
 ## What you learned
 
-- Install `vc` in CI with `cargo install --git https://github.com/v007m/vc-rs --tag v0.1.0 vc-cli vc-demo --locked`. No prebuilt binary or setup action exists yet.
+- Install `vc` in CI with `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked`. No prebuilt binary or setup action exists yet.
 - Order the steps from cheap to expensive: `vc check`, then `vc sync --check`, then `vc run`.
 - `--report junit,ctrf,html --out reports` writes the report files to one folder to upload. `--single-file` makes the HTML one file.
 - `--reporter json` streams NDJSON events on stdout.
-- `--changed origin/master` runs only what a branch touched. Guard it with `vc list tests --changed`, because an empty selection exits `2`.
+- `--changed origin/master` runs only what a branch touched. When no test is touched it prints a note and exits `0`.
 
 ## Next
 

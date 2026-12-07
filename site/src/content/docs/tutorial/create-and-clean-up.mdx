@@ -146,14 +146,14 @@ In `createUser`, change the cleanup's `id: ${response.body.id}` to `id: "1"`, so
 $ vc run users.crud#createsUser
 plan  1 test in 1 file · profile dev
 
-! cleanup call users#deleteUser (instance 1) failed: expect.status: expected ["2xx"], got 403
+! error[V5107]: cleanup call users#deleteUser (instance 1) failed: expect.status: expected ["2xx"], got 403
 ✓ users.crud#createsUser — Creates a user                         2ms
 
 1 passed                                                     3ms · profile dev
 reports  ~/shop/.vibranium/reports/9/{ctrf.json,junit.xml,index.html}
 ```
 
-The test passed. A cleanup that fails prints a warning, marked `!`, and the run still counts the test's own result. Put `${response.body.id}` back.
+The test passed. A cleanup that fails prints an `error[V5107]` line, marked `!`, but it is not a test failure: the run still counts the test's own result. Put `${response.body.id}` back.
 
 <Aside type="note" title="What just happened">
 A **cleanup** is registered when the call that owns it succeeds, and it runs after the test even when a later check fails. Because it lives on the api, every test that calls `createUser` cleans up the same way, with nothing to remember. A `save` is a named value that later steps and the rest of the test can read.

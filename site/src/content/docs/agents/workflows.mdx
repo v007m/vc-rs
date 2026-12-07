@@ -170,6 +170,7 @@ The agent writes the file, runs `vc check`, applies certain fixes, and runs the 
      = fix: Write `people#getPerson`
 
    1 error · 0 warnings · 5 files checked
+   more checks run once these are fixed
    ```
 
    `vc check` exits 2 when there are errors. With `--json`, the same diagnostic has the path, line, column, `help` and fix as fields (see [JSON output](/vc-rs/agents/json-and-events/#vc-check---json)). Only one api ID is close, but a close name is a suggested fix, not a certain one: it could be a different api than the one meant. The agent reads it, edits the api ID itself and leaves the test ID for the next check.
@@ -184,33 +185,29 @@ The agent writes the file, runs `vc check`, applies certain fixes, and runs the 
    4 |   - id: gets-grace
      |         ^^^^^^^^^^ rename it
      = help: test IDs are camelCase third-person verbs: `getsGraceById`
-     = fix: Write `getsGraceById` (certain)
+     = fix: Rename `gets-grace` to `getsGraceById`
 
    0 errors · 1 warning · 5 files checked
    ```
 
-4. Apply the certain fix. The test ID's new text comes from the test's `name`, so it has one meaning. `vc check --fix` shows the diff and asks before writing; `--yes` applies it without asking:
+4. Apply the suggested fix. The new text comes from the test's `name`, which is a good guess but not the only possible ID, so the fix has no `(certain)` mark and `vc check --fix` leaves it:
 
    ```console
    $ vc check --fix --yes
-   --- a/services/people/lookup.test.yaml
-   +++ b/services/people/lookup.test.yaml
-   @@ -1,7 +1,7 @@
-    name: People lookup
+   warning[V4001]: test ID `gets-grace` is not camelCase
+   ...
+   0 errors · 1 warning · 5 files checked
+   no certain fixes to apply
+   ```
 
-    tests:
-   -  - id: gets-grace
-   +  - id: getsGraceById
-        name: Gets Grace by id
-        call: people#getPerson
-        vars:
-   ✓ applied 1 fix
+   An agent working from `vc check --json` applies the fix itself: each fix lists its `edits` as byte ranges and `newText`, and `"certain": false` says it is a suggestion to read first. After the edit, `vc check` is clean:
+
+   ```console
+   $ vc check
    0 errors · 0 warnings · 5 files checked
    ```
 
-   An agent working from `vc check --json` can apply the fix itself instead: each fix lists its `edits` as byte ranges and `newText`.
-
-   Read the diff before you answer `y`. A close api ID is only ever a suggested fix, because the close one may not be the api you meant: `people#getPersons`, written for a list of people, gets "fix: Write `people#getPerson`" without "(certain)", and `vc check --fix` says `no certain fixes to apply` and leaves it. An ID close to none, such as `people#nah`, gets no suggestion.
+   A close api ID is only ever a suggested fix too, because the close one may not be the api you meant: `people#getPersons`, written for a list of people, gets "fix: Write `people#getPerson`" without "(certain)". An ID close to none, such as `people#nah`, gets no suggestion.
 
 5. Run it:
 
@@ -536,7 +533,7 @@ An agent reads the result with `vc load people.browse --json`, which prints one 
    ```
 </Steps>
 
-`vc plan --changed main --json` gives the same selection as JSON, so an agent can read it before it runs anything.
+`vc plan --changed main --json` gives the same selection as JSON, so an agent can read it before it runs anything. When no test is touched, `vc run` and `vc plan` print `note: no test is touched by the changes since `main``, write no report and exit `0`; under `--reporter json` the same case prints one `nothingSelected` event.
 
 ## Related
 
