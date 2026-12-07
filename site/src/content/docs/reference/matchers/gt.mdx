@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.total: {$gt: 40}
+      total: {$gt: 40}
 ```
 
 ## Syntax
@@ -23,7 +23,7 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder` and `sample#listUsers`. `reflectOrder` posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
   - id: listUsers
@@ -31,10 +31,10 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
     method: GET
     path: /users
   ...
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       total: 42.5
       day: "2026-11-10"
@@ -42,14 +42,11 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 0 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 3 ms · api expect passed
 {
-  "body": {
-    "day": "2026-11-10",
-    "total": 42.5,
-    ...
-  },
+  "day": "2026-11-10",
+  "total": 42.5,
   ...
 }
 ```
@@ -64,11 +61,11 @@ The order total is 42.5.
 tests:
   - id: requiresTotalOver40
     name: Total > 40
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {$gt: 40}
+          total: {$gt: 40}
 ```
 
 ```console
@@ -89,13 +86,13 @@ The argument can be a template. A quoted template that renders a number is compa
 tests:
   - id: readsTotalFromVar
     name: Total against a var
-    call: sample#echoOrder
+    call: sample#reflectOrder
     vars:
       limit: 40
     expect:
       body:
         match:
-          body.total: {$gt: "${var.limit}"}
+          total: {$gt: "${var.limit}"}
 ```
 
 ```console
@@ -116,11 +113,11 @@ Two strings compare by character code. ISO dates sort the same way as time.
 tests:
   - id: comparesDays
     name: Day against a date
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.day: {$gt: "2026-01-01"}
+          day: {$gt: "2026-01-01"}
 ```
 
 ```console
@@ -141,25 +138,25 @@ The total is 42.5, which is not greater than 50.
 tests:
   - id: failsOnTotal
     name: Total > 50
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {$gt: 50}
+          total: {$gt: 50}
 ```
 
 ```console
 $ vc run sample.gt#failsOnTotal
 plan  1 test in 1 file · profile dev
 
-✕ sample.gt#failsOnTotal — Total > 50                             3ms
-  error[V5101]: expect.body.match.body.total
-    --> services/sample/gt.test.yaml:31:23
+✕ sample.gt#failsOnTotal — Total > 50                             2ms
+  error[V5101]: expect.body.match.total
+    --> services/sample/gt.test.yaml:31:18
      |
-  31 |           body.total: {$gt: 50}
-     |                       ^^^^^^^^^ expected {"$gt":50}, got 42.5
+  31 |           total: {$gt: 50}
+     |                  ^^^^^^^^^ expected {"$gt":50}, got 42.5
 
-0 passed · 1 failed                                          5ms · profile dev
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -195,11 +192,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: requiresTotalOver40
     name: Total > 40
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {$gt: 40}
+          total: {$gt: 40}
 `} />
 
 ## How it behaves
@@ -210,7 +207,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help lists the close names (`did you mean one of $gt, $gte?`); `vc check --fix` applies no fix when there are two.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V2301](/vc-rs/reference/diagnostics/v2301/): under `timing` or `body.size`, the bound has no unit, such as `500` instead of `500ms`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.

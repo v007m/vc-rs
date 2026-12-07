@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.id: {$exists: true}
+      id: {$exists: true}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       note: null
@@ -37,14 +37,11 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
+$ vc call sample#reflectOrder
 200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "id": "ord_123",
-    "note": null,
-    ...
-  },
+  "id": "ord_123",
+  "note": null,
   ...
 }
 ```
@@ -59,11 +56,11 @@ $ vc call sample#echoOrder
 tests:
   - id: hasId
     name: Order has an ID
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$exists: true}
+          id: {$exists: true}
 ```
 
 ```console
@@ -84,11 +81,11 @@ Check that the response does not leak a field.
 tests:
   - id: hidesSecret
     name: No password in the body
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.password: {$exists: false}
+          password: {$exists: false}
 ```
 
 ```console
@@ -109,11 +106,11 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: hasNote
     name: Note is present
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.note: {$exists: true}
+          note: {$exists: true}
 ```
 
 ```console
@@ -134,25 +131,25 @@ A missing value is reported as `got nothing`.
 tests:
   - id: failsOnMissing
     name: Order has deletedAt
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.deletedAt: {$exists: true}
+          deletedAt: {$exists: true}
 ```
 
 ```console
 $ vc run sample.exists#failsOnMissing
 plan  1 test in 1 file · profile dev
 
-✕ sample.exists#failsOnMissing — Order has deletedAt              4ms
-  error[V5101]: expect.body.match.body.deletedAt
-    --> services/sample/exists.test.yaml:29:27
+✕ sample.exists#failsOnMissing — Order has deletedAt              2ms
+  error[V5101]: expect.body.match.deletedAt
+    --> services/sample/exists.test.yaml:29:22
      |
-  29 |           body.deletedAt: {$exists: true}
-     |                           ^^^^^^^^^^^^^^^ expected {"$exists":true}, got nothing
+  29 |           deletedAt: {$exists: true}
+     |                      ^^^^^^^^^^^^^^^ expected {"$exists":true}, got nothing
 
-0 passed · 1 failed                                          6ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -164,11 +161,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: hasId
     name: Order has an ID
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$exists: true}
+          id: {$exists: true}
 `} />
 
 ## How it behaves
