@@ -11,7 +11,8 @@ use docs::site_pages;
 use support::Outcome;
 
 /// The pages that may write `VIB_`: they explain the old names and V4018.
-const MIGRATION_PAGES: [&str; 4] = [
+const MIGRATION_PAGES: [&str; 5] = [
+    "site/src/content/docs/reference/cli/check.mdx",
     "site/src/content/docs/reference/cli/index.mdx",
     "site/src/content/docs/reference/config/vc-variables.mdx",
     "site/src/content/docs/reference/diagnostics/v4018.mdx",

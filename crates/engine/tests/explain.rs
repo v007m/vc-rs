@@ -20,6 +20,8 @@
 //! and a V2004 for one is never held against a right example, and the [`ON_DISK`] codes, about what such a file
 //! holds, are confirmed by the engine's `check_tls` tests and the CLI's `mtls_check` tests.
 
+#[path = "support/docs.rs"]
+mod docs;
 mod support;
 
 use std::fs;
@@ -192,8 +194,12 @@ fn the_lint_check_sees_a_right_example_that_hides_an_example_column() -> Outcome
 
 /// What a page's project cannot hold, beyond the files of [`unheld`]: whether a plugin is approved
 /// (V5120) is kept on the machine that runs, not in the project.
+/// A missing `$file` or hook that is a root folder nested under `services/<service>/` is not
+/// excused: it is the path written from the wrong folder, as in a page that gives a hook as
+/// `hooks/checks.ts` from a test file.
 fn unheld_on_a_v5_page(found: &Diagnostic) -> bool {
-    unheld(found) || found.code == Code::V5120
+    let nested = found.primary.text.strip_prefix("no file at ").is_some_and(docs::nested_root_folder);
+    (unheld(found) && !nested) || found.code == Code::V5120
 }
 
 /// The diagnostics `check` reports on `code`'s `section` project, when it is a project, but for
