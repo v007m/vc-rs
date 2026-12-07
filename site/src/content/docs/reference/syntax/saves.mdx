@@ -149,7 +149,7 @@ A name in `saves` that the action did not save fails it. In `before`, that block
 A saved name that `saves` does not list is a warning. The run goes on, and the value is still set:
 
 ```console
-! V5108: `var.userId` was saved by a `function:` step that does not declare it; add `saves: [userId]` to that step
+! warning[V5108]: `var.userId` was saved by a `function:` step that does not declare it; add `saves: [userId]` to that step
 ```
 
 ## Try it

@@ -55,7 +55,7 @@ profile  dev
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 ```
 
 ### A path prefix
@@ -80,7 +80,7 @@ profile  dev
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 
 $ vc call prefix#first
 200 OK · 1 ms · api expect passed
@@ -114,7 +114,7 @@ profile  staging
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 ```
 
 For one run only, use `--set`:
@@ -130,7 +130,7 @@ profile  dev
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 ```
 
 ### Point one call somewhere else
@@ -159,7 +159,7 @@ call req#defaultMethod
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 404  (test nobase.urls#pointsElsewhere)
+    expect.status: 404  (test nobase.urls#pointsElsewhere)
 
 $ vc run nobase.urls
 plan  1 test in 1 file · profile dev
@@ -221,7 +221,7 @@ profile  dev
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 
 $ vc call nobase#rel
 ✕ `nobase#rel` sends to `/echo`, which is not a full URL: no `baseUrl` is set for `nobase` (profile dev); help: add `baseUrl: ${var.nobaseUrl}` to its api file and set `nobaseUrl` in the config, a profile, or with `--set vars.nobaseUrl=http://…`

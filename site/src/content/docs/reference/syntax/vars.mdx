@@ -137,8 +137,8 @@ call prec#show
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
-    match body.a: from-test  (test prec.levels#showsLevels)
+    expect.status: 2xx  (default)
+    expect.body.match.body.a: from-test  (test prec.levels#showsLevels)
 ```
 
 Read it line by line: the test's `a` beats the api's `a`; the test file's `b` beats the api's `b`; `c` falls through to the api file; `d` comes from the api file's profile; `f` falls through to the config.
@@ -162,7 +162,7 @@ profile  dev
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 ```
 
 ### Overriding an api's input from a test

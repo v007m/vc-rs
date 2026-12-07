@@ -68,8 +68,8 @@ A test file lives at `services/<service>/<area>.test.yaml`. Its file ID is `<ser
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | [`id`](/vc-rs/reference/syntax/id/) | camelCase string | — | yes | A third-person verb: `rejectsDeclinedCard` |
-| [`call`](/vc-rs/reference/syntax/call/) | api ID | — | one of `call`, `steps` | The api to call |
-| [`steps`](/vc-rs/reference/syntax/steps/) | list of actions | — | one of `call`, `steps` | Several actions in order |
+| [`call`](/vc-rs/reference/syntax/call/) | api ID | — | `call` or `steps` | The api to call |
+| [`steps`](/vc-rs/reference/syntax/steps/) | list of actions | — | `call` or `steps` | Several actions in order |
 | [`name`](/vc-rs/reference/syntax/name/) | string | — | no | Free text for people |
 | [`tags`](/vc-rs/reference/syntax/tags/) | list | — | no | Added to the file's tags |
 | [`vars`](/vc-rs/reference/syntax/vars/) | map | — | no | Values for this call |

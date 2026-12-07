@@ -1,6 +1,6 @@
 ---
-title: "Step ids"
-description: "Read an earlier action's last response by its id, as ${step.stepId.body...}, later in the same test or block."
+title: "Step IDs"
+description: "Read an earlier action's last response by its ID, as ${step.stepId.body...}, later in the same test or block."
 sidebar: { order: 6 }
 ---
 
@@ -38,7 +38,7 @@ apis:
 | `step.<id>.body` | any value | — | — | The parsed body. |
 | `step.<id>.timing.<phase>` | number | — | — | Milliseconds, like [`response.timing`](/vc-rs/reference/templates/response/). |
 
-The `id` is a camelCase name on the action. Any camelCase word will do, even one that is also a root name such as `run` or `item`, because `step.` always comes first (see [Reserved names](/vc-rs/reference/templates/reserved-names/)). The set of roots is closed: a name that is not a root is not a step id either, and is V1019 when it names a step (the form before `step.`) and V2105 when it names nothing. `vc check --fix` writes the `step.` for you.
+The `id` is a camelCase name on the action. Any camelCase word will do, even one that is also a root name such as `run` or `item`, because `step.` always comes first (see [Reserved names](/vc-rs/reference/templates/reserved-names/)). The set of roots is closed: a name that is not a root is not a step ID either, and is V1019 when it names a step (the form before `step.`) and V2105 when it names nothing. `vc check --fix` writes the `step.` for you.
 
 To read what an action *saved*, not its response, use `${var.<id>.<name>}` (see [var](/vc-rs/reference/templates/var/)).
 
@@ -98,7 +98,7 @@ The second step sent:
 { "fromStep": 1, "stepStatus": 200, "stepTiming": 3.0215 }
 ```
 
-Use a step id in a CEL check:
+Use a step ID in a CEL check:
 
 ```yaml
       - call: sample#getUser
@@ -109,7 +109,7 @@ Use a step id in a CEL check:
             same id: response.body.id == step.created.body.id
 ```
 
-Step ids versus `save`. A step id gives you the whole last response, but only inside the same test or block. `save` names one value and keeps it for every later action in the test, and it is what other files see from `beforeAll` and `beforeRun`.
+Step IDs versus `save`. A step ID gives you the whole last response, but only inside the same test or block. `save` names one value and keeps it for every later action in the test, and it is what other files see from `beforeAll` and `beforeRun`.
 
 ## Try it
 
@@ -129,7 +129,7 @@ Step ids versus `save`. A step id gives you the whole last response, but only in
 ## How it behaves
 
 - Only actions that ran earlier are visible. Reading a step before it runs, or from another test, is V2105.
-- `vc check` reads the ids of the whole test, so a typo in a step id is caught before the run.
+- `vc check` reads the IDs of the whole test, so a typo in a step ID is caught before the run.
 - The editor completes `step.<id>` inside `${`.
 
 ## Common errors
@@ -145,7 +145,7 @@ error[V2105]: `later` is not available here
   = help: `later` is available only after that action, in the same test or block
 ```
 
-A `step.<id>` that no action in the file or the config declares. The help says what `step.<id>` reads, a note lists the steps that ran earlier there, and a close id is offered as a suggested fix (`${step.fecth.body.id}` gets "did you mean `fetch`?"):
+A `step.<id>` that no action in the file or the config declares. The help says what `step.<id>` reads, a note lists the steps that ran earlier there, and a close ID is offered as a suggested fix (`${step.fecth.body.id}` gets "did you mean `fetch`?"):
 
 ```console
 error[V2105]: `step.fecth` is not the id of a step
@@ -172,7 +172,7 @@ error[V1019]: `fetch` is now read as `step.fetch`
 ```
 
 - [V2105](/vc-rs/reference/diagnostics/v2105/): the step has not run yet here, or no step has that id.
-- [V1019](/vc-rs/reference/diagnostics/v1019/): a step id written without `step.`.
+- [V1019](/vc-rs/reference/diagnostics/v1019/): a step ID written without `step.`.
 
 ## Related
 

@@ -132,8 +132,8 @@ call prof#show
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
-    match body.currency: EUR  (test prof.checkout#sendsCurrency)
+    expect.status: 2xx  (default)
+    expect.body.match.body.currency: EUR  (test prof.checkout#sendsCurrency)
 ```
 
 ### An api file with a `staging` profile
@@ -175,7 +175,7 @@ profile  staging
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 ```
 
 `region` switches to `us`. `tier` stays `paid`: the api's own `vars` sit above the file, so a file profile cannot override them. Profiles only replace values at their own level.

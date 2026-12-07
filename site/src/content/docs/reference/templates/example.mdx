@@ -126,7 +126,7 @@ Rows from a dataset. With `datasets/capitals.csv` (columns `name`, `country`, `p
 A column that no row has:
 
 ```console
-error[V2103]: ${example.mayor} names no column of this test's examples
+error[V2103]: `${example.mayor}` names no column of this test's examples
  --> services/tpl/col.test.yaml:6:16
   |
 3 |     examples: ${dataset.capitals}

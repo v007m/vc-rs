@@ -87,7 +87,7 @@ Every plugin failure is [V5118](/vc-rs/reference/diagnostics/v5118/), naming the
 {"id": 8, "jsonrpc": "2.0", "method": "reporter/onEvent", "params": {"event": {"attempts": 1, "durationMs": 1, "event": "testFinished", "failure": null, "instance": 0, "label": "sample.basics#listsUsers", "name": "Lists users", "reason": null, "status": "passed", "test": "sample.basics#listsUsers"}}}
 {"id": 9, "jsonrpc": "2.0", "method": "reporter/onEvent", "params": {"event": {"event": "fileFinished", "file": "sample.basics", "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}}}}
 {"id": 10, "jsonrpc": "2.0", "method": "reporter/onEvent", "params": {"event": {"event": "runFinished", "status": "passed", "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}}}}
-{"id": 11, "jsonrpc": "2.0", "method": "reporter/finish", "params": {"summary": {"artifacts": [], "durationMs": 2, "event": "summary", "profileNames": {}, "profiles": ["dev"], "startedMs": 1796621689477, "status": "passed", "teardownFailures": [], "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}}}}
+{"id": 11, "jsonrpc": "2.0", "method": "reporter/finish", "params": {"summary": {"artifacts": [], "durationMs": 2, "event": "summary", "profileNames": {}, "profiles": ["dev"], "setupFailures": [], "startedMs": 1796621689477, "status": "passed", "teardownFailures": [], "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}}}}
 ```
 
 (The `check` object in message 6 is shortened. It also carries `code`, `diff`, `error`, `location` and `origin`.)

@@ -38,7 +38,7 @@ The message is a `message` with one Adaptive Card (version 1.4) attachment. The 
 **A failed run.**
 
 ```json
-{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Medium","text":"try-syntax-b: run failed (dev)","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"TextBlock","wrap":true},{"facts":[{"title":"sample.flip#listsUsersWithStatus","value":"expect.status: expected [418], got 200"}],"type":"FactSet"},{"text":"Report: .vibranium/reports/5/ctrf.json","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive"}],"type":"message"}
+{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Medium","text":"try-syntax-b: run failed (dev)","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"TextBlock","wrap":true},{"facts":[{"title":"sample.flip#listsUsersWithStatus","value":"expect.status: expected [418], got 200"}],"type":"FactSet"},{"text":"Report: .vibranium/reports/1/ctrf.json","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive"}],"type":"message"}
 ```
 
 **Teams next to Slack.** Both get the same alert.
@@ -60,6 +60,8 @@ warning[V5117]: the `teams` alert channel `url` is not an http or https URL; a r
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
+
+**Try it without sending.** `vc alerts test --dry-run` prints the channel's `url` as written and the body it would post, and sends nothing: it reads no secret and opens no connection.
 
 ## Try it
 

@@ -44,8 +44,10 @@ reports:
 **The summary sent to `reporter/finish`.**
 
 ```json
-{"artifacts": [], "durationMs": 2, "event": "summary", "profileNames": {}, "profiles": ["dev"], "startedMs": 1796621689477, "status": "passed", "teardownFailures": [], "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}}
+{"artifacts": [], "durationMs": 2, "event": "summary", "profileNames": {}, "profiles": ["dev"], "setupFailures": [], "startedMs": 1796621689477, "status": "passed", "teardownFailures": [], "totals": {"allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0}}
 ```
+
+`setupFailures` and `teardownFailures` list each `beforeAll` or `beforeRun` block, and each `afterAll` or `afterRun` block, that failed, as `{block, file, message}`. Both are empty here.
 
 **A file in a subfolder.** The sample reporter returns `plugin/report.txt`; the run lists it with the other reports:
 

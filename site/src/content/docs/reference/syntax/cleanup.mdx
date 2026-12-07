@@ -108,19 +108,19 @@ tests:
 $ vc run prec.order
 plan  1 test in 1 file · profile dev
 
-! cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "second"
-! cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "first"
-✓ prec.order#undoesNewestFirst                                    6ms
+! error[V5107]: cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "second"
+! error[V5107]: cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "first"
+✓ prec.order#undoesNewestFirst                                   14ms
 
-1 passed                                                     7ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed                                                     16ms · profile dev
+reports  …/.vibranium/reports/6/{ctrf.json,junit.xml,index.html}
 ```
 
 Three things show here:
 
 - `second` is undone before `first`: newest first.
 - `kept` is never undone, because its step says `cleanup: false`.
-- A failed cleanup is a warning (`!`). The test still passes.
+- A failed cleanup is a warning (`!`) that carries the code V5107. The test still passes. The console numbers instances from 1 (`instance 1`), the JSON events from 0.
 
 The JSON reporter emits one `cleanupFinished` event per cleanup:
 
@@ -155,14 +155,14 @@ tests:
 $ vc run prec.fails
 plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
 
-! cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "before-failure"
-✕ prec.fails#cleansUpAfterFailure                                 2ms
+! error[V5107]: cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "before-failure"
+✕ prec.fails#cleansUpAfterFailure                                 3ms
   error[V5101]: expect.status
     --> services/prec/fails.test.yaml:14:19
      |
   14 |           status: 500
      |                   ^^^ expected [500], got 200
-! cleanup call prec.clean#undo (file prec.fails) failed: expect.body.match.query.label: expected "never", got "from-before-all"
+! error[V5107]: cleanup call prec.clean#undo (file prec.fails) failed: expect.body.match.query.label: expected "never", got "from-before-all"
 
 0 passed · 1 failed                                          7ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}

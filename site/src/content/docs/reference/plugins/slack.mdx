@@ -67,6 +67,8 @@ warning[V5117]: the `slack` alert channel needs `url`; a run cannot send to it
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
 
+**Try it without sending.** `vc alerts test --dry-run` prints the channel's `url` as written and the body it would post, and sends nothing: it reads no secret and opens no connection.
+
 ## Try it
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2

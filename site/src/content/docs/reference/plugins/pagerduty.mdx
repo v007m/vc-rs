@@ -34,20 +34,20 @@ The event:
 | `payload.summary` | `<headline> — <counts>` |
 | `payload.source` | The project name |
 | `payload.severity` | `severity` |
-| `payload.custom_details` | `trigger`, `project`, `profiles`, `failures`, `moreFailures`, `breaches` and `report`, as in the [webhook](/vc-rs/reference/plugins/webhook/) body |
+| `payload.custom_details` | `trigger`, `project`, `profiles`, `failures`, `moreFailures`, `breaches`, `report`, `setupFailed`, `teardownFailed` and `test`, as in the [webhook](/vc-rs/reference/plugins/webhook/) body |
 
 ## Examples
 
 **A failed run triggers.**
 
 ```json
-{"dedup_key":"try-syntax-b/dev","event_action":"trigger","payload":{"custom_details":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","teardownFailed":[],"test":false,"trigger":"failed"},"severity":"error","source":"try-syntax-b","summary":"try-syntax-b: run failed (dev) — 0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
+{"dedup_key":"try-syntax-b/dev","event_action":"trigger","payload":{"custom_details":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run failed (dev) — 0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
 ```
 
 **The next passing run resolves.** It has the same `dedup_key`, so PagerDuty closes the same incident. This rule set `severity: critical`.
 
 ```json
-{"dedup_key":"try-syntax-b/dev","event_action":"resolve","payload":{"custom_details":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/6/ctrf.json","teardownFailed":[],"test":false,"trigger":"recovered"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run recovered (dev) — 1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
+{"dedup_key":"try-syntax-b/dev","event_action":"resolve","payload":{"custom_details":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/2/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"recovered"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run recovered (dev) — 1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
 ```
 
 **Page only for load breaches.**
@@ -69,6 +69,8 @@ warning[V5117]: the `pagerduty` alert channel `severity` is one of critical, err
 ```
 
 `vc check` reports these too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
+
+**Try it without sending.** `vc alerts test --dry-run` prints the channel's `url` as written and the body it would post, and sends nothing: it reads no secret and opens no connection. With no `url`, it says `would post to the PagerDuty Events API`. The `routing_key` stays `${secret.PD_ROUTING_KEY}` as written.
 
 ## Try it
 

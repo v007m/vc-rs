@@ -25,7 +25,7 @@ The auth definition:
 | `id` | camelCase word | — | yes | What apis and tests use in `auth:` |
 | `type` | `plugin` | — | yes | |
 | `plugin` | plugin ID | — | yes | An `auth` plugin in `plugins:` |
-| `config` | any YAML value | `null` | no | Sent with each `auth/credentials` call. Templates such as `${secret.x}` and `${var.x}` are rendered |
+| `config` | any YAML value | `null` | no | Sent with each `auth/credentials` call. Templates such as `${secret.X}` and `${var.x}` are rendered |
 
 The plugin's answer to `auth/credentials`:
 
@@ -116,7 +116,7 @@ auth:
 ## How it behaves
 
 - There are two configs. `plugins[].config` is literal and goes to `initialize` once. The auth definition's `config` is rendered like any auth setting and goes with each `auth/credentials` call.
-- A `${secret.x}` in the auth definition's `config` is sent to the plugin whatever its lock grants. Writing it there is the grant.
+- A `${secret.X}` in the auth definition's `config` is sent to the plugin whatever its lock grants. Writing it there is the grant.
 - The same plugin can serve several auth definitions. `params.auth` says which one is asking.
 - The plugin's stderr shows in your terminal, so `print(..., file=sys.stderr)` is a simple way to trace it.
 - A plugin failure fails only the requests that use this auth.

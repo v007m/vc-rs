@@ -91,7 +91,7 @@ afterAll:
   - command: ./scripts/print-order-stats.sh
 ```
 
-A failing `beforeAll` blocks only the tests that read its values. `beforeAll` runs even when you select one test of the file. On the demo server (`vc demo start`), `demo#status` is a `GET /status/${var.code}` that answers with that status, and `demo#whoami` is a `GET /echo`:
+A failing `beforeAll` blocks only the tests that read its values, but it fails the run: the exit code is 1 and the summary names it, even when no test was blocked. `beforeAll` runs even when you select one test of the file. On the demo server (`vc demo start`), `demo#status` is a `GET /status/${var.code}` that answers with that status, and `demo#whoami` is a `GET /echo`:
 
 ```yaml title="services/demo/blocked.test.yaml"
 beforeAll:
@@ -111,6 +111,8 @@ tests:
 
 ```console
 $ vc run demo.blocked
+plan  2 tests in 1 file · lifecycle: beforeAll seed · profile dev
+
 ✕ seed (file demo.blocked) failed
   error[V5101]: expect.status: expected ["2xx"], got 503
      = at: seed
@@ -118,7 +120,32 @@ $ vc run demo.blocked
   error[V5106]: blocked by seed
   error[V5101]: expect.status: expected ["2xx"], got 503
      = at: seed
-✓ demo.blocked#ignoresSeed                                        1ms
+✓ demo.blocked#ignoresSeed                                        2ms
+
+1 passed · 1 blocked                                         24ms · profile dev
+setup failed: beforeAll in demo.blocked
+reports  …/.vibranium/reports/10/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
+$ echo $?
+1
+```
+
+When no test reads the failed action, nothing is blocked, and the run still fails. Here `ignoresSetup` passes, and the summary shows the setup failure under the totals:
+
+```console
+$ vc run demo.solo
+plan  1 test in 1 file · lifecycle: beforeAll call demo#status · profile dev
+
+✕ call demo#status (file demo.solo) failed
+  error[V5101]: expect.status: expected ["2xx"], got 503
+     = at: call demo#status
+✓ demo.solo#ignoresSetup                                          0ms
+
+1 passed                                                     4ms · profile dev
+setup failed: beforeAll in demo.solo
+reports  …/.vibranium/reports/11/{ctrf.json,junit.xml,index.html}
+$ echo $?
+1
 ```
 
 `vc check` warns when a test changes a value that `beforeAll` shares, because every test running at the same moment sees that change:
@@ -152,6 +179,7 @@ tests:
 - The file's tests then run in parallel, up to `limits.concurrency`. `afterAll` waits for all of them.
 - Values saved by `beforeAll` sit between the test's own saves and the file's `vars` in [var precedence](/vc-rs/reference/templates/). Treat them as read-only.
 - After `afterAll`, the cleanups registered by `beforeAll` (for example the shared user's delete) run, newest first.
+- A failed check or action in `beforeAll` fails the run: exit 1, and a `setup failed: beforeAll in <file>` line in the summary. The tests that read its values are blocked; the others run. The json summary line lists it under `setupFailures` with its block and file, CTRF under `results.extra.setupFailures` and JUnit as a `<system-err>`. A failed alert names it too.
 - A failed check or action in `afterAll` doesn't change any test's verdict, but the run exits 1 and the summary names the block: `teardown failed: afterAll in users.crud`. So does an action cut off before it reports (a crash), unless the run was cancelled. The json summary line and the HTML report list it under `teardownFailures` with its file, CTRF under `results.extra.teardownFailures` and JUnit as a `<system-err>`, with the message masked; no count changes.
 
 ## Common errors

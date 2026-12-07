@@ -39,7 +39,7 @@ query:
 ```
 
 ```console
-error[V2101]: ${var.profiles} is used but never set
+error[V2101]: `${var.profiles}` is used but never set
 ```
 
 The check reports that no level sets `profiles` for the active profile. Add the names to `saves` and the check passes.
@@ -55,7 +55,7 @@ before:
 Using a name that an action saved without declaring it is a warning. The run goes on:
 
 ```console
-! V5108: `var.profiles` was saved by a `function:` step that does not declare it; add `saves: [profiles]` to that step
+! warning[V5108]: `var.profiles` was saved by a `function:` step that does not declare it; add `saves: [profiles]` to that step
 ```
 
 Declaring a name the action did not save fails the action. This function returns `42`, so nothing is saved:

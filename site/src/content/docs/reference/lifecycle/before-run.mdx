@@ -104,7 +104,7 @@ error[V2210]: this beforeRun action saves values but has no `id`
    = fix: Add `id: createUser` (certain)
 ```
 
-When a `beforeRun` action fails, it is reported once, and only the tests that read its values are blocked. Here, on the demo server through the `demo` api file the [cleanups](/vc-rs/reference/lifecycle/cleanups/) examples use, `admin` gets a 503, `readsAdmin` reads `${var.admin.code}` and `ignoresAdmin` reads nothing from it:
+When a `beforeRun` action fails, it is reported once, and only the tests that read its values are blocked. The run still fails: the exit code is 1 and the summary says `setup failed: beforeRun`, even when no test was blocked. Here, on the demo server through the `demo` api file the [cleanups](/vc-rs/reference/lifecycle/cleanups/) examples use, `admin` gets a 503, `readsAdmin` reads `${var.admin.code}` and `ignoresAdmin` reads nothing from it:
 
 ```yaml title="vibranium.config.yaml (excerpt)"
 beforeRun:
@@ -136,10 +136,11 @@ plan  2 tests in 1 file · lifecycle: beforeRun command, admin · profile dev
   error[V5106]: blocked by admin
   error[V5101]: expect.status: expected ["2xx"], got 503
      = at: admin
-✓ demo.needsadmin#ignoresAdmin                                    0ms
+✓ demo.needsadmin#ignoresAdmin                                    1ms
 
-1 passed · 1 blocked                                         39ms · profile dev
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed · 1 blocked                                         40ms · profile dev
+setup failed: beforeRun
+reports  …/.vibranium/reports/13/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -166,6 +167,7 @@ afterRun:
 - In the json event stream, these actions belong to the `run` owner, and the run's cleanups (such as the admin's delete) run after `afterRun`.
 - `vc plan` lists the `beforeRun` and `afterRun` actions at the top and bottom of the plan, and the summary line names them (`lifecycle: beforeRun command, admin`).
 - `vc plan` marks each test with the shared values it reads (`needs: admin, shared`). Only those tests are blocked when the action fails.
+- A failed check or action in `beforeRun` fails the run: exit 1, and a `setup failed: beforeRun` line in the summary. The json summary line lists it under `setupFailures`, CTRF under `results.extra.setupFailures` and JUnit as a `<system-err>`. A failed alert names it too.
 - A failed check or action in `afterRun` doesn't change any test's verdict, but the run exits 1 and the summary names the block: `teardown failed: afterRun`. So does an action cut off before it reports (a crash), unless the run was cancelled. The json summary line and the HTML report list it under `teardownFailures`, CTRF under `results.extra.teardownFailures` and JUnit as a `<system-err>`, with the message masked; no count changes.
 
 ## Common errors

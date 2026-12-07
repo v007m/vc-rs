@@ -26,7 +26,7 @@ This page covers checks on the **response**. To send a request body, see [body](
 | --- | --- | --- | --- | --- |
 | `body.match` | map of path to literal or matcher | none | no | Each path is its own check. Values can use templates. |
 | `body.equals` | any value | none | no | The whole body must equal it, compared deeply. |
-| `body.schema` | JSON Schema, or `$file: <path>` | none | no | The path is read from this file's folder, or from the project root when it starts with `/`. |
+| `body.schema` | a JSON Schema map, or `{$file: <path>}` | none | no | Only these two forms; a text is V2302. The path is read from this file's folder, or from the project root when it starts with `/`. |
 
 The three can be used together. All of them run, and each failure is reported on its own.
 
@@ -283,6 +283,7 @@ Mistakes to watch for:
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown key under `body`, or an unknown matcher next to a known one. |
 | [V2306](/vc-rs/reference/diagnostics/v2306/) | A matcher argument is invalid: a `$type` that is not a JSON type, a `$format` that is not known, or a regex that does not compile. |
 | [V2004](/vc-rs/reference/diagnostics/v2004/) | The `$file` of a schema is not in the project. |
+| [V2302](/vc-rs/reference/diagnostics/v2302/) | `schema` is a text instead of `{$file: <path>}` or a map. |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | A template reads a var that no level sets. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A body check failed at run time. |
 

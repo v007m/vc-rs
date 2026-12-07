@@ -22,11 +22,11 @@ The rule tries them in this order, whatever order `on` lists them in:
 
 | Trigger | Fires when | Sent by |
 | --- | --- | --- |
-| `failed` | A test the rule sees failed or was blocked, or an `afterAll` or `afterRun` block failed, whatever the rule's `tags` | `vc run` |
+| `failed` | A test the rule sees failed or was blocked, or a `beforeAll`, `beforeRun`, `afterAll` or `afterRun` block failed, whatever the rule's `tags` | `vc run` |
 | `blocked` | A test the rule sees ended blocked, because a lifecycle action it needs failed | `vc run` |
 | `thresholdBreached` | A load threshold was breached, whatever the rule's `tags` | `vc load` |
 | `flaky` | A test the rule sees passed on a retry | `vc run` |
-| `recovered` | The previous run failed, and this one ran something, was not cancelled, breached nothing, had no failed test and no failed teardown block | `vc run`, `vc load` |
+| `recovered` | The previous run failed, and this one ran something, was not cancelled, breached nothing, had no failed test and no failed setup or teardown block | `vc run`, `vc load` |
 
 `on` defaults to `[failed]`.
 
@@ -37,25 +37,25 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 **failed.** A test expected `418` and got `200`.
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/5/ctrf.json","teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796621328453,"stop":1796621328455,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796652110491,"stop":1796652110494,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **recovered.** The next run, after fixing the test. A third passing run sends nothing, because the previous run did not fail.
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/6/ctrf.json","teardownFailed":[],"test":false,"trigger":"recovered"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796621328579,"stop":1796621328581,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/2/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"recovered"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796652110652,"stop":1796652110654,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **flaky.** A test with `retry: {max: 2}` that failed once, then passed.
 
 ```console
-~ sample.wobble#passesOnRetry flaky (2 attempts)                104ms
+~ sample.wobble#passesOnRetry flaky (2 attempts)                  3ms
 
-0 passed · 1 flaky                                           105ms · profile dev
+0 passed · 1 flaky                                           3ms · profile dev
 ```
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/3/ctrf.json","teardownFailed":[],"test":false,"trigger":"flaky"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796621313054,"stop":1796621313159,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/5/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"flaky"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796652120652,"stop":1796652120655,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **thresholdBreached.** A `vc load` scenario, `load/sample/burst.load.yaml`, that runs `sample.basics#listsUsers` with 2 users for 3 s and `p95: {$lt: 1ms}`, which a real server cannot meet. `vc load` exits 3, and the alert lists the breach.
@@ -63,17 +63,17 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 ```console
 $ vc load sample.burst
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  234 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
-    3s  1 users  294 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
-    3s  0 users  294 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors
-sample.burst finished after 3 s · 883 iterations (294.3/s) · 294.3 rps · 0 errors
-latency p50 2.3 ms · p90 2.8 ms · p95 3.0 ms · p99 3.3 ms · max 6.5 ms
-breached p95 at 2.985ms ($lt 1ms)
-test sample.basics#listsUsers · 883 iterations (294.3/s) · 294.3 rps · 0 errors · p50 2.3 ms · p90 2.8 ms · p95 3.0 ms · p99 3.3 ms · max 6.5 ms
+    2s  1 users  168 rps  p50 2 ms  p95 6 ms  p99 9 ms  0 errors  breaching: p95
+    3s  1 users  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors  breaching: p95
+    3s  0 users  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors
+sample.burst finished after 3 s · 685 iterations (228.3/s) · 228.3 rps · 0 errors
+latency p50 2.4 ms · p90 4.5 ms · p95 5.7 ms · p99 9.9 ms · max 18.0 ms
+breached p95 at 5.727ms ($lt 1ms)
+test sample.basics#listsUsers · 685 iterations (228.3/s) · 228.3 rps · 0 errors · p50 2.4 ms · p90 4.5 ms · p95 5.7 ms · p99 9.9 ms · max 18.0 ms
 ```
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":["p95"],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":null,"teardownFailed":[],"test":false,"trigger":"thresholdBreached"},"summary":{"failed":0,"other":0,"passed":883,"pending":0,"skipped":0,"start":1796621313202,"stop":1796621316326,"tests":883},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":["p95"],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":null,"setupFailed":[],"teardownFailed":[],"test":false,"trigger":"thresholdBreached"},"summary":{"failed":0,"other":0,"passed":1245,"pending":0,"skipped":0,"start":1796652110842,"stop":1796652113990,"tests":1245},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 ## Try it

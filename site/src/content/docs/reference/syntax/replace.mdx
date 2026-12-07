@@ -96,11 +96,11 @@ apis:
 $ vc explain lab.expect#overridesOne
 ...
   expect
-    status: 200, 201  (test lab.expect#overridesOne)
-    header content-type: $contains json  (api checked#post)
-    match method: POST  (api checked#post)
-    match body.word: hello  (api checked#post)
-    cel echoes the path: response.body.path == "/echo"  (api checked#post)
+    expect.status: 200, 201  (test lab.expect#overridesOne)
+    expect.headers.content-type: $contains json  (api checked#post)
+    expect.body.match.method: POST  (api checked#post)
+    expect.body.match.body.word: hello  (api checked#post)
+    expect.cel.echoes the path: response.body.path == "/echo"  (api checked#post)
 ```
 
 **With `replace`.** Only the test's own check is left:
@@ -117,7 +117,7 @@ $ vc explain lab.expect#overridesOne
 $ vc explain lab.expect#replacesAll
 ...
   expect
-    status: 200  (test lab.expect#replacesAll)
+    expect.status: 200  (test lab.expect#replacesAll)
 ```
 
 **A negative test, whatever the body.** The api's checks describe a success. For an error case, drop them and check what matters.
@@ -151,12 +151,12 @@ $ vc explain lab.merge#replacesInSteps
 call checked#post
   ...
   expect
-    status: 200  (test lab.merge#replacesInSteps)
+    expect.status: 200  (test lab.merge#replacesInSteps)
 call checked#post
   ...
   expect
-    status: 200  (test lab.merge#replacesInSteps)
-    header content-type: $contains json  (step call checked#post)
+    expect.status: 200  (test lab.merge#replacesInSteps)
+    expect.headers.content-type: $contains json  (step call checked#post)
 ```
 
 ## Try it

@@ -41,6 +41,11 @@ The fields under `results.extra`:
 | `moreFailures` | How many failures were left out of `failures` |
 | `breaches` | The breached load thresholds, such as `["p95"]` |
 | `report` | The path of the run's CTRF report, or `null` |
+| `setupFailed` | The `beforeAll` and `beforeRun` blocks that failed, such as `["beforeAll in users.crud"]` |
+| `teardownFailed` | The `afterAll` and `afterRun` blocks that failed, such as `["afterAll in users.crud"]` |
+| `test` | `true` for the notice `vc alerts test` sends, `false` for a run's |
+
+The run summary's JSON calls the same lists `setupFailures` and `teardownFailures`, as objects with a `block`, a `file` and a `message`.
 
 In `results.summary`, `passed` counts flaky tests as passed.
 
@@ -49,7 +54,7 @@ In `results.summary`, `passed` counts flaky tests as passed.
 **A failed run.**
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/5/ctrf.json","teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796621328453,"stop":1796621328455,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796652110491,"stop":1796652110494,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 **The URL from the environment.** `${env.X}` and `${secret.X}` are rendered when the run ends.
@@ -80,6 +85,51 @@ warning[V5117]: the `webhook` alert channel `url` is not an http or https URL; a
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
+
+**Try it without sending.** `vc alerts test --dry-run` prints the channel's `url` as written and the body it would post, and sends nothing: it reads no secret and opens no connection.
+
+```console
+$ vc alerts test --dry-run
+webhook (rule 1) would post to https://hooks.example.com/vibranium
+  {
+    "reportFormat": "CTRF",
+    "results": {
+      "extra": {
+        "breaches": [],
+        "failures": [
+          {
+            "message": "this is a test alert",
+            "test": "try-syntax-b#sampleTest"
+          }
+        ],
+        "moreFailures": 0,
+        "profiles": [
+          "dev"
+        ],
+        "project": "try-syntax-b",
+        "report": null,
+        "setupFailed": [],
+        "teardownFailed": [],
+        "test": true,
+        "trigger": "failed"
+      },
+      "summary": {
+        "failed": 1,
+        "other": 0,
+        "passed": 1,
+        "pending": 0,
+        "skipped": 0,
+        "start": 1796652166952,
+        "stop": 1796652166952,
+        "tests": 2
+      },
+      "tool": {
+        "name": "vibranium"
+      }
+    },
+    "specVersion": "0.2.0"
+  }
+```
 
 ## Try it
 

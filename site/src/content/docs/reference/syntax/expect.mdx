@@ -86,10 +86,10 @@ tests:
 $ vc explain users.crud#createsMember
 ...
   expect
-    status: 201  (api users#create)
-    header content-type: $contains json  (api users#create)
-    match id: $type string  (api users#create)
-    match email: ada@example.com  (test users.crud#createsMember)
+    expect.status: 201  (api users#create)
+    expect.headers.content-type: $contains json  (api users#create)
+    expect.body.match.id: $type string  (api users#create)
+    expect.body.match.email: ada@example.com  (test users.crud#createsMember)
   cleanup  users#delete
 ```
 

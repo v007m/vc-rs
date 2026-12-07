@@ -27,7 +27,7 @@ The roots:
 | `generator` | [named generators](/vc-rs/reference/data/named-generators/) |
 | `dataset` | [dataset](/vc-rs/reference/templates/dataset/) |
 | `run` | [run](/vc-rs/reference/templates/run/) |
-| `step` | [step ids](/vc-rs/reference/templates/step-ids/) |
+| `step` | [step IDs](/vc-rs/reference/templates/step-ids/) |
 
 A name that is not on this list is not a root. Written first in a `${…}`, it is the old form of a step read, V1019 when an action has that id.
 
@@ -65,8 +65,8 @@ Pick a name that says what the step does anyway: `created`, `place`, `login`.
 
 ## How it behaves
 
-- Test ids are third-person verbs (`rejectsDeclinedCard`), so they rarely clash.
-- Still reserved (V2006): the client certificate id `none`, a plugin id that is a built-in report format (`ctrf`, `junit`, `html`). A named generator may share a Faker module's name such as `person`: `${generator.person}` and `${fake.person.…}` are different roots.
+- Test IDs are third-person verbs (`rejectsDeclinedCard`), so they rarely clash.
+- Still reserved (V2006): the client certificate ID `none`, a plugin ID that is a built-in report format (`ctrf`, `junit`, `html`). A named generator may share a Faker module's name such as `person`: `${generator.person}` and `${fake.person.…}` are different roots.
 
 ## Common errors
 
@@ -76,5 +76,5 @@ Pick a name that says what the step does anyway: `created`, `place`, `login`.
 
 <CardGrid>
   <LinkCard title="Templates" href="/vc-rs/reference/templates/" />
-  <LinkCard title="Step ids" href="/vc-rs/reference/templates/step-ids/" />
+  <LinkCard title="Step IDs" href="/vc-rs/reference/templates/step-ids/" />
 </CardGrid>
