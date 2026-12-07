@@ -99,7 +99,9 @@ fn page_files(page: &str, section: &str) -> Vec<(String, String)> {
 }
 
 /// The V5 pages whose Wrong project runs with no service: running it prints the page's code.
-const RUNS_OFFLINE: [&str; 3] = ["V5106", "V5109", "V5113"];
+/// V5113 is on neither list: it shows only where no OS keychain gives a key, and a Linux CI's
+/// kernel keyring does.
+const RUNS_OFFLINE: [&str; 2] = ["V5106", "V5109"];
 
 /// The V5 pages whose Wrong project runs against the demo, which the mock server stands in for:
 /// each api file with no `baseUrl` gets the server's. A page whose Wrong project needs a real

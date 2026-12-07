@@ -118,16 +118,16 @@ auth:
   `vc check` warns about it before any run:
 
   ```console
-warning[V5120]: a run cannot use plugin `summary`: its `config`: a plugin's `config` takes literal values; the plugin reads a secret with `secrets/get`
-  --> vibranium.config.yaml:55:7
-   |
-55 |       title: ${secret.REPORT_TOKEN}
-   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not literal
-   = note: the run goes on; the work that needs the plugin fails, and its report is not written
-   = help: write literal values in `config`; the plugin reads a secret it was granted with `secrets/get`
+  warning[V5120]: a run cannot use plugin `summary`: its `config`: a plugin's `config` takes literal values; the plugin reads a secret with `secrets/get`
+    --> vibranium.config.yaml:55:7
+     |
+  55 |       title: ${secret.REPORT_TOKEN}
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not literal
+     = note: the run goes on; the work that needs the plugin fails, and its report is not written
+     = help: write literal values in `config`; the plugin reads a secret it was granted with `secrets/get`
 
-0 errors · 1 warning · 3 files checked
-```
+  0 errors · 1 warning · 3 files checked
+  ```
 
   `vc plugin list` does not show it yet.
 - `vc check` gives the same V5120 warning for an entry that `vibranium.lock` does not approve, that is not installed, or whose installed manifest asks for more than the lock grants.
