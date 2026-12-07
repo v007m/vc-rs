@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.id: {$regex: "^ord_\\d+$"}
+      id: {$regex: "^ord_\\d+$"}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       qty: 3
@@ -37,14 +37,11 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 2 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "id": "ord_123",
-    "qty": 3,
-    ...
-  },
+  "id": "ord_123",
+  "qty": 3,
   ...
 }
 ```
@@ -59,11 +56,11 @@ Quote the pattern, and double each backslash inside double quotes.
 tests:
   - id: matchesIdPattern
     name: ID is ord_ and digits
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$regex: "^ord_\\d+$"}
+          id: {$regex: "^ord_\\d+$"}
 ```
 
 ```console
@@ -84,11 +81,11 @@ Start the pattern with `(?i)`.
 tests:
   - id: matchesIdInAnyCase
     name: ID starts with ORD in any case
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$regex: "(?i)^ORD"}
+          id: {$regex: "(?i)^ORD"}
 ```
 
 ```console
@@ -109,25 +106,25 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnCase
     name: ID starts with ORD
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$regex: "^ORD"}
+          id: {$regex: "^ORD"}
 ```
 
 ```console
 $ vc run sample.regex#failsOnCase
 plan  1 test in 1 file · profile dev
 
-✕ sample.regex#failsOnCase — ID starts with ORD                   0ms
-  error[V5101]: expect.body.match.body.id
-    --> services/sample/regex.test.yaml:22:20
+✕ sample.regex#failsOnCase — ID starts with ORD                   2ms
+  error[V5101]: expect.body.match.id
+    --> services/sample/regex.test.yaml:22:15
      |
-  22 |           body.id: {$regex: "^ORD"}
-     |                    ^^^^^^^^^^^^^^^^ expected {"$regex":"^ORD"}, got "ord_123"
+  22 |           id: {$regex: "^ORD"}
+     |               ^^^^^^^^^^^^^^^^ expected {"$regex":"^ORD"}, got "ord_123"
 
-0 passed · 1 failed                                          17ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -140,25 +137,25 @@ next     vc run --failed
 tests:
   - id: failsOnNumber
     name: Quantity has a 3
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {$regex: "3"}
+          qty: {$regex: "3"}
 ```
 
 ```console
 $ vc run sample.regex#failsOnNumber
 plan  1 test in 1 file · profile dev
 
-✕ sample.regex#failsOnNumber — Quantity has a 3                   0ms
-  error[V5101]: expect.body.match.body.qty
-    --> services/sample/regex.test.yaml:29:21
+✕ sample.regex#failsOnNumber — Quantity has a 3                   2ms
+  error[V5101]: expect.body.match.qty
+    --> services/sample/regex.test.yaml:29:16
      |
-  29 |           body.qty: {$regex: "3"}
-     |                     ^^^^^^^^^^^^^ expected {"$regex":"3"}, got 3
+  29 |           qty: {$regex: "3"}
+     |                ^^^^^^^^^^^^^ expected {"$regex":"3"}, got 3
 
-0 passed · 1 failed                                          25ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -170,11 +167,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: matchesIdPattern
     name: ID is ord_ and digits
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$regex: "^ord_\\\\d+$"}
+          id: {$regex: "^ord_\\\\d+$"}
 `} />
 
 ## How it behaves

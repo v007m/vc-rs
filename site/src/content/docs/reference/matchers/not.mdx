@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.status: {$not: {$in: [closed, cancelled]}}
+      status: {$not: {$in: [closed, cancelled]}}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       status: active
       email: ada@example.com
@@ -37,14 +37,11 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
+$ vc call sample#reflectOrder
 200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "email": "ada@example.com",
-    "status": "active",
-    ...
-  },
+  "email": "ada@example.com",
+  "status": "active",
   ...
 }
 ```
@@ -59,11 +56,11 @@ $ vc call sample#echoOrder
 tests:
   - id: isOpen
     name: Status is not closed or cancelled
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$not: {$in: [closed, cancelled]}}
+          status: {$not: {$in: [closed, cancelled]}}
 ```
 
 ```console
@@ -84,11 +81,11 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 tests:
   - id: rejectsTestEmail
     name: Email does not contain test
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.email: {$not: {$contains: test}}
+          email: {$not: {$contains: test}}
 ```
 
 ```console
@@ -109,25 +106,25 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnStatus
     name: Status is not active
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$not: {$eq: active}}
+          status: {$not: {$eq: active}}
 ```
 
 ```console
 $ vc run sample.not#failsOnStatus
 plan  1 test in 1 file · profile dev
 
-✕ sample.not#failsOnStatus — Status is not active                 0ms
-  error[V5101]: expect.body.match.body.status
-    --> services/sample/not.test.yaml:22:24
+✕ sample.not#failsOnStatus — Status is not active                 1ms
+  error[V5101]: expect.body.match.status
+    --> services/sample/not.test.yaml:22:19
      |
-  22 |           body.status: {$not: {$eq: active}}
-     |                        ^^^^^^^^^^^^^^^^^^^^^ expected {"$not":{"$eq":"active"}}, got "active"
+  22 |           status: {$not: {$eq: active}}
+     |                   ^^^^^^^^^^^^^^^^^^^^^ expected {"$not":{"$eq":"active"}}, got "active"
 
-0 passed · 1 failed                                          18ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -140,18 +137,18 @@ The nested matcher fails on a missing value, so `$not` passes. Add `$exists: tru
 tests:
   - id: passesOnMissing
     name: Missing field is not 1
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.state: {$not: {$eq: 1}}
+          state: {$not: {$eq: 1}}
   - id: needsTheField
     name: Status is present and not closed
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$exists: true, $not: {$eq: closed}}
+          status: {$exists: true, $not: {$eq: closed}}
 ```
 
 ```console
@@ -172,11 +169,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: isOpen
     name: Status is not closed or cancelled
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.status: {$not: {$in: [closed, cancelled]}}
+          status: {$not: {$in: [closed, cancelled]}}
 `} />
 
 ## How it behaves
@@ -187,7 +184,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help line suggests the closest name.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help lists the close names (`did you mean one of $gt, $gte?`); `vc check --fix` applies no fix when there are two.
 - [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 

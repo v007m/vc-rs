@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   body:
     match:
-      body.id: {$type: string}
+      id: {$type: string}
 ```
 
 ## Syntax
@@ -23,13 +23,13 @@ expect:
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       total: 42.5
@@ -43,30 +43,27 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 523 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "id": "ord_123",
-    "items": [
-      {
-        "price": 10,
-        "sku": "A1"
-      },
-      {
-        "price": 32.5,
-        "sku": "B2"
-      }
-    ],
-    "note": null,
-    "qty": 3,
-    "tags": [
-      "new",
-      "vip"
-    ],
-    "total": 42.5,
-    ...
-  },
+  "id": "ord_123",
+  "items": [
+    {
+      "price": 10,
+      "sku": "A1"
+    },
+    {
+      "price": 32.5,
+      "sku": "B2"
+    }
+  ],
+  "note": null,
+  "qty": 3,
+  "tags": [
+    "new",
+    "vip"
+  ],
+  "total": 42.5,
   ...
 }
 ```
@@ -81,11 +78,11 @@ $ vc call sample#echoOrder
 tests:
   - id: checksIdIsText
     name: ID is a string
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$type: string}
+          id: {$type: string}
 ```
 
 ```console
@@ -106,12 +103,12 @@ Every integer is also a `number`. `42.5` is a `number` but not an `integer`.
 tests:
   - id: requiresIntegerQty
     name: Quantity is a whole number
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {$type: integer}
-          body.total: {$type: number}
+          qty: {$type: integer}
+          total: {$type: number}
 ```
 
 ```console
@@ -132,13 +129,13 @@ Quote `"null"`. Unquoted, YAML reads `null` as no value at all.
 tests:
   - id: shapes
     name: Shapes of the order
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.tags: {$type: array}
-          body.items[0]: {$type: object}
-          body.note: {$type: "null"}
+          tags: {$type: array}
+          items[0]: {$type: object}
+          note: {$type: "null"}
 ```
 
 ```console
@@ -159,25 +156,25 @@ reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnTotal
     name: Total is a whole number
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {$type: integer}
+          total: {$type: integer}
 ```
 
 ```console
 $ vc run sample.type#failsOnTotal
 plan  1 test in 1 file · profile dev
 
-✕ sample.type#failsOnTotal — Total is a whole number              8ms
-  error[V5101]: expect.body.match.body.total
-    --> services/sample/type.test.yaml:32:23
+✕ sample.type#failsOnTotal — Total is a whole number              2ms
+  error[V5101]: expect.body.match.total
+    --> services/sample/type.test.yaml:32:18
      |
-  32 |           body.total: {$type: integer}
-     |                       ^^^^^^^^^^^^^^^^ expected {"$type":"integer"}, got 42.5
+  32 |           total: {$type: integer}
+     |                  ^^^^^^^^^^^^^^^^ expected {"$type":"integer"}, got 42.5
 
-0 passed · 1 failed                                          12ms · profile dev
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -189,11 +186,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: checksIdIsText
     name: ID is a string
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {$type: string}
+          id: {$type: string}
 `} />
 
 ## How it behaves
@@ -204,7 +201,7 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V2306](/vc-rs/reference/diagnostics/v2306/): an unknown type name, or an unquoted `null`. `int` and `bool` are accepted as spellings of `integer` and `boolean` with a certain fix. The help line lists the seven names.
+- [V2306](/vc-rs/reference/diagnostics/v2306/): an unknown type name, or an unquoted `null`. `int` and `bool` are not accepted: the help says ``write `integer` `` or ``write `boolean` ``, with a suggested fix that `vc check --fix` leaves for you to apply. The help line lists the seven names.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
