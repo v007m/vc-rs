@@ -1,0 +1,15 @@
+# Steps dist runs in each release build job before `dist build` (D310, D1022): the web UI is
+# built into `vc`, so web/ is built first. Not a workflow: dist copies these steps into
+# release.yml (`github-build-setup` in Cargo.toml), so regenerate it after a change here.
+- name: Set up pnpm
+  uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+- name: Set up Node
+  uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+  with:
+    node-version: 26.13.0
+    cache: pnpm
+- name: Build the web UI
+  shell: bash
+  run: |
+    pnpm install --frozen-lockfile --filter web
+    pnpm --filter web run build

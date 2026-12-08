@@ -1,0 +1,16 @@
+# The image build reads only what it compiles (D1024); everything else stays out of the context.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+!bench/
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!site/package.json
+!web/
+!docker-bin/
+**/node_modules
+**/target
+web/build

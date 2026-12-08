@@ -43,3 +43,6 @@ to_be_deleted/
 # OS / editor noise
 .DS_Store
 __pycache__/
+
+# Release binaries the image build copies in (publish-docker.yml, D1024)
+/docker-bin/

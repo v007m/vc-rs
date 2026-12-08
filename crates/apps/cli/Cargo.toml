@@ -1,6 +1,7 @@
 [package]
 name = "vc-cli"
-description = "The vc command-line launcher."
+description = "Functional, contract and load tests of HTTP APIs, written as plain YAML."
+homepage = "https://v007m.github.io/vc-rs/"
 edition.workspace = true
 version.workspace = true
 rust-version.workspace = true
@@ -52,6 +53,17 @@ zstd.workspace = true
 [[bench]]
 name = "startup"
 harness = false
+
+# Released as `vc` (D1023): the archive holds `vc` and `vibranium`; Homebrew and npm name it `vc`,
+# and the formula pulls in `vc-demo` so `vc demo` works after one install.
+[package.metadata.dist]
+dist = true
+features = ["web-ui"]
+formula = "vc"
+npm-package = "vc"
+
+[package.metadata.dist.dependencies.homebrew]
+"v007m/tap/vc-demo" = { stage = ["run"] }
 
 [lints]
 workspace = true
