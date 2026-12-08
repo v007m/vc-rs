@@ -213,10 +213,23 @@ fn prepare<'a>(operation: &'a Operation, variables: &Map<String, Value>) -> Resu
         };
         let root = roots.iter().find(|root| root.name == field.name).ok_or_else(unknown)?;
         check_selection(field)?;
+        check_variables(field, operation)?;
         let args = arguments(root, field, variables).map_err(|failure| failure.on(&field.name))?;
         Ok(Call { root, field, args })
     };
     operation.selection.iter().map(ready).collect()
+}
+
+/// Every variable the field's arguments use is declared by the operation.
+fn check_variables(field: &Field, operation: &Operation) -> Result<(), Failure> {
+    let undeclared = field.args.iter().find_map(|argument| match &argument.value {
+        Input::Var(name) if !operation.variables.contains_key(name) => Some(name),
+        _ => None,
+    });
+    match undeclared {
+        Some(name) => Err(Failure::new(VALIDATION_FAILED, format!("Variable \"${name}\" is not defined."))),
+        None => Ok(()),
+    }
 }
 
 /// A root field returns a `User`: its selection names `User`'s fields, and those take nothing.

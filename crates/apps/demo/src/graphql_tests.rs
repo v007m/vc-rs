@@ -176,6 +176,16 @@ async fn a_document_that_does_not_fit_the_schema_is_400_with_a_validation_code()
 }
 
 #[tokio::test]
+async fn a_variable_the_operation_does_not_declare_is_a_validation_error() {
+    let app = router();
+    for query in ["{ user(id: $id) { id } }", "query Q($other: ID) { user(id: $id) { id } }"] {
+        let (code, message) = refusal(&app, query, json!({"id": "1"})).await;
+        assert_eq!(code, "GRAPHQL_VALIDATION_FAILED", "{query}");
+        assert_eq!(message, "Variable \"$id\" is not defined.", "{query}");
+    }
+}
+
+#[tokio::test]
 async fn an_argument_or_variable_of_the_wrong_kind_is_400_with_bad_user_input() {
     let app = router();
     for query in [
