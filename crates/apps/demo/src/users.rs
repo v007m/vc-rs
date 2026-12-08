@@ -4,6 +4,7 @@
 //! store needs no lock: handlers send it jobs over a channel and wait for the answer.
 
 use std::collections::BTreeMap;
+use std::convert::identity;
 use std::sync::Arc;
 
 use axum::body::Bytes;
@@ -70,7 +71,7 @@ type Answer = Result<Response, Refusal>;
 /// The handle the routes share: the store's job queue, opened by the first request, so building
 /// the router needs no runtime.
 #[derive(Clone, Default)]
-struct Users {
+pub struct Users {
     jobs: Arc<OnceCell<mpsc::Sender<Job>>>,
 }
 
@@ -84,6 +85,26 @@ impl Users {
         });
         jobs.send(job).await.map_err(|_| Refusal::Stopped)?;
         answer.await.map_err(|_| Refusal::Stopped)
+    }
+
+    /// The user `id`, for `/graphql`; none when there is no such user.
+    pub async fn find(&self, id: u64) -> Option<User> {
+        self.call(move |book| book.users.get(&id).cloned()).await.ok().flatten()
+    }
+
+    /// The first `limit` users in ID order, or all of them, for `/graphql`.
+    pub async fn all(&self, limit: Option<usize>) -> Vec<User> {
+        self.call(move |book| book.list(limit)).await.unwrap_or_default()
+    }
+
+    /// Adds `user` as `POST /users` does, for `/graphql`; the reason in words when it is refused.
+    pub async fn create(&self, user: User) -> Result<User, String> {
+        let user = valid(user).map_err(|Refused(reason)| reason)?;
+        match self.call(move |book| book.add(user)).await.and_then(identity) {
+            Ok(added) => Ok(added),
+            Err(Refusal::Bad(Refused(reason))) => Err(reason),
+            Err(_) => Err("the demo is stopping".to_owned()),
+        }
     }
 }
 
@@ -147,12 +168,12 @@ impl Book {
     }
 }
 
-/// The users routes, sharing one store.
-pub fn routes() -> Router {
+/// The users routes, over `users`, the store `/graphql` reads and changes too.
+pub fn routes(users: Users) -> Router {
     Router::new()
         .route("/users", get(list).post(create))
         .route("/users/{id}", get(read).put(replace).patch(patch).delete(remove))
-        .with_state(Users::default())
+        .with_state(users)
 }
 
 /// `GET /users?limit=n`: every user in ID order, or the first `n`.
