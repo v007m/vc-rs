@@ -103,14 +103,14 @@ A `User` has `id`, `name`, `email`, `role` and `secretNote`. Nobody may read `se
 
    ```console
    $ vc check
-   0 errors · 0 warnings · 19 files checked
+   0 errors · 0 warnings · 20 files checked
 
    $ vc run accounts.lookup
    plan  1 test in 1 file · profile dev
 
-   ✓ accounts.lookup#readsAda — Reads Ada by ID                     12ms
+   ✓ accounts.lookup#readsAda — Reads Ada by ID                      2ms
 
-   1 passed                                                     13ms · profile dev
+   1 passed                                                      2ms · profile dev
    reports  ~/shop/.vibranium/reports/74/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -205,11 +205,11 @@ A `User` has `id`, `name`, `email`, `role` and `secretNote`. Nobody may read `se
    $ vc run accounts.lookup
    plan  3 tests in 1 file · profile dev
 
-   ✓ accounts.lookup#hidesSecretNote — Hides the secret note        14ms
-   ✓ accounts.lookup#readsAda — Reads Ada by ID                     14ms
-   ✓ accounts.lookup#readsBackANewUser — Creates a user and reads it back  31ms
+   ✓ accounts.lookup#readsAda — Reads Ada by ID                      2ms
+   ✓ accounts.lookup#hidesSecretNote — Hides the secret note         2ms
+   ✓ accounts.lookup#readsBackANewUser — Creates a user and reads it back    3ms
 
-   3 passed                                                     33ms · profile dev
+   3 passed                                                      3ms · profile dev
    reports  ~/shop/.vibranium/reports/75/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -224,18 +224,18 @@ A `User` has `id`, `name`, `email`, `role` and `secretNote`. Nobody may read `se
 
    ```console
    $ vc check
-   error[V2314]: Cannot query field `nmae` on type `User`
+   error[V2314]: the document does not fit the schema: type `User` does not have a field `nmae`
      --> services/accounts/accounts.api.yaml:17:30
       |
-   17 |       user(id: $id) { id nmae email }
-      |                          ^^^^ `User` has no field `nmae`
-      = help: `User` has the fields `id`, `name`, `email`, `role`, `secretNote`
-      = fix: Write `name` (suggested)
+   17 |           user(id: $id) { id nmae email }
+      |                              ^^^^ not as the schema has it
+      = help: did you mean `name`?
+      = fix: Write `name`
 
-   1 error · 0 warnings · 19 files checked
+   1 error · 0 warnings · 20 files checked
    ```
 
-   The error names the type and its fields, and the fix is a suggestion, so `vc check --fix` leaves it. This is why you saved the schema in step 1. Without `graphql.schema`, `vc check` would pass, and the server would answer `400` at run time. Change it back to `name`.
+   The error names the type and the field it lacks, and suggests the close one. This is why you saved the schema in step 1. Without `graphql.schema`, `vc check` would pass, and the server would answer `400` at run time. Change it back to `name`.
 
 </Steps>
 
