@@ -88,7 +88,8 @@ async fn a_request_goes_on_with_its_method_body_and_headers_but_not_host_or_hop_
 async fn a_target_that_cannot_be_reached_is_a_502_under_v5138() {
     let refused = TransportError::Connect { host: "api.example.com".into(), reason: "connection refused".into() };
     let (recorder, _) = recorder(Arc::new(FakeTransport::scripted(vec![Err(refused)])), Redactor::new(&[]));
-    let Err(reply) = recorder.forward(&Request::get("/users").body(Bytes::new()).unwrap()).await else { panic!() };
+    let forwarded = recorder.forward(&Request::get("/users").body(Bytes::new()).unwrap()).await;
+    let Err(reply) = forwarded else { panic!("{forwarded:?}") };
     assert_eq!(reply.status(), 502);
     let body: Value = serde_json::from_slice(reply.body()).unwrap();
     assert_eq!(body["code"], "V5138");

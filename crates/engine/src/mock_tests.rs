@@ -88,6 +88,14 @@ async fn mock(engine: &Engine, request: &MockRequest) -> Result<MockServer, Engi
     engine.mock(request).await
 }
 
+/// The error `request` fails with; a mock that binds instead fails the test with its address.
+async fn refused(engine: &Engine, request: &MockRequest) -> EngineError {
+    match mock(engine, request).await {
+        Ok(server) => panic!("bound {} instead of failing", server.address()),
+        Err(error) => error,
+    }
+}
+
 fn route(method: &str, path: &str, api: &str, answer: &str) -> MockRoute {
     MockRoute {
         method: method.to_owned(),
@@ -153,7 +161,8 @@ async fn validation_and_the_store_follow_the_request() {
 #[tokio::test]
 async fn a_selector_that_names_nothing_or_only_other_types_is_refused() {
     let engine = engine(&files());
-    let Err(EngineError::Selection { reason, .. }) = mock(&engine, &asked(&["nope"])).await else { panic!() };
+    let error = refused(&engine, &asked(&["nope"])).await;
+    let EngineError::Selection { reason, .. } = &error else { panic!("{error:?}") };
     assert!(reason.contains("`nope`"), "{reason}");
     assert!(matches!(mock(&engine, &asked(&["users#nope"])).await, Err(EngineError::Selection { .. })));
     assert!(matches!(mock(&engine, &asked(&["events"])).await, Err(EngineError::NothingSelected { .. })));
@@ -173,7 +182,8 @@ async fn bad_fault_settings_and_a_taken_port_are_setting_errors() {
     assert!(matches!(mock(&engine, &delay).await, Err(EngineError::Setting { .. })));
     let first = mock(&engine, &asked(&[])).await.unwrap();
     let taken = MockRequest { address: Some(first.address()), ..asked(&[]) };
-    let Err(EngineError::Setting { origin, reason, .. }) = mock(&engine, &taken).await else { panic!() };
+    let error = refused(&engine, &taken).await;
+    let EngineError::Setting { origin, reason, .. } = &error else { panic!("{error:?}") };
     assert_eq!(origin, "--port");
     assert!(reason.contains(&first.address().to_string()), "{reason}");
 }
@@ -181,12 +191,13 @@ async fn bad_fault_settings_and_a_taken_port_are_setting_errors() {
 #[tokio::test]
 async fn record_mode_needs_an_http_url_and_a_writer() {
     let record = |url: &str| MockRequest { record: Some(url.to_owned()), ..asked(&[]) };
-    let unwritable = engine(&files());
-    let Err(EngineError::Setting { origin, .. }) = mock(&unwritable, &record("ftp://x.io")).await else { panic!() };
+    let mut unwritable = engine(&files());
+    unwritable.writer = None;
+    let error = refused(&unwritable, &record("ftp://x.io")).await;
+    let EngineError::Setting { origin, .. } = &error else { panic!("{error:?}") };
     assert_eq!(origin, "--record");
-    let Err(EngineError::Setting { reason, .. }) = mock(&unwritable, &record("https://api.example.com")).await else {
-        panic!()
-    };
+    let error = refused(&unwritable, &record("https://api.example.com")).await;
+    let EngineError::Setting { reason, .. } = &error else { panic!("{error:?}") };
     assert!(reason.contains("cannot write"), "{reason}");
     let (sender, _) = mpsc::channel();
     let writable = builder(FakeVcs::default())
