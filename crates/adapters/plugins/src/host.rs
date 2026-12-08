@@ -64,6 +64,7 @@ pub struct StdioPluginHost {
     told: Option<broadcast::Sender<String>>,
     confined: Option<(PathBuf, Arc<Confiner>)>,
     unconfined: bool,
+    init_deadline: Duration,
     calls: OnceCell<Result<mpsc::UnboundedSender<Call>, PluginError>>,
 }
 
@@ -73,8 +74,16 @@ impl StdioPluginHost {
     pub fn new(manifest: PluginManifest, dir: impl Into<PathBuf>, granted: PluginPermissions) -> Self {
         let dir = dir.into();
         let (secrets, config, calls) = (Secrets::new(), Value::Null, OnceCell::new());
-        let (data, log, told, confined) = (None, None, None, None);
-        Self { manifest, dir, granted, secrets, config, data, log, told, confined, unconfined: false, calls }
+        let (data, log, told, confined, unconfined) = (None, None, None, None, false);
+        let init_deadline = INITIALIZE_DEADLINE;
+        Self { manifest, dir, granted, secrets, config, data, log, told, confined, unconfined, init_deadline, calls }
+    }
+
+    /// The same host, giving the plugin `deadline` to answer `initialize` rather than
+    /// [`INITIALIZE_DEADLINE`]: for a slow machine, such as a CI runner (D217, D1014).
+    #[must_use]
+    pub fn initialize_deadline(self, deadline: Duration) -> Self {
+        Self { init_deadline: deadline, ..self }
     }
 
     /// The same host, able to give the plugin those of `run`'s secrets that the manifest declares
@@ -245,7 +254,7 @@ impl StdioPluginHost {
         let (calls, receiver) = mpsc::unbounded_channel();
         tokio::spawn(Session::new(self.plugin(), stdin, self.secrets.clone()).run(receiver, child));
         let params = json!({"protocolVersion": PROTOCOL_VERSION, "plugin": self.plugin(), "config": self.config});
-        let initialized = ask(&calls, ("initialize", params), INITIALIZE_DEADLINE).await;
+        let initialized = ask(&calls, ("initialize", params), self.init_deadline).await;
         initialized.map_err(|error| not_started(format!("`initialize` failed: {error}")))?;
         Ok(calls)
     }

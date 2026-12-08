@@ -37,7 +37,7 @@ A message that is not a framed JSON-RPC object stops the plugin for the rest of 
 | calls for its type | host → plugin | 30 s each | see below | see below |
 | `shutdown` | host → plugin | 1 s | none | ignored |
 
-An error or timeout in `initialize` fails every call to that plugin in the run.
+An error or timeout in `initialize` fails every call to that plugin in the run. On a slow CI machine, `VC_PLUGINS_INITIALIZE_TIMEOUT` (whole seconds, 1 to 300) gives `initialize` longer than 5 s.
 
 <Aside type="note" title="How a run ends a plugin">
 Once `vc run` or `vc load` has written its reports and sent its alerts, and once `vc call` or `vc cache clear` has sent its calls, it sends `shutdown` to each plugin it started, then closes the plugin's stdin, and waits for it to exit before `vc` exits. Each step gets 1 s; a plugin still running after that is killed. Answer `shutdown`, then exit when stdin ends.

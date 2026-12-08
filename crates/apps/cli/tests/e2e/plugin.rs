@@ -31,6 +31,10 @@ fn has_python() -> bool {
     false
 }
 
+/// The time to answer `initialize` these tests give a plugin, in whole seconds: Python starting
+/// on a loaded CI runner, Windows above all, can take longer than the default 5 (#151, D1014).
+const PATIENT: (&str, &str) = ("VC_PLUGINS_INITIALIZE_TIMEOUT", "30");
+
 /// A test that lists the users.
 const LISTS: (&str, &str) = ("services/users/list.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n");
 
@@ -85,7 +89,7 @@ async fn a_reporter_plugin_reads_its_granted_secret_only_and_writes_its_report()
     let config = fs::read_to_string(project.path().join(CONFIG.0)).unwrap();
     project.write(CONFIG.0, &format!("{config}reports: {{formats: [ctrf, report]}}\n"));
     let mut run = project.run(&server.base_url(), &["--out", "out"]);
-    let run = run.env("reportToken", "t0ken-42").env("apiKey", "k3y").output().unwrap();
+    let run = run.env("reportToken", "t0ken-42").env("apiKey", "k3y").env(PATIENT.0, PATIENT.1).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}", said(&run));
     let said = said(&run);
     assert!(!said.contains("warning[V5118]"), "the reporter plugin was dropped: {said}");
@@ -138,7 +142,8 @@ async fn an_auth_plugin_signs_every_request_with_what_it_answered_once() {
     assert!(said(&refused).contains("V2002"), "{}", said(&refused));
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
-    let run = project.run(&server.base_url(), &["--concurrency", "1"]).env("STAMP_KEY", "k3y").output().unwrap();
+    let mut run = project.run(&server.base_url(), &["--concurrency", "1"]);
+    let run = run.env("STAMP_KEY", "k3y").env(PATIENT.0, PATIENT.1).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}", said(&run));
     assert_eq!(server.stats().await.unwrap().count("GET /echo"), 2);
 }
@@ -154,7 +159,8 @@ async fn a_call_ends_the_auth_plugin_it_started_before_vc_exits() {
     let project = stamped();
     project.vc(&["plugin", "add", "path:plugin", "--yes"]).assert().code(0);
     let base = format!("vars.baseUrl={}", server.base_url());
-    let call = project.vc(&["call", "partner#echo", "--set", &base]).env("STAMP_KEY", "k3y").output().unwrap();
+    let mut call = project.vc(&["call", "partner#echo", "--set", &base]);
+    let call = call.env("STAMP_KEY", "k3y").env(PATIENT.0, PATIENT.1).output().unwrap();
     assert_eq!(call.status.code(), Some(0), "{}", said(&call));
     let log = fs::read_to_string(project.path().join(".vibranium/plugin-data/stamp/stamp.log")).unwrap();
     assert_eq!(log, "shutdown\n");
@@ -193,7 +199,7 @@ async fn a_plugin_hears_shutdown_then_its_stdin_close_before_vc_exits() {
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
     let config = fs::read_to_string(project.path().join(CONFIG.0)).unwrap();
     project.write(CONFIG.0, &format!("{config}reports: {{formats: [heard]}}\n"));
-    let run = project.run(&server.base_url(), &[]).output().unwrap();
+    let run = project.run(&server.base_url(), &[]).env(PATIENT.0, PATIENT.1).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}", said(&run));
     let heard = fs::read_to_string(project.path().join(".vibranium/plugin-data/heard/heard.log")).unwrap();
     let last: Vec<&str> = heard.lines().rev().take(3).collect();
