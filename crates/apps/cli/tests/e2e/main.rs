@@ -3,8 +3,8 @@
 //! thresholds, the config layers, `--changed`, `command:` actions, hooks, computed bodies, file,
 //! form and multipart bodies, `graphql`, `sse`, `websocket` and `grpc` apis, client certificates and
 //! `vc check` of their files, `awsSigV4` signatures and `jwt` tokens the mock checks, the report files, `vc call`,
-//! `vc explain`, the completion scripts, `vc ui`, `vc sync` with `source.headers`, and the docs
-//! playground printing what `vc run` prints.
+//! `vc explain`, the completion scripts, `vc guide --list` and every lesson's answers, `vc ui`,
+//! `vc sync` with `source.headers`, and the docs playground printing what `vc run` prints.
 //! Each test gets its own project, home folder and server.
 
 #![cfg(test)]
@@ -30,6 +30,8 @@ mod graphql_saves;
 mod grpc;
 mod grpc_import;
 mod grpc_reflection;
+mod guide;
+mod guide_answers;
 mod history;
 mod hooks;
 mod import;
@@ -42,6 +44,7 @@ mod load;
 mod load_warnings;
 mod mcp;
 mod migrate;
+mod mock;
 mod mtls;
 mod mtls_check;
 mod paths;
@@ -170,6 +173,23 @@ pub(crate) fn events(stdout: &[u8]) -> Vec<Value> {
 /// The `event` lines of `kind`.
 pub(crate) fn of_kind<'e>(events: &'e [Value], kind: &str) -> Vec<&'e Value> {
     events.iter().filter(|event| event["event"] == kind).collect()
+}
+
+/// Ends a served `child` with Ctrl-C and expects exit 0; the rest of its `stdout`, then the
+/// stderr `logs` gathered.
+#[cfg(unix)]
+pub(crate) fn interrupted(
+    child: &mut std::process::Child,
+    stdout: &mut impl std::io::Read,
+    logs: std::thread::JoinHandle<String>,
+) -> (String, String) {
+    use rustix::process::{Pid, Signal, kill_process};
+    let pid = Pid::from_raw(i32::try_from(child.id()).unwrap()).unwrap();
+    kill_process(pid, Signal::INT).unwrap();
+    assert_eq!(child.wait().unwrap().code(), Some(0));
+    let mut rest = String::new();
+    stdout.read_to_string(&mut rest).unwrap();
+    (rest, logs.join().unwrap())
 }
 
 /// Stdout and stderr together, for messages that may go to either.

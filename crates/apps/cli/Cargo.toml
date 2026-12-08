@@ -22,6 +22,7 @@ path = "src/bin/vibranium.rs"
 anyhow.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "signal"] }
 vc-engine.workspace = true
 vc-mcp.workspace = true
@@ -41,7 +42,6 @@ axum = { workspace = true, features = ["http1", "tokio"] }
 criterion.workspace = true
 predicates.workspace = true
 rusqlite.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["net"] }
 vc-browser.workspace = true

@@ -18,6 +18,7 @@ mod demo;
 mod explain;
 mod fix;
 mod fmt;
+mod guide;
 mod history;
 mod import;
 mod init;
@@ -25,6 +26,7 @@ mod list;
 mod load;
 mod mcp;
 mod migrate;
+mod mock;
 mod new;
 mod notice;
 mod outcome;
@@ -121,8 +123,12 @@ enum Command {
     Tui(tui::TuiArgs),
     /// Starts the local web UI, and MCP at `/mcp`, on 127.0.0.1 and opens it in a browser.
     Ui(ui::UiArgs),
+    /// Serves the project's http apis as a mock on 127.0.0.1 until Ctrl-C.
+    Mock(mock::MockArgs),
     /// Starts or stops the demo service the `vc init` sample calls.
     Demo(demo::DemoArgs),
+    /// Teaches vc step by step: an interactive tutorial in the terminal, against the demo.
+    Guide(guide::GuideArgs),
     /// Prints the shell completion script for bash, zsh, fish or powershell.
     Completion(completion::CompletionArgs),
     /// Prints the version, commit, date and target of this vc; `--check` asks for a newer release.
@@ -180,7 +186,9 @@ fn run(cli: Cli) -> anyhow::Result<Outcome> {
         Command::Mcp(args) => mcp::run(&args, project),
         Command::Tui(args) => tui::run(&args, project),
         Command::Ui(args) => ui::run(&args, project),
+        Command::Mock(args) => mock::run(&args, project),
         Command::Demo(args) => demo::run(&args),
+        Command::Guide(args) => guide::run(&args, project),
         Command::Completion(args) => completion::run(&args),
         Command::Version(args) => version::run(&args),
         Command::Complete(args) => completion::complete(&args, project),

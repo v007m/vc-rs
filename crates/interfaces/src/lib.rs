@@ -78,6 +78,7 @@ mod host;
 mod import;
 mod import_grpc;
 mod keychain;
+mod listen;
 mod notifier;
 mod plugin;
 mod plugin_store;
@@ -126,6 +127,7 @@ pub use import::{
 };
 pub use import_grpc::{DraftGrpc, DraftRpc};
 pub use keychain::{Keychain, KeychainError};
+pub use listen::{HttpListen, ListenError, Listening, RequestHandler, StopSignal};
 pub use notifier::{Notice, NoticeFailure, Notifier, NotifierFactory, NotifyError};
 pub use plugin::{
     CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, PERMISSION_DENIED, PluginError, PluginHost, PluginKind,

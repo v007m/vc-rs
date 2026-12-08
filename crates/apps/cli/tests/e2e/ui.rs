@@ -25,7 +25,6 @@ mod served {
     use std::time::Duration;
 
     use assert_cmd::cargo::cargo_bin;
-    use rustix::process::{Pid, Signal, kill_process};
     use vc_mock_server::MockServer;
 
     use crate::{CONFIG, Project, USERS};
@@ -158,12 +157,7 @@ mod served {
 
         /// Ends it with Ctrl-C and exit 0; what it printed after its two lines, then its stderr.
         fn stop(mut self) -> (String, String) {
-            let pid = Pid::from_raw(i32::try_from(self.child.id()).unwrap()).unwrap();
-            kill_process(pid, Signal::INT).unwrap();
-            assert_eq!(self.child.wait().unwrap().code(), Some(0));
-            let mut rest = String::new();
-            self.stdout.read_to_string(&mut rest).unwrap();
-            (rest, self.logs.join().unwrap())
+            crate::interrupted(&mut self.child, &mut self.stdout, self.logs)
         }
     }
 

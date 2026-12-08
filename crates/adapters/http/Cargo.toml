@@ -18,14 +18,15 @@ flate2.workspace = true
 futures-util = { workspace = true, features = ["sink"] }
 http.workspace = true
 http-body-util.workspace = true
-hyper.workspace = true
+# `server` for the `vc mock` listener (D995).
+hyper = { workspace = true, features = ["server"] }
 hyper-util.workspace = true
 p12-keystore.workspace = true
 rustls.workspace = true
 rustls-native-certs.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["io-util", "net"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net"] }
 tokio-rustls.workspace = true
 # WebSocket frames over the upgraded connection; `handshake` for the key helpers only (D460).
 tokio-tungstenite.workspace = true
@@ -37,7 +38,6 @@ zeroize.workspace = true
 zstd.workspace = true
 
 [dev-dependencies]
-hyper = { workspace = true, features = ["server"] }
 rcgen.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
