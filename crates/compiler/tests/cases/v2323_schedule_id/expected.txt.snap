@@ -1,0 +1,31 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2323_schedule_id/project
+---
+error[V2323]: schedule ID `nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagingEveryWeekday` is not a camelCase word of at most 55 characters
+ --> vibranium.config.yaml:7:9
+  |
+7 |   - id: nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagingEveryWeekday
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 69 characters; at most 55
+  = help: rename it to a camelCase word of at most 55 characters: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`
+
+error[V2323]: schedule ID `nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagin` is not a camelCase word of at most 55 characters
+ --> vibranium.config.yaml:9:9
+  |
+9 |   - id: nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagin
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 56 characters; at most 55
+  = help: rename it to a camelCase word of at most 55 characters: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`
+
+error[V2323]: schedule ID `nightly.smoke` is not a camelCase word of at most 55 characters
+  --> vibranium.config.yaml:13:9
+   |
+13 |   - id: nightly.smoke
+   |         ^^^^^^^^^^^^^ not a camelCase word: a lowercase letter, then letters and digits
+   = help: rename it to a camelCase word of at most 55 characters, such as `nightlySmoke`: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`
+
+error[V2323]: schedule ID `nightly smoke` is not a camelCase word of at most 55 characters
+  --> vibranium.config.yaml:15:9
+   |
+15 |   - id: nightly smoke
+   |         ^^^^^^^^^^^^^ not a camelCase word: a lowercase letter, then letters and digits
+   = help: rename it to a camelCase word of at most 55 characters, such as `nightlySmoke`: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`

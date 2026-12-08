@@ -139,6 +139,7 @@ cases!(
     v2302_sigv4_payload,
     v2316_sigv4_scope,
     v2317_schedule_cron,
+    v2323_schedule_id,
     v2302_schedule_runner,
     v4014_literal_aws_key,
     jwt_clean,

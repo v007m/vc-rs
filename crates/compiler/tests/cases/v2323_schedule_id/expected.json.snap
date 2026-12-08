@@ -1,0 +1,97 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2323_schedule_id/project
+---
+{
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2323",
+      "severity": "error",
+      "message": "schedule ID `nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagingEveryWeekday` is not a camelCase word of at most 55 characters",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 7,
+          "column": 9,
+          "endLine": 7,
+          "endColumn": 78
+        },
+        "text": "69 characters; at most 55"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "rename it to a camelCase word of at most 55 characters: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2323",
+      "severity": "error",
+      "message": "schedule ID `nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagin` is not a camelCase word of at most 55 characters",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 9,
+          "column": 9,
+          "endLine": 9,
+          "endColumn": 65
+        },
+        "text": "56 characters; at most 55"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "rename it to a camelCase word of at most 55 characters: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2323",
+      "severity": "error",
+      "message": "schedule ID `nightly.smoke` is not a camelCase word of at most 55 characters",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 13,
+          "column": 9,
+          "endLine": 13,
+          "endColumn": 22
+        },
+        "text": "not a camelCase word: a lowercase letter, then letters and digits"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "rename it to a camelCase word of at most 55 characters, such as `nightlySmoke`: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2323",
+      "severity": "error",
+      "message": "schedule ID `nightly smoke` is not a camelCase word of at most 55 characters",
+      "primary": {
+        "span": {
+          "path": "vibranium.config.yaml",
+          "line": 15,
+          "column": 9,
+          "endLine": 15,
+          "endColumn": 22
+        },
+        "text": "not a camelCase word: a lowercase letter, then letters and digits"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "rename it to a camelCase word of at most 55 characters, such as `nightlySmoke`: `schedule-<id>` names its run for `Cancel` and `vibranium-<id>.yml` its exported workflow; free text goes in `name`"
+      ],
+      "fixes": []
+    }
+  ]
+}

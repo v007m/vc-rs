@@ -26,7 +26,7 @@ mod scan;
 mod syntax;
 mod yaml;
 
-pub use edit::{Document, EditCommand, FormatRules, references};
+pub use edit::{Document, EditCommand, FormatRules, references, selector_words};
 pub use error::ParserError;
 pub use graphql::{GraphqlDocument, GraphqlOperation, GraphqlProblem, GraphqlVariable, OperationKind, parse_document};
 pub use graphql_schema::{GraphqlMismatch, GraphqlOperations, GraphqlSchema, parse_schema};

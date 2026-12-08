@@ -1,0 +1,66 @@
+---
+title: "V2323 — A schedule's id is not a camelCase word of at most 55 characters"
+description: "vc ui's server starts a schedule's run under the handle schedule-<id>, which Cancel stops it by, and a handle is at most 64 ASCII letters, digits, - and _."
+sidebar:
+  label: "V2323 A schedule's id is not a camelCase word of at most 55 characters"
+  order: 2323
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2323` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+`vc ui`'s server starts a schedule's run under the handle `schedule-<id>`, which `Cancel` stops
+it by, and a handle is at most 64 ASCII letters, digits, `-` and `_`. The `id` also names the
+exported workflow, `.github/workflows/vibranium-<id>.yml`. So a schedule `id` is a camelCase
+word (a lowercase letter, then letters and digits) of at most 55 characters; any other would
+start a run that cannot be stopped, and the web UI could neither change nor export it. A
+dotted or spaced `id`, or a long description, belongs in `name`.
+
+## Wrong
+
+```yaml wrong V2323 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+schedules:
+  - id: nightly.smoke
+    cron: "0 2 * * 1-5"
+```
+
+## Right
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+schedules:
+  - id: nightlySmoke
+    name: nightly.smoke, every service in staging, every weekday
+    cron: "0 2 * * 1-5"
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2323
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

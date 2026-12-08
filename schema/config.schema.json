@@ -1569,7 +1569,7 @@
           "type": "boolean"
         },
         "id": {
-          "description": "Names the schedule in history and the exported workflow",
+          "description": "Names the schedule in history and its exported workflow; camelCase, at most 55 characters (V2323)",
           "examples": [
             "nightlySmoke"
           ],

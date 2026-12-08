@@ -143,7 +143,9 @@ fn refuses_a_load_run_a_missing_run_and_a_threshold_below_one() {
     assert!(matches!(refused(("1", "3"), SLOWER), EngineError::History { reason, .. } if reason.contains("load run")));
     assert!(matches!(refused(("1", "9"), SLOWER), EngineError::History { .. }));
     for slower in [0.5, f64::NAN, f64::INFINITY] {
-        assert!(matches!(refused(("1", "2"), slower), EngineError::Setting { .. }), "{slower}");
+        let EngineError::Setting { origin, reason, help } = refused(("1", "2"), slower) else { panic!("{slower}") };
+        assert_eq!((origin.as_str(), reason.as_str()), ("slower", "is not a factor of the earlier time of 1 or more"));
+        assert!(help.is_some_and(|help| help.starts_with("pass 1.2 ")), "{slower}");
     }
     assert_eq!(
         engine.compare_runs(("1", "2"), 1.0).unwrap(),
