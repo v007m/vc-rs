@@ -63,7 +63,7 @@ async fn users_lists_every_user_in_id_order_or_the_first_few() {
 #[tokio::test]
 async fn aliases_and_typename_shape_the_answer() {
     let app = router();
-    let found = answer(&app, r#"{ ada: user(id: 1) { who: name kind: __typename } grace: user(id: 2) { id } }"#).await;
+    let found = answer(&app, r"{ ada: user(id: 1) { who: name kind: __typename } grace: user(id: 2) { id } }").await;
     let expected = json!({"ada": {"who": "Ada Lovelace", "kind": "User"}, "grace": {"id": "2"}});
     assert_eq!(found, json!({"data": expected}));
 }

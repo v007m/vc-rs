@@ -91,16 +91,21 @@ fn what_the_demo_does_not_run_is_refused_in_words() {
 
 #[test]
 fn a_document_that_does_not_parse_says_what_it_found() {
-    assert!(refused("").contains("no operation"));
-    assert!(refused("{ }").contains("at least one field"));
-    assert!(refused("{ users { id }").contains("end of the document"));
-    assert!(refused("{ users(limit: ) { id } }").contains("expected a value, found `)`"));
-    assert!(refused("{ f(a: \"open) }").contains("not closed"));
-    assert!(refused("{ f(a: \"\\q\") }").contains("escape"));
-    assert!(refused("{ f(a: \"\\u00zz\") }").contains("escape"));
-    assert!(refused("{ f(a: -) }").contains("not a number"));
-    assert!(refused("{ f(a: ?) }").contains("unexpected character"));
-    assert!(refused("query Q users").contains("expected `{`"));
+    let cases = [
+        ("", "no operation"),
+        ("{ }", "at least one field"),
+        ("{ users { id }", "end of the document"),
+        ("{ users(limit: ) { id } }", "expected a value, found `)`"),
+        ("{ f(a: \"open) }", "not closed"),
+        ("{ f(a: \"\\q\") }", "escape"),
+        ("{ f(a: \"\\u00zz\") }", "escape"),
+        ("{ f(a: -) }", "not a number"),
+        ("{ f(a: ?) }", "unexpected character"),
+        ("query Q users", "expected `{`"),
+    ];
+    for (source, expected) in cases {
+        assert!(refused(source).contains(expected), "{source}");
+    }
 }
 
 #[test]

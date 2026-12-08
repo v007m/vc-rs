@@ -50,7 +50,7 @@ pub struct Field {
     pub alias: Option<String>,
     pub name: String,
     pub args: Vec<Argument>,
-    pub selection: Vec<Field>,
+    pub selection: Vec<Self>,
 }
 
 impl Field {
