@@ -73,7 +73,9 @@ solo('saves a call with a var as a test expecting a body field', async ({ page }
   await dialog.getByRole('textbox', { name: 'Test ID' }).fill('users.crud#createsGrace');
   await dialog.getByRole('checkbox', { name: 'body.email' }).check();
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status')).toContainText('users.crud#createsGrace');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'users.crud#createsGrace' }),
+  ).toContainText('users.crud#createsGrace');
 
   await page.goto('/tests/editor?file=services/users/crud.test.yaml');
   await expect(page.getByRole('textbox', { name: 'services/users/crud.test.yaml' })).toHaveValue(
