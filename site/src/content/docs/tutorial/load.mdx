@@ -1,7 +1,7 @@
 ---
 title: "Put it under load"
 description: Reuse the tests you have as a load scenario with a weighted mix, stages and thresholds, then breach a threshold on purpose and read the exit code.
-sidebar: { order: 16, label: "16. Put it under load" }
+sidebar: { order: 17, label: "17. Put it under load" }
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
@@ -71,7 +71,7 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
      | ---- the other file with that ID
      = help: rename or move one of the files
 
-   1 error · 0 warnings · 18 files checked
+   1 error · 0 warnings · 20 files checked
    error: the project has 1 error; nothing ran
    ```
 
@@ -113,7 +113,7 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
 
    ```console
    $ vc check
-   0 errors · 0 warnings · 18 files checked
+   0 errors · 0 warnings · 20 files checked
 
    $ vc load smoke
    smoke — Shop smoke load · finished after 10 s · 562 iterations (56.2/s) · 69.0 rps · 0 errors
@@ -160,7 +160,7 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
 
    ```console
    $ vc check
-   0 errors · 0 warnings · 18 files checked
+   0 errors · 0 warnings · 20 files checked
 
    $ vc load smoke
    smoke — Shop smoke load · finished after 10 s · 319 iterations (31.9/s) · 38.1 rps · 0 errors
@@ -171,7 +171,7 @@ The browser runner has no `load` command, so this chapter runs with `vc` on your
    test users.crud#createsUser · 62 iterations (6.2/s) · 12.4 rps · 0 errors · p50 3.5 ms · p90 4.5 ms · p95 4.8 ms · p99 36.7 ms · max 36.7 ms
    ```
 
-   The live lines say `breaching: p95` as soon as the percentile crosses the line. The summary names the threshold, and the exit code is `3`, which is what a CI job looks at. Take the slow test out of the mix again. The test stays in `async.test.yaml`, where chapter 17 will run it.
+   The live lines say `breaching: p95` as soon as the percentile crosses the line. The summary names the threshold, and the exit code is `3`, which is what a CI job looks at. Take the slow test out of the mix again. The test stays in `async.test.yaml`, where chapter 18 will run it.
 
 </Steps>
 
@@ -190,4 +190,4 @@ A load scenario doesn't contain requests. It refers to tests by ID, so the same 
 
 <Playground client:visible kind="load" title="load/smoke.load.yaml" code={smoke} height={420} />
 
-Next, [chapter 17](/vc-rs/tutorial/ci-and-history/) runs everything in CI.
+Next, [chapter 18](/vc-rs/tutorial/ci-and-history/) runs everything in CI.
