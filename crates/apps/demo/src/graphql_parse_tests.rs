@@ -56,7 +56,7 @@ fn arguments_are_variables_or_values_of_every_kind() {
         "{ f(a: $v, b: 12, c: -1.5, d: \"x\\ny\\u0041\", e: true, g: false, h: null, i: ADMIN, j: [1, 2], k: {m: 1, n: [\"p\"]}) }",
     );
     let args = &operation.selection[0].args;
-    let value = |name: &str| args.iter().find(|(found, _)| found == name).unwrap().1.clone();
+    let value = |name: &str| args.iter().find(|found| found.name == name).unwrap().value.clone();
     assert!(value("a") == Input::Var("v".to_owned()));
     let expected = [
         ("b", json!(12)),

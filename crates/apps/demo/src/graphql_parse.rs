@@ -27,7 +27,7 @@ pub enum Kind {
 }
 
 /// An argument's value: a variable's name, or a value written in the document.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Input {
     Var(String),
     Const(Value),
@@ -40,10 +40,16 @@ pub struct Declared {
     pub default: Option<Value>,
 }
 
+/// An argument written on a field.
+pub struct Argument {
+    pub name: String,
+    pub value: Input,
+}
+
 pub struct Field {
     pub alias: Option<String>,
     pub name: String,
-    pub args: Vec<(String, Input)>,
+    pub args: Vec<Argument>,
     pub selection: Vec<Field>,
 }
 
@@ -291,13 +297,13 @@ impl Parser {
         Ok(Field { alias, name, args, selection })
     }
 
-    fn arguments(&mut self) -> Result<Vec<(String, Input)>, String> {
+    fn arguments(&mut self) -> Result<Vec<Argument>, String> {
         let mut found = Vec::new();
         while !self.eat(')') {
             let name = self.name()?;
             self.expect(':')?;
             let value = if self.eat('$') { Input::Var(self.name()?) } else { Input::Const(self.constant()?) };
-            found.push((name, value));
+            found.push(Argument { name, value });
         }
         Ok(found)
     }

@@ -14,7 +14,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Map, Value, json};
 
-use crate::graphql_parse::{Field, Input, Kind, Operation, parse};
+use crate::graphql_parse::{Argument, Field, Input, Kind, Operation, parse};
 use crate::users::Users;
 
 /// The schema, as SDL.
@@ -239,12 +239,12 @@ fn check_selection(field: &Field) -> Result<(), Failure> {
 
 fn arguments(root: &Root, field: &Field, variables: &Map<String, Value>) -> Result<Map<String, Value>, Failure> {
     let known = |name: &str| root.args.iter().any(|arg| arg.name == name);
-    if let Some((name, _)) = field.args.iter().find(|(name, _)| !known(name)) {
+    if let Some(Argument { name, .. }) = field.args.iter().find(|given| !known(&given.name)) {
         return Err(Failure::new(VALIDATION_FAILED, format!("Unknown argument \"{name}\".")));
     }
     let mut args = Map::new();
     for arg in root.args {
-        let given = field.args.iter().find(|(name, _)| name == arg.name).map(|(_, input)| input);
+        let given = field.args.iter().find(|given| given.name == arg.name).map(|given| &given.value);
         if let Some(value) = argument(arg, given, variables)? {
             args.insert(arg.name.to_owned(), value);
         }
@@ -288,7 +288,7 @@ struct Resolved {
 }
 
 impl Resolved {
-    fn null() -> Self {
+    const fn null() -> Self {
         Self { value: Value::Null, errors: Vec::new() }
     }
 }
@@ -319,7 +319,7 @@ async fn resolve_user(users: &Users, call: &Call<'_>) -> Resolved {
         Some(id) => users.find(id).await,
         None => None,
     };
-    found.map_or_else(Resolved::null, |user| project(&user, &call.field.selection, vec![call.field.key().into()]))
+    found.map_or_else(Resolved::null, |user| project(&user, &call.field.selection, &[Value::from(call.field.key())]))
 }
 
 async fn resolve_users(users: &Users, call: &Call<'_>) -> Resolved {
@@ -327,7 +327,7 @@ async fn resolve_users(users: &Users, call: &Call<'_>) -> Resolved {
     let mut items = Vec::new();
     let mut errors = Vec::new();
     for (index, user) in users.all(limit).await.iter().enumerate() {
-        let projected = project(user, &call.field.selection, vec![call.field.key().into(), index.into()]);
+        let projected = project(user, &call.field.selection, &[Value::from(call.field.key()), Value::from(index)]);
         items.push(projected.value);
         errors.extend(projected.errors);
     }
@@ -337,20 +337,20 @@ async fn resolve_users(users: &Users, call: &Call<'_>) -> Resolved {
 async fn resolve_create(users: &Users, call: &Call<'_>) -> Resolved {
     let path = vec![call.field.key().into()];
     match users.create(call.args.clone()).await {
-        Ok(user) => project(&user, &call.field.selection, path),
+        Ok(user) => project(&user, &call.field.selection, &path),
         Err(reason) => Resolved { value: Value::Null, errors: vec![error(BAD_USER_INPUT, &reason, path)] },
     }
 }
 
 /// The selected fields of `user`, with `path` leading to it for the errors.
-fn project(user: &Map<String, Value>, selection: &[Field], path: Vec<Value>) -> Resolved {
+fn project(user: &Map<String, Value>, selection: &[Field], path: &[Value]) -> Resolved {
     let mut object = Map::new();
     let mut errors = Vec::new();
     for field in selection {
         let leaf = USER_FIELDS.iter().find(|(name, _)| *name == field.name).map(|(_, leaf)| *leaf);
         let value = match leaf {
             Some(Leaf::Secret) => {
-                let at = [path.clone(), vec![field.key().into()]].concat();
+                let at = [path, &[Value::from(field.key())]].concat();
                 errors.push(error(FORBIDDEN, "Reading secretNote is not allowed.", at));
                 Value::Null
             }
