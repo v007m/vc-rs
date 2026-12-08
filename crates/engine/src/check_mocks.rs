@@ -9,17 +9,18 @@ use vc_model::{Program, SourceFile, SourceFileId, SourceFiles};
 use vc_parser::{Node, Syntax};
 
 use crate::Engine;
+use crate::project::Compiled;
 
 impl Engine {
-    /// The findings on every recording under `mocks/`, each file they are on added to `files`.
-    pub(crate) fn mock_findings(&self, program: &Program, files: &mut SourceFiles) -> Vec<Diagnostic> {
-        let Ok(found) = self.discover() else { return Vec::new() };
+    /// The findings on every recording under `mocks/` that `compiled`'s discovery found, each
+    /// file they are on added to its files.
+    pub(crate) fn mock_findings(&self, program: &Program, compiled: &mut Compiled) -> Vec<Diagnostic> {
         let mut findings = Vec::new();
-        for path in found.assets.iter().filter(|path| recorded_file(path.as_str()).is_some()) {
+        for path in compiled.assets.iter().filter(|path| recorded_file(path.as_str()).is_some()) {
             let Ok(bytes) = self.sources.read_bytes(path) else { continue };
             let Ok(text) = String::from_utf8(bytes) else { continue };
             let file = SourceFile { path: path.clone(), hash: content_hash(text.as_bytes()), text };
-            findings.extend(on_file(program, file, files));
+            findings.extend(on_file(program, file, &mut compiled.files));
         }
         findings
     }
