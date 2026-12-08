@@ -48,6 +48,16 @@ fn leaves_step_roots_to_the_linker() {
 }
 
 #[test]
+fn a_bare_reply_part_drops_its_template_so_the_linker_does_not_report_it_again() {
+    let bare = unit_with("    save: {userId: '${body.id}', name: '${var.name}'}\n");
+    assert_eq!(codes(&bare.diagnostics), [Code::V2105]);
+    assert_eq!(pieces(&bare).len(), 1, "only `name` is kept: {:?}", pieces(&bare));
+    let full = unit_with("    save: {userId: '${response.body.id}', name: '${var.name}'}\n");
+    assert!(full.diagnostics.is_empty(), "{:?}", full.diagnostics);
+    assert!(matches!(pieces(&full)[..], [Piece::Value(_), Piece::Value(_)]), "{:?}", pieces(&full));
+}
+
+#[test]
 fn reads_units_and_statuses() {
     let text = test("    timeout: 2s\n    expect:\n      status: [200, 2xx]\n      body: {size: {$lt: 10kb}}\n");
     let unit = unit(FileKind::Test, &text);

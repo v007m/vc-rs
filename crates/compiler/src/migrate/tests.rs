@@ -136,6 +136,14 @@ fn removes_an_entry_by_value_or_by_name() {
 }
 
 #[test]
+fn a_value_rewrite_says_what_it_became_or_where_its_keys_went() {
+    let message = |text: &str| only(&migrate(text).1).message.clone();
+    assert_eq!(message("both: x\n"), "`both: x` is now `cleanup: true, reuseOnly: [a, b]`");
+    assert_eq!(message("id: a\ngone: x\n"), "`gone` is written another way now");
+    assert_eq!(message("both: |\n  x\n"), "`both` moved to `cleanup`, `reuseOnly`");
+}
+
+#[test]
 fn moves_a_block_value_whole_into_a_block_that_is_absent_or_written() {
     let cases = [
         ("id: a\nsize:\n  $lt: 2\n", "id: a\nbody:\n  size:\n    $lt: 2\n", true),

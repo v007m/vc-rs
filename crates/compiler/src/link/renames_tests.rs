@@ -206,6 +206,17 @@ fn a_step_id_equal_to_a_var_in_scope_is_v2215() {
 }
 
 #[test]
+fn a_step_id_equal_to_a_profile_var_or_an_example_column_is_v2215() {
+    let config = CONFIG.replace("    default: true\n", "    default: true\n    vars: {userId: u1}\n");
+    let step = "    steps:\n      - id: userId\n        call: users#get\n";
+    let found = compile_with(&config, (APIS, &format!("tests:\n  - id: reads\n{step}")));
+    assert_eq!(codes(&found), [Code::V2215], "a var only one profile sets: {found:?}");
+    let column = format!("tests:\n  - id: reads\n    examples: [{{userId: 1}}]\n{step}");
+    let found = compile(APIS, &column);
+    assert!(codes(&found).contains(&Code::V2215), "an example column: {found:?}");
+}
+
+#[test]
 fn a_save_that_hides_an_api_default_is_v4017() {
     let tests = concat!(
         "tests:\n  - id: reads\n    steps:\n      - call: users#get\n        save: {id: '${response.body.id}'}\n",

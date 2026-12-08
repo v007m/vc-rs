@@ -258,18 +258,24 @@ fn the_step_root_needs_an_id() {
 }
 
 #[test]
-fn an_unknown_response_part_is_v2105_with_the_close_part() {
+fn every_response_part_reads_cleanly() {
     let roots = Roots::new().with_call();
     for part in ["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange"] {
         assert!(check(&roots, &format!("${{response.{part}.x}}")).is_ok(), "{part}");
     }
     assert!(check(&roots, "${response}").is_ok());
+}
+
+#[test]
+fn an_unknown_response_part_is_v2105_with_the_close_part() {
+    let roots = Roots::new().with_call();
     let diagnostic = *check(&roots, "${response.bdy.id}").unwrap_err();
     assert_eq!(
         (diagnostic.code, diagnostic.message.as_str()),
         (Code::V2105, "`response.bdy` is not a part of a response")
     );
     assert_eq!(diagnostic.primary.span.byte_range(), 11..14);
+    assert_eq!(diagnostic.primary.span.start.column, 12, "the key's column counts from the reference's");
     assert!(diagnostic.help.iter().any(|help| help.contains("did you mean `body`?")), "{:?}", diagnostic.help);
     let fix = &diagnostic.fixes[0];
     assert!(!fix.certain, "a near part is a suggestion (D952)");
@@ -313,6 +319,10 @@ fn field_is_offered_only_in_a_redact_rule() {
     let read = reference("${nope.x}", &mut strings);
     let diagnostic = Roots::undeclared(&read, "nope", &[]);
     assert!(diagnostic.help.iter().all(|help| !help.contains("field")), "{:?}", diagnostic.help);
+    let [help] = diagnostic.help.as_slice() else { panic!("one help, no near root: {:?}", diagnostic.help) };
+    assert!(help.starts_with("start it with a root (var, env, secret, response, request, "), "{help}");
+    assert!(help.ends_with(", step); `step.<id>` reads the action that ran earlier with that ID"), "{help}");
+    assert!(diagnostic.fixes.is_empty(), "{:?}", diagnostic.fixes);
     assert!(check(&Roots::new().in_redact_rule(), "${field}").is_ok());
 }
 
@@ -324,8 +334,20 @@ fn a_wrong_step_id_lists_only_step_ids() {
     assert_eq!(diagnostic.message, "`step.nope` is not the ID of a step");
     assert!(diagnostic.help.iter().all(|help| !help.contains("var, env")), "{:?}", diagnostic.help);
     assert!(diagnostic.help.iter().chain(&diagnostic.notes).any(|text| text.contains("first, second")));
+    assert_eq!(diagnostic.help, ["`step.<id>` reads the action that ran earlier with that ID"]);
     let none = Roots::undeclared(&read, "nope", &[]);
-    assert!(none.help.iter().any(|help| help.contains("no action")), "{:?}", none.help);
+    let no_action = "no action with an `id` ran earlier in this test or block; `step.<id>` reads one that did";
+    assert_eq!(none.help, [no_action], "a step ID is never offered the `step` root");
+    assert!(none.fixes.is_empty(), "{:?}", none.fixes);
+}
+
+#[test]
+fn several_near_step_ids_are_all_offered_without_a_fix() {
+    let mut strings = StringTable::new();
+    let read = reference("${step.user.body}", &mut strings);
+    let diagnostic = Roots::undeclared(&read, "user", &["users", "uses", "orders"]);
+    assert_eq!(diagnostic.help.last().map(String::as_str), Some("did you mean one of `users`, `uses`?"));
+    assert!(diagnostic.fixes.is_empty(), "{:?}", diagnostic.fixes);
 }
 
 #[test]
@@ -351,4 +373,15 @@ fn an_unknown_part_keeps_its_fix_before_a_pipe() {
     let tight = reference("${step.first.Body.id|upper}", &mut strings);
     let diagnostic = *Roots::new().with_step(id).check(&tight, &strings).unwrap_err();
     assert_eq!(diagnostic.fixes[0].edits[0].range, 13..17);
+}
+
+#[test]
+fn a_root_part_keeps_its_fix_before_a_pipe_unless_the_pipe_is_spaced_wide() {
+    let roots = Roots::new().with_call();
+    let diagnostic = *check(&roots, "${response.Body | upper}").unwrap_err();
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    assert!(fix.certain && fix.title == "Write `body`", "{fix:?}");
+    assert_eq!(fix.edits[0].range, 11..15);
+    let wide = *check(&roots, "${response.Body  |  upper}").unwrap_err();
+    assert!(wide.fixes.is_empty(), "the key's bytes are not certain: {:?}", wide.fixes);
 }
