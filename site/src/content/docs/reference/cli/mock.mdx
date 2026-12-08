@@ -1,0 +1,171 @@
+---
+title: "`vc mock`"
+description: "Serves the project's http apis as a mock on a local port, so tests and front ends can run before, or without, the real service."
+sidebar: { order: 23 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Serves the selected apis on `127.0.0.1` until you press Ctrl-C. Each api's method and `path` become a route, and each answer comes from the api file's spec snapshot, from a response saved by `--record`, or from a body made from the api itself. Point tests or a front end at the mock while the real service does not exist yet, is down, or costs money to call.
+
+```console
+$ vc mock [<fileId|apiId>...] [OPTIONS]
+```
+
+With no selector, every api file is served. A file ID (`users`) serves that file's apis; a full api ID (`users#create`) serves one api.
+
+## Options
+
+| Flag | Value | Default | Description |
+| --- | --- | --- | --- |
+| `--port` | `<PORT>` | `7422` | The port to listen on. `0` picks a free one |
+| `--host` | `<IP>` | `127.0.0.1` | The address to listen on. Any other address prints a warning: anything that can reach it can call the mock |
+| `--record` | `<URL>` | | Sends each request on to this service, returns its response, and saves it in `mocks/<fileId>.yaml` ([record mode](#record-mode)) |
+| `--delay` | `<D>` or `<D..D>` | | Waits before each answer: a fixed time (`200ms`), or a time drawn evenly from a range (`100ms..400ms`) |
+| `--error-rate` | `<N%>` | | Answers this share of requests (0 to 100) with `--error-status` |
+| `--error-status` | `<CODE>` | `500` | The status of an injected fault: any 4xx or 5xx |
+| `--seed` | `<N>` | drawn | Repeats the delays, faults and generated data of an earlier session. The seed is printed at the start |
+| `--no-validate` | | | Answers requests that do not fit their api instead of refusing them with [V5137](/vc-rs/reference/diagnostics/v5137/) |
+| `--stateless` | | | Keeps no state: a create is not stored and an item route does not read one back |
+| `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
+
+## Example
+
+```yaml title="services/users/users.api.yaml"
+baseUrl: ${var.baseUrl}
+apis:
+  - id: list
+    path: /users
+  - id: create
+    method: POST
+    path: /users
+    body: {name: someone}
+    expect: {status: 201}
+  - id: remove
+    method: DELETE
+    path: /users/${var.userId}
+    vars: {userId: 0}
+    expect: {status: 204}
+```
+
+```console
+$ vc mock --seed 7
+vc mock: http://127.0.0.1:7422 (3 apis, seed 7)
+GET /users  users#list  generated, crud
+POST /users  users#create  generated, crud
+DELETE /users/${var.userId}  users#remove  generated, crud
+point tests here: --set vars.baseUrl=http://127.0.0.1:7422
+POST /users -> 201 users#create (crud)
+GET /users -> 200 users#list (crud)
+POST /users -> 400 users#create (V5137)
+GET /nope -> 404
+```
+
+- The first line is the address, the number of apis served, and the seed.
+- Then one line per route, in the order routes are tried: the method and path, the api, where its answers come from (`example`, `saved` or `generated`), and `crud` when the session store answers it. A route that an earlier one always takes says `shadowed by <apiId>`.
+- An api file whose `baseUrl` is one var gets a hint: run your tests with that `--set` to send them to the mock, such as `vc run --set vars.baseUrl=http://127.0.0.1:7422`.
+- After that, one line per request: the method and path, the status, the api that answered, and how.
+
+Only `http` apis are served. A selected `graphql`, `sse`, `websocket` or `grpc` api is listed as `skipped <apiId> (<type>): only http apis are served`.
+
+## Routes
+
+A route is the api's method plus its `path`. A path segment that is one `${var.<name>}` matches any one segment, so `/users/${var.userId}` matches `/users/7`. A base URL written into the path (`${var.baseUrl}/users`, or a whole `https://…` URL) is dropped, leaving the path.
+
+When two routes match a request, the one with more literal segments wins, then the one selected first. A request that no route matches gets a `404` whose JSON names the method and path.
+
+## Answers
+
+For each request, the first of these that applies:
+
+1. **example**: the spec snapshot `openapi/<fileId>.yaml` has an operation with the api's `operationId`, and its success response has an `application/json` example.
+2. **saved**: `mocks/<fileId>.yaml` has a response saved by `--record` for the api, the one with the same method and path first.
+3. **generated**: a body made from the snapshot's response schema, else from the api's own `expect` (a `body.equals` value, each `body.match` path, a `body.schema`), with each `save` from `${response.body.<path>}` given a value. For `POST`, `PUT` and `PATCH`, the request's JSON body is laid over it. With none of those, the body is empty.
+
+The status is the api's `expect.status` (the first of a list; `2xx` gives `200`), else `200`. A generated body depends on `--seed`, the api and the request path, so the same request gets the same body for the whole session.
+
+## Request checks
+
+A request must fit its api before it is answered. With a spec snapshot, its JSON body must match the operation's request schema, and each required query and header parameter must be sent. Without one, a JSON body the api writes as a map must arrive with each of its top-level keys, and each `query` key the api writes must be sent.
+
+A request that does not fit gets a `400` with [V5137](/vc-rs/reference/diagnostics/v5137/). Each problem names a path and a reason, never a value that was sent:
+
+```json
+{"code": "V5137", "message": "the request does not fit its api",
+ "problems": [{"path": "body.name", "reason": "is required and missing"}]}
+```
+
+`--no-validate` answers such requests anyway.
+
+## State
+
+Within one api file, a collection path `C` and an item path `C/${var.<id>}` keep state for the session when there is a `POST C` and at least one of `GET`, `PUT`, `PATCH` or `DELETE` on the item:
+
+- `POST C` stores the answer and gives it an ID when the request has none: the next number when the generated ID is a number, else a UUID. The ID field is the one the create api's `save` of `<id>` reads from `response.body`, else `id`.
+- `GET C/x` returns the stored item; `PUT` replaces it; `PATCH` merges a JSON object into it; `DELETE` removes it. Each is a `404` when there is no such item.
+- `GET C` lists the stored items, in the order they were created.
+
+Statuses are the apis' own. The store starts empty each time. `--stateless` turns it off, and these routes answer as any other.
+
+## Latency and faults
+
+`--delay` waits before every answer. `--error-rate 10%` answers one request in ten with `--error-status` and `{"code": "fault", "message": "vc mock: injected fault"}`, decided before the request is checked or the store is touched. Pass the printed seed back with `--seed` to get the same delays, faults and generated data again.
+
+```console
+$ vc mock users --delay 100ms..400ms --error-rate 10% --error-status 503
+```
+
+## Record mode
+
+`vc mock --record https://api.example.com` sends every request on to that service (path, query, method, body and headers, except hop-by-hop headers and `Host`), through the same transport as `vc run`, and returns its response unchanged. Each response that matches a route is saved to `mocks/<fileId>.yaml`:
+
+```yaml title="mocks/users.yaml"
+# Recorded by `vc mock --record` from https://api.example.com
+responses:
+  - api: list
+    method: GET
+    path: /users
+    status: 200
+    headers:
+      content-type: application/json
+    body:
+      - {id: 7, name: Grace}
+```
+
+A later response for the same api, method and path replaces the earlier one. Stop recording and run `vc mock` without `--record` to answer from these files.
+
+Record mode never writes a secret:
+
+- Request headers and request bodies are not saved.
+- A header the project masks is left out, as are `set-cookie`, `cookie` and `authorization` whatever the config says. See [secrets](/vc-rs/guides/secrets/).
+- A response whose body holds a value the project masks is not saved at all, and its log line says `not saved: it holds a masked value`.
+- The comment at the top names the service without its userinfo or query.
+
+A service that cannot be reached gets a `502` with [V5138](/vc-rs/reference/diagnostics/v5138/), and nothing is saved.
+
+[`vc check`](/vc-rs/reference/cli/check/) reads each `mocks/<fileId>.yaml`. A file that is not YAML gets its syntax errors, and a recording for a file or api the project lacks gets the warning [V2324](/vc-rs/reference/diagnostics/v2324/).
+
+## Security
+
+The mock listens on `127.0.0.1` unless you pass `--host`. It takes no auth and checks none: it answers whatever a request sends, and its log shows no header values. A request body over 16 MiB gets a `413`. `--record` sends requests only to the URL it is given.
+
+## Exit codes
+
+| Code | When |
+| --- | --- |
+| `0` | Stopped with Ctrl-C |
+| `2` | The project has errors, nothing selected is an `http` api, a selector names nothing, a flag is not valid, or the port cannot be listened on |
+
+```console
+$ vc mock --port 7422
+error: --port: cannot listen on 127.0.0.1:7422: Address already in use (os error 48)
+  = help: another program may hold the port; choose another with `--port`
+```
+
+## Related
+
+<CardGrid>
+  <LinkCard title="vc run" href="/vc-rs/reference/cli/run/" description="Run tests against the mock with --set vars.<name>=<url>." />
+  <LinkCard title="vc demo" href="/vc-rs/reference/cli/demo/" description="The fixed demo service the vc init sample calls." />
+  <LinkCard title="vc sync" href="/vc-rs/reference/cli/sync/" description="Keeps the spec snapshots the mock answers from." />
+</CardGrid>
