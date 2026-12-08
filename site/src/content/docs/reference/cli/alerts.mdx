@@ -76,7 +76,7 @@ slack (rule 1) would post to http://localhost:7421/echo
       },
       {
         "text": {
-          "text": "1 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped",
+          "text": "1 passed · 1 failed",
           "type": "mrkdwn"
         },
         "type": "section"
@@ -117,7 +117,7 @@ pagerduty (rule 1) would post to the PagerDuty Events API
       },
       "severity": "info",
       "source": "shop",
-      "summary": "[test] shop: run failed (dev) — 1 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"
+      "summary": "[test] shop: run failed (dev) — 1 passed · 1 failed"
     },
     "routing_key": "${secret.PD_ROUTING_KEY}"
   }

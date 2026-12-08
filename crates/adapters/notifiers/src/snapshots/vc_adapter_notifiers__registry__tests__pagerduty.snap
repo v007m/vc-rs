@@ -38,7 +38,7 @@ expression: "serde_json::to_string_pretty(&body).unwrap()"
     },
     "severity": "error",
     "source": "shop",
-    "summary": "shop: run failed (staging+eu) — 7 passed, 1 failed, 1 blocked, 1 flaky, 2 skipped"
+    "summary": "shop: run failed (staging+eu) — 7 passed · 1 failed · 1 blocked · 2 skipped · 1 flaky"
   },
   "routing_key": "r0ut1ng-key"
 }
