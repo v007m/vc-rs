@@ -1,0 +1,22 @@
+---
+title: "In the terminal: vc guide"
+description: The ten lessons of vc guide, the tutorial that runs in your terminal and checks each step as you go, with every step's files and answer.
+sidebar: { order: 20, label: "20. In the terminal: vc guide" }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import GuideLessons from '~/components/GuideLessons.astro';
+
+[`vc guide`](/vc-rs/reference/cli/guide/) teaches the same ground as this tutorial in the terminal, in the spirit of vimtutor. Each step asks you to change a file in your own editor or type a command, and the guide checks the result as you go. It runs against the demo service, which it starts in the background.
+
+```console
+$ vc guide
+```
+
+This page shows the same lessons, read from the files the binary carries, so the two never differ. Each step's answer is the one `s` writes in the guide, and a test runs every answer against the demo.
+
+<Aside type="tip" title="Start anywhere">
+`vc guide 7` or `vc guide auth` starts a lesson with its own starting files, so no earlier lesson is needed.
+</Aside>
+
+<GuideLessons />

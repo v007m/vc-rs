@@ -1,0 +1,97 @@
+---
+title: "`vc guide`"
+description: "Teaches vc step by step: an interactive tutorial in the terminal, checked as you go."
+sidebar: { order: 29 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Opens a tutorial in the terminal, in the spirit of vimtutor. Each lesson asks you to write or change a test in your own editor, or to run a command, and checks the result as you go. The lessons run against the [demo service](/vc-rs/reference/cli/demo/), which `vc guide` starts in the background, or joins when one already answers on port `7421`.
+
+```console
+$ vc guide [<LESSON>] [OPTIONS]
+```
+
+The first run writes `vc-guide/` in the working folder: an ordinary Vibranium project you can open, edit and run like any other. Your place (lesson and step) is kept in `vc-guide/.vibranium/guide.json`, so the next `vc guide` resumes there.
+
+## Arguments and options
+
+| Argument or flag | Value | Default | Description |
+| --- | --- | --- | --- |
+| `<LESSON>` | number or ID | where you left off | The lesson to start at, such as `2` or `matchers`. Starting a lesson writes its own starting files, so no earlier lesson is needed |
+| `--list` | | | Prints the lessons, the one in progress marked `▸`. Needs no terminal and starts no demo |
+| `--json` | | | With `--list`: prints JSON |
+| `--restart` | | | Writes the lesson's starting files again (the one named, else the one in progress), first copying every file it replaces to `vc-guide/.vibranium/guide/backup/<time>/` |
+| `--project` | `<DIR>` | | Writes `vc-guide/` under this folder instead of the working folder. See [global flags](/vc-rs/reference/cli/#global-flags) |
+
+## The screen
+
+The lesson is on the left; on the right is the file the step is about, with each line added since the step began marked `+`. In a terminal that supports links, the file name in that pane's title opens the file; links are off when `NO_COLOR` is set or the output is not a terminal. The line below says what is still to do. Once the step's checks hold it says so and waits for Enter.
+
+| Key | Does |
+| --- | --- |
+| `e` | Opens the step's file in `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows), at the step's line for editors that take `+<line>` (vi, vim, nvim, nano, emacs, micro, kak, joe, ne, hx). Leaving the editor re-checks the step |
+| `:` | Runs a vc command in the guide project and shows its output, such as `:check` or `:vc run users.crud`. The line is split into words as a shell would, but no shell runs it and nothing is expanded. `guide`, `ui`, `tui`, `mcp`, `watch` and `demo` are refused, as they take over the terminal |
+| `h` | Shows or hides the hint |
+| `s` | Shows the answer; a second `s` writes it, first copying the files it replaces to `.vibranium/guide/backup/<time>/` |
+| `n` | Skips to the next step |
+| `Enter` | Goes on once the step is done |
+| `l` | Lists the lessons, to begin another |
+| `?` | Shows the keys |
+| `Esc` | Hides the output, the answer and the hint |
+| `q` | Quits; the next `vc guide` resumes here |
+
+A save from an editor in another window re-checks the step too, and so does a run started from another terminal in `vc-guide/`.
+
+## Examples
+
+```console
+$ vc guide
+$ vc guide 2
+$ vc guide matchers --restart
+$ vc guide --list
+```
+
+`--list` prints each lesson's number, ID, title and steps:
+
+```console
+$ vc guide --list
+   1  first-test   Your first test · 4 steps
+▸  2  matchers     Matchers · 4 steps
+   3  chaining     Chaining calls · 4 steps
+   4  vars         Vars and profiles · 4 steps
+   5  data-driven  Data-driven tests · 4 steps
+   6  lifecycle    Setup and teardown · 4 steps
+   7  auth         Auth · 4 steps
+   8  contract     Contracts · 3 steps
+   9  break-fix    Break and fix · 5 steps
+  10  load         Load · 3 steps
+
+in progress: lesson matchers, step 3; `vc guide` resumes there
+```
+
+With `--json`, `lessons` lists `number`, `id`, `title`, `steps` and `current`, and `progress` is `{"lesson": …, "step": …}` (steps count from 1), or `null` before the first lesson.
+
+The tutor needs a real terminal. With stdin or stdout piped it stops before it writes anything:
+
+```console
+$ vc guide | cat
+error: vc guide needs a terminal
+  = help: run it in a terminal; `vc guide --list` prints the lessons
+```
+
+## Exit codes
+
+| Code | When |
+| --- | --- |
+| `0` | You quit, or `--list` printed the lessons |
+| `2` | No terminal, an unknown lesson, or the demo could not start (as with no `vc-demo` binary; the message says why) |
+
+## Related
+
+<CardGrid>
+  <LinkCard title="The lessons" href="/vc-rs/tutorial/guide/" description="Every lesson, step and answer, read from the same files." />
+  <LinkCard title="vc demo" href="/vc-rs/reference/cli/demo/" description="The service the lessons call." />
+  <LinkCard title="vc tui" href="/vc-rs/reference/cli/tui/" description="The full terminal UI." />
+  <LinkCard title="vc init" href="/vc-rs/reference/cli/init/" description="Start a project of your own." />
+</CardGrid>
