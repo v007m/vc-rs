@@ -69,7 +69,7 @@ texts! {
     "`person.firstName`" first_name => FirstName();
     "`person.jobTitle`" job_title => Title();
     "`internet.email`, at a reserved example domain" email => SafeEmail();
-    "`internet.userName`" user_name => Username();
+    "`internet.username`" user_name => Username();
     "`phone.number`" phone => PhoneNumber();
     "`location.city`" city => CityName();
     "`location.zipCode`" zip_code => ZipCode();

@@ -17,10 +17,10 @@ const SEVERITIES: [&str; 4] = ["critical", "error", "warning", "info"];
 /// `webhook: {url}`: the run's CTRF summary, with the notice under `extra`.
 pub struct Webhook;
 
-/// `slack: {webhook, channel}`: a Block Kit message to an incoming webhook.
+/// `slack: {url, channel}`: a Block Kit message to an incoming webhook.
 pub struct Slack;
 
-/// `teams: {webhook}`: an Adaptive Card to a Teams workflow webhook.
+/// `teams: {url}`: an Adaptive Card to a Teams workflow webhook.
 pub struct Teams;
 
 /// `pagerduty: {routingKey, severity, url}`: an Events API v2 event that a recovery resolves.
@@ -46,7 +46,7 @@ impl Payload for Webhook {
 
 impl Payload for Slack {
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String> {
-        url(settings, "webhook")
+        url(settings, "url")
     }
 
     fn body(&self, notice: &Notice, settings: &Map<String, Value>) -> Value {
@@ -57,7 +57,13 @@ impl Payload for Slack {
         let line = |failure: NoticeFailure| format!("• {}: {}", failure.test, failure.message);
         let lines = text::listed(notice).into_iter().map(line).chain(text::more(notice)).collect::<Vec<_>>();
         blocks.extend((!lines.is_empty()).then(|| section(&lines.join("\n"))));
-        blocks.extend(text::breaches(notice).into_iter().chain(text::teardown(notice)).map(|line| section(&line)));
+        blocks.extend(
+            text::breaches(notice)
+                .into_iter()
+                .chain(text::setup(notice))
+                .chain(text::teardown(notice))
+                .map(|line| section(&line)),
+        );
         let context = |report: String| json!({"type": "context", "elements": [{"type": "mrkdwn", "text": report}]});
         blocks.extend(text::report(notice).map(context));
         let mut message = json!({"text": headline, "blocks": blocks});
@@ -70,7 +76,7 @@ impl Payload for Slack {
 
 impl Payload for Teams {
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String> {
-        url(settings, "webhook")
+        url(settings, "url")
     }
 
     fn body(&self, notice: &Notice, _: &Map<String, Value>) -> Value {
@@ -86,6 +92,7 @@ impl Payload for Teams {
             text::more(notice)
                 .into_iter()
                 .chain(text::breaches(notice))
+                .chain(text::setup(notice))
                 .chain(text::teardown(notice))
                 .chain(text::report(notice))
                 .map(block),
@@ -98,6 +105,18 @@ impl Payload for Teams {
 }
 
 impl Payload for PagerDuty {
+    fn stand_in(&self, key: &str) -> Value {
+        match key {
+            "severity" => Value::String(SEVERITIES[0].to_owned()),
+            "url" => Value::String("https://example.invalid/hook".to_owned()),
+            _ => Value::String("stand-in".to_owned()),
+        }
+    }
+
+    fn default_endpoint(&self) -> Option<&'static str> {
+        Some("the PagerDuty Events API")
+    }
+
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String> {
         text_at(settings, "routingKey").ok_or_else(|| "needs `routingKey`".to_owned())?;
         let severity = text_at(settings, "severity").unwrap_or("error");
@@ -117,7 +136,7 @@ impl Payload for PagerDuty {
         json!({
             "routing_key": text_at(settings, "routingKey").unwrap_or_default(),
             "event_action": if resolve { "resolve" } else { "trigger" },
-            "dedup_key": format!("{}#{key}", notice.project),
+            "dedup_key": format!("{}/{key}", notice.project),
             "payload": payload,
         })
     }
@@ -143,6 +162,7 @@ fn details(notice: &Notice) -> Value {
         "failures": failures.collect::<Vec<_>>(),
         "moreFailures": notice.failures.len().saturating_sub(text::listed(notice).len()),
         "breaches": notice.breaches,
+        "setupFailed": notice.setup,
         "teardownFailed": notice.teardown,
         "report": notice.report,
         "test": notice.test,

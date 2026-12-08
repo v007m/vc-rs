@@ -89,7 +89,7 @@
         {#if test.location}<p class="muted mono">{test.location}</p>{/if}
         {#if row.tags.length}<p class="muted">tags: {row.tags.join(', ')}</p>{/if}
         {#if test.blockedBy}<p>blocked by {test.blockedBy}</p>{/if}
-        {#if test.skipReason}<p>skipped: {test.skipReason}</p>{/if}
+        {#if test.reason}<p>skipped: {test.reason}</p>{/if}
         {#if test.message}<pre class="message mono">{test.message}</pre>{/if}
         {#if checks.length}
           <h3>Checks</h3>

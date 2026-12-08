@@ -1,0 +1,210 @@
+---
+title: "Listen to a stream: SSE and WebSocket"
+description: Test a server-sent events feed and a WebSocket chat room with exchange, receive and expect.messages, including a dropped connection that vc resumes.
+sidebar: { order: 14, label: "14. Listen to a stream" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+import feed from '~/tutorial/services/events/feed.test.yaml?raw';
+
+Not every answer arrives in one response. The shop shows order updates as they happen, over a server-sent events feed, and its support chat runs over a WebSocket. A test for these has to listen for messages, not read a body.
+
+You will:
+
+- test an SSE feed, including a dropped connection that vc reconnects
+- script a WebSocket conversation with `send` and `receive`
+- see what a message that never comes looks like
+
+This takes about nine minutes.
+
+<Aside type="note" title="Local only">
+The browser runner has no way to hold a stream open, so SSE, WebSocket and gRPC calls don't run there. The editor below checks the file, and you run it with `vc` on your machine.
+</Aside>
+
+## The demo's streams
+
+| Request | What it does |
+| --- | --- |
+| `GET /events?count=N` | An event stream of `N` events, each with an `id` and its number as `data`. `dropAt=k` drops the first connection after event `k`, and `retry=ms` tells the client how long to wait before it reconnects |
+| `GET /ws` | A WebSocket chat room. `join` gets `joined`, `say` gets a `message` and a `seen`, `bye` closes it, and anything else is echoed back |
+
+Look at the first one by hand:
+
+```console
+$ curl -N 'localhost:7421/events?count=2'
+id: 1
+data: 1
+
+id: 2
+data: 2
+```
+
+## Build it
+
+<Steps>
+
+1. **Describe the feed.** A `type: sse` file makes every api in it a stream. `ticks` asks for three events. `dropped` asks for four, but the demo drops the first connection after the second one, and `sse.reconnect: true` tells vc to open the stream again, sending the `last-event-id`, so the stream carries on from event 3.
+
+   ```yaml title="services/events/events.api.yaml"
+   type: sse
+   name: The demo's event stream
+   baseUrl: ${var.usersUrl}
+
+   apis:
+     - id: ticks
+       name: Three ticks
+       path: /events
+       query:
+         count: 3
+
+     - id: dropped
+       name: Four ticks, but the connection drops after the second
+       path: /events
+       query:
+         count: 4
+         dropAt: 2
+         retry: 50
+       sse:
+         reconnect: true
+   ```
+
+   `vc call` sends one api without a test:
+
+   ```console
+   $ vc call events#ticks
+   200 OK · 2 ms · api expect passed
+   ```
+
+2. **Test it.** `expect.messages` checks the messages that arrived. `$length: 3` wants exactly three, and `$some` wants at least one that matches. `exchange` lists what the call waits for. For `resumesAfterDrop`, the call waits for event 4, which only exists if the reconnect worked.
+
+   ```yaml title="services/events/feed.test.yaml"
+   tests:
+     - id: receivesThreeTicks
+       name: Receives the three ticks
+       call: events#ticks
+       expect:
+         status: 200
+         messages:
+           $length: 3
+
+     - id: resumesAfterDrop
+       name: Reconnects after a dropped connection and gets every tick
+       call: events#dropped
+       exchange:
+         - receive:
+             id: "4"
+       expect:
+         messages:
+           $some:
+             id: "3"
+   ```
+
+3. **Script a conversation.** A `type: websocket` file opens the connection with a `GET`. The test's `exchange` is the whole conversation, in order: `send` writes a message, and `receive` waits for one that matches. A list under `receive` takes its messages in any order, because the demo sends `message` and `seen` back to back and nothing says which comes first. Sending the text `bye` makes the server close the socket with code `1000`.
+
+   ```yaml title="services/chat/chat.api.yaml"
+   type: websocket
+   name: The demo's chat room
+   baseUrl: ${var.usersUrl}
+
+   apis:
+     - id: room
+       name: Open the room
+       path: /ws
+       timeout: 5s
+   ```
+
+   ```yaml title="services/chat/room.test.yaml"
+   tests:
+     - id: joinsAndSays
+       name: Joins the room, says hi and leaves
+       call: chat#room
+       exchange:
+         - send: {type: join}
+         - receive:
+             data: {match: {type: joined}}
+         - send: {type: say, text: hi}
+         - receive:
+             - data: {match: {type: seen}}
+             - data: {match: {type: message, text: hi}}
+         - send: bye
+         - receive: {type: close, code: 1000, reason: bye}
+       expect:
+         status: 101
+         messages:
+           $length: 4
+   ```
+
+   `status: 101` is the HTTP status of the upgrade. `messages: {$length: 4}` counts what the server sent: `joined`, `seen`, `message` and the close.
+
+4. **Run them.** The selectors are file IDs, so name both files:
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 15 files checked
+
+   $ vc run events.feed chat.room
+   plan  3 tests in 2 files · profile dev
+
+   ✓ events.feed#receivesThreeTicks — Receives the three ticks       6ms
+   ✓ events.feed#resumesAfterDrop — Reconnects after a dropped connection and gets every tick   59ms
+   ✓ chat.room#joinsAndSays — Joins the room, says hi and leaves     6ms
+
+   3 passed                                                     61ms · profile dev
+   reports  ~/shop/.vibranium/reports/65/{ctrf.json,junit.xml,index.html}
+   ```
+
+5. **Wait for a message that never comes.** Make the first test wait for event 5 on a feed that only has three:
+
+   ```yaml title="services/events/feed.test.yaml (excerpt)"
+     - id: receivesThreeTicks
+       name: Receives the three ticks
+       call: events#ticks
+       exchange:
+         - receive:
+             id: "5"
+       expect:
+         status: 200
+         messages:
+           $length: 3
+   ```
+
+   ```console
+   $ vc run events.feed#receivesThreeTicks
+   plan  1 test in 1 file · profile dev
+
+   ✕ events.feed#receivesThreeTicks — Receives the three ticks       4ms
+     error[V5130]: expect.messages
+      --> services/events/feed.test.yaml:6:9
+       |
+     6 |       - receive:
+       |         ^^^^^^^^
+     7 |           id: "5"
+       |           ^^^^^^^ no message matched before the stream closed
+
+   0 passed · 1 failed                                          5ms · profile dev
+   reports  ~/shop/.vibranium/reports/66/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   The test didn't hang. The server ended the stream, no message matched, and the error underlines the `receive` that was still waiting. Take the `exchange` out again.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+A `receive` skips messages that don't match and keeps waiting for one that does, so a chatty server doesn't break a test. The `timeout` of the call (5 seconds on the chat api) bounds the whole exchange, and a stream that ends first fails the test with V5130. The messages the call saw are also available afterwards as `response.messages`, for a later step to use. A streaming gRPC call runs its `exchange` the same way.
+</Aside>
+
+## Go deeper
+
+- [`type`](/vc-rs/reference/syntax/type/) lists what each api type allows, including `sse.reconnect`, `exchange` and `expect.messages`.
+- [V5130](/vc-rs/reference/diagnostics/v5130/) explains the error from step 5.
+- The [web UI client](/vc-rs/guides/web-ui-client/) can open SSE and WebSocket calls in a browser tab, which is a fast way to see the messages first.
+
+## Check the file in the editor
+
+The editor checks the shape of a test as you type, so a misspelled key shows up at once. It can't run a stream.
+
+<Playground client:visible kind="test" title="services/events/feed.test.yaml" code={feed} height={380} />
+
+Next, [chapter 15](/vc-rs/tutorial/grpc/) calls a gRPC service.

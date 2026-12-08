@@ -11,13 +11,21 @@ mod call;
 mod completion;
 mod config;
 mod demo;
+mod demo_grpc;
 mod demo_routes;
+mod demo_tutorial;
 mod demo_walkthroughs;
 mod explain;
 mod fix;
+mod fix_auth;
+mod fix_config;
+mod fix_expect;
+mod fix_graphql;
+mod fix_grpc;
 mod fmt;
 mod init;
 mod new;
+mod new_auth;
 mod new_vars;
 mod rename;
 mod skip;
@@ -95,7 +103,7 @@ impl Project {
     }
 
     /// `vc <args>` in the project, with no colour, its own home, which is also its temp folder (so
-    /// the demo's pidfiles, locks and joins go with the test), no `VIB_*` from outside, and this
+    /// the demo's pidfiles, locks and joins go with the test), no `VC_*` or `VIB_*` from outside, and this
     /// build's `vc` first on `PATH` (the sample's `command:` steps call `vc demo`).
     pub(crate) fn vc(&self, args: &[&str]) -> Command {
         Command::from_std(self.process(args))
@@ -110,7 +118,7 @@ impl Project {
             vc.env(temp, self.home());
         }
         for (name, _) in std::env::vars_os() {
-            if name.to_string_lossy().starts_with("VIB_") {
+            if name.to_string_lossy().starts_with("VIB_") || name.to_string_lossy().starts_with("VC_") {
                 vc.env_remove(name);
             }
         }

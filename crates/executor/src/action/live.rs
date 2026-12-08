@@ -1,5 +1,5 @@
-//! A live stream (D543): a call of an `sse` or `websocket` api opened as the executor opens a
-//! stream call, then read and written by its caller for as long as it likes. It has no `exchange`
+//! A live stream (D543): a call of an `sse`, `websocket` or streaming `grpc` api (D829) opened
+//! as the executor opens a stream call, then read and written by its caller for as long as it likes. It has no `exchange`
 //! script, no deadline and no size cap, and its `afterResponse` hooks do not run.
 
 use std::collections::VecDeque;
@@ -73,6 +73,7 @@ impl CallExecutor {
     /// `beforeRequest` hooks. An answer that opened no stream its type reads still opens: its
     /// first read ends it, failed.
     pub(super) async fn live(&self, request: &ActionRequest) -> Result<LiveStream, Failure> {
+        self.reflected(request).await?;
         let Begun { runtime, call, trip, .. } = self.begin(request)?;
         let decoder = streaming(&*runtime)?.decoder();
         let opening = trip.open(call).await?;
@@ -110,10 +111,12 @@ impl LiveStream {
         }
     }
 
-    /// Whether the stream can send: a `websocket` one can, an `sse` one only reads.
+    /// Whether the stream can send: a `websocket` one and a bidirectional `grpc` one can, an
+    /// `sse` one only reads.
     #[must_use]
     pub fn sends(&self) -> bool {
-        self.runtime.stream().is_some_and(|stream| stream.mode() == StreamMode::WebSocket)
+        let sends = |mode| matches!(mode, StreamMode::WebSocket | StreamMode::Grpc { sends: true });
+        self.runtime.stream().is_some_and(|stream| sends(stream.mode()))
     }
 
     /// Sends `value` as the api's type encodes a `send` (a string as its text).
@@ -122,7 +125,7 @@ impl LiveStream {
     ///
     /// When the stream has ended, cannot send (an `sse` stream) or the send failed.
     pub async fn send(&mut self, value: &Value) -> Result<(), Failure> {
-        let frame = streaming(&*self.runtime)?.encode(value);
+        let frame = streaming(&*self.runtime)?.encode(value)?;
         let stream = self.opening.stream.as_deref_mut().ok_or_else(|| Failure::new("the stream has ended"))?;
         stream.send(frame).await.map_err(|error| failure(&error))
     }
@@ -162,7 +165,9 @@ impl LiveStream {
 
 /// The stream side of `runtime`; a type that reads no stream opens no live stream.
 fn streaming(runtime: &dyn ProtocolRuntime) -> Result<&dyn StreamRuntime, Failure> {
-    runtime.stream().ok_or_else(|| Failure::new("only a call of an `sse` or `websocket` api opens a live stream"))
+    runtime
+        .stream()
+        .ok_or_else(|| Failure::new("only a call of an `sse`, `websocket` or streaming `grpc` api opens a live stream"))
 }
 
 fn failure(error: &TransportError) -> Failure {

@@ -3,13 +3,15 @@ project: shop
 
 defaults:
   timeout: 10s
-  concurrency: 32
-  perHost: 16
   retry:
-    attempts: 2
+    max: 2
     delay: 500ms
   headers:
     accept: application/json
+
+limits:
+  concurrency: 32
+  connectionsPerHost: 16
 
 vars:
   usersUrl: http://localhost:8080
@@ -48,11 +50,10 @@ auth:
   - id: partnerLogin
     name: Partner portal login, then token exchange
     type: flow
-    cache: true
     vars:
       username: ${secret.PARTNER_USER}
       password: ${secret.PARTNER_PASSWORD}
-    steps:
+    requests:
       - id: login
         method: POST
         url: ${var.identityUrl}/login
@@ -89,12 +90,12 @@ reports:
 
 beforeRun:
   - id: admin  # created only if a test reads ${var.admin.*}
-    call: users.create
+    call: users#create
     vars:
       role: admin
     cache:
       for: 12h
-      check:
+      verify:
         call: users.get
         vars:
           userId: ${var.admin.userId}

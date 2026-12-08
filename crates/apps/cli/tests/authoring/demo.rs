@@ -122,6 +122,18 @@ fn a_start_that_found_the_demo_running_leaves_it_to_the_one_that_launched_it() {
 }
 
 #[test]
+fn a_detached_start_names_the_stop_for_its_port() {
+    let (project, port) = (Project::empty(), free_port());
+    let at = port.to_string();
+    let log = project.path().join("start.log");
+    let started = waited(logged(project.process(&["demo", "start", "--port", &at, "--detach"]), &log));
+    let said = std::fs::read_to_string(&log).unwrap_or_default();
+    let stopped = exit_code(&project, &["demo", "stop", "--port", &at]);
+    assert_eq!((started, stopped), (Some(0), Some(0)), "{said}");
+    assert!(said.contains(&format!("; stop it with `vc demo stop --port {port}`\n")), "{said}");
+}
+
+#[test]
 fn refuses_a_port_another_program_holds() {
     let (project, held) = (Project::empty(), TcpListener::bind(("127.0.0.1", 0)).unwrap());
     let port = held.local_addr().unwrap().port();
@@ -237,6 +249,43 @@ fn a_recent_join_whose_caller_is_gone_still_keeps_the_demo_running() {
     assert!(still_up, "the recent join keeps it running");
     assert_eq!(second, format!("stopped the demo on port {port}\n"));
     assert!(wait_until(port, false), "the second stop ends it");
+}
+
+/// `stop` with no `--port` ends the one demo it recorded, whatever port it was started on.
+#[cfg(unix)]
+#[test]
+fn stopping_without_a_port_ends_the_one_demo_recorded() {
+    let (project, temp, port) = (Project::empty(), tempfile::tempdir().unwrap(), free_port());
+    let at = &port.to_string();
+    let started =
+        waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", at, "--detach"])).unwrap());
+    let stopped = said_by(in_temp(&project, temp.path(), &["demo", "stop"]));
+    let ended = wait_until(port, false);
+    said_by(in_temp(&project, temp.path(), &["demo", "stop", "--port", at]));
+    assert_eq!(started, Some(0));
+    assert_eq!(stopped, format!("stopped the demo on port {port}\n"));
+    assert!(ended, "the demo on the recorded port ends");
+}
+
+/// With demos on two ports `stop` cannot tell which is meant: it ends neither and names both.
+#[cfg(unix)]
+#[test]
+fn stopping_without_a_port_names_the_ports_when_two_demos_are_recorded() {
+    let (project, temp) = (Project::empty(), tempfile::tempdir().unwrap());
+    let mut ports = Vec::new();
+    for _ in 0..2 {
+        let at = free_port().to_string();
+        waited(launched(in_temp(&project, temp.path(), &["demo", "start", "--port", &at, "--detach"])).unwrap());
+        ports.push(at);
+    }
+    let mut output = assert_cmd::Command::from_std(in_temp(&project, temp.path(), &["demo", "stop"]));
+    let output = output.timeout(Duration::from_secs(20)).output().unwrap();
+    let text = crate::said(&output);
+    for at in &ports {
+        said_by(in_temp(&project, temp.path(), &["demo", "stop", "--port", at]));
+    }
+    assert_ne!(output.status.code(), Some(0), "{text}");
+    assert!(ports.iter().all(|at| text.contains(at.as_str())) && text.contains("--port"), "{text}");
 }
 
 #[cfg(unix)]

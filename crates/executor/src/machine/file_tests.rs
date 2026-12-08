@@ -83,6 +83,19 @@ fn a_failed_before_all_blocks_only_its_dependants() {
     assert_eq!((totals.blocked, totals.passed), (2, 1));
 }
 
+/// A failed `beforeAll` action is counted in the file's end, even when no instance needs it (D971).
+#[test]
+fn a_failed_before_all_is_counted_in_the_file_end() {
+    let file = sim::planned_file(vec![sim::planned(1, &[])], vec![sim::instance(0, &[])], &[]);
+    let mut respond = |action: vc_model::ActionId| sim::fail(action.index());
+    let trace = sim::drive_file(FileOrchestrator::new(file, 1), &mut respond, &mut |_| TestStatus::Passed);
+    let ended = trace.log.iter().find_map(|command| match command {
+        FileCommand::Finish(end) => Some(*end),
+        _ => None,
+    });
+    assert_eq!(ended.map(|end| end.setup_failures), Some(1));
+}
+
 #[test]
 fn run_level_failures_block_instances_and_before_all() {
     let file =
@@ -256,13 +269,13 @@ fn a_skipped_test_is_reported_after_the_file_starts_and_counted_in_its_totals() 
     let trace = sim::drive_file(FileOrchestrator::new(file, 1), &mut passing, &mut |_| TestStatus::Passed);
     assert!(matches!(trace.log.first(), Some(FileCommand::Emit(Event::FileStarted { .. }))));
     assert!(matches!(trace.log.get(1), Some(FileCommand::Emit(Event::TestFinished { result }))
-        if result.status == TestStatus::Skipped && result.skip_reason.as_deref() == Some("flaky upstream")));
+        if result.status == TestStatus::Skipped && result.reason.as_deref() == Some("flaky upstream")));
     let totals = finished(&trace.log);
     assert_eq!((totals.passed, totals.skipped), (1, 1));
 }
 
 /// Each failed `afterAll` action is counted for the run, apart from the totals, while a failed
-/// `beforeAll` action is not (D279).
+/// `beforeAll` action is counted on its own (D279, D971).
 #[test]
 fn failed_after_all_actions_are_counted_apart_from_the_totals() {
     let file = sim::planned_file(vec![sim::planned(1, &[])], vec![sim::instance(0, &[])], &[3, 4, 5]);
@@ -275,7 +288,10 @@ fn failed_after_all_actions_are_counted_apart_from_the_totals() {
         FileCommand::Finish(end) => Some(*end),
         _ => None,
     });
-    assert_eq!(ended, Some(FileEnd { totals: Totals { passed: 1, ..Totals::default() }, teardown_failures: 2 }));
+    assert_eq!(
+        ended,
+        Some(FileEnd { totals: Totals { passed: 1, ..Totals::default() }, teardown_failures: 2, setup_failures: 1 })
+    );
 }
 
 /// An `afterAll` action cut with no report while the file is not cancelled (its worker

@@ -1,0 +1,8 @@
+tests:
+  - id: readsParts
+    steps:
+      - {id: first, call: sample#listUsers}
+      - call: sample#getUser
+        vars:
+          a: "${step.first.body | zzf}"
+          b: "${step.first.status | take}"

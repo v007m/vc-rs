@@ -94,3 +94,15 @@ fn an_empty_group_is_passed_over() {
     assert_eq!(cursor.next_send(), Some(1));
     assert!(cursor.is_done());
 }
+
+#[test]
+fn a_send_is_ahead_until_the_cursor_passed_the_last_one() {
+    let mut cursor = ExchangeCursor::new(vec![Item::Send, Item::Receive(1), Item::Send, Item::Receive(1)]);
+    assert!(cursor.sends_ahead());
+    assert_eq!(cursor.next_send(), Some(0));
+    assert!(cursor.sends_ahead(), "the send after the first receive is still ahead");
+    assert_eq!(cursor.feed(&[0]), met(1, &[0]));
+    assert_eq!(cursor.next_send(), Some(2));
+    assert!(!cursor.sends_ahead());
+    assert!(!ExchangeCursor::new(vec![Item::Receive(1)]).sends_ahead());
+}

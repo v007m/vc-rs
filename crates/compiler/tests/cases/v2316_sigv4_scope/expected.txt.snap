@@ -8,7 +8,7 @@ error[V2316]: `US-East-1` is not an AWS region
 11 |     region: US-East-1
    |             ^^^^^^^^^ a scope name is lowercase letters, digits and `-`
    = help: write an AWS region, such as `us-east-1`
-   = fix: Write us-east-1 (certain)
+   = fix: Write `us-east-1` (certain)
 
 error[V2316]: `Execute-API` is not an AWS signing name
   --> vibranium.config.yaml:12:14
@@ -16,7 +16,7 @@ error[V2316]: `Execute-API` is not an AWS signing name
 12 |     service: Execute-API
    |              ^^^^^^^^^^^ a scope name is lowercase letters, digits and `-`
    = help: write an AWS signing name, such as `execute-api` or `s3`
-   = fix: Write execute-api (certain)
+   = fix: Write `execute-api` (certain)
 
 error[V2316]: `eu west 1` is not an AWS region
   --> vibranium.config.yaml:17:13

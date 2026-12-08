@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, Severity};
+use crate::{Diagnostic, Severity, Stage};
 
 /// How many diagnostics there are of each severity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -18,6 +18,12 @@ pub struct Summary {
 }
 
 impl Summary {
+    /// The error count with its noun: `1 error`, `3 errors`.
+    #[must_use]
+    pub fn errors_text(self) -> String {
+        format!("{} error{}", self.errors, if self.errors == 1 { "" } else { "s" })
+    }
+
     /// The line `vc check` ends with: `1 error · 0 warnings · 3 files checked`.
     #[must_use]
     pub fn line(self, checked: usize) -> String {
@@ -43,6 +49,18 @@ impl Diagnostics {
     /// Adds one diagnostic.
     pub fn push(&mut self, diagnostic: Diagnostic) {
         self.0.push(diagnostic);
+    }
+
+    /// Marks every diagnostic that has no stage yet as reported by `stage`.
+    pub fn stamp(&mut self, stage: Stage) {
+        for diagnostic in self.0.iter_mut().filter(|diagnostic| diagnostic.stage.is_none()) {
+            diagnostic.stage = Some(stage);
+        }
+    }
+
+    /// The diagnostics, to change in place.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Diagnostic> {
+        self.0.iter_mut()
     }
 
     /// Whether any diagnostic is an error.
@@ -125,6 +143,12 @@ mod tests {
         assert_eq!(Summary::default().line(3), "0 errors · 0 warnings · 3 files checked");
         let one = Summary { errors: 1, warnings: 1, infos: 0 };
         assert_eq!(one.line(1), "1 error · 1 warning · 1 file checked");
+    }
+
+    #[test]
+    fn one_error_is_singular() {
+        let text = |errors| Summary { errors, ..Summary::default() }.errors_text();
+        assert_eq!((text(0), text(1), text(2)), ("0 errors".to_owned(), "1 error".to_owned(), "2 errors".to_owned()));
     }
 
     #[test]

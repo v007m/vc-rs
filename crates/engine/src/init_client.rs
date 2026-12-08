@@ -102,7 +102,11 @@ impl Engine {
 fn checked(choices: &InitChoices) -> Result<(), EngineError> {
     let fits = [
         ("name", choices.name.as_deref().is_none_or(name), "a name of at most 64 characters, on one line"),
-        ("profile", choices.profile.as_deref().is_none_or(|id| word(id, false)), "a lower-case word, such as `dev`"),
+        (
+            "profile",
+            choices.profile.as_deref().is_none_or(|id| id.len() <= WORD_MAX && vc_compiler::is_camel_id(id)),
+            "a camelCase word, such as `dev`",
+        ),
         ("service", choices.service.as_deref().is_none_or(|id| word(id, true)), "a lower-case word, such as `users`"),
         ("baseUrl", choices.base_url.as_deref().is_none_or(base_url), "an http or https URL with no user or password"),
     ];
@@ -121,7 +125,7 @@ fn name(text: &str) -> bool {
     !text.trim().is_empty() && text.chars().count() <= WORD_MAX && !text.chars().any(char::is_control)
 }
 
-/// Whether `id` is a profile (no dashes) or a service (dashes allowed).
+/// Whether `id` is a service name (dashes allowed, or not).
 fn word(id: &str, dashes: bool) -> bool {
     id.len() <= WORD_MAX && vc_compiler::is_file_id(id) && !id.contains('.') && (dashes || !id.contains('-'))
 }

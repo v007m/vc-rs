@@ -26,6 +26,8 @@ mod exchange_mask;
 mod exit;
 #[cfg(test)]
 mod fixture;
+#[cfg(test)]
+mod grpc_fixture;
 mod iterations;
 mod machine;
 mod mask;
@@ -39,9 +41,9 @@ mod values;
 
 pub use action::{
     ActionCx, ActionExecutor, ActionExecutors, ActionKindTag, ActionRequest, AuthKey, CacheEvent, CachedExecutor,
-    CallExecutor, CleanupSink, ClientCerts, CommandExecutor, CommandShell, FunctionExecutor, InlineExecutor, Lease,
-    LiveEnd, LiveRead, LiveStream, NoAuth, ProbedAuth, ProtocolRuntimes, RuleHooks, RunCache, TestExecutor, TokenCache,
-    auth_steps, body_actions, chosen_auth, probe_auth, probe_origin,
+    CallExecutor, CleanupSink, ClientCerts, CommandExecutor, CommandShell, Descriptors, FunctionExecutor,
+    InlineExecutor, Lease, LiveEnd, LiveRead, LiveStream, NoAuth, ProbedAuth, ProtocolRuntimes, RuleHooks, RunCache,
+    TestExecutor, TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin, reflected_descriptors,
 };
 use action::{CleanupCollector, called, own_limit};
 pub use bus::EventBus;

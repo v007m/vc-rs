@@ -22,7 +22,7 @@ error[V2002]: unknown profile "stagng"
   = note: profiles are defined in vibranium.config.yaml
   = fix: Replace with staging
 
-warning[V3205]: a body default reaches a GET step
+warning[V3203]: a body default reaches a GET step
   --> services/orders/checkout.test.yaml:7:7
    |
  6 |     body:

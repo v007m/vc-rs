@@ -34,13 +34,13 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// `cleanup` with its vars rendered against the response, whatever the checks or its
 /// `expect.status` say (D71, D387), unless the action is `keep` or is itself a cleanup. Only when every
 /// check holds does it save the api's `save` values, when the status matches the api's `saveOn`
-/// (D191), and then the action's. A response with GraphQL errors registers no cleanup and, under
-/// the default `saveOn`, runs no api `save` (V5129); its errors are listed as V5128 when no
-/// errors check ran, the step's own or one it inherits from its api (D123, D365), and a 2xx one
-/// its runtime cannot read fails (V5124, D345). Every warning is masked by the run's redactor.
+/// (D191), and then the action's. A `graphql` call fails on a response with errors unless an
+/// `expect.errors` check judges them (V5123, D855); such a response registers no cleanup and,
+/// under the default `saveOn`, runs no api `save` (D345), and a 2xx one its runtime cannot read
+/// fails (V5124). Every warning is masked by the run's redactor.
 #[derive(Clone)]
 pub struct CallExecutor {
-    parts: PipelineParts,
+    pub(super) parts: PipelineParts,
     matchers: Arc<MatcherRegistry>,
     runtimes: Arc<ProtocolRuntimes>,
 }
@@ -72,12 +72,6 @@ impl CallExecutor {
         Self { runtimes: Arc::new(runtimes), ..self }
     }
 
-    /// The runtime of `api`'s type; one the registry lacks fails the call.
-    fn runtime(&self, api: &Api) -> Result<Arc<dyn ProtocolRuntime>, Failure> {
-        let missing = || Failure::new(format!("no runtime for {} api", api.protocol.named()));
-        self.runtimes.get(api.protocol).ok_or_else(missing)
-    }
-
     /// What sending `request` needs: its action and api, the render of its scope, the call
     /// rendered for the api's runtime, and its flight, with the api's auth and hooks.
     pub(super) fn begin<'r>(&self, request: &'r ActionRequest) -> Result<Begun<'r>, Failure> {
@@ -87,7 +81,7 @@ impl CallExecutor {
             .ok_or_else(|| Failure::new("the action calls no api in the program"))?;
         let mut render = Render::new(request).map_err(request::failed)?;
         let timeout = timeout(render.program(), api, action);
-        let runtime = self.runtime(api)?;
+        let runtime = self.runtimes.bound(request.cx.descriptors(), api)?;
         let client_cert = auth::cert_choice(&request.cx.program, request.cx.client_certs(), (api, action))?;
         let call = Call {
             request: runtime.request(&render, api, (request.action, action))?,
@@ -99,6 +93,7 @@ impl CallExecutor {
     }
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
+        self.reflected(request).await?;
         let Begun { action, api, mut render, runtime, call, trip } = self.begin(request)?;
         let asked = Asked { action: (request.action, action), api };
         let answer = match (runtime.stream(), &action.poll) {
@@ -112,7 +107,7 @@ impl CallExecutor {
         checks.extend(answer.checks.into_iter().map(|check| render.redactor().check(check)));
         let exchange = answer.exchange;
         let held = Held::new(runtime.errors(&response));
-        let answered = Answered { request, action, api, exchange: &exchange };
+        let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
         let warnings = masked(&request.cx.redactor, render.warnings().into_iter().chain(report.warnings)).await;
         Ok(ActionReport {
@@ -125,31 +120,27 @@ impl CallExecutor {
     }
 
     /// The report of an `answered` call judged by `checks`: its cleanup and saves, each held back
-    /// by the response's errors as `held` says (D345), and the warnings that gives (D361). A
-    /// response its runtime could not read is the first failed check (V5124); a save held back
-    /// while a check failed was not going to run (no V5129).
+    /// by the response's errors as `held` says (D345). A response its runtime could not read is
+    /// the first failed check (V5124).
     fn settle(
         &self,
         render: &Render<'_>,
         answered: &Answered<'_>,
         (checks, held): (Vec<CheckResult>, &Held),
     ) -> Result<ActionReport, Failure> {
-        let Answered { request, action, api, exchange } = *answered;
-        let succeeded = api.success_status().matches(exchange.response.status.as_u16());
-        let registers = !action.keep && request.frame.given.is_none() && succeeded;
+        let Answered { request, action, api, status } = *answered;
+        let succeeded = api.success_status().matches(status);
+        let registers = !action.keep && !request.frame.keep && request.frame.given.is_none() && succeeded;
         let cleanups = if registers && held.clean() { cleanup(render, api)? } else { None };
-        let checks = held.reported(checks, (Origin::Action(request.action), action.span));
+        let mut checks = held.reported(checks, (Origin::Action(request.action), action.span));
+        let default = held.defaulted(&checks, (Origin::Api(api.id), api.span));
+        checks.extend(default.map(|check| render.redactor().check(check)));
         let failure = check::verdict(&checks);
-        let on_status = failure.is_none() && self.on_status(render, api, exchange);
+        let on_status = failure.is_none() && self.on_status(render, api, status);
         let api_saves = on_status && held.saves(api);
-        let withheld = (registers && api.cleanup.is_some() && !held.clean())
-            || (on_status && !api_saves && !api.save.values.is_empty());
         let specs: Vec<_> = api_saves.then_some(&api.save).into_iter().chain([&action.save]).collect();
         let saved = failure.map_or_else(|| saves(render, &specs), Err);
-        let warnings = held.warnings(&checks, withheld).into_iter();
-        let warnings = warnings.map(|warning| warning.at(request.action)).collect();
-        let mut report =
-            ActionReport { cleanups: cleanups.into_iter().collect(), checks, warnings, ..ActionReport::passed() };
+        let mut report = ActionReport { cleanups: cleanups.into_iter().collect(), checks, ..ActionReport::passed() };
         match saved {
             Ok(saved) => report.saved = saved,
             Err(failure) => report.outcome = ActionOutcome::Failed(failure),
@@ -157,9 +148,9 @@ impl CallExecutor {
         Ok(report)
     }
 
-    /// Whether the response's status matches the api's `saveOn` (D191).
-    fn on_status(&self, render: &Render<'_>, api: &Api, exchange: &Exchange) -> bool {
-        let status = Value::from(exchange.response.status.as_u16());
+    /// Whether the response's `status`, as its runtime reads it, matches the api's `saveOn` (D191).
+    fn on_status(&self, render: &Render<'_>, api: &Api, status: u16) -> bool {
+        let status = Value::from(status);
         let judge = Judge::new(&self.matchers, render);
         judge.matches(&api.save_on, Some(&status)) == Ok(true)
     }
@@ -179,7 +170,9 @@ impl CallExecutor {
         let bridge = HookBridge::new(self.parts.hook_runner.clone(), program)
             .with_secrets(request.cx.values.inputs().secrets.clone());
         let read = (Arc::clone(&self.matchers), runtime);
-        Ok(Flight::new(parts, (hooks::request_hooks(program, api), bridge), read))
+        let spec = api.http_retry.as_ref().unwrap_or(&program.config.http_retry);
+        let named = program.str(api.id.sym()).unwrap_or_default().to_owned();
+        Ok(Flight::new(parts, (hooks::request_hooks(program, api), bridge), read).naming(named, spec.attempts + 1))
     }
 }
 
@@ -199,7 +192,8 @@ struct Answered<'a> {
     request: &'a ActionRequest,
     action: &'a Action,
     api: &'a Api,
-    exchange: &'a Exchange,
+    /// The status the api's runtime read from the exchange (D824).
+    status: u16,
 }
 
 /// `warnings` with the run's masked values hidden from their messages, by the built-in masking
@@ -261,7 +255,7 @@ pub fn called<'p>(program: &'p Program, action: &Action) -> Option<&'p Api> {
 
 /// The per-attempt limit: the action's own `timeout` (D192), else the api's, else the config's
 /// `defaults.timeout`.
-fn timeout(program: &Program, api: &Api, action: &Action) -> Duration {
+pub(super) fn timeout(program: &Program, api: &Api, action: &Action) -> Duration {
     let limit = action.timeout.or(api.timeout).or(program.config.defaults.timeout);
     limit.map_or(DEFAULT_TIMEOUT, vc_model::Duration::get)
 }
@@ -285,16 +279,16 @@ pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
     Subject { response, size: u64::try_from(exchange.response.body.len()).unwrap_or(u64::MAX) }
 }
 
-/// The checks a call judges: all of the action's merged ones, or with `checks: api` in a load
+/// The checks a call judges: all of the action's merged ones, or with `expect: api` in a load
 /// iteration only those from the api's own `expect`; either way after the api's default status
 /// check.
 fn judged<'a>(request: &ActionRequest, action: &'a Action, api: &Api) -> Cow<'a, [Check]> {
-    let (origin, success) = ((Origin::Api(api.id), api.span), api.success_status());
+    let origin = (Origin::Api(api.id), api.span);
     if !request.frame.api_checks_only {
-        return defaulted(Cow::Borrowed(&action.expect.checks), origin, success);
+        return defaulted(Cow::Borrowed(&action.expect.checks), origin, api.success_status());
     }
     let own = action.expect.checks.iter().filter(|check| matches!(check.origin, Origin::Api(_))).cloned().collect();
-    defaulted(Cow::Owned(own), origin, success)
+    defaulted(Cow::Owned(own), origin, api.success_status())
 }
 
 /// An inline request's merged checks, after its `http` success status from `origin` when none

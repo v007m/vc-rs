@@ -1,0 +1,37 @@
+// The mock's gRPC service (D787), served over h2c by `vc-mock-server`.
+syntax = "proto3";
+
+package orders.v1;
+
+service OrderService {
+  // Answers the order `order_id` names, or NOT_FOUND.
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  // Streams the order `order_id` names as it passes through each state, or NOT_FOUND.
+  rpc WatchOrder(GetOrderRequest) returns (stream Order);
+  // Reads every order sent until the client half-closes, then answers their count and total.
+  rpc PlaceOrders(stream Order) returns (OrderSummary);
+  // Answers each request as it arrives with the order it names; an unknown one has only its id.
+  rpc TrackOrders(stream GetOrderRequest) returns (stream Order);
+}
+
+enum State {
+  STATE_UNSPECIFIED = 0;
+  PLACED = 1;
+  PACKED = 2;
+  SHIPPED = 3;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message Order {
+  string id = 1;
+  State state = 2;
+  int64 total_cents = 3;
+}
+
+message OrderSummary {
+  int32 count = 1;
+  int64 total_cents = 2;
+}

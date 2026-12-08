@@ -1,35 +1,35 @@
 ---
-title: "`every`"
-description: "The every matcher checks that all elements of a list match."
+title: "`$every`"
+description: "The `$every` matcher checks that all elements of a list match."
 sidebar: { order: 29 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`every` passes when each element of a list matches the nested matcher.
+`$every` passes when each element of a list matches the nested matcher.
 
 ```yaml
 expect:
   body:
     match:
-      body.items[*].price: {every: {gt: 0}}
+      items[*].price: {$every: {$gt: 0}}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `every` | matcher or value | — | yes | A plain value means each element equals it. |
+| `$every` | matcher or value | — | yes | A plain value means each element equals it. |
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       tags: [new, vip]
       items:
@@ -40,27 +40,24 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 2 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "empty": [],
-    "items": [
-      {
-        "price": 10,
-        "sku": "A1"
-      },
-      {
-        "price": 32.5,
-        "sku": "B2"
-      }
-    ],
-    "tags": [
-      "new",
-      "vip"
-    ],
-    ...
-  },
+  "empty": [],
+  "items": [
+    {
+      "price": 10,
+      "sku": "A1"
+    },
+    {
+      "price": 32.5,
+      "sku": "B2"
+    }
+  ],
+  "tags": [
+    "new",
+    "vip"
+  ],
   ...
 }
 ```
@@ -69,26 +66,26 @@ $ vc call sample#echoOrder
 
 ### Every price is positive
 
-A `[*]` path, such as `body.items[*].price`, collects one field from every element into a list. Use it to apply a matcher to one field of each element.
+A `[*]` path, such as `items[*].price`, collects one field from every element into a list. Use it to apply a matcher to one field of each element.
 
 ```yaml title="services/sample/every.test.yaml"
 tests:
   - id: pricesPositive
     name: Every price is positive
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items[*].price: {every: {gt: 0}}
+          items[*].price: {$every: {$gt: 0}}
 ```
 
 ```console
 $ vc run sample.every#pricesPositive
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.every#pricesPositive — Every price is positive           0ms
 
-1 passed                                                     11ms · profile default
+1 passed                                                     11ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -100,20 +97,20 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 tests:
   - id: tagsShort
     name: Every tag is short text
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.tags: {every: {type: string, length: {lte: 5}}}
+          tags: {$every: {$type: string, $length: {$lte: 5}}}
 ```
 
 ```console
 $ vc run sample.every#tagsShort
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.every#tagsShort — Every tag is short text                0ms
 
-1 passed                                                     5ms · profile default
+1 passed                                                     5ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -123,22 +120,22 @@ No element breaks the rule.
 
 ```yaml title="services/sample/every.test.yaml"
 tests:
-  - id: emptyPasses
+  - id: passesWhenEmpty
     name: Every element of an empty list
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.empty: {every: {gt: 0}}
+          empty: {$every: {$gt: 0}}
 ```
 
 ```console
-$ vc run sample.every#emptyPasses
-plan  1 test in 1 file · profile default
+$ vc run sample.every#passesWhenEmpty
+plan  1 test in 1 file · profile dev
 
-✓ sample.every#emptyPasses — Every element of an empty list       0ms
+✓ sample.every#passesWhenEmpty — Every element of an empty list    0ms
 
-1 passed                                                     14ms · profile default
+1 passed                                                     14ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -150,61 +147,58 @@ The report shows the whole list.
 tests:
   - id: failsOnPrice
     name: Every price is under 20
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items[*].price: {every: {lt: 20}}
+          items[*].price: {$every: {$lt: 20}}
 ```
 
 ```console
 $ vc run sample.every#failsOnPrice
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.every#failsOnPrice — Every price is under 20             3ms
-  error[V5101]: expect.body.match.body.items[*].price
-    --> services/sample/every.test.yaml:29:32
+✕ sample.every#failsOnPrice — Every price is under 20             1ms
+  error[V5101]: expect.body.match.items[*].price
+    --> services/sample/every.test.yaml:29:27
      |
-  29 |           body.items[*].price: {every: {lt: 20}}
-     |                                ^^^^^^^^^^^^^^^^^ expected {"every":{"lt":20}}, got [10,32.5]
+  29 |           items[*].price: {$every: {$lt: 20}}
+     |                           ^^^^^^^^^^^^^^^^^^^ expected {"$every":{"$lt":20}}, got [10,32.5]
 
-0 passed · 1 failed                                          5ms · profile default
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
 ### Use a list path for fields
 
-Inside `every`, the matcher applies to the element itself. A map whose keys are not matcher names is a literal object, so this compares each item to the object `{price: {gt: 0}}`.
+Inside `$every`, the matcher applies to the element itself. A matcher below a plain key is not compared field by field, so `vc check` reports it as V2217 instead of letting the test fail at run time.
 
-```yaml title="services/sample/every.test.yaml"
+```yaml wrong V2217 title="services/sample/every.test.yaml"
 tests:
   - id: failsOnFieldMap
     name: Every item has a positive price
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items: {every: {price: {gt: 0}}}
+          items: {$every: {price: {$gt: 0}}}
 ```
 
 ```console
-$ vc run sample.every#failsOnFieldMap
-plan  1 test in 1 file · profile default
+$ vc check
+error[V2217]: `$gt` is inside a literal object, where it is compared as data
+ --> services/sample/every.test.yaml:8:36
+  |
+8 |           items: {$every: {price: {$gt: 0}}}
+  |                                    ^^^ not a matcher here
+  = note: a map of plain keys is compared whole, so a matcher in it never runs
+  = help: under `body.match`, name the field by its path, as in `payment.amount: {$gt: 0}`, or each item of a list as in `items[*].price: {$every: {$gt: 0}}`; to compare the object whole, write it under `$eq: {…}`
 
-✕ sample.every#failsOnFieldMap — Every item has a positive price    5ms
-  error[V5101]: expect.body.match.body.items
-    --> services/sample/every.test.yaml:36:23
-     |
-  36 |           body.items: {every: {price: {gt: 0}}}
-     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"every":{"price":{"gt":0}}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
-
-0 passed · 1 failed                                          7ms · profile default
-reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
-next     vc run --failed
+1 error · 0 warnings · 4 files checked
 ```
 
-Write `body.items[*].price: {every: {gt: 0}}` instead.
+Write `items[*].price: {$every: {$gt: 0}}` instead.
 
 ## Try it
 
@@ -213,11 +207,11 @@ Edit the test below. The editor checks it against the real schema as you type.
 <Playground client:visible kind="test" code={`tests:
   - id: pricesPositive
     name: Every price is positive
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items[*].price: {every: {gt: 0}}
+          items[*].price: {$every: {$gt: 0}}
 `} />
 
 ## How it behaves
@@ -228,14 +222,14 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
-- [V3208](/vc-rs/reference/diagnostics/v3208/): a warning for a misspelled matcher on its own when its name has five or more letters, such as `{startWith: A}`. It is still compared as a literal object; fix the name, or put the object under `eq:` to keep it.
-- [V2306](/vc-rs/reference/diagnostics/v2306/): a scalar matcher written straight on a `[*]` path, such as `body.items[*].price: {gt: 0}`. It would compare the whole list, so `vc check` refuses it. Wrap it in `every`, `some` or `none`.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help lists the close names (`did you mean one of $gt, $gte?`); `vc check --fix` applies no fix when there are two.
+- [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
+- [V2306](/vc-rs/reference/diagnostics/v2306/): a scalar matcher written straight on a `[*]` path, such as `items[*].price: {$gt: 0}`. It would compare the whole list, so `vc check` refuses it. Wrap it in `$every`, `$some` or `$none`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [some](/vc-rs/reference/matchers/some/)
-- [none](/vc-rs/reference/matchers/none/)
-- [length](/vc-rs/reference/matchers/length/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [$some](/vc-rs/reference/matchers/some/)
+- [$none](/vc-rs/reference/matchers/none/)
+- [$length](/vc-rs/reference/matchers/length/)
+- [All matchers](/vc-rs/reference/matchers/)

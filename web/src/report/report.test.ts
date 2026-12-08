@@ -24,7 +24,7 @@ const tests = {
   '1': {
     location: null,
     blockedBy: null,
-    skipReason: null,
+    reason: null,
     message: 'expected 400, got 200',
     checks: [{ label: 'status', passed: false, expected: '400', actual: '200', location: null }],
     exchanges: [

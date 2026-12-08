@@ -68,26 +68,29 @@ A test file lives at `services/<service>/<area>.test.yaml`. Its file ID is `<ser
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | [`id`](/vc-rs/reference/syntax/id/) | camelCase string | — | yes | A third-person verb: `rejectsDeclinedCard` |
-| [`call`](/vc-rs/reference/syntax/call/) | api ID | — | one of `call`, `steps` | The api to call |
-| [`steps`](/vc-rs/reference/syntax/steps/) | list of actions | — | one of `call`, `steps` | Several actions in order |
+| [`call`](/vc-rs/reference/syntax/call/) | api ID | — | `call` or `steps` | The api to call |
+| [`steps`](/vc-rs/reference/syntax/steps/) | list of actions | — | `call` or `steps` | Several actions in order |
 | [`name`](/vc-rs/reference/syntax/name/) | string | — | no | Free text for people |
 | [`tags`](/vc-rs/reference/syntax/tags/) | list | — | no | Added to the file's tags |
 | [`vars`](/vc-rs/reference/syntax/vars/) | map | — | no | Values for this call |
+| [`defaults`](/vc-rs/reference/syntax/steps/) | map | — | no | With `steps` only: the `auth`, `headers`, `query` and `expect` every `call` step starts from |
 | [`query`](/vc-rs/reference/syntax/query/), [`headers`](/vc-rs/reference/syntax/headers/) | map | — | no | Merged over the api's |
 | [`body`](/vc-rs/reference/syntax/body/) | any | — | no | Replaces the api's body |
-| [`auth`](/vc-rs/reference/syntax/auth/) | auth ID, `none`, or `id` + `vars` | the api's | no | |
+| [`auth`](/vc-rs/reference/syntax/auth/) | auth ID, `none`, or `use` + `vars` | the api's | no | With `steps`, write it in `defaults` or on a step |
+| `exchange` | list of `send` and `receive` items | the api's | no | Replaces the api's `exchange` whole. Only on a stream call |
 | [`expect`](/vc-rs/reference/syntax/expect/) | expect block | — | no | Merged with the api's checks |
 | [`save`](/vc-rs/reference/syntax/save/) | map | — | no | Values for later steps, or for a test that reuses this one |
 | [`before`](/vc-rs/reference/syntax/before/), `after` | list of actions | — | no | Run around this test, inside `beforeEach` and `afterEach` |
 | [`examples`](/vc-rs/reference/syntax/examples/) | list, `$file` or template | — | no | One test instance per row |
 | [`repeat`](/vc-rs/reference/syntax/repeat/) | integer | `1` | no | Run the whole test this many times |
 | [`poll`](/vc-rs/reference/syntax/poll/) | object | — | no | `until`, `every`, `timeout` |
-| [`retry`](/vc-rs/reference/syntax/retry/) | object | — | no | `attempts`, `delay` |
+| [`retry`](/vc-rs/reference/syntax/retry/) | object | `defaults.retry` | no | `max`, `delay`; `retry: 2` is the short form |
 | [`timeout`](/vc-rs/reference/syntax/timeout/) | duration | — | no | Time limit |
 | [`skip`](/vc-rs/reference/syntax/skip/) | reason, or reason + `until` | — | no | Skip with a reason |
-| [`standalone`](/vc-rs/reference/syntax/standalone/) | boolean | `true` | no | `false`: runs only when reused with `test:` |
+| [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) | reason, or reason + `until` | the file's | no | Run it, but a failure does not fail the run |
+| [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/) | boolean | `false` | no | `true`: runs only when reused with `test:` |
 
-Around `tests`, the file can set `name`, `tags`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`skip`](/vc-rs/reference/syntax/skip/) and the lifecycle blocks [`beforeAll`](/vc-rs/reference/syntax/before-all/), `afterAll`, [`beforeEach`](/vc-rs/reference/syntax/before-each/) and `afterEach`.
+Around `tests`, the file can set `name`, `tags`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`skip`](/vc-rs/reference/syntax/skip/), [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) and the lifecycle blocks [`beforeAll`](/vc-rs/reference/syntax/before-all/), `afterAll`, [`beforeEach`](/vc-rs/reference/syntax/before-each/) and `afterEach`.
 
 ## Examples
 
@@ -119,7 +122,7 @@ A test's `body` replaces the api's. Its `expect.status` replaces the api's statu
 
 ### Several steps, and a test made for reuse
 
-`createsMember` has `standalone: false`, so it never runs on its own. `getsMember` reuses it as a `test:` step and reads the value it saves.
+`createsMember` has `reuseOnly: true`, so it never runs on its own. `getsMember` reuses it as a `test:` step and reads the value it saves.
 
 ```yaml title="services/flows/signup.test.yaml"
 name: Sign-up flows
@@ -127,7 +130,7 @@ tags: [users]
 tests:
   - id: createsMember
     name: Creates a member
-    standalone: false
+    reuseOnly: true
     call: sample#createUser
     vars:
       email: member@example.com
@@ -159,13 +162,13 @@ tests:
 
 ```console
 $ vc run flows.signup
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 Sign-up flows
 ✓ flows.signup#rejectsMissingEmail                               81ms
 ✓ flows.signup#getsMember — Gets the member it just created      81ms
 
-2 passed                                                     129ms · profile default
+2 passed                                                     129ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -175,7 +178,7 @@ flows.signup#getsMember  Gets the member it just created  [users]
 flows.signup#rejectsMissingEmail  [users]
 ```
 
-The step needs no `provides`: `vc check` sees that `createsMember` saves `memberId`, so reading it later is neither an error nor a warning.
+The step needs no `saves`: `vc check` sees that `createsMember` saves `memberId`, so reading it later is neither an error nor a warning.
 
 ### Running tests
 
@@ -185,7 +188,7 @@ $ vc run flows.signup#getsMember            # one test
 $ vc run -t users                           # every test tagged users
 ```
 
-Selecting a `standalone: false` test on its own is refused with exit code 2, and the error says it runs only when a `test:` action reuses it.
+Selecting a `reuseOnly: true` test on its own is refused with exit code 2, and the error says it runs only when a `test:` action reuses it.
 
 ## Try it
 
@@ -205,9 +208,9 @@ tests:
 
 - **Exactly one of `call` and `steps`.** Both, or neither, is error V2201.
 - **Checks merge.** The api's `expect` still applies, and the test's `expect` adds to it. A test's `status` replaces the api's status check. `expect.replace: true` drops every inherited check. See [`expect`](/vc-rs/reference/syntax/expect/).
-- **Tests run in parallel** within the project's `concurrency` limit. Do not rely on file order; use `steps` for things that must happen in order.
+- **Tests run in parallel** within the project's `limits.concurrency`. Do not rely on file order; use `steps` for things that must happen in order.
 - **Each test instance gets its own vars and cleanups.** Saved values do not leak between tests, except those saved by `beforeAll`.
-- **A reused test's own `expect` is not checked**; its apis' checks and cleanups still apply.
+- **A reused test's own `expect` is checked**, as when it runs on its own, and so are its apis' checks and cleanups. If it does not hold, the test that reuses it is blocked (V5101).
 
 ## Common errors
 
@@ -222,7 +225,7 @@ tests:
 
 ```console
 $ vc check
-error[V2201]: write only one of `call`, `steps`
+error[V2201]: write only one of `call` or `steps`
  --> services/e2/both.test.yaml:4:5
   |
 3 |     call: sample#listUsers
@@ -230,7 +233,7 @@ error[V2201]: write only one of `call`, `steps`
 4 |     steps:
   |     ^^^^^ `steps` is also written
 
-error[V2201]: a testEntry needs one of `call`, `steps`
+error[V2201]: a test needs `call` or `steps`
  --> services/e2/both.test.yaml:6:5
   |
 6 |   - id: doesNeither
@@ -246,10 +249,10 @@ error[V2201]: a testEntry needs one of `call`, `steps`
 | [V2003](/vc-rs/reference/diagnostics/v2003/) | `call` names an api that does not exist |
 | [V2201](/vc-rs/reference/diagnostics/v2201/) | Both or neither of `call` and `steps` |
 | [V4001](/vc-rs/reference/diagnostics/v4001/) | The test ID is not camelCase |
-| [V5108](/vc-rs/reference/diagnostics/v5108/) | A reused test saves a var that `vc check` could not see, such as one a `function:` step in it returns, and its step does not declare it in `provides` |
+| [V5108](/vc-rs/reference/diagnostics/v5108/) | A reused test saves a var that `vc check` could not see, such as one a `function:` step in it returns, and its step does not declare it in `saves` |
 
 ## Related
 
 - [`apis`](/vc-rs/reference/syntax/apis/), [`call`](/vc-rs/reference/syntax/call/), [`steps`](/vc-rs/reference/syntax/steps/), [`test`](/vc-rs/reference/syntax/test/)
-- [`expect`](/vc-rs/reference/syntax/expect/), [`tags`](/vc-rs/reference/syntax/tags/), [`standalone`](/vc-rs/reference/syntax/standalone/)
+- [`expect`](/vc-rs/reference/syntax/expect/), [`tags`](/vc-rs/reference/syntax/tags/), [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/)
 - [Lifecycle](/vc-rs/reference/lifecycle/)

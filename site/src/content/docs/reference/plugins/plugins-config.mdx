@@ -49,13 +49,13 @@ plugins:
 $ vc plugin add path:plugins/summary --yes
 summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
-  asks to reach: secret reportToken
+  asks to reach: secret REPORT_TOKEN
 ✓ added plugin summary from path:plugins/summary
 ```
 
 ```yaml title="vibranium.config.yaml (after)"
 plugins:
-  # summary · reporter plugin · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#plugins-and-alerts
+  # summary · reporter plugin · keys: https://v007m.github.io/vc-rs/reference/config/plugins/
   - id: summary
     source: path:plugins/summary
 ```
@@ -112,18 +112,26 @@ auth:
 - `config` holds literal values only. A `${…}` in it makes the plugin unusable for that run. The run prints a warning and goes on without it:
 
   ```console
-  warning: plugin `summary`: its `config`: a plugin's `config` takes literal values; the plugin reads a secret with `secrets/get`
+  warning[V5120]: plugin `summary`: its `config`: a plugin's `config` takes literal values; the plugin reads a secret with `secrets/get`; its report is not written
   ```
 
   `vc check` warns about it before any run:
 
   ```console
   warning[V5120]: a run cannot use plugin `summary`: its `config`: a plugin's `config` takes literal values; the plugin reads a secret with `secrets/get`
+    --> vibranium.config.yaml:55:7
+     |
+  55 |       title: ${secret.REPORT_TOKEN}
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not literal
+     = note: the run goes on; the work that needs the plugin fails, and its report is not written
+     = help: write literal values in `config`; the plugin reads a secret it was granted with `secrets/get`
+
+  0 errors · 1 warning · 3 files checked
   ```
 
   `vc plugin list` does not show it yet.
 - `vc check` gives the same V5120 warning for an entry that `vibranium.lock` does not approve, that is not installed, or whose installed manifest asks for more than the lock grants.
-- To give a plugin a secret, list it under `permissions.secrets` in the manifest; the plugin asks for it with `secrets/get`. The one other way is a `${secret.x}` in an auth definition's `config`, which [auth plugins](/vc-rs/reference/plugins/auth-plugins/) receive.
+- To give a plugin a secret, list it under `permissions.secrets` in the manifest; the plugin asks for it with `secrets/get`. The one other way is a `${secret.X}` in an auth definition's `config`, which [auth plugins](/vc-rs/reference/plugins/auth-plugins/) receive.
 - A plugin that fails, or is not ready, fails only the work that used it: a reporter's report, or the requests that use an auth plugin.
 
 ## Common errors
@@ -137,6 +145,6 @@ auth:
 ## Related
 
 - [vc plugin commands](/vc-rs/reference/plugins/commands/)
-- [vibranium-plugin.yaml](/vc-rs/reference/plugins/manifest/)
+- [vibranium.plugin.yaml](/vc-rs/reference/plugins/manifest/)
 - [vibranium.lock](/vc-rs/reference/plugins/vibranium-lock/)
 - [Reporter plugins](/vc-rs/reference/plugins/reporter-plugins/) and [auth plugins](/vc-rs/reference/plugins/auth-plugins/)

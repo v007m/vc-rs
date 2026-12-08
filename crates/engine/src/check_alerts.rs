@@ -23,13 +23,14 @@ pub fn unknown_channels(files: &SourceFiles, known: &[String]) -> Vec<Diagnostic
     entries.map(|entry| unknown(&entry, known)).collect()
 }
 
-/// A warning at each channel of `program` whose settings, written without a template, the
-/// notifier `factory` builds for it refuses. Templated settings are checked when the run ends.
+/// A warning at each channel of `program` whose settings the notifier `factory` builds for it
+/// refuses. Each literal setting is checked as written; one written as a template stands in as
+/// [`NotifierFactory::stand_in`] gives, and is checked when the run ends (D975).
 pub fn bad_settings(files: &SourceFiles, program: &Program, factory: &dyn NotifierFactory) -> Vec<Diagnostic> {
     let alerts = program.config.alerts.iter().flat_map(|alert| &alert.notify);
     let channels = alerts.chain(program.config.schedules.iter().flat_map(|schedule| &schedule.notify));
     let check = |(entry, channel): (Entry, &AlertChannel)| {
-        let settings = plain(&channel.settings)?;
+        let settings = standing(&channel.settings, |key| factory.stand_in(&channel.kind, key))?;
         match factory.create(&channel.kind, &settings) {
             Err(error @ NotifyError::Settings { .. }) => Some(refused(&entry, &error)),
             _ => None,
@@ -47,6 +48,13 @@ fn channel_entries(files: &SourceFiles) -> Vec<Entry> {
     let lists = ["alerts", "schedules"].map(|key| root.get(key).map(Node::items).unwrap_or_default());
     let notify = lists.into_iter().flatten().flat_map(|item| item.get("notify").map(Node::items).unwrap_or_default());
     notify.flat_map(Node::entries).cloned().collect()
+}
+
+/// The channel's `settings` as JSON, each setting written as a template replaced by `stand_in(key)`.
+fn standing(settings: &TemplateValue, stand_in: impl Fn(&str) -> Value) -> Option<Value> {
+    let TemplateValue::Map(map) = settings else { return plain(settings) };
+    let each = map.iter().map(|(key, value)| (key.clone(), plain(value).unwrap_or_else(|| stand_in(key))));
+    Some(Value::Object(each.collect()))
 }
 
 /// `settings` as JSON when no part of them is a template.

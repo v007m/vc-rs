@@ -1,0 +1,5 @@
+apis:
+  - id: getCoupon
+    path: /coupons/${var.couponCode}
+    headers:
+      x-note: ${namespace.x

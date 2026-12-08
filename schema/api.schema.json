@@ -30,7 +30,7 @@
           "type": "array"
         },
         "body": {
-          "description": "Request body: a map, text, `$file`, `$base64` or `$extend`"
+          "description": "Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql`, which has its own block"
         },
         "cleanup": {
           "$ref": "#/$defs/cleanup",
@@ -41,8 +41,19 @@
           "description": "Set by sync when the operation leaves the spec",
           "type": "boolean"
         },
+        "effect": {
+          "description": "What a call changes on the server: the agents policy asks per effect",
+          "enum": [
+            "read",
+            "change",
+            "delete"
+          ],
+          "examples": [
+            "read"
+          ]
+        },
         "exchange": {
-          "description": "What the stream sends and waits for, in order; only on `sse` and `websocket`",
+          "description": "What the stream sends and waits for, in order; only on `sse`, `websocket` and a streaming `grpc` rpc",
           "items": {
             "$ref": "#/$defs/exchangeItem"
           },
@@ -51,6 +62,14 @@
         "expect": {
           "$ref": "#/$defs/expect",
           "description": "Checks that hold on every call"
+        },
+        "graphql": {
+          "$ref": "#/$defs/graphqlRequest",
+          "description": "The document, variables and operation of a `graphql` api"
+        },
+        "grpc": {
+          "$ref": "#/$defs/grpcRequest",
+          "description": "The rpc of the file's service that a `grpc` api calls; the file's own `grpc` block names the service"
         },
         "headers": {
           "additionalProperties": {
@@ -111,7 +130,7 @@
           "type": "object"
         },
         "saveOn": {
-          "description": "The statuses on which `save` runs",
+          "description": "The statuses on which `save` runs, once every check holds",
           "examples": [
             201
           ],
@@ -128,7 +147,7 @@
         },
         "timeout": {
           "description": "Per request attempt",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "type": {
@@ -137,7 +156,8 @@
             "http",
             "graphql",
             "sse",
-            "websocket"
+            "websocket",
+            "grpc"
           ]
         },
         "vars": {
@@ -155,7 +175,7 @@
       "additionalProperties": false,
       "description": "An auth with vars for it",
       "properties": {
-        "id": {
+        "use": {
           "description": "The auth's ID",
           "examples": [
             "shopOauth"
@@ -169,7 +189,7 @@
         }
       },
       "required": [
-        "id"
+        "use"
       ],
       "type": "object"
     },
@@ -177,10 +197,10 @@
       "additionalProperties": false,
       "description": "Exponential backoff",
       "properties": {
-        "base": {
+        "delay": {
           "default": "100ms",
           "description": "First pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "jitter": {
@@ -191,7 +211,7 @@
         "max": {
           "default": "2s",
           "description": "Longest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },
@@ -216,9 +236,14 @@
               "$file": "schemas/user.json"
             }
           ],
-          "type": [
-            "object",
-            "string"
+          "type": "object"
+        },
+        "size": {
+          "description": "Matcher on the body size",
+          "examples": [
+            {
+              "$lt": "100kb"
+            }
           ]
         }
       },
@@ -243,6 +268,23 @@
       },
       "required": [
         "call"
+      ],
+      "type": "object"
+    },
+    "documentFile": {
+      "additionalProperties": false,
+      "description": "A GraphQL document in a `.graphql` or `.gql` file",
+      "properties": {
+        "$file": {
+          "description": "The file's path, literal, from this file's folder",
+          "examples": [
+            "getUser.graphql"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "$file"
       ],
       "type": "object"
     },
@@ -276,7 +318,7 @@
               "data": {
                 "match": {
                   "total": {
-                    "gt": 0
+                    "$gt": 0
                   }
                 }
               },
@@ -285,7 +327,7 @@
           ]
         },
         "send": {
-          "description": "A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket`",
+          "description": "A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket` and `grpc`",
           "examples": [
             {
               "type": "join"
@@ -301,7 +343,7 @@
       "properties": {
         "body": {
           "$ref": "#/$defs/bodyExpect",
-          "description": "Checks on the body: schema, match, equals"
+          "description": "Checks on the body: schema, match, equals, size"
         },
         "cel": {
           "additionalProperties": {
@@ -323,16 +365,7 @@
           "type": "array"
         },
         "errors": {
-          "anyOf": [
-            {
-              "enum": [
-                "none",
-                "any"
-              ]
-            },
-            {}
-          ],
-          "description": "A `graphql` response's errors: `none`, `any`, entries or a matcher (D345)",
+          "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any",
           "examples": [
             [
               {
@@ -348,14 +381,14 @@
           "examples": [
             {
               "content-type": {
-                "contains": "json"
+                "$contains": "json"
               }
             }
           ],
           "type": "object"
         },
         "messages": {
-          "description": "A stream call's messages, in order: `every`, `some`, `none` or `length` (D380)",
+          "description": "A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`",
           "examples": [
             {
               "none": {
@@ -373,16 +406,8 @@
           "description": "Drop every inherited check and keep only these",
           "type": "boolean"
         },
-        "size": {
-          "description": "Matcher on the body size",
-          "examples": [
-            {
-              "lt": "100kb"
-            }
-          ]
-        },
         "status": {
-          "description": "Code, list of codes, class (`2xx`) or matcher",
+          "description": "Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16",
           "examples": [
             [
               200,
@@ -396,16 +421,36 @@
             "object"
           ]
         },
+        "statusMessage": {
+          "description": "A `grpc` response's `grpc-message`",
+          "examples": [
+            {
+              "$contains": "not found"
+            }
+          ]
+        },
         "timing": {
           "$ref": "#/$defs/timing",
           "description": "Matchers on the request phases",
           "examples": [
             {
               "total": {
-                "lt": "500ms"
+                "$lt": "500ms"
               }
             }
           ]
+        },
+        "trailers": {
+          "additionalProperties": {},
+          "description": "Matcher per `grpc` trailer; names are case-insensitive",
+          "examples": [
+            {
+              "x-request-id": {
+                "$exists": true
+              }
+            }
+          ],
+          "type": "object"
         }
       },
       "type": "object"
@@ -429,7 +474,7 @@
     },
     "graphql": {
       "additionalProperties": false,
-      "description": "The defaults of a `type: graphql` api file (D343)",
+      "description": "The defaults of a `type: graphql` api file",
       "properties": {
         "path": {
           "description": "The `path` of each `graphql` api that sets none",
@@ -449,14 +494,120 @@
       },
       "type": "object"
     },
+    "graphqlRequest": {
+      "additionalProperties": false,
+      "description": "The request of a `graphql` api: a document, its variables and the operation to run",
+      "properties": {
+        "document": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/documentFile"
+            }
+          ],
+          "description": "The GraphQL document, sent as written, never a template: text, or `{$file: query.graphql}`",
+          "examples": [
+            {
+              "$file": "getUser.graphql"
+            }
+          ]
+        },
+        "operationName": {
+          "description": "The operation to run, when the document holds several",
+          "examples": [
+            "GetUser"
+          ],
+          "type": "string"
+        },
+        "variables": {
+          "description": "The operation's variables; templates",
+          "examples": [
+            {
+              "id": "${var.userId}"
+            }
+          ]
+        }
+      },
+      "required": [
+        "document"
+      ],
+      "type": "object"
+    },
+    "grpc": {
+      "additionalProperties": false,
+      "description": "The service of a `type: grpc` api file and where its descriptors come from",
+      "oneOf": [
+        {
+          "required": [
+            "proto"
+          ]
+        },
+        {
+          "required": [
+            "reflection"
+          ]
+        }
+      ],
+      "properties": {
+        "proto": {
+          "description": "The `.proto` that declares the service, under a `grpc.protoRoots` folder",
+          "examples": [
+            "orders/v1/orders.proto"
+          ],
+          "type": "string"
+        },
+        "reflection": {
+          "default": false,
+          "description": "Ask the server for its descriptors at run time instead",
+          "type": "boolean"
+        },
+        "service": {
+          "description": "The full name of the service its apis call",
+          "examples": [
+            "orders.v1.OrderService"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "service"
+      ],
+      "type": "object"
+    },
+    "grpcRequest": {
+      "additionalProperties": false,
+      "description": "The call of a `grpc` api: the rpc of its file's service",
+      "properties": {
+        "rpc": {
+          "description": "The rpc of the file's service the api calls",
+          "examples": [
+            "GetOrder"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "rpc"
+      ],
+      "type": "object"
+    },
     "http": {
       "additionalProperties": false,
       "description": "Transport settings",
       "properties": {
         "retry": {
-          "$ref": "#/$defs/httpRetry",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/httpRetry"
+            }
+          ],
           "default": {
-            "attempts": 0
+            "max": 0
           },
           "description": "Retry one request on a transport failure"
         }
@@ -467,18 +618,18 @@
       "additionalProperties": false,
       "description": "Transport retry of one request",
       "properties": {
-        "attempts": {
+        "backoff": {
+          "$ref": "#/$defs/backoff",
+          "description": "Pause between attempts"
+        },
+        "max": {
           "default": 0,
-          "description": "Further attempts; 0 is off",
+          "description": "Further attempts after the first; 0 is off",
           "examples": [
             2
           ],
           "minimum": 0,
           "type": "integer"
-        },
-        "backoff": {
-          "$ref": "#/$defs/backoff",
-          "description": "Pause between attempts"
         },
         "methods": {
           "default": [
@@ -510,7 +661,13 @@
             503,
             504
           ],
-          "description": "Failures and statuses that are retried",
+          "description": "Failures, and statuses as a code or a class, that are retried",
+          "examples": [
+            [
+              "connect",
+              "5xx"
+            ]
+          ],
           "items": {
             "anyOf": [
               {
@@ -519,7 +676,12 @@
               {
                 "enum": [
                   "connect",
-                  "timeout"
+                  "timeout",
+                  "1xx",
+                  "2xx",
+                  "3xx",
+                  "4xx",
+                  "5xx"
                 ]
               }
             ]
@@ -533,7 +695,7 @@
       "additionalProperties": false,
       "description": "A profile's overrides of this file's vars",
       "properties": {
-        "id": {
+        "profile": {
           "description": "A profile defined in the config",
           "examples": [
             "staging"
@@ -547,7 +709,7 @@
         }
       },
       "required": [
-        "id"
+        "profile"
       ],
       "type": "object"
     },
@@ -569,19 +731,19 @@
           },
           "type": "array"
         },
-        "only": {
+        "openapi": {
+          "description": "A URL, or a file from this file's folder or, starting with `/`, from the project root; JSON or YAML",
+          "examples": [
+            "/specs/users.yaml"
+          ],
+          "type": "string"
+        },
+        "operations": {
           "description": "Take only these operations, by operation ID",
           "items": {
             "type": "string"
           },
           "type": "array"
-        },
-        "openapi": {
-          "description": "A URL or a file, JSON or YAML",
-          "examples": [
-            "specs/users.yaml"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -591,7 +753,7 @@
     },
     "sse": {
       "additionalProperties": false,
-      "description": "The stream settings of an `sse` api, or of every `sse` api in a `type: sse` file (D385)",
+      "description": "The stream settings of an `sse` api, or of every `sse` api in a `type: sse` file",
       "properties": {
         "reconnect": {
           "default": false,
@@ -624,7 +786,7 @@
           "description": "The whole request",
           "examples": [
             {
-              "lt": "500ms"
+              "$lt": "500ms"
             }
           ]
         }
@@ -637,6 +799,10 @@
   "additionalProperties": false,
   "description": "An api file, `services/<service>/<service>.api.yaml`",
   "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
     "afterResponse": {
       "description": "Functions run after every response in the file",
       "items": {
@@ -680,19 +846,16 @@
       "$ref": "#/$defs/graphql",
       "description": "Defaults for the file's `graphql` apis; only on a `type: graphql` file"
     },
+    "grpc": {
+      "$ref": "#/$defs/grpc",
+      "description": "The service the file's `grpc` apis call; only on a `type: grpc` file"
+    },
     "headers": {
       "additionalProperties": {
         "type": "string"
       },
       "description": "Default headers",
       "type": "object"
-    },
-    "id": {
-      "description": "File ID; must match the path",
-      "examples": [
-        "users"
-      ],
-      "type": "string"
     },
     "name": {
       "description": "Shown in listings",
@@ -720,7 +883,8 @@
         "http",
         "graphql",
         "sse",
-        "websocket"
+        "websocket",
+        "grpc"
       ]
     },
     "vars": {

@@ -1,4 +1,6 @@
-//! The OAuth 2.0 token endpoint (RFC 6749 section 3.2), shared by every `oauth2*` type.
+//! The OAuth 2.0 token endpoint (RFC 6749 section 3.2), shared by every `oauth2*` type, and how
+//! the client authenticates there ([`ClientAuth`]): HTTP Basic, a signed `clientAssertion`
+//! (RFC 7523 section 2.2), `client_id` alone, or, for `oauth2JwtBearer`, no client at all.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,11 +10,34 @@ use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use http::{HeaderValue, Method, Uri};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use vc_interfaces::{AuthError, AuthRequest, Credentials, SendContext, Transport};
 use vc_model::RenderedRequest;
 
 const FORM: &str = "application/x-www-form-urlencoded";
+
+/// The setting that signs a JWT for the client instead of sending `clientSecret` (D777).
+const ASSERTION: &str = "clientAssertion";
+
+/// What `client_assertion_type` says the client assertion is (RFC 7523 section 2.2).
+const ASSERTION_TYPE: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+
+/// How long a client assertion is good for unless its `expiresIn` says otherwise (D777).
+const ASSERTION_LIFETIME: u64 = 60;
+
+/// Signs the JWTs a token request carries: a `clientAssertion` and an `oauth2JwtBearer` grant.
+/// The `jwt` type implements it; the WebAssembly build has none, since it cannot sign.
+pub trait JwtSigner: Send + Sync {
+    /// A JWT from `block`'s settings (`alg`, `key`, `keyId`, `claims`, `headers` and
+    /// `expiresIn`), its `claims` written over `defaults`, lasting `lifetime` seconds unless
+    /// `expiresIn` says otherwise.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthError::Missing`] for a setting left out and [`AuthError::Key`] for a key that
+    /// cannot sign.
+    fn sign(&self, block: &AuthRequest, defaults: &Map<String, Value>, lifetime: u64) -> Result<String, AuthError>;
+}
 
 /// `key=value` pairs, form-encoded as a form body is (D273), joined with `&`.
 pub fn encode(pairs: &[(&str, &str)]) -> String {
@@ -47,16 +72,33 @@ pub struct Token {
     pub refresh: Option<String>,
 }
 
-/// Posts a grant to the definition's `tokenUrl`: the client authenticates with HTTP Basic when
-/// it has a `clientSecret` and by `client_id` in the form when it is public.
+/// Posts a grant to the definition's `tokenUrl`, the client authenticating as [`ClientAuth`]
+/// says.
+#[derive(Clone)]
 pub struct TokenEndpoint {
     transport: Arc<dyn Transport>,
+    signer: Option<Arc<dyn JwtSigner>>,
+    anonymous: bool,
 }
 
 impl TokenEndpoint {
-    /// An endpoint reached through `transport`.
+    /// An endpoint reached through `transport`, for a client that has a `clientId`.
     pub fn new(transport: Arc<dyn Transport>) -> Self {
-        Self { transport }
+        Self { transport, signer: None, anonymous: false }
+    }
+
+    /// This endpoint, signing each `clientAssertion` with `signer`.
+    #[cfg(not(target_family = "wasm"))]
+    #[must_use]
+    pub fn signing(self, signer: Arc<dyn JwtSigner>) -> Self {
+        Self { signer: Some(signer), ..self }
+    }
+
+    /// This endpoint, posting with no client at all when the definition names none.
+    #[cfg(not(target_family = "wasm"))]
+    #[must_use]
+    pub fn anonymous(self) -> Self {
+        Self { anonymous: true, ..self }
     }
 
     /// The token for `grant`, a list of form fields.
@@ -65,7 +107,7 @@ impl TokenEndpoint {
     ///
     /// [`AuthError`] when the endpoint cannot be reached, refuses or gives no access token.
     pub async fn token(&self, request: &AuthRequest, grant: &[(&str, &str)]) -> Result<Token, AuthError> {
-        let sent = post(request, grant)?;
+        let sent = self.post(request, grant)?;
         let auth = || request.auth.clone();
         let ctx = SendContext { client_cert: request.client_cert, ..SendContext::default() };
         let exchange = self.transport.send(sent, &ctx).await;
@@ -76,30 +118,100 @@ impl TokenEndpoint {
         }
         parse(request, &exchange.response.body)
     }
+
+    /// The grant's form, posted to `tokenUrl` with the client's authentication.
+    fn post(&self, request: &AuthRequest, grant: &[(&str, &str)]) -> Result<RenderedRequest, AuthError> {
+        let url = required(request, "tokenUrl")?;
+        let invalid = || AuthError::Missing { auth: request.auth.clone(), key: "tokenUrl".to_owned() };
+        let uri = Uri::try_from(url).map_err(|_| invalid())?;
+        let client = self.client(request, url)?;
+        let mut fields = grant.to_vec();
+        fields.extend(request.text("audience").map(|audience| ("audience", audience)));
+        fields.extend(client.fields());
+        let mut sent = RenderedRequest::new(Method::POST, uri);
+        if let Some(basic) = client.basic() {
+            sent.headers.insert(AUTHORIZATION, basic.map_err(|_| invalid())?);
+        }
+        sent.headers.insert(CONTENT_TYPE, HeaderValue::from_static(FORM));
+        sent.headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+        sent.body = Bytes::from(encode(&fields));
+        Ok(sent)
+    }
+
+    /// How the client authenticates: a `clientAssertion` wins, then a `clientSecret`; with
+    /// neither, `clientId` alone, or nothing when the endpoint is anonymous and names no client.
+    fn client<'r>(&self, request: &'r AuthRequest, url: &str) -> Result<ClientAuth<'r>, AuthError> {
+        let Some(client) = request.text("clientId") else {
+            let named = request.settings.contains_key(ASSERTION) || request.text("clientSecret").is_some();
+            let missing = || AuthError::Missing { auth: request.auth.clone(), key: "clientId".to_owned() };
+            return (self.anonymous && !named).then_some(ClientAuth::Anonymous).ok_or_else(missing);
+        };
+        if let Some(block) = request.settings.get(ASSERTION) {
+            return Ok(ClientAuth::Assertion(client, self.assertion(request, block, (client, url))?));
+        }
+        Ok(request.text("clientSecret").map_or(ClientAuth::Public(client), |secret| ClientAuth::Basic(client, secret)))
+    }
+
+    /// The `clientAssertion` `block`, signed with `iss` and `sub` the client and `aud` the
+    /// token endpoint unless its `claims` say otherwise (RFC 7523 section 3).
+    fn assertion(
+        &self,
+        request: &AuthRequest,
+        block: &Value,
+        (client, url): (&str, &str),
+    ) -> Result<String, AuthError> {
+        let Some(settings) = block.as_object() else {
+            return Err(AuthError::Missing { auth: request.auth.clone(), key: format!("{ASSERTION}: a map") });
+        };
+        let Some(signer) = &self.signer else {
+            let reason = "this build cannot sign a JWT; run it with `vc`".to_owned();
+            return Err(AuthError::Key { auth: request.auth.clone(), reason });
+        };
+        let block = AuthRequest::new(request.auth.clone(), ASSERTION, settings.clone());
+        let defaults = [("iss", client), ("sub", client), ("aud", url)];
+        let defaults = defaults.into_iter().map(|(name, value)| (name.to_owned(), Value::from(value))).collect();
+        signer.sign(&block, &defaults, ASSERTION_LIFETIME).map_err(nested)
+    }
 }
 
-fn post(request: &AuthRequest, grant: &[(&str, &str)]) -> Result<RenderedRequest, AuthError> {
-    let url = required(request, "tokenUrl")?;
-    let invalid = || AuthError::Missing { auth: request.auth.clone(), key: "tokenUrl".to_owned() };
-    let uri = Uri::try_from(url).map_err(|_| invalid())?;
-    let client = required(request, "clientId")?;
-    let mut fields = grant.to_vec();
-    if let Some(audience) = request.text("audience") {
-        fields.push(("audience", audience));
+/// `error` from signing the `clientAssertion` block, a setting missing there named under it.
+fn nested(error: AuthError) -> AuthError {
+    match error {
+        AuthError::Missing { auth, key } => AuthError::Missing { auth, key: format!("{ASSERTION}.{key}") },
+        other => other,
     }
-    let mut sent = RenderedRequest::new(Method::POST, uri);
-    match request.text("clientSecret") {
-        Some(secret) => {
-            let pair = format!("{}:{}", encode_one(client), encode_one(secret));
-            let basic = HeaderValue::try_from(format!("Basic {}", STANDARD.encode(pair))).map_err(|_| invalid())?;
-            sent.headers.insert(AUTHORIZATION, basic);
+}
+
+/// How the client authenticates at the token endpoint (RFC 6749 section 2.3).
+enum ClientAuth<'r> {
+    /// HTTP Basic with the client's ID and secret, each form-encoded first (section 2.3.1).
+    Basic(&'r str, &'r str),
+    /// `client_id` with a signed `client_assertion` (`private_key_jwt`, RFC 7523 section 2.2).
+    Assertion(&'r str, String),
+    /// `client_id` alone: a public client.
+    Public(&'r str),
+    /// No client: an `oauth2JwtBearer` grant the endpoint takes on the assertion alone.
+    Anonymous,
+}
+
+impl ClientAuth<'_> {
+    /// The form fields that name the client.
+    fn fields(&self) -> Vec<(&str, &str)> {
+        match self {
+            Self::Assertion(client, assertion) => {
+                vec![("client_id", client), ("client_assertion_type", ASSERTION_TYPE), ("client_assertion", assertion)]
+            }
+            Self::Public(client) => vec![("client_id", client)],
+            Self::Basic(..) | Self::Anonymous => Vec::new(),
         }
-        None => fields.push(("client_id", client)),
     }
-    sent.headers.insert(CONTENT_TYPE, HeaderValue::from_static(FORM));
-    sent.headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
-    sent.body = Bytes::from(encode(&fields));
-    Ok(sent)
+
+    /// The `Authorization` header for HTTP Basic; `None` for any other way.
+    fn basic(&self) -> Option<Result<HeaderValue, http::header::InvalidHeaderValue>> {
+        let Self::Basic(client, secret) = self else { return None };
+        let pair = format!("{}:{}", encode_one(client), encode_one(secret));
+        Some(HeaderValue::try_from(format!("Basic {}", STANDARD.encode(pair))))
+    }
 }
 
 /// RFC 6749 section 2.3.1: the client ID and secret are form-encoded before Basic encoding.

@@ -113,7 +113,7 @@ fn counts_an_allowed_failure_as_other_with_its_reason() {
     assert_eq!(allowed["status"], "other");
     assert_eq!(allowed["rawStatus"], "allowedFailure");
     assert_eq!(allowed["message"], "expected 400, got 201");
-    assert_eq!(allowed["extra"]["skipReason"], "upstream sandbox");
+    assert_eq!(allowed["extra"]["reason"], "upstream sandbox");
 }
 
 #[test]

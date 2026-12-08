@@ -8,7 +8,7 @@ use std::fmt;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use vc_model::Method;
+use vc_model::Effect;
 
 /// The approval queue an agent's gated call waits on, shared by every process on the project.
 ///
@@ -38,7 +38,7 @@ pub trait Approvals: Send + Sync {
     fn create(&self, request: &ApprovalRequest) -> Result<ApprovalId, ApprovalError>;
 
     /// Records a person's decision. [`Verdict::AlwaysAllow`] also stores a standing rule for the
-    /// request's profile, tool and each of its methods, which the result names.
+    /// request's profile, tool and each of its effects, which the result names.
     ///
     /// # Errors
     ///
@@ -55,7 +55,7 @@ pub trait Approvals: Send + Sync {
     /// An [`ApprovalError`] for an unknown ID or when the queue cannot be read.
     async fn wait(&self, id: ApprovalId, timeout: Duration) -> Result<ApprovalStatus, ApprovalError>;
 
-    /// Whether a person chose "always allow" for this profile, tool and method.
+    /// Whether a person chose "always allow" for this profile, tool and effect.
     ///
     /// # Errors
     ///
@@ -110,8 +110,8 @@ pub struct ApprovalRequest {
     pub tool: String,
     /// The active profile.
     pub profile: String,
-    /// The methods the call would send that need approval.
-    pub methods: Vec<Method>,
+    /// The effects the call would have that need approval.
+    pub effects: Vec<Effect>,
     /// One line for a person: what would run or be sent.
     pub summary: String,
     /// The call's arguments as JSON text, redacted.
@@ -178,9 +178,9 @@ pub struct Decision {
 pub struct Decided {
     /// Where the request stands now.
     pub status: ApprovalStatus,
-    /// The methods a standing rule was kept for: those of an always-allowed request, and none
+    /// The effects a standing rule was kept for: those of an always-allowed request, and none
     /// for any other verdict.
-    pub kept: Vec<Method>,
+    pub kept: Vec<Effect>,
 }
 
 /// The answer itself.
@@ -192,13 +192,13 @@ pub struct Decided {
 pub enum Verdict {
     /// Allow this once.
     Approve,
-    /// Allow this, and from now on the same tool and methods under the same profile (D195).
+    /// Allow this, and from now on the same tool and effects under the same profile (D195).
     AlwaysAllow,
     /// Refuse.
     Deny,
 }
 
-/// A standing "always allow": a profile, a tool and one method.
+/// A standing "always allow": a profile, a tool and one effect.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
     clippy::exhaustive_structs,
@@ -209,8 +209,8 @@ pub struct StandingRule {
     pub profile: String,
     /// The tool.
     pub tool: String,
-    /// The method.
-    pub method: Method,
+    /// The effect (D849).
+    pub effect: Effect,
 }
 
 /// One logged agent tool call.

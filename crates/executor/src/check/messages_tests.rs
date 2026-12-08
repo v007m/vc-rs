@@ -58,7 +58,7 @@ fn a_path_on_data_that_is_not_an_object_does_not_match() {
 #[test]
 fn a_report_shows_each_path_dotted_with_what_it_expects() {
     let result = judged(messages("some", message("ack", (&["user", "id"], "8"))), &received());
-    let expected = json!({"some": {"type": "ack", "data": {"user.id": "8"}}});
+    let expected = json!({"$some": {"type": "ack", "data": {"user.id": "8"}}});
     assert_eq!(result.expected, expected);
 }
 

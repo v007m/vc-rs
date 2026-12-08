@@ -29,7 +29,7 @@ All three keys are required. There are no defaults.
 
 A poll reports one exchange, its last: the response that held, or the one it gave up on.
 
-`poll` can be written on a step, an action or a test. On a test, it applies to the test's call, and to each of its steps that has no `poll` of its own.
+`poll` can be written on a step, an action or a test with `call`. It is not a step default: beside `steps` it is [V2211](/vc-rs/reference/diagnostics/v2211/), so write it on the step that needs it.
 
 ## Examples
 
@@ -78,7 +78,6 @@ apis:
 `waitsForJob` polls until the body says `done`, then checks that it took four requests:
 
 ```yaml title="services/sample/poll.test.yaml"
-id: sample.poll
 name: Poll
 
 tests:
@@ -115,16 +114,18 @@ The first three responses are `pending`, so `waitsForJob` passes after three wai
 
 ```console
 $ vc run sample.poll
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
 Poll
-✓ sample.poll#waitsForJob — Waits for a job to finish           777ms
-✕ sample.poll#givesUp — Gives up on a user that never appears   829ms
-  error[V5104]: `poll.until` did not hold within 1s: status: expected [200], got 404
+✓ sample.poll#waitsForJob — Waits for a job to finish           766ms
+✕ sample.poll#givesUp — Gives up on a user that never appears   818ms
+  error[V5104]: poll timeout 1s: `poll.until` did not hold: expect.status: expected [200], got 404
      = at: call sample#getUser
 
-1 passed · 1 failed                                          831ms · profile default
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed · 1 failed                                          819ms · profile dev
+reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
+seed 7953418541669319: pass `--seed 7953418541669319` to run with the same generated data
 ```
 
 ### Wait for a body field, then save it
@@ -140,7 +141,7 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
             body:
               match:
                 name:
-                  type: string
+                  $type: string
           every: 500ms
           timeout: 10s
         save:
@@ -207,7 +208,7 @@ User 1 already has a name, so the first call ends the polling and the step takes
 A missing key:
 
 ```console
-error[V1005]: a poll needs `every`
+error[V1005]: `poll` needs `every`
  --> services/sample/pollbad.test.yaml:5:7
   |
 5 |       until:
@@ -215,7 +216,7 @@ error[V1005]: a poll needs `every`
   = help: add `every: 2s`: Pause between calls
 ```
 
-A missing `timeout` or `until` gives the same error: ``a poll needs `timeout` `` or ``a poll needs `until` ``.
+A missing `timeout` or `until` gives the same error: ``` `poll` needs `timeout` ``` or ``` `poll` needs `until` ```.
 
 A duration without a unit:
 
@@ -225,12 +226,13 @@ error[V2301]: invalid duration `2`
    |
 13 |       every: 2
    |              ^
-   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
-   = fix: Write 2ms (certain)
+   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
+   = fix: Write `2ms`
+   = fix: Write `2s`
 ```
 
 <Aside type="caution">
-The fix offered for a bare number writes milliseconds (`2ms`). Check that this is what you meant. `every: 2` most likely means `2s`.
+A bare number has two suggested fixes, `2ms` and `2s`, and neither is applied by `--fix`. `every: 2` most likely means `2s`, so pick the unit you meant.
 </Aside>
 
 - [V1005](/vc-rs/reference/diagnostics/v1005/): a required key is missing.

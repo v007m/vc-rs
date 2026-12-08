@@ -1,9 +1,10 @@
 //! Shape matchers: `type`, `exists`, `empty`, `length`, `format`.
 
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{Value, json};
 use vc_model::MatcherArg;
 
+use super::registry::Judged;
 use super::{Judge, MatcherRegistry, compare};
 
 /// Whether a value is of one `type`.
@@ -39,7 +40,7 @@ pub fn register(registry: MatcherRegistry) -> MatcherRegistry {
         .with("type", type_of)
         .with("exists", exists)
         .with("empty", empty)
-        .with("length", length)
+        .reporting("length", length)
         .with("format", format)
 }
 
@@ -79,12 +80,15 @@ fn empty(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<
     Ok(actual.and_then(length_of).is_some_and(|length| (length == 0) == wanted))
 }
 
-fn length(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<bool, String> {
-    let Some(length) = actual.and_then(length_of).map(Value::from) else { return Ok(false) };
-    match arg {
-        MatcherArg::Matcher(matcher) => judge.matches(matcher, Some(&length)),
-        _ => Ok(compare::same(&length, &judge.value(arg)?)),
-    }
+/// Holds when the length is what `arg` says; a failure reports the length it measured, as
+/// `{"$length": 5}`, beside the expected `{"$length": 3}`.
+fn length(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<Judged, String> {
+    let Some(length) = actual.and_then(length_of).map(Value::from) else { return Ok(Judged::from(false)) };
+    let holds = match arg {
+        MatcherArg::Matcher(matcher) => judge.matches(matcher, Some(&length))?,
+        _ => compare::same(&length, &judge.value(arg)?),
+    };
+    Ok(if holds { Judged::from(true) } else { Judged::failed(json!({"$length": length})) })
 }
 
 fn format(judge: &Judge<'_>, actual: Option<&Value>, arg: &MatcherArg) -> Result<bool, String> {

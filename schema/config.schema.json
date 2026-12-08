@@ -35,14 +35,25 @@
               "$ref": "#/$defs/authUse"
             }
           ],
-          "description": "Auth ID, `none`, or `id` + `vars`"
+          "description": "Auth ID, `none`, or `use` + `vars`"
         },
         "body": {
           "description": "Replaces the api's body"
         },
         "cache": {
-          "$ref": "#/$defs/cache",
-          "description": "Reuse the saves across runs"
+          "anyOf": [
+            {
+              "pattern": "^([0-9]+(ms|s|m|h|d))+$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/cache"
+            }
+          ],
+          "description": "Reuse the saves across runs: a duration, or `for` and `verify`",
+          "examples": [
+            "12h"
+          ]
         },
         "call": {
           "description": "The api to call",
@@ -50,6 +61,11 @@
             "users#create"
           ],
           "type": "string"
+        },
+        "cleanup": {
+          "default": true,
+          "description": "`false`: skip the api's cleanup",
+          "type": "boolean"
         },
         "command": {
           "description": "A shell command to run",
@@ -96,11 +112,6 @@
           ],
           "type": "string"
         },
-        "keep": {
-          "default": false,
-          "description": "Skip the api's cleanup",
-          "type": "boolean"
-        },
         "parallel": {
           "default": 1,
           "description": "Iterations at a time, with `repeat` or `forEach`",
@@ -113,13 +124,6 @@
         "poll": {
           "$ref": "#/$defs/poll",
           "description": "`until`, `every`, `timeout`"
-        },
-        "provides": {
-          "description": "Names a `function` or `test` action saves",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         },
         "query": {
           "additionalProperties": {
@@ -137,13 +141,30 @@
           "type": "integer"
         },
         "retry": {
-          "$ref": "#/$defs/retry",
-          "description": "`attempts`, `delay`"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/retry"
+            }
+          ],
+          "description": "Further attempts as a number, or `max` and `delay`",
+          "examples": [
+            2
+          ]
         },
         "save": {
           "additionalProperties": {},
           "description": "Values named for later steps, templated over `response`",
           "type": "object"
+        },
+        "saves": {
+          "description": "Names a `function` or `test` action saves",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "test": {
           "description": "A test whose calls to run",
@@ -153,11 +174,11 @@
           "type": "string"
         },
         "timeout": {
-          "description": "Time limit",
+          "description": "Time limit: one request attempt on a call, the whole test or `test:` action otherwise",
           "examples": [
             "30s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "vars": {
@@ -172,62 +193,39 @@
       "additionalProperties": false,
       "description": "What an agent may do under a profile",
       "properties": {
-        "approve": {
-          "default": [],
-          "description": "Methods sent once a person approves",
-          "items": {
-            "enum": [
-              "GET",
-              "POST",
-              "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD",
-              "OPTIONS"
-            ]
-          },
-          "type": "array"
-        },
         "call": {
-          "default": [],
-          "description": "Methods sent without asking",
+          "$ref": "#/$defs/callAccess",
+          "description": "What an agent's requests may do, by effect; an effect left out is `deny`",
           "examples": [
-            [
-              "GET",
-              "POST"
-            ]
-          ],
-          "items": {
-            "enum": [
-              "GET",
-              "POST",
-              "PUT",
-              "PATCH",
-              "DELETE",
-              "HEAD",
-              "OPTIONS"
-            ]
-          },
-          "type": "array"
+            {
+              "change": "ask",
+              "read": "allow"
+            }
+          ]
         },
         "run": {
-          "default": false,
-          "description": "Run tests, within `call` and `approve`",
-          "type": "boolean"
-        },
-        "writeDefinitions": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "enum": [
-                "ask"
-              ]
-            }
+          "default": "deny",
+          "description": "Run tests, within what `call` allows for what they send",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
           ],
-          "default": false,
-          "description": "Change definition files: `true`, `false` or `ask`"
+          "examples": [
+            "allow"
+          ]
+        },
+        "write": {
+          "default": "deny",
+          "description": "Change api and test files: `allow`, `ask` or `deny`",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "ask"
+          ]
         }
       },
       "type": "object"
@@ -236,8 +234,20 @@
       "additionalProperties": false,
       "description": "A notification rule",
       "properties": {
+        "enabled": {
+          "default": true,
+          "description": "`false`: it never sends",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Names the alert in messages",
+          "examples": [
+            "nightlyFailures"
+          ],
+          "type": "string"
+        },
         "notify": {
-          "description": "Channels: webhook, slack, teams, pagerduty, email",
+          "description": "Channels: webhook, slack, teams, pagerduty",
           "items": {
             "additionalProperties": {},
             "type": "object"
@@ -245,24 +255,47 @@
           "type": "array"
         },
         "on": {
-          "description": "Events that notify",
-          "items": {
-            "enum": [
-              "failure",
-              "blocked",
-              "recovery",
-              "flaky",
-              "threshold"
-            ]
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "enum": [
+                "failed",
+                "blocked",
+                "recovered",
+                "flaky",
+                "thresholdBreached"
+              ]
+            },
+            {
+              "items": {
+                "enum": [
+                  "failed",
+                  "blocked",
+                  "recovered",
+                  "flaky",
+                  "thresholdBreached"
+                ]
+              },
+              "type": "array"
+            }
+          ],
+          "default": [
+            "failed"
+          ],
+          "description": "Events that notify: one, or a list"
         },
         "profiles": {
-          "description": "Only runs under these profiles",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Only runs under these profiles: one, or a list"
         },
         "tags": {
           "description": "Only tests with these tags",
@@ -310,6 +343,25 @@
           "description": "`awsSigV4`: the access key ID",
           "type": "string"
         },
+        "alg": {
+          "description": "`jwt`, `oauth2JwtBearer`: the signing algorithm",
+          "enum": [
+            "HS256",
+            "HS384",
+            "HS512",
+            "RS256",
+            "RS384",
+            "RS512",
+            "PS256",
+            "PS384",
+            "PS512",
+            "ES256",
+            "ES384"
+          ],
+          "examples": [
+            "RS256"
+          ]
+        },
         "apply": {
           "$ref": "#/$defs/apply",
           "description": "`flow`: what is added to each request"
@@ -318,14 +370,18 @@
           "description": "`oauth2ClientCredentials`: audience",
           "type": "string"
         },
-        "authorizeUrl": {
-          "description": "`oauth2AuthorizationCode`: authorize endpoint",
+        "authorizationUrl": {
+          "description": "`oauth2AuthorizationCode`: authorization endpoint",
           "type": "string"
         },
-        "cache": {
-          "default": false,
-          "description": "Keep the credentials across runs, encrypted",
-          "type": "boolean"
+        "claims": {
+          "additionalProperties": {},
+          "description": "`jwt`, `oauth2JwtBearer`: the claims; `iat`, `exp` and `jti` are set unless written",
+          "type": "object"
+        },
+        "clientAssertion": {
+          "$ref": "#/$defs/clientAssertion",
+          "description": "`oauth2*`: sign a JWT to authenticate the client instead of `clientSecret`"
         },
         "clientCert": {
           "description": "An `http.tls.clients` ID sent with every request; `none` sends none",
@@ -339,15 +395,20 @@
           "type": "string"
         },
         "clientSecret": {
-          "description": "`oauth2*`: client secret, where the server wants one",
+          "description": "`oauth2*`: client secret, where the server wants one (V2318)",
           "type": "string"
         },
         "config": {
           "description": "`plugin`: its settings"
         },
         "expiresIn": {
-          "description": "`flow`: a duration, when the credentials go stale; a template is fine",
+          "description": "`flow`, `jwt`: a duration, when the credentials go stale; `oauth2JwtBearer`: how long its assertion is good for; a template is fine",
           "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {},
+          "description": "`jwt`, `oauth2JwtBearer`: more header fields; not `alg`",
+          "type": "object"
         },
         "id": {
           "description": "Referenced as `auth: <id>`",
@@ -357,21 +418,29 @@
           "type": "string"
         },
         "in": {
-          "description": "`apiKey`: where the key goes",
+          "description": "`apiKey`, `jwt`: where the key or token goes",
           "enum": [
             "header",
             "query"
           ]
         },
+        "key": {
+          "description": "`jwt`, `oauth2JwtBearer`: the signing key, PEM or JWK, or an HS* secret (V4015)",
+          "type": "string"
+        },
+        "keyId": {
+          "description": "`jwt`, `oauth2JwtBearer`: the header's `kid`",
+          "type": "string"
+        },
         "name": {
-          "description": "Display name; for `apiKey`, the header or query name",
+          "description": "Display name; for `apiKey` and `jwt`, the header or query name",
           "type": "string"
         },
         "password": {
           "description": "`basic`, `oauth2Password`",
           "type": "string"
         },
-        "payload": {
+        "payloadSigning": {
           "default": "signed",
           "description": "`awsSigV4`: `unsigned` signs `UNSIGNED-PAYLOAD` instead of the body's hash",
           "enum": [
@@ -387,28 +456,31 @@
           "description": "`plugin`: the auth plugin",
           "type": "string"
         },
+        "prefix": {
+          "description": "`jwt`: written before the token; `none` writes none",
+          "type": "string"
+        },
         "redirectPort": {
           "description": "`oauth2AuthorizationCode`: local redirect port",
           "type": "integer"
         },
         "refreshBefore": {
           "default": "1m",
-          "description": "`flow`: re-run this long before expiry",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "description": "`flow`, `jwt`, `plugin`, `oauth2*`: fetch the credentials again this long before expiry",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "refreshOn": {
-          "default": [
-            401
-          ],
-          "description": "`flow`: statuses that re-run the flow",
-          "items": {
-            "type": "integer"
-          },
-          "type": "array"
+          "description": "`flow`, `jwt`, `plugin`, `oauth2*`: statuses that fetch the credentials again: codes or classes such as `4xx`",
+          "type": [
+            "integer",
+            "string",
+            "array",
+            "object"
+          ]
         },
         "refreshToken": {
-          "description": "`oauth2Refresh`: long-lived refresh token",
+          "description": "`oauth2RefreshToken`: long-lived refresh token",
           "type": "string"
         },
         "region": {
@@ -417,6 +489,13 @@
             "us-east-1"
           ],
           "type": "string"
+        },
+        "requests": {
+          "description": "`flow`: the requests that produce credentials",
+          "items": {
+            "$ref": "#/$defs/flowRequest"
+          },
+          "type": "array"
         },
         "scopes": {
           "description": "`oauth2*`: scopes requested",
@@ -440,19 +519,12 @@
           "description": "`awsSigV4`: a temporary credential's token; empty sends none",
           "type": "string"
         },
-        "steps": {
-          "description": "`flow`: the requests that produce credentials",
-          "items": {
-            "$ref": "#/$defs/flowStep"
-          },
-          "type": "array"
-        },
         "token": {
           "description": "`bearer`: a fixed token",
           "type": "string"
         },
         "tokenUrl": {
-          "description": "`oauth2*`: token endpoint",
+          "description": "`oauth2*`, `oauth2JwtBearer`: token endpoint",
           "type": "string"
         },
         "type": {
@@ -464,11 +536,13 @@
             "oauth2ClientCredentials",
             "oauth2Password",
             "oauth2AuthorizationCode",
-            "oauth2Refresh",
+            "oauth2RefreshToken",
             "flow",
             "plugin",
             "mtls",
-            "awsSigV4"
+            "awsSigV4",
+            "jwt",
+            "oauth2JwtBearer"
           ]
         },
         "username": {
@@ -495,7 +569,7 @@
       "additionalProperties": false,
       "description": "An auth with vars for it",
       "properties": {
-        "id": {
+        "use": {
           "description": "The auth's ID",
           "examples": [
             "shopOauth"
@@ -509,7 +583,7 @@
         }
       },
       "required": [
-        "id"
+        "use"
       ],
       "type": "object"
     },
@@ -517,10 +591,10 @@
       "additionalProperties": false,
       "description": "Exponential backoff",
       "properties": {
-        "base": {
+        "delay": {
           "default": "100ms",
           "description": "First pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "jitter": {
@@ -531,7 +605,7 @@
         "max": {
           "default": "2s",
           "description": "Longest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },
@@ -556,9 +630,14 @@
               "$file": "schemas/user.json"
             }
           ],
-          "type": [
-            "object",
-            "string"
+          "type": "object"
+        },
+        "size": {
+          "description": "Matcher on the body size",
+          "examples": [
+            {
+              "$lt": "100kb"
+            }
           ]
         }
       },
@@ -568,17 +647,17 @@
       "additionalProperties": false,
       "description": "Keep the action's saves across runs",
       "properties": {
-        "check": {
-          "$ref": "#/$defs/action",
-          "description": "Quick call that confirms the cached data still exists"
-        },
         "for": {
           "description": "How long the result is reused",
           "examples": [
             "12h"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
+        },
+        "verify": {
+          "$ref": "#/$defs/action",
+          "description": "Quick call that confirms the cached data still exists"
         }
       },
       "required": [
@@ -586,14 +665,138 @@
       ],
       "type": "object"
     },
+    "callAccess": {
+      "additionalProperties": false,
+      "description": "What an agent's requests may do, by what they do to the service",
+      "properties": {
+        "change": {
+          "default": "deny",
+          "description": "Requests that create or update: `POST`, `PUT`, `PATCH`, a GraphQL mutation, a gRPC call; what is not classified",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "ask"
+          ]
+        },
+        "delete": {
+          "default": "deny",
+          "description": "Requests that remove: `DELETE`",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "deny"
+          ]
+        },
+        "read": {
+          "default": "deny",
+          "description": "Requests that change nothing: `GET`, `HEAD`, `OPTIONS`, a GraphQL query",
+          "enum": [
+            "allow",
+            "ask",
+            "deny"
+          ],
+          "examples": [
+            "allow"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "clientAssertion": {
+      "additionalProperties": false,
+      "description": "A JWT the client authenticates with (`private_key_jwt`)",
+      "properties": {
+        "alg": {
+          "description": "The signing algorithm",
+          "enum": [
+            "HS256",
+            "HS384",
+            "HS512",
+            "RS256",
+            "RS384",
+            "RS512",
+            "PS256",
+            "PS384",
+            "PS512",
+            "ES256",
+            "ES384"
+          ],
+          "examples": [
+            "ES256"
+          ]
+        },
+        "claims": {
+          "additionalProperties": {},
+          "description": "Claims added to `iss`, `sub`, `aud`, `exp` and `jti`, or written over them",
+          "type": "object"
+        },
+        "expiresIn": {
+          "default": "1m",
+          "description": "How long each assertion is good for",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {},
+          "description": "More header fields; not `alg`",
+          "type": "object"
+        },
+        "key": {
+          "description": "The signing key, PEM or JWK, or an HS* secret (V4015)",
+          "type": "string"
+        },
+        "keyId": {
+          "description": "The header's `kid`",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alg",
+        "key"
+      ],
+      "type": "object"
+    },
+    "configGrpc": {
+      "additionalProperties": false,
+      "description": "Where `grpc` api files find their `.proto` files",
+      "properties": {
+        "protoRoots": {
+          "description": "Import paths, relative to the project root",
+          "examples": [
+            [
+              "proto",
+              "vendor/googleapis"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "configHttp": {
       "additionalProperties": false,
       "description": "Transport settings: retries and TLS",
       "properties": {
         "retry": {
-          "$ref": "#/$defs/httpRetry",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/httpRetry"
+            }
+          ],
           "default": {
-            "attempts": 0
+            "max": 0
           },
           "description": "Retry one request on a transport failure"
         },
@@ -659,12 +862,6 @@
       "additionalProperties": false,
       "description": "Defaults for every request and test",
       "properties": {
-        "concurrency": {
-          "default": 16,
-          "description": "Test instances in flight",
-          "minimum": 1,
-          "type": "integer"
-        },
         "headers": {
           "additionalProperties": {
             "type": "string"
@@ -672,20 +869,21 @@
           "description": "Sent with every request",
           "type": "object"
         },
-        "perHost": {
-          "default": 8,
-          "description": "Connections per host",
-          "minimum": 1,
-          "type": "integer"
-        },
         "retry": {
-          "$ref": "#/$defs/retry",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/retry"
+            }
+          ],
           "description": "Applied to every test unless overridden"
         },
         "timeout": {
           "default": "30s",
           "description": "Per request",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },
@@ -721,7 +919,7 @@
               "data": {
                 "match": {
                   "total": {
-                    "gt": 0
+                    "$gt": 0
                   }
                 }
               },
@@ -730,7 +928,7 @@
           ]
         },
         "send": {
-          "description": "A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket`",
+          "description": "A message to send, rendered before the stream opens; a map or list is sent as JSON; only on `websocket` and `grpc`",
           "examples": [
             {
               "type": "join"
@@ -746,7 +944,7 @@
       "properties": {
         "body": {
           "$ref": "#/$defs/bodyExpect",
-          "description": "Checks on the body: schema, match, equals"
+          "description": "Checks on the body: schema, match, equals, size"
         },
         "cel": {
           "additionalProperties": {
@@ -768,16 +966,7 @@
           "type": "array"
         },
         "errors": {
-          "anyOf": [
-            {
-              "enum": [
-                "none",
-                "any"
-              ]
-            },
-            {}
-          ],
-          "description": "A `graphql` response's errors: `none`, `any`, entries or a matcher (D345)",
+          "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any",
           "examples": [
             [
               {
@@ -793,14 +982,14 @@
           "examples": [
             {
               "content-type": {
-                "contains": "json"
+                "$contains": "json"
               }
             }
           ],
           "type": "object"
         },
         "messages": {
-          "description": "A stream call's messages, in order: `every`, `some`, `none` or `length` (D380)",
+          "description": "A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`",
           "examples": [
             {
               "none": {
@@ -818,16 +1007,8 @@
           "description": "Drop every inherited check and keep only these",
           "type": "boolean"
         },
-        "size": {
-          "description": "Matcher on the body size",
-          "examples": [
-            {
-              "lt": "100kb"
-            }
-          ]
-        },
         "status": {
-          "description": "Code, list of codes, class (`2xx`) or matcher",
+          "description": "Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16",
           "examples": [
             [
               200,
@@ -841,21 +1022,41 @@
             "object"
           ]
         },
+        "statusMessage": {
+          "description": "A `grpc` response's `grpc-message`",
+          "examples": [
+            {
+              "$contains": "not found"
+            }
+          ]
+        },
         "timing": {
           "$ref": "#/$defs/timing",
           "description": "Matchers on the request phases",
           "examples": [
             {
               "total": {
-                "lt": "500ms"
+                "$lt": "500ms"
               }
             }
           ]
+        },
+        "trailers": {
+          "additionalProperties": {},
+          "description": "Matcher per `grpc` trailer; names are case-insensitive",
+          "examples": [
+            {
+              "x-request-id": {
+                "$exists": true
+              }
+            }
+          ],
+          "type": "object"
         }
       },
       "type": "object"
     },
-    "flowStep": {
+    "flowRequest": {
       "additionalProperties": false,
       "description": "One request of a flow auth",
       "properties": {
@@ -874,7 +1075,7 @@
           "type": "object"
         },
         "id": {
-          "description": "Names the step",
+          "description": "Names the request",
           "examples": [
             "login"
           ],
@@ -902,7 +1103,7 @@
         },
         "save": {
           "additionalProperties": {},
-          "description": "Values for later steps and `apply`",
+          "description": "Values for later requests and `apply`",
           "type": "object"
         },
         "timeout": {
@@ -910,7 +1111,7 @@
           "examples": [
             "5s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "url": {
@@ -945,44 +1146,26 @@
     },
     "generator": {
       "additionalProperties": false,
-      "description": "A named fake-data generator; write one kind key",
+      "description": "A named fake-data generator: an ID for a Faker call",
       "properties": {
-        "fromRegExp": {
-          "description": "Text matching a pattern",
+        "fake": {
+          "description": "The Faker call, written as in `${fake.…}` without the wrapper",
           "examples": [
-            "[A-Z][a-z]{4,12} Team"
+            "string.fromRegExp('[A-Z][a-z]{4,12} Team')"
           ],
           "type": "string"
         },
         "id": {
-          "description": "Used as `${fake.<id>}`",
+          "description": "Used as `${generator.<id>}`",
           "examples": [
             "teamName"
           ],
           "type": "string"
-        },
-        "int": {
-          "$ref": "#/$defs/intRange",
-          "description": "A whole number in a range"
-        },
-        "lorem": {
-          "$ref": "#/$defs/lorem",
-          "description": "Placeholder text"
-        },
-        "oneOf": {
-          "description": "One of the values",
-          "examples": [
-            [
-              "PRIVATE",
-              "PUBLIC"
-            ]
-          ],
-          "items": {},
-          "type": "array"
         }
       },
       "required": [
-        "id"
+        "id",
+        "fake"
       ],
       "type": "object"
     },
@@ -991,15 +1174,15 @@
       "description": "Run history and retention",
       "properties": {
         "bodies": {
-          "default": "failures",
+          "default": "failed",
           "description": "Which exchanges keep their bodies",
           "enum": [
             "none",
-            "failures",
+            "failed",
             "all"
           ]
         },
-        "keep": {
+        "keepRuns": {
           "anyOf": [
             {
               "type": "integer"
@@ -1019,25 +1202,8 @@
           "examples": [
             "1mb"
           ],
-          "pattern": "^[0-9]+(b|kb|mb|gb)$",
+          "pattern": "^[0-9]+(b|kb|mb|gb|kib|mib|gib)$",
           "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "hooks": {
-      "additionalProperties": false,
-      "description": "How TypeScript and JavaScript hooks run",
-      "properties": {
-        "threads": {
-          "default": 1,
-          "description": "Hook runtimes, each on its own thread, so that many hooks run at once (D325)",
-          "examples": [
-            4
-          ],
-          "maximum": 64,
-          "minimum": 1,
-          "type": "integer"
         }
       },
       "type": "object"
@@ -1061,18 +1227,18 @@
       "additionalProperties": false,
       "description": "Transport retry of one request",
       "properties": {
-        "attempts": {
+        "backoff": {
+          "$ref": "#/$defs/backoff",
+          "description": "Pause between attempts"
+        },
+        "max": {
           "default": 0,
-          "description": "Further attempts; 0 is off",
+          "description": "Further attempts after the first; 0 is off",
           "examples": [
             2
           ],
           "minimum": 0,
           "type": "integer"
-        },
-        "backoff": {
-          "$ref": "#/$defs/backoff",
-          "description": "Pause between attempts"
         },
         "methods": {
           "default": [
@@ -1104,7 +1270,13 @@
             503,
             504
           ],
-          "description": "Failures and statuses that are retried",
+          "description": "Failures, and statuses as a code or a class, that are retried",
+          "examples": [
+            [
+              "connect",
+              "5xx"
+            ]
+          ],
           "items": {
             "anyOf": [
               {
@@ -1113,7 +1285,12 @@
               {
                 "enum": [
                   "connect",
-                  "timeout"
+                  "timeout",
+                  "1xx",
+                  "2xx",
+                  "3xx",
+                  "4xx",
+                  "5xx"
                 ]
               }
             ]
@@ -1123,27 +1300,30 @@
       },
       "type": "object"
     },
-    "intRange": {
+    "limits": {
       "additionalProperties": false,
-      "description": "A range of whole numbers",
+      "description": "How much runs at once",
       "properties": {
-        "max": {
-          "description": "Largest value",
+        "concurrency": {
+          "default": 16,
+          "description": "Test instances in flight",
+          "minimum": 1,
           "type": "integer"
         },
-        "min": {
-          "description": "Smallest value",
+        "connectionsPerHost": {
+          "default": 8,
+          "description": "Connections open to one host at a time, in test runs and load runs",
+          "minimum": 1,
           "type": "integer"
-        }
-      },
-      "type": "object"
-    },
-    "lorem": {
-      "additionalProperties": false,
-      "description": "Placeholder text",
-      "properties": {
-        "words": {
-          "description": "How many words",
+        },
+        "hookThreads": {
+          "default": 1,
+          "description": "Hook runtimes, each on its own thread, so that many hooks run at once",
+          "examples": [
+            4
+          ],
+          "maximum": 64,
+          "minimum": 1,
           "type": "integer"
         }
       },
@@ -1212,7 +1392,7 @@
           "examples": [
             "2s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "timeout": {
@@ -1220,7 +1400,7 @@
           "examples": [
             "1m"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "until": {
@@ -1249,7 +1429,7 @@
           "type": "boolean"
         },
         "id": {
-          "description": "Lowercase profile name",
+          "description": "The profile name, camelCase",
           "examples": [
             "staging"
           ],
@@ -1303,9 +1483,9 @@
       "description": "One masking rule; write `regex`, `cel` or `function`",
       "properties": {
         "cel": {
-          "description": "Masks a JSON field when true; `item.name` and `item.value` are the field",
+          "description": "Masks a JSON field when true; `field.name` and `field.value` are the field",
           "examples": [
-            "item.name == 'ssn'"
+            "field.name == 'ssn'"
           ],
           "type": "string"
         },
@@ -1349,26 +1529,26 @@
       "additionalProperties": false,
       "description": "Re-run the whole test instance after a failure",
       "properties": {
-        "attempts": {
-          "description": "Further attempts after the first",
-          "examples": [
-            2
-          ],
-          "minimum": 0,
-          "type": "integer"
-        },
         "delay": {
           "default": "0s",
           "description": "Pause between attempts",
           "examples": [
             "1s"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
+        },
+        "max": {
+          "description": "Further attempts after the first",
+          "examples": [
+            2
+          ],
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
-        "attempts"
+        "max"
       ],
       "type": "object"
     },
@@ -1407,7 +1587,7 @@
           },
           "type": "array"
         },
-        "profile": {
+        "profiles": {
           "anyOf": [
             {
               "type": "string"
@@ -1429,7 +1609,7 @@
             "githubActions"
           ]
         },
-        "selector": {
+        "selectors": {
           "anyOf": [
             {
               "type": "string"
@@ -1498,7 +1678,7 @@
           "description": "The whole request",
           "examples": [
             {
-              "lt": "500ms"
+              "$lt": "500ms"
             }
           ]
         }
@@ -1510,20 +1690,11 @@
       "description": "Trusted roots and client certificates",
       "properties": {
         "ca": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          ],
-          "description": "Roots trusted on top of the OS store: a path or inline PEM, or a list",
+          "description": "Roots trusted on top of the OS store: PEM text or `{$file: path}`, or a list",
           "examples": [
-            "certs/internal-ca.pem"
+            {
+              "$file": "certs/internal-ca.pem"
+            }
           ]
         },
         "clients": {
@@ -1541,11 +1712,12 @@
       "description": "A client certificate; give `cert` and `key`, or `pkcs12`",
       "properties": {
         "cert": {
-          "description": "The certificate chain, leaf first: a path or inline PEM",
+          "description": "The certificate chain, leaf first: PEM text or `{$file: path}`",
           "examples": [
-            "certs/partner.crt"
-          ],
-          "type": "string"
+            {
+              "$file": "certs/partner.crt"
+            }
+          ]
         },
         "hosts": {
           "description": "Sent to these: `host`, `host:port` or `*.domain`",
@@ -1567,11 +1739,10 @@
           "type": "string"
         },
         "key": {
-          "description": "Its private key: a path or inline PEM",
+          "description": "Its private key: PEM text or `{$file: path}`",
           "examples": [
             "${secret.PARTNER_KEY}"
-          ],
-          "type": "string"
+          ]
         },
         "name": {
           "description": "Shown in reports",
@@ -1589,11 +1760,18 @@
           "type": "string"
         },
         "profiles": {
-          "description": "Only under these profiles",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Only under these profiles: one, or a list"
         }
       },
       "required": [
@@ -1607,6 +1785,10 @@
   "additionalProperties": false,
   "description": "The project config, `vibranium.config.yaml`",
   "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
     "afterRun": {
       "description": "Actions run once after the last test",
       "items": {
@@ -1650,17 +1832,21 @@
       },
       "type": "array"
     },
+    "grpc": {
+      "$ref": "#/$defs/configGrpc",
+      "description": "Where `grpc` api files find their `.proto` files"
+    },
     "history": {
       "$ref": "#/$defs/history",
       "description": "Run history and retention"
     },
-    "hooks": {
-      "$ref": "#/$defs/hooks",
-      "description": "How TypeScript and JavaScript hooks run"
-    },
     "http": {
       "$ref": "#/$defs/configHttp",
       "description": "Transport settings"
+    },
+    "limits": {
+      "$ref": "#/$defs/limits",
+      "description": "How much runs at once"
     },
     "paths": {
       "$ref": "#/$defs/paths",
@@ -1693,7 +1879,7 @@
       "description": "Output formats and folder"
     },
     "schedules": {
-      "description": "Runs started on a cron (D520)",
+      "description": "Runs started on a cron",
       "items": {
         "$ref": "#/$defs/schedule"
       },

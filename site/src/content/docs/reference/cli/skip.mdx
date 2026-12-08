@@ -44,14 +44,14 @@ tests:
 ### Skip a file until a date
 
 ```console
-$ vc skip users.crud --reason "auth broken in staging" --until 2026-12-01
-✓ skipped users.crud until 2026-12-01: auth broken in staging
+$ vc skip users.crud --reason "auth broken in staging" --until 2027-01-31
+✓ skipped users.crud until 2027-01-31: auth broken in staging
 ```
 
 ```yaml title="services/users/crud.test.yaml"
 skip:
   reason: auth broken in staging
-  until: 2026-12-01
+  until: 2027-01-31
 tests:
   ...
 ```
@@ -60,13 +60,13 @@ tests:
 
 ```console
 $ vc plan users.crud
-plan  0 tests in 0 files · 2 skipped · profile default
+plan  0 tests in 0 files · 2 skipped · profile dev
 skipped
   users.crud#listsUsers: auth broken in staging
   users.crud#rejectsAnonymousListUsers: auth broken in staging
 $ vc list tests --skipped
-users.crud#listsUsers  Lists users  (skipped: auth broken in staging, until 2026-12-01)
-users.crud#rejectsAnonymousListUsers  List users needs a signed-in caller  (skipped: auth broken in staging, until 2026-12-01)
+users.crud#listsUsers  Lists users  (skipped: auth broken in staging, until 2027-01-31)
+users.crud#rejectsAnonymousListUsers  List users needs a signed-in caller  (skipped: auth broken in staging, until 2027-01-31)
 ```
 
 Both show the reason; `vc list tests --skipped` adds the `until` date. A file skip applies to every test in it. To run skipped tests anyway, pass [`vc run --include-skipped`](/vc-rs/reference/cli/run/).
@@ -86,7 +86,7 @@ $ vc skip users.crud --reason x --until 12/01/2026
 error: `12/01/2026` is not a date
   = help: write it as YYYY-MM-DD: `--until 2026-12-01`
 $ vc skip users.crud --reason x --until 2026-11-01
-error: V3104: `--until 2026-11-01` is before today (2026-11-11), so the skip has expired
+error[V3104]: `--until 2026-11-01` is before today (2026-12-07), so the skip has expired
   = help: give today or a later date, or leave `--until` out
 $ vc skip users.crud --reason x
 error: `users.crud` is already skipped

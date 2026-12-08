@@ -5,8 +5,7 @@ vars:
 profiles:
   - id: dev
     default: true
-defaults:
+limits:
   concurrency: 0
-  perHost: -1
-hooks:
-  threads: 0
+  connectionsPerHost: -1
+  hookThreads: 0

@@ -16,7 +16,6 @@ auth:
 ```
 
 ```yaml title="services/slow/slow.api.yaml"
-id: slow
 baseUrl: http://localhost:7421
 auth: apiToken
 ```
@@ -33,7 +32,7 @@ $ vc call slow#hdr
     "authorization": "••••",
 ```
 
-The types are `basic`, `bearer`, `apiKey`, `oauth2ClientCredentials`, `oauth2Password`, `oauth2AuthorizationCode`, `oauth2Refresh`, `flow` and `plugin`. A typo gets a certain fix:
+The types are `basic`, `bearer`, `apiKey`, `oauth2ClientCredentials`, `oauth2Password`, `oauth2AuthorizationCode`, `oauth2RefreshToken`, `flow`, `plugin`, `mtls`, `awsSigV4`, `jwt` and `oauth2JwtBearer`. A typo gets a suggested fix, which `vc check --fix` leaves for you to accept:
 
 ```yaml wrong V2302 title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -48,13 +47,15 @@ auth:
 
 ```console
 $ vc check
-error[V2302]: expected one of basic, bearer, apiKey, oauth2ClientCredentials, oauth2Password, oauth2AuthorizationCode, oauth2Refresh, flow, plugin, found `bearr`
+error[V2302]: expected one of basic, bearer, apiKey, oauth2ClientCredentials, oauth2Password, oauth2AuthorizationCode, oauth2RefreshToken, flow, plugin, mtls, awsSigV4, jwt, oauth2JwtBearer, found `bearr`
  --> vibranium.config.yaml:7:11
   |
 7 |     type: bearr
   |           ^^^^^ not a known value
   = help: did you mean `bearer`?
-  = fix: Replace with bearer (certain)
+  = fix: Write `bearer`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 Each type's keys, token caching and login flows are in the auth reference.

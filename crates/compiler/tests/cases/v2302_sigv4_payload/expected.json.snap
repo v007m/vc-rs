@@ -17,9 +17,9 @@ input_file: crates/compiler/tests/cases/v2302_sigv4_payload/project
         "span": {
           "path": "vibranium.config.yaml",
           "line": 13,
-          "column": 14,
+          "column": 21,
           "endLine": 13,
-          "endColumn": 23
+          "endColumn": 30
         },
         "text": "not a known value"
       },

@@ -23,7 +23,7 @@ tests:
         match:
           email: ada@example.com
           id:
-            type: string
+            $type: string
 
   - id: getsCreatedUser
     name: Returns the user that was just created
@@ -37,7 +37,7 @@ tests:
           id: ${var.userId}
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
 
   - id: rejectsMissingEmail
     name: Rejects a user without an email

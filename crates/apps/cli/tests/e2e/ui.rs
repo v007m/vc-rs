@@ -107,7 +107,7 @@ mod served {
         let config = CONFIG
             .1
             .replace("http://x", base)
-            .replace("default: true\n", "default: true\n    agents: {run: true, call: [GET]}\n");
+            .replace("default: true\n", "default: true\n    agents: {run: allow, call: {read: allow}}\n");
         let project = Project::new(&[USERS, CRUD]);
         project.write(CONFIG.0, &config);
         project

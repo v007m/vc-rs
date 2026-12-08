@@ -8,7 +8,8 @@ use std::fmt::Write as _;
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::{TestStatus, Totals};
 
-use crate::view::{TeardownView, TestView};
+use crate::teardown::TeardownView;
+use crate::view::TestView;
 use crate::{Destination, Format, RunSnapshot, text, xml};
 
 /// The file the format writes.
@@ -29,7 +30,8 @@ fn document(snapshot: &RunSnapshot) -> String {
     let run = &snapshot.run;
     let suites: String = suites(snapshot).iter().map(|(file, tests)| suite(file, tests, run.seed)).collect();
     let head = xml::open("testsuites", &counts(snapshot.project(), run.totals, run.duration_ms));
-    let teardown: String = snapshot.teardown_failures.iter().map(teardown_failure).collect();
+    let lifecycle = snapshot.setup_failures.iter().chain(&snapshot.teardown_failures);
+    let teardown: String = lifecycle.map(teardown_failure).collect();
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{head}\n{suites}{teardown}</testsuites>\n")
 }
 
@@ -97,9 +99,7 @@ fn outcome(view: &TestView) -> String {
         TestStatus::Passed => return String::new(),
         TestStatus::Failed => xml::element("failure", &[("message", message), ("type", code)], Some(&view.detail)),
         TestStatus::Blocked => xml::element("error", &[("message", message), ("type", code)], Some(&view.detail)),
-        TestStatus::Skipped => {
-            xml::element("skipped", &[("message", view.skip_reason.clone().unwrap_or_default())], None)
-        }
+        TestStatus::Skipped => xml::element("skipped", &[("message", view.reason.clone().unwrap_or_default())], None),
         TestStatus::Flaky => xml::element("system-out", &[], Some(&flaky(view, &message))),
         TestStatus::AllowedFailure => {
             xml::element("skipped", &[("message", allowed(view, &message))], Some(&view.detail))
@@ -110,7 +110,7 @@ fn outcome(view: &TestView) -> String {
 
 /// `allowed to fail (reason): message`, a skipped case with its failure (D248).
 fn allowed(view: &TestView, message: &str) -> String {
-    let reason = view.skip_reason.as_ref().map(|reason| format!(" ({reason})")).unwrap_or_default();
+    let reason = view.reason.as_ref().map(|reason| format!(" ({reason})")).unwrap_or_default();
     format!("allowed to fail{reason}: {message}")
 }
 

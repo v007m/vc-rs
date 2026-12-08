@@ -19,7 +19,7 @@ input_file: crates/compiler/tests/cases/v2105_step_order/project
           "line": 5,
           "column": 21,
           "endLine": 5,
-          "endColumn": 37
+          "endColumn": 42
         },
         "text": ""
       },

@@ -1,0 +1,9 @@
+tests:
+  - id: readsUsers
+    call: sample#listUsers
+    expect:
+      body: {schema: /schemas/user.json}
+  - id: readsMissing
+    call: sample#listUsers
+    expect:
+      body: {schema: schemas/missing.json}

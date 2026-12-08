@@ -62,7 +62,8 @@ async fn runs_the_line_in_the_root_with_values_quoted_and_vars_exported() {
     let line = format!("seed --user {} && echo done", word("it's; exit 7").unwrap_or_default());
     assert_eq!((spec.program.as_str(), spec.args.clone()), (program, vec![flag.to_owned(), line]));
     assert_eq!(spec.cwd, Some(PathBuf::from("/project")));
-    let env = [("FROM_DOTENV", "yes"), ("VIB_VAR_userId", "it's; exit 7")].map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let env = [("FROM_DOTENV", "yes"), ("VC_VAR_userId", "it's; exit 7"), ("VIB_VAR_userId", "it's; exit 7")]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()));
     assert_eq!(spec.env, env, "a var that does not render here is left out");
     assert_eq!((spec.timeout, spec.output_cap), (Duration::from_secs(30), 64 * 1024));
 }
@@ -135,7 +136,7 @@ async fn a_timeout_or_a_missing_shell_fails_with_its_code() {
     let after = Duration::from_millis(50);
     let (commands, _) = runner(Err(CommandError::TimedOut { program: "sh".into(), after }));
     let report = run(Fixture::new(), "sleep 5", commands).await;
-    assert_eq!(failure(&report), Some((Code::V5104.to_string().as_str(), "`sh` did not finish within 50ms")));
+    assert_eq!(failure(&report), Some((Code::V5104.to_string().as_str(), "command timeout 50ms: `sh` did not finish")));
     let (commands, _) = runner(Err(CommandError::NotFound { program: "sh".into() }));
     let report = run(Fixture::new(), "x", commands).await;
     assert_eq!(failure(&report).map(|(code, _)| code), Some(Code::V5110.to_string().as_str()));

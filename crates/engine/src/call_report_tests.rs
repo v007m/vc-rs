@@ -83,7 +83,7 @@ async fn a_call_that_got_no_response_has_no_exchange_and_says_why() {
 
 const RULED: (&str, &[u8]) = (
     "vibranium.config.yaml",
-    b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nredact:\n  rules:\n    - regex: 'note-[0-9]+'\n    - cel: \"item.name == 'team'\"\n",
+    b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nredact:\n  rules:\n    - regex: 'note-[0-9]+'\n    - cel: \"field.name == 'team'\"\n",
 );
 const NOTES: (&str, &[u8]) = (
     "services/notes/notes.api.yaml",

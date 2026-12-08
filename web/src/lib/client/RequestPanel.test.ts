@@ -142,7 +142,7 @@ describe('RequestPanel', () => {
     expect(added.textContent).toContain('timing total lt 500ms');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(sent.calls[0]?.draft?.edits).toEqual([
-      { pointer: '/apis/1/expect/timing/total', op: 'set', value: { lt: '500ms' } },
+      { pointer: '/apis/1/expect/timing/total', op: 'set', value: { $lt: '500ms' } },
     ]);
   });
 

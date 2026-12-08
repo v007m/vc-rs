@@ -1,0 +1,33 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/project
+---
+error[V2105]: `request.nope` is not a part of a request
+ --> services/users/crud.test.yaml:8:36
+  |
+8 |       body: {match: {a: "${request.nope}", b: "${run.profile}", c: "${iteration.total}"}}
+  |                                    ^^^^ unknown part
+  = help: a request has method, url, headers, body
+
+error[V2105]: `run.profile` is not a part of the run
+ --> services/users/crud.test.yaml:8:54
+  |
+8 |       body: {match: {a: "${request.nope}", b: "${run.profile}", c: "${iteration.total}"}}
+  |                                                      ^^^^^^^ unknown part
+  = help: the run has id, profiles, startedAt
+  = help: did you mean `profiles`?
+  = fix: Write `profiles`
+
+error[V2105]: `iteration.total` is not a part of an iteration
+ --> services/users/crud.test.yaml:8:81
+  |
+8 |       body: {match: {a: "${request.nope}", b: "${run.profile}", c: "${iteration.total}"}}
+  |                                                                                 ^^^^^ unknown part
+  = help: an iteration has index, count
+
+error[V2105]: `run.nope` is not a part of the run
+ --> services/users/crud.test.yaml:9:21
+  |
+9 |       cel: {x: "run.nope == 1"}
+  |                     ^^^^ unknown part
+  = help: the run has id, profiles, startedAt

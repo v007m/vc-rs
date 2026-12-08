@@ -25,13 +25,19 @@ the work by the input it is given.
 
 ## Wrong
 
-```yaml title="services/orders/orders.test.yaml"
+```yaml title="services/orders/orders.api.yaml"
+apis:
+  - id: listOrders
+    path: /orders
+```
+
+```yaml title="services/orders/listing.test.yaml"
 tests:
   - id: listsOrders
     call: orders#listOrders
     expect:
       custom:
-        - function: ../../hooks/checks.ts#hasOrders
+        - function: /hooks/checks.ts#hasOrders
 ```
 
 ```ts title="hooks/checks.ts"
@@ -46,13 +52,19 @@ export function hasOrders({ response }: { response: { body: unknown[] } }): bool
 
 ## Right
 
-```yaml title="services/orders/orders.test.yaml"
+```yaml title="services/orders/orders.api.yaml"
+apis:
+  - id: listOrders
+    path: /orders
+```
+
+```yaml title="services/orders/listing.test.yaml"
 tests:
   - id: listsOrders
     call: orders#listOrders
     expect:
       custom:
-        - function: ../../hooks/checks.ts#hasOrders
+        - function: /hooks/checks.ts#hasOrders
 ```
 
 ```ts title="hooks/checks.ts"

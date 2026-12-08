@@ -30,7 +30,7 @@ const CRUD: (&str, &str) = (
     concat!(
         "tests:\n",
         "  - id: createsUser\n    call: users#create\n",
-        "    expect: {body: {match: {name: Ada, email: ada@example.com, id: {type: string}}}}\n",
+        "    expect: {body: {match: {name: Ada, email: ada@example.com, id: {$type: string}}}}\n",
         "  - id: readsCreatedUser\n    before: [{call: users#create}]\n    call: users#get\n",
         "    expect: {status: 200, body: {match: {id: '${var.userId}', name: Ada}}}\n",
         "  - id: replacesAndPatchesUser\n    before: [{call: users#create}, {call: users#replace}]\n",
@@ -63,7 +63,7 @@ const SIGNED_IN: (&str, &str) = (
 );
 
 /// `svc`, a flow that logs in to `POST /auth/token` and sends the token it saves.
-const FLOW_LOGIN: &str = "  - id: svc\n    type: flow\n    steps:\n      - id: login\n        method: POST\n\
+const FLOW_LOGIN: &str = "  - id: svc\n    type: flow\n    requests:\n      - id: login\n        method: POST\n\
                           \x20       url: ${var.baseUrl}/auth/token\n        body: {username: ada, password: lovelace}\n\
                           \x20       expect: {status: 200}\n        save: {accessToken: '${response.body.access_token}'}\n\
                           \x20   apply:\n      headers: {authorization: 'Bearer ${var.accessToken}'}\n";

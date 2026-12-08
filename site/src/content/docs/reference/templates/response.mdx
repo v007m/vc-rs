@@ -19,9 +19,9 @@ import Playground from '~/components/Playground.svelte';
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `response.status` | number | — | — | The HTTP status code, such as `200`. |
-| `response.headers.<name>` | text | — | — | Header names are lowercase. Use quotes for names with dashes: `response.headers["content-type"]`. |
+| `response.headers.<name>` | text | — | — | Header names are lowercase, and a name written in any case is read as lowercase. Use quotes for names with dashes: `response.headers["content-type"]`. |
 | `response.body` | any value | — | — | The parsed JSON body, or the text. Read inside it with a [path](/vc-rs/reference/templates/paths/). |
-| `response.timing.<phase>` | number | — | — | Milliseconds, with decimals: `dns`, `connect`, `tls`, `firstByte`, `download`, `total`. `tls` appears only for HTTPS. |
+| `response.timing.<phase>` | number | — | — | Milliseconds, with decimals: `dns`, `connect`, `tls`, `firstByte`, `download`, `total`. A phase that did not happen reads 0, so `tls` is 0 over plain HTTP. |
 
 Available in: `expect`, `save`, `poll`, and an api's `cleanup`. Anywhere else it is V2105.
 
@@ -84,10 +84,10 @@ Check with CEL. `response` is the same object there:
 
 ## How it behaves
 
-- `response` always means the current call. To read an earlier call, give it an `id` and use a [step id](/vc-rs/reference/templates/step-ids/).
-- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers` or `body` is V2105, with a certain fix that inserts `response.`.
-- A header name in another case does not match. `response.headers["Content-Type"]` fails at run time, because names are stored lowercase.
-- In CEL, `response.timing.total` is a number of milliseconds, so compare it with a number such as `2000.0`, not with `duration('2s')`. In `expect.timing`, write durations (`total: { lt: 500ms }`).
+- `response` always means the current call. To read an earlier call, give it an `id` and use a [step ID](/vc-rs/reference/templates/step-ids/).
+- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers` or `body` is V2105. In a template (a bare `body.id` inside `${…}`) the help lists the roots and there is no fix. In a CEL expression (`body.id != ''`) the help says the reply is read under `response`, and the fix `Write response.body` is certain.
+- A header name written in another case is read as lowercase: `response.headers["Content-Type"]` reads `content-type`. Names are stored lowercase.
+- In CEL, `response.timing.total` is a number of milliseconds, so compare it with a number such as `2000.0`, not with `duration('2s')`. In `expect.timing`, write durations (`total: { $lt: 500ms }`).
 
 ## Common errors
 
@@ -102,34 +102,58 @@ error[V2105]: `response` is not available here
   = help: `response` is available once a call is made: in expect, save, poll and cleanup
 ```
 
-A bare `status`:
+A bare `status`. There are no shorthands, so every word that is not a root is V2105:
 
 ```console
-error[V2105]: `status` is not a root; did you mean `response.status`?
-  --> services/tpl/bad.test.yaml:30:13
-   |
-30 |       code: ${status}
-   |             ^^^^^^^^^
-   = help: write `response.status`
-   = fix: Write response.status (certain)
+error[V2105]: `status` is not a root or a step ID
+ --> services/tpl/bad.test.yaml:5:16
+  |
+5 |       payload: ${status}
+  |                ^^^^^^^^^ unknown root
+  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
 ```
 
-A header that is not there:
+A bare `body` in CEL, where the reply can only be `response`:
 
 ```console
-✕ tpl.r#readsResponse                                             2ms
-  error[V5111]: `response.headers["Content-Type"]` is missing: `response.headers` is {"content-length":"257","content-type":"application/json","date":"Tue, 10 Nov 2026 17:39:07 GMT"}
+error[V2105]: `body` is not available here
+  --> services/tpl/bad.test.yaml:11:17
+   |
+11 |         has id: body.id != ''
+   |                 ^^^^ not a root
+   = help: the call's reply is read under `response`
+   = fix: Write response.body (certain)
+```
+
+A part a response does not have, with the close part as a suggested fix:
+
+```console
+error[V2105]: `response.stauts` is not a part of a response
+ --> services/tpl/bad.test.yaml:7:25
+  |
+7 |           x: ${response.stauts}
+  |                         ^^^^^^ unknown part
+  = help: a response has status, statusMessage, headers, trailers, body, timing, messages, exchange
+  = help: did you mean `status`?
+  = fix: Write `status`
+```
+
+A header that is not there (a name written in any case, such as `response.headers["Content-Type"]`, is read as lowercase):
+
+```console
+✕ tpl.r#readsResponse                                             1ms
+  error[V5111]: `response.headers["x-request-id"]` is missing: `response.headers` is {"content-length":"243","content-type":"application/json","date":"Thu, 03 Dec 2026 13:01:40 GMT","x-vc-demo-pid":"89098"…
      = at: first
 ```
 
-- [V2105](/vc-rs/reference/diagnostics/v2105/): `response` where it is not available, or a bare `status`.
+- [V2105](/vc-rs/reference/diagnostics/v2105/): `response` where it is not available, a bare `status` or any other word that is not a root, or a part a response does not have.
 - [V5111](/vc-rs/reference/diagnostics/v5111/): a path that is missing from the real response.
 
 ## Related
 
 <CardGrid>
   <LinkCard title="request" href="/vc-rs/reference/templates/request/" />
-  <LinkCard title="Step ids" href="/vc-rs/reference/templates/step-ids/" />
+  <LinkCard title="Step IDs" href="/vc-rs/reference/templates/step-ids/" />
   <LinkCard title="Paths" href="/vc-rs/reference/templates/paths/" />
   <LinkCard title="Matchers" href="/vc-rs/reference/matchers/" />
 </CardGrid>

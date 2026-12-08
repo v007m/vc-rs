@@ -35,11 +35,27 @@ fn completes_values_ids_matchers_and_var_names_never_their_values() {
     assert_eq!(calls[0].kind, CompletionKind::Reference);
     let methods = engine.complete_at(&at(API, "apis:\n  - id: a\n    method: PO^\n"));
     assert_eq!(labels(&methods), ["POST"]);
-    let matchers = engine.complete_at(&at(API, "apis:\n  - id: a\n    expect:\n      status:\n        bet^\n"));
-    assert_eq!((labels(&matchers), matchers[0].kind), (vec!["between"], CompletionKind::Matcher));
+    let matchers = engine.complete_at(&at(API, "apis:\n  - id: a\n    expect:\n      status:\n        $bet^\n"));
+    assert_eq!((labels(&matchers), matchers[0].kind), (vec!["$between"], CompletionKind::Matcher));
     let vars = engine.complete_at(&at(API, "apis:\n  - id: a\n    path: /x/${var.^\n"));
     let [var] = vars.as_slice() else { panic!("{vars:?}") };
     assert!(var.label == "var.baseUrl" && var.detail == "config" && !format!("{var:?}").contains("http"), "{var:?}");
+}
+
+#[test]
+fn completes_the_step_root_with_the_ids_of_actions() {
+    let config: (&str, &[u8]) =
+        ("vibranium.config.yaml", b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n");
+    let users: (&str, &[u8]) = ("services/users/users.api.yaml", b"apis:\n  - id: list\n    path: /users\n");
+    let crud: (&str, &[u8]) = (
+        "services/users/crud.test.yaml",
+        b"tests:\n  - id: listsUsers\n    steps:\n      - id: first\n        call: users#list\n      - id: second\n        call: users#list\n",
+    );
+    let sources: std::sync::Arc<dyn vc_interfaces::SourceProvider> =
+        std::sync::Arc::new(vc_testkit::MemorySources::new(&[config, users, crud]));
+    let engine = crate::sample::builder(FakeVcs::default()).sources(sources).build().unwrap();
+    let steps = engine.complete_at(&at(TESTS, "tests:\n  - id: a\n    path: /x/${step.f^\n"));
+    assert_eq!(labels(&steps), ["step.first"]);
 }
 
 #[test]

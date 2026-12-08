@@ -30,7 +30,7 @@ input_file: crates/compiler/tests/cases/v2210_shared_without_id/project
       ],
       "fixes": [
         {
-          "title": "Add id: createUser",
+          "title": "Add `id: createUser`",
           "certain": true,
           "edits": [
             {

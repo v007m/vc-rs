@@ -24,11 +24,11 @@ use crate::{Engine, EngineError};
 /// The sources `vc plugin add` takes, each with the help for one it cannot fetch.
 const SCHEMES: [(&str, &str); 2] = [
     ("npm:", "check the package name and range, and that `npm` is on the path and can reach its registry"),
-    ("path:", "check the folder: a `path:` source is a folder, from the project root, holding vibranium-plugin.yaml"),
+    ("path:", "check the folder: a `path:` source is a folder, from the project root, holding vibranium.plugin.yaml"),
 ];
 
 /// What a plugin's manifest needs, for a refusal's help.
-pub const MANIFEST_HELP: &str = "a plugin's vibranium-plugin.yaml has id, version, kind, entry.command and permissions";
+pub const MANIFEST_HELP: &str = "a plugin's vibranium.plugin.yaml has id, version, type, entry.command and permissions";
 
 /// Why a source gave no offer.
 pub enum Unfetched {
@@ -290,7 +290,7 @@ fn config_item(opened: &Opened<'_>, offer: &PluginOffer) -> Result<Option<FileCh
         return Err(refused(format!("the config has the plugin `{id}` from `{source}` already"), &help));
     }
     let yaml = format!("id: {id}\nsource: {}", write_text(&offer.source, false));
-    let comment = format!("# {id} · {} plugin · keys: {DOCS}#plugins-and-alerts", offer.manifest.kind.name());
+    let comment = format!("# {id} · {} plugin · keys: {DOCS}config/plugins/", offer.manifest.kind.name());
     let (change, _) = commented_item(opened, &ListItem { list: "plugins", yaml: &yaml, comment: &comment })?;
     Ok(Some(change))
 }

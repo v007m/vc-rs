@@ -8,11 +8,11 @@ use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use vc_adapter_auth::{AuthTypes, PluginAuth};
+use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
 use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
-use vc_adapter_system::{DotEnv, SetFlags, SystemBrowser, SystemEnvironment, UserConfig, VibVars};
+use vc_adapter_system::{DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig};
 use vc_diagnostics::Code;
 use vc_executor::MAX_FRESH_SEED;
 use vc_interfaces::{
@@ -21,6 +21,7 @@ use vc_interfaces::{
 };
 use vc_model::{ProfileId, Program, SecretsConfig};
 
+use crate::env_findings::{self, EnvFinding};
 use crate::plan::Prepared;
 use crate::plugin_hosts::Hosts;
 use crate::project::Valid;
@@ -74,14 +75,31 @@ impl Engine {
         let dot_env = DotEnv::read(self.root()).map_err(|error| settings::source_error(&error))?;
         let process = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
         let user = self.user_layer(process.as_ref())?;
-        let vib = VibVars::new(Arc::clone(&process));
+        let vib = EnvVars::new(Arc::clone(&process));
         let set = SetFlags::new(sets.to_vec());
         let entries = settings::ordered(&[&UnderProject::new(&user, &program), &dot_env, &vib, &set], flags)?;
         let settings = Settings::applied(&entries)?;
+        let mut notices = notices;
+        let names = env_names(process.as_ref(), &dot_env);
+        notices.extend(env_findings::notices(&env_findings::findings(
+            &names.iter().map(String::as_str).collect::<Vec<_>>(),
+            Some(&program),
+        )));
+        notices.extend(old_key_notices(&entries));
         let unset = |(name, _): &&(String, String)| process.var(name).is_none();
         let dot_env: Vec<(String, String)> = dot_env.vars().iter().filter(unset).cloned().collect();
         let environment = SystemEnvironment::snapshot(process.as_ref()).with_fallback(dot_env.clone());
         Ok(Layered { program, notices, settings, environment: Arc::new(environment), dot_env, entries })
+    }
+
+    /// The V4018 and V4020 findings for the names the process environment and the project's
+    /// `.env` set, as `vc check` reports them; none when `.env` cannot be read (a run says why).
+    pub(crate) fn environment_findings(&self, program: Option<&Program>) -> (Vec<EnvFinding>, Option<String>) {
+        let Ok(dot_env) = DotEnv::read(self.root()) else { return (Vec::new(), None) };
+        let process = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
+        let text = std::fs::read_to_string(self.root().join(vc_adapter_system::DOT_ENV)).ok();
+        let names = env_names(process.as_ref(), &dot_env);
+        (env_findings::findings(&names.iter().map(String::as_str).collect::<Vec<_>>(), program), text)
     }
 
     /// Where the user config is: the builder's path, else the default one `environment` names;
@@ -111,8 +129,9 @@ impl Engine {
 
     /// The auth types a run obtains credentials through (D106): the builder's, else the
     /// standard registry, its token endpoints reached through `transport`, a sign-in opened in
-    /// the system browser, refresh tokens kept in the keychain and `plugin` calling the auth
-    /// plugins of `plugins`, or failing with the reason one cannot be used.
+    /// the system browser, refresh tokens kept in the keychain, `jwt` minting at the engine's
+    /// time with a `jti` from a fresh random source, never the run's seed (D795), and `plugin`
+    /// calling the auth plugins of `plugins`, or failing with the reason one cannot be used.
     pub(crate) fn auth(&self, transport: Arc<dyn Transport>, plugins: &Hosts) -> Arc<dyn AuthProvider> {
         if let Some(auth) = &self.auth {
             return Arc::clone(auth);
@@ -120,7 +139,9 @@ impl Engine {
         let browser = self.browser.clone().unwrap_or_else(|| Arc::new(SystemBrowser::new(Arc::clone(&self.commands))));
         let plugin = plugins.of(PluginKind::Auth).fold(PluginAuth::new(), PluginAuth::with);
         let plugin = plugins.unusable().fold(plugin, PluginAuth::unusable);
-        Arc::new(AuthTypes::standard(transport, browser, self.keychain.clone()).with("plugin", Arc::new(plugin)))
+        let (clock, random) = (Arc::clone(&self.clock), random(None).1);
+        let ports = AuthPorts { transport, browser, keychain: self.keychain.clone(), clock, random };
+        Arc::new(AuthTypes::standard(ports).with("plugin", Arc::new(plugin)))
     }
 
     /// The alert channels (D106): the builder's, else the standard ones, posting through
@@ -176,6 +197,26 @@ impl Engine {
         let loaded = provider.load(&SecretQuery::new(config.declared.iter().cloned())).await;
         Ok(without_blanks(&loaded.map_err(|error| secret_error(&error))?))
     }
+}
+
+/// The names the process environment and `.env` set.
+fn env_names(process: &dyn Environment, dot_env: &DotEnv) -> Vec<String> {
+    let dotted = dot_env.vars().iter().map(|(name, _)| name.clone());
+    process.names().into_iter().chain(dotted).collect()
+}
+
+/// A notice, with no code (D913), for each setting a layer writes by its old key (D877, D878),
+/// naming the layer and never the value.
+fn old_key_notices(entries: &[ConfigEntry]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for entry in entries {
+        let new = settings::renamed_key(&entry.key);
+        let notice = format!("{} `{}` is now `{new}`; read as that", entry.origin, entry.key);
+        if new != entry.key && !found.contains(&notice) {
+            found.push(notice);
+        }
+    }
+    found
 }
 
 /// The secrets a run of `prepared` reads (D280): what it runs under its active profiles, the

@@ -16,7 +16,7 @@ async fn generated_tests_check_clean_and_pass_against_the_spec_s_server() {
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
     let tests = std::fs::read_to_string(project.path().join("services/users/openapi.test.yaml")).unwrap();
     for written in
-        ["- call: users#createUser\n        keep: true", "$file: ../../openapi/users.yaml#/components/schemas/User"]
+        ["- call: users#createUser\n        cleanup: false", "$file: ../../openapi/users.yaml#/components/schemas/User"]
     {
         assert!(tests.contains(written), "{written}: {tests}");
     }

@@ -1,0 +1,38 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v1005_jwt_keys/project
+---
+error[V1005]: a `jwt` auth needs `key`
+ --> vibranium.config.yaml:8:11
+  |
+8 |     type: jwt
+  |           ^^^ `key` is missing
+  = help: add `key:`; a signing key is read as `${secret.PARTNER_SIGNING_KEY}`
+
+error[V1005]: a `jwt` auth needs `alg`
+  --> vibranium.config.yaml:11:11
+   |
+11 |     type: jwt
+   |           ^^^ `alg` is missing
+   = help: add `alg:` with the signing algorithm, such as `RS256`
+
+error[V1005]: an `oauth2JwtBearer` auth needs `tokenUrl`
+  --> vibranium.config.yaml:14:11
+   |
+14 |     type: oauth2JwtBearer
+   |           ^^^^^^^^^^^^^^^ `tokenUrl` is missing
+   = help: add `tokenUrl:` with the token endpoint's URL
+
+error[V1005]: an `oauth2JwtBearer` auth needs `claims.iss`
+  --> vibranium.config.yaml:14:11
+   |
+14 |     type: oauth2JwtBearer
+   |           ^^^^^^^^^^^^^^^ `claims.iss` is missing
+   = help: add `iss:` under `claims:`, the issuer the token endpoint knows, such as a service account's email
+
+error[V1005]: `key` is empty
+  --> vibranium.config.yaml:22:5
+   |
+22 |     key: ''
+   |     ^^^ there is nothing to sign with
+   = help: give `key:` a signing key, such as `${secret.PARTNER_SIGNING_KEY}`

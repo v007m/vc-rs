@@ -19,10 +19,10 @@ pub struct Document<'c> {
     pub source: &'c Source<'c>,
     /// The api.
     pub api: &'c Node,
-    /// Its `body`.
-    pub body: &'c Node,
-    /// The body's `query`.
-    pub query: &'c Node,
+    /// Its `graphql` block, or the old `body`.
+    pub block: &'c Node,
+    /// The block's document.
+    pub node: &'c Node,
     /// The document, where it is written.
     pub written: Written<'c>,
 }
@@ -30,13 +30,13 @@ pub struct Document<'c> {
 impl Document<'_> {
     /// Where bytes `at` of the document are, when they can be placed exactly.
     pub fn spot(&self, at: &Range<usize>) -> Option<SourceSpan> {
-        self.written.spot((self.source, self.query), at)
+        self.written.spot((self.source, self.node), at)
     }
 
     /// The operation its `operationName` picks, else its only one, or why it picks none; `None`
     /// when `operationName` is not text, which V2302 reports.
     pub fn pick(&self) -> Option<Result<&GraphqlOperation, Unpicked>> {
-        let name = match self.body.get(OPERATION_NAME) {
+        let name = match self.block.get(OPERATION_NAME) {
             Some(name) => Some(name.as_str()?),
             None => None,
         };
@@ -53,9 +53,9 @@ impl Document<'_> {
 pub fn documents<'c>(cx: &'c LintCx<'_, '_>) -> Vec<Document<'c>> {
     let sources = cx.project.sources.iter();
     let queries = sources.flat_map(|source| graphql::queries(source).into_iter().map(move |api| (source, api)));
-    let document = |(source, (api, body, query))| {
-        let written = cx.documents.get(source, query)?;
-        Some(Document { source, api, body, query, written })
+    let document = |(source, (api, block, document))| {
+        let written = cx.documents.get(source, document)?;
+        Some(Document { source, api, block, node: document, written })
     };
     queries.filter_map(document).collect()
 }

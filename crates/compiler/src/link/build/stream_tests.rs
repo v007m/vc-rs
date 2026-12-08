@@ -1,4 +1,4 @@
-use vc_diagnostics::{Code, Diagnostic};
+use vc_diagnostics::Code;
 use vc_model::{Api, BodySpec, Method, Part, Program, Protocol, StatusPattern, StreamSettings};
 
 use super::{ProtocolRules, SseRules};
@@ -142,20 +142,8 @@ tests:
 }
 
 #[test]
-fn a_test_level_body_that_reaches_a_websocket_step_is_reported_at_the_test_without_a_fix() {
-    let tests =
-        "tests:\n  - id: talks\n    body: {a: 1}\n    steps:\n      - call: feed#ticks\n      - call: feed#chat\n";
-    let compiled = compile(MIXED, tests);
-    let found: Vec<&Diagnostic> = compiled.diagnostics.iter().collect();
-    let [body] = found.as_slice() else { panic!("{:?}", compiled.diagnostics) };
-    assert_eq!((body.code, body.message.as_str()), (Code::V2213, "`body` does not apply to a `websocket` api"));
-    assert_eq!((body.primary.span.start.line, body.secondary[0].span.start.line), (3, 6));
-    assert_eq!(body.fixes, []);
-}
-
-#[test]
 fn errors_is_a_graphql_check_so_a_stream_api_reports_it() {
-    let apis = MIXED.replace("    path: /ticks\n", "    path: /ticks\n    expect: {errors: none}\n");
+    let apis = MIXED.replace("    path: /ticks\n", "    path: /ticks\n    expect: {errors: []}\n");
     assert_eq!(stray(&compile(&apis, "tests: []\n")), [("`errors` does not apply to an `sse` api".to_owned(), 10)]);
 }
 
@@ -233,7 +221,7 @@ apis:
     assert_eq!(on("chat"), status(StatusPattern::Code(101)));
     assert_eq!(on("written"), status(StatusPattern::Code(204)));
     assert_eq!(on("ticks"), status(StatusPattern::Class(2)));
-    assert_eq!(on("expected"), status(StatusPattern::Code(200)), "the status its `expect` checks");
+    assert_eq!(on("expected"), status(StatusPattern::Code(101)), "D856: it does not follow its `expect.status`");
 }
 
 #[test]
@@ -245,30 +233,11 @@ tests:
     poll:
       every: 1s
       timeout: 10s
-      until: {errors: none}
+      until: {errors: []}
 ";
     let compiled = compile(MIXED, tests);
     assert_eq!(stray(&compiled), [("`poll` does not apply to an `sse` api".to_owned(), 4)]);
     let poll = compiled.diagnostics.iter().next().unwrap();
     let fixes: Vec<_> = poll.fixes.iter().map(|fix| &tests[fix.edits[0].range.clone()]).collect();
-    assert_eq!(fixes, ["    poll:\n      every: 1s\n      timeout: 10s\n      until: {errors: none}\n"]);
-}
-
-#[test]
-fn a_test_level_poll_that_reaches_an_sse_step_names_it_with_its_article() {
-    let tests = "tests:\n  - id: watches\n    poll: {every: 1s, timeout: 5s, until: {status: 200}}\n    steps:\n      - call: feed#ticks\n";
-    let compiled = compile(MIXED, tests);
-    let found: Vec<&Diagnostic> = compiled.diagnostics.iter().collect();
-    let [poll] = found.as_slice() else { panic!("{:?}", compiled.diagnostics) };
-    assert_eq!(poll.message, "`poll` does not apply to an `sse` api");
-    assert_eq!(poll.secondary[0].text, "an `sse` call without its own `poll`");
-    assert_eq!(poll.help, ["move `poll` onto the steps that send one; an `sse` call does not take it"]);
-    let own = compile(
-        MIXED,
-        &tests
-            .replace("    poll: {every: 1s, timeout: 5s, until: {status: 200}}\n", "")
-            .replace("ticks\n", "ticks\n        poll: {every: 1s, timeout: 5s, until: {status: 200}}\n"),
-    );
-    let labels: Vec<_> = own.diagnostics.iter().map(|found| found.primary.text.as_str()).collect();
-    assert_eq!(labels, ["not an `sse` key"]);
+    assert_eq!(fixes, ["    poll:\n      every: 1s\n      timeout: 10s\n      until: {errors: []}\n"]);
 }

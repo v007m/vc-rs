@@ -8,7 +8,7 @@ vars:
 http:
   tls:
     ca:
-      - certs/root.pem
+      - {$file: certs/root.pem}
       - ${response.body.ca}
     clients:
       - id: partnerCert

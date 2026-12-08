@@ -279,7 +279,7 @@ async fn tested(masking: &Masking<'_>, mut result: TestResult) -> TestResult {
         Some(failure) => Some(failed(masking, failure).await),
         None => None,
     };
-    result.skip_reason = text_of(masking, result.skip_reason).await;
+    result.reason = text_of(masking, result.reason).await;
     result
 }
 

@@ -131,3 +131,50 @@ async fn the_playground_prints_the_same_failure_excerpt_as_vc_run() {
     assert!(page_out.contains("boots"), "{page_out}");
     assert_eq!(masked(&page_out, &headings), masked(&native_out, &headings));
 }
+
+/// The finished tutorial project, which the tutorial pages embed cut down to what a page can run.
+const TUTORIAL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../site/src/tutorial");
+/// What a page cannot run: CI, load, streams and gRPC. `site/src/components/playground/tutorial.ts`
+/// leaves out the same files.
+const LEFT_OUT: [&str; 5] = [".github/", "load/", "services/chat/", "services/events/", "services/greeter/"];
+
+/// `text` without the block that starts at the line `header` and runs as long as its lines are
+/// indented deeper, like `without` in `tutorial.ts`.
+fn without(text: &str, header: &str) -> String {
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    let Some(at) = lines.iter().position(|line| *line == header) else { return text.to_owned() };
+    let mut end = at + 1;
+    while end < lines.len() && (lines[end].trim().is_empty() || indent(lines[end]) > indent(header)) {
+        end += 1;
+    }
+    while end > at + 1 && lines[end - 1].trim().is_empty() {
+        end -= 1;
+    }
+    lines.drain(at..end);
+    lines.join("\n")
+}
+
+/// The tutorial project as the tutorial's playground holds it: no secret, no `.env.schema`, no
+/// `demoClient` login, no test that uses it, and none of the [`LEFT_OUT`] files.
+fn tutorial() -> BTreeMap<String, String> {
+    let mut files = vc_testkit::read_folder(Path::new(TUTORIAL)).unwrap();
+    files.retain(|path, _| !path.starts_with('.') && !LEFT_OUT.iter().any(|left| path.starts_with(left)));
+    let config = files.get_mut("vibranium.config.yaml").unwrap();
+    *config = without(&without(config, "  - id: demoClient"), "secrets:");
+    let session = files.get_mut("services/auth/session.test.yaml").unwrap();
+    *session = without(session, "  - id: readsMeWithClientToken");
+    files
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_playground_prints_what_vc_run_prints_for_the_tutorial_project() {
+    let files = tutorial();
+    let headings = headings(&files);
+    let (native, native_out, said) = on_a_socket(&files).await;
+    let (page, page_out) = in_the_page(files).await;
+    assert_eq!(native, 0, "{said}");
+    assert_eq!(page, 0, "{page_out}");
+    assert!(page_out.contains("18 passed · 1 flaky · 1 allowed to fail"), "{page_out}");
+    assert_eq!(masked(&page_out, &headings), masked(&native_out, &headings));
+}

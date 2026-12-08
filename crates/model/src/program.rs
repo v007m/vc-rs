@@ -51,6 +51,10 @@ pub struct Program {
     /// `#/pointer` into the document; a file the compile was not given is missing.
     #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
     pub schemas: IndexMap<String, Value>,
+    /// The descriptors of each `.proto` a `grpc` api names (D782): an encoded
+    /// `FileDescriptorSet`, imports included, by the file's project path.
+    #[serde(default)]
+    pub descriptors: IndexMap<String, Vec<u8>>,
 }
 
 impl Program {

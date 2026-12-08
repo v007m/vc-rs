@@ -1,0 +1,56 @@
+tests:
+  - id: listsSeedUsers
+    name: Lists the seed users
+    call: users#listUsers
+    query:
+      limit: 2
+    expect:
+      status: 200
+      body:
+        match:
+          '': {$length: 2}
+          '[*].id': {$every: {$type: string}}
+          '[0].name': Ada Lovelace
+
+  - id: getsAda
+    name: Gets Ada by ID
+    call: users#getUser
+    vars:
+      id: "1"
+    expect:
+      body:
+        match:
+          name: {$startsWith: Ada}
+        schema:
+          $file: ../../openapi/users.yaml#/components/schemas/User
+      cel:
+        has a first and last name: response.body.name.contains(' ')
+
+  - id: createsUser
+    name: Creates a user
+    call: users#createUser
+    expect:
+      body:
+        match:
+          id: {$type: string}
+          name: Katherine Johnson
+          email: katherine@example.com
+
+  - id: updatesUserEmail
+    name: Creates a user, changes the email, reads it back
+    steps:
+      - id: created
+        call: users#createUser
+      - call: users#updateUser
+        vars:
+          id: ${step.created.body.id}
+          email: katherine@nasa.example
+      - id: reread
+        call: users#getUser
+        vars:
+          id: ${step.created.body.id}
+        expect:
+          body:
+            match:
+              name: Katherine Johnson
+              email: katherine@nasa.example

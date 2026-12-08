@@ -1,0 +1,39 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/load_settings_that_cannot_work/project
+---
+error[V2306]: `p99` is a bare value: a threshold is a matcher
+ --> load/sample/bad.load.yaml:9:8
+  |
+9 |   p99: 200ms
+  |        ^^^^^ not a matcher
+  = help: write an ordering matcher: `p99: {$lt: 200ms}`
+
+error[V2301]: `rps` is a count per second: `10%` has a unit
+  --> load/sample/bad.load.yaml:10:15
+   |
+10 |   rps: {$gte: 10%}
+   |               ^^^ not a plain number
+   = help: write a number without a unit: `rps: {$gte: 10}`
+
+error[V2301]: `iterations` is a count per second: `1s` has a unit
+  --> load/sample/bad.load.yaml:11:21
+   |
+11 |   iterations: {$lt: 1s}
+   |                     ^^ not a plain number
+   = help: write a number without a unit: `iterations: {$lt: 10}`
+
+error[V2306]: `$contains` is not an ordering matcher, so it cannot be a threshold on `max`
+  --> load/sample/bad.load.yaml:12:9
+   |
+12 |   max: {$contains: x}
+   |         ^^^^^^^^^ not an ordering matcher
+   = note: a threshold is a limit: `$lt`, `$lte`, `$gt` or `$gte`
+   = help: write an ordering matcher: `max: {$lt: 200ms}`
+
+error[V2302]: `mix` needs at least one entry
+ --> load/sample/empty.load.yaml:2:6
+  |
+2 | mix: []
+  |      ^^ no test
+  = help: add a test: `mix: [{test: users.crud#listsUsers, weight: 1}]`

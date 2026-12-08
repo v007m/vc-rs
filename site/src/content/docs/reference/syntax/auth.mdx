@@ -27,13 +27,13 @@ This page covers choosing an auth. The definitions themselves (`apiKey`, `basic`
 | --- | --- | --- |
 | auth ID | `auth: adminBasic` | Use that definition from the config. |
 | `none` | `auth: none` | Send no credential, even if a lower level set one. |
-| `id` + `vars` | `auth: { id: simpleKey, vars: { apiKey: from-auth-use } }` | Use that definition with some of its vars changed. |
+| `use` + `vars` | `auth: { use: simpleKey, vars: { apiKey: from-auth-use } }` | Use that definition with some of its vars changed. |
 
 | Where | Applies to | Default |
 | --- | --- | --- |
 | api file `auth` | every api in the file | no auth |
 | api `auth` | that api | the file's |
-| test `auth` | the test's call, or every `call` step as a default | the api's |
+| test `auth` | the test's call, or the test's `defaults.auth` for every `call` step | the api's |
 | step or action `auth` | that one call | the test's, then the api's |
 
 ## Examples
@@ -159,7 +159,7 @@ A test's `auth` replaces the api's for that call. Matchers see the real values, 
 
 ```yaml title="services/authlab/who.test.yaml"
 tests:
-  - id: testOverride
+  - id: overridesAuth
     call: authlab#fromFile
     auth: adminBasic
     expect:
@@ -167,16 +167,16 @@ tests:
         match:
           headers.authorization: Basic YWRtaW46czNjcmV0
           headers.x-api-key:
-            exists: false
-  - id: testNone
+            $exists: false
+  - id: turnsAuthOff
     call: authlab#apiOverride
     auth: none
     expect:
       body:
         match:
           headers.authorization:
-            exists: false
-  - id: queryAuth
+            $exists: false
+  - id: sendsQueryAuth
     call: authlab#inQuery
     expect:
       body:
@@ -186,11 +186,11 @@ tests:
 
 ### Steps take the test's auth
 
-A test-level `auth` is the default for each `call` step. A step's own `auth` wins, even over an api with `auth: none`:
+A test with `steps` writes `defaults.auth`, the default for each `call` step. A step's own `auth` wins, even over an api with `auth: none`.:
 
 ```yaml title="services/authlab/who.test.yaml"
-  - id: stepDefaults
-    auth: fixedToken
+  - id: appliesStepDefaults
+    defaults: {auth: fixedToken}
     steps:
       - call: authlab#fromFile
         expect:
@@ -207,19 +207,19 @@ A test-level `auth` is the default for each `call` step. A step's own `auth` win
 
 ### Change an auth's vars
 
-An auth definition can declare `vars` with defaults. Pass `id` and `vars` to change them for one api or call. A var the calling test sets reaches the auth's templates too, unless the definition sets that var itself: a test's `who: caller` leaves `demoKey` sending `key-for-service`, so pass such a var in the use site's `vars`:
+An auth definition can declare `vars` with defaults. Pass `use` and `vars` to change them for one api or call. A var the calling test sets reaches the auth's templates too, unless the definition sets that var itself: a test's `who: caller` leaves `demoKey` sending `key-for-service`, so pass such a var in the use site's `vars`:
 
 ```yaml title="services/authlab/authlab.api.yaml"
   - id: simpleWithVars
     path: /echo
     auth:
-      id: simpleKey
+      use: simpleKey
       vars:
         apiKey: from-auth-use
 ```
 
 ```yaml title="services/authlab/who.test.yaml"
-  - id: callVarsReachAuth
+  - id: reachesAuthWithCallVars
     call: authlab#fromFile
     auth: adminBasic
     vars:
@@ -232,13 +232,13 @@ An auth definition can declare `vars` with defaults. Pass `id` and `vars` to cha
 
 ```yaml title="services/authlab/simple.test.yaml"
 tests:
-  - id: authDefaultVar
+  - id: readsAuthDefaultVar
     call: authlab#simple
     expect:
       body:
         match:
           headers.x-api-key: plain-default
-  - id: authUseVar
+  - id: readsAuthUseVar
     call: authlab#simpleWithVars
     expect:
       body:
@@ -247,27 +247,27 @@ tests:
 ```
 
 ```console
-$ vc run authlab.who#testOverride authlab.who#testNone authlab.who#stepDefaults authlab.who#queryAuth authlab.who#callVarsReachAuth authlab.simple
-plan  7 tests in 2 files · profile default
+$ vc run authlab.who#overridesAuth authlab.who#turnsAuthOff authlab.who#appliesStepDefaults authlab.who#sendsQueryAuth authlab.who#reachesAuthWithCallVars authlab.simple
+plan  7 tests in 2 files · profile dev
 
-✓ authlab.simple#authUseVar                                       0ms
-✓ authlab.simple#authDefaultVar                                   3ms
-✓ authlab.who#queryAuth                                           5ms
-✓ authlab.who#testNone                                            8ms
-✓ authlab.who#callVarsReachAuth                                   8ms
-✓ authlab.who#testOverride                                       47ms
-✓ authlab.who#stepDefaults                                       11ms
+✓ authlab.simple#readsAuthDefaultVar                              3ms
+✓ authlab.simple#readsAuthUseVar                                  3ms
+✓ authlab.who#sendsQueryAuth                                      3ms
+✓ authlab.who#turnsAuthOff                                        3ms
+✓ authlab.who#overridesAuth                                       4ms
+✓ authlab.who#appliesStepDefaults                                 4ms
+✓ authlab.who#reachesAuthWithCallVars                             4ms
 
-7 passed                                                     51ms · profile default
+7 passed                                                     5ms · profile dev
 ```
 
 An auth's var defaults can read each other and the vars the use site passes, as `demoKey` does above (`apiKey: key-for-${var.who}` with `who: service`). A use site's `vars` win over the definition's. A use-site var reads its sibling use-site vars first, then the caller's vars, then the definition's as the last fallback, so `token: ${var.token}-v2` builds on the definition's `token`, or on the caller's when the caller has a `token` of its own.
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: authlab.who
+<Playground client:visible kind="test" code={`
 tests:
-  - id: testOverride
+  - id: overridesAuth
     call: authlab#fromFile
     auth: adminBasic
     expect:
@@ -278,15 +278,16 @@ tests:
 
 ## How it behaves
 
-- The most specific level wins: step or action, then test, then api, then file. `none` at any level turns auth off for that call.
+- The most specific level wins: step or action, then test, then api, then file. `none` at a level turns auth off for that call, unless a more specific level sets one.
+- An `auth` written beside `steps` is [V1019](/vc-rs/reference/diagnostics/v1019/); `vc check --fix` moves it into `defaults`.
 - Each api takes its default from its own file. A test that calls two services sends each one's credentials without saying so.
 - Credentials are masked as `••••` in `vc call` output. Matchers in `expect` still see the real values.
-- An auth's `vars` are defaults. `auth: { id, vars }` replaces some of them. A var set in the calling test's `vars` also reaches the auth's templates, unless the auth sets that var itself.
-- `vc explain` does not show which auth a call uses. Call an echo endpoint, as above, to check.
+- An auth's `vars` are defaults. `auth: { use, vars }` replaces some of them. A var set in the calling test's `vars` also reaches the auth's templates, unless the auth sets that var itself.
+- `vc explain` shows which auth a call uses, and where it came from.
 
 ## Common errors
 
-An auth ID that the config doesn't define fails `vc check`, with a fix when the name is close:
+An auth ID that the config doesn't define fails `vc check`. A name that differs only in case has a certain fix; another close name is a suggested fix:
 
 ```console
 error[V2002]: unknown auth `demokey`
@@ -295,19 +296,19 @@ error[V2002]: unknown auth `demokey`
 2 | auth: demokey
   |       ^^^^^^^ the config has no such auth
   = help: did you mean `demoKey`?
-  = fix: Replace with demoKey (certain)
+  = fix: Write `demoKey` (certain)
 ```
 
 The key is `vars`, not `var`:
 
 ```console
-error[V1004]: unknown key `var` in authUse
+error[V1004]: unknown key `var` in an auth override
  --> services/au/au.api.yaml:8:7
   |
 8 |       var:
   |       ^^^ not a known key
   = help: did you mean `vars`?
-  = fix: Replace with vars (certain)
+  = fix: Write `vars` (certain)
 ```
 
 See [V2002](/vc-rs/reference/diagnostics/v2002/), [V1004](/vc-rs/reference/diagnostics/v1004/) and [V5111](/vc-rs/reference/diagnostics/v5111/).

@@ -47,6 +47,11 @@ pub fn teardown(notice: &Notice) -> Option<String> {
     (!notice.teardown.is_empty()).then(|| format!("teardown failed: {}", notice.teardown.join(", ")))
 }
 
+/// `setup failed: beforeAll in users.crud, beforeRun` when a setup block failed (D971).
+pub fn setup(notice: &Notice) -> Option<String> {
+    (!notice.setup.is_empty()).then(|| format!("setup failed: {}", notice.setup.join(", ")))
+}
+
 /// `Report: reports/ctrf.json` when the run wrote one.
 pub fn report(notice: &Notice) -> Option<String> {
     notice.report.as_ref().map(|report| format!("Report: {report}"))

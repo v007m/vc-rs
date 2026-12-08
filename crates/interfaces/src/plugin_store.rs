@@ -11,7 +11,10 @@ pub const PLUGINS_DIR: &str = ".vibranium/plugins";
 pub const LOCK_FILE: &str = "vibranium.lock";
 
 /// The manifest every plugin has at the top of its folder.
-pub const MANIFEST_FILE: &str = "vibranium-plugin.yaml";
+pub const MANIFEST_FILE: &str = "vibranium.plugin.yaml";
+
+/// The name the manifest had before D885; a folder that holds this one is told to rename it.
+pub const OLD_MANIFEST_FILE: &str = "vibranium-plugin.yaml";
 
 /// The installed plugins and the lock.
 ///
@@ -75,7 +78,7 @@ pub trait PluginStore: Send + Sync {
 pub struct Fetched {
     /// The staging folder.
     pub staged: PathBuf,
-    /// Its `vibranium-plugin.yaml`.
+    /// Its `vibranium.plugin.yaml`.
     pub manifest: String,
     /// What the source resolved to: `@acme/vibranium-report@2.1.0`, or the folder.
     pub resolved: String,

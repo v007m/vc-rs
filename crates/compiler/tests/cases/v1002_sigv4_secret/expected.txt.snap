@@ -7,4 +7,4 @@ error[V1002]: mapping values are not allowed in this context
   |
 9 |     secretAccessKey: •••
   |                         ^ the structure breaks here
-  = help: check the indentation: a nested key needs more spaces than its parent, and siblings line up
+  = help: quote the text: write `secretAccessKey: "…"` with the whole text between the quotes

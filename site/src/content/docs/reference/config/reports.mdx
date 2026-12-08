@@ -33,7 +33,7 @@ In [the project these pages use](/vc-rs/reference/config/#the-project-these-page
 $ vc run slow.par
 ✓ slow.par#waits1                                               509ms
 
-4 passed                                                     531ms · profile default
+4 passed                                                     531ms · profile dev
 reports  /…/try-sb-config/.vibranium/reports/70/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -103,10 +103,10 @@ profiles:
 - Reports are masked by [secrets](/vc-rs/reference/config/secrets/) and [`redact`](/vc-rs/reference/config/redact/) before they are written.
 - Request and response bodies appear in reports only when [`history.bodies`](/vc-rs/reference/config/history/) keeps them.
 - Use `single` when you want one file to attach to a CI job.
-- `reports.dir` in `vibranium.config.yaml` must stay inside the project, as plain folder names. An absolute path or a `..` part is an error (V2313). A folder outside the project is yours to pick: pass `--out <dir>`, `--set reports.dir=<dir>` or `VIB_REPORTS_DIR` in your environment, or set it in your user config. A `VIB_REPORTS_DIR` line in the project's `.env` counts as the project's, since a clone brings the file along: one that leads outside the project gets no report (V5121).
+- `reports.dir` in `vibranium.config.yaml` must stay inside the project, as plain folder names. An absolute path or a `..` part is an error (V2313). A folder outside the project is yours to pick: pass `--out <dir>`, `--set reports.dir=<dir>` or `VC_REPORTS_DIR` in your environment, or set it in your user config. A `VC_REPORTS_DIR` line in the project's `.env` counts as the project's, since a clone brings the file along: one that leads outside the project gets no report (V5121).
 - A run that the web UI, or another client of `vc ui`'s server, starts may name its report folder, or send a `reports.dir` set. Either must be a folder inside the project, with no `..` and no link out of it; anything else is refused before the run starts (V5132). The `--set reports.dir=<dir>` you give `vc ui` itself is yours, and is not checked.
 - Before a run writes, `vc` resolves the project's folder on disk. If a link leads it out of the project, the run writes no report files and says why (V5121). The tests and the exit code do not change. `vc history prune` then exits 2 and removes nothing.
-- **Changed in Round 59 (D327):** an absolute or `..` `reports.dir` in the project config is now refused. A project that wrote its reports outside itself must pass `--out` instead.
+- An absolute or `..` `reports.dir` in the project config is refused. A project that writes its reports outside itself passes `--out` instead.
 - A reporter plugin adds its own format ID. See [plugins](/vc-rs/reference/config/plugins/).
 
 ## Common errors

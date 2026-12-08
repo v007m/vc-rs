@@ -1,0 +1,24 @@
+syntaxVersion: 2
+project: partner
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerJwt
+    type: jwt
+    alg: RS256
+    key: |
+      -----BEGIN PRIVATE KEY-----
+      MC4CAQAwBQYDK2VwBCIEIJWTexampleJWTexampleJWTexampleJWTexample01
+      -----END PRIVATE KEY-----
+  - id: oktaClient
+    type: oauth2ClientCredentials
+    tokenUrl: https://login.example.com/oauth2/v1/token
+    clientId: orders-tests
+    clientAssertion:
+      alg: HS512
+      key: 3q2-7wEXAMPLEsecretXyZ0123456789abcdefABCDEFghijklmnopQRSTUVwxyz
+  - id: fromSecrets
+    type: jwt
+    alg: RS256
+    key: ${secret.PARTNER_SIGNING_KEY}

@@ -6,7 +6,7 @@ use vc_planner::{PlanOptions, Selection};
 use crate::common;
 
 /// A file allowed to fail until 2026-12-01, holding a test with its own reason, one with
-/// `true`, one whose own date has passed, and a skipped one.
+/// a bare reason, one whose own date has passed, and a skipped one.
 const FLAKY: &str = "name: Flaky
 allowFailure: {reason: upstream sandbox, until: 2026-12-01}
 tests:
@@ -16,7 +16,7 @@ tests:
       reason: see 212
   - id: listsAny
     call: users#list
-    allowFailure: true
+    allowFailure: tolerated
   - id: listsLapsed
     call: users#list
     allowFailure: {reason: old, until: 2026-11-02}
@@ -30,7 +30,7 @@ const OWN: &str = "name: Own
 tests:
   - id: listsMine
     call: users#list
-    allowFailure: true
+    allowFailure: tolerated
   - id: listsStrictly
     call: users#list
 ";
@@ -60,9 +60,9 @@ fn a_test_s_own_allow_failure_wins_and_its_file_s_covers_the_rest() {
     assert_eq!(
         found,
         [
-            ("listsAny".to_owned(), None),
+            ("listsAny".to_owned(), Some("tolerated".into())),
             ("listsLapsed".to_owned(), reason("upstream sandbox")),
-            ("listsMine".to_owned(), None),
+            ("listsMine".to_owned(), Some("tolerated".into())),
             ("listsOwn".to_owned(), reason("see 212")),
         ],
         "a lapsed own date falls back to the file's; a skipped test and one with none are not allowed"
@@ -78,8 +78,8 @@ fn after_the_file_s_until_only_the_undated_settings_hold() {
     assert_eq!(
         found,
         [
-            ("listsAny".to_owned(), None),
-            ("listsMine".to_owned(), None),
+            ("listsAny".to_owned(), Some("tolerated".into())),
+            ("listsMine".to_owned(), Some("tolerated".into())),
             ("listsOwn".to_owned(), Some("see 212".into()))
         ]
     );
@@ -107,7 +107,7 @@ fn the_compiled_setting_keeps_its_reason_and_date() {
 }
 
 /// A file that allows failure, holding a test that turns it off.
-const OFF: &str = "allowFailure: true
+const OFF: &str = "allowFailure: tolerated
 tests:
   - id: listsCovered
     call: users#list
@@ -120,5 +120,5 @@ tests:
 fn a_test_s_false_turns_off_its_file_s_allow_failure() {
     let program = common::project_with(&[("services/users/off.test.yaml", OFF)]);
     let plan = vc_planner::plan(&program, &common::ids(&["users.off"]), &common::today()).unwrap();
-    assert_eq!(allowed(&program, &plan), [("listsCovered".to_owned(), None)]);
+    assert_eq!(allowed(&program, &plan), [("listsCovered".to_owned(), Some("tolerated".into()))]);
 }

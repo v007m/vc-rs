@@ -9,7 +9,7 @@ headers:
 vars:
   term: %word%
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       term: %word%-eu
 
@@ -29,7 +29,7 @@ apis:
       status: 201
       headers:
         content-type:
-          contains: json
+          $contains: json
     save:
       itemId: ${response.body.id}
       itemLabel: ${response.body.label | default('none')}
@@ -46,7 +46,7 @@ apis:
       body:
         match:
           id:
-            type: string
+            $type: string
       cel:
         has an id: has(response.body.id)
 
@@ -60,12 +60,12 @@ apis:
       body:
         match:
           items:
-            type: array
-      size:
-        lt: 1mb
+            $type: array
+        size:
+          $lt: 1mb
       timing:
         total:
-          lt: 2s
+          $lt: 2s
 ";
 
 /// Search, rename and delete, which every service has too.
@@ -79,8 +79,8 @@ const CHANGES: &str = "
       body:
         match:
           items[*].id:
-            every:
-              type: string
+            $every:
+              $type: string
 
   - id: update
     name: Rename a record
@@ -108,11 +108,11 @@ const ACTION: &str = "
       x-reason: %word%
     expect:
       status:
-        in: [200, 202]
+        $in: [200, 202]
       body:
         match:
           state:
-            startsWith: %verb%
+            $startsWith: %verb%
 ";
 
 /// The verbs extra apis are named after.

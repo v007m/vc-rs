@@ -20,7 +20,7 @@ $ vc plugin remove summary
 | Command | Arguments and flags | What it does |
 | --- | --- | --- |
 | `vc plugin add <source>` | `--yes`, `--project <dir>` | Fetches the plugin, shows what it asks to reach and, once you approve, installs it, adds it to the config and records it in `vibranium.lock` |
-| `vc plugin list` | `--project <dir>` | Lists each plugin, its kind, version, source, whether a run can use it, and what it may reach |
+| `vc plugin list` | `--project <dir>` | Lists each plugin, its type, version, source, whether a run can use it, and what it may reach |
 | `vc plugin remove <id>` | `--project <dir>` | Removes the plugin from the config and `vibranium.lock`, and uninstalls it |
 
 | Flag | Default | Notes |
@@ -40,14 +40,14 @@ These use the `stamp` and `summary` plugins from [Write a plugin](/vc-rs/referen
 $ vc plugin add path:plugins/summary
 summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
-  asks to reach: secret reportToken
+  asks to reach: secret REPORT_TOKEN
 error: cannot ask for approval: stdin is not a terminal
   = help: pass --yes to approve what it asks to reach
 
 $ vc plugin add path:plugins/summary --yes
 summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
-  asks to reach: secret reportToken
+  asks to reach: secret REPORT_TOKEN
 ✓ added plugin summary from path:plugins/summary
 ```
 
@@ -55,30 +55,30 @@ summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
 
 ```console
 $ vc plugin list
-stamp  auth 0.1.0  path:plugins/stamp  ready  may reach: secret stampKey
-summary  reporter 1.0.0  path:plugins/summary  ready  may reach: secret reportToken
+stamp  auth 0.1.0  path:plugins/stamp  ready  may reach: secret STAMP_KEY
+summary  reporter 1.0.0  path:plugins/summary  ready  may reach: secret REPORT_TOKEN
 ```
 
 **Spot a plugin that needs approving again.** Here the manifest asks for a secret the lock does not grant.
 
 ```console
 $ vc plugin list
-summary  reporter 1.0.0  path:plugins/summary  asks for more: secret reportToken; `vc plugin add` it again  may reach: nothing
+summary  reporter 1.0.0  path:plugins/summary  asks for more: secret REPORT_TOKEN; `vc plugin add` it again  may reach: nothing
 ```
 
 **Spot a plugin a run cannot start.** Its installed files changed since the lock approved them, or its entry program is not installed. Here `.vibranium/plugins/stamp/stamp.py` was edited after `vc plugin add`, and `summary` was added again with `entry.command: python3.99`.
 
 ```console
 $ vc plugin list
-stamp  auth 0.1.0  path:plugins/stamp  V5118: its installed files changed since vibranium.lock approved them; `vc plugin add` it again  may reach: secret stampKey
-summary  reporter 1.0.0  path:plugins/summary  its entry program `python3.99` cannot be found: install it, or fix `entry.command` in its vibranium-plugin.yaml  may reach: secret reportToken
+stamp  auth 0.1.0  path:plugins/stamp  V5118: its installed files changed since vibranium.lock approved them; `vc plugin add` it again  may reach: secret STAMP_KEY
+summary  reporter 1.0.0  path:plugins/summary  its entry program `python3.99` cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml  may reach: secret REPORT_TOKEN
 ```
 
 **Remove a plugin.** `vc` refuses when the config still uses it, and writes nothing.
 
 ```console
 $ vc plugin remove ghost
-error: nothing was written: the change would add error[V2302] at vibranium.config.yaml:49: expected one of ctrf, junit, html or a reporter plugin's ID, found `ghost`
+error: nothing was written: the change would add error[V2302] at vibranium.config.yaml:44: expected one of ctrf, junit, html or a reporter plugin's ID, found `ghost`
   = help: expected one of `ctrf`, `junit`, `html`
 
 $ vc plugin remove ghost        # after taking ghost out of reports.formats
@@ -114,7 +114,7 @@ reports:
 
 - `vc plugin add` stages the plugin first, shows its manifest, and installs only on approval. For an `npm:` source it runs `npm pack`, so `npm` must be on your `PATH`.
 - Adding a plugin that is already there approves it again. That is how you accept a new permission or changed files.
-- `vc plugin list` shows `ready` when the lock covers what the manifest asks. It does not yet start the plugin, so `ready` does not prove that the entry command exists or that the installed files are unchanged; the run checks those.
+- `vc plugin list` shows `ready` when the lock covers what the manifest asks. It does not start the plugin, but it does compare the installed files with the lock (V5118) and look for the entry program; `ready` does not prove that the plugin works, and the run checks that.
 - `vc plugin remove` leaves the plugin's data folder, `.vibranium/plugin-data/<id>/`, in place.
 - Every command exits 0 on success and 2 on an error.
 

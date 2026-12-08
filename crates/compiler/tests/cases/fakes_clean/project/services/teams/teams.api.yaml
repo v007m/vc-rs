@@ -1,13 +1,13 @@
 baseUrl: https://api.example.com
 vars:
-  name: ${fake.teamName}
-  visibility: ${fake.visibility}
-  bio: ${fake.longBio}
+  name: ${generator.teamName}
+  visibility: ${generator.visibility}
+  bio: ${generator.longBio}
   owner: ${fake.person.fullName | upper}
   email: ${fake.internet.email}
   code: ${fake.string.fromRegExp('[A-Z]{3}-[0-9]{4}')}
   size: ${fake.number.int(1, 100) | string}
-  seats: ${fake.quantity | string}
+  seats: ${generator.quantity | string}
   price: ${fake.commerce.price(5, 50)}
   started: ${fake.date.past}
   words: ${fake.lorem.words(5) | default('x')}

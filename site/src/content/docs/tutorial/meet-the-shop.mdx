@@ -1,0 +1,206 @@
+---
+title: "Meet the demo shop"
+description: Start the demo service, read its OpenAPI spec, import it into an api file and send one request with vc call.
+sidebar: { order: 1, label: "1. Meet the demo shop" }
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+**The shop's users service is running somewhere. Before you test it, find out what it does.**
+
+You will:
+
+- start the demo service and read its spec,
+- turn the spec into an **api** file,
+- send one request.
+
+About 8 minutes.
+
+<Aside type="caution" title="Local only">
+This chapter fetches a spec over the network and uses `vc call`, so it runs on your machine, not in the browser. The editor at the end does work in the page.
+</Aside>
+
+## Start the demo
+
+<Steps>
+1. **Start the demo service.** It runs in the background, on port 7421.
+
+   ```console
+   $ vc demo start --detach
+   demo running on http://localhost:7421 (pid 75810); stop it with `vc demo stop --port 7421`
+   ```
+
+   It is deterministic. The two seed users are Ada Lovelace (id `"1"`) and Grace Hopper (id `"2"`). Users you create get ids 3, 4 and so on, and the seed users cannot be deleted.
+
+2. **Read its spec.** The demo publishes an OpenAPI description of itself. Fetch it with `curl`, or open the URL in a browser.
+
+   ```console
+   $ curl http://localhost:7421/openapi/users-v1.yaml | head -12
+   openapi: 3.0.3
+   info:
+     title: Users
+     version: 1.0.0
+   servers:
+     - url: http://localhost:7421
+   paths:
+     /users:
+       get:
+         operationId: listUsers
+         summary: List users
+         tags: [users]
+   ```
+
+   The spec describes four operations:
+
+   | Request | `operationId` | What it does |
+   | --- | --- | --- |
+   | `GET /users` | `listUsers` | Lists the users |
+   | `POST /users` | `createUser` | Creates a user from a `name` and an `email` |
+   | `GET /users/{id}` | `getUser` | Returns one user |
+   | `DELETE /users/{id}` | `deleteUser` | Deletes a user you created |
+</Steps>
+
+## Create the project and import the spec
+
+A project is a folder with a `vibranium.config.yaml` in it. `vc init` creates one, and `--no-sample` leaves out the sample tests, since you are about to write your own.
+
+<Steps>
+1. **Create the project.**
+
+   ```console
+   $ mkdir shop && cd shop && vc init --no-sample
+   ✓ created a Vibranium project in ~/shop
+     .env.schema
+     .gitignore
+     vibranium.config.yaml
+     schemas/  datasets/  hooks/  openapi/  load/
+   next: vc new api <service>#<id> --path /…
+   ```
+
+2. **Import the spec.** `--id users` names the service, which becomes the file ID and the first half of every api's ID.
+
+   ```console
+   $ vc import openapi http://localhost:7421/openapi/users-v1.yaml --id users
+   ✓ imported http://localhost:7421/openapi/users-v1.yaml
+   ```
+
+3. **Read what it wrote.** The import made one api per operation:
+
+   ```yaml title="services/users/users.api.yaml"
+   # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+   # users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+   name: Users
+   baseUrl: ${var.usersUrl}
+   source:
+     openapi: http://localhost:7421/openapi/users-v1.yaml
+
+   apis:
+     - id: listUsers
+       name: List users
+       path: /users
+       operationId: listUsers
+     - id: createUser
+       name: Create user
+       method: POST
+       path: /users
+       vars:
+         email: ada@example.com
+       body:
+         email: ${var.email}
+       operationId: createUser
+     - id: getUser
+       name: Get user
+       path: /users/${var.id}
+       vars:
+         id: ${fake.lorem.word}
+       operationId: getUser
+     - id: deleteUser
+       name: Delete user
+       method: DELETE
+       path: /users/${var.id}
+       vars:
+         id: ${fake.lorem.word}
+       operationId: deleteUser
+   ```
+
+   Three things are worth noticing:
+
+   - `baseUrl` reads a **var**, `usersUrl`. The import also added it to the config, at the end of the file:
+
+     ```yaml title="vibranium.config.yaml (excerpt)"
+     vars:
+       usersUrl: http://localhost:7421
+     ```
+
+   - `getUser` and `deleteUser` build their path from a var, `id`, with a made-up default. A test will set it.
+   - `source.openapi` and the `operationId` lines remember where each api came from. The import also saved a copy of the spec in `openapi/users.yaml`. Chapter 12 uses both.
+</Steps>
+
+## Send one request
+
+`vc call` sends one api without a test. It prints the status, the time and whether the api's own checks passed, then the body.
+
+```console
+$ vc call users#getUser --var id=1
+200 OK · 1 ms · api expect passed
+{
+  "id": "1",
+  "name": "Ada Lovelace"
+}
+```
+
+`users#getUser` is the api's full ID: the file ID, `#`, the api's `id`. Check that the project reads cleanly too. `vc check` sends nothing; it reads every file and reports mistakes.
+
+```console
+$ vc check
+0 errors · 0 warnings · 2 files checked
+```
+
+<Tabs>
+  <TabItem label="Terminal">
+    `vc call users#listUsers` lists both seed users. Add `--var name=value` for any var an api reads.
+  </TabItem>
+  <TabItem label="Web UI">
+    If you installed with Homebrew, run `vc ui`, open the **Client**, pick `users#getUser` under **Requests**, set `id` to `1` and press **Send**. It shows the same response. The [Client guide](/vc-rs/guides/web-ui-client/) covers it.
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="What just happened">
+An **api** says how to call one endpoint, once: method, path, vars and its own default checks. Tests will point at an api by ID instead of repeating the URL. `vc import` wrote the apis from the spec and saved a snapshot of it, so you did not type any of it. `vc call` is the quickest way to see what an api does.
+</Aside>
+
+## Try it in the page
+
+The editor below checks an api file as you type. Change `path`, or break `${var.id}`, and watch it react.
+
+<Playground client:visible kind="api" title="services/users/users.api.yaml" height={300} code={`baseUrl: http://localhost:7421
+apis:
+  - id: getUser
+    name: Get user
+    path: /users/\${var.id}
+    vars:
+      id: "1"
+    expect:
+      status: 200
+`} />
+
+## You now have
+
+```text
+shop/
+  vibranium.config.yaml     usersUrl var added
+  .env.schema
+  .gitignore
+  openapi/users.yaml        snapshot of the spec
+  services/users/users.api.yaml
+```
+
+Next: [write down what you saw](/vc-rs/tutorial/first-test/) as a test.
+
+## Go deeper
+
+- [`vc demo`](/vc-rs/reference/cli/demo/) and [`vc import`](/vc-rs/reference/cli/import/)
+- [`apis`](/vc-rs/reference/syntax/apis/) and [`baseUrl`](/vc-rs/reference/syntax/base-url/)
+- [`vc call`](/vc-rs/reference/cli/call/)
+- [The web UI Client](/vc-rs/guides/web-ui-client/)

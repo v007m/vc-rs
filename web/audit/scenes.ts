@@ -116,6 +116,7 @@ export function loadReport(): LoadAnswer {
     iterations: 9_840n,
     errors: 49n,
     rps: 164,
+    iterationsPerSecond: 82,
     ...latency(62, 512, 1_204),
     breaches: [
       { metric: 'p99', actual: 512, unit: 'ms', limitJson: '500', shown: '512 ms, over 500 ms' },
@@ -126,6 +127,7 @@ export function loadReport(): LoadAnswer {
         iterations: 6_888n,
         errors: 31n,
         rps: 115,
+        iterationsPerSecond: 57.5,
         ...latency(58, 498, 1_204),
       },
       {
@@ -133,6 +135,7 @@ export function loadReport(): LoadAnswer {
         iterations: 2_952n,
         errors: 18n,
         rps: 49,
+        iterationsPerSecond: 24.5,
         ...latency(71, 540, 980),
       },
     ],

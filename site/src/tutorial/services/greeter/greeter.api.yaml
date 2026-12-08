@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+# greeter · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+name: demo.v1.GreeterService
+type: grpc
+baseUrl: ${var.greeterUrl}
+grpc:
+  service: demo.v1.GreeterService
+  reflection: true
+
+apis:
+  - id: sayHello
+    name: Say hello
+    grpc:
+      rpc: SayHello
+    body:
+      name: ""

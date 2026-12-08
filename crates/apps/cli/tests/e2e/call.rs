@@ -1,5 +1,5 @@
 //! `vc call` sends one api ad hoc with the active profile and auth (D178): it prints the
-//! status line and the body, runs the api's cleanup unless `--keep`, records the call in the
+//! status line and the body, runs the api's cleanup unless `--no-cleanup` (`--keep`), records the call in the
 //! history as `adhoc`, skips `beforeRun` and `beforeAll`, and exits 1 when the api's expect fails.
 
 use serde_json::Value;
@@ -49,6 +49,13 @@ async fn runs_the_cleanup_afterwards_unless_kept() {
     project.vc(&["call", "users#create", "--keep"]).assert().code(0);
     let stats = server.stats().await.unwrap();
     assert_eq!((stats.count("POST /users"), stats.count("DELETE /users/{id}")), (2, 1), "{stats:?}");
+    project.vc(&["call", "users#create", "--no-cleanup"]).assert().code(0);
+    let stats = server.stats().await.unwrap();
+    assert_eq!(
+        (stats.count("POST /users"), stats.count("DELETE /users/{id}")),
+        (3, 1),
+        "--no-cleanup, as --keep: {stats:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

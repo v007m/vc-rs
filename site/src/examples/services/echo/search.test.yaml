@@ -10,9 +10,6 @@ tests:
       - term: red hats
         limit: 20
     call: echo#search
-    vars:
-      term: ${example.term}
-      limit: ${example.limit}
     expect:
       body:
         match:

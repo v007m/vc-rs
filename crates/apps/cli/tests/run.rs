@@ -194,3 +194,94 @@ fn a_relative_path_with_no_base_url_names_the_api_and_how_to_set_one() {
                    the config, a profile, or with `--set vars.usersUrl=http://…`";
     vc(dir.path(), &["run"]).assert().code(1).stdout(str::contains(message));
 }
+
+#[test]
+fn run_tag_nope_exits_2_with_the_reason_and_no_report() {
+    let dir = project(&[CONFIG, USERS, PASSING]).unwrap();
+    vc(dir.path(), &["run", "--tag", "nope", "--out", "out"])
+        .assert()
+        .code(2)
+        .stderr(str::contains("error: no test has the tag `nope`"))
+        .stderr(str::contains("help: `vc list tests` lists the tests and their tags"));
+    assert!(!dir.path().join("out").exists(), "no report was written");
+    assert!(!dir.path().join(".vibranium/history.db").exists(), "no history row was stored");
+    vc(dir.path(), &["plan", "--tag", "nope"]).assert().code(2).stderr(str::contains("no test has the tag `nope`"));
+    vc(dir.path(), &["run", "--grep", "zzz"]).assert().code(2).stderr(str::contains("no test matches `--grep zzz`"));
+}
+
+#[test]
+fn list_tests_tag_nope_exits_0_with_a_note() {
+    let dir = project(&[CONFIG, USERS, PASSING]).unwrap();
+    vc(dir.path(), &["list", "tests", "-t", "nope"])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr(str::contains("no test has the tag `nope`"));
+}
+
+#[test]
+fn a_project_with_no_tests_is_refused_by_run_and_noted_by_list() {
+    let dir = project(&[CONFIG, USERS]).unwrap();
+    vc(dir.path(), &["run"]).assert().code(2).stderr(str::contains("the project has no tests"));
+    vc(dir.path(), &["list", "tests"]).assert().code(0).stderr(str::contains("the project has no tests"));
+}
+
+#[test]
+fn a_refused_json_run_prints_one_json_event() {
+    let calls_nothing: (&str, &str) =
+        ("services/users/bad.test.yaml", "tests:\n  - id: getsUser\n    call: sample#nope\n");
+    let dir = project(&[CONFIG, USERS, calls_nothing]).unwrap();
+    for flag in [&["--json"][..], &["--reporter", "json"]] {
+        let mut args = vec!["run"];
+        args.extend_from_slice(flag);
+        let output = vc(dir.path(), &args).output().unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        let out = String::from_utf8_lossy(&output.stdout);
+        let event: serde_json::Value =
+            serde_json::from_str(out.trim()).unwrap_or_else(|error| panic!("{error}: {out}"));
+        assert_eq!(event["event"], "runRefused", "{out}");
+        assert_eq!(event["check"]["summary"]["errors"], 1, "{out}");
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(said.contains("error[V2003]") && said.contains("nothing ran"), "{said}");
+    }
+}
+
+/// `files` committed in a new git repository, long ago, with the run's output ignored.
+fn committed(files: &[(&str, &str)]) -> std::io::Result<TempDir> {
+    let dir = project(files)?;
+    fs::write(dir.path().join(".gitignore"), ".vibranium/\nout/\n")?;
+    for args in
+        [&["init", "-q"][..], &["add", "-A"], &["-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "i"]]
+    {
+        let old = "2020-01-01T00:00:00";
+        let mut git = std::process::Command::new("git");
+        git.args(args).current_dir(dir.path()).env("GIT_AUTHOR_DATE", old).env("GIT_COMMITTER_DATE", old);
+        let git = git.status()?;
+        assert!(git.success(), "git {args:?}");
+    }
+    Ok(dir)
+}
+
+#[test]
+fn changed_with_nothing_touched_is_a_note_and_exit_0() {
+    let dir = committed(&[CONFIG, USERS, PASSING]).unwrap();
+    let note = "note: no test is touched by the changes since `HEAD`";
+    vc(dir.path(), &["run", "--changed", "--out", "out"]).assert().code(0).stdout("").stderr(str::contains(note));
+    assert!(!dir.path().join("out").exists(), "no report was written");
+    assert!(!dir.path().join(".vibranium/history.db").exists(), "no history row was stored");
+    vc(dir.path(), &["plan", "--changed"]).assert().code(0).stdout("").stderr(str::contains(note));
+    vc(dir.path(), &["run", "--changed-since", "7d"])
+        .assert()
+        .code(0)
+        .stderr(str::contains("note: no test is touched by the changes since `7d`"));
+}
+
+#[test]
+fn an_empty_selection_under_the_json_reporter_is_one_nothing_selected_line() {
+    let dir = project(&[CONFIG, USERS, PASSING]).unwrap();
+    let out = vc(dir.path(), &["run", "--tag", "nope", "--reporter", "json"]).assert().code(2).get_output().clone();
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    let event: serde_json::Value = serde_json::from_str(stdout.trim_end()).unwrap();
+    assert_eq!(stdout.lines().count(), 1, "{stdout}");
+    assert_eq!(event, serde_json::json!({"event": "nothingSelected", "reason": "no test has the tag `nope`"}));
+}

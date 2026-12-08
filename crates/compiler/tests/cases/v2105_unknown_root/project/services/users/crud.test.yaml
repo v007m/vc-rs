@@ -4,4 +4,4 @@ tests:
       - id: fetch
         call: users#getUser
       - call: users#getUser
-        vars: {id: "${fecth.body.id}", note: "${nowhere.status}"}
+        vars: {id: "${step.fecth.body.id}", note: "${step.nowhere.status}"}

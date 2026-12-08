@@ -15,7 +15,7 @@
 //!
 //! [`SqliteCache`] is the `CacheStore`, built the same way: one thread owns its connection.
 //! Every saved value and cleanup is sealed with ChaCha20-Poly1305 under a [`CacheSecret`] (from
-//! the OS keychain or `VIB_CACHE_KEY`), bound to its row and column, so the file holds no value
+//! the OS keychain or `VC_CACHE_KEY`), bound to its row and column, so the file holds no value
 //! in the clear and a row that no longer opens reads as a miss.
 
 mod approvals;

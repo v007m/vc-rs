@@ -17,16 +17,6 @@ pub struct Expect {
     pub replace: bool,
 }
 
-impl Expect {
-    /// The statuses a call succeeds on: those its status check matches, else `success`. An api's
-    /// own `expect` gives its default `saveOn` (D191).
-    #[must_use]
-    pub fn status_or(&self, success: StatusPattern) -> Matcher {
-        let status = self.checks.iter().find(|check| check.kind == CheckKind::Status);
-        status.map_or_else(|| Matcher::Status(vec![success]), |check| check.matcher.clone())
-    }
-}
-
 /// One check, reported on its own with its source line.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[expect(
@@ -64,7 +54,7 @@ pub enum CheckKind {
     Match,
     /// `body.equals`.
     Equals,
-    /// `size`.
+    /// `body.size`.
     Size,
     /// `timing.<phase>`.
     Timing,
@@ -76,11 +66,15 @@ pub enum CheckKind {
     Errors,
     /// `messages`: every message a stream call received, in order (D380).
     Messages,
+    /// `statusMessage`: a `grpc` response's `grpc-message` (D860).
+    StatusMessage,
+    /// `trailers.<name>`: a `grpc` response's trailer (D860).
+    Trailer,
 }
 
 impl CheckKind {
     /// Every kind, in `expect` key order.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Status,
         Self::Header,
         Self::Schema,
@@ -92,6 +86,8 @@ impl CheckKind {
         Self::Custom,
         Self::Errors,
         Self::Messages,
+        Self::StatusMessage,
+        Self::Trailer,
     ];
 
     /// The `expect` key it is written under, which the history stores: `body.match`.
@@ -103,18 +99,32 @@ impl CheckKind {
             Self::Schema => "body.schema",
             Self::Match => "body.match",
             Self::Equals => "body.equals",
-            Self::Size => "size",
+            Self::Size => "body.size",
             Self::Timing => "timing",
             Self::Cel => "cel",
             Self::Custom => "custom",
             Self::Errors => "errors",
             Self::Messages => "messages",
+            Self::StatusMessage => "statusMessage",
+            Self::Trailer => "trailers",
         }
     }
 
-    /// The kind written under `key`, as [`CheckKind::key`] gives it.
+    /// What a check of this kind read, as it prints: a timing as milliseconds with two decimals
+    /// (`3.87ms`, D945); `None` for every other value, which prints as JSON.
+    #[must_use]
+    pub fn readout(self, actual: &Value) -> Option<String> {
+        match (self, actual.as_f64()) {
+            (Self::Timing, Some(millis)) => Some(format!("{millis:.2}ms")),
+            _ => None,
+        }
+    }
+
+    /// The kind written under `key`, as [`CheckKind::key`] gives it; `size`, its key before
+    /// D860, still reads.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
+        let key = if key == "size" { "body.size" } else { key };
         Self::ALL.into_iter().find(|kind| kind.key() == key)
     }
 }
@@ -250,11 +260,14 @@ mod tests {
             | CheckKind::Cel
             | CheckKind::Custom
             | CheckKind::Errors
-            | CheckKind::Messages => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
+            | CheckKind::Messages
+            | CheckKind::StatusMessage
+            | CheckKind::Trailer => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
         };
         for kind in CheckKind::ALL {
             assert_eq!((listed(kind), CheckKind::from_key(kind.key())), (1, Some(kind)), "{kind:?}");
         }
         assert_eq!(CheckKind::from_key("body"), None);
+        assert_eq!(CheckKind::from_key("size"), Some(CheckKind::Size), "the key before D860");
     }
 }

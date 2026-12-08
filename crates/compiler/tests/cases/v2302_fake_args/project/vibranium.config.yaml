@@ -5,12 +5,8 @@ profiles:
     default: true
 generators:
   - id: quantity
-    int:
-      min: 5
-      max: 1
+    fake: number.int(5, 1)
   - id: label
-    oneOf: [a, b]
-    lorem:
-      words: 3
+    fake: lorem.words(3, 4)
   - id: teamCode
-    fromRegExp: "[A-Z]{3}"
+    fake: "string.fromRegExp('[A-Z]{3}')"

@@ -1,19 +1,16 @@
-//! The ID tables: duplicates (V2001), reserved IDs (V2006), including a client certificate
-//! named `none`, and file IDs (V2007).
+//! The ID tables: duplicates (V2001), reserved IDs (V2006: a client certificate named `none`, a
+//! plugin named like a report format). A file's `id:` key is V1019, from the migration pass (D912).
 
 use std::collections::HashMap;
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, SourceSpan};
 use vc_parser::Node;
 
 use super::build::NO_CLIENT_CERT;
 use super::project;
 use super::project::{Project, Source};
-
-/// The root names no `id` may take (D128, D137).
-const RESERVED: [&str; 11] =
-    ["var", "env", "secret", "response", "request", "example", "item", "iteration", "fake", "dataset", "run"];
+use super::refs::REPORT_FORMATS;
 
 /// The config's top-level lists whose items have IDs.
 const CONFIG_ITEMS: [&str; 5] = ["profiles", "auth", "generators", "plugins", "schedules"];
@@ -46,17 +43,20 @@ pub fn declared<'a>(source: &Source<'a>) -> Vec<&'a Node> {
 pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     for source in &project.sources {
         within_file(source, diagnostics);
-        diagnostics.extend(explicit_id(source));
     }
     let clients = project.config().map(|config| project::tls_clients(config.root)).unwrap_or_default();
     diagnostics.extend(clients.iter().filter_map(no_cert_id));
+    let plugins = project.config().map(|config| project::list(config.root, "plugins")).unwrap_or_default();
+    diagnostics.extend(plugins.iter().filter_map(|plugin| format_id(plugin.get("id")?)));
+    diagnostics.extend(second_config(project));
     let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     for source in &project.sources {
         let Some(id) = source.id.as_deref() else { continue };
         let spot = file_spot(source);
         if let Some(first) = seen.get(id) {
             let message = format!("two files have the ID `{id}`");
-            let diagnostic = Diagnostic::new(Code::V2001, spot, message).label("this file's ID");
+            let label = format!("this file's ID `{id}`, from its path");
+            let diagnostic = Diagnostic::new(Code::V2001, spot, message).label(label);
             let diagnostic = diagnostic.secondary(*first, "the other file with that ID");
             diagnostics.push(diagnostic.help("rename or move one of the files"));
         } else {
@@ -65,16 +65,21 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
     }
 }
 
-/// V2001 for an ID declared twice in one file and V2006 for a reserved one.
+/// V2001 for a second root config, such as a `vibranium.config.json` beside the `.yaml` one.
+fn second_config(project: &Project<'_>) -> Option<Diagnostic> {
+    let mut configs = project.sources.iter().filter(|source| source.kind == FileKind::Config);
+    let first = file_spot(configs.next()?);
+    let second = configs.next()?;
+    let diagnostic = Diagnostic::new(Code::V2001, file_spot(second), "the project has two config files");
+    let diagnostic = diagnostic.label("a second config").secondary(first, "the other config");
+    Some(diagnostic.help("keep one of `vibranium.config.yaml` and `vibranium.config.json`"))
+}
+
+/// V2001 for an ID declared twice in one file.
 fn within_file(source: &Source<'_>, diagnostics: &mut Diagnostics) {
     let mut seen: HashMap<&str, SourceSpan> = HashMap::new();
     for node in declared(source) {
         let Some(id) = node.as_scalar().map(|scalar| scalar.text.as_str()) else { continue };
-        if RESERVED.contains(&id) {
-            let message = format!("`{id}` is a reserved name and cannot be an ID");
-            let diagnostic = Diagnostic::new(Code::V2006, node.span, message).label("reserved");
-            diagnostics.push(diagnostic.help(format!("pick another ID; `{id}` is a template root")));
-        }
         match seen.get(id) {
             Some(first) => diagnostics.push(duplicate(id, node.span, *first)),
             None => {
@@ -93,32 +98,22 @@ fn no_cert_id(client: &Node) -> Option<Diagnostic> {
     Some(diagnostic.help(format!("pick another ID; `clientCert: {NO_CLIENT_CERT}` sends no certificate")))
 }
 
+/// V2006 for a plugin whose ID is a built-in report format: `formats: [junit]` would name both
+/// (D879).
+fn format_id(id: &Node) -> Option<Diagnostic> {
+    let name = id.as_str().filter(|name| REPORT_FORMATS.contains(name))?;
+    let message = format!("`{name}` is a built-in report format and cannot be a plugin ID");
+    let diagnostic = Diagnostic::new(Code::V2006, id.span, message).label("reserved");
+    Some(diagnostic.help(format!("pick another ID; `reports.formats: [{name}]` names the built-in one")))
+}
+
 fn duplicate(id: &str, span: SourceSpan, first: SourceSpan) -> Diagnostic {
     let diagnostic = Diagnostic::new(Code::V2001, span, format!("duplicate ID `{id}`")).label("declared again");
     let diagnostic = diagnostic.secondary(first, "first declared here");
     diagnostic.help("IDs are unique within a file across every kind; rename one")
 }
 
-/// V2007 for an `id:` that is not the ID the path gives.
-fn explicit_id(source: &Source<'_>) -> Option<Diagnostic> {
-    let derived = source.id.as_deref()?;
-    let node = source.root.get("id")?;
-    let written = node.as_scalar()?.text.as_str();
-    if written == derived {
-        return None;
-    }
-    let message = format!("the file ID is `{derived}` from its path, not `{written}`");
-    let diagnostic = Diagnostic::new(Code::V2007, node.span, message).label("does not match the path");
-    let diagnostic = diagnostic.help("remove the `id:` key, or move the file to match it");
-    if node.span.byte_range().len() != written.len() {
-        return Some(diagnostic);
-    }
-    let edit = TextEdit::replace(node.span, derived);
-    Some(diagnostic.fix(Fix::certain(format!("Write {derived}"), vec![edit])))
-}
-
-/// Where a whole-file problem is shown: its `id:`, else its first key, else its start.
+/// Where a whole-file problem is shown: its first key, else its start.
 fn file_spot(source: &Source<'_>) -> SourceSpan {
-    let first = source.root.entries().first().map(|entry| entry.key_span);
-    source.root.get("id").map(|node| node.span).or(first).unwrap_or(source.root.span)
+    source.root.entries().first().map_or(source.root.span, |entry| entry.key_span)
 }

@@ -23,7 +23,7 @@ auth:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `type` | `apiKey` | — | yes | |
-| `in` | `header` or `query` | — | yes | |
+| `in` | `header` or `query` | `header` | no | Where the key goes. OpenAPI's `apiKey` security scheme spells it `in` and `name`, so Vibranium does too |
 | `name` | text | — | yes | The header or parameter name |
 | `value` | text or template | — | yes | Use `${secret.X}` |
 | `vars` | map | — | no | Defaults for the templates here |
@@ -72,7 +72,7 @@ To send a cookie, use a [flow](/vc-rs/reference/auth/flow/) with `apply.cookies`
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 auth:
   - id: labHeaderKey
@@ -95,7 +95,8 @@ auth:
 ## Common errors
 
 - [V2302](/vc-rs/reference/diagnostics/v2302/): `in` is not `header` or `query`.
-- [V5114](/vc-rs/reference/diagnostics/v5114/): a field is missing at run time.
+- [V1005](/vc-rs/reference/diagnostics/v1005/): a required key is missing, at check time.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): a setting renders unusable at run time.
 
 ## Related
 

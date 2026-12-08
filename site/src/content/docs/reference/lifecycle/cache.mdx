@@ -49,7 +49,7 @@ beforeAll:
       label: slow-to-make
     cache:
       for: 12h
-      check:
+      verify:
         call: demo#whoami
         query:
           item: ${var.fixture.itemId}
@@ -65,14 +65,15 @@ tests:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `cache.for` | duration | — | yes | How long the result is reused |
-| `cache.check` | an action | — | no | A quick call that confirms the data still exists. If it fails, the action runs again |
+| `cache` | duration or map | — | no | `cache: 12h` is the same as `cache: {for: 12h}` |
+| `cache.for` | duration | — | yes | How long the result is reused, when `cache` is a map |
+| `cache.verify` | an action | — | no | A quick call that confirms the data still exists. If it fails, the action runs again |
 
 `cache` works on `call` and `test` actions.
 
 ## Examples
 
-The first run creates the item. The second run only runs the check, then the test:
+The first run creates the item. The second run only runs the verify call, then the test:
 
 ```console
 # run 1
@@ -80,7 +81,7 @@ POST /users body={"email":"demo@example.com","name":"slow-to-make"}
 GET /echo?item=8
 
 # run 2
-GET /echo?item=8          ← cache.check
+GET /echo?item=8          ← cache.verify
 GET /echo?item=8          ← the test
 ```
 
@@ -88,18 +89,18 @@ After those two `vc run demo.cached` runs (with a cache key, see below), list th
 
 ```console
 $ vc cache list
-demo#createItem  expires 2026-11-11 05:56Z  profile default
+demo#createItem  expires 2026-12-07 17:25Z  profile dev
 ```
 
 ```console
 $ vc cache list --json
 [
   {
-    "createdMs": 1794333389355,
-    "expiresMs": 1794376589355,
+    "createdMs": 1796621111281,
+    "expiresMs": 1796664311281,
     "label": "demo#createItem",
     "profiles": [
-      "default"
+      "dev"
     ]
   }
 ]
@@ -120,17 +121,17 @@ Skip the cache for one run. Nothing is read or written:
 $ vc run --no-cache
 ```
 
-Without a usable key the cache is off, and the run says so:
+Without a usable key the cache is off, and the run says so. Here `VC_CACHE_KEY` is set to a short value; when it is not set and the OS keychain does not answer within 5 seconds, the same warning reads `cache: no cache key: the OS keychain cannot be used: the OS keychain did not answer within 5s`:
 
 ```console
-warning: cache: V5113: no cache key: `VIB_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (set `VIB_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
+warning[V5113]: cache: no cache key: `VC_CACHE_KEY` is not 64 hex digits; `cache:` actions run every time this run (set `VC_CACHE_KEY` to 64 hex digits, as CI does, or run where the OS keychain is unlocked)
 ```
 
 In CI, set a key from your secret store:
 
 ```yaml title=".github/workflows/api-tests.yml (excerpt)"
 env:
-  VIB_CACHE_KEY: ${{ secrets.VIB_CACHE_KEY }}   # 64 hex digits
+  VC_CACHE_KEY: ${{ secrets.VC_CACHE_KEY }}   # 64 hex digits
 ```
 
 <Playground client:visible kind="test" code={`beforeAll:
@@ -140,7 +141,7 @@ env:
       label: slow-to-make
     cache:
       for: 12h
-      check:
+      verify:
         call: demo#whoami
         query:
           item: \${var.fixture.itemId}
@@ -157,15 +158,15 @@ tests:
 
 - **Where.** Entries live in `.vibranium/cache.db`, per profile.
 - **Key.** The api (or test), the action's resolved `vars` and the active profiles. `role: admin` and `role: member` are cached separately. Vars that read `fake.*` are left out of the key.
-- **Hit.** A hit returns only what the action saved. No request is made and nothing is checked, except `cache.check`. The check sees the cached values by name and under the action's `id`.
+- **Hit.** A hit returns only what the action saved. No request is made and nothing is checked, except `cache.verify`. The verify call sees the cached values by name and under the action's `id`.
 - **Miss after a failed check.** The action runs again and its result replaces the entry. The old entry's cleanup runs at the end of that run, after every test.
 - **What is stored.** Only a result that passed, and only when each cleanup it registered is its api's own `cleanup`.
 - **Cleanup.** A cached action's cleanup does not run at the end of the run. It runs when the entry expires (at the start of the next run that finds it expired), when a fresh result replaces it, or on `vc cache clear`. A failing cleanup is a warning.
-- **Encryption.** Each entry is encrypted with ChaCha20-Poly1305. The key is `VIB_CACHE_KEY` (64 hex digits) when set, else a key generated and kept in the OS keychain. An entry sealed under another key, or changed on disk, reads as a miss.
+- **Encryption.** Each entry is encrypted with ChaCha20-Poly1305. The key is `VC_CACHE_KEY` (64 hex digits) when set, else a key generated and kept in the OS keychain. An entry sealed under another key, or changed on disk, reads as a miss.
 - **Entries that no longer open.** They can never be read, so the run's start (once they expire) and `vc cache clear` remove them, and say so. Their cleanups cannot run, so remove what they made yourself:
 
   ```console
-  $ VIB_CACHE_KEY=<another key> vc cache clear
+  $ VC_CACHE_KEY=<another key> vc cache clear
   warning: cache: 1 entry sealed under another key was removed; its cleanups did not run
   cleared 1 entry
   ```
@@ -187,7 +188,7 @@ warning[V3202]: `cache` on an action that runs for every test
 ## Common errors
 
 - [V1005](/vc-rs/reference/diagnostics/v1005/): `cache` without `for`; the help suggests `for: 12h`.
-- [V5113](/vc-rs/reference/diagnostics/v5113/): no cache key, so `cache` actions run every time. Set `VIB_CACHE_KEY`.
+- [V5113](/vc-rs/reference/diagnostics/v5113/): no cache key, so `cache` actions run every time. Set `VC_CACHE_KEY`.
 - [V3202](/vc-rs/reference/diagnostics/v3202/): `cache` on an action that runs for every test.
 
 ## Related

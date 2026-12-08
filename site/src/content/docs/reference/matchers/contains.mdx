@@ -1,35 +1,35 @@
 ---
-title: "`contains`"
-description: "The contains matcher checks that a string has a substring or a list has an element."
+title: "`$contains`"
+description: "The `$contains` matcher checks that a string has a substring or a list has an element."
 sidebar: { order: 25 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`contains` passes when a string includes the text, or when a list includes an element equal to the argument.
+`$contains` passes when a string includes the text, or when a list includes an element equal to the argument.
 
 ```yaml
 expect:
   body:
     match:
-      body.tags: {contains: vip}
+      tags: {$contains: vip}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `contains` | any value | — | yes | Text match is case-sensitive. List elements are compared deeply. |
+| `$contains` | any value | — | yes | Text match is case-sensitive. List elements are compared deeply. |
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       name: Ada Lovelace
       tags: [new, vip]
@@ -40,27 +40,24 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 215 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "items": [
-      {
-        "price": 10,
-        "sku": "A1"
-      },
-      {
-        "price": 32.5,
-        "sku": "B2"
-      }
-    ],
-    "name": "Ada Lovelace",
-    "tags": [
-      "new",
-      "vip"
-    ],
-    ...
-  },
+  "items": [
+    {
+      "price": 10,
+      "sku": "A1"
+    },
+    {
+      "price": 32.5,
+      "sku": "B2"
+    }
+  ],
+  "name": "Ada Lovelace",
+  "tags": [
+    "new",
+    "vip"
+  ],
   ...
 }
 ```
@@ -73,22 +70,22 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/contains.test.yaml"
 tests:
-  - id: nameHasLove
+  - id: findsLoveInName
     name: Name contains Love
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.name: {contains: Love}
+          name: {$contains: Love}
 ```
 
 ```console
-$ vc run sample.contains#nameHasLove
-plan  1 test in 1 file · profile default
+$ vc run sample.contains#findsLoveInName
+plan  1 test in 1 file · profile dev
 
-✓ sample.contains#nameHasLove — Name contains Love                0ms
+✓ sample.contains#findsLoveInName — Name contains Love            0ms
 
-1 passed                                                     35ms · profile default
+1 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -100,20 +97,20 @@ reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 tests:
   - id: isVip
     name: Tags include vip
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.tags: {contains: vip}
+          tags: {$contains: vip}
 ```
 
 ```console
 $ vc run sample.contains#isVip
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.contains#isVip — Tags include vip                        0ms
 
-1 passed                                                     34ms · profile default
+1 passed                                                     34ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -125,38 +122,38 @@ The whole element must match. A partial object does not.
 tests:
   - id: hasItemA1
     name: Items include A1 at 10
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items: {contains: {sku: A1, price: 10}}
+          items: {$contains: {sku: A1, price: 10}}
   - id: failsOnPartial
     name: Items include sku A1
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items: {contains: {sku: A1}}
+          items: {$contains: {sku: A1}}
 ```
 
 ```console
 $ vc run sample.contains#hasItemA1 sample.contains#failsOnPartial
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
-✓ sample.contains#hasItemA1 — Items include A1 at 10             22ms
-✕ sample.contains#failsOnPartial — Items include sku A1           0ms
-  error[V5101]: expect.body.match.body.items
-    --> services/sample/contains.test.yaml:29:23
+✕ sample.contains#failsOnPartial — Items include sku A1           2ms
+  error[V5101]: expect.body.match.items
+    --> services/sample/contains.test.yaml:29:18
      |
-  29 |           body.items: {contains: {sku: A1}}
-     |                       ^^^^^^^^^^^^^^^^^^^^^ expected {"contains":{"sku":"A1"}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
+  29 |           items: {$contains: {sku: A1}}
+     |                  ^^^^^^^^^^^^^^^^^^^^^^ expected {"$contains":{"sku":"A1"}}, got [{"price":10,"sku":"A1"},{"price":32.5,"sku":"B2"}]
+✓ sample.contains#hasItemA1 — Items include A1 at 10              2ms
 
-1 passed · 1 failed                                          52ms · profile default
+1 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-To match on one field of each element, use a `[*]` path: `body.items[*].sku: {contains: A1}`.
+To match on one field of each element, use a `[*]` path: `items[*].sku: {$contains: A1}`.
 
 ### Case matters
 
@@ -166,25 +163,25 @@ To match on one field of each element, use a `[*]` path: `body.items[*].sku: {co
 tests:
   - id: failsOnCase
     name: Name contains love
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.name: {contains: love}
+          name: {$contains: love}
 ```
 
 ```console
 $ vc run sample.contains#failsOnCase
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.contains#failsOnCase — Name contains love               20ms
-  error[V5101]: expect.body.match.body.name
-    --> services/sample/contains.test.yaml:36:22
+✕ sample.contains#failsOnCase — Name contains love                2ms
+  error[V5101]: expect.body.match.name
+    --> services/sample/contains.test.yaml:36:17
      |
-  36 |           body.name: {contains: love}
-     |                      ^^^^^^^^^^^^^^^^ expected {"contains":"love"}, got "Ada Lovelace"
+  36 |           name: {$contains: love}
+     |                 ^^^^^^^^^^^^^^^^^ expected {"$contains":"love"}, got "Ada Lovelace"
 
-0 passed · 1 failed                                          25ms · profile default
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -197,20 +194,20 @@ A `[*]` path collects one field from every element into a list.
 tests:
   - id: hasSkuB2
     name: Some item is B2
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.items[*].sku: {contains: B2}
+          items[*].sku: {$contains: B2}
 ```
 
 ```console
 $ vc run sample.contains#hasSkuB2
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.contains#hasSkuB2 — Some item is B2                      0ms
 
-1 passed                                                     91ms · profile default
+1 passed                                                     91ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -219,31 +216,31 @@ reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: nameHasLove
+  - id: findsLoveInName
     name: Name contains Love
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.name: {contains: Love}
+          name: {$contains: Love}
 `} />
 
 ## How it behaves
 
-- On a string, the argument is a substring and the match is case-sensitive. For a case-insensitive match, use [regex](/vc-rs/reference/matchers/regex/) with `(?i)`.
+- On a string, the argument is a substring and the match is case-sensitive. For a case-insensitive match, use [$regex](/vc-rs/reference/matchers/regex/) with `(?i)`.
 - On a list, one element must deeply equal the argument.
-- On anything else, such as a number or a missing value, `contains` fails.
+- On anything else, such as a number or a missing value, `$contains` fails.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
-- [V3208](/vc-rs/reference/diagnostics/v3208/): a warning for a misspelled matcher on its own when its name has five or more letters, such as `{startWith: A}`. It is still compared as a literal object; fix the name, or put the object under `eq:` to keep it.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help lists the close names (`did you mean one of $gt, $gte?`); `vc check --fix` applies no fix when there are two.
+- [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [startsWith](/vc-rs/reference/matchers/starts-with/)
-- [endsWith](/vc-rs/reference/matchers/ends-with/)
-- [some](/vc-rs/reference/matchers/some/)
-- [regex](/vc-rs/reference/matchers/regex/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [$startsWith](/vc-rs/reference/matchers/starts-with/)
+- [$endsWith](/vc-rs/reference/matchers/ends-with/)
+- [$some](/vc-rs/reference/matchers/some/)
+- [$regex](/vc-rs/reference/matchers/regex/)
+- [All matchers](/vc-rs/reference/matchers/)

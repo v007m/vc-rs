@@ -60,7 +60,7 @@ impl Decoder for Frames {
             StreamFrame::Close { code, reason } => {
                 vec![("type", Value::from("close")), ("code", Value::from(code)), ("reason", Value::String(reason))]
             }
-            StreamFrame::Chunk(_) => return Vec::new(),
+            StreamFrame::Chunk(_) | StreamFrame::Trailers(_) => return Vec::new(),
         };
         vec![stream::message(fields)]
     }

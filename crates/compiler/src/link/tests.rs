@@ -1,4 +1,4 @@
-use vc_diagnostics::{Category, Code, Diagnostic};
+use vc_diagnostics::{Category, Code, Diagnostic, Stage};
 use vc_model::{ContentHash, FileKind, SourceFile, SourcePath};
 
 use super::project;
@@ -66,14 +66,35 @@ fn an_unset_var_in_an_api_names_every_call_that_reaches_it_once() {
 #[test]
 fn a_step_id_can_be_read_after_that_step_runs() {
     let text = tests(
-        "  - id: putsFetched\n    steps:\n      - id: fetch\n        call: users#get\n      - call: users#put\n        vars: {id: '${fetch.body.id}'}\n",
+        "  - id: putsFetched\n    steps:\n      - id: fetch\n        call: users#get\n      - call: users#put\n        vars: {id: '${step.fetch.body.id}'}\n",
     );
     assert_eq!(found(&text), []);
 }
 
 #[test]
-fn a_cache_check_reads_what_its_action_saved() {
-    let check = "    cache:\n      for: 1h\n      check:\n        call: users#put\n";
+fn a_step_id_read_without_the_step_root_is_v1019_with_a_certain_fix() {
+    let text = tests(
+        "  - id: putsFetched\n    steps:\n      - id: fetch\n        call: users#get\n      - call: users#put\n        vars: {id: '${fetch.body.id}'}\n",
+    );
+    assert_eq!(found(&text), [(Code::V1019, 7)]);
+    let compiled = diagnostics(CONFIG, APIS, &text);
+    let old = compiled.iter().find(|found| found.code == Code::V1019).unwrap();
+    let [fix] = &old.fixes[..] else { panic!("one fix: {old:?}") };
+    assert!(fix.certain);
+    assert_eq!(fix.edits[0].new_text, "step.fetch");
+}
+
+#[test]
+fn an_action_id_that_looks_like_a_root_word_is_fine() {
+    let text = tests(
+        "  - id: getsRoot\n    steps:\n      - id: response\n        call: users#get\n      - id: var\n        call: users#put\n        vars: {id: '${step.response.body.id}'}\n",
+    );
+    assert_eq!(found(&text), []);
+}
+
+#[test]
+fn a_cache_verify_reads_what_its_action_saved() {
+    let check = "    cache:\n      for: 1h\n      verify:\n        call: users#put\n";
     let shared =
         format!("beforeAll:\n  - id: made\n    call: users#make\n{check}        vars: {{id: '${{var.made.id}}'}}\n");
     let gets = tests("  - id: gets\n    call: users#get\n");
@@ -109,20 +130,20 @@ fn label(config: &str, tests: &str) -> String {
 fn an_unset_var_names_the_profiles_that_miss_it() {
     let three = format!("{CONFIG}  - id: qa\n  - id: ci\n");
     let text = format!(
-        "profiles:\n  - id: dev\n    vars: {{x: 1}}\n{}",
+        "profiles:\n  - profile: dev\n    vars: {{x: 1}}\n{}",
         tests("  - id: a\n    call: users#get\n    headers: {x-x: '${var.x}'}\n")
     );
-    assert_eq!(label(&three, &text), "no level sets x for profile qa, ci");
+    assert_eq!(label(&three, &text), "no level sets `x` for the profiles `qa` and `ci`");
     let unset = tests("  - id: a\n    call: users#get\n    headers: {x-y: '${var.y}'}\n");
-    assert_eq!(label(CONFIG, &unset), "no level sets y for profile dev");
+    assert_eq!(label(CONFIG, &unset), "no level sets `y` for the profile `dev`");
     let two = format!("{CONFIG}  - id: qa\n");
-    assert_eq!(label(&two, &unset), "no level sets y for any profile");
+    assert_eq!(label(&two, &unset), "no level sets `y` for any profile");
 }
 
 #[test]
 fn vars_in_expected_matchers_are_checked() {
     let text = tests(
-        "  - id: a\n    call: users#get\n    expect:\n      headers:\n        x-a: '${var.one}'\n        x-b: {contains: '${var.two}'}\n",
+        "  - id: a\n    call: users#get\n    expect:\n      headers:\n        x-a: '${var.one}'\n        x-b: {$contains: '${var.two}'}\n",
     );
     assert_eq!(found(&text), [(Code::V2101, 6), (Code::V2101, 7)]);
 }
@@ -140,7 +161,7 @@ fn an_unset_var_read_through_default_is_not_reported_but_through_another_pipe_is
 fn a_flow_expiry_reads_what_its_steps_saved() {
     let flow = |expiry: &str| {
         format!(
-            "{CONFIG}auth:\n  - id: login\n    type: flow\n    steps:\n      - id: token\n        method: POST\n        url: http://x/token\n        save: {{ttl: '${{response.body.ttl}}'}}\n    apply: {{headers: {{authorization: 'Bearer ${{var.ttl}}'}}}}\n    expiresIn: '${{var.{expiry}}}s'\n"
+            "{CONFIG}auth:\n  - id: login\n    type: flow\n    requests:\n      - id: token\n        method: POST\n        url: http://x/token\n        save: {{ttl: '${{response.body.ttl}}'}}\n    apply: {{headers: {{authorization: 'Bearer ${{var.ttl}}'}}}}\n    expiresIn: '${{var.{expiry}}}s'\n"
         )
     };
     let unset = |config: &str| {
@@ -175,7 +196,8 @@ fn a_client_certificate_id_is_in_the_config_files_id_table() {
     };
     assert_eq!(ids(&client("partnerCert")), []);
     assert_eq!(ids(&client("partner")), [(Code::V2001, 14)]);
-    assert_eq!(ids(&client("secret")), [(Code::V2006, 14)]);
+    assert_eq!(ids(&client("none")), [(Code::V2006, 14)]);
+    assert_eq!(ids(&client("secret")), []);
 }
 
 /// The new text of the fix for each diagnostic.
@@ -190,6 +212,12 @@ fn a_close_id_is_offered_as_it_was_written() {
         "  - id: readsUser\n    call: users#get\n  - id: followsTheWholeChain\n    steps:\n      - test: readsUsr\n      - test: users.crud#readsUsr\n",
     );
     assert_eq!(fixes(&text), ["readsUser", "users.crud#readsUser"]);
+}
+
+#[test]
+fn v2003_uses_backticks() {
+    let found = diagnostics(CONFIG, APIS, &tests("  - id: callsIt\n    call: users#nope\n"));
+    assert_eq!(found[0].message, "unknown api `users#nope`");
 }
 
 /// The help and the fixes' new text of the one V2003 that `call` raises with `apis`.
@@ -329,4 +357,89 @@ fn report_formats_name_a_built_in_format_or_a_reporter_plugin() {
     assert_eq!(help, ["expected one of `ctrf`, `junit`, `html`"], "never a plugin, which may be no reporter");
     let without = format!("{CONFIG}reports:\n  formats: [acmeReport]\n");
     assert_eq!(diagnostics(&without, APIS, &test).iter().map(|found| found.code).collect::<Vec<_>>(), [Code::V2302]);
+}
+
+fn project_codes(files: Vec<SourceFile>) -> Vec<Code> {
+    let compiled = crate::compile(CompileInput { files, ..CompileInput::default() });
+    compiled.diagnostics.iter().map(|found| found.code).collect()
+}
+
+const JSON_TESTS: &str = r#"{"tests": [{"id": "getsUser", "call": "users#get"}]}"#;
+const JSON_CONFIG: &str = r#"{"syntaxVersion": 2, "project": "shop", "vars": {"baseUrl": "http://x"}, "profiles": [{"id": "dev", "default": true}]}"#;
+
+#[test]
+fn a_json_file_and_a_yaml_file_with_one_file_id_are_a_duplicate() {
+    let yaml = tests("  - id: getsUser\n    call: users#get\n");
+    let files = |second: &str| {
+        vec![
+            file("vibranium.config.yaml", CONFIG),
+            file("services/users/users.api.yaml", APIS),
+            file("services/users/crud.test.yaml", &yaml),
+            file(second, JSON_TESTS),
+        ]
+    };
+    assert_eq!(project_codes(files("services/users/crud.test.json")), [Code::V2001]);
+    assert_eq!(project_codes(files("services/users/other.test.json")), []);
+}
+
+#[test]
+fn json_files_compile_like_yaml_ones() {
+    let api = r#"{"baseUrl": "${var.baseUrl}", "apis": [{"id": "get", "path": "/users/1"}]}"#;
+    let files = vec![
+        file("vibranium.config.json", JSON_CONFIG),
+        file("services/users/users.api.json", api),
+        file("services/users/crud.test.json", JSON_TESTS),
+    ];
+    assert_eq!(project_codes(files), []);
+}
+
+#[test]
+fn two_config_files_are_a_duplicate() {
+    let files = vec![file("vibranium.config.yaml", CONFIG), file("vibranium.config.json", JSON_CONFIG)];
+    assert_eq!(project_codes(files), [Code::V2001]);
+}
+
+#[test]
+fn a_step_root_v1019_shows_with_a_key_v1019_in_one_pass() {
+    let text = tests(concat!(
+        "  - id: putsFetched\n    steps:\n      - id: fetch\n        call: users#get\n",
+        "      - call: users#put\n        vars: {id: '${fetch.body.id}'}\n",
+        "  - id: getsOld\n    headers: {x-a: '1'}\n    steps:\n      - call: users#get\n",
+    ));
+    let compiled = diagnostics(CONFIG, APIS, &text);
+    let old = compiled.iter().filter(|found| found.code == Code::V1019).count();
+    assert!(old >= 2, "key and step root together: {compiled:?}");
+    assert!(compiled.iter().all(|found| found.code == Code::V1019), "only the old spellings: {compiled:?}");
+}
+
+fn stages_of(config: &str, tests: &str) -> Vec<Stage> {
+    let files = vec![
+        file("vibranium.config.yaml", config),
+        file("services/users/users.api.yaml", APIS),
+        file("services/users/crud.test.yaml", tests),
+    ];
+    crate::compile(CompileInput { files, ..CompileInput::default() }).stages.into_iter().collect()
+}
+
+#[test]
+fn link_records_the_stages_it_ran() {
+    let clean = tests("  - id: getsUser\n    call: users#get\n");
+    assert_eq!(stages_of(CONFIG, &clean), [Stage::Unit, Stage::Link, Stage::Follow, Stage::Lint]);
+    let old = tests("  - id: getsUser\n    call: users#get\n    expect: {status: 2XX}\n");
+    assert_eq!(stages_of(CONFIG, &old), [Stage::Unit, Stage::Link], "a file error keeps the follow-up checks out");
+    let skipped = tests(
+        "  - id: getsUser\n    skip: true\n    call: users#get\n    expect: {body: {match: {id: {type: string}}}}\n",
+    );
+    assert_eq!(
+        stages_of(CONFIG, &skipped),
+        [Stage::Unit, Stage::Link, Stage::Follow],
+        "an old spelling builds no program"
+    );
+    let found = diagnostics(CONFIG, APIS, &skipped);
+    assert!(
+        found.iter().all(|found| found.stage == Some(Stage::Unit)
+            || found.stage == Some(Stage::Link)
+            || found.stage == Some(Stage::Follow)),
+        "{found:?}"
+    );
 }

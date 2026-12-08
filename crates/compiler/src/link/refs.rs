@@ -14,12 +14,12 @@ use super::project::{Item, Project, Source};
 use crate::suggest;
 
 /// The report files `reports.formats` names besides a reporter plugin's ID.
-const REPORT_FORMATS: [&str; 3] = ["ctrf", "junit", "html"];
+pub(super) const REPORT_FORMATS: [&str; 3] = ["ctrf", "junit", "html"];
 
 /// At most this many names in a "did you mean one of" help.
 const MAX_SUGGESTIONS: usize = 3;
 
-/// Where the close IDs were found, which decides whether a single one is a certain fix.
+/// Where the close IDs were found, which decides whether a single one is offered as a fix.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Found {
     /// Among the items of the file the reference names, or of a file close to it.
@@ -27,7 +27,7 @@ enum Found {
     /// Among the items of every file, as the named file has none close: help only, since the
     /// fix would change which service is called.
     InAnyFile,
-    /// By whole ID, as no file is close: certain only for a bare ID, which names no file.
+    /// By whole ID, as no file is close: offered only for a bare ID, which names no file.
     ByWholeId,
 }
 
@@ -38,8 +38,9 @@ struct Close<'t> {
 }
 
 impl Close<'_> {
-    /// Whether a single close ID may replace `written` without asking.
-    fn certain(&self, written: &str) -> bool {
+    /// Whether a single close ID is offered as a fix for `written`; it is certain only for a
+    /// case-only difference (D952).
+    fn offers_fix(&self, written: &str) -> bool {
         match self.found {
             Found::InNamedFile => true,
             Found::InAnyFile => false,
@@ -72,20 +73,22 @@ pub fn check(project: &Project<'_>, diagnostics: &mut Diagnostics) {
         }
         diagnostics.extend(globals.auth(source.root));
         for profile in project::list(source.root, "profiles").iter().filter(|_| source.kind != FileKind::Config) {
-            diagnostics.extend(profile.get("id").and_then(|id| globals.profile(id)));
+            diagnostics.extend(profile.get("profile").and_then(|id| globals.profile(id)));
         }
     }
     diagnostics.extend(project.config().map(|config| in_config(config.root, &globals)).unwrap_or_default());
 }
 
-/// The config's references: each auth's `clientCert`, the profiles of each client certificate
-/// and schedule, and `reports.formats`.
+/// The config's references: each auth's `clientCert`, the profiles of each client certificate,
+/// schedule and alert, and `reports.formats`.
 fn in_config(root: &Node, globals: &Globals<'_>) -> Vec<Diagnostic> {
     let mut diagnostics: Vec<Diagnostic> =
         project::list(root, "auth").iter().filter_map(|auth| globals.client_cert(auth)).collect();
-    let clients = project::tls_clients(root).iter().flat_map(|client| project::list(client, "profiles"));
-    let schedules = project::schedules(root).iter().flat_map(|schedule| project::one_or_more(schedule, "profile"));
-    diagnostics.extend(clients.chain(schedules).filter_map(|profile| globals.profile(profile)));
+    diagnostics.extend(project::list(root, "auth").iter().filter_map(|auth| globals.auth_plugin(auth)));
+    let clients = project::tls_clients(root).iter().flat_map(|client| project::one_or_more(client, "profiles"));
+    let schedules = project::schedules(root).iter().flat_map(|schedule| project::one_or_more(schedule, "profiles"));
+    let alerts = project::list(root, "alerts").iter().flat_map(|alert| project::one_or_more(alert, "profiles"));
+    diagnostics.extend(clients.chain(schedules).chain(alerts).filter_map(|profile| globals.profile(profile)));
     if let Some(reports) = root.get("reports") {
         diagnostics.extend(project::list(reports, "formats").iter().filter_map(|name| globals.format(name)));
     }
@@ -108,9 +111,22 @@ fn item(project: &Project<'_>, (source, node): (&Source<'_>, &Node), kind: &Kind
     if kind.table.contains_key(&full) || project.unreadable.contains(file) {
         return None;
     }
-    let message = format!("unknown {} \"{full}\"", kind.name);
+    let message = format!("unknown {} `{full}`", kind.name);
     let diagnostic = Diagnostic::new(Code::V2003, node.span, message).label(format!("no {} has this ID", kind.name));
+    if let Some(dotted) = dotted(kind, written).filter(|_| node.span.byte_range().len() == written.len()) {
+        let help = format!("another file's item is `fileId#id`: write `{dotted}`");
+        let fix = Fix::certain(format!("Write `{dotted}`"), vec![TextEdit::replace(node.span, dotted.as_str())]);
+        return Some(diagnostic.help(help).fix(fix));
+    }
     Some(hint(diagnostic, (source, node, written), &close(source, &full, kind)))
+}
+
+/// `file#item` for a `file.item` that names an item of that file: an ID is never dotted, so the
+/// last dot can only be the `#` written wrong.
+fn dotted(kind: &Kind<'_, '_>, written: &str) -> Option<String> {
+    let (file, item) = written.rsplit_once('.').filter(|_| !written.contains('#'))?;
+    let full = format!("{file}#{item}");
+    kind.table.contains_key(&full).then_some(full)
 }
 
 /// The IDs close to `full`, those in the same file first.
@@ -173,7 +189,8 @@ fn near_files<'t>(file: &str, ids: &[&'t str]) -> Vec<&'t str> {
     suggest::close(file, files)
 }
 
-/// The help, and a certain fix when exactly one ID is close where it may be taken without asking.
+/// The help, and a fix when exactly one ID is close: certain only for the same ID in another
+/// case, a suggestion otherwise (D952).
 fn hint(diagnostic: Diagnostic, (source, node, written): (&Source<'_>, &Node, &str), close: &Close<'_>) -> Diagnostic {
     let [one] = close.ids.as_slice() else {
         if close.ids.is_empty() {
@@ -182,12 +199,13 @@ fn hint(diagnostic: Diagnostic, (source, node, written): (&Source<'_>, &Node, &s
         return diagnostic.help(format!("did you mean one of {}?", suggest::quoted(&close.ids)));
     };
     let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
-    if !close.certain(written) || node.span.byte_range().len() != written.len() {
+    if !close.offers_fix(written) || node.span.byte_range().len() != written.len() {
         return diagnostic;
     }
     let short = one.strip_prefix(&source.full("")).filter(|_| !written.contains('#'));
     let text = short.unwrap_or(one);
-    diagnostic.fix(Fix::certain(format!("Replace with {text}"), vec![TextEdit::replace(node.span, text)]))
+    let certain = one.eq_ignore_ascii_case(&source.resolve(written));
+    diagnostic.fix(suggest::fix(format!("Write `{text}`"), vec![TextEdit::replace(node.span, text)], certain))
 }
 
 /// The config's auth, profile, plugin and client certificate IDs.
@@ -224,10 +242,28 @@ impl<'a> Globals<'a> {
         self.unknown(id, &self.clients, "client certificate")
     }
 
+    /// V2002 for a `type: plugin` auth whose `plugin:` the config's `plugins` does not list.
+    fn auth_plugin(&self, auth: &Node) -> Option<Diagnostic> {
+        (auth.get("type")?.as_str()? == "plugin").then_some(())?;
+        let node = auth.get("plugin")?;
+        let name = node.as_scalar()?.text.as_str();
+        if !self.known || self.plugins.contains(name) {
+            return None;
+        }
+        let message = format!("no plugin `{name}` is listed in `plugins`");
+        let diagnostic = Diagnostic::new(Code::V2002, node.span, message).label("the config lists no such plugin");
+        let mut names: Vec<&str> = self.plugins.iter().copied().collect();
+        names.sort_unstable();
+        if names.is_empty() {
+            return Some(diagnostic.help("list the plugin in `plugins` in the config first"));
+        }
+        Some(suggest::hint(diagnostic, &suggest::Misspelling { word: name, span: node.span, known: &names }))
+    }
+
     /// V2002 for an `auth` naming no auth; `none` turns auth off.
     fn auth(&self, node: &Node) -> Option<Diagnostic> {
         let auth = node.get("auth")?;
-        let id = auth.get("id").unwrap_or(auth);
+        let id = auth.get("use").unwrap_or(auth);
         let name = id.as_scalar()?.text.as_str();
         (name != "none").then_some(())?;
         self.unknown(id, &self.auth, "auth")

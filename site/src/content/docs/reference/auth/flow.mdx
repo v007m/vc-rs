@@ -4,7 +4,7 @@ description: "The flow auth type runs your own login requests and applies what t
 sidebar: { order: 8 }
 ---
 
-import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
 `type: flow` runs a list of requests that end in credentials, then adds what they saved to every request that uses it. Use it for any login the built-in types do not cover.
@@ -19,7 +19,7 @@ auth:
     vars:
       user: ada
       ttl: 3600
-    steps:
+    requests:
       - id: login
         method: POST
         url: ${var.labUrl}/login
@@ -55,17 +55,16 @@ auth:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `steps` | list of steps | — | yes | Each step has `id`, `method`, `url`, `query`, `headers`, `body`, `expect`, `save` and `timeout` |
+| `requests` | list of requests | — | yes | Each request has `id`, `method`, `url`, `query`, `headers`, `body`, `expect`, `save` and `timeout` |
 | `apply.headers` | map of templates | — | no | Added to each request |
 | `apply.query` | map of templates | — | no | Added to each request's query string |
 | `apply.cookies` | map of templates | — | no | Sent as a `Cookie` header |
 | `expiresIn` | duration (a template is fine) | never | no | When the credentials go stale |
 | `refreshBefore` | duration | `1m` | no | Run the flow again this long before expiry, capped at half the lifetime |
-| `refreshOn` | list of status codes | `[401]` | no | Run the flow again once and retry the request on these statuses |
-| `cache` | boolean | `false` | no | Not built yet: today credentials last one run |
+| `refreshOn` | a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `[401]` | no | Run the flow again once and retry the request on these statuses; a matcher inside a list is V2302 |
 | `vars` | map | — | no | The starting values of the flow's frame |
 
-A step describes its request inline. A step that calls an api by ID is not supported yet.
+A request is written inline. A request that calls an api by ID is not supported yet. The old key was `steps`; `vc check --fix` renames it.
 
 ## Examples
 
@@ -95,28 +94,24 @@ GET /whoami?tenant=acme           authorization: Bearer tok-34-None
 
 `refreshOn`. When a response has a status in the list, the flow runs once more and the request is retried with the new credentials. A server that answered 401 to the first token got a second login, then a retry that passed.
 
-A failing step fails every call that uses the flow. The message names the step and its code, never the request or response:
+A failing request fails every call that uses the flow. The message names the request's ID and its code, never the request or response:
 
 ```console
-✕ lab.broken#firstUser                                           11ms
-  error[V5114]: credentials could not be obtained: the `labBroken` flow failed: step `login` failed (V5101)
+✕ lab.broken#firstUser                                            1ms
+  error[V5114]: credentials could not be obtained: the `labBroken` flow failed: request `login` failed (V5101)
      = at: call lab#whoami
-✕ lab.broken#secondUser                                          12ms
-  error[V5114]: credentials could not be obtained: the `labBroken` flow failed: step `login` failed (V5101)
+✕ lab.broken#secondUser                                           1ms
+  error[V5114]: credentials could not be obtained: the `labBroken` flow failed: request `login` failed (V5101)
      = at: call lab#whoami
 ```
 
 The server saw a single `POST /status/403`: a failed login is kept for the run, so tests do not each retry it and lock the account.
 
-<Aside type="caution">
-A limit in this version:
-
-- A map `body` is sent as JSON even when the step sets `content-type: application/x-www-form-urlencoded`. For a login that needs a form body, write the body as one text value and encode each value with [`urlEncode`](/vc-rs/reference/pipes/url-encode/): `body: grant_type=session&session_id=${var.sessionId | urlEncode}`.
-</Aside>
+A map `body` is encoded as an api's is: JSON by default, and a URL-encoded form when the request sets `content-type: application/x-www-form-urlencoded`. Set the header on the request to post a form.
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 vars:
   labUrl: http://127.0.0.1:7486
@@ -126,7 +121,7 @@ auth:
     vars:
       user: ada
       ttl: 3600
-    steps:
+    requests:
       - id: login
         method: POST
         url: \${var.labUrl}/login
@@ -145,15 +140,15 @@ auth:
 
 ## How it behaves
 
-- The steps run in a frame of their own that starts with the definition's `vars`. Each step's saves are visible to later steps, `apply` and `expiresIn`, and nowhere else.
+- The requests run in a frame of their own that starts with the definition's `vars`. Each request's saves are visible to later requests, `apply` and `expiresIn`, and nowhere else.
 - Within a run the flow runs once for each set of vars, before the first request that needs it. Tests that need it at the same moment wait for that one login.
 - It runs again when the credentials expire (less `refreshBefore`) or a response matches `refreshOn`.
-- A step's `timeout` limits each of its request attempts, ahead of `defaults.timeout` (else 30s). A step that times out fails the flow with V5114 and the step's V5104.
+- A request's `timeout` limits each of its attempts, ahead of `defaults.timeout` (else 30s). A request that times out fails the flow with V5114 and its V5104.
 - Everything `apply` adds is masked in output, except plain header values such as `x-user`. A cookie shows as `sid=••••`.
 
 ## Common errors
 
-- [V5114](/vc-rs/reference/diagnostics/v5114/): a step failed.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): a request of the flow failed.
 - [V2101](/vc-rs/reference/diagnostics/v2101/): a var in `apply` or `expiresIn` is never set.
 
 ## Related

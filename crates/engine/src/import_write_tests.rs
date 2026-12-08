@@ -12,8 +12,7 @@ use crate::create::header;
 use crate::sample::{builder, engine};
 use crate::{EngineError, ImportRequest};
 
-const API: &str = "id: pets
-name: Pets
+const API: &str = "name: Pets
 baseUrl: ${var.petsUrl}/v1
 source:
   openapi: https://pets.test/openapi.json
@@ -45,14 +44,12 @@ apis:
     operationId: createPet
 ";
 
-const TESTS: &str = "id: pets.openapi
-
-tests:
+const TESTS: &str = "tests:
   - id: listsPets
     name: List
     before:
       - call: pets#create
-        keep: true
+        cleanup: false
     call: pets#list
     expect:
       status: 200
@@ -113,6 +110,7 @@ fn group(tests: bool) -> DraftGroup {
         config_vars: std::iter::once(("draftUrl".to_owned(), json!("https://pets.test"))).collect(),
         apis: vec![list, create],
         tests: if tests { drafted_tests() } else { Vec::new() },
+        grpc: None,
     }
 }
 
@@ -220,6 +218,6 @@ fn the_operations_an_import_took_by_id_are_kept_in_its_source_for_sync() {
     let only = ImportRequest { only: vec!["createPet".to_owned()], ..request() };
     let (changes, _) = drafted(&project, &draft(false), &only).unwrap();
     let api = changes.files.iter().find(|file| file.path == "services/pets/pets.api.yaml");
-    let source = "  include:\n    - pets\n  only:\n    - createPet\n\napis:";
+    let source = "  include:\n    - pets\n  operations:\n    - createPet\n\napis:";
     assert!(api.is_some_and(|api| api.after.contains(source)), "{api:?}");
 }

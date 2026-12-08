@@ -243,7 +243,7 @@ pub struct LoadTick {
     pub second: u64,
     #[prost(uint32, tag="2")]
     pub users: u32,
-    /// Iterations per second, rounded.
+    /// Requests per second, rounded.
     #[prost(uint64, tag="3")]
     pub rps: u64,
     #[prost(double, tag="4")]
@@ -652,6 +652,7 @@ pub struct LoadReport {
     /// Iterations that failed.
     #[prost(uint64, tag="7")]
     pub errors: u64,
+    /// Requests per second.
     #[prost(double, tag="8")]
     pub rps: f64,
     #[prost(double, tag="9")]
@@ -685,6 +686,9 @@ pub struct LoadReport {
     /// Problems that did not change the result, such as a history that could not be written.
     #[prost(string, repeated, tag="20")]
     pub notices: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Iterations per second; `rps` counts requests.
+    #[prost(double, tag="21")]
+    pub iterations_per_second: f64,
 }
 /// A threshold the run breached.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -701,10 +705,10 @@ pub struct LoadBreach {
     /// `ms`, `share` (0 to 1) or `perSecond`.
     #[prost(string, tag="4")]
     pub unit: ::prost::alloc::string::String,
-    /// The threshold as JSON, in `unit`: `{"lt":30.0}`.
+    /// The threshold as JSON, in `unit`: `{"$lt":30.0}`.
     #[prost(string, tag="5")]
     pub limit_json: ::prost::alloc::string::String,
-    /// As the summary shows it: `45.5 ms (lt 30 ms)`.
+    /// As the summary shows it: `45.5 ms ($lt 30 ms)`.
     #[prost(string, tag="6")]
     pub shown: ::prost::alloc::string::String,
 }
@@ -718,6 +722,7 @@ pub struct LoadTestReport {
     pub iterations: u64,
     #[prost(uint64, tag="3")]
     pub errors: u64,
+    /// Requests per second.
     #[prost(double, tag="4")]
     pub rps: f64,
     #[prost(double, tag="5")]
@@ -730,6 +735,9 @@ pub struct LoadTestReport {
     pub p99_ms: f64,
     #[prost(double, tag="9")]
     pub max_ms: f64,
+    /// Iterations per second; `rps` counts requests.
+    #[prost(double, tag="10")]
+    pub iterations_per_second: f64,
 }
 /// Failed iterations of one kind.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -845,7 +853,7 @@ pub struct Approval {
     pub tool: ::prost::alloc::string::String,
     #[prost(string, tag="4")]
     pub profile: ::prost::alloc::string::String,
-    /// The HTTP methods the call would send.
+    /// Superseded by `effects` (D849): no longer filled in, kept so the wire contract does not break.
     #[prost(string, repeated, tag="5")]
     pub methods: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, tag="6")]
@@ -859,6 +867,10 @@ pub struct Approval {
     pub status: i32,
     #[prost(string, optional, tag="10")]
     pub decided_by: ::core::option::Option<::prost::alloc::string::String>,
+    /// What the call would do that needs approval: `read`, `change` or `delete`. An always-allow
+    /// covers a profile, a tool and an effect.
+    #[prost(string, repeated, tag="11")]
+    pub effects: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListApprovalsRequest {
@@ -2666,7 +2678,7 @@ impl ApprovalStatus {
 pub enum Verdict {
     Unspecified = 0,
     Approve = 1,
-    /// Approve, and every later request for this profile, tool and method.
+    /// Approve, and every later request for this profile, tool and effect.
     AlwaysAllow = 2,
     Deny = 3,
 }

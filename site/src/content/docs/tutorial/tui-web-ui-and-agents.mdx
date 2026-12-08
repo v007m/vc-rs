@@ -1,0 +1,136 @@
+---
+title: "Drive it from the TUI, the browser or an agent"
+description: Open the same project in the terminal UI and the web UI, then give an AI agent limits through the agents block and approve its first write.
+sidebar: { order: 18, label: "18. TUI, web UI and agents" }
+---
+
+import { Steps, Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+The shop's project is done, and not everyone who touches it wants a command line. Some want a screen, and some are an AI agent. They all use the same engine, the same files and the same history, so what you built in the last seventeen chapters is what they work on.
+
+You will:
+
+- open the project in the terminal UI and the web UI
+- limit what an agent may do with an `agents` block
+- connect an agent and approve its first change
+
+This takes about eight minutes.
+
+<Aside type="note" title="Local only">
+These are programs on your machine, so there is nothing to run in the browser here. The web UI is in the Homebrew build of `vc`, and the Cargo build leaves it out (see [Install](/vc-rs/start/install/)).
+</Aside>
+
+## Build it
+
+<Steps>
+
+1. **Open the terminal UI.** From the project folder:
+
+   ```console
+   $ vc tui
+   ```
+
+   It has five tabs: **Run**, **Explore**, **History**, **Load** and **Import**, all driven from the keyboard, and the keys for the tab you are on are listed along the bottom line. It runs the same code as `vc run`, `vc explain`, `vc history` and `vc load`.
+
+   <Screenshot
+     src="tui/explore"
+     alt="The Explore tab: the project tree of api and test files on the left, and for users.crud#getsCreatedUser its details and an explanation of the call, its vars, headers and expectations on the right."
+     caption="Explore with a test explained: each value shows where it comes from. This is a different example project, not the shop."
+   />
+
+2. **Open the web UI.** Also from the project folder:
+
+   ```console
+   $ vc ui
+   ```
+
+   It starts a server on `127.0.0.1` and opens your browser, signed in. The rail on the left has **Client**, **Tests**, **Runs**, **Agents** and **Settings**. The Client sends one api, or a stream, and shows the response. **Tests** finds, edits and runs tests. **Runs** shows every stored run, including the ones you made in this tutorial. The sign-in link carries a token and works once, so treat it like a password: don't paste it anywhere.
+
+   <Screenshot
+     src="web/run"
+     alt="The web UI on stored run #3, Failed: the Runs sidebar with Overview, All runs, Schedules and Recent runs; totals of 15 passed, 2 failed, 1 blocked, 1 flaky and 1 skipped; and the failed test users.profile#getsAdaByName opened to show its failing name check."
+     caption="A stored run in the web UI, with a failed test opened. This is a different example project, not the shop."
+   />
+
+3. **Decide what an agent may do.** An `agents` block sits inside a profile. `call` says, for each effect (`read`, `change`, `delete`), whether an agent may send it (`allow`), must wait for a person (`ask`) or is refused (`deny`). `run` lets it run tests. `write: ask` lets it propose changes to your api and test files, which wait for you. A profile without `agents` is read-only for an agent. The `dev` profile is the one you work in, so it is trusted a little more than `staging`:
+
+   ```yaml title="vibranium.config.yaml (excerpt)"
+   profiles:
+     - id: dev
+       default: true
+       agents:
+         call: {read: allow, change: ask, delete: ask}
+         run: allow
+         write: ask
+     - id: staging
+       vars:
+         usersUrl: http://localhost:7422
+         greeterUrl: grpc://localhost:7422
+       agents:
+         call: {read: allow, change: ask, delete: ask}
+         run: allow
+   ```
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 18 files checked
+   ```
+
+4. **Connect an agent.** `vc mcp` is a Model Context Protocol server over stdio. For Claude Code, one command adds it:
+
+   ```console
+   $ claude mcp add vibranium -- vc mcp
+   ```
+
+   The agent now has nine tools:
+
+   ```text
+   tools/list: call_api, check, explain_failure, get_definition, list_definitions, query_history, run_tests, search, write_definition
+   ```
+
+   Ask it for something small, such as "add a test that a member can't be created without an email". It reads the project with `list_definitions` and `get_definition`, and checks its own work with `check` and `run_tests`. A run returns the same facts as `vc run`, as data:
+
+   ```text
+   run_tests {"ids": ["users.crud#getsAda"]}
+   {"exit": 0, "notices": [], "run": 82, "seed": 1503734418798765, "tests": [{"attempts": 1, "blockedBy": null, "durationMs": 4, "id": "users.crud#getsAda", "message": null, "reason": null, "status": "passed"}]}
+   ```
+
+5. **Approve the write.** The agent's `write_definition` call doesn't write anything yet, because `write` is `ask`. It waits as a request, and shows up in `vc approvals` (or in the web UI's **Agents** space, if it is open). The second column is the client's own name, here `claude-code`. The agent proposed `services/users/agent.test.yaml`:
+
+   ```console
+   $ vc approvals
+   #1  claude-code  write_definition  dev  write services/users/agent.test.yaml
+
+   $ vc approve 1
+   ✓ approved request #1
+
+   $ vc approvals
+   no requests waiting
+   ```
+
+   Approving lets the write through. Denying drops it. Either way you decided, and the agent didn't.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+vc is one engine with four front ends: the CLI, the terminal UI, the web UI and the MCP server. They share the files, the runs and the history. `agents` is the rule book for the last one. Each profile has its own, so an agent can be given more room against a local server than against staging. An effect set to `ask` waits for a person, one set to `deny` is refused, and a write you didn't allow never happens.
+</Aside>
+
+## Go deeper
+
+- [Terminal UI](/vc-rs/guides/tui/) lists every key of every tab.
+- [Web UI](/vc-rs/guides/web-ui/) covers starting it, signing in and staying safe. [Tests and runs](/vc-rs/guides/web-ui-tests-and-runs/) is the guide to the two spaces you will use most.
+- [Agents](/vc-rs/agents/) is the overview, [MCP setup](/vc-rs/agents/mcp-setup/) covers other clients, and [Policy and approvals](/vc-rs/agents/policy-and-approvals/) covers the limits in detail.
+- [`agents`](/vc-rs/reference/config/agents/) lists the config keys.
+
+## What's next
+
+You have a project that checks itself, runs against real services, and gates a pull request. From here:
+
+<CardGrid>
+  <LinkCard title="Walkthroughs" href="/vc-rs/walkthroughs/rest-crud/" description="Task recipes for REST CRUD, auth, data-driven tests, async work, contracts, load and CI." />
+  <LinkCard title="Guides" href="/vc-rs/guides/" description="Errors and fixes, secrets, importing from OpenAPI, reports and history, skipping tests." />
+  <LinkCard title="Cheatsheet" href="/vc-rs/start/cheatsheet/" description="Every command and file at a glance." />
+  <LinkCard title="Reference" href="/vc-rs/reference/syntax/" description="Every key, matcher, template root and diagnostic code." />
+</CardGrid>

@@ -173,7 +173,7 @@ impl Engine {
     }
 
     /// Sends the alerts of the load run `report` describes, which ended as `status`: `threshold`
-    /// with the thresholds breached; `recovery` once a run that recorded iterations breaches none.
+    /// with the thresholds breached; `recovered` once a run that recorded iterations breaches none.
     async fn load_alerts(&self, session: &mut Session, report: &LoadReport, status: RunStatus) -> Vec<String> {
         let elapsed = Duration::from_millis(self.clock.now_ms().saturating_sub(session.started_ms));
         let run = RunSummary::new(status, iterations(report)).timed(session.started_ms, elapsed);
@@ -227,11 +227,16 @@ fn scenario(program: &Program, id: &str) -> Result<LoadScenario, EngineError> {
         return Ok(found.clone());
     }
     let known: Vec<&str> = program.loads.values().filter_map(|scenario| program.str(scenario.id.sym())).collect();
-    let help = if known.is_empty() {
-        "add a load file, such as `load/checkout/peak.load.yaml` (scenario `checkout.peak`)".to_owned()
-    } else {
-        format!("the scenarios are: {}", known.join(", "))
-    };
+    let help = vc_model::yml_renamed(id).map_or_else(
+        || {
+            if known.is_empty() {
+                "add a load file, such as `load/checkout/peak.load.yaml` (scenario `checkout.peak`)".to_owned()
+            } else {
+                format!("the scenarios are: {}", known.join(", "))
+            }
+        },
+        |right| format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ),
+    );
     Err(EngineError::Selection { reason: format!("no load scenario has the ID `{id}`"), help: Some(help) })
 }
 

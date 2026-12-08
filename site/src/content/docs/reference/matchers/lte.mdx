@@ -1,29 +1,29 @@
 ---
-title: "`lte`"
-description: "The lte matcher passes when a value is less than or equal to its argument."
+title: "`$lte`"
+description: "The `$lte` matcher passes when a value is less than or equal to its argument."
 sidebar: { order: 16 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`lte` passes when the value at the path is less than or equal to the argument (`<=`).
+`$lte` passes when the value at the path is less than or equal to the argument (`<=`).
 
 ```yaml
 expect:
   body:
     match:
-      body.total: {lte: 42.5}
+      total: {$lte: 42.5}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `lte` | number, string, duration or size | — | yes | Under `timing` the argument is a duration (`500ms`); under `size` it is a size (`1kb`). |
+| `$lte` | number, string, duration or size | — | yes | Under `timing` the argument is a duration (`500ms`); under `body.size` it is a size (`1kb`). |
 
 ## The API
 
-The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder` and `sample#listUsers`. `reflectOrder` posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
   - id: listUsers
@@ -31,10 +31,10 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
     method: GET
     path: /users
   ...
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       total: 42.5
       day: "2026-11-10"
@@ -42,14 +42,11 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 7 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "day": "2026-11-10",
-    "total": 42.5,
-    ...
-  },
+  "day": "2026-11-10",
+  "total": 42.5,
   ...
 }
 ```
@@ -62,22 +59,22 @@ The order total is 42.5.
 
 ```yaml title="services/sample/lte.test.yaml"
 tests:
-  - id: totalLte425
+  - id: requiresTotalUpTo425
     name: Total <= 42.5
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {lte: 42.5}
+          total: {$lte: 42.5}
 ```
 
 ```console
-$ vc run sample.lte#totalLte425
-plan  1 test in 1 file · profile default
+$ vc run sample.lte#requiresTotalUpTo425
+plan  1 test in 1 file · profile dev
 
-✓ sample.lte#totalLte425 — Total <= 42.5                          3ms
+✓ sample.lte#requiresTotalUpTo425 — Total <= 42.5                 3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -87,24 +84,24 @@ The argument can be a template. A quoted template that renders a number is compa
 
 ```yaml title="services/sample/lte.test.yaml"
 tests:
-  - id: totalFromVar
+  - id: readsTotalFromVar
     name: Total against a var
-    call: sample#echoOrder
+    call: sample#reflectOrder
     vars:
       limit: 42.5
     expect:
       body:
         match:
-          body.total: {lte: "${var.limit}"}
+          total: {$lte: "${var.limit}"}
 ```
 
 ```console
-$ vc run sample.lte#totalFromVar
-plan  1 test in 1 file · profile default
+$ vc run sample.lte#readsTotalFromVar
+plan  1 test in 1 file · profile dev
 
-✓ sample.lte#totalFromVar — Total against a var                   9ms
+✓ sample.lte#readsTotalFromVar — Total against a var              9ms
 
-1 passed                                                     85ms · profile default
+1 passed                                                     85ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -114,22 +111,22 @@ Two strings compare by character code. ISO dates sort the same way as time.
 
 ```yaml title="services/sample/lte.test.yaml"
 tests:
-  - id: dayCompare
+  - id: comparesDays
     name: Day against a date
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.day: {lte: "2026-11-10"}
+          day: {$lte: "2026-11-10"}
 ```
 
 ```console
-$ vc run sample.lte#dayCompare
-plan  1 test in 1 file · profile default
+$ vc run sample.lte#comparesDays
+plan  1 test in 1 file · profile dev
 
-✓ sample.lte#dayCompare — Day against a date                      0ms
+✓ sample.lte#comparesDays — Day against a date                    0ms
 
-1 passed                                                     16ms · profile default
+1 passed                                                     16ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -141,32 +138,32 @@ The total is 42.5, which is more than 42.
 tests:
   - id: failsOnTotal
     name: Total <= 42
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {lte: 42}
+          total: {$lte: 42}
 ```
 
 ```console
 $ vc run sample.lte#failsOnTotal
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.lte#failsOnTotal — Total <= 42                           5ms
-  error[V5101]: expect.body.match.body.total
-    --> services/sample/lte.test.yaml:31:23
+✕ sample.lte#failsOnTotal — Total <= 42                           2ms
+  error[V5101]: expect.body.match.total
+    --> services/sample/lte.test.yaml:31:18
      |
-  31 |           body.total: {lte: 42}
-     |                       ^^^^^^^^^ expected {"lte":42}, got 42.5
+  31 |           total: {$lte: 42}
+     |                  ^^^^^^^^^^ expected {"$lte":42}, got 42.5
 
-0 passed · 1 failed                                          7ms · profile default
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
 ### Check response time
 
-Under `timing`, `lte` takes a duration.
+Under `timing`, `$lte` takes a duration.
 
 ```yaml title="services/sample/lte.test.yaml"
 tests:
@@ -175,16 +172,16 @@ tests:
     call: sample#listUsers
     expect:
       timing:
-        total: {lte: 2s}
+        total: {$lte: 2s}
 ```
 
 ```console
 $ vc run sample.lte#answersQuickly
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.lte#answersQuickly — Lists users quickly                 0ms
 
-1 passed                                                     30ms · profile default
+1 passed                                                     30ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -193,34 +190,34 @@ reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: totalLte425
+  - id: requiresTotalUpTo425
     name: Total <= 42.5
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {lte: 42.5}
+          total: {$lte: 42.5}
 `} />
 
 ## How it behaves
 
-- Ordered comparisons work on two numbers or on two strings. Strings compare by character code, so ISO dates such as `2026-11-10` sort correctly. A number compared with a string fails. Under `timing` the argument is a duration such as `500ms`, and under `size` it is a size such as `1kb`.
+- Ordered comparisons work on two numbers or on two strings. Strings compare by character code, so ISO dates such as `2026-11-10` sort correctly. A number compared with a string fails. Under `timing` the argument is a duration such as `500ms`, and under `body.size` it is a size such as `1kb`.
 - A missing value fails. A value of a different type also fails, for example a string against a number.
-- Combine bounds in one map, such as `{gte: 1, lt: 100}`, or use [between](/vc-rs/reference/matchers/between/) for an inclusive range.
+- Combine bounds in one map, such as `{$gte: 1, $lt: 100}`, or use [$between](/vc-rs/reference/matchers/between/) for an inclusive range.
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled matcher next to a real one, such as `{gt: 1, gtt: 2}`. The help line suggests the closest name.
-- [V3208](/vc-rs/reference/diagnostics/v3208/): a warning for a misspelled matcher on its own when its name has five or more letters, such as `{startWith: A}`. It is still compared as a literal object; fix the name, or put the object under `eq:` to keep it.
-- [V2301](/vc-rs/reference/diagnostics/v2301/): under `timing` or `size`, the bound has no unit, such as `500` instead of `500ms`.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): a misspelled `$` matcher, such as `{$gtt: 1}`. The help lists the close names (`did you mean one of $gt, $gte?`); `vc check --fix` applies no fix when there are two.
+- [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
+- [V2301](/vc-rs/reference/diagnostics/v2301/): under `timing` or `body.size`, the bound has no unit, such as `500` instead of `500ms`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [gt](/vc-rs/reference/matchers/gt/)
-- [gte](/vc-rs/reference/matchers/gte/)
-- [lt](/vc-rs/reference/matchers/lt/)
-- [between](/vc-rs/reference/matchers/between/)
+- [$gt](/vc-rs/reference/matchers/gt/)
+- [$gte](/vc-rs/reference/matchers/gte/)
+- [$lt](/vc-rs/reference/matchers/lt/)
+- [$between](/vc-rs/reference/matchers/between/)
 - [timing](/vc-rs/reference/matchers/timing/)
-- [size](/vc-rs/reference/matchers/size/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [body.size](/vc-rs/reference/matchers/body-size/)
+- [All matchers](/vc-rs/reference/matchers/)

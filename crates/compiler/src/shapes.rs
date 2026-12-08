@@ -13,11 +13,29 @@ macro_rules! shape {
     };
 }
 
+mod agents;
+mod agents_moves;
+#[cfg(test)]
+mod agents_tests;
 mod api;
+mod auth;
 mod common;
 mod config;
+mod config_moves;
+mod expect_words;
+mod generators;
 mod load;
+mod load_words;
+#[cfg(test)]
+mod migrated_tests;
+mod nouns;
+mod paths;
+mod phrases;
+mod plural_fix;
+mod renamed;
 mod test;
+mod test_defaults;
+mod test_words;
 mod types;
 
 use vc_model::FileKind;
@@ -26,9 +44,15 @@ use vc_model::FileKind;
 pub use types::key;
 pub use types::{Key, Scope, Shape, ShapeFn, Ty, Unit};
 
+pub use renamed::{Folded, HandFn, Rename, Renamed, Written};
+pub use renamed::{renamed, renamed_value};
+
 pub use api::{api, sse};
 pub use common::{action, expect, request};
-pub use config::{agents, auth, generator, profile};
+pub use config::profile;
+pub use nouns::{noun, unknown_key_help};
+pub use phrases::{article, mismatch, takes};
+pub use plural_fix::{one_for_list, plural_fix};
 pub use test::test;
 
 /// The root shape of each file kind, in [`FileKind::ALL`] order.
@@ -160,8 +184,17 @@ mod tests {
     }
 
     #[test]
+    fn every_reachable_shape_has_a_noun() {
+        for kind in FileKind::ALL {
+            for shape in reachable(root(kind)) {
+                assert!(super::noun(shape.title).is_some(), "{} has no noun in shapes/nouns.rs", shape.title);
+            }
+        }
+    }
+
+    #[test]
     fn gives_each_scope_its_own_root() {
-        let all = [Scope::CALL, Scope::EXAMPLES, Scope::LOOP, Scope::FOR_EACH, Scope::ROWS];
+        let all = [Scope::CALL, Scope::EXAMPLES, Scope::LOOP, Scope::FOR_EACH, Scope::ROWS, Scope::FIELD];
         for (index, scope) in all.iter().enumerate() {
             assert!(!Scope::NONE.has(*scope));
             assert_eq!(scope.with(*scope), *scope);

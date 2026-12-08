@@ -108,6 +108,13 @@ impl MatcherRegistry {
         self
     }
 
+    /// The registry with `matcher` under `name`, which reports its own actual value when it fails.
+    #[must_use]
+    pub(crate) fn reporting(mut self, name: &'static str, matcher: ReportingFn) -> Self {
+        self.by_name.insert(name, Entry::Reporting(matcher));
+        self
+    }
+
     /// The registry with `matcher` under `name`, as a matcher users cannot write: the compiler
     /// lowers a written form to it, and a report shows its argument, as written, not its name.
     #[must_use]
@@ -247,11 +254,11 @@ impl<'j> Judge<'j> {
         Ok(match matcher {
             Matcher::Equals(value) => self.render(value)?,
             Matcher::All(calls) => match calls.as_slice() {
-                [call] if self.registry.internal.contains(call.name.as_str()) => self.value(&call.arg)?,
+                [call] if self.registry.internal.contains(call.name.as_str()) => self.described(&call.arg)?,
                 _ => {
                     let mut described = Map::new();
                     for call in calls {
-                        described.insert(call.name.clone(), self.value(&call.arg)?);
+                        described.insert(format!("${}", call.name), self.described(&call.arg)?);
                     }
                     Value::Object(described)
                 }
@@ -263,6 +270,19 @@ impl<'j> Judge<'j> {
                     .map_or(rendered, |patterns| Value::Array(patterns.into_iter().map(status).collect()))
             }
         })
+    }
+
+    /// `arg` as a report shows it: a duration as its text (`"1ms"`, D945), a range of them
+    /// likewise; anything else as [`Self::value`] reads it.
+    fn described(&self, arg: &MatcherArg) -> Result<Value, String> {
+        match arg {
+            MatcherArg::Duration(duration) => Ok(Value::String(duration.to_string())),
+            MatcherArg::Range(range) => {
+                let [low, high] = range.as_ref();
+                Ok(json!([self.described(low)?, self.described(high)?]))
+            }
+            other => self.value(other),
+        }
     }
 
     /// `arg` as text, for matchers that take a word or a pattern.
@@ -278,9 +298,11 @@ impl<'j> Judge<'j> {
     }
 }
 
-/// Whether `actual` is a status one of `patterns` matches.
+/// Whether `actual` is a status one of `patterns` matches: an HTTP status, or a gRPC code as its
+/// name (`NOT_FOUND`) or number.
 fn status_in(patterns: &[StatusPattern], actual: Option<&Value>) -> bool {
-    let status = actual.and_then(Value::as_u64).and_then(|status| u16::try_from(status).ok());
+    let named = actual.and_then(Value::as_str).and_then(vc_model::grpc_code).map(u64::from);
+    let status = named.or_else(|| actual.and_then(Value::as_u64)).and_then(|status| u16::try_from(status).ok());
     status.is_some_and(|status| patterns.iter().any(|pattern| pattern.matches(status)))
 }
 
@@ -301,13 +323,15 @@ fn statuses(rendered: &Value) -> Result<Vec<StatusPattern>, String> {
 }
 
 fn not_a_status(rendered: &Value) -> String {
-    format!("the status {rendered} is not a code from 100 to 599, a class from 1xx to 5xx or a list of them")
+    format!(
+        "the status {rendered} is not a code from 100 to 599, a class from 1xx to 5xx, a gRPC code or a list of them"
+    )
 }
 
-/// A status pattern as written: `201` or `"2xx"`.
+/// A status pattern as written: `201`, `"2xx"` or `"NOT_FOUND"`.
 fn status(pattern: StatusPattern) -> Value {
     match pattern {
         StatusPattern::Code(code) => json!(code),
-        StatusPattern::Class(class) => json!(format!("{class}xx")),
+        StatusPattern::Class(_) | StatusPattern::Grpc(_) => json!(pattern.to_string()),
     }
 }

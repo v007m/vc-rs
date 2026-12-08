@@ -289,3 +289,34 @@ async fn only_the_active_profiles_vars_are_read() {
     let shown = refusal(&engine.run(&prod, interrupts().1).await.unwrap_err());
     assert!(shown.starts_with("secrets: V5114: the declared secret `PROD_TOKEN` has no value"), "{shown}");
 }
+
+#[test]
+fn every_setting_and_alias_has_a_vc_name() {
+    use vc_interfaces::ConfigSource as _;
+    let keys: Vec<&str> =
+        crate::settings::setting_keys().chain(crate::settings::ALIAS_KEYS.iter().map(|(short, _)| *short)).collect();
+    for key in keys {
+        let name = crate::settings::vc_spelling(key);
+        let environment = Arc::new(MemoryEnvironment::new(&[(name.as_str(), "1")]));
+        let entries = vc_adapter_system::EnvVars::new(environment).entries().unwrap();
+        assert_eq!(entries.iter().map(|entry| entry.key.as_str()).collect::<Vec<_>>(), [key], "`{name}` sets `{key}`");
+    }
+}
+
+#[test]
+fn vc_defaults_retry_attempts_suggests_retry_max() {
+    let (engine, _) = project(&[("VC_DEFAULTS_RETRY_ATTEMPTS", "1"), ("VC_DEFAULTS_RETRY_DELAYS", "1")]);
+    let notices = engine.layered(&[], &[]).unwrap().notices;
+    let found = notices.iter().find(|notice| notice.contains("`VC_DEFAULTS_RETRY_ATTEMPTS`")).unwrap();
+    assert!(found.starts_with("V4020: ") && found.ends_with("did you mean `VC_DEFAULTS_RETRY_MAX`?"), "{found}");
+    let typo = notices.iter().find(|notice| notice.contains("RETRY_DELAYS")).unwrap();
+    assert!(typo.ends_with("did you mean `VC_DEFAULTS_RETRY_DELAY`?"), "{typo}");
+}
+
+#[test]
+fn an_old_set_key_notice_has_no_code() {
+    let (engine, _) = project(&[]);
+    let sets = ["defaults.concurrency=3".to_owned()];
+    let notices = engine.layered(&sets, &[]).unwrap().notices;
+    assert_eq!(notices, ["--set `defaults.concurrency` is now `limits.concurrency`; read as that"]);
+}

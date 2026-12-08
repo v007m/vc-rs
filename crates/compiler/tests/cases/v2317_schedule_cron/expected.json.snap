@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
       "secondary": [],
       "notes": [],
       "help": [
-        "write minute, hour, day of the month, month and day of the week in UTC, such as `0 2 * * 1-5` (02:00 on weekdays); each is `*`, a number, `a-b`, `*/n` or a list joined with `,`"
+        "write minute, hour, day of the month, month and day of the week in UTC, such as `0 2 * * 1-5` (02:00 on weekdays); each is `*`, a number, `a-b`, a step (`*/n`, `a-b/n` or `a/n`, which runs from `a` to the top of the field) or a list joined with `,`"
       ],
       "fixes": []
     },
@@ -47,7 +47,7 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
       "secondary": [],
       "notes": [],
       "help": [
-        "write minute, hour, day of the month, month and day of the week in UTC, such as `0 2 * * 1-5` (02:00 on weekdays); each is `*`, a number, `a-b`, `*/n` or a list joined with `,`"
+        "write minute, hour, day of the month, month and day of the week in UTC, such as `0 2 * * 1-5` (02:00 on weekdays); each is `*`, a number, `a-b`, a step (`*/n`, `a-b/n` or `a/n`, which runs from `a` to the top of the field) or a list joined with `,`"
       ],
       "fixes": []
     },
@@ -59,9 +59,9 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
         "span": {
           "path": "vibranium.config.yaml",
           "line": 13,
-          "column": 24,
+          "column": 25,
           "endLine": 13,
-          "endColumn": 28
+          "endColumn": 29
         },
         "text": "the config has no such profile"
       },
@@ -121,7 +121,7 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
       "secondary": [],
       "notes": [],
       "help": [
-        "write minute, hour, day of the month, month and day of the week in UTC, such as `0 2 * * 1-5` (02:00 on weekdays); each is `*`, a number, `a-b`, `*/n` or a list joined with `,`"
+        "write minute, hour, day of the month, month and day of the week in UTC, such as `0 2 * * 1-5` (02:00 on weekdays); each is `*`, a number, `a-b`, a step (`*/n`, `a-b/n` or `a/n`, which runs from `a` to the top of the field) or a list joined with `,`"
       ],
       "fixes": []
     },
@@ -133,9 +133,9 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
         "span": {
           "path": "vibranium.config.yaml",
           "line": 18,
-          "column": 14,
+          "column": 15,
           "endLine": 18,
-          "endColumn": 20
+          "endColumn": 21
         },
         "text": "the config has no such profile"
       },
@@ -146,14 +146,14 @@ input_file: crates/compiler/tests/cases/v2317_schedule_cron/project
       ],
       "fixes": [
         {
-          "title": "Replace with staging",
-          "certain": true,
+          "title": "Write `staging`",
+          "certain": false,
           "edits": [
             {
               "path": "vibranium.config.yaml",
               "range": {
-                "start": 334,
-                "end": 340
+                "start": 337,
+                "end": 343
               },
               "newText": "staging"
             }

@@ -1,5 +1,5 @@
 //! The run settings from the config layers above the project's files (D129): `.env`, the
-//! `VIB_*` variables, the run's flags and `--set`, later layers winning.
+//! `VC_*` variables, the run's flags and `--set`, later layers winning.
 
 use std::sync::Arc;
 use std::time::Duration as StdDuration;
@@ -27,16 +27,16 @@ pub struct Sourced {
 /// What the layers set; `None` leaves the project's config in force.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
-    /// `profile`: the active profiles, in order.
+    /// `profiles`: the active profiles, in order.
     pub profiles: Option<Named>,
-    /// `defaults.concurrency`.
+    /// `limits.concurrency`.
     pub concurrency: Option<u32>,
-    /// `defaults.perHost`.
+    /// `limits.connectionsPerHost`.
     pub per_host: Option<u32>,
     /// `defaults.timeout`.
     pub timeout: Option<Duration>,
-    /// `defaults.retry.attempts`: further attempts of a failed test instance.
-    pub retry_attempts: Option<u32>,
+    /// `defaults.retry.max`: further attempts of a failed test instance.
+    pub retry_max: Option<u32>,
     /// `defaults.retry.delay`: the pause between them.
     pub retry_delay: Option<Duration>,
     /// `reports.dir`, absolute or relative to the root.
@@ -47,6 +47,10 @@ pub struct Settings {
     pub html_single_file: Option<bool>,
     /// `vars.<name>`, in the order set.
     pub vars: Vec<(String, String)>,
+    /// `var.<name>`, from `--var name=value`: closer than any file's own vars.
+    pub overrides: Vec<(String, String)>,
+    /// `--repeat`, which `${iteration.count}` reads; set by the plan, not by a layer.
+    pub repeat: Option<u32>,
 }
 
 /// How one key changes the settings, or why its value does not fit.
@@ -54,19 +58,70 @@ type Apply = fn(&mut Settings, &ConfigEntry) -> Result<(), String>;
 
 /// Every key a layer may set, but the `vars.` ones.
 pub const KEYS: &[(&str, Apply)] = &[
-    ("profile", profile),
-    ("defaults.concurrency", concurrency),
-    ("defaults.perHost", per_host),
+    ("profiles", profile),
+    ("limits.concurrency", concurrency),
+    ("limits.connectionsPerHost", per_host),
     ("defaults.timeout", timeout),
-    ("defaults.retry.attempts", retry_attempts),
+    ("defaults.retry.max", retry_max),
     ("defaults.retry.delay", retry_delay),
     ("reports.dir", reports_dir),
     ("reports.formats", formats),
     ("reports.html.layout", html_layout),
 ];
 
+/// Every key a layer may set, but the `vars.` ones, as `--set` takes them.
+pub fn setting_keys() -> impl Iterator<Item = &'static str> {
+    KEYS.iter().map(|(key, _)| *key)
+}
+
+/// The keys a setting was called before, and what it is called now (D877, D878): a layer that
+/// still writes the old one is read as the new.
+pub const OLD_KEYS: &[(&str, &str)] = &[
+    ("profile", "profiles"),
+    ("defaults.concurrency", "limits.concurrency"),
+    ("defaults.perHost", "limits.connectionsPerHost"),
+    ("defaults.retry.attempts", "defaults.retry.max"),
+];
+
+/// The keys written shorter, as the config's YAML takes `retry: 2` for `retry: {max: 2}`: read as
+/// the full key, with no notice.
+pub const ALIAS_KEYS: &[(&str, &str)] = &[("defaults.retry", "defaults.retry.max")];
+
+/// `key` as it is called now: renamed or written shorter.
+#[must_use]
+pub fn current_key(key: &str) -> &str {
+    ALIAS_KEYS.iter().find(|(short, _)| *short == key).map_or_else(|| renamed_key(key), |(_, full)| full)
+}
+
+/// `key` as it is called now when it was renamed (D877, D878): the keys a layer is told to rewrite.
+#[must_use]
+pub fn renamed_key(key: &str) -> &str {
+    OLD_KEYS.iter().find(|(old, _)| *old == key).map_or(key, |(_, new)| new)
+}
+
+/// The `VC_*` variable that sets `key`, the key upper-snaked (D182, D876): `VC_LIMITS_CONNECTIONS_PER_HOST`
+/// for `limits.connectionsPerHost`.
+#[must_use]
+pub fn vc_spelling(key: &str) -> String {
+    let mut name = String::from("VC_");
+    for ch in key.chars() {
+        match ch {
+            '.' => name.push('_'),
+            upper if upper.is_ascii_uppercase() => {
+                name.push('_');
+                name.push(upper);
+            }
+            other => name.push(other.to_ascii_uppercase()),
+        }
+    }
+    name
+}
+
 /// The prefix of the keys that set config vars.
 const VARS: &str = "vars.";
+
+/// The prefix of the keys `--var` sets: vars that win over every level of the run.
+const OVERRIDES: &str = "var.";
 
 impl Settings {
     /// The `reports.dir` a layer set.
@@ -85,14 +140,14 @@ impl Settings {
     /// `program` with the `defaults` these settings set in place of its config's: the timeout,
     /// and the retry's attempts and delay, each over the config's own.
     pub fn apply(&self, program: &mut Arc<Program>) {
-        if self.timeout.is_none() && self.retry_attempts.is_none() && self.retry_delay.is_none() {
+        if self.timeout.is_none() && self.retry_max.is_none() && self.retry_delay.is_none() {
             return;
         }
         let defaults = &mut Arc::make_mut(program).config.defaults;
         defaults.timeout = self.timeout.or(defaults.timeout);
-        if self.retry_attempts.is_some() || self.retry_delay.is_some() {
+        if self.retry_max.is_some() || self.retry_delay.is_some() {
             let written = defaults.retry.unwrap_or(Retry { attempts: 0, delay: Duration::new(StdDuration::ZERO) });
-            let attempts = self.retry_attempts.unwrap_or(written.attempts);
+            let attempts = self.retry_max.unwrap_or(written.attempts);
             defaults.retry = Some(Retry { attempts, delay: self.retry_delay.unwrap_or(written.delay) });
         }
     }
@@ -125,6 +180,7 @@ impl Settings {
     }
 
     fn apply_entry(&mut self, entry: &ConfigEntry) -> Result<(), EngineError> {
+        let entry = &ConfigEntry::new(current_key(&entry.key), entry.value.clone(), entry.origin.clone());
         let setting = |reason: String, help: Option<String>| EngineError::Setting {
             origin: entry.origin.clone(),
             reason: format!("`{}`: {reason}", entry.key),
@@ -132,6 +188,10 @@ impl Settings {
         };
         if let Some(name) = entry.key.strip_prefix(VARS).filter(|name| !name.is_empty()) {
             self.vars.push((name.to_owned(), entry.value.clone()));
+            return Ok(());
+        }
+        if let Some(name) = entry.key.strip_prefix(OVERRIDES).filter(|name| !name.is_empty()) {
+            self.overrides.push((name.to_owned(), entry.value.clone()));
             return Ok(());
         }
         let Some((_, apply)) = KEYS.iter().find(|(key, _)| *key == entry.key) else {
@@ -197,9 +257,9 @@ fn timeout(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
     Ok(())
 }
 
-fn retry_attempts(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
+fn retry_max(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
     let attempts = entry.value.trim().parse::<u32>().map_err(|_| format!("`{}` is not a whole number", entry.value))?;
-    settings.retry_attempts = Some(attempts);
+    settings.retry_max = Some(attempts);
     Ok(())
 }
 

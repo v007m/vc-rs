@@ -24,6 +24,7 @@ JSON goes to stdout. Errors that stop a command before it starts go to stderr as
 
 ```json
 {
+  "complete": true,
   "summary": { "errors": 0, "warnings": 1, "infos": 0 },
   "diagnostics": [
     {
@@ -39,8 +40,8 @@ JSON goes to stdout. Errors that stop a command before it starts go to stderr as
       "help": ["test IDs are camelCase third-person verbs: `getsGraceById`"],
       "fixes": [
         {
-          "title": "Rename to getsGraceById",
-          "certain": true,
+          "title": "Rename `gets-grace` to `getsGraceById`",
+          "certain": false,
           "edits": [
             { "path": "services/people/lookup.test.yaml", "range": { "start": 36, "end": 46 }, "newText": "getsGraceById" }
           ]
@@ -60,7 +61,7 @@ JSON goes to stdout. Errors that stop a command before it starts go to stderr as
 | `help` | What to do, as text |
 | `fixes` | Machine edits. `certain: true` marks the ones `vc check --fix` applies. `range` is a byte range in the file, end exclusive |
 
-A clean project prints `{"summary": {"errors": 0, "warnings": 0, "infos": 0}, "diagnostics": []}`. `vc check` exits 2 when there are errors, and 0 otherwise.
+A clean project prints `{"complete": true, "summary": {"errors": 0, "warnings": 0, "infos": 0}, "diagnostics": []}`. `complete` is `false` when errors stopped the later checks from running, as the console says `more checks run once these are fixed`: fix the errors and check again before you trust a clean result. `vc check` exits 2 when there are errors, and 0 otherwise.
 
 ## `vc plan --json`
 
@@ -94,8 +95,8 @@ Each instance is one test run: an example row or a repeat makes more than one in
 
 ```json
 [
-  { "id": "people.diff#getsGraceExactly", "name": "Gets Grace exactly", "path": "services/people/diff.test.yaml", "skipExpired": false, "skipReason": null, "skipUntil": null, "skipped": false, "tags": [] },
-  { "id": "people.listing#listsAdaFirst", "name": "Lists Ada first", "path": "services/people/listing.test.yaml", "skipExpired": false, "skipReason": null, "skipUntil": null, "skipped": false, "tags": [] }
+  { "id": "people.diff#getsGraceExactly", "name": "Gets Grace exactly", "path": "services/people/diff.test.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] },
+  { "id": "people.listing#listsAdaFirst", "name": "Lists Ada first", "path": "services/people/listing.test.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] }
 ]
 ```
 
@@ -106,15 +107,24 @@ For files, `id` is the file ID (`people.browse`) and `name` is the file's `name:
 ```json
 [
   {
-    "finishedMs": 1794333119982,
-    "id": 15,
+    "finishedMs": 1796280478465,
+    "id": 16,
     "kind": "run",
-    "profiles": ["local"],
-    "seed": 87336256702298486,
-    "selector": "--changed main",
-    "startedMs": 1794333119658,
-    "status": "passed",
-    "totals": { "allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 6, "skipped": 0 },
+    "profiles": [
+      "local"
+    ],
+    "seed": 8947766074545785,
+    "selector": "people.diff",
+    "startedMs": 1796280478461,
+    "status": "failed",
+    "totals": {
+      "allowedFailures": 0,
+      "blocked": 0,
+      "failed": 1,
+      "flaky": 0,
+      "passed": 0,
+      "skipped": 0
+    },
     "vcVersion": "0.1.0"
   }
 ]
@@ -130,62 +140,123 @@ For files, `id` is the file ID (`people.browse`) and `name` is the file's `name:
 
 ## `vc history show --json`
 
-The run, as above, plus one entry per test (two of the six shown):
+The run, as above, plus one entry per test (two of the six shown, picked with `jq`):
 
 ```json
 {
   "run": {
-    "finishedMs": 1794332930872,
-    "id": 8,
+    "finishedMs": 1796280393775,
+    "id": 3,
     "kind": "run",
-    "profiles": ["local"],
-    "seed": 14999253234493883768,
+    "profiles": [
+      "local"
+    ],
+    "seed": 7903939289303108,
     "selector": "",
-    "startedMs": 1794332930572,
+    "startedMs": 1796280393769,
     "status": "failed",
-    "totals": { "allowedFailures": 0, "blocked": 0, "failed": 1, "flaky": 0, "passed": 5, "skipped": 0 },
+    "totals": {
+      "allowedFailures": 0,
+      "blocked": 0,
+      "failed": 2,
+      "flaky": 0,
+      "passed": 4,
+      "skipped": 0
+    },
     "vcVersion": "0.1.0"
   },
   "tests": [
-    { "attempts": 1, "blockedBy": null, "durationMs": 0, "id": "people.lookup#getsGraceById", "message": null, "skipReason": null, "status": "passed" },
-    { "attempts": 1, "blockedBy": null, "durationMs": 0, "id": "people.diff#getsGraceExactly", "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n", "skipReason": null, "status": "failed" }
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 2,
+      "id": "people.lookup#getsGraceById",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 3,
+      "id": "people.diff#getsGraceExactly",
+      "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "reason": null,
+      "status": "failed"
+    }
   ]
 }
 ```
 
-`status` is the test's result, such as `passed`, `failed`, `blocked` or `skipped`. `message` holds the first failure, with the diff when there is one. `blockedBy` names what blocked the test, and `skipReason` why it was skipped. The MCP tools `query_history` and `explain_failure` return the same run and test objects.
+`status` is the test's result, such as `passed`, `failed`, `blocked` or `skipped`. `message` holds the first failure, with the diff when there is one. `blockedBy` names what blocked the test, and `reason` why it was skipped. The MCP tools `query_history` and `explain_failure` return the same run and test objects.
 
 ## `vc load --json`
 
 ```json
 {
   "blocked": null,
-  "breaches": [{ "actual": 1.879, "limit": { "lt": 1.0 }, "metric": "p95", "test": null, "unit": "ms" }],
+  "breaches": [
+    {
+      "actual": 9.934999999999999,
+      "limit": {
+        "$lt": "1ms"
+      },
+      "limitValue": {
+        "$lt": 1.0
+      },
+      "metric": "p95",
+      "test": null,
+      "unit": "ms"
+    }
+  ],
   "ending": "finished",
   "errorKinds": [],
   "errors": 0,
   "exit": 3,
-  "iterations": 8673,
-  "maxMs": 23.871,
+  "iterations": 2699,
+  "iterationsPerSecond": 539.8,
+  "maxMs": 14.511,
   "name": "People browse mix",
   "notices": [],
-  "p50Ms": 1.445,
-  "p90Ms": 1.641,
-  "p95Ms": 1.879,
-  "p99Ms": 3.713,
-  "rps": 1734.6,
-  "runId": 7,
+  "p50Ms": 4.239,
+  "p90Ms": 8.927,
+  "p95Ms": 9.935,
+  "p99Ms": 11.855,
+  "rps": 673.8,
+  "runId": 13,
   "scenario": "people.browse",
   "seconds": 5,
-  "seed": 8229372646103840,
+  "seed": 2480525793422195,
   "tests": [
-    { "errors": 0, "iterations": 6479, "maxMs": 20.047, "p50Ms": 1.419, "p90Ms": 1.584, "p95Ms": 1.813, "p99Ms": 3.313, "rps": 1295.8, "test": "people.openapi#listsPeople" },
-    { "errors": 0, "iterations": 2194, "maxMs": 23.871, "p50Ms": 1.53, "p90Ms": 1.716, "p95Ms": 2.097, "p99Ms": 5.091, "rps": 438.8, "test": "people.openapi#getsPerson" }
+    {
+      "errors": 0,
+      "iterations": 2029,
+      "iterationsPerSecond": 405.8,
+      "maxMs": 14.511,
+      "p50Ms": 5.203,
+      "p90Ms": 9.335,
+      "p95Ms": 10.207,
+      "p99Ms": 12.071,
+      "rps": 405.8,
+      "test": "people.openapi#listsPeople"
+    },
+    {
+      "errors": 0,
+      "iterations": 670,
+      "iterationsPerSecond": 134.0,
+      "maxMs": 13.335,
+      "p50Ms": 2.249,
+      "p90Ms": 5.543,
+      "p95Ms": 7.035,
+      "p99Ms": 9.695,
+      "rps": 268.0,
+      "test": "people.openapi#getsPerson"
+    }
   ]
 }
 ```
 
-`exit` is the command's exit code: 0 when every threshold held, 3 when one was breached. Each breach gives the metric, the measured value and, for a per-test threshold, the test. `limit` holds the matcher's arguments, in the metric's `unit`. `tests` has each mix test's own numbers, and `errorKinds` each kind of failure as `{api, test, status, code, count}`. The live per-second lines are left out with `--json`.
+`exit` is the command's exit code: 0 when every threshold held, 3 when one was breached. `iterationsPerSecond` counts test iterations and `rps` counts requests, so a test that sends two requests an iteration has an `rps` twice its `iterationsPerSecond`. Each breach gives the metric, the measured value and, for a per-test threshold, the test. `limit` holds the matcher as the file wrote it (`"1ms"`), and `limitValue` the same matcher in the metric's `unit` (`1.0`, in milliseconds), so a script can compare it with `actual`. `tests` has each mix test's own numbers, and `errorKinds` each kind of failure as `{api, test, status, code, count}`. The live per-second lines are left out with `--json`.
 
 ## `vc run --reporter json`
 
@@ -201,14 +272,15 @@ A failing run, line by line:
 {"event":"runStarted","files":1,"instances":1}
 {"event":"fileStarted","file":"people.diff"}
 {"action":"call people#getPerson","event":"actionStarted","owner":{"instance":0,"kind":"instance"}}
-{"action":"call people#getPerson","event":"exchanged","method":"GET","ms":2,"owner":{"instance":0,"kind":"instance"},"status":200,"url":"http://localhost:7531/users/2"}
-{"action":"call people#getPerson","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":8,"path":"services/people/diff.test.yaml"},"origin":"test people.diff#getsGraceExactly","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
-{"action":"call people#getPerson","check":{"actual":{"id":"2","name":"Grace Hopper"},"code":"V5101","diff":"--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n","error":null,"expected":{"id":"2","name":"Grace Brewster Hopper"},"key":"body.equals","location":{"column":11,"line":11,"path":"services/people/diff.test.yaml"},"origin":"test people.diff#getsGraceExactly","passed":false},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
-{"action":"call people#getPerson","event":"actionFinished","failure":{"action":"call people#getPerson","code":"V5101","message":"equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n"},"owner":{"instance":0,"kind":"instance"},"status":"failed"}
-{"attempts":1,"durationMs":3,"event":"testFinished","failure":{"action":"call people#getPerson","code":"V5101","message":"equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n"},"instance":0,"label":"people.diff#getsGraceExactly","name":"Gets Grace exactly","skipReason":null,"status":"failed","test":"people.diff#getsGraceExactly"}
+{"action":"call people#getPerson","event":"exchanged","method":"GET","ms":1,"owner":{"instance":0,"kind":"instance"},"status":200,"url":"http://localhost:7531/users/2"}
+{"action":"call people#getPerson","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":["2xx"],"key":"status","location":{"column":5,"line":26,"path":"services/people/people.api.yaml"},"origin":"api people#getPerson","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
+{"action":"call people#getPerson","check":{"actual":{"id":"2","name":"Grace Hopper"},"code":"V5101","diff":"--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n","error":null,"expected":{"id":"2","name":"Grace Brewster Hopper"},"key":"body.equals","location":{"column":11,"line":10,"path":"services/people/diff.test.yaml"},"origin":"test people.diff#getsGraceExactly","passed":false},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
+{"action":"call people#getPerson","event":"actionFinished","failure":{"action":"call people#getPerson","code":"V5101","message":"expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n"},"owner":{"instance":0,"kind":"instance"},"status":"failed"}
+{"attempts":1,"durationMs":1,"event":"testFinished","failure":{"action":"call people#getPerson","code":"V5101","message":"expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n"},"instance":0,"label":"people.diff#getsGraceExactly","name":"Gets Grace exactly","reason":null,"status":"failed","test":"people.diff#getsGraceExactly"}
 {"event":"fileFinished","file":"people.diff","totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
 {"event":"runFinished","status":"failed","totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
-{"artifacts":[{"path":"/home/you/people/.vibranium/reports/23/ctrf.json","reporter":"ctrf"},{"path":"/home/you/people/.vibranium/reports/23/junit.xml","reporter":"junit"},{"path":"/home/you/people/.vibranium/reports/23/index.html","reporter":"html"}],"durationMs":5,"event":"summary","profileNames":{},"profiles":["local"],"startedMs":1794332266888,"status":"failed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
+{"artifacts":[{"path":"/home/you/people/.vibranium/reports/5/ctrf.json","reporter":"ctrf"},{"path":"/home/you/people/.vibranium/reports/5/junit.xml","reporter":"junit"},{"path":"/home/you/people/.vibranium/reports/5/index.html","reporter":"html"}],"durationMs":3,"event":"summary","profileNames":{},"profiles":["local"],"setupFailures":[],"startedMs":1796579756274,"status":"failed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":1,"flaky":0,"passed":0,"skipped":0}}
+[exit 1]
 ```
 
 A passing test with a cleanup adds a `cleanupFinished` line after the test's actions:
@@ -230,22 +302,43 @@ A passing test with a cleanup adds a `cleanupFinished` line after the test's act
 | `actionFinished` | An action ended | `status`, `failure` |
 | `cleanupFinished` | A cleanup ran | `cleanup`: `action`, `status`, `failure`, `owner` |
 | `cleanupsAbandoned` | Cleanups an abort left unfinished: the one it stopped first, then the rest newest first | `owner`, `cleanups` |
-| `testFinished` | A test instance ended; a skipped test's comes inside its file, between `fileStarted` and `fileFinished`, and counts in that file's totals | `test`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure`, `skipReason` |
+| `testFinished` | A test instance ended; a skipped test's comes inside its file, between `fileStarted` and `fileFinished`, and counts in that file's totals | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts` (the most tries of the test or any of its steps), `durationMs`, `failure`, `reason`, and, on a blocked test, `blockedBy` (the failed setup action) and `code` (`V5106`) |
 | `fileFinished` | A file's work ended | `file`, `totals` |
 | `runFinished` | All work ended | `status`, `totals` |
-| `summary` | Last line | `status`, `totals`, `durationMs`, `profiles`, `profileNames` (the `name` of each profile that has one, by ID), `artifacts` (the report files written), `teardownFailures` (each `afterAll` or `afterRun` block that failed, as `{block, file, message}`) |
+| `runRefused` | Once, alone, when the project has errors and nothing runs | `check`: the same report as `vc check --json` |
+| `nothingSelected` | Once, alone, when the selection is empty and nothing runs: a selector that matches no test, or `--changed` with no test touched | `reason` |
+| `summary` | Last line | `status`, `totals`, `durationMs`, `profiles`, `profileNames` (the `name` of each profile that has one, by ID), `artifacts` (the report files written), `setupFailures` (each `beforeAll` or `beforeRun` block that failed, as `{block, file, message}`; a failed one fails the run), `teardownFailures` (each `afterAll` or `afterRun` block that failed, in the same shape) |
 
 - `owner` says whose action it is: `{"kind": "instance", "instance": 0}` for a test instance, or a lifecycle owner.
+- Instance numbers in JSON, here and in the plan's `id`, count from 0. The console counts from 1: `cleanup call users#deleteUser (instance 1)` is `"instance": 0`.
 - `check.origin` says where the expectation came from: `test <id>` or `api <id>`. `check.location` points at it in the YAML.
 - `check.code` is set on a failed check (`V5101`). `check.error` is set when the check could not be evaluated.
 - Events from tests that run in parallel interleave. Group them by `owner`.
+
+### A refused run
+
+When the project has errors, `vc run --reporter json` sends nothing and prints one `runRefused` event on stdout, with the diagnostics as `vc check --json` gives them. The human text of the same errors goes to stderr, and the exit code is 2:
+
+```json
+{"check":{"diagnostics":[{"code":"V2003","fixes":[{"certain":true,"edits":[{"newText":"sample#whoAmI","path":"services/sample/secret.test.yaml","range":{"end":78,"start":65}}],"title":"Write `sample#whoAmI`"}],"help":["did you mean `sample#whoAmI`?"],"message":"unknown api `sample#whoAmi`","notes":[],"primary":{"span":{"column":11,"endColumn":24,"endLine":4,"line":4,"path":"services/sample/secret.test.yaml"},"text":"no api has this ID"},"secondary":[],"severity":"error"}],"summary":{"errors":1,"infos":0,"warnings":0}},"event":"runRefused"}
+```
+
+### An empty selection
+
+When a selector matches no test, `vc run --reporter json` runs nothing and prints one `nothingSelected` event on stdout. The text goes to stderr, and the exit code is 2:
+
+```json
+{"event":"nothingSelected","reason":"no test has the tag `nope`"}
+```
+
+`--changed` with no test touched prints the same event with the reason ``no test is touched by the changes since `origin/master` ``, but exits 0.
 
 ### The seed and exit code
 
 When a run used generated data and failed, `vc run` writes the seed to **stderr**, not into the stream:
 
 ```text
-seed 1613416862053363750: pass `--seed 1613416862053363750` to run with the same generated data
+seed 8947766074545785: pass `--seed 8947766074545785` to run with the same generated data
 ```
 
 The exit code is the same as with the console reporter: 0 all passed, 1 a test failed or was blocked, 2 nothing ran.
@@ -260,7 +353,7 @@ A seed the run picks itself is below 2<sup>53</sup>, so `JSON.parse` reads it ex
 | --- | --- |
 | 0 | Passed |
 | 1 | A test failed or was blocked, or an `afterAll` or `afterRun` action failed |
-| 2 | Nothing ran: no test matched ("no test or test file matches"), or the project has errors (`error: the project has 1 error(s); nothing ran`). `vc check` also exits 2 on errors |
+| 2 | Nothing ran: no test matched ("no test or test file matches", "no test has the tag `nope`"), or the project has errors (`error: the project has 1 error; nothing ran`). `vc check` also exits 2 on errors |
 | 3 | `vc load`: a threshold was breached |
 | 4 | `vc sync --check`: a spec drifted from its snapshot |
 | 70 | Internal error |

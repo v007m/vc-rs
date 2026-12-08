@@ -38,7 +38,7 @@
     {#if alerts.error}<p class="error" role="alert">{alerts.error}</p>{/if}
     {#if alerts.rules.length > 0}
       <Caption
-        text="Each rule says which results send a notice (on: failure by default; also blocked, recovery, flaky and threshold), for which profiles and tags, and to which channels."
+        text="Each rule says which results send a notice (on: failed by default; also blocked, recovered, flaky and thresholdBreached), for which profiles and tags, and to which channels."
       />
       <table class="vc-table">
         <caption class="vc-sr">Alert rules</caption>

@@ -129,7 +129,7 @@ fn findings() -> Vec<FindingRow> {
         test_id: Some("users.crud#getsUser".into()),
         metric: Some("p95".into()),
         actual: Some(4.043),
-        shown: "breached users.crud#getsUser: p95 at 4.043 ms (lt 1 ms)".into(),
+        shown: "breached users.crud#getsUser: p95 at 4.043 ms ($lt 1 ms)".into(),
         ..FindingRow::default()
     };
     let error = FindingRow {

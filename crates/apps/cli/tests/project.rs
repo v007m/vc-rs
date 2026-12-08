@@ -110,3 +110,31 @@ fn finds_every_file_of_a_project_inside_a_git_ignored_folder() {
     let files: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(files.as_array().unwrap().len(), 19, "every definition file; the config has no file ID: {files:#}");
 }
+
+#[test]
+fn a_yml_config_is_named_in_the_help() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), &[("vibranium.config.yml", "syntaxVersion: 2\n")]).unwrap();
+    vc(dir.path(), &["check"])
+        .assert()
+        .code(2)
+        .stderr(str::contains("error: no vibranium.config.yaml in"))
+        .stderr(str::contains("a `.yml` file is not read; rename it to `vibranium.config.yaml`"));
+}
+
+#[test]
+fn a_yml_test_file_is_a_warning_and_a_yml_selector_says_why() {
+    let dir = project().unwrap();
+    let app = dir.path().join("app");
+    write(&app, &[("services/users/j.test.yml", "tests: []\n")]).unwrap();
+    vc(&app, &["check"])
+        .assert()
+        .code(0)
+        .stdout(str::contains("warning[V4003]: not read: definition files end in `.yaml` or `.json`"))
+        .stdout(str::contains("help: rename it to `j.test.yaml`"));
+    vc(&app, &["run", "services/users/j.test.yml"])
+        .assert()
+        .code(2)
+        .stderr(str::contains("no test or test file matches `services/users/j.test.yml`"))
+        .stderr(str::contains("a `.yml` file is not read; rename it to `services/users/j.test.yaml`"));
+}

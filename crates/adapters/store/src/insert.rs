@@ -94,7 +94,7 @@ fn test(transaction: &Transaction<'_>, run: RunId, test: &TestRow) -> rusqlite::
             test.duration_ms,
             test.attempts,
             &test.blocked_by,
-            &test.skip_reason,
+            &test.reason,
             &test.message,
             &test.label,
         ))?;

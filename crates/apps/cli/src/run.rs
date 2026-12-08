@@ -1,27 +1,33 @@
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use clap::Args;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
-use vc_engine::{Engine, EngineError, ReportFlags, RunReport, RunRequest};
+use vc_engine::{CheckReport, Engine, EngineError, Render as _, ReportFlags, RunReport, RunRequest, TextRenderer};
 
 use crate::Outcome;
 use crate::check::use_color;
 use crate::project::{self, Located};
 use crate::select::PlanArgs;
+use crate::stdout;
 
 #[derive(Args)]
 #[expect(clippy::struct_excessive_bools, reason = "each bool is one independent command-line flag")]
 pub struct RunArgs {
     #[command(flatten)]
     plan: PlanArgs,
+    /// Sets one var for this run (`--var userId=7`); repeat it for more. It beats every other
+    /// level: the config's, a file's, a test's, a step's and saved values.
+    #[arg(long = "var", value_name = "NAME=VALUE")]
+    vars: Vec<String>,
     /// The seed for generated data; a failing run prints its seed to pass here.
     #[arg(long, value_name = "N")]
     seed: Option<u64>,
     /// Starts no more tests after the first failure.
     #[arg(long)]
     bail: bool,
-    /// Test instances at once, over `defaults.concurrency`.
+    /// Test instances at once, over `limits.concurrency`.
     #[arg(long, value_name = "N")]
     concurrency: Option<u32>,
     /// The console format: `spec` (the default) or `json`.
@@ -72,16 +78,35 @@ pub fn run(args: &RunArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
         report
     });
     close(runtime, stops.interrupted());
-    Ok(report.map_or_else(Outcome::Engine, |report| finished(&report)))
+    match report {
+        Err(EngineError::Invalid(check)) if request.console.as_deref() == Some("json") => refused_as_event(&check),
+        Err(error) if request.console.as_deref() == Some("json") => {
+            if let Some(event) = error.selection_event() {
+                writeln!(stdout::out(), "{event}")?;
+            }
+            Ok(Outcome::Engine(error))
+        }
+        report => Ok(report.map_or_else(Outcome::Engine, |report| finished(&report))),
+    }
+}
+
+/// A JSON run the project's errors refuse: the check report as one `runRefused` line on stdout,
+/// so a script reads one JSON stream, and the diagnostics as text on stderr.
+fn refused_as_event(check: &CheckReport) -> anyhow::Result<Outcome> {
+    writeln!(stdout::out(), "{}", check.refused_event()?)?;
+    let renderer = TextRenderer::default().color(use_color(&std::io::stderr()));
+    eprint!("{}", renderer.render(&check.diagnostics, &check.files)?);
+    Ok(Outcome::Refused(format!("the project has {}; nothing ran", check.summary().errors_text())))
 }
 
 impl RunArgs {
     /// What these flags ask of the engine; `Ok(Err(reason))` when a selector cannot be read.
     pub fn request(&self, located: &Located) -> anyhow::Result<Result<RunRequest, String>> {
-        let plan = match self.plan.request(located) {
+        let mut plan = match self.plan.request(located) {
             Ok(plan) => plan,
             Err(reason) => return Ok(Err(reason)),
         };
+        plan.sets.extend(var_settings(&self.vars));
         let out = self.out.as_ref().map(|out| std::env::current_dir().map(|cwd| cwd.join(out))).transpose()?;
         Ok(Ok(RunRequest {
             plan,
@@ -100,6 +125,12 @@ impl RunArgs {
             schedule: None,
         }))
     }
+}
+
+/// `--var name=value` as the settings that carry it to the run: `var.<name>=<value>`, which the
+/// engine layers above every level of vars.
+pub fn var_settings(vars: &[String]) -> Vec<String> {
+    vars.iter().map(|var| format!("var.{var}")).collect()
 }
 
 /// The Ctrl-Cs a command hears, and whether it has heard one.
@@ -166,19 +197,9 @@ pub fn finished(report: &RunReport) -> Outcome {
     Outcome::Exit(report.exit)
 }
 
-/// `warning: <notice>`, or `warning[V5118]: <rest>` for a notice that starts with its code.
-pub fn warning(notice: &str) -> String {
-    let coded = notice.split_once(": ").filter(|(code, _)| {
-        code.len() == 5 && code.starts_with('V') && code[1..].bytes().all(|byte| byte.is_ascii_digit())
-    });
-    coded.map_or_else(|| format!("warning: {notice}"), |(code, rest)| format!("warning[{code}]: {rest}"))
-}
-
 /// Prints the run's notices, and the seed of a failed run that generated data from it.
 pub fn notes(report: &RunReport) {
-    for notice in &report.notices {
-        eprintln!("{}", warning(notice));
-    }
+    crate::notice::print(&report.notices);
     if report.exit == 1 && report.generated {
         eprintln!("seed {}: pass `--seed {}` to run with the same generated data", report.seed, report.seed);
     }
@@ -190,7 +211,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
-    use super::{close, stops, warning};
+    use super::{close, stops};
 
     /// A runtime with one blocking task that has started and runs until `release` is set, or
     /// 10 seconds pass.
@@ -241,12 +262,5 @@ mod tests {
         close(runtime, stops.interrupted());
         assert!(begun.elapsed() >= Duration::from_millis(250), "closed after {:?}", begun.elapsed());
         later.join().unwrap();
-    }
-
-    #[test]
-    fn a_warning_carries_the_code_its_notice_starts_with() {
-        assert_eq!(warning("V5118: plugin `report` failed: x"), "warning[V5118]: plugin `report` failed: x");
-        assert_eq!(warning("history: locked"), "warning: history: locked");
-        assert_eq!(warning("V51x8: odd"), "warning: V51x8: odd");
     }
 }

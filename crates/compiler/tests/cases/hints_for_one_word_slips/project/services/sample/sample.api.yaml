@@ -1,0 +1,10 @@
+apis:
+  - id: getUser
+    path: /users/1
+    retry: true
+  - id: createUser
+    method: POST
+    path: /users
+    save:
+      userId: ${response.body.id}
+      length: ${response.headers.Content-Length}

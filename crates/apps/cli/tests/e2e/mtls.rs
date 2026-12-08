@@ -35,7 +35,7 @@ fn apis(auth: &str) -> String {
 const TESTS: &str = "tests:\n  - id: saysGood\n    call: tls#whoami\n    expect: {body: {match: {client: good}}}\n\
                      \x20 - id: isForbidden\n    call: tls#whoami\n    expect: {status: 403}\n";
 
-/// A project trusting the test CA through an absolute path, with the `clients` entries
+/// A project trusting the test CA through a path from the project root, with the `clients` entries
 /// `clients`, the auth definitions `auth` and the `tls` apis using `uses`; the `good`
 /// certificate and key are in `certs/`.
 fn project(pki: &TestPki, (clients, auth): (&str, &str), uses: &str) -> Project {
@@ -43,11 +43,9 @@ fn project(pki: &TestPki, (clients, auth): (&str, &str), uses: &str) -> Project 
     project.write("certs/ca.pem", &pki.ca_pem());
     project.write("certs/good.pem", pki.good().cert_pem());
     project.write("certs/good.key", pki.good().key_pem());
-    let ca = project.path().join("certs/ca.pem");
     let config = format!(
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n\
-         vars: {{baseUrl: 'http://x'}}\nhttp:\n  tls:\n    ca: '{}'\n    clients:\n{clients}{auth}",
-        ca.display()
+         vars: {{baseUrl: 'http://x'}}\nhttp:\n  tls:\n    ca: {{$file: /certs/ca.pem}}\n    clients:\n{clients}{auth}"
     );
     project.write("vibranium.config.yaml", &config);
     project.write("services/tls/tls.api.yaml", &apis(uses));
@@ -59,7 +57,7 @@ fn project(pki: &TestPki, (clients, auth): (&str, &str), uses: &str) -> Project 
 fn good(hosts: &str, profiles: &str) -> String {
     let profiles = if profiles.is_empty() { String::new() } else { format!("        profiles: [{profiles}]\n") };
     format!(
-        "      - id: good\n        hosts: [{hosts}]\n{profiles}        cert: certs/good.pem\n        key: certs/good.key\n"
+        "      - id: good\n        hosts: [{hosts}]\n{profiles}        cert: {{$file: certs/good.pem}}\n        key: {{$file: certs/good.key}}\n"
     )
 }
 
@@ -140,16 +138,13 @@ async fn material_that_will_not_load_stops_the_run_before_any_request() {
     let server = mock(&pki, ClientAuth::Optional).await;
     let project = project(&pki, (&good("'127.0.0.1'", ""), ""), "");
     let other = pki.other_ca().key_pem().to_owned();
-    for (key, code) in [("certs/gone.key", "V5125"), ("certs/other.key", "V5126")] {
-        project.write("certs/other.key", &other);
-        let config = std::fs::read_to_string(project.path().join("vibranium.config.yaml")).unwrap();
-        project.write("vibranium.config.yaml", &config.replace("certs/good.key", key));
-        let run = run(&project, &server, &[]);
-        assert_eq!(run.status.code(), Some(2), "{key}: {}", said(&run));
-        assert!(said(&run).contains(code) && said(&run).contains("`good`"), "{key}: {}", said(&run));
-        assert!(!said(&run).contains("PRIVATE KEY"), "{key}: {}", said(&run));
-        project.write("vibranium.config.yaml", &config);
-    }
+    project.write("certs/other.key", &other);
+    let config = std::fs::read_to_string(project.path().join("vibranium.config.yaml")).unwrap();
+    project.write("vibranium.config.yaml", &config.replace("{$file: certs/good.key}", "{$file: certs/other.key}"));
+    let run = run(&project, &server, &[]);
+    assert_eq!(run.status.code(), Some(2), "{}", said(&run));
+    assert!(said(&run).contains("V5126") && said(&run).contains("`good`"), "{}", said(&run));
+    assert!(!said(&run).contains("PRIVATE KEY"), "{}", said(&run));
     assert!(server.stats().await.unwrap().requests.is_empty(), "no request was sent");
 }
 
@@ -246,7 +241,7 @@ async fn an_inline_key_and_a_passphrase_show_in_no_output() {
 async fn a_rendered_key_that_will_not_load_is_never_quoted() {
     let pki = TestPki::new().unwrap();
     let server = mock(&pki, ClientAuth::Optional).await;
-    let project = project(&pki, (&good("'127.0.0.1'", "").replace("certs/good.key", "${env.K}"), ""), "");
+    let project = project(&pki, (&good("'127.0.0.1'", "").replace("{$file: certs/good.key}", "${env.K}"), ""), "");
     let other = pki.other_ca().key_pem();
     let body: Vec<&str> = other.lines().filter(|line| !line.starts_with("-----")).skip(1).collect();
     let cut = format!("\n{}", &other[..other.len() / 2 + 8]);
@@ -266,11 +261,11 @@ async fn a_rendered_key_that_will_not_load_is_never_quoted() {
 async fn a_value_that_does_not_render_names_its_expression_and_never_its_key() {
     let pki = TestPki::new().unwrap();
     let server = mock(&pki, ClientAuth::Optional).await;
-    let project = project(&pki, (&good("'127.0.0.1'", "").replace("certs/good.key", "${env.K.pem}"), ""), "");
+    let project = project(&pki, (&good("'127.0.0.1'", "").replace("{$file: certs/good.key}", "${env.K.pem}"), ""), "");
     let key = pki.good().key_pem();
     let run = project.run(&server.base_url(), &[]).env("K", key).output().unwrap();
     assert_eq!(run.status.code(), Some(2), "{}", said(&run));
-    let want = "V5125: client certificate `good`, its `key`: `${env.K.pem}` does not render";
+    let want = "error[V5125]: http.tls: client certificate `good`, its `key`: `${env.K.pem}` does not render";
     assert!(said(&run).contains(want), "{}", said(&run));
     let body: Vec<&str> = key.lines().filter(|line| !line.starts_with("-----")).collect();
     let hidden: Vec<&str> = body.iter().map(|line| &line[..line.len().min(12)]).chain(["PRIVATE KEY"]).collect();
@@ -285,7 +280,7 @@ async fn a_value_that_does_not_render_names_its_expression_and_never_its_key() {
 async fn a_trimmed_or_lf_copy_of_a_crlf_key_is_masked_where_a_run_echoes_it() {
     let pki = TestPki::new().unwrap();
     let server = mock(&pki, ClientAuth::Required).await;
-    let project = project(&pki, (&good("'127.0.0.1'", "").replace("certs/good.key", "${env.K}"), ""), "");
+    let project = project(&pki, (&good("'127.0.0.1'", "").replace("{$file: certs/good.key}", "${env.K}"), ""), "");
     let body = "body: {trimmed: '${env.KT}', lf: '${env.KL}'}";
     project.write(
         "services/echo/echo.api.yaml",
@@ -313,7 +308,7 @@ async fn a_trimmed_or_lf_copy_of_a_crlf_key_is_masked_where_a_run_echoes_it() {
 async fn a_key_rendered_from_the_environment_is_masked_where_a_run_echoes_or_labels_it() {
     let pki = TestPki::new().unwrap();
     let server = mock(&pki, ClientAuth::Required).await;
-    let project = project(&pki, (&good("'127.0.0.1'", "").replace("certs/good.key", "${env.K}"), ""), "");
+    let project = project(&pki, (&good("'127.0.0.1'", "").replace("{$file: certs/good.key}", "${env.K}"), ""), "");
     project.write("services/echo/echo.api.yaml", "baseUrl: ${var.baseUrl}\napis:\n  - id: send\n    method: POST\n    path: /echo\n    body: {key: '${env.K}'}\n");
     project.write(
         "services/echo/key.test.yaml",

@@ -11,10 +11,6 @@ import Playground from '~/components/Playground.svelte';
 
 You first run each command locally, so you know what the job will print and which exit code it returns.
 
-<Aside type="caution" title="Needs the demo from master">
-This page uses `vc demo` routes that are newer than v0.1.0: the users store and the served specs under `/openapi/`. Until the next release, install `vc` and `vc-demo` from `master`: `brew install --HEAD v007m/tap/vibranium` (see [Homebrew](/vc-rs/start/install/#homebrew)), or `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked` (see [Cargo](/vc-rs/start/install/#cargo)).
-</Aside>
-
 ## Prerequisites
 
 - `vc` and `vc-demo` on your `PATH` (see [Install](/vc-rs/start/install/)).
@@ -38,7 +34,7 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
    The sample api file describes the demo's users endpoints. The tests on this page call them, for example `listUsers`:
 
    ```yaml title="services/sample/sample.api.yaml (excerpt)"
-   id: sample
+   name: Demo service built into Vibranium
    baseUrl: ${var.sampleUrl}
    apis:
      - id: listUsers
@@ -53,7 +49,7 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
 
    ```yaml title="vibranium.config.yaml"
    profiles:
-     - id: default
+     - id: dev
        default: true
      - id: ci
        vars:
@@ -84,15 +80,16 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
 
    ```console
    $ vc run --profile ci
-   error[V1004]: unknown key `type` in bodyExpect
-     --> services/sample/basics.test.yaml:25:9
+   error[V1004]: unknown key `type` in `expect.body`
+     --> services/sample/basics.test.yaml:24:9
       |
-   25 |         type: array
+   24 |         type: array
       |         ^^^^ not a known key
-      = help: expected one of `schema`, `match`, `equals`
+      = help: expected one of `schema`, `match`, `equals`, `size`
+      = help: paths go under `match:`, as in `match: {email: a@example.com}`
 
    1 error · 0 warnings · 3 files checked
-   error: the project has 1 error(s); nothing ran
+   error: the project has 1 error; nothing ran
    $ echo $?
    2
    ```
@@ -128,12 +125,12 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
    plan  4 tests in 1 file · lifecycle: beforeAll command · profile ci
 
    Sample tests
-   ✓ sample.basics#rejectsMissingEmail — Rejects a user without an email    6ms
-   ✓ sample.basics#listsUsers — Lists users                          6ms
-   ✓ sample.basics#createsUser — Creates a user with the given email    8ms
-   ✓ sample.basics#getsCreatedUser — Returns the user that was just created    8ms
+   ✓ sample.basics#rejectsMissingEmail — Rejects a user without an email    0ms
+   ✓ sample.basics#createsUser — Creates a user with the given email    1ms
+   ✓ sample.basics#getsCreatedUser — Returns the user that was just created    1ms
+   ✓ sample.basics#listsUsers — Lists users                          9ms
 
-   4 passed                                                     138ms · profile ci
+   4 passed                                                     28ms · profile ci
    reports  /home/you/shop/reports/{junit.xml,ctrf.json,index.html}
    ```
 
@@ -146,23 +143,24 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
    plan  4 tests in 1 file · lifecycle: beforeAll command · profile ci
 
    Sample tests
-   ⊘ sample.basics#getsCreatedUser — Returns the user that was just created blocked    1ms
+   ✕ sample.basics#rejectsMissingEmail — Rejects a user without an email    0ms
      error[V5105]: cannot connect to 127.0.0.1:18099: Connection refused (os error 61)
         = at: call sample#createUser
-   ✕ sample.basics#createsUser — Creates a user with the given email    1ms
+   ✕ sample.basics#createsUser — Creates a user with the given email    0ms
      error[V5105]: cannot connect to 127.0.0.1:18099: Connection refused (os error 61)
         = at: call sample#createUser
-   ✕ sample.basics#rejectsMissingEmail — Rejects a user without an email    1ms
+   ⊘ sample.basics#getsCreatedUser — Returns the user that was just created blocked    0ms
+     error[V5106]: blocked by call sample#createUser
      error[V5105]: cannot connect to 127.0.0.1:18099: Connection refused (os error 61)
         = at: call sample#createUser
-   ✕ sample.basics#listsUsers — Lists users                          1ms
+   ✕ sample.basics#listsUsers — Lists users                          0ms
      error[V5105]: cannot connect to 127.0.0.1:18099: Connection refused (os error 61)
         = at: call sample#listUsers
 
-   0 passed · 3 failed · 1 blocked                              201ms · profile ci
+   0 passed · 3 failed · 1 blocked                              21ms · profile ci
    reports  /home/you/shop/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
-   seed 3651261635861700: pass `--seed 3651261635861700` to run with the same generated data
+   seed 5187524127007472: pass `--seed 5187524127007472` to run with the same generated data
    $ echo $?
    1
    ```
@@ -185,13 +183,13 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
    ```json
    {"event":"runStarted","files":1,"instances":4}
    {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
-   {"artifacts":[{"path":"/home/you/shop/reports/ctrf.json","reporter":"ctrf"}],"durationMs":235,"event":"summary","profileNames":{},"profiles":["ci"],"startedMs":1794996353920,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
+   {"artifacts":[{"path":"/home/you/shop/reports/ctrf.json","reporter":"ctrf"}],"durationMs":235,"event":"summary","profileNames":{},"profiles":["ci"],"setupFailures":[],"startedMs":1794996353920,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":4,"skipped":0}}
    ```
 
    A failed test carries its diagnostic code and message:
 
    ```json
-   {"attempts":1,"durationMs":0,"event":"testFinished","failure":{"action":"call sample#listUsers","code":"V5105","message":"cannot connect to 127.0.0.1:18099: Connection refused (os error 61)"},"instance":0,"label":"sample.basics#listsUsers","name":"Lists users","skipReason":null,"status":"failed","test":"sample.basics#listsUsers"}
+   {"attempts":1,"durationMs":0,"event":"testFinished","failure":{"action":"call sample#listUsers","code":"V5105","message":"cannot connect to 127.0.0.1:18099: Connection refused (os error 61)"},"instance":0,"label":"sample.basics#listsUsers","name":"Lists users","reason":null,"status":"failed","test":"sample.basics#listsUsers"}
    ```
 
    Between those you also get `fileStarted`, `actionStarted`, `exchanged` (method, URL, status and time of each request), `checkEvaluated`, `actionFinished`, `cleanupFinished` and `fileFinished`. The console reporters are `spec` (the default) and `json`.
@@ -202,26 +200,22 @@ There is no prebuilt binary, installer or GitHub setup action for `vc` yet. The 
    $ git switch -c tweak-test
    $ # edit services/sample/basics.test.yaml and commit
    $ vc list tests --changed origin/master
-   sample.basics#listsUsers  Lists all users  [sample]
+   sample.basics#listsUsers  Lists users  [sample]
    sample.basics#createsUser  Creates a user with the given email  [sample]
    sample.basics#getsCreatedUser  Returns the user that was just created  [sample]
    sample.basics#rejectsMissingEmail  Rejects a user without an email  [sample]
    ```
 
-   When nothing relevant changed, the selection is empty and `vc run` exits `2`:
+   When no test is touched, `vc run` says so, writes no report and no history row, and exits `0`, so the workflow below needs no guard. Every other selector that matches nothing, such as `--tag nope`, still exits `2`:
 
    ```console
    $ vc run --changed origin/master --profile ci
-   plan  0 tests in 0 files · profile ci
-
-
-   0 passed                                                     13ms · profile ci
-   reports  /home/you/shop/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
+   note: no test is touched by the changes since `origin/master`
    $ echo $?
-   2
+   0
    ```
 
-   `vc list tests --changed` prints nothing and exits `0` in that case, so the workflow below uses it to decide whether to run at all. The ref must exist in the clone. Without it, the run stops with `error: --changed: cannot list the files changed since origin/master: fatal: Needed a single revision` and exit `2`. In Actions, check out with `fetch-depth: 0`.
+   With `--reporter json` the same case also prints one `{"event":"nothingSelected",…}` line on stdout. `vc list tests --changed` prints nothing and exits `0` in that case too. The ref must exist in the clone. Without it, the run stops with `error: --changed: cannot list the files changed since origin/master: fatal: Needed a single revision` and exit `2`. In Actions, check out with `fetch-depth: 0`.
 </Steps>
 
 ## The workflow
@@ -247,8 +241,7 @@ jobs:
       - name: Install vc and vc-demo
         run: |
           rustup toolchain install 1.99 --profile minimal
-          # master until the next release; then pin its tag with --tag instead
-          cargo +1.99 install --git https://github.com/v007m/vc-rs --branch master vc-cli vc-demo --locked
+          cargo +1.99 install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
 
       - name: Check the definitions
         run: vc check
@@ -262,12 +255,7 @@ jobs:
 
       - name: Run the tests this pull request touches
         if: github.event_name == 'pull_request'
-        run: |
-          if [ -n "$(vc list tests --changed origin/master)" ]; then
-            vc run --changed origin/master --profile ci --report junit,ctrf,html --out reports
-          else
-            echo "No test or api files changed."
-          fi
+        run: vc run --changed origin/master --profile ci --report junit,ctrf,html --out reports
 
       - name: Upload reports
         if: always()
@@ -291,7 +279,7 @@ project: shop
 vars:
   sampleUrl: http://localhost:7421
 profiles:
-  - id: default
+  - id: dev
     default: true
   - id: ci
     vars:
@@ -309,7 +297,7 @@ Every `vc` command uses the same codes, so a CI step can branch on them.
 | --- | --- | --- |
 | `0` | Everything passed | `vc check`, `vc run`, `vc sync --check` with no drift |
 | `1` | A test failed or was blocked | `vc run` against a service that is down |
-| `2` | Nothing ran: errors in the files, an empty selection or a bad flag value | `vc run` with a V1004 error, an empty `--changed` selection |
+| `2` | Nothing ran: errors in the files, a selector that matches no test or a bad flag value | `vc run` with a V1004 error |
 | `3` | A load threshold was breached | `vc load` (see [Load testing](/vc-rs/walkthroughs/load-testing/)) |
 | `4` | Sync drift: a spec changed, or a conflict is left | `vc sync --check` |
 | `70` | Internal error in `vc` | — |
@@ -321,11 +309,11 @@ Every `vc` command uses the same codes, so a CI step can branch on them.
 
 ## What you learned
 
-- Install `vc` in CI with `cargo install --git https://github.com/v007m/vc-rs --branch master vc-cli vc-demo --locked` (the next release's `--tag` once it is out). No prebuilt binary or setup action exists yet.
+- Install `vc` in CI with `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked`. No prebuilt binary or setup action exists yet.
 - Order the steps from cheap to expensive: `vc check`, then `vc sync --check`, then `vc run`.
 - `--report junit,ctrf,html --out reports` writes the report files to one folder to upload. `--single-file` makes the HTML one file.
 - `--reporter json` streams NDJSON events on stdout.
-- `--changed origin/master` runs only what a branch touched. Guard it with `vc list tests --changed`, because an empty selection exits `2`.
+- `--changed origin/master` runs only what a branch touched. When no test is touched it prints a note and exits `0`.
 
 ## Next
 

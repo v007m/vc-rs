@@ -15,6 +15,8 @@ pub enum Ty {
     Int,
     /// `true` or `false`.
     Bool,
+    /// Only `false`: a boolean that exists to turn an inherited setting off.
+    False,
     /// A duration with its unit: `250ms`, `2s`.
     Duration,
     /// A size with its unit: `4kb` (binary, D146).
@@ -29,6 +31,8 @@ pub enum Ty {
     Value,
     /// A literal (equals) or a map of matchers, comparing in this unit.
     Matcher(Unit),
+    /// A map of ordering matchers only (`$lt`, `$lte`, `$gt`, `$gte`), comparing in this unit.
+    Ordering(Unit),
     /// A CEL expression.
     Cel,
     /// A JSON Schema, inline or `$file`.
@@ -85,6 +89,8 @@ impl Scope {
     pub const LOOP: Self = Self(1 << 2);
     /// `item` and `iteration`: `forEach`.
     pub const FOR_EACH: Self = Self(1 << 3);
+    /// `field`: a redact `cel` rule (D883).
+    pub const FIELD: Self = Self(1 << 6);
     /// Only the roots a row source reads before the run starts: `examples` written as one
     /// template or a `$file` map, not inline rows.
     pub const ROWS: Self = Self(1 << 4);
@@ -235,13 +241,15 @@ pub struct Shape {
     pub one_of: Option<OneOf>,
     /// A key that, when written, adds roots to every sibling (`examples`, `forEach`).
     pub scopes: &'static [(&'static str, Scope)],
+    /// Old spellings of its keys, which the migration pass rewrites (V1019).
+    pub renames: &'static [super::Rename],
 }
 
 impl Shape {
     /// A shape with only keys.
     #[must_use]
     pub const fn new(title: &'static str, doc: &'static str, keys: &'static [Key]) -> Self {
-        Self { title, doc, keys, mixins: &[], one_of: None, scopes: &[] }
+        Self { title, doc, keys, mixins: &[], one_of: None, scopes: &[], renames: &[] }
     }
 
     /// Takes the keys of `mixins` too.
@@ -284,11 +292,13 @@ impl Ty {
     pub fn describe(self) -> String {
         match self {
             Self::List(item) => format!("list of {}", item.describe()),
+            Self::MapOf(Self::Value | Self::Template) => "map".to_owned(),
             Self::MapOf(value) => format!("map of {}", value.describe()),
             Self::Obj(shape) => shape().title.to_owned(),
             Self::Enum(words) => format!("one of {}", words.join(", ")),
             Self::Either(alternatives) => alternatives.iter().map(|ty| ty.describe()).collect::<Vec<_>>().join(" or "),
             Self::Matcher(_) => "value or matcher".to_owned(),
+            Self::Ordering(_) => "ordering matcher".to_owned(),
             simple => simple_name(simple).to_owned(),
         }
     }
@@ -305,6 +315,7 @@ const SIMPLE_NAMES: &[(&str, IsType)] = &[
     ("template", |ty| matches!(ty, Ty::Template)),
     ("integer", |ty| matches!(ty, Ty::Int)),
     ("boolean", |ty| matches!(ty, Ty::Bool)),
+    ("`false`", |ty| matches!(ty, Ty::False)),
     ("duration", |ty| matches!(ty, Ty::Duration)),
     ("size", |ty| matches!(ty, Ty::Size)),
     ("date (YYYY-MM-DD)", |ty| matches!(ty, Ty::Date)),
@@ -342,7 +353,6 @@ mod tests {
     #[test]
     fn types_describe_themselves() {
         assert_eq!(Ty::List(&Ty::Text).describe(), "list of text");
-        assert_eq!(Ty::MapOf(&Ty::Template).describe(), "map of template");
         assert_eq!(Ty::Obj(inner).describe(), "inner");
         assert_eq!(Ty::Enum(&["api", "full"]).describe(), "one of api, full");
         assert_eq!(Ty::Either(&[Ty::Int, Ty::Duration]).describe(), "integer or duration");
@@ -350,6 +360,14 @@ mod tests {
         assert_eq!(Ty::Cel.describe(), "CEL expression");
         assert_eq!(Ty::Status.describe(), "status");
         assert_eq!(Ty::Date.describe(), "date (YYYY-MM-DD)");
+    }
+
+    #[test]
+    fn a_map_of_value_or_template_is_a_map() {
+        assert_eq!(Ty::MapOf(&Ty::Template).describe(), "map");
+        assert_eq!(Ty::MapOf(&Ty::Value).describe(), "map");
+        assert_eq!(Ty::List(&Ty::MapOf(&Ty::Value)).describe(), "list of map");
+        assert_eq!(Ty::MapOf(&Ty::Text).describe(), "map of text");
     }
 
     #[test]

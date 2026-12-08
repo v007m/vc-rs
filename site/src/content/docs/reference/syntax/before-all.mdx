@@ -46,13 +46,12 @@ $ vc call sample#getUser --var userId=1
 }
 ```
 
-`shared.flows#memberWithEcho` is the flow from [test](/vc-rs/reference/syntax/test/#a-shared-flow), which also calls [`echo#json`](/vc-rs/reference/syntax/#the-project-these-pages-use):
+`shared.flows#createsMemberWithEcho` is the flow from [test](/vc-rs/reference/syntax/test/#a-shared-flow), which also calls [`echo#json`](/vc-rs/reference/syntax/#the-project-these-pages-use):
 
 ```yaml title="services/flow/reuse.test.yaml"
-id: flow.reuse
 beforeAll:
   - id: shared
-    test: shared.flows#memberWithEcho
+    test: shared.flows#createsMemberWithEcho
 tests:
   - id: readsSharedMember
     call: sample#getUser
@@ -67,7 +66,7 @@ tests:
 | `beforeAll` | list of actions | — | no | Runs once, before the file's first test. |
 | `afterAll` | list of actions | — | no | Runs once, after the file's last test, then the file's cleanups. |
 | action `id` | camelCase | — | when it saves | Values are read as `${var.<id>.<name>}`. Without an `id`, a saving action is error V2210. |
-| action `cache` | map | — | no | Reuse the result across runs. See [cache](/vc-rs/reference/syntax/cache/). |
+| action `cache` | map, or a duration (`cache: 12h`) | — | no | Reuse the result across runs. See [cache](/vc-rs/reference/syntax/cache/). |
 
 ## How it behaves
 
@@ -76,7 +75,7 @@ tests:
 
 ```console
 $ vc plan flow.reuse
-plan  1 test in 1 file · lifecycle: beforeAll shared · profile default
+plan  1 test in 1 file · lifecycle: beforeAll shared · profile dev
 flow.reuse
   beforeAll
     shared
@@ -96,14 +95,14 @@ error[V2210]: this beforeAll action saves values but has no `id`
 3 |   - call: sample#createUser
   |     ^^^^ needs an `id`
   = help: shared values are read as `${var.<id>.<name>}`; give the action an `id`
-  = fix: Add id: createUser (certain)
+  = fix: Add `id: createUser` (certain)
 ```
 
 See [V2210](/vc-rs/reference/diagnostics/v2210/).
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.reuse
+<Playground client:visible kind="test" code={`
 beforeAll:
   - id: admin
     call: sample#createUser

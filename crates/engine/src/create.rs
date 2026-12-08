@@ -16,15 +16,19 @@ use crate::edit::{Changes, FileChange, internal};
 use crate::rename::item_ids;
 use crate::{Engine, EngineError};
 
-/// The reference the generated comments link to.
-pub const DOCS: &str = "https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md";
+/// The docs-site reference the generated comments link to, as `vc init`'s do.
+pub const DOCS: &str = "https://v007m.github.io/vc-rs/reference/";
 
-/// The reference section of each kind of file.
+/// Where the generated comments linked to before (the design doc on GitHub): files written then
+/// still count as generated.
+pub const OLD_DOCS: &str = "https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#";
+
+/// The docs page of each kind of file.
 const SECTIONS: [(FileKind, &str); 4] = [
-    (FileKind::Config, "project-config"),
-    (FileKind::Api, "api-files"),
-    (FileKind::Test, "tests"),
-    (FileKind::Load, "load-files"),
+    (FileKind::Config, "config/"),
+    (FileKind::Api, "syntax/apis/"),
+    (FileKind::Test, "syntax/tests/"),
+    (FileKind::Load, "load/"),
 ];
 
 /// What a `vc new` command adds, ready to write.
@@ -39,6 +43,9 @@ pub struct Added {
     pub path: String,
     /// The line of its `- id:`, from 1; 1 for a new empty file.
     pub line: usize,
+    /// The keys the new item needs that nobody gave and that are not credentials: `vc check`
+    /// reports each until it is added. Only `vc new auth` has any.
+    pub missing: Vec<String>,
 }
 
 /// What `vc new test` asks for.
@@ -86,10 +93,11 @@ impl<'t> NewItem<'t> {
 }
 
 impl Added {
-    /// What was added, as one JSON object: `{"added": …, "path": …, "line": …}`.
+    /// What was added, as one JSON object: `{"added": …, "path": …, "line": …, "missing": […]}`.
     #[must_use]
     pub fn json(&self) -> String {
-        serde_json::json!({ "added": self.id, "path": self.path, "line": self.line }).to_string()
+        let (id, path, line, missing) = (&self.id, &self.path, self.line, &self.missing);
+        serde_json::json!({ "added": id, "path": path, "line": line, "missing": missing }).to_string()
     }
 }
 
@@ -118,7 +126,7 @@ impl Engine {
         let id = named.item.unwrap_or_default();
         let vars = path_vars(&project, api, named.file)?;
         let yaml = format!("id: {id}\nname: {}\ncall: {api}{vars}", write_text(&sentence(id), false));
-        let comment = format!("# {} · calls {api} · keys: {DOCS}#tests", request.id);
+        let comment = format!("# {} · calls {api} · keys: {DOCS}syntax/tests/", request.id);
         let mut new = NewItem::test(named, yaml, comment);
         new.next = request.auth.then(|| anonymous(named.file, api, &vars));
         self.added(&project, new)
@@ -156,7 +164,7 @@ impl Engine {
         let change = FileChange { path: path.clone(), before: None, after, moved_from: None };
         let changes =
             self.guarded(&project, Changes { files: vec![change], titles: vec![format!("Create {path}")] })?;
-        Ok(Added { changes, id: id.to_owned(), path, line: 1 })
+        Ok(Added { changes, id: id.to_owned(), path, line: 1, missing: Vec::new() })
     }
 
     /// `new` added to its file, with the command's other changes, through the guard.
@@ -174,7 +182,7 @@ impl Engine {
         files.push(change);
         files.sort_by(|a, b| a.path.cmp(&b.path));
         let changes = self.guarded(project, Changes { files, titles: vec![format!("Add {id}")] })?;
-        Ok(Added { changes, id, path, line })
+        Ok(Added { changes, id, path, line, missing: Vec::new() })
     }
 }
 
@@ -226,7 +234,7 @@ pub fn derived_path(kind: FileKind, id: &str) -> Result<SourcePath, EngineError>
 /// The header of a new file: its schema line, then what it is and where its keys are listed.
 pub fn header(kind: FileKind, id: &str) -> String {
     let section = SECTIONS.iter().find(|(of, _)| *of == kind).map_or("", |(_, section)| section);
-    format!("{}\n# {id} · {} file · keys: {DOCS}#{section}\n", schema_line(kind), kind.name())
+    format!("{}\n# {id} · {} file · keys: {DOCS}{section}\n", schema_line(kind), kind.name())
 }
 
 /// The new file holding `new` alone, and the line of its `- id:`.
@@ -261,7 +269,7 @@ fn anonymous(file: &str, api: &str, vars: &str) -> (String, String) {
     let id = format!("rejectsAnonymous{upper}");
     let name = write_text(&format!("{} needs a signed-in caller", sentence(verb)), false);
     let yaml = format!("id: {id}\nname: {name}\ncall: {api}\nauth: none{vars}\nexpect:\n  status: 401");
-    (yaml, format!("# {file}#{id} · calls {api} with no auth · keys: {DOCS}#tests"))
+    (yaml, format!("# {file}#{id} · calls {api} with no auth · keys: {DOCS}syntax/tests/"))
 }
 
 /// `change` with `next` added to its list too, after the item `change` adds.

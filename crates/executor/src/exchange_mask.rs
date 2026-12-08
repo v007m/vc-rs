@@ -1,6 +1,6 @@
 //! Masking an exchange, which is what history and reports keep of a call: the masked headers
-//! whole, and every secret value, hidden field and rule match in the URL, the other headers
-//! and both bodies, and in every stream message's fields.
+//! whole, and every secret value, hidden field and rule match in the URL, the other headers,
+//! the trailers and both bodies, and in every stream message's fields.
 
 use bytes::Bytes;
 use http::{HeaderMap, HeaderValue, Uri};
@@ -20,6 +20,7 @@ pub async fn exchange(masking: &Masking<'_>, mut exchange: Exchange) -> Exchange
     exchange.request.body = body(masking, &exchange.request.body).await;
     exchange.response.headers = headers(masking, &exchange.response.headers).await;
     exchange.response.body = body(masking, &exchange.response.body).await;
+    exchange.response.trailers = headers(masking, &exchange.response.trailers).await;
     exchange.messages = messages(masking, exchange.messages).await;
     exchange
 }

@@ -36,7 +36,7 @@ fn report(problem: ArgProblem, arg: &RawArg, map: &SpanMap<'_>) -> Diagnostic {
     match text {
         Some(text) if map.takes_single_quotes() => {
             let quoted = format!("'{text}'");
-            diagnostic.fix(Fix::certain(format!("Write {quoted}"), vec![TextEdit::replace(span, quoted)]))
+            diagnostic.fix(Fix::certain(format!("Write `{quoted}`"), vec![TextEdit::replace(span, quoted)]))
         }
         _ => diagnostic,
     }

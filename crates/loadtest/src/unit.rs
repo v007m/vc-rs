@@ -16,10 +16,10 @@ pub struct Unit {
 
 impl Unit {
     /// Milliseconds, for the latencies.
-    pub const MS: Self = Self { name: "ms", scale: 1.0, suffix: " ms", places: 3 };
+    pub const MS: Self = Self { name: "ms", scale: 1.0, suffix: "ms", places: 3 };
     /// A share of the iterations, from 0 to 1, shown as a percentage: `errorRate`.
     pub const SHARE: Self = Self { name: "share", scale: 100.0, suffix: "%", places: 4 };
-    /// Iterations per second: `rps`.
+    /// Requests or iterations per second: `rps`, `iterations`.
     pub const PER_SECOND: Self = Self { name: "perSecond", scale: 1.0, suffix: "/s", places: 3 };
 
     /// The unit's name in JSON: `ms`, `share` or `perSecond`.
@@ -35,7 +35,7 @@ impl Unit {
         (value * factor).round() / factor
     }
 
-    /// `value` as a report shows it: `45.471 ms`, `100%`, `12.5/s`.
+    /// `value` as a report shows it: `45.471ms`, `100%`, `12.5/s`.
     #[must_use]
     pub fn show(self, value: f64) -> String {
         self.shown(value, Some(PLACES))
@@ -44,7 +44,7 @@ impl Unit {
     /// A breached `actual` next to its threshold's `limit`, both with the same decimals:
     /// three, or up to six where fewer would round a number of the limit or show the actual as
     /// one, or as 0 when it is not; past six, both exactly. So a breach never reads as a pass:
-    /// `31.25 ms (lt 30 ms)`, `30.0004 ms (lte 30 ms)`, `1.0006 ms (lte 1.0005 ms)`.
+    /// `31.25ms ($lt 30ms)`, `30.0004ms ($lte 30ms)`, `1.0006ms ($lte 1.0005ms)`.
     #[must_use]
     pub fn breach(self, actual: f64, limit: &Value) -> String {
         let value = actual * self.scale;
@@ -53,8 +53,8 @@ impl Unit {
         format!("{} ({})", self.shown(actual, places), self.limit_in(limit, places))
     }
 
-    /// A threshold's limit as a report shows it, each number in the unit: `lt 30 ms`,
-    /// `lt 1%`, `gte 20/s, lt 50/s`.
+    /// A threshold's limit as a report shows it, each number in the unit: `$lt 30ms`,
+    /// `$lt 1%`, `$gte 20/s, $lt 50/s`.
     #[must_use]
     pub fn limit(self, limit: &Value) -> String {
         self.limit_in(limit, Some(PLACES))
@@ -62,7 +62,10 @@ impl Unit {
 
     /// `limit` as [`Self::limit`] shows it, each number as [`Self::shown`] shows it.
     fn limit_in(self, limit: &Value, places: Option<usize>) -> String {
-        let each = |limit: &Value| self.limit_in(limit, places);
+        let each = |limit: &Value| match limit {
+            Value::String(text) => text.clone(),
+            other => self.limit_in(other, places),
+        };
         match limit {
             Value::Number(number) => {
                 number.as_f64().map_or_else(|| number.to_string(), |value| self.shown(value, places))

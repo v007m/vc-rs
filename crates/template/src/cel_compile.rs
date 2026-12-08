@@ -4,9 +4,9 @@ use std::sync::Arc;
 use cel::common::ast::{IdedExpr, SourceInfo};
 use cel::{Env, ParseError, ParseErrors};
 use vc_diagnostics::Diagnostic;
-use vc_model::{CelProgram, CelSource, Path, Reference, ScalarSource, StringTable};
+use vc_model::{CelProgram, CelSource, Namespace, Path, Reference, ScalarSource, Segment, StringTable};
 
-use crate::cel_eval::{self, CelExpr};
+use crate::cel_eval::{self, Binding, CelExpr};
 use crate::cel_lex::{self, VAR_ALIAS};
 use crate::cel_refs::{self, Problem, Root};
 use crate::cel_time;
@@ -15,8 +15,9 @@ use crate::parse;
 use crate::span_map::SpanMap;
 use crate::{Roots, TemplateError, codes};
 
-/// Roots of `${…}` templates that CEL cannot read (D125: CEL's activation has no such roots).
-const TEMPLATE_ONLY: &[&str] = &["secret", "fake", "dataset", "run"];
+/// Roots of `${…}` templates that CEL cannot read: a secret must not reach an expression a
+/// report may show, and a fake is drawn once per use, so it is not repeatable in a check (D125, D873).
+const TEMPLATE_ONLY: &[&str] = &["secret", "fake", "generator"];
 
 /// Checks CEL expressions at compile time and prepares them for evaluation.
 ///
@@ -57,7 +58,7 @@ impl CelCompiler {
     /// [`TemplateError::Syntax`] with V2305 when the expression does not parse or gives
     /// `timestamp()` or `duration()` a literal that is not a timestamp or a duration; V2306 for a literal regex
     /// given to `matches()` that does not compile; V2105 or V2102 for a root not available
-    /// here, as for templates, and V2105 for `secret`, `fake`, `dataset` and `run`, which CEL
+    /// here, as for templates, and V2105 for `secret` and `fake`, which CEL
     /// cannot read. [`TemplateError::Internal`] when `strings` is full.
     pub fn check(
         &self,
@@ -69,12 +70,20 @@ impl CelCompiler {
         let (expr, info, text) = self.parse(source, &map)?;
         let found = cel_refs::roots(&expr, &info, &text).map_err(|problem| reject(problem, &map))?;
         let mut refs = Vec::with_capacity(found.len());
+        let mut first: Option<Box<Diagnostic>> = None;
         for root in found {
-            let reference = reference(root, &map, strings)?;
-            roots.check(&reference, strings).map_err(TemplateError::Syntax)?;
+            let reference = match reference(root, &map, strings) {
+                Ok(reference) => reference,
+                Err(error) => return Err(first.map_or(error, TemplateError::Syntax)),
+            };
+            match (roots.check(&reference, strings), first.as_mut()) {
+                (Ok(()), _) => {}
+                (Err(error), None) => first = Some(error),
+                (Err(error), Some(first)) => join_fixes(first, *error),
+            }
             refs.push(reference);
         }
-        Ok(CelProgram { source: source.clone(), refs })
+        first.map_or_else(|| Ok(CelProgram { source: source.clone(), refs }), |first| Err(TemplateError::Syntax(first)))
     }
 
     /// Prepares a checked program for evaluation; the executor does this once per run.
@@ -89,9 +98,9 @@ impl CelCompiler {
         let found = cel_refs::roots(&expr, &info, &text).map_err(|problem| reject(problem, &map))?;
         let mut bindings: Vec<_> = Vec::with_capacity(found.len());
         for (root, reference) in found.into_iter().zip(&program.refs) {
-            let name = if root.name == "var" { VAR_ALIAS.to_owned() } else { root.name };
-            if !bindings.iter().any(|(bound, _)| *bound == name) {
-                bindings.push((name, reference.ns));
+            let binding = binding(root, reference.ns);
+            if !bindings.contains(&binding) {
+                bindings.push(binding);
             }
         }
         let mut expr = expr;
@@ -122,17 +131,45 @@ impl fmt::Debug for CelCompiler {
     }
 }
 
+/// Adds the edits of `other`'s certain fix to `first`'s, so one `--fix` mends every root of an
+/// expression that is written the old way, not only the first.
+fn join_fixes(first: &mut Diagnostic, other: Diagnostic) {
+    let Some(own) = first.fixes.iter_mut().find(|fix| fix.certain) else { return };
+    let more = other.fixes.into_iter().filter(|fix| fix.certain).flat_map(|fix| fix.edits);
+    own.edits.extend(more);
+}
+
 fn reference(root: Root, map: &SpanMap<'_>, strings: &mut StringTable) -> Result<Reference, TemplateError> {
     let span = map.span(root.range);
     if TEMPLATE_ONLY.contains(&root.name.as_str()) {
         let message = format!("`{}` is not available in CEL", root.name);
-        let help = "CEL reads response, request, var, env, item, iteration, example and step ids; \
+        let help = "CEL reads response, request, var, env, run, dataset, item, iteration, example and `step.<id>`; \
                     set a var from a `${…}` template and read it as `var.<name>`";
         return Err(syntax(Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message).help(help)));
     }
-    let ns = parse::namespace(&root.name, strings)?;
     let root_span = map.span(root.ident);
-    Ok(Reference { ns, path: Path { segments: root.path }, args: Vec::new(), pipes: Vec::new(), span, root_span })
+    let (ns, path, bare) = if root.name == parse::STEP_ROOT {
+        let mut path = root.path.into_iter();
+        let Some(Segment::Key(id)) = path.next() else {
+            let message = "`step` needs a step ID after it, such as `step.login.body`";
+            return Err(syntax(Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message)));
+        };
+        (Namespace::Step(strings.intern(&id)?), path.collect(), false)
+    } else {
+        let ns = parse::namespace(&root.name, strings)?;
+        (ns, root.path, matches!(ns, Namespace::Step(_)))
+    };
+    Ok(Reference { ns, path: Path { segments: path }, args: Vec::new(), pipes: Vec::new(), span, root_span, bare })
+}
+
+/// What `root`, which the reference of namespace `ns` was made from, is bound to.
+fn binding(root: Root, ns: Namespace) -> Binding {
+    let step = match (root.name.as_str(), root.path.first()) {
+        (parse::STEP_ROOT, Some(Segment::Key(id))) => Some(id.clone()),
+        _ => None,
+    };
+    let name = if root.name == "var" { VAR_ALIAS.to_owned() } else { root.name };
+    Binding { name, root: ns, step }
 }
 
 fn reject(problem: Problem, map: &SpanMap<'_>) -> TemplateError {

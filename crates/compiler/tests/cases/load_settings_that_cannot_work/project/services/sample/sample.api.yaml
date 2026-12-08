@@ -1,0 +1,4 @@
+baseUrl: http://localhost:7440
+apis:
+  - id: listUsers
+    path: /users

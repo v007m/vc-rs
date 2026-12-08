@@ -35,7 +35,7 @@ $ vc history prune [OPTIONS]
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `--keep` | `<N>` | the config's `history.keep` | How many runs to keep, newest first. Older runs, their report snapshots and their report folders (those holding `.vc-run`) are dropped |
+| `--keep` | `<N>` | the config's `history.keepRuns` | How many runs to keep, newest first. Older runs, their report snapshots and their report folders (those holding `.vc-run`) are dropped |
 
 ## Examples
 
@@ -45,9 +45,9 @@ In the [sample project](/vc-rs/reference/cli/#the-project-these-pages-use), afte
 
 ```console
 $ vc history --limit 3
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
-   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile default  sample.strict
-   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile default  sample.strict
+   24  2026-12-07 05:36Z  failed     3 passed · 1 failed  profile dev  sample.extra
+   23  2026-12-07 05:36Z  cancelled  load · 44 iterations · 0 errors  profile dev  sample.strict
+   22  2026-12-07 05:36Z  failed     load · 442 iterations · 0 errors  profile dev  sample.strict
 ```
 
 The columns are the run number, when it started (UTC), the status, the totals, the profiles and the selector. The status is `passed`, `failed` or `cancelled`. A load run (here `sample.strict`) shows its iterations and errors instead of tests; a breached threshold makes it `failed`.
@@ -56,28 +56,28 @@ The columns are the run number, when it started (UTC), the status, the totals, t
 
 ```console
 $ vc history show
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
+   24  2026-12-07 05:36Z  failed     3 passed · 1 failed  profile dev  sample.extra
   failed   sample.extra#findsAda
-           match[0].name: expected "Grace Hopper", got "Ada Lovelace"
+           expect.body.match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```
 
-Only the tests that did not pass are listed, with their failure message. Pass a run number to see an older run: `vc history show 78`.
+Only the tests that did not pass are listed, with their failure message. Pass a run number to see an older run: `vc history show 20`.
 
 ### JSON
 
 ```console
-$ vc history show 80 --json
+$ vc history show 24 --json
 {
   "run": {
-    "finishedMs": 1794333709049,
-    "id": 80,
+    "finishedMs": 1796621781207,
+    "id": 24,
     "kind": "run",
     "profiles": [
-      "default"
+      "dev"
     ],
-    "seed": 10829795558665289009,
+    "seed": 3474821357907052,
     "selector": "sample.extra",
-    "startedMs": 1794333708495,
+    "startedMs": 1796621781203,
     "status": "failed",
     "totals": {
       "allowedFailures": 0,
@@ -93,22 +93,39 @@ $ vc history show 80 --json
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 8,
+      "durationMs": 1,
       "id": "sample.extra#echoesBody",
       "message": null,
-      "skipReason": null,
+      "reason": null,
       "status": "passed"
     },
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 8,
+      "durationMs": 2,
+      "id": "sample.extra#rejectsBadEmail › no at sign",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    },
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 2,
       "id": "sample.extra#findsAda",
-      "message": "match[0].name: expected \"Grace Hopper\", got \"Ada Lovelace\"",
-      "skipReason": null,
+      "message": "expect.body.match[0].name: expected \"Grace Hopper\", got \"Ada Lovelace\"",
+      "reason": null,
       "status": "failed"
     },
-    ...
+    {
+      "attempts": 1,
+      "blockedBy": null,
+      "durationMs": 2,
+      "id": "sample.extra#rejectsBadEmail › empty",
+      "message": null,
+      "reason": null,
+      "status": "passed"
+    }
   ]
 }
 ```
@@ -117,11 +134,11 @@ $ vc history show 80 --json
 
 ### Drop old runs
 
-With 27 runs stored:
+With 24 runs stored:
 
 ```console
 $ vc history prune --keep 20
-pruned 7 runs
+pruned 4 runs
 ```
 
 ## Exit codes
@@ -148,11 +165,11 @@ error: history: no run 999 is stored
 | `profiles`, `selector`, `seed` | What the run used |
 | `startedMs`, `finishedMs` | Unix time in milliseconds |
 | `vcVersion` | The `vc` version that ran it |
-| `tests[]` (`show` only) | `{id, status, attempts, durationMs, message, blockedBy, skipReason}` for every test instance. `id` is the instance's label as the run printed it, masked: `sample.extra#rejectsBadEmail › empty`. A run stored by an older `vc` shows `[row n]` and `[repeat n]` instead |
+| `tests[]` (`show` only) | `{id, status, attempts, durationMs, message, blockedBy, reason}` for every test instance. `id` is the instance's label as the run printed it, masked: `sample.extra#rejectsBadEmail › empty`. A run stored by an older `vc` shows `[row n]` and `[repeat n]` instead |
 
 ## How it behaves
 
-- The config's `history` block sets how many runs are kept (`keep`, default `50`) and which request and response bodies are stored. See [history settings](/vc-rs/reference/config/history/).
+- The config's `history` block sets how many runs are kept (`keepRuns`, default `50`) and which request and response bodies are stored. See [history settings](/vc-rs/reference/config/history/).
 - `vc run --failed` and `vc report` read from history.
 
 ## Related
@@ -160,5 +177,5 @@ error: history: no run 999 is stored
 <CardGrid>
   <LinkCard title="vc report" href="/vc-rs/reference/cli/report/" description="Write a stored run's reports again." />
   <LinkCard title="Reporters and history" href="/vc-rs/guides/reporters-and-history/" description="Reports, history and how they fit together." />
-  <LinkCard title="History settings" href="/vc-rs/reference/config/history/" description="keep and bodies." />
+  <LinkCard title="History settings" href="/vc-rs/reference/config/history/" description="keepRuns and bodies." />
 </CardGrid>

@@ -19,13 +19,21 @@ fn driver() -> (Driver, Receiver<Update>) {
     (Driver::new(engine.unwrap(), PathBuf::new(), updates), received)
 }
 
-/// A driver over a project on disk holding `specs/orders.curl`, typed paths starting from
+/// A driver over a project on disk holding `specs/orders.curl` and one test (a run of none is
+/// refused, D960), typed paths starting from
 /// `specs`, and where its updates come out.
 fn on_disk() -> (tempfile::TempDir, Driver, Receiver<Update>) {
     let dir = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(dir.path()).unwrap();
     std::fs::write(root.join("vibranium.config.yaml"), CONFIG).unwrap();
     std::fs::create_dir_all(root.join("specs")).unwrap();
+    std::fs::create_dir_all(root.join("services/u")).unwrap();
+    std::fs::write(
+        root.join("services/u/u.api.yaml"),
+        "baseUrl: http://127.0.0.1:9\napis:\n  - id: list\n    path: /u\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("services/u/u.test.yaml"), "tests:\n  - id: listsU\n    call: u#list\n").unwrap();
     std::fs::write(root.join("specs/orders.curl"), "curl https://api.orders.test/v1/orders\n").unwrap();
     let engine = EngineBuilder::new(root.clone())
         .vcs(Arc::new(FakeVcs::default()))

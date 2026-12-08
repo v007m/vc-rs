@@ -48,6 +48,25 @@ impl Document {
     }
 }
 
+impl Document {
+    /// Edits that write `to` where a config's `schedules[].selectors` has the word `from`, whole:
+    /// a full test ID or a file ID, which a schedule selects by (D975). A word that only
+    /// contains `from` is left.
+    ///
+    /// # Errors
+    /// [`ParserError::Unparsable`] when an edited word would not parse.
+    pub fn rename_words(&self, from: &str, to: &str) -> Result<Vec<TextEdit>, ParserError> {
+        let schedules = self.root.get("schedules").map(Node::items).unwrap_or_default();
+        let words = schedules.iter().filter_map(|schedule| schedule.get("selectors"));
+        let words = words
+            .flat_map(|value| if value.as_scalar().is_some() { std::slice::from_ref(value) } else { value.items() });
+        words
+            .filter(|word| word.as_str() == Some(from))
+            .map(|word| self.set_typed(word, to, ScalarKind::String))
+            .collect()
+    }
+}
+
 impl Rename<'_> {
     /// The new text of the reference `text`, when it names `from`.
     fn renamed(&self, text: &str) -> Option<String> {

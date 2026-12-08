@@ -1,0 +1,29 @@
+beforeAll:
+  - id: shared
+    call: users#createUser
+    vars:
+      name: Shared Sam
+      email: sam@example.com
+
+tests:
+  - id: getsSharedUser
+    name: Reads the user made once for the file
+    call: users#getUser
+    vars:
+      id: ${var.shared.userId}
+    expect:
+      body:
+        match:
+          name: Shared Sam
+
+  - id: replacesOwnUser
+    name: Replaces a user made just for this test
+    before:
+      - call: users#createUser
+    call: users#replaceUser
+    vars:
+      id: ${var.userId}
+    expect:
+      body:
+        match:
+          name: Replaced Name

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use vc_model::SourceSpan;
 
-use crate::{Code, Fix, Severity};
+use crate::{Code, Fix, Severity, Stage};
 
 /// A place in a source file with a short text shown under it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +52,10 @@ pub struct Diagnostic {
     /// Places whose text excerpts never print, shown as `•••`: a literal token (D314).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub masked: Vec<SourceSpan>,
+    /// The step that reported it; not part of the serde form, so output is unchanged. `None` when
+    /// it was not recorded, which `vc check --fix` treats as a step that ran before.
+    #[serde(skip)]
+    pub stage: Option<Stage>,
 }
 
 impl Diagnostic {
@@ -68,6 +72,7 @@ impl Diagnostic {
             help: Vec::new(),
             fixes: Vec::new(),
             masked: Vec::new(),
+            stage: None,
         }
     }
 

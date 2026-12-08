@@ -63,7 +63,7 @@ tests:
 | --- | --- | --- | --- | --- |
 | `beforeEach` | list of actions | — | no | Top level of a `*.test.yaml` file |
 | `afterEach` | list of actions | — | no | Top level of a `*.test.yaml` file |
-| `id` (on an action) | camelCase text | — | no | Names the action in output. Saved values are plain names here, not under the `id` |
+| `id` (on an action) | camelCase text | — | no | Names the action in output. Saved values are plain names (`${var.userId}`), and with an `id` also under it (`${var.mk.userId}`) |
 
 ## Examples
 
@@ -99,7 +99,8 @@ tests:
 
 ```console
 $ vc run demo.setup#failsInBefore
-⊘ demo.setup#failsInBefore blocked                                5ms
+⊘ demo.setup#failsInBefore blocked                                4ms
+  error[V5106]: blocked by call demo#status
   error[V5101]: expect.status
     --> services/demo/demo.api.yaml:25:5
      |

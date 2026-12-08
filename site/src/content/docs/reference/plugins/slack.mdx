@@ -10,10 +10,10 @@ The `slack` channel posts to a Slack [incoming webhook](https://api.slack.com/me
 
 ```yaml title="vibranium.config.yaml"
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 
@@ -21,7 +21,7 @@ alerts:
 
 | Setting | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `webhook` | http or https URL | — | yes | The incoming webhook URL |
+| `url` | http or https URL | — | yes | The incoming webhook URL |
 | `channel` | text | the webhook's own channel | no | Sent as `channel` in the message |
 
 The message has a plain-text `text` (for notifications) and these blocks, in order:
@@ -39,33 +39,35 @@ The message has a plain-text `text` (for notifications) and these blocks, in ord
 **A failed run.**
 
 ```json
-{"blocks":[{"text":{"text":"try-syntax-b: run failed (default)","type":"plain_text"},"type":"header"},{"text":{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"mrkdwn"},"type":"section"},{"text":{"text":"• sample.flip#listsUsersWithStatus: status: expected [418], got 200","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/18/ctrf.json","type":"mrkdwn"}],"type":"context"}],"channel":"#qa-alerts","text":"try-syntax-b: run failed (default)"}
+{"blocks":[{"text":{"text":"try-syntax-b: run failed (dev)","type":"plain_text"},"type":"header"},{"text":{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"mrkdwn"},"type":"section"},{"text":{"text":"• sample.flip#listsUsersWithStatus: expect.status: expected [418], got 200","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/5/ctrf.json","type":"mrkdwn"}],"type":"context"}],"channel":"#qa-alerts","text":"try-syntax-b: run failed (dev)"}
 ```
 
 **The next run, after the fix.** No failures, so no failure section. No `channel`, so Slack uses the webhook's own.
 
 ```json
-{"blocks":[{"text":{"text":"try-syntax-b: run recovered (default)","type":"plain_text"},"type":"header"},{"text":{"text":"1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/33/ctrf.json","type":"mrkdwn"}],"type":"context"}],"text":"try-syntax-b: run recovered (default)"}
+{"blocks":[{"text":{"text":"try-syntax-b: run recovered (dev)","type":"plain_text"},"type":"header"},{"text":{"text":"1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/6/ctrf.json","type":"mrkdwn"}],"type":"context"}],"text":"try-syntax-b: run recovered (dev)"}
 ```
 
 **Only for the nightly profile.**
 
 ```yaml
 alerts:
-  - on: [failure, flaky]
+  - on: [failed, flaky]
     profiles: [nightly]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
 ```
 
 **A missing webhook.**
 
 ```console
-warning: V5117: the `slack` alert channel needs `webhook`
+warning[V5117]: the `slack` alert channel needs `url`; a run cannot send to it
 ```
 
 `vc check` reports this too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
+
+**Try it without sending.** `vc alerts test --dry-run` prints the channel's `url` as written and the body it would post, and sends nothing: it reads no secret and opens no connection.
 
 ## Try it
 
@@ -74,10 +76,10 @@ profiles:
   - id: dev
     default: true
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: \${secret.slackWebhook}
+          url: \${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 `} />
 
@@ -92,7 +94,7 @@ alerts:
 
 | Code | When |
 | --- | --- |
-| [V5117](/vc-rs/reference/diagnostics/v5117/) | `webhook` is missing or not an http or https URL, or the POST failed |
+| [V5117](/vc-rs/reference/diagnostics/v5117/) | `url` is missing or not an http or https URL, or the POST failed |
 | [V2106](/vc-rs/reference/diagnostics/v2106/) | `${secret.X}` names a secret `.env.schema` does not declare |
 
 ## Related

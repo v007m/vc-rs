@@ -76,6 +76,7 @@ mod history_rows;
 mod hooks;
 mod host;
 mod import;
+mod import_grpc;
 mod keychain;
 mod notifier;
 mod plugin;
@@ -93,6 +94,7 @@ mod trend;
 mod vcs;
 mod vcs_pane;
 mod watch;
+mod yml_names;
 
 pub use action_cache::{
     CacheEntry, CacheKey, CacheListing, CacheStore, CacheStoreError, CachedCleanup, CachedValues, TakenEntries,
@@ -122,13 +124,16 @@ pub use import::{
     DraftApi, DraftBefore, DraftCleanup, DraftExample, DraftFlow, DraftGroup, DraftStep, DraftTest, ImportDraft,
     ImportError, ImportNote, ImportOptions, ImportSource, Importer, RecordingFilter, SecretFinding,
 };
+pub use import_grpc::{DraftGrpc, DraftRpc};
 pub use keychain::{Keychain, KeychainError};
 pub use notifier::{Notice, NoticeFailure, Notifier, NotifierFactory, NotifyError};
 pub use plugin::{
     CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, PERMISSION_DENIED, PluginError, PluginHost, PluginKind,
     PluginManifest, PluginPermissions, PluginStderr,
 };
-pub use plugin_store::{Fetched, LOCK_FILE, MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError};
+pub use plugin_store::{
+    Fetched, LOCK_FILE, MANIFEST_FILE, OLD_MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError,
+};
 pub use random::Random;
 pub use reporter::{Artifact, ReportError, Reporter, RunSummary};
 pub use run_filter::RunFilter;
@@ -145,3 +150,4 @@ pub use trend::{ApiTrend, TestTrend, api_trends};
 pub use vcs::{Vcs, VcsError, checked_ref};
 pub use vcs_pane::{VcsChange, VcsCommit, VcsFile, VcsStatus, without_credentials};
 pub use watch::{FileWatcher, WatchError};
+pub use yml_names::add_warnings as add_yml_warnings;

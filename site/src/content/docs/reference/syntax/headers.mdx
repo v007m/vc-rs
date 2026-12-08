@@ -26,7 +26,7 @@ apis:
 | `vibranium.config.yaml` | `defaults.headers` | every request in the project |
 | api file | `headers` | every api in the file |
 | api | `headers` | that api |
-| test | `headers` | the test's call, or every `call` step as a default |
+| test | `headers`, or `defaults.headers` with `steps` | the test's call, or every `call` step as a default |
 | step or action | `headers` | that one call |
 
 | Field | Type | Default | Required | Notes |
@@ -50,7 +50,6 @@ defaults:
 ```
 
 ```yaml title="services/req/req.api.yaml"
-id: req
 baseUrl: ${var.sampleUrl}
 headers:
   x-team: payments
@@ -100,16 +99,16 @@ tests:
         match:
           headers.x-trace: test-level
           headers.x-team:
-            exists: false
+            $exists: false
 ```
 
 ```console
 $ vc run req.shape
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ req.shape#overridesHeaders                                      3ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                     3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -155,7 +154,7 @@ $ vc call qlab#typed
 
 ### A default for every step
 
-A test-level `headers` map is a default for each `call` step. A step's own value wins. If every step replaces it, `vc check` warns that the default is unused. Here `bodylab#get` is a minimal api that sends `GET /echo`:
+A test's `defaults.headers` map is a default for each `call` step. A step's own value wins, name by name. Here `bodylab#get` is a minimal api that sends `GET /echo`:
 
 ```yaml title="services/bodylab/bodylab.api.yaml (excerpt)"
 baseUrl: ${var.sampleUrl}
@@ -165,29 +164,23 @@ apis:
 ```
 
 ```yaml title="services/bodylab/e.test.yaml"
-  - id: setsUnusedDefault
-    headers:
-      x-a: "1"
+  - id: sendsDefaultHeaders
+    defaults:
+      headers:
+        x-a: "1"
+        x-b: "1"
     steps:
       - call: bodylab#get
         headers:
           x-a: "2"
+      - call: bodylab#get
 ```
 
-```console
-$ vc check
-warning[V3206]: no step uses the test-level `headers.x-a`
-  --> services/bodylab/e.test.yaml:22:7
-   |
-22 |       x-a: "1"
-   |       ^^^ unused default
-   = note: `call` steps take the test's defaults and their own values win; `test:`, `function` and `command` steps take none
-   = help: remove it, or remove the steps' own values that replace it
-```
+The first step sends `x-a: 2` and `x-b: 1`; the second sends both defaults. `headers` written beside `steps`, as older versions did, is [V1019](/vc-rs/reference/diagnostics/v1019/): `vc check --fix` moves it into `defaults`.
 
 ## Try it
 
-<Playground client:visible kind="api" code={`id: req
+<Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 headers:
   x-team: payments
@@ -201,11 +194,11 @@ apis:
 
 ## How it behaves
 
-- Levels merge per header name, later winning: `defaults.headers`, the api file, the api, the test, the step.
+- Levels merge per header name, later winning: `defaults.headers`, the api file, the api, the test's `defaults`, the test, the step.
 - Names are case-insensitive: `X-Team` and `x-team` are the same header.
 - A value is a template, rendered for each request. A template that renders `null` removes the header, even one set by a lower level.
 - The [auth](/vc-rs/reference/syntax/auth/) in effect adds its own header (`authorization`, or the `apiKey` name). Use `auth:` rather than writing that header by hand.
-- `vc explain` does not list headers. Call the api against an echo endpoint, such as the demo's `/echo`, to see what is sent.
+- `vc explain` lists the merged headers, with the level each came from. To see what is sent, call an echo endpoint such as the demo's `/echo`.
 - Credentials that auth adds are masked as `••••` in `vc call` output.
 
 ## Common errors
@@ -213,11 +206,11 @@ apis:
 A literal `null` fails `vc check`. Use a var that holds `null` instead:
 
 ```console
-error[V2302]: expected template, found null
+error[V2302]: expected a template, found null
   --> services/m/m.api.yaml:12:12
    |
 12 |       x-a: null
-   |            ^^^^ expected template
+   |            ^^^^ expected a template
 ```
 
 A header name with a space or a colon, or a template as a name, fails `vc check`. A name is never rendered, so it must be the header's own name:
@@ -238,9 +231,9 @@ error[V2310]: `x bad` is not an HTTP header name, so no request can send it
    = help: a header name has letters, digits and !#$%&'*+-.^_`|~ only, such as `X-Request-Id`
 ```
 
-A header var that no level sets fails `vc check` with [V2101](/vc-rs/reference/diagnostics/v2101/) once a test calls the api. `vc call` on an api no test calls reports it only when sent, as `` ✗ `var.n` is not set ``.
+A header var that no level sets fails `vc check` with [V2101](/vc-rs/reference/diagnostics/v2101/) once a test calls the api. `vc call` on an api no test calls reports it only when sent, as `` ✕ `var.n` is not set ``. A first word that is not a root, such as `respnse` for `response`, is V2105 even in an api no test calls, because each api is checked on its own, with no steps in scope.
 
-See [V2302](/vc-rs/reference/diagnostics/v2302/), [V2310](/vc-rs/reference/diagnostics/v2310/), [V3206](/vc-rs/reference/diagnostics/v3206/) and [V5111](/vc-rs/reference/diagnostics/v5111/).
+See [V2302](/vc-rs/reference/diagnostics/v2302/), [V2310](/vc-rs/reference/diagnostics/v2310/) and [V5111](/vc-rs/reference/diagnostics/v5111/).
 
 ## Related
 

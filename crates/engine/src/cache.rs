@@ -2,7 +2,7 @@
 //! of the entries that expired, were cleared or were replaced (their tombstones), and
 //! `vc cache list` and `vc cache clear`.
 //!
-//! The key is `VIB_CACHE_KEY` when it is set, else the one the OS keychain holds, made and
+//! The key is `VC_CACHE_KEY` when it is set, else the one the OS keychain holds, made and
 //! stored there on first use. With neither, the cache is off for the run: `cache:` actions run
 //! every time and the run says so in a V5113 notice. An entry sealed under another key, or
 //! changed on disk, reads as a miss; when the run's start or a clear removes such entries, one
@@ -39,7 +39,10 @@ pub struct CacheReport {
 /// Where the cache lives, under the project root.
 const CACHE: &str = ".vibranium/cache.db";
 /// The variable that gives the key: 64 hex digits.
-const KEY_VAR: &str = "VIB_CACHE_KEY";
+const KEY_VAR: &str = "VC_CACHE_KEY";
+
+/// The old name of [`KEY_VAR`], still read (D876).
+const OLD_KEY_VAR: &str = "VIB_CACHE_KEY";
 /// The keychain entry that holds the key.
 const SERVICE: &str = "vibranium";
 const ACCOUNT: &str = "cache-key";
@@ -194,9 +197,9 @@ impl Engine {
         Ok(Arc::new(store))
     }
 
-    /// `VIB_CACHE_KEY`, else the keychain's key, made and stored there when it holds none.
+    /// `VC_CACHE_KEY`, else the keychain's key, made and stored there when it holds none.
     fn cache_secret(&self, environment: &dyn Environment) -> Result<CacheSecret, EngineError> {
-        if let Some(text) = environment.var(KEY_VAR) {
+        if let Some(text) = environment.var(KEY_VAR).or_else(|| environment.var(OLD_KEY_VAR)) {
             return CacheSecret::parse(&text).ok_or_else(|| no_key(&format!("`{KEY_VAR}` is not 64 hex digits")));
         }
         let keychain = self.keychain.as_ref().ok_or_else(|| no_key(&format!("no `{KEY_VAR}` and no OS keychain")))?;

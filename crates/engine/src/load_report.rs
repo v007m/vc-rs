@@ -79,14 +79,17 @@ pub struct LoadBreach {
     /// The metric's unit: `ms` for latencies, `share` (0 to 1) for `errorRate`, `perSecond`
     /// for `rps`.
     pub unit: String,
-    /// The threshold, as its matcher renders it in `unit`: `{"lt": 30.0}` for `lt: 30ms`.
+    /// The threshold, as its matcher renders it in `unit`: `{"$lt": 30.0}` for `lt: 30ms`.
     pub limit: Value,
-    /// The measured value and the threshold as the summary shows them: `45.5 ms (lt 30 ms)`.
+    /// The threshold with each number in `unit`: `{"$gt": 1.0}` for `$gt: 1ms`, which `limit`
+    /// keeps as written, so a script can compare it with `actual`.
+    pub limit_value: Value,
+    /// The measured value and the threshold as the summary shows them: `45.5 ms ($lt 30 ms)`.
     pub shown: String,
 }
 
 impl LoadBreach {
-    /// `breached users.crud#getsUser: p95 at 45.5 ms (lt 30 ms)`, as the summary prints it.
+    /// `breached users.crud#getsUser: p95 at 45.5 ms ($lt 30 ms)`, as the summary prints it.
     pub(crate) fn line(&self) -> String {
         let owner = self.test.as_ref().map_or_else(String::new, |test| format!("{test}: "));
         format!("breached {owner}{} at {}", self.metric, self.shown)
@@ -142,8 +145,10 @@ pub struct LoadTestReport {
     pub iterations: u64,
     /// Those that failed.
     pub errors: u64,
-    /// Its iterations per second.
+    /// Its requests per second.
     pub rps: f64,
+    /// Its iterations per second.
+    pub iterations_per_second: f64,
     /// Its median latency, in ms.
     pub p50_ms: f64,
     /// Its 90th percentile latency, in ms.
@@ -159,24 +164,29 @@ pub struct LoadTestReport {
 impl LoadTestReport {
     fn new(test: String, tally: &Tally, seconds: u64) -> Self {
         let [p50_ms, p90_ms, p95_ms, p99_ms, max_ms] = quantiles(tally.latencies());
-        let (iterations, errors, rps) = (tally.count(), tally.errors(), rate(tally.count(), seconds));
-        Self { test, iterations, errors, rps, p50_ms, p90_ms, p95_ms, p99_ms, max_ms }
+        let (iterations, errors, rps) = (tally.count(), tally.errors(), rate(tally.requests(), seconds));
+        let iterations_per_second = rate(tally.count(), seconds);
+        Self { test, iterations, errors, rps, iterations_per_second, p50_ms, p90_ms, p95_ms, p99_ms, max_ms }
     }
 
     /// `test users.crud#getsUser · 120 iterations · 40.0 rps · 2 errors · p50 … · max 9.1 ms`.
     fn line(&self) -> String {
         let (test, iterations, rps, errors) = (&self.test, self.iterations, self.rps, self.errors);
+        let ips = self.iterations_per_second;
         let (p50, p90, p95, p99, max) = (self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms, self.max_ms);
         format!(
-            "test {test} · {iterations} iterations · {rps:.1} rps · {errors} errors · p50 {p50:.1} ms · \
-             p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {max:.1} ms"
+            "test {test} · {} ({ips:.1}/s) · {rps:.1} rps · {} · p50 {p50:.1} ms · \
+             p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {max:.1} ms",
+            counted(iterations, "iteration"),
+            counted(errors, "error"),
         )
     }
 
     fn json(&self) -> Value {
         let ms = |value: f64| Unit::MS.round(value);
         json!({"test": self.test, "iterations": self.iterations, "errors": self.errors,
-               "rps": Unit::PER_SECOND.round(self.rps), "p50Ms": ms(self.p50_ms), "p90Ms": ms(self.p90_ms),
+               "rps": Unit::PER_SECOND.round(self.rps),
+               "iterationsPerSecond": Unit::PER_SECOND.round(self.iterations_per_second), "p50Ms": ms(self.p50_ms), "p90Ms": ms(self.p90_ms),
                "p95Ms": ms(self.p95_ms), "p99Ms": ms(self.p99_ms), "maxMs": ms(self.max_ms)})
     }
 }
@@ -200,8 +210,10 @@ pub struct LoadReport {
     pub iterations: u64,
     /// Iterations that failed.
     pub errors: u64,
-    /// Iterations per second.
+    /// Requests per second.
     pub rps: f64,
+    /// Iterations per second.
+    pub iterations_per_second: f64,
     /// The median iteration latency, in ms.
     pub p50_ms: f64,
     /// The 90th percentile latency, in ms.
@@ -245,9 +257,14 @@ impl LoadReport {
         let scenario = self.name.as_ref().map_or_else(|| self.scenario.clone(), named);
         let (ending, seconds) = (self.ending.as_str(), self.seconds);
         let (iterations, rps, errors) = (self.iterations, self.rps, self.errors);
+        let ips = self.iterations_per_second;
         let (p50, p90, p95, p99) = (self.p50_ms, self.p90_ms, self.p95_ms, self.p99_ms);
         let mut lines = vec![
-            format!("{scenario} {ending} after {seconds} s · {iterations} iterations · {rps:.1} rps · {errors} errors"),
+            format!(
+                "{scenario} {ending} after {seconds} s · {} ({ips:.1}/s) · {rps:.1} rps · {}",
+                counted(iterations, "iteration"),
+                counted(errors, "error"),
+            ),
             format!(
                 "latency p50 {p50:.1} ms · p90 {p90:.1} ms · p95 {p95:.1} ms · p99 {p99:.1} ms · max {:.1} ms",
                 self.max_ms
@@ -255,7 +272,7 @@ impl LoadReport {
         ];
         lines.extend(self.breaches.iter().map(LoadBreach::line));
         lines.extend(self.test_lines());
-        lines.extend(self.blocked.iter().map(|blocked| format!("blocked: {blocked}")));
+        lines.extend(self.blocked.iter().map(|blocked| vc_diagnostics::coded_line("error", blocked)));
         lines.iter().flat_map(|line| [line.as_str(), "\n"]).collect()
     }
 
@@ -284,7 +301,7 @@ impl LoadReport {
     pub fn json(&self) -> Value {
         let breach = |breach: &LoadBreach| {
             json!({"metric": breach.metric, "test": breach.test, "actual": breach.actual, "unit": breach.unit,
-                   "limit": breach.limit})
+                   "limit": breach.limit, "limitValue": breach.limit_value})
         };
         let kind = |kind: &ErrorKind| {
             json!({"api": kind.api, "test": kind.test, "status": kind.status, "code": kind.code,
@@ -300,6 +317,7 @@ impl LoadReport {
             "iterations": self.iterations,
             "errors": self.errors,
             "rps": Unit::PER_SECOND.round(self.rps),
+            "iterationsPerSecond": Unit::PER_SECOND.round(self.iterations_per_second),
             "p50Ms": ms(self.p50_ms),
             "p90Ms": ms(self.p90_ms),
             "p95Ms": ms(self.p95_ms),
@@ -321,7 +339,8 @@ pub fn fill(report: &mut LoadReport, program: &Program, outcome: &LoadOutcome) -
     let (all, seconds) = (outcome.totals.all(), outcome.totals.seconds());
     report.seconds = seconds;
     (report.iterations, report.errors) = (all.count(), all.errors());
-    report.rps = rate(all.count(), seconds);
+    report.rps = rate(all.requests(), seconds);
+    report.iterations_per_second = rate(all.count(), seconds);
     [report.p50_ms, report.p90_ms, report.p95_ms, report.p99_ms, report.max_ms] = quantiles(all.latencies());
     let name = |test: vc_model::TestId| program.str(test.sym()).unwrap_or_default().to_owned();
     report.tests =
@@ -341,7 +360,10 @@ fn breach(program: &Program, breach: &Breach) -> LoadBreach {
     let test = breach.test.and_then(|test| program.str(test.sym())).map(str::to_owned);
     let (unit, limit) = (breach.unit, breach.limit.clone());
     let (shown, actual) = (unit.breach(breach.actual, &limit), breach.actual);
-    LoadBreach { metric: breach.metric.clone(), test, actual, unit: unit.name().to_owned(), limit, shown }
+    let limit_value = crate::load_limit::in_unit(unit, &limit);
+    let (metric, unit, limit) =
+        (breach.metric.clone(), unit.name().to_owned(), crate::load_limit::as_written(breach.unit, &limit));
+    LoadBreach { metric, test, actual, unit, limit, limit_value, shown }
 }
 
 /// The p50, p90, p95 and p99 of `latencies` and their max, in ms.
@@ -350,8 +372,17 @@ fn quantiles(latencies: &Latencies) -> [f64; 5] {
     [at(0.5), at(0.9), at(0.95), at(0.99), latencies.max_ms()]
 }
 
+/// `1 iteration`, `2 iterations`.
+pub fn counted(count: u64, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
 /// `count` per second over `seconds`.
 #[expect(clippy::cast_precision_loss, reason = "a rate needs no more than f64's 52 bits of precision")]
 pub fn rate(count: u64, seconds: u64) -> f64 {
     if seconds == 0 { 0.0 } else { count as f64 / seconds as f64 }
 }
+
+#[cfg(test)]
+#[path = "load_report_tests.rs"]
+mod tests;

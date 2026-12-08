@@ -29,7 +29,7 @@ tests:
       - function: ../../hooks/seed.ts#seedTenant
         vars:
           name: acme
-        provides: [tenantId, profiles]
+        saves: [tenantId, profiles]
     call: demo#whoami
     query:
       tenant: ${var.tenantId}
@@ -44,16 +44,16 @@ export function seedTenant({ vars, run }: { vars: Record<string, unknown>; run: 
 }
 ```
 
-The server received `GET /echo?tenant=t-822b33ad&profiles=default`.
+The server received `GET /echo?tenant=t-822b33ad&profiles=dev`.
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `function` | `<path>#<export>` | — | yes | The path is relative to the file that holds the action |
+| `function` | `<path>#<export>` | — | yes | A path from this file's folder (`../../hooks/seed.ts`), or from the project root when it starts with `/` (`/hooks/seed.ts`) |
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` when it saves | Shared values live under it |
 | `vars` | map | — | no | Values passed to the function, over every other level |
-| `provides` | list of names | — | no | The names it saves; see [provides](/vc-rs/reference/lifecycle/provides/) |
+| `saves` | list of names | — | no | The names it saves; see [saves](/vc-rs/reference/lifecycle/saves/) |
 | `timeout` | duration | `200ms` | no | The function's run budget |
 | `repeat`, `forEach`, `parallel` | number, list, number | — | no | Runs the function several times; see [loops](/vc-rs/reference/lifecycle/loops/) |
 
@@ -83,7 +83,7 @@ before:
   - function: ../../hooks/seed.ts#seedTenant
     vars:
       name: acme
-    provides: [tenantId]
+    saves: [tenantId]
 call: demo#whoami
 query:
   tenant: ${var.tenantId}
@@ -112,6 +112,7 @@ A function that throws blocks the test. The message and the line come from the h
 
 ```console
 ⊘ demo.fails#functionThrows blocked                             241ms
+  error[V5106]: blocked by function hooks/seed.ts#throws
   error[V5115]: `hooks/seed.ts#throws`: the hook threw: Error: mailbox is empty (line 16)
      = at: function hooks/seed.ts#throws
 ```
@@ -120,6 +121,7 @@ A function that runs past its budget is stopped:
 
 ```console
 ⊘ demo.fails#timesOutAFunction blocked                          204ms
+  error[V5106]: blocked by function hooks/seed.ts#spins
   error[V5116]: `hooks/seed.ts#spins`: the hook ran past its time budget and was stopped (line 11)
      = at: function hooks/seed.ts#spins
 ```
@@ -131,7 +133,7 @@ A function that runs past its budget is stopped:
       - function: ../../hooks/seed.ts#seedTenant
         vars:
           name: acme
-        provides: [tenantId]
+        saves: [tenantId]
         timeout: 500ms
     call: demo#whoami
     query:
@@ -141,21 +143,21 @@ A function that runs past its budget is stopped:
 ## How it behaves
 
 - The function runs inside vc with a time budget. Use a `call` action for HTTP and a `command` action for other programs.
-- `vc check` cannot see what a function returns. Declare the names with `provides`, or a var read later is reported as never set (V2101).
+- `vc check` cannot see what a function returns. Declare the names with `saves`, or a var read later is reported as never set (V2101).
 - A failure in a `before` block blocks the test, as with any action.
 
 ## Common errors
 
 - [V5115](/vc-rs/reference/diagnostics/v5115/): the function threw, or returned a value that is not JSON.
 - [V5116](/vc-rs/reference/diagnostics/v5116/): the function ran past its `timeout`.
-- [V5109](/vc-rs/reference/diagnostics/v5109/): a name in `provides` was not returned, for example by a function that returns `42`.
-- [V5108](/vc-rs/reference/diagnostics/v5108/): a returned field is read but not declared in `provides`.
-- [V2101](/vc-rs/reference/diagnostics/v2101/): a var read later is never set, because `provides` is missing.
+- [V5109](/vc-rs/reference/diagnostics/v5109/): a name in `saves` was not returned, for example by a function that returns `42`.
+- [V5108](/vc-rs/reference/diagnostics/v5108/): a returned field is read but not declared in `saves`.
+- [V2101](/vc-rs/reference/diagnostics/v2101/): a var read later is never set, because `saves` is missing.
 
 ## Related
 
 <CardGrid>
-  <LinkCard title="provides" href="/vc-rs/reference/lifecycle/provides/" />
+  <LinkCard title="saves" href="/vc-rs/reference/lifecycle/saves/" />
   <LinkCard title="command action" href="/vc-rs/reference/lifecycle/command/" />
   <LinkCard title="Action timeout" href="/vc-rs/reference/lifecycle/timeout/" />
   <LinkCard title="Functions and hooks" href="/vc-rs/reference/data/functions-and-hooks/" />

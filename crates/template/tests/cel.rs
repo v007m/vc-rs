@@ -92,7 +92,7 @@ fn check_reads_step_ids_and_loop_roots_where_available() {
     let roots = Roots::new().with_step(login).in_for_each().with_examples();
     let compiler = CelCompiler::new();
     let program =
-        compiler.check(&source("login.body.token != '' && item.id == example.id"), &roots, &mut strings).unwrap();
+        compiler.check(&source("step.login.body.token != '' && item.id == example.id"), &roots, &mut strings).unwrap();
     let found: Vec<_> = program.refs.iter().map(|r| r.ns).collect();
     assert_eq!(found, [Namespace::Step(login), Namespace::Item, Namespace::Example]);
     assert_eq!(check_in(&Roots::new(), "item.id").unwrap_err().code, Code::V2102);
@@ -103,21 +103,14 @@ fn unavailable_roots_are_reported_as_for_templates() {
     let unavailable = check_in(&Roots::new(), "response.status == 200").unwrap_err();
     assert_eq!((unavailable.code, unavailable.primary.span.byte_range()), (Code::V2105, 0..15));
     let bare = check("body.id == 1").unwrap_err();
-    assert_eq!(
-        (bare.code, bare.message.as_str()),
-        (Code::V2105, "`body` is not a root; did you mean `response.body`?")
-    );
-    let [fix] = &bare.fixes[..] else { panic!("expected one fix") };
-    assert!(fix.certain);
-    assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), ("response.body", 0..4));
-    assert_eq!(error("1 == 1 && status == 200").1, "`status` is not a root; did you mean `response.status`?");
+    assert_eq!((bare.code, bare.message.as_str()), (Code::V2105, "`body` is not available here"));
+    assert_eq!(bare.fixes.len(), 1, "a certain response. fix");
+    assert_eq!(error("1 == 1 && status == 200").1, "`status` is not available here");
 }
 
 #[test]
 fn template_only_roots_are_not_available_in_cel() {
-    for (text, root) in
-        [("secret.key", "secret"), ("fake.uuid", "fake"), ("dataset.users", "dataset"), ("run.id", "run")]
-    {
+    for (text, root) in [("secret.key", "secret"), ("fake.uuid", "fake")] {
         let diagnostic = check(&format!("1 + {text}")).unwrap_err();
         assert_eq!(diagnostic.code, Code::V2105, "{text}");
         assert_eq!(diagnostic.message, format!("`{root}` is not available in CEL"));
@@ -275,11 +268,13 @@ fn prepared_expressions_bind_each_root_once() {
     let login = strings.intern("login").unwrap();
     let roots = Roots::new().with_step(login).with_call();
     let compiler = CelCompiler::new();
-    let program =
-        compiler.check(&source("login.body.token + var.a + var.b + login.status"), &roots, &mut strings).unwrap();
+    let program = compiler
+        .check(&source("step.login.body.token + var.a + var.b + step.login.status"), &roots, &mut strings)
+        .unwrap();
     let expr = compiler.prepare(&program).unwrap();
     let debug = format!("{expr:?}");
-    assert!(debug.contains("\"_v_\", Var") && debug.contains("\"login\", Step"), "{debug}");
+    assert!(debug.contains("name: \"_v_\", root: Var"), "{debug}");
+    assert!(debug.contains("name: \"step\"") && debug.matches("Step(").count() == 1, "{debug}");
     let activation = Activation::new()
         .with(Namespace::Step(login), json!({"body": {"token": "t"}, "status": "!"}))
         .with(Namespace::Var, json!({"a": "-", "b": "+"}));
@@ -294,4 +289,111 @@ fn prepare_rejects_programs_check_would_reject() {
     assert!(matches!(CelCompiler::default().prepare(&program), Err(TemplateError::Syntax(_))));
     let program = CelProgram { source: source("timestamp('x')"), refs: Vec::new() };
     assert!(matches!(CelCompiler::new().prepare(&program), Err(TemplateError::Syntax(_))));
+}
+
+#[test]
+fn run_and_dataset_are_readable_in_cel() {
+    let roots = Roots::new().with_call();
+    for text in ["run.id == 7", "dataset.users.size() == 2"] {
+        assert!(check_in(&roots, text).is_ok(), "{text}");
+    }
+    let activation = Activation::new()
+        .with(Namespace::Run, json!({"id": 7}))
+        .with(Namespace::Dataset, json!({"users": [{"n": 1}, {"n": 2}]}));
+    assert_eq!(eval_with("run.id == 7 && dataset.users.size() == 2", &activation), Ok(json!(true)));
+}
+
+#[test]
+fn a_literal_header_key_is_lowercased_when_the_program_is_prepared() {
+    let headers = json!({"x-id": "a1"});
+    let body = json!(null);
+    let activation = Activation::new()
+        .with(Namespace::Response, json!({"status": 200, "headers": headers, "body": body}))
+        .with(Namespace::Request, json!({"headers": {"content-type": "text/plain"}}));
+    for text in [
+        "response.headers['X-Id'] == 'a1'",
+        "response.headers[\"X-ID\"] == 'a1'",
+        "request.headers['Content-Type'] == 'text/plain'",
+    ] {
+        assert_eq!(eval_with(text, &activation), Ok(json!(true)), "{text}");
+    }
+    assert_eq!(eval_with("response.body == null && response.headers['x-id'] == 'a1'", &activation), Ok(json!(true)));
+}
+
+#[test]
+fn a_step_is_read_under_the_step_root_or_bare_and_the_step_root_needs_an_id() {
+    let mut strings = StringTable::new();
+    let (login, other) = (strings.intern("login").unwrap(), strings.intern("other").unwrap());
+    let roots = Roots::new().with_step(login).with_step(other);
+    let compiler = CelCompiler::new();
+    let activation = Activation::new()
+        .with(Namespace::Step(login), json!({"body": {"id": 7}}))
+        .with(Namespace::Step(other), json!({"body": {"id": 1}}));
+    for (text, expected) in [("step.login.body.id + step.other.body.id", 8), ("login.body.id", 7)] {
+        let program = compiler.check(&source(text), &roots, &mut strings).unwrap();
+        assert_eq!(compiler.prepare(&program).unwrap().eval(&activation), Ok(json!(expected)), "{text}");
+    }
+    let program = compiler.check(&source("login.body.id"), &roots, &mut strings).unwrap();
+    assert!(program.refs.iter().all(|reference| reference.bare));
+    let program = compiler.check(&source("step.login.body.id"), &roots, &mut strings).unwrap();
+    assert!(program.refs.iter().all(|reference| !reference.bare));
+    let error = compiler.check(&source("step.size()"), &roots, &mut strings).unwrap_err();
+    assert!(error.to_string().contains("step"), "{error}");
+}
+
+fn only_fix(text: &str, roots: &Roots) -> (Code, String, String) {
+    let diagnostic = *check_in(roots, text).unwrap_err();
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    assert!(fix.certain, "{fix:?}");
+    (diagnostic.code, diagnostic.message.clone(), fix.edits[0].new_text.clone())
+}
+
+#[test]
+fn cel_bare_body_gets_response_fix() {
+    for part in ["body", "status", "headers", "timing"] {
+        let (code, message, written) = only_fix(&format!("{part}.x == 1"), &Roots::new().with_call());
+        assert_eq!((code, message), (Code::V2105, format!("`{part}` is not available here")));
+        assert_eq!(written, format!("response.{part}"));
+    }
+    let outside = check_in(&Roots::new(), "body.x == 1").unwrap_err();
+    assert!(outside.fixes.is_empty(), "no response here, so no fix");
+}
+
+#[test]
+fn redact_item_is_v1019_with_field_fix() {
+    let roots = Roots::new().in_redact_rule();
+    let (code, message, written) = only_fix("item.name == 'ssn'", &roots);
+    assert_eq!((code, message.as_str(), written.as_str()), (Code::V1019, "`item` is now read as `field`", "field"));
+    assert!(check_in(&roots, "field.name == 'ssn'").is_ok());
+}
+
+#[test]
+fn one_fix_mends_every_bare_response_part_of_an_expression() {
+    let diagnostic = *check("body.id != null && status == 200").unwrap_err();
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    let written: Vec<_> = fix.edits.iter().map(|edit| edit.new_text.as_str()).collect();
+    assert_eq!(written, ["response.body", "response.status"]);
+}
+
+#[test]
+fn cel_unknown_response_part_is_v2105() {
+    let roots = Roots::new().with_call();
+    let diagnostic = *check_in(&roots, "response.bdy.id == 1").unwrap_err();
+    assert_eq!(
+        (diagnostic.code, diagnostic.message.as_str()),
+        (Code::V2105, "`response.bdy` is not a part of a response")
+    );
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    assert!(!fix.certain, "a near part is a suggestion (D952)");
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (9..12, "body"));
+    for text in ["response.body.id == 1", "response.statusMessage == 'x'", "size(response.messages) > 0"] {
+        assert!(check_in(&roots, text).is_ok(), "{text}");
+    }
+    let mut strings = StringTable::new();
+    let step = Roots::new().with_step(strings.intern("first").unwrap());
+    let source = source("step.first.response.body.id == 1");
+    let error = CelCompiler::new().check(&source, &step, &mut strings).unwrap_err();
+    let TemplateError::Syntax(diagnostic) = error else { panic!("{error:?}") };
+    assert_eq!(diagnostic.code, Code::V2105);
+    assert!(diagnostic.fixes[0].certain);
 }

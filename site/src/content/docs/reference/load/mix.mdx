@@ -20,7 +20,7 @@ mix:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `mix` | list | — | yes | At least one entry. |
+| `mix` | list | — | yes | At least one entry: `mix: []` is [V2302](/vc-rs/reference/diagnostics/v2302/). |
 | `test` | full test ID, `<fileId>#<id>` | — | yes | Must name an existing test ([V2003](/vc-rs/reference/diagnostics/v2003/)). |
 | `weight` | whole number, at least 1 | — | yes | Relative share. Weights don't need to add up to anything. |
 | `thresholds` | metric → matcher | — | no | Like the scenario's [`thresholds`](/vc-rs/reference/load/thresholds/), but measured on this test's iterations only. |
@@ -37,16 +37,26 @@ mix:
     weight: 1
     thresholds:
       p95:
-        lt: 300ms
+        $lt: 300ms
 ```
 
 ```console
 $ vc load sample.smoke
-...
-sample.smoke — Sample smoke load · finished after 10 s · 195 iterations · 19.5 rps · 0 errors
-latency p50 3.7 ms · p90 8.4 ms · p95 9.9 ms · p99 22.9 ms · max 50.9 ms
-test sample.basics#listsUsers · 144 iterations · 14.4 rps · 0 errors · p50 3.6 ms · p90 7.7 ms · p95 9.9 ms · p99 19.8 ms · max 50.9 ms
-test sample.basics#getsCreatedUser · 51 iterations · 5.1 rps · 0 errors · p50 4.2 ms · p90 8.6 ms · p95 9.2 ms · p99 22.9 ms · max 22.9 ms
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    2s  1 users  4 rps  p50 2 ms  p95 11 ms  p99 11 ms  0 errors
+    3s  2 users  11 rps  p50 2 ms  p95 5 ms  p99 11 ms  0 errors
+    4s  3 users  23 rps  p50 2 ms  p95 5 ms  p99 11 ms  0 errors
+    5s  4 users  38 rps  p50 2 ms  p95 3 ms  p99 11 ms  0 errors
+    6s  5 users  50 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    7s  4 users  52 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    8s  3 users  46 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    9s  2 users  35 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+   10s  1 users  22 rps  p50 2 ms  p95 3 ms  p99 5 ms  0 errors
+   10s  0 users  22 rps  p50 2 ms  p95 3 ms  p99 5 ms  0 errors
+sample.smoke — Sample smoke load · finished after 10 s · 202 iterations (20.2/s) · 29.4 rps · 0 errors
+latency p50 2.6 ms · p90 3.5 ms · p95 3.8 ms · p99 5.3 ms · max 11.7 ms
+test sample.basics#listsUsers · 156 iterations (15.6/s) · 15.6 rps · 0 errors · p50 2.5 ms · p90 3.3 ms · p95 3.5 ms · p99 3.8 ms · max 11.7 ms
+test sample.basics#getsCreatedUser · 46 iterations (4.6/s) · 13.8 rps · 0 errors · p50 3.1 ms · p90 4.2 ms · p95 4.4 ms · p99 9.4 ms · max 9.4 ms
 ```
 
 ### A threshold on one test
@@ -61,26 +71,70 @@ mix:
     weight: 1
     thresholds:
       p95:
-        lt: 2ms
+        $lt: 2ms
 ```
 
 ```console
 $ vc load sample.strict
-...
-breached sample.basics#getsCreatedUser: p95 at 11.215 ms (lt 2 ms)
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors  breaching: rps
+    2s  1 users  162 rps  p50 3 ms  p95 11 ms  p99 20 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    3s  2 users  235 rps  p50 4 ms  p95 14 ms  p99 22 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  438 rps  p50 5 ms  p95 15 ms  p99 22 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  2 users  483 rps  p50 5 ms  p95 15 ms  p99 21 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    5s  0 users  483 rps  p50 5 ms  p95 15 ms  p99 21 ms  0 errors
+sample.strict — Too strict on purpose · finished after 5 s · 1184 iterations (236.8/s) · 356.0 rps · 0 errors
+latency p50 5.6 ms · p90 12.9 ms · p95 15.5 ms · p99 21.2 ms · max 38.7 ms
+breached p99 at 21.151ms ($lt 1ms)
+breached sample.basics#getsCreatedUser: p95 at 19.903ms ($lt 2ms)
+test sample.basics#listsUsers · 886 iterations (177.2/s) · 177.2 rps · 0 errors · p50 4.7 ms · p90 9.7 ms · p95 11.8 ms · p99 16.2 ms · max 18.0 ms
+test sample.basics#getsCreatedUser · 298 iterations (59.6/s) · 178.8 rps · 0 errors · p50 10.4 ms · p90 17.7 ms · p95 19.9 ms · p99 28.7 ms · max 38.7 ms
+```
+
+### An empty mix
+
+`mix: []` is a file with nothing to run, so `vc check` refuses it and says what to write:
+
+```yaml wrong V2302 title="load/bad/one.load.yaml"
+mix: []
+stages:
+  - duration: 5s
+    users: 5
+```
+
+```console
+$ vc check
+error[V2302]: `mix` needs at least one entry
+ --> load/bad/one.load.yaml:1:6
+  |
+1 | mix: []
+  |      ^^ no test
+  = help: add a test: `mix: [{test: users.crud#listsUsers, weight: 1}]`
+
+1 error · 0 warnings · 15 files checked
 ```
 
 ### A test that doesn't exist
 
+```yaml wrong V2003 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listUser
+    weight: 1
+stages:
+  - duration: 5s
+    users: 5
+```
+
 ```console
 $ vc check
-error[V2003]: unknown test "sample.basics#listUser"
- --> load/bad/one.load.yaml:3:11
+error[V2003]: unknown test `sample.basics#listUser`
+ --> load/bad/one.load.yaml:2:11
   |
-3 |   - test: sample.basics#listUser
+2 |   - test: sample.basics#listUser
   |           ^^^^^^^^^^^^^^^^^^^^^^ no test has this ID
   = help: did you mean `sample.basics#listsUsers`?
-  = fix: Replace with sample.basics#listsUsers (certain)
+  = fix: Write `sample.basics#listsUsers`
+
+1 error · 0 warnings · 15 files checked
 ```
 
 ## Try it
@@ -94,7 +148,7 @@ error[V2003]: unknown test "sample.basics#listUser"
     weight: 1
     thresholds:
       p95:
-        lt: 1200ms
+        $lt: 1200ms
 stages:
   - duration: 1m
     users: 50
@@ -103,18 +157,19 @@ stages:
 ## How it behaves
 
 - An iteration runs the whole test: its `before` actions and its call or steps. See [Lifecycle in load runs](/vc-rs/reference/load/lifecycle/).
-- By default only the apis' own `expect` decides whether an iteration failed. Set [`checks: full`](/vc-rs/reference/load/checks/) to use each test's `expect` too.
+- By default only the apis' own `expect` decides whether an iteration failed. Set [`expect: all`](/vc-rs/reference/load/expect/) to use each test's `expect` too.
 - A weight below 1 is an error (`V2302`): a test with weight `0` would never run. Remove it from the mix instead.
 
 ## Common errors
 
 | Code | When |
 | --- | --- |
-| [V1005](/vc-rs/reference/diagnostics/v1005/) | The file has no `mix`: ``a load needs `mix` `` |
+| [V1005](/vc-rs/reference/diagnostics/v1005/) | The file has no `mix`: ``a load file needs `mix` `` |
+| [V2302](/vc-rs/reference/diagnostics/v2302/) | `mix: []` has no entry: ``` `mix` needs at least one entry ``` |
 | [V2003](/vc-rs/reference/diagnostics/v2003/) | `test` names no test |
 
 ## Related
 
 - [`thresholds`](/vc-rs/reference/load/thresholds/)
-- [`checks`](/vc-rs/reference/load/checks/)
+- [`expect`](/vc-rs/reference/load/expect/)
 - [Full IDs](/vc-rs/reference/syntax/id/)

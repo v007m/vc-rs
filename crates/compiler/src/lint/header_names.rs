@@ -48,12 +48,15 @@ fn holders<'n>(source: &Source<'n>) -> Vec<&'n Node> {
     let mut found: Vec<&Node> = match source.kind {
         FileKind::Config => {
             let auths = link::list(root, "auth");
-            let steps = auths.iter().flat_map(|auth| link::list(auth, "steps"));
+            let steps = auths.iter().flat_map(|auth| link::list(auth, "requests"));
             let applied = auths.iter().filter_map(|auth| auth.get("apply"));
             root.get("defaults").into_iter().chain(steps).chain(applied).chain(link::actions(source)).collect()
         }
         FileKind::Api => std::iter::once(root).chain(root.get("source")).chain(link::list(root, "apis")).collect(),
-        FileKind::Test => link::actions(source),
+        FileKind::Test => {
+            let tests = link::list(root, "tests").iter().filter_map(|test| test.get("defaults"));
+            link::actions(source).into_iter().chain(tests).collect()
+        }
         FileKind::Load => Vec::new(),
     };
     let checks: Vec<&Node> = found.iter().filter_map(|holder| holder.get("expect")).collect();

@@ -1,0 +1,272 @@
+---
+title: "Log in with a token"
+description: Define a login flow once in the config, point an api file at it, see a 401 without it, and watch vc log in again when a token is revoked.
+sidebar: { order: 10, label: "10. Log in with a token" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+The shop's admin routes need a bearer token, and a token comes from a login request. Write the login once, and every test that needs it gets a token without knowing how.
+
+You will:
+
+- call a protected route and read the 401
+- define a login `flow` in the config and give an api file `auth: demoLogin`
+- turn the token off for one test, and see what happens when a token is revoked mid-test
+
+This takes about eight minutes. It uses the demo from [chapter 1](/vc-rs/tutorial/meet-the-shop/), still on port 7421.
+
+## The demo's sign-in routes
+
+| Request | What it does |
+| --- | --- |
+| `POST /auth/token` | Hands out a token: `demo-token-1`, then `demo-token-2`, and so on |
+| `GET /auth/me` | `{"user":"demo"}` for a valid token, `401` for anything else |
+| `POST /auth/logout` | Revokes the token it was sent, and answers `204` |
+
+## Build it
+
+<Steps>
+
+1. **Meet the 401.** Call `/auth/me` without a token:
+
+   ```console
+   $ curl -i localhost:7421/auth/me
+   HTTP/1.1 401 Unauthorized
+   content-type: application/json
+   www-authenticate: Bearer
+   content-length: 42
+   date: Wed, 02 Dec 2026 18:52:45 GMT
+
+   {"error":"a valid bearer token is needed"}
+   ```
+
+2. **Write the api and a test, with no auth yet.** The api file has one api, `me`, that expects a `200`. The test checks the user's name.
+
+   ```yaml title="services/auth/auth.api.yaml"
+   name: The demo's signed-in routes
+   baseUrl: ${var.usersUrl}
+
+   apis:
+     - id: me
+       name: Who am I
+       path: /auth/me
+       expect:
+         status: 200
+   ```
+
+   ```yaml title="services/auth/session.test.yaml"
+   tests:
+     - id: readsCurrentUser
+       name: Reads the signed-in user
+       call: auth#me
+       expect:
+         body:
+           match:
+             user: demo
+   ```
+
+   `vc check` is happy, because nothing here is wrong in the files. The server is the one that objects:
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 8 files checked
+
+   $ vc run auth.session
+   plan  1 test in 1 file · profile dev
+
+   ✕ auth.session#readsCurrentUser — Reads the signed-in user        8ms
+     error[V5101]: expect.status
+      --> services/auth/auth.api.yaml:9:15
+       |
+     9 |       status: 200
+       |               ^^^ expected [200], got 401
+       = note: expected by api auth#me
+     error[V5101]: expect.body.match.user
+      --> services/auth/session.test.yaml:8:17
+       |
+     8 |           user: demo
+       |                 ^^^^ expected "demo", got nothing
+
+   0 passed · 1 failed                                          9ms · profile dev
+   reports  ~/shop/.vibranium/reports/40/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   Two errors, one for each place that expected something: the api's `expect.status` (the note says `expected by api auth#me`) and the test's `body.match`. The 401 is the real cause, and you fix it in one place.
+
+3. **Define the login.** Add an entry to the `auth` list in `vibranium.config.yaml`. A `flow` is a short list of ordinary requests. The values they `save` are then used by `apply`, which says what to add to every call that uses this auth.
+
+   ```yaml title="vibranium.config.yaml (excerpt)"
+   auth:
+     - id: demoLogin
+       name: Log in to the demo, then send the token as a bearer header
+       type: flow
+       requests:
+         - id: login
+           method: POST
+           url: ${var.usersUrl}/auth/token
+           expect:
+             status: 200
+           save:
+             accessToken: ${response.body.access_token}
+             lifetime: ${response.body.expires_in | int}
+       apply:
+         headers:
+           authorization: Bearer ${var.accessToken}
+       expiresIn: ${var.lifetime}s
+       refreshOn: [401]
+   ```
+
+   `expiresIn` says how long the token lasts, and `refreshOn` says which statuses mean "log in again".
+
+4. **Turn it on.** An api file opts in with `auth:` and the ID. Here it covers the whole file, so `me` and the new `logout` api both use it. Add the two other tests as well: one calls `auth#me` with `auth: none`, and one revokes its own token halfway through.
+
+   ```yaml title="services/auth/auth.api.yaml"
+   name: The demo's signed-in routes
+   baseUrl: ${var.usersUrl}
+   auth: demoLogin
+
+   apis:
+     - id: me
+       name: Who am I
+       path: /auth/me
+       expect:
+         status: 200
+
+     - id: logout
+       name: Signs out, which revokes the token
+       method: POST
+       path: /auth/logout
+       expect:
+         status: 204
+   ```
+
+   ```yaml title="services/auth/session.test.yaml"
+   tests:
+     - id: readsCurrentUser
+       name: Reads the signed-in user
+       call: auth#me
+       expect:
+         body:
+           match:
+             user: demo
+
+     - id: rejectsMissingToken
+       name: Rejects a caller with no token
+       call: auth#me
+       auth: none
+       expect:
+         status: 401
+         body:
+           match:
+             error: a valid bearer token is needed
+
+     - id: signsInAgainAfterLogout
+       name: Signs in again once the token is revoked
+       steps:
+         - call: auth#me
+         - call: auth#logout
+         - call: auth#me
+           expect:
+             status: 200
+   ```
+
+   Run it:
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 8 files checked
+
+   $ vc run auth.session
+   plan  3 tests in 1 file · profile dev
+
+   ✓ auth.session#rejectsMissingToken — Rejects a caller with no token    3ms
+   ✓ auth.session#readsCurrentUser — Reads the signed-in user        7ms
+   ✓ auth.session#signsInAgainAfterLogout — Signs in again once the token is revoked   13ms
+
+   3 passed                                                     14ms · profile dev
+   reports  ~/shop/.vibranium/reports/41/{ctrf.json,junit.xml,index.html}
+   ```
+
+   The third test's steps call `auth#me`, then `auth#logout`, then `auth#me` again. The server revoked the token at the logout, so the second `me` gets a 401. vc logs in again (that is `refreshOn`) and the call goes through.
+
+5. **Take the safety net away.** Change the config to `refreshOn: []` and run that one test:
+
+   ```yaml title="vibranium.config.yaml (excerpt)"
+       refreshOn: []
+   ```
+
+   ```console
+   $ vc run auth.session#signsInAgainAfterLogout
+   plan  1 test in 1 file · profile dev
+
+   ✕ auth.session#signsInAgainAfterLogout — Signs in again once the token is revoked    6ms
+     error[V5101]: expect.status
+       --> services/auth/session.test.yaml:27:19
+        |
+     27 |           status: 200
+        |                   ^^^ expected [200], got 401
+
+   0 passed · 1 failed                                          6ms · profile dev
+   reports  ~/shop/.vibranium/reports/42/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   Put `refreshOn: [401]` back, and it passes again:
+
+   ```console
+   $ vc run auth.session#signsInAgainAfterLogout
+   plan  1 test in 1 file · profile dev
+
+   ✓ auth.session#signsInAgainAfterLogout — Signs in again once the token is revoked    9ms
+
+   1 passed                                                     10ms · profile dev
+   reports  ~/shop/.vibranium/reports/43/{ctrf.json,junit.xml,index.html}
+   ```
+
+6. **See what a call sends.** `vc explain` prints a test as it will go out, and where each part came from:
+
+   ```console
+   $ vc explain auth.session#readsCurrentUser
+   auth.session#readsCurrentUser  Reads the signed-in user
+   profile  dev
+   call auth#me
+     GET http://localhost:7421/auth/me
+     vars
+       usersUrl  http://localhost:7421  (vibranium.config.yaml)
+     headers
+       accept  application/json  (vibranium.config.yaml)
+       user-agent  vibranium/2  (vibranium.config.yaml)
+     auth  demoLogin  (file auth)
+     expect
+       expect.status: 200  (api auth#me)
+       expect.body.match.user: demo  (test auth.session#readsCurrentUser)
+   ```
+
+   The `auth  demoLogin  (file auth)` line tells you which definition the call uses, and that the file chose it.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+The login lives in the config once, and each api file opts in with `auth:`. A test can override it with another ID, or with `auth: none` as `rejectsMissingToken` does. vc runs the login before the first call that needs it and shares the token with every test that uses the same auth, until it expires or a call answers with a status in `refreshOn`. Then it logs in once more and retries the call. Tokens are masked in output, history and reports.
+</Aside>
+
+## Go deeper
+
+- [Auth](/vc-rs/reference/auth/) lists every auth type.
+- [`flow`](/vc-rs/reference/auth/flow/) covers logins of several requests.
+- [Using auth](/vc-rs/reference/auth/using-auth/) shows how apis and tests pick one.
+- [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) explains `expiresIn`, `refreshBefore` and `refreshOn`.
+- [Redaction](/vc-rs/reference/auth/redaction/) shows what vc masks, and how to add your own fields.
+- The [auth flows](/vc-rs/walkthroughs/auth-flows/) walkthrough covers all the auth types in one project.
+
+## Try it in the browser
+
+This is the finished shop project, without the parts a browser cannot run. Press **Run** to run every test in it, including the three from this chapter. Change a `user:` value in `session.test.yaml` and run it again to see the failure excerpt.
+
+<PlaygroundFull client:visible project={tutorial} file="services/auth/session.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+Next, [chapter 11](/vc-rs/tutorial/secrets-and-oauth/) adds a second kind of login, and keeps its secret out of git.

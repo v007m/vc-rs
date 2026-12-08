@@ -28,8 +28,8 @@ api: `getProduct` becomes `query GetProduct`, when the document holds that one o
 type: graphql
 apis:
   - id: getProduct
-    body:
-      query: '{ product(id: "p1") { id name } }'
+    graphql:
+      document: '{ product(id: "p1") { id name } }'
 ```
 
 ## Right
@@ -38,8 +38,8 @@ apis:
 type: graphql
 apis:
   - id: getProduct
-    body:
-      query: 'query GetProduct { product(id: "p1") { id name } }'
+    graphql:
+      document: 'query GetProduct { product(id: "p1") { id name } }'
 ```
 
 

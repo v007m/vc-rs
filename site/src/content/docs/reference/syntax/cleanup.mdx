@@ -29,7 +29,7 @@ apis:
 | `cleanup.call` | api ID | — | yes | Short ID in the same file (`deleteUser`), or a full ID (`users#deleteUser`) |
 | `cleanup.vars` | map of templates | — | no | Vars for the cleanup call. `response` is the original call's response |
 
-`cleanup` is written on an `apis` entry. A step can opt out with [`keep: true`](/vc-rs/reference/syntax/keep/).
+`cleanup` is written on an `apis` entry. A step can opt out with [`cleanup: false`](/vc-rs/reference/syntax/cleanup-false/).
 
 ## Examples
 
@@ -59,7 +59,7 @@ apis:
 
 `deleteUser` accepts 404 too, so a test that deletes the user itself does not make the cleanup fail.
 
-### Order, `keep` and failures
+### Order, `cleanup: false` and failures
 
 This api's cleanup is built to fail, so the console shows each cleanup as it runs.
 
@@ -99,35 +99,35 @@ tests:
         vars:
           label: second
       - call: prec.clean#make
-        keep: true
+        cleanup: false
         vars:
           label: kept
 ```
 
 ```console
 $ vc run prec.order
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "second"
-! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "first"
-✓ prec.order#undoesNewestFirst                                    6ms
+! error[V5107]: cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "second"
+! error[V5107]: cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "first"
+✓ prec.order#undoesNewestFirst                                   14ms
 
-1 passed                                                     8ms · profile default
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed                                                     16ms · profile dev
+reports  …/.vibranium/reports/6/{ctrf.json,junit.xml,index.html}
 ```
 
 Three things show here:
 
 - `second` is undone before `first`: newest first.
-- `kept` is never undone, because its step says `keep: true`.
-- A failed cleanup is a warning (`!`). The test still passes.
+- `kept` is never undone, because its step says `cleanup: false`.
+- A failed cleanup is a warning (`!`) that carries the code V5107. The test still passes. The console numbers instances from 1 (`instance 1`), the JSON events from 0.
 
 The JSON reporter emits one `cleanupFinished` event per cleanup:
 
 ```console
 $ vc run prec.order --reporter json | grep cleanupFinished
-{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"match.query.label: expected \"never\", got \"second\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
-{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"match.query.label: expected \"never\", got \"first\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
+{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"expect.body.match.query.label: expected \"never\", got \"second\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
+{"cleanup":{"action":"call prec.clean#undo","failure":{"action":"call prec.clean#undo","code":"V5101","message":"expect.body.match.query.label: expected \"never\", got \"first\""},"owner":{"instance":0,"kind":"instance"},"status":"failed"},"event":"cleanupFinished"}
 ```
 
 ### Cleanups run even when the test fails
@@ -141,7 +141,7 @@ beforeAll:
     vars:
       label: from-before-all
 tests:
-  - id: stillCleansUp
+  - id: cleansUpAfterFailure
     steps:
       - call: prec.clean#make
         vars:
@@ -153,19 +153,19 @@ tests:
 
 ```console
 $ vc run prec.fails
-plan  1 test in 1 file · lifecycle: beforeAll seed · profile default
+plan  1 test in 1 file · lifecycle: beforeAll seed · profile dev
 
-! cleanup call prec.clean#undo (instance 0) failed: match.query.label: expected "never", got "before-failure"
-✕ prec.fails#stillCleansUp                                        2ms
+! error[V5107]: cleanup call prec.clean#undo (instance 1) failed: expect.body.match.query.label: expected "never", got "before-failure"
+✕ prec.fails#cleansUpAfterFailure                                 3ms
   error[V5101]: expect.status
     --> services/prec/fails.test.yaml:14:19
      |
   14 |           status: 500
      |                   ^^^ expected [500], got 200
-! cleanup call prec.clean#undo (file prec.fails) failed: match.query.label: expected "never", got "from-before-all"
+! error[V5107]: cleanup call prec.clean#undo (file prec.fails) failed: expect.body.match.query.label: expected "never", got "from-before-all"
 
-0 passed · 1 failed                                          7ms · profile default
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+0 passed · 1 failed                                          7ms · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -174,7 +174,7 @@ next     vc run --failed
 A call that does not return `2xx` creates nothing, so it registers no cleanup. This test expects a 400 from `createUser`; its JSON events contain an `exchanged` event and no `cleanupFinished`.
 
 ```yaml title="services/prec/loops.test.yaml (excerpt)"
-  - id: noCleanupOn400
+  - id: skipsCleanupOn400
     call: sample#createUser
     body:
       name: nobody
@@ -210,7 +210,7 @@ apis:
 - **Owned by the caller.** A test instance's cleanups run when that instance ends, pass or fail. A `beforeAll` action's cleanups run when the file ends.
 - **Every repeat counts.** A step with `repeat: 3` registers three cleanups.
 - **A failed cleanup is a warning**, shown with `!` and reported as a `cleanupFinished` event with `status: failed`. It does not fail the test.
-- **`keep: true`** on a step skips that call's cleanup.
+- **`cleanup: false`** on a step skips that call's cleanup.
 - **What can be templated:** `cleanup.vars` values. They see the original call's `response`, not the cleanup call's own.
 
 ## Common errors
@@ -229,15 +229,15 @@ apis:
 
 ```console
 $ vc check
-error[V2003]: unknown api "errs#undoIt"
+error[V2003]: unknown api `errs#undoIt`
  --> services/errs/errs.api.yaml:7:13
   |
 7 |       call: undoIt
   |             ^^^^^^ no api has this ID
   = help: did you mean `errs#doIt`?
-  = fix: Replace with doIt (certain)
+  = fix: Write `doIt`
 
-1 error · 0 warnings · 2 files checked
+1 error · 0 warnings · 4 files checked
 ```
 
 | Code | When |
@@ -247,5 +247,5 @@ error[V2003]: unknown api "errs#undoIt"
 
 ## Related
 
-- [`keep`](/vc-rs/reference/syntax/keep/), [`save`](/vc-rs/reference/syntax/save/), [`saveOn`](/vc-rs/reference/syntax/save-on/)
+- [`cleanup: false`](/vc-rs/reference/syntax/cleanup-false/), [`save`](/vc-rs/reference/syntax/save/), [`saveOn`](/vc-rs/reference/syntax/save-on/)
 - [Lifecycle](/vc-rs/reference/lifecycle/)

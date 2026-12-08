@@ -13,8 +13,6 @@ In a test with `examples`, `${example.<column>}` reads the current row. Each row
     examples:
       - email: no-at-sign
       - email: ""
-    vars:
-      email: ${example.email}
 ```
 
 ## Syntax
@@ -85,11 +83,11 @@ Run one row with `:n`, counting from 1:
 
 ```console
 $ vc run 'tpl.flow#readsExamples:2'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ tpl.flow#readsExamples [row 2]                                 12ms
 
-1 passed                                                     17ms · profile default
+1 passed                                                     17ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -113,8 +111,6 @@ Rows from a dataset. With `datasets/capitals.csv` (columns `name`, `country`, `p
       - email: no-at-sign
       - email: ""
     call: sample#createUser
-    vars:
-      email: \${example.email}
     expect:
       status: 400
 `} />
@@ -130,7 +126,7 @@ Rows from a dataset. With `datasets/capitals.csv` (columns `name`, `country`, `p
 A column that no row has:
 
 ```console
-error[V2103]: ${example.mayor} names no column of this test's examples
+error[V2103]: `${example.mayor}` names no column of this test's examples
  --> services/tpl/col.test.yaml:6:16
   |
 3 |     examples: ${dataset.capitals}

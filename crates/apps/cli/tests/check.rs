@@ -100,3 +100,20 @@ fn refuses_to_run_outside_a_project() {
     let dir = project(&[USERS]).unwrap();
     check(dir.path()).assert().code(2).stdout("").stderr(str::contains("error: no vibranium.config.yaml in"));
 }
+
+const SLIP: (&str, &[u8]) =
+    ("services/users/crud.test.yaml", b"tests:\n  - id: getsUser\n    call: users#getUser\n    retry: \"3\"\n");
+
+#[test]
+fn check_says_when_more_checks_follow_the_errors() {
+    let dir = project(&[CONFIG, GET_USER, SLIP]).unwrap();
+    check(dir.path())
+        .assert()
+        .code(2)
+        .stdout(str::ends_with("1 error · 0 warnings · 3 files checked\nmore checks run once these are fixed\n"));
+    let json = check(dir.path()).arg("--json").assert().code(2).get_output().stdout.clone();
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&json).unwrap()["complete"], false);
+    let clean = project(&[CONFIG, GET_USER]).unwrap();
+    let json = check(clean.path()).arg("--json").assert().success().get_output().stdout.clone();
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&json).unwrap()["complete"], true);
+}

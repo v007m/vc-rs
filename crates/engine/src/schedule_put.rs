@@ -91,11 +91,11 @@ fn enabled(document: &Document, node: &Node, spec: &ScheduleSpec) -> Made {
 }
 
 fn selector(document: &Document, node: &Node, spec: &ScheduleSpec) -> Made {
-    words_key(document, node, ("selector", &spec.selector))
+    words_key(document, node, ("selectors", &spec.selector))
 }
 
 fn profile(document: &Document, node: &Node, spec: &ScheduleSpec) -> Made {
-    words_key(document, node, ("profile", &spec.profiles))
+    words_key(document, node, ("profiles", &spec.profiles))
 }
 
 /// `key` made `values`: one text or a flow list in place of a value on one line, otherwise the

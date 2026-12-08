@@ -5,7 +5,7 @@
 //! Postman or Bruno collection calling it (a Bruno one as its export or its folder), import into
 //! its api file and their flows run green; a folder without `bruno.json` is refused; a recording
 //! whose every host is third-party names them, and `--include-host` previews their new files;
-//! an `--include` or `--only` that keeps no operation is refused and writes nothing;
+//! an `--include` or `--operation` that keeps no operation is refused and writes nothing;
 //! no secret in a recording is said or written; import and sync refuse a snapshot path that is
 //! the spec, a link or another file's name in another case, and sync replaces a snapshot hard
 //! linked to the spec rather than writing into it.
@@ -27,7 +27,9 @@ async fn an_imported_spec_compiles_and_its_tests_run() {
     }
     let config = std::fs::read_to_string(project.path().join(CONFIG.0)).unwrap();
     assert!(config.contains(&format!("usersUrl: {}", server.base_url())), "{config}");
-    project.vc(&["check"]).assert().code(0);
+    let checked = project.vc(&["check"]).output().unwrap();
+    assert_eq!(checked.status.code(), Some(0), "{}", said(&checked));
+    assert!(!said(&checked).contains("V1019"), "an importer writes the current spelling:\n{}", said(&checked));
     let run = project.vc(&["run", "users.openapi#listsUsers", "users.openapi#createsUser"]).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}", said(&run));
     let again = project.vc(&["import", "openapi", &spec, "--id", "users"]).output().unwrap();
@@ -107,10 +109,17 @@ async fn a_filter_that_keeps_no_operation_is_refused_and_writes_nothing() {
     let server = MockServer::start().await.unwrap();
     let project = Project::new(&[CONFIG]);
     let spec = format!("{}/openapi/users.yaml", server.base_url());
-    let output = project.vc(&["import", "openapi", &spec, "--id", "users", "--only", "nope"]).output().unwrap();
+    let output = project.vc(&["import", "openapi", &spec, "--id", "users", "--operation", "nope"]).output().unwrap();
     assert_eq!(output.status.code(), Some(2), "{}", said(&output));
     assert!(said(&output).contains("no operation in"), "{}", said(&output));
-    assert!(said(&output).contains("matches the filter `--only nope`"), "{}", said(&output));
+    assert!(said(&output).contains("matches the filter `--operation nope`"), "{}", said(&output));
+    assert!(!project.path().join("services").exists() && !project.path().join("openapi").exists());
+    let alias = project.vc(&["import", "openapi", &spec, "--id", "users", "--only", "nope"]).output().unwrap();
+    assert_eq!(alias.status.code(), Some(2), "`--only` is still read: {}", said(&alias));
+    assert!(said(&alias).contains("matches the filter `--operation nope`"), "{}", said(&alias));
+    let help = project.vc(&["import", "openapi", "--help"]).output().unwrap();
+    let help = String::from_utf8_lossy(&help.stdout).into_owned();
+    assert!(help.contains("--operation") && !help.contains("--only"), "the alias is hidden: {help}");
     assert!(!project.path().join("services").exists() && !project.path().join("openapi").exists());
 }
 
@@ -146,7 +155,9 @@ async fn a_recorded_session_imports_into_its_api_file_and_replays_green() {
     for text in texts.iter().chain([&said(&preview), &said(&output)]) {
         assert!(!text.contains(TOKEN), "{text}");
     }
-    project.vc(&["check"]).assert().code(0);
+    let checked = project.vc(&["check"]).output().unwrap();
+    assert_eq!(checked.status.code(), Some(0), "{}", said(&checked));
+    assert!(!said(&checked).contains("V1019"), "an importer writes the current spelling:\n{}", said(&checked));
     let run = project.vc(&["run", flow]).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}\n{}", said(&run), texts.join("\n"));
 }
@@ -230,6 +241,25 @@ async fn a_bruno_export_imports_into_its_api_file_and_its_flow_runs_green() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bruno_collection_folder_imports_into_its_api_file_and_its_flow_runs_green() {
     imports_and_runs_green(&BRUNO_FOLDER).await;
+}
+
+#[test]
+fn an_imported_dynamic_variable_uses_the_current_generator_name() {
+    let collection = r#"{
+      "info": {"name": "Mock", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+      "item": [{"name": "Sign up", "request": {"method": "POST", "url": "{{baseUrl}}/users",
+        "body": {"mode": "raw", "raw": "{\"name\": \"{{$randomUserName}}\"}"}}}]
+    }"#;
+    let project = Project::new(&[CONFIG, USERS]);
+    project.write("mock.postman.json", collection);
+    project.vc(&["import", "postman", "mock.postman.json"]).assert().code(0);
+    let mut written = Vec::new();
+    files(&project.path().join("services"), &mut written);
+    let written: String = written.into_iter().map(|(_, text)| text).collect();
+    assert!(written.contains("fake.internet.username") && !written.contains("userName"), "{written}");
+    let checked = project.vc(&["check"]).output().unwrap();
+    assert_eq!(checked.status.code(), Some(0), "{}", said(&checked));
+    assert!(!said(&checked).contains("V1019"), "{}", said(&checked));
 }
 
 #[test]
@@ -387,8 +417,8 @@ fn sync_refuses_a_spec_kept_at_its_snapshot_path_in_another_case() {
     let at = |path: &str| project.path().join(path);
     std::fs::rename(at(SERVED.0), at("openapi/Users.yaml")).unwrap();
     let api = std::fs::read_to_string(at("services/users/users.api.yaml")).unwrap();
-    assert!(api.contains("openapi: specs/users.yaml"), "{api}");
-    let moved = api.replace("openapi: specs/users.yaml", "openapi: openapi/Users.yaml");
+    assert!(api.contains("openapi: /specs/users.yaml"), "{api}");
+    let moved = api.replace("openapi: /specs/users.yaml", "openapi: /openapi/Users.yaml");
     std::fs::write(at("services/users/users.api.yaml"), moved).unwrap();
     let output = project.vc(&["sync", "users"]).output().unwrap();
     assert_eq!(output.status.code(), Some(2), "{}", said(&output));

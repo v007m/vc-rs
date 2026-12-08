@@ -51,7 +51,7 @@ pub async fn action_runner_suite(runner: &dyn ActionRunner) {
 }
 
 /// The contract every [`Browser`] meets (D112): it opens an `http` URL and refuses anything
-/// else, so a hostile `authorizeUrl` cannot start another program.
+/// else, so a hostile `authorizationUrl` cannot start another program.
 ///
 /// # Panics
 ///

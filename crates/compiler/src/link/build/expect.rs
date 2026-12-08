@@ -1,9 +1,6 @@
 //! `expect` blocks as checks, and the merge of the levels a call inherits (D123).
 
-use vc_model::{
-    Check, CheckKind, Expect, Matcher, MatcherArg, MatcherCall, Origin, Part, Path, Segment, SourceSpan, StatusPattern,
-    Template, TemplateValue,
-};
+use vc_model::{Check, CheckKind, Expect, Matcher, Origin, Part, Path, Segment, SourceSpan, Template, TemplateValue};
 use vc_parser::Node;
 
 use super::read;
@@ -18,22 +15,24 @@ pub fn read(source: &Source<'_>, node: Option<&Node>, origin: Origin) -> Expect 
     let Some(node) = node else { return Expect::default() };
     let mut reader = Reader { source, origin, checks: Vec::new() };
     reader.matcher(CheckKind::Status, node.get("status"), None);
-    reader.keyed(CheckKind::Header, node.get("headers"), |name| Path { segments: vec![key(&name.to_lowercase())] });
+    reader.matcher(CheckKind::StatusMessage, node.get("statusMessage"), None);
+    reader.keyed(CheckKind::Header, node.get("headers"), lowercased);
+    reader.keyed(CheckKind::Trailer, node.get("trailers"), lowercased);
     let body = node.get("body");
     reader.schema(body.and_then(|body| body.get("schema")));
     reader.keyed(CheckKind::Match, body.and_then(|body| body.get("match")), path);
     reader.equals(body.and_then(|body| body.get("equals")));
-    reader.matcher(CheckKind::Size, node.get("size"), None);
+    reader.matcher(CheckKind::Size, body.and_then(|body| body.get("size")), None);
     reader.keyed(CheckKind::Timing, node.get("timing"), |phase| Path { segments: vec![key(phase)] });
     reader.cel(node.get("cel"));
     reader.custom(node.get("custom"));
-    reader.errors(node.get("errors"));
+    reader.matcher(CheckKind::Errors, node.get("errors"), None);
     reader.matcher(CheckKind::Messages, node.get("messages"), None);
     Expect { checks: reader.checks, replace: read::flag(shapes::expect(), node, "replace") }
 }
 
 /// Merges `levels`, least specific first: a check replaces an earlier one with the same kind and
-/// target; CEL and custom checks append; a level with `replace: true` drops what came before.
+/// target (a CEL check's target is its label, D858); custom checks append; a level with `replace: true` drops what came before.
 pub fn merge(levels: &[&Expect]) -> Expect {
     let mut checks: Vec<Check> = Vec::new();
     for level in levels {
@@ -41,7 +40,7 @@ pub fn merge(levels: &[&Expect]) -> Expect {
             checks.clear();
         }
         for check in &level.checks {
-            let appends = matches!(check.kind, CheckKind::Cel | CheckKind::Custom);
+            let appends = check.kind == CheckKind::Custom;
             let same = |old: &Check| old.kind == check.kind && old.target == check.target;
             match checks.iter_mut().find(|old| !appends && same(old)) {
                 Some(old) => *old = check.clone(),
@@ -100,24 +99,6 @@ impl Reader<'_, '_> {
         }
     }
 
-    /// A `graphql` response's errors (D345): `none` and `any` as `empty`, a list or map the
-    /// matcher it compiled to. Another word is no check: the shape check reported it.
-    fn errors(&mut self, node: Option<&Node>) {
-        let Some(node) = node else { return };
-        let Some(word) = node.as_str() else { return self.matcher(CheckKind::Errors, Some(node), None) };
-        let empty = match word {
-            "none" => true,
-            "any" => false,
-            _ => return,
-        };
-        let call = MatcherCall {
-            name: "empty".to_owned(),
-            arg: MatcherArg::Value(TemplateValue::Bool(empty)),
-            span: node.span,
-        };
-        self.push((CheckKind::Errors, None), Matcher::All(vec![call]), node.span);
-    }
-
     /// A function check, by `path#export`; it holds when the function passes.
     fn custom(&mut self, node: Option<&Node>) {
         for item in node.map(Node::items).unwrap_or_default() {
@@ -129,6 +110,11 @@ impl Reader<'_, '_> {
     }
 }
 
+/// The header or trailer `name` as the response holds it: lower case.
+fn lowercased(name: &str) -> Path {
+    Path { segments: vec![key(&name.to_lowercase())] }
+}
+
 fn key(name: &str) -> Segment {
     Segment::Key(name.to_owned())
 }
@@ -136,13 +122,21 @@ fn key(name: &str) -> Segment {
 /// A body path as written under `match`: dotted keys, `[n]`, `[*]` and quoted keys.
 pub fn path(text: &str) -> Path {
     let mut segments = Vec::new();
-    let mut rest = text;
+    let mut rest = root_free(text);
     while !rest.is_empty() {
         let (segment, after) = rest.strip_prefix('[').map_or_else(|| plain(rest), bracket);
         segments.extend(segment);
         rest = after.strip_prefix('.').unwrap_or(after);
     }
     Path { segments }
+}
+
+/// `text` without a `JSONPath` root: `$` is the body itself, and `$.a` and `$[0]` are `a` and `[0]` (D860).
+pub fn root_free(text: &str) -> &str {
+    match text.strip_prefix('$') {
+        Some(rest) if rest.is_empty() || rest.starts_with(['.', '[']) => rest,
+        _ => text,
+    }
 }
 
 fn plain(text: &str) -> (Option<Segment>, &str) {
@@ -174,22 +168,6 @@ fn quoted(text: &str) -> Option<(&str, &str)> {
     Some((&inner[..end], inner[end + 1..].strip_prefix(']')?))
 }
 
-/// When an api's `save` runs (D191): its `saveOn` at `node`, else the status its `expect`
-/// checks ([`Expect::status_or`]), else `success`, its type's (D386); and whether it is the
-/// written `saveOn`, which is status only on a `graphql` api (D345). A `saveOn` that did not
-/// compile to a matcher is not written.
-pub fn save_on(
-    source: &Source<'_>,
-    node: Option<&Node>,
-    (expect, success): (&Expect, StatusPattern),
-) -> (Matcher, bool) {
-    let written = node.and_then(|node| match source.piece(node) {
-        Some(Piece::Matcher(matcher)) => Some(matcher.clone()),
-        _ => None,
-    });
-    written.map_or_else(|| (expect.status_or(success), false), |matcher| (matcher, true))
-}
-
 /// The checks under `until`, for `poll`.
 pub fn until(source: &Source<'_>, node: &Node, origin: Origin) -> Expect {
     read(source, node.get("until"), origin)
@@ -201,7 +179,8 @@ mod tests {
         Check, CheckKind, Expect, Matcher, Origin, Path, Pos, Segment, SourceFileId, SourceSpan, TemplateValue, TestId,
     };
 
-    use super::{merge, path, read, save_on};
+    use super::super::expect_status::save_on;
+    use super::{merge, path, read};
     use crate::link::project::{self, Source};
     use vc_parser::Node;
 
@@ -228,12 +207,12 @@ mod tests {
     }
 
     #[test]
-    fn cel_and_custom_checks_append() {
+    fn custom_checks_append_and_a_cel_label_replaces_the_same_label() {
         let api =
             Expect { checks: vec![check(CheckKind::Cel, "x", 1), check(CheckKind::Custom, "f#g", 2)], replace: false };
         let step =
             Expect { checks: vec![check(CheckKind::Cel, "x", 3), check(CheckKind::Custom, "f#g", 4)], replace: false };
-        assert_eq!(lines(&merge(&[&api, &step])), [1, 2, 3, 4]);
+        assert_eq!(lines(&merge(&[&api, &step])), [3, 2, 4], "D858: the step's `cel` label x replaces the api's");
     }
 
     #[test]
@@ -269,23 +248,44 @@ mod tests {
             format!("type: graphql\napis:\n  - id: get\n    saveOn: {written}\n    expect: {{status: 201}}\n")
         };
         let saved = |written: &str| {
-            first_api(&apis(written), |source, api, expect| {
-                save_on(source, api.get("saveOn"), (&expect, vc_model::StatusPattern::Class(2)))
+            first_api(&apis(written), |source, api, _| {
+                save_on(source, api.get("saveOn"), vc_model::StatusPattern::Class(2))
             })
         };
         let status = |code| Matcher::Status(vec![vc_model::StatusPattern::Code(code)]);
+        let success = Matcher::Status(vec![vc_model::StatusPattern::Class(2)]);
         assert_eq!(saved("200"), ((status(200), true), vec![]));
         for junk in ["null", "junk"] {
-            assert_eq!(saved(junk), ((status(201), false), vec![vc_diagnostics::Code::V2303]), "{junk}: D345");
+            assert_eq!(
+                saved(junk),
+                ((success.clone(), false), vec![vc_diagnostics::Code::V2303]),
+                "{junk}: D345, D856"
+            );
         }
     }
 
     #[test]
-    fn errors_none_and_any_are_checks_and_another_word_is_none_since_the_shape_reported_it() {
-        let apis = |word: &str| format!("type: graphql\napis:\n  - id: get\n    expect:\n      errors: {word}\n");
-        assert_eq!(api_checks(&apis("none")), (vec![CheckKind::Errors], vec![]));
-        assert_eq!(api_checks(&apis("any")), (vec![CheckKind::Errors], vec![]));
-        assert_eq!(api_checks(&apis("FORBIDDEN")), (vec![], vec![vc_diagnostics::Code::V2302]));
+    fn errors_are_a_list_or_a_matcher_and_another_word_is_none_since_the_shape_reported_it() {
+        let apis = |written: &str| format!("type: graphql\napis:\n  - id: get\n    expect:\n      errors: {written}\n");
+        assert_eq!(api_checks(&apis("[]")), (vec![CheckKind::Errors], vec![]));
+        assert_eq!(api_checks(&apis("{$empty: false}")), (vec![CheckKind::Errors], vec![]));
+        assert_eq!(api_checks(&apis("FORBIDDEN")), (vec![], vec![vc_diagnostics::Code::V2306]));
+    }
+
+    #[test]
+    fn size_status_message_and_trailers_are_read_as_checks() {
+        let apis = "type: grpc\napis:\n  - id: get\n    expect:\n      body: {size: {$lt: 1kb}}\n      \
+                    statusMessage: {$contains: nope}\n      trailers: {X-Id: {$exists: true}}\n";
+        let (found, codes) = first_api(apis, |_, _, expect| {
+            expect.checks.iter().map(|check| (check.kind, check.target.clone())).collect::<Vec<_>>()
+        });
+        assert_eq!(codes, vec![]);
+        let trailer = Some(Path { segments: vec![Segment::Key("x-id".to_owned())] });
+        assert_eq!(
+            found,
+            [(CheckKind::StatusMessage, None), (CheckKind::Trailer, trailer), (CheckKind::Size, None)],
+            "a trailer name is lower case, as a header's"
+        );
     }
 
     #[test]
@@ -297,6 +297,16 @@ mod tests {
         assert_eq!(segments("a[b].c"), [key("a"), key("b"), key("c")]);
         assert_eq!(segments("a..b[open"), [key("a"), key("b"), key("open")]);
         assert_eq!(path(""), Path { segments: vec![] });
+    }
+
+    #[test]
+    fn a_json_path_root_is_the_body_itself() {
+        let segments = |text: &str| path(text).segments;
+        let key = |name: &str| Segment::Key(name.to_owned());
+        assert_eq!(segments("$"), []);
+        assert_eq!(segments("$.data.id"), [key("data"), key("id")]);
+        assert_eq!(segments("$[0].id"), [Segment::Index(0), key("id")]);
+        assert_eq!(segments("$id"), [key("$id")], "only a lone `$` before `.` or `[` is the root");
     }
 
     #[test]

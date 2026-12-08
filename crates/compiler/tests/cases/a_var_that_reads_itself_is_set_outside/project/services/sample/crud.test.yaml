@@ -1,0 +1,7 @@
+vars:
+  userId: 1
+tests:
+  - id: readsSeedSelf
+    call: sample#getUser
+    vars:
+      userId: ${var.userId}

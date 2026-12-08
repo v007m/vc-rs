@@ -1,4 +1,4 @@
-//! The warnings a load run's iterations raise (V5108, V5128, V5129, …), counted by code and
+//! The warnings a load run's iterations raise (V5108, …), counted by code and
 //! message for the run's notices (#128, D770).
 
 use std::collections::BTreeMap;
@@ -48,7 +48,7 @@ impl Watch {
     }
 
     /// Once everything published on `bus` so far is counted: one notice per distinct warning,
-    /// `V5128: The response has GraphQL errors: … (312 times)`, most frequent first.
+    /// `V5108: … (312 times)`, most frequent first.
     ///
     /// The bus hands over a missed count only where the feed has room, so it is flushed again
     /// once the tally has emptied the feed, and the count it was still owed is taken last.
@@ -124,7 +124,7 @@ impl Tally {
     }
 }
 
-/// `V5128: <message> (312 times)`, the message made safe to print.
+/// `V5108: <message> (312 times)`, the message made safe to print.
 fn line(code: Option<String>, message: &str, count: u64) -> String {
     let often = if count == 1 { "once".to_owned() } else { format!("{count} times") };
     let message = escape(message);

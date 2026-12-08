@@ -1,0 +1,20 @@
+type: sse
+name: The demo's event stream
+baseUrl: ${var.usersUrl}
+
+apis:
+  - id: ticks
+    name: Three ticks
+    path: /events
+    query:
+      count: 3
+
+  - id: dropped
+    name: Four ticks, but the connection drops after the second
+    path: /events
+    query:
+      count: 4
+      dropAt: 2
+      retry: 50
+    sse:
+      reconnect: true

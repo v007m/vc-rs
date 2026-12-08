@@ -13,8 +13,8 @@ const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: tru
 fn project() -> (tempfile::TempDir, Engine) {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("vibranium.config.yaml"), CONFIG).unwrap();
-    plugin(dir.path(), "report", "kind: reporter\npermissions: {secrets: [reportToken]}\n");
-    plugin(dir.path(), "stamp", "kind: auth\npermissions: {}\n");
+    plugin(dir.path(), "report", "type: reporter\npermissions: {secrets: [reportToken]}\n");
+    plugin(dir.path(), "stamp", "type: auth\npermissions: {}\n");
     let engine = plugin_engine(dir.path(), PluginStderr::Inherit);
     (dir, engine)
 }
@@ -22,7 +22,7 @@ fn project() -> (tempfile::TempDir, Engine) {
 fn plugin(root: &Path, id: &str, rest: &str) {
     fs::create_dir_all(root.join(id)).unwrap();
     let manifest = format!("id: {id}\nversion: 1.0.0\nentry: {{command: python3, args: [main.py]}}\n{rest}");
-    fs::write(root.join(id).join("vibranium-plugin.yaml"), manifest).unwrap();
+    fs::write(root.join(id).join("vibranium.plugin.yaml"), manifest).unwrap();
     fs::write(root.join(id).join("main.py"), "print()\n").unwrap();
 }
 
@@ -60,7 +60,7 @@ fn an_added_plugin_is_clean_until_it_asks_for_more_or_its_config_is_templated() 
     let (dir, engine) = project();
     added(&engine, "path:report");
     assert_eq!(checked(&engine), Vec::new());
-    let installed = dir.path().join(".vibranium/plugins/report/vibranium-plugin.yaml");
+    let installed = dir.path().join(".vibranium/plugins/report/vibranium.plugin.yaml");
     let manifest = fs::read_to_string(&installed).unwrap().replace("[reportToken]", "[reportToken, apiKey]");
     fs::write(&installed, manifest).unwrap();
     let found = checked(&engine);
@@ -96,7 +96,7 @@ fn a_broken_or_unreadable_installed_manifest_is_a_warning_and_no_plugin_code_run
     let (dir, engine) = project();
     fs::write(dir.path().join("report/main.py"), "open('ran', 'w')\n").unwrap();
     added(&engine, "path:report");
-    let installed = dir.path().join(".vibranium/plugins/report/vibranium-plugin.yaml");
+    let installed = dir.path().join(".vibranium/plugins/report/vibranium.plugin.yaml");
     fs::write(&installed, "id: [not, a, manifest\n").unwrap();
     let found = checked(&engine);
     assert_eq!(found.len(), 1, "{found:?}");

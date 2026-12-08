@@ -34,7 +34,7 @@ impl ApiUrls {
         let diagnostic = Diagnostic::new(self.code(), node.span, "`baseUrl` ends in `/`")
             .label("doubled by each path's leading `/`")
             .help(format!("write it without the trailing `/`: `baseUrl: {text}`"));
-        Some(fixed(node, diagnostic, ("Remove the trailing `/`", text.to_owned())))
+        Some(fixed(node, diagnostic, ("Drop the trailing `/`", text.to_owned())))
     }
 
     /// `path: users`, which runs into the host; a full URL or one starting with a template is

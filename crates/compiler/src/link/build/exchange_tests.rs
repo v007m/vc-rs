@@ -17,8 +17,8 @@ apis:
           event: tick
           data:
             match:
-              price: {gt: 0}
-              items[*].sku: {every: {startsWith: SKU-}}
+              price: {$gt: 0}
+              items[*].sku: {$every: {$startsWith: SKU-}}
   - id: chat
     type: websocket
     path: /chat
@@ -38,20 +38,21 @@ tests:
     exchange:
       - receive: {event: closed}
     expect:
-      messages: {some: {event: tick}, length: {gt: 1}}
+      messages: {$some: {event: tick}, $length: {$gt: 1}}
   - id: chatsInTurn
-    exchange:
-      - send: hello
-      - receive: {text: {startsWith: hi}}
-    expect:
-      messages: {none: {type: error}}
+    defaults:
+      expect:
+        messages: {$none: {type: error}}
     steps:
       - call: feed#chat
+        exchange:
+          - send: hello
+          - receive: {text: {$startsWith: hi}}
       - call: feed#chat
         exchange:
           - receive: {code: 1000, reason: done}
         expect:
-          messages: {every: {type: {in: [text, ping]}}}
+          messages: {$every: {type: {$in: [text, ping]}}}
 ";
 
 fn compiled() -> std::sync::Arc<Program> {
@@ -165,7 +166,7 @@ fn a_call_replaces_the_apis_exchange_whole_and_checks_its_messages_as_a_list() {
 }
 
 #[test]
-fn steps_inherit_the_tests_exchange_and_messages_unless_they_write_their_own() {
+fn steps_inherit_the_defaults_messages_unless_they_write_their_own() {
     let program = compiled();
     let [inheriting, own] = actions(&program, test(&program, "chatsInTurn"))[..] else { panic!() };
     assert_eq!(items(inheriting.exchange.as_deref().unwrap()), ["send hello", "receive fields(text: startsWith(hi))"]);

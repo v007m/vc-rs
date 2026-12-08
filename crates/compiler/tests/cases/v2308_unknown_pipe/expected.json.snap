@@ -26,11 +26,12 @@ input_file: crates/compiler/tests/cases/v2308_unknown_pipe/project
       "secondary": [],
       "notes": [],
       "help": [
-        "did you mean `trim`?"
+        "did you mean `trim`?",
+        "the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `lower`, `number`, `random`, `shuffle`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`"
       ],
       "fixes": [
         {
-          "title": "Replace with trim",
+          "title": "Write `trim`",
           "certain": false,
           "edits": [
             {

@@ -80,7 +80,7 @@ impl Transport for FakeTransport {
 #[must_use]
 pub fn status(code: u16) -> HttpResponse {
     let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    HttpResponse { status, headers: HeaderMap::new(), body: Bytes::new(), wire_size: 0 }
+    HttpResponse { status, headers: HeaderMap::new(), body: Bytes::new(), wire_size: 0, trailers: HeaderMap::new() }
 }
 
 fn echo(request: &RenderedRequest) -> HttpResponse {
@@ -92,7 +92,13 @@ fn echo(request: &RenderedRequest) -> HttpResponse {
         return status(404);
     }
     let body = Bytes::from(describe(request).to_string());
-    HttpResponse { status: StatusCode::OK, headers: HeaderMap::new(), wire_size: body.len() as u64, body }
+    HttpResponse {
+        status: StatusCode::OK,
+        headers: HeaderMap::new(),
+        wire_size: body.len() as u64,
+        body,
+        trailers: HeaderMap::new(),
+    }
 }
 
 fn describe(request: &RenderedRequest) -> Value {

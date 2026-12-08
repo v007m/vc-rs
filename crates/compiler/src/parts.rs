@@ -110,6 +110,9 @@ pub fn compile(root: &Node, walk: &Walk, cx: &mut Cx<'_>) -> IndexMap<SourceSpan
 /// The piece `node`, a part of `leaf`, compiles to.
 fn lower(cx: &mut Cx<'_>, (root, leaf): (&Node, &Leaf), node: &Node) -> Option<Piece> {
     let at = At { node, scope: leaf.scope };
+    if leaf.ty == LeafTy::Status && is_empty_list(node) && is_refresh_on(root, &leaf.path) {
+        return Some(Piece::Matcher(Matcher::Status(Vec::new())));
+    }
     let timeout = leaf.ty == LeafTy::Duration && is_timeout(root, &leaf.path);
     let piece = if timeout { unit(cx, at, &TIMEOUT) } else { piece(cx, at, leaf) }?;
     if let (Piece::Matcher(matcher), Some(key)) = (&piece, list_key(root, leaf)) {
@@ -166,7 +169,7 @@ const DURATION: UnitKind = UnitKind {
 /// A request's `timeout:`: the one `defaults.timeout` sets per run.
 const TIMEOUT: UnitKind = UnitKind {
     name: "duration",
-    help: "write it out, such as `2s`; to change the default timeout per run, use `--set defaults.timeout=10s` or `VIB_DEFAULTS_TIMEOUT`",
+    help: "write it out, such as `2s`; to change the default timeout per run, use `--set defaults.timeout=10s` or `VC_DEFAULTS_TIMEOUT`",
     parse: DURATION.parse,
 };
 
@@ -186,6 +189,16 @@ fn unit(cx: &mut Cx<'_>, at: At<'_>, kind: &UnitKind) -> Option<Piece> {
         return None;
     }
     cx.check((kind.parse)(text, at.node.span))
+}
+
+/// Whether `node` is `[]`.
+const fn is_empty_list(node: &Node) -> bool {
+    matches!(&node.value, Value::Seq(items) if items.is_empty())
+}
+
+/// Whether the leaf at `path` is an auth's `refreshOn:`, where `[]` turns the retry off.
+fn is_refresh_on(root: &Node, path: &[usize]) -> bool {
+    path.split_last().is_some_and(|(&last, parent)| key(root, parent, last) == Some("refreshOn"))
 }
 
 /// Whether the leaf at `path` is a request's `timeout:`, which `defaults.timeout` stands in for:
@@ -240,7 +253,10 @@ fn status(cx: &mut Cx<'_>, at: At<'_>) -> Option<Matcher> {
 fn status_pattern(cx: &mut Cx<'_>, node: &Node) -> Option<vc_model::StatusPattern> {
     let Some(scalar) = node.as_scalar() else {
         let message = format!("expected a status code or class, found {}", node.kind_name());
-        cx.push(Diagnostic::new(Code::V2302, node.span, message));
+        let diagnostic = Diagnostic::new(Code::V2302, node.span, message);
+        let matcher =
+            matches!(&node.value, Value::Map(entries) if entries.iter().any(|entry| entry.key.starts_with('$')));
+        cx.push(if matcher { diagnostic.help("a matcher is written alone, not in a list") } else { diagnostic });
         return None;
     };
     cx.check(vc_template::parse_status(&scalar.text, node.span))
@@ -285,6 +301,7 @@ const SCOPE_ROOTS: &[(Scope, AddRoots)] = &[
     (Scope::EXAMPLES, Roots::with_examples),
     (Scope::LOOP, Roots::in_loop),
     (Scope::FOR_EACH, Roots::in_for_each),
+    (Scope::FIELD, Roots::in_redact_rule),
 ];
 
 /// The roots a setting rendered once when the run starts reads (D350).
@@ -304,9 +321,6 @@ fn roots(scope: Scope) -> Roots {
     }
     if scope.has(Scope::RUN_START) { roots.only(RUN_START_ROOTS, RUN_START_HELP) } else { roots }
 }
-
-/// Bare names that mean `response.<name>` unless a step has that id (D150).
-const BARE_FIELDS: &[&str] = &["status", "headers", "body"];
 
 impl Cx<'_> {
     /// Records a problem.
@@ -329,21 +343,25 @@ impl Cx<'_> {
     }
 
     fn check_reference(&mut self, reference: &Reference, roots: &Roots) {
-        if self.is_step(reference.ns) {
+        reference.pipes.iter().filter_map(PipeRegistry::old_spelling).for_each(|found| self.push(found));
+        let chain = self.tools.pipes.check_chain(&reference.pipes, ValueType::Any);
+        self.check(chain);
+        if let Namespace::Step(id) = reference.ns {
+            if self.steps.contains(&id) {
+                self.part(reference);
+            }
             return;
         }
         if let Err(diagnostic) = roots.check(reference, self.strings) {
             self.push(*diagnostic);
         }
-        let chain = self.tools.pipes.check_chain(&reference.pipes, ValueType::Any);
-        self.check(chain);
     }
 
-    /// Whether `ns` is a step id the linker checks: any step but a bare field no action is named.
-    fn is_step(&self, ns: Namespace) -> bool {
-        let Namespace::Step(sym) = ns else { return false };
-        let bare = self.strings.resolve(sym).is_some_and(|name| BARE_FIELDS.contains(&name));
-        !bare || self.steps.contains(&sym)
+    /// V2105 for a step read whose first key is not a part of a response.
+    fn part(&mut self, reference: &Reference) {
+        if let Some(found) = Roots::unknown_part(reference, self.strings) {
+            self.push(found);
+        }
     }
 
     /// How the scalar at `node` is written, for exact spans.

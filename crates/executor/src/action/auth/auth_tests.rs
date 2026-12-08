@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use http::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE};
-use http::{HeaderMap, HeaderValue, StatusCode};
+use http::HeaderValue;
+use http::header::{AUTHORIZATION, COOKIE};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use vc_diagnostics::Code;
@@ -19,11 +19,11 @@ use vc_model::{
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
 use super::{NoAuth, chosen, flow::FlowRunner};
-use crate::fixture::{self, Fixture};
+use crate::fixture::{self, Fixture, json_response};
 use crate::{ActionCx, ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts, Saved};
 
 /// Issues `Bearer <token>-<n>` for the `n`th fetch; a `broken` auth is rejected, an `apiKey`
-/// one puts a query parameter and a cookie on the request, and a `flow` runs its steps.
+/// one puts a query parameter and a cookie on the request, and a `flow` runs its requests.
 #[derive(Default)]
 struct Issuer {
     fetched: AtomicUsize,
@@ -53,12 +53,6 @@ impl AuthProvider for Issuer {
         }
         Ok(Credentials::header("authorization", format!("Bearer {token}-{n}")))
     }
-}
-
-fn json_response(code: u16, body: &Value) -> HttpResponse {
-    let body = Bytes::from(body.to_string());
-    let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
 }
 
 /// Defines the auth `svc` of `kind`, whose `token` setting is its `token` var (default `t`).
@@ -308,6 +302,22 @@ async fn a_refresh_on_status_fetches_again_and_retries_once() {
     assert_eq!(issuer.fetched(), 3);
 }
 
+#[tokio::test]
+async fn a_refresh_on_class_fetches_again_on_any_status_in_it() {
+    let mut fixture = Fixture::new();
+    let id = define(&mut fixture, "bearer");
+    fixture.program.auth.get_mut(&id).unwrap().refresh_on = vec![vc_model::StatusPattern::Class(4)];
+    let call = fixture.call("/users");
+    fixture.api_mut(call).auth = uses(id, IndexMap::new());
+    let issuer = Arc::new(Issuer::default());
+    let answers = vec![vc_testkit::status(403), vc_testkit::status(200)];
+    let (cx, recordings) = context(fixture, Arc::clone(&issuer) as Arc<dyn AuthProvider>, answers);
+    assert!(run(&cx, call).await.outcome.failure().is_none());
+    let sent: Vec<_> = recordings.take().iter().map(|recorded| header(recorded, &AUTHORIZATION)).collect();
+    assert_eq!(sent, [Some("Bearer t-1".to_owned()), Some("Bearer t-2".to_owned())]);
+    assert_eq!(issuer.fetched(), 2);
+}
+
 /// Holds each request carrying `Bearer t-1` until all have come, then answers them 401 one
 /// at a time, each once the one before has been retried with a new token, which gets 200.
 struct RejectedInTurn {
@@ -410,6 +420,80 @@ async fn credentials_that_cannot_go_on_a_request_fail_with_v5114() {
     assert_eq!(recordings.take().len(), 0);
 }
 
+/// Sends the `expiresIn` setting it was given as its token.
+struct Lifetime;
+
+#[async_trait]
+impl AuthProvider for Lifetime {
+    async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
+        let given = request.settings.get("expiresIn").map_or_else(|| "unset".to_owned(), Value::to_string);
+        Ok(Credentials::header("authorization", format!("Bearer {given}")))
+    }
+}
+
+async fn lifetime_given(expires_in: Option<&str>) -> Option<String> {
+    let mut fixture = Fixture::new();
+    let id = define(&mut fixture, "jwt");
+    let def = fixture.program.auth.get(&id).cloned();
+    let mut def = def.unwrap();
+    def.vars.values = fixture.vars(&[("token", "t"), ("name", "2m")]);
+    def.expires_in = expires_in.map(|text| fixture.template(text));
+    fixture.program.auth.insert(id, def);
+    let call = fixture.call("/users");
+    fixture.api_mut(call).auth = uses(id, IndexMap::new());
+    let (cx, recordings) = context(fixture, Arc::new(Lifetime), vec![vc_testkit::status(200)]);
+    assert!(run(&cx, call).await.outcome.failure().is_none());
+    header(&recordings.take()[0], &AUTHORIZATION)
+}
+
+#[tokio::test]
+async fn an_auth_without_requests_is_given_its_expires_in_as_seconds_or_as_rendered() {
+    assert_eq!(lifetime_given(Some("${var.name}")).await.as_deref(), Some("Bearer 120"));
+    assert_eq!(lifetime_given(Some("1h")).await.as_deref(), Some("Bearer 3600"));
+    assert_eq!(lifetime_given(Some("500ms")).await.as_deref(), Some("Bearer 1"));
+    assert_eq!(lifetime_given(Some("1500ms")).await.as_deref(), Some("Bearer 2"));
+    assert_eq!(lifetime_given(Some("soon")).await.as_deref(), Some("Bearer \"soon\""));
+    assert_eq!(lifetime_given(None).await.as_deref(), Some("Bearer unset"));
+}
+
+/// Sends its `clientAssertion`'s `expiresIn` as its token.
+struct AssertionLifetime;
+
+#[async_trait]
+impl AuthProvider for AssertionLifetime {
+    async fn credentials(&self, request: &AuthRequest) -> Result<Credentials, AuthError> {
+        let given = request.settings.get("clientAssertion").and_then(|block| block.get("expiresIn"));
+        Ok(Credentials::header(
+            "authorization",
+            format!("Bearer {}", given.map_or_else(|| "unset".to_owned(), Value::to_string)),
+        ))
+    }
+}
+
+async fn assertion_lifetime_given(expires_in: Option<&str>) -> Option<String> {
+    let mut fixture = Fixture::new();
+    let id = define(&mut fixture, "oauth2ClientCredentials");
+    let mut def = fixture.program.auth.get(&id).cloned().unwrap();
+    def.vars.values = fixture.vars(&[("token", "t"), ("name", "2m")]);
+    let mut block = IndexMap::from([("alg".to_owned(), fixture.value("HS256"))]);
+    block.extend(expires_in.map(|text| ("expiresIn".to_owned(), fixture.value(text))));
+    def.settings.insert("clientAssertion".to_owned(), TemplateValue::Map(block));
+    fixture.program.auth.insert(id, def);
+    let call = fixture.call("/users");
+    fixture.api_mut(call).auth = uses(id, IndexMap::new());
+    let (cx, recordings) = context(fixture, Arc::new(AssertionLifetime), vec![vc_testkit::status(200)]);
+    assert!(run(&cx, call).await.outcome.failure().is_none());
+    header(&recordings.take()[0], &AUTHORIZATION)
+}
+
+#[tokio::test]
+async fn a_client_assertion_is_given_its_expires_in_as_seconds_or_as_rendered() {
+    assert_eq!(assertion_lifetime_given(Some("${var.name}")).await.as_deref(), Some("Bearer 120"));
+    assert_eq!(assertion_lifetime_given(Some("90s")).await.as_deref(), Some("Bearer 90"));
+    assert_eq!(assertion_lifetime_given(Some("soon")).await.as_deref(), Some("Bearer \"soon\""));
+    assert_eq!(assertion_lifetime_given(None).await.as_deref(), Some("Bearer unset"));
+}
+
 /// A `flow` auth `svc` whose one inline step (`login`) posts the `user` var to `/login` and
 /// saves the token it answers with; `apply` puts it in `authorization`.
 fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {
@@ -426,7 +510,7 @@ fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {
     fixture.action_mut(login).id = Some(fixture.sym("login"));
     fixture.action_mut(login).save.values = fixture.vars(&[("token", "${response.body.access_token}")]);
     let mut def = AuthDef::new(id, "flow");
-    def.steps = vec![login];
+    def.requests = vec![login];
     def.vars.values = fixture.vars(&[("user", "ada")]);
     let headers = TemplateValue::Map([("authorization".to_owned(), fixture.value("Bearer ${var.token}"))].into());
     def.settings = [("apply".to_owned(), TemplateValue::Map([("headers".to_owned(), headers)].into()))].into();
@@ -436,7 +520,7 @@ fn flow(fixture: &mut Fixture, expires_in: Option<&str>) -> AuthId {
 }
 
 #[tokio::test]
-async fn a_flow_runs_its_steps_and_applies_what_they_saved() {
+async fn a_flow_runs_its_requests_and_applies_what_they_saved() {
     let mut fixture = Fixture::new();
     let id = flow(&mut fixture, None);
     let call = fixture.call("/users");
@@ -463,7 +547,7 @@ async fn a_failing_flow_step_fails_the_call_naming_the_step_but_not_its_response
     let report = run(&cx, call).await;
     assert_eq!(code(&report), Some(Code::V5114.to_string()));
     let message = &report.outcome.failure().unwrap().message;
-    assert!(message.contains("step `login` failed") && !message.contains("hunter22"), "{message}");
+    assert!(message.contains("request `login` failed") && !message.contains("hunter22"), "{message}");
     assert_eq!(recordings.take().len(), 1);
 }
 
@@ -513,7 +597,7 @@ async fn a_flow_s_expiry_past_a_year_is_held_for_a_year_and_then_fetched_again()
 }
 
 #[tokio::test]
-async fn a_flow_fails_on_an_expiry_that_is_no_duration_or_an_empty_list_of_steps() {
+async fn a_flow_fails_on_an_expiry_that_is_no_duration_or_an_empty_list_of_requests() {
     let mut fixture = Fixture::new();
     let id = flow(&mut fixture, Some("soon"));
     let mut def = fixture.program.auth[&id].clone();
@@ -522,19 +606,19 @@ async fn a_flow_fails_on_an_expiry_that_is_no_duration_or_an_empty_list_of_steps
     let runner = FlowRunner::new(Arc::clone(&cx), &def, ada());
     let error = vc_interfaces::ActionRunner::run(&runner).await.unwrap_err();
     assert!(matches!(&error, AuthError::Flow { reason, .. } if reason.contains("expiresIn")), "{error}");
-    def.steps.clear();
+    def.requests.clear();
     let runner = FlowRunner::new(cx, &def, ada());
     let error = vc_interfaces::ActionRunner::run(&runner).await.unwrap_err();
-    assert!(matches!(&error, AuthError::Flow { reason, .. } if reason.contains("no steps")), "{error}");
+    assert!(matches!(&error, AuthError::Flow { reason, .. } if reason.contains("no requests")), "{error}");
 }
 
 #[tokio::test]
-async fn the_start_up_check_reaches_a_flow_s_steps() {
+async fn the_start_up_check_reaches_a_flow_s_requests() {
     let mut fixture = Fixture::new();
     let id = flow(&mut fixture, None);
     let call = fixture.call("/users");
     fixture.api_mut(call).auth = uses(id, IndexMap::new());
-    let login = fixture.program.auth[&id].steps[0];
+    let login = fixture.program.auth[&id].requests[0];
     let parts = PipelineParts::new(Arc::new(FakeTransport::scripted(Vec::new())), HostLimits::spawn(1));
     let calls_only = ActionExecutors::new().with(crate::ActionKindTag::Call, Arc::new(crate::CallExecutor::new(parts)));
     let error = calls_only.check(&fixture.program, vec![call]).unwrap_err();

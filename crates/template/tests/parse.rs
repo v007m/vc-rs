@@ -320,3 +320,16 @@ proptest! {
         let _ = vc_template::parse(&text, plain(&text), &mut StringTable::new());
     }
 }
+
+#[test]
+fn a_template_header_key_matches_in_any_case() {
+    let path = |text: &str, strings: &mut StringTable| -> Vec<Segment> {
+        vc_template::parse(text, plain(text), strings).unwrap().single_ref().unwrap().path.segments.clone()
+    };
+    let mut strings = StringTable::new();
+    assert_eq!(path("${response.headers[\"Content-Type\"]}", &mut strings), keys(&["headers", "content-type"]));
+    assert_eq!(path("${request.headers['X-Request-Id']}", &mut strings), keys(&["headers", "x-request-id"]));
+    assert_eq!(path("${step.first.headers[\"ETag\"].x}", &mut strings), keys(&["headers", "etag", "x"]));
+    assert_eq!(path("${response.body[\"Content-Type\"]}", &mut strings), keys(&["body", "Content-Type"]));
+    assert_eq!(path("${var.headers[\"Content-Type\"]}", &mut strings), keys(&["headers", "Content-Type"]));
+}

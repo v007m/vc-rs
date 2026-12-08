@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use serde_json::Value;
 use vc_model::Method;
 
-use crate::FetchError;
+use crate::{DraftGrpc, FetchError};
 
 /// Reads one kind of foreign file into an [`ImportDraft`].
 ///
@@ -50,6 +50,13 @@ pub trait Importer: Send + Sync {
     fn keeps_snapshot(&self) -> bool {
         false
     }
+
+    /// Whether this kind reads protobuf descriptors (gRPC). The engine then hands it an encoded
+    /// `FileDescriptorSet`: the `.proto` at the source compiled under the project's proto roots,
+    /// its location the import name, or a server's reflection, its location the server's URL.
+    fn reads_descriptors(&self) -> bool {
+        false
+    }
 }
 
 /// The file being imported: where it came from and its bytes, already fetched or read.
@@ -83,7 +90,7 @@ pub struct ImportOptions {
     pub auth: bool,
     /// `--include`: only operations with one of these tags or path prefixes; all when empty.
     pub include: Vec<String>,
-    /// `--only`: only these operation IDs; all when empty.
+    /// `--operation`: only these operation IDs; all when empty.
     pub only: Vec<String>,
     /// HAR `--flow`: the test replaying the recording, `<fileId>#<testId>`; none when not asked.
     pub flow: Option<String>,
@@ -147,6 +154,8 @@ pub struct DraftGroup {
     pub apis: Vec<DraftApi>,
     /// The tests `--tests`, `--negative` and `--auth` asked for, in file `<fileId>.crud`.
     pub tests: Vec<DraftTest>,
+    /// A gRPC api file: its `grpc` block and rpcs, written in place of `apis`.
+    pub grpc: Option<DraftGrpc>,
 }
 
 /// One api of a draft.
@@ -317,7 +326,7 @@ pub struct ImportNote {
 #[non_exhaustive]
 pub enum ImportError {
     /// No importer is registered for the kind.
-    #[error("unknown import kind {kind:?}; known: {}", known.join(", "))]
+    #[error("unknown import kind `{kind}`")]
     UnknownKind {
         /// The kind asked for.
         kind: String,

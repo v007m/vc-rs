@@ -1,0 +1,35 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/convention_renames_are_suggestions/project
+---
+warning[V4001]: test ID `getUser` does not start with a third-person verb
+ --> services/sample/crud.test.yaml:2:9
+  |
+2 |   - id: getUser
+  |         ^^^^^^^ rename it
+  = help: test IDs are camelCase third-person verbs: `readsOneUser`
+  = fix: Rename `getUser` to `readsOneUser`
+
+warning[V4004]: tag `Smoke_Test` is not lower kebab-case
+ --> services/sample/crud.test.yaml:4:12
+  |
+4 |     tags: [Smoke_Test, Smoke]
+  |            ^^^^^^^^^^ rename it
+  = help: tags are lower case, with a dash between words: `smoke-test`
+  = fix: Rename `Smoke_Test` to `smoke-test`
+
+warning[V4004]: tag `Smoke` is not lower kebab-case
+ --> services/sample/crud.test.yaml:4:24
+  |
+4 |     tags: [Smoke_Test, Smoke]
+  |                        ^^^^^ rename it
+  = help: tags are lower case, with a dash between words: `smoke`
+  = fix: Write `smoke` (certain)
+
+warning[V4001]: test ID `PlacesOrder` is not camelCase
+ --> services/sample/crud.test.yaml:7:9
+  |
+7 |   - id: PlacesOrder
+  |         ^^^^^^^^^^^ rename it
+  = help: test IDs are camelCase third-person verbs: `placesOrder`
+  = fix: Write `placesOrder` (certain)

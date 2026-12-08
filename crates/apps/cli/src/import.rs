@@ -14,9 +14,10 @@ use crate::{Outcome, changes, project};
 /// `vc import …`.
 #[derive(Args)]
 pub struct ImportArgs {
-    /// The kind of file: `openapi`, `curl`, `har`, `postman`, `bruno` or `http`.
+    /// The kind of file: `openapi`, `curl`, `har`, `postman`, `bruno`, `http` or `grpc`.
     kind: String,
-    /// The URL or path of the spec or recording, or the folder of a Bruno collection.
+    /// The URL or path of the spec or recording, the folder of a Bruno collection, or for
+    /// `grpc` a `.proto` in the project or a server's `grpc://host:port` to ask by reflection.
     source: String,
     /// The file ID of the api file to fill, such as `users`; derived from the spec when left
     /// out.
@@ -28,8 +29,8 @@ pub struct ImportArgs {
     #[arg(long, value_name = "TAG_OR_PATH")]
     include: Vec<String>,
     /// Only the operation with this operation ID; repeat for more.
-    #[arg(long, value_name = "OPERATION_ID")]
-    only: Vec<String>,
+    #[arg(long, alias = "only", value_name = "OPERATION_ID")]
+    operation: Vec<String>,
     /// The active profiles whose vars fill the `--header`s, and whose base URLs a recording's
     /// hosts are matched against, as a comma list or repeated.
     #[arg(long = "profile", value_name = "IDS")]
@@ -121,7 +122,7 @@ pub fn import(args: &ImportArgs, project: Option<&Path>) -> anyhow::Result<Outco
         negative: args.tests.negative,
         auth: args.tests.auth,
         include: args.include.clone(),
-        only: args.only.clone(),
+        only: args.operation.clone(),
         profiles: args.profiles.clone(),
         headers,
         flow: args.recording.flow.clone(),

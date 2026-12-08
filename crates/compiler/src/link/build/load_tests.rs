@@ -2,19 +2,18 @@ use std::sync::Arc;
 
 use vc_diagnostics::{Category, Code};
 use vc_model::{
-    AgentPolicy, ContentHash, Matcher, MatcherArg, Method, Program, SourceFile, SourcePath, TemplateValue,
-    WriteDefinitions,
+    Access, AgentPolicy, CallAccess, ContentHash, Matcher, MatcherArg, Program, SourceFile, SourcePath, TemplateValue,
 };
 
 use crate::{CompileInput, Compiled};
 
-const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    agents:\n      run: true\n      call: [GET, POST]\n      approve: [PUT, DELETE]\n      writeDefinitions: ask\n  - id: prod\n    agents: {writeDefinitions: true}\n  - id: local\n";
+const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    agents:\n      run: allow\n      call: {read: allow, change: ask, delete: ask}\n      write: ask\n  - id: prod\n    agents: {write: allow}\n  - id: local\n";
 
-const APIS: &str = "baseUrl: ${var.baseUrl}\nsource:\n  openapi: specs/users.yaml\n  headers: {x-key: '${var.baseUrl}'}\n  include: [users]\n  only: [listUsers]\napis:\n  - id: list\n    path: /users\n    operationId: listUsers\n  - id: get\n    path: /users/1\n";
+const APIS: &str = "baseUrl: ${var.baseUrl}\nsource:\n  openapi: /specs/users.yaml\n  headers: {x-key: '${var.baseUrl}'}\n  include: [users]\n  operations: [listUsers]\napis:\n  - id: list\n    path: /users\n    operationId: listUsers\n  - id: get\n    path: /users/1\n";
 
 const TESTS: &str = "tests:\n  - id: listsUsers\n    call: users#list\n  - id: getsUser\n    call: users#get\n";
 
-const LOAD: &str = "name: Peak\nmix:\n  - test: users.crud#listsUsers\n    weight: 3\n    thresholds: {p95: {lt: 200ms}}\n  - {test: users.crud#getsUser, weight: 1}\nstages:\n  - {duration: 1m, users: 10}\n  - {duration: 30s, users: 0}\nthinkTime: {min: 1s, max: 3s}\nchecks: full\nthresholds: {errorRate: {lt: 0.01}, p99: {lt: 1s}}\nabortOn: [errorRate]\n";
+const LOAD: &str = "name: Peak\nmix:\n  - test: users.crud#listsUsers\n    weight: 3\n    thresholds: {p95: {$lt: 200ms}}\n  - {test: users.crud#getsUser, weight: 1}\nstages:\n  - {duration: 1m, users: 10}\n  - {duration: 30s, users: 0}\nthinkTime: {min: 1s, max: 3s}\nexpect: all\nthresholds: {errorRate: {$lt: 1%}, p99: {$lt: 1s}}\nabortOn: [errorRate]\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
@@ -80,7 +79,7 @@ fn an_unknown_mix_test_is_v2003() {
 }
 
 #[test]
-fn an_error_rate_takes_a_percentage_or_a_share() {
+fn an_error_rate_takes_a_percentage() {
     let rate = |threshold: &str| {
         let program = build(&format!(
             "mix:\n  - {{test: users.crud#getsUser, weight: 1}}\nstages:\n  - {{duration: 2s, users: 1}}\nthresholds: {{errorRate: {threshold}}}\n"
@@ -91,11 +90,22 @@ fn an_error_rate_takes_a_percentage_or_a_share() {
         share.clone()
     };
     let share = |value| serde_json::Number::from_f64(value).unwrap();
-    assert_eq!([rate("{lt: 1%}"), rate("{lt: 0.01}"), rate("{gte: 100%}")], [share(0.01), share(0.01), share(1.0)]);
+    assert_eq!([rate("{$lt: 1%}"), rate("{$lt: 0.5%}"), rate("{$gte: 100%}")], [share(0.01), share(0.005), share(1.0)]);
     let compiled =
-        compile("mix:\n  - {test: users.crud#getsUser, weight: 1}\nstages: []\nthresholds: {errorRate: {lt: 150%}}\n");
+        compile("mix:\n  - {test: users.crud#getsUser, weight: 1}\nstages: []\nthresholds: {errorRate: {$lt: 150%}}\n");
     let codes: Vec<_> = compiled.diagnostics.iter().map(|found| found.code).collect();
     assert_eq!(codes, [Code::V2301]);
+}
+
+#[test]
+fn a_share_for_an_error_rate_is_v2301_with_a_percentage_fix() {
+    let compiled =
+        compile("mix:\n  - {test: users.crud#getsUser, weight: 1}\nstages: []\nthresholds: {errorRate: {$lt: 0.01}}\n");
+    let all: Vec<_> = compiled.diagnostics.iter().collect();
+    let [found] = &all[..] else { panic!("{all:?}") };
+    assert_eq!(found.code, Code::V2301);
+    assert_eq!(found.fixes[0].edits[0].new_text, "1%");
+    assert!(found.fixes[0].certain);
 }
 
 #[test]
@@ -104,15 +114,11 @@ fn builds_profile_agents_rules() {
     let policy =
         |id: &str| &program.profiles.values().find(|profile| program.str(profile.id.sym()) == Some(id)).unwrap().agents;
     let dev = policy("dev");
-    assert!(dev.run);
-    assert_eq!(
-        (&dev.call[..], &dev.approve[..]),
-        (&[Method::Get, Method::Post][..], &[Method::Put, Method::Delete][..])
-    );
-    assert_eq!(dev.write_definitions, WriteDefinitions::Ask);
+    assert_eq!((dev.run, dev.write), (Access::Allow, Access::Ask));
+    assert_eq!(dev.call, CallAccess { read: Access::Allow, change: Access::Ask, delete: Access::Ask });
     let prod = policy("prod");
-    assert!(!prod.run && prod.call.is_empty());
-    assert_eq!(prod.write_definitions, WriteDefinitions::Allow);
+    assert_eq!((prod.run, prod.call), (Access::Deny, CallAccess::default()));
+    assert_eq!(prod.write, Access::Allow);
     assert_eq!(policy("local"), &AgentPolicy::default());
 }
 
@@ -121,9 +127,9 @@ fn builds_an_api_files_source_and_operation_ids() {
     let program = build(LOAD);
     let group = program.api_groups.values().next().unwrap();
     let source = group.source.as_ref().unwrap();
-    assert_eq!((source.openapi.as_str(), &source.include[..]), ("specs/users.yaml", &["users".to_owned()][..]));
+    assert_eq!((source.openapi.as_str(), &source.include[..]), ("/specs/users.yaml", &["users".to_owned()][..]));
     assert_eq!(source.headers.keys().collect::<Vec<_>>(), ["x-key"]);
-    assert_eq!(source.only, ["listUsers"]);
+    assert_eq!(source.operations, ["listUsers"]);
     let ids: Vec<_> = program.apis.values().map(|api| api.operation_id.as_deref()).collect();
     assert_eq!(ids, [Some("listUsers"), None]);
 }

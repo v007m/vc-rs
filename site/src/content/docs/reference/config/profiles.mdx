@@ -11,7 +11,7 @@ A profile is a named set of values that replace the config's [`vars`](/vc-rs/ref
 
 ```yaml title="vibranium.config.yaml"
 profiles:
-  - id: default
+  - id: dev
     default: true
   - id: staging
     vars:
@@ -23,7 +23,7 @@ profiles:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `profiles` | list | — | yes | At least one profile. |
-| `profiles[].id` | text | — | yes | A lower-case word: `staging`, `eu`. |
+| `profiles[].id` | camelCase ID | — | yes | `staging`, `eu`, `usEast`. |
 | `profiles[].default` | boolean | `false` | no | Active when no profile is named. Only one may be `true`. |
 | `profiles[].name` | text | none | no | A display name. |
 | `profiles[].vars` | map | none | no | Values that replace the config's `vars`. |
@@ -31,17 +31,17 @@ profiles:
 
 ## Examples
 
-These run in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), with `VIB_VAR_region=dotenv` in `.env`.
+These run in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), with `VC_VAR_region=dotenv` in `.env`.
 
 Which profile is active, and why:
 
 ```console
-$ vc config explain profile
-profile = default  (vibranium.config.yaml)
+$ vc config explain profiles
+profiles = dev  (vibranium.config.yaml)
 
-$ VIB_PROFILE=staging vc config explain profile
-profile = staging  (VIB_PROFILE)
-  over default  (vibranium.config.yaml)
+$ VC_PROFILES=staging vc config explain profiles
+profiles = staging  (VC_PROFILES)
+  over dev  (vibranium.config.yaml)
 ```
 
 Several profiles apply in order. Later ones win:
@@ -61,7 +61,7 @@ An unknown profile:
 ```console
 $ vc run slow.timing --profile prod
 error: --profile: no profile `prod`
-  = help: the profiles are default, staging, eu
+  = help: the profiles are dev, staging, eu
 ```
 
 Two defaults:
@@ -69,7 +69,7 @@ Two defaults:
 ```yaml wrong V3102 title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
   - id: staging
     default: true
@@ -81,11 +81,13 @@ error[V3102]: profile `staging` is a second default profile
  --> vibranium.config.yaml:6:14
   |
 4 |     default: true
-  |              ---- `default` is the default
+  |              ---- `dev` is the default
 5 |   - id: staging
 6 |     default: true
   |              ^^^^ also `default: true`
   = help: mark one profile `default: true`; pick another for a run with `--profile`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 No profiles at all:
@@ -102,26 +104,30 @@ error[V3101]: the config defines no profile
 1 | syntaxVersion: 2
   | ^^^^^^^^^^^^^ in this config
   = help: add `profiles:` with one profile marked `default: true`, such as `- id: dev`
+
+1 error · 0 warnings · 1 file checked
 ```
 
-A profile ID that is not lower case is a warning:
+A profile ID that is not camelCase is a warning:
 
 ```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
   - id: Eu
 ```
 
 ```console
 $ vc check
-warning[V4004]: profile `Eu` is not a lower-case word
+warning[V4004]: profile `Eu` is not camelCase
  --> vibranium.config.yaml:5:9
   |
 5 |   - id: Eu
   |         ^^ rename it
-  = help: profiles are lower-case single words: `eu`, also where it is used
+  = help: profile IDs are camelCase: `eu`, also where it is used
+
+0 errors · 1 warning · 1 file checked
 ```
 
 ## Try it
@@ -142,16 +148,16 @@ profiles:
 
 ## How it behaves
 
-- Name a profile with `--profile staging` or `VIB_PROFILE=staging`. Otherwise the one marked `default: true` applies.
+- Name a profile with `--profile staging` or `VC_PROFILES=staging`. Otherwise the one marked `default: true` applies.
 - A profile changes values, never logic.
 - A var a profile sets replaces the config's value whole. A map is not merged.
 - Api and test files may have their own `profiles` list, to change that file's `vars`. Each ID there must exist in the config.
 
 ## Common errors
 
-- [V3101](/vc-rs/reference/diagnostics/v3101/): no profiles, or none marked `default: true` while neither the user config, `.env` nor `VIB_PROFILE` names one. A run without `--profile` would have none active.
+- [V3101](/vc-rs/reference/diagnostics/v3101/): no profiles, or none marked `default: true` while neither the user config, `.env` nor `VC_PROFILES` names one. A run without `--profile` would have none active.
 - [V3102](/vc-rs/reference/diagnostics/v3102/): a second default profile.
-- [V4004](/vc-rs/reference/diagnostics/v4004/): a profile ID that is not a lower-case word.
+- [V4004](/vc-rs/reference/diagnostics/v4004/): a profile ID that is not camelCase.
 
 ## Related
 

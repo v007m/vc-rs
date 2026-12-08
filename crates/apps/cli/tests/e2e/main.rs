@@ -1,8 +1,8 @@
 //! End-to-end runs of the real `vc` binary against an in-process mock server: auth, lifecycle
 //! blocks and cleanups, retries and backoff, polls, loops, the per-host limit, timing checks, load
 //! thresholds, the config layers, `--changed`, `command:` actions, hooks, computed bodies, file,
-//! form and multipart bodies, `graphql`, `sse` and `websocket` apis, client certificates and
-//! `vc check` of their files, `awsSigV4` signatures the mock checks, the report files, `vc call`,
+//! form and multipart bodies, `graphql`, `sse`, `websocket` and `grpc` apis, client certificates and
+//! `vc check` of their files, `awsSigV4` signatures and `jwt` tokens the mock checks, the report files, `vc call`,
 //! `vc explain`, the completion scripts, `vc ui`, `vc sync` with `source.headers`, and the docs
 //! playground printing what `vc run` prints.
 //! Each test gets its own project, home folder and server.
@@ -12,6 +12,7 @@
 mod alerts;
 mod allowed;
 mod approvals;
+mod attempts;
 mod auth;
 mod bodies;
 mod cache;
@@ -26,9 +27,14 @@ mod generated;
 mod graphql;
 mod graphql_errors;
 mod graphql_saves;
+mod grpc;
+mod grpc_import;
+mod grpc_reflection;
 mod history;
 mod hooks;
 mod import;
+mod json_files;
+mod jwt;
 mod labels;
 mod layers;
 mod lifecycle;
@@ -45,6 +51,7 @@ mod redaction;
 mod report_dir;
 mod reports;
 mod scheduling;
+mod setup;
 mod sigv4;
 mod spec_headers;
 mod sse;
@@ -118,7 +125,7 @@ pub(crate) const SCRIPTED: (&str, &str) = (
 );
 
 impl Project {
-    /// `vc <args>` in the project, with no colour, its own home and no `VIB_*` from outside.
+    /// `vc <args>` in the project, with no colour, its own home and no `VC_*` or `VIB_*` from outside.
     pub(crate) fn vc(&self, args: &[&str]) -> Command {
         let mut vc = cargo_bin_cmd!("vc");
         vc.current_dir(self.path()).args(args).env("NO_COLOR", "1");
@@ -138,7 +145,7 @@ impl Project {
 fn isolate(vc: &mut Command, home: &Path) {
     vc.env("HOME", home).env("XDG_CONFIG_HOME", home).env_remove("APPDATA");
     for (name, _) in std::env::vars_os() {
-        if name.to_string_lossy().starts_with("VIB_") {
+        if name.to_string_lossy().starts_with("VIB_") || name.to_string_lossy().starts_with("VC_") {
             vc.env_remove(name);
         }
     }

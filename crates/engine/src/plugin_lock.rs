@@ -79,7 +79,7 @@ pub fn render(plugins: &[Locked]) -> String {
         }
         out.push_str("    permissions:\n");
         let granted = &plugin.permissions;
-        for (key, values) in [("network", &granted.network), ("secrets", &granted.secrets), ("files", &granted.files)] {
+        for (key, values) in [("hosts", &granted.network), ("secrets", &granted.secrets), ("files", &granted.files)] {
             let listed = values.iter().map(|value| write_text(value, true)).collect::<Vec<_>>().join(", ");
             let _ = writeln!(out, "      {key}: [{listed}]");
         }
@@ -116,10 +116,10 @@ mod tests {
             "lockVersion: 1\nplugins:\n",
             "  - id: acmeAuth\n    source: npm:@acme/acmeAuth@^2\n    resolved: \"@acme/acmeAuth@2.1.0\"\n",
             "    integrity: sha512-abc==\n    permissions:\n",
-            "      network: [api.acme.dev]\n      secrets: []\n      files: []\n",
+            "      hosts: [api.acme.dev]\n      secrets: []\n      files: []\n",
             "  - id: report\n    source: npm:@acme/report@^2\n    resolved: \"@acme/report@2.1.0\"\n",
             "    integrity: sha512-abc==\n    permissions:\n",
-            "      network: [api.acme.dev]\n      secrets: [reportToken]\n      files: []\n",
+            "      hosts: [api.acme.dev]\n      secrets: [reportToken]\n      files: []\n",
         );
         assert!(text.ends_with(body), "{text}");
         assert_eq!(read(&text).unwrap(), plugins);

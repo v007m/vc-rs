@@ -91,7 +91,7 @@ tests:
     expect:
       body:
         match:
-          '[*].name': { every: { type: string } }
+          '[*].name': { $every: { $type: string } }
           '[0].name': Ada Lovelace
           '[-1].id': "2"
 ```
@@ -117,7 +117,7 @@ tests:
 ## How it behaves
 
 - A path that is not there at run time, such as an index past the end, fails the action with V5111. The message shows the value it found.
-- A path with `[*]` gives a list, so under `match` it takes a list matcher such as `every`, `some`, `none`, `length` or `contains`.
+- A path with `[*]` gives a list, so under `match` it takes a list matcher such as `$every`, `$some`, `$none`, `$length` or `$contains`.
 - To filter a list, use CEL: `response.body.filter(u, u.active)`.
 - A dash in an unquoted name ends the path, so `${var.order.x-trace}` is a syntax error. Quote it: `${var.order['x-trace']}`.
 
@@ -138,7 +138,7 @@ error[V2305]: invalid template: expected `}` or `|`
   |
 8 |       payload: ${var.order.x-trace}
   |                             ^
-  = help: write `${namespace.path | pipe}`; write `$${` for a literal `${`
+  = help: write `${root.path | pipe}`; write `$${` for a literal `${`
 ```
 
 - [V2305](/vc-rs/reference/diagnostics/v2305/): the path does not parse.

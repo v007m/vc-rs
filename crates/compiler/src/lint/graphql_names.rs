@@ -30,7 +30,7 @@ impl Lint for GraphqlNames {
 /// V4010 at the keyword of `operation`, or the `{` of a shorthand query; named after the api only
 /// when the document is its `own`, used by no other api.
 fn unnamed((document, own): (&Document<'_>, bool), operation: &GraphqlOperation) -> Diagnostic {
-    let span = document.spot(&operation.head).unwrap_or(document.query.span);
+    let span = document.spot(&operation.head).unwrap_or(document.node.span);
     let name = link::text(document.api, "id").filter(|_| own).and_then(operation_name);
     let help = name.as_ref().map_or_else(
         || "name the operation, such as `query GetUser`".to_owned(),
@@ -64,7 +64,7 @@ fn naming(document: &Document<'_>, operation: &GraphqlOperation, name: &str) -> 
         (operation.head.end, format!(" {name}"))
     };
     let span = document.spot(&(at..at))?;
-    Some(Fix::certain(format!("Name it {name}"), vec![TextEdit::replace(span, text)]))
+    Some(Fix::certain(format!("Write `{name}`"), vec![TextEdit::replace(span, text)]))
 }
 
 /// The api ID `id` as an operation name: `getUser` is `GetUser`; `None` when it is no GraphQL name.

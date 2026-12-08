@@ -217,6 +217,33 @@ fn finds_no_project_without_a_config() {
 }
 
 #[test]
+fn a_yml_config_is_named_in_the_missing_project_help() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("vibranium.config.yml"), "syntaxVersion: 2\n").unwrap();
+    let Err(error) = EngineBuilder::for_project(dir.path()) else { panic!("a .yml config is not a project") };
+    assert!(matches!(error, EngineError::NoProject { yml: true, .. }), "{error:?}");
+    let help = error.help().unwrap_or_default();
+    assert!(help.contains("a `.yml` file is not read") && help.contains("`vibranium.config.yaml`"), "{help}");
+    let empty = tempfile::tempdir().unwrap();
+    let Err(error) = EngineBuilder::for_project(empty.path()) else { panic!("an empty folder is not a project") };
+    assert!(matches!(error, EngineError::NoProject { yml: false, .. }), "{error:?}");
+}
+
+#[test]
+fn a_yml_definition_file_is_a_warning_and_a_yml_path_says_why() {
+    let misnamed = ("services/users/j.test.yml", b"tests: []\n".as_slice());
+    let engine = engine(&[CONFIG, USERS, misnamed], Arc::new(MemoryCompileCache::new()));
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    let found: Vec<_> = report.diagnostics.iter().map(|found| (found.code, found.help.clone())).collect();
+    assert_eq!(found, [(Code::V4003, vec!["rename it to `j.test.yaml`".to_owned()])]);
+    let named = engine.check(&request(&["services/users/j.test.yml"])).unwrap();
+    assert_eq!(named.diagnostics.iter().map(|found| found.code).collect::<Vec<_>>(), [Code::V4003]);
+    let error = EngineError::NoFilesMatch { path: "services/users/j.test.yml".into() };
+    let help = error.help().unwrap_or_default();
+    assert!(help.contains("a `.yml` file is not read") && help.contains("`services/users/j.test.yaml`"), "{help}");
+}
+
+#[test]
 fn the_config_paths_decide_which_files_are_read() {
     let config: &[u8] = b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\npaths:\n  include: [services/**]\n  exclude: [services/legacy]\n";
     let broken = ("services/legacy/old.api.yaml", b"apis: [\n".as_slice());
@@ -251,7 +278,9 @@ fn profiles_with_no_default_are_an_error_unless_a_layer_names_one() {
     assert_eq!(codes, [Code::V3101], "{found:?}");
     let message = found.iter().next().map(|found| found.message.clone()).unwrap_or_default();
     assert_eq!(message, "no profile is marked `default: true`, so a run without `--profile` has none active");
-    assert!(checked(&[("VIB_PROFILE", "staging")]).is_empty());
+    let help = found.iter().flat_map(|found| found.help.clone()).collect::<Vec<_>>().join(" ");
+    assert!(help.contains("`VC_PROFILES`") && !help.contains("VIB_"), "{help}");
+    assert!(checked(&[("VIB_PROFILE", "staging")]).iter().all(|found| found.code == Code::V4018));
 }
 
 #[test]
@@ -281,7 +310,7 @@ fn alert_settings_a_notifier_refuses_are_a_warning_unless_templated() {
         concat!(
             "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nalerts:\n  - notify:\n",
             "      - slack: {channel: '#qa'}\n      - pagerduty: {routingKey: abc, severity: fatal}\n",
-            "      - teams: {webhook: '${secret.TEAMS_HOOK}'}\n      - webhook: {url: 'https://hooks.example.com/qa'}\n",
+            "      - teams: {url: '${secret.TEAMS_HOOK}'}\n      - webhook: {url: 'https://hooks.example.com/qa'}\n",
         )
         .as_bytes(),
     );
@@ -291,8 +320,52 @@ fn alert_settings_a_notifier_refuses_are_a_warning_unless_templated() {
         found.iter().map(|found| (found.code, found.primary.span.start.line, found.message.as_str())).collect();
     assert_eq!(shown.len(), 2, "{found:?}");
     assert_eq!((shown[0].0, shown[0].1), (Code::V5117, 7));
-    assert!(shown[0].2.starts_with("the `slack` alert channel ") && shown[0].2.contains("webhook"), "{shown:?}");
+    assert!(shown[0].2.starts_with("the `slack` alert channel ") && shown[0].2.contains("`url`"), "{shown:?}");
     assert_eq!((shown[1].0, shown[1].1), (Code::V5117, 8));
     assert!(shown[1].2.contains("severity"), "{shown:?}");
     assert!(found.iter().all(|found| !found.is_error()), "an alert never fails a check");
+}
+
+fn env_engine(dot_env: &str, process: &[(&str, &str)], config: &'static [u8]) -> (tempfile::TempDir, Engine) {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join(".env"), dot_env).unwrap();
+    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&[("vibranium.config.yaml", config), USERS]));
+    let environment = Arc::new(vc_testkit::MemoryEnvironment::new(process));
+    let builder = EngineBuilder::new(root.path().to_path_buf()).sources(sources).environment(environment);
+    let engine = builder.compile_cache(Arc::new(MemoryCompileCache::new())).build().unwrap();
+    (root, engine)
+}
+
+#[test]
+fn a_dotenv_profile_is_a_counted_warning() {
+    let (_root, engine) = env_engine("VC_PROFILE=dev\n", &[], CONFIG.1);
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    assert_eq!(report.summary().warnings, 1, "{:?}", report.diagnostics);
+    let found = report.diagnostics.iter().next().unwrap();
+    assert_eq!(found.code, Code::V4020);
+    let file = report.files.get(found.primary.span.file).unwrap();
+    assert_eq!((file.path.as_str(), found.primary.span.start.line), (".env", 1));
+    assert!(!file.text.contains("dev"), "a value never reaches the report: {}", file.text);
+    assert!(report.notices.is_empty(), "{:?}", report.notices);
+}
+
+#[test]
+fn a_process_old_prefix_name_is_a_warning_on_the_environment() {
+    let (_root, engine) = env_engine("", &[("VIB_PROFILE", "dev")], CONFIG.1);
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    let found = report.diagnostics.iter().next().unwrap();
+    assert_eq!(found.code, Code::V4018);
+    assert_eq!(report.files.get(found.primary.span.file).unwrap().path.as_str(), "<environment>");
+    assert_eq!(report.summary().warnings, 1);
+}
+
+#[test]
+fn a_vc_var_name_in_the_wrong_case_is_v4020() {
+    let config = b"syntaxVersion: 2\nvars:\n  usersUrl: http://x\nprofiles:\n  - id: dev\n    default: true\n";
+    let (_root, engine) = env_engine("", &[("VC_VAR_USERSURL", "http://y")], config);
+    let report = engine.check(&CheckRequest::default()).unwrap();
+    let found = report.diagnostics.iter().next().expect("one warning");
+    assert_eq!(found.code, Code::V4020);
+    assert!(found.message.contains("`VC_VAR_USERSURL`"), "{}", found.message);
+    assert!(found.help[0].contains("`VC_VAR_usersUrl`"), "{:?}", found.help);
 }

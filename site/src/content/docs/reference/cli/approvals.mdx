@@ -6,7 +6,7 @@ sidebar: { order: 21 }
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-When a profile's [`agents`](/vc-rs/reference/config/agents/) block puts a method under `approve`, an agent's call with that method waits for a person. `vc approvals` shows what is waiting; [`vc approve`](/vc-rs/reference/cli/approve/) decides it.
+When a profile's [`agents`](/vc-rs/reference/config/agents/) block sets `run`, `write` or an effect of `call` to `ask`, that call by an agent waits for a person. `vc approvals` shows what is waiting; [`vc approve`](/vc-rs/reference/cli/approve/) decides it.
 
 ```console
 $ vc approvals [OPTIONS]
@@ -25,30 +25,30 @@ Given this profile:
 
 ```yaml title="vibranium.config.yaml"
 profiles:
-  - id: default
+  - id: dev
     default: true
     agents:
-      call: [GET]
-      approve: [POST, DELETE]
+      call: {read: allow, change: ask, delete: ask}
+      write: ask
 ```
 
 an agent's `call_api` on `sample#createUser` (the `vc init` sample's `POST /users`, whose cleanup sends a `DELETE`) waits. Here the agent is Claude Code, connected through [`vc mcp`](/vc-rs/reference/cli/mcp/):
 
 ```console
 $ vc approvals
-#1  claude-code  call_api  default  POST sample#createUser
+#1  claude-code  call_api  dev  change+delete  POST sample#createUser
 ```
 
-The columns are the request number, the agent's name (the MCP client's), the tool, the profile and a summary of the call. Newest first.
+The columns are the request number, the agent's name (the MCP client's), the tool, the profile, the effects the call needs a person's approval for, and a summary of the call. `change+delete` says the request changes something and its cleanup deletes it. A write or a run that reaches code has no effect column. Newest first.
 
-After `vc approve 1`, `vc approve 2 --deny` and `vc approve 3`, with a fourth call waiting:
+After `vc approve 1`, `vc approve 2 --deny`, `vc approve 3 --always` and `vc approve 4`:
 
 ```console
 $ vc approvals --all
-#4  claude-code  call_api  default  POST sample#createUser  (waiting)
-#3  claude-code  call_api  default  POST sample#createUser  (approved)
-#2  claude-code  call_api  default  POST sample#createUser  (denied)
-#1  claude-code  call_api  default  POST sample#createUser  (approved)
+#4  claude-code  write_definition  dev  write services/sample/z.test.yaml  (approved)
+#3  claude-code  call_api  dev  change+delete  POST sample#createUser  (approved)
+#2  claude-code  call_api  dev  change+delete  POST sample#createUser  (denied)
+#1  claude-code  call_api  dev  change+delete  POST sample#createUser  (approved)
 ```
 
 With nothing waiting, it prints `no requests waiting`, or `no requests` with `--all`.

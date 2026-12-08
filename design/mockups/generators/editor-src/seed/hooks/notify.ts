@@ -1,4 +1,4 @@
-import type { RunHook } from "@vibranium/sdk";
+import type { RunHook } from "@v007m/vibranium-sdk";
 
 // Posts a one-line summary of the run to the team channel.
 export const postSummary: RunHook = async ({ run, secret }) => {

@@ -3,15 +3,15 @@
 use indexmap::IndexMap;
 use vc_diagnostics::Diagnostics;
 use vc_model::{
-    Api, ApiGroup, ApiId, Bodies, Config, Defaults, Examples, FileId, GeneratorDef, HistoryConfig, HooksConfig,
-    HttpRetry, Keep, Lifecycle, Origin, Owner, Profile, ProfileId, RequestHooks, RunBlocks, SaveSpec, Test, TestBody,
-    TestFile, TestId, VarDefs,
+    ActionId, Api, ApiGroup, ApiId, Bodies, Config, Defaults, Effect, Examples, FileId, GeneratorDef, HistoryConfig,
+    HooksConfig, HttpRetry, Keep, Lifecycle, Origin, Owner, Profile, ProfileId, RequestHooks, RunBlocks, SaveSpec,
+    Test, TestBody, TestFile, TestId, VarDefs,
 };
 use vc_parser::Node;
 use vc_template::FakeRegistry;
 
 use super::action::Place;
-use super::{Build, Built, auth, exchange, expect, http_retry, read};
+use super::{Build, Built, auth, exchange, expect, expect_status, grpc, http_retry, read};
 use crate::link::fakes;
 use crate::link::project;
 use crate::link::project::Source;
@@ -28,7 +28,7 @@ impl<'a> Build<'_, 'a> {
         let config = Config {
             syntax_version: read::number(root, "syntaxVersion").unwrap_or_default(),
             project: read::owned(root, "project"),
-            defaults: defaults.map(|defaults| Self::defaults(source, defaults)).unwrap_or_default(),
+            defaults: Self::defaults(source, defaults, root.get("limits")),
             http_retry: self.http_retry.clone(),
             vars: VarDefs { values: self.values(source, root.get("vars"))?, by_profile: IndexMap::new() },
             reports_dir: reports.and_then(|reports| read::owned(reports, "dir")),
@@ -39,7 +39,7 @@ impl<'a> Build<'_, 'a> {
             redact_headers: redact.map(|redact| read::texts(redact, "headers")).unwrap_or_default(),
             redact_fields: redact.map(|redact| read::texts(redact, "fields")).unwrap_or_default(),
             history: root.get("history").map(|history| Self::history(source, history)).unwrap_or_default(),
-            hooks: root.get("hooks").map(Self::hooks).unwrap_or_default(),
+            hooks: root.get("limits").map(Self::hooks).unwrap_or_default(),
             ..Config::default()
         };
         let config = self.alerts_and_plugins(source, config)?;
@@ -75,28 +75,30 @@ impl<'a> Build<'_, 'a> {
         let mut rejected = Diagnostics::new();
         for named in fakes::lower(source, &FakeRegistry::builtin(), &mut rejected) {
             let id = self.sym(named.id)?;
-            self.builder.generator(GeneratorDef { id, fake: named.call.name.to_owned(), args: named.call.args });
+            self.builder.generator(GeneratorDef { id, fake: named.call.name, args: named.call.args });
         }
         Ok(())
     }
 
-    fn defaults(source: &Source<'_>, node: &Node) -> Defaults {
-        Defaults {
+    fn defaults(source: &Source<'_>, node: Option<&Node>, limits: Option<&Node>) -> Defaults {
+        let mut defaults = node.map_or_else(Defaults::default, |node| Defaults {
             timeout: read::duration(source, node, "timeout"),
-            concurrency: read::number(node, "concurrency"),
-            per_host: read::number(node, "perHost"),
             retry: read::retry(source, node),
             headers: read::templates(source, node, "headers"),
-        }
+            ..Defaults::default()
+        });
+        defaults.concurrency = limits.and_then(|limits| read::number(limits, "concurrency"));
+        defaults.per_host = limits.and_then(|limits| read::number(limits, "connectionsPerHost"));
+        defaults
     }
 
     fn hooks(node: &Node) -> HooksConfig {
-        HooksConfig { threads: read::number(node, "threads").unwrap_or_else(|| HooksConfig::default().threads) }
+        HooksConfig { threads: read::number(node, "hookThreads").unwrap_or_else(|| HooksConfig::default().threads) }
     }
 
     fn history(source: &Source<'_>, node: &Node) -> HistoryConfig {
         let defaults = HistoryConfig::default();
-        let keep = match project::text(node, "keep") {
+        let keep = match project::text(node, "keepRuns") {
             Some("all") => Keep::All,
             written => written.and_then(|text| text.parse().ok()).map_or(defaults.keep, Keep::Runs),
         };
@@ -130,14 +132,11 @@ impl<'a> Build<'_, 'a> {
         let rules = self.rules.get(project::protocol(source.root, node))?;
         let (Some(id), Some(path)) = (project::text(node, "id"), rules.path(source, node)) else { return Ok(None) };
         let id = ApiId::new(self.sym(&source.full(id))?);
-        let cleanup = match node.get("cleanup") {
-            Some(cleanup) => self.block(source, (std::slice::from_ref(cleanup), Owner::Instance))?.first().copied(),
-            None => None,
-        };
+        let cleanup = self.cleanup(source, node)?;
         let expect = self.api_expects.get(&id).cloned().unwrap_or_default();
         let stream = rules.stream(source, node);
         let success = rules.protocol().success_status();
-        let (save_on, save_on_written) = expect::save_on(source, node.get("saveOn"), (&expect, success));
+        let (save_on, save_on_written) = expect_status::save_on(source, node.get("saveOn"), success);
         Ok(Some(Api {
             id,
             name: read::owned(node, "name"),
@@ -153,17 +152,25 @@ impl<'a> Build<'_, 'a> {
             timeout: read::duration(source, node, "timeout"),
             http_retry: http_retry::over(source, node, &self.http_retry),
             stream,
+            grpc: grpc::call((source, self.data), node),
             exchange: node.get("exchange").map(|items| exchange::read(source, items)).unwrap_or_default(),
             expect,
             save: SaveSpec { values: self.values(source, node.get("save"))? },
             save_on,
             save_on_written,
+            effect: project::text(node, "effect").and_then(Effect::from_key),
             cleanup,
             hooks: hooks(source, node),
             deprecated: read::flag(shapes::api(), node, "deprecated"),
             operation_id: read::owned(node, "operationId"),
             span: node.span,
         }))
+    }
+
+    /// The action the api's `cleanup` runs after an instance that used it.
+    fn cleanup(&mut self, source: &Source<'a>, node: &Node) -> Built<Option<ActionId>> {
+        let Some(cleanup) = node.get("cleanup") else { return Ok(None) };
+        Ok(self.block(source, (std::slice::from_ref(cleanup), Owner::Instance))?.first().copied())
     }
 
     /// A test file, its lifecycle blocks and its tests.
@@ -204,7 +211,7 @@ impl<'a> Build<'_, 'a> {
             after,
             body,
             vars: self.vars(source, node)?,
-            expect: expect::read(source, node.get("expect"), Origin::Test(id)),
+            expect: expect::read(source, Self::checks_of(node), Origin::Test(id)),
             examples: self
                 .rows(source, node.get("examples"))
                 .map(Examples::Data)
@@ -214,32 +221,30 @@ impl<'a> Build<'_, 'a> {
             timeout: read::duration(source, node, "timeout"),
             skip: read::skip(node),
             allow_failure: read::allow_failure(node),
-            standalone: read::flag(shapes::test(), node, "standalone"),
+            standalone: !read::flag(shapes::test(), node, "reuseOnly"),
             span: node.span,
         }))
     }
 
-    /// The test's call, or its steps with the test's keys as defaults for each `call` step; a
-    /// test-level `save` reads the last step's response (D124, D270).
+    /// The test's call, or its steps with the test's `defaults` for each `call` step (D851, D270).
     fn body(&mut self, source: &Source<'a>, node: &Node, id: TestId) -> Built<Option<TestBody>> {
         if node.get("call").is_some() {
             let place = Place { owner: Owner::Instance, defaults: None, test: Some(id) };
             let Some(action) = self.action(source, node, &place)? else { return Ok(None) };
             return Ok(Some(TestBody::Call(self.builder.action(action)?)));
         }
-        let place = Place { owner: Owner::Instance, defaults: Some((id, node)), test: None };
-        let steps = project::list(node, "steps");
-        let mut ids = Vec::with_capacity(steps.len());
-        for (index, step) in steps.iter().enumerate() {
-            let Some(mut action) = self.action(source, step, &place)? else { continue };
-            if index + 1 == steps.len() {
-                for (name, value) in self.values(source, node.get("save"))? {
-                    action.save.values.entry(name).or_insert(value);
-                }
-            }
+        let place = Place { owner: Owner::Instance, defaults: node.get("defaults").map(|node| (id, node)), test: None };
+        let mut ids = Vec::new();
+        for step in project::list(node, "steps") {
+            let Some(action) = self.action(source, step, &place)? else { continue };
             ids.push(self.builder.action(action)?);
         }
         Ok(Some(TestBody::Steps(ids)))
+    }
+
+    /// The test's own `expect`, or the `defaults` one of a test with steps.
+    fn checks_of(node: &Node) -> Option<&Node> {
+        if node.get("steps").is_some() { node.get("defaults")?.get("expect") } else { node.get("expect") }
     }
 }
 

@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v2301_bad_unit/project
       "secondary": [],
       "notes": [],
       "help": [
-        "write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`"
+        "write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`"
       ],
       "fixes": []
     },
@@ -38,9 +38,9 @@ input_file: crates/compiler/tests/cases/v2301_bad_unit/project
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 7,
-          "column": 18,
+          "column": 26,
           "endLine": 7,
-          "endColumn": 30
+          "endColumn": 38
         },
         "text": ""
       },

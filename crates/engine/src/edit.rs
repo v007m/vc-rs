@@ -3,7 +3,7 @@
 
 use vc_diagnostics::{Diagnostic, Diagnostics};
 use vc_interfaces::{SourceError, SourceWriter, content_hash};
-use vc_model::{SourceFile, SourceFiles, SourcePath, schema_names};
+use vc_model::{SourceFile, SourcePath, schema_names};
 
 use crate::editor_files::hex;
 use crate::project::sources_error;
@@ -32,7 +32,7 @@ pub struct FileChange {
 pub struct Changes {
     /// The files, in path order.
     pub files: Vec<FileChange>,
-    /// What each change does, one line each: `Rename to listsUsers`.
+    /// What each change does, one line each: ``Write `listsUsers` ``.
     pub titles: Vec<String>,
 }
 
@@ -130,36 +130,42 @@ impl Engine {
 
     /// Compiles the project as it would be after `changes` and refuses them when that adds an
     /// error: one whose code and message are not among the errors in `before`, the project's
-    /// diagnostics now.
+    /// diagnostics now. A new error that `expected` takes, given the path of its file, passes:
+    /// one the change leaves for the author to fix, as `vc check` reports it.
     ///
     /// # Errors
     ///
     /// [`EngineError::Edit`] naming the first new error; as [`Engine::check`] when the project
     /// cannot be read.
-    pub(crate) fn guard(&self, before: &Diagnostics, changes: &Changes) -> Result<(), EngineError> {
-        self.guard_expecting(before, (changes, &|_, _| false))
-    }
-
-    /// As [`Engine::guard`], but a new error that `expected` takes, given the path of its file,
-    /// passes: one the change leaves for the author to fix, as `vc check` reports it.
-    ///
-    /// # Errors
-    ///
-    /// As [`Engine::guard`].
     pub(crate) fn guard_expecting(
         &self,
         before: &Diagnostics,
         (changes, expected): (&Changes, Expected<'_>),
     ) -> Result<(), EngineError> {
+        match self.first_added(before, (changes, expected))? {
+            None => Ok(()),
+            Some((new, path)) => Err(refusal(&new, &path)),
+        }
+    }
+
+    /// The first error the project would have after `changes` that is not in `before` and that
+    /// `expected` does not take, with the path of its file; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::check`] when the project cannot be read.
+    pub(crate) fn first_added(
+        &self,
+        before: &Diagnostics,
+        (changes, expected): (&Changes, Expected<'_>),
+    ) -> Result<Added, EngineError> {
         let after = self.compiled_with(&changes.files)?;
         let path = |new: &Diagnostic| after.files.get(new.primary.span.file).map(|file| file.path.to_string());
         let known = |new: &&Diagnostic| {
             before.iter().any(|old| same_error(old, new)) || expected(new, &path(new).unwrap_or_default())
         };
-        match after.diagnostics.iter().filter(|d| d.is_error()).find(|new| !known(new)) {
-            None => Ok(()),
-            Some(new) => Err(refusal(new, &after.files)),
-        }
+        let added = after.diagnostics.iter().filter(|d| d.is_error()).find(|new| !known(new));
+        Ok(added.map(|new| (new.clone(), path(new).unwrap_or_default())))
     }
 }
 
@@ -178,6 +184,9 @@ fn written(
     let was = change.before.as_deref().map(|before| vc_interfaces::content_hash(before.as_bytes()));
     writer.write_unchanged(path, &change.after, was)
 }
+
+/// The first new error a change would add, with the path of its file; `None` when there is none.
+pub type Added = Option<(Diagnostic, String)>;
 
 /// Whether a new error, in the file at the path given, is one a change means to leave.
 pub type Expected<'e> = &'e dyn Fn(&Diagnostic, &str) -> bool;
@@ -220,13 +229,11 @@ fn same_error(old: &Diagnostic, new: &Diagnostic) -> bool {
     old.is_error() && old.code == new.code && old.message == new.message
 }
 
-/// The refusal for a change that would add `error`.
-fn refusal(error: &Diagnostic, files: &SourceFiles) -> EngineError {
-    let span = error.primary.span;
-    let path = files.get(span.file).map_or_else(String::new, |file| file.path.to_string());
+/// The refusal for a change that would add `error`, in the file at `path`.
+fn refusal(error: &Diagnostic, path: &str) -> EngineError {
     let reason = format!(
         "nothing was written: the change would add error[{}] at {path}:{}: {}",
-        error.code, span.start.line, error.message
+        error.code, error.primary.span.start.line, error.message
     );
     let help = error.help.first().cloned().or_else(|| Some("run `vc check` to see the project's problems".to_owned()));
     EngineError::Edit { reason, help }

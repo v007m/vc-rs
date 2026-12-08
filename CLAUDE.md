@@ -2,7 +2,7 @@
 
 Vibranium v2 is a ground-up rewrite of the Vibranium API testing CLI (v1: github.com/sarathm09/vibranium). It is one Rust engine for functional, contract and load tests of HTTP APIs. A CLI, TUI, MCP server and web UI all sit on top of that engine. Tests are plain YAML in git. Maintainer: Sarath. Licence: Apache-2.0.
 
-The design is finished and no engine code exists yet. Work starts at milestone **M0**.
+The engine, CLI, TUI, MCP server, web UI, plugin host and docs site are built. The design docs describe the code as it is.
 
 ## Read before writing code
 
@@ -13,12 +13,12 @@ Everything is specified in `docs/design/`. Read `docs/design/HANDOVER.md` first.
 | `lld.md` | Crates, types, orchestration, patterns, gates, diagnostic codes, milestones M0–M10 |
 | `syntax-reference.md` | Every file format: config, `*.api.yaml`, `*.test.yaml`, `*.load.yaml`, templates, lifecycle blocks |
 | `cli-workflow.md` | Every `vc` command, flags, selectors, exit codes, naming conventions, `vc init` output |
-| `decision-log.md` | Decisions D1–D205. Later rounds supersede earlier ones; the "Supersedes" column says which |
+| `decision-log.md` | Decisions D1–D968. Later rounds supersede earlier ones; the "Supersedes" column says which |
 | `prd.md`, `technical-design.md` | Requirements R1–R44 and the language-neutral architecture. Where they conflict with the LLD, the LLD wins |
 | `language-decision.md` | Why Rust, and the conditions attached to that choice |
 | `docs/style/google-rust-style-guide.md` | How Rust code is written (D157). Where it differs from these project rules, the project rules win |
 
-The UI mockups are in `design/mockups/`. The Rust feasibility spike is in `spike/`. M0 starts from the spike's `partb` workspace.
+The UI mockups are in `design/mockups/`. The Rust feasibility spike (passed) is in `spike/`.
 
 ## How to work
 
@@ -52,9 +52,9 @@ The UI mockups are in `design/mockups/`. The Rust feasibility spike is in `spike
   - `services/<service>/<service>.api.yaml` for apis.
   - `services/<service>/<area>.test.yaml` for tests, with file ID `<service>.<area>`.
 - IDs:
-  - Every item has a camelCase `id` and a free-text `name`; the full ID is `<fileId>#<id>` (`users.crud#getsCreatedUser`, D138). A bare dotted word is always a file ID. A file's ID is derived from its path; deeper folders add words (`services/payments/refunds/partial.test.yaml` → `payments.refunds.partial`). An `id:` key is optional, and must match the path (error V2007, D139). Select one example row with `:n` (`users.crud#rejectsBadEmail:2`).
+  - Every item has a camelCase `id` and a free-text `name`; the full ID is `<fileId>#<id>` (`users.crud#getsCreatedUser`, D138). A bare dotted word is always a file ID. A file's ID is derived from its path; deeper folders add words (`services/payments/refunds/partial.test.yaml` → `payments.refunds.partial`). A file has no `id:` key: writing one is V1019, with a certain "remove" fix (V2007 is retired, D921). Select one example row with `:n` (`users.crud#rejectsBadEmail:2`).
   - Test IDs are third-person verbs, such as `rejectsDeclinedCard`.
-  - Var names end in `Id` or `Url` where that applies. Profiles are lowercase. Tags are kebab-case.
+  - Var names end in `Id` or `Url` where that applies. Profiles are camelCase (`dev`, `euWest`; V4004). Tags are kebab-case.
 - Diagnostics:
   - Codes: V1 syntax, V2 references and types, V3 lifecycle, V4 conventions, V5 run time.
   - Each diagnostic carries a code, a span, an underlined excerpt, `help:` and, where possible, a certain `fix:`.

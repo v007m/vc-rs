@@ -1,6 +1,6 @@
 auth: admn
 profiles:
-  - id: stagin
+  - profile: stagin
     vars: {userId: 2}
 apis:
   - id: getUser

@@ -1,12 +1,13 @@
 //! The levels that can set a var at a spot, per profile, with what each definition holds.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use vc_model::{SourceSpan, TemplateValue};
+use vc_model::{FileKind, SourceSpan, TemplateValue};
 use vc_parser::Node;
 use vc_template::ValueType;
 
+use super::columns::Columns;
 use super::project;
 use super::project::Source;
 use crate::parts::Piece;
@@ -28,6 +29,10 @@ struct Def {
 pub struct Layer {
     all: HashMap<String, Def>,
     by_profile: HashMap<String, HashMap<String, Def>>,
+    /// The example columns of a test: vars with no definition and no save.
+    columns: HashSet<String>,
+    /// Sets any name: the example columns of rows only known at run time.
+    open: bool,
 }
 
 /// Where a var's value comes from before the run starts.
@@ -50,15 +55,24 @@ impl Layer {
     /// A level setting `names` for every profile, to values known only at run time: saves.
     pub fn names(names: impl IntoIterator<Item = String>) -> Self {
         let saved = Def { ty: None, written: None };
-        Self { all: names.into_iter().map(|name| (name, saved)).collect(), by_profile: HashMap::new() }
+        Self { all: names.into_iter().map(|name| (name, saved)).collect(), ..Self::default() }
+    }
+
+    /// The level a test's example columns make: the names of rows known now, else any name.
+    pub fn columns(columns: Columns) -> Self {
+        match columns {
+            Columns::Known(names) => Self { columns: names.into_iter().collect(), ..Self::default() },
+            Columns::Open => Self { open: true, ..Self::default() },
+        }
     }
 
     /// The `vars` of `node`, and the `vars` of each entry in its `profiles` list.
     pub fn vars(source: &Source<'_>, node: &Node) -> Self {
         let base = defs(source, node.get("vars")).map(|(name, ty, at)| (name, Def { ty, written: Some(at) }));
-        let mut layer = Self { all: base.collect(), by_profile: HashMap::new() };
+        let mut layer = Self { all: base.collect(), ..Self::default() };
+        let name = if source.kind == FileKind::Config { "id" } else { "profile" };
         for profile in project::list(node, "profiles") {
-            let Some(id) = project::text(profile, "id") else { continue };
+            let Some(id) = project::text(profile, name) else { continue };
             let names = defs(source, profile.get("vars")).map(|(name, ty, at)| (name, Def { ty, written: Some(at) }));
             layer.by_profile.entry(id.to_owned()).or_default().extend(names);
         }
@@ -86,7 +100,18 @@ impl Layer {
     }
 
     fn sets(&self, name: &str, profile: &str) -> bool {
-        self.all.contains_key(name) || self.by_profile.get(profile).is_some_and(|names| names.contains_key(name))
+        self.open
+            || self.columns.contains(name)
+            || self.all.contains_key(name)
+            || self.by_profile.get(profile).is_some_and(|names| names.contains_key(name))
+    }
+
+    /// Whether this level sets `name` for `profile` other than by the definition whose value
+    /// holds `within`: a value that reads its own name sets nothing for itself (D974).
+    fn sets_outside(&self, name: &str, profile: &str, within: SourceSpan) -> bool {
+        let own = |def: &Def| def.written.is_some_and(|at| holds(at, within));
+        let profiled = self.by_profile.get(profile).and_then(|names| names.get(name));
+        self.open || self.columns.contains(name) || self.all.get(name).into_iter().chain(profiled).any(|def| !own(def))
     }
 
     fn types<'s>(&'s self, name: &'s str) -> impl Iterator<Item = Type> + 's {
@@ -96,8 +121,13 @@ impl Layer {
 
     fn names_for<'s>(&'s self, profile: &'s str) -> impl Iterator<Item = &'s str> + 's {
         let profiles = self.by_profile.get(profile).into_iter().flat_map(HashMap::keys);
-        self.all.keys().chain(profiles).map(String::as_str)
+        self.all.keys().chain(&self.columns).chain(profiles).map(String::as_str)
     }
+}
+
+/// Whether `outer` holds `inner`, in the same file.
+fn holds(outer: SourceSpan, inner: SourceSpan) -> bool {
+    outer.file == inner.file && outer.start.offset <= inner.start.offset && inner.end.offset <= outer.end.offset
 }
 
 /// The name in each entry of a `vars` map, with its type and value.
@@ -158,6 +188,12 @@ impl<'a> Scope<'a> {
     /// Whether some level sets `name` for `profile`.
     pub fn sets(&self, name: &str, profile: &str) -> bool {
         self.layers.iter().any(|layer| layer.sets(name, profile))
+    }
+
+    /// Whether some level sets `name` for `profile`, not counting the definition whose value
+    /// holds `within`.
+    pub fn sets_outside(&self, name: &str, profile: &str, within: SourceSpan) -> bool {
+        self.layers.iter().any(|layer| layer.sets_outside(name, profile, within))
     }
 
     /// Every name set for `profile`, sorted.

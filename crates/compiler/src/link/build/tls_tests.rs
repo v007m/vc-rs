@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use vc_model::{ClientCert, ClientMaterial, Part, Program, Template, TlsClient};
 
-const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nvars: {certDir: certs}\nhttp:\n  retry: {attempts: 1}\n  tls:\n    ca: certs/ca.pem\n    clients:\n      - id: partnerClient\n        name: Partner\n        hosts: [api.partner.example, '*.partner.example:8443']\n        profiles: [staging]\n        cert: ${var.certDir}/partner.crt\n        key: ${secret.PARTNER_KEY}\n      - id: tenantA\n        pkcs12: certs/a.p12\n        passphrase: ${secret.A_PASS}\n      - id: tenantB\n        pkcs12: certs/b.p12\nauth:\n  - id: token\n    type: bearer\n    token: t\n    clientCert: tenantA\n  - id: cert\n    type: mtls\n    clientCert: tenantB\n  - id: off\n    type: mtls\n    clientCert: none\n  - id: plain\n    type: bearer\n    token: t\n";
+const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nvars: {certDir: certs}\nhttp:\n  retry: {max: 1}\n  tls:\n    ca: {$file: certs/ca.pem}\n    clients:\n      - id: partnerClient\n        name: Partner\n        hosts: [api.partner.example, '*.partner.example:8443']\n        profiles: [staging]\n        cert: ${var.certDir}/partner.crt\n        key: ${secret.PARTNER_KEY}\n      - id: tenantA\n        pkcs12: certs/a.p12\n        passphrase: ${secret.A_PASS}\n      - id: tenantB\n        pkcs12: certs/b.p12\nauth:\n  - id: token\n    type: bearer\n    token: t\n    clientCert: tenantA\n  - id: cert\n    type: mtls\n    clientCert: tenantB\n  - id: off\n    type: mtls\n    clientCert: none\n  - id: plain\n    type: bearer\n    token: t\n";
 
 const SCHEMA: &str = "# @sensitive\nPARTNER_KEY=\n# @sensitive\nA_PASS=\n";
 
@@ -30,6 +30,17 @@ fn lowers_the_roots_and_each_client_in_written_order() {
     let ids: Vec<_> = tls.clients.values().map(|client| program.str(client.id.sym()).unwrap()).collect();
     assert_eq!(ids, ["partnerClient", "tenantA", "tenantB"]);
     assert_eq!(program.config.http_retry.attempts, 1, "`retry` still sits beside `tls`");
+}
+
+#[test]
+fn a_file_ref_is_a_project_path_and_a_leading_slash_starts_at_the_root() {
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nhttp:\n  tls:\n    ca: [{$file: certs/ca.pem}, {$file: /certs/other.pem}]\n    clients:\n      - id: partnerClient\n        cert: {$file: ./certs/partner.crt}\n        key: ${secret.PARTNER_KEY}\n";
+    let program = program(config);
+    let tls = &program.config.http_tls;
+    let want = [text(&literal("certs/ca.pem")), text(&literal("certs/other.pem"))];
+    assert_eq!(tls.ca.iter().map(text).collect::<Vec<_>>(), want);
+    let ClientMaterial::Pem { cert, .. } = &client(&program, "partnerClient").material else { panic!() };
+    assert_eq!(text(cert), text(&literal("certs/partner.crt")));
 }
 
 #[test]
@@ -76,9 +87,11 @@ fn a_config_without_tls_has_none() {
 }
 
 #[test]
-fn a_clients_profiles_written_as_one_word_is_a_shape_error() {
+fn a_clients_profiles_written_as_one_word_is_read_as_a_list_of_one() {
     let config = CONFIG.replace("profiles: [staging]", "profiles: staging");
     let compiled = super::config_tests::compiled(&config, SCHEMA);
     let found: Vec<_> = compiled.diagnostics.iter().map(|found| (found.code, found.primary.span.start.line)).collect();
-    assert!(found.contains(&(vc_diagnostics::Code::V2302, 15)), "a list of profiles, not a word: {found:?}");
+    assert!(!found.contains(&(vc_diagnostics::Code::V2302, 15)), "one profile is fine: {found:?}");
+    let program = compiled.program.unwrap();
+    assert_eq!(program.config.http_tls.clients.values().next().unwrap().profiles.len(), 1);
 }

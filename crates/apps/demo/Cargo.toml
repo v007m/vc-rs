@@ -22,11 +22,16 @@ tokio.workspace = true
 
 # The binary serves on a socket; the playground's WebAssembly build calls the router in process.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-axum = { workspace = true, features = ["http1", "tokio"] }
+# HTTP/2 for `demo.v1.GreeterService`, which a cleartext gRPC client reaches by prior knowledge.
+axum = { workspace = true, features = ["http1", "http2", "tokio"] }
 clap.workspace = true
-# `/ws` upgrades the connection and echoes WebSocket frames.
+# `/ws` upgrades the connection and echoes WebSocket frames; gRPC answers end in trailers (D843).
+http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
+# `demo.v1.GreeterService` and its reflection: framed protobuf, and the `.proto` compiled (D843).
+prost.workspace = true
+protox.workspace = true
 tokio = { workspace = true, features = ["net", "rt-multi-thread"] }
 tokio-tungstenite.workspace = true
 

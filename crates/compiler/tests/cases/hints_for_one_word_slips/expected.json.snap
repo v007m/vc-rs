@@ -1,0 +1,78 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/hints_for_one_word_slips/project
+---
+{
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V1002",
+      "severity": "error",
+      "message": "mapping values are not allowed in this context",
+      "primary": {
+        "span": {
+          "path": "services/sample/notes.test.yaml",
+          "line": 3,
+          "column": 17,
+          "endLine": 3,
+          "endColumn": 18
+        },
+        "text": "the structure breaks here"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "quote the text: write `name: \"…\"` with the whole text between the quotes"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V1004",
+      "severity": "error",
+      "message": "unknown key `retry` in an api",
+      "primary": {
+        "span": {
+          "path": "services/sample/sample.api.yaml",
+          "line": 4,
+          "column": 5,
+          "endLine": 4,
+          "endColumn": 10
+        },
+        "text": "not a known key"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "expected one of `id`, `name`, `method`, `path`, `type`, `vars`, `query`, `headers`, `body`, `graphql`, `grpc`, `auth`, `timeout`, `http`, `sse`, `exchange`, `expect`, `save`, `saveOn`, `effect`, `cleanup`, `operationId`, `beforeRequest`, `afterResponse`, `deprecated`",
+        "a test's `retry` goes on the test; the transport retry is `http.retry`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2305",
+      "severity": "error",
+      "message": "invalid template: expected `}` or `|`",
+      "primary": {
+        "span": {
+          "path": "services/sample/sample.api.yaml",
+          "line": 10,
+          "column": 41,
+          "endLine": 10,
+          "endColumn": 42
+        },
+        "text": ""
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "write `${root.path | pipe}`; write `$${` for a literal `${`",
+        "a header name with a dash is written `response.headers[\"content-length\"]`"
+      ],
+      "fixes": []
+    }
+  ]
+}

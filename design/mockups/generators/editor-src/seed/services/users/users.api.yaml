@@ -1,4 +1,3 @@
-id: users
 name: User accounts service
 baseUrl: ${var.usersUrl}/api/v1
 auth: shopOauth

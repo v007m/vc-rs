@@ -11,14 +11,17 @@ use crate::{Tag, TemplateValue};
 )]
 pub enum AlertTrigger {
     /// A test failed or was blocked.
+    #[serde(rename = "failed")]
     Failure,
     /// A test was blocked: a lifecycle action it needs, such as `beforeRun`, failed (D256).
     Blocked,
     /// The run passed after the previous run of the same selection and profiles failed.
+    #[serde(rename = "recovered")]
     Recovery,
     /// A test passed only on a retry.
     Flaky,
     /// A load threshold was breached.
+    #[serde(rename = "thresholdBreached")]
     Threshold,
 }
 
@@ -26,15 +29,15 @@ impl AlertTrigger {
     /// Every trigger, in the order the syntax reference lists them.
     pub const ALL: [Self; 5] = [Self::Failure, Self::Blocked, Self::Recovery, Self::Flaky, Self::Threshold];
 
-    /// The name an `on:` list uses.
+    /// The name an `on:` list uses (D881).
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Failure => "failure",
+            Self::Failure => "failed",
             Self::Blocked => "blocked",
-            Self::Recovery => "recovery",
+            Self::Recovery => "recovered",
             Self::Flaky => "flaky",
-            Self::Threshold => "threshold",
+            Self::Threshold => "thresholdBreached",
         }
     }
 }
@@ -46,7 +49,11 @@ impl AlertTrigger {
     reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
 )]
 pub struct Alert {
-    /// `on`: the triggers that fire it; `[failure]` when it is left out.
+    /// `id`: names the alert in messages (D880).
+    pub id: Option<String>,
+    /// `enabled`: `false` keeps it from sending (D880).
+    pub enabled: bool,
+    /// `on`: the triggers that fire it; `[failed]` when it is left out.
     pub on: Vec<AlertTrigger>,
     /// `profiles`: only runs under one of these; every run when empty.
     pub profiles: Vec<String>,
@@ -76,7 +83,7 @@ mod tests {
     #[test]
     fn a_trigger_is_named_as_the_on_list_writes_it() {
         let names = AlertTrigger::ALL.map(AlertTrigger::name);
-        assert_eq!(names, ["failure", "blocked", "recovery", "flaky", "threshold"]);
+        assert_eq!(names, ["failed", "blocked", "recovered", "flaky", "thresholdBreached"]);
         for trigger in AlertTrigger::ALL {
             assert_eq!(serde_json::to_value(trigger).unwrap(), trigger.name());
         }

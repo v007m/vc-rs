@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use vc_compiler::{CompileCache, CompileInput, SourceGlobs};
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_interfaces::{Discovery, SourceError, SourceFilter};
 use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
 
@@ -21,6 +21,8 @@ pub struct Compiled {
     pub files: SourceFiles,
     pub notices: Vec<String>,
     pub secrets: Vec<SourceSpan>,
+    /// The steps that ran, as [`vc_compiler::Compiled::stages`].
+    pub stages: Stages,
 }
 
 impl Compiled {
@@ -61,7 +63,7 @@ impl Engine {
             files: found.files,
             previous: previous.clone(),
             today: Some(self.clock.today()),
-            assets: Some(found.assets.into_iter().collect()),
+            assets: Some(found.assets.iter().cloned().collect()),
             secret_schema,
         };
         let (compiled, unread) = self.compile_wanted(input)?;
@@ -72,7 +74,10 @@ impl Engine {
         let mut diagnostics = adhoc::unlinted(diagnostics, (&files, changes));
         vc_interfaces::add_problems(&found.problems, &mut diagnostics, &mut files);
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
-        Ok(Compiled { program: compiled.program, diagnostics, files, notices, secrets: compiled.secrets })
+        vc_interfaces::add_yml_warnings(&found.assets, &mut diagnostics, &mut files);
+        diagnostics.stamp(Stage::Unit);
+        let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
+        Ok(Compiled { program, diagnostics, files, notices, secrets, stages })
     }
 
     /// The config, `.env.schema` and the api files `file_ids` name, compiled without the rest
@@ -97,7 +102,9 @@ impl Engine {
         let (compiled, unread) = self.compile_wanted(input)?;
         let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
-        Ok(Compiled { program: compiled.program, diagnostics, files, notices: Vec::new(), secrets: compiled.secrets })
+        diagnostics.stamp(Stage::Unit);
+        let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
+        Ok(Compiled { program, diagnostics, files, notices: Vec::new(), secrets, stages })
     }
 
     /// The compiled program, for the commands that need one, and the compile's notices.
@@ -124,7 +131,7 @@ impl Engine {
 
     /// The project's files, found with the config's `paths` globs: discovery runs again with
     /// them only when the config writes some.
-    fn discover(&self) -> Result<Discovery, EngineError> {
+    pub(crate) fn discover(&self) -> Result<Discovery, EngineError> {
         let found = self.walk(&SourceFilter::default())?;
         written_filter(&found)?.map_or(Ok(found), |filter| self.walk(&filter))
     }
@@ -137,7 +144,8 @@ impl Engine {
     ///
     /// [`EngineError::Sources`] when the folder cannot be read or a glob does not parse.
     pub(crate) fn source_filter(&self) -> Result<SourceFilter, EngineError> {
-        let config: Vec<SourcePath> = SourcePath::new(crate::explain::CONFIG).into_iter().collect();
+        let config: Vec<SourcePath> =
+            vc_model::CONFIG_FILES.iter().filter_map(|name| SourcePath::new(name).ok()).collect();
         let read = self.sources.read(&config).map_err(sources_error)?;
         Ok(written_filter(&read)?.unwrap_or_default())
     }
@@ -187,7 +195,7 @@ pub fn invalid(diagnostics: Diagnostics, files: SourceFiles, notices: Vec<String
     let mut diagnostics = diagnostics;
     diagnostics.sort();
     let checked = files.len();
-    EngineError::Invalid(Box::new(CheckReport { diagnostics, files, checked, notices }))
+    EngineError::Invalid(Box::new(CheckReport { diagnostics, files, checked, notices, complete: true }))
 }
 
 pub fn sources_error(error: impl std::fmt::Display) -> EngineError {

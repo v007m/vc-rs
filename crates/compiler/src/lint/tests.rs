@@ -38,6 +38,13 @@ fn found(tests: &str) -> Vec<(Code, u32)> {
     found_with(CONFIG, tests)
 }
 
+/// The lines of the V2211s in a test file `tests`.
+fn lone(tests: &str) -> Vec<(Code, u32)> {
+    let compiled = compiled(CONFIG, tests);
+    let lone = compiled.diagnostics.iter().filter(|found| found.code == Code::V2211);
+    lone.map(|found| (found.code, found.primary.span.start.line)).collect()
+}
+
 fn tests(body: &str) -> String {
     format!("name: Crud\ntests:\n{body}")
 }
@@ -45,7 +52,7 @@ fn tests(body: &str) -> String {
 #[test]
 fn the_registry_holds_one_lint_per_lifecycle_or_check_time_value_code() {
     let codes: Vec<Code> = LintRegistry::builtin().lints.iter().map(|lint| lint.code()).collect();
-    assert_eq!(codes.len(), 20);
+    assert_eq!(codes.len(), 22);
     assert_eq!(codes.iter().collect::<HashSet<_>>().len(), codes.len());
     assert!(codes.iter().all(|code| matches!(code.category(), Category::Lifecycle | Category::Reference)));
 }
@@ -53,9 +60,36 @@ fn the_registry_holds_one_lint_per_lifecycle_or_check_time_value_code() {
 #[test]
 fn a_clean_project_has_no_lifecycle_diagnostics() {
     let text = tests(
-        "  - id: readsUser\n    call: users#get\n  - id: makesUser\n    body: {name: a}\n    headers: {x-a: '1'}\n    expect: {status: 201}\n    steps:\n      - call: users#make\n      - call: users#make\n        headers: {x-a: '2'}\n",
+        "  - id: readsUser\n    call: users#get\n  - id: makesUser\n    defaults:\n      headers: {x-a: '1'}\n      expect: {status: 201}\n    steps:\n      - call: users#make\n        body: {name: a}\n      - call: users#make\n        headers: {x-a: '2'}\n",
     );
     assert_eq!(found(&text), []);
+}
+
+#[test]
+fn body_poll_exchange_and_save_beside_steps_are_v2211() {
+    let text = tests(concat!(
+        "  - id: makesUser\n    body: {n: 1}\n    poll: {every: 1s, timeout: 5s, until: {status: 200}}\n",
+        "    exchange: [{send: hi}]\n    save: {x: '${response.body.id}'}\n    steps:\n      - call: users#make\n",
+    ));
+    let lines = [(Code::V2211, 4), (Code::V2211, 5), (Code::V2211, 6), (Code::V2211, 7)];
+    assert_eq!(lone(&text), lines);
+}
+
+#[test]
+fn defaults_without_steps_are_v2211_and_with_steps_are_clean() {
+    let alone = tests("  - id: makesUser\n    call: users#get\n    defaults:\n      headers: {x-a: '1'}\n");
+    assert_eq!(lone(&alone), [(Code::V2211, 5)]);
+    let text =
+        tests("  - id: makesUser\n    defaults:\n      headers: {x-a: '1'}\n    steps:\n      - call: users#get\n");
+    assert_eq!(lone(&text), []);
+}
+
+#[test]
+fn a_default_that_could_not_move_because_defaults_exists_is_v2211() {
+    let text = tests(
+        "  - id: makesUser\n    defaults:\n      auth: none\n    headers: {x-a: '1'}\n    steps:\n      - call: users#get\n",
+    );
+    assert_eq!(lone(&text), [(Code::V2211, 6)]);
 }
 
 #[test]
@@ -127,7 +161,7 @@ fn an_allow_failure_whose_until_has_passed_is_v4008_with_a_fix_that_removes_it()
         "name: Crud\nallowFailure: {reason: down, until: 2026-11-02}\ntests:\n",
         "  - id: getsUser\n    call: users#get\n    allowFailure:\n      reason: flaky\n      until: 2026-01-31\n",
         "  - id: getsToday\n    call: users#get\n    allowFailure: {reason: x, until: 2026-11-03}\n",
-        "  - id: getsAny\n    call: users#get\n    allowFailure: true\n",
+        "  - id: getsAny\n    call: users#get\n    allowFailure: known bug\n",
     );
     let mut input = input(CONFIG, text);
     input.today = vc_model::Date::parse("2026-11-03");
@@ -157,8 +191,22 @@ fn an_allow_failure_needs_a_reason_in_its_object_form_and_a_bool_otherwise() {
     assert_eq!(found("false"), []);
     assert_eq!(found("{reason: flaky}"), []);
     assert_ne!(found("{until: 2027-01-01}"), [], "a dated allowFailure says why");
-    assert_ne!(found("sometimes"), []);
+    assert_eq!(found("sometimes"), [], "a text is the reason");
+    assert_eq!(found("true"), [Code::V3105]);
+    assert_eq!(found("''"), [Code::V3105]);
+    assert_eq!(found("{reason: '', until: 2027-01-01}"), [Code::V3105]);
     assert_ne!(found("{reason: x, until: soon}"), [], "`until` is a date");
+}
+
+#[test]
+fn an_allow_failure_of_true_is_v3105_and_the_suggested_fix_writes_a_placeholder_reason() {
+    let text = "name: Crud\nallowFailure: true\ntests:\n  - id: a\n    call: users#get\n    allowFailure: true\n";
+    let compiled = compiled(CONFIG, text);
+    let found: Vec<_> = compiled.diagnostics.iter().filter(|d| d.code == Code::V3105).collect();
+    assert_eq!(found.iter().map(|d| d.primary.span.start.line).collect::<Vec<_>>(), [2, 6]);
+    assert!(found.iter().all(|d| d.fixes.len() == 1 && !d.fixes[0].certain), "a placeholder is only a suggestion");
+    assert_eq!(found[0].fixes[0].edits[0].new_text, "TODO say why a failure is allowed");
+    assert!(compiled.program.is_none(), "V3105 is an error");
 }
 
 #[test]
@@ -196,59 +244,6 @@ fn a_call_to_a_deprecated_api_is_reported_where_it_is_written() {
     assert_eq!(found(&text), [(Code::V3203, 4), (Code::V3203, 8)]);
 }
 
-#[test]
-fn a_body_default_is_reported_at_each_read_step_without_its_own() {
-    let text = tests(
-        "  - id: a\n    body: {n: 1}\n    steps:\n      - call: users#make\n      - call: users#get\n      - call: users#head\n      - call: users#get\n        body: {n: 2}\n",
-    );
-    assert_eq!(found(&text), [(Code::V3205, 7), (Code::V3205, 8)]);
-}
-
-#[test]
-fn defaults_every_call_step_replaces_are_unused() {
-    let text = tests(concat!(
-        "  - id: a\n    auth: none\n    body: {n: 1}\n    headers: {x-a: '1', x-b: '2'}\n    query: {q: '1'}\n",
-        "    expect: {status: 201, size: {lt: 1kb}}\n    steps:\n",
-        "      - call: users#make\n        auth: none\n        body: {n: 2}\n        headers: {x-a: '3'}\n        expect: {status: 200}\n",
-        "      - test: users.crud#b\n      - function: hooks/a.ts#check\n  - id: b\n    call: users#make\n",
-    ));
-    assert_eq!(found(&text), [(Code::V3206, 4), (Code::V3206, 5), (Code::V3206, 6), (Code::V3206, 8)]);
-}
-
-#[test]
-fn defaults_of_a_test_whose_steps_take_none_are_unused() {
-    let text = tests(concat!(
-        "  - id: a\n    headers: {x-a: '1'}\n    expect: {status: 200}\n    steps:\n      - function: hooks/a.ts#check\n",
-        "      - test: users.crud#b\n  - id: b\n    call: users#make\n",
-    ));
-    assert_eq!(found(&text), [(Code::V3206, 4), (Code::V3206, 5)], "D270: a `test:` step takes no defaults");
-}
-
-#[test]
-fn keys_a_test_action_ignores_are_reported_with_a_fix_that_removes_them() {
-    let text = concat!(
-        "name: Crud\nbeforeAll:\n  - id: seed\n    test: users.crud#b\n    query: {q: '1'}\ntests:\n",
-        "  - id: a\n    steps:\n      - test: users.crud#b\n        headers: {x-a: '1'}\n        expect:\n",
-        "          status: 202\n        timeout: 2s\n      - {test: users.crud#b, auth: none}\n",
-        "  - id: b\n    call: users#make\n",
-    );
-    assert_eq!(found(text), [(Code::V3207, 5), (Code::V3207, 10), (Code::V3207, 11), (Code::V3207, 14)]);
-    let compiled = compiled(CONFIG, text);
-    let fixes = compiled.diagnostics.iter().filter(|found| found.code == Code::V3207).map(|found| found.fixes.len());
-    assert_eq!(fixes.collect::<Vec<_>>(), [1, 1, 1, 0], "no fix for a key that shares its line");
-}
-
-#[test]
-fn an_exchange_every_call_step_replaces_is_unused_and_one_on_a_test_action_is_ignored() {
-    let text = tests(concat!(
-        "  - id: a\n    exchange: [{receive: {type: text}}]\n    steps:\n",
-        "      - call: users#live\n        exchange: [{send: hi}]\n",
-        "      - {test: users.crud#b, exchange: [{send: hi}]}\n",
-        "  - id: b\n    call: users#live\n",
-    ));
-    assert_eq!(found(&text), [(Code::V3206, 4), (Code::V3207, 8)]);
-}
-
 fn input(config: &str, tests: &str) -> CompileInput {
     let files = vec![
         file("vibranium.config.yaml", config),
@@ -282,7 +277,7 @@ fn a_lint_error_drops_the_program_and_a_warning_keeps_it() {
 
 #[test]
 fn a_calls_method_is_the_one_its_api_type_decides() {
-    let apis = "baseUrl: http://x\napis:\n  - id: get\n    path: /users/1\n  - id: me\n    type: graphql\n    body: {query: '{ me { id } }'}\n";
+    let apis = "baseUrl: http://x\napis:\n  - id: get\n    path: /users/1\n  - id: me\n    type: graphql\n    graphql: {document: '{ me { id } }'}\n";
     let tests =
         "tests:\n  - id: a\n    call: users#get\n  - id: b\n    call: users#me\n  - id: c\n    call: users#nope\n";
     let files = [file("services/users/users.api.yaml", apis), file("services/users/crud.test.yaml", tests)];

@@ -14,10 +14,10 @@ fn channels() -> [(&'static str, Value, Value); 4] {
         ("webhook", json!({"url": "https://hooks.example/s3cr3t-path"}), json!({"url": "not a url s3cr3t"})),
         (
             "slack",
-            json!({"webhook": "https://hooks.slack.example/T0/B0/s3cr3t", "channel": "#qa"}),
-            json!({"webhook": "ftp://files.example/s3cr3t"}),
+            json!({"url": "https://hooks.slack.example/T0/B0/s3cr3t", "channel": "#qa"}),
+            json!({"url": "ftp://files.example/s3cr3t"}),
         ),
-        ("teams", json!({"webhook": "https://acme.webhook.example/workflows/s3cr3t"}), json!({})),
+        ("teams", json!({"url": "https://acme.webhook.example/workflows/s3cr3t"}), json!({})),
         ("pagerduty", json!({"routingKey": "r0ut1ng-key"}), json!({"routingKey": "r0ut1ng-key", "severity": "loud"})),
     ]
 }
@@ -82,7 +82,7 @@ async fn pagerduty_resolves_on_recovery_under_one_dedup_key() {
     let (_, _, resolved) = posted("pagerduty", &settings, &full_notice(AlertTrigger::Recovery)).await;
     assert_eq!(url, "https://pd.example/v2/enqueue");
     assert_eq!((&triggered["event_action"], &resolved["event_action"]), (&json!("trigger"), &json!("resolve")));
-    assert_eq!(triggered["dedup_key"], "shop#staging+eu");
+    assert_eq!(triggered["dedup_key"], "shop/staging+eu");
     assert_eq!(triggered["dedup_key"], resolved["dedup_key"]);
     assert_eq!(triggered["payload"]["severity"], "error", "error unless the settings say otherwise");
 }
@@ -98,9 +98,9 @@ async fn a_sample_is_titled_test_and_pagerduty_resolves_it_at_once_as_info() {
         recordings.take().iter().map(|sent| serde_json::from_slice(&sent.request.body).unwrap()).collect();
     let actions: Vec<&Value> = bodies.iter().map(|body| &body["event_action"]).collect();
     assert_eq!(actions, [&json!("trigger"), &json!("resolve")]);
-    assert!(bodies.iter().all(|body| body["dedup_key"] == "shop#test" && body["payload"]["severity"] == "info"));
+    assert!(bodies.iter().all(|body| body["dedup_key"] == "shop/test" && body["payload"]["severity"] == "info"));
     assert!(bodies[0]["payload"]["summary"].as_str().is_some_and(|summary| summary.starts_with("[test] shop: ")));
-    let (_, _, slack) = posted("slack", &json!({"webhook": "https://hooks.example/h"}), &notice).await;
+    let (_, _, slack) = posted("slack", &json!({"url": "https://hooks.example/h"}), &notice).await;
     assert_eq!(slack["text"], "[test] shop: run failed (staging+eu)");
 }
 
@@ -113,14 +113,14 @@ async fn a_message_lists_ten_failures_each_clipped_and_counts_the_rest() {
     assert_eq!(extra["failures"].as_array().map(Vec::len), Some(10));
     assert_eq!(extra["moreFailures"], 3);
     assert_eq!(extra["failures"][0]["message"].as_str().map(|text| text.chars().count()), Some(201));
-    let (_, _, slack) = posted("slack", &json!({"webhook": "https://hooks.example/h"}), &notice).await;
+    let (_, _, slack) = posted("slack", &json!({"url": "https://hooks.example/h"}), &notice).await;
     assert!(slack.to_string().contains("and 3 more"), "{slack}");
 }
 
 #[tokio::test]
 async fn a_refused_post_names_the_status_and_a_failed_one_hides_the_url_path() {
     let notice = full_notice(AlertTrigger::Failure);
-    let settings = json!({"webhook": "https://hooks.slack.example/T0/B0/s3cr3t"});
+    let settings = json!({"url": "https://hooks.slack.example/T0/B0/s3cr3t"});
     let forbidden = NotifierRegistry::standard(Arc::new(FakeTransport::scripted(vec![Ok(status(403))])));
     let refused = forbidden.create("slack", &settings).unwrap().notify(&notice).await;
     assert_eq!(refused, Err(NotifyError::Send { channel: "slack".into(), reason: "HTTP 403".into() }));
@@ -143,7 +143,7 @@ fn settings_errors_name_the_key_not_its_value() {
         other => format!("not a settings error: {other:?}"),
     };
     assert_eq!(refused("webhook", json!({})), "needs `url`");
-    assert_eq!(refused("slack", json!({"webhook": "ftp://x.example/s3cr3t"})), "`webhook` is not an http or https URL");
+    assert_eq!(refused("slack", json!({"url": "ftp://x.example/s3cr3t"})), "`url` is not an http or https URL");
     assert_eq!(refused("pagerduty", json!({"severity": "error"})), "needs `routingKey`");
     assert_eq!(refused("teams", json!("https://x.example")), "needs a mapping");
 }

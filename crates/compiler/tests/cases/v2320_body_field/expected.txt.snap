@@ -1,0 +1,32 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2320_body_field/project
+---
+error[V2320]: `customerID` is not a field of `shop.v1.PlaceOrderRequest`
+  --> services/orders/orders.api.yaml:10:7
+   |
+10 |       customerID: c-1
+   |       ^^^^^^^^^^ no such field
+   = note: its fields: `customerId`, `total`, `tags`, `status`, `deliverBy`
+   = help: did you mean `customerId`?
+   = fix: Write `customerId` (certain)
+
+error[V2320]: this value is a number, where the message takes a whole number
+  --> services/orders/orders.api.yaml:11:22
+   |
+11 |       total: {cents: 19.99}
+   |                      ^^^^^ a whole number expected
+
+error[V2320]: this value is text, where the message takes a list
+  --> services/orders/orders.api.yaml:12:13
+   |
+12 |       tags: gift
+   |             ^^^^ a list expected
+
+error[V2320]: this value is text, where the message takes a value of `shop.v1.Status`
+  --> services/orders/orders.api.yaml:13:15
+   |
+13 |       status: SHIPED
+   |               ^^^^^^ a value of `shop.v1.Status` expected
+   = help: did you mean `SHIPPED`?
+   = fix: Write `SHIPPED`

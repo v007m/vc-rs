@@ -17,7 +17,7 @@ fn nightly() -> wire::Schedule {
         profiles: vec!["dev".into()],
         notify: vec![wire::NotifyChannel {
             kind: "slack".into(),
-            settings: vec![wire::NotifySetting { key: "webhook".into(), value: "${secret.SHOP_TOKEN}".into() }],
+            settings: vec![wire::NotifySetting { key: "url".into(), value: "${secret.SHOP_TOKEN}".into() }],
         }],
         runner: String::new(),
         enabled: true,

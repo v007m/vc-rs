@@ -1,0 +1,23 @@
+name: Shop smoke load
+mix:
+  - test: users.crud#getsAda
+    weight: 3
+  - test: users.crud#createsUser
+    weight: 1
+stages:
+  - duration: 4s
+    users: 10
+  - duration: 4s
+    users: 10
+  - duration: 2s
+    users: 0
+thinkTime:
+  min: 50ms
+  max: 200ms
+expect: all
+thresholds:
+  p95:
+    $lt: 200ms
+  errorRate:
+    $lt: 1%
+abortOn: [errorRate]

@@ -1,0 +1,11 @@
+syntaxVersion: 2
+project: shop
+profiles:
+  - id: dev
+    default: true
+alerts:
+  - on: [failed]
+    profiles: [prod, dev]
+    notify:
+      - webhook:
+          url: https://hooks.example.com/vibranium

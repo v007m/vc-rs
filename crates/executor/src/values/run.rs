@@ -32,6 +32,11 @@ pub struct RunInputs {
     /// Config vars set from outside (`--set vars.region=eu`), layered over the config's vars
     /// and the profiles' vars; a file, api or test that defines the var still wins.
     pub vars: Defined,
+    /// Vars set on the command line (`--var userId=7`), the closest level of every lookup: they
+    /// win over a test's, a file's, an api's and the config's own, and over saved values.
+    pub overrides: Defined,
+    /// `--repeat N`, which `${iteration.count}` reads in place of a test's own `repeat`.
+    pub repeat: Option<u32>,
     /// Draws for fake data and the `random` and `shuffle` pipes.
     pub random: Arc<dyn Random>,
     /// What `${env.X}` reads.
@@ -58,7 +63,21 @@ impl RunInputs {
     pub fn new(random: Arc<dyn Random>, environment: Arc<dyn Environment>) -> Self {
         let (profiles, vars, fakes) = (Vec::new(), Defined::new(), FakeRegistry::builtin());
         let (secrets, examples, bodies) = (Secrets::new(), Arc::default(), BodyFiles::default());
-        Self { profiles, vars, random, environment, fakes, started_ms: 0, secrets, run_id: 0, examples, bodies }
+        let (overrides, repeat) = (Defined::new(), None);
+        Self {
+            profiles,
+            vars,
+            overrides,
+            repeat,
+            random,
+            environment,
+            fakes,
+            started_ms: 0,
+            secrets,
+            run_id: 0,
+            examples,
+            bodies,
+        }
     }
 
     /// The same inputs with the run starting at `started_ms`, for `${run.startedAt}` and the generated dates.
@@ -77,6 +96,18 @@ impl RunInputs {
     #[must_use]
     pub fn with_vars(self, vars: Defined) -> Self {
         Self { vars, ..self }
+    }
+
+    /// The same inputs with `overrides` as the closest level (`--var`).
+    #[must_use]
+    pub fn with_overrides(self, overrides: Defined) -> Self {
+        Self { overrides, ..self }
+    }
+
+    /// The same inputs with `--repeat` as `repeat`.
+    #[must_use]
+    pub fn with_repeat(self, repeat: Option<u32>) -> Self {
+        Self { repeat, ..self }
     }
 
     /// The same inputs as history run `run_id`.
@@ -118,6 +149,7 @@ pub struct RunValues {
     active: Vec<ProfileId>,
     profiles: Vec<String>,
     config: Arc<Defined>,
+    overrides: Arc<Defined>,
     api_files: HashMap<FileId, Arc<Defined>>,
     apis: HashMap<ApiId, Arc<Defined>>,
     test_files: HashMap<FileId, Arc<Defined>>,
@@ -157,6 +189,7 @@ impl RunValues {
         Self {
             profiles: active.iter().filter_map(|profile| program.str(profile.sym()).map(str::to_owned)).collect(),
             config: Arc::new(config(program, &active, &inputs.vars)),
+            overrides: Arc::new(inputs.overrides.clone()),
             api_files: HashMap::new(),
             apis: HashMap::new(),
             test_files: HashMap::new(),
@@ -186,6 +219,12 @@ impl RunValues {
     #[must_use]
     pub fn config(&self) -> Arc<Defined> {
         Arc::clone(&self.config)
+    }
+
+    /// The vars set on the command line, closest of all.
+    #[must_use]
+    pub fn overrides(&self) -> Arc<Defined> {
+        Arc::clone(&self.overrides)
     }
 
     /// An api file's vars.

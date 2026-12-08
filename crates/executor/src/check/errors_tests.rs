@@ -16,7 +16,7 @@ fn errors_check(matcher: Matcher) -> Check {
     Check { kind: CheckKind::Errors, target: None, matcher, origin: Origin::Action(ActionId::new(0)), span: span() }
 }
 
-/// `{ some: <an entry of these fields> }`.
+/// `{ $some: <an entry of these fields> }`.
 fn some(fields: &[(&str, &str)]) -> Check {
     errors_check(call("some", MatcherArg::Matcher(Box::new(entry(fields)))))
 }
@@ -51,7 +51,7 @@ fn an_entry_holds_when_every_field_it_writes_does_and_a_failure_shows_it_as_writ
     ];
     let results = judged(&checks, &body);
     assert_eq!(passed(&results), [(true, None), failed(), failed()]);
-    assert_eq!(results[1].expected, json!({"some": {"code": "TIMEOUT", "message": "early"}}));
+    assert_eq!(results[1].expected, json!({"$some": {"code": "TIMEOUT", "message": "early"}}));
     assert_eq!(
         results[1].actual,
         Some(
@@ -104,7 +104,7 @@ fn an_error_no_entry_matches_fails_naming_the_entry_left_without_one_as_written(
     assert_eq!(results[0].actual, Some(json!({"errors": errors, "unpaired": [{"code": "B"}]})));
     let failure = verdict(&results).map(|failure| failure.message);
     let got = r#"{"errors":[{"code":"A","extensions":{"code":"A"}},{"code":"C","extensions":{"code":"C"}}],"unpaired":[{"code":"B"}]}"#;
-    assert_eq!(failure, Some(format!(r#"errors: expected [{{"code":"A"}},{{"code":"B"}}], got {got}"#)));
+    assert_eq!(failure, Some(format!(r#"expect.errors: expected [{{"code":"A"}},{{"code":"B"}}], got {got}"#)));
     let more = judged(&[listed(&[&[("code", "A")]])], &body);
     assert_eq!(more[0].actual, Some(json!({"count": 2, "errors": errors})));
     let some_b = call("some", MatcherArg::Matcher(Box::new(entry(&[("code", "B")]))));

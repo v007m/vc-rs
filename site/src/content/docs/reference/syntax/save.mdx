@@ -95,10 +95,10 @@ steps:
   - call: prec#show
     vars:
       b: ${var.buyer.email}       # ada@example.com
-      c: ${made.body.id}          # the step's response, no save needed
+      c: ${step.made.body.id}     # the step's response, no save needed
 ```
 
-A step `id` gives you `${made.body...}` without a save. Use `save` when you want a short name, or when the value must outlive the step's response.
+A step `id` gives you `${step.made.body...}` without a save. Use `save` when you want a short name, or when the value must outlive the step's response.
 
 ### Sharing values across a file from `beforeAll`
 
@@ -136,7 +136,7 @@ error[V2210]: this beforeAll action saves values but has no `id`
 2 |   - call: sample#createUser
   |     ^^^^ needs an `id`
   = help: shared values are read as `${var.<id>.<name>}`; give the action an `id`
-  = fix: Add id: createUser (certain)
+  = fix: Add `id: createUser` (certain)
 
 1 error · 0 warnings · 8 files checked
 ```
@@ -217,7 +217,7 @@ tests:
 
 ## How it behaves
 
-- **An api's `save` runs only on a matching status.** It follows [`saveOn`](/vc-rs/reference/syntax/save-on/), which defaults to the api's `expect.status`. A test that expects a 400 skips the api's save.
+- **An api's `save` runs only on a matching status.** It follows [`saveOn`](/vc-rs/reference/syntax/save-on/), which defaults to the api type's success status, not to the api's `expect.status`. A test that expects a 400 skips the api's save.
 - **A test's or step's `save` runs whatever the status**, once its checks hold.
 - **The latest save wins.** Two steps that save `userId` leave the second value.
 - **Saved values beat the test file's `vars`** and the api's defaults, but a call's own `vars` beat them.

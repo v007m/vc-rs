@@ -1,5 +1,5 @@
 //! Talking to a plugin: a separate program that speaks JSON-RPC 2.0, declared by its manifest
-//! (`vibranium-plugin.yaml`) and approved in `vibranium.lock`.
+//! (`vibranium.plugin.yaml`) and approved in `vibranium.lock`.
 
 use std::time::Duration;
 
@@ -93,7 +93,7 @@ impl PluginKind {
     }
 }
 
-/// A plugin's `vibranium-plugin.yaml`.
+/// A plugin's `vibranium.plugin.yaml`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
     clippy::exhaustive_structs,
@@ -165,7 +165,7 @@ pub enum PluginError {
         what: String,
     },
     /// The plugin did not answer in time (−32002).
-    #[error("plugin `{plugin}` did not answer `{method}` within {after:?}")]
+    #[error("plugin `{plugin}` did not answer `{method}` within {}", vc_model::Duration::new(*after))]
     Deadline {
         /// The plugin's ID.
         plugin: String,
@@ -206,7 +206,7 @@ pub enum PluginError {
     /// unconfined is not allowed (D260).
     #[error(
         "plugin `{plugin}` cannot be confined to its permissions: {reason}; to run it unconfined, set \
-         `plugins.allowUnconfined: true` in your user config or VIB_PLUGINS_ALLOW_UNCONFINED=1"
+         `plugins.allowUnconfined: true` in your user config or VC_PLUGINS_ALLOW_UNCONFINED=1"
     )]
     Unconfined {
         /// The plugin's ID.
@@ -291,6 +291,6 @@ mod tests {
         let message = unconfined.to_string();
         assert!(message.starts_with("plugin `p` cannot be confined to its permissions: `sandbox-exec`"), "{message}");
         assert!(message.contains("`plugins.allowUnconfined: true` in your user config"), "{message}");
-        assert!(message.ends_with("VIB_PLUGINS_ALLOW_UNCONFINED=1"), "{message}");
+        assert!(message.ends_with("VC_PLUGINS_ALLOW_UNCONFINED=1"), "{message}");
     }
 }

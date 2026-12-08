@@ -15,7 +15,7 @@ A file's `profiles` list changes that file's `vars` when a profile is active. Us
 vars:
   currency: USD
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       currency: EUR
 ```
@@ -26,10 +26,10 @@ profiles:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `profiles[].id` | profile ID | — | yes | Must be a profile the config declares (V2002) |
+| `profiles[].profile` | profile ID | — | yes | Must be a profile the config declares (V2002). `id` is the old key, V1019 |
 | `profiles[].vars` | map | — | no | Overrides the file's `vars` while this profile is active |
 
-Pick the active profile with `--profile <id>` (or `VIB_PROFILE`). Without it, the config profile marked `default: true` applies. Several profiles apply in order, later ones winning: `--profile staging,eu`.
+Pick the active profile with `--profile <id>` (or `VC_PROFILES`). Without it, the config profile marked `default: true` applies. Several profiles apply in order, later ones winning: `--profile staging,eu`.
 
 ## Examples
 
@@ -68,7 +68,7 @@ The test file overrides its own `currency` under `eu`:
 vars:
   currency: USD
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       currency: EUR
 tests:
@@ -87,25 +87,29 @@ With `eu` active, the test passes:
 
 ```console
 $ vc run prof.checkout --profile staging,eu
-✓ prof.checkout#sendsCurrency                                     2ms
+plan  1 test in 1 file · profiles staging, eu
 
-1 passed                                                     4ms · profiles staging, eu
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+✓ prof.checkout#sendsCurrency                                     1ms
+
+1 passed                                                     2ms · profiles staging, eu
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 ```
 
 With the default profile, `currency` stays `USD`:
 
 ```console
 $ vc run prof.checkout
-✕ prof.checkout#sendsCurrency                                     2ms
+plan  1 test in 1 file · profile default
+
+✕ prof.checkout#sendsCurrency                                     1ms
   error[V5101]: expect.body.match.body.currency
     --> services/prof/checkout.test.yaml:16:26
      |
   16 |           body.currency: EUR
      |                          ^^^ expected "EUR", got "USD"
 
-0 passed · 1 failed                                          3ms · profile default
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+0 passed · 1 failed                                          2ms · profile default
+reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
@@ -118,12 +122,18 @@ profile  staging, eu
 call prof#show
   POST http://localhost:7421/echo
   vars
-    ...
+    sampleUrl  http://localhost:7421  (vibranium.config.yaml)
     f  from-config-eu  (profile eu)
     zone  from-api-file  (file prof)
     region  us  (file prof, profile staging)
     tier  paid  (api prof#show)
     currency  EUR  (file prof.checkout, profile eu)
+  headers
+    accept  application/json  (vibranium.config.yaml)
+    user-agent  vibranium/2  (vibranium.config.yaml)
+  expect
+    expect.status: 2xx  (default)
+    expect.body.match.body.currency: EUR  (test prof.checkout#sendsCurrency)
 ```
 
 ### An api file with a `staging` profile
@@ -135,7 +145,7 @@ vars:
   tier: free
   zone: from-api-file
 profiles:
-  - id: staging
+  - profile: staging
     vars:
       region: us
       tier: pro
@@ -156,10 +166,16 @@ prof#show
 profile  staging
   POST http://localhost:7421/echo
   vars
-    ...
+    sampleUrl  http://localhost:7421  (vibranium.config.yaml)
+    f  from-config-staging  (profile staging)
     zone  from-api-file  (file prof)
     region  us  (file prof, profile staging)
     tier  paid  (api prof#show)
+  headers
+    accept  application/json  (vibranium.config.yaml)
+    user-agent  vibranium/2  (vibranium.config.yaml)
+  expect
+    expect.status: 2xx  (default)
 ```
 
 `region` switches to `us`. `tier` stays `paid`: the api's own `vars` sit above the file, so a file profile cannot override them. Profiles only replace values at their own level.
@@ -189,7 +205,7 @@ $ vc explain prof#show --profile staging
 vars:
   currency: USD
 profiles:
-  - id: eu
+  - profile: eu
     vars:
       currency: EUR
 tests:
@@ -202,7 +218,7 @@ tests:
 ## How it behaves
 
 - A file profile overrides that file's `vars` only, and only while the profile is active.
-- Every `id` must exist in the config. A typo is an error, not a silent no-op.
+- Every `profile` must name a profile in the config. A typo is an error, not a silent no-op. `id` is the old spelling, V1019, with a certain fix.
 - With several active profiles, they apply in the order given; a later one wins for the same name.
 - Profile vars can be templates, just like `vars`.
 
@@ -210,7 +226,7 @@ tests:
 
 ```yaml wrong V2002 title="services/prof/qa.test.yaml"
 profiles:
-  - id: qa
+  - profile: qa
     vars:
       currency: GBP
 ```
@@ -218,13 +234,13 @@ profiles:
 ```console
 $ vc check
 error[V2002]: unknown profile `qa`
- --> services/prof/qa.test.yaml:2:9
+ --> services/prof/qa.test.yaml:2:14
   |
-2 |   - id: qa
-  |         ^^ the config has no such profile
+2 |   - profile: qa
+  |              ^^ the config has no such profile
   = help: expected one of `default`, `eu`, `staging`
 
-1 error · 0 warnings · 4 files checked
+1 error · 0 warnings · 6 files checked
 ```
 
 | Code | When |

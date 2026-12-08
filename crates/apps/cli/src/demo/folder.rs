@@ -18,6 +18,34 @@ pub fn pidfile(port: u16) -> Option<PathBuf> {
     folder().map(|folder| folder.join(format!("{port}.pid")))
 }
 
+/// The ports of the demos this user started with `--detach` and has not stopped, sorted: the
+/// pidfiles in the [`folder`] whose process still runs (a dead one's file is left for `stop` on
+/// its port to remove; where a pid cannot be checked, every pidfile counts).
+pub fn recorded() -> Vec<u16> {
+    let Some(entries) = folder().and_then(|folder| fs::read_dir(folder).ok()) else { return Vec::new() };
+    let port = |name: String| name.strip_suffix(".pid")?.parse().ok();
+    let mut ports: Vec<u16> = entries
+        .flatten()
+        .filter(|entry| running(&entry.path()))
+        .filter_map(|entry| port(entry.file_name().to_string_lossy().into_owned()))
+        .collect();
+    ports.sort_unstable();
+    ports
+}
+
+/// Whether the process the pidfile at `path` names still runs.
+#[cfg(unix)]
+fn running(path: &Path) -> bool {
+    let pid = fs::read_to_string(path).ok().and_then(|text| text.trim().parse().ok());
+    pid.is_some_and(alive)
+}
+
+/// Where a pid cannot be checked, the pidfile counts.
+#[cfg(not(unix))]
+const fn running(_path: &Path) -> bool {
+    true
+}
+
 /// How long a `start` waits for its turn while another `start` on the port launches its demo:
 /// that one gives it up within its wait for the demo to answer.
 const TURN: Duration = Duration::from_secs(15);
@@ -192,7 +220,7 @@ mod tests {
 
     #[cfg(unix)]
     use super::opened_here;
-    use super::{folder, turn};
+    use super::{folder, pidfile, recorded, turn};
 
     /// A port the OS just handed out, so no demo answers on it and no other test run names its
     /// files in this user's real folder.
@@ -234,5 +262,22 @@ mod tests {
         fs::write(&there, "").unwrap();
         assert!(opened_here(&fs::File::open(&here).unwrap(), &here), "the file the path names");
         assert!(!opened_here(&fs::File::open(&there).unwrap(), &here), "a file swapped in around the open");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_pidfile_of_a_dead_process_is_not_counted() {
+        let (dead, live) = (free_port(), free_port());
+        let mut gone = std::process::Command::new("true").spawn().unwrap();
+        let pid = gone.id();
+        gone.wait().unwrap();
+        let (stale, running) = (pidfile(dead).unwrap(), pidfile(live).unwrap());
+        fs::write(&stale, pid.to_string()).unwrap();
+        fs::write(&running, std::process::id().to_string()).unwrap();
+        let ports = recorded();
+        fs::remove_file(&stale).unwrap();
+        fs::remove_file(&running).unwrap();
+        assert!(!ports.contains(&dead), "a dead pid is no demo: {ports:?}");
+        assert!(ports.contains(&live), "a live one is: {ports:?}");
     }
 }

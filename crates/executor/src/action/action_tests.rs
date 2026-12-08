@@ -94,7 +94,7 @@ async fn a_non_2xx_status_fails_the_call_without_a_cleanup() {
     assert_eq!(code(&report), Some(Code::V5101.to_string().as_str()));
     assert_eq!(
         failure(&report).map(|failure| (failure.action, failure.message.as_str())),
-        Some((Some(create), "status: expected [\"2xx\"], got 500"))
+        Some((Some(create), "expect.status: expected [\"2xx\"], got 500"))
     );
     assert_eq!(report.cleanups, vec![]);
 }
@@ -114,6 +114,25 @@ async fn the_api_s_save_runs_only_on_a_status_its_save_on_matches() {
         let report = execute(fixture, standard(Arc::new(transport)), call).await;
         assert_eq!(failure(&report), None, "a call expecting 400 does not fail on the api's save");
         assert_eq!(report.saved.get("code").and_then(serde_json::Value::as_u64), saved, "{save_on:?}");
+    }
+}
+
+#[tokio::test]
+async fn the_api_s_save_is_skipped_on_a_200_whose_body_check_failed() {
+    for (body_matches, saved) in [(true, Some(200)), (false, None)] {
+        let mut fixture = Fixture::new();
+        let call = fixture.call("/users");
+        let wanted = if body_matches { "ok" } else { "other" };
+        let matcher = Matcher::Equals(vc_model::TemplateValue::String(crate::fixture::literal(wanted)));
+        let span = crate::fixture::span();
+        let check = Check { kind: CheckKind::Equals, target: None, matcher, origin: Origin::Action(call), span };
+        fixture.action_mut(call).expect.checks = vec![check];
+        fixture.api_mut(call).save.values = fixture.vars(&[("code", "${response.status}")]);
+        let response = vc_testkit::status(200);
+        let response = vc_model::HttpResponse { body: bytes::Bytes::from_static(b"\"ok\""), ..response };
+        let report = execute(fixture, standard(Arc::new(FakeTransport::scripted(vec![Ok(response)]))), call).await;
+        assert_eq!(report.saved.get("code").and_then(serde_json::Value::as_u64), saved, "{body_matches}: D856");
+        assert_eq!(failure(&report).is_none(), body_matches, "{body_matches}");
     }
 }
 

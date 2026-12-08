@@ -10,26 +10,26 @@ use super::{Converter, duration};
 
 /// Comparison operators: v1's JavaScript, and the v2 matcher (`None` for equality).
 const COMPARISONS: [(&str, Option<&str>); 8] = [
-    ("!==", Some("ne")),
+    ("!==", Some("$ne")),
     ("===", None),
-    ("!=", Some("ne")),
+    ("!=", Some("$ne")),
     ("==", None),
-    (">=", Some("gte")),
-    ("<=", Some("lte")),
-    (">", Some("gt")),
-    ("<", Some("lt")),
+    (">=", Some("$gte")),
+    ("<=", Some("$lte")),
+    (">", Some("$gt")),
+    ("<", Some("$lt")),
 ];
 
 /// v1's `timing` key for a wait before the call, which v2 has no form for.
 const WAIT: &str = "wait";
 
 /// Timing limits: v1's operator and the v2 matcher, longest operator first.
-const LIMITS: [(&str, &str); 4] = [("<=", "lte"), (">=", "gte"), ("<", "lt"), (">", "gt")];
+const LIMITS: [(&str, &str); 4] = [("<=", "$lte"), (">=", "$gte"), ("<", "$lt"), (">", "$gt")];
 
 /// `{response.list}.every(x => …)` and `.filter(x => …).length >= 1`: the call, what ends it,
 /// and the v2 matcher.
 const ARROWS: [(&str, &str, &str); 3] =
-    [(".every(", ")", "every"), (".filter(", ").length >= 1", "some"), (".filter(", ").length > 0", "some")];
+    [(".every(", ")", "$every"), (".filter(", ").length >= 1", "$some"), (".filter(", ").length > 0", "$some")];
 
 /// A v1 expect as v2, with the TODOs for what it could not keep.
 pub struct Expected {
@@ -86,7 +86,7 @@ impl Converter<'_> {
     }
 }
 
-/// Timing limits such as `total: "<700"` as `total: {lt: 700ms}`; another shape is a TODO.
+/// Timing limits such as `total: "<700"` as `total: {$lt: 700ms}`; another shape is a TODO.
 /// `wait` (v1's wait before the call) is left out; [`Converter::expected`] notes it.
 fn timing(timing: Option<&Value>, todos: &mut Vec<String>) -> Map<String, Value> {
     let mut out = Map::new();
@@ -116,7 +116,7 @@ fn comparison(script: &str, templates: &mut Templates, at: &str) -> Option<(Stri
     let path = subject(left)?;
     let value = compared(matcher, literal(right, templates, at)?);
     Some(match path.strip_suffix("length").filter(|rest| rest.is_empty() || rest.ends_with('.')) {
-        Some(rest) => (key(rest.trim_end_matches('.')), json!({"length": value})),
+        Some(rest) => (key(rest.trim_end_matches('.')), json!({"$length": value})),
         None => (key(path), value),
     })
 }
@@ -142,7 +142,7 @@ fn element((param, body): (&str, &str), templates: &mut Templates, at: &str) -> 
     let value = compared(matcher, literal(right, templates, at)?);
     match left.trim().strip_prefix(param)? {
         "" => Some(value),
-        ".length" => Some(json!({"length": value})),
+        ".length" => Some(json!({"$length": value})),
         _ => None,
     }
 }
@@ -209,26 +209,26 @@ mod tests {
 
     #[test]
     fn comparisons_become_matchers() {
-        assert_eq!(shape("{response.length} > 0"), Some(("$".to_owned(), json!({"length": {"gt": 0}}))));
-        assert_eq!(shape("{response.id.length} === 32"), Some(("id".to_owned(), json!({"length": 32}))));
+        assert_eq!(shape("{response.length} > 0"), Some(("$".to_owned(), json!({"$length": {"$gt": 0}}))));
+        assert_eq!(shape("{response.id.length} === 32"), Some(("id".to_owned(), json!({"$length": 32}))));
         assert_eq!(shape("'{response.name}' === '{userName}'"), Some(("name".to_owned(), json!("${var.userName}"))));
         assert_eq!(shape("{response.isAdmin} === false"), Some(("isAdmin".to_owned(), json!(false))));
         assert_eq!(
             shape("'{response.name}' !== '{oldName}'"),
-            Some(("name".to_owned(), json!({"ne": "${var.oldName}"})))
+            Some(("name".to_owned(), json!({"$ne": "${var.oldName}"})))
         );
         let limit = shape("{response.items.length} <= {pageSize}");
-        assert_eq!(limit, Some(("items".to_owned(), json!({"length": {"lte": "${var.pageSize}"}}))));
+        assert_eq!(limit, Some(("items".to_owned(), json!({"$length": {"$lte": "${var.pageSize}"}}))));
     }
 
     #[test]
     fn every_and_filter_become_every_and_some() {
         let every = shape("{response.all.id}.every(id => id.length === 32)");
-        assert_eq!(every, Some(("[*].id".to_owned(), json!({"every": {"length": 32}}))));
+        assert_eq!(every, Some(("[*].id".to_owned(), json!({"$every": {"$length": 32}}))));
         let some = shape("{response.all.isAdmin}.filter(isAdmin => isAdmin).length >= 1");
-        assert_eq!(some, Some(("[*].isAdmin".to_owned(), json!({"some": true}))));
+        assert_eq!(some, Some(("[*].isAdmin".to_owned(), json!({"$some": true}))));
         let category = shape("{response.items.all.category}.every(c => c === '{categoryCode}')");
-        assert_eq!(category, Some(("items[*].category".to_owned(), json!({"every": "${var.categoryCode}"}))));
+        assert_eq!(category, Some(("items[*].category".to_owned(), json!({"$every": "${var.categoryCode}"}))));
     }
 
     #[test]

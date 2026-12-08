@@ -8,4 +8,5 @@ error[V2308]: unknown pipe `trimm`
 1 | baseUrl: ${var.baseUrl | trimm}
   |                          ^^^^^
   = help: did you mean `trim`?
-  = fix: Replace with trim
+  = help: the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `lower`, `number`, `random`, `shuffle`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`
+  = fix: Write `trim`

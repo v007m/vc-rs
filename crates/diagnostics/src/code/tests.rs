@@ -24,9 +24,9 @@ fn table_has_every_category_and_the_round_15_to_17_codes() {
     let categories: BTreeSet<Category> = Code::ALL.iter().map(|code| code.category()).collect();
     assert_eq!(categories.len(), 5);
     for added in [
-        "V2006", "V2007", "V2105", "V3205", "V3206", "V5108", "V5109", "V5110", "V5111", "V2106", "V2107", "V5114",
-        "V1013", "V2008", "V5115", "V5116", "V5117", "V5118", "V5119", "V3207", "V1014", "V2009", "V2108", "V4010",
-        "V2109", "V1015", "V2314", "V2315", "V2011", "V2012", "V3107", "V3108", "V4012",
+        "V2006", "V2105", "V5108", "V5109", "V5110", "V5111", "V2106", "V2107", "V5114", "V1013", "V2008", "V5115",
+        "V5116", "V5117", "V5118", "V5119", "V1014", "V2009", "V2108", "V4010", "V2109", "V1015", "V2314", "V2315",
+        "V2011", "V2012", "V3107", "V3108", "V4012",
     ] {
         assert!(added.parse::<Code>().is_ok(), "{added}");
     }
@@ -55,7 +55,7 @@ fn carries_title_and_default_severity() {
     assert_eq!(Code::V3104.default_severity(), Severity::Warning);
     assert_eq!(Code::V5108.default_severity(), Severity::Warning, "D186: the run goes on");
     assert_eq!(Code::V5117.default_severity(), Severity::Warning, "an alert never changes the exit code");
-    assert_eq!(Code::V3208.default_severity(), Severity::Warning, "D276: the literal still compiles");
+    assert_eq!(Code::V2216.default_severity(), Severity::Error, "D846: a mixed map is never read as either");
 }
 
 #[test]
@@ -86,4 +86,14 @@ fn a_page_is_its_markdown_and_its_text_drops_the_marks() {
     assert!(text.contains("\nWrong\n") && text.contains("\nRight\n"), "{text}");
     assert!(text.contains("\n    # file: services/users/crud.test.yaml\n"), "examples are indented:\n{text}");
     assert!(!text.contains("```") && !text.contains("## "), "{text}");
+}
+
+#[test]
+fn titles_name_every_case() {
+    let title = |code: &str| code.parse::<Code>().map(Code::title).unwrap_or_default();
+    assert!(title("V2102").contains("${field}"), "{}", title("V2102"));
+    assert_eq!(title("V2105"), "Unknown root, step or part, or one not available at that spot");
+    assert_eq!(title("V2301"), "Invalid duration, size or rate");
+    assert_eq!(title("V4003"), "File name breaks the convention");
+    assert_eq!(title("V4004"), "Tag or profile ID breaks the convention");
 }

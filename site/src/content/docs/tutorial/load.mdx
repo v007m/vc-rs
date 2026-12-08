@@ -1,0 +1,193 @@
+---
+title: "Put it under load"
+description: Reuse the tests you have as a load scenario with a weighted mix, stages and thresholds, then breach a threshold on purpose and read the exit code.
+sidebar: { order: 16, label: "16. Put it under load" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+import smoke from '~/tutorial/load/smoke.load.yaml?raw';
+
+The shop is about to have a sale. You don't need new tests to see how it copes, because a load scenario reuses the tests you have: it picks some by ID, says how often to run each, and how many virtual users run them at once.
+
+You will:
+
+- write a load scenario that reuses two tests
+- read the live summary of a run
+- breach a threshold on purpose, and see exit code `3`
+
+This takes about eight minutes.
+
+<Aside type="note" title="Local only">
+The browser runner has no `load` command, so this chapter runs with `vc` on your machine. The editor below checks the scenario file as you type.
+</Aside>
+
+## Build it
+
+<Steps>
+
+1. **Write the scenario.** A `*.load.yaml` file has a `mix` of tests with weights, `stages` that set how many users run over time, and `thresholds` that decide whether the run passed. Here `getsAda` runs three times as often as `createsUser`. Save it as `load/users.load.yaml`:
+
+   ```yaml title="load/users.load.yaml"
+   name: Users load
+   mix:
+     - test: users.crud#getsAda
+       weight: 3
+     - test: users.crud#createsUser
+       weight: 1
+   stages:
+     - duration: 4s
+       users: 10
+     - duration: 4s
+       users: 10
+     - duration: 2s
+       users: 0
+   thinkTime:
+     min: 50ms
+     max: 200ms
+   expect: all
+   thresholds:
+     p95:
+       $lt: 200ms
+     errorRate:
+       $lt: 1%
+   abortOn: [errorRate]
+   ```
+
+   The stages ramp up to 10 users over 4 seconds, hold for 4 seconds, and ramp down over 2. Each user waits 50 to 200 milliseconds between runs. `expect: all` counts a test's own `expect` as well as the api's, so a wrong answer counts as an error. `abortOn` stops the run early if the error rate threshold is breached. The two thresholds are the pass line: the 95th percentile under 200 milliseconds, and fewer than 1% errors.
+
+2. **Meet the name clash.** Run it:
+
+   ```console
+   $ vc load users
+   error[V2001]: two files have the ID `users`
+    --> services/users/users.api.yaml:3:1
+     |
+   3 | name: Users
+     | ^^^^ this file's ID `users`, from its path
+    ::: load/users.load.yaml:1:1
+     |
+   1 | name: Users load
+     | ---- the other file with that ID
+     = help: rename or move one of the files
+
+   1 error · 0 warnings · 18 files checked
+   error: the project has 1 error; nothing ran
+   ```
+
+   A file's ID comes from its path, and `load/users.load.yaml` and `services/users/users.api.yaml` are both `users`. The exit code is `2`, and nothing ran. Rename the file, so its ID is `smoke`:
+
+   ```console
+   $ mv load/users.load.yaml load/smoke.load.yaml
+   ```
+
+   Also change its `name:` to `Shop smoke load`, so the output has a clear title.
+
+   ```yaml title="load/smoke.load.yaml"
+   name: Shop smoke load
+   mix:
+     - test: users.crud#getsAda
+       weight: 3
+     - test: users.crud#createsUser
+       weight: 1
+   stages:
+     - duration: 4s
+       users: 10
+     - duration: 4s
+       users: 10
+     - duration: 2s
+       users: 0
+   thinkTime:
+     min: 50ms
+     max: 200ms
+   expect: all
+   thresholds:
+     p95:
+       $lt: 200ms
+     errorRate:
+       $lt: 1%
+   abortOn: [errorRate]
+   ```
+
+3. **Run it.**
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 18 files checked
+
+   $ vc load smoke
+   smoke — Shop smoke load · finished after 10 s · 562 iterations (56.2/s) · 69.0 rps · 0 errors
+   latency p50 3.0 ms · p90 4.2 ms · p95 4.4 ms · p99 5.0 ms · max 6.9 ms
+   test users.crud#getsAda · 434 iterations (43.4/s) · 43.4 rps · 0 errors · p50 2.8 ms · p90 4.2 ms · p95 4.4 ms · p99 4.9 ms · max 6.9 ms
+   test users.crud#createsUser · 128 iterations (12.8/s) · 25.6 rps · 0 errors · p50 3.4 ms · p90 4.2 ms · p95 4.4 ms · p99 6.8 ms · max 6.8 ms
+   ```
+
+   The first lines are one per second: the number of virtual users, requests per second, the 50th, 95th and 99th percentile latency, and errors. Then the summary, the latency of the whole run and a line for each test in the mix. No threshold was breached, so nothing more is printed and the exit code is `0`.
+
+4. **Breach a threshold.** Add a slow test to `services/jobs/async.test.yaml`. It calls `/slow` for half a second and, run alone, passes:
+
+   ```yaml title="services/jobs/async.test.yaml (excerpt)"
+     - id: buildsSlowReport
+       name: Builds a report that takes half a second
+       call: jobs#slow
+       vars:
+         ms: 500
+       expect:
+         status: 200
+   ```
+
+   ```console
+   $ vc run jobs.async#buildsSlowReport
+   plan  1 test in 1 file · profile dev
+
+   ✓ jobs.async#buildsSlowReport — Builds a report that takes half a second  504ms
+
+   1 passed                                                     506ms · profile dev
+   reports  ~/shop/.vibranium/reports/78/{ctrf.json,junit.xml,index.html}
+   ```
+
+   Then put it in the mix, with weight 1, in `load/smoke.load.yaml`:
+
+   ```yaml title="load/smoke.load.yaml (excerpt)"
+   mix:
+     - test: users.crud#getsAda
+       weight: 3
+     - test: users.crud#createsUser
+       weight: 1
+     - test: jobs.async#buildsSlowReport
+       weight: 1
+   ```
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 18 files checked
+
+   $ vc load smoke
+   smoke — Shop smoke load · finished after 10 s · 319 iterations (31.9/s) · 38.1 rps · 0 errors
+   latency p50 3.7 ms · p90 505.6 ms · p95 506.4 ms · p99 507.4 ms · max 508.2 ms
+   breached p95 at 506.367ms ($lt 200ms)
+   test jobs.async#buildsSlowReport · 68 iterations (6.8/s) · 6.8 rps · 0 errors · p50 505.6 ms · p90 507.4 ms · p95 507.4 ms · p99 508.2 ms · max 508.2 ms
+   test users.crud#getsAda · 189 iterations (18.9/s) · 18.9 rps · 0 errors · p50 3.4 ms · p90 4.3 ms · p95 4.6 ms · p99 164.0 ms · max 192.0 ms
+   test users.crud#createsUser · 62 iterations (6.2/s) · 12.4 rps · 0 errors · p50 3.5 ms · p90 4.5 ms · p95 4.8 ms · p99 36.7 ms · max 36.7 ms
+   ```
+
+   The live lines say `breaching: p95` as soon as the percentile crosses the line. The summary names the threshold, and the exit code is `3`, which is what a CI job looks at. Take the slow test out of the mix again. The test stays in `async.test.yaml`, where chapter 17 will run it.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+A load scenario doesn't contain requests. It refers to tests by ID, so the same checks, cleanups and auth apply, and every created user from `createsUser` is deleted. Thresholds turn a run into a pass or a fail, and exit code `3` means a threshold was breached, as opposed to `1` for a failed test. `vc load smoke --json` prints the same numbers for a script to read.
+</Aside>
+
+## Go deeper
+
+- [Load testing](/vc-rs/reference/load/) is the reference overview.
+- [`mix`](/vc-rs/reference/load/mix/), [`stages`](/vc-rs/reference/load/stages/) and [`thresholds`](/vc-rs/reference/load/thresholds/) cover the three blocks.
+- [`vc load`](/vc-rs/reference/load/vc-load/) lists the flags.
+- The [load testing](/vc-rs/walkthroughs/load-testing/) walkthrough builds a scenario step by step, including how to fail on a breach and stop early with `abortOn`.
+
+## Check the file in the editor
+
+<Playground client:visible kind="load" title="load/smoke.load.yaml" code={smoke} height={420} />
+
+Next, [chapter 17](/vc-rs/tutorial/ci-and-history/) runs everything in CI.

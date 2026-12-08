@@ -45,6 +45,8 @@ pub struct Finished {
     pub ran: bool,
     /// The teardown blocks that failed: `afterAll in users.crud`, `afterRun` (D304).
     pub teardown: Vec<String>,
+    /// The setup blocks that failed: `beforeAll in users.crud`, `beforeRun` (D971).
+    pub setup: Vec<String>,
     /// Where the run's main report was written.
     pub report: Option<String>,
 }
@@ -61,6 +63,8 @@ pub struct Ending {
     pub ran: bool,
     /// The teardown blocks that failed, as the console names them (D304).
     pub teardown: Vec<String>,
+    /// The setup blocks that failed, as the console names them (D971).
+    pub setup: Vec<String>,
     /// The first report file written.
     pub report: Option<PathBuf>,
 }
@@ -91,7 +95,7 @@ impl Watch {
     /// What it saw, with the run's main report.
     pub fn ending(self, report: Option<PathBuf>) -> Ending {
         let ran = self.ended.iter().any(|test| test.status != TestStatus::Skipped);
-        Ending { tests: self.ended, breaches: Vec::new(), ran, teardown: Vec::new(), report }
+        Ending { tests: self.ended, breaches: Vec::new(), ran, teardown: Vec::new(), setup: Vec::new(), report }
     }
 
     /// The test result `row` holds: `None` for any other row, or a test that has not ended. A
@@ -135,7 +139,7 @@ fn fire<'r>(rule: &'r Alert, run: &Finished, previous: Option<RunStatus>) -> Opt
     let failures = tests.iter().filter(|test| listed(test.status));
     let failures = failures.map(|test| NoticeFailure::new(test.test.clone(), test.message.clone())).collect();
     let notice = Notice::new(trigger, run.project.clone(), run.summary.clone()).failures(failures);
-    let notice = notice.breaches(run.breaches.clone()).teardown(run.teardown.clone());
+    let notice = notice.breaches(run.breaches.clone()).teardown(run.teardown.clone()).setup(run.setup.clone());
     let notice = match &run.report {
         Some(report) => notice.report(report.clone()),
         None => notice,
@@ -183,10 +187,10 @@ impl Seen<'_> {
         self.tests.iter().any(|test| status(test.status))
     }
 
-    /// Whether a teardown block failed. Like a breach, it is the run's, whatever the rule's
-    /// tags (D308).
+    /// Whether a setup or teardown block failed. Like a breach, it is the run's, whatever the
+    /// rule's tags (D308, D971).
     const fn torn(&self) -> bool {
-        !self.run.teardown.is_empty()
+        !self.run.teardown.is_empty() || !self.run.setup.is_empty()
     }
 
     /// The previous run failed, and this one ran and finished with nothing failed, no teardown

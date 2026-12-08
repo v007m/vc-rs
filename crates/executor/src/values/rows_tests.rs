@@ -82,3 +82,27 @@ fn a_row_a_template_gave_binds_as_data_and_is_never_rendered_again() {
         assert_eq!(rendered, expected, "row {row}");
     }
 }
+
+#[test]
+fn a_column_is_a_var_below_the_tests_own_vars() {
+    let mut fixture = Fixture::new();
+    let action = fixture.call("/users");
+    let test = fixture.test(vec![action], None);
+    let row = |term: &str| {
+        let column = TemplateValue::String(fixture::literal(term));
+        TemplateValue::Map([("term".to_owned(), column), ("page".to_owned(), TemplateValue::Number(1.into()))].into())
+    };
+    fixture.test_mut(test).examples = Some(Examples::Rows(vec![row("ana"), row("bo")]));
+    fixture.test_mut(test).vars.values = fixture.vars(&[("page", "own")]);
+    let probe = fixture.value("${var.term}:${var.page}:${example.term}");
+    let cx = fixture.cx(ActionExecutors::new());
+    for (at, expected) in [(0, "ana:own:ana"), (1, "bo:own:bo")] {
+        let instance =
+            Instance { id: InstanceId::new(0), test, example_row: Some(at), repeat_index: 0, needs: Needs::default() };
+        let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
+        let request =
+            ActionRequest { action, owner: OwnerKey::Instance(InstanceId::new(0)), cx: Arc::clone(&cx), frame };
+        let rendered = Render::new(&request).and_then(|render| render.value(&probe));
+        assert_eq!(rendered, Ok(json!(expected)), "row {at}");
+    }
+}

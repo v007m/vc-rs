@@ -116,7 +116,7 @@ tests:
 
 - `vc check` knows every level, so a var that no level sets for the active profile is an error before the run.
 - A path inside a var that is missing at run time fails the action with V5111 and shows the value it found. Add [`default`](/vc-rs/reference/pipes/default/) to make the field optional.
-- `--set vars.<name>=value` and `VIB_VAR_<name>` set the config's var (level 8), so a closer level still wins.
+- `--set vars.<name>=value` and `VC_VAR_<name>` set the config's var (level 8), so a closer level still wins.
 - Vars saved inside a `forEach` or `repeat` become lists, one entry per iteration.
 
 ## Common errors
@@ -124,11 +124,11 @@ tests:
 `${var.nope}` with no level setting it:
 
 ```console
-error[V2101]: ${var.nope} is used but never set
- --> services/sample/probe.test.yaml:5:10
+error[V2101]: `${var.nope}` is used but never set
+ --> services/tpl/probe.test.yaml:5:10
   |
 5 |       x: ${var.nope | upper}
-  |          ^^^^^^^^^^^^^^^^^^^ no level sets nope for profile default
+  |          ^^^^^^^^^^^^^^^^^^^ no level sets `nope` for the profile `dev`
   = help: set it in this test's vars, in the file's vars, or in the config's vars
 ```
 
@@ -147,6 +147,6 @@ A missing field inside a var, at run time:
 <CardGrid>
   <LinkCard title="Paths" href="/vc-rs/reference/templates/paths/" />
   <LinkCard title="default pipe" href="/vc-rs/reference/pipes/default/" />
-  <LinkCard title="Step ids" href="/vc-rs/reference/templates/step-ids/" />
+  <LinkCard title="Step IDs" href="/vc-rs/reference/templates/step-ids/" />
   <LinkCard title="Types" href="/vc-rs/reference/templates/types/" />
 </CardGrid>

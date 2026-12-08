@@ -4,6 +4,6 @@ apis:
   - id: getAccount
     path: /accounts/${var.accountId}
     http:
-      retry: {attempts: 2}
+      retry: {max: 2}
     expect:
       status: 200

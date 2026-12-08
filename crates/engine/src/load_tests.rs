@@ -42,7 +42,7 @@ const CRUD: (&str, &[u8]) = (
 /// A scenario `users.peak` mixing only `test`, through `stage`, failing above half errors.
 fn scenario(test: &str, stage: &str) -> Vec<u8> {
     let mix = format!("mix:\n  - {{test: users.crud#{test}, weight: 1}}\n");
-    format!("{mix}stages:\n  - {stage}\nthinkTime: 1s\nthresholds: {{errorRate: {{lt: 0.5}}}}\n").into_bytes()
+    format!("{mix}stages:\n  - {stage}\nthinkTime: 1s\nthresholds: {{errorRate: {{$lt: 50%}}}}\n").into_bytes()
 }
 
 /// What the engine wrote to the history.
@@ -175,13 +175,13 @@ async fn a_failing_api_breaches_the_error_rate_and_is_counted_by_kind() {
     assert!(text.starts_with("users.peak finished after "), "{text}");
     assert!(text.contains("\nlatency p50 ") && text.contains(" ms · p90 ") && text.contains(" ms · p95 "), "{text}");
     assert!(
-        text.contains("\nbreached errorRate at 100% (lt 50%)\n")
+        text.contains("\nbreached errorRate at 100% ($lt 50%)\n")
             && text.contains("\n  errors users#broken 500 V5101 × "),
         "{text}"
     );
     let json = report.json();
     assert_eq!((json["exit"].as_u64(), json["ending"].as_str()), (Some(3), Some("finished")));
-    let breach = json!({"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"lt": 0.5}});
+    let breach = json!({"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": "50%"}, "limitValue": {"$lt": 0.5}});
     assert_eq!(json["breaches"], json!([breach]));
     assert!(json["p90Ms"].is_number(), "{json:#}");
     let failing = "users.crud#breaksUsers";
@@ -194,7 +194,7 @@ async fn a_failing_api_breaches_the_error_rate_and_is_counted_by_kind() {
 async fn a_breach_s_json_actual_is_the_measured_value_not_rounded() {
     let every_third = FakeTransport::new(|_: &RenderedRequest, call| Ok(status(if call % 3 == 0 { 500 } else { 200 })));
     let file =
-        String::from_utf8_lossy(&scenario("listsUsers", "{duration: 3s, users: 3}")).replace("lt: 0.5", "lt: 0.01");
+        String::from_utf8_lossy(&scenario("listsUsers", "{duration: 3s, users: 3}")).replace("lt: 50%", "lt: 1%");
     let (engine, _seen) = engine_over(CONFIG, file.as_bytes(), Arc::new(every_third));
     let (_interrupter, interrupts) = interrupts();
     let report = load(&engine, interrupts, None).await;
@@ -202,6 +202,18 @@ async fn a_breach_s_json_actual_is_the_measured_value_not_rounded() {
     assert!(report.errors > 0 && report.errors < report.iterations, "{report:?}");
     assert_eq!(report.json()["breaches"][0]["actual"].as_f64(), Some(measured), "{report:?}");
     assert!(report.text().contains("\nbreached errorRate at "), "{}", report.text());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_duration_limit_has_a_value_in_ms() {
+    let file = String::from_utf8_lossy(&scenario("listsUsers", "{duration: 3s, users: 2}"))
+        .replace("errorRate: {$lt: 50%}", "p95: {$gt: 1ms}, errorRate: {$lt: 50%}");
+    let (engine, _seen) = engine(CONFIG, file.as_bytes());
+    let (_interrupter, interrupts) = interrupts();
+    let json = load(&engine, interrupts, None).await.json();
+    let breach = json["breaches"].as_array().unwrap().iter().find(|breach| breach["metric"] == "p95").unwrap();
+    assert_eq!(breach["unit"], "ms", "{breach}");
+    assert_eq!(breach["limitValue"], serde_json::json!({"$gt": 1.0}), "{breach}");
 }
 
 /// No error kind yet: `report`'s errors, all of one kind, in `users.crud`'s test `test`.
@@ -216,7 +228,7 @@ fn v5101() -> String {
 #[tokio::test(start_paused = true)]
 async fn a_failed_check_on_a_tests_second_call_is_counted_under_that_call_not_the_ones_around_it() {
     let mut file = scenario("checksSecond", "{duration: 3s, users: 2}");
-    file.extend_from_slice(b"checks: full\n");
+    file.extend_from_slice(b"expect: all\n");
     let (engine, _) = engine(CONFIG, &file);
     let (_interrupter, interrupts) = interrupts();
     let report = load(&engine, interrupts, None).await;
@@ -310,7 +322,7 @@ async fn the_history_lists_a_load_run_by_its_iterations() {
 #[tokio::test(start_paused = true)]
 async fn a_breached_threshold_sends_the_threshold_alert_naming_it_and_is_kept_in_the_history() {
     let (notifiers, log) = FakeNotifiers::new(&["webhook"]);
-    let alerts = "alerts:\n  - on: [threshold]\n    notify:\n      - webhook: {url: 'http://hook'}\n";
+    let alerts = "alerts:\n  - on: [thresholdBreached]\n    notify:\n      - webhook: {url: 'http://hook'}\n";
     let config = format!("{}{alerts}", String::from_utf8_lossy(CONFIG.1));
     let peak = scenario("breaksUsers", "{duration: 3s, users: 2}");
     let sources = [(CONFIG.0, config.as_bytes()), USERS, CRUD, ("load/users/peak.load.yaml", peak.as_slice())];
@@ -335,7 +347,7 @@ async fn a_breached_threshold_sends_the_threshold_alert_naming_it_and_is_kept_in
     assert!(errors > 0 && (sent.notice.summary.totals.passed, sent.notice.summary.totals.failed) == (0, errors));
     let stored = engine.stored("last").unwrap();
     let under = format!(
-        "\n  breached errorRate at 100% (lt 50%)\n  test users.crud#breaksUsers\n    errors users#broken 500 V5101 × {}\n",
+        "\n  breached errorRate at 100% ($lt 50%)\n  test users.crud#breaksUsers\n    errors users#broken 500 V5101 × {}\n",
         report.errors
     );
     assert!(stored.text().ends_with(&under), "{}", stored.text());
@@ -375,7 +387,11 @@ async fn a_failed_before_run_blocks_the_users() {
     assert_eq!((report.exit, report.ending, report.iterations), (1, LoadEnding::Blocked, 0), "{report:?}");
     let blocked = report.blocked.clone().unwrap_or_default();
     assert!(blocked.starts_with("V5106: the shared action `call users#broken` failed: "), "{blocked}");
-    assert!(report.text().ends_with(&format!("\nblocked: {blocked}\n")), "{}", report.text());
+    assert!(
+        report.text().ends_with(&format!("\nerror[V5106]: {}\n", &blocked["V5106: ".len()..])),
+        "{}",
+        report.text()
+    );
     assert!(matches!(written(seen).last(), Some(Seen::End(RunStatus::Failed))));
 }
 
@@ -416,8 +432,8 @@ async fn ctrl_c_during_before_run_records_the_run_as_cancelled() {
 /// tick, sent as the users stop, judges nothing.
 #[tokio::test(start_paused = true)]
 async fn a_tick_shows_the_latencies_and_names_each_rolling_breach() {
-    let mix = "mix:\n  - {test: users.crud#listsUsers, weight: 1, thresholds: {p95: {lt: 100ms}}}\n";
-    let stages = "stages:\n  - {duration: 3s, users: 2}\nthinkTime: 1s\nthresholds: {p50: {lt: 100ms}}\n";
+    let mix = "mix:\n  - {test: users.crud#listsUsers, weight: 1, thresholds: {p95: {$lt: 100ms}}}\n";
+    let stages = "stages:\n  - {duration: 3s, users: 2}\nthinkTime: 1s\nthresholds: {p50: {$lt: 100ms}}\n";
     let file = format!("{mix}{stages}");
     let answers = FakeTransport::new(|_: &RenderedRequest, _| Ok(status(200)));
     let delayed = FaultyTransport::new(Arc::new(answers), vec![Fault::Delay(Duration::from_millis(300)); 1000]);
@@ -471,10 +487,41 @@ async fn an_unknown_scenario_names_the_known_ones() {
     assert_eq!(help.as_deref(), Some("the scenarios are: users.peak"));
 }
 
+#[tokio::test]
+async fn a_yml_load_file_is_told_it_is_not_read() {
+    let (engine, _) = engine(CONFIG, &scenario("listsUsers", "{duration: 1s, users: 1}"));
+    let request = LoadRequest { scenario: "services/users/soak.load.yml".to_owned(), ..LoadRequest::default() };
+    let (_interrupter, interrupts) = interrupts();
+    let error = engine.load(&request, LoadWatch { interrupts, ticks: None }).await.unwrap_err();
+    let EngineError::Selection { help, .. } = error else { panic!("{error:?}") };
+    let expected = "definition files end in `.yaml` or `.json`; a `.yml` file is not read; rename it to `services/users/soak.load.yaml`";
+    assert_eq!(help.as_deref(), Some(expected));
+}
+
 #[test]
 fn exits_3_on_a_whole_run_breach_and_130_on_ctrl_c() {
     assert_eq!(exit(Ending::Finished, false), (0, RunStatus::Passed));
     assert_eq!(exit(Ending::Aborted, false), (0, RunStatus::Passed));
     assert_eq!(exit(Ending::Finished, true), (3, RunStatus::Failed));
     assert_eq!(exit(Ending::Cancelled, true), (130, RunStatus::Cancelled));
+}
+
+#[test]
+fn load_summary_prints_rate_beside_count() {
+    let mix_test = crate::LoadTestReport {
+        test: "a.b#c".into(),
+        iterations: 120,
+        iterations_per_second: 12.04,
+        ..Default::default()
+    };
+    let report = LoadReport {
+        scenario: "a.peak".into(),
+        iterations: 4139,
+        iterations_per_second: 827.8,
+        tests: vec![mix_test],
+        ..Default::default()
+    };
+    let text = report.text();
+    assert!(text.contains("4139 iterations (827.8/s) ·"), "{text}");
+    assert!(text.contains("test a.b#c · 120 iterations (12.0/s) ·"), "{text}");
 }

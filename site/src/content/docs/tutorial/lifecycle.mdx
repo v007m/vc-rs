@@ -1,0 +1,226 @@
+---
+title: "Set up once, tidy up always"
+description: Create a shared user once for a file with beforeAll, make a private one per test with before, and see what a failed setup blocks.
+sidebar: { order: 8, label: "8. Set up once, tidy up always" }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+**Some tests need a user that already exists. Creating one inside every test is slow and noisy. Create it once.**
+
+You will:
+
+- add an api that replaces a user,
+- share one user across a file with `beforeAll`,
+- give one test a private user with `before`,
+- see what a failed setup does.
+
+About 9 minutes.
+
+## One more api
+
+Add a `replaceUser` api, a PUT, the same way you added `updateUser`:
+
+```console
+$ vc new api users#replaceUser --method PUT --path '/users/{id}'
+✓ added users#replaceUser to services/users/users.api.yaml:60
+```
+
+Fill it in, and give it an `operationId` so that chapter 12's sync can match it:
+
+```yaml title="services/users/users.api.yaml (excerpt)"
+  - id: replaceUser
+    name: Replace user
+    method: PUT
+    path: /users/${var.id}
+    vars:
+      id: ${fake.lorem.word}
+      name: Replaced Name
+      email: replaced@example.com
+    body:
+      name: ${var.name}
+      email: ${var.email}
+    expect:
+      status: 200
+    operationId: replaceUser
+```
+
+## A user shared by the file
+
+Create `services/users/profile.test.yaml`. A `beforeAll` block runs once, before any test of the file. Here it creates one user. The two tests then use it:
+
+```yaml title="services/users/profile.test.yaml"
+beforeAll:
+  - id: shared
+    call: users#createUser
+    vars:
+      name: Shared Sam
+      email: sam@example.com
+
+tests:
+  - id: getsSharedUser
+    name: Reads the user made once for the file
+    call: users#getUser
+    vars:
+      id: ${var.shared.userId}
+    expect:
+      body:
+        match:
+          name: Shared Sam
+
+  - id: replacesSharedUser
+    name: Replaces the shared user
+    call: users#replaceUser
+    vars:
+      id: ${var.shared.userId}
+    expect:
+      body:
+        match:
+          name: Replaced Name
+```
+
+`${var.shared.userId}` is the `userId` that the `shared` action saved. `createUser` saves `userId` (chapter 5), and a `beforeAll` action's saves are read as `${var.<action id>.<name>}`. The user's cleanup runs after the whole file is done.
+
+Run `vc check`:
+
+```console
+$ vc check
+warning[V3201]: the call to `users#replaceUser` changes a value shared from `beforeAll`
+  --> services/users/profile.test.yaml:23:11
+   |
+ 2 |   - id: shared
+   |         ------ shared from `beforeAll`
+...
+23 |       id: ${var.shared.userId}
+   |           ^^^^^^^^^^^^^^^^^^^^ shared with every test
+   = help: one test's change is seen by every test that reads it; make the resource in `before` or `beforeEach`
+
+0 errors · 1 warning · 4 files checked
+```
+
+This is a warning, not an error, and it is right. Tests run at once, so if `replacesSharedUser` changes Sam while `getsSharedUser` reads him, the result depends on timing. A test that changes data should own it.
+
+## A user owned by one test
+
+Replace the second test with one that makes its own user in a `before` block. A `before` action runs just before its test, and its saves are plain vars, so the id is `${var.userId}`:
+
+```yaml title="services/users/profile.test.yaml"
+beforeAll:
+  - id: shared
+    call: users#createUser
+    vars:
+      name: Shared Sam
+      email: sam@example.com
+
+tests:
+  - id: getsSharedUser
+    name: Reads the user made once for the file
+    call: users#getUser
+    vars:
+      id: ${var.shared.userId}
+    expect:
+      body:
+        match:
+          name: Shared Sam
+
+  - id: replacesOwnUser
+    name: Replaces a user made just for this test
+    before:
+      - call: users#createUser
+    call: users#replaceUser
+    vars:
+      id: ${var.userId}
+    expect:
+      body:
+        match:
+          name: Replaced Name
+```
+
+```console
+$ vc check
+0 errors · 0 warnings · 4 files checked
+
+$ vc plan users.profile
+plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
+users.profile
+  beforeAll
+    shared
+  users.profile#getsSharedUser  needs: shared
+  users.profile#replacesOwnUser
+
+$ vc run users.profile
+plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
+
+✓ users.profile#getsSharedUser — Reads the user made once for the file    2ms
+✓ users.profile#replacesOwnUser — Replaces a user made just for this test    6ms
+
+2 passed                                                     142ms · profile dev
+reports  ~/shop/.vibranium/reports/14/{ctrf.json,junit.xml,index.html}
+```
+
+`vc plan` shows the lifecycle without running it: which action is shared, and which tests need it. Afterwards the service holds only the seed users again, because both users were cleaned up:
+
+```console
+$ curl localhost:7421/users
+[{"id":"1","name":"Ada Lovelace"},{"id":"2","name":"Grace Hopper"}]
+```
+
+## Break the setup
+
+What if the shared setup fails? Change the `shared` action so that it sends a body with no email:
+
+```yaml title="services/users/profile.test.yaml (excerpt)"
+beforeAll:
+  - id: shared
+    call: users#createUser
+    body:
+      name: Shared Sam
+```
+
+```console
+$ vc run users.profile
+plan  2 tests in 1 file · lifecycle: beforeAll shared · profile dev
+
+✕ shared (file users.profile) failed
+  error[V5101]: expect.status: expected [201], got 400
+     = at: shared
+⊘ users.profile#getsSharedUser — Reads the user made once for the file blocked
+  error[V5106]: blocked by shared
+  error[V5101]: expect.status: expected [201], got 400
+     = at: shared
+✓ users.profile#replacesOwnUser — Replaces a user made just for this test    1ms
+
+1 passed · 1 blocked                                         3ms · profile dev
+setup failed: beforeAll in users.profile
+reports  ~/shop/.vibranium/reports/15/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
+seed 8845475141762623: pass `--seed 8845475141762623` to run with the same generated data
+```
+
+The test that needed `shared` is **blocked** (`⊘`): it did not run, and `error[V5106]: blocked by shared` names the failed setup, with its error below. The test that did not need it ran and passed. The summary adds `setup failed: beforeAll in users.profile`, because a failed `beforeAll` fails the run even when another test passed, and the run exits with 1. Restore the `vars` and the file is back to the version above.
+
+<Aside type="note" title="What just happened">
+Lifecycle blocks wrap tests: `beforeAll` runs once for the file, `before` runs before one test, and each registers its cleanups, which run afterwards. A failed setup blocks only the tests that depend on it, so one broken fixture does not hide every other result. Share what is read-only, and give each test what it changes.
+</Aside>
+
+## Try it in the page
+
+Run the project and look at the `users.profile` lines. The runner holds the finished shop.
+
+<PlaygroundFull client:visible project={tutorial} file="services/users/profile.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+## You now have
+
+```text
+services/users/users.api.yaml    + replaceUser (PUT)
+services/users/profile.test.yaml getsSharedUser, replacesOwnUser
+```
+
+Next: [turn one test into many](/vc-rs/tutorial/data-driven/) with example rows.
+
+## Go deeper
+
+- [Lifecycle](/vc-rs/reference/lifecycle/), [`beforeAll`](/vc-rs/reference/lifecycle/before-all/) and [`before` and `after`](/vc-rs/reference/lifecycle/before-after/)
+- [Shared values](/vc-rs/reference/lifecycle/shared-values/)

@@ -1,21 +1,21 @@
 ---
 title: "`generators`"
-description: "Project-wide named fake-data generators, used in templates as fake.name."
+description: "Project-wide named fake-data generators, used in templates as generator.name."
 sidebar: { order: 71 }
 ---
 
 import { LinkCard } from '@astrojs/starlight/components';
 
-`generators` defines your own fake-data generators. Use one anywhere with `${fake.<id>}`.
+`generators` defines your own fake-data generators. Each is an `id` and a Faker call, `fake`. Use one anywhere with `${generator.<id>}`.
 
 ```yaml title="vibranium.config.yaml"
 generators:
   - id: teamName
-    fromRegExp: '[A-Z][a-z]{4,8} Team'
+    fake: "string.fromRegExp('[A-Z][a-z]{4,8} Team')"
   - id: seats
-    int: { min: 1, max: 5 }
+    fake: number.int(1, 5)
   - id: visibility
-    oneOf: [PRIVATE, PUBLIC]
+    fake: helpers.arrayElement('PRIVATE', 'PUBLIC')
 ```
 
 The test sends the values as the `payload` of the `echo` api in [the project these pages use](/vc-rs/reference/config/#the-project-these-pages-use), a `POST /echo` that answers with the request it got:
@@ -23,9 +23,9 @@ The test sends the values as the `payload` of the `echo` api in [the project the
 ```yaml title="services/slow/gen.test.yaml"
     vars:
       payload:
-        team: ${fake.teamName}
-        seats: ${fake.seats}
-        visibility: ${fake.visibility}
+        team: ${generator.teamName}
+        seats: ${generator.seats}
+        visibility: ${generator.visibility}
 ```
 
 With `--seed 7`, the echo endpoint got:
@@ -36,7 +36,7 @@ With `--seed 7`, the echo endpoint got:
 
 A retry gets fresh values, such as `{"seats":2,"team":"Jllmruvvb Team","visibility":"PRIVATE"}`. The run prints its seed, so `--seed` repeats the same data.
 
-A name that is not a generator:
+A name that is not a named generator:
 
 ```yaml wrong V2002 title="services/slow/gen.test.yaml"
 tests:
@@ -44,24 +44,26 @@ tests:
     call: slow#echo
     vars:
       payload:
-        team: ${fake.teamNam}
-        seats: ${fake.seats}
-        visibility: ${fake.visibility}
+        team: ${generator.teamNam}
+        seats: ${generator.seats}
+        visibility: ${generator.visibility}
 ```
 
 ```console
 $ vc check
-error[V2002]: `fake.teamNam` is not a generator
+error[V2002]: `generator.teamNam` is not a named generator
  --> services/slow/gen.test.yaml:6:15
   |
-6 |         team: ${fake.teamNam}
-  |               ^^^^^^^^^^^^^^^ no generator has this name
-  = note: the generators are `commerce.price`, `date.future`, …, `seats`, …, `teamName`, `visibility`
+6 |         team: ${generator.teamNam}
+  |               ^^^^^^^^^^^^^^^^^^^^ no generator has this ID
+  = note: the named generators are `seats`, `teamName`, `visibility`
   = help: did you mean `teamName`?
-  = fix: Replace with teamName (certain)
+  = fix: Write `teamName`
+
+1 error · 0 warnings · 6 files checked
 ```
 
-Every generator kind, and the built-in ones, are in the data reference.
+The Faker calls a generator can make are in the data reference.
 
 <LinkCard title="Named generators" href="/vc-rs/reference/data/named-generators/" />
 <LinkCard title="Generators" href="/vc-rs/reference/data/generators/" />

@@ -11,7 +11,7 @@ import Playground from '~/components/Playground.svelte';
 
 ```yaml
 body:
-  $extend: ${original.body}
+  $extend: ${step.original.body}
   shipping:
     city: Pune
   $remove: [id, createdAt]
@@ -21,7 +21,7 @@ body:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `$extend` | template that renders an object | — | yes | The starting object. Usually `${<stepId>.body}`, `${response.body}` or `${var.<name>}`. |
+| `$extend` | template that renders an object | — | yes | The starting object. Usually `${step.<stepId>.body}`, `${response.body}` or `${var.<name>}`. |
 | other keys | any | — | no | Changes. Maps merge deeply. Lists and plain values replace. `null` sets a field to `null`. |
 | `$remove` | list of paths | — | no | Dotted paths to drop, such as `shipping.zip` or `"items[0]"`. Applied after the changes. |
 
@@ -89,7 +89,7 @@ tests:
         call: bodylab#post
       - call: bodylab#post
         body:
-          $extend: ${original.body.body}
+          $extend: ${step.original.body.body}
           shipping:
             city: Pune
           items: [z]
@@ -105,21 +105,21 @@ tests:
                 items: [z]
                 name: null
               body.label:
-                exists: false
+                $exists: false
               body.shipping.zip:
-                exists: false
+                $exists: false
               headers.content-type: application/json
 ```
 
-The demo returns what it was sent under `body`, so `${original.body.body}` is the object the first step sent.
+The demo returns what it was sent under `body`, so `${step.original.body.body}` is the object the first step sent.
 
 ```console
 $ vc run bodylab.extend
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ bodylab.extend#extendsResponse                                  5ms
 
-1 passed                                                     6ms · profile default
+1 passed                                                     6ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -155,7 +155,7 @@ tests:
             address:
               city: Paris
           body.address.zip:
-            exists: false
+            $exists: false
 ```
 
 ### Save a changed copy
@@ -182,7 +182,7 @@ In `save`, `$extend` keeps a modified response for later steps. A path with an i
 
 ### Extend JSON that arrived as text
 
-When a value is a JSON string, convert it with the [`json`](/vc-rs/reference/pipes/) pipe first:
+When a value is a JSON string, convert it with the [`fromJson`](/vc-rs/reference/pipes/) pipe first:
 
 ```yaml title="services/bodylab/extend2.test.yaml"
   - id: extendsParsedText
@@ -194,7 +194,7 @@ When a value is a JSON string, convert it with the [`json`](/vc-rs/reference/pip
           payload: ${response.body.body.payload}
       - call: bodylab#post
         body:
-          $extend: ${var.payload | json}
+          $extend: ${var.payload | fromJson}
           b:
             d: 3
         expect:
@@ -209,19 +209,19 @@ When a value is a JSON string, convert it with the [`json`](/vc-rs/reference/pip
 
 ```console
 $ vc run bodylab.extend2
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✓ bodylab.extend2#extendsVar                                      6ms
 ✓ bodylab.extend2#extendsSave                                    10ms
 ✓ bodylab.extend2#extendsParsedText                              11ms
 
-3 passed                                                     13ms · profile default
+3 passed                                                     13ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: bodylab.extend
+<Playground client:visible kind="test" code={`
 tests:
   - id: extendsResponse
     steps:
@@ -229,7 +229,7 @@ tests:
         call: bodylab#post
       - call: bodylab#post
         body:
-          $extend: \${original.body.body}
+          $extend: \${step.original.body.body}
           shipping:
             city: Pune
           $remove: [label]
@@ -258,11 +258,11 @@ tests:
 A base var that no level sets fails `vc check`:
 
 ```console
-error[V2101]: ${var.nope} is used but never set
+error[V2101]: `${var.nope}` is used but never set
  --> services/m/m.api.yaml:7:16
   |
 7 |       $extend: ${var.nope}
-  |                ^^^^^^^^^^^ no level sets nope for profile default
+  |                ^^^^^^^^^^^ no level sets `nope` for the profile `dev`
  ::: services/m/t.test.yaml:3:11
   |
 3 |     call: m#extendMissing
@@ -291,7 +291,7 @@ error[V2302]: expected a template that renders an object, found a number
   |
 6 |         $extend: 5
   |                  ^ never an object
-  = help: start from an object you have: `$extend: ${original.body}` or `$extend: ${var.baseUser}`
+  = help: start from an object you have: `$extend: ${step.original.body}` or `$extend: ${var.baseUser}`
 
 error[V2211]: `$remove` in a map without `$extend`
  --> services/m/w.test.yaml:10:9
@@ -309,4 +309,4 @@ See [V2101](/vc-rs/reference/diagnostics/v2101/), [V1001](/vc-rs/reference/diagn
 - [save](/vc-rs/reference/syntax/save/): keep a changed copy
 - [vars](/vc-rs/reference/syntax/vars/)
 - [steps](/vc-rs/reference/syntax/steps/): read an earlier step's response by its `id`
-- [Pipes](/vc-rs/reference/pipes/): `json`
+- [Pipes](/vc-rs/reference/pipes/): `fromJson`

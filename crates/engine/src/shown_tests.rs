@@ -19,6 +19,7 @@ fn reference(ns: Namespace, keys: &[&str]) -> Reference {
         pipes: Vec::new(),
         span: nowhere(),
         root_span: nowhere(),
+        bare: false,
     }
 }
 

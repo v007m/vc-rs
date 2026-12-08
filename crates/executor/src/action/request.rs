@@ -289,7 +289,7 @@ pub fn received(exchange: &Exchange) -> Value {
 }
 
 /// Headers by lower-case name; repeated ones joined with `, `.
-fn header_map(headers: &HeaderMap) -> Value {
+pub(super) fn header_map(headers: &HeaderMap) -> Value {
     let mut map = Map::new();
     for name in headers.keys() {
         let values = headers.get_all(name).iter().map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned());

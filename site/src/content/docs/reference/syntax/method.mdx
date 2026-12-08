@@ -31,7 +31,6 @@ apis:
 This api has no `method`. The demo's `/echo` endpoint returns what it received, so the reply shows the method that was sent.
 
 ```yaml title="services/req/req.api.yaml"
-id: req
 baseUrl: ${var.sampleUrl}
 headers:
   x-team: payments
@@ -63,22 +62,21 @@ $ vc call req#defaultMethod
 `vc explain` prints the method before the URL:
 
 ```console
-$ vc explain req#search
-req#search
-profile  default
+$ vc explain req#defaultMethod
+req#defaultMethod
+profile  dev
   GET http://localhost:7421/echo
   vars
     sampleUrl  http://localhost:7421  (vibranium.config.yaml)
-    adminPassword  s3cret  (vibranium.config.yaml)
-    pageSize  20  (file req)
-    term  café & co  (api req#search)
+    usersUrl  http://localhost:7421  (vibranium.config.yaml)
+    echoUrl  http://localhost:7421  (vibranium.config.yaml)
   headers
     accept  application/json  (vibranium.config.yaml)
     user-agent  vibranium/2  (vibranium.config.yaml)
     x-team  payments  (file req)
     x-trace  file-level  (file req)
   expect
-    status: 2xx  (default)
+    expect.status: 2xx  (default)
 ```
 
 ### HEAD and OPTIONS
@@ -140,7 +138,7 @@ apis:
 
 ## Try it
 
-<Playground client:visible kind="api" code={`id: req
+<Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 apis:
   - id: createUser
@@ -154,7 +152,7 @@ apis:
 ## How it behaves
 
 - The method is part of the api. Tests, steps and actions can override `vars`, `headers`, `query`, `body` and `auth`, but never `method`.
-- A method that takes no body (`GET`, `HEAD`) still sends one if you write one. `vc check` warns with [V3205](/vc-rs/reference/diagnostics/v3205/) only when a test-level `body` default reaches a GET or HEAD step. See [body](/vc-rs/reference/syntax/body/).
+- A method that takes no body (`GET`, `HEAD`) still sends one if you write one. See [body](/vc-rs/reference/syntax/body/).
 - [`http.retry`](/vc-rs/reference/syntax/http-retry/) retries `GET`, `HEAD`, `OPTIONS`, `PUT` and `DELETE` by default. `POST` and `PATCH` are retried only when you list them in `methods`.
 
 ## Common errors
@@ -168,7 +166,7 @@ error[V2302]: expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, foun
 4 |     method: post
   |             ^^^^ not a known value
   = help: did you mean `POST`?
-  = fix: Replace with POST (certain)
+  = fix: Write `POST` (certain)
 ```
 
 A method outside the list has no fix:

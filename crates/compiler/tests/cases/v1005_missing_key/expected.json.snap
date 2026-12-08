@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v1005_missing_key/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "an apiEntry needs `path`",
+      "message": "an api needs `path`",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",

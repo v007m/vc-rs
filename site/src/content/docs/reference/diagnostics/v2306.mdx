@@ -1,6 +1,6 @@
 ---
 title: "V2306 — Matcher argument invalid"
-description: "A matcher's argument is not one it accepts: an unknown type, a regex that does not compile, or a between without exactly two values."
+description: "A matcher's argument is not one it accepts: an unknown $type, a $regex that does not compile, or a $between without exactly two values."
 sidebar:
   label: "V2306 Matcher argument invalid"
   order: 2306
@@ -15,9 +15,9 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2306` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | none; `vc check --fix` leaves this one to you |
+| Certain fix | a difference in case alone (`Integer`) is certain; `int` and `bool` for `integer` and `boolean`, and a close name, are suggested |
 
-A matcher's argument is not one it accepts: an unknown `type`, a `regex` that does not compile, or a `between` without
+A matcher's argument is not one it accepts: an unknown `$type`, a `$regex` that does not compile, or a `$between` without
 exactly two values. The diagnostic says what the matcher needs.
 
 ## Wrong
@@ -35,7 +35,7 @@ tests:
     expect:
       body:
         match:
-          id: {type: strng}
+          id: {$type: strng}
 ```
 
 ## Right
@@ -53,7 +53,7 @@ tests:
     expect:
       body:
         match:
-          id: {type: string}
+          id: {$type: string}
 ```
 
 ## Seen in practice
@@ -61,7 +61,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V2306 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -71,7 +70,6 @@ apis:
 ```
 
 ```yaml wrong V2306 title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: listsUsers
@@ -80,20 +78,21 @@ tests:
     expect:
       body:
         match:
-          id: {type: strng}
+          id: {$type: strng}
 ```
 
 ```console
 $ vc check
-error[V2306]: `type` does not know `strng`
-  --> services/users/crud.test.yaml:10:22
-   |
-10 |           id: {type: strng}
-   |                      ^^^^^
-   = help: did you mean `string`?
-   = fix: Replace with string (certain)
+error[V2306]: `$type` does not know `strng`
+ --> services/users/crud.test.yaml:9:23
+  |
+9 |           id: {$type: strng}
+  |                       ^^^^^
+  = help: did you mean `string`?
+  = fix: Write `string`
 
 1 error · 0 warnings · 3 files checked
+more checks run once these are fixed
 $ echo $?
 2
 ```

@@ -8,9 +8,9 @@ const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n
 
 const APIS: &str = "baseUrl: ${var.baseUrl}\napis:\n  - id: create\n    method: POST\n    path: /orders\n";
 
-const ALLOWED: &str = "allowFailure: {reason: sandbox is down, until: 2099-03-31}\ntests:\n  - id: makesOrder\n    call: orders#create\n    allowFailure: true\n  - id: makesAnother\n    call: orders#create\n    allowFailure: false\n  - id: makesAThird\n    call: orders#create\n";
+const ALLOWED: &str = "allowFailure: {reason: sandbox is down, until: 2099-03-31}\ntests:\n  - id: makesOrder\n    call: orders#create\n    allowFailure: flaky upstream\n  - id: makesAnother\n    call: orders#create\n    allowFailure: false\n  - id: makesAThird\n    call: orders#create\n";
 
-const REUSED: &str = "tests:\n  - id: savesOrder\n    standalone: false\n    call: orders#create\n    save: {madeId: '${response.body.id}'}\n  - id: reusesTheOrder\n    steps:\n      - test: savesOrder\n      - call: orders#create\n        body: {id: '${var.madeId}'}\n        save: {otherId: '${response.body.id}'}\n";
+const REUSED: &str = "tests:\n  - id: savesOrder\n    reuseOnly: true\n    call: orders#create\n    save: {madeId: '${response.body.id}'}\n  - id: reusesTheOrder\n    steps:\n      - test: savesOrder\n      - call: orders#create\n        body: {id: '${var.madeId}'}\n        save: {otherId: '${response.body.id}'}\n";
 
 fn program(tests: &str) -> Arc<Program> {
     let file = |path: &str, text: &str| SourceFile {
@@ -36,7 +36,7 @@ fn names(program: &Program, action: &Action) -> Vec<String> {
     action.implied.iter().map(|name| program.str(name.sym()).unwrap().to_owned()).collect()
 }
 
-/// D248: the file's `allowFailure` keeps its reason and date; `true` allows with no reason,
+/// D248, D865: the file's `allowFailure` keeps its reason and date; a text is the reason,
 /// `false` is kept as off so it wins over the file's, and no key leaves the file's to apply.
 #[test]
 fn reads_allow_failure_on_the_file_and_on_each_test() {
@@ -46,7 +46,10 @@ fn reads_allow_failure_on_the_file_and_on_each_test() {
     let expected = AllowFailure { reason, until: Some("2099-03-31".to_owned()), off: false };
     assert_eq!(file.allow_failure.as_ref(), Some(&expected));
     let own = |id: &str| test(&program, id).allow_failure.clone();
-    assert_eq!(own("orders.flow#makesOrder"), Some(AllowFailure::default()));
+    assert_eq!(
+        own("orders.flow#makesOrder"),
+        Some(AllowFailure { reason: Some("flaky upstream".to_owned()), ..AllowFailure::default() })
+    );
     assert_eq!(own("orders.flow#makesAnother"), Some(AllowFailure { off: true, ..AllowFailure::default() }));
     assert_eq!(own("orders.flow#makesAThird"), None);
 }

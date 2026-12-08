@@ -19,7 +19,7 @@ expect:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `replace` | boolean | `false` | no | `true` drops every inherited `status`, `headers`, `body`, `size`, `timing`, `cel` and `custom` check. |
+| `replace` | boolean | `false` | no | `true` drops every inherited `status`, `headers`, `body` (with its `size`), `timing`, `cel` and `custom` check. |
 
 ## Examples
 
@@ -38,7 +38,7 @@ apis:
       status: 200
       headers:
         content-type:
-          contains: json
+          $contains: json
       body:
         match:
           method: POST
@@ -96,11 +96,11 @@ apis:
 $ vc explain lab.expect#overridesOne
 ...
   expect
-    status: 200, 201  (test lab.expect#overridesOne)
-    header content-type: contains json  (api checked#post)
-    match method: POST  (api checked#post)
-    match body.word: hello  (api checked#post)
-    cel echoes the path: response.body.path == "/echo"  (api checked#post)
+    expect.status: 200, 201  (test lab.expect#overridesOne)
+    expect.headers.content-type: $contains json  (api checked#post)
+    expect.body.match.method: POST  (api checked#post)
+    expect.body.match.body.word: hello  (api checked#post)
+    expect.cel.echoes the path: response.body.path == "/echo"  (api checked#post)
 ```
 
 **With `replace`.** Only the test's own check is left:
@@ -117,7 +117,7 @@ $ vc explain lab.expect#overridesOne
 $ vc explain lab.expect#replacesAll
 ...
   expect
-    status: 200  (test lab.expect#replacesAll)
+    expect.status: 200  (test lab.expect#replacesAll)
 ```
 
 **A negative test, whatever the body.** The api's checks describe a success. For an error case, drop them and check what matters.
@@ -132,33 +132,31 @@ $ vc explain lab.expect#replacesAll
     status: 4xx
 ```
 
-**On a test with steps.** A test-level `expect` is a default for every `call` step, and `replace: true` goes with it. Each step drops its api's checks and starts from the test's. A step's own checks then merge over that as usual.
+**On a test with steps.** The test's `defaults.expect` is the starting point for every `call` step, and `replace: true` goes with it. Each step drops its api's checks and starts from the test's. A step's own checks then merge over that as usual.
 
 ```yaml
-- id: testReplace
-  expect:
-    replace: true
-    status: 200
+- id: replacesInSteps
+  defaults: {expect: {replace: true, status: 200}}
   steps:
     - call: checked#post
     - call: checked#post
       expect:
         headers:
           content-type:
-            contains: json
+            $contains: json
 ```
 
 ```console
-$ vc explain lab.merge#testReplace
+$ vc explain lab.merge#replacesInSteps
 call checked#post
   ...
   expect
-    status: 200  (test lab.merge#testReplace)
+    expect.status: 200  (test lab.merge#replacesInSteps)
 call checked#post
   ...
   expect
-    status: 200  (test lab.merge#testReplace)
-    header content-type: contains json  (step call checked#post)
+    expect.status: 200  (test lab.merge#replacesInSteps)
+    expect.headers.content-type: $contains json  (step call checked#post)
 ```
 
 ## Try it
@@ -175,7 +173,7 @@ call checked#post
 
 ## How it behaves
 
-- **What is dropped.** Every inherited check, including `cel` and `custom` checks, which are otherwise never replaced.
+- **What is dropped.** Every inherited check, including `cel` checks under other labels and `custom` checks, which merging otherwise keeps.
 - **What is kept.** The checks written at the same level as `replace`. More specific levels still merge on top: a step under a test with `replace: true` adds its own checks.
 - **The default status stays.** When no level writes `status`, the response must still be `2xx`, even with `replace: true`. Write `status` next to `replace` if another status is expected.
 - **Steps.** A step's `replace: true` drops the test-level checks as well as its api's.
@@ -184,20 +182,7 @@ call checked#post
 
 | Code | When |
 | --- | --- |
-| [V3206](/vc-rs/reference/diagnostics/v3206/) | Warning. A test-level `expect` that no step uses, for example because the only step writes `replace: true`. |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | `replace` is misspelt, or used outside `expect`. |
-
-The V3206 warning looks like this:
-
-```console
-warning[V3206]: no step uses the test-level `expect`
-  --> services/lab/merge.test.yaml:36:11
-   |
-36 |           exists: false
-   |           ^^^^^^^^^^^^^ unused default
-   = note: `call` steps take the test's defaults and their own values win; `test:`, `function` and `command` steps take none
-   = help: remove it, or remove the steps' own values that replace it
-```
 
 ## Related
 

@@ -21,12 +21,14 @@ mod credential;
 mod cron;
 mod date;
 mod defs;
+mod effect;
 mod error;
 mod event;
 mod exchange;
 mod expect;
 mod files;
 mod form;
+mod grpc;
 mod history;
 mod hooks;
 mod host_pattern;
@@ -50,7 +52,7 @@ mod tls;
 mod units;
 mod verbs;
 
-pub use agents::{AgentPolicy, WriteDefinitions};
+pub use agents::{Access, AgentPolicy, CallAccess};
 pub use alerts::{Alert, AlertChannel, AlertTrigger};
 pub use api::{Api, ApiGroup, ApiSource, BodySpec, ExchangeItem, ExchangeKind, GraphqlBody, PartSpec, StreamSettings};
 pub use body_file::{FILE_KEY, MULTIPART, basename, file_parts, file_path, is_multipart, part_pointer};
@@ -66,6 +68,7 @@ pub use defs::{
     AllowFailure, AuthRef, CacheSpec, Examples, HookRef, Lifecycle, Loop, Method, Owner, Poll, RequestHooks, Retry,
     RunBlocks, SaveSpec, Skip, Tag, VarDefs,
 };
+pub use effect::Effect;
 pub use error::ModelError;
 pub use event::{Event, Feed, HostStats, Sequenced};
 pub use exchange::{
@@ -74,12 +77,13 @@ pub use exchange::{
 pub use expect::{Check, CheckKind, CheckResult, Expect, Matcher, MatcherArg, MatcherCall, Origin};
 pub use files::SourceFiles;
 pub use form::{form_pairs, form_text};
+pub use grpc::{GrpcCall, RpcKind, grpc_code, grpc_code_name};
 pub use history::{Bodies, DEFAULT_KEEP, DEFAULT_MAX_BODY, HistoryConfig, Keep, cut_body};
 pub use hooks::{HookModule, HookModules, import_paths};
 pub use host_pattern::{HostPattern, HostPatternError};
 pub use ids::{ActionId, ApiId, AuthId, DatasetId, FileId, ProfileId, SourceFileId, TestId, TlsClientId, VarName};
 pub use labels::{InstanceLabels, instance_marks};
-pub use names::{Location, Names, Planned, check_label, check_parts};
+pub use names::{Location, Names, Planned, check_detail, check_label, check_label_of, check_parts};
 pub use outcome::{ActionOutcome, CleanupRecord, Failure, OwnerKey, RunStatus, TestResult, TestStatus, Totals};
 pub use plan::{Instance, InstanceId, Needs, Plan, PlannedAction, PlannedFile, SkippedTest};
 pub use printable::{one_line, printable};
@@ -90,7 +94,9 @@ pub use secrets::{
     DEFAULT_SECRETS_PROVIDER, DEFAULT_SECRETS_SCHEMA, PROFILE_VARIABLE, RedactRule, SchemaNames, SecretsConfig,
     schema_names, secret_name,
 };
-pub use source::{ContentHash, FileKind, SourceFile, SourcePath, hidden_part, resolve_path};
+pub use source::{
+    CONFIG_FILES, ContentHash, FileKind, SourceFile, SourcePath, YML_NOT_READ, hidden_part, resolve_path, yml_renamed,
+};
 pub use span::{Pos, SourceSpan};
 pub use strings::{StringTable, Sym};
 pub use template::{

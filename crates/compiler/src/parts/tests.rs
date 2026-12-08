@@ -40,16 +40,16 @@ fn compiles_templates_and_checks_their_roots() {
 }
 
 #[test]
-fn leaves_step_roots_to_the_linker_except_bare_response_fields() {
-    let step = unit(FileKind::Test, &test("    vars: {a: '${login.body.token}'}\n"));
-    assert!(step.diagnostics.is_empty(), "{:?}", step.diagnostics);
-    let bare = unit(FileKind::Test, &test("    vars: {a: '${body.token}'}\n"));
-    assert_eq!(codes(&bare.diagnostics), [Code::V2105]);
+fn leaves_step_roots_to_the_linker() {
+    for read in ["${step.login.body.token}", "${login.body.token}", "${body.token}"] {
+        let step = unit(FileKind::Test, &test(&format!("    vars: {{a: '{read}'}}\n")));
+        assert!(step.diagnostics.is_empty(), "{read}: {:?}", step.diagnostics);
+    }
 }
 
 #[test]
 fn reads_units_and_statuses() {
-    let text = test("    timeout: 2s\n    expect:\n      status: [200, 2xx]\n      size: {lt: 10kb}\n");
+    let text = test("    timeout: 2s\n    expect:\n      status: [200, 2xx]\n      body: {size: {$lt: 10kb}}\n");
     let unit = unit(FileKind::Test, &text);
     assert!(unit.diagnostics.is_empty(), "{:?}", unit.diagnostics);
     let found = pieces(&unit);
@@ -94,6 +94,7 @@ fn names_the_default_timeout_only_for_a_request_timeout() {
     ];
     for help in requests.iter().flatten() {
         assert!(help.contains("--set defaults.timeout=10s"), "{help}");
+        assert!(help.contains("`VC_DEFAULTS_TIMEOUT`") && !help.contains("VIB_"), "{help}");
     }
     let others = [
         unit_helps(FileKind::Test, &test("    timeout: ${var.wait}\n")),
@@ -104,7 +105,7 @@ fn names_the_default_timeout_only_for_a_request_timeout() {
             FileKind::Test,
             &test("    poll:\n      until: {status: 200}\n      every: ${var.wait}\n      timeout: ${var.wait}\n"),
         ),
-        unit_helps(FileKind::Test, &test("    retry:\n      attempts: 2\n      delay: ${var.wait}\n")),
+        unit_helps(FileKind::Test, &test("    retry:\n      max: 2\n      delay: ${var.wait}\n")),
     ];
     for help in others.iter().flatten() {
         assert_eq!(help, "write it out, such as `2s`");
@@ -127,42 +128,70 @@ fn a_templated_status_is_read_as_a_status_at_run_time() {
 #[test]
 fn checks_matcher_arguments() {
     let ok = unit_with(
-        "    expect:\n      body:\n        match:\n          id: {type: string, length: {gt: 3}}\n          tags: {every: {in: [a, b]}}\n          n: {between: [1, 5], not: {eq: 3}}\n          s: {regex: '^a+$', anyOf: [x, {startsWith: y}]}\n",
+        "    expect:\n      body:\n        match:\n          id: {$type: string, $length: {$gt: 3}}\n          tags: {$every: {$in: [a, b]}}\n          n: {$between: [1, 5], $not: {$eq: 3}}\n          s: {$regex: '^a+$', $anyOf: [x, {$startsWith: y}]}\n",
     );
     assert!(ok.diagnostics.is_empty(), "{:?}", ok.diagnostics);
     assert_eq!(ok.parts.len(), 4);
     let bad = unit_with(
-        "    expect:\n      body:\n        match:\n          a: {type: strng}\n          b: {between: [1]}\n          c: {regex: '(' }\n          d: {exists: maybe}\n          e: {in: x}\n          f: {length: long}\n          g: {allOf: x}\n",
+        "    expect:\n      body:\n        match:\n          a: {$type: strng}\n          b: {$between: [1]}\n          c: {$regex: '(' }\n          d: {$exists: maybe}\n          e: {$in: x}\n          f: {$length: long}\n          g: {$allOf: x}\n",
     );
     assert_eq!(codes(&bad.diagnostics), [Code::V2306; 7]);
     assert_eq!(bad.diagnostics.iter().next().unwrap().help, ["did you mean `string`?"]);
-    let unknown = unit_with("    expect:\n      headers: {x-id: {eq: 1, gtt: 2}}\n");
+    let unknown = unit_with("    expect:\n      headers: {x-id: {$eq: 1, $lenth: 2}}\n");
     assert_eq!(codes(&unknown.diagnostics), [Code::V1004]);
+    let found = unknown.diagnostics.iter().next().unwrap();
+    assert_eq!(found.help, ["did you mean `$length`?"]);
+    assert!(!found.fixes[0].certain, "a near matcher name is a suggestion (D952): {:?}", found.fixes);
 }
 
 #[test]
-fn a_lone_key_close_to_a_matcher_warns_and_still_compiles_as_a_literal() {
-    let misspelt = unit_with("    expect:\n      body:\n        match:\n          name: {startWith: A}\n");
-    let [found] = &misspelt.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", misspelt.diagnostics) };
-    assert_eq!((found.code, found.severity), (Code::V3208, Severity::Warning));
-    assert_eq!(found.message, "`startWith` is compared as a literal object's key, not as a matcher");
-    assert_eq!(found.primary.text, "close to the matcher name `startsWith`");
-    assert!(found.help[0].contains("write `eq:` to keep it as a literal"), "{:?}", found.help);
-    assert!(matches!(pieces(&misspelt)[..], [Piece::Matcher(Matcher::Equals(_))]));
-    let near = unit_with(
-        "    expect:\n      body:\n        match:\n          a: {Length: 3}\n          b: {exist: true}\n          c: {types: [a]}\n",
-    );
-    assert_eq!(codes(&near.diagnostics), [Code::V3208; 3]);
-    assert!(pieces(&near).iter().all(|piece| matches!(piece, Piece::Matcher(Matcher::Equals(_)))));
+fn type_takes_int_and_bool_with_a_suggested_fix_to_the_full_word() {
+    let spelt =
+        unit_with("    expect:\n      body:\n        match:\n          a: {$type: int}\n          b: {$type: bool}\n");
+    assert_eq!(codes(&spelt.diagnostics), [Code::V2306; 2]);
+    let texts: Vec<_> = spelt.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
+    assert_eq!(texts, ["integer", "boolean"]);
+    assert!(spelt.diagnostics.iter().all(|found| !found.fixes[0].certain), "an alias is a suggestion (D952)");
 }
 
 #[test]
-fn a_lone_key_far_from_every_matcher_is_a_literal_without_a_warning() {
+fn plain_keys_are_a_literal_object_even_when_named_like_a_matcher() {
     let literal = unit_with(
-        "    expect:\n      body:\n        match:\n          user: {id: 5}\n          meta: {note: hi}\n          tags: {colour: red}\n          size: {LENGTH: 3}\n",
+        "    expect:\n      body:\n        match:\n          payment: {type: card, last4: \"4242\"}\n          user: {id: 5}\n          size: {LENGTH: 3}\n          note: {startWith: A}\n",
     );
     assert!(literal.diagnostics.is_empty(), "{:?}", literal.diagnostics);
     assert!(pieces(&literal).iter().all(|piece| matches!(piece, Piece::Matcher(Matcher::Equals(_)))));
+    let escaped = unit_with("    expect:\n      body:\n        match:\n          shape: {$eq: {type: string}}\n");
+    assert!(escaped.diagnostics.is_empty(), "{:?}", escaped.diagnostics);
+    assert!(matches!(pieces(&escaped)[..], [Piece::Matcher(Matcher::All(_))]));
+}
+
+#[test]
+fn matchers_beside_plain_keys_are_v2216() {
+    let mixed = unit_with("    expect:\n      body:\n        match:\n          user: {$gt: 1, name: x}\n");
+    let [found] = &mixed.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", mixed.diagnostics) };
+    assert_eq!((found.code, found.severity), (Code::V2216, Severity::Error));
+    assert_eq!(found.fixes.len(), 0);
+    let status = unit_with("    expect:\n      status: {$in: [200], x: 1}\n");
+    assert_eq!(codes(&status.diagnostics), [Code::V2216]);
+}
+
+#[test]
+fn a_bare_matcher_map_keeps_its_meaning_with_a_certain_v1019() {
+    let old = unit_with(
+        "    expect:\n      body:\n        match:\n          n: {gt: 1, lt: 5}\n          t: {type: string}\n",
+    );
+    assert_eq!(codes(&old.diagnostics), [Code::V1019; 2]);
+    assert!(pieces(&old).iter().all(|piece| matches!(piece, Piece::Matcher(Matcher::All(_)))));
+    let first = old.diagnostics.iter().next().unwrap();
+    assert_eq!(first.fixes[0].edits.iter().map(|edit| edit.new_text.as_str()).collect::<Vec<_>>(), ["$gt", "$lt"]);
+    assert!(first.fixes[0].certain);
+    let nested = unit_with("    expect:\n      body:\n        match:\n          n: {not: {gt: 1}}\n");
+    assert_eq!(codes(&nested.diagnostics), [Code::V1019; 2]);
+    let status = unit_with("    expect:\n      status: {in: [200, 201]}\n");
+    assert_eq!(codes(&status.diagnostics), [Code::V1019]);
+    let timing = unit_with("    expect:\n      timing:\n        total: {lt: 500ms}\n");
+    assert_eq!(codes(&timing.diagnostics), [Code::V1019]);
 }
 
 #[test]
@@ -171,6 +200,8 @@ fn a_status_map_takes_only_matchers_and_a_status_map_or_list_at_least_one() {
     assert_eq!(codes(&status.diagnostics), [Code::V1004]);
     let near = unit_with("    expect:\n      status: {Length: 3}\n");
     assert_eq!(codes(&near.diagnostics), [Code::V1004]);
+    let dollar = unit_with("    expect:\n      status: {$in: [200, 201]}\n");
+    assert!(dollar.diagnostics.is_empty(), "{:?}", dollar.diagnostics);
     let empty = unit_with("    expect:\n      status: {}\n");
     let [found] = &empty.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", empty.diagnostics) };
     assert_eq!((found.code, found.message.as_str()), (Code::V2303, "a status map needs at least one matcher"));
@@ -185,35 +216,35 @@ fn a_status_map_takes_only_matchers_and_a_status_map_or_list_at_least_one() {
 
 #[test]
 fn a_scalar_matcher_on_a_list_path_is_v2306_and_list_matchers_pass() {
-    let scalar = unit_with("    expect:\n      body:\n        match:\n          items[*].price: {gt: 0}\n");
+    let scalar = unit_with("    expect:\n      body:\n        match:\n          items[*].price: {$gt: 0}\n");
     let [found] = &scalar.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", scalar.diagnostics) };
     assert_eq!(found.code, Code::V2306);
-    assert_eq!(found.message, "`gt` compares one value, but `items[*].price` is a list");
-    assert!(found.help[0].contains("`every:`"), "{:?}", found.help);
+    assert_eq!(found.message, "`$gt` compares one value, but `items[*].price` is a list");
+    assert!(found.help[0].contains("`$every:`"), "{:?}", found.help);
     let nested = unit_with(
-        "    expect:\n      body:\n        match:\n          a[*]: {not: {startsWith: x}}\n          b[*].c: {anyOf: [{regex: x}, {length: 2}]}\n",
+        "    expect:\n      body:\n        match:\n          a[*]: {$not: {$startsWith: x}}\n          b[*].c: {$anyOf: [{$regex: x}, {$length: 2}]}\n",
     );
     assert_eq!(codes(&nested.diagnostics), [Code::V2306, Code::V2306]);
     let words = unit_with(
-        "    expect:\n      body:\n        match:\n          items[*].status: {notIn: [deleted]}\n          a[*]: {in: [x]}\n          b[*]: {type: string}\n",
+        "    expect:\n      body:\n        match:\n          items[*].status: {$notIn: [deleted]}\n          a[*]: {$in: [x]}\n          b[*]: {$type: string}\n",
     );
     assert_eq!(codes(&words.diagnostics), [Code::V2306; 3]);
-    assert!(words.diagnostics.iter().next().unwrap().message.starts_with("`notIn` compares one value"));
+    assert!(words.diagnostics.iter().next().unwrap().message.starts_with("`$notIn` compares one value"));
     let list = unit_with(
-        "    expect:\n      body:\n        match:\n          items[*].price: {every: {gt: 0}, length: {gt: 1}, contains: 3}\n          items[0].price: {gt: 0}\n          tags[*]: [a, b]\n",
+        "    expect:\n      body:\n        match:\n          items[*].price: {$every: {$gt: 0}, $length: {$gt: 1}, $contains: 3}\n          items[0].price: {$gt: 0}\n          tags[*]: [a, b]\n",
     );
     assert!(list.diagnostics.is_empty(), "{:?}", list.diagnostics);
 }
 
 #[test]
 fn reads_ranges_and_lengths_in_their_unit() {
-    let timing = unit_with("    expect:\n      timing: {total: {between: [1s, 2s]}}\n");
+    let timing = unit_with("    expect:\n      timing: {total: {$between: [1s, 2s]}}\n");
     assert!(timing.diagnostics.is_empty(), "{:?}", timing.diagnostics);
     let Piece::Matcher(Matcher::All(calls)) = pieces(&timing)[0] else { panic!("{:?}", pieces(&timing)) };
     let MatcherArg::Range(bounds) = &calls[0].arg else { panic!("{:?}", calls[0].arg) };
     assert!(matches!(bounds.as_ref(), [MatcherArg::Duration(_), MatcherArg::Duration(_)]), "{bounds:?}");
     let lengths = unit_with(
-        "    expect:\n      body:\n        match:\n          a: {length: 3}\n          b: {length: '${var.n}'}\n",
+        "    expect:\n      body:\n        match:\n          a: {$length: 3}\n          b: {$length: '${var.n}'}\n",
     );
     assert!(lengths.diagnostics.is_empty(), "{:?}", lengths.diagnostics);
     assert_eq!(lengths.parts.len(), 2);
@@ -221,7 +252,7 @@ fn reads_ranges_and_lengths_in_their_unit() {
 
 #[test]
 fn a_literal_or_eq_under_a_unit_is_read_in_that_unit() {
-    let sized = unit_with("    expect:\n      size: 32b\n      timing: {total: {eq: 2s}, dns: {ne: 1ms}}\n");
+    let sized = unit_with("    expect:\n      body: {size: 32b}\n      timing: {total: {$eq: 2s}, dns: {$ne: 1ms}}\n");
     assert!(sized.diagnostics.is_empty(), "{:?}", sized.diagnostics);
     let args: Vec<&MatcherArg> = pieces(&sized)
         .into_iter()
@@ -231,18 +262,20 @@ fn a_literal_or_eq_under_a_unit_is_read_in_that_unit() {
         })
         .collect();
     assert!(matches!(args[..], [MatcherArg::Size(_), MatcherArg::Duration(_), MatcherArg::Duration(_)]), "{args:?}");
-    let plain = unit_with("    expect:\n      body:\n        match:\n          a: 32b\n          b: {eq: 2s}\n");
+    let plain = unit_with("    expect:\n      body:\n        match:\n          a: 32b\n          b: {$eq: 2s}\n");
     assert!(plain.diagnostics.is_empty(), "{:?}", plain.diagnostics);
     let Piece::Matcher(Matcher::All(calls)) = pieces(&plain)[1] else { panic!("{:?}", pieces(&plain)) };
     assert!(matches!(pieces(&plain)[0], Piece::Matcher(Matcher::Equals(_))));
     assert!(matches!(calls[0].arg, MatcherArg::Value(_)), "{:?}", calls[0].arg);
-    let wrong = unit_with("    expect:\n      size: lots\n");
+    let wrong = unit_with("    expect:\n      body: {size: lots}\n");
     assert_eq!(codes(&wrong.diagnostics), [Code::V2301]);
 }
 
 #[test]
 fn a_bare_zero_is_zero_in_any_unit_and_other_bare_numbers_get_a_fix() {
-    let zero = unit_with("    expect:\n      size: {ne: 0}\n      timing: {connect: {eq: 0}, dns: {ne: 0}, tls: 0}\n");
+    let zero = unit_with(
+        "    expect:\n      body: {size: {$ne: 0}}\n      timing: {connect: {$eq: 0}, dns: {$ne: 0}, tls: 0}\n",
+    );
     assert!(zero.diagnostics.is_empty(), "{:?}", zero.diagnostics);
     let args: Vec<&MatcherArg> = pieces(&zero)
         .into_iter()
@@ -253,17 +286,17 @@ fn a_bare_zero_is_zero_in_any_unit_and_other_bare_numbers_get_a_fix() {
         .collect();
     assert!(matches!(args[0], MatcherArg::Size(size) if size.bytes() == 0), "{args:?}");
     assert!(args[1..].iter().all(|arg| matches!(arg, MatcherArg::Duration(wait) if wait.get().is_zero())), "{args:?}");
-    let quoted = unit_with("    expect:\n      size: {ne: '0'}\n      timing: {total: {gt: '0'}}\n");
+    let quoted = unit_with("    expect:\n      body: {size: {$ne: '0'}}\n      timing: {total: {$gt: '0'}}\n");
     assert!(quoted.diagnostics.is_empty(), "a quoted 0 is zero too: {:?}", quoted.diagnostics);
-    let bare = unit_with("    expect:\n      size: 1024\n      timing: {total: {lt: 5}}\n");
+    let bare = unit_with("    expect:\n      body: {size: 1024}\n      timing: {total: {$lt: 5}}\n");
     let fixes: Vec<&str> = bare.diagnostics.iter().flat_map(|d| &d.fixes).map(|fix| fix.title.as_str()).collect();
     assert_eq!(codes(&bare.diagnostics), [Code::V2301, Code::V2301]);
-    assert_eq!(fixes, ["Write 1024b", "Write 5ms"]);
+    assert_eq!(fixes, ["Write `1024b`", "Write `5ms`", "Write `5s`"]);
 }
 
 #[test]
 fn checks_cel_with_the_files_action_ids() {
-    let text = "beforeAll:\n  - id: seed\n    command: ./seed\ntests:\n  - id: a\n    call: users#get\n    vars: {n: {$cel: 'seed.count + 1'}}\n    expect:\n      cel: {big: response.body.n > 1}\n";
+    let text = "beforeAll:\n  - id: seed\n    command: ./seed\ntests:\n  - id: a\n    call: users#get\n    vars: {n: {$cel: 'seed.body.count + 1'}}\n    expect:\n      cel: {big: response.body.n > 1}\n";
     let unit = unit(FileKind::Test, text);
     assert!(unit.diagnostics.is_empty(), "{:?}", unit.diagnostics);
     let found = pieces(&unit);
@@ -327,4 +360,86 @@ fn maps_scalar_styles_for_exact_spans() {
     assert_eq!(super::style(Parsed::DoubleQuoted, "\"a\""), ScalarStyle::DoubleQuoted { escaped: false });
     assert_eq!(super::style(Parsed::Literal, "|\n a"), ScalarStyle::Block);
     assert_eq!(super::style(Parsed::Folded, ">\n a"), ScalarStyle::Block);
+}
+
+fn matching(line: &str) -> FileUnit {
+    unit_with(&format!("    expect:\n      body:\n        match:\n          {line}\n"))
+}
+
+#[test]
+fn a_matcher_under_a_plain_key_is_v2217() {
+    let nested = matching("payment: {type: card, amount: {$gt: 0}}");
+    let [found] = &nested.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", nested.diagnostics) };
+    assert_eq!((found.code, found.severity, found.fixes.len()), (Code::V2217, Severity::Error, 0));
+    let every = matching("body.items: {$every: {price: {$gt: 0}}}");
+    assert_eq!(codes(&every.diagnostics), [Code::V2217]);
+}
+
+#[test]
+fn v2217_help_names_a_path_under_body_match() {
+    let nested = matching("payment: {type: card, amount: {$gt: 0}}");
+    let help = nested.diagnostics.iter().flat_map(|found| found.help.iter()).cloned().collect::<Vec<_>>().join(" ");
+    assert!(
+        help.contains("under `body.match`, name the field by its path, as in `payment.amount: {$gt: 0}`"),
+        "{help}"
+    );
+    assert!(!help.contains("body.payment"), "{help}");
+}
+
+#[test]
+fn a_matcher_in_a_list_item_is_v2217() {
+    let listed = matching("items: [{price: {$gt: 0}}, {price: 2}]");
+    assert_eq!(codes(&listed.diagnostics), [Code::V2217]);
+}
+
+#[test]
+fn a_matcher_under_eq_stays_literal() {
+    let escaped = matching("shape: {$eq: {amount: {$gt: 0}}}");
+    assert!(escaped.diagnostics.is_empty(), "{:?}", escaped.diagnostics);
+    assert!(matches!(pieces(&escaped)[..], [Piece::Matcher(Matcher::All(_))]));
+}
+
+#[test]
+fn a_directive_under_a_plain_key_is_not_v2217() {
+    let directive = matching("user: {name: {$cel: \"size(response.body.user.name) > 0\"}}");
+    assert!(!codes(&directive.diagnostics).contains(&Code::V2217), "{:?}", directive.diagnostics);
+}
+
+#[test]
+fn messages_fields_take_nested_matchers() {
+    let errors =
+        unit_with("    expect:\n      errors:\n        $some: {code: {$ne: TIMEOUT}, message: {$contains: slow}}\n");
+    assert!(errors.diagnostics.is_empty(), "{:?}", errors.diagnostics);
+}
+
+#[test]
+fn type_int_without_dollar_is_v1019_with_integer_fix() {
+    let near = matching("id: {type: int}\n          flag: {type: bool}");
+    assert_eq!(codes(&near.diagnostics), [Code::V2306, Code::V1019, Code::V2306, Code::V1019]);
+    let certain: Vec<_> = near.diagnostics.iter().map(|found| found.fixes.iter().all(|fix| fix.certain)).collect();
+    assert_eq!(certain, [false, true, false, true], "`int` is an alias, `type` is an old spelling (D952)");
+    let texts: Vec<_> = near.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
+    assert_eq!(texts, ["integer", "$type", "boolean", "$type"]);
+}
+
+#[test]
+fn a_matcher_inside_a_status_list_says_write_it_alone() {
+    let list = unit_with("    expect:\n      status: [401, {$gte: 500}]\n");
+    let [found] = &list.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", list.diagnostics) };
+    assert_eq!(found.code, Code::V2302);
+    assert_eq!(found.help, ["a matcher is written alone, not in a list"]);
+    let plain = unit_with("    expect:\n      status: [401, {a: 1}]\n");
+    let [found] = &plain.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", plain.diagnostics) };
+    assert!(found.help.is_empty(), "{:?}", found.help);
+}
+
+#[test]
+fn a_status_range_help_offers_a_list_or_gte_lte() {
+    let range = unit_with("    expect:\n      status: 200-204\n");
+    let [found] = &range.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", range.diagnostics) };
+    assert_eq!(found.code, Code::V2303);
+    assert!(found.help[0].contains("{$gte: 200, $lte: 204}") && found.help[0].contains("2xx"), "{:?}", found.help);
+    let other = unit_with("    expect:\n      status: 999\n");
+    let [found] = &other.diagnostics.iter().collect::<Vec<_>>()[..] else { panic!("{:?}", other.diagnostics) };
+    assert!(found.help[0].starts_with("write a code from 100 to 599"), "{:?}", found.help);
 }

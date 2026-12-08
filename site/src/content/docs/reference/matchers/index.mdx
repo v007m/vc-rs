@@ -14,7 +14,7 @@ expect:
   status: 200
   body:
     match:
-      body.total: {gt: 40}
+      total: {$gt: 40}
 ```
 
 ## The expect shape
@@ -26,7 +26,11 @@ expect:
 | `body.match.<path>` | A literal or matcher at a path in the body | This page, and one page per matcher below |
 | `body.equals` | The whole body, compared deeply | [body.equals](/vc-rs/reference/matchers/body-equals/) |
 | `body.schema` | A JSON Schema, usually from `$file` | [body.schema](/vc-rs/reference/matchers/body-schema/) |
-| `size` | A matcher on the body size, such as `{lt: 100kb}` | [size](/vc-rs/reference/matchers/size/) |
+| `body.size` | A matcher on the body size, such as `{$lt: 100kb}` | [body.size](/vc-rs/reference/matchers/body-size/) |
+| `statusMessage` | A matcher on a `grpc` response's `grpc-message` | [expect](/vc-rs/reference/syntax/expect/) |
+| `trailers.<name>` | A literal or matcher on a `grpc` response's trailer | [expect](/vc-rs/reference/syntax/expect/) |
+| `errors` | `[]`, `{$empty: false}`, a list of expected errors or a matcher, on a `graphql` api | [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors) |
+| `messages` | A matcher on the messages a stream call received | [expect](/vc-rs/reference/syntax/expect/) |
 | `timing.<phase>` | A matcher on `dns`, `connect`, `tls`, `firstByte`, `download` or `total` | [timing](/vc-rs/reference/matchers/timing/) |
 | `cel.<label>` | A CEL expression that must be `true` | [cel](/vc-rs/reference/matchers/cel/) |
 | `custom` | A list of `- function: path#export` | [custom](/vc-rs/reference/matchers/custom/) |
@@ -45,11 +49,11 @@ $ vc demo start
 The `vc init` sample already has `sample#listUsers` and `sample#createUser`. Most matcher examples also use this api, added to `services/sample/sample.api.yaml`:
 
 ```yaml title="services/sample/sample.api.yaml"
-  # POST /echo: the demo sends the request back, so the order shows up under `body`.
-  - id: echoOrder
-    name: Echo a sample order
+  # POST /reflect: the demo sends the request body back as the response.
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       status: active
@@ -70,7 +74,7 @@ The `vc init` sample already has `sample#listUsers` and `sample#createUser`. Mos
       empty: []
 ```
 
-The demo answers `/echo` with the request it got: `{"body": <the order>, "headers": ..., "method": "POST", "path": "/echo", "query": ...}`. That is why the paths in the examples start with `body.`, as in `body.total`: the first `body` is a key in the echoed response.
+The demo answers `/reflect` with the body it got, so the order is the response body and a path such as `total` or `items[*].price` starts at the order's own fields. The demo's `/echo` route, which other pages use, wraps what it received as `{"body": <the request body>, "headers": …, "method": …, "path": …, "query": …}`, so a path through it starts with `body.`, as in `body.total`.
 
 ## A full example
 
@@ -79,48 +83,48 @@ One test can mix every kind of check. Here is one that passes and one that fails
 ```yaml title="services/sample/overview.test.yaml"
 tests:
   - id: checksAnOrder
-    name: Checks an echoed order
-    call: sample#echoOrder
+    name: Checks a reflected order
+    call: sample#reflectOrder
     expect:
       status: 200
       headers:
-        content-type: {contains: json}
+        content-type: {$contains: json}
       body:
         match:
-          body.id: {type: string, startsWith: ord_, length: 7}
-          body.status: active
-          body.total: {between: [40, 50]}
-          body.items[*].price: {every: {gt: 0}}
+          id: {$type: string, $startsWith: ord_, $length: 7}
+          status: active
+          total: {$between: [40, 50]}
+          items[*].price: {$every: {$gt: 0}}
       timing:
-        total: {lt: 2s}
+        total: {$lt: 2s}
   - id: failsTwoWays
     name: Fails two checks
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {type: string, length: 9}
-          body.total: {lt: 40}
+          id: {$type: string, $length: 9}
+          total: {$lt: 40}
 ```
 
 ```console
 $ vc run sample.overview
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
-✓ sample.overview#checksAnOrder — Checks an echoed order          0ms
-✕ sample.overview#failsTwoWays — Fails two checks                 0ms
-  error[V5101]: expect.body.match.body.id
-    --> services/sample/overview.test.yaml:23:20
+✓ sample.overview#checksAnOrder — Checks a reflected order        2ms
+✕ sample.overview#failsTwoWays — Fails two checks                 2ms
+  error[V5101]: expect.body.match.id
+    --> services/sample/overview.test.yaml:23:15
      |
-  23 |           body.id: {type: string, length: 9}
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"length":9,"type":"string"}, got "ord_123"
-  error[V5101]: expect.body.match.body.total
-    --> services/sample/overview.test.yaml:24:23
+  23 |           id: {$type: string, $length: 9}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$length":9,"$type":"string"}, got {"$length":7}
+  error[V5101]: expect.body.match.total
+    --> services/sample/overview.test.yaml:24:18
      |
-  24 |           body.total: {lt: 40}
-     |                       ^^^^^^^^ expected {"lt":40}, got 42.5
+  24 |           total: {$lt: 40}
+     |                  ^^^^^^^^^ expected {"$lt":40}, got 42.5
 
-1 passed · 1 failed                                          183ms · profile default
+1 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -129,28 +133,28 @@ next     vc run --failed
 
 Every value in `expect` is either a literal or a matcher.
 
-- A **literal** is a plain value: `body.status: active`, `body.tags: [new, vip]`. The check passes when the response value equals it, deeply. See [literal equality](/vc-rs/reference/matchers/literal/).
-- A **matcher** is a map whose keys are matcher names: `body.total: {gt: 40}`.
+- A **literal** is a plain value: `status: active`, `tags: [new, vip]`. The check passes when the response value equals it, deeply. See [literal equality](/vc-rs/reference/matchers/literal/).
+- A **matcher** is a map whose keys are matcher names: `total: {$gt: 40}`.
 
-A map counts as a matcher when at least one of its keys is a matcher name. Otherwise the whole map is a literal object.
+A map is a matcher when its keys start with `$`: `{$gt: 40}`, `{$type: string, $length: 9}`. A map of plain keys is always a literal object, whatever the keys are called, so `payment: {type: card, last4: "4242"}` compares the object. Plain keys are your data and `$` keys are Vibranium's. To compare an object whose keys are all matcher names, write it under [$eq](/vc-rs/reference/matchers/eq/): `{$eq: {type: string}}`. A matcher below a plain key (`payment: {amount: {$gt: 0}}`) is [V2217](/vc-rs/reference/diagnostics/v2217/): under `body.match`, name the field by its path, `payment.amount: {$gt: 0}`, or write the object under `$eq`.
 
-<Aside type="caution" title="Spell matcher names carefully">
-A map whose one key is close to a matcher name, such as `{startWith: A}`, `{lenght: 3}` or `{Length: 3}`, is most likely a misspelled matcher. It is still compared as a literal object, but `vc check` warns [V3208](/vc-rs/reference/diagnostics/v3208/) and suggests the right name. To compare with an object that really has such a key, put it under [eq](/vc-rs/reference/matchers/eq/): `{eq: {startWith: A}}`.
+<Aside type="caution" title="One map is one kind">
+A map with both kinds of key, such as `{$gt: 1, name: x}`, is [V2216](/vc-rs/reference/diagnostics/v2216/): `vc` cannot tell whether `name` was data or a matcher. A misspelled `$` key, such as `{$gtt: 40}`, is [V1004](/vc-rs/reference/diagnostics/v1004/). The help lists the close names (`did you mean one of $gt, $gte?`) and there is no fix. With one close name, as in `{$startWith: a}`, the fix is suggested (``Write `$startsWith` ``) and `vc check --fix` leaves it alone; only a slip in case, such as `$Gt`, is certain.
 
-Keys shorter than five characters are not read this way, because names like `id` and `note` are one letter away from `in` and `not`. So a short misspelling on its own, such as `{gtt: 40}`, is compared as a literal with no warning and fails at run time with `expected {"gtt":40}`. A misspelled name next to a real matcher, as in `{gt: 1, gtt: 2}`, is always [V1004](/vc-rs/reference/diagnostics/v1004/).
+Matchers once had no `$`: `{gt: 40}`. A map whose keys are all bare matcher names is [V1019](/vc-rs/reference/diagnostics/v1019/), with a certain fix that writes the `$`; `vc check --fix` applies it.
 
 A map at a [status](/vc-rs/reference/matchers/status/) is never a literal, so any key there that is not a matcher, such as `status: {oneOf: [200, 201]}`, is V1004, and an empty one, `status: {}`, is V2303.
 </Aside>
 
 ## Several matchers in one map
 
-All matchers in one map must pass. This is the same as [allOf](/vc-rs/reference/matchers/all-of/), and shorter:
+All matchers in one map must pass. This is the same as [$allOf](/vc-rs/reference/matchers/all-of/), and shorter:
 
 ```yaml
-body.id: {type: string, startsWith: ord_, length: 7}
+id: {$type: string, $startsWith: ord_, $length: 7}
 ```
 
-A failure reports the whole map, as in `expected {"length":9,"type":"string"}` above.
+A failure reports the whole map, as in `expected {"$length":9,"$type":"string"}` above.
 
 ## Paths
 
@@ -158,38 +162,38 @@ A `body.match` path starts at the root of the response body.
 
 | Path | Reads |
 | --- | --- |
-| `body.status` | A key, then a key inside it |
-| `body.items[0].sku` | The first element of a list, then a key |
-| `body.items[*].price` | One field from every element, collected into a list |
+| `status` | A key at the top |
+| `items[0].sku` | The first element of a list, then a key |
+| `items[*].price` | One field from every element, collected into a list |
 
-A `[*]` path gives a list, so it takes a list matcher: [every](/vc-rs/reference/matchers/every/), [some](/vc-rs/reference/matchers/some/), [none](/vc-rs/reference/matchers/none/), [length](/vc-rs/reference/matchers/length/), [contains](/vc-rs/reference/matchers/contains/) or a literal list. A scalar matcher (`gt`, `gte`, `lt`, `lte`, `between`, `startsWith`, `endsWith`, `regex`, `format`) on a `[*]` path would compare the whole list, so `vc check` reports it as [V2306](/vc-rs/reference/diagnostics/v2306/), even inside `not`, `allOf` or `anyOf`. Write `{every: {gt: 0}}` instead.
+A `[*]` path gives a list, so it takes a list matcher: [$every](/vc-rs/reference/matchers/every/), [$some](/vc-rs/reference/matchers/some/), [$none](/vc-rs/reference/matchers/none/), [$length](/vc-rs/reference/matchers/length/), [$contains](/vc-rs/reference/matchers/contains/) or a literal list. A scalar matcher (`$gt`, `$gte`, `$lt`, `$lte`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`) on a `[*]` path would compare the whole list, so `vc check` reports it as [V2306](/vc-rs/reference/diagnostics/v2306/), even inside `$not`, `$allOf` or `$anyOf`. Write `{$every: {$gt: 0}}` instead.
 
-A path that is not in the body has no value. Most matchers fail on it and report `got nothing`. `ne`, `notIn` and `not` pass on it, and `exists: false` checks for it.
+A path that is not in the body has no value. Most matchers fail on it and report `got nothing`. `$not` passes on it, and `$exists: false` checks for it. `$ne` and `$notIn` need a value, so they fail on it too.
 
 ## Merging
 
-Checks are inherited from the api, then the test, then the step. Each check has a key: its kind plus its path, such as `status`, `headers.content-type` or a `body.match` path. A check with the same key at a more specific level replaces the inherited one, and the rest still apply. `cel` and `custom` checks are only ever added. `replace: true` drops everything inherited. See [Merging and replace](/vc-rs/reference/matchers/merging/).
+Checks are inherited from the api, then the test, then the step. Each check has a key: its kind plus its path, such as `status`, `headers.content-type` or a `body.match` path. A check with the same key at a more specific level replaces the inherited one, and the rest still apply. A `cel` check with the same label replaces the inherited one of that label, and a different label is added. `custom` checks are only ever added. `replace: true` drops everything inherited. See [Merging and replace](/vc-rs/reference/matchers/merging/).
 
 ## All matchers
 
 | Matcher | Passes when | Example |
 | --- | --- | --- |
 | [literal](/vc-rs/reference/matchers/literal/) | The value equals it, deeply | `status: active` |
-| [eq](/vc-rs/reference/matchers/eq/), [ne](/vc-rs/reference/matchers/ne/) | Equal, not equal | `{ne: null}` |
-| [gt](/vc-rs/reference/matchers/gt/), [gte](/vc-rs/reference/matchers/gte/), [lt](/vc-rs/reference/matchers/lt/), [lte](/vc-rs/reference/matchers/lte/) | Number, string, duration or size comparison | `{gte: 1}` |
-| [between](/vc-rs/reference/matchers/between/) | Inside an inclusive range | `{between: [1, 10]}` |
-| [in](/vc-rs/reference/matchers/in/), [notIn](/vc-rs/reference/matchers/not-in/) | One of, none of a list | `{in: [active, pending]}` |
-| [type](/vc-rs/reference/matchers/type/) | Has a JSON type | `{type: string}` |
-| [exists](/vc-rs/reference/matchers/exists/) | The path is present or absent | `{exists: false}` |
-| [empty](/vc-rs/reference/matchers/empty/) | A string, list or object is empty | `{empty: false}` |
-| [length](/vc-rs/reference/matchers/length/) | The length is a number or matches a matcher | `{length: {gte: 1}}` |
-| [format](/vc-rs/reference/matchers/format/) | A string is an email, UUID, URI, date, date-time or IPv4 | `{format: uuid}` |
-| [contains](/vc-rs/reference/matchers/contains/) | A string has a substring; a list has an element | `{contains: vip}` |
-| [startsWith](/vc-rs/reference/matchers/starts-with/), [endsWith](/vc-rs/reference/matchers/ends-with/) | A string prefix or suffix | `{endsWith: .com}` |
-| [regex](/vc-rs/reference/matchers/regex/) | A string matches a pattern | `{regex: "^ord_\\d+$"}` |
-| [every](/vc-rs/reference/matchers/every/), [some](/vc-rs/reference/matchers/some/), [none](/vc-rs/reference/matchers/none/) | All, at least one, or no elements match | `{every: {gt: 0}}` |
-| [not](/vc-rs/reference/matchers/not/) | The nested matcher fails | `{not: {contains: test}}` |
-| [allOf](/vc-rs/reference/matchers/all-of/), [anyOf](/vc-rs/reference/matchers/any-of/) | All, or at least one, of a list of matchers pass | `{anyOf: [{eq: 0}, {gt: 10}]}` |
+| [$eq](/vc-rs/reference/matchers/eq/), [$ne](/vc-rs/reference/matchers/ne/) | Equal, not equal | `{$ne: null}` |
+| [$gt](/vc-rs/reference/matchers/gt/), [$gte](/vc-rs/reference/matchers/gte/), [$lt](/vc-rs/reference/matchers/lt/), [$lte](/vc-rs/reference/matchers/lte/) | Number, string, duration or size comparison | `{$gte: 1}` |
+| [$between](/vc-rs/reference/matchers/between/) | Inside an inclusive range | `{$between: [1, 10]}` |
+| [$in](/vc-rs/reference/matchers/in/), [$notIn](/vc-rs/reference/matchers/not-in/) | One of, none of a list | `{$in: [active, pending]}` |
+| [$type](/vc-rs/reference/matchers/type/) | Has a JSON type | `{$type: string}` |
+| [$exists](/vc-rs/reference/matchers/exists/) | The path is present or absent | `{$exists: false}` |
+| [$empty](/vc-rs/reference/matchers/empty/) | A string, list or object is empty | `{$empty: false}` |
+| [$length](/vc-rs/reference/matchers/length/) | The length is a number or matches a matcher | `{$length: {$gte: 1}}` |
+| [$format](/vc-rs/reference/matchers/format/) | A string is an email, UUID, URI, date, date-time or IPv4 | `{$format: uuid}` |
+| [$contains](/vc-rs/reference/matchers/contains/) | A string has a substring; a list has an element | `{$contains: vip}` |
+| [$startsWith](/vc-rs/reference/matchers/starts-with/), [$endsWith](/vc-rs/reference/matchers/ends-with/) | A string prefix or suffix | `{$endsWith: .com}` |
+| [$regex](/vc-rs/reference/matchers/regex/) | A string matches a pattern | `{$regex: "^ord_\\d+$"}` |
+| [$every](/vc-rs/reference/matchers/every/), [$some](/vc-rs/reference/matchers/some/), [$none](/vc-rs/reference/matchers/none/) | All, at least one, or no elements match | `{$every: {$gt: 0}}` |
+| [$not](/vc-rs/reference/matchers/not/) | The nested matcher fails | `{$not: {$contains: test}}` |
+| [$allOf](/vc-rs/reference/matchers/all-of/), [$anyOf](/vc-rs/reference/matchers/any-of/) | All, or at least one, of a list of matchers pass | `{$anyOf: [{$eq: 0}, {$gt: 10}]}` |
 
 There is no `oneOf` matcher. For JSON Schema, use [body.schema](/vc-rs/reference/matchers/body-schema/).
 
@@ -199,24 +203,25 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
   - id: checksAnOrder
-    name: Checks an echoed order
-    call: sample#echoOrder
+    name: Checks a reflected order
+    call: sample#reflectOrder
     expect:
       status: 200
       body:
         match:
-          body.id: {type: string, startsWith: ord_}
-          body.total: {between: [40, 50]}
-          body.items[*].price: {every: {gt: 0}}
+          id: {$type: string, $startsWith: ord_}
+          total: {$between: [40, 50]}
+          items[*].price: {$every: {$gt: 0}}
 `} />
 
 ## Common errors
 
-- [V1004](/vc-rs/reference/diagnostics/v1004/): an unknown key, such as a misspelled matcher next to a real one (`{gt: 1, gtt: 2}`) or in a status map, or an unknown timing phase.
-- [V3208](/vc-rs/reference/diagnostics/v3208/): a warning for a lone key close to a matcher name (`{startWith: A}`), which is still compared as a literal.
+- [V1004](/vc-rs/reference/diagnostics/v1004/): an unknown key, such as a misspelled `$` matcher (`{$gtt: 1}`) or in a status map, or an unknown timing phase.
+- [V2216](/vc-rs/reference/diagnostics/v2216/): a `$` matcher beside a plain key in one map, such as `{$gt: 1, name: x}`. Put the matchers in one map and the data in another, or write the object whole under `$eq:`.
+- [V2217](/vc-rs/reference/diagnostics/v2217/): a `$` matcher below a plain key or list, such as `payment: {amount: {$gt: 0}}`. Name the field by its path instead.
 - [V2301](/vc-rs/reference/diagnostics/v2301/): a duration or size with no unit, such as `500` instead of `500ms`.
 - [V2303](/vc-rs/reference/diagnostics/v2303/): a status that is not a code from 100 to 599 or a class from `1xx` to `5xx`.
-- [V2306](/vc-rs/reference/diagnostics/v2306/): a matcher argument it does not accept, such as `{type: int}` or `{between: 5}`.
+- [V2306](/vc-rs/reference/diagnostics/v2306/): a matcher argument it does not accept, such as `{$type: int}` or `{$between: 5}`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): a check did not hold at run time.
 - [V5102](/vc-rs/reference/diagnostics/v5102/): a CEL check was not `true`.
 - [V5103](/vc-rs/reference/diagnostics/v5103/): a custom check failed or threw.

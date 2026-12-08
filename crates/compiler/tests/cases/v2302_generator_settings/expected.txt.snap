@@ -2,22 +2,27 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v2302_generator_settings/project
 ---
-error[V2302]: expected a map of `min`, `max`, found an integer
- --> vibranium.config.yaml:8:10
+error[V2302]: generator `badArgs` takes nothing or two whole numbers, min then max
+ --> vibranium.config.yaml:8:11
   |
-8 |     int: 5
-  |          ^ expected a map of `min`, `max`
+8 |     fake: number.int(5)
+  |           ^^^^^^^^^^^^^
 
-error[V1004]: unknown key `wordz` in lorem
-  --> vibranium.config.yaml:11:7
+error[V2305]: generator `notACall` is not a call: expected a literal, `,` or `)`
+  --> vibranium.config.yaml:10:11
    |
-11 |       wordz: 3
-   |       ^^^^^ not a known key
-   = help: did you mean `words`?
-   = fix: Replace with words (certain)
+10 |     fake: lorem.words(
+   |           ^^^^^^^^^^^^
 
-error[V2302]: expected list of value, found text
-  --> vibranium.config.yaml:13:12
+error[V2302]: generator `noChoice` takes one or more values to choose from
+  --> vibranium.config.yaml:12:11
    |
-13 |     oneOf: PUBLIC
-   |            ^^^^^^ expected list of value
+12 |     fake: helpers.arrayElement()
+   |           ^^^^^^^^^^^^^^^^^^^^^^
+
+error[V2002]: generator `noSuchFake` calls `number.integer`, which is not a generator
+  --> vibranium.config.yaml:14:11
+   |
+14 |     fake: number.integer(1, 2)
+   |           ^^^^^^^^^^^^^^^^^^^^
+   = help: the generators are `commerce.price`, `date.future`, `date.past`, `date.recent`, `helpers.arrayElement`, `internet.email`, `internet.username`, `location.city`, `location.country`, `location.countryCode`, `location.streetAddress`, `location.zipCode`, `lorem.paragraphs`, `lorem.sentence`, `lorem.word`, `lorem.words`, `number.float`, `number.int`, `person.firstName`, `person.fullName`, `person.jobTitle`, `phone.number`, `string.alphanumeric`, `string.fromRegExp`, `string.uuid`

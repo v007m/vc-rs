@@ -7,6 +7,8 @@ const ALL: &[AlertTrigger] = &AlertTrigger::ALL;
 
 fn rule(on: &[AlertTrigger], profiles: &[&str], tags: &[&str]) -> Alert {
     Alert {
+        id: None,
+        enabled: true,
         on: on.to_vec(),
         profiles: profiles.iter().map(|profile| (*profile).to_owned()).collect(),
         tags: tags.iter().map(|tag| Tag((*tag).to_owned())).collect(),
@@ -28,6 +30,7 @@ fn run(status: RunStatus, tests: &[(&str, &str, TestStatus)], breaches: &[&str])
         breaches: breaches.iter().map(|breach| (*breach).to_owned()).collect(),
         ran: !tests.is_empty() || !breaches.is_empty(),
         teardown: Vec::new(),
+        setup: Vec::new(),
         report: None,
     }
 }
@@ -164,4 +167,15 @@ fn a_teardown_failure_fires_every_failure_rule_whatever_its_tags_and_names_the_b
         assert_eq!(fired.notice.teardown, ["afterAll in users.crud", "afterRun"]);
         assert!(fired.notice.failures.is_empty(), "no test failed: {:?}", fired.notice.failures);
     }
+}
+
+#[test]
+fn a_setup_failure_fires_failure_names_the_blocks_and_never_recovers() {
+    let set_up = |status| Finished { setup: vec!["beforeAll in users.crud".to_owned()], ..run(status, PASSED, &[]) };
+    let rules = [rule(&[AlertTrigger::Failure], &[], &["nightly"])];
+    let fired = decide(&rules, &set_up(RunStatus::Failed), None);
+    assert_eq!(fired.len(), 1, "{fired:?}");
+    assert_eq!(fired[0].notice.setup, ["beforeAll in users.crud"]);
+    let again = [rule(&[AlertTrigger::Recovery], &[], &[])];
+    assert_eq!(decide(&again, &set_up(RunStatus::Failed), Some(RunStatus::Failed)).len(), 0);
 }

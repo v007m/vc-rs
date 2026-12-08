@@ -5,7 +5,7 @@ use vc_interfaces::{
     AgentAction, AgentActionLog, AgentActionWriter, ApprovalError, ApprovalId, ApprovalRequest, ApprovalStatus,
     Approvals, Decided, Decision, StandingRule, Verdict,
 };
-use vc_model::Method;
+use vc_model::Effect;
 
 /// Builds an empty approval queue.
 pub type MakeApprovals<'a> = dyn FnMut() -> Box<dyn Approvals> + Send + 'a;
@@ -14,7 +14,7 @@ pub type MakeApprovals<'a> = dyn FnMut() -> Box<dyn Approvals> + Send + 'a;
 pub async fn approvals_suite(make: &mut MakeApprovals<'_>) {
     queues_requests_newest_first(make().as_ref());
     decides_a_request_once(make().as_ref());
-    keeps_always_allow_per_profile_tool_and_method(make().as_ref());
+    keeps_always_allow_per_profile_tool_and_effect(make().as_ref());
     waits_for_a_decision_or_expires(make().as_ref()).await;
 }
 
@@ -77,19 +77,19 @@ fn must<T: Default + Debug>(result: Result<T, ApprovalError>) -> T {
     result.unwrap_or_default()
 }
 
-/// A request by `claude` to send `methods` under `profile`, added to `queue`.
-fn ask(queue: &dyn Approvals, profile: &str, methods: &[Method]) -> ApprovalId {
-    let created = queue.create(&request(profile, methods));
+/// A request by `claude` to send `effects` under `profile`, added to `queue`.
+fn ask(queue: &dyn Approvals, profile: &str, effects: &[Effect]) -> ApprovalId {
+    let created = queue.create(&request(profile, effects));
     assert!(created.is_ok(), "{created:?}");
     created.unwrap_or(ApprovalId::new(0))
 }
 
-fn request(profile: &str, methods: &[Method]) -> ApprovalRequest {
+fn request(profile: &str, effects: &[Effect]) -> ApprovalRequest {
     ApprovalRequest {
         agent: "claude".into(),
         tool: "call_api".into(),
         profile: profile.into(),
-        methods: methods.to_vec(),
+        effects: effects.to_vec(),
         summary: "DELETE /users/7".into(),
         arguments: r#"{"api":"users#delete"}"#.into(),
     }
@@ -99,29 +99,29 @@ fn decision(id: ApprovalId, verdict: Verdict) -> Decision {
     Decision { id, verdict, by: "sam".into() }
 }
 
-/// What deciding a request should give: `status`, with a rule `kept` for each of these methods.
-fn settled(status: ApprovalStatus, kept: &[Method]) -> Decided {
+/// What deciding a request should give: `status`, with a rule `kept` for each of these effects.
+fn settled(status: ApprovalStatus, kept: &[Effect]) -> Decided {
     Decided { status, kept: kept.to_vec() }
 }
 
-fn rule(profile: &str, tool: &str, method: Method) -> StandingRule {
-    StandingRule { profile: profile.into(), tool: tool.into(), method }
+fn rule(profile: &str, tool: &str, effect: Effect) -> StandingRule {
+    StandingRule { profile: profile.into(), tool: tool.into(), effect }
 }
 
 fn queues_requests_newest_first(queue: &dyn Approvals) {
     assert_eq!(must(queue.list(false)), []);
-    let first = ask(queue, "staging", &[Method::Delete]);
-    let second = ask(queue, "prod", &[Method::Put]);
+    let first = ask(queue, "staging", &[Effect::Delete]);
+    let second = ask(queue, "prod", &[Effect::Change]);
     assert_ne!(first, second);
     let listed = must(queue.list(true));
     assert_eq!(listed.iter().map(|approval| approval.id).collect::<Vec<_>>(), [second, first]);
     let oldest = listed.last().map(|approval| (&approval.request, approval.status, approval.decided_by.clone()));
-    assert_eq!(oldest, Some((&request("staging", &[Method::Delete]), ApprovalStatus::Pending, None)));
+    assert_eq!(oldest, Some((&request("staging", &[Effect::Delete]), ApprovalStatus::Pending, None)));
 }
 
 fn decides_a_request_once(queue: &dyn Approvals) {
-    let approved = ask(queue, "staging", &[Method::Delete]);
-    let denied = ask(queue, "staging", &[Method::Delete]);
+    let approved = ask(queue, "staging", &[Effect::Delete]);
+    let denied = ask(queue, "staging", &[Effect::Delete]);
     assert_eq!(queue.decide(&decision(approved, Verdict::Approve)), Ok(settled(ApprovalStatus::Approved, &[])));
     assert_eq!(queue.decide(&decision(denied, Verdict::Deny)), Ok(settled(ApprovalStatus::Denied, &[])));
     assert_eq!(must(queue.list(true)), []);
@@ -134,29 +134,29 @@ fn decides_a_request_once(queue: &dyn Approvals) {
     let found = must(queue.get(approved)).map(|approval| (approval.id, approval.status, approval.decided_by));
     assert_eq!(found, Some((approved, ApprovalStatus::Approved, Some("sam".into()))));
     assert_eq!(queue.get(unknown), Ok(None));
-    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Method::Delete)), Ok(false), "once adds no rule");
+    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Effect::Delete)), Ok(false), "once adds no rule");
 }
 
-fn keeps_always_allow_per_profile_tool_and_method(queue: &dyn Approvals) {
-    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Method::Put)), Ok(false));
-    let id = ask(queue, "staging", &[Method::Put, Method::Delete]);
-    let kept = Ok(settled(ApprovalStatus::Approved, &[Method::Put, Method::Delete]));
+fn keeps_always_allow_per_profile_tool_and_effect(queue: &dyn Approvals) {
+    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Effect::Change)), Ok(false));
+    let id = ask(queue, "staging", &[Effect::Change, Effect::Delete]);
+    let kept = Ok(settled(ApprovalStatus::Approved, &[Effect::Change, Effect::Delete]));
     assert_eq!(queue.decide(&decision(id, Verdict::AlwaysAllow)), kept, "the result names the rules kept");
-    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Method::Put)), Ok(true));
-    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Method::Delete)), Ok(true));
-    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Method::Patch)), Ok(false));
-    assert_eq!(queue.always_allowed(&rule("prod", "call_api", Method::Put)), Ok(false));
-    assert_eq!(queue.always_allowed(&rule("staging", "run_tests", Method::Put)), Ok(false));
+    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Effect::Change)), Ok(true));
+    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Effect::Delete)), Ok(true));
+    assert_eq!(queue.always_allowed(&rule("staging", "call_api", Effect::Read)), Ok(false));
+    assert_eq!(queue.always_allowed(&rule("prod", "call_api", Effect::Change)), Ok(false));
+    assert_eq!(queue.always_allowed(&rule("staging", "run_tests", Effect::Change)), Ok(false));
     let code = ask(queue, "staging", &[]);
     let nothing = Ok(settled(ApprovalStatus::Approved, &[]));
-    assert_eq!(queue.decide(&decision(code, Verdict::AlwaysAllow)), nothing, "no method, no rule (D202)");
+    assert_eq!(queue.decide(&decision(code, Verdict::AlwaysAllow)), nothing, "no effect, no rule");
 }
 
 async fn waits_for_a_decision_or_expires(queue: &dyn Approvals) {
-    let decided = ask(queue, "staging", &[Method::Delete]);
+    let decided = ask(queue, "staging", &[Effect::Delete]);
     assert_eq!(queue.decide(&decision(decided, Verdict::Deny)), Ok(settled(ApprovalStatus::Denied, &[])));
     assert_eq!(queue.wait(decided, Duration::from_secs(5)).await, Ok(ApprovalStatus::Denied));
-    let waiting = ask(queue, "staging", &[Method::Delete]);
+    let waiting = ask(queue, "staging", &[Effect::Delete]);
     assert_eq!(queue.wait(waiting, Duration::from_millis(50)).await, Ok(ApprovalStatus::Expired));
     assert!(must(queue.list(true)).is_empty(), "an expired request is no longer pending");
     assert_eq!(queue.decide(&decision(waiting, Verdict::Approve)), Err(ApprovalError::Decided { id: waiting }));

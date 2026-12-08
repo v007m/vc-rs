@@ -2,8 +2,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ActionId, ApiId, AuthRef, Duration, Expect, FileId, HttpRetry, Matcher, Method, Path, Protocol, RequestHooks,
-    SaveSpec, SourceSpan, StatusPattern, Template, TemplateValue, VarDefs,
+    ActionId, ApiId, AuthRef, Duration, Effect, Expect, FileId, GrpcCall, HttpRetry, Matcher, Method, Path, Protocol,
+    RequestHooks, SaveSpec, SourceSpan, StatusPattern, Template, TemplateValue, VarDefs,
 };
 
 /// One api file: what its apis share.
@@ -47,8 +47,9 @@ pub struct ApiSource {
     /// `include`: only operations with one of these tags or path prefixes; every operation when
     /// empty.
     pub include: Vec<String>,
-    /// `only`: only the operations with these operation IDs; every operation when empty (D277).
-    pub only: Vec<String>,
+    /// `operations`: only the operations with these operation IDs; every operation when empty
+    /// (D277, D886).
+    pub operations: Vec<String>,
 }
 
 /// One api: a request and the checks that always hold for it.
@@ -90,16 +91,21 @@ pub struct Api {
     /// `exchange`: what a stream call sends and waits for, in order; empty when none is written,
     /// and then the call reads until the server closes (D377, D381).
     pub exchange: Vec<ExchangeItem>,
+    /// What a `grpc` api calls; `None` on any other type (D780).
+    pub grpc: Option<GrpcCall>,
     /// `expect`; its status is [`Api::success_status`] when none is written.
     pub expect: Expect,
     /// `save`.
     pub save: SaveSpec,
-    /// `saveOn`: the statuses on which `save` runs; the api's `expect.status`, else
-    /// [`Api::success_status`], when none is written (D191, D386).
+    /// `saveOn`: the statuses on which `save` runs; [`Api::success_status`] when none is written
+    /// (D856, D386).
     pub save_on: Matcher,
     /// Whether `saveOn` is written. On a `graphql` api the default one also needs the response's
     /// `errors` absent or empty, and an api's `cleanup` always does (D345).
     pub save_on_written: bool,
+    /// `effect`: what the api's calls change, when it states it (D849); `None` leaves it to be
+    /// derived from the method or operation.
+    pub effect: Option<Effect>,
     /// `cleanup`: a call action with vars templated over the response.
     pub cleanup: Option<ActionId>,
     /// `beforeRequest` and `afterResponse`.
@@ -196,14 +202,14 @@ pub enum BodySpec {
     Graphql(GraphqlBody),
 }
 
-/// A `graphql` api's `body` (D343).
+/// A `graphql` api's request, from its `graphql` block (D343, D852).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[expect(
     clippy::exhaustive_structs,
     reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
 )]
 pub struct GraphqlBody {
-    /// `query`: the document as written, never a template (D344).
+    /// `document`: the GraphQL document as written, never a template (D344); sent as `query`.
     pub document: String,
     /// `variables`: templates, `{}` when unset.
     pub variables: TemplateValue,

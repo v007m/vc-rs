@@ -116,7 +116,7 @@ fn a_hook_path_to_no_file_is_v2004_and_to_a_data_file_is_v2008() {
 #[cfg(feature = "hooks")]
 fn a_hook_imports_only_relative_files_and_the_standard_module() {
     let sign = concat!(
-        "import type { Hook } from \"@vibranium/sdk\";\n",
+        "import type { Hook } from \"@v007m/vibranium-sdk\";\n",
         "import { hmacSha256Hex } from \"vibranium:std\";\n",
         "import { readFileSync } from \"node:fs\";\n",
         "import _ from \"lodash\";\n",
@@ -135,7 +135,7 @@ fn a_hook_imports_only_relative_files_and_the_standard_module() {
 #[test]
 #[cfg(feature = "hooks")]
 fn every_kind_of_reference_is_linked_and_a_broken_file_only_reports_v1013() {
-    let text = "beforeAll:\n  - function: ../../hooks/bad.ts#seed\ntests:\n  - id: getsUser\n    call: users#get\n    cache:\n      check:\n        function: ../../hooks/nope.ts#a\n    poll:\n      until:\n        custom:\n          - function: ../../hooks/none.ts#b\n";
+    let text = "beforeAll:\n  - function: ../../hooks/bad.ts#seed\ntests:\n  - id: getsUser\n    call: users#get\n    cache:\n      verify:\n        function: ../../hooks/nope.ts#a\n    poll:\n      until:\n        custom:\n          - function: ../../hooks/none.ts#b\n";
     let compiled = compile(text, &[("hooks/bad.ts", "export function (")], &[]);
     let mut found = hook_codes(&compiled);
     found.sort_unstable();

@@ -5,27 +5,32 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, Reference, SourceSpan};
 use vc_parser::Node;
 
+use super::columns;
+use super::data::Data;
 use super::layer::{Layer, Scope};
 use super::project;
 use super::project::{FILE_BLOCKS, Item, Project, RUN_BLOCKS, Source, TEST_BLOCKS};
 use super::saves;
 use super::saves::Saves;
+use super::shadow;
 use super::uses::{Checker, Spot, spot_refs};
 
 /// Checks what every spot reads.
-pub fn check(project: &Project<'_>) -> Diagnostics {
+pub fn check<'p, 'a>(project: &'p Project<'a>, data: &'p Data<'a>) -> Diagnostics {
     let config = project.config();
     let profiles = config.map(|config| project::list(config.root, "profiles")).unwrap_or_default();
     let profiles = profiles.iter().filter_map(|profile| project::text(profile, "id")).map(str::to_owned).collect();
-    let mut flow = Flow { checker: Checker::new(project, profiles), saves: Saves::new(project), apis: HashMap::new() };
+    let (checker, saves) = (Checker::new(project, profiles), Saves::new(project));
+    let mut flow = Flow { checker, saves, data, apis: HashMap::new() };
     let run = config.map_or_else(Scope::default, |config| flow.config(config));
     for source in project.sources.iter().filter(|source| source.kind == FileKind::Test) {
         flow.test_file(source, &run);
     }
+    flow.uncalled(&run);
     flow.checker.finish()
 }
 
@@ -35,6 +40,17 @@ const ACTION_PARTS: [&str; 4] = ["before", "steps", "after", "cache"];
 
 /// The parts of a `flow` auth entry that run after its steps and see their saves.
 const AFTER_STEPS: [&str; 2] = ["apply", "expiresIn"];
+
+/// The names an action adds to what follows it: in a shared block only its `id`; elsewhere its
+/// saves, and its `id` too when it saved something, for `${var.<id>.<name>}` (D869).
+fn published(saved: Saved, id: Option<&str>, names: Vec<String>) -> Vec<String> {
+    let id = id.map(str::to_owned);
+    match saved {
+        Saved::Shared => id.into_iter().collect(),
+        Saved::Plain if names.is_empty() => names,
+        Saved::Plain => names.into_iter().chain(id).collect(),
+    }
+}
 
 /// Whether a block's saves are shared under the action's `id` or kept as plain names.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,6 +62,8 @@ enum Saved {
 struct Flow<'p, 'a> {
     checker: Checker<'p, 'a>,
     saves: Saves<'p, 'a>,
+    /// The rows of datasets and `$file`s the compile was given, for the example columns.
+    data: &'p Data<'a>,
     /// What each api called so far gives every call site, by the api's span.
     apis: HashMap<SourceSpan, Rc<Called<'a>>>,
 }
@@ -81,15 +99,15 @@ impl<'p, 'a> Flow<'p, 'a> {
         run
     }
 
-    /// Each `auth` entry with its own vars; its `steps` run in order and `apply` and
+    /// Each `auth` entry with its own vars; its `requests` run in order and `apply` and
     /// `expiresIn` see their saves.
     fn auth(&mut self, source: &'p Source<'a>, base: &Scope<'a>) {
         for entry in project::list(source.root, "auth") {
             let mut scope = base.with(Layer::vars(source, entry));
-            let mut keys = vec!["steps"];
+            let mut keys = vec!["requests"];
             keys.extend(AFTER_STEPS);
             self.spot(source, (entry, &project::holes(entry, &keys)), &scope);
-            self.block(source, project::list(entry, "steps"), (&mut scope, Saved::Plain));
+            self.block(source, project::list(entry, "requests"), (&mut scope, Saved::Plain));
             for part in AFTER_STEPS.iter().filter_map(|key| entry.get(key)) {
                 self.spot(source, (part, &[]), &scope);
             }
@@ -99,6 +117,7 @@ impl<'p, 'a> Flow<'p, 'a> {
     /// A test file: its values, its lifecycle blocks and its tests.
     fn test_file(&mut self, source: &'p Source<'a>, run: &Scope<'a>) {
         let root = source.root;
+        let shared_before = self.checker.shared.len();
         let mut file = run.with(Layer::vars(source, root));
         let mut keys = vec!["tests"];
         keys.extend(FILE_BLOCKS);
@@ -112,11 +131,14 @@ impl<'p, 'a> Flow<'p, 'a> {
         }
         self.block(source, project::list(root, "afterEach"), (&mut per_test.clone(), Saved::Plain));
         self.block(source, project::list(root, "afterAll"), (&mut file, Saved::Plain));
+        self.checker.shared.truncate(shared_before);
     }
 
     /// One test: its `examples`, `before`, its call or steps, then `after`.
     fn test(&mut self, source: &'p Source<'a>, test: &'a Node, scope: &Scope<'a>) {
-        let mut run = scope.with(Layer::vars(source, test));
+        let columns = columns::known(source, test, self.data);
+        let mut run = columns.map_or_else(|| scope.clone(), |columns| scope.with(Layer::columns(columns)));
+        run.push(Layer::vars(source, test));
         self.checker.examples(source, test, &run);
         self.block(source, project::list(test, "before"), (&mut run, Saved::Plain));
         if test.get("call").is_some() {
@@ -125,7 +147,6 @@ impl<'p, 'a> Flow<'p, 'a> {
         } else {
             self.block(source, project::list(test, "steps"), (&mut run, Saved::Plain));
             self.spot(source, (test, &project::holes(test, &TEST_BLOCKS)), &run);
-            run.push(Layer::names(saves::keys(test.get("save"))));
         }
         self.block(source, project::list(test, "after"), (&mut run, Saved::Plain));
     }
@@ -137,13 +158,30 @@ impl<'p, 'a> Flow<'p, 'a> {
         for action in actions {
             let names = self.action(source, action, scope);
             let id = project::text(action, "id");
-            let names = if saved == Saved::Shared { id.map(str::to_owned).into_iter().collect() } else { names };
+            if let (Saved::Shared, Some(id)) = (saved, id) {
+                self.checker.shared.push((id.to_owned(), names.clone()));
+            }
+            self.clash(action, scope);
+            let names = published(saved, id, names);
             let layer = Layer::names(names);
             added.absorb(&layer);
             scope.push(layer);
             scope.ran_now(id);
         }
         added
+    }
+
+    /// V2215 when the action's `id` is also the name of a var in `scope`, for any profile.
+    fn clash(&mut self, action: &Node, scope: &Scope<'a>) {
+        let Some(node) = action.get("id") else { return };
+        let Some(id) = node.as_str() else { return };
+        if !self.checker.profiles.iter().any(|profile| scope.sets(id, profile)) {
+            return;
+        }
+        let message = format!("the action `id` `{id}` is also a var name in scope");
+        let found = Diagnostic::new(Code::V2215, node.span, message).label("also a var");
+        let found = found.help(format!("`${{var.{id}}}` would mean two things; rename the action or the var"));
+        self.checker.diagnostics.push(found);
     }
 
     /// One action, or a test with `call`: its own values, then the api it calls; gives its saves.
@@ -153,10 +191,11 @@ impl<'p, 'a> Flow<'p, 'a> {
         let inner = api.map_or_else(|| own.clone(), |api| own.with_shared(self.called(api).layer.clone()));
         self.spot(source, (node, &project::holes(node, &ACTION_PARTS)), &inner);
         if let Some(api) = api {
+            self.checker.diagnostics.extend(shadow::check(node, api.node, scope));
             self.api(api, &inner, call_site(node));
         }
         let saved = self.saves.action(source, node);
-        if let Some(check) = node.get("cache").and_then(|cache| cache.get("check")) {
+        if let Some(check) = node.get("cache").and_then(|cache| cache.get("verify")) {
             let mut cached = saved.clone();
             cached.extend(project::text(node, "id").map(str::to_owned));
             self.action(source, check, &own.with(Layer::names(cached)));
@@ -186,6 +225,20 @@ impl<'p, 'a> Flow<'p, 'a> {
         let source = self.checker.project.source(api);
         let spot = Spot { source, span: api.node.span, holes: &[], site: Some(site) };
         self.checker.check_refs(&spot, &called.refs, scope);
+    }
+
+    /// The apis no test called, each on its own with the config's and its file's vars and no
+    /// steps in scope (D957).
+    fn uncalled(&mut self, run: &Scope<'a>) {
+        let project = self.checker.project;
+        let mut apis: Vec<Item<'a>> = project.apis.values().copied().collect();
+        apis.retain(|api| !self.apis.contains_key(&api.node.span) && !project.source(*api).broken);
+        apis.sort_by_key(|api| (api.source, api.node.span.start.offset));
+        for api in apis {
+            let called = self.called(api);
+            let scope = run.with_shared(called.layer.clone());
+            self.checker.uncalled(&called.refs, &scope);
+        }
     }
 
     /// What `api` gives its call sites, worked out on its first call.

@@ -1,6 +1,6 @@
 ---
 title: "V1014 — GraphQL document does not parse"
-description: "A graphql api's body.query is a GraphQL document: written inline, or in a .graphql or .gql file named by $file."
+description: "A graphql api's graphql.document is a GraphQL document: written inline, or in a .graphql or .gql file named by $file."
 sidebar:
   label: "V1014 GraphQL document does not parse"
   order: 1014
@@ -17,7 +17,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-A `graphql` api's `body.query` is a GraphQL document: written inline, or in a `.graphql` or `.gql` file named by
+A `graphql` api's `graphql.document` is a GraphQL document: written inline, or in a `.graphql` or `.gql` file named by
 `$file`. The document is parsed when the project is checked, so a syntax error, such as an unclosed brace or an
 argument without a value, is reported before anything is sent. The diagnostic points at the spot where the parser
 stopped: in the YAML for an inline document written as one line or as a `|` block, and in the file for a `$file`
@@ -29,8 +29,8 @@ document. Any other inline form is underlined as a whole.
 type: graphql
 apis:
   - id: getProduct
-    body:
-      query: |
+    graphql:
+      document: |
         query GetProduct($id: ID!) {
           product(id: $id) { id name
         }
@@ -43,8 +43,8 @@ apis:
 type: graphql
 apis:
   - id: getProduct
-    body:
-      query: |
+    graphql:
+      document: |
         query GetProduct($id: ID!) {
           product(id: $id) { id name }
         }

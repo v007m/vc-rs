@@ -1,0 +1,100 @@
+---
+title: "`toBase64`"
+description: "Encode text as standard base64."
+sidebar: { order: 7 }
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`toBase64` encodes text as standard base64, with `=` padding. The text is encoded as UTF-8 bytes.
+
+```yaml
+      authorization: Basic ${var.credentials | toBase64}
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| input | text | — | yes |  |
+| output | text | — | — | Standard alphabet (`+` and `/`), padded. |
+| arguments | none | — | — |  |
+
+## The API
+
+The examples call `sample#echo`. It posts the `payload` var to the demo's `/echo`, and the demo sends the request back, so what a test sent shows up under `body`. To follow along, run `vc demo start` in a project made by `vc init` and add this entry to `services/sample/sample.api.yaml`:
+
+```yaml title="services/sample/sample.api.yaml (excerpt)"
+  - id: echo
+    method: POST
+    path: /echo
+    vars:
+      payload: {}
+    body: ${var.payload}
+```
+
+```console
+$ vc call sample#echo --var 'payload={"orderId": "o-1"}'
+200 OK · 5 ms · api expect passed
+{
+  "body": {
+    "orderId": "o-1"
+  },
+  ...
+}
+```
+
+## Examples
+
+Results below are the body that the demo's `/echo` api sent back.
+
+| Input | Result |
+| --- | --- |
+| `hello` | `aGVsbG8=` |
+| `ÉCOLE Straße` | `w4lDT0xFIFN0cmHDn2U=` |
+
+Encode a token pair kept in one var:
+
+```yaml
+vars:
+  credentials: ada:s3cr3t
+```
+
+`${var.credentials | toBase64}` gives `YWRhOnMzY3IzdA==`.
+
+`${var.word | toBase64 | fromBase64}` gives back the original text.
+
+## Try it
+
+<Playground client:visible kind="test" code={`tests:
+  - id: encodesText
+    call: sample#echo
+    vars:
+      plain: hello
+      payload:
+        encoded: \${var.plain | toBase64}
+`} />
+
+## How it behaves
+
+- It encodes the UTF-8 bytes of the text.
+- The URL-safe alphabet is not available.
+
+## Common errors
+
+```console
+error[V2304]: pipe `toBase64` takes text, not a number
+```
+
+- [V2304](/vc-rs/reference/diagnostics/v2304/): the input is known not to be text.
+- [V2308](/vc-rs/reference/diagnostics/v2308/): an unknown pipe name, or the wrong number of arguments.
+- [V5111](/vc-rs/reference/diagnostics/v5111/): the input is not text at run time.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="fromBase64" href="/vc-rs/reference/pipes/from-base64/" />
+  <LinkCard title="urlEncode" href="/vc-rs/reference/pipes/url-encode/" />
+  <LinkCard title="Pipes" href="/vc-rs/reference/pipes/" />
+</CardGrid>

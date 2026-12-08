@@ -1,6 +1,6 @@
 ---
 title: "V5113 — No cache key: the cross-run cache is off"
-description: "A cache: action needs a key to seal its entries, from VIB_CACHE_KEY (64 hex digits) or the OS keychain."
+description: "A cache: action needs a key to seal its entries, from VC_CACHE_KEY (64 hex digits) or the OS keychain."
 sidebar:
   label: "V5113 No cache key: the cross-run cache is off"
   order: 5113
@@ -17,9 +17,9 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | warning |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-A `cache:` action needs a key to seal its entries, from `VIB_CACHE_KEY` (64 hex digits) or the OS keychain. Neither
+A `cache:` action needs a key to seal its entries, from `VC_CACHE_KEY` (64 hex digits) or the OS keychain. Neither
 gave one, as in most CI, so the cache is off for this run and `cache:` actions run every time. It is a notice, not a
-failure. The files stay as they are: set `VIB_CACHE_KEY` from the CI's secret store, or keep the warning where
+failure. The files stay as they are: set `VC_CACHE_KEY` from the CI's secret store, or keep the warning where
 caching does not matter. `--no-cache` turns the cache off on purpose and silences it.
 
 ## Wrong

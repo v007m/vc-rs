@@ -44,10 +44,12 @@ fn a_field_the_types_messages_lack_is_v1004_with_the_close_name_as_its_fix() {
     let sse = "    exchange:\n      - receive: {evnt: tick, data: {equals: 1}}\n";
     let websocket = "    exchange:\n      - receive:\n          - {type: joined}\n          - {retry: 3}\n";
     let compiled = compile(&apis(sse, websocket), "tests: []\n");
+    let first = compiled.diagnostics.iter().next().unwrap();
+    assert!(first.fixes.iter().any(|fix| fix.title == "Write `event`" && !fix.certain), "{:?}", first.fixes);
     assert_eq!(
         found(&compiled),
         [
-            row(Code::V1004, 7, "an `sse` message has no field `evnt`", Some("Replace with event")),
+            row(Code::V1004, 7, "an `sse` message has no field `evnt`", None),
             row(Code::V1004, 14, "a `websocket` message has no field `retry`", None),
         ]
     );
@@ -57,7 +59,7 @@ fn a_field_the_types_messages_lack_is_v1004_with_the_close_name_as_its_fix() {
 
 #[test]
 fn expect_messages_checks_each_message_check_under_every_some_and_none_through_not_and_all_of() {
-    let keys = "    expect:\n      messages:\n        length: {gt: 1}\n        not: {some: {type: ping}}\n        allOf:\n          - {every: {event: tick}}\n          - {none: {code: 1}}\n";
+    let keys = "    expect:\n      messages:\n        $length: {$gt: 1}\n        $not: {$some: {type: ping}}\n        $allOf:\n          - {$every: {event: tick}}\n          - {$none: {code: 1}}\n";
     let compiled = compile(&apis("", ""), &calling("ticks", keys));
     assert_eq!(
         found(&compiled),
@@ -66,7 +68,7 @@ fn expect_messages_checks_each_message_check_under_every_some_and_none_through_n
             row(Code::V1004, 10, "an `sse` message has no field `code`", None),
         ]
     );
-    let compiled = compile(&apis("", ""), &calling("chat", "    expect:\n      messages: {some: {event: tick}}\n"));
+    let compiled = compile(&apis("", ""), &calling("chat", "    expect:\n      messages: {$some: {event: tick}}\n"));
     assert_eq!(found(&compiled), [row(Code::V1004, 5, "a `websocket` message has no field `event`", None)]);
 }
 
@@ -83,7 +85,7 @@ fn a_calls_exchange_is_checked_against_the_type_it_reaches() {
     );
     assert_eq!(found(&compile(&apis("", ""), &calling("chat", keys))), []);
     let http = found(&compile(&apis("", ""), &calling("health", keys)));
-    assert_eq!(http, [row(Code::V2213, 4, "`exchange` does not apply to an `http` api", Some("Remove `exchange`"))]);
+    assert_eq!(http, [row(Code::V2213, 4, "`exchange` does not apply to an `http` api", Some("Drop `exchange`"))]);
 }
 
 /// A test whose steps inherit its `exchange` and `expect.messages`: an `sse` step, a
@@ -91,35 +93,30 @@ fn a_calls_exchange_is_checked_against_the_type_it_reaches() {
 const DEFAULTS: &str = "\
 tests:
   - id: chatsAndTicks
-    exchange:
-      - send: hi
-      - receive: {kind: joined}
-    expect:
-      messages: {every: {reason: done}}
+    defaults:
+      expect:
+        messages: {$every: {kind: joined, reason: done}}
     steps:
       - call: feed#ticks
       - call: feed#chat
       - call: feed#ticks
-        exchange:
-          - receive: {event: tick}
         expect:
-          messages: {some: {event: tick}}
+          messages: {$some: {event: tick}}
 ";
 
 #[test]
-fn a_test_level_default_is_checked_once_against_each_type_a_step_that_inherits_it_reaches() {
+fn a_default_message_check_is_checked_once_against_each_type_a_step_that_inherits_it_reaches() {
     let compiled = compile(&apis("", ""), DEFAULTS);
     assert_eq!(
         found(&compiled),
         [
-            row(Code::V2213, 4, "`send` does not apply to an `sse` api", None),
             row(Code::V1004, 5, "an `sse` message has no field `kind`", None),
-            row(Code::V1004, 7, "an `sse` message has no field `reason`", None),
+            row(Code::V1004, 5, "an `sse` message has no field `reason`", None),
         ],
         "`kind`, which neither type has, is reported once; `reason` is a websocket field only"
     );
     let own = DEFAULTS.replace("      - call: feed#ticks\n      - call: feed#chat\n", "      - call: feed#chat\n");
-    let own = own.replace("{kind: joined}", "{type: joined}");
+    let own = own.replace("kind: joined", "type: joined");
     assert_eq!(found(&compile(&apis("", ""), &own)), [], "the sse step writes its own, so it inherits neither");
 }
 
@@ -129,7 +126,7 @@ fn a_message_check_that_is_no_map_of_fields_is_v2306_and_data_takes_match_or_equ
     let cases = [
         ("7", Code::V2306, "a message check is a map of the message's fields", None),
         ("{data: 7}", Code::V2302, "`data` takes `match` or `equals`, found an integer", None),
-        ("{data: {matches: {id: 7}}}", Code::V1004, "`data` has no `matches`", Some("Replace with match")),
+        ("{data: {matches: {id: 7}}}", Code::V1004, "`data` has no `matches`", None),
         ("{data: {match: [id]}}", Code::V2302, "`data.match` takes a map of paths, found a list", None),
         ("{data: {match: {id: 1}, mtach: {}}}", Code::V1004, "`data` has no `mtach`", None),
     ];
@@ -144,17 +141,31 @@ fn messages_take_a_matcher_on_the_list_and_a_path_through_a_list_takes_list_matc
     let on_the_list = "`messages` takes a matcher on the list of messages";
     assert_eq!(found(&compile(&apis("", ""), &messages("{event: tick}"))), [row(Code::V2306, 5, on_the_list, None)]);
     let not_a_map = "a message check is a map of the message's fields";
-    assert_eq!(found(&compile(&apis("", ""), &messages("{some: tick}"))), [row(Code::V2306, 5, not_a_map, None)]);
-    let scalar = "{some: {data: {match: {'items[*].id': {gt: 1}}}}}";
+    assert_eq!(found(&compile(&apis("", ""), &messages("{$some: tick}"))), [row(Code::V2306, 5, not_a_map, None)]);
+    let scalar = "{$some: {data: {match: {'items[*].id': {$gt: 1}}}}}";
     let found = found(&compile(&apis("", ""), &messages(scalar)));
-    assert_eq!(found, [row(Code::V2306, 5, "`gt` compares one value, but `items[*].id` is a list", None)]);
+    assert_eq!(found, [row(Code::V2306, 5, "`$gt` compares one value, but `items[*].id` is a list", None)]);
+}
+
+/// `type` and `gt` are matcher names, but on the list of messages a map of them is a message's
+/// fields (`{type: join}`), so it is never rewritten to `$type`: it is V2306 only.
+#[test]
+fn a_message_field_named_like_a_matcher_on_the_list_is_not_migrated() {
+    let messages = |value: &str| calling("ticks", &format!("    expect:\n      messages: {value}\n"));
+    let on_the_list = "`messages` takes a matcher on the list of messages";
+    for value in ["{type: join}", "{type: string}", "{gt: 1}"] {
+        let result = found(&compile(&apis("", ""), &messages(value)));
+        assert_eq!(result, [row(Code::V2306, 5, on_the_list, None)], "{value}");
+    }
+    let old = found(&compile(&apis("", ""), &messages("{length: 4}")));
+    assert_eq!(old.iter().map(|row| row.0).collect::<Vec<_>>(), [Code::V1019], "a list matcher still migrates");
 }
 
 #[test]
 fn an_exchange_item_writes_one_of_send_and_receive() {
     let both = apis("", "    exchange:\n      - {send: hi, receive: {type: joined}}\n");
     let found = found(&compile(&both, "tests: []\n"));
-    assert_eq!(found, [row(Code::V2201, 10, "write only one of `send`, `receive`", None)]);
+    assert_eq!(found, [row(Code::V2201, 10, "write only one of `send` or `receive`", None)]);
 }
 
 #[test]
@@ -172,7 +183,11 @@ fn an_empty_receive_list_and_a_data_check_that_is_not_one_are_v2306() {
     );
     let unused = "tests:\n  - id: waits\n    exchange:\n      - receive: []\n    steps:\n      - call: feed#chat\n        exchange:\n          - send: hi\n";
     let unused = found(&compile(&apis("", ""), unused));
-    assert_eq!(unused, [row(Code::V3206, 3, "no step uses the test-level `exchange`", None)], "so it is not walked");
+    assert_eq!(
+        unused,
+        [row(Code::V2211, 3, "`exchange` beside `steps` is taken by no step", None)],
+        "so it is not walked"
+    );
     let stray = "{data: {match: {id: 1}, equals: {}, mtach: {}}}";
     let found = found(&compile(&apis(&format!("    exchange:\n      - receive: {stray}\n"), ""), "tests: []\n"));
     let codes: Vec<_> = found.iter().map(|row| row.0).collect();

@@ -97,7 +97,7 @@ before:
   - function: ../../hooks/seed.ts#seedTenant
     vars:
       name: acme
-    provides: [tenantId]
+    saves: [tenantId]
 call: demo#whoami
 query:
   tenant: ${var.tenantId}
@@ -125,11 +125,11 @@ A failure in `before` blocks the test. Its `after` still runs, and so do the cle
 
 - Order: `beforeEach` → `before` → the call or steps → the test-level `save` → `after` → `afterEach` → cleanups.
 - `before` runs again for every instance of the test (each `examples` row, each `repeat`).
-- Test-level `auth`, `headers`, `query` and `body` are defaults for the test's own call and steps. They do not reach the actions in `before` and `after`.
+- A test's `defaults` (`auth`, `headers`, `query` and `expect`) apply to its steps. They do not reach the actions in `before` and `after`.
 
 ## Common errors
 
-- [V2101](/vc-rs/reference/diagnostics/v2101/): a value read in the call is never set. If a `function:` sets it, declare it with [`provides`](/vc-rs/reference/lifecycle/provides/).
+- [V2101](/vc-rs/reference/diagnostics/v2101/): a value read in the call is never set. If a `function:` sets it, declare it with [`saves`](/vc-rs/reference/lifecycle/saves/).
 - Any run-time failure in `before` blocks the test.
 
 ## Related

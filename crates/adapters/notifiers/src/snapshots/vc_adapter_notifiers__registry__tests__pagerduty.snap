@@ -3,7 +3,7 @@ source: crates/adapters/notifiers/src/registry_tests.rs
 expression: "serde_json::to_string_pretty(&body).unwrap()"
 ---
 {
-  "dedup_key": "shop#staging+eu",
+  "dedup_key": "shop/staging+eu",
   "event_action": "trigger",
   "payload": {
     "custom_details": {
@@ -28,12 +28,13 @@ expression: "serde_json::to_string_pretty(&body).unwrap()"
       ],
       "project": "shop",
       "report": "reports/ctrf.json",
+      "setupFailed": [],
       "teardownFailed": [
         "afterAll in users.crud",
         "afterRun"
       ],
       "test": false,
-      "trigger": "failure"
+      "trigger": "failed"
     },
     "severity": "error",
     "source": "shop",

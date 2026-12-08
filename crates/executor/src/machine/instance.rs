@@ -96,12 +96,12 @@ pub enum InstanceCommand {
 pub struct Verdict {
     /// The status (D126).
     pub status: TestStatus,
-    /// Attempts started.
+    /// Attempts started: the test's, or the most tries one of its actions took, whichever is more (D976).
     pub attempts: u32,
     /// The failure behind a failed or blocked status, or the failed attempt before a flaky pass.
     pub failure: Option<Failure>,
     /// Why it was skipped.
-    pub skip_reason: Option<String>,
+    pub reason: Option<String>,
 }
 
 /// One test instance: `before`, body, `after`, cleanups, and `retry` of the whole (D126).
@@ -112,6 +112,7 @@ pub struct InstanceWorkflow {
     cleanups: Vec<PendingCleanup>,
     cleaning: Option<ActionId>,
     attempt: u32,
+    step_attempts: u32,
     failure: Option<Failure>,
     earlier: Option<Failure>,
     blocked: bool,
@@ -129,6 +130,7 @@ impl InstanceWorkflow {
             cleanups: Vec::new(),
             cleaning: None,
             attempt: 0,
+            step_attempts: 0,
             failure: None,
             earlier: None,
             blocked: false,
@@ -188,8 +190,12 @@ impl InstanceWorkflow {
 
     fn action_done(&mut self, report: ActionReport, out: &mut Vec<InstanceCommand>) {
         self.cleanups.extend(report.cleanups);
+        self.step_attempts = self.step_attempts.max(report.attempts);
         match report.outcome {
-            ActionOutcome::Passed => self.phase = next_index(self.phase),
+            ActionOutcome::Passed => {
+                self.earlier = self.earlier.take().or_else(|| report.retried.map(|failure| *failure));
+                self.phase = next_index(self.phase);
+            }
             ActionOutcome::Failed(failure) => self.record(failure),
         }
         if self.cancelled { self.cut(out) } else { self.resume(out) }
@@ -300,8 +306,13 @@ impl InstanceWorkflow {
         let status = if allowed.is_some() { TestStatus::AllowedFailure } else { status };
         self.phase = InstancePhase::Done(status);
         let cancelled = || (status == TestStatus::Skipped).then(|| CANCELLED.to_owned());
-        let skip_reason = allowed.map_or_else(cancelled, |allowed| allowed.reason.clone());
-        out.push(InstanceCommand::Finish(Verdict { status, attempts: self.attempt, failure, skip_reason }));
+        let reason = allowed.map_or_else(cancelled, |allowed| allowed.reason.clone());
+        out.push(InstanceCommand::Finish(Verdict {
+            status,
+            attempts: self.attempt.max(self.step_attempts),
+            failure,
+            reason,
+        }));
     }
 }
 

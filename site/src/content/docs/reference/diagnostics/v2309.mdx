@@ -1,6 +1,6 @@
 ---
 title: "V2309 — fromRegExp pattern not supported"
-description: "string.fromRegExp (and a named generator's fromRegExp) makes text from a small, bounded part of regex syntax: literal characters, ., classes such as [A-Z0-9_] and [^,], \\d, \\w and \\s, groups (…) and (?:…), alternatives a|b, and the repeats *, +, ?, {n}, {n,} and {n,m} up to 256."
+description: "string.fromRegExp (and a named generator that calls it) makes text from a small, bounded part of regex syntax: literal characters, ., classes such as [A-Z0-9_] and [^,], \\d, \\w and \\s, groups (…) and (?:…), alternatives a|b, and the repeats *, +, ?, {n}, {n,} and {n,m} up to 256."
 sidebar:
   label: "V2309 fromRegExp pattern not supported"
   order: 2309
@@ -17,7 +17,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-`string.fromRegExp` (and a named generator's `fromRegExp`) makes text from a small, bounded part of regex syntax:
+`string.fromRegExp` (and a named generator that calls it) makes text from a small, bounded part of regex syntax:
 literal characters, `.`, classes such as `[A-Z0-9_]` and `[^,]`, `\d`, `\w` and `\s`, groups `(…)` and `(?:…)`,
 alternatives `a|b`, and the repeats `*`, `+`, `?`, `{n}`, `{n,}` and `{n,m}` up to 256. Lookarounds, backreferences,
 named groups, other escapes, and patterns that could make more than 10000 characters are not supported, so the

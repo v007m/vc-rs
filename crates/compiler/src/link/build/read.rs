@@ -2,21 +2,16 @@
 
 use indexmap::IndexMap;
 use vc_model::{
-    AgentPolicy, AllowFailure, ApiSource, BodySpec, Duration, Examples, FILE_KEY, HookRef, Loop, Method, Retry, Size,
-    Skip, Tag, Template, TemplateValue, WriteDefinitions,
+    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CallAccess, Duration, Effect, Examples, FILE_KEY, HookRef,
+    Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
 };
-use vc_parser::Node;
+use vc_parser::{Node, ScalarKind};
 
 use crate::link::assets;
 use crate::link::project;
 use crate::link::project::Source;
 use crate::parts::Piece;
-use crate::shapes;
 use crate::shapes::Shape;
-
-/// The values `writeDefinitions` may take, as written.
-const WRITES: [(&str, WriteDefinitions); 3] =
-    [("true", WriteDefinitions::Allow), ("ask", WriteDefinitions::Ask), ("false", WriteDefinitions::Deny)];
 
 /// Makes a body of one kind from its template.
 type MakeBody = fn(Template) -> BodySpec;
@@ -42,7 +37,12 @@ pub fn template(source: &Source<'_>, node: &Node) -> Option<Template> {
 
 /// The duration under `key`.
 pub fn duration(source: &Source<'_>, node: &Node, key: &str) -> Option<Duration> {
-    match source.piece(node.get(key)?)? {
+    duration_of(source, node.get(key)?)
+}
+
+/// The duration `node` is written as.
+pub fn duration_of(source: &Source<'_>, node: &Node) -> Option<Duration> {
+    match source.piece(node)? {
         Piece::Duration(duration) => Some(*duration),
         _ => None,
     }
@@ -78,9 +78,10 @@ pub fn owned(node: &Node, key: &str) -> Option<String> {
     project::text(node, key).map(str::to_owned)
 }
 
-/// The texts of the list under `key`.
+/// The texts under `key`: the list's, or the one text written alone.
 pub fn texts(node: &Node, key: &str) -> Vec<String> {
-    project::list(node, key).iter().filter_map(|item| item.as_scalar()).map(|scalar| scalar.text.clone()).collect()
+    let items = project::one_or_more(node, key);
+    items.iter().filter_map(|item| item.as_scalar()).map(|scalar| scalar.text.clone()).collect()
 }
 
 /// The tags under `tags`.
@@ -93,21 +94,23 @@ pub fn method(node: &Node) -> Method {
     Method::named(project::text(node, "method").unwrap_or_default()).unwrap_or(Method::Get)
 }
 
-/// The methods of the list under `key`; the shape check has reported any other text.
-pub fn methods(node: &Node, key: &str) -> Vec<Method> {
-    texts(node, key).iter().filter_map(|name| Method::named(name)).collect()
-}
-
-/// A profile's `agents` rules; reads only when there is no `agents` block (D195).
+/// A profile's `agents` rules; reads only when there is no `agents` block (D195). A word that is
+/// none of `allow`, `ask` and `deny` is `deny`: the shape check has reported it (D849).
 pub fn agents(node: Option<&Node>) -> AgentPolicy {
     let Some(node) = node else { return AgentPolicy::default() };
-    let written = project::text(node, "writeDefinitions").unwrap_or_default();
-    let write = WRITES.iter().find(|(name, _)| name.eq_ignore_ascii_case(written));
+    let access = |node: &Node, key: &str| {
+        project::text(node, key).and_then(|word| Access::from_word(&word.to_ascii_lowercase())).unwrap_or_default()
+    };
+    let call = node.get("call");
+    let by_effect = |effect: Effect| call.map_or(Access::Deny, |call| access(call, effect.key()));
     AgentPolicy {
-        run: flag(shapes::agents(), node, "run"),
-        call: methods(node, "call"),
-        approve: methods(node, "approve"),
-        write_definitions: write.map_or(WriteDefinitions::Deny, |(_, write)| *write),
+        run: access(node, "run"),
+        write: access(node, "write"),
+        call: CallAccess {
+            read: by_effect(Effect::Read),
+            change: by_effect(Effect::Change),
+            delete: by_effect(Effect::Delete),
+        },
     }
 }
 
@@ -118,7 +121,7 @@ pub fn api_source(source: &Source<'_>, root: &Node) -> Option<ApiSource> {
         openapi: owned(node, "openapi")?,
         headers: templates(source, node, "headers"),
         include: texts(node, "include"),
-        only: texts(node, "only"),
+        operations: texts(node, "operations"),
     })
 }
 
@@ -131,22 +134,28 @@ pub fn skip(node: &Node) -> Option<Skip> {
     Some(Skip { reason: owned(skip, "reason")?, until: owned(skip, "until") })
 }
 
-/// `allowFailure`: `true`, or a reason with an end date (D248); `false` is kept as off, so a
-/// test's `false` wins over its file's.
+/// `allowFailure`: a reason, or a reason with an end date (D248, D865); `false` is kept as off, so a
+/// test's `false` wins over its file's. `true` has no reason: V3105 reports it.
 pub fn allow_failure(node: &Node) -> Option<AllowFailure> {
     let allow = node.get("allowFailure")?;
-    if let Some(flag) = allow.as_scalar() {
-        let off = !flag.text.eq_ignore_ascii_case("true");
-        return Some(AllowFailure { off, ..AllowFailure::default() });
+    if let Some(scalar) = allow.as_scalar() {
+        let text = scalar.text.as_str();
+        let is = |word: &str| scalar.kind == ScalarKind::Bool && text.eq_ignore_ascii_case(word);
+        let reason = (!is("true") && !is("false") && !text.trim().is_empty()).then(|| text.to_owned());
+        return Some(AllowFailure { reason, off: is("false"), ..AllowFailure::default() });
     }
     Some(AllowFailure { reason: owned(allow, "reason"), until: owned(allow, "until"), off: false })
 }
 
-/// `retry`: further attempts and the pause between them.
+/// `retry`: a number of further attempts, or `max` and the pause between them (D862).
 pub fn retry(source: &Source<'_>, node: &Node) -> Option<Retry> {
     let retry = node.get("retry")?;
-    let delay = duration(source, retry, "delay").unwrap_or_else(|| Duration::new(std::time::Duration::ZERO));
-    Some(Retry { attempts: number(retry, "attempts")?, delay })
+    let no_pause = || Duration::new(std::time::Duration::ZERO);
+    if let Some(count) = retry.as_scalar() {
+        return Some(Retry { attempts: count.text.parse().ok()?, delay: no_pause() });
+    }
+    let delay = duration(source, retry, "delay").unwrap_or_else(no_pause);
+    Some(Retry { attempts: number(retry, "max")?, delay })
 }
 
 /// `forEach` or `repeat` on an action, `parallel` iterations at a time (1 when not written);

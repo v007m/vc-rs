@@ -1,4 +1,4 @@
-//! `retry` on an action: after a failure the action runs again, up to `attempts` more times with
+//! `retry` on an action: after a failure the action runs again, up to `retry` more times with
 //! `delay` between, and the failed attempt's cleanups run first, newest first (D126). The last
 //! attempt's report stands.
 
@@ -10,14 +10,18 @@ use crate::{ActionReport, CleanupCollector, PendingCleanup};
 /// Runs `request` with `executors`, again after each failure while `retry` allows.
 pub async fn attempt(executors: &ActionExecutors, request: ActionRequest, retry: Retry) -> ActionReport {
     let mut report = one_attempt(executors, &request).await;
+    let mut first = None;
+    let mut tries = 1;
     for _ in 0..retry.attempts {
-        if !matches!(report.outcome, ActionOutcome::Failed(_)) {
-            break;
-        }
+        let ActionOutcome::Failed(failure) = &report.outcome else { break };
+        first.get_or_insert_with(|| Box::new(failure.clone()));
         undo(executors, &request, &report.cleanups).await;
         tokio::time::sleep(retry.delay.get()).await;
         report = one_attempt(executors, &request).await;
+        tries += 1;
     }
+    report.attempts = tries;
+    report.retried = first.filter(|_| report.outcome == ActionOutcome::Passed);
     report
 }
 

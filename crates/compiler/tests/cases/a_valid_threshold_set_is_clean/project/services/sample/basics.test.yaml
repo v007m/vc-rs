@@ -1,0 +1,4 @@
+tests:
+  - id: listsUsers
+    name: Lists users
+    call: sample#listUsers

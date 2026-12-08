@@ -1,7 +1,8 @@
-//! What a `graphql` response's errors hold back (D345, D361), against the mock's `/graphql/reply`:
-//! a 200 with errors passes and lists them (V5128) unless `expect.errors` asserts them (D364); the default `save` and the `cleanup` wait for
-//! a response without errors (V5129), while an explicit `saveOn` still saves; a 2xx body that is
-//! not GraphQL fails (V5124), and any other status is left to the status check.
+//! What a `graphql` response's errors hold back (D345, D361, D855), against the mock's
+//! `/graphql/reply`: a 200 with errors fails (V5123) unless `expect.errors` asserts them; the
+//! default `save` and the `cleanup` wait for a response without errors, while an explicit `saveOn`
+//! still saves; a 2xx body that is not GraphQL fails (V5124), and any other status is left to the
+//! status check.
 
 use std::process::Output;
 
@@ -22,7 +23,7 @@ const FORBIDDEN: &str = concat!(
 /// deleting it afterwards, with `rest` added under it.
 fn creating(id: &str, (reply, status): (&str, &str), rest: &str) -> String {
     format!(
-        "  - id: {id}\n    body:\n      query: 'mutation M{DECLARED} {{ createUser {{ id secretNote }} }}'\n      \
+        "  - id: {id}\n    graphql:\n      document: 'mutation M{DECLARED} {{ createUser {{ id secretNote }} }}'\n      \
          variables:\n        reply: {reply}\n        status: {status}\n    save:\n      \
          userId: ${{response.body.data.createUser.id}}\n    cleanup:\n      call: deleteUser\n      vars:\n        \
          userId: ${{response.body.data.createUser.id}}\n{rest}"
@@ -34,10 +35,10 @@ fn creating(id: &str, (reply, status): (&str, &str), rest: &str) -> String {
 fn apis() -> String {
     let fixed = concat!(
         "  - id: deleteUser\n    vars: {userId: none}\n",
-        "    body:\n      query: 'mutation D($reply: JSON) { deleteUser }'\n",
+        "    graphql:\n      document: 'mutation D($reply: JSON) { deleteUser }'\n",
         "      variables:\n        reply: {data: {deleteUser: true}}\n",
         "  - id: readUser\n    vars: {userId: none}\n",
-        "    body:\n      query: 'query R($reply: JSON) { user { id } }'\n",
+        "    graphql:\n      document: 'query R($reply: JSON) { user { id } }'\n",
         "      variables:\n        reply: {data: {user: {id: '${var.userId}'}}}\n",
     );
     format!(
@@ -62,27 +63,25 @@ async fn run(steps: &str) -> (Output, u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_200_with_errors_passes_lists_them_and_skips_the_default_save_and_the_cleanup() {
+async fn a_200_with_errors_fails_and_skips_the_default_save_and_the_cleanup() {
     let (output, sent) = run("      - call: accounts#createWithErrors\n").await;
     let text = said(&output);
-    assert_eq!(output.status.code(), Some(0), "{text}");
-    assert!(text.contains("V5128") && text.contains("FORBIDDEN at createUser.secretNote: secretNote is not allowed"));
-    assert!(text.contains("V5129"), "{text}");
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(text.contains("V5123") && text.contains("secretNote is not allowed"), "{text}");
     assert!(!text.contains("V5111"), "the save did not run into the nulled field: {text}");
     assert_eq!(sent, 1, "no cleanup was registered");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_explicit_save_on_still_saves() {
+async fn an_explicit_save_on_still_saves_the_errors_a_check_expects() {
     let steps = concat!(
-        "      - call: accounts#createSavingAnyway\n",
+        "      - call: accounts#createSavingAnyway\n        expect:\n          errors: {$empty: false}\n",
         "      - call: accounts#readUser\n        expect:\n          body:\n            match:\n",
         "              data.user.id: u-7\n",
     );
     let (output, sent) = run(steps).await;
     let text = said(&output);
     assert_eq!(output.status.code(), Some(0), "the saved userId reached readUser: {text}");
-    assert!(text.contains("V5129"), "the cleanup is still held back: {text}");
     assert_eq!(sent, 2, "createSavingAnyway and readUser, no cleanup");
 }
 
@@ -96,7 +95,7 @@ async fn a_response_without_errors_saves_and_cleans_up_with_no_warning() {
     let (output, sent) = run(steps).await;
     let text = said(&output);
     assert_eq!(output.status.code(), Some(0), "{text}");
-    assert!(!text.contains("V5128") && !text.contains("V5129"), "{text}");
+    assert!(!text.contains("V5123"), "{text}");
     assert_eq!(sent, 3, "createCleanly, readUser and the cleanup's deleteUser");
 }
 
@@ -117,10 +116,11 @@ async fn a_2xx_body_that_is_not_graphql_is_v5124_and_a_400_is_left_to_the_status
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn errors_a_passing_expect_errors_asserts_are_not_listed() {
-    let steps = "      - call: accounts#createWithErrors\n        expect:\n          errors: any\n";
-    let (output, _) = run(steps).await;
+async fn errors_a_passing_expect_errors_asserts_are_no_failure_but_the_default_save_is_still_held() {
+    let steps = "      - call: accounts#createWithErrors\n        expect:\n          errors: {$empty: false}\n";
+    let (output, sent) = run(steps).await;
     let text = said(&output);
     assert_eq!(output.status.code(), Some(0), "{text}");
-    assert!(!text.contains("V5128") && text.contains("V5129"), "D364: asserted, but the save is still held: {text}");
+    assert!(!text.contains("V5123") && !text.contains("V5128") && !text.contains("V5129"), "{text}");
+    assert_eq!(sent, 1, "no cleanup was registered");
 }

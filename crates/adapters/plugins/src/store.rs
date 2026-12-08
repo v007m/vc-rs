@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use vc_interfaces::{Fetched, LOCK_FILE, MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError};
+use vc_interfaces::{Fetched, LOCK_FILE, MANIFEST_FILE, OLD_MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError};
 
 use crate::{folder, npm};
 
@@ -131,6 +131,9 @@ impl PluginStore for FsPluginStore {
 fn staged_manifest(staged: &Path) -> Result<String, String> {
     match fs::read_to_string(staged.join(MANIFEST_FILE)) {
         Ok(text) => Ok(text),
+        Err(error) if error.kind() == io::ErrorKind::NotFound && staged.join(OLD_MANIFEST_FILE).is_file() => {
+            Err(format!("it has `{OLD_MANIFEST_FILE}`, which is now `{MANIFEST_FILE}`: rename the file"))
+        }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             Err(format!("it has no `{MANIFEST_FILE}` at its top; every plugin has one"))
         }

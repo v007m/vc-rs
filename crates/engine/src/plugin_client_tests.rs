@@ -14,7 +14,7 @@ use crate::{Engine, EngineBuilder, EngineError, PluginState};
 
 const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n";
 const MANIFEST: &str = concat!(
-    "id: report\nversion: 1.0.0\nkind: reporter\n",
+    "id: report\nversion: 1.0.0\ntype: reporter\n",
     "entry: {command: python3, args: [report.py]}\n",
     "permissions: {secrets: [reportToken]}\n",
 );
@@ -24,7 +24,7 @@ fn project() -> (tempfile::TempDir, Engine) {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("vibranium.config.yaml"), CONFIG).unwrap();
     fs::create_dir_all(dir.path().join("plugin")).unwrap();
-    fs::write(dir.path().join("plugin/vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(dir.path().join("plugin/vibranium.plugin.yaml"), MANIFEST).unwrap();
     fs::write(dir.path().join("plugin/report.py"), "print()\n").unwrap();
     let engine = plugin_engine(dir.path(), PluginStderr::Inherit);
     (dir, engine)
@@ -79,7 +79,7 @@ fn a_write_after_the_files_or_the_plugin_changed_is_stale_and_installs_nothing()
     let (dir, engine) = project();
     let preview = engine.client_plugin_add("path:plugin", None).unwrap();
     fs::write(
-        dir.path().join("plugin/vibranium-plugin.yaml"),
+        dir.path().join("plugin/vibranium.plugin.yaml"),
         MANIFEST.replace("[reportToken]", "[reportToken, apiKey]"),
     )
     .unwrap();
@@ -88,7 +88,7 @@ fn a_write_after_the_files_or_the_plugin_changed_is_stale_and_installs_nothing()
     assert!(!dir.path().join(".vibranium/plugins/report").exists());
     assert!(nothing_staged(dir.path()));
 
-    fs::write(dir.path().join("plugin/vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(dir.path().join("plugin/vibranium.plugin.yaml"), MANIFEST).unwrap();
     fs::write(dir.path().join("vibranium.config.yaml"), format!("{CONFIG}# changed\n")).unwrap();
     let error = engine.client_plugin_add("path:plugin", Some(&preview.digest)).unwrap_err();
     assert!(matches!(error, EngineError::Stale { .. }), "{error:?}");
@@ -143,7 +143,7 @@ fn a_write_that_fails_after_the_digest_matched_leaves_no_install() {
 fn a_source_a_client_may_not_name_is_refused_without_echoing_it() {
     let (dir, engine) = project();
     let outside = tempfile::tempdir().unwrap();
-    fs::write(outside.path().join("vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(outside.path().join("vibranium.plugin.yaml"), MANIFEST).unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(outside.path(), dir.path().join("sekrit-link")).unwrap();
     let sources = [
@@ -187,12 +187,12 @@ fn a_registry_package_and_range_is_all_an_npm_source_may_be() {
 fn a_wrong_manifest_or_missing_folder_says_why_without_the_source() {
     let (dir, engine) = project();
     fs::create_dir_all(dir.path().join("broken")).unwrap();
-    fs::write(dir.path().join("broken/vibranium-plugin.yaml"), "id: html-report\nversion: 1\nkind: reporter\n")
+    fs::write(dir.path().join("broken/vibranium.plugin.yaml"), "id: html-report\nversion: 1\ntype: reporter\n")
         .unwrap();
     let error = engine.client_plugin_add("path:broken", None).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "its vibranium-plugin.yaml: its id `html-report` is not a camelCase word, such as `htmlReport`"
+        "its vibranium.plugin.yaml: its id `html-report` is not a camelCase word, such as `htmlReport`"
     );
     let error = engine.client_plugin_add("path:missing", None).unwrap_err();
     assert_eq!(error.to_string(), "the plugin could not be fetched");
@@ -205,7 +205,7 @@ fn another_source_for_the_same_id_is_refused_without_the_one_sent() {
     let preview = engine.client_plugin_add("path:plugin", None).unwrap();
     engine.client_plugin_add("path:plugin", Some(&preview.digest)).unwrap();
     fs::create_dir_all(dir.path().join("other")).unwrap();
-    fs::write(dir.path().join("other/vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(dir.path().join("other/vibranium.plugin.yaml"), MANIFEST).unwrap();
     let text = shown(&engine.client_plugin_add("path:other", None).unwrap_err());
     assert!(text.contains("the config has the plugin `report` from `path:plugin` already"), "{text}");
     assert!(text.contains("to take it from that source instead"), "{text}");

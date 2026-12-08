@@ -19,12 +19,12 @@ profiles:
   - id: local
     default: true
     agents:
-      run: true
-      call: [GET, POST]
-      writeDefinitions: true
+      run: allow
+      call: {read: allow, change: allow}
+      write: allow
 ```
 
-The `agents` block lets an MCP agent run tests, send GET and POST, and write definition files without asking. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) to tighten it.
+The `agents` block lets an MCP agent run tests, send reads and changes (not deletes), and write definition files without asking. See [Policy and approvals](/vc-rs/agents/policy-and-approvals/) to tighten it.
 
 The MCP server has no tool for import, sync or load. For those steps the agent runs `vc` in a shell, as you would.
 
@@ -54,19 +54,19 @@ The MCP server has no tool for import, sync or load. For those steps the agent r
    $ vc run people.openapi
    plan  3 tests in 1 file · profile local
 
-   ✕ people.openapi#listsPeople — List people                        9ms
+   ✓ people.openapi#createsPerson — Create a person                  2ms
+   ✕ people.openapi#listsPeople — List people                        2ms
      error[V5101]: expect.body.schema
-       --> services/people/openapi.test.yaml:13:11
+       --> services/people/openapi.test.yaml:11:11
         |
-     13 |           $file: ../../openapi/people.yaml#/paths/~1users/get/responses/200/content/application~1json/schema
+     11 |           $file: ../../openapi/people.yaml#/paths/~1users/get/responses/200/content/application~1json/schema
         |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /0: "email" is a required property; /1: "email" is a required property
-   ✓ people.openapi#createsPerson — Create a person                  7ms
-   ✓ people.openapi#getsPerson — Get a person                       10ms
+   ✓ people.openapi#getsPerson — Get a person                       2ms
 
-   2 passed · 1 failed                                          35ms · profile local
+   2 passed · 1 failed                                          3ms · profile local
    reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
-   seed 7433070505691286: pass `--seed 7433070505691286` to run with the same generated data
+   seed 8993533189530863: pass `--seed 8993533189530863` to run with the same generated data
    ```
 
    The import wrote `services/people/people.api.yaml` and added a `peopleUrl` var for the spec's server, so `baseUrl` is `${var.peopleUrl}`. Request bodies and path params get generated data, and `getsPerson` first creates a person, then gets it by the id `createPerson` saved:
@@ -86,7 +86,7 @@ The MCP server has no tool for import, sync or load. For those steps the agent r
    {
      "definition": "people.openapi#listsPeople  List people\nprofile  local\ncall people#listPeople\n  GET http://localhost:7531/users\n  vars\n    peopleUrl  http://localhost:7531  (vibranium.config.yaml)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    status: 200  (test people.openapi#listsPeople)\n    schema: openapi/people.yaml#/paths/~1users/get/responses/200/content/application~1json/schema  (test people.openapi#listsPeople)\n",
      "results": [
-       { "attempts": 1, "blockedBy": null, "durationMs": 9, "id": "people.openapi#listsPeople", "message": "schema: /0: \"email\" is a required property; /1: \"email\" is a required property", "skipReason": null, "status": "failed" }
+       { "attempts": 1, "blockedBy": null, "durationMs": 9, "id": "people.openapi#listsPeople", "message": "expect.body.schema: /0: \"email\" is a required property; /1: \"email\" is a required property", "reason": null, "status": "failed" }
      ]
    }
    ```
@@ -161,18 +161,19 @@ The agent writes the file, runs `vc check`, applies certain fixes, and runs the 
 
    ```console
    $ vc check
-   error[V2003]: unknown api "people#getPersn"
+   error[V2003]: unknown api `people#getPersn`
     --> services/people/lookup.test.yaml:6:11
      |
    6 |     call: people#getPersn
      |           ^^^^^^^^^^^^^^^ no api has this ID
      = help: did you mean `people#getPerson`?
-     = fix: Replace with people#getPerson (certain)
+     = fix: Write `people#getPerson`
 
    1 error · 0 warnings · 5 files checked
+   more checks run once these are fixed
    ```
 
-   `vc check` exits 2 when there are errors. With `--json`, the same diagnostic has the path, line, column, `help` and fix as fields (see [JSON output](/vc-rs/agents/json-and-events/#vc-check---json)). Only one api ID is close, so the fix is certain; the agent edits the api ID and leaves the test ID for the next check.
+   `vc check` exits 2 when there are errors. With `--json`, the same diagnostic has the path, line, column, `help` and fix as fields (see [JSON output](/vc-rs/agents/json-and-events/#vc-check---json)). Only one api ID is close, but a close name is a suggested fix, not a certain one: it could be a different api than the one meant. The agent reads it, edits the api ID itself and leaves the test ID for the next check.
 
 3. Check again. Now that the errors are gone, the convention lint runs:
 
@@ -184,33 +185,29 @@ The agent writes the file, runs `vc check`, applies certain fixes, and runs the 
    4 |   - id: gets-grace
      |         ^^^^^^^^^^ rename it
      = help: test IDs are camelCase third-person verbs: `getsGraceById`
-     = fix: Rename to getsGraceById (certain)
+     = fix: Rename `gets-grace` to `getsGraceById`
 
    0 errors · 1 warning · 5 files checked
    ```
 
-4. Apply the certain fix. `vc check --fix` shows the diff and asks before writing; `--yes` applies it without asking:
+4. Apply the suggested fix. The new text comes from the test's `name`, which is a good guess but not the only possible ID, so the fix has no `(certain)` mark and `vc check --fix` leaves it:
 
    ```console
    $ vc check --fix --yes
-   --- a/services/people/lookup.test.yaml
-   +++ b/services/people/lookup.test.yaml
-   @@ -1,7 +1,7 @@
-    name: People lookup
+   warning[V4001]: test ID `gets-grace` is not camelCase
+   ...
+   0 errors · 1 warning · 5 files checked
+   no certain fixes to apply
+   ```
 
-    tests:
-   -  - id: gets-grace
-   +  - id: getsGraceById
-        name: Gets Grace by id
-        call: people#getPerson
-        vars:
-   ✓ applied 1 fix
+   An agent working from `vc check --json` applies the fix itself: each fix lists its `edits` as byte ranges and `newText`, and `"certain": false` says it is a suggestion to read first. After the edit, `vc check` is clean:
+
+   ```console
+   $ vc check
    0 errors · 0 warnings · 5 files checked
    ```
 
-   An agent working from `vc check --json` can apply the fix itself instead: each fix lists its `edits` as byte ranges and `newText`.
-
-   Read the diff before you answer `y`. When an unknown api ID is close to only one existing ID, `vc check` offers replacing it as a certain fix, even when that api is not the one you meant: `people#getPersons`, written for a list of people, gets "fix: Replace with people#getPerson (certain)". An ID close to none, such as `people#nah`, gets no suggestion.
+   A close api ID is only ever a suggested fix too, because the close one may not be the api you meant: `people#getPersons`, written for a list of people, gets "fix: Write `people#getPerson`" without "(certain)". An ID close to none, such as `people#nah`, gets no suggestion.
 
 5. Run it:
 
@@ -233,7 +230,7 @@ The agent writes the file, runs `vc check`, applies certain fixes, and runs the 
 ```json title="write_definition with call: people#listPeeple"
 {
   "kind": "error",
-  "reason": "nothing was written: the change would add error[V2003] at services/people/listing.test.yaml:4: unknown api \"people#listPeeple\"",
+  "reason": "nothing was written: the change would add error[V2003] at services/people/listing.test.yaml:4: unknown api `people#listPeeple`",
   "help": "did you mean `people#listPeople`?"
 }
 ```
@@ -259,7 +256,7 @@ tests:
 ```
 
 <Aside type="caution">
-Pass the tests to run as `ids`: `run_tests {"ids": ["people.listing"]}`. The server ignores argument names it does not know, and `run_tests` with no selection runs every test in the project.
+Pass the tests to run as `ids`: `run_tests {"ids": ["people.listing"]}`. An argument name the tool does not take is refused (`isError: true`, "argument `select`: is not one this tool takes; it takes `grep`, `ids`, `tags`"), and `run_tests` with no selection runs every test in the project.
 </Aside>
 
 ## 3. Triage a failing run
@@ -287,18 +284,18 @@ tests:
 
    ```console
    $ vc history --limit 3
-       7  2026-11-12 11:11Z  failed     5 passed · 1 failed · 0 blocked · 0 skipped  profile local
-       6  2026-11-12 11:11Z  passed     1 passed · 0 failed · 0 blocked · 0 skipped  profile local  people.listing
-       5  2026-11-12 11:11Z  passed     1 passed · 0 failed · 0 blocked · 0 skipped  profile local  people.listing
+       7  2026-11-12 11:11Z  failed     5 passed · 1 failed  profile local
+       6  2026-11-12 11:11Z  passed     1 passed  profile local  people.listing
+       5  2026-11-12 11:11Z  passed     1 passed  profile local  people.listing
    ```
 
 2. See what failed, with the diff:
 
    ```console
    $ vc history show 7
-       7  2026-11-12 11:11Z  failed     5 passed · 1 failed · 0 blocked · 0 skipped  profile local
+       7  2026-11-12 11:11Z  failed     5 passed · 1 failed  profile local
      failed   people.diff#getsGraceExactly
-              equals: expected {"id":"2","name":"Grace Brewster Hopper"}, got {"id":"2","name":"Grace Hopper"}
+              expect.body.equals: expected {"id":"2","name":"Grace Brewster Hopper"}, got {"id":"2","name":"Grace Hopper"}
    --- expected
    +++ actual
    @@ -1,4 +1,4 @@
@@ -319,8 +316,8 @@ tests:
        {
          "attempts": 1, "blockedBy": null, "durationMs": 1,
          "id": "people.diff#getsGraceExactly",
-         "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-         "skipReason": null, "status": "failed"
+         "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+         "reason": null, "status": "failed"
        }
      ]
    }
@@ -429,7 +426,7 @@ Since the import, the spec gained a `POST /echo` operation and a required `limit
 </Steps>
 
 <Aside type="note">
-In this version, a new **optional** query parameter is not merged and not listed. Only required ones show up.
+A new **optional** query parameter is listed but not merged: `vc sync --check` prints a `~` line such as ``~ people#listPeople optional query q added to the spec: not sent, add `query.q` to send it``. Only required ones are added to the api file.
 </Aside>
 
 ## 5. A load test with thresholds
@@ -452,47 +449,47 @@ stages:
     users: 0
 thresholds:
   p95:
-    lt: 200ms
+    $lt: 200ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 
 ```console
 $ vc load people.browse
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  468 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-    3s  3 users  811 rps  p50 1 ms  p95 3 ms  p99 6 ms  0 errors
-    4s  5 users  1598 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-    5s  3 users  1779 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-    5s  0 users  1779 rps  p50 1 ms  p95 4 ms  p99 6 ms  0 errors
-people.browse — People browse mix · finished after 5 s · 6275 iterations · 1255.0 rps · 0 errors
-latency p50 1.8 ms · p90 3.1 ms · p95 4.0 ms · p99 6.7 ms · max 11.6 ms
-test people.openapi#listsPeople · 4681 iterations · 936.2 rps · 0 errors · p50 1.8 ms · p90 2.9 ms · p95 3.6 ms · p99 6.1 ms · max 10.8 ms
-test people.openapi#getsPerson · 1594 iterations · 318.8 rps · 0 errors · p50 2.1 ms · p90 3.7 ms · p95 5.0 ms · p99 8.2 ms · max 11.6 ms
+    2s  2 users  470 rps  p50 2 ms  p95 4 ms  p99 4 ms  0 errors
+    3s  3 users  593 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
+    4s  5 users  919 rps  p50 4 ms  p95 8 ms  p99 10 ms  0 errors
+    5s  3 users  772 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors
+    5s  0 users  772 rps  p50 4 ms  p95 9 ms  p99 11 ms  0 errors
+people.browse — People browse mix · finished after 5 s · 2608 iterations (521.6/s) · 652.6 rps · 0 errors
+latency p50 4.6 ms · p90 8.9 ms · p95 9.8 ms · p99 11.7 ms · max 21.0 ms
+test people.openapi#listsPeople · 1953 iterations (390.6/s) · 390.6 rps · 0 errors · p50 5.2 ms · p90 9.3 ms · p95 10.1 ms · p99 12.5 ms · max 21.0 ms
+test people.openapi#getsPerson · 655 iterations (131.0/s) · 262.0 rps · 0 errors · p50 2.7 ms · p90 6.1 ms · p95 7.3 ms · p99 10.2 ms · max 14.7 ms
 ```
 
-To see a breach, the same scenario with `p95: { lt: 1ms }` exits 3:
+To see a breach, the same scenario with `p95: { $lt: 1ms }` exits 3:
 
 ```console
 $ vc load people.browse
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  2 users  484 rps  p50 1 ms  p95 3 ms  p99 7 ms  0 errors  breaching: p95
-    3s  3 users  926 rps  p50 1 ms  p95 3 ms  p99 5 ms  0 errors  breaching: p95
-    4s  5 users  2097 rps  p50 1 ms  p95 2 ms  p99 4 ms  0 errors  breaching: p95
-    5s  3 users  2503 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p95
-    5s  0 users  2503 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors
-people.browse — People browse mix · finished after 5 s · 8480 iterations · 1696.0 rps · 0 errors
-latency p50 1.5 ms · p90 1.8 ms · p95 2.1 ms · p99 3.8 ms · max 10.5 ms
-breached p95 at 2.093 ms (lt 1 ms)
-test people.openapi#listsPeople · 6358 iterations · 1271.6 rps · 0 errors · p50 1.4 ms · p90 1.7 ms · p95 2.0 ms · p99 3.7 ms · max 10.5 ms
-test people.openapi#getsPerson · 2122 iterations · 424.4 rps · 0 errors · p50 1.6 ms · p90 1.9 ms · p95 2.4 ms · p99 4.0 ms · max 10.4 ms
+    2s  2 users  149 rps  p50 8 ms  p95 11 ms  p99 12 ms  0 errors  breaching: p95
+    3s  3 users  247 rps  p50 8 ms  p95 12 ms  p99 16 ms  0 errors  breaching: p95
+    4s  5 users  433 rps  p50 9 ms  p95 14 ms  p99 17 ms  0 errors  breaching: p95
+    5s  3 users  456 rps  p50 9 ms  p95 14 ms  p99 17 ms  0 errors  breaching: p95
+    5s  0 users  456 rps  p50 9 ms  p95 14 ms  p99 17 ms  0 errors
+people.browse — People browse mix · finished after 5 s · 1352 iterations (270.4/s) · 334.2 rps · 0 errors
+latency p50 10.0 ms · p90 13.9 ms · p95 14.6 ms · p99 17.6 ms · max 24.5 ms
+breached p95 at 14.623ms ($lt 1ms)
+test people.openapi#listsPeople · 1033 iterations (206.6/s) · 206.6 rps · 0 errors · p50 10.5 ms · p90 14.1 ms · p95 15.0 ms · p99 17.7 ms · max 24.5 ms
+test people.openapi#getsPerson · 319 iterations (63.8/s) · 127.6 rps · 0 errors · p50 4.6 ms · p90 9.6 ms · p95 12.2 ms · p99 17.1 ms · max 20.1 ms
 ```
 
-An agent reads the result with `vc load people.browse --json`, which prints one object and no live lines (this is a second run, so its p95 differs a little). `exit` and `breaches` say what happened (full shape in [JSON output](/vc-rs/agents/json-and-events/#vc-load---json)):
+An agent reads the result with `vc load people.browse --json`, which prints one object and no live lines (this is a second run, so its p95 differs a little; the fields shown here are picked with `jq`). `exit` and `breaches` say what happened (full shape in [JSON output](/vc-rs/agents/json-and-events/#vc-load---json)):
 
 ```json
-{ "exit": 3, "ending": "finished", "breaches": [ { "actual": 1.879, "limit": { "lt": 1.0 }, "metric": "p95", "test": null, "unit": "ms" } ], "errors": 0, "p95Ms": 1.879 }
+{"breaches":[{"actual":9.934999999999999,"limit":{"$lt":"1ms"},"limitValue":{"$lt":1.0},"metric":"p95","test":null,"unit":"ms"}],"ending":"finished","errors":0,"exit":3,"iterations":2699,"iterationsPerSecond":539.8,"p95Ms":9.935,"rps":673.8}
 ```
 
 ## 6. Run only what changed in a PR
@@ -517,17 +514,16 @@ An agent reads the result with `vc load people.browse --json`, which prints one 
    $ vc run --changed main
    plan  6 tests in 4 files · profile local
 
-   ✓ people.listing#listsAdaFirst — Lists Ada first                  2ms
-   ✓ people.diff#getsGraceExactly — Gets Grace exactly               2ms
-   ✓ people.openapi#createsPerson — Create a person                  2ms
-   ✓ people.openapi#getsPerson — Get a person returns 200            2ms
-   ✓ people.openapi#listsPeople — List people                        2ms
-
    People lookup
-   ✓ people.lookup#getsGraceById — Gets Grace by id                  2ms
+   ✓ people.lookup#getsGraceById — Gets Grace by id                  1ms
+   ✓ people.openapi#createsPerson — Create a person                  2ms
+   ✓ people.openapi#getsPerson — Get a person                        2ms
+   ✓ people.openapi#listsPeople — List people                       12ms
+   ✓ people.diff#getsGraceExactly — Gets Grace exactly               2ms
+   ✓ people.listing#listsAdaFirst — Lists Ada first                  9ms
 
-   6 passed                                                     3ms · profile local
-   reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+   6 passed                                                     15ms · profile local
+   reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
    ```
 
 3. In CI, check out enough history for the ref to exist (for GitHub Actions, `fetch-depth: 0`) and run:
@@ -537,7 +533,7 @@ An agent reads the result with `vc load people.browse --json`, which prints one 
    ```
 </Steps>
 
-`vc plan --changed main --json` gives the same selection as JSON, so an agent can read it before it runs anything.
+`vc plan --changed main --json` gives the same selection as JSON, so an agent can read it before it runs anything. When no test is touched, `vc run` and `vc plan` print `note: no test is touched by the changes since `main``, write no report and exit `0`; under `--reporter json` the same case prints one `nothingSelected` event.
 
 ## Related
 

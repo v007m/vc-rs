@@ -1,8 +1,8 @@
 ---
-title: "V4003 — File name or folder breaks the convention"
-description: "Api files live at services/<service>/<service>.api.yaml and test files at services/<service>/<area>.test.yaml, so a test file sits next to the apis it calls and its ID reads <service>.<area>."
+title: "V4003 — File name breaks the convention"
+description: "A file ID is lowercase words joined by dots, with kebab-case inside a word (gift-cards); a character outside that, a capital or _ for example, is named in the message."
 sidebar:
-  label: "V4003 File name or folder breaks the convention"
+  label: "V4003 File name breaks the convention"
   order: 4003
 ---
 
@@ -15,12 +15,17 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V4003` |
 | Category | V4xxx: Conventions |
 | Severity | warning |
-| Certain fix | — (`vc rename` moves it) |
+| Certain fix | — (`vc rename` moves it; help: rename a `.yml` file to `.yaml`) |
 
-Api files live at `services/<service>/<service>.api.yaml` and test files at `services/<service>/<area>.test.yaml`, so a
-test file sits next to the apis it calls and its ID reads `<service>.<area>`. Vibranium finds a file wherever it is;
-this warning only keeps projects alike. A test file named after its service (`services/users/users.test.yaml`, ID
-`users.users`) is reported too: name it after the area its tests cover, such as `crud`. `vc rename` moves a file and updates every reference.
+A file ID is lowercase words joined by dots, with kebab-case inside a word (`gift-cards`); a character outside
+that, a capital or `_` for example, is named in the message. A test file whose area repeats its service
+(`services/users/users.test.yaml`, ID `users.users`) is reported too: name it after the area its tests cover, such
+as `crud`. Where a file sits is not checked: the convention is `services/<service>/<service>.api.yaml` and
+`services/<service>/<area>.test.yaml`, and Vibranium finds a file wherever it is. `vc rename` moves a file and
+updates every reference.
+
+A definition file named `*.api.yml`, `*.test.yml`, `*.load.yml` or `vibranium.config.yml` is not read at all: definition
+files end in `.yaml` or `.json`. The warning says so and the help gives the new name; rename the file.
 
 ## Wrong
 
@@ -30,7 +35,7 @@ apis:
     path: /users/1
 ```
 
-```yaml title="crud.test.yaml"
+```yaml title="services/users/users.test.yaml"
 tests:
   - id: getsUser
     call: users#getUser

@@ -125,6 +125,12 @@ pub fn url_encode(value: &Value, _: &PipeArgs<'_>) -> Result<Value, String> {
     text(value).map(|text| Value::String(percent_encoding::utf8_percent_encode(text, UNRESERVED).to_string()))
 }
 
+/// `urlDecode`: decodes percent-encoded text to UTF-8 text.
+pub fn url_decode(value: &Value, _: &PipeArgs<'_>) -> Result<Value, String> {
+    let decoded = percent_encoding::percent_decode_str(text(value)?).decode_utf8();
+    decoded.map(|text| Value::String(text.into_owned())).map_err(|_| "the decoded bytes are not UTF-8 text".to_owned())
+}
+
 /// `default(x)`: a missing or `null` value → `x`.
 #[expect(clippy::unnecessary_wraps, reason = "every pipe has the `PipeFn` signature")]
 pub fn default(value: &Value, args: &PipeArgs<'_>) -> Result<Value, String> {

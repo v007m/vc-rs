@@ -32,7 +32,7 @@ pub struct Route<'a> {
 impl Reader<'_> {
     /// The operations the draft takes, in spec order, and a note for each one it leaves out
     /// because no api method fits. IDs that clash get `2`, `3`… over every operation, before
-    /// the filters, so `--only` and `--include` never change an operation's ID.
+    /// the filters, so `--operation` and `--include` never change an operation's ID.
     pub fn routes(&self) -> (Vec<Route<'_>>, Vec<ImportNote>) {
         let (mut routes, mut notes, mut taken) = (Vec::new(), Vec::new(), Vec::<String>::new());
         for (path, method, op) in self.spec.operations() {
@@ -51,7 +51,7 @@ impl Reader<'_> {
         (routes, notes)
     }
 
-    /// `--include` keeps operations with one of its tags or path prefixes; `--only` keeps the
+    /// `--include` keeps operations with one of its tags or path prefixes; `--operation` keeps the
     /// operations it names by `operationId` or draft ID.
     fn wanted(&self, route: &Route<'_>) -> bool {
         let include = &self.opts.include;
@@ -76,7 +76,7 @@ impl Reader<'_> {
             base_url: Some(base_url),
             config_vars,
             apis,
-            tests: Vec::new(),
+            ..DraftGroup::default()
         };
         (group, notes)
     }

@@ -10,8 +10,8 @@ fn run(path: &str, text: &str) -> (Option<Script>, vc_diagnostics::Diagnostics) 
 }
 
 const SIGN: &str = "\
-import type { BeforeRequestHook } from \"@vibranium/sdk\";
-import { Request } from \"@vibranium/sdk\";
+import type { BeforeRequestHook } from \"@v007m/vibranium-sdk\";
+import { Request } from \"@v007m/vibranium-sdk\";
 import { hmacSha256Hex } from \"vibranium:std\";
 import { pick } from \"./util.ts\";
 

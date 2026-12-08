@@ -40,7 +40,7 @@ impl<'p, 'a> Saves<'p, 'a> {
     /// The names `node`, an action or a test with `call`, saves.
     pub fn action(&mut self, source: &Source<'_>, node: &Node) -> Vec<String> {
         let mut names = keys(node.get("save"));
-        names.extend(project::list(node, "provides").iter().filter_map(|name| name.as_str()).map(str::to_owned));
+        names.extend(project::list(node, "saves").iter().filter_map(|name| name.as_str()).map(str::to_owned));
         if let Some(api) = called(self.project, (source, node)) {
             names.extend(keys(api.node.get("save")));
         }

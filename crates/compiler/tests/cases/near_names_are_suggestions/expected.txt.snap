@@ -1,0 +1,36 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/near_names_are_suggestions/project
+---
+error[V1004]: unknown matcher `$notEmpty`
+ --> services/sample/users.test.yaml:7:24
+  |
+7 |           "[0].name": {$notEmpty: true}
+  |                        ^^^^^^^^^ not a matcher
+  = help: did you mean `$empty`?
+  = fix: Write `$empty`
+
+error[V2306]: `$format` does not know `ipv6`
+ --> services/sample/users.test.yaml:8:31
+  |
+8 |           "[0].id": {$format: ipv6}
+  |                               ^^^^
+  = help: did you mean `ipv4`?
+  = fix: Write `ipv4`
+
+error[V2306]: `$type` does not know `int`
+ --> services/sample/users.test.yaml:9:28
+  |
+9 |           "[0].n": {$type: int}
+  |                            ^^^
+  = help: write `integer`
+  = help: expected one of `string`, `number`, `integer`, `boolean`, `object`, `array`, `null`
+  = fix: Write `integer`
+
+error[V2306]: `$type` does not know `Integer`
+  --> services/sample/users.test.yaml:10:31
+   |
+10 |           "[0].when": {$type: Integer}
+   |                               ^^^^^^^
+   = help: did you mean `integer`?
+   = fix: Write `integer` (certain)

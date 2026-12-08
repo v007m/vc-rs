@@ -98,7 +98,7 @@ async fn shows_a_warning_with_its_code_as_it_happens() {
     reporter.on_event(&warned).await.unwrap();
     let printed = captured.take().0;
     assert!(!printed.contains('\u{1b}'), "{printed:?}");
-    assert!(printed.starts_with("! V5108: `var.token` was saved"), "{printed:?}");
+    assert!(printed.starts_with("! warning[V5108]: `var.token` was saved"), "{printed:?}");
 }
 
 #[tokio::test]
@@ -161,7 +161,7 @@ async fn a_retried_failure_shows_each_different_failure_once_under_its_attempts(
     let failure = vc_model::Failure::new("expected 200, got 500").with_code("V5101");
     let (instance, status) = (Some(vc_model::InstanceId::new(0)), vc_model::TestStatus::Failed);
     let (attempts, failure, duration) = (3, Some(failure), Duration::ZERO);
-    let result = vc_model::TestResult { test, instance, status, attempts, failure, skip_reason: None, duration };
+    let result = vc_model::TestResult { test, instance, status, attempts, failure, reason: None, duration };
     events.push(Event::TestFinished { result });
     for event in &events {
         reporter.on_event(event).await.unwrap();
@@ -175,6 +175,43 @@ async fn a_retried_failure_shows_each_different_failure_once_under_its_attempts(
         printed.contains("expect.status") && !printed.contains("= at:"),
         "the failed check, not the step: {printed}"
     );
+}
+
+#[tokio::test]
+async fn console_timing_failure_shows_ms_both_sides() {
+    let (mut reporter, captured, _) = spec(Color::Plain);
+    let context = testing::context(Capture::new().0);
+    let (action, owner) = (ActionId::new(0), OwnerKey::Instance(vc_model::InstanceId::new(0)));
+    let mut check = testing::sample_check(context.plan().files[0].instances[0].test);
+    check.kind = vc_model::CheckKind::Timing;
+    check.target = Some(vc_model::Path { segments: vec![vc_model::Segment::Key("total".into())] });
+    (check.passed, check.code) = (false, Some("V5101".into()));
+    (check.expected, check.actual) =
+        (serde_json::json!({"$lt": "1ms"}), Some(serde_json::json!(3.866_167_000_000_000_4)));
+    let failed = vc_model::Failure::new("timing.total: expected {\"$lt\":\"1ms\"}, got 3.87ms").with_code("V5101");
+    let outcome = vc_model::ActionOutcome::Failed(failed.clone().at(action));
+    let test = context.plan().files[0].instances[0].test;
+    let (instance, status) = (Some(vc_model::InstanceId::new(0)), vc_model::TestStatus::Failed);
+    let result = vc_model::TestResult {
+        test,
+        instance,
+        status,
+        attempts: 1,
+        failure: Some(failed),
+        reason: None,
+        duration: Duration::ZERO,
+    };
+    let events = [
+        Event::ActionStarted { action, owner },
+        Event::CheckEvaluated { action, owner, check: Box::new(check) },
+        Event::ActionFinished { action, owner, outcome },
+        Event::TestFinished { result },
+    ];
+    for event in &events {
+        reporter.on_event(event).await.unwrap();
+    }
+    let printed = captured.take().0;
+    assert!(printed.contains("expected {\"$lt\":\"1ms\"}, got 3.87ms"), "{printed}");
 }
 
 #[tokio::test]
@@ -245,7 +282,8 @@ async fn names_each_failed_teardown_block_once_in_the_summary() {
     testing::run(&mut reporter, &events, &summary).await;
     let printed = captured.take().0;
     let tail = printed.rsplit_once("\n\n").map_or(printed.as_str(), |(_, tail)| tail);
-    assert_eq!(tail, format!("{:<60} 12ms\nteardown failed: afterAll in users.crud, afterRun\n", "1 passed"));
+    let (counts, setup) = (format!("{:<60} 12ms\n", "1 passed"), "setup failed: beforeAll in users.crud\n");
+    assert_eq!(tail, format!("{counts}{setup}teardown failed: afterAll in users.crud, afterRun\n"));
     assert!(printed.contains("✕ sweep (file users.crud) failed"), "the action is shown as it fails: {printed}");
 }
 
@@ -279,10 +317,8 @@ fn two_files() -> (Arc<vc_model::Program>, Arc<vc_model::Plan>, usize, usize) {
 fn passed(plan: &vc_model::Plan, (n, at): (usize, usize)) -> Event {
     let instance = &plan.files[n].instances[at];
     let (status, failure, duration) = (TestStatus::Passed, None, Duration::ZERO);
-    let (test, instance, attempts, skip_reason) = (instance.test, Some(instance.id), 1, None);
-    Event::TestFinished {
-        result: vc_model::TestResult { test, instance, status, attempts, failure, skip_reason, duration },
-    }
+    let (test, instance, attempts, reason) = (instance.test, Some(instance.id), 1, None);
+    Event::TestFinished { result: vc_model::TestResult { test, instance, status, attempts, failure, reason, duration } }
 }
 
 /// What the reporter printed after each of `events`, then after the summary.
@@ -345,4 +381,40 @@ async fn prints_each_test_as_it_finishes_when_files_run_one_after_another() {
     assert!(printed[0].starts_with("Billing\n✓ users.billing#chargesCard"), "{printed:?}");
     assert!(printed[1].starts_with("\nUsers \u{fffd}[2J\u{fffd}crud\n✓ users.crud#getsUser"), "{printed:?}");
     assert!(printed[2].starts_with("✓ users.crud#listsUsers"), "{printed:?}");
+}
+
+#[tokio::test]
+async fn a_blocked_test_prints_v5106_above_the_cause() {
+    let (mut reporter, captured, events) = spec(Color::Plain);
+    testing::run(&mut reporter, &testing::caused_by_a_failed_action(events), &testing::summary()).await;
+    let printed = captured.take().0;
+    let blocked = printed.find("⊘ users.crud#rejectsBadEmail [row 2] blocked\n").expect("the blocked test");
+    let after = &printed[blocked..];
+    let (blocking, cause) = (after.find("error[V5106]: blocked by seed"), after.find("error[V5101]: needs seed"));
+    assert!(blocking.is_some() && cause.is_some() && blocking < cause, "{after}");
+}
+
+#[tokio::test]
+async fn a_step_retried_three_times_is_flaky_with_3_attempts() {
+    let (mut reporter, captured, _) = spec(Color::Plain);
+    let context = testing::context(Capture::new().0);
+    let mut events: Vec<Event> = [503, 503, 500].into_iter().flat_map(|actual| attempt(&context, actual)).collect();
+    let test = context.plan().files[0].instances[0].test;
+    let (instance, status) = (Some(vc_model::InstanceId::new(0)), vc_model::TestStatus::Flaky);
+    let (attempts, failure, duration) = (3, None, Duration::ZERO);
+    let result = vc_model::TestResult { test, instance, status, attempts, failure, reason: None, duration };
+    events.push(Event::TestFinished { result });
+    for event in &events {
+        reporter.on_event(event).await.unwrap();
+    }
+    let printed = captured.take().0;
+    assert!(printed.contains("users.crud#getsUser flaky (3 attempts)"), "{printed}");
+}
+
+#[tokio::test]
+async fn the_summary_is_the_totals_summary() {
+    let (mut reporter, captured, events) = spec(Color::Plain);
+    let summary = testing::summary();
+    testing::run(&mut reporter, &events, &summary).await;
+    assert!(captured.take().0.contains(&summary.totals.summary()));
 }

@@ -1,5 +1,5 @@
 //! The keys each api `type` cannot do without ([`vc_model::PROTOCOL_NEEDS`]): an `http` api
-//! needs `path`, a `graphql` api `body.query` (D343). A missing one is V1005.
+//! needs `path`, a `graphql` api `graphql.document` (D343, D852; the old `body.query` counts). A missing one is V1005.
 
 use vc_diagnostics::{Diagnostic, Diagnostics};
 use vc_model::{FileKind, PROTOCOL_NEEDS, Protocol};
@@ -7,6 +7,7 @@ use vc_parser::Node;
 
 use super::project;
 use super::project::Project;
+use crate::graphql;
 use crate::{shape_check, shapes};
 
 /// Every api against the keys its type needs.
@@ -24,9 +25,14 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
     diagnostics
 }
 
-/// Whether the dotted `path` is set under `node`.
+/// Whether the dotted `path` is set under `node`, or is set by its old spelling (V1019); a
+/// `graphql` block that leaves out `document` is the shape check's V1005.
 fn written(node: &Node, path: &str) -> bool {
-    path.split('.').try_fold(node, |node, key| node.get(key)).is_some()
+    let set = |path: &str| path.split('.').try_fold(node, |node, key| node.get(key)).is_some();
+    let block = path == "graphql.document"
+        && (node.get(graphql::BLOCK).is_some() || graphql::legacy_body(node).is_some())
+        || path == "grpc.rpc" && node.get("grpc").is_some();
+    set(path) || block
 }
 
 /// V1005 at the api's first key, as the shape check reports a missing key: an `http` api is

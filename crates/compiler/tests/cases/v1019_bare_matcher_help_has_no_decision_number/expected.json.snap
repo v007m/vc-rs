@@ -1,0 +1,49 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v1019_bare_matcher_help_has_no_decision_number/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V1019",
+      "severity": "error",
+      "message": "matchers start with `$`: write `$gt`",
+      "primary": {
+        "span": {
+          "path": "services/shop/users.test.yaml",
+          "line": 7,
+          "column": 21,
+          "endLine": 7,
+          "endColumn": 23
+        },
+        "text": "old spelling"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "a plain key is your data and a `$` key is a matcher; to compare an object whose keys are all matcher names, write `$eq: {…}`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `$gt`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/shop/users.test.yaml",
+              "range": {
+                "start": 106,
+                "end": 108
+              },
+              "newText": "$gt"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

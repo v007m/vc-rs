@@ -34,7 +34,7 @@ import Playground from '~/components/Playground.svelte';
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `body` | any | — | no | On an api, a test, a step or a `call`/`test` action. A test's `body` replaces the api's whole. |
+| `body` | any | — | no | On an api, a test, a step or a `call` action. A test's `body` replaces the api's whole. |
 
 ## Examples
 
@@ -96,7 +96,7 @@ $ vc call bodylab#post
 A test var keeps its YAML type. A `--var` on the command line is always a string, so `vc call bodylab#post --var qty=5` sends `"qty": "5"`. In a test, `vars: { qty: 5 }` sends the number:
 
 ```yaml title="services/bodylab/extend.test.yaml"
-  - id: typedValues
+  - id: sendsTypedValues
     call: bodylab#post
     vars:
       qty: 5
@@ -265,7 +265,7 @@ $ vc call echo#b64
 
 ### A file's bytes with $file
 
-`$file` sends a file as it is, text or binary. The path is relative to the file that names it, and `vc check` reports a path that names no file (V2004). The path can't hold a `${…}` template: vc reads, before the run starts, each file the run can send. A `$file` map inside a JSON body is sent as written, not as the file's bytes.
+`$file` sends a file as it is, text or binary. The path is read from this file's folder, or from the project root when it starts with `/`, and `vc check` reports a path that names no file (V2004). The path can't hold a `${…}` template: vc reads, before the run starts, each file the run can send. A `$file` map inside a JSON body is sent as written, not as the file's bytes.
 
 ```yaml title="services/uploads/uploads.api.yaml"
 baseUrl: ${var.sampleUrl}
@@ -340,7 +340,7 @@ vc adds a boundary to the header (`multipart/form-data; boundary=vc-…`). The b
       body:
         match:
           "headers['content-type']":
-            startsWith: "multipart/form-data; boundary="
+            $startsWith: "multipart/form-data; boundary="
 ```
 
 ### A test replaces the body
@@ -359,25 +359,25 @@ tests:
           body:
             only: this
           body.name:
-            exists: false
+            $exists: false
 ```
 
-With `typedValues` and `replacesBody` in `extend.test.yaml`, and the `fixtures/` files that the `$file` examples name in place:
+With `sendsTypedValues` and `replacesBody` in `extend.test.yaml`, and the `fixtures/` files that the `$file` examples name in place:
 
 ```console
 $ vc run bodylab.extend
-plan  2 tests in 1 file · profile default
+plan  2 tests in 1 file · profile dev
 
-✓ bodylab.extend#typedValues                                      4ms
-✓ bodylab.extend#replacesBody                                     4ms
+✓ bodylab.extend#replacesBody                                     1ms
+✓ bodylab.extend#sendsTypedValues                                 1ms
 
-2 passed                                                     6ms · profile default
+2 passed                                                     2ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
 ## Try it
 
-<Playground client:visible kind="api" code={`id: bodylab
+<Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 apis:
   - id: post
@@ -398,50 +398,39 @@ apis:
 - A template that is the whole value keeps its type, such as a number or a map. A template inside other text makes a string.
 - `body: ${var.payload}` sends the whole var. A map var is sent as JSON.
 - A test's or step's `body` replaces the api's. It does not merge. Use [`$extend`](/vc-rs/reference/syntax/extend/) to change part of a body.
-- A test-level `body` is a default for every `call` step.
-- vc sends a body on any method, including `GET`, without a warning on the api. It warns only when a test-level `body` default reaches a GET or HEAD step.
+- A body belongs to the step or test that sends it. A `body` beside `steps` is [V2211](/vc-rs/reference/diagnostics/v2211/): it is not a test default.
+- vc sends a body on any method, including `GET`, without a warning.
 
 ## Common errors
 
-A test-level `body` default that reaches a `GET` step. Here `bodylab#get` is a minimal api that sends `GET /echo`:
-
-```yaml title="services/bodylab/bodylab.api.yaml (excerpt)"
-baseUrl: ${var.sampleUrl}
-apis:
-  - id: get
-    path: /echo
-```
+A `body` beside `steps`. Only `auth`, `headers`, `query` and `expect` can be shared across steps, in `defaults`:
 
 ```yaml title="services/bodylab/e.test.yaml"
-  - id: defaultOnGet
+  - id: sendsBodyBesideSteps
     body:
       a: 1
     steps:
-      - call: bodylab#get
       - call: bodylab#post
 ```
 
 ```console
-warning[V3205]: the test's `body` is sent with `bodylab#get`, a call that takes no body
-  --> services/bodylab/e.test.yaml:18:15
+error[V2211]: `body` beside `steps` is taken by no step
+  --> services/bodylab/e.test.yaml:15:5
    |
 15 |     body:
-   |     ---- the test-level default
-...
-18 |       - call: bodylab#get
-   |               ^^^^^^^^^^^ a GET or HEAD call
-   = help: move `body` onto the steps that send one
+   |     ^^^^ needs a step of its own
+   = help: write `body` on the step that needs it
 ```
 
 `$base64` text that does not decode fails when sent:
 
 ```console
-✕ bodylab.e#badBase64                                             0ms
+✕ bodylab.e#sendsBadBase64                                        0ms
   error[V5111]: the `$base64` body does not decode: Invalid symbol 33, offset 0.
      = at: call bodylab#post
 ```
 
-See [V3205](/vc-rs/reference/diagnostics/v3205/), [V5111](/vc-rs/reference/diagnostics/v5111/) and [V2101](/vc-rs/reference/diagnostics/v2101/) for a var no level sets.
+See [V2211](/vc-rs/reference/diagnostics/v2211/), [V5111](/vc-rs/reference/diagnostics/v5111/) and [V2101](/vc-rs/reference/diagnostics/v2101/) for a var no level sets.
 
 ## Related
 
@@ -449,4 +438,4 @@ See [V3205](/vc-rs/reference/diagnostics/v3205/), [V5111](/vc-rs/reference/diagn
 - [headers](/vc-rs/reference/syntax/headers/): `content-type`
 - [method](/vc-rs/reference/syntax/method/)
 - [expect-body](/vc-rs/reference/syntax/expect-body/): checking the response body
-- [Pipes](/vc-rs/reference/pipes/): `json` and other conversions
+- [Pipes](/vc-rs/reference/pipes/): `fromJson` and other conversions

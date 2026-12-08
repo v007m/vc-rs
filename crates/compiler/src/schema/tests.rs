@@ -42,14 +42,25 @@ fn describes_keys_with_types_defaults_and_examples() {
     assert_eq!(version["examples"], json!([2]));
     assert_eq!(version["description"], "File-format version");
     let defaults = &config["$defs"]["defaults"]["properties"];
-    let timeout =
-        json!({ "type": "string", "description": "Per request", "default": "30s", "pattern": "^[0-9]+(ms|s|m|h)$" });
+    let timeout = json!({ "type": "string", "description": "Per request", "default": "30s", "pattern": "^([0-9]+(ms|s|m|h|d))+$" });
     assert_eq!(defaults["timeout"], timeout, "a duration names its form");
-    assert_eq!(defaults["concurrency"]["default"], 16);
-    let threads = &config["$defs"]["hooks"]["properties"]["threads"];
+    let limits = &config["$defs"]["limits"]["properties"];
+    assert_eq!(limits["concurrency"]["default"], 16);
+    let threads = &limits["hookThreads"];
     let bounds = (&threads["minimum"], &threads["maximum"], &threads["default"]);
     assert_eq!(bounds, (&json!(1), &json!(vc_model::HooksConfig::MAX_THREADS), &json!(1)), "D325's cap is the model's");
     assert!(config["properties"]["project"].get("default").is_none(), "a described default stays out");
+}
+
+#[test]
+fn a_flow_auth_request_is_a_flow_request_def() {
+    let config = schema(FileKind::Config);
+    assert!(
+        config["$defs"].get("flowRequest").is_some(),
+        "{:?}",
+        config["$defs"].as_object().map(|defs| defs.keys().collect::<Vec<_>>())
+    );
+    assert!(config["$defs"].get("flowStep").is_none(), "the retired word is gone from the schema");
 }
 
 #[test]
@@ -98,5 +109,60 @@ fn the_committed_schemas_match_the_export() {
         let text = std::fs::read_to_string(&file).unwrap_or_default();
         let committed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         assert!(committed == schema.schema, "{} is stale; run `vc schema export --out schema`", file.display());
+    }
+}
+
+#[test]
+fn every_schema_allows_a_top_level_dollar_schema_string() {
+    for kind in FileKind::ALL {
+        assert_eq!(schema(kind)["properties"]["$schema"]["type"], "string", "{kind:?}");
+    }
+}
+
+#[test]
+fn schema_has_no_file_id() {
+    for kind in [FileKind::Test, FileKind::Api, FileKind::Load] {
+        let properties = &schema(kind)["properties"];
+        assert!(properties.get("id").is_none(), "{kind:?} still offers a file `id`");
+        assert!(properties.get("name").is_some(), "{kind:?}");
+    }
+    assert!(schema(FileKind::Test)["$defs"]["testEntry"]["properties"].get("id").is_some(), "a test's own id stays");
+}
+
+#[test]
+fn allow_failure_true_is_not_offered() {
+    let defs = schema(FileKind::Test)["$defs"].clone();
+    let alternatives = defs["testEntry"]["properties"]["allowFailure"]["anyOf"].as_array().unwrap().clone();
+    assert!(!alternatives.contains(&json!({ "type": "boolean" })), "{alternatives:?}");
+    assert!(alternatives.contains(&json!({ "const": false })), "{alternatives:?}");
+    assert!(alternatives.contains(&json!({ "type": "string" })), "{alternatives:?}");
+}
+
+#[test]
+fn thresholds_max_is_the_slowest_iteration() {
+    let max = &schema(FileKind::Load)["$defs"]["thresholds"]["properties"]["max"];
+    assert_eq!(max["description"], "Slowest iteration");
+}
+
+#[test]
+fn no_description_cites_a_decision() {
+    fn cites(text: &str) -> bool {
+        text.match_indices("(D").any(|(at, _)| {
+            let digits = text[at + 2..].bytes().take_while(u8::is_ascii_digit).count();
+            digits > 0 && text[at + 2 + digits..].starts_with(')')
+        })
+    }
+    fn walk(value: &Value, found: &mut Vec<String>) {
+        match value {
+            Value::String(text) if cites(text) => found.push(text.clone()),
+            Value::Array(items) => items.iter().for_each(|item| walk(item, found)),
+            Value::Object(map) => map.values().for_each(|item| walk(item, found)),
+            _ => {}
+        }
+    }
+    for schema in super::schemas() {
+        let mut found = Vec::new();
+        walk(&schema.schema, &mut found);
+        assert!(found.is_empty(), "{:?} cites a decision number: {found:?}", schema.kind);
     }
 }

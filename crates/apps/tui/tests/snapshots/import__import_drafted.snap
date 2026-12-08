@@ -13,10 +13,9 @@ expression: "screen(&tui, SIZE)"
 │  auth      [ ] a 401 test per secured api    │┌ Diff ────────────────────────────────────────────────────────────────┐
 │                                              ││--- /dev/null                                                         │
 │                                              ││+++ b/services/orders/orders.api.yaml                                 │
-│                                              ││@@ -0,0 +1,21 @@                                                      │
+│                                              ││@@ -0,0 +1,20 @@                                                      │
 │                                              ││+# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/│
-│                                              ││+# orders · api file · keys: https://github.com/v007m/vc-rs/blob/maste│
-│                                              ││+id: orders                                                           │
+│                                              ││+# orders · api file · keys: https://v007m.github.io/vc-rs/reference/s│
 │                                              ││+baseUrl: ${var.ordersUrl}                                            │
 │                                              ││+                                                                     │
 │                                              ││+apis:                                                                │
@@ -30,5 +29,6 @@ expression: "screen(&tui, SIZE)"
 │                                              ││+    method: POST                                                     │
 │                                              ││+    path: /v1/orders                                                 │
 │                                              ││+    vars:                                                            │
+│                                              ││+      sku: a1                                                        │
 └──────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────┘
   ↑↓  field  ←→  importer  enter  edit  d  draft  n  next  pgup/pgdn  scroll  w  write  x  discard  ?  help  q  quit

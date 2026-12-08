@@ -3,21 +3,14 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use http::header::CONTENT_TYPE;
-use http::{HeaderMap, HeaderValue, StatusCode};
-use serde_json::{Value, json};
+use serde_json::json;
 use tokio::time::Instant;
 use vc_diagnostics::Code;
 use vc_model::{ActionId, ActionKind, BodySpec, CheckKind, HttpResponse, InlineRequest, Method, Origin, OwnerKey};
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
-use crate::fixture::{Fixture, Server};
+use crate::fixture::{Fixture, Server, json_response};
 use crate::{ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PipelineParts};
-
-fn json_response(code: u16, body: &Value) -> HttpResponse {
-    let body = Bytes::from(body.to_string());
-    let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
-}
 
 async fn send(fixture: Fixture, action: ActionId, answers: Vec<HttpResponse>) -> (ActionReport, Vec<Recorded>) {
     let fake = FakeTransport::scripted(answers.into_iter().map(Ok).collect());

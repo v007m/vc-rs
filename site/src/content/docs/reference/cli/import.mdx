@@ -1,12 +1,12 @@
 ---
 title: "`vc import`"
-description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, or a Postman or Bruno collection."
+description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, a Postman or Bruno collection, or a gRPC service."
 sidebar: { order: 19 }
 ---
 
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-Creates api definitions from something you already have: an OpenAPI spec, a browser recording (HAR), a file of curl commands, a `.http` file, or a Postman or Bruno collection. It can also write tests for what it imports.
+Creates api definitions from something you already have: an OpenAPI spec, a browser recording (HAR), a file of curl commands, a `.http` file, a Postman or Bruno collection, or a gRPC service's `.proto` or reflection. It can also write tests for what it imports.
 
 ```console
 $ vc import [OPTIONS] <KIND> <SOURCE>
@@ -20,19 +20,20 @@ $ vc import [OPTIONS] <KIND> <SOURCE>
 | `http` | A `.http` file (the VS Code REST Client and JetBrains format) |
 | `postman` | A Postman collection, v2.1 |
 | `bruno` | A Bruno collection: its folder (the one with `bruno.json`), or the collection exported as one JSON file. Read by the `postman` rules |
+| `grpc` | A `.proto` in the project, under a [`grpc.protoRoots`](/vc-rs/reference/syntax/grpc/) folder, or a running server as `grpc://host:port` (`grpcs://` for TLS), asked by server reflection |
 
 ## Options
 
 | Flag | Value | Applies to | Description |
 | --- | --- | --- | --- |
-| `--id` | `<FILE_ID>` | all | The file ID of the api file to fill, such as `users`. Derived from the spec or the host when left out. A recording of one origin goes to this file even when another file's base URL renders to that origin. For a recording of several origins it is refused with exit 2, naming them: leave `--id` out and each origin goes to its own file |
-| `--tests` | | openapi | Also writes a happy-path test per api |
+| `--id` | `<FILE_ID>` | all | The file ID of the api file to fill, such as `users`. Derived from the spec or the host when left out, and for `grpc` from the service (`OrderService` is `order`). For a `.proto` of several services it is refused with exit 2, naming them. A recording of one origin goes to this file even when another file's base URL renders to that origin. For a recording of several origins it is refused with exit 2, naming them: leave `--id` out and each origin goes to its own file |
+| `--tests` | | openapi | Also writes a happy-path test per api. A `grpc` import writes none and says so |
 | `--negative` | | openapi | Also writes tests that send what the schema rejects |
 | `--auth` | | openapi | Also writes a test per secured api that expects 401 without auth |
 | `--include` | `<TAG_OR_PATH>` | openapi | Only the operations with this tag or path prefix. Repeat for more |
-| `--only` | `<OPERATION_ID>` | openapi | Only the operation with this operation ID. Repeat for more. Kept in `source.only`, so `vc sync` takes the same operations |
+| `--operation` | `<OPERATION_ID>` | openapi | Only the operation with this operation ID. Repeat for more. Kept in `source.operations`, so `vc sync` takes the same operations |
 | `--profile` | `<IDS>` | all | The active profiles. Their vars fill the `--header`s, and a recording's hosts are matched against their base URLs |
-| `--header` | `'NAME: VALUE'` | openapi | A header sent with the fetch of a spec URL, to that URL's origin only, and kept in the api file's `source.headers` for `vc sync`. It reads `${var.…}`, `${env.…}` and `${secret.…}`. A credential's value (`authorization`, a cookie, a key or token) must be a template, such as `Bearer ${secret.SPEC_TOKEN}`: a literal one is refused with exit 2, naming the header but never its value ([V4009](/vc-rs/reference/diagnostics/v4009/)). Repeat for more |
+| `--header` | `'NAME: VALUE'` | openapi (not grpc) | A header sent with the fetch of a spec URL, to that URL's origin only, and kept in the api file's `source.headers` for `vc sync`. It reads `${var.…}`, `${env.…}` and `${secret.…}`. A credential's value (`authorization`, a cookie, a key or token) must be a template, such as `Bearer ${secret.SPEC_TOKEN}`: a literal one is refused with exit 2, naming the header but never its value ([V4009](/vc-rs/reference/diagnostics/v4009/)). Repeat for more |
 | `--flow` | `<TEST_ID>` | har, postman, bruno | Also writes a test that replays the recording, as `fileId#testId` or a bare test ID |
 | `--include-host` | `<HOST>` | har | Keeps a recording's calls to this third-party host. Repeat for more |
 | `--keep-static` | | har | Keeps a recording's static assets (scripts, styles, images, fonts) |
@@ -109,14 +110,13 @@ $ vc import openapi specs/users.yaml --dry-run
 Import 4 apis from specs/users.yaml
 --- /dev/null
 +++ b/services/users/users.api.yaml
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,36 @@
 +# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-+# users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
-+id: users
++# users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
 +name: Users
 +baseUrl: ${var.usersUrl}
 +source:
-+  openapi: specs/users.yaml
++  openapi: /specs/users.yaml
 +
 +apis:
 +  - id: listUsers
@@ -134,16 +134,34 @@ Import 4 apis from specs/users.yaml
 +      email: ${var.email}
 +      name: ${var.name}
 +    operationId: createUser
++  - id: getUser
++    name: Get user
++    path: /users/${var.id}
++    vars:
++      id: ${fake.lorem.word}
++    operationId: getUser
++  - id: deleteUser
++    name: Delete user
++    method: DELETE
++    path: /users/${var.id}
++    vars:
++      id: ${fake.lorem.word}
++    operationId: deleteUser
 ...
 --- a/vibranium.config.yaml
 +++ b/vibranium.config.yaml
-@@ -18,6 +18,7 @@
+@@ -20,6 +20,7 @@
+ 
  vars:
    sampleUrl: http://localhost:7421    # the demo service used by services/sample
 +  usersUrl: http://localhost:18080
+ 
+ profiles:
+   - id: dev
 ...
 --- /dev/null
 +++ b/openapi/users.yaml
+@@ -0,0 +1,77 @@
 +# Snapshot of specs/users.yaml as OpenAPI 3.1, written by `vc import` and `vc sync`.
 +# `vc sync users` merges against it: commit it, and do not edit it.
 ...
@@ -151,7 +169,7 @@ Import 4 apis from specs/users.yaml
 
 An OpenAPI import writes three things:
 
-- the api file, with `source.openapi` pointing at the spec
+- the api file, with `source.openapi` pointing at the spec (a path that starts with `/` is from the project root; any other is from the api file)
 - a `<file>Url` var in the config, taken from the spec's first server
 - a snapshot of the spec in `openapi/`, which [`vc sync`](/vc-rs/reference/cli/sync/) merges against later
 
@@ -170,12 +188,12 @@ users.openapi#getsUser  Get user
 users.openapi#deletesUser  Delete user
 ```
 
-The tests go to `services/users/openapi.test.yaml`. A happy test expects the operation's first 2xx and checks the body against its schema in the snapshot (`$file: ../../openapi/users.yaml#/components/schemas/User`). When the path names an item, the test creates one first in `before` through the collection's `POST`, which gets a `save` named after the resource (`userId` for `POST /users`) and a `cleanup` in the api file, and the test passes the saved ID to the path's parameter (`vars: {id: ${var.userId}}`). A creator that two paths read by different properties, such as `/products/{slug}` and `/products/{id}`, saves each one, numbered in path order (`productId` for the ID, `productId2` for the slug), so each test passes the value its parameter names. A test that deletes that same item keeps it (`keep: true`). With no such `POST`, the test is skipped, its reason naming the var to set: set it to an existing item's ID and remove the `skip` to run the test. A negative test has an example row per broken field (missing, wrong type, outside its enum), sends `body: ${example.body}` and expects 400, or 422 when the spec lists only that. An auth test sends `auth: none` and expects 401.
+The tests go to `services/users/openapi.test.yaml`. A happy test expects the operation's first 2xx and checks the body against its schema in the snapshot (`$file: ../../openapi/users.yaml#/components/schemas/User`). When the path names an item, the test creates one first in `before` through the collection's `POST`, which gets a `save` named after the resource (`userId` for `POST /users`) and a `cleanup` in the api file, and the test passes the saved ID to the path's parameter (`vars: {id: ${var.userId}}`). A creator that two paths read by different properties, such as `/products/{slug}` and `/products/{id}`, saves each one, numbered in path order (`productId` for the ID, `productId2` for the slug), so each test passes the value its parameter names. A test that deletes that same item keeps it (`cleanup: false`). With no such `POST`, the test is skipped, its reason naming the var to set: set it to an existing item's ID and remove the `skip` to run the test. A negative test has an example row per broken field (missing, wrong type, outside its enum), sends `body: ${example.body}` and expects 400, or 422 when the spec lists only that. An auth test sends `auth: none` and expects 401.
 
 ### Import part of a spec
 
 ```console
-$ vc import openapi specs/users.yaml --id people --only getUser
+$ vc import openapi specs/users.yaml --id people --operation getUser
 ✓ imported specs/users.yaml
 $ vc import openapi specs/users.yaml --id admin --include admin --dry-run
 Import 1 api from specs/users.yaml
@@ -253,12 +271,48 @@ POST /users: the test script is not imported, apart from the values it saves
 
 A request whose host and path match an existing api is reported as `matched` and left as it is.
 
+### A gRPC service
+
+From the `.proto`: the file must be under a `grpc.protoRoots` folder (`proto` when the config sets none), and the api file names it by its import path. Its base URL is a placeholder until you point it at your server:
+
+```console
+$ vc import grpc proto/orders/v1/orders.proto
+✓ imported proto/orders/v1/orders.proto
+```
+
+Or from a server with reflection on, such as [`vc demo start`](/vc-rs/reference/cli/demo/)'s `demo.v1.GreeterService`. The api file asks the server for its descriptors at run time, and the config var keeps the server's URL (without any user or password in it):
+
+```console
+$ vc demo start --detach
+$ vc import grpc grpc://localhost:7421
+✓ imported grpc://localhost:7421
+```
+
+```yaml title="services/greeter/greeter.api.yaml"
+name: demo.v1.GreeterService
+type: grpc
+baseUrl: ${var.greeterUrl}
+grpc:
+  service: demo.v1.GreeterService
+  reflection: true
+
+apis:
+  - id: sayHello
+    name: Say hello
+    grpc:
+      rpc: SayHello
+    body:
+      name: ""
+```
+
+Each rpc becomes one api whose `body` is its input message with every field at its zero value; a streaming rpc gets an `exchange` to fill in, and the import notes it. A server without reflection is refused with [V5136](/vc-rs/reference/diagnostics/v5136/); import its `.proto` instead. See [`grpc`](/vc-rs/reference/syntax/grpc/) for the api file.
+
 ## Exit codes
 
 | Code | When |
 | --- | --- |
 | `0` | Imported, or the dry run printed |
-| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins, or `--include` and `--only` keep no operation (the error names the filter) |
+| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins or a `.proto` of several services, `--include` and `--operation` keep no operation (the error names the filter), a `.proto` is under no proto root or does not compile, or a gRPC server has no reflection ([V5136](/vc-rs/reference/diagnostics/v5136/)) |
 
 After the imports above:
 
@@ -270,11 +324,11 @@ $ vc import openapi nope.yaml
 error: nope.yaml: not a file or folder in the project at /home/ada/shop
   = help: give a URL, or a path inside the project
 $ vc import pdf specs/users.yaml
-error: unknown import kind "pdf"; known: bruno, curl, har, http, openapi, postman
-  = help: the importers are bruno, curl, har, http, openapi, postman
-$ vc import openapi specs/users.yaml --id admin --only nope
-error: no operation in specs/users.yaml matches the filter `--only nope`
-  = help: --include takes a tag or a path prefix, --only an operation ID, as the spec writes them
+error: unknown import kind "pdf"; known: bruno, curl, grpc, har, http, openapi, postman
+  = help: the importers are bruno, curl, grpc, har, http, openapi, postman
+$ vc import openapi specs/users.yaml --id admin --operation nope
+error: no operation in specs/users.yaml matches the filter `--operation nope`
+  = help: --include takes a tag or a path prefix, --operation an operation ID, as the spec writes them
 ```
 
 <Aside type="tip">

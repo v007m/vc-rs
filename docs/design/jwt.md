@@ -1,6 +1,6 @@
 # Signed JWTs: the `jwt` and `oauth2JwtBearer` auth types (#107)
 
-Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). Not built yet.
+Status: approved by Sarath on 30 November 2026 (Round 113, D771–D779). PR 1 (shape, checks and codes) is built, with refinements D792–D794. PR 2 (key reading and minting in `vc-adapter-auth`'s `jwt` module, checked against the RFC 7515 appendix A and RFC 7520 section 4 examples in `crates/adapters/auth/tests/jwt/`) is built. PR 3 (the `jwt` provider, registered in the engine, with the mock's `/jwt/verify` and an end-to-end run) is built, with refinements D795–D800 (Round 116). PR 4 (`oauth2JwtBearer` and `clientAssertion`, with the mock's `/jwt/token`, end-to-end runs and the site pages) is built, with refinements D801–D807 (Round 117).
 
 ## Goal and scope
 
@@ -15,7 +15,7 @@ Out of scope: verifying or decoding JWTs a server returns (a check, later: `jwt`
 
 ## Syntax by example
 
-```yaml skip
+```yaml
 # vibranium.config.yaml
 auth:
   - id: partnerJwt
@@ -50,12 +50,12 @@ auth:
     scopes: [orders.read]
 ```
 
-`jwt` also takes `in: header` (the default) with `name` (default `Authorization`) and `prefix` (default `Bearer`; `prefix: none` sends the bare token).
+`jwt` also takes `in: header` (the default) with `name` (default `authorization`) and `prefix` (default `Bearer`; `prefix: none` sends the bare token).
 
 ## Semantics
 
 - **Claims.** `claims` is a map rendered like every other auth setting, so it reads vars and secrets. vc sets `iat` (now, from the `Clock` port), `exp` (`iat` + `expiresIn`) and `jti` (a fresh UUID v4 from the `Random` port) unless `claims` names them. An explicit `exp` or `iat` turns re-minting off; the token is then used as written until the run ends. Values keep their YAML type: a number stays a number and a list stays a list (`aud: [a, b]`).
-- **Header.** `{"alg": …, "typ": "JWT"}`, plus `kid` from `keyId`. `headers:` adds other header fields (`x5t`, `cty`), but `alg` cannot be overridden (V2213 on the key).
+- **Header.** `{"alg": …, "typ": "JWT"}`, plus `kid` from `keyId`. `headers:` adds other header fields (`x5t`, `cty`), but `alg` cannot be overridden (V2322 on the key, D797).
 - **For `clientAssertion`.** The defaults follow RFC 7523 section 3: `iss` and `sub` are `clientId`, `aud` is `tokenUrl`, `exp` is 1 minute, and a fresh `jti` is used on every token request. `claims` adds to or replaces them. The form carries `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer` and `client_assertion`, plus `client_id`. With `clientAssertion` set, `clientSecret` is V2318 (both set).
 - **For `oauth2JwtBearer`.** It posts `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` and `assertion`, plus `scope` from `scopes` when the definition has them. The client authenticates as the other `oauth2*` types do (Basic with `clientSecret`, `clientAssertion`, or no client at all, as Google expects). A refused request is V5114, as for the other grants.
 - **Re-minting.** A `jwt` returns credentials that expire at `exp`, so the token cache (D193) mints a new one `refreshBefore` (default `1m`, capped at half the lifetime) ahead of expiry. Each mint is a fresh signature with a fresh `jti`. `oauth2JwtBearer` caches the access token it receives, not the assertion.
@@ -80,10 +80,10 @@ auth:
 - **Files.** In `crates/adapters/auth/src/jwt/`:
   - `key.rs`: a key text becomes a `SigningKey` enum per family (ring key pair or HMAC key), checked against `alg`.
   - `mint.rs`: header plus claims become `base64url.base64url.signature`. This part is pure, apart from ring's `SystemRandom` for ECDSA and PSS.
-  - `jwt.rs`: the `JwtAuth` provider.
+  - `provider.rs`: the `JwtAuth` provider.
   - `bearer.rs`: the `oauth2JwtBearer` grant.
-  - `token.rs`: grows a `ClientAuth` strategy (`Basic`, `Public`, `Assertion`) in place of today's `Option<clientSecret>` `match`.
-- **Injection.** `JwtAuth::new(transport, clock, random)`. The engine's `EngineBuilder` passes the run's `Clock` and `Random`, so tests mint at a fixed time with a fixed `jti`. No new port is needed: `Credentials::header(..).expiring(..)` and `CachingAuthProvider` already re-acquire before expiry.
+  - `token.rs`: grows a `ClientAuth` strategy (`Basic`, `Assertion`, `Public`, `Anonymous`) in place of the `Option<clientSecret>` `match`, and the `JwtSigner` trait that `JwtAuth` implements, so the endpoint can sign without naming the `jwt` module (D801, D802).
+- **Injection.** `AuthTypes::standard(AuthPorts { transport, keychain, clock, random })` registers both types (D805). `JwtAuth::new(clock, random)`; it sends nothing itself, so it takes no transport. The engine's `EngineBuilder` passes the run's `Clock` and a fresh random source (D795), so tests mint at a fixed time with a fixed `jti` by injecting their own. No new port is needed: `Credentials::header(..).expiring(..)` and `CachingAuthProvider` already re-acquire before expiry.
 - **Compiler.** The shape entries for the two types and for `clientAssertion` are added. V2318, V3210 and V4015 are compiler rules.
 
 ## Decisions (Round 113)
@@ -95,7 +95,7 @@ auth:
 | D773 | Crypto crate: `ring` 0.17, already in the tree, as a direct dependency of `vc-adapter-auth`. No `jsonwebtoken`, `rsa`, `p256` or `aws-lc-rs`. |
 | D774 | Key forms: PKCS#8 PEM, PKCS#1 PEM for RSA, JWK (`RSA`, `EC`, `oct`), and raw text for HS*. SEC1 is refused with a conversion `fix:`. |
 | D775 | Claims: `iat`, `exp` (`expiresIn`, default 5m) and `jti` (UUID v4) are set unless written. Writing `exp` or `iat` turns re-minting off. Claim values keep their YAML types. |
-| D776 | Sending: `in: header`, `name` (default `Authorization`) and `prefix` (default `Bearer`, `none` for bare). Minted again through the token cache, `refreshBefore` ahead of `exp`. |
+| D776 | Sending: `in: header`, `name` (default `authorization`) and `prefix` (default `Bearer`, `none` for bare). Minted again through the token cache, `refreshBefore` ahead of `exp`. |
 | D777 | `clientAssertion` defaults per RFC 7523 section 3 (`iss` and `sub` = `clientId`, `aud` = `tokenUrl`, 1 minute, fresh `jti` per request). Setting it with `clientSecret` is V2318. |
 | D778 | New codes: V2318 (`clientAssertion` with `clientSecret`), V3210 (HS* secret shorter than its hash), V4015 (a literal signing key outside secrets), V5133 (the key cannot be read or does not fit `alg`; names the form, never the bytes). |
 | D779 | Redaction: the rendered key and every minted token go to the redactor before they leave the provider. |
@@ -106,9 +106,9 @@ auth:
   - RFC 7515 Appendix A.1 (HS256) and A.2 (RS256) give the exact signing input and signature; our minting must produce them byte for byte.
   - A.3 (ES256) and A.4 (ES512, used only as a negative test) are verified with the RFC's public key, because ECDSA signs with a random nonce.
   - RFC 7520 section 4 covers RS256, PS384 and ES512 examples. PS* are checked by verifying our signature with ring's verifier.
-  - The vectors are vendored as data in `crates/adapters/auth/tests/vectors/jwt/`.
+  - The vectors are vendored as data in `crates/adapters/auth/tests/jwt/`, with PEM forms of the RFC keys.
 - **Unit tests.** Each key form for each family, and every mismatch (V5133). Claim defaults and overrides. Type-preserving claims. `kid` and extra headers. A refusal of `alg` in `headers`.
-- **Integration tests.** The mock server gains `/jwt/verify`, which checks the signature with a test public key, `exp` and `aud`, and returns the claims. It also gains `/oauth/jwt-bearer`, an RFC 7523 token endpoint that verifies the assertion or `client_assertion`.
+- **Integration tests.** The mock server gains `/jwt/verify`, which checks the signature with a test public key, `exp` and `aud`, and returns the claims. It also gains `/jwt/token`, an RFC 7523 token endpoint that verifies the assertion or `client_assertion`.
 - **E2E.** `vc run` with each new type against the mock. A fixed clock shows a token minted again after `exp` minus `refreshBefore`. The minted token never appears in `--reporter json` or history.
 - **Site.** Each auth example in the site docs is checked, per the exhaustive-tests rule.
 

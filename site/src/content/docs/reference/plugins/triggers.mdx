@@ -1,6 +1,6 @@
 ---
 title: "Alert triggers"
-description: "The five alert triggers, failure, blocked, threshold, flaky and recovery, what each one means and the order in which a rule tries them."
+description: "The five alert triggers, failed, blocked, thresholdBreached, flaky and recovered, what each one means and the order in which a rule tries them."
 sidebar: { order: 12 }
 ---
 
@@ -10,7 +10,7 @@ A trigger is a reason to send an alert. A rule lists its triggers in `on`, and f
 
 ```yaml
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - webhook:
           url: https://hooks.example.com/vibranium
@@ -22,53 +22,58 @@ The rule tries them in this order, whatever order `on` lists them in:
 
 | Trigger | Fires when | Sent by |
 | --- | --- | --- |
-| `failure` | A test the rule sees failed or was blocked, or an `afterAll` or `afterRun` block failed, whatever the rule's `tags` | `vc run` |
+| `failed` | A test the rule sees failed or was blocked, or a `beforeAll`, `beforeRun`, `afterAll` or `afterRun` block failed, whatever the rule's `tags` | `vc run` |
 | `blocked` | A test the rule sees ended blocked, because a lifecycle action it needs failed | `vc run` |
-| `threshold` | A load threshold was breached, whatever the rule's `tags` | `vc load` |
+| `thresholdBreached` | A load threshold was breached, whatever the rule's `tags` | `vc load` |
 | `flaky` | A test the rule sees passed on a retry | `vc run` |
-| `recovery` | The previous run failed, and this one ran something, was not cancelled, breached nothing, had no failed test and no failed teardown block | `vc run`, `vc load` |
+| `recovered` | The previous run failed, and this one ran something, was not cancelled, breached nothing, had no failed test and no failed setup or teardown block | `vc run`, `vc load` |
 
-`on` defaults to `[failure]`.
+`on` defaults to `[failed]`.
 
 ## Examples
 
 Each example posts to a local `webhook` channel, so you can see exactly what was sent. The notice is under `results.extra`.
 
-**failure.** A test expected `418` and got `200`.
+**failed.** A test expected `418` and got `200`.
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/15/ctrf.json","teardownFailed":[],"trigger":"failure"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1794332027009,"stop":1794332027017,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"summary":{"failed":1,"other":0,"passed":0,"pending":0,"skipped":0,"start":1796652110491,"stop":1796652110494,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
-**recovery.** The next run, after fixing the test. A third passing run sends nothing, because the previous run did not fail.
+**recovered.** The next run, after fixing the test. A third passing run sends nothing, because the previous run did not fail.
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/16/ctrf.json","teardownFailed":[],"trigger":"recovery"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1794332034557,"stop":1794332034566,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/2/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"recovered"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796652110652,"stop":1796652110654,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
-**flaky.** A test with `retry: {attempts: 2}` that failed once, then passed.
+**flaky.** A test with `retry: {max: 2}` that failed once, then passed.
 
 ```console
-~ sample.wobble#passesOnRetry flaky (2 attempts)                306ms
+~ sample.wobble#passesOnRetry flaky (2 attempts)                  3ms
 
-0 passed · 1 flaky                                           310ms · profile default
+0 passed · 1 flaky                                           3ms · profile dev
 ```
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/20/ctrf.json","teardownFailed":[],"trigger":"flaky"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1794332094217,"stop":1794332094527,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/5/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"flaky"},"summary":{"failed":0,"other":0,"passed":1,"pending":0,"skipped":0,"start":1796652120652,"stop":1796652120655,"tests":1},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
-**threshold.** A `vc load` scenario, `load/sample/burst.load.yaml`, that runs `sample.basics#listsUsers` with 2 users for 3 s and `p95: {lt: 1ms}`, which a real server cannot meet. `vc load` exits 3, and the alert lists the breach.
+**thresholdBreached.** A `vc load` scenario, `load/sample/burst.load.yaml`, that runs `sample.basics#listsUsers` with 2 users for 3 s and `p95: {$lt: 1ms}`, which a real server cannot meet. `vc load` exits 3, and the alert lists the breach.
 
 ```console
 $ vc load sample.burst
-...
-breached p95 at 4.107 ms (lt 1 ms)
-...
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    2s  1 users  168 rps  p50 2 ms  p95 6 ms  p99 9 ms  0 errors  breaching: p95
+    3s  1 users  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors  breaching: p95
+    3s  0 users  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors
+sample.burst finished after 3 s · 685 iterations (228.3/s) · 228.3 rps · 0 errors
+latency p50 2.4 ms · p90 4.5 ms · p95 5.7 ms · p99 9.9 ms · max 18.0 ms
+breached p95 at 5.727ms ($lt 1ms)
+test sample.basics#listsUsers · 685 iterations (228.3/s) · 228.3 rps · 0 errors · p50 2.4 ms · p90 4.5 ms · p95 5.7 ms · p99 9.9 ms · max 18.0 ms
 ```
 
 ```json
-{"reportFormat":"CTRF","results":{"extra":{"breaches":["p95"],"failures":[],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":null,"trigger":"threshold"},"summary":{"failed":0,"other":0,"passed":0,"pending":0,"skipped":0,"start":1794332109570,"stop":1794332112843,"tests":0},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
+{"reportFormat":"CTRF","results":{"extra":{"breaches":["p95"],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":null,"setupFailed":[],"teardownFailed":[],"test":false,"trigger":"thresholdBreached"},"summary":{"failed":0,"other":0,"passed":1245,"pending":0,"skipped":0,"start":1796652110842,"stop":1796652113990,"tests":1245},"tool":{"name":"vibranium"}},"specVersion":"0.2.0"}
 ```
 
 ## Try it
@@ -78,22 +83,22 @@ profiles:
   - id: dev
     default: true
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - webhook:
           url: https://hooks.example.com/qa
-  - on: [threshold]
+  - on: [thresholdBreached]
     notify:
       - pagerduty:
-          routingKey: \${secret.pdRoutingKey}
+          routingKey: \${secret.PD_ROUTING_KEY}
 `} />
 
 ## How it behaves
 
-- **One message per rule.** When a run both failed and turned flaky, a rule with `on: [failure, flaky]` sends one `failure` message.
+- **One message per rule.** When a run both failed and turned flaky, a rule with `on: [failed, flaky]` sends one `failed` message.
 - **The previous run** is the last finished run of the same kind (`run` or `load`) under the same profiles, among the last 50 runs in the history. A `vc run` in which nothing ran (exit 2) is passed over.
 - **Recovery needs a run that ran.** A run where nothing ran never recovers.
-- **`threshold` never fires from `vc run`**, which has no load thresholds. A rule with `tags` still sees load breaches.
+- **`thresholdBreached` never fires from `vc run`**, which has no load thresholds. A rule with `tags` still sees load breaches.
 - **A run the executor could not finish** (exit 70, or cancelled) sends no alerts.
 
 ## Common errors
@@ -104,7 +109,14 @@ alerts:
 | [V2302](/vc-rs/reference/diagnostics/v2302/) | A value in `on` is not one of the five triggers |
 
 ```console
-error[V2302]: expected one of failure, blocked, recovery, flaky, threshold, found `failed`
+error[V2302]: expected one of failed, blocked, recovered, flaky, thresholdBreached, found `crashed`
+ --> vibranium.config.yaml:6:10
+  |
+6 |   - on: [crashed]
+  |          ^^^^^^^ not a known value
+  = help: expected one of `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Related

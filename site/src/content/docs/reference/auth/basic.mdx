@@ -51,7 +51,7 @@ tests:
   - id: rejectsReadOnlyUser
     call: users#create
     auth:
-      id: adminBasic
+      use: adminBasic
       vars:
         adminUser: viewer
     expect:
@@ -60,7 +60,7 @@ tests:
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 auth:
   - id: labBasic
@@ -76,7 +76,8 @@ auth:
 
 ## Common errors
 
-- [V5114](/vc-rs/reference/diagnostics/v5114/): a field is missing at run time.
+- [V1005](/vc-rs/reference/diagnostics/v1005/): a required key is missing, at check time.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): a setting renders unusable at run time.
 - [V2106](/vc-rs/reference/diagnostics/v2106/): the secret is not declared in `.env.schema`.
 
 ## Related

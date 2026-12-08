@@ -1,6 +1,6 @@
 ---
 title: "V2315 — GraphQL variable value does not fit its type"
-description: "When a type: graphql api file names its schema in graphql.schema, each literal value in an api's body.variables is checked against the type its operation declares for the variable, as a server reads the JSON it is sent."
+description: "When a type: graphql api file names its schema in graphql.schema, each literal value in an api's graphql.variables is checked against the type its operation declares for the variable, as a server reads the JSON it is sent."
 sidebar:
   label: "V2315 GraphQL variable value does not fit its type"
   order: 2315
@@ -18,7 +18,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
 When a `type: graphql` api file names its schema in `graphql.schema`, each literal value in an api's
-`body.variables` is checked against the type its operation declares for the variable, as a server reads the JSON
+`graphql.variables` is checked against the type its operation declares for the variable, as a server reads the JSON
 it is sent. V2315 is a value of another type: a quoted `"3"` for an `Int`, `"yes"` for a `Boolean`, a name an
 enum does not have, a key an input type does not have, or `null` for a non-null type. Write a number or `true` and
 `false` unquoted; a whole number written as a float, such as `3.0`, is an `Int`. A value with a template, a
@@ -34,8 +34,8 @@ graphql:
   schema: {$file: schema.graphql}
 apis:
   - id: listProducts
-    body:
-      query: "query ListProducts($limit: Int) { products(limit: $limit) { id name } }"
+    graphql:
+      document: "query ListProducts($limit: Int) { products(limit: $limit) { id name } }"
       variables: {limit: "3"}
 ```
 
@@ -60,8 +60,8 @@ graphql:
   schema: {$file: schema.graphql}
 apis:
   - id: listProducts
-    body:
-      query: "query ListProducts($limit: Int) { products(limit: $limit) { id name } }"
+    graphql:
+      document: "query ListProducts($limit: Int) { products(limit: $limit) { id name } }"
       variables: {limit: 3}
 ```
 

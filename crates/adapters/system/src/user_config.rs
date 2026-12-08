@@ -8,7 +8,7 @@ use vc_interfaces::{ConfigEntry, ConfigSource, ConfigSourceError, Environment};
 
 /// The top-level keys that are settings; anything else, such as `new.comments`, is a preference
 /// other commands read.
-const SETTINGS: &[&str] = &["profile", "defaults", "reports", "vars"];
+const SETTINGS: &[&str] = &["profile", "profiles", "limits", "defaults", "reports", "vars"];
 
 /// The user's own preference that lets a plugin run unconfined where it cannot be confined
 /// (D260): read only here, never from the project's config, a profile or `.env`.
@@ -21,7 +21,7 @@ const FILE: [&str; 2] = ["vibranium", "config.yaml"];
 ///
 /// A YAML map read as dotted keys: `defaults: {timeout: 5s}` sets `defaults.timeout`, and a list
 /// is joined with commas, so `reports: {formats: [ctrf, junit]}` sets `reports.formats` to
-/// `ctrf,junit`. Only `profile`, `defaults.*`, `reports.*` and `vars.*` are settings. Each
+/// `ctrf,junit`. Only `profiles` (and the old `profile`), `limits.*`, `defaults.*`, `reports.*` and `vars.*` are settings. Each
 /// entry's origin is the file's path. `plugins.allowUnconfined: true` is a preference
 /// ([`UserConfig::allows_unconfined_plugins`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

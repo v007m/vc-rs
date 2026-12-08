@@ -1,11 +1,8 @@
 syntaxVersion: 2
 project: playground
 
-defaults:
-  timeout: 10s
-  concurrency: 8
-  headers:
-    accept: application/json
+defaults: {timeout: 10s, headers: {accept: application/json}}
+limits: {concurrency: 8}
 
 vars:
   usersUrl: http://localhost:7421
@@ -25,7 +22,7 @@ auth:
     type: flow
     vars:
       username: ada
-    steps:
+    requests:
       - id: login
         method: POST
         url: ${var.echoUrl}/echo

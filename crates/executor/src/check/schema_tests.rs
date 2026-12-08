@@ -131,7 +131,13 @@ fn only_schema_checks_in_calls_and_polls_are_compiled() {
 async fn send(fixture: Fixture, call: ActionId, body: &Value) -> ActionReport {
     let bytes = Bytes::from(body.to_string());
     let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    let response = HttpResponse { status: StatusCode::OK, headers, wire_size: bytes.len() as u64, body: bytes };
+    let response = HttpResponse {
+        status: StatusCode::OK,
+        headers,
+        wire_size: bytes.len() as u64,
+        body: bytes,
+        trailers: HeaderMap::new(),
+    };
     let transport = FakeTransport::scripted(vec![Ok(response)]);
     let executors = ActionExecutors::standard(PipelineParts::new(Arc::new(transport), HostLimits::spawn(8)));
     let cx = fixture.cx(executors);
@@ -149,7 +155,7 @@ async fn a_call_whose_body_breaks_its_schema_fails_with_v5101() {
     let failure = report.outcome.failure().cloned().unwrap_or_else(|| unreachable!("the body breaks the schema"));
     assert_eq!(failure.code, Some(Code::V5101.to_string()));
     assert!(
-        failure.message.starts_with("schema: /") && failure.message.ends_with("(and 1 more)"),
+        failure.message.starts_with("expect.body.schema: /") && failure.message.ends_with("(and 1 more)"),
         "{}",
         failure.message
     );

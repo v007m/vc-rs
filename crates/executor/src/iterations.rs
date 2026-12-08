@@ -32,8 +32,8 @@ use vc_model::{ActionId, ApiId, Exchange, TestId};
 /// ```
 #[async_trait]
 pub trait Iterations: Send + Sync {
-    /// Runs one instance of `test` for virtual user `user` (from 1), with `checks: api` or
-    /// `full` as the scenario asks, and reports how it went. A failure is a report, not an
+    /// Runs one instance of `test` for virtual user `user` (from 1), with `expect: api` or
+    /// `all` as the scenario asks, and reports how it went. A failure is a report, not an
     /// error: the load run counts it and goes on.
     async fn iterate(&self, test: TestId, user: u32) -> IterationReport;
 }

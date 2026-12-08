@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v1003_missing_version/project
     {
       "code": "V1003",
       "severity": "error",
-      "message": "a config needs `syntaxVersion`",
+      "message": "the config needs `syntaxVersion`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

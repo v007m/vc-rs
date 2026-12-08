@@ -8,7 +8,7 @@ error[V1017]: `https://api.partner.example/v1` is not a host pattern
 13 |           - https://api.partner.example/v1
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a URL; write only its host
    = help: write `host`, `host:port` or `*.domain`, such as `api.partner.example:8443`
-   = fix: Write api.partner.example (certain)
+   = fix: Write `api.partner.example` (certain)
 
 error[V1017]: `https://ada@api.partner.example:8443/v1?x=1` is not a host pattern
   --> vibranium.config.yaml:14:13
@@ -16,7 +16,7 @@ error[V1017]: `https://ada@api.partner.example:8443/v1?x=1` is not a host patter
 14 |           - https://ada@api.partner.example:8443/v1?x=1
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a URL; write only its host
    = help: write `host`, `host:port` or `*.domain`, such as `api.partner.example:8443`
-   = fix: Write api.partner.example:8443 (certain)
+   = fix: Write `api.partner.example:8443` (certain)
 
 error[V1017]: `https://*.partner.example/` is not a host pattern
   --> vibranium.config.yaml:15:13
@@ -24,7 +24,7 @@ error[V1017]: `https://*.partner.example/` is not a host pattern
 15 |           - https://*.partner.example/
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ a URL; write only its host
    = help: write `host`, `host:port` or `*.domain`, such as `api.partner.example:8443`
-   = fix: Write *.partner.example (certain)
+   = fix: Write `*.partner.example` (certain)
 
 error[V1017]: `api.partner.example/v1` is not a host pattern
   --> vibranium.config.yaml:16:13
@@ -32,7 +32,7 @@ error[V1017]: `api.partner.example/v1` is not a host pattern
 16 |           - api.partner.example/v1
    |             ^^^^^^^^^^^^^^^^^^^^^^ only a host and a port go here
    = help: write `host`, `host:port` or `*.domain`, such as `api.partner.example:8443`
-   = fix: Write api.partner.example (certain)
+   = fix: Write `api.partner.example` (certain)
 
 error[V1017]: `api.*.example` is not a host pattern
   --> vibranium.config.yaml:17:13
@@ -68,4 +68,4 @@ error[V1017]: `https://[::1]:8443/` is not a host pattern
 21 |           - https://[::1]:8443/
    |             ^^^^^^^^^^^^^^^^^^^ a URL; write only its host
    = help: write `host`, `host:port` or `*.domain`, such as `api.partner.example:8443`
-   = fix: Write [::1]:8443 (certain)
+   = fix: Write `[::1]:8443` (certain)

@@ -37,16 +37,16 @@ error[V2302]: `concurrency` takes a whole number of at least 1, found 0
   |                ^ below 1
   = help: write 1 or more
 
-error[V2302]: `perHost` takes a whole number of at least 1, found -1
-  --> vibranium.config.yaml:10:12
+error[V2302]: `connectionsPerHost` takes a whole number of at least 1, found -1
+  --> vibranium.config.yaml:10:23
    |
-10 |   perHost: -1
-   |            ^^ below 1
+10 |   connectionsPerHost: -1
+   |                       ^^ below 1
    = help: write 1 or more
 
-error[V2302]: `threads` takes a whole number of at least 1, found 0
-  --> vibranium.config.yaml:12:12
+error[V2302]: `hookThreads` takes a whole number of at least 1, found 0
+  --> vibranium.config.yaml:11:16
    |
-12 |   threads: 0
-   |            ^ below 1
-   = help: write 1 or more: `threads: 4`
+11 |   hookThreads: 0
+   |                ^ below 1
+   = help: write 1 or more: `hookThreads: 4`

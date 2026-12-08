@@ -33,7 +33,7 @@ export type LoadThreshold = Readonly<{
   abortOn: boolean;
 }>;
 
-/** One threshold the whole run breached, as the summary shows it: `45.5 ms (lt 30 ms)`. */
+/** One threshold the whole run breached, as the summary shows it: `45.5 ms ($lt 30 ms)`. */
 export type LoadBreach = Readonly<{ metric: string; test?: string; shown: string }>;
 
 /** Latencies in ms, from a whole run or one mix test. */
@@ -44,7 +44,9 @@ export type LoadTestLine = Readonly<{
   test: string;
   iterations: number;
   errors: number;
+  /** Requests a second. */
   rps: number;
+  iterationsPerSecond: number;
   latency: Latency;
 }>;
 
@@ -62,7 +64,9 @@ export type LoadReport = Readonly<{
   seconds: number;
   iterations: number;
   errors: number;
+  /** Requests a second. */
   rps: number;
+  iterationsPerSecond: number;
   latency: Latency;
   breaches: readonly LoadBreach[];
   tests: readonly LoadTestLine[];

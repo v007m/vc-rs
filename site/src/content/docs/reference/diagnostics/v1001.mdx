@@ -1,8 +1,8 @@
 ---
-title: "V1001 — File is not valid YAML or JSON, or its suffix is not a known kind"
+title: "V1001 — File is not valid YAML or JSON"
 description: "The file could not be read as YAML (or as JSON, for a .json definition file), so nothing else in it is checked until it parses."
 sidebar:
-  label: "V1001 File is not valid YAML or JSON, or its suffix is not a known kind"
+  label: "V1001 File is not valid YAML or JSON"
   order: 1001
 ---
 
@@ -18,8 +18,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
 The file could not be read as YAML (or as JSON, for a `.json` definition file), so nothing else in it is checked until it
-parses. The usual causes are a quote or bracket left open, or a tab used for indentation. A definition file must also end
-in a suffix Vibranium knows, such as `.api.yaml` or `.test.yaml`.
+parses. The usual causes are a quote or bracket left open, or a tab used for indentation. A file whose name ends in `.yml`
+(`j.test.yml`) is not read at all: V4003 warns, and the fix is to rename it to `.yaml`.
 
 ## Wrong
 
@@ -40,7 +40,6 @@ apis: []
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V1001 title="services/users/users.api.yaml"
-id: users
 name: "Users
 apis: []
 ```
@@ -48,13 +47,14 @@ apis: []
 ```console
 $ vc check
 error[V1001]: not valid YAML: invalid indentation in quoted scalar
- --> services/users/users.api.yaml:2:7
+ --> services/users/users.api.yaml:1:7
   |
-2 | name: "Users
+1 | name: "Users
   |       ^ here
   = help: quote values that contain `: ` or ` #` or start with a special character such as `*`, `&` or `!`
 
 1 error · 0 warnings · 2 files checked
+more checks run once these are fixed
 $ echo $?
 2
 ```

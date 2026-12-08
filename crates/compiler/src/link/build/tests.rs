@@ -8,11 +8,11 @@ use vc_model::{
 
 use crate::CompileInput;
 
-const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    vars: {region: eu}\nauth:\n  - id: admin\n    type: bearer\n    token: t\nbeforeRun:\n  - id: warm\n    call: users#list\nreports: {dir: out, formats: [ctrf], html: {layout: single}}\nredact: {headers: [x-key], fields: [password]}\nhistory: {bodies: all, maxBodySize: 1kb, keep: 7}\n";
+const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    vars: {region: eu}\nauth:\n  - id: admin\n    type: bearer\n    token: t\nbeforeRun:\n  - id: warm\n    call: users#list\nreports: {dir: out, formats: [ctrf], html: {layout: single}}\nredact: {headers: [x-key], fields: [password]}\nhistory: {bodies: all, maxBodySize: 1kb, keepRuns: 7}\n";
 
-const APIS: &str = "name: Users\nbaseUrl: ${var.baseUrl}\nheaders: {accept: json}\nvars: {page: 1}\nprofiles:\n  - id: dev\n    vars: {page: 2}\napis:\n  - id: list\n    path: /users\n    expect: {status: 200}\n  - id: create\n    method: POST\n    path: /users\n    body: {name: Ada}\n    expect:\n      status: 201\n      headers: {Content-Type: {contains: json}}\n      cel: {named: response.body.name == 'Ada'}\n    save: {userId: '${response.body.id}'}\n    cleanup: {call: remove, vars: {id: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.id}\n    saveOn: [200, 404]\n    deprecated: true\n";
+const APIS: &str = "name: Users\nbaseUrl: ${var.baseUrl}\nheaders: {accept: json}\nvars: {page: 1}\nprofiles:\n  - profile: dev\n    vars: {page: 2}\napis:\n  - id: list\n    path: /users\n    expect: {status: 200}\n  - id: create\n    method: POST\n    path: /users\n    body: {name: Ada}\n    expect:\n      status: 201\n      headers: {Content-Type: {$contains: json}}\n      cel: {named: response.body.name == 'Ada'}\n    save: {userId: '${response.body.id}'}\n    cleanup: {call: remove, vars: {id: '${response.body.id}'}}\n  - id: remove\n    method: DELETE\n    path: /users/${var.id}\n    saveOn: [200, 404]\n    deprecated: true\n";
 
-const TESTS: &str = "name: Crud\ntags: [smoke]\nbeforeAll:\n  - id: seed\n    call: users#create\nbeforeEach:\n  - function: hooks/a.ts#reset\ntests:\n  - id: listsUsers\n    call: users#list\n    vars: {limit: 2}\n    retry: {attempts: 2}\n    repeat: 3\n    expect: {status: 202}\n  - id: createsTwice\n    auth: admin\n    headers: {x-a: '1', x-b: '2'}\n    body: {name: Bo}\n    expect: {status: 299, size: {lt: 1kb}}\n    save: {last: '${response.status}'}\n    steps:\n      - call: users#create\n        headers: {x-b: '3'}\n        expect: {status: 201, cel: {more: response.body.name == 'Bo'}}\n      - id: again\n        call: users#create\n        auth: none\n        body: {name: Cy}\n        expect: {replace: true, size: {lt: 2kb}}\n        save: {last: '${response.body.id}'}\n      - function: hooks/a.ts#check\n";
+const TESTS: &str = "name: Crud\ntags: [smoke]\nbeforeAll:\n  - id: seed\n    call: users#create\nbeforeEach:\n  - function: hooks/a.ts#reset\ntests:\n  - id: listsUsers\n    call: users#list\n    vars: {limit: 2}\n    retry: {max: 2}\n    repeat: 3\n    expect: {status: 202}\n  - id: createsTwice\n    defaults:\n      auth: admin\n      headers: {x-a: '1', x-b: '2'}\n      expect: {status: 299, body: {size: {$lt: 1kb}}}\n    steps:\n      - call: users#create\n        headers: {x-b: '3'}\n        body: {name: Bo}\n        expect: {status: 201, cel: {more: response.body.name == 'Bo'}}\n      - id: again\n        call: users#create\n        auth: none\n        body: {name: Cy}\n        expect: {replace: true, body: {size: {$lt: 2kb}}}\n        save: {last: '${response.body.id}'}\n      - function: hooks/a.ts#check\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
@@ -110,7 +110,7 @@ fn an_apis_cleanup_calls_another_api_with_its_vars() {
     assert_eq!(cleanup.vars.values.len(), 1);
     let remove = &program.apis[&group.apis[2]];
     assert_eq!(remove.save_on, Matcher::Status(vec![StatusPattern::Code(200), StatusPattern::Code(404)]), "saveOn");
-    assert_eq!(create.save_on, Matcher::Status(vec![StatusPattern::Code(201)]), "D191: its expect.status");
+    assert_eq!(create.save_on, Matcher::Status(vec![StatusPattern::Class(2)]), "D856: the type's success status");
     assert_eq!((remove.save_on_written, create.save_on_written), (true, false), "D345: whether saveOn is written");
 }
 
@@ -129,7 +129,7 @@ fn a_call_test_merges_its_checks_over_the_apis_and_keeps_its_own_vars() {
 }
 
 #[test]
-fn steps_take_the_tests_keys_as_defaults() {
+fn steps_take_the_tests_defaults() {
     let program = program();
     let twice = test(&program, "users.crud#createsTwice");
     let [first, again, check] = steps(&program, twice)[..] else { panic!("three steps") };
@@ -137,19 +137,9 @@ fn steps_take_the_tests_keys_as_defaults() {
     assert_eq!(headers, ["x-a", "x-b"]);
     assert_eq!(first.headers["x-b"].parts.len(), 1);
     assert!(matches!(first.auth, Some(AuthRef::Use { .. })));
-    assert!(matches!(&first.body, Some(BodySpec::Json(_))));
+    assert!(matches!(&first.body, Some(BodySpec::Json(_))), "a step's body is its own");
     assert_eq!(again.auth, Some(AuthRef::None));
     assert!(check.headers.is_empty() && check.auth.is_none() && check.expect.checks.is_empty());
-}
-
-#[test]
-fn the_tests_save_goes_to_its_last_step_unless_the_step_saves_the_name() {
-    let program = program();
-    let twice = test(&program, "users.crud#createsTwice");
-    let [first, again, check] = steps(&program, twice)[..] else { panic!("three steps") };
-    assert_eq!(again.save.values.len(), 1);
-    assert_eq!(check.save.values.len(), 1);
-    assert!(first.save.values.is_empty());
 }
 
 #[test]
@@ -169,11 +159,11 @@ fn step_checks_merge_api_then_test_then_step() {
     assert_eq!(twice.expect.checks.len(), 2);
 }
 
-const MORE_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\ndefaults: {timeout: 5s, concurrency: 4, perHost: 2, retry: {attempts: 3, delay: 1s}, headers: {x-d: '1'}}\nhooks: {threads: 64}\nafterRun:\n  - function: hooks/a.ts#report\n";
+const MORE_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\ndefaults: {timeout: 5s, retry: {max: 3, delay: 1s}, headers: {x-d: '1'}}\nlimits: {concurrency: 4, connectionsPerHost: 2, hookThreads: 64}\nafterRun:\n  - function: hooks/a.ts#report\n";
 
 const ORDERS: &str = "baseUrl: http://o\nbeforeRequest:\n  - function: ../../hooks/a.ts#sign\napis:\n  - id: upload\n    method: POST\n    path: /orders\n    body: {$file: data/o.json}\n    afterResponse:\n      - function: hooks/a.ts#log\n  - id: mixed\n    method: POST\n    path: /orders\n    body: {$file: data/o.json, name: x}\n";
 
-const FLOW: &str = "skip: {reason: later, until: 2026-12-01}\ntests:\n  - id: waitsForOrder\n    call: orders#upload\n    skip: flaky\n    timeout: 9s\n    poll:\n      until: {status: 200}\n      every: 2s\n      timeout: 30s\n    expect:\n      body: {equals: {ok: true}}\n      custom:\n        - function: hooks/a.ts#isSorted\n  - id: reusesTheWait\n    headers: {x-t: '1'}\n    expect: {status: 202}\n    steps:\n      - test: waitsForOrder\n        expect: {size: {lt: 1kb}}\n        headers: {x-s: '2'}\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        timeout: 3s\n      - function: hooks/a.ts#check\n";
+const FLOW: &str = "skip: {reason: later, until: 2026-12-01}\ntests:\n  - id: waitsForOrder\n    call: orders#upload\n    skip: flaky\n    timeout: 9s\n    poll:\n      until: {status: 200}\n      every: 2s\n      timeout: 30s\n    expect:\n      body: {equals: {ok: true}}\n      custom:\n        - function: hooks/a.ts#isSorted\n  - id: reusesTheWait\n    defaults:\n      headers: {x-t: '1'}\n      expect: {status: 202}\n    steps:\n      - test: waitsForOrder\n        timeout: 3s\n      - function: hooks/a.ts#check\n";
 
 fn more() -> Arc<Program> {
     let files = vec![
@@ -240,16 +230,12 @@ fn test_and_function_steps_take_none_of_the_tests_defaults() {
     let [reuse, hook] = steps(&program, reuses)[..] else { panic!("two steps") };
     assert!(matches!(reuse.kind, ActionKind::Test(_)));
     let sent = (reuse.headers.is_empty(), checks(reuse).is_empty(), reuse.poll.is_none());
-    assert_eq!(
-        sent,
-        (true, true, true),
-        "D270: a `test:` step runs the reused test as written; V3207 reports its keys"
-    );
+    assert_eq!(sent, (true, true, true), "D270: a `test:` step runs the reused test as written");
     assert_eq!((reuse.timeout, hook.timeout), (Some(seconds(3)), None));
     assert!(hook.headers.is_empty() && hook.expect.checks.is_empty());
 }
 
-const ROWS: &str = "vars: {rows: [{page: 3}]}\ntests:\n  - id: listsEachPage\n    call: users#list\n    examples:\n      - {page: 1}\n      - {page: '${var.rows}'}\n  - id: listsFilePages\n    call: users#list\n    standalone: false\n    examples: {$file: data/pages.csv}\n  - id: listsVarPages\n    call: users#list\n    standalone: true\n    examples: ${var.rows}\n";
+const ROWS: &str = "vars: {rows: [{page: 3}]}\ntests:\n  - id: listsEachPage\n    call: users#list\n    examples:\n      - {page: 1}\n      - {page: '${var.rows}'}\n  - id: listsFilePages\n    call: users#list\n    reuseOnly: true\n    examples: {$file: data/pages.csv}\n  - id: listsVarPages\n    call: users#list\n    examples: ${var.rows}\n";
 
 /// The config alone, with `extra` appended to a minimal one.
 fn config_with(extra: &str) -> Arc<Program> {
@@ -263,7 +249,7 @@ fn config_with(extra: &str) -> Arc<Program> {
 
 #[test]
 fn history_keeps_every_run_or_falls_back_to_the_defaults() {
-    let all = config_with("history: {keep: all}\nreports: {html: {layout: folder}}\n");
+    let all = config_with("history: {keepRuns: all}\nreports: {html: {layout: folder}}\n");
     assert_eq!(all.config.history.keep, Keep::All);
     assert_eq!(all.config.history.bodies, Bodies::Failures, "unwritten keys keep their defaults");
     assert!(!all.config.html_single_file);
@@ -359,7 +345,7 @@ fn rows_from_a_given_dataset_or_file_are_built_as_literal_rows() {
     assert_eq!(cities.rows[1]["city"], "Köln");
 }
 
-const RETRY_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nhttp:\n  retry:\n    attempts: 2\n    on: [connect, 503]\n    backoff: {base: 50ms, jitter: false}\n";
+const RETRY_CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nhttp:\n  retry:\n    max: 2\n    on: [connect, 503, 4xx]\n    backoff: {delay: 50ms, jitter: false}\n";
 
 const RETRY_APIS: &str = "apis:\n  - id: list\n    path: /users\n  - id: put\n    method: PUT\n    path: /users\n    http:\n      retry: {methods: [PUT, PATCH], backoff: {max: 1s}}\n";
 
@@ -371,7 +357,7 @@ fn http_retry_takes_the_configs_keys_and_an_apis_keys_over_them() {
     let retry = &program.config.http_retry;
     assert_eq!(
         (retry.attempts, &retry.on_status[..], &retry.on_transport[..]),
-        (2, &[StatusPattern::Code(503)][..], &["connect".to_owned()][..])
+        (2, &[StatusPattern::Code(503), StatusPattern::Class(4)][..], &["connect".to_owned()][..])
     );
     let millis = |ms| Duration::new(std::time::Duration::from_millis(ms));
     assert_eq!((retry.base, retry.max, retry.jitter, retry.methods.len()), (millis(50), seconds(2), false, 5));
@@ -386,16 +372,28 @@ fn http_retry_takes_the_configs_keys_and_an_apis_keys_over_them() {
 }
 
 #[test]
-fn for_each_wins_over_repeat_when_both_are_written() {
-    let text = "tests:\n  - id: createsEach\n    steps:\n      - call: users#create\n        forEach: ['${var.baseUrl}']\n        repeat: 4\n";
-    let program = with_tests("services/users/both.test.yaml", text);
-    let [each] = steps(&program, test(&program, "users.both#createsEach"))[..] else { panic!("one step") };
-    assert!(matches!(each.repeat, Some(Loop::ForEach { parallel: 1, .. })), "{:?}", each.repeat);
+fn a_step_reads_retry_as_a_number_or_max_and_cleanup_false_as_keep() {
+    let file = "tests:\n  - id: readsAll\n    retry: 2\n    steps:\n      - call: users#create\n        retry: 3\n        cleanup: false\n      - call: users#list\n        retry: {max: 1, delay: 1s}\n";
+    let program = with_tests("services/users/steps.test.yaml", file);
+    let reads = test(&program, "users.steps#readsAll");
+    assert_eq!(reads.retry.map(|retry| (retry.attempts, retry.delay)), Some((2, seconds(0))));
+    let [made, listed] = steps(&program, reads)[..] else { panic!("two steps") };
+    assert_eq!((made.retry.map(|retry| retry.attempts), made.keep), (Some(3), true));
+    assert_eq!((listed.retry.map(|retry| retry.attempts), listed.keep), (Some(1), false));
+}
+
+#[test]
+fn a_cache_is_a_duration_or_for_and_verify() {
+    let text = "beforeAll:\n  - id: admin\n    call: users#create\n    cache: 12h\ntests:\n  - id: listsUsers\n    call: users#list\n";
+    let program = with_tests("services/users/short.test.yaml", text);
+    let admin = program.test_files.values().next().unwrap().lifecycle.before_all[0];
+    let Some(cache) = action(&program, admin).cache else { panic!("a cache") };
+    assert_eq!((cache.ttl, cache.check), (seconds(12 * 3600), None));
 }
 
 #[test]
 fn lowers_cache_with_its_check_built_before_the_action() {
-    let text = "beforeAll:\n  - id: admin\n    call: users#create\n    cache: {for: 12h, check: {call: users#list}}\ntests:\n  - id: listsUsers\n    call: users#list\n";
+    let text = "beforeAll:\n  - id: admin\n    call: users#create\n    cache: {for: 12h, verify: {call: users#list}}\ntests:\n  - id: listsUsers\n    call: users#list\n";
     let program = with_tests("services/users/cached.test.yaml", text);
     let admin = program.test_files.values().next().unwrap().lifecycle.before_all[0];
     let Some(cache) = action(&program, admin).cache else { panic!("a cache") };

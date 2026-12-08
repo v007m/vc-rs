@@ -31,7 +31,7 @@ plugins:
 | `type` | `plugin` | — | yes | |
 | `plugin` | plugin ID | — | yes | An `auth` plugin listed in `plugins:` |
 | `config` | any value | — | no | Sent with each `auth/credentials` call; templates are rendered |
-| `refreshBefore`, `refreshOn` | | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
+| `refreshBefore`, `refreshOn` | duration, a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
 | `vars` | map | — | no | |
 
 ## Examples
@@ -59,12 +59,12 @@ auth:
     plugin: stamp
     config:
       tenant: eu
-      key: ${secret.stampKey}
+      key: ${secret.STAMP_KEY}
 ```
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 auth:
   - id: partnerStamp
@@ -87,6 +87,37 @@ plugins:
 
 ## Common errors
 
+The `plugin` of an auth must be listed in `plugins:`. `vc check` stops on any other name, with the close one as a suggested fix:
+
+```yaml wrong V2002 title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: partnerStamp
+    type: plugin
+    plugin: stmap
+plugins:
+  - id: stamp
+    source: path:plugins/stamp
+```
+
+```console
+$ vc check
+error[V2002]: no plugin `stmap` is listed in `plugins`
+ --> vibranium.config.yaml:8:13
+  |
+8 |     plugin: stmap
+  |             ^^^^^ the config lists no such plugin
+  = help: did you mean `stamp`?
+  = fix: Write `stamp`
+
+1 error · 0 warnings · 3 files checked
+more checks run once these are fixed
+```
+
+- [V2002](/vc-rs/reference/diagnostics/v2002/): the auth names a plugin that `plugins:` does not list.
 - [V5114](/vc-rs/reference/diagnostics/v5114/): the plugin returned no credentials or was not ready.
 - [V5118](/vc-rs/reference/diagnostics/v5118/): the plugin failed or ran past its deadline.
 

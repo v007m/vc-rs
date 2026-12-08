@@ -6,18 +6,16 @@ use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::{Value, json};
 use vc_diagnostics::Code;
 use vc_model::{
-    ActionId, ActionKind, BodySpec, Check, CheckKind, CheckResult, Event, Failure, HookRef, HttpResponse, Matcher,
-    MatcherArg, MatcherCall, Method, Origin, OwnerKey, Protocol, RedactRule, StatusPattern, TemplateValue,
+    ActionId, ActionKind, BodySpec, Check, CheckKind, CheckResult, Failure, HookRef, HttpResponse, Matcher, MatcherArg,
+    MatcherCall, Method, Origin, OwnerKey, Protocol, RedactRule, StatusPattern, TemplateValue,
 };
 use vc_testkit::FakeTransport;
 
-use super::{Held, line};
+use super::Held;
 use crate::fixture::{self, Fixture};
 use crate::{
     ActionCx, ActionExecutors, ActionReport, ActionRequest, Frame, HostLimits, PendingCleanup, PipelineParts, Saved,
 };
-
-const FORBIDDEN: &str = "FORBIDDEN at user.secretNote: secretNote is not allowed";
 
 /// A value the run masks.
 const SECRET: &str = "s3cr3t-key";
@@ -34,7 +32,13 @@ fn forbidden() -> Value {
 fn answer(code: u16, body: &str) -> HttpResponse {
     let body = Bytes::from(body.to_owned());
     let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
+    HttpResponse {
+        status: StatusCode::from_u16(code).unwrap(),
+        headers,
+        wire_size: body.len() as u64,
+        body,
+        trailers: HeaderMap::new(),
+    }
 }
 
 /// A `graphql` api's call, saving `userId` from the response, whose cleanup is a call of its own.
@@ -76,11 +80,6 @@ fn status(call: ActionId, code: u16) -> Check {
 /// Each failed check's kind and code.
 fn failed_checks(report: &ActionReport) -> Vec<(CheckKind, Option<String>)> {
     report.checks.iter().filter(|check| !check.passed).map(|check| (check.kind, check.code.clone())).collect()
-}
-
-/// Each warning's code and message.
-fn warned(report: &ActionReport) -> Vec<(Option<String>, String)> {
-    report.warnings.iter().map(|warning| (warning.code.clone(), warning.message.clone())).collect()
 }
 
 fn codes(report: &ActionReport) -> Vec<String> {
@@ -125,25 +124,36 @@ fn judged(kind: CheckKind, passed: bool) -> CheckResult {
 }
 
 #[tokio::test]
-async fn a_200_with_errors_passes_lists_them_and_holds_back_the_default_save_and_the_cleanup() {
+async fn a_200_with_errors_fails_with_v5123_and_holds_back_the_save_and_the_cleanup() {
     let (fixture, create, _) = creating(Protocol::Graphql);
     let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
-    assert_eq!(report.outcome.failure(), None, "errors pass by default (D345)");
-    assert_eq!((report.saved.len(), report.cleanups.len()), (0, 0), "no save, no cleanup, no V5111");
-    let listed = format!("The response has GraphQL errors: {FORBIDDEN}");
-    assert_eq!(warned(&report)[0], (Some(Code::V5128.to_string()), listed));
-    assert_eq!(codes(&report), [Code::V5128.to_string(), Code::V5129.to_string()]);
-    assert!(report.warnings.iter().all(|warning| warning.action == Some(create)), "each is at the call");
+    assert_eq!(failed_code(&report), Some(Code::V5123.to_string()), "errors fail by default (D855)");
+    assert_eq!((report.saved.len(), report.cleanups.len(), report.warnings.len()), (0, 0, 0), "no V5128, no V5129");
+    let [status, errors] = &report.checks[..] else { panic!("the status and the default errors check") };
+    assert_eq!((status.kind, status.passed), (CheckKind::Status, true));
+    assert_eq!((errors.kind, errors.passed, errors.expected.clone()), (CheckKind::Errors, false, json!([])));
+    assert!(matches!(errors.origin, Origin::Api(_)), "the default is the api's");
+    let listed = errors.actual.as_ref().unwrap()[0]["message"].clone();
+    assert_eq!(listed, json!("secretNote is not allowed"));
 }
 
 #[tokio::test]
-async fn an_explicit_save_on_saves_on_errors_but_the_cleanup_stays_held_back() {
+async fn an_errors_check_that_holds_asserts_them_but_the_default_save_and_the_cleanup_stay_held_back() {
+    let (mut fixture, create, _) = creating(Protocol::Graphql);
+    fixture.action_mut(create).expect.checks = vec![any_errors(Origin::Action(create))];
+    let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
+    assert_eq!(report.outcome.failure(), None, "errors: {{$empty: false}} holds");
+    assert_eq!((report.saved.len(), report.cleanups.len(), report.warnings.len()), (0, 0, 0), "D345, silently");
+}
+
+#[tokio::test]
+async fn an_explicit_save_on_saves_asserted_errors_but_the_cleanup_stays_held_back() {
     let (mut fixture, create, _) = creating(Protocol::Graphql);
     fixture.api_mut(create).save_on_written = true;
+    fixture.action_mut(create).expect.checks = vec![any_errors(Origin::Action(create))];
     let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
     assert_eq!(report.saved.get("userId"), Some(&json!("u-7")), "an explicit saveOn is status only");
-    assert_eq!(report.cleanups, vec![]);
-    assert_eq!(codes(&report), [Code::V5128.to_string(), Code::V5129.to_string()], "the cleanup was held back");
+    assert_eq!((report.cleanups, report.warnings.len()), (vec![], 0));
 }
 
 #[tokio::test]
@@ -156,35 +166,27 @@ async fn a_response_without_errors_saves_and_registers_its_cleanup_with_no_warni
         let report = run((fixture, create), answer(200, &body.to_string())).await;
         assert_eq!(report.saved.get("userId"), Some(&json!("u-7")), "{body}");
         assert_eq!(report.cleanups, vec![PendingCleanup::new(delete)], "{body}");
-        assert_eq!(warned(&report), [], "{body}");
+        assert_eq!((report.outcome.failure(), report.checks.len()), (None, 1), "{body}: the status check only");
     }
 }
 
 #[tokio::test]
-async fn an_api_with_neither_save_nor_cleanup_only_lists_the_errors() {
+async fn an_api_with_neither_save_nor_cleanup_still_fails_on_errors() {
     let mut fixture = Fixture::new();
     let call = fixture.call("/graphql");
     fixture.api_mut(call).protocol = Protocol::Graphql;
     let report = run((fixture, call), answer(200, &forbidden().to_string())).await;
-    assert_eq!(codes(&report), [Code::V5128.to_string()], "nothing was held back");
+    assert_eq!(failed_code(&report), Some(Code::V5123.to_string()));
 }
 
 #[tokio::test]
-async fn a_status_save_on_does_not_match_is_no_save_held_back() {
-    let (mut fixture, create, _) = creating(Protocol::Graphql);
-    fixture.api_mut(create).save_on = Matcher::Status(vec![StatusPattern::Code(201)]);
-    fixture.api_mut(create).cleanup = None;
-    let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
-    assert_eq!(codes(&report), [Code::V5128.to_string()], "the save would not have run anyway");
-}
-
-#[tokio::test]
-async fn a_failed_errors_check_is_the_failure_and_the_errors_are_not_listed_again() {
+async fn a_failed_errors_check_is_the_failure_and_no_default_check_joins_it() {
     let (mut fixture, create, _) = creating(Protocol::Graphql);
     fixture.action_mut(create).expect.checks = vec![no_errors(create)];
     let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
     assert_eq!(failed_code(&report), Some(Code::V5123.to_string()));
-    assert_eq!(codes(&report), [Code::V5129.to_string()]);
+    assert_eq!(failed_checks(&report), [(CheckKind::Errors, Some(Code::V5123.to_string()))], "one, the step's own");
+    assert!(matches!(report.checks[1].origin, Origin::Action(_)));
 }
 
 #[tokio::test]
@@ -206,7 +208,9 @@ async fn a_2xx_body_that_is_not_graphql_fails_with_v5124_and_registers_no_cleanu
     let failure = report.outcome.failure().map(|failure| failure.message.clone());
     assert_eq!(
         failure.as_deref(),
-        Some("errors: The response is not a GraphQL response: the body is not a JSON object with `data` or `errors`")
+        Some(
+            "expect.errors: The response is not a GraphQL response: the body is not a JSON object with `data` or `errors`"
+        )
     );
 }
 
@@ -233,39 +237,20 @@ async fn an_http_api_ignores_an_errors_key() {
 }
 
 #[test]
-fn each_error_is_listed_as_code_at_path_message_leaving_out_what_it_lacks() {
-    let cases = [
-        (json!({"message": "no", "path": "user.note", "code": "FORBIDDEN"}), "FORBIDDEN at user.note: no"),
-        (json!({"message": "no", "path": "user.note"}), "at user.note: no"),
-        (json!({"message": "no", "code": 42}), "42: no"),
-        (json!({"message": "no"}), "no"),
-        (json!({"code": "TIMEOUT"}), "TIMEOUT"),
-        (json!({}), "an error with no message"),
-        (json!({"message": "no", "path": null, "code": null}), "no"),
-        (json!({"message": null, "code": "TIMEOUT"}), "TIMEOUT"),
-    ];
-    for (error, said) in cases {
-        assert_eq!(line(&error), said, "{error}");
-    }
-}
-
-#[test]
-fn the_listing_joins_the_errors_and_any_errors_check_silences_it() {
+fn the_default_check_lists_the_errors_unless_one_judged_them() {
     let held = Held::new(Ok(vec![json!({"message": "a"}), json!({"code": "B", "message": "b"})]));
-    let listed = Failure::new("The response has GraphQL errors: a; B: b").with_code(Code::V5128.to_string());
-    assert_eq!(
-        held.warnings(&[judged(CheckKind::Status, false)], false),
-        [listed],
-        "a status check is no errors check"
-    );
+    let at = (Origin::Action(ActionId::new(0)), fixture::span());
+    let check = held.defaulted(&[judged(CheckKind::Status, false)], at).unwrap();
+    assert_eq!((check.kind, check.passed, check.code), (CheckKind::Errors, false, Some(Code::V5123.to_string())));
+    assert_eq!(check.actual, Some(json!([{"message": "a"}, {"code": "B", "message": "b"}])));
     for passed in [true, false] {
-        let errors = judged(CheckKind::Errors, passed);
-        assert_eq!(held.warnings(&[errors], true).len(), 1, "D364: only V5129 once errors are checked ({passed})");
+        assert!(held.defaulted(&[judged(CheckKind::Errors, passed)], at).is_none(), "judged ({passed})");
     }
+    assert!(Held::new(Ok(Vec::new())).defaulted(&[], at).is_none(), "no errors, no check");
 }
 
 #[test]
-fn an_unread_response_fails_holds_everything_back_and_warns_nothing() {
+fn an_unread_response_fails_and_holds_everything_back() {
     let unread = Held::new(Err(Failure::new("not GraphQL").with_code(Code::V5124.to_string())));
     let at = (Origin::Action(ActionId::new(3)), fixture::span());
     let reported = unread.reported(Vec::new(), at);
@@ -273,22 +258,22 @@ fn an_unread_response_fails_holds_everything_back_and_warns_nothing() {
     let expected = (false, at.0, Some("not GraphQL".to_owned()), Some(Code::V5124.to_string()));
     assert_eq!(reported.iter().map(failed).collect::<Vec<_>>(), [expected], "the call's own, at its span");
     assert!(!unread.clean());
-    assert_eq!(unread.warnings(&reported, true), []);
+    assert!(unread.defaulted(&reported, at).is_none(), "V5124 is the one failure");
     let clean = Held::new(Ok(Vec::new()));
     assert_eq!((clean.reported(Vec::new(), at), clean.clean()), (vec![], true));
 }
 
 #[tokio::test]
-async fn an_explicit_save_on_with_no_cleanup_holds_nothing_back() {
+async fn an_explicit_save_on_with_no_cleanup_saves_on_asserted_errors() {
     let (mut fixture, create, _) = creating(Protocol::Graphql);
     (fixture.api_mut(create).save_on_written, fixture.api_mut(create).cleanup) = (true, None);
+    fixture.action_mut(create).expect.checks = vec![any_errors(Origin::Action(create))];
     let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
     assert_eq!(report.saved.get("userId"), Some(&json!("u-7")));
-    assert_eq!(codes(&report), [Code::V5128.to_string()], "the save ran, so no V5129");
 }
 
 #[tokio::test]
-async fn every_warning_in_the_report_is_masked_by_the_redactor_and_its_rules_and_again_on_its_way_out() {
+async fn the_report_masks_the_runs_values_in_a_warning_and_the_listed_errors() {
     let mut fixture = Fixture::new();
     fixture.program.config.redact_rules = vec![RedactRule::Regex(r"tok\d+".to_owned())];
     let seed = fixture.action(ActionKind::Function(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
@@ -299,30 +284,25 @@ async fn every_warning_in_the_report_is_masked_by_the_redactor_and_its_rules_and
     let left: Saved = std::iter::once(("tok42".to_owned(), json!("k"))).collect();
     frame.absorb(&fixture.program, seed, &ActionReport { saved: left, ..ActionReport::passed() });
     let body = json!({ "data": null, "errors": [{ "message": format!("bad key {SECRET} for tok42") }] });
-    let (report, cx) = ran((fixture, call), frame, answer(200, &body.to_string())).await;
-    assert_eq!(codes(&report), [Code::V5108.to_string(), Code::V5128.to_string()], "a render warning and the listing");
+    let (report, _) = ran((fixture, call), frame, answer(200, &body.to_string())).await;
+    assert_eq!(codes(&report), [Code::V5108.to_string()], "a render warning");
     for warning in &report.warnings {
         let message = &warning.message;
         assert!(!message.contains(SECRET) && !message.contains("tok42"), "masked in the report: {message}");
     }
-    let warning = report.warnings[1].clone();
-    let Event::Warned { warning, .. } =
-        cx.redactor.event(Event::Warned { action: call, owner: OwnerKey::Run, warning }).await
-    else {
-        panic!("a warning stays one")
-    };
-    let message = warning.message;
-    assert!(message.starts_with("The response has GraphQL errors: bad key ") && !message.contains(SECRET), "{message}");
+    let listed = report.checks.iter().find(|check| check.kind == CheckKind::Errors).unwrap();
+    let shown = listed.actual.as_ref().unwrap().to_string();
+    assert!(shown.contains("bad key ") && !shown.contains(SECRET), "masked like any check's value: {shown}");
 }
 
 #[tokio::test]
-async fn a_failed_check_already_holds_the_save_back_so_no_v5129_for_it() {
+async fn a_failed_status_check_holds_the_save_back_whatever_the_errors() {
     let (mut fixture, create, _) = creating(Protocol::Graphql);
     fixture.api_mut(create).cleanup = None;
     fixture.action_mut(create).expect.checks = vec![status(create, 201)];
     let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
     assert_eq!(failed_code(&report), Some(Code::V5101.to_string()), "status: 201 fails");
-    assert_eq!(codes(&report), [Code::V5128.to_string()], "the save was not going to run");
+    assert_eq!(report.saved.len(), 0, "the save did not run");
 }
 
 #[tokio::test]
@@ -367,24 +347,14 @@ async fn an_errors_check_that_holds_on_a_null_errors_body_gives_way_to_a_fresh_f
 }
 
 #[tokio::test]
-async fn a_load_iteration_judging_only_the_apis_checks_lists_the_errors_the_skipped_step_check_would_assert() {
+async fn a_load_iteration_judging_only_the_apis_checks_fails_on_errors_the_skipped_step_check_would_assert() {
     let mut fixture = Fixture::new();
     let call = fixture.call("/graphql");
     fixture.api_mut(call).protocol = Protocol::Graphql;
-    fixture.action_mut(call).expect.checks = vec![no_errors(call)];
+    fixture.action_mut(call).expect.checks = vec![any_errors(Origin::Action(call))];
     let frame = Frame { api_checks_only: true, ..Frame::default() };
     let (report, _) = ran((fixture, call), frame, answer(200, &forbidden().to_string())).await;
-    assert_eq!((report.outcome.failure(), failed_checks(&report)), (None, vec![]), "checks: api skips it");
-    assert_eq!(codes(&report), [Code::V5128.to_string()], "D365: only a check that ran silences V5128");
-}
-
-#[tokio::test]
-async fn a_passing_errors_any_asserts_the_errors_so_they_are_not_listed() {
-    let (mut fixture, create, _) = creating(Protocol::Graphql);
-    fixture.action_mut(create).expect.checks = vec![any_errors(Origin::Action(create))];
-    let report = run((fixture, create), answer(200, &forbidden().to_string())).await;
-    assert_eq!(report.outcome.failure(), None, "errors: any holds");
-    assert_eq!(codes(&report), [Code::V5129.to_string()], "D364: asserted errors are not listed");
+    assert_eq!(failed_checks(&report), [(CheckKind::Errors, Some(Code::V5123.to_string()))], "the api's default");
 }
 
 #[tokio::test]

@@ -7,22 +7,18 @@
 use std::error::Error;
 use std::path::Path;
 
-use vc_compiler::{CompileCache, CompileInput, Compiled};
 use vc_diagnostics::{JsonRenderer, Render, TextRenderer};
-use vc_model::{Date, FileKind, SourceFile, SourcePath};
 
 #[path = "common/tree.rs"]
 mod tree;
 
+#[path = "common/compile.rs"]
+mod compile;
+
+use compile::compile;
 use tree::read_tree;
 
 type Outcome = Result<(), Box<dyn Error>>;
-
-/// The day every case is compiled on, so expired skips (V3104) do not depend on the calendar.
-const TODAY: &str = "2026-11-03";
-
-/// The file at a case's project root that declares its secret names (D165).
-const SECRET_SCHEMA: &str = ".env.schema";
 
 /// The secrets the TLS cases write in their configs, which no output may print (D353).
 const TLS_SECRETS: [&str; 3] =
@@ -30,6 +26,15 @@ const TLS_SECRETS: [&str; 3] =
 
 /// The AWS secret access key and session token the `awsSigV4` cases write as text (D440).
 const AWS_SECRETS: [&str; 2] = ["wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "IQoJb3JpZ2luX2VjEXAMPLETOKEN"];
+
+/// The signing keys and client secret the JWT cases write as text (D779).
+const JWT_SECRETS: [&str; 5] = [
+    "changeme-EXAMPLE",
+    "JWTexampleJWTexample",
+    "BEGIN PRIVATE KEY",
+    "3q2-7wEXAMPLEsecretXyZ",
+    "s3cr3t-client-EXAMPLE",
+];
 
 /// The text and JSON a case renders, or why it could not be read.
 type Rendered = Result<(String, String), Box<dyn Error>>;
@@ -63,29 +68,6 @@ fn golden(case: &str) -> Outcome {
     Ok(())
 }
 
-/// Compiles the definition files in `read`, then again with the data and hook files that compile
-/// wanted, until it wants no more.
-fn compile(read: Vec<SourceFile>) -> Compiled {
-    let (files, mut others): (Vec<_>, Vec<_>) =
-        read.into_iter().partition(|file| FileKind::from_path(&file.path).is_some());
-    let assets = Some(others.iter().map(|file| file.path.clone()).collect());
-    let secret_schema = others.iter().find(|file| file.path.as_str() == SECRET_SCHEMA).cloned();
-    let today = Date::parse(TODAY);
-    let mut input = CompileInput { files, previous: CompileCache::new(), today, assets, secret_schema };
-    loop {
-        let compiled = vc_compiler::compile(input.clone());
-        let data = compiled.data_wanted.iter().map(|data| &data.path);
-        let wanted: Vec<SourcePath> = data.chain(&compiled.hooks_wanted).cloned().collect();
-        let (read, rest): (Vec<_>, Vec<_>) = others.into_iter().partition(|file| wanted.contains(&file.path));
-        if read.is_empty() {
-            return compiled;
-        }
-        others = rest;
-        input.files.extend(read);
-        input.previous = compiled.cache;
-    }
-}
-
 macro_rules! cases {
     ($($(#[$attribute:meta])* $case:ident),* $(,)?) => {
         $(
@@ -100,6 +82,32 @@ macro_rules! cases {
 
 cases!(
     clean_sample,
+    convention_renames_are_suggestions,
+    a_step_pipe_is_checked,
+    a_var_that_reads_itself,
+    a_var_that_reads_itself_is_set_outside,
+    an_auth_plugin_must_be_listed,
+    a_text_schema_is_a_wrong_type,
+    an_empty_threshold,
+    near_names_are_suggestions,
+    a_near_step_id_suggests_the_step_root,
+    an_uncalled_api_is_checked_alone,
+    unknown_parts_of_request_run_iteration,
+    an_unknown_alert_profile,
+    v2302_says_what_to_write,
+    wording_nits,
+    wording_lints,
+    wording_warnings,
+    hints_for_one_word_slips,
+    v2101_saved_by_a_shared_action,
+    v1019_bare_matcher_help_has_no_decision_number,
+    load_settings_that_cannot_work,
+    a_valid_threshold_set_is_clean,
+    grpc_clean,
+    v1018_proto_unbuilt,
+    v2319_unknown_rpc,
+    v2320_body_field,
+    v2321_exchange_kind,
     v1001_invalid_yaml,
     v1002_structure,
     v1002_tls_broken_pem,
@@ -133,6 +141,11 @@ cases!(
     v2317_schedule_cron,
     v2302_schedule_runner,
     v4014_literal_aws_key,
+    jwt_clean,
+    v1005_jwt_keys,
+    v2318_client_assertion,
+    v3210_short_hmac_key,
+    v4015_literal_jwt_key,
     v2201_one_of,
     v2301_bad_unit,
     v2301_templated_timeout,
@@ -158,7 +171,11 @@ cases!(
     v2006_reserved_id,
     v2004_file_not_found,
     v2004_spec_not_found,
-    v2007_file_id,
+    a_lone_sibling_file_is_not_a_fix,
+    a_close_file_name_is_suggested,
+    a_bare_path_found_from_the_root_gets_a_rooted_fix,
+    one_text_where_a_list_goes,
+    a_plural_whose_value_does_not_fit_is_suggested,
     v2101_unset_var,
     v2103_example_column,
     v2105_step_order,
@@ -177,13 +194,9 @@ cases!(
     v3201_shared_write,
     v3202_test_cache,
     v3203_deprecated_call,
-    v3205_body_on_read,
-    v3206_unused_default,
-    v3207_reuse_keys,
     fakes_clean,
     v1005_generator_kind,
     v2002_unknown_fake,
-    v2006_generator_module,
     v2302_fake_args,
     v2302_generator_settings,
     v2309_from_reg_exp,
@@ -224,6 +237,13 @@ fn tls_secrets_print_nowhere() -> Outcome {
 #[test]
 fn aws_secrets_print_nowhere() -> Outcome {
     print_nowhere(&["v1002_sigv4_secret", "v4014_literal_aws_key"], &AWS_SECRETS)
+}
+
+/// A JWT signing key or a client secret written in the config prints in no diagnostic (D779).
+#[test]
+fn jwt_secrets_print_nowhere() -> Outcome {
+    let cases = ["v2318_client_assertion", "v3210_short_hmac_key", "v4015_literal_jwt_key"];
+    print_nowhere(&cases, &JWT_SECRETS)
 }
 
 /// Each case masks something and prints none of `secrets`.

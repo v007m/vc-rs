@@ -6,6 +6,7 @@ use vc_engine::{ErrorKind, LoadBreach, LoadEnding, LoadReport, LoadTestReport};
 /// `report` on the wire.
 pub fn load_report(report: LoadReport) -> wire::LoadReport {
     let LoadReport { exit, scenario, name, ending, seconds, iterations, errors, rps, .. } = report;
+    let iterations_per_second = report.iterations_per_second;
     let (p50_ms, p90_ms, p95_ms, p99_ms, max_ms) =
         (report.p50_ms, report.p90_ms, report.p95_ms, report.p99_ms, report.max_ms);
     wire::LoadReport {
@@ -29,6 +30,7 @@ pub fn load_report(report: LoadReport) -> wire::LoadReport {
         run: report.run_id,
         seed: report.seed,
         notices: report.notices,
+        iterations_per_second,
     }
 }
 
@@ -49,8 +51,31 @@ fn breach(breach: LoadBreach) -> wire::LoadBreach {
 }
 
 fn test(test: LoadTestReport) -> wire::LoadTestReport {
-    let LoadTestReport { test, iterations, errors, rps, p50_ms, p90_ms, p95_ms, p99_ms, max_ms, .. } = test;
-    wire::LoadTestReport { test, iterations, errors, rps, p50_ms, p90_ms, p95_ms, p99_ms, max_ms }
+    let LoadTestReport {
+        test,
+        iterations,
+        errors,
+        rps,
+        iterations_per_second,
+        p50_ms,
+        p90_ms,
+        p95_ms,
+        p99_ms,
+        max_ms,
+        ..
+    } = test;
+    wire::LoadTestReport {
+        test,
+        iterations,
+        errors,
+        rps,
+        p50_ms,
+        p90_ms,
+        p95_ms,
+        p99_ms,
+        max_ms,
+        iterations_per_second,
+    }
 }
 
 fn error_kind(kind: ErrorKind) -> wire::LoadErrorKind {

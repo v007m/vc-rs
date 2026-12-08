@@ -23,12 +23,19 @@ pub struct LoadArgs {
     scenario: String,
     #[command(flatten)]
     layers: LayerArgs,
+    /// Sets one var for this run (`--var userId=7`); repeat it for more. It beats every other
+    /// level: the config's, a file's, a test's and saved values.
+    #[arg(long = "var", value_name = "NAME=VALUE")]
+    vars: Vec<String>,
+    /// The seed for the mix picks and generated data; a run's report gives its seed to pass here.
+    #[arg(long, value_name = "N")]
+    seed: Option<u64>,
     /// Prints the final report as JSON on stdout, with no live line.
     #[arg(long)]
     json: bool,
 }
 
-/// `vc load <scenarioId> [--profile] [--set] [--json]`: a live line each second on stderr, then
+/// `vc load <scenarioId> [--profile] [--set] [--seed] [--json]`: a live line each second on stderr, then
 /// the summary; exit 0 within thresholds, 1 blocked by a shared action, 2 unknown scenario or
 /// bad flag, 3 a threshold breached, 130 cancelled (D127).
 pub fn run(args: &LoadArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
@@ -37,8 +44,8 @@ pub fn run(args: &LoadArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
         Err(outcome) => return Ok(outcome),
     };
     let layers = args.layers.request();
-    let request =
-        LoadRequest { scenario: args.scenario.clone(), profiles: layers.profiles, sets: layers.sets, seed: None };
+    let sets = layers.sets.into_iter().chain(crate::run::var_settings(&args.vars)).collect();
+    let request = LoadRequest { scenario: args.scenario.clone(), profiles: layers.profiles, sets, seed: args.seed };
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     let (stop, mut stops) = crate::run::stops();
     let report = runtime.block_on(async {
@@ -104,9 +111,7 @@ fn line(event: &Event) -> Option<String> {
 
 /// Prints the notices and the summary (or the JSON report), and ends with the run's exit code.
 fn finished(report: &LoadReport, json: bool) -> anyhow::Result<Outcome> {
-    for notice in &report.notices {
-        eprintln!("{}", crate::run::warning(notice));
-    }
+    crate::notice::print(&report.notices);
     let mut out = stdout::out();
     if json {
         writeln!(out, "{:#}", report.json())?;

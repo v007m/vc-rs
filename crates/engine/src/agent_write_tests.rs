@@ -10,7 +10,7 @@ use super::WriteRequest;
 use crate::sample::builder;
 use crate::{Engine, EngineError};
 
-const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    agents: {writeDefinitions: true}\n  - id: staging\n    agents: {writeDefinitions: ask}\n  - id: bare\n";
+const CONFIG: &str = "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n    agents: {write: allow}\n  - id: staging\n    agents: {write: ask}\n  - id: bare\n";
 const USERS: &str = "baseUrl: ${var.baseUrl}\napis:\n  - id: list\n    path: /users\n";
 const TEST: &str = "tests:\n  - id: listsUsers\n    call: users#list\n";
 const BROKEN: &str = "tests:\n  - id: listsUsers\n    call: users#nothing\n";

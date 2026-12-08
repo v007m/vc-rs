@@ -96,10 +96,40 @@ fn an_instance_selector_picks_one_instance() {
 }
 
 #[test]
-fn a_selection_that_matches_nothing_plans_nothing() {
+fn a_tag_that_matches_nothing_is_refused_with_the_tag() {
     let program = common::project();
-    let plan = common::planned(&program, &tags(&["nope"]));
-    assert_eq!((plan.instance_count(), plan.before_run.len(), plan.after_run.len()), (0, 0, 0));
+    let error = common::try_plan(&program, &tags(&["nope"])).unwrap_err();
+    assert_eq!(error, PlanError::NothingSelected { reason: "no test has the tag `nope`".into() });
+    assert_eq!(error.help().as_deref(), Some("`vc list tests` lists the tests and their tags"));
+}
+
+#[test]
+fn every_filter_names_itself_in_the_reason_of_an_empty_selection() {
+    let program = common::project();
+    let grep = Selection { grep: Some("zzz".into()), ..Selection::default() };
+    let both = Selection { tags: vec!["checkout".into(), "smoke".into()], ..Selection::default() };
+    let several = Selection { tags: vec!["checkout & smoke".into()], ..Selection::default() };
+    let mixed = Selection { tags: vec!["nope".into()], grep: Some("zzz".into()), ..Selection::default() };
+    let table = [
+        (grep, "no test matches `--grep zzz`"),
+        (both, "no test matches the tags `checkout and smoke`"),
+        (several, "no test matches the tags `checkout & smoke`"),
+        (mixed, "no test has the tag `nope` and matches `--grep zzz`"),
+    ];
+    for (selection, reason) in table {
+        let error = common::try_plan(&program, &selection).unwrap_err();
+        assert_eq!(error, PlanError::NothingSelected { reason: reason.into() });
+    }
+}
+
+#[test]
+fn a_changed_selection_that_touches_no_test_is_not_a_failure() {
+    let program = common::project();
+    let error = common::try_plan(&program, &changed(&["nothing.here"])).unwrap_err();
+    assert_eq!(error, PlanError::NothingChanged);
+    let touched = Selection { tags: vec!["nope".into()], ..changed(&["users"]) };
+    let error = common::try_plan(&program, &touched).unwrap_err();
+    assert_eq!(error, PlanError::NothingSelected { reason: "no test has the tag `nope`".into() });
 }
 
 #[test]

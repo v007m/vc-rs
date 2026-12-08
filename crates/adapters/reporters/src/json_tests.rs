@@ -32,6 +32,21 @@ async fn prints_one_json_object_per_event_then_the_summary() {
     insta::assert_snapshot!(printed);
 }
 
+#[tokio::test]
+async fn a_blocked_test_carries_v5106_and_the_action_that_blocked_it() {
+    let (capture, captured) = Capture::new();
+    let context = testing::context(capture);
+    let mut reporter = JsonReporter::new(&context);
+    let events = testing::caused_by_a_failed_action(testing::script(&context.program(), context.plan()));
+    testing::run(&mut reporter, &events, &testing::summary()).await;
+    let lines: Vec<Value> = captured.take().0.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let blocked = lines.iter().find(|line| line["status"] == "blocked").unwrap();
+    assert_eq!((&blocked["code"], &blocked["blockedBy"]), (&json!("V5106"), &json!("seed")), "{blocked}");
+    assert_eq!(blocked["failure"]["code"], "V5101", "the cause is kept: {blocked}");
+    let passed = lines.iter().find(|line| line["status"] == "passed").unwrap();
+    assert!(passed.get("code").is_none(), "only a blocked test has it: {passed}");
+}
+
 /// The `durationMs` of each `testFinished` when the reporter reads it `late_by` stopwatch ticks
 /// late: its instance's last `ActionStarted` arrives that many more times before it.
 async fn finished_durations(late_by: usize) -> Vec<Value> {

@@ -1,7 +1,7 @@
 beforeAll:
   - id: seed
     function: ../../hooks/seed.ts#seedOrders
-    provides: [orderId]
+    saves: [orderId]
 tests:
   - id: listsSortedOrders
     call: orders#listOrders

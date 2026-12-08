@@ -30,7 +30,7 @@ In [the project these pages use](/vc-rs/reference/config/#the-project-these-page
 
 ```console
 $ HTTP_PROXY=http://127.0.0.1:9 vc call slow#wait
-✗ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
+✕ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
 ```
 
 `NO_PROXY` lets local calls skip it:
@@ -46,7 +46,7 @@ The lower-case name works too:
 
 ```console
 $ http_proxy=http://127.0.0.1:9 vc call slow#wait
-✗ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
+✕ cannot connect to 127.0.0.1:9: Connection refused (os error 61)
 ```
 
 Adding a proxy key to the config is an error:
@@ -62,25 +62,27 @@ http:
 
 ```console
 $ vc check
-error[V1004]: unknown key `proxy` in configHttp
+error[V1004]: unknown key `proxy` in the config's `http`
  --> vibranium.config.yaml:6:3
   |
 6 |   proxy: http://p:8080
   |   ^^^^^ not a known key
   = help: expected one of `tls`, `retry`
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## How it behaves
 
 - Only `http://` proxy URLs are supported.
 - Certificates are always verified. The trusted roots are your OS certificate store, so a company CA that your OS trusts works.
-- `http.tls.ca` adds roots on top of the OS store: a path or inline PEM, or a list of them. There is no setting to skip verification.
-- A run reads `http.tls.ca` once, when it starts. A root that cannot be read stops the run before any request ([V5125](/vc-rs/reference/diagnostics/v5125/)). `vc check` reads a root whose path or PEM is written as text, without a `${…}`, beforehand: one it cannot read is [V2011](/vc-rs/reference/diagnostics/v2011/), and one that does not load is [V2012](/vc-rs/reference/diagnostics/v2012/).
+- `http.tls.ca` adds roots on top of the OS store: inline PEM or `{$file: path}`, or a list of them. There is no setting to skip verification.
+- A run reads `http.tls.ca` once, when it starts. A root that cannot be read stops the run before any request ([V5125](/vc-rs/reference/diagnostics/v5125/)). `vc check` reads a root written as PEM text without a `${…}`, or as a `{$file}`, beforehand: a `{$file}` that is not in the project is [V2004](/vc-rs/reference/diagnostics/v2004/), one that is there but cannot be read is [V2011](/vc-rs/reference/diagnostics/v2011/), and one that does not load is [V2012](/vc-rs/reference/diagnostics/v2012/).
 
 ## Related
 
 <CardGrid>
   <LinkCard title="http.retry" href="/vc-rs/reference/config/http-retry/" />
   <LinkCard title="Client certificates" href="/vc-rs/reference/auth/mtls/" />
-  <LinkCard title="VIB_* variables" href="/vc-rs/reference/config/vib-variables/" />
+  <LinkCard title="VC_* variables" href="/vc-rs/reference/config/vc-variables/" />
 </CardGrid>

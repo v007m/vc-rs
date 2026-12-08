@@ -1,36 +1,37 @@
 ---
 title: "Named generators"
-description: "Declare your own fake.* generators in the config with one of four kinds, fromRegExp, oneOf, int and lorem, and use them by name."
+description: "Give a Faker call an ID in the config, and use it anywhere as ${generator.<id>}."
 sidebar: { order: 3 }
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-A named generator is a fake-data shape you declare once under `generators:` in `vibranium.config.yaml` and use anywhere as `${fake.<id>}`.
+A named generator is a Faker call you give an ID under `generators:` in `vibranium.config.yaml`, and use anywhere as `${generator.<id>}`.
 
 ```yaml title="vibranium.config.yaml"
 generators:
   - id: teamName
-    fromRegExp: "[A-Z][a-z]{4,12} Team"
+    fake: "string.fromRegExp('[A-Z][a-z]{4,12} Team')"
 ```
 
 ```yaml title="services/teams/crud.test.yaml (excerpt)"
 body:
-  name: ${fake.teamName}        # Kuuxm Team
+  name: ${generator.teamName}        # Kuuxm Team
 ```
 
 ## Syntax
 
-Each entry has an `id` and exactly one kind.
+Each entry has an `id` and a `fake` call.
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `id` | camelCase text | — | yes | Used as `${fake.<id>}`. Can't be a Faker module name such as `person` or `lorem`. |
-| `fromRegExp` | pattern text | — | one kind | Text matching the pattern. Same subset as [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/). |
-| `oneOf` | list | — | one kind | Picks one item. Items keep their type. |
-| `int` | `min`, `max` | `0`, `9007199254740991` | one kind | A whole number in the inclusive range. |
-| `lorem` | `words` | `3` | one kind | That many lorem words, from 0 to 10000. |
+| `id` | camelCase text | — | yes | Used as `${generator.<id>}`. May equal a Faker module name such as `person`; `${generator.person}` and `${fake.person.…}` do not meet. |
+| `fake` | Faker call | — | yes | One call, written as in `${fake.…}` without the wrapper: `number.int(1, 5)`, `lorem.words(8)`, `helpers.arrayElement('a', 'b')`, `string.fromRegExp('[A-Z]{3}')`. Arguments are literals, as in a `${fake.…}`. See [Built-in generators](/vc-rs/reference/data/generators/). |
+
+A pattern for `string.fromRegExp` follows the same subset as [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/), and cannot contain a single quote.
+
+Older versions wrote the call as one of four kinds (`fromRegExp`, `oneOf`, `int`, `lorem`) and read the generator as `${fake.<id>}`. Both are [V1019](/vc-rs/reference/diagnostics/v1019/); `vc check --fix` rewrites them.
 
 ## Examples
 
@@ -62,21 +63,18 @@ $ vc call sample#echo --var 'payload={"team":"Falcon Team"}'
 }
 ```
 
-### All four kinds
+### Four kinds of call
 
 ```yaml title="vibranium.config.yaml"
 generators:
   - id: teamName
-    fromRegExp: "[A-Z][a-z]{4,12} Team"
+    fake: "string.fromRegExp('[A-Z][a-z]{4,12} Team')"
   - id: visibility
-    oneOf: [PRIVATE, PUBLIC]
+    fake: helpers.arrayElement('PRIVATE', 'PUBLIC')
   - id: quantity
-    int:
-      min: 1
-      max: 5
+    fake: number.int(1, 5)
   - id: shortBio
-    lorem:
-      words: 8
+    fake: lorem.words(8)
 ```
 
 ```yaml title="services/sample/named.test.yaml"
@@ -85,10 +83,10 @@ tests:
     name: Sends one value from each named generator
     call: sample#echo
     body:
-      team: ${fake.teamName}
-      visibility: ${fake.visibility}
-      quantity: ${fake.quantity}
-      bio: ${fake.shortBio}
+      team: ${generator.teamName}
+      visibility: ${generator.visibility}
+      quantity: ${generator.quantity}
+      bio: ${generator.shortBio}
 ```
 
 With `vc run sample.named --seed 42`, the demo echoed back:
@@ -98,7 +96,7 @@ With `vc run sample.named --seed 42`, the demo echoed back:
   "bio": "aut dolores explicabo est a architecto animi dolorum" }
 ```
 
-`quantity` arrives as the number `2`, not the text `"2"`, because `int` makes numbers.
+`quantity` arrives as the number `2`, not the text `"2"`, because `number.int` makes numbers.
 
 ### Named and built-in side by side
 
@@ -109,7 +107,7 @@ vars:
   email: ${fake.internet.email}
 body:
   owner: ${var.email}
-  team: ${fake.teamName}
+  team: ${generator.teamName}
   label: user-${fake.string.alphanumeric(4)}     # user-dVxS
 ```
 
@@ -117,38 +115,36 @@ body:
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 generators:
   - id: orderCode
-    fromRegExp: "ORD-[0-9]{6}"
+    fake: "string.fromRegExp('ORD-[0-9]{6}')"
   - id: plan
-    oneOf: [free, team, enterprise]
+    fake: helpers.arrayElement('free', 'team', 'enterprise')
   - id: seats
-    int:
-      min: 1
-      max: 50
+    fake: number.int(1, 50)
   - id: tagline
-    lorem:
-      words: 5
+    fake: lorem.words(5)
 `} />
 
 ## How it behaves
 
-- A named generator takes **no arguments**: `${fake.quantity(3)}` is an error. Put the settings in the config.
+- A named generator takes **no arguments**: `${generator.quantity(3)}` is an error. Put the settings in its `fake` call.
 - Named generators are project-wide. Every file can use every one.
 - They follow the same timing and seed rules as built-in ones: see [Generation and seeds](/vc-rs/reference/data/seeds/).
-- `vc check` reads every pattern and range before the run, so a broken generator never reaches the server.
+- `vc check` reads every call, pattern and range before the run, so a broken generator never reaches the server.
 
 ## Common errors
 
 | Code | When | Real message |
 | --- | --- | --- |
-| [V1005](/vc-rs/reference/diagnostics/v1005/) | An entry has no kind | `this generator has no kind`, help: `` write one of `fromRegExp`, `oneOf`, `int`, `lorem` `` |
-| [V2302](/vc-rs/reference/diagnostics/v2302/) | Two kinds in one entry, a kind with the wrong shape, or arguments passed at the call site | `a generator has one kind, but this one has several`; for `int: 5`, `` expected a map of `min`, `max`, found integer ``; `` `fake.quantity` is a named generator and takes no arguments `` |
-| [V2006](/vc-rs/reference/diagnostics/v2006/) | The `id` is a Faker module | `` `person` is a Faker module and cannot name a generator `` |
-| [V2309](/vc-rs/reference/diagnostics/v2309/) | A `fromRegExp` pattern outside the subset | see [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/) |
-| [V2002](/vc-rs/reference/diagnostics/v2002/) | `${fake.<id>}` names no generator | |
+| [V1005](/vc-rs/reference/diagnostics/v1005/) | An entry has no `fake` | ``a generator needs `fake` `` |
+| [V2302](/vc-rs/reference/diagnostics/v2302/) | The call's arguments do not fit | `` generator `quantity` takes nothing or two whole numbers, min then max `` |
+| [V2305](/vc-rs/reference/diagnostics/v2305/) | The `fake` text is no call, or a read passes arguments | ``generator `x` is not a call: expected a literal, `,` or `)` ``, with the help "write the call without `${fake.` and `}`" when it is written as a template; `` `generator` takes no arguments; only `fake` generators do `` |
+| [V2309](/vc-rs/reference/diagnostics/v2309/) | A `string.fromRegExp` pattern outside the subset | see [fromRegExp patterns](/vc-rs/reference/data/from-reg-exp/) |
+| [V2002](/vc-rs/reference/diagnostics/v2002/) | The `fake` call names no Faker generator, or `${generator.<id>}` names no entry | `` generator `x` calls `number.integer`, which is not a generator ``; `` `generator.x` is not a named generator `` |
+| [V1019](/vc-rs/reference/diagnostics/v1019/) | An old kind key, or `${fake.<id>}` | `` `fake.teamName` is now `generator.teamName` `` |
 
 ## Related
 

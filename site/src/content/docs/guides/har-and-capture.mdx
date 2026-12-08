@@ -19,7 +19,6 @@ Credentials are never written to the files in any of these.
 This session was recorded against the demo service, in a project made by `vc init`. Its api file already has the three calls the session makes, so the import matches them:
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-id: sample
 baseUrl: ${var.sampleUrl}
 apis:
   - id: listUsers
@@ -108,9 +107,9 @@ $ vc call sample#listUsers
 
    ```console
    $ vc run sample.signup
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
    ✓ sample.signup#createsAndReadsUser — Creates and reads user     28ms
-   1 passed                                                     34ms · profile default
+   1 passed                                                     34ms · profile dev
    reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 

@@ -42,8 +42,8 @@ impl RenderedRequest {
 pub fn wire_host(uri: &Uri) -> Option<String> {
     let host = uri.host()?.to_ascii_lowercase();
     let default = match uri.scheme_str() {
-        Some("https" | "wss") => Some(443),
-        Some("http" | "ws") => Some(80),
+        Some("https" | "wss" | "grpcs") => Some(443),
+        Some("http" | "ws" | "grpc") => Some(80),
         _ => None,
     };
     Some(match uri.port_u16() {
@@ -80,6 +80,8 @@ pub struct HttpResponse {
     pub body: Bytes,
     /// Bytes received on the wire for the body, before decoding.
     pub wire_size: u64,
+    /// The trailers sent after the body: a gRPC call's status, empty for HTTP/1.1 (D787).
+    pub trailers: HeaderMap,
 }
 
 impl fmt::Debug for HttpResponse {
@@ -89,6 +91,7 @@ impl fmt::Debug for HttpResponse {
             .field("headers", &HeaderNames(&self.headers))
             .field("body_len", &self.body.len())
             .field("wire_size", &self.wire_size)
+            .field("trailers", &HeaderNames(&self.trailers))
             .finish()
     }
 }
@@ -249,7 +252,13 @@ mod tests {
     #[test]
     fn response_debug_hides_values_too() {
         let body = Bytes::from_static(b"token=abc");
-        let response = HttpResponse { status: StatusCode::OK, headers: secret_headers(), body, wire_size: 7 };
+        let response = HttpResponse {
+            status: StatusCode::OK,
+            headers: secret_headers(),
+            body,
+            wire_size: 7,
+            trailers: HeaderMap::new(),
+        };
         let text = format!("{response:?}");
         assert!(text.contains("200") && text.contains("authorization") && text.contains("wire_size: 7"), "{text}");
         assert!(!text.contains("s3cret") && !text.contains("token=abc"), "{text}");

@@ -4,7 +4,7 @@ http:
   tls:
     clients:
       - id: inline
-        cert: certs/partner.crt
+        cert: {$file: certs/partner.crt}
         key: |
           -----BEGIN PRIVATE KEY-----
 	MC4CAQAwBQYDK2VwBCIEIBNPUm4yBPU2X6pnB4Gw0z0bJqh5TdLmA1n1Rk8o2CNn

@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1012_dataset_outside/project
       "secondary": [],
       "notes": [],
       "help": [
-        "paths are relative to the project root; add a folder outside it to `datasets.allowRoots`"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root; to read a folder outside the project, add it to `datasets.allowRoots`"
       ],
       "fixes": []
     },
@@ -47,7 +47,7 @@ input_file: crates/compiler/tests/cases/v1012_dataset_outside/project
       "secondary": [],
       "notes": [],
       "help": [
-        "paths are relative to the project root; add a folder outside it to `datasets.allowRoots`"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root; to read a folder outside the project, add it to `datasets.allowRoots`"
       ],
       "fixes": []
     },
@@ -68,7 +68,7 @@ input_file: crates/compiler/tests/cases/v1012_dataset_outside/project
       "secondary": [],
       "notes": [],
       "help": [
-        "paths are relative to the project root; add a folder outside it to `datasets.allowRoots`"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root; to read a folder outside the project, add it to `datasets.allowRoots`"
       ],
       "fixes": []
     }

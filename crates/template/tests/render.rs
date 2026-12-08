@@ -155,10 +155,14 @@ fn pipes_convert_values() {
         ("string", json!(5), json!("5")),
         ("string", json!({"a": 1}), json!("{\"a\":1}")),
         ("string", json!("x"), json!("x")),
+        ("fromJson", json!("{\"a\":[1]}"), json!({"a": [1]})),
         ("json", json!("{\"a\":[1]}"), json!({"a": [1]})),
+        ("toJson", json!("a"), json!("\"a\"")),
+        ("toJson", json!([1, null]), json!("[1,null]")),
         ("jsonString", json!("a"), json!("\"a\"")),
-        ("jsonString", json!([1, null]), json!("[1,null]")),
+        ("toBase64", json!("hi"), json!("aGk=")),
         ("base64", json!("hi"), json!("aGk=")),
+        ("urlDecode", json!("a%20b%26c%2F%C3%A9~-._"), json!("a b&c/é~-._")),
         ("fromBase64", json!("aGk="), json!("hi")),
         ("lower", json!("AbC"), json!("abc")),
         ("upper", json!("AbC"), json!("ABC")),
@@ -170,7 +174,7 @@ fn pipes_convert_values() {
         ("take(2)", json!([1, 2, 3]), json!([1, 2])),
         ("take(5)", json!([1]), json!([1])),
         ("trim | upper", json!("  ab "), json!("AB")),
-        ("jsonString | json", json!({"a": [true]}), json!({"a": [true]})),
+        ("toJson | fromJson", json!({"a": [true]}), json!({"a": [true]})),
     ];
     for (pipes, input, expected) in cases {
         let text = format!("${{var.v | {pipes}}}");
@@ -209,8 +213,8 @@ fn a_failed_pipe_names_the_pipe_the_value_and_why() {
         let text = format!("${{var.v | {pipes}}}");
         assert_eq!(render_with(&text, &Values::var(&input)), Err(RenderError::invalid(message)), "{pipes}");
     }
-    let bad_json = render_with("${var.v | json}", &Values::var(&json!("{"))).unwrap_err().message;
-    assert!(bad_json.starts_with("pipe `json` cannot take \"{\": the text is not JSON: "), "{bad_json}");
+    let bad_json = render_with("${var.v | fromJson}", &Values::var(&json!("{"))).unwrap_err().message;
+    assert!(bad_json.starts_with("pipe `fromJson` cannot take \"{\": the text is not JSON: "), "{bad_json}");
     let bad_base64 = render_with("${var.v | fromBase64}", &Values::var(&json!("!!"))).unwrap_err().message;
     assert!(bad_base64.starts_with("pipe `fromBase64` cannot take \"!!\": the text is not base64: "), "{bad_base64}");
 }
@@ -338,9 +342,9 @@ proptest! {
 
     #[test]
     fn json_and_base64_pipes_round_trip(value in json_value(), text in "\\PC{0,20}") {
-        prop_assert_eq!(render_with("${var.v | jsonString | json}", &Values::var(&value)), Ok(value));
+        prop_assert_eq!(render_with("${var.v | toJson | fromJson}", &Values::var(&value)), Ok(value));
         let text = Value::String(text);
-        prop_assert_eq!(render_with("${var.v | base64 | fromBase64}", &Values::var(&text)), Ok(text));
+        prop_assert_eq!(render_with("${var.v | toBase64 | fromBase64}", &Values::var(&text)), Ok(text));
     }
 
     #[test]
@@ -356,4 +360,10 @@ proptest! {
         let taken = render_with("${var.v | take(3)}", &values).unwrap();
         prop_assert_eq!(taken, Value::from(items.into_iter().take(3).collect::<Vec<_>>()));
     }
+}
+
+#[test]
+fn url_decode_reverses_url_encode_and_rejects_bytes_that_are_not_text() {
+    let decoded = render_with("${var.v | urlDecode}", &Values::var(&json!("%FF")));
+    assert!(decoded.unwrap_err().message.contains("the decoded bytes are not UTF-8 text"));
 }

@@ -9,10 +9,6 @@ import Playground from '~/components/Playground.svelte';
 
 **Goal:** turn an OpenAPI spec into api and test files, check responses against the spec's schemas, then follow the spec as it changes. `vc sync` merges each new version of the spec into your files and keeps your edits. In CI, `vc sync --check` fails the build when the spec has drifted.
 
-<Aside type="caution" title="Needs the demo from master">
-This page uses `vc demo` routes that are newer than v0.1.0: the served specs under `/openapi/` and the users store they describe. Until the next release, install `vc` and `vc-demo` from `master`: `brew install --HEAD v007m/tap/vibranium` (see [Homebrew](/vc-rs/start/install/#homebrew)), or `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked` (see [Cargo](/vc-rs/start/install/#cargo)).
-</Aside>
-
 ## Prerequisites
 
 - `vc` and `vc-demo` on your `PATH` (see [Install](/vc-rs/start/install/)).
@@ -21,7 +17,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
   ```console
   $ vc demo start --detach
-  demo running on http://localhost:7421 (pid 74215); `vc demo stop` stops it
+  demo running on http://localhost:7421 (pid 74215); stop it with `vc demo stop --port 7421`
   ```
 
 ## Import, test, follow the spec
@@ -61,8 +57,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```yaml title="services/users/users.api.yaml (as imported)"
    # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-   # users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
-   id: users
+   # users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
    name: Users
    baseUrl: ${var.usersUrl}
    source:
@@ -109,22 +104,22 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```console
    $ vc run
-   plan  5 tests (6 instances) in 1 file · profile default
+   plan  5 tests (6 instances) in 1 file · profile dev
 
-   ✓ users.openapi#rejectsInvalidCreateUser › email missing — Create user: rejects an invalid body   62ms
-   ✓ users.openapi#listsUsers — List users                          83ms
-   ✓ users.openapi#rejectsInvalidCreateUser › email is not a string — Create user: rejects an invalid body   84ms
-   ✓ users.openapi#createsUser — Create user                       130ms
-   ✓ users.openapi#getsUser — Get user                             130ms
-   ✓ users.openapi#deletesUser — Delete user                       132ms
+   ✓ users.openapi#rejectsInvalidCreateUser › email is not a string — Create user: rejects an invalid body    3ms
+   ✓ users.openapi#rejectsInvalidCreateUser › email missing — Create user: rejects an invalid body    3ms
+   ✓ users.openapi#createsUser — Create user                         3ms
+   ✓ users.openapi#deletesUser — Delete user                         3ms
+   ✓ users.openapi#getsUser — Get user                               3ms
+   ✓ users.openapi#listsUsers — List users                          16ms
 
-   6 passed                                                     163ms · profile default
+   6 passed                                                     19ms · profile dev
    reports  /home/you/users-api/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 
    `rejectsInvalidCreateUser` sends two bodies the schema rejects, one per row, and expects a `400` for each. The demo checks every body it is sent, so it answers both with a `400`.
 
-4. **See how the tests use the spec.** `getsUser` and `deletesUser` need a user that exists, so each creates one in `before` and passes its saved ID to the path's `id`. `deletesUser` deletes that user itself, so its `before` call has `keep: true` and the cleanup does not try to delete the user a second time.
+4. **See how the tests use the spec.** `getsUser` and `deletesUser` need a user that exists, so each creates one in `before` and passes its saved ID to the path's `id`. `deletesUser` deletes that user itself, so its `before` call has `cleanup: false` and the cleanup does not try to delete the user a second time.
 
    ```yaml title="services/users/openapi.test.yaml"
      - id: getsUser
@@ -176,7 +171,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
      - users#deleteUser removed from the spec: kept, marked deprecated
    --- a/services/users/users.api.yaml
    +++ b/services/users/users.api.yaml
-   @@ -39,3 +39,14 @@
+   @@ -38,3 +38,14 @@
         vars:
           id: ${fake.lorem.word}
         operationId: deleteUser
@@ -217,23 +212,23 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
    ```console
    $ vc check
    warning[V3203]: this api is deprecated
-     --> services/users/openapi.test.yaml:51:11
+     --> services/users/openapi.test.yaml:49:11
       |
-   51 |     call: users#deleteUser
+   49 |     call: users#deleteUser
       |           ^^^^^^^^^^^^^^^^ deprecated api
-     ::: services/users/users.api.yaml:42:5
+     ::: services/users/users.api.yaml:41:5
       |
-   42 |     deprecated: true
+   41 |     deprecated: true
       |     ---------- marked deprecated here
       = help: the operation left the spec; call the api that replaces it, or remove the call
 
    warning[V3203]: this api is deprecated
-     --> services/users/users.api.yaml:25:13
+     --> services/users/users.api.yaml:24:13
       |
-   25 |       call: deleteUser
+   24 |       call: deleteUser
       |             ^^^^^^^^^^ deprecated api
    ...
-   42 |     deprecated: true
+   41 |     deprecated: true
       |     ---------- marked deprecated here
       = help: the operation left the spec; call the api that replaces it, or remove the call
 
@@ -275,19 +270,19 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```console
    $ vc run users.contract
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
-   ✕ users.contract#returnsAUserWithARole — A created user reads back with a role   32ms
+   ✕ users.contract#returnsAUserWithARole — A created user reads back with a role    2ms
      error[V5101]: expect.body.schema
        --> services/users/contract.test.yaml:12:11
         |
      12 |           $file: ../../schemas/users/user.json
         |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /: "role" is a required property
 
-   0 passed · 1 failed                                          77ms · profile default
-   reports  /home/you/users-api/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
+   0 passed · 1 failed                                          2ms · profile dev
+   reports  /home/you/users-api/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
-   seed 1687080327133313: pass `--seed 1687080327133313` to run with the same generated data
+   seed 6634944939574356: pass `--seed 6634944939574356` to run with the same generated data
    ```
 
    The demo stores the fields it is sent, and `createUser` does not send a role. Sync never touches a request body, so add it yourself:
@@ -305,18 +300,18 @@ This page uses `vc demo` routes that are newer than v0.1.0: the served specs und
 
    ```console
    $ vc run
-   plan  6 tests (7 instances) in 2 files · profile default
+   plan  6 tests (7 instances) in 2 files · profile dev
 
-   ✓ users.openapi#rejectsInvalidCreateUser › email is not a string — Create user: rejects an invalid body   11ms
-   ✓ users.openapi#rejectsInvalidCreateUser › email missing — Create user: rejects an invalid body   13ms
-   ✓ users.openapi#listsUsers — List users                          26ms
-   ✓ users.openapi#deletesUser — Delete user                        36ms
-   ✓ users.openapi#getsUser — Get user                              41ms
-   ✓ users.openapi#createsUser — Create user                        42ms
-   ✓ users.contract#returnsAUserWithARole — A created user reads back with a role   42ms
+   ✓ users.openapi#rejectsInvalidCreateUser › email is not a string — Create user: rejects an invalid body    3ms
+   ✓ users.openapi#rejectsInvalidCreateUser › email missing — Create user: rejects an invalid body    3ms
+   ✓ users.openapi#createsUser — Create user                         4ms
+   ✓ users.openapi#deletesUser — Delete user                         4ms
+   ✓ users.openapi#getsUser — Get user                               4ms
+   ✓ users.openapi#listsUsers — List users                          16ms
+   ✓ users.contract#returnsAUserWithARole — A created user reads back with a role    4ms
 
-   7 passed                                                     53ms · profile default
-   reports  /home/you/users-api/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
+   7 passed                                                     20ms · profile dev
+   reports  /home/you/users-api/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
    $ vc sync --check
    fetched http://localhost:7421/openapi/users-v2.yaml (4 operations)
    $ echo $?
@@ -430,8 +425,7 @@ After any of the three, `vc sync --check` exits `0` again. `--take` and `--resol
 
 ```yaml title="services/users/users.api.yaml"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
-# users · api file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#api-files
-id: users
+# users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
 name: Users
 baseUrl: ${var.usersUrl}
 source:
@@ -487,8 +481,7 @@ apis:
 
 ```yaml title="services/users/openapi.test.yaml"
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/test.schema.json
-# users.openapi · test file · keys: https://github.com/v007m/vc-rs/blob/master/docs/design/syntax-reference.md#tests
-id: users.openapi
+# users.openapi · test file · keys: https://v007m.github.io/vc-rs/reference/syntax/tests/
 
 tests:
   - id: listsUsers
@@ -535,7 +528,7 @@ tests:
     name: Delete user
     before:
       - call: users#createUser
-        keep: true
+        cleanup: false
     call: users#deleteUser
     vars:
       id: ${var.userId}

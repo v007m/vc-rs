@@ -38,8 +38,8 @@ fn config(hook: &str) -> String {
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{baseUrl: 'http://x'}}\n\
          history: {{bodies: all}}\n\
          afterRun:\n  - id: flush\n    call: echo#send\n    expect: {{body: {{match: {{body.token: wrong}}}}}}\n\
-         alerts:\n  - on: [failure]\n    notify:\n      - webhook: {{url: '{hook}/webhook'}}\n\
-         \x20     - slack: {{webhook: '{hook}/slack'}}\n      - teams: {{webhook: '{hook}/teams'}}\n\
+         alerts:\n  - on: [failed]\n    notify:\n      - webhook: {{url: '{hook}/webhook'}}\n\
+         \x20     - slack: {{url: '{hook}/slack'}}\n      - teams: {{url: '{hook}/teams'}}\n\
          \x20     - pagerduty: {{routingKey: pd-route-1, url: '{hook}/pagerduty'}}\n"
     )
 }

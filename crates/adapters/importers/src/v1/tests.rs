@@ -64,7 +64,7 @@ fn endpoints_become_apis_with_their_url_options_and_body() {
     let create = api(users, "createUser");
     assert_eq!(create["vars"]["role"], "${fake.helpers.arrayElement('ADMIN', 'MEMBER')}");
     assert_eq!(create["vars"]["userName"], "${fake.person.fullName}");
-    assert_eq!(create["body"]["bio"], "${fake.lorem50}");
+    assert_eq!(create["body"]["bio"], "${generator.lorem50}");
     let update = api(users, "updateUser");
     assert_eq!(
         (update["method"].as_str(), update["path"].as_str()),
@@ -88,7 +88,7 @@ fn query_vars_and_auth_carry_over() {
     let orders = doc(&migration, "services/orders/orders.api.yaml");
     let place = api(orders, "placeOrder");
     assert_eq!(place["body"]["items"][1]["productId"], "${var.productIds[1]}");
-    assert_eq!(place["body"]["reference"], "${fake.shortText}");
+    assert_eq!(place["body"]["reference"], "${generator.shortText}");
     assert_eq!(place["auth"], "shopPartner");
 }
 
@@ -112,7 +112,7 @@ fn every_scenario_is_a_test_file_whose_dependencies_are_calls_made_first() {
     let update = test(crud, "updatesUser");
     let saved = json!({"userId": "${response.body.id}", "oldName": "${response.body.name}"});
     assert_eq!(update["before"], json!([{"call": "users#createUser", "save": saved}]));
-    assert_eq!(update["expect"]["body"]["match"], json!({"name": {"ne": "${var.oldName}"}}));
+    assert_eq!(update["expect"]["body"]["match"], json!({"name": {"$ne": "${var.oldName}"}}));
     assert_eq!(test(crud, "createsUser")["repeat"], 3);
     let checkout = doc(&migration, "services/orders/checkout.test.yaml");
     assert_eq!(checkout["vars"], json!({"tenant": "acme"}));

@@ -80,6 +80,11 @@ pub struct ActionReport {
     /// failing turn or a reused test's failing step. Empty when that part sent nothing; `None`
     /// means all of them.
     pub failing: Option<Range<usize>>,
+    /// The failure of an earlier attempt that the action's `retry` got past: a test whose action
+    /// passed only after one is flaky (D862).
+    pub retried: Option<Box<Failure>>,
+    /// How many times the action ran for this report: one, plus each `retry` it took (D976).
+    pub attempts: u32,
 }
 
 impl ActionReport {
@@ -96,6 +101,8 @@ impl ActionReport {
             exchanges: Vec::new(),
             warnings: Vec::new(),
             failing: None,
+            retried: None,
+            attempts: 1,
         }
     }
 

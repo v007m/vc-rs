@@ -38,5 +38,5 @@ fn diagnostic(span: SourceSpan, whole: &str, comment: &str) -> Diagnostic {
     Diagnostic::new(Code::V3204, span, format!("YAML reads `{comment}` as a comment, cutting the value short"))
         .label("the value ends before the `#`")
         .help("quote the value to keep the `#` and what follows it")
-        .fix(Fix::suggested("Quote the value", vec![TextEdit::replace(span, scalar::double_quote(whole))]))
+        .fix(Fix::suggested("Write the value in quotes", vec![TextEdit::replace(span, scalar::double_quote(whole))]))
 }

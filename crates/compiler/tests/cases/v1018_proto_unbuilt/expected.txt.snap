@@ -1,0 +1,14 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v1018_proto_unbuilt/project
+---
+error[V1018]: shop/v1/orders.proto does not compile: name 'Money' is not defined
+  --> proto/shop/v1/orders.proto:24:3
+   |
+24 |   Money total = 2;
+   |   ^^^^^ the `.proto` compiler stopped here
+  ::: services/orders/orders.api.yaml:5:10
+   |
+ 5 |   proto: shop/v1/orders.proto
+   |          -------------------- named here
+   = help: fix the `.proto`; imports are looked up under `grpc.protoRoots`, and the well-known types are built in

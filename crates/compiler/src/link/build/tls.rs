@@ -2,12 +2,16 @@
 //! renders and reads them when the run starts.
 
 use indexmap::IndexMap;
-use vc_model::{ClientCert, ClientMaterial, Config, ProfileId, Template, TlsClient, TlsClientId, TlsConfig};
+use vc_model::{
+    ClientCert, ClientMaterial, Config, FILE_KEY, Part, ProfileId, Template, TemplateValue, TlsClient, TlsClientId,
+    TlsConfig,
+};
 use vc_parser::Node;
 
 use super::{Build, Built, read};
-use crate::link::project;
 use crate::link::project::Source;
+use crate::link::{assets, project};
+use crate::parts::Piece;
 
 /// The `clientCert` that sends no certificate.
 pub const NO_CLIENT_CERT: &str = "none";
@@ -51,13 +55,48 @@ impl<'a> Build<'_, 'a> {
     }
 }
 
-/// `ca`: one template, or a list of them.
+/// `ca`: one PEM text or `{$file}`, or a list of them.
 fn ca(source: &Source<'_>, tls: &Node) -> Vec<Template> {
     let Some(ca) = tls.get("ca") else { return Vec::new() };
-    if ca.as_scalar().is_some() {
-        return read::template(source, ca).into_iter().collect();
+    if !matches!(ca.value, vc_parser::Value::Seq(_)) {
+        return pem(source, ca).into_iter().collect();
     }
-    ca.items().iter().filter_map(|item| read::template(source, item)).collect()
+    let lowered = match source.piece(ca) {
+        Some(Piece::Value(TemplateValue::List(items))) => items.as_slice(),
+        _ => &[],
+    };
+    ca.items()
+        .iter()
+        .enumerate()
+        .filter_map(|(at, item)| file_ref(source, item).or_else(|| text(lowered.get(at)?)))
+        .collect()
+}
+
+/// The template a lowered `ca` item is, when it is text.
+fn text(value: &TemplateValue) -> Option<Template> {
+    match value {
+        TemplateValue::String(template) => Some(template.clone()),
+        _ => None,
+    }
+}
+
+/// PEM text as a template, or the project path of a `{$file: path}` as a literal one: the run
+/// reads a value that is not PEM as that path (D875).
+fn pem(source: &Source<'_>, node: &Node) -> Option<Template> {
+    if let Some(file) = file_ref(source, node) {
+        return Some(file);
+    }
+    match source.piece(node)? {
+        Piece::Template(template) | Piece::Value(TemplateValue::String(template)) => Some(template.clone()),
+        _ => None,
+    }
+}
+
+/// The literal template of the project path a `{$file: path}` at `node` names.
+fn file_ref(source: &Source<'_>, node: &Node) -> Option<Template> {
+    let [only] = node.entries() else { return None };
+    let path = assets::resolve(&assets::folder(source.path), only.value.as_str().filter(|_| only.key == FILE_KEY)?)?;
+    Some(Template { parts: vec![Part::Literal(path)] })
 }
 
 /// `pkcs12` with its `passphrase`, or `cert` and `key`; `None` when neither is whole.
@@ -66,5 +105,6 @@ fn material(source: &Source<'_>, node: &Node) -> Option<ClientMaterial> {
     if let Some(file) = template("pkcs12") {
         return Some(ClientMaterial::Pkcs12 { file, passphrase: template("passphrase") });
     }
-    Some(ClientMaterial::Pem { cert: template("cert")?, key: template("key")? })
+    let pem = |key: &str| node.get(key).and_then(|value| pem(source, value));
+    Some(ClientMaterial::Pem { cert: pem("cert")?, key: pem("key")? })
 }

@@ -45,17 +45,17 @@ The test output never shows it. A check on the header the server echoed back pri
 
 A value from the process environment beats `.env`. With `LAB_TOKEN=from-process-env` exported, the server received `Bearer from-process-env`.
 
-When the token is missing, every call that uses it fails:
+When the token is missing, `vc check` stops with V1005:
 
 ```console
-error[V5114]: credentials could not be obtained: `labBearer` needs `token`
+error[V1005]: a `bearer` auth needs `token`
 ```
 
 For a token that expires, use an [oauth2](/vc-rs/reference/auth/oauth2-client-credentials/) type or a [flow](/vc-rs/reference/auth/flow/) instead.
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 auth:
   - id: labBearer
@@ -70,7 +70,8 @@ auth:
 
 ## Common errors
 
-- [V5114](/vc-rs/reference/diagnostics/v5114/): `token` is missing.
+- [V1005](/vc-rs/reference/diagnostics/v1005/): `token` is missing.
+- [V5114](/vc-rs/reference/diagnostics/v5114/): the token renders unusable at run time.
 - [V2106](/vc-rs/reference/diagnostics/v2106/): the secret is not declared in `.env.schema`.
 
 ## Related

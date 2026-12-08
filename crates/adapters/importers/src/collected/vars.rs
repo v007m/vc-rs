@@ -29,7 +29,7 @@ const DYNAMIC: [(&str, &str); 16] = [
     ("$randomUUID", "string.uuid"),
     ("$randomEmail", "internet.email"),
     ("$randomExampleEmail", "internet.email"),
-    ("$randomUserName", "internet.userName"),
+    ("$randomUserName", "internet.username"),
     ("$randomFullName", "person.fullName"),
     ("$randomFirstName", "person.firstName"),
     ("$randomJobTitle", "person.jobTitle"),

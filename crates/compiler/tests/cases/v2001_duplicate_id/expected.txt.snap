@@ -6,7 +6,7 @@ error[V2001]: two files have the ID `users`
  --> services/users/users.api.yaml:1:1
   |
 1 | apis:
-  | ^^^^ this file's ID
+  | ^^^^ this file's ID `users`, from its path
  ::: services/users.api.yaml:1:1
   |
 1 | apis:

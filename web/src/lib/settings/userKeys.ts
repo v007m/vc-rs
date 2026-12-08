@@ -19,7 +19,7 @@ export type UserRow = Readonly<{
 }>;
 
 const word = '[A-Za-z][A-Za-z0-9]*';
-const nested = new RegExp(`^(defaults|reports)(\\.${word})+$`);
+const nested = new RegExp(`^(limits|defaults|reports)(\\.${word})+$`);
 const varKey = /^vars\.[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
@@ -28,11 +28,11 @@ const varKey = /^vars\.[A-Za-z_][A-Za-z0-9_]*$/;
  */
 export function userKeyProblem(key: string): string | undefined {
   if (key === '') return 'Enter a key.';
-  if (key === 'profile' || nested.test(key) || varKey.test(key)) return undefined;
+  if (key === 'profiles' || nested.test(key) || varKey.test(key)) return undefined;
   if (key.startsWith('vars.')) {
     return 'A var name starts with a letter or _, followed by letters, digits and _.';
   }
-  return 'Use profile, defaults.<name>, reports.<name> or vars.<name>.';
+  return 'Use profiles, limits.<name>, defaults.<name>, reports.<name> or vars.<name>.';
 }
 
 /** Whether `value` is the redactor's mask, so its content is never shown or edited. */

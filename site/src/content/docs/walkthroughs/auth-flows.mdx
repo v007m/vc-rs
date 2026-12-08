@@ -1,6 +1,6 @@
 ---
 title: "Auth flows"
-description: Call protected APIs with bearer, basic, API key, OAuth2 client credentials and a multi-step login flow, keep secrets in .env, and see the token cache and redaction at work.
+description: Call protected APIs with bearer, basic, API key, OAuth2 client credentials and a multi-request login flow, keep secrets in .env, and see the token cache and redaction at work.
 sidebar: { order: 2 }
 ---
 
@@ -13,13 +13,9 @@ By the end you will know how to:
 
 - keep secrets out of your YAML with `.env.schema` and `.env`
 - use `bearer`, `basic`, `apiKey` (in a header and in the query) and `oauth2ClientCredentials`
-- write a multi-step `flow` login with `apply`, `expiresIn` and `refreshOn`
+- write a multi-request `flow` login with `apply`, `expiresIn` and `refreshOn`
 - confirm that a token is fetched once per run, not once per call
 - override auth for one test, or turn it off with `auth: none`
-
-<Aside type="caution" title="Needs the demo from master">
-This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/auth/me`, `/auth/logout` and `/oauth/token`. Until the next release, install `vc` and `vc-demo` from `master`: `brew install --HEAD v007m/tap/vibranium` (see [Homebrew](/vc-rs/start/install/#homebrew)), or `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked` (see [Cargo](/vc-rs/start/install/#cargo)).
-</Aside>
 
 ## Before you start
 
@@ -28,7 +24,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
   ```console
   $ vc demo start --detach
-  demo running on http://localhost:7421 (pid 61554); `vc demo stop` stops it
+  demo running on http://localhost:7421 (pid 61554); stop it with `vc demo stop --port 7421`
   ```
 
   It has a few routes this page uses (all of them are in [`vc demo`](/vc-rs/reference/cli/demo/#what-it-serves)):
@@ -50,7 +46,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    vars:
      demoUrl: http://localhost:7421
    profiles:
-     - id: default
+     - id: dev
        default: true
    secrets:
      provider: env
@@ -127,9 +123,10 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
       |            ^^^^^^^^^^^^^^^^^^^^^ SHOP_APIKEY is not in .env.schema
       = help: add the line `SHOP_APIKEY=` to `.env.schema` at the project root, or fix the name
       = help: did you mean `SHOP_API_KEY`?
-      = fix: Replace with SHOP_API_KEY (certain)
+      = fix: Write `SHOP_API_KEY`
 
    1 error · 0 warnings · 1 file checked
+   more checks run once these are fixed
    ```
 
    Put the name back to `SHOP_API_KEY` before you go on.
@@ -169,7 +166,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
          body:
            match:
              headers.authorization:
-               startsWith: "Bearer "
+               $startsWith: "Bearer "
 
      - id: logsInWithBasicAuth
        name: Logs in with HTTP basic auth
@@ -184,7 +181,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
        name: Rejects basic auth for another user
        call: demo#token
        auth:
-         id: clientBasic
+         use: clientBasic
          vars:
            user: someone
        expect:
@@ -198,7 +195,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
          body:
            match:
              headers.x-api-key:
-               exists: true
+               $exists: true
 
      - id: sendsKeyInQuery
        name: Sends the API key in the query string
@@ -208,7 +205,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
          body:
            match:
              query.api_key:
-               exists: true
+               $exists: true
 
      - id: rejectsMissingCredentials
        name: Rejects a token request without credentials
@@ -222,7 +219,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run demo.auth
-   plan  6 tests in 1 file · profile default
+   plan  6 tests in 1 file · profile dev
 
    Auth schemes against the demo
    ✓ demo.auth#rejectsMissingCredentials — Rejects a token request without credentials   16ms
@@ -232,7 +229,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    ✓ demo.auth#sendsKeyInQuery — Sends the API key in the query string   19ms
    ✓ demo.auth#rejectsWrongUser — Rejects basic auth for another user   25ms
 
-   6 passed                                                     28ms · profile default
+   6 passed                                                     28ms · profile dev
    reports  /home/you/auth-demo/.vibranium/reports/1/ctrf.json
    ```
 
@@ -243,7 +240,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    ```console
    $ vc explain demo.auth#rejectsWrongUser
    demo.auth#rejectsWrongUser  Rejects basic auth for another user
-   profile  default
+   profile  dev
    call demo#token
      POST http://localhost:7421/oauth/token
      vars
@@ -252,7 +249,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
        content-type  application/x-www-form-urlencoded  (api demo#token)
      auth  clientBasic  (call)
      expect
-       status: 401  (test demo.auth#rejectsWrongUser)
+       expect.status: 401  (test demo.auth#rejectsWrongUser)
    ```
 
    The `auth` line names the auth in effect and the level that chose it: `(call)` is the test's own `auth:`. For `logsInWithBasicAuth` it reads `(api demo#token)`. It does not list the `vars` the test passes to the auth, so `user: someone` is not shown.
@@ -270,8 +267,8 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
      - id: demoLogin
        type: flow
        vars:
-         lifetime: 60          # a default; the login step saves the real value
-       steps:
+         lifetime: 60          # a default; the login request saves the real value
+       requests:
          - id: login
            method: POST
            url: ${var.demoUrl}/auth/token
@@ -288,9 +285,9 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    ```
 
    - `oauth2ClientCredentials` posts the client ID and secret to `tokenUrl` and sends the token it gets back as a bearer token.
-   - `flow` is for any other login. Its `steps` are ordinary requests, and their `save` values become vars. `apply` says what to add to each request that uses the flow. `expiresIn` says when to log in again. `refreshOn` lists the statuses that mean "the token is no longer good": on one of them, vc logs in again and retries the request once.
+   - `flow` is for any other login. Its `requests` are ordinary requests, and their `save` values become vars. `apply` says what to add to each request that uses the flow. `expiresIn` says when to log in again. `refreshOn` lists the statuses that mean "the token is no longer good": on one of them, vc logs in again and retries the request once.
 
-   `expiresIn` and `apply` both see what the steps save, so `vc check` needs no default for `lifetime`. The one in the flow's `vars` is kept as documentation: the value the login step saves replaces it when the flow runs.
+   `expiresIn` and `apply` both see what the requests save, so `vc check` needs no default for `lifetime`. The one in the flow's `vars` is kept as documentation: the value the login request saves replaces it when the flow runs.
 
 6. **Call the signed-in routes with them.** Here the whole api file uses `demoLogin`, and one api overrides it with `demoOauth`. Each test runs three times with `repeat: 3`.
 
@@ -352,7 +349,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    $ curl -s -X POST localhost:7421/auth/token
    {"access_token":"demo-token-2","expires_in":3600,"token_type":"Bearer"}
    $ vc run account.session
-   plan  3 tests (7 instances) in 1 file · profile default
+   plan  3 tests (7 instances) in 1 file · profile dev
 
    Signed-in calls against the demo
    ✓ account.session#rejectsAnonymousCaller — Rejects a caller with no token    3ms
@@ -363,7 +360,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    ✓ account.session#readsProfileWithOauth [repeat 3] — Reads the profile with a client-credentials token    8ms
    ✓ account.session#readsProfileWithOauth [repeat 1] — Reads the profile with a client-credentials token    8ms
 
-   7 passed                                                     9ms · profile default
+   7 passed                                                     9ms · profile dev
    reports  /home/you/auth-demo/.vibranium/reports/2/ctrf.json
    $ curl -s -X POST localhost:7421/auth/token
    {"access_token":"demo-token-5","expires_in":3600,"token_type":"Bearer"}
@@ -388,12 +385,12 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run account.refresh
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Token refresh
    ✓ account.refresh#logsInAgainAfterLogout — Signs in again once the token is revoked   26ms
 
-   1 passed                                                     28ms · profile default
+   1 passed                                                     28ms · profile dev
    reports  /home/you/auth-demo/.vibranium/reports/3/ctrf.json
    ```
 
@@ -401,7 +398,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run account.refresh
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Token refresh
    ✕ account.refresh#logsInAgainAfterLogout — Signs in again once the token is revoked   10ms
@@ -411,7 +408,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
      10 |           status: 200
         |                   ^^^ expected [200], got 401
 
-   0 passed · 1 failed                                          11ms · profile default
+   0 passed · 1 failed                                          11ms · profile dev
    reports  /home/you/auth-demo/.vibranium/reports/4/ctrf.json
    next     vc run --failed
    ```
@@ -445,7 +442,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run demo.leak
-   plan  2 tests in 1 file · profile default
+   plan  2 tests in 1 file · profile dev
 
    Secrets stay hidden
    ✕ demo.leak#echoesBearerToken — Echoes the bearer token (fails on purpose)    4ms
@@ -461,7 +458,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
      20 |           query.api_key: nothing
         |                          ^^^^^^^ expected "nothing", got "••••"
 
-   0 passed · 2 failed                                          7ms · profile default
+   0 passed · 2 failed                                          7ms · profile dev
    reports  /home/you/auth-demo/.vibranium/reports/5/ctrf.json
    next     vc run --failed
    ```
@@ -470,11 +467,11 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc history show last
-       5  2026-11-18 09:57Z  failed     0 passed · 2 failed · 0 blocked · 0 skipped  profile default  demo.leak
+       5  2026-11-18 09:57Z  failed     0 passed · 2 failed  profile dev  demo.leak
      failed   demo.leak#echoesBearerToken
-              match.headers.authorization: expected "Bearer nope", got "••••"
+              expect.body.match.headers.authorization: expected "Bearer nope", got "••••"
      failed   demo.leak#echoesQueryKey
-              match.query.api_key: expected "nothing", got "••••"
+              expect.body.match.query.api_key: expected "nothing", got "••••"
    ```
 
    Delete `leak.test.yaml` when you are done.
@@ -483,7 +480,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run
-   error: secrets: V5114: the declared secret `OAUTH_CLIENT_SECRET` has no value
+   error[V5114]: secrets: the declared secret `OAUTH_CLIENT_SECRET` has no value
      = help: set it in the environment or the project's `.env` (or in the `secrets.provider`), or remove it from `.env.schema`
    $ echo $?
    2
@@ -493,7 +490,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run demo.auth
-   plan  6 tests in 1 file · profile default
+   plan  6 tests in 1 file · profile dev
 
    Auth schemes against the demo
    ✓ demo.auth#sendsBearerToken — Sends the bearer token            15ms
@@ -503,7 +500,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    ✓ demo.auth#logsInWithBasicAuth — Logs in with HTTP basic auth   22ms
    ✓ demo.auth#rejectsWrongUser — Rejects basic auth for another user   30ms
 
-   6 passed                                                     37ms · profile default
+   6 passed                                                     37ms · profile dev
    reports  /home/you/auth-demo/.vibranium/reports/6/ctrf.json
    ```
 
@@ -524,7 +521,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
 
    ```console
    $ vc run account.session
-   plan  3 tests (7 instances) in 1 file · profile default
+   plan  3 tests (7 instances) in 1 file · profile dev
 
    Signed-in calls against the demo
    ✕ account.session#readsProfileWithOauth [repeat 1] — Reads the profile with a client-credentials token    0ms
@@ -541,7 +538,7 @@ This page uses `vc demo` routes that are newer than v0.1.0: `/auth/token`, `/aut
    ✓ account.session#readsProfileAfterLogin [repeat 3] — Reads the profile after a flow login   11ms
    ✓ account.session#readsProfileAfterLogin [repeat 1] — Reads the profile after a flow login   11ms
 
-   4 passed · 3 failed                                          16ms · profile default
+   4 passed · 3 failed                                          16ms · profile dev
    reports  /home/you/auth-demo/.vibranium/reports/7/ctrf.json
    next     vc run --failed
    ```
@@ -585,7 +582,7 @@ project: auth-demo
 vars:
   demoUrl: http://localhost:7421
 profiles:
-  - id: default
+  - id: dev
     default: true
 secrets:
   provider: env
@@ -619,8 +616,8 @@ auth:
   - id: demoLogin
     type: flow
     vars:
-      lifetime: 60          # a default; the login step saves the real value
-    steps:
+      lifetime: 60          # a default; the login request saves the real value
+    requests:
       - id: login
         method: POST
         url: ${var.demoUrl}/auth/token
@@ -655,7 +652,7 @@ project: auth-demo
 vars:
   demoUrl: http://localhost:7421
 profiles:
-  - id: default
+  - id: dev
     default: true
 auth:
   - id: demoOauth
@@ -681,7 +678,7 @@ auth:
 ## Next
 
 - [Auth reference](/vc-rs/reference/auth/): every auth type and field
-- [Login flows](/vc-rs/reference/auth/flow/): `steps`, `apply`, `expiresIn` and `refreshOn` in detail
+- [Login flows](/vc-rs/reference/auth/flow/): `requests`, `apply`, `expiresIn` and `refreshOn` in detail
 - [Secrets](/vc-rs/reference/auth/secrets/): providers, `.env.schema` and Varlock
 - [The `steps` keyword](/vc-rs/reference/syntax/steps/): multi-call tests like the refresh test above
 - [`vc run`](/vc-rs/reference/cli/run/): selectors and run flags

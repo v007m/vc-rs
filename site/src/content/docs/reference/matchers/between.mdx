@@ -1,29 +1,29 @@
 ---
-title: "`between`"
-description: "The between matcher passes when a value lies in an inclusive range."
+title: "`$between`"
+description: "The `$between` matcher passes when a value lies in an inclusive range."
 sidebar: { order: 17 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`between` passes when the value is at least the low bound and at most the high bound.
+`$between` passes when the value is at least the low bound and at most the high bound.
 
 ```yaml
 expect:
   body:
     match:
-      body.total: {between: [40, 50]}
+      total: {$between: [40, 50]}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `between` | list of two values: `[low, high]` | — | yes | Both ends are included. Values are numbers, strings, durations or sizes. |
+| `$between` | list of two values: `[low, high]` | — | yes | Both ends are included. Values are numbers, strings, durations or sizes. |
 
 ## The API
 
-The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder` and `sample#listUsers`. `reflectOrder` posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. `listUsers` sends `GET /users`, and the demo answers with two users. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
   - id: listUsers
@@ -31,10 +31,10 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
     method: GET
     path: /users
   ...
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       total: 42.5
       qty: 3
@@ -43,15 +43,12 @@ The examples call `sample#echoOrder` and `sample#listUsers`. `echoOrder` posts a
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 63 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "day": "2026-11-10",
-    "qty": 3,
-    "total": 42.5,
-    ...
-  },
+  "day": "2026-11-10",
+  "qty": 3,
+  "total": 42.5,
   ...
 }
 ```
@@ -64,22 +61,22 @@ The total is 42.5.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: totalInRange
+  - id: keepsTotalInRange
     name: Total is between 40 and 50
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {between: [40, 50]}
+          total: {$between: [40, 50]}
 ```
 
 ```console
-$ vc run sample.between#totalInRange
-plan  1 test in 1 file · profile default
+$ vc run sample.between#keepsTotalInRange
+plan  1 test in 1 file · profile dev
 
-✓ sample.between#totalInRange — Total is between 40 and 50        0ms
+✓ sample.between#keepsTotalInRange — Total is between 40 and 50    0ms
 
-1 passed                                                     22ms · profile default
+1 passed                                                     22ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -89,22 +86,22 @@ A bound equal to the value passes.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: qtyAtEdge
+  - id: acceptsQtyAtEdge
     name: Quantity is between 1 and 3
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {between: [1, 3]}
+          qty: {$between: [1, 3]}
 ```
 
 ```console
-$ vc run sample.between#qtyAtEdge
-plan  1 test in 1 file · profile default
+$ vc run sample.between#acceptsQtyAtEdge
+plan  1 test in 1 file · profile dev
 
-✓ sample.between#qtyAtEdge — Quantity is between 1 and 3          0ms
+✓ sample.between#acceptsQtyAtEdge — Quantity is between 1 and 3    0ms
 
-1 passed                                                     25ms · profile default
+1 passed                                                     25ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -114,22 +111,22 @@ ISO dates compare as strings, which matches their order in time.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: dayInYear
+  - id: checksDayInYear
     name: Day is in 2026
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.day: {between: ["2026-01-01", "2026-12-31"]}
+          day: {$between: ["2026-01-01", "2026-12-31"]}
 ```
 
 ```console
-$ vc run sample.between#dayInYear
-plan  1 test in 1 file · profile default
+$ vc run sample.between#checksDayInYear
+plan  1 test in 1 file · profile dev
 
-✓ sample.between#dayInYear — Day is in 2026                       3ms
+✓ sample.between#checksDayInYear — Day is in 2026                 3ms
 
-1 passed                                                     4ms · profile default
+1 passed                                                     4ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -141,49 +138,50 @@ The report shows the range and the value.
 tests:
   - id: failsOutOfRange
     name: Total is between 0 and 10
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {between: [0, 10]}
+          total: {$between: [0, 10]}
 ```
 
 ```console
 $ vc run sample.between#failsOutOfRange
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.between#failsOutOfRange — Total is between 0 and 10      0ms
-  error[V5101]: expect.body.match.body.total
-    --> services/sample/between.test.yaml:29:23
+✕ sample.between#failsOutOfRange — Total is between 0 and 10      1ms
+  error[V5101]: expect.body.match.total
+    --> services/sample/between.test.yaml:29:18
      |
-  29 |           body.total: {between: [0, 10]}
-     |                       ^^^^^^^^^^^^^^^^^^ expected {"between":[0,10]}, got 42.5
+  29 |           total: {$between: [0, 10]}
+     |                  ^^^^^^^^^^^^^^^^^^^ expected {"$between":[0,10]}, got 42.5
 
-0 passed · 1 failed                                          96ms · profile default
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
 ### A size range
 
-Under `size`, the bounds are sizes.
+Under `body.size`, the bounds are sizes.
 
 ```yaml title="services/sample/between.test.yaml"
 tests:
-  - id: smallBody
+  - id: keepsBodySmall
     name: Body is between 10 bytes and 1 KiB
     call: sample#listUsers
     expect:
-      size: {between: [10b, 1kb]}
+      body:
+        size: {$between: [10b, 1kb]}
 ```
 
 ```console
-$ vc run sample.between#smallBody
-plan  1 test in 1 file · profile default
+$ vc run sample.between#keepsBodySmall
+plan  1 test in 1 file · profile dev
 
-✓ sample.between#smallBody — Body is between 10 bytes and 1 KiB    0ms
+✓ sample.between#keepsBodySmall — Body is between 10 bytes and 1 KiB    0ms
 
-1 passed                                                     7ms · profile default
+1 passed                                                     7ms · profile dev
 reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -192,31 +190,31 @@ reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: totalInRange
+  - id: keepsTotalInRange
     name: Total is between 40 and 50
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.total: {between: [40, 50]}
+          total: {$between: [40, 50]}
 `} />
 
 ## How it behaves
 
 - The range is inclusive on both ends.
 - The list must hold exactly two values, low first.
-- Ordered comparisons work on two numbers or on two strings. Strings compare by character code, so ISO dates such as `2026-11-10` sort correctly. A number compared with a string fails. Under `timing` the argument is a duration such as `500ms`, and under `size` it is a size such as `1kb`.
+- Ordered comparisons work on two numbers or on two strings. Strings compare by character code, so ISO dates such as `2026-11-10` sort correctly. A number compared with a string fails. Under `timing` the argument is a duration such as `500ms`, and under `body.size` it is a size such as `1kb`.
 - A missing value fails.
 
 ## Common errors
 
-- [V2306](/vc-rs/reference/diagnostics/v2306/): the argument is not a list (`between needs a list of two values`) or does not hold exactly two values (`between needs exactly two values, low and high`).
-- [V2301](/vc-rs/reference/diagnostics/v2301/): under `timing` or `size`, a bound has no unit.
+- [V2306](/vc-rs/reference/diagnostics/v2306/): the argument is not a list (`$between` needs a list of two values) or does not hold exactly two values (`$between` needs exactly two values, low and high).
+- [V2301](/vc-rs/reference/diagnostics/v2301/): under `timing` or `body.size`, a bound has no unit.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [gte](/vc-rs/reference/matchers/gte/)
-- [lte](/vc-rs/reference/matchers/lte/)
-- [in](/vc-rs/reference/matchers/in/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [$gte](/vc-rs/reference/matchers/gte/)
+- [$lte](/vc-rs/reference/matchers/lte/)
+- [$in](/vc-rs/reference/matchers/in/)
+- [All matchers](/vc-rs/reference/matchers/)

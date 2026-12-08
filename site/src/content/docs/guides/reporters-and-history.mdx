@@ -21,11 +21,11 @@ Every `vc run` produces three kinds of output:
 
 ```console
 $ vc run sample.extra --include-skipped
-plan  3 tests (4 instances) in 1 file · profile default
+plan  3 tests (4 instances) in 1 file · profile dev
 
 ✓ sample.extra#echoesBody — Echoes the body back                  0ms
 ✕ sample.extra#findsAda — Finds Ada first                         0ms
-  error[V5101]: expect.body.match.[0].name
+  error[V5101]: expect.body.match[0].name
     --> services/sample/extra.test.yaml:35:23
      |
   35 |           "[0].name": Grace Hopper
@@ -33,7 +33,7 @@ plan  3 tests (4 instances) in 1 file · profile default
 ✓ sample.extra#rejectsBadEmail › empty — Rejects a bad email      4ms
 ✓ sample.extra#rejectsBadEmail › no at sign — Rejects a bad email    5ms
 
-3 passed · 1 failed                                          12ms · profile default
+3 passed · 1 failed                                          12ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/35/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 seed 3637539704535115: pass `--seed 3637539704535115` to run with the same generated data
@@ -78,7 +78,7 @@ A testcase is named by its label, the full test ID. A failure keeps the short me
 
 ```xml title="junit.xml"
 <testcase name="users.openapi#getsUser" classname="users.openapi" time="0.007" file="services/users/openapi.test.yaml" line="23">
-  <failure message="status: expected [200], got 404" type="V5101">  error[V5101]: expect.status
+  <failure message="expect.status: expected [200], got 404" type="V5101">  error[V5101]: expect.status
     --&gt; services/users/openapi.test.yaml:27:15
   ...
 </testcase>
@@ -98,7 +98,7 @@ Each test has the standard CTRF fields (`name`, `status`, `duration`, `message`,
 {
   "name": "users.openapi#deletesUser",
   "status": "failed",
-  "message": "status: expected [204], got 405",
+  "message": "expect.status: expected [204], got 405",
   "filePath": "services/users/openapi.test.yaml",
   "line": 28,
   "duration": 6,
@@ -138,13 +138,13 @@ Every run (and every `vc load` run) is stored in `.vibranium/history.db`.
 
 ```console
 $ vc history --limit 3
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
-   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile default  sample.strict
-   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile default  sample.strict
+   80  2026-11-10 18:01Z  failed     3 passed · 1 failed  profile dev  sample.extra
+   79  2026-11-10 18:00Z  cancelled  load · 212 iterations · 0 errors  profile dev  sample.strict
+   78  2026-11-10 18:00Z  failed     load · 473 iterations · 0 errors  profile dev  sample.strict
 $ vc history show 80
-   80  2026-11-10 18:01Z  failed     3 passed · 1 failed · 0 blocked · 0 skipped  profile default  sample.extra
+   80  2026-11-10 18:01Z  failed     3 passed · 1 failed  profile dev  sample.extra
   failed   sample.extra#findsAda
-           match[0].name: expected "Grace Hopper", got "Ada Lovelace"
+           expect.body.match[0].name: expected "Grace Hopper", got "Ada Lovelace"
 ```
 
 For a load run, `vc history show` lists the thresholds it breached and its errors under each test, as `vc load` printed them. `--json` lists the same lines as `findings`:
@@ -152,8 +152,8 @@ For a load run, `vc history show` lists the thresholds it breached and its error
 ```console
 $ vc history show 81
    81  2026-11-12 13:05Z  failed     load · 40 iterations · 30 errors  profile local  smoke
-  breached errorRate at 75% (lt 1%)
-  breached users.crud#getsCreatedUser: p95 at 8.767 ms (lt 1 ms)
+  breached errorRate at 75% ($lt 1%)
+  breached users.crud#getsCreatedUser: p95 at 8.767ms ($lt 1ms)
   test users.crud#listsUsers
     errors users#list 200 V5101 × 30
 ```
@@ -177,12 +177,12 @@ The [`history`](/vc-rs/reference/config/history/) block sets how many runs to ke
 
 ```yaml title="vibranium.config.yaml"
 history:
-  keep: 50            # runs kept after each run, or `all`
-  bodies: failures    # none, failures or all
+  keepRuns: 50            # runs kept after each run, or `all`
+  bodies: failed    # none, failed or all
   maxBodySize: 64kb   # a longer body is cut
 ```
 
-To drop old runs now, run `vc history prune --keep 20`. A dropped run's report folder, `.vibranium/reports/<run>/`, goes with it. `vc` marks each run's folder with an empty `.vc-run` file and removes no other folder.
+To drop old runs now, run `vc history prune --keep 20`. A dropped run's report folder, `<reports.dir>/<run>/` (by default `.vibranium/reports/<run>/`), goes with it. `vc` marks each run's folder with an empty `.vc-run` file and removes no other folder.
 
 <Aside type="note">
 `.vibranium/` is git-ignored, so history stays on each machine. To keep it in CI, cache the folder; see [CI](/vc-rs/guides/ci/#cache-between-ci-runs).

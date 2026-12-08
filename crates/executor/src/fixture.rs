@@ -132,11 +132,13 @@ impl Fixture {
             timeout: None,
             http_retry: None,
             stream: None,
+            grpc: None,
             exchange: Vec::new(),
             expect,
             save,
             save_on: Matcher::Status(vec![StatusPattern::Class(2)]),
             save_on_written: false,
+            effect: None,
             cleanup,
             hooks,
             deprecated: false,
@@ -287,6 +289,15 @@ impl Fixture {
 /// Run inputs with a seeded random source and `env` as the environment.
 pub fn inputs(env: &[(&str, &str)]) -> RunInputs {
     RunInputs::new(Arc::new(ScriptedRandom::seeded(1)), Arc::new(MemoryEnvironment::new(env)))
+}
+
+/// A response with `code` and `body` as JSON.
+pub fn json_response(code: u16, body: &serde_json::Value) -> vc_model::HttpResponse {
+    let mut response = vc_testkit::status(code);
+    response.headers.insert(http::header::CONTENT_TYPE, http::HeaderValue::from_static("application/json"));
+    response.body = bytes::Bytes::from(body.to_string());
+    response.wire_size = response.body.len() as u64;
+    response
 }
 
 pub fn literal(text: &str) -> Template {

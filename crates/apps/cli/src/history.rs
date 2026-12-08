@@ -33,7 +33,7 @@ enum HistoryCommand {
     },
     /// Drops the oldest stored runs and their report snapshots.
     Prune {
-        /// The runs to keep, newest first; the config's `history.keep` when not given.
+        /// The runs to keep, newest first; the config's `history.keepRuns` when not given.
         #[arg(long, value_name = "N")]
         keep: Option<u32>,
     },

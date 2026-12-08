@@ -30,8 +30,8 @@ input_file: crates/compiler/tests/cases/v2002_unknown_client_cert/project
       ],
       "fixes": [
         {
-          "title": "Replace with staging",
-          "certain": true,
+          "title": "Write `staging`",
+          "certain": false,
           "edits": [
             {
               "path": "vibranium.config.yaml",
@@ -66,8 +66,8 @@ input_file: crates/compiler/tests/cases/v2002_unknown_client_cert/project
       ],
       "fixes": [
         {
-          "title": "Replace with partnerCert",
-          "certain": true,
+          "title": "Write `partnerCert`",
+          "certain": false,
           "edits": [
             {
               "path": "vibranium.config.yaml",

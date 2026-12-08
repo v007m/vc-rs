@@ -51,7 +51,7 @@ impl Engine {
         let body = response.and_then(|response| response.get("body"));
         let fields = call.fields.iter().map(|field| expected(field, body)).collect::<Result<Vec<_>, _>>()?;
         let yaml = test_yaml(call, named.item.unwrap_or_default(), (status, &fields));
-        let comment = format!("# {} · saved from vc call {api} · keys: {DOCS}#tests", call.id);
+        let comment = format!("# {} · saved from vc call {api} · keys: {DOCS}syntax/tests/", call.id);
         self.added(&project, NewItem::test(named, yaml, comment))
     }
 }

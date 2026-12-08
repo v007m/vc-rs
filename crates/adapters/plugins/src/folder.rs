@@ -86,7 +86,7 @@ mod tests {
         let from = tempfile::tempdir().unwrap();
         fs::create_dir_all(from.path().join("lib/.git")).unwrap();
         fs::create_dir_all(from.path().join(".git")).unwrap();
-        fs::write(from.path().join("vibranium-plugin.yaml"), "id: report\n").unwrap();
+        fs::write(from.path().join("vibranium.plugin.yaml"), "id: report\n").unwrap();
         fs::write(from.path().join("lib/main.py"), "print()\n").unwrap();
         fs::write(from.path().join(".git/HEAD"), "ref\n").unwrap();
         let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

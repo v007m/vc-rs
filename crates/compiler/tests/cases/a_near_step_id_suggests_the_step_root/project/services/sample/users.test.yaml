@@ -1,0 +1,5 @@
+tests:
+  - id: makesAndReadsUser
+    steps:
+      - {id: make, call: sample#create}
+      - {call: sample#get, vars: {id: "${made.body.id}"}}

@@ -1,6 +1,6 @@
 //! Hooks (D172): a `beforeRequest` hook signs the request, a `function:` step saves a value, a
 //! custom check judges the response, and a hook past its time or memory budget is stopped and
-//! reported with its TypeScript line. With `hooks.threads: 2` (D325), a hook never waits behind
+//! reported with its TypeScript line. With `limits.hookThreads: 2` (D325), a hook never waits behind
 //! another that is still running.
 
 use vc_mock_server::MockServer;
@@ -19,7 +19,7 @@ const SIGNED: (&str, &str) = (
 const SIGN: (&str, &str) = (
     "hooks/sign.ts",
     concat!(
-        "import type { BeforeRequestHook } from \"@vibranium/sdk\";\n",
+        "import type { BeforeRequestHook } from \"@v007m/vibranium-sdk\";\n",
         "import { hmacSha256Hex } from \"vibranium:std\";\n",
         "import { header } from \"./names\";\n\n",
         "export const sign: BeforeRequestHook = ({ request }) => ({\n",
@@ -50,7 +50,7 @@ async fn hooks_sign_the_request_save_values_and_judge_the_response() {
     let server = MockServer::start().await.unwrap();
     let test = concat!(
         "tests:\n  - id: sendsSignedOrder\n    steps:\n",
-        "      - function: ../../hooks/seed.ts#seed\n        provides: [orderId]\n",
+        "      - function: ../../hooks/seed.ts#seed\n        saves: [orderId]\n",
         "      - call: signed#echo\n        body: {orderId: '${var.orderId}'}\n",
         "        expect:\n          custom:\n            - function: ../../hooks/checks.ts#echoed\n",
         "          cel:\n            signed: \"size(response.body.headers['x-signature']) == 64\"\n",
@@ -107,7 +107,7 @@ async fn hooks_read_the_run_s_secrets_and_never_show_them() {
     );
     let test = concat!(
         "tests:\n  - id: signsWithTheKey\n    steps:\n",
-        "      - function: ../../hooks/sign.ts#seed\n        provides: [keyed]\n",
+        "      - function: ../../hooks/sign.ts#seed\n        saves: [keyed]\n",
         "      - call: signed#echo\n        body: {keyed: '${var.keyed}'}\n",
         "        expect:\n          body: {match: {body.keyed: 'yes'}}\n",
         "          cel:\n            signed: \"size(response.body.headers['x-signature']) == 64\"\n",
@@ -128,12 +128,12 @@ async fn hooks_read_the_run_s_secrets_and_never_show_them() {
 }
 
 /// A value a reused test saves is declared by the `test:` step (D282); one a `function:` step
-/// saves without `provides` is still V5108 when it is read (the file's `vars` let `vc check` pass).
+/// saves without `saves` is still V5108 when it is read (the file's `vars` let `vc check` pass).
 #[tokio::test(flavor = "multi_thread")]
 async fn only_an_undeclared_function_save_is_v5108_when_read() {
     let server = MockServer::start().await.unwrap();
     let test = concat!(
-        "vars: {orderId: none}\ntests:\n  - id: makesOrder\n    standalone: false\n    steps:\n",
+        "vars: {orderId: none}\ntests:\n  - id: makesOrder\n    reuseOnly: true\n    steps:\n",
         "      - call: signed#echo\n        body: {orderId: o-1}\n",
         "        save: {madeId: '${response.body.body.orderId}'}\n",
         "  - id: reusesTheOrder\n    steps:\n      - test: makesOrder\n",
@@ -148,7 +148,7 @@ async fn only_an_undeclared_function_save_is_v5108_when_read() {
     let said = crate::said(&output);
     assert_eq!(output.status.code(), Some(0), "{said}");
     assert_eq!(said.matches("V5108").count(), 1, "only the function's undeclared `orderId`: {said}");
-    assert!(said.contains("add `provides: [orderId]`"), "{said}");
+    assert!(said.contains("add `saves: [orderId]`"), "{said}");
     assert!(!said.contains("madeId` was saved"), "the reused test's save is declared: {said}");
 }
 
@@ -181,7 +181,7 @@ async fn a_hook_that_calls_console_log_fails_its_call_because_hooks_have_no_cons
 #[tokio::test(flavor = "multi_thread")]
 async fn with_two_hook_threads_a_hook_never_waits_for_a_busy_one() {
     let server = MockServer::start().await.unwrap();
-    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nhooks:\n  threads: 2\n";
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nlimits:\n  hookThreads: 2\n";
     let hooks = concat!(
         "export function spin() {\n  const end = Date.now() + 3000;\n  while (Date.now() < end) {}\n  return {};\n}\n",
         "export function ok() {\n  return {};\n}\n",

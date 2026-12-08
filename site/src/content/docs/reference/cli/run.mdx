@@ -20,17 +20,18 @@ With no selector, every test in the project runs. Selectors are test IDs (`users
 | --- | --- | --- | --- |
 | `-t`, `--tag` | `<TAGS>` | | Only tests with this tag expression. `!` excludes, `,` means or. Repeat to require every one |
 | `-g`, `--grep` | `<TEXT>` | | Only tests whose full ID or name contains this text, ignoring case |
-| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given |
+| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given. When no test is touched, it prints `note: no test is touched by the changes since <ref>`, writes no report and no history row, and exits 0 |
 | `--changed-since` | `<DURATION>` | | Only files committed in the last hours, days or weeks (`12h`, `7d`, `2w`, at most 10 years), merges included, plus the uncommitted and untracked changes. Not with `--changed`. Needs git 2.37 or later |
 | `--include-skipped` | | | Also runs the tests marked `skip` |
 | `--failed` | | | Runs the tests that failed or were blocked in the last run, under its profiles. A `vc call` since then does not count as the last run |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value for this run (`defaults.timeout=5s`, `vars.userId=7`), over every other config layer. A file's, test's or step's own `vars` still win over a config var |
+| `--var` | `<NAME=VALUE>` | | Sets one var for this run (`--var userId=7`). Repeat it for more. It beats every other level: the config's, a file's, a test's, a step's and saved values |
 | `--repeat` | `<N>` | | Runs every selected test this many times, instead of its own `repeat` |
 | `--seed` | `<N>` | random | The seed for generated data. A failing run prints its seed so you can pass it here |
 | `--bail` | | | Starts no more tests after the first failure |
 | `--strict` | | | Ignores every `allowFailure`, so each allowed failure counts as a failure |
-| `--concurrency` | `<N>` | `defaults.concurrency` | Test instances at once |
+| `--concurrency` | `<N>` | `limits.concurrency` | Test instances at once |
 | `--reporter` | `<FORMAT>` | `spec` | The console format: `spec` or `json` (one JSON event per line) |
 | `--json` | | | An alias of `--reporter json` |
 | `--report` | `<FORMATS>` | `reports.formats`, else `ctrf` | The report files to write, as a comma list or repeated: `ctrf`, `junit`, `html` |
@@ -47,7 +48,7 @@ These examples use the [sample project](/vc-rs/reference/cli/#the-project-these-
 
 ```console
 $ vc run sample.basics
-plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 
 Sample tests
 ✓ sample.basics#rejectsMissingEmail — Rejects a user without an email    0ms
@@ -55,7 +56,7 @@ Sample tests
 ✓ sample.basics#createsUser — Creates a user with the given email    0ms
 ✓ sample.basics#getsCreatedUser — Returns the user that was just created   52ms
 
-4 passed                                                     122ms · profile default
+4 passed                                                     122ms · profile dev
 reports  /home/ada/shop/.vibranium/reports/34/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -65,22 +66,22 @@ The first line is the plan: how many tests, which lifecycle actions run around t
 
 ```console
 $ vc run sample.extra --include-skipped
-plan  3 tests (4 instances) in 1 file · profile default
+plan  3 tests (4 instances) in 1 file · profile dev
 
-✓ sample.extra#echoesBody — Echoes the body back                  0ms
-✕ sample.extra#findsAda — Finds Ada first                         0ms
-  error[V5101]: expect.body.match.[0].name
-    --> services/sample/extra.test.yaml:35:23
+✓ sample.extra#echoesBody — Echoes the body back                  3ms
+✕ sample.extra#findsAda — Finds Ada first                         3ms
+  error[V5101]: expect.body.match[0].name
+    --> services/sample/extra.test.yaml:32:23
      |
-  35 |           "[0].name": Grace Hopper
+  32 |           "[0].name": Grace Hopper
      |                       ^^^^^^^^^^^^ expected "Grace Hopper", got "Ada Lovelace"
 ✓ sample.extra#rejectsBadEmail › empty — Rejects a bad email      4ms
-✓ sample.extra#rejectsBadEmail › no at sign — Rejects a bad email    5ms
+✓ sample.extra#rejectsBadEmail › no at sign — Rejects a bad email    4ms
 
-3 passed · 1 failed                                          12ms · profile default
-reports  /home/ada/shop/.vibranium/reports/35/{ctrf.json,junit.xml,index.html}
+3 passed · 1 failed                                          5ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/15/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 17152763302880056576: pass `--seed 17152763302880056576` to run with the same generated data
+seed 4209547477132317: pass `--seed 4209547477132317` to run with the same generated data
 $ echo $?
 1
 ```
@@ -90,27 +91,34 @@ A failure points at the line in your YAML that set the check, with what was expe
 ### Rerun only what failed
 
 ```console
-$ vc run --failed
-plan  1 test in 1 file · profile default
+$ vc run --failed --include-skipped
+plan  1 test in 1 file · profile dev
 
 ✕ sample.extra#findsAda — Finds Ada first                         3ms
-  ...
-0 passed · 1 failed                                          4ms · profile default
+  error[V5101]: expect.body.match[0].name
+    --> services/sample/extra.test.yaml:32:23
+     |
+  32 |           "[0].name": Grace Hopper
+     |                       ^^^^^^^^^^^^ expected "Grace Hopper", got "Ada Lovelace"
+
+0 passed · 1 failed                                          4ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/16/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
 ```
 
-A test marked `skip` since the last run stays skipped and is listed as skipped. When every test it would rerun is, `vc run --failed` runs nothing and exits 2; add `--include-skipped` to rerun them anyway.
+A test marked `skip` since the last run stays skipped and is listed as skipped. `findsAda` is marked `skip` in this project, so the example needs `--include-skipped`: without it, when every test to rerun is skipped, `vc run --failed` runs nothing and exits 2.
 
 ### Repeat a test and choose the reports
 
 ```console
 $ vc run sample.extra#echoesBody --repeat 2 --concurrency 1 --report junit
-plan  1 test (2 instances) in 1 file · profile default
+plan  1 test (2 instances) in 1 file · profile dev
 
-✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       5ms
-✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       1ms
+✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       4ms
+✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       0ms
 
-2 passed                                                     9ms · profile default
-reports  /home/ada/shop/.vibranium/reports/38/junit.xml
+2 passed                                                     7ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/17/junit.xml
 ```
 
 Each example row and each repeat is its own instance, labeled `[row n]` or `[repeat n]`. Every repeat is marked, the first too, whether it comes from `--repeat` or the test's `repeat`. A row with a `name` is labeled by it instead of its number: `sample.extra#rejectsBadEmail › empty`. A test with a `name` shows it after the label: `sample.extra#echoesBody — Echoes the body back`.
@@ -119,26 +127,26 @@ Each example row and each repeat is its own instance, labeled `[row n]` or `[rep
 
 ```console
 $ vc run sample.extra --include-skipped --bail --concurrency 1 --repeat 2
-plan  3 tests (8 instances) in 1 file · profile default
+plan  3 tests (8 instances) in 1 file · profile dev
 
-✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       0ms
+✓ sample.extra#echoesBody [repeat 1] — Echoes the body back       2ms
 ✓ sample.extra#echoesBody [repeat 2] — Echoes the body back       0ms
-✓ sample.extra#rejectsBadEmail › empty [repeat 1] — Rejects a bad email    0ms
-✓ sample.extra#rejectsBadEmail › empty [repeat 2] — Rejects a bad email    0ms
-✓ sample.extra#rejectsBadEmail › no at sign [repeat 1] — Rejects a bad email    0ms
-✓ sample.extra#rejectsBadEmail › no at sign [repeat 2] — Rejects a bad email    0ms
+✓ sample.extra#rejectsBadEmail › empty [repeat 1] — Rejects a bad email    1ms
+✓ sample.extra#rejectsBadEmail › empty [repeat 2] — Rejects a bad email    1ms
+✓ sample.extra#rejectsBadEmail › no at sign [repeat 1] — Rejects a bad email    1ms
+✓ sample.extra#rejectsBadEmail › no at sign [repeat 2] — Rejects a bad email    1ms
 ✕ sample.extra#findsAda [repeat 1] — Finds Ada first              0ms
-  error[V5101]: expect.body.match.[0].name
-    --> services/sample/extra.test.yaml:35:23
+  error[V5101]: expect.body.match[0].name
+    --> services/sample/extra.test.yaml:32:23
      |
-  35 |           "[0].name": Grace Hopper
+  32 |           "[0].name": Grace Hopper
      |                       ^^^^^^^^^^^^ expected "Grace Hopper", got "Ada Lovelace"
 - sample.extra#findsAda [repeat 2] — Finds Ada first skipped: cancelled
 
-6 passed · 1 failed · 1 skipped                              4ms · profile default
-reports  /home/ada/shop/.vibranium/reports/39/{ctrf.json,junit.xml,index.html}
+6 passed · 1 failed · 1 skipped                              12ms · profile dev
+reports  /home/ada/shop/.vibranium/reports/18/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 4412980376030547: pass `--seed 4412980376030547` to run with the same generated data
+seed 4931416309063684: pass `--seed 4931416309063684` to run with the same generated data
 ```
 
 The instances after the first failure never start: each is listed `skipped: cancelled`. With `--concurrency` above 1, the instances already running when a test fails still finish and count; only those not yet started are skipped.
@@ -151,12 +159,12 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 {"event":"fileStarted","file":"sample.extra"}
 {"action":"call sample#listUsers","event":"actionStarted","owner":{"instance":0,"kind":"instance"}}
 {"action":"call sample#listUsers","event":"exchanged","method":"GET","ms":2,"owner":{"instance":0,"kind":"instance"},"status":200,"url":"http://localhost:7421/users"}
-{"action":"call sample#listUsers","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":12,"path":"services/sample/extra.test.yaml"},"origin":"test sample.extra#echoesBody","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
+{"action":"call sample#listUsers","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":11,"path":"services/sample/extra.test.yaml"},"origin":"test sample.extra#echoesBody","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
 {"action":"call sample#listUsers","event":"actionFinished","failure":null,"owner":{"instance":0,"kind":"instance"},"status":"passed"}
-{"attempts":1,"durationMs":22,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","skipReason":null,"status":"passed","test":"sample.extra#echoesBody"}
+{"attempts":1,"durationMs":3,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
 {"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 {"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":23,"event":"summary","profileNames":{},"profiles":["default"],"startedMs":1794332843979,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
+{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"setupFailures":[],"startedMs":1796303822115,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
 ```
 
 ## Exit codes
@@ -164,18 +172,34 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 | Code | When |
 | --- | --- |
 | `0` | Every instance passed, was skipped, was flaky (failed, then passed on a retry) or was allowed to fail |
-| `1` | An instance failed or was blocked, or an `afterAll` or `afterRun` action failed |
-| `2` | Nothing ran: the project has errors, the selection is empty, or a flag is wrong (an unknown profile, a bad `--set` key, a bad `--changed` ref) |
+| `1` | An instance failed or was blocked, a `beforeAll` or `beforeRun` action failed (`setup failed:`), or an `afterAll` or `afterRun` action failed (`teardown failed:`) |
+| `2` | Nothing ran: the project has errors, the selection is empty, or a flag is wrong (an unknown profile, a bad `--set` key, a bad `--changed` ref). `--changed` and `--changed-since` with no test touched exit 0 instead |
 | `130` | Cancelled with Ctrl-C |
 
 In a project that is a git repository:
 
+An empty selection is refused before anything runs: no report is written and no history row is added. With `--reporter json`, it also prints one `{"event":"nothingSelected","reason":…}` line on stdout.
+
 ```console
+$ vc run --tag nope
+error: no test has the tag `nope`
+  = help: `vc list tests` lists the tests and their tags
 $ vc run --profile staging
 error: --profile: no profile `staging`
-  = help: the profiles are default
+  = help: the profiles are dev
 $ vc run --changed nosuchref
 error: --changed: cannot list the files changed since nosuchref: fatal: Needed a single revision
+```
+
+Changes that touch no test are not an empty selection that went wrong. `--changed` and `--changed-since` print a note, write no report and no history row, and exit 0, so a CI step on a branch that changed only docs passes:
+
+```console
+$ vc run --changed
+note: no test is touched by the changes since `HEAD`
+$ echo $?
+0
+$ vc run --changed --reporter json
+{"event":"nothingSelected","reason":"no test is touched by the changes since `HEAD`"}
 ```
 
 ## JSON output
@@ -190,12 +214,14 @@ error: --changed: cannot list the files changed since nosuchref: fatal: Needed a
 | `exchanged` | `action`, `owner`, `method`, `url`, `status`, `ms`; `messages` (the count, for a stream call that received any) |
 | `checkEvaluated` | `action`, `owner`, `check` `{key, expected, actual, passed, diff, error, code, origin, location {path, line, column}}` |
 | `actionFinished` | `action`, `owner`, `status`, `failure` |
-| `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `skipReason` |
+| `runRefused` | `check` (the check report: `diagnostics` and `summary`). Printed alone when the project has errors, so nothing ran; the human text goes to stderr and the exit code is 2 |
+| `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `reason` |
 | `cleanupFinished` | A cleanup action finished |
 | `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures}` |
-| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed) |
+| `nothingSelected` | `reason`. Printed alone when the selection is empty, so nothing ran |
+| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `setupFailures` `[{block, file, message}]` (each `beforeAll` or `beforeRun` block that failed), `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed) |
 
-`status` on a test is `passed`, `failed`, `blocked`, `skipped`, `flaky` or `allowedFailure`. For an allowed failure, `skipReason` holds the `allowFailure` reason.
+`status` on a test is `passed`, `failed`, `blocked`, `skipped`, `flaky` or `allowedFailure`. For an allowed failure, `reason` holds the `allowFailure` reason.
 
 ## How it behaves
 
@@ -205,6 +231,8 @@ error: --changed: cannot list the files changed since nosuchref: fatal: Needed a
 - **Skipped tests.** A test with `skip` prints `- <id> — <name> skipped: <reason>` and does not run, unless you pass `--include-skipped`.
 - **Allowed failures.** A test with [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) that fails prints `⚠ <id> — <name> allowed to fail: <reason>` and does not fail the run, unless you pass `--strict`.
 - **Blocked tests.** When a `before` action or a lifecycle action a test needs fails, the test is blocked rather than failed.
+- **Setup failures.** A failed `beforeAll` or `beforeRun` action fails the run even when no test was blocked: the summary prints `setup failed: beforeAll in <file>` (or `setup failed: beforeRun`) and the exit code is 1. Reports and alerts name it too.
+- **Counting.** The JSON events count test instances from 0 (`"instance": 0`), where the console counts rows and repeats from 1 (`[row 1]`).
 - **Seed.** Generated data (`${fake.…}`) comes from a seed. Pass `--seed` with the printed value to get the same data again.
 
 ## Related

@@ -17,11 +17,11 @@ use crate::{EditOp, EngineError, PointerEdit};
 pub type Edit<'a> = (&'a str, Option<&'a str>);
 
 /// The first lines of a user config the engine creates.
-const HEADER: &str = "# vibranium's user config: profile, defaults, reports and vars for every project,\n\
-     # used only where a project's own config leaves them unset (D129).\n";
+const HEADER: &str = "# vibranium's user config: profiles, limits, defaults, reports and vars for every project,\n\
+     # used only where a project's own config leaves them unset.\n";
 
 /// The settings whose value is a list, written `a,b` in a change.
-const LISTS: &[&str] = &["profile", "reports.formats"];
+const LISTS: &[&str] = &["profiles", "reports.formats"];
 
 /// What to do when the file cannot take an edit.
 const HELP: &str =

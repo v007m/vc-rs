@@ -33,7 +33,7 @@ pub struct SelectArgs {
     /// or untracked.
     #[arg(long, value_name = "DURATION", value_parser = window, conflicts_with = "changed")]
     changed_since: Option<Duration>,
-    /// Also plans the tests marked `skip`.
+    /// Also list (or plan) tests marked `skip`.
     #[arg(long)]
     include_skipped: bool,
 }
@@ -119,7 +119,16 @@ impl PlanArgs {
 mod tests {
     use std::time::Duration;
 
-    use super::window;
+    use clap::Args as _;
+
+    use super::{SelectArgs, window};
+
+    #[test]
+    fn include_skipped_help_says_list_or_plan() {
+        let command = SelectArgs::augment_args(clap::Command::new("vc"));
+        let help = command.get_arguments().find(|arg| arg.get_id() == "include_skipped").and_then(|arg| arg.get_help());
+        assert_eq!(help.map(ToString::to_string).as_deref(), Some("Also list (or plan) tests marked `skip`"));
+    }
 
     #[test]
     fn a_window_is_a_whole_number_of_hours_days_or_weeks() {

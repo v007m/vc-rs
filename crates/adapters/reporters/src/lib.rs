@@ -48,6 +48,7 @@ pub use context::{Color, ReporterContext, Stopwatch, SystemStopwatch};
 pub use destination::{Destination, FsDestination};
 pub use folders::{RUN_MARKER, mark_run_folder, prune_run_folders, resolves_inside};
 pub use format::{Format, FormatRegistry, HtmlLayout};
+pub use json::run_refused;
 pub use noop::NoopReporter;
 pub use plugin::PluginReporter;
 pub use record::{Recorder, failed_exchange, history_exchange};

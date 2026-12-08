@@ -59,7 +59,7 @@ fn diagnostics(files: &SourceFiles) -> Option<Diagnostics> {
         .secondary(staging, "a close match is defined here")
         .note("profiles are defined in vibranium.config.yaml")
         .fix(Fix::suggested("Replace with staging", vec![TextEdit::replace(profile, "staging")]));
-    let body_default = Diagnostic::new(Code::V3205, items, "a body default reaches a GET step")
+    let body_default = Diagnostic::new(Code::V3203, items, "a body default reaches a GET step")
         .label("sent with GET orders#list")
         .secondary(body, "test-level default set here");
     Some([unknown_api, unknown_profile, body_default].into_iter().collect())
@@ -84,7 +84,7 @@ fn text_colour_is_opt_in() {
     let files = files().unwrap();
     let text = TextRenderer::default().color(true).render(&diagnostics(&files).unwrap(), &files).unwrap();
     assert!(text.starts_with("\x1b[1;31merror[V2003]\x1b[0m: unknown api"));
-    assert!(text.contains("\x1b[1;33mwarning[V3205]\x1b[0m"));
+    assert!(text.contains("\x1b[1;33mwarning[V3203]\x1b[0m"));
 }
 
 #[test]

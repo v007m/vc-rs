@@ -9,8 +9,9 @@ use vc_diagnostics::{Code, Diagnostic};
 use vc_model::{Matcher, MatcherArg, Path};
 use vc_parser::{Entry, Node, Value};
 
+use super::classify::keyed;
 use super::errors::{call, one};
-use super::{Arg, Unit, calls, find, inner};
+use super::{Arg, Unit, inner, kind_of};
 use crate::parts::{At, Cx};
 use crate::suggest::{self, Misspelling};
 use crate::value;
@@ -20,10 +21,13 @@ const DATA: [&str; 2] = ["match", "equals"];
 
 /// The matcher `at` holds: on the list (`Unit::Messages`) or on one message.
 pub fn expected(cx: &mut Cx<'_>, at: At<'_>, unit: Unit) -> Option<Matcher> {
+    if let Value::Map(entries) = &at.node.value
+        && unit == Unit::Messages
+        && let Ok(found) = keyed(cx, at, (entries, unit))
+    {
+        return found;
+    }
     match (&at.node.value, unit) {
-        (Value::Map(entries), Unit::Messages) if entries.iter().any(|entry| find(&entry.key).is_some()) => {
-            calls(cx, at, (entries, unit))
-        }
         (_, Unit::Messages) => on_the_list(cx, at),
         (Value::Map(entries), _) => message(cx, at, entries),
         _ => not_a_message(cx, at),
@@ -36,7 +40,7 @@ pub fn expected(cx: &mut Cx<'_>, at: At<'_>, unit: Unit) -> Option<Matcher> {
 pub fn checks(node: &Node) -> Vec<&Node> {
     let mut found = Vec::new();
     for entry in node.entries() {
-        let Some(kind) = find(&entry.key) else { continue };
+        let Some(kind) = kind_of(&entry.key) else { continue };
         match (kind.arg, inner(Unit::Messages, kind)) {
             (Arg::Nested, Unit::Message) => found.push(&entry.value),
             (Arg::Nested, _) => found.extend(checks(&entry.value)),
@@ -52,8 +56,8 @@ pub fn checks(node: &Node) -> Vec<&Node> {
 fn on_the_list(cx: &mut Cx<'_>, at: At<'_>) -> Option<Matcher> {
     let message = "`messages` takes a matcher on the list of messages";
     let diagnostic = Diagnostic::new(Code::V2306, at.node.span, message).label("names no matcher").help(
-        "write `some:` to expect one among them (`{some: {data: {match: {type: done}}}}`), `every:`, `none:` or \
-         `length:`",
+        "write `$some:` to expect one among them (`{$some: {data: {match: {type: done}}}}`), `$every:`, `$none:` or \
+         `$length:`",
     );
     cx.push(diagnostic);
     None

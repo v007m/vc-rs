@@ -18,7 +18,7 @@ import Playground from '~/components/Playground.svelte';
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `run.id` | number | — | — | The run's number in history. |
+| `run.id` | number | — | — | The run's number in history, or 0 when the run is not recorded. |
 | `run.profiles` | list of text | — | — | The active profiles, in order. |
 | `run.startedAt` | text | — | — | When the run started, as RFC 3339 in UTC: `2026-11-11T09:30:00.123Z`. |
 
@@ -46,7 +46,7 @@ A run sent this payload:
 ```
 
 ```json
-{ "runId": 7, "profiles": ["default"], "startedAt": "2026-11-11T09:30:00.123Z" }
+{ "runId": 7, "profiles": ["dev"], "startedAt": "2026-11-11T09:30:00.123Z" }
 ```
 
 Inside text, the id becomes part of the string: `user-${run.id}` gives `"user-7"`.
@@ -62,17 +62,20 @@ Inside text, the id becomes part of the string: `user-${run.id}` gives `"user-7"
 
 ## How it behaves
 
-- `run` is available everywhere except `$cel`. Set a var from the template and read the var in CEL.
+- `run` is available everywhere, including `$cel`.
 
 ## Common errors
 
 ```console
-✕ tpl.run#readsRunName                                             0ms
-  error[V5111]: `run.name` is missing: `run` is {"id":40,"profiles":["default"],"startedAt":"2026-11-11T09:30:00.123Z"}
-     = at: call sample#echo
+error[V2105]: `run.name` is not a part of the run
+ --> services/tpl/v.test.yaml:6:18
+  |
+6 |         x: ${run.name}
+  |                  ^^^^ unknown part
+  = help: the run has id, profiles, startedAt
 ```
 
-- [V5111](/vc-rs/reference/diagnostics/v5111/): a field `run` does not have.
+- [V2105](/vc-rs/reference/diagnostics/v2105/): a field `run` does not have. `vc check` finds it before the run and lists the parts the run has.
 - [V2006](/vc-rs/reference/diagnostics/v2006/): `run` used as an id.
 
 ## Related

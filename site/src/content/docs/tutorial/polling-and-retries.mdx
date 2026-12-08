@@ -1,0 +1,231 @@
+---
+title: "Wait for slow jobs and flaky endpoints"
+description: Poll until a job is done, retry a request that fails the first time, and set a timeout, then learn which of the three fits which problem.
+sidebar: { order: 13, label: "13. Wait for slow jobs and flaky endpoints" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+The shop builds export jobs in the background, and one upstream service fails the first call after a deploy. A test that sends one request and checks it will fail for both, and for different reasons.
+
+You will:
+
+- `poll` a job until it says it is done
+- `retry` a call that fails once and passes the second time
+- set a `timeout`, and mark a test that is allowed to fail
+
+This takes about nine minutes.
+
+## The demo's slow routes
+
+| Request | What it does |
+| --- | --- |
+| `GET /poll/{id}?after=N` | Answers `pending` until attempt `N` for that ID, then `done` |
+| `GET /flaky?key=K&failTimes=N` | Answers `503` for the first `N` calls with that key, then `200` |
+| `GET /slow?ms=N` | Answers after `N` milliseconds |
+
+## Build it
+
+<Steps>
+
+1. **Describe the three routes.** A new service folder, `services/jobs/`, with an api for each:
+
+   ```yaml title="services/jobs/jobs.api.yaml"
+   name: Jobs on the demo server
+   baseUrl: ${var.usersUrl}
+
+   apis:
+     - id: jobStatus
+       name: Read a job's status
+       path: /poll/${var.jobId}
+       query:
+         after: 3
+       expect:
+         status: 200
+
+     - id: flaky
+       name: Fail the first calls for a key
+       path: /flaky
+       query:
+         key: ${var.key}
+         failTimes: ${var.failTimes}
+
+     - id: slow
+       name: Answer after a delay
+       path: /slow
+       query:
+         ms: ${var.ms}
+   ```
+
+2. **Write the tests, with the retry missing.** `waitsForJob` re-sends the request every 200 milliseconds until the body says `done`, and gives up after 5 seconds. `passesOnSecondTry` fails its first call on purpose (`failTimes: 1`) and has no `retry` yet. `failsFastOnSlowEndpoint` calls `/slow` for a second, but only waits 200 milliseconds.
+
+   The flaky key includes `${run.id}`. The demo counts calls per key, so a key you reuse would already be past its failures on the second run. The run's ID makes the key new every time.
+
+   ```yaml title="services/jobs/async.test.yaml"
+   tests:
+     - id: waitsForJob
+       name: Waits until the job is done
+       call: jobs#jobStatus
+       vars:
+         jobId: export-${run.id}
+       poll:
+         until:
+           body:
+             match:
+               status: done
+         every: 200ms
+         timeout: 5s
+       expect:
+         body:
+           match:
+             status: done
+
+     - id: passesOnSecondTry
+       name: Passes when the second try succeeds
+       call: jobs#flaky
+       vars:
+         key: flaky-${run.id}
+         failTimes: 1
+       expect:
+         status: 200
+
+     - id: failsFastOnSlowEndpoint
+       name: Gives up on a slow endpoint
+       call: jobs#slow
+       vars:
+         ms: 1000
+       timeout: 200ms
+       allowFailure: the slow endpoint is slower than the limit on purpose
+   ```
+
+3. **Read the failure.** Run the flaky test alone:
+
+   ```console
+   $ vc run jobs.async#passesOnSecondTry
+   plan  1 test in 1 file · profile dev
+
+   ✕ jobs.async#passesOnSecondTry — Passes when the second try succeeds    2ms
+     error[V5101]: expect.status
+       --> services/jobs/async.test.yaml:26:15
+        |
+     26 |       status: 200
+        |               ^^^ expected [200], got 503
+
+   0 passed · 1 failed                                          4ms · profile dev
+   reports  ~/shop/.vibranium/reports/62/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   The first call got a `503`, and one failed call fails the test.
+
+4. **Add `retry`.** `max: 2` allows up to two more runs after a failure, 100 milliseconds apart, so three attempts at most (`retry: 2` is the short form of `retry: {max: 2}`). A retry runs the whole test again, after cleaning up the failed attempt, and a test that passes on a later attempt is reported as flaky, not as a plain pass. Here the second attempt passes:
+
+   ```yaml title="services/jobs/async.test.yaml"
+   tests:
+     - id: waitsForJob
+       name: Waits until the job is done
+       call: jobs#jobStatus
+       vars:
+         jobId: export-${run.id}
+       poll:
+         until:
+           body:
+             match:
+               status: done
+         every: 200ms
+         timeout: 5s
+       expect:
+         body:
+           match:
+             status: done
+
+     - id: passesOnSecondTry
+       name: Passes when the second try succeeds
+       call: jobs#flaky
+       vars:
+         key: flaky-${run.id}
+         failTimes: 1
+       retry:
+         max: 2
+         delay: 100ms
+       expect:
+         status: 200
+
+     - id: failsFastOnSlowEndpoint
+       name: Gives up on a slow endpoint
+       call: jobs#slow
+       vars:
+         ms: 1000
+       timeout: 200ms
+       allowFailure: the slow endpoint is slower than the limit on purpose
+   ```
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 11 files checked
+
+   $ vc run jobs.async
+   plan  3 tests in 1 file · profile dev
+
+   ~ jobs.async#passesOnSecondTry — Passes when the second try succeeds flaky (2 attempts)  154ms
+   ⚠ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint allowed to fail: the slow endpoint is slower than the limit on purpose  201ms
+     error[V5104]: test timeout 200ms: the test did not finish
+        = at: call jobs#slow
+   ✓ jobs.async#waitsForJob — Waits until the job is done          456ms
+
+   1 passed · 1 flaky · 1 allowed to fail                       459ms · profile dev
+   reports  ~/shop/.vibranium/reports/61/{ctrf.json,junit.xml,index.html}
+   ```
+
+   Read the three lines. `~` marks `passesOnSecondTry` as **flaky**: it passed, but only on its second attempt. `⚠` marks `failsFastOnSlowEndpoint` as **allowed to fail**: it ran past its `timeout`, and `allowFailure` turned the failure into a warning. `allowFailure` takes the reason as its value, and the run prints it; `allowFailure: true` is an error (V3105), because a reason is what makes the next person trust the exception. `✓` is `waitsForJob`, which polled until the job was done. The exit code is `0`.
+
+5. **Take away the allowance.** Delete the `allowFailure` line from the third test and run it:
+
+   ```yaml title="services/jobs/async.test.yaml (excerpt)"
+     - id: failsFastOnSlowEndpoint
+       name: Gives up on a slow endpoint
+       call: jobs#slow
+       vars:
+         ms: 1000
+       timeout: 200ms
+   ```
+
+   ```console
+   $ vc run jobs.async#failsFastOnSlowEndpoint
+   plan  1 test in 1 file · profile dev
+
+   ✕ jobs.async#failsFastOnSlowEndpoint — Gives up on a slow endpoint  201ms
+     error[V5104]: test timeout 200ms: the test did not finish
+        = at: call jobs#slow
+
+   0 passed · 1 failed                                          202ms · profile dev
+   reports  ~/shop/.vibranium/reports/63/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   Now the same timeout is a failure, with exit code `1`. The demo takes a second and the test allows 200 milliseconds, so the test stops at 200 and reports V5104. Put the `allowFailure` line back for the rest of the tutorial.
+
+   Note which limit expired. `timeout: 200ms` sits on a test, so it limits the whole test, and the message says `test timeout`. The same key on a `call` inside `steps`, or on an api, limits one request, and the message says `request timeout`.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+The three tools answer three different problems. `poll` is for "the server isn't done yet": the request is fine, so ask again until a condition holds. `retry` is for "the server is unreliable": the call failed, so send it again. `timeout` bounds both, so a test can't wait forever. A passing test that needed a retry is recorded as flaky in the history, and chapter 17 shows where to find it. Use `allowFailure` sparingly, for checks you want to see but don't want to block on.
+</Aside>
+
+## Go deeper
+
+- [`poll`](/vc-rs/reference/syntax/poll/) lists `until`, `every` and `timeout`.
+- [`retry`](/vc-rs/reference/syntax/retry/) retries a test, and [`http.retry`](/vc-rs/reference/syntax/http-retry/) resends one request on a connection failure, a timeout or a 502, 503 or 504, and runs the checks only on the last response.
+- [`timeout`](/vc-rs/reference/syntax/timeout/) and [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) cover the other two.
+- The [async and polling](/vc-rs/walkthroughs/async-and-polling/) walkthrough goes through all of this in more depth.
+
+## Try it in the browser
+
+The three tests run in the browser. Press **Run**, then open `jobs/async.test.yaml`, take out the `retry` block and run it again to see the `503`. In the browser the run ID is always `0`. That's fine here, because each run gets a fresh demo service.
+
+<PlaygroundFull client:visible project={tutorial} file="services/jobs/async.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+Next, [chapter 14](/vc-rs/tutorial/streams/) listens to a stream.

@@ -1,0 +1,218 @@
+# Snapshot of http://localhost:7421/openapi/users.yaml as OpenAPI 3.1, written by `vc import` and `vc sync`.
+# `vc sync users` merges against it: commit it, and do not edit it.
+components:
+  responses:
+    Fixed:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+      description: Users 1 and 2 cannot be changed
+    Refused:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+      description: A request the demo refuses
+  schemas:
+    Error:
+      properties:
+        error:
+          type: string
+      required:
+        - error
+      type: object
+    NewUser:
+      properties:
+        email:
+          examples:
+            - ada@example.com
+          format: email
+          type: string
+        name:
+          examples:
+            - Ada Lovelace
+          type: string
+        role:
+          enum:
+            - admin
+            - member
+          type: string
+      required:
+        - email
+      type: object
+    User:
+      properties:
+        email:
+          format: email
+          type: string
+        id:
+          examples:
+            - "3"
+          pattern: ^[0-9]+$
+          type: string
+        name:
+          type: string
+        role:
+          enum:
+            - admin
+            - member
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    UserPatch:
+      description: The keys to change; a key sent as null is removed
+      properties:
+        email:
+          format: email
+          type:
+            - string
+            - "null"
+        name:
+          type:
+            - string
+            - "null"
+        role:
+          enum:
+            - admin
+            - member
+            - null
+          type:
+            - string
+            - "null"
+      type: object
+info:
+  description: The users `vc demo` serves. Users 1 and 2 cannot be changed or deleted.
+  title: Users
+  version: 3.0.0
+openapi: 3.1.0
+paths:
+  /users:
+    get:
+      operationId: listUsers
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/User"
+                type: array
+          description: The users, by ID
+        "400":
+          $ref: "#/components/responses/Refused"
+      summary: List users
+      tags:
+        - users
+    post:
+      operationId: createUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUser"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+          description: The new user
+        "400":
+          $ref: "#/components/responses/Refused"
+      summary: Create user
+      tags:
+        - users
+  /users/{id}:
+    delete:
+      operationId: deleteUser
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Fixed"
+        "404":
+          description: No such user
+      summary: Delete user
+      tags:
+        - users
+    get:
+      operationId: getUser
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+          description: The user
+        "404":
+          description: No such user
+      summary: Get user
+      tags:
+        - users
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          pattern: ^[0-9]+$
+          type: string
+    patch:
+      operationId: updateUser
+      requestBody:
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/UserPatch"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+          description: The updated user
+        "400":
+          $ref: "#/components/responses/Refused"
+        "403":
+          $ref: "#/components/responses/Fixed"
+        "404":
+          description: No such user
+      summary: Update user
+      tags:
+        - users
+    put:
+      operationId: replaceUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUser"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+          description: The replaced user
+        "400":
+          $ref: "#/components/responses/Refused"
+        "403":
+          $ref: "#/components/responses/Fixed"
+        "404":
+          description: No such user
+      summary: Replace user
+      tags:
+        - users
+servers:
+  - url: http://localhost:7421

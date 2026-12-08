@@ -86,7 +86,7 @@ apis:
 | `repeat` (test) | integer, at least 1 | `1` | no | Runs the whole test this many times. Each run is a separate instance. |
 | `repeat` (step or action) | integer, at least 1 | `1` | no | Runs that one call or command this many times, in order. Add [`parallel`](/vc-rs/reference/syntax/parallel/) to overlap them. |
 | `${iteration.index}` | integer | — | — | The current run, counting from 1. |
-| `${iteration.count}` | integer | — | — | The total number of runs. |
+| `${iteration.count}` | integer | — | — | The total number of runs, `--repeat` included. |
 
 `vc run --repeat <N>` runs every selected test N times, instead of its own `repeat`.
 
@@ -95,7 +95,6 @@ apis:
 ### Repeat a whole test
 
 ```yaml title="services/sample/repeat.test.yaml"
-id: sample.repeat
 name: Repeat
 
 tests:
@@ -115,7 +114,7 @@ Each run is its own instance, with its own `before`, cleanups and report entry:
 
 ```console
 $ vc plan sample.repeat
-plan  2 tests (4 instances) in 1 file · profile default
+plan  2 tests (4 instances) in 1 file · profile dev
 sample.repeat
   sample.repeat#echoesEachRun [repeat 1]
   sample.repeat#echoesEachRun [repeat 2]
@@ -127,12 +126,12 @@ The first run sends `"name": "run 1 of 3"`. Run a single instance with `:n`:
 
 ```console
 $ vc run 'sample.repeat#echoesEachRun:3'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 Repeat
 ✓ sample.repeat#echoesEachRun [repeat 3] — Echoes the run number three times    0ms
 
-1 passed                                                     7ms · profile default
+1 passed                                                     7ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -163,7 +162,7 @@ Every created user registers its own cleanup, so all five are deleted after the 
 
 ```console
 $ vc run sample.repeat
-plan  2 tests (4 instances) in 1 file · profile default
+plan  2 tests (4 instances) in 1 file · profile dev
 
 Repeat
 ✓ sample.repeat#echoesEachRun [repeat 3] — Echoes the run number three times    4ms
@@ -171,7 +170,7 @@ Repeat
 ✓ sample.repeat#echoesEachRun [repeat 2] — Echoes the run number three times    4ms
 ✓ sample.repeat#createsFiveUsers — Creates five users and keeps every id   11ms
 
-4 passed                                                     14ms · profile default
+4 passed                                                     14ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -181,7 +180,7 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 
 ```console
 $ vc plan 'sample.repeat#createsFiveUsers' --repeat 2
-plan  1 test (2 instances) in 1 file · profile default
+plan  1 test (2 instances) in 1 file · profile dev
 sample.repeat
   sample.repeat#createsFiveUsers [repeat 1]
   sample.repeat#createsFiveUsers [repeat 2]
@@ -189,13 +188,13 @@ sample.repeat
 
 ```console
 $ vc run 'sample.repeat#echoesEachRun' --repeat 2
-plan  1 test (2 instances) in 1 file · profile default
+plan  1 test (2 instances) in 1 file · profile dev
 
 Repeat
 ✓ sample.repeat#echoesEachRun [repeat 2] — Echoes the run number three times    0ms
 ✓ sample.repeat#echoesEachRun [repeat 1] — Echoes the run number three times    1ms
 
-2 passed                                                     10ms · profile default
+2 passed                                                     10ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -212,17 +211,17 @@ reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 
 ## How it behaves
 
-- A repeated test's instances run in parallel, like any other tests, up to `defaults.concurrency`.
+- A repeated test's instances run in parallel, like any other tests, up to `limits.concurrency`.
 - A repeated step runs one iteration after another, in order. Use [`parallel`](/vc-rs/reference/syntax/parallel/) to run several at once.
 - Every name saved inside a repeated step is a list, in iteration order.
 - If one iteration of a step fails, the step fails. The cleanups of the iterations that passed still run.
 - Every instance of a repeated test is labeled `[repeat n]`, the first one too, whether the count comes from `repeat` or from `vc run --repeat`.
 - With both [`examples`](/vc-rs/reference/syntax/examples/) and `repeat`, every row runs `repeat` times: `[row 1, repeat 1]`, `[row 1, repeat 2]`, `[row 2, repeat 1]` and so on.
-- `repeat` and [`forEach`](/vc-rs/reference/syntax/for-each/) on the same step: `forEach` wins and `repeat` is ignored.
+- `repeat` and [`forEach`](/vc-rs/reference/syntax/for-each/) on the same step are V2214; on a test, `repeat` with `examples` runs every row that many times.
 - `repeat: 0`, or any number below 1, is an error (`V2302`). Use [`skip`](/vc-rs/reference/syntax/skip/) to park a test.
 
-<Aside type="caution">
-With `--repeat`, `${iteration.count}` still reads the test's own `repeat`. A test with `repeat: 3` run with `--repeat 2` sends `run 1 of 3` and `run 2 of 3`.
+<Aside type="note">
+With `--repeat`, `${iteration.count}` is the `--repeat` count, as it is the number of runs. A test with `repeat: 3` run with `--repeat 2` sends `run 1 of 2` and `run 2 of 2`.
 </Aside>
 
 ## Common errors

@@ -83,8 +83,12 @@ pub struct Reference {
     pub pipes: Vec<PipeCall>,
     /// The whole `${…}`.
     pub span: SourceSpan,
-    /// The root as written: `var` in `${ var.x }`; the whole scalar where spans are approximate.
+    /// The root as written: `var` in `${ var.x }`, the id in `${step.id.body}`; the whole scalar
+    /// where spans are approximate.
     pub root_span: SourceSpan,
+    /// A step id written without `step.`, the form before D847 (V1019).
+    #[serde(default)]
+    pub bare: bool,
 }
 
 /// How a YAML scalar is written, so positions in its decoded text can be mapped back to the file.
@@ -143,10 +147,14 @@ pub enum Namespace {
     Example,
     /// `item`: the current element of a `forEach` loop.
     Item,
+    /// `field`: the JSON field a redact `cel` rule is asked about (`name`, `value`).
+    Field,
     /// `iteration`: `index` and `count` in a loop or repeated test.
     Iteration,
     /// `fake`: generated data.
     Fake,
+    /// `generator`: a named generator of the config (D854).
+    Generator,
     /// `dataset`: one of the project's datasets.
     Dataset,
     /// `run`: `id`, `startedAt`, `profiles`.
@@ -286,7 +294,7 @@ impl TemplateValue {
     }
 }
 
-/// An expected status: one code (`201`) or a class (`2xx`).
+/// An expected status: one code (`201`), a class (`2xx`) or a gRPC code (`NOT_FOUND`, D808).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[expect(
     clippy::exhaustive_enums,
@@ -297,11 +305,14 @@ pub enum StatusPattern {
     Code(u16),
     /// Any code in this hundred: 2 for `2xx`.
     Class(u8),
+    /// Exactly this gRPC status code, 0 to 16: a `grpc` api's.
+    Grpc(u8),
 }
 
 impl StatusPattern {
-    /// Reads an expected status as written: a code from 100 to 599 (`201`) or a class from
-    /// `1xx` to `5xx`; `None` for anything else.
+    /// Reads an expected status as written: a code from 100 to 599 (`201`), a class from `1xx`
+    /// to `5xx`, or a gRPC code by name (`NOT_FOUND`) or number (0 to 16); `None` for anything
+    /// else. The ranges do not overlap, so a written status is one kind or none.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         // One char that parses is a digit; three that parse into 100..=599 are three digits.
@@ -309,25 +320,44 @@ impl StatusPattern {
         let code = Some(text).filter(|t| t.len() == 3).and_then(|t| t.parse::<u16>().ok());
         let class = class.filter(|c| (1..=5).contains(c));
         let code = code.filter(|c| (100..=599).contains(c));
-        class.map(Self::Class).or_else(|| code.map(Self::Code))
+        let http = class.map(Self::Class).or_else(|| code.map(Self::Code));
+        http.or_else(|| grpc_status(text).map(Self::Grpc))
     }
 
-    /// Whether `status` matches.
+    /// Whether `status` matches: an HTTP status for a code or class, a gRPC code for a gRPC one.
     #[must_use]
     pub fn matches(self, status: u16) -> bool {
         match self {
             Self::Code(code) => code == status,
             Self::Class(class) => status / 100 == u16::from(class),
+            Self::Grpc(code) => u16::from(code) == status,
         }
+    }
+
+    /// Whether this is a gRPC code, which only a `grpc` api answers with.
+    #[must_use]
+    pub const fn is_grpc(self) -> bool {
+        matches!(self, Self::Grpc(_))
     }
 }
 
-/// As written: `201` or `2xx`.
+/// A gRPC code written as its name, or as a number from 0 to 16 with no sign or padding.
+fn grpc_status(text: &str) -> Option<u8> {
+    let number = text.parse::<u8>().ok().filter(|code| code.to_string() == text);
+    let number = number.filter(|code| crate::grpc_code_name(*code).is_some());
+    number.or_else(|| crate::grpc_code(text))
+}
+
+/// As written: `201`, `2xx`, or a gRPC code's name.
 impl std::fmt::Display for StatusPattern {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Code(code) => write!(f, "{code}"),
             Self::Class(class) => write!(f, "{class}xx"),
+            Self::Grpc(code) => match crate::grpc_code_name(*code) {
+                Some(name) => f.write_str(name),
+                None => write!(f, "{code}"),
+            },
         }
     }
 }

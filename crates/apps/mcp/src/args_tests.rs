@@ -58,3 +58,12 @@ fn an_argument_the_schema_does_not_name_is_refused_naming_those_it_does() {
         "argument `bogus`: is not one this tool takes; it takes none"
     );
 }
+
+#[test]
+fn keep_names_its_new_spelling() {
+    let schema = json!({"type": "object", "properties": {"api": {}, "cleanup": {}}});
+    assert_eq!(
+        reason(known(&schema, &args(json!({"api": "users#list", "keep": true})))),
+        "argument `keep`: is not one this tool takes; it takes `api`, `cleanup`; `keep: true` is now `cleanup: false`"
+    );
+}

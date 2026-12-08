@@ -23,7 +23,7 @@ redact:
 | `redact.headers` | list of text | `[]` | no | Header names, on requests and responses. |
 | `redact.rules` | list | `[]` | no | Your own rules. Each has one of `regex`, `cel` or `function`. |
 | `rules[].regex` | text | — | — | Masks every match in any text. |
-| `rules[].cel` | text | — | — | Masks a JSON field when true. The field is `item.name` and `item.value`. |
+| `rules[].cel` | text | — | — | Masks a JSON field when true. The field is `field.name` and `field.value`. |
 | `rules[].function` | text | — | — | `path#export` of a hook that returns the masked value. |
 
 Masked values show as `••••`.
@@ -36,7 +36,7 @@ An echo endpoint returns the headers it got, plus two extra fields:
 redact:
   rules:
     - regex: tok-[0-9]+
-    - cel: item.name == 'tokenStartsWith'
+    - cel: field.name == 'tokenStartsWith'
     - function: hooks/redact.ts#maskTeam
   fields: [secret]
   headers: [x-team]
@@ -97,7 +97,7 @@ redact:
   headers: [x-internal-key]
   rules:
     - regex: '\\d{3}-\\d{2}-\\d{4}'
-    - cel: item.name == 'cardNumber'
+    - cel: field.name == 'cardNumber'
 profiles:
   - id: dev
     default: true

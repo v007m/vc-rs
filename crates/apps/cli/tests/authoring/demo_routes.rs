@@ -64,8 +64,7 @@ pub fn run(project: &Project) -> (Option<i32>, Vec<Value>) {
 #[test]
 fn http_retry_recovers_from_flaky() {
     let demo = Demo::start();
-    let retry =
-        "http:\n  retry:\n    attempts: 2\n    on: [503]\n    backoff: {base: 10ms, max: 10ms, jitter: false}\n";
+    let retry = "http:\n  retry:\n    max: 2\n    on: [503]\n    backoff: {delay: 10ms, max: 10ms, jitter: false}\n";
     let test = "tests:\n  - id: passesOnTheThirdSend\n    call: demo#flaky\n    vars: {failTimes: 2}\n\
                 \x20   expect: {status: 200, body: {match: {attempt: 3}}}\n";
     let (code, finished) = run(&demo.project(retry, &[("services/demo/retry.test.yaml", test)]));
@@ -87,7 +86,7 @@ fn a_timeout_trips_on_slow() {
 fn a_test_retry_ends_flaky() {
     let demo = Demo::start();
     let test = "tests:\n  - id: passesSecondTime\n    call: demo#flaky\n    vars: {failTimes: 1}\n\
-                \x20   expect: {status: 200}\n    retry: {attempts: 2, delay: 10ms}\n";
+                \x20   expect: {status: 200}\n    retry: {max: 2, delay: 10ms}\n";
     let (code, finished) = run(&demo.project("", &[("services/demo/flaky.test.yaml", test)]));
     assert_eq!(code, Some(0), "a flaky test counts as a pass: {finished:#?}");
     assert_eq!((&finished[0]["status"], &finished[0]["attempts"]), (&"flaky".into(), &2.into()), "{finished:#?}");
@@ -109,7 +108,7 @@ fn load(demo: &Demo, limit: &str) -> (Option<i32>, Value) {
     let sleeps = "tests:\n  - id: sleeps\n    call: demo#slow\n    vars: {ms: 20}\n";
     let peak = format!(
         "name: Peak\nmix:\n  - test: demo.sleep#sleeps\n    weight: 1\nstages:\n  - {{duration: 2s, users: 2}}\n\
-         thresholds: {{p90: {{lt: {limit}}}, errorRate: {{lt: 1%}}}}\n"
+         thresholds: {{p90: {{$lt: {limit}}}, errorRate: {{$lt: 1%}}}}\n"
     );
     let project = demo.project("", &[("services/demo/sleep.test.yaml", sleeps), ("load/demo/peak.load.yaml", &peak)]);
     let output = project.vc(&["load", "demo.peak", "--json"]).output().unwrap();

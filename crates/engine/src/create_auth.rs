@@ -2,7 +2,10 @@
 //! written only as a template (`${secret.PARTNER_TOKEN}`), never as itself; one the type needs
 //! and the author left out is a `${secret.…}` placeholder, declared in `.env.schema`, with a
 //! note that it needs a value before a run. Any other key the type needs and the author left
-//! out is theirs to add: the guard lets its V1005 pass, and `vc check` reports it.
+//! out is theirs to add (D961): the guard lets its V1005 pass, [`Added::missing`] and a note list it,
+//! `--field key=value` gives it (a dotted key, `claims.iss`, writes a nested map), and `vc check`
+//! reports it until it is set. A given value that names a var or cert the project lacks is
+//! written too, and a note lists what `vc check` then reports (D980).
 
 use std::ops::Range;
 
@@ -20,16 +23,28 @@ use crate::{Added, Engine, EngineError};
 const OPTIONAL: [(&str, &[&str]); 3] = [
     ("apiKey", &["in"]),
     ("oauth2ClientCredentials", &["clientSecret", "audience"]),
-    ("awsSigV4", &["sessionToken", "payload"]),
+    ("awsSigV4", &["sessionToken", "payloadSigning"]),
 ];
 
-/// The key no prompt asks for: a flow's `steps` are a list.
-const UNASKED: &str = "steps";
+/// The key no prompt asks for: a flow's `requests` are a list.
+const UNASKED: &str = "requests";
+
+/// The nested keys a type needs that no table lists as a setting, by type.
+const NESTED: [(&str, &[&str]); 1] = [("oauth2JwtBearer", &["claims.iss"])];
 
 /// The fields that hold a credential, so are written only as templates. An AWS access key ID is
-/// one, as the other half of its secret key (D444).
-const SECRET: [&str; 8] =
-    ["password", "token", "value", "clientSecret", "refreshToken", "accessKeyId", "secretAccessKey", "sessionToken"];
+/// one, as the other half of its secret key (D444); so is a JWT's signing `key`.
+const SECRET: [&str; 9] = [
+    "password",
+    "token",
+    "value",
+    "clientSecret",
+    "refreshToken",
+    "accessKeyId",
+    "secretAccessKey",
+    "sessionToken",
+    "key",
+];
 
 /// What `vc new auth` asks for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -49,12 +64,14 @@ pub struct NewAuth {
 /// The fields `vc new auth` asks for, for `auth_type`, in order; none for an unknown type.
 ///
 /// They are every key the type needs ([`vc_model::AUTH_NEEDS`] and [`vc_model::AUTH_OWN_NEEDS`],
-/// such as an `mtls` auth's `clientCert`) but a flow's `steps`, then the optional ones worth
+/// such as an `mtls` auth's `clientCert`) but a flow's `requests`, then the optional ones worth
 /// asking for.
 #[must_use]
 pub fn auth_fields(auth_type: &str) -> Vec<&'static str> {
     let needs = auth_needs(auth_type).unwrap_or_default().iter().chain(auth_own_needs(auth_type));
     let needs = needs.filter(|key| **key != UNASKED);
+    let nested = NESTED.iter().filter(|(name, _)| *name == auth_type).flat_map(|(_, keys)| keys.iter());
+    let needs = needs.chain(nested);
     let optional = OPTIONAL.iter().filter(|(name, _)| *name == auth_type).flat_map(|(_, keys)| keys.iter());
     needs.chain(optional).copied().collect()
 }
@@ -76,22 +93,25 @@ impl Engine {
             let help = format!("did you mean `{}`? Auth IDs are camelCase nouns", camel_id(id));
             return Err(refused(format!("`{id}` breaks the ID convention"), &help));
         }
-        let (yaml, missing) = auth_yaml(request)?;
+        let (yaml, placeholders) = auth_yaml(request)?;
+        let missing = unset(request);
         let project = self.authoring()?;
         let config = project.entries().find(|(_, found)| found.kind() == Some(FileKind::Config));
         let opened = Authoring::open(config.ok_or_else(|| internal("a project without its config"))?)?;
         if item(opened.document.root(), "auth", id).is_some() {
             return Err(refused(format!("the config already has the auth `{id}`"), "pick another ID"));
         }
-        let comment = format!("# {id} · {} · keys: {DOCS}#authentication", request.auth_type);
+        let comment = format!("# {id} · {} · keys: {DOCS}config/auth/", request.auth_type);
         let (change, line) = commented_item(&opened, &ListItem { list: "auth", yaml: &yaml, comment: &comment })?;
         let path = change.path.clone();
         let mut changes = Changes { files: vec![change], titles: vec![format!("Add auth {id}")] };
-        self.declare_placeholders(&missing, &mut changes)?;
+        self.declare_placeholders(&placeholders, &mut changes)?;
+        changes.titles.extend(missing.iter().map(|key| not_set(key)));
         let entry = Entry { path: &path, lines: line..line + yaml.lines().count() };
-        let changes =
+        let mut changes =
             self.guarded_expecting(&project, (changes, &|new: &Diagnostic, at: &str| entry.leaves(new, at)))?;
-        Ok(Added { changes, id: id.to_owned(), path, line })
+        changes.titles.extend(self.lacks(&entry, &changes)?);
+        Ok(Added { changes, id: id.to_owned(), path, line, missing })
     }
 
     /// Declares in `.env.schema` each of the `missing` placeholder secrets, or says where to when
@@ -118,6 +138,15 @@ impl Engine {
     }
 }
 
+/// The note for a key the author left out: `--field` gives it, or it is theirs to write.
+fn not_set(key: &str) -> String {
+    if key == UNASKED {
+        format!("`{key}` is not set: add it by hand")
+    } else {
+        format!("`{key}` is not set: add it, or run again with `--field {key}=…`")
+    }
+}
+
 /// Where the new auth entry is written: its file and lines.
 struct Entry<'p> {
     path: &'p str,
@@ -125,11 +154,30 @@ struct Entry<'p> {
 }
 
 impl Entry<'_> {
-    /// Whether `new`, in the file at `at`, is a key the entry's type needs and the author left
-    /// out: V1005 within the entry.
+    /// Whether `new`, in the file at `at`, is one the entry may add: a key its type needs and
+    /// the author left out (V1005), or a given value naming a var or cert the project lacks
+    /// (V2101, V2002), which a note then lists.
     fn leaves(&self, new: &Diagnostic, at: &str) -> bool {
         let line = usize::try_from(new.primary.span.start.line).unwrap_or(usize::MAX);
-        new.code == Code::V1005 && at == self.path && self.lines.contains(&line)
+        let ours = at == self.path && self.lines.contains(&line);
+        ours && matches!(new.code, Code::V1005 | Code::V2101 | Code::V2002)
+    }
+}
+
+impl Engine {
+    /// A note for each V2101 or V2002 the written entry makes: what `vc check` will report.
+    fn lacks(&self, entry: &Entry<'_>, changes: &Changes) -> Result<Vec<String>, EngineError> {
+        let after = self.compiled_with(&changes.files)?;
+        let path = |found: &Diagnostic| after.files.get(found.primary.span.file).map(|file| file.path.to_string());
+        let lacking = after.diagnostics.iter().filter(|found| matches!(found.code, Code::V2101 | Code::V2002));
+        let ours = lacking.filter(|found| path(found).is_some_and(|at| entry.leaves(found, &at)));
+        let notes = ours.map(|found| format!("`vc check` will report {}: {}", found.code, found.message));
+        Ok(notes.fold(Vec::new(), |mut all, note| {
+            if !all.contains(&note) {
+                all.push(note);
+            }
+            all
+        }))
     }
 }
 
@@ -149,7 +197,7 @@ fn auth_yaml(request: &NewAuth) -> Result<(String, Placeholders), EngineError> {
     for (field, value) in request.fields.iter().filter(|(_, value)| !value.trim().is_empty()) {
         if !takes.contains(&field.as_str()) {
             return Err(refused(
-                format!("a {auth_type} auth has no `{field}`"),
+                format!("{} auth has no `{field}`", vc_compiler::article(&format!("`{auth_type}`"))),
                 &format!("it takes {}", takes.join(", ")),
             ));
         }
@@ -158,11 +206,34 @@ fn auth_yaml(request: &NewAuth) -> Result<(String, Placeholders), EngineError> {
                 "write it as a template, such as `${secret.PARTNER_TOKEN}`, and declare the secret in `.env.schema`";
             return Err(refused(format!("`{field}` is a credential, so it is never written to YAML as itself"), help));
         }
-        lines.push(format!("{field}: {}", write_text(value.trim(), false)));
+        push_field(&mut lines, field, &write_text(value.trim(), false));
     }
     let missing = placeholders(request, needs);
     lines.extend(missing.iter().map(|(field, name)| format!("{field}: ${{secret.{name}}}")));
     Ok((lines.join("\n"), missing))
+}
+
+/// Adds `field: value` to `lines`; a dotted `claims.iss` is `iss` in the map `claims`, which joins
+/// the others written for it.
+fn push_field(lines: &mut Vec<String>, field: &str, value: &str) {
+    let Some((head, tail)) = field.split_once('.') else { return lines.push(format!("{field}: {value}")) };
+    let opened = format!("{head}:");
+    let child = format!("  {tail}: {value}");
+    let Some(at) = lines.iter().position(|line| *line == opened) else {
+        return lines.extend([opened, child]);
+    };
+    let end = lines.iter().skip(at + 1).take_while(|line| line.starts_with("  ")).count();
+    lines.insert(at + 1 + end, child);
+}
+
+/// The keys the type needs that were not given and are not credentials, so nothing is written for
+/// them: `vc check` reports each as V1005.
+fn unset(request: &NewAuth) -> Vec<String> {
+    let kind = request.auth_type.as_str();
+    let nested = NESTED.iter().filter(|(name, _)| *name == kind).flat_map(|(_, keys)| keys.iter());
+    let needs = auth_needs(kind).unwrap_or_default().iter().chain(auth_own_needs(kind)).chain(nested);
+    let given = |field: &str| request.fields.iter().any(|(name, value)| name == field && !value.trim().is_empty());
+    needs.filter(|field| !SECRET.contains(field) && !given(field)).map(|field| (*field).to_owned()).collect()
 }
 
 /// Each credential the type needs that was not given, with the secret written for it, named
@@ -175,11 +246,68 @@ fn placeholders(request: &NewAuth, needs: &[&'static str]) -> Placeholders {
 
 #[cfg(test)]
 mod tests {
-    use super::{NewAuth, auth_fields, auth_yaml};
+    use super::{NewAuth, auth_fields, auth_yaml, unset};
 
     fn request(auth_type: &str, fields: &[(&str, &str)]) -> NewAuth {
         let fields = fields.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
         NewAuth { id: "partnerToken".to_owned(), auth_type: auth_type.to_owned(), fields }
+    }
+
+    /// `vc new auth` writes no old spelling, for any type and any field it asks for (D844).
+    #[test]
+    fn a_written_auth_has_no_old_spelling_for_any_type() {
+        use vc_diagnostics::Code;
+        use vc_model::{ContentHash, SourceFile, SourcePath};
+        for (name, _) in vc_model::AUTH_NEEDS {
+            let given: Vec<(&str, &str)> = auth_fields(name).into_iter().map(|field| (field, "${var.x}")).collect();
+            let (yaml, _) = auth_yaml(&request(name, &given)).unwrap();
+            let indented = yaml.lines().enumerate().fold(String::new(), |mut text, (n, line)| {
+                text.push_str(if n == 0 { "  - " } else { "    " });
+                text.push_str(line);
+                text.push('\n');
+                text
+            });
+            let config = format!(
+                "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{x: y}}\nauth:\n{indented}"
+            );
+            let file = SourceFile {
+                path: SourcePath::new("vibranium.config.yaml").unwrap(),
+                text: config,
+                hash: ContentHash::new([0; 32]),
+            };
+            let compiled = vc_compiler::compile(vc_compiler::CompileInput { files: vec![file], ..Default::default() });
+            let old: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V1019).collect();
+            assert!(old.is_empty(), "{name}: {old:?}");
+        }
+    }
+
+    #[test]
+    fn a_basic_auth_without_username_lists_it_as_missing() {
+        let basic = NewAuth { id: "myBasic".to_owned(), auth_type: "basic".to_owned(), fields: Vec::new() };
+        assert_eq!(unset(&basic), ["username"]);
+    }
+
+    #[test]
+    fn a_field_given_is_written_and_not_missing() {
+        let given = request("basic", &[("username", "${var.user}")]);
+        assert!(unset(&given).is_empty(), "{:?}", unset(&given));
+        let (yaml, _) = auth_yaml(&given).unwrap();
+        assert!(yaml.contains("username: ${var.user}"), "{yaml}");
+        let blank = request("oauth2ClientCredentials", &[("clientId", " ")]);
+        assert_eq!(unset(&blank), ["tokenUrl", "clientId"], "a blank answer is not given");
+        assert_eq!(unset(&request("flow", &[])), ["requests"]);
+        assert!(unset(&request("bearer", &[])).is_empty(), "a credential gets a placeholder, not a miss");
+    }
+
+    #[test]
+    fn a_dotted_key_is_a_nested_map_and_a_jwt_bearer_needs_claims_iss() {
+        let given = request("oauth2JwtBearer", &[("claims.iss", "me"), ("alg", "RS256")]);
+        let (yaml, _) = auth_yaml(&given).unwrap();
+        assert!(yaml.contains("claims:\n  iss: me\nalg: RS256"), "{yaml}");
+        assert_eq!(unset(&request("oauth2JwtBearer", &[])), ["tokenUrl", "alg", "claims.iss"]);
+        assert!(!unset(&given).contains(&"claims.iss".to_owned()));
+        let refused = auth_yaml(&request("oauth2JwtBearer", &[("nope", "x")])).unwrap_err().to_string();
+        assert!(refused.starts_with("an `oauth2JwtBearer` auth has no `nope`"), "{refused}");
     }
 
     #[test]
@@ -190,7 +318,7 @@ mod tests {
         assert_eq!(auth_fields("oauth2ClientCredentials"), ["tokenUrl", "clientId", "clientSecret", "audience"]);
         assert_eq!(auth_fields("flow"), [""; 0]);
         assert_eq!(auth_fields("mtls"), ["clientCert"]);
-        let sigv4 = ["region", "service", "accessKeyId", "secretAccessKey", "sessionToken", "payload"];
+        let sigv4 = ["region", "service", "accessKeyId", "secretAccessKey", "sessionToken", "payloadSigning"];
         assert_eq!(auth_fields("awsSigV4"), sigv4);
         assert_eq!(auth_fields("nope"), [""; 0]);
     }
@@ -217,19 +345,19 @@ mod tests {
         assert_eq!(yaml(&request("oauth2ClientCredentials", &[])).map(|(_, missing)| missing), Some(0));
         let mtls = yaml(&request("mtls", &[("clientCert", "partnerCert")]));
         assert_eq!(mtls, Some(("id: partnerToken\ntype: mtls\nclientCert: partnerCert".into(), 0)));
-        let sigv4 = auth_yaml(&request("awsSigV4", &[("region", "us-east-1"), ("payload", "unsigned")])).ok();
+        let sigv4 = auth_yaml(&request("awsSigV4", &[("region", "us-east-1"), ("payloadSigning", "unsigned")])).ok();
         let keys = "accessKeyId: ${secret.PARTNER_TOKEN_ACCESS_KEY_ID}\n\
                     secretAccessKey: ${secret.PARTNER_TOKEN_SECRET_ACCESS_KEY}";
-        let written = format!("id: partnerToken\ntype: awsSigV4\nregion: us-east-1\npayload: unsigned\n{keys}");
+        let written = format!("id: partnerToken\ntype: awsSigV4\nregion: us-east-1\npayloadSigning: unsigned\n{keys}");
         assert_eq!(sigv4.map(|(yaml, missing)| (yaml, missing.len())), Some((written, 2)), "`service` is the author's");
     }
 
     #[test]
-    fn each_type_asks_for_every_key_it_needs_but_a_flow_s_steps() {
+    fn each_type_asks_for_every_key_it_needs_but_a_flow_s_requests() {
         for (name, needs) in vc_model::AUTH_NEEDS.into_iter().chain(vc_model::AUTH_OWN_NEEDS) {
             let asked = auth_fields(name);
             let left: Vec<&&str> = needs.iter().filter(|key| !asked.contains(key)).collect();
-            assert_eq!(left, if name == "flow" { vec![&"steps"] } else { vec![] }, "{name}");
+            assert_eq!(left, if name == "flow" { vec![&"requests"] } else { vec![] }, "{name}");
         }
     }
 

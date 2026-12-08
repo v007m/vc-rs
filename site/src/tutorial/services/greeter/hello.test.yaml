@@ -1,0 +1,21 @@
+tests:
+  - id: greetsByName
+    name: Greets by name
+    call: greeter#sayHello
+    body:
+      name: Ada
+    expect:
+      status: OK
+      body:
+        match:
+          message: Hello, Ada!
+
+  - id: rejectsEmptyName
+    name: Rejects an empty name
+    call: greeter#sayHello
+    body:
+      name: ""
+    expect:
+      status: INVALID_ARGUMENT
+      cel:
+        says why: response.statusMessage == "name is required"

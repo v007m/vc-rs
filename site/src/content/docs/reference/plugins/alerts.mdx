@@ -11,10 +11,10 @@ import Playground from '~/components/Playground.svelte';
 
 ```yaml title="vibranium.config.yaml"
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 
@@ -22,16 +22,18 @@ alerts:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `on` | list of `failure`, `blocked`, `recovery`, `flaky`, `threshold` | `[failure]` | no | The [triggers](/vc-rs/reference/plugins/triggers/) this rule fires on |
-| `profiles` | list of profile IDs | all | no | The rule applies only to runs under one of these profiles |
-| `tags` | list of tags | all | no | The rule sees only tests with one of these tags (a test's own tags or its file's) |
+| `on` | one text or a list of `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached` | `[failed]` | no | The [triggers](/vc-rs/reference/plugins/triggers/) this rule fires on |
+| `profiles` | one profile ID or a list of them | all | no | The rule applies only to runs under one of these profiles. A profile the config does not have is [V2002](/vc-rs/reference/diagnostics/v2002/) |
+| `tags` | list of tags | all | no | One tag alone is [V2302](/vc-rs/reference/diagnostics/v2302/): write `[smoke]`. The rule sees only tests with one of these tags (a test's own tags or its file's) |
+| `id` | camelCase ID | — | no | Names the alert in messages |
+| `enabled` | boolean | `true` | no | `false` keeps it from sending |
 | `notify` | list of channel maps | — | yes | Each key is a channel: `webhook`, `slack`, `teams` or `pagerduty`, with its settings |
 
 Channel settings may use `${secret.X}` and `${env.X}`, and nothing else. They are rendered when the run ends.
 
 ## Examples
 
-**The smallest rule.** Without `on`, it fires on `failure`.
+**The smallest rule.** Without `on`, it fires on `failed`.
 
 ```yaml
 alerts:
@@ -44,11 +46,11 @@ alerts:
 
 ```yaml
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     profiles: [staging]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 
@@ -56,34 +58,34 @@ alerts:
 
 ```yaml
 alerts:
-  - on: [failure]
+  - on: [failed]
     tags: [smoke]
     notify:
       - pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
 ```
 
 **Several channels.** Channels are sent in the order written. You can list them as separate items, or as several keys of one item.
 
 ```yaml
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
       - teams:
-          webhook: ${secret.teamsWebhook}
+          url: ${secret.TEAMS_WEBHOOK}
       - webhook:
           url: ${env.QA_HOOK_URL}
         pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
 ```
 
 **What a failed send looks like.** It is a warning after the run; the exit code does not change.
 
 ```console
-warning: V5117: the `webhook` alert was not sent: cannot connect to 127.0.0.1:7999: Connection refused (os error 61)
-warning: V5117: the `webhook` alert was not sent: HTTP 500
+warning[V5117]: the `webhook` alert was not sent: cannot connect to 127.0.0.1:7999: Connection refused (os error 61)
+warning[V5117]: the `webhook` alert was not sent: HTTP 500
 ```
 
 ## Try it
@@ -94,12 +96,12 @@ profiles:
     default: true
   - id: staging
 alerts:
-  - on: [failure, recovery, flaky]
+  - on: [failed, recovered, flaky]
     profiles: [staging]
     tags: [smoke]
     notify:
       - slack:
-          webhook: \${secret.slackWebhook}
+          url: \${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
       - webhook:
           url: https://hooks.example.com/vibranium
@@ -113,16 +115,16 @@ alerts:
 - A channel that cannot be built or reached adds a `V5117` warning. The run's result and exit code stay the same. The warning never holds the channel's URL path or key.
 - A message lists at most ten failures, each cut to 200 characters, and counts the rest.
 - `vc alerts test`, and Send test alert in the web UI's Settings → Alerts, send one sample notice through every channel of every rule the profiles match, ignoring `on` and `tags`. Nothing runs and nothing is recorded. Each channel reports whether it sent, and a failure never shows its URL or key.
-- `vc check` warns about an unknown channel name, and about settings the channel refuses, such as a missing `webhook` or a `severity` PagerDuty does not know. A setting written as a `${…}` template is checked when the run ends.
+- `vc check` warns about an unknown channel name, and about settings the channel refuses, such as a missing `url` or a `severity` PagerDuty does not know. A setting written as a `${…}` template is checked when the run ends.
 
 <Aside type="caution" title="No email channel">
 `email` is not a channel. `vc check` warns, and the run sends nothing to it:
 
 ```console
 warning[V5117]: no alert channel `email`; a run cannot send to it
-  --> vibranium.config.yaml:72:9
+  --> vibranium.config.yaml:62:9
    |
-72 |       - email:
+62 |       - email:
    |         ^^^^^ unknown channel
    = help: the alert channels are pagerduty, slack, teams, webhook
 ```
@@ -137,14 +139,16 @@ warning[V5117]: no alert channel `email`; a run cannot send to it
 | [V2107](/vc-rs/reference/diagnostics/v2107/) | `${env.X}` reads a name `.env.schema` declares as a secret. Use `${secret.X}` |
 
 ```console
-error[V2107]: `${env.pdKey}` reads a secret that `.env.schema` declares
-  --> vibranium.config.yaml:81:16
-   |
-81 |           url: ${env.pdKey}
-   |                ^^^^^^^^^^^^ pdKey is a secret
-   = note: a declared secret is reachable only as `${secret.X}`, so it is masked everywhere
-   = help: write `${secret.pdKey}`
-   = fix: Replace with secret.pdKey (certain)
+error[V2107]: `${env.PD_ROUTING_KEY}` reads a secret that `.env.schema` declares
+ --> vibranium.config.yaml:9:16
+  |
+9 |           url: ${env.PD_ROUTING_KEY}
+  |                ^^^^^^^^^^^^^^^^^^^^^ PD_ROUTING_KEY is a secret
+  = note: a declared secret is reachable only as `${secret.X}`, so it is masked everywhere
+  = help: write `${secret.PD_ROUTING_KEY}`
+  = fix: Write `secret.PD_ROUTING_KEY` (certain)
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Related

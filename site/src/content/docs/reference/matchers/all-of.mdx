@@ -1,48 +1,45 @@
 ---
-title: "`allOf`"
-description: "The allOf matcher passes when every matcher in a list passes."
+title: "`$allOf`"
+description: "The `$allOf` matcher passes when every matcher in a list passes."
 sidebar: { order: 33 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`allOf` passes when every matcher in the list passes.
+`$allOf` passes when every matcher in the list passes.
 
 ```yaml
 expect:
   body:
     match:
-      body.id: {allOf: [{startsWith: ord_}, {length: 7}]}
+      id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `allOf` | list of matchers | — | yes | Every entry must pass. |
+| `$allOf` | list of matchers | — | yes | Every entry must pass. |
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       ...
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 9 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "id": "ord_123",
-    ...
-  },
+  "id": "ord_123",
   ...
 }
 ```
@@ -55,22 +52,22 @@ $ vc call sample#echoOrder
 
 ```yaml title="services/sample/allof.test.yaml"
 tests:
-  - id: idShape
+  - id: checksIdShape
     name: ID starts with ord_ and has 7 characters
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {allOf: [{startsWith: ord_}, {length: 7}]}
+          id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
 ```
 
 ```console
-$ vc run sample.allof#idShape
-plan  1 test in 1 file · profile default
+$ vc run sample.allof#checksIdShape
+plan  1 test in 1 file · profile dev
 
-✓ sample.allof#idShape — ID starts with ord_ and has 7 characters    0ms
+✓ sample.allof#checksIdShape — ID starts with ord_ and has 7 characters    0ms
 
-1 passed                                                     35ms · profile default
+1 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -80,22 +77,22 @@ Several matchers in one map must all pass too, so this is equivalent and shorter
 
 ```yaml title="services/sample/allof.test.yaml"
 tests:
-  - id: idShapeMap
+  - id: checksIdShapeMap
     name: ID is a 7-character string starting with ord_
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {type: string, length: 7, startsWith: ord_}
+          id: {$type: string, $length: 7, $startsWith: ord_}
 ```
 
 ```console
-$ vc run sample.allof#idShapeMap
-plan  1 test in 1 file · profile default
+$ vc run sample.allof#checksIdShapeMap
+plan  1 test in 1 file · profile dev
 
-✓ sample.allof#idShapeMap — ID is a 7-character string starting with ord_    0ms
+✓ sample.allof#checksIdShapeMap — ID is a 7-character string starting with ord_    0ms
 
-1 passed                                                     14ms · profile default
+1 passed                                                     14ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -107,25 +104,25 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnLength
     name: ID has 8 characters
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {allOf: [{startsWith: ord_}, {length: 8}]}
+          id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
 ```
 
 ```console
 $ vc run sample.allof#failsOnLength
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.allof#failsOnLength — ID has 8 characters                0ms
-  error[V5101]: expect.body.match.body.id
-    --> services/sample/allof.test.yaml:22:20
+✕ sample.allof#failsOnLength — ID has 8 characters                2ms
+  error[V5101]: expect.body.match.id
+    --> services/sample/allof.test.yaml:22:15
      |
-  22 |           body.id: {allOf: [{startsWith: ord_}, {length: 8}]}
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"allOf":[{"startsWith":"ord_"},{"length":8}]}, got "ord_123"
+  22 |           id: {$allOf: [{$startsWith: ord_}, {$length: 8}]}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected {"$allOf":[{"$startsWith":"ord_"},{"$length":8}]}, got "ord_123"
 
-0 passed · 1 failed                                          15ms · profile default
+0 passed · 1 failed                                          3ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -135,28 +132,28 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: idShape
+  - id: checksIdShape
     name: ID starts with ord_ and has 7 characters
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {allOf: [{startsWith: ord_}, {length: 7}]}
+          id: {$allOf: [{$startsWith: ord_}, {$length: 7}]}
 `} />
 
 ## How it behaves
 
 - Every entry must pass. An empty list passes.
-- A map with several matchers, such as `{gte: 1, lte: 10}`, means the same as `allOf`. Use `allOf` when you repeat a matcher, such as two `regex` patterns, which one map cannot hold.
+- A map with several matchers, such as `{$gte: 1, $lte: 10}`, means the same as `$allOf`. Use `$allOf` when you repeat a matcher, such as two `$regex` patterns, which one map cannot hold.
 - The argument must be a list of matchers.
 
 ## Common errors
 
-- [V2306](/vc-rs/reference/diagnostics/v2306/): the argument is not a list: `allOf needs a list of matchers`.
+- [V2306](/vc-rs/reference/diagnostics/v2306/): the argument is not a list: `$allOf` needs a list of matchers.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [anyOf](/vc-rs/reference/matchers/any-of/)
-- [not](/vc-rs/reference/matchers/not/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [$anyOf](/vc-rs/reference/matchers/any-of/)
+- [$not](/vc-rs/reference/matchers/not/)
+- [All matchers](/vc-rs/reference/matchers/)

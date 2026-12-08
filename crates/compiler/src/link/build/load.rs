@@ -29,7 +29,7 @@ impl<'a> Build<'_, 'a> {
             mix,
             stages: project::list(root, "stages").iter().filter_map(|node| stage(source, node)).collect(),
             think_time: think_time(source, root),
-            full_checks: project::text(root, "checks") == Some("full"),
+            full_checks: project::text(root, "expect") == Some("all"),
             thresholds: thresholds(source, root.get("thresholds")),
             abort_on: read::texts(root, "abortOn"),
         });

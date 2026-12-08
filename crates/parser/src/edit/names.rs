@@ -62,8 +62,8 @@ impl Document {
         self.checked(edits)
     }
 
-    /// Edits that rename every `auth` that names the auth `from` (`auth: from`, or the `id` of
-    /// `auth: {id: from, vars: …}`) to `to`, keeping its quote style. The definitions in the
+    /// Edits that rename every `auth` that names the auth `from` (`auth: from`, or the `use` of
+    /// `auth: {use: from, vars: …}`) to `to`, keeping its quote style. The definitions in the
     /// config's `auth` list are not references and are left alone.
     ///
     /// # Errors
@@ -112,7 +112,7 @@ fn var_keys(node: &Node, from: &str, found: &mut Vec<SourceSpan>) {
     }
 }
 
-/// Every text value of an `auth` key under `node`, and the `id` of every map one.
+/// Every text value of an `auth` key under `node`, and the `use` of every map one.
 fn auths<'n>(node: &'n Node, found: &mut Vec<&'n Node>) {
     for item in node.items() {
         auths(item, found);
@@ -120,7 +120,7 @@ fn auths<'n>(node: &'n Node, found: &mut Vec<&'n Node>) {
     for entry in node.entries() {
         if entry.key == "auth" {
             let named = Some(&entry.value).filter(|value| value.as_str().is_some());
-            found.extend(named.or_else(|| entry.value.get("id")));
+            found.extend(named.or_else(|| entry.value.get("use")));
         }
         auths(&entry.value, found);
     }

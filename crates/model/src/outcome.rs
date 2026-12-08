@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{ActionId, FileId, InstanceId, TestId};
@@ -97,6 +99,36 @@ pub enum TestStatus {
     AllowedFailure,
 }
 
+/// A status as reports and the history name it: `passed`, `allowedFailure`.
+impl fmt::Display for TestStatus {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(match self {
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Blocked => "blocked",
+            Self::Flaky => "flaky",
+            Self::Skipped => "skipped",
+            Self::AllowedFailure => "allowedFailure",
+        })
+    }
+}
+
+impl TestStatus {
+    /// The status as a person reads it: `allowed to fail` where [`fmt::Display`] writes the name
+    /// stored and sent, `allowedFailure`.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Blocked => "blocked",
+            Self::Flaky => "flaky",
+            Self::Skipped => "skipped",
+            Self::AllowedFailure => "allowed to fail",
+        }
+    }
+}
+
 /// How a whole run ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[expect(
@@ -111,6 +143,16 @@ pub enum RunStatus {
     /// Cancelled by a signal (cleanups ran unless aborted), or stopped by an engine error
     /// before it had a result.
     Cancelled,
+}
+
+impl fmt::Display for RunStatus {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(match self {
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+        })
+    }
 }
 
 /// The result of one test instance, or of a skipped test.
@@ -131,8 +173,10 @@ pub struct TestResult {
     /// The failure that decided a failed or blocked status, or the failed attempt before a
     /// flaky pass.
     pub failure: Option<Failure>,
-    /// Why it was skipped, or for an allowed failure, the `allowFailure` reason (D248).
-    pub skip_reason: Option<String>,
+    /// Why it was skipped, or for an allowed failure, the `allowFailure` reason (D248, D865). A
+    /// result stored before the field was renamed reads as `skip_reason`.
+    #[serde(alias = "skip_reason")]
+    pub reason: Option<String>,
     /// How long the instance ran, by the executor's clock, from when it got its turn to its
     /// verdict, across its retries; zero for a test that never ran.
     #[serde(default)]
@@ -197,6 +241,24 @@ impl Totals {
         self.flaky += other.flaky;
         self.skipped += other.skipped;
         self.allowed_failures += other.allowed_failures;
+    }
+
+    /// The counts as every surface words them: `9 passed · 1 failed · 1 blocked · 1 skipped · 1
+    /// flaky · 1 allowed to fail`, leaving out zeros after `passed`.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        let others = [
+            (TestStatus::Failed, self.failed),
+            (TestStatus::Blocked, self.blocked),
+            (TestStatus::Skipped, self.skipped),
+            (TestStatus::Flaky, self.flaky),
+            (TestStatus::AllowedFailure, self.allowed_failures),
+        ];
+        let shown = others
+            .into_iter()
+            .filter(|(_, count)| *count > 0)
+            .map(|(status, count)| format!("{count} {}", status.word()));
+        std::iter::once(format!("{} passed", self.passed)).chain(shown).collect::<Vec<_>>().join(" · ")
     }
 
     /// Every instance and skipped test counted.

@@ -2608,6 +2608,9 @@ impl serde::Serialize for Approval {
         if self.decided_by.is_some() {
             len += 1;
         }
+        if !self.effects.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.Approval", len)?;
         if self.id != 0 {
             #[allow(clippy::needless_borrow)]
@@ -2645,6 +2648,9 @@ impl serde::Serialize for Approval {
         if let Some(v) = self.decided_by.as_ref() {
             struct_ser.serialize_field("decidedBy", v)?;
         }
+        if !self.effects.is_empty() {
+            struct_ser.serialize_field("effects", &self.effects)?;
+        }
         struct_ser.end()
     }
 }
@@ -2667,6 +2673,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
             "status",
             "decided_by",
             "decidedBy",
+            "effects",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -2681,6 +2688,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
             CreatedMs,
             Status,
             DecidedBy,
+            Effects,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -2712,6 +2720,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
                             "createdMs" | "created_ms" => Ok(GeneratedField::CreatedMs),
                             "status" => Ok(GeneratedField::Status),
                             "decidedBy" | "decided_by" => Ok(GeneratedField::DecidedBy),
+                            "effects" => Ok(GeneratedField::Effects),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -2741,6 +2750,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
                 let mut created_ms__ = None;
                 let mut status__ = None;
                 let mut decided_by__ = None;
+                let mut effects__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -2807,6 +2817,12 @@ impl<'de> serde::Deserialize<'de> for Approval {
                             }
                             decided_by__ = map_.next_value()?;
                         }
+                        GeneratedField::Effects => {
+                            if effects__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("effects"));
+                            }
+                            effects__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(Approval {
@@ -2820,6 +2836,7 @@ impl<'de> serde::Deserialize<'de> for Approval {
                     created_ms: created_ms__.unwrap_or_default(),
                     status: status__.unwrap_or_default(),
                     decided_by: decided_by__,
+                    effects: effects__.unwrap_or_default(),
                 })
             }
         }
@@ -13411,6 +13428,9 @@ impl serde::Serialize for LoadReport {
         if !self.notices.is_empty() {
             len += 1;
         }
+        if self.iterations_per_second != 0. {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.LoadReport", len)?;
         if self.exit != 0 {
             struct_ser.serialize_field("exit", &self.exit)?;
@@ -13484,6 +13504,9 @@ impl serde::Serialize for LoadReport {
         if !self.notices.is_empty() {
             struct_ser.serialize_field("notices", &self.notices)?;
         }
+        if self.iterations_per_second != 0. {
+            struct_ser.serialize_field("iterationsPerSecond", &self.iterations_per_second)?;
+        }
         struct_ser.end()
     }
 }
@@ -13520,6 +13543,8 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
             "run",
             "seed",
             "notices",
+            "iterations_per_second",
+            "iterationsPerSecond",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -13544,6 +13569,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
             Run,
             Seed,
             Notices,
+            IterationsPerSecond,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -13585,6 +13611,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                             "run" => Ok(GeneratedField::Run),
                             "seed" => Ok(GeneratedField::Seed),
                             "notices" => Ok(GeneratedField::Notices),
+                            "iterationsPerSecond" | "iterations_per_second" => Ok(GeneratedField::IterationsPerSecond),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -13624,6 +13651,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                 let mut run__ = None;
                 let mut seed__ = None;
                 let mut notices__ = None;
+                let mut iterations_per_second__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Exit => {
@@ -13770,6 +13798,14 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                             }
                             notices__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::IterationsPerSecond => {
+                            if iterations_per_second__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("iterationsPerSecond"));
+                            }
+                            iterations_per_second__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
                     }
                 }
                 Ok(LoadReport {
@@ -13793,6 +13829,7 @@ impl<'de> serde::Deserialize<'de> for LoadReport {
                     run: run__,
                     seed: seed__.unwrap_or_default(),
                     notices: notices__.unwrap_or_default(),
+                    iterations_per_second: iterations_per_second__.unwrap_or_default(),
                 })
             }
         }
@@ -13834,6 +13871,9 @@ impl serde::Serialize for LoadTestReport {
         if self.max_ms != 0. {
             len += 1;
         }
+        if self.iterations_per_second != 0. {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.LoadTestReport", len)?;
         if !self.test.is_empty() {
             struct_ser.serialize_field("test", &self.test)?;
@@ -13866,6 +13906,9 @@ impl serde::Serialize for LoadTestReport {
         if self.max_ms != 0. {
             struct_ser.serialize_field("maxMs", &self.max_ms)?;
         }
+        if self.iterations_per_second != 0. {
+            struct_ser.serialize_field("iterationsPerSecond", &self.iterations_per_second)?;
+        }
         struct_ser.end()
     }
 }
@@ -13890,6 +13933,8 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
             "p99Ms",
             "max_ms",
             "maxMs",
+            "iterations_per_second",
+            "iterationsPerSecond",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -13903,6 +13948,7 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
             P95Ms,
             P99Ms,
             MaxMs,
+            IterationsPerSecond,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -13933,6 +13979,7 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                             "p95Ms" | "p95_ms" => Ok(GeneratedField::P95Ms),
                             "p99Ms" | "p99_ms" => Ok(GeneratedField::P99Ms),
                             "maxMs" | "max_ms" => Ok(GeneratedField::MaxMs),
+                            "iterationsPerSecond" | "iterations_per_second" => Ok(GeneratedField::IterationsPerSecond),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -13961,6 +14008,7 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                 let mut p95_ms__ = None;
                 let mut p99_ms__ = None;
                 let mut max_ms__ = None;
+                let mut iterations_per_second__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Test => {
@@ -14033,6 +14081,14 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::IterationsPerSecond => {
+                            if iterations_per_second__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("iterationsPerSecond"));
+                            }
+                            iterations_per_second__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
                     }
                 }
                 Ok(LoadTestReport {
@@ -14045,6 +14101,7 @@ impl<'de> serde::Deserialize<'de> for LoadTestReport {
                     p95_ms: p95_ms__.unwrap_or_default(),
                     p99_ms: p99_ms__.unwrap_or_default(),
                     max_ms: max_ms__.unwrap_or_default(),
+                    iterations_per_second: iterations_per_second__.unwrap_or_default(),
                 })
             }
         }

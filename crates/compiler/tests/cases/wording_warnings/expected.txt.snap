@@ -1,0 +1,18 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/wording_warnings/project
+---
+error[V3103]: `skip` needs a reason
+ --> services/shop/coupons.test.yaml:3:11
+  |
+3 |     skip: true
+  |           ^^^^ `true` is not a reason
+  = help: `skip` takes the reason itself, not `true`: `skip: flaky upstream, see issue 123`; to run the test, delete `skip`
+  = fix: Write a reason in place of `true`
+
+warning[V4001]: test ID `getTest` does not start with a third-person verb
+ --> services/shop/coupons.test.yaml:5:9
+  |
+5 |   - id: getTest
+  |         ^^^^^^^ rename it
+  = help: test IDs are camelCase and start with a verb in the third person, as `getsUser`

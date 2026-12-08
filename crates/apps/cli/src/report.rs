@@ -44,9 +44,7 @@ pub fn run(args: &ReportArgs, project: Option<&Path>) -> anyhow::Result<Outcome>
         Ok(written) => written,
         Err(error) => return Ok(Outcome::Engine(error)),
     };
-    for notice in &written.notices {
-        eprintln!("warning: {notice}");
-    }
+    crate::notice::print(&written.notices);
     let mut out = stdout::out();
     for file in &written.files {
         writeln!(out, "{}", file.display())?;

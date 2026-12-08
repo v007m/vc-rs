@@ -15,6 +15,8 @@
 //! fragment whatever its first line or the heading over it. A block in another language
 //! (`dotenv`, `ts`, `js`, `json`) is a whole file when its title is the project file it is: the
 //! secret schema (`.env.schema`), a hook (`hooks/sign.ts`) or a body (`services/users/data/a.json`).
+//! A title may carry a note in parentheses (`services/users/users.api.yaml (as imported)`): the
+//! block is still that whole file, unless the note is `(excerpt)`.
 //!
 //! A page's whole files are checked together as one project. Writing a path again (a walkthrough
 //! growing a file, or a reference page showing one file several ways) starts a new version of the
@@ -27,7 +29,9 @@
 //! - V1012: a dataset (`datasets/cities.csv`) not written out;
 //! - V2002: an auth from a config the page does not show;
 //! - V2003: an api or test from a file the page does not show;
-//! - V2004: a body, schema or fixture (`$file: ../../schemas/user.json`) not written out;
+//! - V2004: a body, schema or fixture (`$file: /schemas/user.json`) not written out, but not a
+//!   path read from the file's folder that names a root folder (`schemas`, `hooks`, `certs`,
+//!   `specs`, `datasets`) under `services/<service>/`: that is a mistake, not a file elsewhere;
 //! - V2011: an `http.tls` certificate, key or root, which a page cannot write out;
 //! - V2101: a var set by such a config, or saved by such an api.
 //!
@@ -48,17 +52,22 @@
 //! whole file. An example that passes `vc check` and fails only when sent, or gets only a
 //! warning, is not marked.
 
+#[path = "support/docs.rs"]
+mod docs;
+#[path = "support/json_twin.rs"]
+mod json_twin;
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use docs::{checked, excerpt, files_under, named_path, root, title, wrong};
 use support::{Block, Outcome};
 use vc_compiler::CompileInput;
 use vc_diagnostics::{Code, Diagnostic, Severity};
 use vc_engine::SourceFiles;
-use vc_model::{ContentHash, FileKind, SourceFile, SourcePath};
+use vc_model::{ContentHash, SourceFile, SourcePath};
 
 /// A project's files: their text by path.
 type Files = BTreeMap<String, String>;
@@ -72,17 +81,9 @@ type Page = (Vec<Files>, Vec<String>);
 /// Errors about names defined in files a page does not write out (see the top of this file).
 const ELSEWHERE: [Code; 5] = [Code::V2002, Code::V2003, Code::V2004, Code::V2011, Code::V2101];
 
-/// The word in a fence's info string that leaves its block out.
-const SKIP: &str = "skip";
-
-/// The word in a fence's info string that marks its block wrong on purpose.
-const WRONG: &str = "wrong";
-
-/// The secret schema's path: a `dotenv` block titled with it is a whole file.
-const SCHEMA: &str = ".env.schema";
-
-/// The languages other than YAML whose blocks are whole files when titled with their path.
-const ATTACHED: [&str; 5] = ["dotenv", "ts", "js", "json", "graphql"];
+/// The warnings an example is still refused for: a sample ID that breaks the naming rule gives
+/// V4001 when copied.
+const REFUSED: [Code; 1] = [Code::V4001];
 
 /// The keys a config must write, which a page's config gets when it leaves them out.
 const REQUIRED: [&str; 2] = ["syntaxVersion", "profiles"];
@@ -93,82 +94,9 @@ const DEFAULTS: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: t
 /// What a wrong example whose fragments are only parsed is told when it has no error.
 const WHOLE: &str = " (a fragment is only parsed, so write it as a whole file to check the rest)";
 
-/// The mark at the end of a title that makes its block a fragment.
-const EXCERPT: &str = "(excerpt)";
-
-/// The repository root.
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-/// The files under `dir`, at any depth, whose extension is `extension`, sorted.
-fn files_under(dir: &Path, extension: &str) -> Outcome<Vec<PathBuf>> {
-    let mut found = Vec::new();
-    for entry in fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            found.extend(files_under(&path, extension)?);
-        } else if path.extension().is_some_and(|ext| ext == extension) {
-            found.push(path);
-        }
-    }
-    found.sort();
-    Ok(found)
-}
-
-/// `text` when it is the path of a definition file.
-fn definition(text: &str) -> Option<String> {
-    let path = SourcePath::new(text).ok()?;
-    FileKind::from_path(&path).map(|_| text.to_owned())
-}
-
-/// Whether the check reads `block`: fenced as `yaml`, or in an [`ATTACHED`] language and titled
-/// with its path, without [`SKIP`].
-fn checked(block: &Block) -> bool {
-    let mut words = block.info.split_whitespace();
-    let language = words.next().unwrap_or_default();
-    let read = language == "yaml" || (ATTACHED.contains(&language) && attached(block).is_some());
-    read && !words.any(|word| word == SKIP)
-}
-
-/// The project file a block in another language than YAML is, by its title: the secret schema
-/// or a path in a folder, not marked [`EXCERPT`].
-fn attached(block: &Block) -> Option<String> {
-    let title = title(&block.info).filter(|title| !title.ends_with(EXCERPT))?;
-    SourcePath::new(title).ok()?;
-    (title == SCHEMA || title.contains('/')).then(|| title.to_owned())
-}
-
 /// The codes `block`'s info string names (`yaml wrong V2101`).
 fn named_codes(block: &Block) -> Vec<Code> {
     block.info.split_whitespace().filter_map(|word| word.parse().ok()).collect()
-}
-
-/// Whether `block` is marked [`WRONG`].
-fn wrong(block: &Block) -> bool {
-    block.info.split_whitespace().any(|word| word == WRONG)
-}
-
-/// The `title="…"` of a fence's info string.
-fn title(info: &str) -> Option<&str> {
-    let (_, rest) = info.split_once("title=\"")?;
-    rest.split_once('"').map(|(title, _)| title)
-}
-
-/// The path a block names as its file, by its title, its first line or the heading over it; none
-/// when its title is marked [`EXCERPT`].
-fn named_path(heading: &str, block: &Block) -> Option<String> {
-    if !block.info.starts_with("yaml") {
-        return attached(block);
-    }
-    let given = title(&block.info);
-    if given.is_some_and(|title| title.ends_with(EXCERPT)) {
-        return None;
-    }
-    let titled = given.and_then(definition);
-    let first = block.first.strip_prefix("# ").and_then(definition);
-    let headed = || heading.strip_prefix('`').and_then(|rest| rest.strip_suffix('`')).and_then(definition);
-    titled.or(first).or_else(headed)
 }
 
 /// The `.yaml` file a [`WRONG`] block's title names, as written: it may be a name `vc` refuses.
@@ -178,19 +106,18 @@ fn written(block: &Block) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Whether `text` is an excerpt though it names its file: its top level is a list or indented,
-/// or a line of just `...` stands for lines left out.
-fn excerpt(text: &str) -> bool {
-    let content = |line: &&str| !line.trim().is_empty() && !line.trim_start().starts_with('#');
-    let first = text.lines().find(content);
-    let listed = first.is_some_and(|line| line.starts_with([' ', '\t']) || line.starts_with("- "));
-    listed || text.lines().any(|line| line.trim() == "...")
-}
-
 /// The V1 codes a fragment's text gets when parsed on its own, its `...` lines dropped.
 fn parse_errors(text: &str) -> Outcome<Vec<Code>> {
     let text = text.lines().filter(|line| line.trim() != "...").fold(String::new(), |kept, line| kept + line + "\n");
     let file = SourceFile { path: SourcePath::new("fragment.yaml")?, text, hash: ContentHash::new([0; 32]) };
+    let compiled = vc_compiler::compile(CompileInput { files: vec![file], ..CompileInput::default() });
+    Ok(compiled.diagnostics.iter().map(|found| found.code).filter(|code| code.number() < 2000).collect())
+}
+
+/// The V1 codes a JSON fragment gets when parsed on its own.
+fn json_parse_errors(text: &str) -> Outcome<Vec<Code>> {
+    let path = SourcePath::new("fragment.json")?;
+    let file = SourceFile { path, text: text.to_owned(), hash: ContentHash::new([0; 32]) };
     let compiled = vc_compiler::compile(CompileInput { files: vec![file], ..CompileInput::default() });
     Ok(compiled.diagnostics.iter().map(|found| found.code).filter(|code| code.number() < 2000).collect())
 }
@@ -231,6 +158,8 @@ impl Example {
 /// example being read, and the problems found.
 #[derive(Default)]
 struct Reading {
+    /// The paths of whole files whose block holds [`json_twin::NOJSON`].
+    plain: Vec<String>,
     versions: Vec<Files>,
     files: Files,
     example: Example,
@@ -283,25 +212,40 @@ impl Reading {
         Ok(())
     }
 
-    fn fragment(&mut self, name: &str, text: &str) -> Outcome<()> {
+    fn fragment(&mut self, name: &str, (text, json): (&str, bool)) -> Outcome<()> {
         let codes = parse_errors(text)?;
         if !codes.is_empty() {
             self.problems.push(format!("{name}: a fragment does not parse ({codes:?}):\n{text}"));
+        } else if let Some(twin) = json.then(|| json_twin::to_json(text)).flatten() {
+            let codes = json_parse_errors(&twin)?;
+            if !codes.is_empty() {
+                self.problems.push(format!("{name}: a fragment's JSON twin does not parse ({codes:?}):\n{twin}"));
+            }
         }
         Ok(())
     }
 
     /// The page's versions, the last one included, and its problems so far.
-    fn finish(mut self) -> Page {
+    fn finish(mut self) -> (Page, Vec<String>) {
         if !self.files.is_empty() {
             self.versions.push(self.files);
         }
-        (self.versions, self.problems)
+        ((self.versions, self.problems), self.plain)
     }
 }
 
 /// The versions of the project `doc` writes out, and the fragments that do not parse.
 fn read(name: &str, doc: &str) -> Outcome<Page> {
+    Ok(read_with_plain(name, doc)?.0)
+}
+
+/// Whether `block`'s info string holds [`json_twin::NOJSON`].
+fn plain(block: &Block) -> bool {
+    block.info.split_whitespace().any(|word| word == json_twin::NOJSON)
+}
+
+/// [`read`], and the paths of the files whose blocks are [`json_twin::NOJSON`].
+fn read_with_plain(name: &str, doc: &str) -> Outcome<(Page, Vec<String>)> {
     let mut reading = Reading::default();
     let mut seen = String::new();
     for (section, heading, block) in support::blocks(doc).into_iter().filter(|(_, _, block)| checked(block)) {
@@ -317,8 +261,13 @@ fn read(name: &str, doc: &str) -> Outcome<Page> {
         }
         reading.close_example()?;
         match path.filter(|_| !excerpt(&text)) {
-            Some(path) => reading.write(path, text),
-            None => reading.fragment(name, &text)?,
+            Some(path) => {
+                if plain(&block) {
+                    reading.plain.push(path.clone());
+                }
+                reading.write(path, text);
+            }
+            None => reading.fragment(name, (&text, !plain(&block)))?,
         }
     }
     reading.close_example()?;
@@ -356,6 +305,10 @@ fn entry(config: &str, key: &str) -> String {
 
 /// Whether `found` is about a name defined in a file a page does not show.
 fn elsewhere(found: &Diagnostic) -> bool {
+    let root_folder = || found.primary.text.strip_prefix("no file at ").is_some_and(docs::nested_root_folder);
+    if found.code == Code::V2004 && root_folder() {
+        return false;
+    }
     ELSEWHERE.contains(&found.code) || (found.code == Code::V1012 && found.message.ends_with("no such file"))
 }
 
@@ -412,7 +365,9 @@ fn shown_as(path: &str) -> String {
 /// The errors `vc check` reports on `files` (path, text) as they are, but for those `allowed`.
 fn reported(files: &[(String, String)], allowed: Allowed) -> Outcome<Vec<String>> {
     let report = support::check(files)?;
-    let errors = report.diagnostics.iter().filter(|found| found.severity == Severity::Error && !allowed(found));
+    let refused =
+        |found: &&Diagnostic| (found.severity == Severity::Error || REFUSED.contains(&found.code)) && !allowed(found);
+    let errors = report.diagnostics.iter().filter(refused);
     Ok(errors.map(|found| describe(found, &report.files)).collect())
 }
 
@@ -428,13 +383,42 @@ fn describe(found: &Diagnostic, files: &SourceFiles) -> String {
 
 /// Every problem with the examples on the page `doc`, each once.
 fn problems(name: &str, doc: &str) -> Outcome<Vec<String>> {
-    let (versions, mut found) = read(name, doc)?;
+    let ((versions, mut found), plain) = read_with_plain(name, doc)?;
     for files in &versions {
         found.extend(errors(files, elsewhere)?.into_iter().map(|error| format!("{name}: {error}")));
+        found.extend(json_differs(files, &plain)?.into_iter().map(|error| format!("{name}: {error}")));
     }
     let mut seen = BTreeSet::new();
     found.retain(|problem| seen.insert(problem.clone()));
     Ok(found)
+}
+
+/// What `vc check` says of `files` (their config [`completed`]) as each diagnostic's code and
+/// message, sorted, with a JSON file's name written as the YAML one's.
+fn said(files: &[(String, String)]) -> Outcome<Vec<String>> {
+    let report = support::check(files)?;
+    let mut said: Vec<String> = report
+        .diagnostics
+        .iter()
+        .filter(|found| !elsewhere(found))
+        .map(|found| format!("{} {}", found.code, json_twin::untwin(&found.message)))
+        .collect();
+    said.sort();
+    Ok(said)
+}
+
+/// The problem, if any, of a page version's JSON twin: its definition files, but those marked
+/// [`json_twin::NOJSON`], written as JSON, must give the diagnostics the YAML ones do. A version
+/// with a file that has no twin (a `...` line) is not checked.
+fn json_differs(files: &Files, plain: &[String]) -> Outcome<Vec<String>> {
+    let yaml = with_config(files);
+    let Some(twin) = json_twin::twin_files(&yaml, plain) else { return Ok(Vec::new()) };
+    let (before, after) = (said(&yaml)?, said(&twin)?);
+    if before == after {
+        return Ok(Vec::new());
+    }
+    let shown = twin.iter().fold(String::new(), |shown, (path, text)| shown + "-- " + path + "\n" + text + "\n");
+    Ok(vec![format!("the JSON twin of a project gives other diagnostics:\nyaml: {before:?}\njson: {after:?}\n{shown}")])
 }
 
 /// Checks every page in `pages`, failing with all their problems.
@@ -466,6 +450,11 @@ fn every_yaml_example_in_the_agent_skill_checks() -> Outcome<()> {
 }
 
 #[test]
+fn every_yaml_example_in_the_readme_checks() -> Outcome<()> {
+    check_pages(&[root().join("README.md")])
+}
+
+#[test]
 fn the_site_example_project_checks_clean() -> Outcome<()> {
     let dir = root().join("site/src/examples");
     let mut files = Files::new();
@@ -474,9 +463,31 @@ fn the_site_example_project_checks_clean() -> Outcome<()> {
         files.insert(relative, fs::read_to_string(&path)?);
     }
     assert!(files.contains_key(support::CONFIG_PATH), "the example project has no config");
-    let errors = reported(&files.into_iter().collect::<Vec<_>>(), none)?;
+    let files: Vec<(String, String)> = files.into_iter().collect();
+    let errors = reported(&files, none)?;
     assert!(errors.is_empty(), "{}", errors.join("\n"));
+    let twin = json_twin::twin_files(&files, &[]).ok_or("an example file has no JSON twin")?;
+    assert_eq!(said(&files)?, said(&twin)?, "the JSON twin of the example project says other things");
     Ok(())
+}
+
+#[test]
+fn a_yaml_example_has_a_json_twin_that_reads_the_same() {
+    let twin = |yaml: &str| json_twin::to_json(yaml);
+    let yaml = "# a comment\nid: getsUser\nretry: {attempts: 2, backoff: 1.0}\nstatus: [200, 0x1F]\nnote: 'yes'\nurl: ${var.baseUrl}/u\nnone: ~\n";
+    let expected = r#"{"id":"getsUser","retry":{"attempts":2,"backoff":1},"status":[200,31],"note":"yes","url":"${var.baseUrl}/u","none":null}"#;
+    assert_eq!(twin(yaml).as_deref(), Some(expected));
+    assert_eq!(twin("  - id: a\n    n: 1.5\n").as_deref(), Some(r#"[{"id":"a","n":1.5}]"#), "an excerpt is dedented");
+    assert_eq!(twin("tests:\n  ...\n"), None, "a `...` line leaves lines out");
+    assert_eq!(twin("# only a comment\n"), None);
+    assert_eq!(twin("a: .inf\n"), None);
+    assert_eq!(json_twin::twin_path("services/a/a.test.yaml"), "services/a/a.test.json");
+    assert_eq!(json_twin::twin_path("vibranium.config.yaml"), "vibranium.config.json");
+    assert_eq!(json_twin::twin_path("specs/pets.yaml"), "specs/pets.yaml");
+    let files =
+        [("services/a/a.api.yaml".to_owned(), "apis: []\n".to_owned()), ("notes.yaml".to_owned(), "x".to_owned())];
+    let plain = ["services/a/a.api.yaml".to_owned()];
+    assert_eq!(json_twin::twin_files(&files, &plain).as_deref(), Some(&files[..]), "`nojson` keeps a file YAML");
 }
 
 #[test]
@@ -534,6 +545,16 @@ fn an_excerpt_title_makes_a_fragment_whatever_names_the_file() {
 fn has_no_error(doc: &str) -> Outcome<bool> {
     let (_, problems) = read("p", doc)?;
     Ok(problems.len() == 1 && problems[0].starts_with("p:1: a `wrong` example has no error"))
+}
+
+#[test]
+fn a_sample_test_id_that_breaks_the_naming_rule_is_refused() -> Outcome<()> {
+    let page = |id: &str| format!("```yaml\n# services/a/a.test.yaml\ntests:\n  - id: {id}\n    steps: []\n```\n");
+    let bad = problems("p", &page("one"))?;
+    assert!(bad.iter().any(|problem| problem.contains("V4001")), "a bare noun ID gives V4001: {bad:?}");
+    let good = problems("p", &page("callsNothing"))?;
+    assert!(!good.iter().any(|problem| problem.contains("V4001")), "a verb ID is fine: {good:?}");
+    Ok(())
 }
 
 #[test]
@@ -617,4 +638,16 @@ fn an_untitled_wrong_block_after_the_first_under_a_path_heading_is_a_fragment_of
     assert!(problems.len() == 1 && problems[0].contains(WHOLE), "{problems:?}");
     assert!(problems[0].contains("-- services/a/a.api.yaml (p:3)\n") && problems[0].contains("-- a fragment (p:9)\n"));
     Ok(())
+}
+
+#[test]
+fn a_title_with_a_note_names_a_whole_file_and_a_root_folder_under_a_service_is_not_excused() {
+    let block = |info: &str| Block { line: 1, info: info.to_owned(), first: "id: x".to_owned(), body: String::new() };
+    let path = "services/users/users.api.yaml";
+    let noted = format!(r#"yaml title="{path} (as imported)""#);
+    assert_eq!(named_path("", &block(&noted)).as_deref(), Some(path));
+    assert_eq!(named_path("", &block(&format!(r#"yaml title="{path} (excerpt)""#))), None);
+    assert!(docs::nested_root_folder("services/users/schemas/user.json"));
+    assert!(docs::nested_root_folder("services/users/hooks/checks.ts"));
+    assert!(!docs::nested_root_folder("schemas/user.json") && !docs::nested_root_folder("services/users/data/a.json"));
 }

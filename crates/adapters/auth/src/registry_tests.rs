@@ -1,16 +1,23 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use vc_interfaces::{AuthError, AuthProvider, Credentials, Keychain, Secret};
-use vc_testkit::{FixedFlow, MemoryKeychain, RecordingBrowser, auth_provider_suite};
+use vc_interfaces::{AuthError, AuthProvider, Credentials, Keychain, Secret, Transport};
+use vc_model::Date;
+use vc_testkit::{FixedClock, FixedFlow, MemoryKeychain, RecordingBrowser, ScriptedRandom, auth_provider_suite};
 
-use super::AuthTypes;
+use super::{AuthPorts, AuthTypes};
 use crate::testing::{TOKEN, field, form, request, token_server};
 
-fn types(keychain: Option<Arc<MemoryKeychain>>) -> AuthTypes {
-    let (transport, _) = token_server(TOKEN);
+fn standard(transport: Arc<dyn Transport>, keychain: Option<Arc<MemoryKeychain>>) -> AuthTypes {
     let (browser, _) = RecordingBrowser::new();
-    AuthTypes::standard(transport, Arc::new(browser), keychain.map(|keychain| keychain as _))
+    let clock = Arc::new(FixedClock(Date::parse("2027-01-15").unwrap()));
+    let keychain = keychain.map(|keychain| keychain as _);
+    let random = Arc::new(ScriptedRandom::new([1]));
+    AuthTypes::standard(AuthPorts { transport, browser: Arc::new(browser), keychain, clock, random })
+}
+
+fn types(keychain: Option<Arc<MemoryKeychain>>) -> AuthTypes {
+    standard(token_server(TOKEN).0, keychain)
 }
 
 fn oauth(url: &str, extra: &Value) -> Value {
@@ -61,7 +68,7 @@ async fn only_aws_sigv4_signs_and_its_credentials_are_a_signer() {
 async fn every_oauth_grant_meets_the_auth_provider_contract() {
     let types = types(None);
     let extra = json!({"username": "u", "password": "pa55word", "refreshToken": "r3fresh-value"});
-    for kind in ["oauth2ClientCredentials", "oauth2Password", "oauth2Refresh"] {
+    for kind in ["oauth2ClientCredentials", "oauth2Password", "oauth2RefreshToken"] {
         let served = request(kind, &oauth("https://id.test/token", &extra));
         auth_provider_suite(&types, &served, &request(kind, &oauth("https://id.test/refuse", &extra))).await;
     }
@@ -93,11 +100,11 @@ async fn every_key_a_type_requires_is_one_the_compiler_checks_for() {
     }
 }
 
-/// The keys a type reads late, on purpose: an authorization code reads its `authorizeUrl` and
+/// The keys a type reads late, on purpose: an authorization code reads its `authorizationUrl` and
 /// `tokenUrl` only when the keychain has no refresh token. V1005 enforces them at check time,
 /// which is what matters, so the adapter is left lazy.
 const READ_LATE: [(&str, &str); 2] =
-    [("oauth2AuthorizationCode", "authorizeUrl"), ("oauth2AuthorizationCode", "tokenUrl")];
+    [("oauth2AuthorizationCode", "authorizationUrl"), ("oauth2AuthorizationCode", "tokenUrl")];
 
 #[tokio::test]
 async fn leaving_out_any_key_a_type_needs_is_missing_that_key() {
@@ -110,7 +117,7 @@ async fn leaving_out_any_key_a_type_needs_is_missing_that_key() {
             let settings: serde_json::Map<String, Value> =
                 kept.map(|key| ((*key).to_owned(), json!(value(key)))).collect();
             let mut request = request(kind, &Value::Object(settings));
-            if *left != "steps" {
+            if *left != "requests" {
                 request = request.with_flow(Arc::clone(&flow) as _);
             }
             let answer = types.credentials(&request).await;
@@ -132,20 +139,19 @@ async fn the_fixed_types_build_their_headers_and_query() {
     let query = types.credentials(&request("apiKey", &json!({"name": "Key", "value": "v", "in": "QUERY"}))).await;
     assert_eq!(query.unwrap(), Credentials::query("Key", "v"));
     let missing = types.credentials(&request("flow", &json!({}))).await.err();
-    assert_eq!(missing, Some(AuthError::Missing { auth: "api".into(), key: "steps".into() }));
+    assert_eq!(missing, Some(AuthError::Missing { auth: "api".into(), key: "requests".into() }));
     let mtls = types.credentials(&request("mtls", &json!({"clientCert": "partner"}))).await;
     assert_eq!(mtls, Ok(Credentials::default()), "the client certificate is the HTTP client's to present");
-    assert_eq!(format!("{types:?}").matches(", ").count(), 9, "ten types: {types:?}");
+    assert_eq!(format!("{types:?}").matches(", ").count(), 11, "twelve types, the two JWT ones among them: {types:?}");
     assert!(format!("{types:?}").contains("oauth2AuthorizationCode"));
 }
 
 #[tokio::test]
 async fn each_grant_posts_its_fields_and_scopes() {
     let (transport, recordings) = token_server(TOKEN);
-    let (browser, _) = RecordingBrowser::new();
-    let types = AuthTypes::standard(transport, Arc::new(browser), None);
+    let types = standard(transport, None);
     let extra = json!({"username": "u", "password": "pw", "refreshToken": "rt", "scopes": ["a", "b"]});
-    for kind in ["oauth2ClientCredentials", "oauth2Password", "oauth2Refresh"] {
+    for kind in ["oauth2ClientCredentials", "oauth2Password", "oauth2RefreshToken"] {
         types.credentials(&request(kind, &oauth("https://id.test/token", &extra))).await.unwrap();
     }
     let sent: Vec<_> = recordings.take().into_iter().map(|recorded| form(&recorded.request)).collect();
@@ -158,7 +164,7 @@ async fn each_grant_posts_its_fields_and_scopes() {
         assert_eq!(field(fields, "refresh_token"), refresh);
     }
     assert_eq!(field(&sent[1], "password"), Some("pw"));
-    let no_refresh = request("oauth2Refresh", &oauth("https://id.test/token", &json!({})));
+    let no_refresh = request("oauth2RefreshToken", &oauth("https://id.test/token", &json!({})));
     assert!(
         matches!(types.credentials(&no_refresh).await, Err(AuthError::Missing { ref key, .. }) if key == "refreshToken")
     );

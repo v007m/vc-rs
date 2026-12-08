@@ -5,7 +5,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use vc_interfaces::{Artifact, ReportError, Reporter, RunSummary};
 use vc_model::{
-    ActionId, ActionOutcome, CleanupRecord, Event, Names, OwnerKey, RunStatus, TestId, TestStatus, Totals, one_line,
+    ActionId, ActionOutcome, CleanupRecord, Event, Names, OwnerKey, RunStatus, TestId, TestStatus, one_line,
 };
 
 use crate::blocks::FileBlocks;
@@ -69,7 +69,9 @@ impl SpecReporter {
             }
             Event::CleanupFinished { cleanup } => self.cleanup(cleanup),
             Event::Warned { warning, .. } => {
-                let line = format!("{}: {}", warning.code.as_deref().unwrap_or("warning"), warning.message);
+                let head =
+                    warning.code.as_deref().map_or_else(|| "warning".to_owned(), |code| format!("warning[{code}]"));
+                let line = format!("{head}: {}", warning.message);
                 format!("{} {}\n", self.paint("!", Tone::Warn), text::sanitize(&line))
             }
             Event::CleanupsAbandoned { owner, cleanups } => {
@@ -108,18 +110,23 @@ impl SpecReporter {
     fn cleanup(&self, cleanup: &CleanupRecord) -> String {
         let Some(failed) = cleanup.outcome.failure() else { return String::new() };
         let action = self.names.action(cleanup.action);
-        let line = format!("cleanup {action} ({}) failed: {}", self.names.owner(cleanup.owner), failed.message);
+        let owner = self.names.owner(cleanup.owner);
+        let line = format!("error[V5107]: cleanup {action} ({owner}) failed: {}", failed.message);
         format!("{} {}\n", self.paint("!", Tone::Warn), text::sanitize(&line))
     }
 
     fn summary(&self, run: &RunSummary) -> String {
-        let mut counts = counts(run.totals);
+        let mut counts = run.totals.summary();
         if run.status == RunStatus::Cancelled {
             counts.push_str(" · cancelled");
         }
         let mut tail = vec![text::duration(run.duration)];
         tail.extend(profiles(&self.names, &run.profiles));
         let mut out = format!("\n{counts:<NAME_WIDTH$} {}\n", tail.join(" · "));
+        let setup = self.teardown.setup_failed(&self.collector.lifecycle);
+        if !setup.is_empty() {
+            let _ = writeln!(out, "setup failed: {}", setup.join(", "));
+        }
         let teardown = self.teardown.failed(&self.collector.lifecycle);
         if !teardown.is_empty() {
             let _ = writeln!(out, "teardown failed: {}", teardown.join(", "));
@@ -195,27 +202,12 @@ fn suffix(record: &TestRecord) -> String {
         TestStatus::Blocked => " blocked".to_owned(),
         TestStatus::Flaky => format!(" flaky ({})", attempts()),
         TestStatus::Skipped => {
-            result.skip_reason.as_ref().map_or_else(|| " skipped".to_owned(), |r| format!(" skipped: {r}"))
+            result.reason.as_ref().map_or_else(|| " skipped".to_owned(), |r| format!(" skipped: {r}"))
         }
-        TestStatus::AllowedFailure => result
-            .skip_reason
-            .as_ref()
-            .map_or_else(|| " allowed to fail".to_owned(), |r| format!(" allowed to fail: {r}")),
+        TestStatus::AllowedFailure => {
+            result.reason.as_ref().map_or_else(|| " allowed to fail".to_owned(), |r| format!(" allowed to fail: {r}"))
+        }
     }
-}
-
-/// `9 passed · 1 failed · 1 blocked · 1 skipped · 1 flaky · 1 allowed to fail`, leaving out
-/// zeros after `passed`.
-fn counts(totals: Totals) -> String {
-    let others = [
-        ("failed", totals.failed),
-        ("blocked", totals.blocked),
-        ("skipped", totals.skipped),
-        ("flaky", totals.flaky),
-        ("allowed to fail", totals.allowed_failures),
-    ];
-    let shown = others.into_iter().filter(|(_, n)| *n > 0).map(|(name, n)| format!("{n} {name}"));
-    std::iter::once(format!("{} passed", totals.passed)).chain(shown).collect::<Vec<_>>().join(" · ")
 }
 
 /// `profile dev`, `profiles staging "Staging (us-east)", eu` with each profile's `name`, or

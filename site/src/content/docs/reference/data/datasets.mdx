@@ -95,7 +95,7 @@ The ID comes from the path under `datasets/`, without the extension, each word i
 
 ```console
 $ vc run sample.data
-plan  1 test (3 instances) in 1 file · profile default
+plan  1 test (3 instances) in 1 file · profile dev
 
 ✓ sample.data#echoesEveryCapital › Delhi — Echo returns each capital    0ms
 ✓ sample.data#echoesEveryCapital › Tokyo — Echo returns each capital   11ms
@@ -125,7 +125,7 @@ Rows run in parallel, so they can finish in any order. To pick one row, add `:n`
           body:
             match:
               body.ids:
-                length: 2
+                $length: 2
 ```
 
 ```json title="datasets/users/admins.json"
@@ -162,7 +162,7 @@ With `--seed 42` the demo received:
 
 ### Rows next to the test with `$file`
 
-For rows that belong to one test file, point `examples` at a file next to it. The path is relative to the test file.
+For rows that belong to one test file, point `examples` at a file next to it. The path is read from the test file's folder, or from the project root when it starts with `/`.
 
 ```yaml title="services/sample/dserr.test.yaml"
   - id: readsRowsNextToTest
@@ -227,7 +227,7 @@ examples: ${dataset.smokeUsers}
 | [V1002](/vc-rs/reference/diagnostics/v1002/) | The file isn't a list of rows | `the dataset datasets/bad/notlist.json is not a list of rows` |
 | [V1006](/vc-rs/reference/diagnostics/v1006/) | A CSV header names a column twice | `` the column `a` is named twice `` |
 | [V1012](/vc-rs/reference/diagnostics/v1012/) | A `datasets.files` path leaves the project | ``the dataset file `…` is outside the project``, help: `` paths are relative to the project root; add a folder outside it to `datasets.allowRoots` `` |
-| [V2002](/vc-rs/reference/diagnostics/v2002/) | `${dataset.<id>}` names no dataset | `` `dataset.capitols` names no dataset ``, help: `` did you mean `capitals`? ``, fix: `Replace with capitals (certain)` |
+| [V2002](/vc-rs/reference/diagnostics/v2002/) | `${dataset.<id>}` names no dataset | `` `dataset.capitols` names no dataset ``, help: `` did you mean `capitals`? ``, fix: ``Write `capitals` `` |
 | [V2103](/vc-rs/reference/diagnostics/v2103/) | `${example.<column>}` names no column | `${example.mayor} names no column of this test's examples`, help: `` the columns are `country`, `name`, `population` `` |
 | [V5112](/vc-rs/reference/diagnostics/v5112/) | A row lacks a field at run time | `` iteration 2: `item.team` is missing: `item` is {"email":"b@example.com"} `` |
 

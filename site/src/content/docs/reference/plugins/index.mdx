@@ -18,29 +18,29 @@ reports:
   formats: [ctrf, summary]       # run the reporter plugin after each run
 
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - slack:
-          webhook: ${secret.slackWebhook}
+          url: ${secret.SLACK_WEBHOOK}
           channel: "#qa-alerts"
 ```
 
 ## Plugins
 
-A plugin is a separate program, written in any language, that `vc` starts and talks to over stdin and stdout with JSON-RPC. Two kinds are in use today:
+A plugin is a separate program, written in any language, that `vc` starts and talks to over stdin and stdout with JSON-RPC. Two types are in use today:
 
-| Kind | What it does | How a project uses it |
+| Type | What it does | How a project uses it |
 | --- | --- | --- |
 | `reporter` | Gets every run event and writes report files | Its ID goes in `reports.formats` |
 | `auth` | Returns headers, query values or cookies for a request | An auth definition with `type: plugin` names it |
 
-A manifest may also say `importer` or `executor`. `vc` accepts those kinds, but has no methods for them yet, so they do nothing.
+A manifest may also say `importer` or `executor`. `vc` accepts those types, but has no methods for them yet, so they do nothing.
 
 You install a plugin with `vc plugin add`. It shows what the plugin asks to reach and records your approval in `vibranium.lock`, which you commit. A run refuses a plugin that asks for more than the lock grants.
 
 <CardGrid>
   <LinkCard title="The plugins key" href="/vc-rs/reference/plugins/plugins-config/" description="Add a plugin to vibranium.config.yaml." />
-  <LinkCard title="vibranium-plugin.yaml" href="/vc-rs/reference/plugins/manifest/" description="The manifest every plugin ships." />
+  <LinkCard title="vibranium.plugin.yaml" href="/vc-rs/reference/plugins/manifest/" description="The manifest every plugin ships." />
   <LinkCard title="vc plugin commands" href="/vc-rs/reference/plugins/commands/" description="add, list and remove." />
   <LinkCard title="vibranium.lock" href="/vc-rs/reference/plugins/vibranium-lock/" description="What you approved, with an integrity hash." />
   <LinkCard title="Permissions" href="/vc-rs/reference/plugins/permissions/" description="What a plugin may reach, and what vc checks." />
@@ -62,12 +62,12 @@ An alert rule picks which runs to tell someone about, and where to send the mess
 | `pagerduty` | A PagerDuty Events API v2 event, resolved again on recovery |
 
 <Aside type="caution" title="No email channel">
-Some older design notes list an `email` channel. It does not exist yet. `vc check` warns that there is no alert channel named `email` (V5117), and a run sends nothing to it.
+There is no `email` channel. `vc check` warns that there is no alert channel named `email` (V5117), and a run sends nothing to it.
 </Aside>
 
 <CardGrid>
   <LinkCard title="The alerts key" href="/vc-rs/reference/plugins/alerts/" description="Rule keys: on, profiles, tags, notify." />
-  <LinkCard title="Triggers" href="/vc-rs/reference/plugins/triggers/" description="failure, threshold, flaky and recovery." />
+  <LinkCard title="Triggers" href="/vc-rs/reference/plugins/triggers/" description="failed, thresholdBreached, flaky and recovered." />
   <LinkCard title="webhook" href="/vc-rs/reference/plugins/webhook/" description="Post JSON to any URL." />
   <LinkCard title="slack" href="/vc-rs/reference/plugins/slack/" description="Post to a Slack channel." />
   <LinkCard title="teams" href="/vc-rs/reference/plugins/teams/" description="Post to a Microsoft Teams channel." />
@@ -87,7 +87,7 @@ plugins:
 reports:
   formats: [ctrf, summary]
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - webhook:
           url: https://hooks.example.com/vibranium

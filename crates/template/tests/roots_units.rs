@@ -63,37 +63,37 @@ fn call_roots_need_a_call() {
 }
 
 #[test]
-fn bare_response_fields_are_v2105_with_a_certain_fix() {
-    for roots in [Roots::new(), Roots::new().with_call()] {
+fn a_bare_response_field_is_a_step_id_that_did_not_run() {
+    for (roots, fixes) in [(Roots::new(), 0), (Roots::new().with_call(), 1)] {
         let diagnostic = *check(&roots, "${headers.etag}").unwrap_err();
         assert_eq!(diagnostic.code, Code::V2105);
-        assert_eq!(diagnostic.message, "`headers` is not a root; did you mean `response.headers`?");
-        assert_eq!(diagnostic.help, ["write `response.headers`"]);
-        let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix") };
-        assert!(fix.certain);
-        assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), ("response.headers", 2..9));
+        assert_eq!(diagnostic.message, "`headers` is not available here");
+        assert_eq!(diagnostic.fixes.len(), fixes);
     }
-    let spaced = *check(&Roots::new(), "${ status }").unwrap_err();
-    assert_eq!(spaced.fixes[0].edits[0].range, 3..9);
     assert!(check(&Roots::new().with_call(), "${response.body}").is_ok());
 }
 
 #[test]
-fn a_step_named_like_a_response_field_is_that_step() {
+fn step_reads_name_the_step_under_the_step_root() {
     let mut strings = StringTable::new();
-    let body = reference("${body.id}", &mut strings);
-    let vc_model::Namespace::Step(id) = body.ns else { panic!("expected a step") };
-    assert!(Roots::new().with_step(id).check(&body, &strings).is_ok());
+    let read = reference("${step.original.body.items}", &mut strings);
+    let vc_model::Namespace::Step(id) = read.ns else { panic!("expected a step") };
+    assert_eq!((strings.resolve(id), read.bare, read.path.segments.len()), (Some("original"), false, 2));
+    assert_eq!(read.root_span.byte_range(), 7..15);
+    assert!(Roots::new().with_step(id).check(&read, &strings).is_ok());
+    let old = reference("${original.body.items}", &mut strings);
+    assert!(old.bare);
+    assert_eq!(old.ns, read.ns);
 }
 
 #[test]
-fn bare_response_fields_with_approximate_spans_get_no_fix() {
-    let text = "${body.id}";
-    let span = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::new(3, 1, 40));
+fn a_step_may_be_named_like_a_root_word_or_a_response_field() {
     let mut strings = StringTable::new();
-    let template = vc_template::parse(text, ScalarSource { span, style: ScalarStyle::Block }, &mut strings).unwrap();
-    let diagnostic = *Roots::new().check(template.single_ref().unwrap(), &strings).unwrap_err();
-    assert_eq!((diagnostic.code, diagnostic.primary.span, diagnostic.fixes.len()), (Code::V2105, span, 0));
+    for name in ["body", "status", "var2"] {
+        let read = reference(&format!("${{step.{name}.status}}"), &mut strings);
+        let vc_model::Namespace::Step(id) = read.ns else { panic!("expected a step") };
+        assert!(Roots::new().with_step(id).check(&read, &strings).is_ok());
+    }
 }
 
 #[test]
@@ -137,15 +137,28 @@ fn durations_take_a_unit() {
     assert_eq!(ok("3m"), Duration::from_secs(180));
     assert_eq!(ok("12h"), Duration::from_hours(12));
     assert_eq!(ok("0s"), Duration::ZERO);
+    assert_eq!(ok("2d"), Duration::from_hours(48));
 }
 
 #[test]
-fn a_bare_number_gets_a_certain_fix() {
+fn durations_may_be_compound() {
+    let ok = |text| vc_template::parse_duration(text, span()).unwrap().get();
+    assert_eq!(ok("1m30s"), Duration::from_secs(90));
+    assert_eq!(ok("1d2h3m4s5ms"), Duration::from_millis(93_784_005));
+    for text in ["30s1m", "1m1m", "1m30", "1m 30s", "s30", "1m30x"] {
+        let diagnostic = *vc_template::parse_duration(text, span()).unwrap_err();
+        assert_eq!((diagnostic.code, diagnostic.fixes.len()), (Code::V2301, 0), "{text}");
+    }
+}
+
+#[test]
+fn a_bare_number_gets_two_suggested_fixes() {
     let diagnostic = *vc_template::parse_duration("500", span()).unwrap_err();
     assert_eq!((diagnostic.code, diagnostic.message.as_str()), (Code::V2301, "invalid duration `500`"));
-    let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix") };
-    assert!(fix.certain);
-    assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), ("500ms", 50..55));
+    let [ms, s] = &diagnostic.fixes[..] else { panic!("expected two fixes") };
+    assert!(!ms.certain && !s.certain);
+    assert_eq!((ms.edits[0].new_text.as_str(), ms.edits[0].range.clone()), ("500ms", 50..55));
+    assert_eq!(s.edits[0].new_text, "500s");
 }
 
 #[test]
@@ -172,6 +185,7 @@ fn bad_durations_have_no_fix() {
 fn sizes_are_binary() {
     let ok = |text| vc_template::parse_size(text, span()).unwrap().bytes();
     assert_eq!((ok("512b"), ok("4kb"), ok("1mb"), ok("2gb")), (512, 4096, 1_048_576, 2_147_483_648));
+    assert_eq!((ok("4kib"), ok("1mib"), ok("2gib")), (4096, 1_048_576, 2_147_483_648));
     for text in ["4", "4k", "4KB", "kb", "4 kb", "18446744073709551615kb", "99999999999999999999", "+4", ""] {
         let diagnostic = *vc_template::parse_size(text, span()).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.message.clone()), (Code::V2301, format!("invalid size `{text}`")));
@@ -180,19 +194,29 @@ fn sizes_are_binary() {
     let diagnostic = *vc_template::parse_size("1024", span()).unwrap_err();
     let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix") };
     assert!(fix.certain);
-    assert_eq!((fix.title.as_str(), fix.edits[0].new_text.as_str()), ("Write 1024b", "1024b"));
+    assert_eq!((fix.title.as_str(), fix.edits[0].new_text.as_str()), ("Write `1024b`", "1024b"));
 }
 
 #[test]
-fn rates_are_percentages_or_shares() {
+fn rates_are_percentages() {
     let ok = |text| vc_template::parse_rate(text, span()).unwrap();
     let share = |value| serde_json::Number::from_f64(value).unwrap();
     assert_eq!([ok("1%"), ok("0.5%"), ok("100%"), ok("0%")], [share(0.01), share(0.005), share(1.0), share(0.0)]);
-    assert_eq!([ok("0.01"), ok("1"), ok("0")], [share(0.01), share(1.0), share(0.0)]);
     for text in ["101%", "-1%", "1.5", "50", "%", "1 %", "1e-2", "NaN", "inf", "1%%", ""] {
         let diagnostic = *vc_template::parse_rate(text, span()).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.message.clone()), (Code::V2301, format!("invalid rate `{text}`")));
         assert_eq!(diagnostic.primary.span, span());
+        assert!(diagnostic.fixes.is_empty(), "{text}");
+    }
+}
+
+#[test]
+fn a_share_is_a_percentage_with_a_certain_fix() {
+    for (text, percent) in [("0.01", "1%"), ("1", "100%"), ("0", "0%"), ("0.005", "0.5%"), ("0.07", "7%")] {
+        let diagnostic = *vc_template::parse_rate(text, span()).unwrap_err();
+        let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix for {text}") };
+        assert!(fix.certain, "{text}");
+        assert_eq!((fix.edits[0].new_text.as_str(), fix.edits[0].range.clone()), (percent, 50..55), "{text}");
     }
 }
 
@@ -207,9 +231,99 @@ fn statuses_are_codes_or_classes() {
         (ok("1xx"), ok("2xx"), ok("5xx")),
         (StatusPattern::Class(1), StatusPattern::Class(2), StatusPattern::Class(5))
     );
-    for text in ["", "99", "099", "600", "2000", "+20", "+99", "+1xx", "0xx", "6xx", "22xx", "xx", "2XX", "+xx", "20x"]
+    for text in ["", "99", "099", "600", "2000", "+20", "+99", "+1xx", "0xx", "6xx", "22xx", "xx", "+xx", "20x", "6XX"]
     {
         let diagnostic = *vc_template::parse_status(text, span()).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.primary.span), (Code::V2303, span()), "{text}");
+        assert!(diagnostic.fixes.is_empty(), "{text}");
     }
+}
+
+#[test]
+fn an_upper_case_class_gets_a_certain_fix() {
+    for (text, fixed) in [("2XX", "2xx"), ("5Xx", "5xx")] {
+        let diagnostic = *vc_template::parse_status(text, span()).unwrap_err();
+        let [fix] = &diagnostic.fixes[..] else { panic!("expected one fix for {text}") };
+        assert!(fix.certain);
+        assert_eq!(fix.edits[0].new_text, fixed);
+    }
+}
+
+#[test]
+fn the_step_root_needs_an_id() {
+    let span = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::new(1, 9, 8));
+    let source = ScalarSource { span, style: ScalarStyle::Plain };
+    let error = vc_template::parse("${step}", source, &mut StringTable::new()).unwrap_err();
+    assert!(error.to_string().contains("`step` needs a step ID"), "{error}");
+}
+
+#[test]
+fn an_unknown_response_part_is_v2105_with_the_close_part() {
+    let roots = Roots::new().with_call();
+    for part in ["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange"] {
+        assert!(check(&roots, &format!("${{response.{part}.x}}")).is_ok(), "{part}");
+    }
+    assert!(check(&roots, "${response}").is_ok());
+    let diagnostic = *check(&roots, "${response.bdy.id}").unwrap_err();
+    assert_eq!(
+        (diagnostic.code, diagnostic.message.as_str()),
+        (Code::V2105, "`response.bdy` is not a part of a response")
+    );
+    assert_eq!(diagnostic.primary.span.byte_range(), 11..14);
+    assert!(diagnostic.help.iter().any(|help| help.contains("did you mean `body`?")), "{:?}", diagnostic.help);
+    let fix = &diagnostic.fixes[0];
+    assert!(!fix.certain, "a near part is a suggestion (D952)");
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (11..14, "body"));
+    let case = *check(&roots, "${response.Body.id}").unwrap_err();
+    assert!(case.fixes[0].certain, "a case-only difference is the same word");
+}
+
+#[test]
+fn a_part_with_no_close_one_lists_them_all_and_a_spaced_read_has_no_fix() {
+    let roots = Roots::new().with_call();
+    let far = *check(&roots, "${response.nothing}").unwrap_err();
+    assert!(far.fixes.is_empty(), "no close part, so no fix");
+    assert!(far.help.iter().any(|help| help.contains("statusMessage") && help.contains("exchange")), "{:?}", far.help);
+    let spaced = *check(&roots, "${ response.bdy }").unwrap_err();
+    assert!(spaced.fixes.is_empty(), "a span that is not exact has no fix: {:?}", spaced.fixes);
+}
+
+#[test]
+fn response_under_a_step_gets_a_drop_fix() {
+    let mut strings = StringTable::new();
+    let read = reference("${step.first.response.body.id}", &mut strings);
+    let Namespace::Step(id) = read.ns else { panic!("expected a step") };
+    let roots = Roots::new().with_step(id);
+    let diagnostic = *roots.check(&read, &strings).unwrap_err();
+    assert_eq!(diagnostic.code, Code::V2105);
+    assert_eq!(diagnostic.message, "`step.first` is the response itself: it has no `response` part");
+    let fix = &diagnostic.fixes[0];
+    assert!(fix.certain);
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (12..21, ""));
+    let bad = reference("${step.first.bdy}", &mut strings);
+    let diagnostic = *roots.check(&bad, &strings).unwrap_err();
+    assert_eq!(diagnostic.message, "`step.first.bdy` is not a part of a response");
+    assert_eq!(diagnostic.fixes[0].edits[0].new_text, "body");
+    assert!(roots.check(&reference("${step.first.messages[0].data}", &mut strings), &strings).is_ok());
+}
+
+#[test]
+fn field_is_offered_only_in_a_redact_rule() {
+    let mut strings = StringTable::new();
+    let read = reference("${nope.x}", &mut strings);
+    let diagnostic = Roots::undeclared(&read, "nope", &[]);
+    assert!(diagnostic.help.iter().all(|help| !help.contains("field")), "{:?}", diagnostic.help);
+    assert!(check(&Roots::new().in_redact_rule(), "${field}").is_ok());
+}
+
+#[test]
+fn a_wrong_step_id_lists_only_step_ids() {
+    let mut strings = StringTable::new();
+    let read = reference("${step.nope.body}", &mut strings);
+    let diagnostic = Roots::undeclared(&read, "nope", &["first", "second"]);
+    assert_eq!(diagnostic.message, "`step.nope` is not the id of a step");
+    assert!(diagnostic.help.iter().all(|help| !help.contains("var, env")), "{:?}", diagnostic.help);
+    assert!(diagnostic.help.iter().chain(&diagnostic.notes).any(|text| text.contains("first, second")));
+    let none = Roots::undeclared(&read, "nope", &[]);
+    assert!(none.help.iter().any(|help| help.contains("no action")), "{:?}", none.help);
 }

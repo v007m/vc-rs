@@ -1,0 +1,133 @@
+---
+title: "`expect`"
+description: "Whether a load iteration fails only on the apis' own expect (api, the default) or on each test's expect as well (all)."
+sidebar: { order: 6 }
+---
+
+import Playground from '~/components/Playground.svelte';
+
+`expect` decides which `expect` blocks count during a load run: `api` (the default) uses only the apis' own, `all` adds each test's. It was called `checks`, with `full` for `all`, before; `vc check --fix` rewrites it ([V1019](/vc-rs/reference/diagnostics/v1019/)).
+
+```yaml
+expect: all
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `expect` | `api` or `all` | `api` | no | Any other value is [V2302](/vc-rs/reference/diagnostics/v2302/). |
+
+## Examples
+
+Both runs use this test. It calls `sample#listUsers`, the `vc init` sample's `GET /users`, which answers 200, and it expects the wrong status on purpose:
+
+```yaml title="services/sample/wrong.test.yaml"
+tests:
+  - id: expectsWrongStatus
+    name: Expects 201 from a list call
+    call: sample#listUsers
+    expect:
+      status: 201
+```
+
+```yaml title="load/sample/api.load.yaml"
+mix:
+  - test: sample.wrong#expectsWrongStatus
+    weight: 1
+stages:
+  - duration: 2s
+    users: 2
+thinkTime: 100ms
+```
+
+### `expect: api` (default)
+
+The test's `expect` is skipped, so nothing fails:
+
+```console
+$ vc load sample.api
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    2s  1 users  5 rps  p50 2 ms  p95 4 ms  p99 4 ms  0 errors
+    2s  0 users  5 rps  p50 2 ms  p95 4 ms  p99 4 ms  0 errors
+sample.api finished after 2 s · 10 iterations (5.0/s) · 5.0 rps · 0 errors
+latency p50 2.9 ms · p90 3.3 ms · p95 4.2 ms · p99 4.2 ms · max 4.2 ms
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 0 errors · p50 2.9 ms · p90 3.3 ms · p95 4.2 ms · p99 4.2 ms · max 4.2 ms
+```
+
+### `expect: all`
+
+```yaml title="load/sample/all.load.yaml"
+mix:
+  - test: sample.wrong#expectsWrongStatus
+    weight: 1
+stages:
+  - duration: 2s
+    users: 2
+thinkTime: 100ms
+expect: all
+thresholds:
+  errorRate:
+    $lt: 1%
+```
+
+Every iteration fails, the `errorRate` threshold is breached and the exit code is 3:
+
+```console
+$ vc load sample.all
+    1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    2s  1 users  5 rps  p50 2 ms  p95 3 ms  p99 3 ms  10 errors  breaching: errorRate
+    2s  0 users  5 rps  p50 2 ms  p95 3 ms  p99 3 ms  10 errors
+sample.all finished after 2 s · 10 iterations (5.0/s) · 5.0 rps · 10 errors
+latency p50 2.9 ms · p90 3.0 ms · p95 3.2 ms · p99 3.2 ms · max 3.2 ms
+breached errorRate at 100% ($lt 1%)
+test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 errors · p50 2.9 ms · p90 3.0 ms · p95 3.2 ms · p99 3.2 ms · max 3.2 ms
+  errors sample#listUsers 200 V5101 × 10
+```
+
+The indented `errors` line, under the test that failed, groups its failures by api, status and code: `sample#listUsers` answered `200` and its check failed (`V5101`), ten times.
+
+### A wrong value
+
+```yaml wrong V2302 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 5s
+    users: 5
+expect: some
+```
+
+```console
+error[V2302]: expected one of api, all, found `some`
+ --> load/bad/one.load.yaml:7:9
+  |
+7 | expect: some
+  |         ^^^^ not a known value
+  = help: expected one of `api`, `all`
+```
+
+## Try it
+
+<Playground client:visible kind="load" code={`mix:
+  - test: sample.basics#getsCreatedUser
+    weight: 1
+stages:
+  - duration: 30s
+    users: 10
+expect: all
+thresholds:
+  errorRate:
+    $lt: 1%
+`} />
+
+## How it behaves
+
+- `api` keeps the load tool fast: it checks what every call of that api must satisfy, such as a schema or status on the api.
+- `all` is closer to a functional run under load, at the cost of evaluating every matcher on every iteration.
+
+## Related
+
+- [`expect`](/vc-rs/reference/syntax/expect/)
+- [`thresholds`](/vc-rs/reference/load/thresholds/)

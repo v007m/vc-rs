@@ -14,14 +14,15 @@ pub const BUILTIN: &[(&str, PipeDef)] = &[
     ("int", pipe(ValueType::TextOrNumber, ValueType::Number, run::int)),
     ("bool", pipe(ValueType::TextOrBool, ValueType::Bool, run::bool)),
     ("string", pipe(ValueType::Any, ValueType::Text, run::string)),
-    ("json", pipe(ValueType::Text, ValueType::Any, run::json)),
-    ("jsonString", pipe(ValueType::Any, ValueType::Text, run::json_string)),
-    ("base64", pipe(ValueType::Text, ValueType::Text, run::base64)),
+    ("fromJson", pipe(ValueType::Text, ValueType::Any, run::json)),
+    ("toJson", pipe(ValueType::Any, ValueType::Text, run::json_string)),
+    ("toBase64", pipe(ValueType::Text, ValueType::Text, run::base64)),
     ("fromBase64", pipe(ValueType::Text, ValueType::Text, run::from_base64)),
     ("lower", pipe(ValueType::Text, ValueType::Text, run::lower)),
     ("upper", pipe(ValueType::Text, ValueType::Text, run::upper)),
     ("trim", pipe(ValueType::Text, ValueType::Text, run::trim)),
     ("urlEncode", pipe(ValueType::Text, ValueType::Text, run::url_encode)),
+    ("urlDecode", pipe(ValueType::Text, ValueType::Text, run::url_decode)),
     (
         "default",
         PipeDef::new(PipeSignature::new(ValueType::Any, ValueType::Any, &[ArgType::Any]), run::default)
@@ -31,3 +32,6 @@ pub const BUILTIN: &[(&str, PipeDef)] = &[
     ("shuffle", pipe(ValueType::List, ValueType::List, run::shuffle).drawing()),
     ("take", PipeDef::new(PipeSignature::new(ValueType::List, ValueType::List, &[ArgType::Count]), run::take)),
 ];
+
+/// Old pipe names, each still run as its new name and reported as V1019 (D870).
+pub const RENAMED: &[(&str, &str)] = &[("json", "fromJson"), ("jsonString", "toJson"), ("base64", "toBase64")];

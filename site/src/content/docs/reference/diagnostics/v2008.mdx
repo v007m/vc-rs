@@ -15,11 +15,12 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2008` |
 | Category | V2xxx: References and types |
 | Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 Hooks run inside the engine, not in Node, so a hook file can import only two things: other files in the project, by a
 path starting `./` or `../` (the extension may be left off), and `vibranium:std`, which holds the helpers a hook may use
-(`hmacSha256Hex`, `sha256Hex`, `base64Encode`, `base64Decode`, `urlEncode`, `urlDecode`). Packages, `node:` modules and `import()` are refused. Types from
-`@vibranium/sdk` are fine with `import type`, which is removed before the hook runs. A `function:` that names a file not
+(`hmacSha256Hex`, `sha256Hex`, `base64Encode`, `base64Decode`, `urlEncode`, `urlDecode`). Packages, `node:` modules and `import()` are refused. An `import type` from any module is fine, such as
+types from `@v007m/vibranium-sdk`, because it is removed before the hook runs. A `function:` that names a file not
 ending in `.ts`, `.mts`, `.js` or `.mjs` is V2008 too.
 
 ## Wrong

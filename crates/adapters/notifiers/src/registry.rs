@@ -5,7 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use http::Uri;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use vc_interfaces::{Notice, Notifier, NotifierFactory, NotifyError, Transport};
 
 use crate::channels::{PagerDuty, Slack, Teams, Webhook};
@@ -19,6 +19,18 @@ pub trait Payload: Send + Sync {
     ///
     /// Why the settings are not usable, naming keys but never their values.
     fn endpoint(&self, settings: &Map<String, Value>) -> Result<Uri, String>;
+
+    /// A value this channel accepts for its setting `key`, for a check to stand in for a setting
+    /// written as a template: a placeholder URL for `url`, any text otherwise.
+    fn stand_in(&self, key: &str) -> Value {
+        Value::String(if key == "url" { "https://example.invalid/hook" } else { "stand-in" }.to_owned())
+    }
+
+    /// Where the channel posts when its settings give no `url`, as a person reads it; none by
+    /// default.
+    fn default_endpoint(&self) -> Option<&'static str> {
+        None
+    }
 
     /// The JSON body announcing `notice`.
     fn body(&self, notice: &Notice, settings: &Map<String, Value>) -> Value;
@@ -105,6 +117,22 @@ impl NotifierFactory for NotifierRegistry {
             payload: Arc::clone(payload),
             transport: Arc::clone(&self.transport),
         }))
+    }
+
+    fn preview(&self, channel: &str, settings: &Value, notice: &Notice) -> Result<Value, NotifyError> {
+        let unknown = || NotifyError::Unknown { channel: channel.to_owned(), known: self.channels().join(", ") };
+        let payload = self.by_channel.get(channel).ok_or_else(unknown)?;
+        let refused = || NotifyError::Settings { channel: channel.to_owned(), reason: "needs a mapping".to_owned() };
+        let settings = settings.as_object().ok_or_else(refused)?;
+        let written = settings.get("url").and_then(Value::as_str).map(str::to_owned);
+        let endpoint = written.or_else(|| payload.default_endpoint().map(str::to_owned));
+        Ok(json!({"endpoint": endpoint, "body": payload.body(notice, settings)}))
+    }
+
+    fn stand_in(&self, channel: &str, key: &str) -> Value {
+        self.by_channel
+            .get(channel)
+            .map_or_else(|| Value::String("stand-in".to_owned()), |payload| payload.stand_in(key))
     }
 }
 

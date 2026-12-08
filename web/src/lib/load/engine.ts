@@ -78,6 +78,7 @@ export function reportOf(report: WireReport): LoadReport {
     iterations: Number(report.iterations),
     errors: Number(report.errors),
     rps: report.rps,
+    iterationsPerSecond: report.iterationsPerSecond,
     latency: latency(report),
     breaches: report.breaches.map(({ metric, test, shown }) => ({ metric, test, shown })),
     tests: report.tests.map((t) => ({
@@ -85,6 +86,7 @@ export function reportOf(report: WireReport): LoadReport {
       iterations: Number(t.iterations),
       errors: Number(t.errors),
       rps: t.rps,
+      iterationsPerSecond: t.iterationsPerSecond,
       latency: latency(t),
     })),
     errorKinds: report.errorKinds.map((k) => ({ ...k, count: Number(k.count) })),
@@ -159,7 +161,7 @@ export function engineLoadPort(client: LoadClient, now: () => number = Date.now)
     scenarios: () =>
       unlessMissing(loadNotYet, async () => {
         const { definitions } = await client.listDefinitions({ kind: DefinitionKind.FILES });
-        return definitions.filter((d) => d.path.endsWith('.load.yaml')).map((d) => d.id);
+        return definitions.filter((d) => /\.load\.(yaml|json)$/.test(d.path)).map((d) => d.id);
       }),
   };
 }

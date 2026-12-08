@@ -6,8 +6,8 @@ use http::{HeaderMap, HeaderValue, StatusCode};
 use serde_json::{Value, json};
 use vc_model::{
     ActionId, ActionOutcome, CheckKind, CheckResult, CleanupRecord, Config, ConnectionInfo, Event, Exchange, Failure,
-    Feed, HttpResponse, Origin, OwnerKey, Path, Pos, RedactRule, RenderedRequest, Segment, SourceFileId, SourceSpan,
-    TestId, TestResult, TestStatus, Timing,
+    Feed, Origin, OwnerKey, Path, Pos, RedactRule, RenderedRequest, Segment, SourceFileId, SourceSpan, TestId,
+    TestResult, TestStatus, Timing,
 };
 
 use super::{MASKED, RedactingSink, Redactor};
@@ -184,7 +184,7 @@ async fn masks_failures_in_action_test_and_cleanup_events() {
         status: TestStatus::Failed,
         attempts: 1,
         failure: Some(failure()),
-        skip_reason: Some("needs s3cr3t-key".to_owned()),
+        reason: Some("needs s3cr3t-key".to_owned()),
         duration: std::time::Duration::ZERO,
     };
     let tested = Event::TestFinished { result };
@@ -205,7 +205,8 @@ fn exchange(uri: &str, body: &str) -> Exchange {
     request.body = Bytes::from(body.to_owned());
     let mut headers = HeaderMap::new();
     headers.insert("x-echo", HeaderValue::from_static("key s3cr3t-key for 123-45-6789"));
-    let response = HttpResponse { status: StatusCode::OK, headers, body: Bytes::from(body.to_owned()), wire_size: 0 };
+    let mut response = vc_testkit::status(200);
+    (response.headers, response.body) = (headers, Bytes::from(body.to_owned()));
     Exchange {
         request,
         response,

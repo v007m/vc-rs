@@ -97,9 +97,10 @@ impl EngineBuilder {
     ///
     /// [`EngineError::NoProject`] when there is none.
     pub fn for_project(start: &Path) -> Result<Self, EngineError> {
-        vc_adapter_system::find_project_root(start)
-            .map(Self::new)
-            .ok_or_else(|| EngineError::NoProject { start: start.display().to_string() })
+        vc_adapter_system::find_project_root(start).map(Self::new).ok_or_else(|| EngineError::NoProject {
+            start: start.display().to_string(),
+            yml: vc_adapter_system::has_yml_config(start),
+        })
     }
 
     /// Reads definition files from `sources` instead of the project folder.
@@ -124,7 +125,8 @@ impl EngineBuilder {
         self
     }
 
-    /// Takes today's date from `clock` instead of the system clock.
+    /// Takes today's date, and the time each JWT is issued at, from `clock` instead of the system
+    /// clock.
     #[must_use]
     pub fn clock(mut self, clock: Arc<dyn Clock>) -> Self {
         self.clock = Some(clock);

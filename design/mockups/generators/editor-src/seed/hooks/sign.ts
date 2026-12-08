@@ -1,4 +1,4 @@
-import type { BeforeRequest } from "@vibranium/sdk";
+import type { BeforeRequest } from "@v007m/vibranium-sdk";
 import { createHmac } from "node:crypto";
 
 // Signs upload requests the way the media gateway expects.

@@ -1,4 +1,4 @@
-//! A `flow` auth's steps (syntax reference "Multi-step auth with `flow`"): they run in a frame
+//! A `flow` auth's requests (syntax reference "Multi-step auth with `flow`"): they run in a frame
 //! of their own that starts with the definition's vars, and what they save renders `apply`.
 
 use std::fmt;
@@ -14,12 +14,12 @@ use vc_template::RenderError;
 use super::APPLY;
 use crate::{ActionCx, ActionRequest, Frame, Render, Saved};
 
-/// Runs one `flow` definition's steps for one set of vars and turns its `apply` into
+/// Runs one `flow` definition's requests for one set of vars and turns its `apply` into
 /// credentials.
 pub struct FlowRunner {
     cx: Arc<ActionCx>,
     auth: String,
-    steps: Vec<ActionId>,
+    requests: Vec<ActionId>,
     given: Arc<Saved>,
     apply: Option<TemplateValue>,
     expires_in: Option<Template>,
@@ -27,7 +27,7 @@ pub struct FlowRunner {
 
 impl fmt::Debug for FlowRunner {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FlowRunner").field("auth", &self.auth).field("steps", &self.steps).finish_non_exhaustive()
+        f.debug_struct("FlowRunner").field("auth", &self.auth).field("requests", &self.requests).finish_non_exhaustive()
     }
 }
 
@@ -36,8 +36,9 @@ impl FlowRunner {
     #[must_use]
     pub fn new(cx: Arc<ActionCx>, def: &AuthDef, given: Arc<Saved>) -> Self {
         let auth = cx.program.str(def.id.sym()).unwrap_or_default().to_owned();
-        let (steps, apply, expires_in) = (def.steps.clone(), def.settings.get(APPLY).cloned(), def.expires_in.clone());
-        Self { cx, auth, steps, given, apply, expires_in }
+        let (requests, apply, expires_in) =
+            (def.requests.clone(), def.settings.get(APPLY).cloned(), def.expires_in.clone());
+        Self { cx, auth, requests, given, apply, expires_in }
     }
 
     fn request(&self, action: ActionId, frame: &Frame) -> ActionRequest {
@@ -48,8 +49,9 @@ impl FlowRunner {
     /// may hold what a step sent or received.
     fn failed(&self, step: ActionId, code: Option<&str>) -> AuthError {
         let id = self.cx.action(step).and_then(|action| action.id).and_then(|id| self.cx.program.str(id));
-        let step = id.map_or_else(|| format!("step {}", step.index().saturating_add(1)), |id| format!("step `{id}`"));
-        let reason = code.map_or_else(|| format!("{step} failed"), |code| format!("{step} failed ({code})"));
+        let named =
+            id.map_or_else(|| format!("request {}", step.index().saturating_add(1)), |id| format!("request `{id}`"));
+        let reason = code.map_or_else(|| format!("{named} failed"), |code| format!("{named} failed ({code})"));
         AuthError::Flow { auth: self.auth.clone(), reason }
     }
 
@@ -91,10 +93,10 @@ impl FlowRunner {
 impl ActionRunner for FlowRunner {
     async fn run(&self) -> Result<Credentials, AuthError> {
         let mut frame = Frame { saved: Arc::clone(&self.given), ..Frame::default() };
-        let Some(&last) = self.steps.last() else {
-            return Err(AuthError::Flow { auth: self.auth.clone(), reason: "the flow has no steps".into() });
+        let Some(&last) = self.requests.last() else {
+            return Err(AuthError::Flow { auth: self.auth.clone(), reason: "the flow has no requests".into() });
         };
-        for &step in &self.steps {
+        for &step in &self.requests {
             let report = self.cx.executors.execute(self.request(step, &frame)).await;
             if let ActionOutcome::Failed(failure) = &report.outcome {
                 return Err(self.failed(step, failure.code.as_deref()));
@@ -110,6 +112,13 @@ fn pairs(applied: &Value, key: &str) -> Vec<(String, Secret)> {
     let Some(map) = applied.get(key).and_then(Value::as_object) else { return Vec::new() };
     let set = map.iter().filter(|(_, value)| !value.is_null());
     set.map(|(name, value)| (name.clone(), Secret::new(vc_template::to_text(value)))).collect()
+}
+
+/// `value` in whole seconds, rounded up so a part second never becomes none, when it is a
+/// lifetime, or as rendered when it is not, for the provider to refuse.
+pub(super) fn seconds(value: Value) -> Value {
+    let whole = |lifetime: Duration| lifetime.as_secs() + u64::from(lifetime.subsec_nanos() > 0);
+    lifetime(&value).map_or(value, |lifetime| Value::from(whole(lifetime)))
 }
 
 /// How long credentials hold: a number of seconds or a duration such as `3600s`.

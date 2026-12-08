@@ -1,5 +1,5 @@
-//! The demo's router: `/users`, kept in [`crate::users`], and `ANY /echo` here; the test routes
-//! in [`crate::scripted`], server-sent events in [`crate::events`], the binary's WebSocket in `crate::ws`, sign-in in [`crate::auth`] and the users specs in [`crate::openapi`].
+//! The demo's router: `/users`, kept in [`crate::users`], and `ANY /echo` and `ANY /reflect` here; the test routes
+//! in [`crate::scripted`], server-sent events in [`crate::events`], the binary's WebSocket in `crate::ws` and its gRPC in `crate::grpc`, sign-in in [`crate::auth`] and the users specs in [`crate::openapi`].
 
 use std::collections::BTreeMap;
 
@@ -25,13 +25,14 @@ pub const PID_HEADER: &str = "x-vc-demo-pid";
 pub fn router() -> Router {
     let router = Router::new()
         .route("/echo", any(echo))
+        .route("/reflect", any(reflect))
         .merge(users::routes())
         .merge(scripted::routes())
         .merge(events::routes())
         .merge(auth::routes())
         .merge(openapi::routes());
     #[cfg(not(target_family = "wasm"))]
-    let router = router.merge(crate::ws::routes());
+    let router = router.merge(crate::ws::routes()).merge(crate::grpc::routes()).merge(crate::grpc_reflection::routes());
     router
 }
 
@@ -57,6 +58,12 @@ async fn echo(request: Request<Body>) -> Response {
         response.headers_mut().insert(PID_HEADER, std::process::id().into());
     }
     response
+}
+
+/// `ANY /reflect`: the request's body as the response, so a matcher at the root of the body
+/// (`items[*].price`) reads what the test sent. Text that is not JSON comes back as a text value.
+async fn reflect(body: Bytes) -> Json<Value> {
+    Json(body_of(&body))
 }
 
 fn query_of(parts: &Parts) -> BTreeMap<String, String> {

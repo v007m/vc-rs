@@ -663,7 +663,7 @@ export type LoadTick = Message<"vibranium.engine.v1.LoadTick"> & {
   users: number;
 
   /**
-   * Iterations per second, rounded.
+   * Requests per second, rounded.
    *
    * @generated from field: uint64 rps = 3;
    */

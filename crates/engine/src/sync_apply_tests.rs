@@ -9,7 +9,6 @@ use crate::EngineError;
 use crate::sync_plan::{Mine, Owned, Step};
 
 const FILE: &str = "\
-id: users
 apis:
   - id: update
     method: put

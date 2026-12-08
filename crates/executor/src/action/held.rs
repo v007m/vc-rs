@@ -1,7 +1,6 @@
 //! What a response's GraphQL errors hold back (D345, D361): an api's default `save` and its
-//! `cleanup` wait for a response without errors, a response its runtime cannot read fails the
-//! call (V5124), and the errors of a call that judged no `expect.errors` check are listed as a
-//! warning (V5128, D364, D365), with one more when a save or cleanup was held back (V5129).
+//! `cleanup` wait for a response without errors, and a response its runtime cannot read fails the
+//! call (V5124). The errors themselves fail the call through the default `errors` check (D855).
 
 use serde_json::Value;
 use vc_diagnostics::Code;
@@ -56,46 +55,24 @@ impl Held {
         std::iter::once(unread).chain(rest).collect()
     }
 
-    /// V5128 listing the errors when `checks`, the ones judged, hold no errors check that ran,
-    /// the step's own or one it inherits from its api (D123, D365): a passing one asserted them,
-    /// a failing one is V5123 (D364); a step's check that a load iteration with `checks: api`
-    /// skipped did not run, so it lists them. V5129 when they `withheld` a save or cleanup. None
-    /// for a response without errors.
-    pub fn warnings(&self, checks: &[CheckResult], withheld: bool) -> Vec<Failure> {
-        if self.errors.is_empty() {
-            return Vec::new();
+    /// The default `errors` check (D855) at `at`, the api's origin and span: a failed V5123
+    /// listing the response's errors, when it has some and none of `checks` judged them.
+    pub fn defaulted(&self, checks: &[CheckResult], at: (Origin, SourceSpan)) -> Option<CheckResult> {
+        if self.errors.is_empty() || checks.iter().any(|check| check.kind == CheckKind::Errors) {
+            return None;
         }
-        let asserted = checks.iter().any(|check| check.kind == CheckKind::Errors);
-        let listed = (!asserted).then(|| listed(&self.errors));
-        let skipped = withheld.then(|| {
-            let message = "Save skipped: the response has GraphQL errors, which hold back the api's default `save` \
-                           and its `cleanup` (an explicit `saveOn` is status only)";
-            Failure::new(message).with_code(Code::V5129.to_string())
-        });
-        listed.into_iter().chain(skipped).collect()
-    }
-}
-
-/// V5128: "The response has GraphQL errors", each as `CODE at path: message`.
-fn listed(errors: &[Value]) -> Failure {
-    let each: Vec<_> = errors.iter().map(line).collect();
-    Failure::new(format!("The response has GraphQL errors: {}", each.join("; "))).with_code(Code::V5128.to_string())
-}
-
-/// One normalised error as `CODE at path: message`, leaving out the parts it lacks.
-fn line(error: &Value) -> String {
-    let text = |name: &str| match error.get(name) {
-        Some(Value::String(text)) => Some(text.clone()),
-        None | Some(Value::Null) => None,
-        Some(other) => Some(other.to_string()),
-    };
-    let path = text("path").map(|path| format!("at {path}"));
-    let head = [text("code"), path].into_iter().flatten().collect::<Vec<_>>().join(" ");
-    match (head.is_empty(), text("message")) {
-        (true, None) => "an error with no message".to_owned(),
-        (false, None) => head,
-        (true, Some(message)) => message,
-        (false, Some(message)) => format!("{head}: {message}"),
+        Some(CheckResult {
+            kind: CheckKind::Errors,
+            target: None,
+            origin: at.0,
+            span: at.1,
+            passed: false,
+            expected: Value::Array(Vec::new()),
+            actual: Some(Value::Array(self.errors.clone())),
+            diff: None,
+            error: None,
+            code: Some(Code::V5123.to_string()),
+        })
     }
 }
 

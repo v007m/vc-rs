@@ -1,4 +1,4 @@
-use super::{ActionOutcome, Failure, TestStatus, Totals};
+use super::{ActionOutcome, Failure, TestResult, TestStatus, Totals};
 use crate::ActionId;
 
 #[test]
@@ -9,6 +9,33 @@ fn failures_carry_code_and_action() {
     assert_eq!(failure.message, "boom");
     assert_eq!(ActionOutcome::Failed(failure.clone()).failure(), Some(&failure));
     assert_eq!(ActionOutcome::Passed.failure(), None);
+}
+
+/// A result stored before `skip_reason` was `reason` (D865) still reads.
+#[test]
+fn a_result_stored_with_skip_reason_still_reads() {
+    let stored = serde_json::json!({
+        "test": 1, "instance": null, "status": "Skipped", "attempts": 0, "failure": null,
+        "skip_reason": "parked", "duration": {"secs": 0, "nanos": 0}
+    });
+    let result: TestResult = serde_json::from_value(stored).unwrap();
+    assert_eq!(result.reason.as_deref(), Some("parked"));
+}
+
+#[test]
+fn totals_summary_leaves_out_zeros_after_passed() {
+    let totals = Totals { passed: 0, blocked: 1, skipped: 1, allowed_failures: 1, ..Totals::default() };
+    assert_eq!(totals.summary(), "0 passed · 1 blocked · 1 skipped · 1 allowed to fail");
+    let totals = Totals { passed: 1, flaky: 1, allowed_failures: 1, ..Totals::default() };
+    assert_eq!(totals.summary(), "1 passed · 1 flaky · 1 allowed to fail");
+    assert_eq!(Totals::default().summary(), "0 passed");
+}
+
+#[test]
+fn a_status_has_one_word_and_serde_names_do_not_change() {
+    assert_eq!(TestStatus::AllowedFailure.word(), "allowed to fail");
+    assert_eq!(TestStatus::AllowedFailure.to_string(), "allowedFailure");
+    assert_eq!([TestStatus::Passed.word(), TestStatus::Blocked.word()], ["passed", "blocked"]);
 }
 
 #[test]
@@ -36,4 +63,23 @@ fn merged_totals_add_field_by_field() {
     let mut totals = Totals { passed: 1, failed: 2, blocked: 3, flaky: 4, skipped: 5, allowed_failures: 6 };
     totals.merge(Totals { passed: 10, failed: 20, blocked: 30, flaky: 40, skipped: 50, allowed_failures: 60 });
     assert_eq!(totals, Totals { passed: 11, failed: 22, blocked: 33, flaky: 44, skipped: 55, allowed_failures: 66 });
+}
+
+#[test]
+fn a_status_reads_as_one_word_everywhere() {
+    use super::RunStatus;
+    let tests = [
+        TestStatus::Passed,
+        TestStatus::Failed,
+        TestStatus::Blocked,
+        TestStatus::Flaky,
+        TestStatus::Skipped,
+        TestStatus::AllowedFailure,
+    ];
+    assert_eq!(
+        tests.map(|status| status.to_string()),
+        ["passed", "failed", "blocked", "flaky", "skipped", "allowedFailure"]
+    );
+    let runs = [RunStatus::Passed, RunStatus::Failed, RunStatus::Cancelled];
+    assert_eq!(runs.map(|status| status.to_string()), ["passed", "failed", "cancelled"]);
 }

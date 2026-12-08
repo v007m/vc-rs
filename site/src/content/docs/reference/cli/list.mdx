@@ -26,7 +26,7 @@ $ vc list [OPTIONS] <KIND> [SELECTORS]...
 | --- | --- | --- | --- |
 | `-t`, `--tag` | `<TAGS>` | | Only tests with this tag expression. `!` excludes, `,` means or. Repeat to require every one |
 | `-g`, `--grep` | `<TEXT>` | | Only tests whose full ID or name contains this text, ignoring case |
-| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given |
+| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given. When no test is touched, it prints `warning: no test is touched by the changes` and exits 0 |
 | `--changed-since` | `<DURATION>` | | Only files committed in the last hours, days or weeks (`12h`, `7d`, `2w`, at most 10 years), merges included, plus the uncommitted and untracked changes. Not with `--changed`. Needs git 2.37 or later |
 | `--include-skipped` | | | Also lists the skipped tests, without the `(skipped: …)` marker |
 | `--skipped` | | | Lists only the skipped tests, and the tests whose skip has ended |
@@ -108,8 +108,8 @@ $ vc list apis --json
     "id": "sample#listUsers",
     "name": "List users",
     "path": "services/sample/sample.api.yaml",
+    "reason": null,
     "skipExpired": false,
-    "skipReason": null,
     "skipUntil": null,
     "skipped": false,
     "tags": []
@@ -123,11 +123,18 @@ $ vc list apis --json
 | Code | When |
 | --- | --- |
 | `0` | The list printed |
-| `2` | `<KIND>` is missing, the project has errors, or a selector matches nothing |
+| `2` | `<KIND>` is missing, the project has errors, or a selector names no test or file |
 
 ```console
 $ vc list tests zzz
 error: no test or test file matches `zzz`
+```
+
+A filter that leaves no test is a warning, not an error: `vc list` prints the reason on stderr and exits 0 (with `--json`, stdout is `[]`). `vc run` and `vc plan` refuse the same filter with exit 2. The one exception is `--changed` and `--changed-since`, where a change that touches no test is not a mistake: they print a note and exit 0.
+
+```console
+$ vc list tests --tag nope
+warning: no test has the tag `nope`
 ```
 
 ## JSON output
@@ -140,8 +147,8 @@ An array with one object per item, the same shape for every kind:
 | `name` | The `name`, or `null` when there is none |
 | `path` | The file, relative to the project root |
 | `skipped` | `true` when the test does not run |
+| `reason` | Why a skipped test does not run, or an ended skip's reason, else `null` |
 | `skipExpired` | `true` when the test's `skip`, or its file's, is past its `until`: the test runs again |
-| `skipReason` | Why a skipped test does not run, or an ended skip's reason, else `null` |
 | `skipUntil` | The `until` date of a skipped test or an ended skip, as written, else `null` |
 | `tags` | The test's tags, file tags included |
 

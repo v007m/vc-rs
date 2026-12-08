@@ -1,0 +1,8 @@
+beforeAll:
+  - id: seed
+    call: sample#createUser
+tests:
+  - id: readsSeedSelf
+    call: sample#getUser
+    vars:
+      userId: ${var.userId}

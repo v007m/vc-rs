@@ -73,7 +73,9 @@ fn outcome(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> Outcome {
     };
     match check.kind {
         CheckKind::Status => matched(judge, check, at("status")),
+        CheckKind::StatusMessage => matched(judge, check, at("statusMessage")),
         CheckKind::Header => matched(judge, check, at("headers")),
+        CheckKind::Trailer => matched(judge, check, at("trailers")),
         CheckKind::Timing => matched(judge, check, at("timing")),
         CheckKind::Match | CheckKind::Equals => matched(judge, check, at("body")),
         CheckKind::Size => matched(judge, check, Some(Value::from(subject.size))),
@@ -149,17 +151,28 @@ pub fn diff(expected: &Value, actual: &Value) -> Option<String> {
     Some(TextDiff::from_lines(&expected, &actual).unified_diff().header("expected", "actual").to_string())
 }
 
-/// `status: expected ["2xx"], got 404`, with the diff or the reason it could not be evaluated.
+/// What a check read, for its message: timings are milliseconds, rounded to two places (P7e).
+fn shown(kind: CheckKind, actual: &Value) -> String {
+    kind.readout(actual).unwrap_or_else(|| vc_template::preview(actual))
+}
+
+/// A check's `expect` key, the one its run label and its history row carry; a `custom` check
+/// adds the function it names.
+fn check_label(result: &CheckResult) -> String {
+    let label = vc_model::check_label(result);
+    match (result.kind, &result.target) {
+        (CheckKind::Custom, Some(path)) => format!("{label}{}", vc_template::path_text(&path.segments)),
+        _ => label,
+    }
+}
+
+/// `expect.status: expected ["2xx"], got 404`, with the diff or the reason it could not be evaluated.
 fn message(result: &CheckResult) -> String {
-    let kind = format!("{:?}", result.kind).to_lowercase();
-    let label = format!(
-        "{kind}{}",
-        result.target.as_ref().map_or_else(String::new, |path| vc_template::path_text(&path.segments))
-    );
+    let label = format!("expect.{}", check_label(result));
     if let Some(error) = &result.error {
         return format!("{label}: {error}");
     }
-    let got = result.actual.as_ref().map_or_else(|| "nothing".to_owned(), vc_template::preview);
+    let got = result.actual.as_ref().map_or_else(|| "nothing".to_owned(), |actual| shown(result.kind, actual));
     let message = format!("{label}: expected {}, got {got}", vc_template::preview(&result.expected));
     match &result.diff {
         Some(diff) => format!("{message}\n{diff}"),

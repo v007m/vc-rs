@@ -20,7 +20,7 @@ $ vc plan [OPTIONS] [SELECTORS]...
 | --- | --- | --- | --- |
 | `-t`, `--tag` | `<TAGS>` | | Only tests with this tag expression. `!` excludes, `,` means or. Repeat to require every one |
 | `-g`, `--grep` | `<TEXT>` | | Only tests whose full ID or name contains this text, ignoring case |
-| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given |
+| `--changed` | `[<REF>]` | | Only files changed since this git ref, or the uncommitted and untracked changes when no ref is given. When no test is touched, it prints `note: no test is touched by the changes since <ref>` and exits 0 |
 | `--changed-since` | `<DURATION>` | | Only files committed in the last hours, days or weeks (`12h`, `7d`, `2w`, at most 10 years), merges included, plus the uncommitted and untracked changes. Not with `--changed`. Needs git 2.37 or later |
 | `--include-skipped` | | | Also plans the tests marked `skip` |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
@@ -38,7 +38,7 @@ These examples use the [sample project](/vc-rs/reference/cli/#the-project-these-
 
 ```console
 $ vc plan sample.basics
-plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 sample.basics
   beforeAll
     command
@@ -54,7 +54,7 @@ sample.basics
 
 ```console
 $ vc plan sample.extra
-plan  2 tests (3 instances) in 1 file · 1 skipped · profile default
+plan  2 tests (3 instances) in 1 file · 1 skipped · profile dev
 sample.extra
   sample.extra#echoesBody
   sample.extra#rejectsBadEmail › empty
@@ -69,7 +69,7 @@ A test with example rows plans one instance per row, labeled as `vc run` labels 
 
 ```console
 $ vc plan 'sample.extra#rejectsBadEmail:2'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 sample.extra
   sample.extra#rejectsBadEmail › no at sign
 ```
@@ -78,7 +78,7 @@ With `--repeat 3`, each test plans three instances, one line each:
 
 ```console
 $ vc plan 'sample.extra#echoesBody' --repeat 3
-plan  1 test (3 instances) in 1 file · profile default
+plan  1 test (3 instances) in 1 file · profile dev
 sample.extra
   sample.extra#echoesBody [repeat 1]
   sample.extra#echoesBody [repeat 2]
@@ -148,14 +148,20 @@ digraph plan {
 | Code | When |
 | --- | --- |
 | `0` | The plan printed |
-| `2` | The project has errors, a selector matches nothing, or a flag is wrong |
+| `2` | The project has errors, a selector or a filter matches nothing, or a flag is wrong |
 
 ```console
 $ vc plan sample.nope
 error: no test or test file matches `sample.nope`
 ```
 
-A filter that leaves nothing, such as `-g zzz`, prints `plan  0 tests in 0 files` and exits 0.
+A filter that leaves nothing, such as `-g zzz` or `--tag nope`, is refused the same way, with the reason:
+
+```console
+$ vc plan -g zzz
+error: no test matches `--grep zzz`
+  = help: `vc list tests` lists the tests and their tags
+```
 
 ## JSON output
 

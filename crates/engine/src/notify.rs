@@ -84,11 +84,18 @@ pub fn alerted(program: &Program) -> bool {
 /// The config's `alerts`, then a rule that tells the `notify` channels of the schedule `id`
 /// when its run fails or is blocked (D702).
 fn rules(program: &Program, schedule: Option<&str>) -> Vec<Alert> {
-    let mut rules = program.config.alerts.clone();
+    let mut rules: Vec<Alert> = program.config.alerts.iter().filter(|alert| alert.enabled).cloned().collect();
     let started = schedule.and_then(|id| program.config.schedules.iter().find(|schedule| schedule.id == id));
     if let Some(schedule) = started.filter(|schedule| !schedule.notify.is_empty()) {
         let notify = schedule.notify.clone();
-        rules.push(Alert { on: vec![AlertTrigger::Failure], profiles: Vec::new(), tags: Vec::new(), notify });
+        rules.push(Alert {
+            id: None,
+            enabled: true,
+            on: vec![AlertTrigger::Failure],
+            profiles: Vec::new(),
+            tags: Vec::new(),
+            notify,
+        });
     }
     rules
 }
@@ -124,6 +131,7 @@ pub async fn send(alerting: Option<Alerting>, run: RunSummary, ending: Ending) -
         breaches: ending.breaches,
         ran: ending.ran,
         teardown: ending.teardown,
+        setup: ending.setup,
         report: report.map(|path| path.to_string_lossy().replace('\\', "/")),
     };
     let mut problems = Vec::new();

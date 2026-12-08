@@ -10,7 +10,7 @@ use crate::{Engine, EngineError, ExplainRequest};
 
 const CONFIG: (&str, &[u8]) = (
     "vibranium.config.yaml",
-    b"syntaxVersion: 2\ndefaults: {timeout: 20s, concurrency: 4}\nreports: {dir: out, formats: [ctrf, html], html: {layout: single}}\nprofiles:\n  - id: dev\n    default: true\n    vars: {baseUrl: 'http://dev'}\n  - id: qa\nvars:\n  baseUrl: http://x\n",
+    b"syntaxVersion: 2\ndefaults: {timeout: 20s}\nlimits: {concurrency: 4}\nreports: {dir: out, formats: [ctrf, html], html: {layout: single}}\nprofiles:\n  - id: dev\n    default: true\n    vars: {baseUrl: 'http://dev'}\n  - id: qa\nvars:\n  baseUrl: http://x\n",
 );
 
 fn project(environment: &[(&str, &str)]) -> Engine {
@@ -39,9 +39,9 @@ async fn a_setting_shows_its_value_over_the_ones_it_replaced() {
 async fn each_setting_reads_the_config() {
     let engine = project(&[]);
     let expected = [
-        ("profile", "profile = dev  (vibranium.config.yaml)"),
-        ("defaults.concurrency", "defaults.concurrency = 4  (vibranium.config.yaml)"),
-        ("defaults.perHost", "defaults.perHost = 8  (built-in)"),
+        ("profiles", "profiles = dev  (vibranium.config.yaml)"),
+        ("limits.concurrency", "limits.concurrency = 4  (vibranium.config.yaml)"),
+        ("limits.connectionsPerHost", "limits.connectionsPerHost = 8  (built-in)"),
         ("reports.dir", "reports.dir = out  (vibranium.config.yaml)"),
         ("reports.formats", "reports.formats = ctrf,html  (vibranium.config.yaml)"),
         ("reports.html.layout", "reports.html.layout = single  (vibranium.config.yaml)"),
@@ -52,8 +52,8 @@ async fn each_setting_reads_the_config() {
     }
     let named = ExplainRequest { profiles: vec!["qa".into()], ..ExplainRequest::default() };
     assert_eq!(
-        explained(&engine, "profile", &named).await,
-        "profile = qa  (--profile)\n  over dev  (vibranium.config.yaml)\n"
+        explained(&engine, "profiles", &named).await,
+        "profiles = qa  (--profile)\n  over dev  (vibranium.config.yaml)\n"
     );
 }
 
@@ -61,15 +61,15 @@ async fn each_setting_reads_the_config() {
 async fn the_retry_group_explains_each_of_its_settings() {
     let config: (&str, &[u8]) = (
         "vibranium.config.yaml",
-        b"syntaxVersion: 2\ndefaults: {retry: {attempts: 1}}\nprofiles:\n  - id: dev\n    default: true\n",
+        b"syntaxVersion: 2\ndefaults: {retry: {max: 1}}\nprofiles:\n  - id: dev\n    default: true\n",
     );
     let retrying = builder(FakeVcs::default()).sources(Arc::new(MemorySources::new(&[config]))).build().unwrap();
     let request = ExplainRequest { sets: vec!["defaults.retry.delay=50ms".into()], ..ExplainRequest::default() };
-    let expected = "defaults.retry.attempts = 1  (vibranium.config.yaml)\n  over 0  (built-in)\n\
+    let expected = "defaults.retry.max = 1  (vibranium.config.yaml)\n  over 0  (built-in)\n\
                     defaults.retry.delay = 50ms  (--set)\n  over 0s  (vibranium.config.yaml)\n  over 0s  (built-in)\n";
     assert_eq!(explained(&retrying, "defaults.retry", &request).await, expected);
-    let bare = explained(&engine(FakeVcs::default()), "defaults.retry.attempts", &ExplainRequest::default()).await;
-    assert_eq!(bare, "defaults.retry.attempts = 0  (built-in)\n");
+    let bare = explained(&engine(FakeVcs::default()), "defaults.retry.max", &ExplainRequest::default()).await;
+    assert_eq!(bare, "defaults.retry.max = 0  (built-in)\n");
 }
 
 #[tokio::test]
@@ -83,19 +83,19 @@ async fn a_var_shows_the_level_of_each_value() {
 async fn an_unknown_key_is_refused_with_the_closest_ones() {
     let engine = project(&[]);
     let error = engine.config_explain("defaults.timout", &ExplainRequest::default()).await.unwrap_err();
-    let help = Some("did you mean `defaults.timeout` or `defaults.perHost`?".to_owned());
+    let help = Some("did you mean `defaults.timeout`?".to_owned());
     assert_eq!(error, EngineError::Selection { reason: "no setting `defaults.timout`".into(), help });
     let error = engine.config_explain("vars.baseUlr", &ExplainRequest::default()).await.unwrap_err();
     assert_eq!(error.help().as_deref(), Some("did you mean `vars.baseUrl`?"));
     let error = engine.config_explain("zzz", &ExplainRequest::default()).await.unwrap_err();
-    assert!(error.help().is_some_and(|help| help.starts_with("the settings are profile, defaults.concurrency")));
+    assert!(error.help().is_some_and(|help| help.starts_with("the settings are profiles, limits.concurrency")));
 }
 
 #[test]
 fn the_built_in_values_are_the_engines() {
     let built_in = |key: &str| SETTINGS.iter().find(|(name, _, _)| *name == key).and_then(|(_, value, _)| *value);
-    assert_eq!(built_in("defaults.concurrency"), Some(CONCURRENCY.to_string().as_str()));
-    assert_eq!(built_in("defaults.perHost"), Some(PER_HOST.to_string().as_str()));
+    assert_eq!(built_in("limits.concurrency"), Some(CONCURRENCY.to_string().as_str()));
+    assert_eq!(built_in("limits.connectionsPerHost"), Some(PER_HOST.to_string().as_str()));
     assert_eq!(built_in("reports.dir"), Some(REPORTS_DIR));
     assert_eq!(built_in("reports.formats"), Some(FILES.join(",").as_str()));
     assert_eq!(

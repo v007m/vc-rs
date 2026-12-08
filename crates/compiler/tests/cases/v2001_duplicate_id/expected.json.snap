@@ -21,7 +21,7 @@ input_file: crates/compiler/tests/cases/v2001_duplicate_id/project
           "endLine": 1,
           "endColumn": 5
         },
-        "text": "this file's ID"
+        "text": "this file's ID `users`, from its path"
       },
       "secondary": [
         {

@@ -32,7 +32,10 @@ const PASSED_ENV: [&str; 9] = ["PATH", "HOME", "USER", "LANG", "TMPDIR", "TEMP",
 
 /// The environment variable naming the folder a plugin keeps its own files in: its install
 /// folder is checked against `vibranium.lock` and must not change.
-pub const DATA_ENV: &str = "VIB_PLUGIN_DATA";
+pub const DATA_ENV: &str = "VC_PLUGIN_DATA";
+
+/// The old name of [`DATA_ENV`], still set beside it for plugins written for it (D876).
+const OLD_DATA_ENV: &str = "VIB_PLUGIN_DATA";
 
 /// A [`PluginHost`] that starts the plugin's `entry` in its folder on the first call.
 ///
@@ -193,7 +196,7 @@ impl StdioPluginHost {
     fn command(&self, entry: Entry, logged: bool) -> Command {
         let mut command = command(entry, &self.dir);
         if let Some((home, under)) = &self.data {
-            command.env(DATA_ENV, home.join(under));
+            command.env(DATA_ENV, home.join(under)).env(OLD_DATA_ENV, home.join(under));
         }
         if self.log.is_some() {
             command.stderr(if logged { Stdio::piped() } else { Stdio::null() });

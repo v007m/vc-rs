@@ -12,14 +12,14 @@ input_file: crates/compiler/tests/cases/v2306_matcher_arg/project
     {
       "code": "V2306",
       "severity": "error",
-      "message": "`type` does not know `strng`",
+      "message": "`$type` does not know `strng`",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 8,
-          "column": 22,
+          "column": 23,
           "endLine": 8,
-          "endColumn": 27
+          "endColumn": 28
         },
         "text": ""
       },
@@ -30,14 +30,14 @@ input_file: crates/compiler/tests/cases/v2306_matcher_arg/project
       ],
       "fixes": [
         {
-          "title": "Replace with string",
-          "certain": true,
+          "title": "Write `string`",
+          "certain": false,
           "edits": [
             {
               "path": "services/users/crud.test.yaml",
               "range": {
-                "start": 130,
-                "end": 135
+                "start": 131,
+                "end": 136
               },
               "newText": "string"
             }
@@ -48,14 +48,14 @@ input_file: crates/compiler/tests/cases/v2306_matcher_arg/project
     {
       "code": "V2306",
       "severity": "error",
-      "message": "`regex` has an invalid pattern: error: unclosed group",
+      "message": "`$regex` has an invalid pattern: error: unclosed group",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 9,
-          "column": 25,
+          "column": 26,
           "endLine": 9,
-          "endColumn": 28
+          "endColumn": 29
         },
         "text": ""
       },
@@ -67,14 +67,14 @@ input_file: crates/compiler/tests/cases/v2306_matcher_arg/project
     {
       "code": "V2306",
       "severity": "error",
-      "message": "`between` needs exactly two values, low and high",
+      "message": "`$between` needs exactly two values, low and high",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 10,
-          "column": 26,
+          "column": 27,
           "endLine": 10,
-          "endColumn": 29
+          "endColumn": 30
         },
         "text": ""
       },

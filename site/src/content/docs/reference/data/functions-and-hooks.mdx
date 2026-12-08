@@ -10,7 +10,6 @@ import Playground from '~/components/Playground.svelte';
 When YAML can't say it, a function can: every hook is `function: path#exportName`, an exported function in a `.ts`, `.mts`, `.js` or `.mjs` file that runs inside the engine.
 
 ```yaml title="services/signed/signed.api.yaml"
-id: signed
 baseUrl: ${var.sampleUrl}
 apis:
   - id: upload
@@ -34,17 +33,17 @@ apis:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `function` | `path#export` | — | yes | Path relative to the YAML file that holds it, like a `$file` path. |
+| `function` | `path#export` | — | yes | A path from this file's folder, or from the project root when it starts with `/`. |
 | `vars` | map | — | no | Function actions only: extra vars for this call. |
 | `timeout` | duration | `200ms` | no | Function actions only: the run budget. Past it the function is stopped ([V5116](/vc-rs/reference/diagnostics/v5116/)). |
-| `provides` | list of names | — | no | Function actions only: the names it saves, so `vc check` knows they are set. |
+| `saves` | list of names | — | no | Function actions only: the names it saves, so `vc check` knows they are set. |
 | `id` | camelCase | — | in `beforeRun`/`beforeAll` | Shared values are saved under this ID. |
 
 ### What a hook file may import
 
 - Other hook files in the project, by a path starting `./` or `../`. The extension may be left off, and `./util.js` finds `util.ts`.
 - `vibranium:std`: `hmacSha256Hex(key, data)`, `sha256Hex(data)`, `base64Encode`, `base64Decode`, `urlEncode`, `urlDecode`.
-- Types, with `import type { … } from "@vibranium/sdk"`. Types are stripped before the hook runs.
+- Types, with `import type { … } from "@v007m/vibranium-sdk"`. Types are stripped before the hook runs.
 
 Packages and `node:` modules are not allowed ([V2008](/vc-rs/reference/diagnostics/v2008/)). Hooks run inside the engine, not in Node, so there is no `fs`, no network and no `console` (a call to `console.log` throws `console is not defined` and fails the call, [V5115](/vc-rs/reference/diagnostics/v5115/)).
 
@@ -55,7 +54,7 @@ Packages and `node:` modules are not allowed ([V2008](/vc-rs/reference/diagnosti
 This hook adds a body digest and an HMAC signature. It was run against the demo, and the signature matched one computed with Node's `crypto` module.
 
 ```ts title="hooks/sign.ts"
-import type { BeforeRequestHook } from "@vibranium/sdk";
+import type { BeforeRequestHook } from "@v007m/vibranium-sdk";
 import { hmacSha256Hex, sha256Hex } from "vibranium:std";
 
 export const addUploadSignature: BeforeRequestHook = ({ request }) => {
@@ -78,17 +77,17 @@ tests:
       body:
         match:
           headers.x-content-sha256:
-            regex: "^[0-9a-f]{64}$"
+            $regex: "^[0-9a-f]{64}$"
           headers.x-signature: 05adb6136df81e3e602f08cc5dc869eaebe29840103fa0be61c89e3aa04091ce
 ```
 
 ```console
 $ vc run signed.upload
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ signed.upload#sendsSignature — The upload carries an HMAC signature   15ms
 
-1 passed                                                     17ms · profile default
+1 passed                                                     17ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -99,13 +98,13 @@ The request the hook sees looks like this (from the demo, with a secret header s
   "headers": { "accept": "application/json", "content-type": "application/json",
                "user-agent": "vibranium/2", "x-key": "••••" },
   "method": "POST", "path": "/echo", "query": { "v": "2" },
-  "url": "http://localhost:7466/echo?v=2" }
+  "url": "http://localhost:7421/echo?v=2" }
 ```
 
 Secret values are masked as `••••` in what the hook sees. If the hook returns the masked header unchanged, the real value is still sent.
 
-<Aside type="caution" title="Secrets in hooks don't work yet">
-A hook is meant to read a secret with the global `secret("NAME")`. In the current build, every call fails with ``ReferenceError: no secret `UPLOAD_KEY` `` (reported as [V5115](/vc-rs/reference/diagnostics/v5115/)), even when the secret is declared in `.env.schema` and set. Until that is fixed, a hook can't sign with a secret key.
+<Aside type="note" title="Secrets in hooks">
+A hook reads a secret with the global `secret("NAME")`, for a name that `.env.schema` declares and the run loaded. A name the run did not load throws ``ReferenceError: no secret `NAME` `` (reported as [V5115](/vc-rs/reference/diagnostics/v5115/)). The value the call returns is masked wherever it shows, like `${secret.NAME}`.
 </Aside>
 
 ### Fail on server errors: `afterResponse`
@@ -121,7 +120,6 @@ export const failOnServerError = ({ request, response }) => {
 ```
 
 ```yaml title="services/signed/signed.api.yaml"
-id: signed
 name: Signed uploads on the demo
 baseUrl: ${var.sampleUrl}
 afterResponse:                  # every api in this file
@@ -154,7 +152,7 @@ tests:
       - function: ../../hooks/seed.ts#makeAccount
         vars:
           prefix: demo
-        provides: [accountId, token, query]
+        saves: [accountId, token, query]
     call: sample#echo
     body:
       accountId: ${var.accountId}
@@ -165,18 +163,18 @@ tests:
       body:
         match:
           body.accountId: acc-demo-42
-          body.token: ZGVtbzpkZWZhdWx0
+          body.token: ZGVtbzpkZXY=
           body.query: a%20b%26c
 ```
 
-The input the function got was `{"run":{"profiles":["default"]},"vars":{"prefix":"demo","sampleUrl":"http://localhost:7466"}}`.
+The input the function got was `{"run":{"profiles":["dev"]},"vars":{"prefix":"demo","sampleUrl":"http://localhost:7421"}}`.
 
 ### Custom checks: `expect.custom`
 
 A custom check returns `true`, or a text that becomes the failure message.
 
 ```ts title="hooks/checks.ts"
-import type { CustomCheck } from "@vibranium/sdk";
+import type { CustomCheck } from "@v007m/vibranium-sdk";
 
 export const fileIsPdf: CustomCheck = ({ response, vars }) => {
   const file = response.body.body.file;
@@ -234,7 +232,7 @@ export const isDocument: CustomCheck = ({ response }) => {
       - function: ../../hooks/seed.ts#makeAccount
         vars:
           prefix: demo
-        provides: [accountId]
+        saves: [accountId]
         timeout: 500ms
     call: sample#echo
     body:
@@ -251,6 +249,7 @@ export const isDocument: CustomCheck = ({ response }) => {
 
   ```console
   ⊘ sample.hooks#spinsTooLong blocked                              75ms
+    error[V5106]: blocked by function hooks/seed.ts#spin
     error[V5116]: `hooks/seed.ts#spin`: the hook ran past its time budget and was stopped (line 11)
        = at: function hooks/seed.ts#spin
   ```
@@ -262,7 +261,7 @@ export const isDocument: CustomCheck = ({ response }) => {
     error[V5115]: `hooks/peek.ts#readSecret`: the hook threw: ReferenceError: no secret `UPLOAD_KEY` (line 2)
        = at: call peek#upload
   ```
-- **`provides`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `provides` but not saved: `ownerId` ``.
+- **`saves`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `saves` but not saved: `ownerId` ``.
 - **Order.** The api file's hooks run before the api's own.
 
 ## Common errors
@@ -277,12 +276,13 @@ error[V1013]: the hook file is not valid TypeScript or JavaScript: Expected `,` 
   |                               ^^ `,` or `)` expected
   = help: hooks are ES modules; `tsc --noEmit` reports the same error
 
-error[V2004]: ../../hooks/seeds.ts is not in the project
+error[V2004]: `../../hooks/seeds.ts` is not in the project
   --> services/sample/hookerr.test.yaml:10:19
    |
 10 |       - function: ../../hooks/seeds.ts#makeAccount
    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no file at hooks/seeds.ts
-   = help: did you mean one of `../../hooks/seed.ts`, `../../hooks/checks.ts`, `../../hooks/nodey.ts`?
+   = help: did you mean `../../hooks/seed.ts`?
+   = fix: Write `../../hooks/seed.ts`
 
 error[V2005]: ../../hooks/seed.ts exports no function `makeAcount`
   --> services/sample/hookerr.test.yaml:15:19
@@ -290,7 +290,7 @@ error[V2005]: ../../hooks/seed.ts exports no function `makeAcount`
 15 |       - function: ../../hooks/seed.ts#makeAcount
    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
    = help: did you mean `makeAccount`?
-   = fix: Replace with makeAccount (certain)
+   = fix: Write `makeAccount`
 
 error[V2008]: a hook can import only files, by relative path, and `vibranium:std`, not node:fs
  --> hooks/nodey.ts:1:30
@@ -299,7 +299,7 @@ error[V2008]: a hook can import only files, by relative path, and `vibranium:std
   |                              ^^^^^^^^^ not allowed
   = help: hooks run in the engine, not Node: `vibranium:std` has the helpers a hook may use
 
-error[V2008]: ../../services/sample/rows.yaml is not a TypeScript or JavaScript module
+error[V2008]: `../../services/sample/rows.yaml` is not a TypeScript or JavaScript module
   --> services/sample/hookerr.test.yaml:30:19
    |
 30 |       - function: ../../services/sample/rows.yaml#x

@@ -1,6 +1,6 @@
 ---
 title: "`plugins`"
-description: "Third-party reporters, auth types, importers and executors, listed in the config and approved with vc plugin add."
+description: "Third-party reporters and auth types, listed in the config and approved with vc plugin add."
 sidebar: { order: 74 }
 ---
 
@@ -11,7 +11,7 @@ import { LinkCard } from '@astrojs/starlight/components';
 ```yaml title="vibranium.config.yaml"
 plugins:
   - id: acmeAuth
-    source: path:./plugins/acme-auth
+    source: path:plugins/acme-auth
     config:
       realm: dev
 ```
@@ -26,7 +26,7 @@ Listed but not yet approved:
 
 ```console
 $ vc plugin list
-acmeAuth  -  path:./plugins/acme-auth  not approved: `vc plugin add` it  may reach: nothing
+acmeAuth  -  path:plugins/acme-auth  not approved: `vc plugin add` it  may reach: nothing
 ```
 
 A plugin without an `id`:

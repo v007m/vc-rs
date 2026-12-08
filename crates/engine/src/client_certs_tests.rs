@@ -9,6 +9,7 @@ use vc_testkit::{
     MemoryTransports, TestPki, status,
 };
 
+use crate::check_tls::tests::named_files;
 use crate::plan::Extra;
 use crate::secured::Secured;
 use crate::{EngineBuilder, EngineError, PlanRequest};
@@ -19,6 +20,10 @@ const P12: &[u8] = include_bytes!("../../adapters/http/tests/fixtures/ec.p12");
 fn config(tls: &str) -> String {
     format!("syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\nhttp:\n  tls:\n{tls}")
 }
+
+/// An api and a test calling it: a run of a project with no test is refused (D960).
+const API: (&str, &[u8]) = ("services/u/u.api.yaml", b"baseUrl: http://x\napis:\n  - id: list\n    path: /u\n");
+const TEST: (&str, &[u8]) = ("services/u/u.test.yaml", b"tests:\n  - id: listsUsers\n    call: u#list\n");
 
 /// A profile, and the environment's variables.
 type Under<'a> = (&'a str, &'a [(&'a str, &'a str)]);
@@ -31,8 +36,10 @@ async fn run_tls(root: &Path, tls: &str, under: Under<'_>) -> Result<Secured, En
 /// `http.tls` of the project `builder` builds, whose config holds `tls`, under `profile`, with `env`.
 async fn run_with(builder: EngineBuilder, tls: &str, (profile, env): Under<'_>) -> Result<Secured, EngineError> {
     let config = config(tls);
-    let sources: Arc<dyn SourceProvider> =
-        Arc::new(MemorySources::new(&[("vibranium.config.yaml", config.as_bytes())]));
+    let named = named_files(&config);
+    let mut files = vec![("vibranium.config.yaml", config.as_bytes()), API, TEST];
+    files.extend(named.iter().map(|path| (path.as_str(), b"".as_slice())));
+    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
     let engine = builder
         .sources(sources)
         .compile_cache(Arc::new(MemoryCompileCache::new()))
@@ -72,9 +79,9 @@ fn folder(pki: &TestPki) -> tempfile::TempDir {
     dir
 }
 
-const CLIENTS: &str = "    ca: certs/ca.pem\n    clients:\n\
-                       \x20     - id: good\n        hosts: [a.example]\n        cert: certs/good.pem\n        key: ${env.GOOD_KEY}\n\
-                       \x20     - id: stage\n        profiles: [staging]\n        cert: certs/good.pem\n        key: ${env.GOOD_KEY}\n\
+const CLIENTS: &str = "    ca: {$file: certs/ca.pem}\n    clients:\n\
+                       \x20     - id: good\n        hosts: [a.example]\n        cert: {$file: certs/good.pem}\n        key: ${env.GOOD_KEY}\n\
+                       \x20     - id: stage\n        profiles: [staging]\n        cert: {$file: certs/good.pem}\n        key: ${env.GOOD_KEY}\n\
                        \x20     - id: bank\n        pkcs12: certs/bank.p12\n        passphrase: fixture\n";
 
 #[tokio::test]
@@ -127,7 +134,7 @@ async fn material_that_cannot_be_read_or_does_not_fit_stops_the_run() {
     let key = pki.good().key_pem();
     let gone = CLIENTS.replace("certs/ca.pem", "certs/gone.pem");
     assert!(refusal(dir.path(), &gone, key).await.starts_with("V5125: `ca` certificate 1: cannot read `"));
-    let gone = CLIENTS.replace("pkcs12: certs/bank.p12", "pkcs12: certs/gone.p12");
+    let gone = CLIENTS.replace("certs/bank.p12", "certs/gone.p12");
     assert!(
         refusal(dir.path(), &gone, key)
             .await
@@ -144,7 +151,7 @@ async fn material_that_cannot_be_read_or_does_not_fit_stops_the_run() {
     let bad = CLIENTS.replace("certs/ca.pem", "certs/bad.pem");
     let reason = refusal(dir.path(), &bad, key).await;
     assert_eq!(reason, "V5125: `ca` certificate 1: no certificate in it parses", "a `ca` entry is parsed as it loads");
-    let rendered = CLIENTS.replace("cert: certs/good.pem", "cert: ${env.GOOD_KEY}");
+    let rendered = CLIENTS.replace("cert: {$file: certs/good.pem}", "cert: ${env.GOOD_KEY}");
     let reason = refusal(dir.path(), &rendered, "certs/hidden-name.pem").await;
     assert!(reason.starts_with("V5125: client certificate `good`, its `cert`: cannot read its file: "), "{reason}");
     let unset = CLIENTS.replace("${env.GOOD_KEY}", "${env.NOPE}");

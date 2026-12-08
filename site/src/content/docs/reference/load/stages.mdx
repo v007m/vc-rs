@@ -32,27 +32,38 @@ The live line shows the user count each second (from `vc load sample.smoke`):
 
 ```console
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  4 rps  p50 3 ms  p95 5 ms  p99 5 ms  0 errors
-    3s  2 users  7 rps  p50 3 ms  p95 7 ms  p99 8 ms  0 errors
-    4s  3 users  12 rps  p50 3 ms  p95 5 ms  p99 8 ms  0 errors
-    5s  4 users  16 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
-    6s  5 users  20 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
-    7s  4 users  21 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
-    8s  3 users  22 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
-    9s  2 users  21 rps  p50 3 ms  p95 6 ms  p99 8 ms  0 errors
-   10s  1 users  20 rps  p50 3 ms  p95 7 ms  p99 8 ms  0 errors
-   10s  0 users  20 rps  p50 3 ms  p95 7 ms  p99 8 ms  0 errors
+    2s  1 users  4 rps  p50 2 ms  p95 11 ms  p99 11 ms  0 errors
+    3s  2 users  11 rps  p50 2 ms  p95 5 ms  p99 11 ms  0 errors
+    4s  3 users  23 rps  p50 2 ms  p95 5 ms  p99 11 ms  0 errors
+    5s  4 users  38 rps  p50 2 ms  p95 3 ms  p99 11 ms  0 errors
+    6s  5 users  50 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    7s  4 users  52 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    8s  3 users  46 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+    9s  2 users  35 rps  p50 2 ms  p95 3 ms  p99 9 ms  0 errors
+   10s  1 users  22 rps  p50 2 ms  p95 3 ms  p99 5 ms  0 errors
+   10s  0 users  22 rps  p50 2 ms  p95 3 ms  p99 5 ms  0 errors
 ```
 
 ### A slow ramp
 
-The count is rounded down, so a slow ramp starts late. With one stage of `20s` to `2` users, the first user starts after about 5 seconds:
+The user count is rounded to the nearest whole user, so a slow ramp starts late. With one stage of `20s` to `2` users, the first user starts after about 5 seconds and the second after about 15:
+
+```yaml title="load/sample/ramp.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 20s
+    users: 2
+```
 
 ```console
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    ...
+    2s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    3s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
+    4s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
     5s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    6s  1 users  2 rps  p50 3 ms  p95 5 ms  p99 5 ms  10 errors  breaching: errorRate
+    6s  1 users  145 rps  p50 2 ms  p95 2 ms  p99 3 ms  0 errors
 ```
 
 ### Hold a level
@@ -71,13 +82,24 @@ stages:
 
 ### A bad duration
 
+```yaml wrong V2301 title="load/bad/one.load.yaml"
+mix:
+  - test: sample.basics#listsUsers
+    weight: 1
+stages:
+  - duration: 5 seconds
+    users: 5
+```
+
 ```console
 error[V2301]: invalid duration `5 seconds`
- --> load/bad/one.load.yaml:6:15
+ --> load/bad/one.load.yaml:5:15
   |
-6 |   - duration: 5 seconds
+5 |   - duration: 5 seconds
   |               ^^^^^^^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
+
+1 error · 0 warnings · 15 files checked
 ```
 
 ## Try it
@@ -104,7 +126,7 @@ stages:
 
 | Code | When |
 | --- | --- |
-| [V1005](/vc-rs/reference/diagnostics/v1005/) | No `stages` key: ``a load needs `stages` `` |
+| [V1005](/vc-rs/reference/diagnostics/v1005/) | No `stages` key: ``a load file needs `stages` `` |
 | [V2301](/vc-rs/reference/diagnostics/v2301/) | `duration` isn't a whole number and a unit |
 
 ## Related

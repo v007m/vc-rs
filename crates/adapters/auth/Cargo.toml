@@ -18,6 +18,7 @@ http.workspace = true
 percent-encoding.workspace = true
 serde_json.workspace = true
 sha2 = { workspace = true, features = ["zeroize"] }
+thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util"] }
 vc-interfaces.workspace = true
 vc-model.workspace = true
@@ -25,6 +26,8 @@ zeroize.workspace = true
 
 # The browser sign-in listens on a loopback port and hashes with ring: not in the WebAssembly build.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+# Signed JWTs read PEM keys (D774).
+pem.workspace = true
 ring.workspace = true
 tokio = { workspace = true, features = ["net"] }
 

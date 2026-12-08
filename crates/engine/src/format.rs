@@ -7,7 +7,7 @@ use vc_model::{FileKind, SourceFileId, SourcePath};
 use vc_parser::FormatRules;
 
 use crate::authoring::{Authoring, refused};
-use crate::create::DOCS;
+use crate::create::{DOCS, OLD_DOCS};
 use crate::edit::{Changes, FileChange, internal};
 use crate::{Engine, EngineError};
 
@@ -101,12 +101,13 @@ fn under(file: &str, wanted: &str) -> bool {
 
 /// Whether `comment` is one `vc new` wrote above an item: `# users#get · GET /users · keys: …`.
 pub fn is_generated(comment: &str) -> bool {
-    comment.starts_with('#') && comment.contains(&format!(" · keys: {DOCS}#"))
+    let linked = |docs: &str| comment.contains(&format!(" · keys: {docs}"));
+    comment.starts_with('#') && (linked(DOCS) || linked(OLD_DOCS))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{DOCS, is_generated, under};
+    use super::{DOCS, OLD_DOCS, is_generated, under};
 
     #[test]
     fn a_path_covers_itself_and_what_is_under_it() {
@@ -119,7 +120,12 @@ mod tests {
 
     #[test]
     fn only_the_comments_vc_writes_are_generated() {
-        assert!(is_generated(&format!("# users#get · GET /users · keys: {DOCS}#api-files")));
+        assert!(is_generated(&format!("# users#get · GET /users · keys: {DOCS}syntax/apis/")));
+        assert!(is_generated(&format!("# users#get · GET /users · keys: {OLD_DOCS}api-files")), "written before");
+        assert!(DOCS.starts_with("https://v007m.github.io/vc-rs/reference/"), "the docs site, as `vc init` links");
+        let header = crate::create::header(vc_model::FileKind::Api, "users");
+        assert!(header.contains(&format!("keys: {DOCS}syntax/apis/")) && !header.contains("github.com"), "{header}");
+        assert!(is_generated(header.lines().nth(1).unwrap_or_default()), "{header}");
         assert!(!is_generated("# the users service"));
         assert!(!is_generated("# a · b"));
     }

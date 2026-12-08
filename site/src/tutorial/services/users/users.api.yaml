@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+# users · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+name: Users
+baseUrl: ${var.usersUrl}
+source:
+  openapi: http://localhost:7421/openapi/users.yaml
+
+apis:
+  - id: listUsers
+    name: List users
+    path: /users
+    operationId: listUsers
+  - id: createUser
+    name: Create user
+    method: POST
+    path: /users
+    vars:
+      name: Katherine Johnson
+      email: katherine@example.com
+    body:
+      name: ${var.name}
+      email: ${var.email}
+    expect:
+      status: 201
+    save:
+      userId: ${response.body.id}
+    cleanup:
+      call: deleteUser
+      vars:
+        id: ${response.body.id}
+    operationId: createUser
+  - id: getUser
+    name: Get user
+    path: /users/${var.id}
+    vars:
+      id: ${fake.lorem.word}
+    operationId: getUser
+  - id: deleteUser
+    name: Delete user
+    method: DELETE
+    path: /users/${var.id}
+    vars:
+      id: ${fake.lorem.word}
+    operationId: deleteUser
+  # users#updateUser · PATCH /users/{id} · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+  - id: updateUser
+    name: Update user
+    method: PATCH
+    path: /users/${var.id}
+    vars:
+      id: ${fake.lorem.word}
+      email: ada@example.org
+    headers:
+      content-type: application/merge-patch+json
+    body:
+      email: ${var.email}
+    expect:
+      status: 200
+    operationId: updateUser
+  # users#replaceUser · PUT /users/{id} · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+  - id: replaceUser
+    name: Replace user
+    method: PUT
+    path: /users/${var.id}
+    vars:
+      id: ${fake.lorem.word}
+      name: Replaced Name
+      email: replaced@example.com
+    body:
+      name: ${var.name}
+      email: ${var.email}
+    expect:
+      status: 200
+    operationId: replaceUser

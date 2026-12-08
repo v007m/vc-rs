@@ -54,7 +54,6 @@ $ vc call sample#listUsers
 ```
 
 ```yaml title="services/flow/order.test.yaml"
-id: flow.order
 beforeEach:
   - command: echo beforeEach >> build/order.txt
 afterEach:
@@ -81,19 +80,21 @@ Each entry is a [`call`](/vc-rs/reference/syntax/call/), [`test`](/vc-rs/referen
 - A failed `beforeEach` blocks that instance. `afterEach` still runs:
 
 ```yaml title="services/flow/each2.test.yaml"
-id: flow.each2
 beforeEach:
   - command: exit 4
 afterEach:
   - command: echo afterEach-after-block >> build/each2.txt
 tests:
-  - id: blockedByBeforeEach
+  - id: blocksOnBeforeEach
     call: sample#listUsers
 ```
 
 ```console
 $ vc run flow.each2
-⊘ flow.each2#blockedByBeforeEach blocked                         45ms
+plan  1 test in 1 file · lifecycle: beforeEach ×1 action · profile dev
+
+⊘ flow.each2#blocksOnBeforeEach blocked                          33ms
+  error[V5106]: blocked by command
   error[V5110]: the command exited with 4
      = at: command
 ```
@@ -104,7 +105,7 @@ $ vc run flow.each2
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.order
+<Playground client:visible kind="test" code={`
 beforeEach:
   - call: sample#createUser
 tests:

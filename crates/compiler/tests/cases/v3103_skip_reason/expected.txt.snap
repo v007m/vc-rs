@@ -22,3 +22,4 @@ error[V3103]: `skip` needs a reason
 11 |     skip: true
    |           ^^^^ `true` is not a reason
    = help: `skip` takes the reason itself, not `true`: `skip: flaky upstream, see issue 123`; to run the test, delete `skip`
+   = fix: Write a reason in place of `true`

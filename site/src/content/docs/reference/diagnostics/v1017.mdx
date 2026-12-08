@@ -34,8 +34,8 @@ http:
     clients:
       - id: partnerClient
         hosts: ['https://api.partner.example/v1', 'api.*.example']
-        cert: certs/partner.crt
-        key: certs/partner.key
+        cert: {$file: certs/partner.crt}
+        key: {$file: certs/partner.key}
 ```
 
 ## Right
@@ -50,8 +50,8 @@ http:
     clients:
       - id: partnerClient
         hosts: [api.partner.example, '*.partner.example:8443']
-        cert: certs/partner.crt
-        key: certs/partner.key
+        cert: {$file: certs/partner.crt}
+        key: {$file: certs/partner.key}
 ```
 
 

@@ -57,7 +57,7 @@ pub fn schema<'c>(cx: &'c LintCx<'_, '_>, document: &Document<'_>) -> Option<Che
 /// V2314 where `mismatch` is in `document`: at the part at fault, else at its `query`.
 fn unfit(document: &Document<'_>, mismatch: &GraphqlMismatch) -> Diagnostic {
     let placed = document.spot(&mismatch.at).filter(|_| !mismatch.at.is_empty());
-    let span = placed.unwrap_or(document.query.span);
+    let span = placed.unwrap_or(document.node.span);
     let message = format!("the document does not fit the schema: {}", mismatch.message);
     let diagnostic = Diagnostic::new(Code::V2314, span, message).label("not as the schema has it");
     let word = document.written.text.get(mismatch.at.clone()).filter(|_| placed.is_some());

@@ -85,18 +85,18 @@ tests:
       body:
         match:
           $:
-            length:
-              gt: 0
+            $length:
+              $gt: 0
           "[*].id":
-            every:
-              length: 32
+            $every:
+              $length: 32
           "[*].isAdmin":
-            some: true
+            $some: true
       timing:
         firstByte:
-          lt: 300ms
+          $lt: 300ms
         total:
-          lt: 700ms
+          $lt: 700ms
 ```
 
 A v1 `dependencies` entry becomes a `before` call with `save`. The v1 accounts become `auth` entries whose credentials are `${secret.…}` references, and the credentials themselves are not copied:

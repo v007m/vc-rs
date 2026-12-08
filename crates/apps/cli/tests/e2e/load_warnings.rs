@@ -1,38 +1,55 @@
-//! `vc load` keeps the warnings its iterations raise (#128, D770): a `graphql` api whose 200
-//! carries errors warns V5128 on every call, and the run lists that warning once with its
-//! count, in the JSON report's notices and on stderr.
+//! `vc load` keeps the warnings its iterations raise (#128, D770): a `function:` step that saves a
+//! value without `saves` warns V5108 on every iteration, and the run lists that warning once
+//! with its count, in the JSON report's notices and on stderr.
 
 use serde_json::Value;
 use vc_mock_server::MockServer;
 
 use crate::{CONFIG, Project, said};
 
-/// `accounts#getSecretNote` answers partial data with one `FORBIDDEN` error.
-const APIS: (&str, &str) = (
-    "services/accounts/accounts.api.yaml",
+/// `signed#echo`, signed by `hooks/sign.ts#sign`.
+const SIGNED: (&str, &str) = (
+    "services/signed/signed.api.yaml",
     concat!(
-        "type: graphql\nbaseUrl: ${var.baseUrl}\ngraphql:\n  path: /graphql/reply\napis:\n",
-        "  - id: getSecretNote\n    body:\n      query: 'query Q($reply: JSON) { user { secretNote } }'\n",
-        "      variables:\n        reply:\n          data: {user: {secretNote: null}}\n",
-        "          errors: [{message: secretNote is not allowed, path: [user, secretNote], extensions: {code: FORBIDDEN}}]\n",
+        "baseUrl: ${var.baseUrl}\nbeforeRequest:\n  - function: ../../hooks/sign.ts#sign\n",
+        "apis:\n  - id: echo\n    method: POST\n    path: /echo\n",
     ),
 );
-const TESTS: (&str, &str) =
-    ("services/accounts/notes.test.yaml", "tests:\n  - id: readsNote\n    call: accounts#getSecretNote\n");
+const SIGN: (&str, &str) = (
+    "hooks/sign.ts",
+    concat!(
+        "import type { BeforeRequestHook } from \"@v007m/vibranium-sdk\";\n",
+        "import { hmacSha256Hex } from \"vibranium:std\";\n\n",
+        "export const sign: BeforeRequestHook = ({ request }) => ({\n",
+        "  ...request,\n  headers: { ...request.headers, \"x-signature\": hmacSha256Hex(\"key\", request.path) },\n});\n",
+    ),
+);
+const SEED: (&str, &str) = (
+    "hooks/seed.ts",
+    "export function seed({ vars }: { vars: { word: string } }) {\n  return { orderId: `o-${vars.word}` };\n}\n",
+);
+/// A `function:` step saves `orderId` without `saves`, and the call after it reads it: V5108.
+const TESTS: (&str, &str) = (
+    "services/signed/flow.test.yaml",
+    concat!(
+        "vars: {orderId: none, word: x}\ntests:\n  - id: readsSeed\n    steps:\n",
+        "      - function: ../../hooks/seed.ts#seed\n",
+        "      - call: signed#echo\n        body: {orderId: '${var.orderId}'}\n",
+    ),
+);
 const PEAK: (&str, &str) = (
-    "load/accounts/peak.load.yaml",
-    "mix:\n  - {test: accounts.notes#readsNote, weight: 1}\nstages:\n  - {duration: 2s, users: 2}\n",
+    "load/signed/peak.load.yaml",
+    "mix:\n  - {test: signed.flow#readsSeed, weight: 1}\nstages:\n  - {duration: 2s, users: 2}\n",
 );
 
-const WARNING: &str =
-    "V5128: The response has GraphQL errors: FORBIDDEN at user.secretNote: secretNote is not allowed (";
+const WARNING: &str = "V5108: `var.orderId` was saved by a `function:` step that does not declare it; add `saves: [orderId]` to that step (";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_warning_every_iteration_raises_is_listed_once_with_its_count() {
     let server = MockServer::start().await.unwrap();
     let base = format!("vars.baseUrl={}", server.base_url());
-    let project = Project::new(&[CONFIG, APIS, TESTS, PEAK]);
-    let output = project.vc(&["load", "accounts.peak", "--set", &base, "--json"]).output().unwrap();
+    let project = Project::new(&[CONFIG, SIGNED, SIGN, SEED, TESTS, PEAK]);
+    let output = project.vc(&["load", "signed.peak", "--set", &base, "--json"]).output().unwrap();
     assert_eq!(output.status.code(), Some(0), "a warning does not fail the run: {}", said(&output));
     let report: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", said(&output)));
     let notices: Vec<&str> = report["notices"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
@@ -45,6 +62,6 @@ async fn a_warning_every_iteration_raises_is_listed_once_with_its_count() {
     let total = count + missed;
     assert!(iterations > 1 && total >= iterations, "every recorded iteration warned: {total} of {iterations}");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    let printed = WARNING.replacen("V5128: ", "warning[V5128]: ", 1);
+    let printed = WARNING.replacen("V5108: ", "warning[V5108]: ", 1);
     assert_eq!(stderr.matches(&printed).count(), 1, "printed once, not once an iteration: {stderr}");
 }

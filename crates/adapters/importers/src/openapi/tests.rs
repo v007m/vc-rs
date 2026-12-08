@@ -176,7 +176,7 @@ async fn every_version_of_the_petstore_gives_the_same_draft() -> Result<(), Impo
         base_url: Some("${var.petstoreUrl}/v1".to_owned()),
         config_vars: IndexMap::from([("petstoreUrl".to_owned(), json!("https://petstore.test"))]),
         apis: expected_apis(),
-        tests: Vec::new(),
+        ..DraftGroup::default()
     };
     for (location, text) in PETSTORE {
         let draft = read(location, text, &opts()).await?;
@@ -303,7 +303,7 @@ async fn bytes_that_do_not_decode_are_invalid_at_their_location() {
 
 #[test]
 fn a_spec_that_cannot_be_read_says_how_to_fix_or_narrow_it() {
-    let help = "fix the spec, or import part of it with `--include` or `--only`";
+    let help = "fix the spec, or import part of it with `--include` or `--operation`";
     assert_eq!(importer().read_help(), Some(help));
 }
 

@@ -1,0 +1,83 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_text_schema_is_a_wrong_type/project
+---
+{
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "`schema` takes a JSON Schema: write `schema: {$file: /schemas/user.json}`",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 5,
+          "column": 22,
+          "endLine": 5,
+          "endColumn": 40
+        },
+        "text": "a text, not a schema"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": [
+        {
+          "title": "Write `{$file: /schemas/user.json}`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/crud.test.yaml",
+              "range": {
+                "start": 86,
+                "end": 104
+              },
+              "newText": "{$file: /schemas/user.json}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "`schema` takes a JSON Schema: write `schema: {$file: schemas/missing.json}`",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 9,
+          "column": 22,
+          "endLine": 9,
+          "endColumn": 42
+        },
+        "text": "a text, not a schema"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
+      ],
+      "fixes": [
+        {
+          "title": "Write `{$file: schemas/missing.json}`",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/sample/crud.test.yaml",
+              "range": {
+                "start": 187,
+                "end": 207
+              },
+              "newText": "{$file: schemas/missing.json}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

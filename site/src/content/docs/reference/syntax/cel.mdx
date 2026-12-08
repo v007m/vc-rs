@@ -33,9 +33,11 @@ CEL reads like a one-line JavaScript expression. It has no loops, network or fil
 | `env` | environment variables |
 | `item`, `iteration` | the current `forEach` item and `repeat` index |
 | `example` | the current `examples` row |
-| a step `id` | the response of an earlier step, such as `created.body.id` |
+| `step` | the response of an earlier step, such as `step.created.body.id` |
+| `dataset` | one of your datasets: its whole list of rows, such as `size(dataset.capitals)` |
+| `run` | `id`, `startedAt` and `profiles` of the run |
 
-`secret`, `fake`, `dataset` and `run` are not available in CEL. Set a var from a template and read it as `var.<name>`.
+`secret`, `fake` and `generator` are not available in CEL (V2105). Set a var from a template and read it as `var.<name>`.
 
 ### Useful functions
 
@@ -128,7 +130,7 @@ apis:
       fast: response.timing.total < 1000.0
 ```
 
-**Compare with an earlier step.** A step's `id` is a root that holds its response.
+**Compare with an earlier step.** `step.<id>` holds that step's response.
 
 ```yaml
 - id: acrossSteps
@@ -139,10 +141,10 @@ apis:
         email: ada@example.com
     - call: users#get
       vars:
-        userId: ${created.body.id}
+        userId: ${step.created.body.id}
       expect:
         cel:
-          same user: response.body.id == created.body.id
+          same user: response.body.id == step.created.body.id
 ```
 
 **A header as a number.** Header values are text. Convert them in CEL.
@@ -197,14 +199,14 @@ expect:
 
 ## How it behaves
 
-- **Merging.** CEL checks are only added, never replaced. A test's check with the same label as the api's does not replace it: both run. Only `replace: true` removes inherited CEL checks.
+- **Merging.** A test's check with the same label as the api's replaces it, and a different label is added. `replace: true` removes every inherited CEL check.
 - **Order.** Every CEL check runs, even after another check fails.
 - **Templates.** Expressions do not use `${…}`. Read values through the roots instead: `var.userId`, not `${var.userId}`.
-- **Numbers.** `response.timing.total` is a double, so compare it with `1000.0`.
+- **Numbers.** `response.timing.total` is a number of milliseconds. Compare it as you would any number: `response.timing.total < 1000` works.
 - **The same language computes values.** `$cel` in a template uses the same roots. See [Templates](/vc-rs/reference/templates/).
 
 <Aside type="note">
-`vc explain` lists CEL checks as `cel <label>: equals`. The check passes when the expression is `true`.
+`vc explain` lists each CEL check as `cel <label>: <expression>`, with the level it came from. The check passes when the expression is `true`.
 </Aside>
 
 ## Common errors

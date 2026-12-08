@@ -1,17 +1,17 @@
 ---
 title: "Reserved names"
-description: "The template root names that no test, api, action, step or dataset id can use."
+description: "The template roots are a closed set, so any id may be any camelCase word; a few names are still reserved."
 sidebar: { order: 16 }
 ---
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-No `id` can be a template root name, because `${<id>.…}` would be ambiguous. `vc check` reports V2006.
+A template starts with a root, and the set of roots is closed. A step is read as `${step.<id>.…}`, so no `id` clashes with a root name: a step may be called `run`, `item` or `response`.
 
 ## Syntax
 
-The reserved names:
+The roots:
 
 | Name | Root |
 | --- | --- |
@@ -24,48 +24,32 @@ The reserved names:
 | `item` | [item](/vc-rs/reference/templates/item/) |
 | `iteration` | [iteration](/vc-rs/reference/templates/iteration/) |
 | `fake` | [fake](/vc-rs/reference/templates/fake/) |
+| `generator` | [named generators](/vc-rs/reference/data/named-generators/) |
 | `dataset` | [dataset](/vc-rs/reference/templates/dataset/) |
 | `run` | [run](/vc-rs/reference/templates/run/) |
+| `step` | [step IDs](/vc-rs/reference/templates/step-ids/) |
 
-They apply to every kind of id: tests, apis, actions, steps, datasets and the rest.
+A name that is not on this list is not a root. Written first in a `${…}`, it is the old form of a step read, V1019 when an action has that id.
 
 ## Examples
 
-The examples call `sample#echo`, a `POST /echo` on the demo that sends the request back. A test called `run`:
+A step called `response`, read as `step.response`:
 
 ```yaml
 tests:
-  - id: run
-    call: sample#echo
-```
-
-```console
-error[V2006]: `run` is a reserved name and cannot be an ID
-  --> services/tpl/bad.test.yaml:41:9
-   |
-41 |   - id: run
-   |         ^^^ reserved
-   = help: pick another ID; `run` is a template root
-```
-
-A step called `response`:
-
-```yaml
+  - id: readsAStepNamedLikeARoot
     steps:
       - id: response
         call: sample#echo
+        vars:
+          payload: {n: 1}
+      - call: sample#echo
+        vars:
+          payload:
+            again: ${step.response.body.body.n}
 ```
 
-```console
-error[V2006]: `response` is a reserved name and cannot be an ID
- --> services/tpl/rsv.test.yaml:4:13
-  |
-4 |       - id: response
-  |             ^^^^^^^^ reserved
-  = help: pick another ID; `response` is a template root
-```
-
-Pick a name that says what the step does instead: `created`, `place`, `login`.
+Pick a name that says what the step does anyway: `created`, `place`, `login`.
 
 ## Try it
 
@@ -76,21 +60,21 @@ Pick a name that says what the step does instead: `created`, `place`, `login`.
         call: sample#createUser
       - call: sample#getUser
         vars:
-          userId: \${created.body.id}
+          userId: \${step.created.body.id}
 `} />
 
 ## How it behaves
 
-- Test ids are third-person verbs (`rejectsDeclinedCard`), so they rarely clash.
-- A named generator also cannot reuse a Faker module name such as `person`.
+- Test IDs are third-person verbs (`rejectsDeclinedCard`), so they rarely clash.
+- Still reserved (V2006): the client certificate ID `none`, a plugin ID that is a built-in report format (`ctrf`, `junit`, `html`). A named generator may share a Faker module's name such as `person`: `${generator.person}` and `${fake.person.…}` are different roots.
 
 ## Common errors
 
-- [V2006](/vc-rs/reference/diagnostics/v2006/): a reserved name used as an id.
+- [V2006](/vc-rs/reference/diagnostics/v2006/): a reserved id.
 
 ## Related
 
 <CardGrid>
   <LinkCard title="Templates" href="/vc-rs/reference/templates/" />
-  <LinkCard title="Step ids" href="/vc-rs/reference/templates/step-ids/" />
+  <LinkCard title="Step IDs" href="/vc-rs/reference/templates/step-ids/" />
 </CardGrid>

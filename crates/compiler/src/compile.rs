@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_model::{Date, Program, SourceFile, SourceFileId, SourceFiles, SourcePath, SourceSpan, StringTable};
 
 use crate::cache::{CacheEntry, Kept, LinkKey, Memo, Recall, Replay};
@@ -55,6 +55,11 @@ pub struct Compiled {
     /// already mask them; whoever adds a diagnostic after the compile masks it with
     /// [`masked`](crate::masked) before it is shown.
     pub secrets: Vec<SourceSpan>,
+    /// The steps that ran: [`Stage::Unit`] always, then those of [`link`](crate::link). A later
+    /// step runs only when the earlier ones leave nothing in its way, so an error it would
+    /// report is hidden while a step before it fails; `vc check --fix` reads this to tell an
+    /// error a fix adds from one it uncovers.
+    pub stages: Stages,
 }
 
 /// Compiles `input` into a program, or into the diagnostics that stop one.
@@ -76,10 +81,7 @@ pub fn compile(input: CompileInput) -> Compiled {
         Recall::Damaged => true,
     };
     let (entries, strings, damaged) = units(&files, &input.previous);
-    let mut diagnostics = Diagnostics::new();
-    for unit in entries.iter().filter_map(|entry| entry.unit.as_deref()) {
-        diagnostics.extend(unit.diagnostics.iter().cloned());
-    }
+    let mut diagnostics = unit_diagnostics(&entries);
     let declared = input.secret_schema.map(|schema| vc_model::schema_names(&schema.text));
     let world = link::World {
         strings: &strings,
@@ -88,6 +90,7 @@ pub fn compile(input: CompileInput) -> Compiled {
         secrets: declared.as_ref(),
     };
     let linked = link::link(&entries, &files, &world);
+    let stages = linked.stages;
     diagnostics.extend(linked.diagnostics);
     let diagnostics = link::masked(diagnostics, &linked.secrets);
     let (program, data_wanted, hooks_wanted, secrets) =
@@ -99,15 +102,26 @@ pub fn compile(input: CompileInput) -> Compiled {
         hooks_wanted: hooks_wanted.clone(),
         secrets: secrets.clone(),
     });
-    let repaired = damaged || damaged_memo || input.previous.is_repaired();
     let cache = CompileCache::of(entries, strings).remembering(replay.map(|replay| Memo::made(key, replay)));
-    Compiled { program, diagnostics, files, cache: cache.repaired(repaired), data_wanted, hooks_wanted, secrets }
+    let cache = cache.repaired(damaged || damaged_memo || input.previous.is_repaired());
+    Compiled { program, diagnostics, files, cache, data_wanted, hooks_wanted, secrets, stages }
+}
+
+/// What the per-file stages found, stamped as the unit stage's.
+fn unit_diagnostics(entries: &[CacheEntry]) -> Diagnostics {
+    let mut diagnostics = Diagnostics::new();
+    for unit in entries.iter().filter_map(|entry| entry.unit.as_deref()) {
+        diagnostics.extend(unit.diagnostics.iter().cloned());
+    }
+    diagnostics.stamp(Stage::Unit);
+    diagnostics
 }
 
 /// The compile whose output `previous` memoized, of `files`.
 fn replayed_compile(replay: Replay, files: SourceFiles, previous: CompileCache) -> Compiled {
     let Replay { program, diagnostics, data_wanted, hooks_wanted, secrets } = replay;
-    Compiled { program: Some(program), diagnostics, files, cache: previous, data_wanted, hooks_wanted, secrets }
+    let stages = Stages::from([Stage::Unit, Stage::Link, Stage::Follow, Stage::Lint]);
+    Compiled { program: Some(program), diagnostics, files, cache: previous, data_wanted, hooks_wanted, secrets, stages }
 }
 
 /// Runs the per-file stages over every file the previous cache does not hold, and tells

@@ -37,12 +37,11 @@ import { Aside } from '@astrojs/starlight/components';
 
 Every command takes `--project <dir>`. See the [CLI reference](/vc-rs/reference/cli/) for all flags.
 
-**Exit codes:** `0` passed · `1` failed or blocked · `2` nothing ran (bad input, errors in files) · `3` load threshold breached · `4` sync drift · `70` internal error · `130` cancelled.
+**Exit codes:** `0` passed · `1` failed or blocked · `2` nothing ran (bad input, errors in files, a selection that matches no test, except `--changed` with no test touched, which prints a note and exits `0`) · `3` load threshold breached · `4` sync drift · `70` internal error · `130` cancelled.
 
 ## An api file
 
 ```yaml title="services/users/users.api.yaml"
-id: users
 name: Users service
 baseUrl: ${var.usersUrl}
 
@@ -83,7 +82,6 @@ apis:
 Every test below passes against `vc demo`.
 
 ```yaml title="services/users/crud.test.yaml"
-id: users.crud
 name: User CRUD
 tags: [smoke]
 
@@ -97,13 +95,13 @@ tests:
       status: 200
       headers:
         content-type:
-          contains: json
+          $contains: json
       body:
         match:
           id: ${var.userId}
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
 
   - id: rejectsBadEmail                # one instance per example row
     name: Rejects a user without a valid email
@@ -121,12 +119,12 @@ tests:
       body:
         match:
           error:
-            contains: email
+            $contains: email
 
   - id: createsThenReads               # several steps in order
     name: Creates a user, then reads it
     retry:
-      attempts: 2
+      max: 2
       delay: 1s
     steps:
       - call: users#create
@@ -157,7 +155,7 @@ In a `vc init` project whose config adds `usersUrl: http://localhost:7421` under
 
 ```console
 $ vc run users.crud
-plan  3 tests (4 instances) in 1 file · 1 skipped · profile default
+plan  3 tests (4 instances) in 1 file · 1 skipped · profile dev
 
 User CRUD
 - users.crud#deletesUser — Deletes a user skipped: waiting for the delete endpoint
@@ -166,7 +164,7 @@ User CRUD
 ✓ users.crud#getsCreatedUser — Reads back a created user          4ms
 ✓ users.crud#createsThenReads — Creates a user, then reads it     4ms
 
-4 passed · 1 skipped                                         5ms · profile default
+4 passed · 1 skipped                                         5ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -189,44 +187,46 @@ Each block is a list of actions: `call: <apiId>`, `test: <testId>`, `function: <
 | `${secret.API_KEY}` | a secret, declared in `.env.schema`; always redacted |
 | `${env.CI_COMMIT_SHA}` | an environment variable |
 | `${response.body.items[0].id}` | the current response: `status`, `headers`, `body`, `timing` |
+| `${step.create.body.id}` | an earlier step's response, by the step's `id` |
 | `${request.headers["x-request-id"]}` | the request as sent |
 | `${fake.internet.email}` | generated data |
+| `${generator.teamName}` | a named generator from the config |
 | `${example.email}` | the current `examples` row |
 | `${item.sku}` · `${iteration.index}` | the current `forEach` element · the loop counter |
 | `${dataset.cities}` | a dataset's rows |
 | `${run.id}` | the run's `id`, `startedAt` or `profiles` |
 
-Paths use dots, `[n]` for an index (negative counts from the end), `[*]` for every element and quotes for unusual keys. See [Templates](/vc-rs/reference/templates/).
+The first word is the **root** (see [which root to use](/vc-rs/start/concepts/#which-root-do-i-use)). Paths use dots, `[n]` for an index (negative counts from the end), `[*]` for every element and quotes for unusual keys. See [Templates](/vc-rs/reference/templates/).
 
 ## Checks and matchers
 
 | Under `expect` | Example |
 | --- | --- |
 | `status` | `status: 200` · `status: [200, 201]` · `status: 2xx` |
-| `headers.<name>` | `content-type: { contains: json }` |
-| `body.match.<path>` | `"[*].price": { every: { gt: 0 } }` |
+| `headers.<name>` | `content-type: { $contains: json }` |
+| `body.match.<path>` | `"[*].price": { $every: { $gt: 0 } }` |
 | `body.equals` | `equals: { ok: true }` |
-| `body.schema` | `schema: { $file: schemas/user.json }` |
-| `timing.<phase>` | `total: { lt: 500ms }` |
-| `size` | `size: { lt: 100kb }` |
+| `body.schema` | `schema: { $file: /schemas/user.json }` |
+| `timing.<phase>` | `total: { $lt: 500ms }` |
+| `body.size` | `size: { $lt: 100kb }` |
 | `cel.<label>` | `has items: size(response.body.items) > 0` |
 | `replace: true` | drop the checks inherited from the api |
 
 | Matcher | Example |
 | --- | --- |
 | literal | `role: admin` |
-| `eq`, `ne` | `{ ne: null }` |
-| `gt`, `gte`, `lt`, `lte`, `between` | `{ between: [1, 10] }` |
-| `in`, `notIn` | `{ in: [active, pending] }` |
-| `type` | `{ type: string }` |
-| `exists`, `empty` | `{ exists: false }` |
-| `length` | `{ length: { gte: 1 } }` |
-| `contains`, `startsWith`, `endsWith`, `regex` | `{ endsWith: .com }` |
-| `format` | `{ format: uuid }` |
-| `every`, `some`, `none` | `{ every: { gt: 0 } }` |
-| `not`, `allOf`, `anyOf` | `{ not: { contains: test } }` |
+| `$eq`, `$ne` | `{ $ne: null }` |
+| `$gt`, `$gte`, `$lt`, `$lte`, `$between` | `{ $between: [1, 10] }` |
+| `$in`, `$notIn` | `{ $in: [active, pending] }` |
+| `$type` | `{ $type: string }` |
+| `$exists`, `$empty` | `{ $exists: false }` |
+| `$length` | `{ $length: { $gte: 1 } }` |
+| `$contains`, `$startsWith`, `$endsWith`, `$regex` | `{ $endsWith: .com }` |
+| `$format` | `{ $format: uuid }` |
+| `$every`, `$some`, `$none` | `{ $every: { $gt: 0 } }` |
+| `$not`, `$allOf`, `$anyOf` | `{ $not: { $contains: test } }` |
 
-See [Matchers](/vc-rs/reference/matchers/) for every rule.
+A plain value means "equals"; a key that starts with `$` is a matcher. Put a matcher under a path key (`payment.amount: { $gt: 0 }`), not inside a plain map. See [Matchers](/vc-rs/reference/matchers/) for every rule.
 
 ## Naming
 
@@ -236,7 +236,8 @@ See [Matchers](/vc-rs/reference/matchers/) for every rule.
 | Test file | `services/<service>/<area>.test.yaml` | `users.crud` |
 | Full item ID | `<fileId>#<id>` | `users.crud#getsCreatedUser` |
 | Test ID | camelCase, third-person verb | `rejectsDeclinedCard` |
-| Profile, tag | lowercase, kebab-case | `staging`, `slow-path` |
+| Profile | camelCase word | `dev`, `staging` |
+| Tag | lowercase, kebab-case | `smoke`, `slow-path` |
 
 <Aside type="tip">
 Not sure about a key? `vc check` names the closest valid one, and `vc explain <code>` shows a wrong and a right example.

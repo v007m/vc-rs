@@ -1,0 +1,53 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_step_pipe_is_checked/project
+---
+{
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2308",
+      "severity": "error",
+      "message": "unknown pipe `zzf`",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 7,
+          "column": 35,
+          "endLine": 7,
+          "endColumn": 38
+        },
+        "text": ""
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `lower`, `number`, `random`, `shuffle`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2308",
+      "severity": "error",
+      "message": "pipe `take` takes 1 argument(s), not 0",
+      "primary": {
+        "span": {
+          "path": "services/sample/crud.test.yaml",
+          "line": 8,
+          "column": 37,
+          "endLine": 8,
+          "endColumn": 41
+        },
+        "text": ""
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [],
+      "fixes": []
+    }
+  ]
+}

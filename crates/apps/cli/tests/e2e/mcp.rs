@@ -13,9 +13,9 @@ use vc_mock_server::MockServer;
 
 use crate::{CONFIG, Project, USERS, said};
 
-/// `dev` lets an agent run tests and send GET, asks a person for POST and DELETE, and lets
+/// `dev` lets an agent run tests and send reads, asks a person for changes and deletes, and lets
 /// it write nothing.
-const AGENTS: &str = "    agents: {run: true, call: [GET], approve: [POST, DELETE]}\n";
+const AGENTS: &str = "    agents: {run: allow, call: {read: allow, change: ask, delete: ask}}\n";
 
 const CRUD: (&str, &str) = ("services/users/crud.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n");
 
@@ -194,7 +194,7 @@ fn a_known_profile_serves_as_before() {
 #[tokio::test(flavor = "multi_thread")]
 async fn approve_always_says_whether_it_kept_a_rule() {
     let server = MockServer::start().await.unwrap();
-    let asks = AGENTS.replace("DELETE]}", "DELETE], writeDefinitions: ask}");
+    let asks = AGENTS.replace("delete: ask}}", "delete: ask}, write: ask}");
     let config = CONFIG
         .1
         .replace("http://x", &server.base_url())
@@ -218,7 +218,7 @@ async fn approve_always_says_whether_it_kept_a_rule() {
         (agent.call("call_api", json!({"api": "users#create"})), said.join().unwrap())
     });
     assert_eq!(created["isError"], false, "{created}");
-    assert!(said.starts_with("✓ approved request #2, and POST"), "{said}");
+    assert!(said.starts_with("✓ approved request #2, and change"), "{said}");
     assert!(said.trim_end().ends_with(" calls like it from now on; a write or code still asks"), "{said}");
     assert_eq!(agent.stop(), Some(0));
 }

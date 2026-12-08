@@ -77,7 +77,7 @@ impl<'s> Accounts<'s> {
     }
 }
 
-/// The config: project name, defaults, vars, the default profile, auth, secrets, generators.
+/// The config: project name, limits, vars, the default profile, auth, secrets, generators.
 /// Returns it with the secret names `.env.schema` declares.
 pub fn config(source: &Source, templates: &mut Templates) -> (Value, Vec<String>) {
     let config = &source.config;
@@ -86,17 +86,20 @@ pub fn config(source: &Source, templates: &mut Templates) -> (Value, Vec<String>
     fields.insert("syntaxVersion".to_owned(), json!(2));
     fields.insert("project".to_owned(), json!(project));
     if let Some(concurrency) = config.pointer("/executor/max_parallel_executors") {
-        fields.insert("defaults".to_owned(), json!({"concurrency": concurrency}));
+        fields.insert("limits".to_owned(), json!({"concurrency": concurrency}));
     }
     fields.insert("vars".to_owned(), Value::Object(vars(config, templates)));
-    fields.insert("profiles".to_owned(), json!([{"id": "default", "default": true}]));
+    fields.insert("profiles".to_owned(), json!([{"id": "dev", "default": true}]));
     let (auth, secrets) = auth(config, templates);
     if !auth.is_empty() {
         fields.insert("auth".to_owned(), Value::Array(auth));
         fields.insert("secrets".to_owned(), json!({"provider": "env", "schema": ".env.schema"}));
     }
-    let generators: Vec<Value> =
-        templates.generators.iter().map(|(id, regex)| json!({"id": id, "fromRegExp": regex})).collect();
+    let generators: Vec<Value> = templates
+        .generators
+        .iter()
+        .map(|(id, regex)| json!({"id": id, "fake": format!("string.fromRegExp('{regex}')")}))
+        .collect();
     if !generators.is_empty() {
         fields.insert("generators".to_owned(), Value::Array(generators));
     }
@@ -218,8 +221,8 @@ mod tests {
         let mut templates = Templates::new(source.config.get("env_vars").and_then(|env| env.as_object()));
         let (doc, _) = config(&source, &mut templates);
         assert_eq!(doc["vars"], json!({"apiUrl": "http://api.example", "currency": "EUR"}));
-        assert_eq!(doc["generators"], json!([{"id": "shortText", "fromRegExp": "[a-z]{5}"}]));
-        assert_eq!(doc["defaults"], json!({"concurrency": 8}));
+        assert_eq!(doc["generators"], json!([{"id": "shortText", "fake": "string.fromRegExp('[a-z]{5}')"}]));
+        assert_eq!(doc["limits"], json!({"concurrency": 8}));
         assert_eq!(doc["secrets"], json!({"provider": "env", "schema": ".env.schema"}));
     }
 

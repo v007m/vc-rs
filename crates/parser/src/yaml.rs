@@ -23,7 +23,7 @@ pub fn read(file: SourceFileId, text: &str) -> (Option<Node>, Diagnostics) {
             }
             Err(error) => {
                 let at = reader.positions.char_at(error.marker());
-                reader.builder.fail(problems::scan_error(at, error.info()));
+                reader.builder.fail(problems::scan_error(at, (error.info(), text)));
                 break;
             }
         }

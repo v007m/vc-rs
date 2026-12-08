@@ -163,6 +163,7 @@ pub fn read(name: &str) -> Template {
         pipes: Vec::new(),
         span: span(),
         root_span: span(),
+        bare: false,
     };
     Template { parts: vec![Part::Literal("Bearer ".to_owned()), Part::Ref(reference)] }
 }
@@ -186,10 +187,12 @@ fn list(group: FileId, id: ApiId) -> Api {
         save,
         save_on: Matcher::Status(vec![StatusPattern::Class(2)]),
         save_on_written: false,
+        effect: None,
         hooks,
         timeout: None,
         http_retry: None,
         stream: None,
+        grpc: None,
         exchange: Vec::new(),
         cleanup: None,
         deprecated: false,

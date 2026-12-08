@@ -1,0 +1,11 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v1019_bare_matcher_help_has_no_decision_number/project
+---
+error[V1019]: matchers start with `$`: write `$gt`
+ --> services/shop/users.test.yaml:7:21
+  |
+7 |           "[0].n": {gt: 0}
+  |                     ^^ old spelling
+  = help: a plain key is your data and a `$` key is a matcher; to compare an object whose keys are all matcher names, write `$eq: {…}`
+  = fix: Write `$gt` (certain)

@@ -11,8 +11,8 @@ use crate::{PlanError, PlanOptions, Selection, select};
 
 /// Plans a run of `selection` over `program`.
 ///
-/// An empty selection result is a plan with no instances, not an error; the engine reports it as
-/// "nothing ran".
+/// A selection that picks no test is [`PlanError::NothingSelected`], not an empty plan (D960);
+/// one by `--changed` that picks nothing is a plan with no instances.
 ///
 /// # Errors
 ///

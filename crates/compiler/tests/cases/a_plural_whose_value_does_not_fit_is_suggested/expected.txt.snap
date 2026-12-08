@@ -1,0 +1,11 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_plural_whose_value_does_not_fit_is_suggested/project
+---
+error[V1004]: unknown key `header` in an auth
+  --> vibranium.config.yaml:12:5
+   |
+12 |     header: x-key
+   |     ^^^^^^ not a known key
+   = help: did you mean `headers`?
+   = fix: Write `headers`

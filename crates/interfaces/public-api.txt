@@ -39,6 +39,9 @@ pub vc_interfaces::AuthError::Browser::reason: alloc::string::String
 pub vc_interfaces::AuthError::Flow
 pub vc_interfaces::AuthError::Flow::auth: alloc::string::String
 pub vc_interfaces::AuthError::Flow::reason: alloc::string::String
+pub vc_interfaces::AuthError::Key
+pub vc_interfaces::AuthError::Key::auth: alloc::string::String
+pub vc_interfaces::AuthError::Key::reason: alloc::string::String
 pub vc_interfaces::AuthError::Malformed
 pub vc_interfaces::AuthError::Malformed::auth: alloc::string::String
 pub vc_interfaces::AuthError::Malformed::missing: alloc::string::String
@@ -567,6 +570,7 @@ pub vc_interfaces::StreamFrame::Close
 pub vc_interfaces::StreamFrame::Close::code: u16
 pub vc_interfaces::StreamFrame::Close::reason: alloc::string::String
 pub vc_interfaces::StreamFrame::Text(alloc::string::String)
+pub vc_interfaces::StreamFrame::Trailers(http::header::map::HeaderMap)
 impl core::clone::Clone for vc_interfaces::StreamFrame
 pub fn vc_interfaces::StreamFrame::clone(&self) -> Self
 impl core::cmp::Eq for vc_interfaces::StreamFrame
@@ -579,6 +583,8 @@ pub fn vc_interfaces::StreamFrame::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::StructuralPartialEq for vc_interfaces::StreamFrame
 pub enum vc_interfaces::StreamMode
 pub vc_interfaces::StreamMode::Body
+pub vc_interfaces::StreamMode::Grpc
+pub vc_interfaces::StreamMode::Grpc::sends: bool
 pub vc_interfaces::StreamMode::WebSocket
 impl vc_interfaces::StreamMode
 pub const fn vc_interfaces::StreamMode::opens_on(self) -> vc_model::template::StatusPattern
@@ -686,6 +692,8 @@ pub vc_interfaces::TransportError::Dns::host: alloc::string::String
 pub vc_interfaces::TransportError::Dns::reason: alloc::string::String
 pub vc_interfaces::TransportError::InvalidRequest
 pub vc_interfaces::TransportError::InvalidRequest::reason: alloc::string::String
+pub vc_interfaces::TransportError::NoHttp2
+pub vc_interfaces::TransportError::NoHttp2::host: alloc::string::String
 pub vc_interfaces::TransportError::Protocol
 pub vc_interfaces::TransportError::Protocol::reason: alloc::string::String
 pub vc_interfaces::TransportError::Timeout
@@ -831,7 +839,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::ApprovalId
 pub struct vc_interfaces::ApprovalRequest
 pub vc_interfaces::ApprovalRequest::agent: alloc::string::String
 pub vc_interfaces::ApprovalRequest::arguments: alloc::string::String
-pub vc_interfaces::ApprovalRequest::methods: alloc::vec::Vec<vc_model::defs::Method>
+pub vc_interfaces::ApprovalRequest::effects: alloc::vec::Vec<vc_model::effect::Effect>
 pub vc_interfaces::ApprovalRequest::profile: alloc::string::String
 pub vc_interfaces::ApprovalRequest::summary: alloc::string::String
 pub vc_interfaces::ApprovalRequest::tool: alloc::string::String
@@ -1096,7 +1104,7 @@ impl core::fmt::Debug for vc_interfaces::Credentials
 pub fn vc_interfaces::Credentials::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::Credentials
 pub struct vc_interfaces::Decided
-pub vc_interfaces::Decided::kept: alloc::vec::Vec<vc_model::defs::Method>
+pub vc_interfaces::Decided::kept: alloc::vec::Vec<vc_model::effect::Effect>
 pub vc_interfaces::Decided::status: vc_interfaces::ApprovalStatus
 impl core::clone::Clone for vc_interfaces::Decided
 pub fn vc_interfaces::Decided::clone(&self) -> Self
@@ -1216,6 +1224,7 @@ pub vc_interfaces::DraftGroup::apis: alloc::vec::Vec<vc_interfaces::DraftApi>
 pub vc_interfaces::DraftGroup::base_url: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftGroup::config_vars: indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value>
 pub vc_interfaces::DraftGroup::file_id: alloc::string::String
+pub vc_interfaces::DraftGroup::grpc: core::option::Option<vc_interfaces::DraftGrpc>
 pub vc_interfaces::DraftGroup::name: core::option::Option<alloc::string::String>
 pub vc_interfaces::DraftGroup::tests: alloc::vec::Vec<vc_interfaces::DraftTest>
 impl core::clone::Clone for vc_interfaces::DraftGroup
@@ -1228,6 +1237,36 @@ pub fn vc_interfaces::DraftGroup::default() -> Self
 impl core::fmt::Debug for vc_interfaces::DraftGroup
 pub fn vc_interfaces::DraftGroup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::DraftGroup
+pub struct vc_interfaces::DraftGrpc
+pub vc_interfaces::DraftGrpc::proto: core::option::Option<alloc::string::String>
+pub vc_interfaces::DraftGrpc::rpcs: alloc::vec::Vec<vc_interfaces::DraftRpc>
+pub vc_interfaces::DraftGrpc::service: alloc::string::String
+impl core::clone::Clone for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::DraftGrpc
+impl core::cmp::PartialEq for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::default() -> Self
+impl core::fmt::Debug for vc_interfaces::DraftGrpc
+pub fn vc_interfaces::DraftGrpc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::DraftGrpc
+pub struct vc_interfaces::DraftRpc
+pub vc_interfaces::DraftRpc::body: core::option::Option<serde_json::value::Value>
+pub vc_interfaces::DraftRpc::exchange: alloc::vec::Vec<serde_json::value::Value>
+pub vc_interfaces::DraftRpc::id: alloc::string::String
+pub vc_interfaces::DraftRpc::name: core::option::Option<alloc::string::String>
+pub vc_interfaces::DraftRpc::rpc: alloc::string::String
+impl core::clone::Clone for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::DraftRpc
+impl core::cmp::PartialEq for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::default() -> Self
+impl core::fmt::Debug for vc_interfaces::DraftRpc
+pub fn vc_interfaces::DraftRpc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::DraftRpc
 pub struct vc_interfaces::DraftStep
 pub vc_interfaces::DraftStep::call: alloc::string::String
 pub vc_interfaces::DraftStep::save: indexmap::map::IndexMap<alloc::string::String, alloc::string::String>
@@ -1489,6 +1528,7 @@ pub vc_interfaces::Notice::breaches: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::Notice::failures: alloc::vec::Vec<vc_interfaces::NoticeFailure>
 pub vc_interfaces::Notice::project: alloc::string::String
 pub vc_interfaces::Notice::report: core::option::Option<alloc::string::String>
+pub vc_interfaces::Notice::setup: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::Notice::summary: vc_interfaces::RunSummary
 pub vc_interfaces::Notice::teardown: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::Notice::test: bool
@@ -1500,6 +1540,7 @@ pub fn vc_interfaces::Notice::failures(self, alloc::vec::Vec<vc_interfaces::Noti
 pub const fn vc_interfaces::Notice::new(vc_model::alerts::AlertTrigger, alloc::string::String, vc_interfaces::RunSummary) -> Self
 pub fn vc_interfaces::Notice::profile_key(&self) -> alloc::string::String
 pub fn vc_interfaces::Notice::report(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn vc_interfaces::Notice::setup(self, alloc::vec::Vec<alloc::string::String>) -> Self
 pub fn vc_interfaces::Notice::teardown(self, alloc::vec::Vec<alloc::string::String>) -> Self
 impl core::clone::Clone for vc_interfaces::Notice
 pub fn vc_interfaces::Notice::clone(&self) -> Self
@@ -1776,7 +1817,7 @@ pub fn vc_interfaces::SourceFilter::default() -> Self
 impl core::fmt::Debug for vc_interfaces::SourceFilter
 pub fn vc_interfaces::SourceFilter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct vc_interfaces::StandingRule
-pub vc_interfaces::StandingRule::method: vc_model::defs::Method
+pub vc_interfaces::StandingRule::effect: vc_model::effect::Effect
 pub vc_interfaces::StandingRule::profile: alloc::string::String
 pub vc_interfaces::StandingRule::tool: alloc::string::String
 impl core::clone::Clone for vc_interfaces::StandingRule
@@ -1809,8 +1850,8 @@ pub vc_interfaces::TestRow::example_row: core::option::Option<u32>
 pub vc_interfaces::TestRow::exchanges: alloc::vec::Vec<vc_interfaces::ExchangeRow>
 pub vc_interfaces::TestRow::label: core::option::Option<alloc::string::String>
 pub vc_interfaces::TestRow::message: core::option::Option<alloc::string::String>
+pub vc_interfaces::TestRow::reason: core::option::Option<alloc::string::String>
 pub vc_interfaces::TestRow::repeat_index: u32
-pub vc_interfaces::TestRow::skip_reason: core::option::Option<alloc::string::String>
 pub vc_interfaces::TestRow::status: core::option::Option<vc_model::outcome::TestStatus>
 pub vc_interfaces::TestRow::test_id: alloc::string::String
 impl core::clone::Clone for vc_interfaces::TestRow
@@ -1936,6 +1977,7 @@ pub const vc_interfaces::INITIALIZE_DEADLINE: core::time::Duration
 pub const vc_interfaces::LOCK_FILE: &str
 pub const vc_interfaces::MANIFEST_FILE: &str
 pub const vc_interfaces::NEAR_NAMES: usize
+pub const vc_interfaces::OLD_MANIFEST_FILE: &str
 pub const vc_interfaces::PERMISSION_DENIED: i64
 pub const vc_interfaces::PLUGINS_DIR: &str
 pub trait vc_interfaces::ActionRunner: core::marker::Send + core::marker::Sync
@@ -2002,6 +2044,7 @@ pub trait vc_interfaces::Importer: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::Importer::keeps_snapshot(&self) -> bool
 pub fn vc_interfaces::Importer::read<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 vc_interfaces::ImportSource, &'life2 vc_interfaces::ImportOptions) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::ImportDraft, vc_interfaces::ImportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn vc_interfaces::Importer::read_help(&self) -> core::option::Option<&'static str>
+pub fn vc_interfaces::Importer::reads_descriptors(&self) -> bool
 pub fn vc_interfaces::Importer::reads_folders(&self) -> bool
 pub fn vc_interfaces::Importer::source_help(&self) -> core::option::Option<&'static str>
 pub trait vc_interfaces::Keychain: core::marker::Send + core::marker::Sync
@@ -2010,6 +2053,7 @@ pub fn vc_interfaces::Keychain::get(&self, &str, &str) -> core::result::Result<c
 pub fn vc_interfaces::Keychain::set(&self, &str, &str, &vc_interfaces::Secret) -> core::result::Result<(), vc_interfaces::KeychainError>
 pub trait vc_interfaces::MessageStream: core::marker::Send
 pub fn vc_interfaces::MessageStream::close<'life0, 'async_trait>(&'life0 mut self, u16) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::TransportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn vc_interfaces::MessageStream::finish<'life0, 'async_trait>(&'life0 mut self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::TransportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn vc_interfaces::MessageStream::next<'life0, 'async_trait>(&'life0 mut self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::option::Option<core::result::Result<vc_interfaces::StreamFrame, vc_interfaces::TransportError>>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn vc_interfaces::MessageStream::send<'life0, 'async_trait>(&'life0 mut self, vc_interfaces::OutgoingFrame) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), vc_interfaces::TransportError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::Notifier: core::marker::Send + core::marker::Sync
@@ -2017,6 +2061,8 @@ pub fn vc_interfaces::Notifier::notify<'life0, 'life1, 'async_trait>(&'life0 sel
 pub trait vc_interfaces::NotifierFactory: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::NotifierFactory::channels(&self) -> alloc::vec::Vec<alloc::string::String>
 pub fn vc_interfaces::NotifierFactory::create(&self, &str, &serde_json::value::Value) -> core::result::Result<alloc::boxed::Box<dyn vc_interfaces::Notifier>, vc_interfaces::NotifyError>
+pub fn vc_interfaces::NotifierFactory::preview(&self, &str, &serde_json::value::Value, &vc_interfaces::Notice) -> core::result::Result<serde_json::value::Value, vc_interfaces::NotifyError>
+pub fn vc_interfaces::NotifierFactory::stand_in(&self, &str, &str) -> serde_json::value::Value
 pub trait vc_interfaces::PluginHost: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::PluginHost::call<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str, serde_json::value::Value, core::time::Duration) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, vc_interfaces::PluginError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn vc_interfaces::PluginHost::manifest(&self) -> &vc_interfaces::PluginManifest
@@ -2078,6 +2124,7 @@ pub fn vc_interfaces::Vcs::pull(&self) -> core::result::Result<alloc::string::St
 pub fn vc_interfaces::Vcs::push(&self) -> core::result::Result<alloc::string::String, vc_interfaces::VcsError>
 pub fn vc_interfaces::Vcs::status(&self) -> core::result::Result<vc_interfaces::VcsStatus, vc_interfaces::VcsError>
 pub fn vc_interfaces::add_problems(&[vc_interfaces::SourceError], &mut vc_diagnostics::collection::Diagnostics, &mut vc_model::files::SourceFiles)
+pub fn vc_interfaces::add_yml_warnings(&[vc_model::source::SourcePath], &mut vc_diagnostics::collection::Diagnostics, &mut vc_model::files::SourceFiles)
 pub fn vc_interfaces::api_trends(&[vc_interfaces::ExchangeRow]) -> alloc::vec::Vec<vc_interfaces::ApiTrend>
 pub fn vc_interfaces::checked_ref(&str) -> core::result::Result<&str, vc_interfaces::VcsError>
 pub fn vc_interfaces::content_hash(&[u8]) -> vc_model::source::ContentHash

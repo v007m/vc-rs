@@ -76,7 +76,7 @@ impl Engine {
         let path: Vec<&str> = cursor.path.iter().map(String::as_str).collect();
         let mut found = match cursor.place {
             Place::Value => self.values(kind, &path, &cursor),
-            Place::Template => self.vars(),
+            Place::Template => self.vars().into_iter().chain(self.steps()).collect(),
             _ => keys(kind, &path, &cursor),
         };
         found.retain(|completion| completion.label.starts_with(&cursor.word));
@@ -94,6 +94,17 @@ impl Engine {
         }
         let words = vc_compiler::value_words(kind, &at).into_iter();
         words.map(|word| completion(word.to_owned(), CompletionKind::Value, String::new())).collect()
+    }
+
+    /// `step.<id>` for each action with an `id` (D847).
+    fn steps(&self) -> Vec<Completion> {
+        let Ok((program, _)) = self.program() else { return Vec::new() };
+        let ids = program.actions.iter().filter_map(|action| program.str(action.id?));
+        let mut ids: Vec<&str> = ids.collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let step = |id: &str| completion(format!("step.{id}"), CompletionKind::Var, "a step's response".to_owned());
+        ids.into_iter().map(step).collect()
     }
 
     /// `var.<name>` for each var the config and its profiles set, with where it is set.

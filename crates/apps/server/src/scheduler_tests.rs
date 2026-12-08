@@ -9,7 +9,7 @@ use crate::history_rpcs::list_runs;
 
 const HOUR: u64 = 3_600_000;
 
-const SCHEDULES: &str = "schedules:\n  - id: nightly\n    cron: 0 2 * * *\n    selector: users.crud\n  - id: onGithub\n    cron: 0 2 * * *\n    runner: githubActions\n  - id: paused\n    cron: 0 2 * * *\n    enabled: false\n  - id: hourly\n    cron: 30 * * * *\n";
+const SCHEDULES: &str = "schedules:\n  - id: nightly\n    cron: 0 2 * * *\n    selectors: [users.crud]\n  - id: onGithub\n    cron: 0 2 * * *\n    runner: githubActions\n  - id: paused\n    cron: 0 2 * * *\n    enabled: false\n  - id: hourly\n    cron: 30 * * * *\n";
 
 fn scheduled() -> (tempfile::TempDir, std::sync::Arc<crate::EngineApi>) {
     let (dir, api) = project();

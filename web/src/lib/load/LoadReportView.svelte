@@ -15,6 +15,7 @@
   const figures = $derived<readonly (readonly [string, string])[]>([
     ['Length', clock(report.seconds)],
     ['Iterations', whole(report.iterations)],
+    ['Iterations a second', whole(report.iterationsPerSecond)],
     ['Requests a second', whole(report.rps)],
     ['Errors', share(report.errors, report.iterations)],
     ['p50', `${whole(report.latency.p50)} ms`],

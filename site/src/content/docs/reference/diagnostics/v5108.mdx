@@ -1,8 +1,8 @@
 ---
-title: "V5108 — A dynamically saved value is used but not declared in provides"
-description: "A function: or test: action saved a value that a later template uses, but the action does not list it in provides."
+title: "V5108 — A dynamically saved value is used but not declared in saves"
+description: "A function: or test: action saved a value that a later template uses, but the action does not list it in saves."
 sidebar:
-  label: "V5108 A dynamically saved value is used but not declared in provides"
+  label: "V5108 A dynamically saved value is used but not declared in saves"
   order: 5108
 ---
 
@@ -15,15 +15,14 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5108` |
 | Category | V5xxx: Run time |
 | Severity | warning |
-| Test outcome | failure |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
 A `function:` or `test:` action saved a value that a later template uses, but the action does not list it in
-`provides`. `vc check` cannot see inside such an action, so it relies on `provides` to know what the action sets;
+`saves`. `vc check` cannot see inside such an action, so it relies on `saves` to know what the action sets;
 declare every name that later templates read. A `test:` action that `vc check` resolves already declares what the
 reused test is seen to save (its `save`, its api's `save`, its steps' saves), so the warning there means a name the
 compiler could not see, such as one a `function:` step inside it returns. Here the hook saves `userId`, which
-the api's path reads in place of its default.
+the api's path reads in place of the file's default.
 
 ## Wrong
 
@@ -31,17 +30,23 @@ the api's path reads in place of its default.
 apis:
   - id: getUser
     path: /users/${var.userId}
-    vars:
-      userId: 0
 ```
 
 ```yaml title="services/users/crud.test.yaml"
+vars:
+  userId: 0
 tests:
   - id: getsSeededUser
     before:
-      - function: hooks/seed.ts#seedUser
-        provides: [userEmail]
+      - function: /hooks/seed.ts#seedUser
+        saves: [userEmail]
     call: users#getUser
+```
+
+```ts title="hooks/seed.ts"
+export function seedUser() {
+  return { userId: 7, userEmail: "a@example.com" };
+}
 ```
 
 ## Right
@@ -50,17 +55,23 @@ tests:
 apis:
   - id: getUser
     path: /users/${var.userId}
-    vars:
-      userId: 0
 ```
 
 ```yaml title="services/users/crud.test.yaml"
+vars:
+  userId: 0
 tests:
   - id: getsSeededUser
     before:
-      - function: hooks/seed.ts#seedUser
-        provides: [userId, userEmail]
+      - function: /hooks/seed.ts#seedUser
+        saves: [userId, userEmail]
     call: users#getUser
+```
+
+```ts title="hooks/seed.ts"
+export function seedUser() {
+  return { userId: 7, userEmail: "a@example.com" };
+}
 ```
 
 

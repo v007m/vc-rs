@@ -21,12 +21,10 @@ const SECONDS_PER_DAY: i64 = 86_400;
 /// A certificate expiring within this many days is warned about (V3107, D353).
 const SOON_DAYS: i64 = 30;
 
-/// Where a path written in `http.tls` is read from.
-const ROOT_HELP: &str = "paths are relative to the project root";
-
 /// What `http.tls` material must be.
-const LOAD_HELP: &str = "give a PEM certificate, an unencrypted PEM key or a PKCS#12 bundle, as a path from the \
-                         project root or inline; an encrypted key goes in a bundle with a `passphrase`";
+const LOAD_HELP: &str = "give a PEM certificate or an unencrypted PEM key as PEM text or `{$file: path}`, or a \
+                         PKCS#12 bundle as its path; a path is relative to the file, and a leading `/` is the \
+                         project root; an encrypted key goes in a bundle with a `passphrase`";
 
 /// What fits a certificate.
 const FIT_HELP: &str = "use the key issued with the certificate, or the bundle's own passphrase";
@@ -95,8 +93,13 @@ fn tls_node(files: &SourceFiles) -> Option<Node> {
 
 /// The value `part` is about in `tls`: a `ca` entry, or a client's key (the entry without one);
 /// else the nearest node written out that holds it (`ca`, the client, or `tls`), so no finding
-/// is lost to a shape the parse does not spell out.
+/// is lost to a shape the parse does not spell out. A `{$file: path}` is the path inside it.
 fn node<'n>(tls: &'n Node, part: &TlsPart) -> &'n Node {
+    let found = value_node(tls, part);
+    found.get("$file").filter(|path| path.as_scalar().is_some()).unwrap_or(found)
+}
+
+fn value_node<'n>(tls: &'n Node, part: &TlsPart) -> &'n Node {
     match part {
         TlsPart::Ca(index) => {
             let Some(ca) = tls.get("ca") else { return tls };
@@ -255,17 +258,17 @@ fn written(node: &Node) -> &str {
 }
 
 /// `diagnostic` with the names in the missing file's folder that are close to its name, `near`:
-/// one written plainly is a certain fix.
+/// the same extension and one written plainly is a suggested fix (D952, D955).
 fn suggested(diagnostic: Diagnostic, node: &Node, near: &[String]) -> Diagnostic {
     let written = written(node);
     let (folder, name) = written.split_at(written.rfind(['/', '\\']).map_or(0, |at| at + 1));
-    let close = vc_planner::closest(name, near.iter().map(String::as_str));
+    let close = vc_compiler::close_names(name, near.iter().map(String::as_str));
     let close: Vec<String> = close.into_iter().map(|close| format!("{folder}{close}")).collect();
-    let Some(help) = did_you_mean(&close) else { return diagnostic.help(ROOT_HELP) };
+    let Some(help) = did_you_mean(&close) else { return diagnostic.help(vc_compiler::PATH_RULE) };
     match close.as_slice() {
         [one] if plain(node) => {
             let edit = TextEdit::replace(node.span, vc_parser::write_text(one, true));
-            diagnostic.help(help).fix(Fix::certain(format!("Replace with {one}"), vec![edit]))
+            diagnostic.help(help).fix(Fix::suggested(format!("Write `{one}`"), vec![edit]))
         }
         _ => diagnostic.help(help),
     }
@@ -284,4 +287,4 @@ fn shell_word(path: &str) -> String {
 
 #[cfg(test)]
 #[path = "check_tls_tests.rs"]
-mod tests;
+pub mod tests;

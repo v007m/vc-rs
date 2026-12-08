@@ -22,9 +22,19 @@ pub enum PlanError {
         /// Test and file IDs close to it, closest first.
         suggestions: Vec<String>,
     },
-    /// A positional selector picks only tests with `standalone: false`, which run only when a
+    /// The flags select no test, or the project has none; nothing would run (D960).
+    #[error("{reason}")]
+    NothingSelected {
+        /// What matched nothing: "no test has the tag `nope`", "the project has no tests".
+        reason: String,
+    },
+    /// `--changed` or `--changed-since` found no test touched by the changes; the engine adds the
+    /// ref (D972). Not a failure: nothing ran, and nothing is reported.
+    #[error("no test is touched by the changes")]
+    NothingChanged,
+    /// A positional selector picks only tests with `reuseOnly: true`, which run only when a
     /// `test:` action reuses them.
-    #[error("`{selector}` picks only tests with `standalone: false`, which run only when a `test:` action reuses them")]
+    #[error("`{selector}` picks only tests with `reuseOnly: true`, which run only when a `test:` action reuses them")]
     ReuseOnly {
         /// The selector as given.
         selector: String,
@@ -82,11 +92,16 @@ impl PlanError {
     #[must_use]
     pub fn help(&self) -> Option<String> {
         match self {
+            Self::UnknownSelector { selector, .. } if vc_model::yml_renamed(selector).is_some() => {
+                let right = vc_model::yml_renamed(selector).unwrap_or_default();
+                Some(format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ))
+            }
             Self::UnknownSelector { suggestions, .. } => {
                 suggestions.first().map(|best| format!("did you mean `{best}`?"))
             }
+            Self::NothingSelected { .. } => Some("`vc list tests` lists the tests and their tags".into()),
             Self::ReuseOnly { test, .. } => {
-                Some(format!("run a test that has a `test: {test}` action, or remove `standalone: false`"))
+                Some(format!("run a test that has a `test: {test}` action, or remove `reuseOnly: true`"))
             }
             Self::NoSuchInstance { count, .. } => Some(format!("pick an instance from 1 to {count}")),
             Self::BadTagExpr { .. } => {
@@ -94,7 +109,7 @@ impl PlanError {
             }
             Self::UnknownProfile { known, .. } => Some(format!("the profiles are {known}")),
             Self::NoProfile { known } => Some(format!("pass `--profile <id>`; the profiles are {known}")),
-            Self::Diagnostics(_) | Self::BadGlob { .. } | Self::RowsNotLoaded { .. } => None,
+            Self::NothingChanged | Self::Diagnostics(_) | Self::BadGlob { .. } | Self::RowsNotLoaded { .. } => None,
         }
     }
 }
@@ -113,6 +128,17 @@ mod tests {
         assert_eq!(unknown.help().as_deref(), Some("did you mean `users.crud`?"));
         let none = PlanError::UnknownSelector { selector: "zzz".into(), items: "test", suggestions: Vec::new() };
         assert_eq!(none.help(), None);
+        let yml = PlanError::UnknownSelector {
+            selector: "services/sample/j.test.yml".into(),
+            items: "test or test file",
+            suggestions: Vec::new(),
+        };
+        assert_eq!(
+            yml.help().as_deref(),
+            Some(
+                "definition files end in `.yaml` or `.json`; a `.yml` file is not read; rename it to `services/sample/j.test.yaml`"
+            )
+        );
         let row = PlanError::NoSuchInstance { selector: "a.b#c:4".into(), count: 3 };
         assert_eq!(row.help().as_deref(), Some("pick an instance from 1 to 3"));
         assert!(PlanError::BadTagExpr { expr: "!".into(), reason: "empty".into() }.help().is_some());
@@ -120,7 +146,7 @@ mod tests {
         let reuse = PlanError::ReuseOnly { selector: "a.b".into(), test: "a.b#c".into() };
         assert_eq!(
             reuse.help().as_deref(),
-            Some("run a test that has a `test: a.b#c` action, or remove `standalone: false`")
+            Some("run a test that has a `test: a.b#c` action, or remove `reuseOnly: true`")
         );
     }
 }

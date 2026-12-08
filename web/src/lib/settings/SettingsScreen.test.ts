@@ -10,7 +10,7 @@ import { EffectiveSettings } from './settings.svelte.ts';
 function explained(profile: string): Explained {
   return {
     values: [
-      { key: 'profile', layers: [{ value: profile, source: '--profile' }] },
+      { key: 'profiles', layers: [{ value: profile, source: '--profile' }] },
       {
         key: 'defaults.timeout',
         layers: [
@@ -61,7 +61,7 @@ describe('SettingsScreen', () => {
     const { asked, user } = await rendered();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Profile' }), 'dev');
     expect(asked).toEqual([['staging'], ['dev']]);
-    expect(screen.getByRole('row', { name: /^profile/ }).textContent).toContain('dev');
+    expect(screen.getByRole('row', { name: /^profiles/ }).textContent).toContain('dev');
   });
 
   it('explains the config through the engine under the default profile', async () => {

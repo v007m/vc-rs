@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 auth:
   - id: labBrowser
     type: oauth2AuthorizationCode
-    authorizeUrl: ${var.labUrl}/authorize
+    authorizationUrl: ${var.labUrl}/authorize
     tokenUrl: ${var.labUrl}/token
     clientId: desk-app
     scopes: [openid, items:read]
@@ -26,15 +26,16 @@ auth:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `type` | `oauth2AuthorizationCode` | — | yes | |
-| `authorizeUrl` | URL template | — | yes | Where the browser goes to sign in |
+| `authorizationUrl` | URL template | — | yes | Where the browser goes to sign in |
 | `tokenUrl` | URL template | — | yes | |
 | `clientId` | text | — | yes | |
 | `clientSecret` | text or template | — | no | Without it, the client is public |
+| `clientAssertion` | map | — | no | Sign a JWT instead of sending `clientSecret`; see [oauth2ClientCredentials](/vc-rs/reference/auth/oauth2-client-credentials/) |
 | `scopes` | list of text | — | no | |
 | `audience` | text | — | no | |
 | `pkce` | boolean | `true` | no | Sends an S256 code challenge; `false` turns it off |
 | `redirectPort` | number | a free port | no | vc listens on `127.0.0.1:<port>/callback`. Set it when your provider needs a fixed redirect URI |
-| `refreshBefore`, `refreshOn` | | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
+| `refreshBefore`, `refreshOn` | duration, a status code, a class (`4xx`), a list of those, or one `$` matcher map written alone | `1m`, `[401]` | no | See [Token cache and refresh](/vc-rs/reference/auth/token-cache-refresh/) |
 
 ## Examples
 
@@ -72,14 +73,14 @@ $ security delete-generic-password -s vibranium -a 'labBrowser@desk-app'
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 profiles:
-  - id: default
+  - id: dev
     default: true
 vars:
   labUrl: http://127.0.0.1:7486
 auth:
   - id: labBrowser
     type: oauth2AuthorizationCode
-    authorizeUrl: \${var.labUrl}/authorize
+    authorizationUrl: \${var.labUrl}/authorize
     tokenUrl: \${var.labUrl}/token
     clientId: desk-app
     scopes: [openid, items:read]
@@ -92,7 +93,7 @@ auth:
 - vc opens the URL with the system browser (`open` on macOS, `xdg-open` on Linux) and waits up to 5 minutes for the redirect.
 - The `state` value is checked on the redirect.
 - The refresh token is kept in the OS keychain under the service `vibranium` and the account `<authId>@<clientId>`. When the keychain refresh fails, the entry is removed and the browser sign-in runs again.
-- For CI, where no one can sign in, use [oauth2Refresh](/vc-rs/reference/auth/oauth2-refresh/) with a refresh token from your secret store.
+- For CI, where no one can sign in, use [oauth2RefreshToken](/vc-rs/reference/auth/oauth2-refresh-token/) with a refresh token from your secret store.
 
 <Aside type="caution">
 The sign-in waits for you, so do not use this type in unattended runs.
@@ -105,7 +106,7 @@ The sign-in waits for you, so do not use this type in unattended runs.
 ## Related
 
 <CardGrid>
-  <LinkCard title="oauth2Refresh" href="/vc-rs/reference/auth/oauth2-refresh/" />
+  <LinkCard title="oauth2RefreshToken" href="/vc-rs/reference/auth/oauth2-refresh-token/" />
   <LinkCard title="Token cache and refresh" href="/vc-rs/reference/auth/token-cache-refresh/" />
   <LinkCard title="Using auth" href="/vc-rs/reference/auth/using-auth/" />
 </CardGrid>

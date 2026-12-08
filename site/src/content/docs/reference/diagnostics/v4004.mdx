@@ -1,8 +1,8 @@
 ---
-title: "V4004 — Tag, profile or dataset name breaks the convention"
-description: "Tags are lowercase, kebab-case for two words (smoke, slow-network); profiles are lowercase single words (dev, staging); a dataset's ID is its file stem in camelCase."
+title: "V4004 — Tag or profile ID breaks the convention"
+description: "Tags are lowercase, with a dash between words (smoke, slow-network); profile IDs are camelCase (dev, staging, euWest)."
 sidebar:
-  label: "V4004 Tag, profile or dataset name breaks the convention"
+  label: "V4004 Tag or profile ID breaks the convention"
   order: 4004
 ---
 
@@ -15,10 +15,11 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V4004` |
 | Category | V4xxx: Conventions |
 | Severity | warning |
-| Certain fix | rename with references |
+| Certain fix | a case-only tag rename is certain and also edits the same tag in `alerts[].tags` and in an exact `-t`/`--tag` schedule selector; any other tag rename is suggested; a profile gets help only |
 
-Tags are lowercase, kebab-case for two words (`smoke`, `slow-network`); profiles are lowercase single words (`dev`,
-`staging`); a dataset's ID is its file stem in camelCase. `vc check --fix` renames it and updates every reference.
+Tags are lowercase, with a dash between words (`smoke`, `slow-network`); profile IDs are camelCase (`dev`, `staging`,
+`euWest`). A tag has a certain fix, which `vc check --fix` applies. A profile has a help line that names the new ID and no fix, because
+renaming it means changing every place it is used. Dataset IDs are not checked.
 
 ## Wrong
 

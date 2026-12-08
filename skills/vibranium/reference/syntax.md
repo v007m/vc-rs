@@ -10,7 +10,7 @@ project: shop
 vars:
   usersUrl: http://localhost:7421
 profiles:
-  - id: local
+  - id: dev
     default: true
 ```
 
@@ -62,7 +62,7 @@ apis:
     timeout: 2s              # this request only; defaults.timeout covers the rest
     http:
       retry:                 # re-send after a connection error, a timeout, 502, 503 or 504
-        attempts: 2
+        max: 2               # further sends after the first; `http: {retry: 2}` is the short form
 
   - id: deleteUser
     name: Delete a user
@@ -95,14 +95,14 @@ tests:
     expect:
       headers:
         content-type:
-          contains: application/json
+          $contains: application/json
       body:
         match:
           "[0].id":
-            type: string
+            $type: string
           "[*].name":
-            every:
-              type: string
+            $every:
+              $type: string
 
   - id: getsCreatedUser
     name: Returns the user that was just created
@@ -119,7 +119,7 @@ tests:
           email: ada@example.com
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
 
   - id: rejectsBadEmail
     name: Rejects a user without an email
@@ -130,8 +130,7 @@ tests:
     body:                    # replaces the api's body
       name: ${example.name}
     expect:
-      replace: true          # drop the api's `status: 201`
-      status: 400
+      status: 400            # replaces the api's `status: 201`
 
   - id: findsAdaByQuery
     name: Finds Ada by query
@@ -162,38 +161,40 @@ tests:
         match:
           method: POST                    # a literal: equality
           body.ok: true                   # a dotted path into the JSON
-          path: {startsWith: /ec}
-          body.tags: {length: 2}
-          "body.tags[0]": {in: [a, b, c]}
+          path: {$startsWith: /ec}
+          body.tags: {$length: 2}
+          "body.tags[0]": {$in: [a, b, c]}
           "body.tags[*]":
-            every:
-              type: string
+            $every:
+              $type: string
           headers:
-            exists: true
+            $exists: true
           body.missing:
-            exists: false
+            $exists: false
       cel:
         echoes two tags: response.body.body.tags.size() == 2
 ```
 
 | Matcher | Example |
 | --- | --- |
-| Literal, `eq`, `ne` | `id: "2"`, `status: {ne: 500}` |
-| `type` | `{type: string}` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `null`) |
-| `exists`, `empty` | `{exists: false}`, `{empty: false}` |
-| `contains`, `startsWith`, `endsWith`, `regex`, `format` | `{regex: "^ord_\\d+$"}`, `{format: email}` |
-| `in`, `notIn` | `{in: [pending, paid]}` |
-| `lt`, `lte`, `gt`, `gte`, `between` | `{gte: 1}`, `{between: [1, 10]}`, durations for `timing` (`{lt: 500ms}`) |
-| `length` | `{length: 2}`, `{length: {gte: 5}}` |
-| `every`, `some`, `none` | Over a list path such as `"[*].name"` |
-| `allOf`, `anyOf`, `not` | Combine other matchers |
+| Literal, `$eq`, `$ne` | `id: "2"`, `status: {$ne: 500}` |
+| `$type` | `{$type: string}` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `null`) |
+| `$exists`, `$empty` | `{$exists: false}`, `{$empty: false}` |
+| `$contains`, `$startsWith`, `$endsWith`, `$regex`, `$format` | `{$regex: "^ord_\\d+$"}`, `{$format: email}` |
+| `$in`, `$notIn` | `{$in: [pending, paid]}` |
+| `$lt`, `$lte`, `$gt`, `$gte`, `$between` | `{$gte: 1}`, `{$between: [1, 10]}`, durations for `timing` (`{$lt: 500ms}`) |
+| `$length` | `{$length: 2}`, `{$length: {$gte: 5}}` |
+| `$every`, `$some`, `$none` | Over a list path such as `"[*].name"` |
+| `$allOf`, `$anyOf`, `$not` | Combine other matchers |
 | `body.equals` | The whole body, exactly |
-| `size` | The body's size, beside `body` under `expect`: `size: {lt: 10kb}` (not a matcher inside `match`) |
+| `body.size` | The body's size: `body: {size: {$lt: 10kb}}` (not a matcher inside `match`) |
 | `body.schema` | A JSON Schema: `{$file: ../../schemas/user.json}` |
 | `cel` | Named CEL expressions over `response`, `request` and `var` |
 | `custom` | `- function: ../../hooks/checks.ts#name`, returning `true` or a message |
 
-A literal object must equal its field exactly; `expect: {body: {equals: …}}` does the same for the whole body. `equals` is not a matcher, so never put it under `match`:
+A map of plain keys is a literal object and must equal its field exactly. Do not nest a `$` matcher under a plain key inside it (V2217): under `body.match`, name the field by its path (`payment.amount: {$gt: 0}`). `body.equals` is data, so a `$` key there is a literal key.
+
+A literal object must equal its field exactly; `expect: {body: {equals: …}}` does the same for the whole body. `equals` is not a matcher, so never put it under `match`; `size` is not one either:
 
 ```yaml title="services/users/equals.test.yaml"
 name: Exact objects
@@ -204,8 +205,8 @@ tests:
     vars:
       tags: []
     expect:
-      size: {lt: 10kb}
       body:
+        size: {$lt: 10kb}
         match:
           body: {ok: true, tags: []}   # the echoed body, no more and no less
 ```
@@ -221,8 +222,7 @@ name: User flows
 tests:
   - id: createsThenReadsUser
     name: Creates a user, then reads it back
-    headers:                 # on the test, not at the top of the file
-      authorization: Bearer ${secret.USERS_TOKEN}
+    defaults: {headers: {authorization: "Bearer ${secret.USERS_TOKEN}"}}
     steps:
       - id: create
         call: users#createUser
@@ -231,16 +231,16 @@ tests:
       - id: read
         call: users#getUser
         vars:
-          userId: ${create.body.id}   # a step's response, by step id
+          userId: ${step.create.body.id}   # a step's response, by step id
         expect:
           body:
             match:
-              id: ${create.body.id}
-    save:                    # a test-level save reads the last step's response
-      readId: ${response.body.id}
+              id: ${step.create.body.id}
+        save:                # a step's save reads that step's response
+          readId: ${response.body.id}
 ```
 
-Test-level `auth`, `headers`, `query`, `body`, `poll` and `expect` are defaults for every step; a step's own value wins.
+A test's `defaults:` block holds `auth`, `headers`, `query` and `expect` for every `call` step; a step's own value wins (those four written beside `steps` are V1019). `body`, `poll`, `exchange` and `save` belong on a step (beside `steps` they are V2211). A `test:` step runs the reused test as written, so it takes none of these (V2213). A step id is read as `step.<id>`; a bare `${create.body.id}` is V1019.
 
 Secrets come from the provider in the config (`secrets.provider: env` reads the environment and `.env`). Declare each name in `.env.schema` (`USERS_TOKEN=`) and keep the value in `.env`, which is not committed. A name used but not declared is a check error (V2106). A declared name with no value stops `vc run` and `vc load` before anything is sent (V5114, exit 2). More in `auth.md`.
 
@@ -277,7 +277,7 @@ An entry is one action:
 | --- | --- |
 | `call: <fileId>#<apiId>` | An api, with optional `vars`, `body`, `expect`, `save` |
 | `test: <fileId>#<testId>` | Another test's calls, with their saves |
-| `function: <path>#<export>` | A TypeScript or JavaScript function, path relative to the file; its returned fields become vars (`provides: [a, b]` declares them) |
+| `function: <path>#<export>` | A TypeScript or JavaScript function, path relative to the file; its returned fields become vars (`saves: [a, b]` declares them) |
 | `command: <shell>` | A shell command, for example `vc demo start --detach`; non-zero exit fails it (V5110) |
 
 `after`, `afterEach` and cleanups run even when something failed; a failed `before` or `beforeEach` marks the test blocked. `cache` belongs on `beforeAll` or `beforeRun` actions only (V3202 elsewhere); `vc cache list` and `vc cache clear` manage it. `vc plan` lists the blocks a selection needs.
@@ -313,17 +313,17 @@ tests:
   - id: passesOnSecondTry
     name: Passes on a retry (reported as flaky)
     retry:
-      attempts: 2            # further attempts after the first
+      max: 2            # further attempts after the first
       delay: 200ms
     call: users#listUsers
 
   - id: toleratesAKnownBug
     name: A known failure that does not fail the run
-    allowFailure: true       # `vc run --strict` counts it again
+    allowFailure: {reason: upstream bug 123, until: 2027-01-31}   # `vc run --strict` counts it again
     call: users#listUsers
 ```
 
-`retry` on a test re-runs the whole instance and marks a later pass flaky; on a step or action it re-runs just that one. `http.retry` (on an api) re-sends a request after a transport error. `repeat: n` on a test runs n instances (`:1` … `:n`).
+`retry` on a test re-runs the whole instance and marks a later pass flaky; on a step or action it re-runs just that one (`attempts` is the old name for `max` in both, V1019). `http.retry` (on an api or in the config) re-sends one request after a transport error: `http: {retry: 2}`, or `max`, `on`, `methods`, `backoff: {delay, max, jitter}`. `skip: <reason>` skips a test; `allowFailure` needs a reason (a bare `true` is V3105). `repeat: n` on a test runs n instances (`:1` … `:n`).
 
 ## Datasets
 
@@ -342,9 +342,6 @@ tests:
     name: Creates a user for each sign-up row
     examples: ${dataset.signups}   # one instance per row: users.data#createsEverySignup:1, :2
     call: users#createUser
-    vars:
-      name: ${example.name}
-      email: ${example.email}
     expect:
       body:
         match:
@@ -355,12 +352,20 @@ tests:
 
 `$extend` starts from another body and changes it; `$remove` drops keys:
 
-```yaml
-body:
-  $extend: ${original.body}
-  shipping:
-    city: Pune
-  $remove: [id, createdAt]
+```yaml title="services/users/reshape.test.yaml"
+name: Reshaping a body
+tests:
+  - id: recreatesWithNewName
+    name: Creates a copy of a user with another name
+    steps:
+      - id: original
+        call: users#createUser
+      - id: copy
+        call: users#createUser
+        body:
+          $extend: ${step.original.body}   # an earlier step's response
+          name: Copy of the original
+          $remove: [id]
 ```
 
 ## Load scenario
@@ -382,19 +387,19 @@ thinkTime:
   max: 300ms
 thresholds:
   p95:
-    lt: 200ms
+    $lt: 200ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]
 ```
 
 - `mix` names existing tests; `weight` sets how often each is picked. A mix entry may have its own `thresholds`.
 - `stages` ramp virtual users to `users` over `duration`; the last stage to `0` ramps down.
-- `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate` and `rps`. `abortOn` stops the run as soon as one of them breaks.
-- `checks: api` (the default checks only each api's own `expect`) or `checks: full` (the tests' checks too).
+- `thresholds` take `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps` (requests per second) and `iterations` (per second). `abortOn` stops the run as soon as one of them breaks.
+- `expect: api` (the default: only each api's own `expect` counts) or `expect: all` (the tests' checks too). `rps` is requests per second and `iterations` is iterations per second. `vc load --seed <n>` replays the data.
 - `vc load users.browse` exits 3 when a threshold is breached. `--json` prints one result object.
 
-## Template sources
+## Template roots
 
 | Form | Value |
 | --- | --- |
@@ -403,9 +408,10 @@ abortOn: [errorRate]
 | `${env.HOME}` | An environment variable |
 | `${fake.person.fullName}`, `${fake.internet.email}`, `${fake.number.int(1, 100)}`, `${fake.lorem.word}` | Generated data, repeatable with `--seed`. A var set to a `${fake…}` is generated once per instance |
 | `${response.body.id}`, `${response.headers.location}`, `${response.status}` | The current response, in `save`, `cleanup` and checks |
-| `${<stepId>.body.id}` | An earlier step's response |
+| `${step.<id>.body.id}` | An earlier step's (or action's) response, by its `id` |
+| `${generator.teamName}` | A named generator: `generators: [{id: teamName, fake: "string.fromRegExp('[A-Z][a-z]{4,12} Team')"}]` in the config |
 | `${var.<actionId>.<name>}` | A save of a `beforeAll` or `beforeRun` action with an `id` |
 | `${example.name}` | The current `examples` row |
 | `${item}`, `${iteration.index}` | The current `forEach` element and its position (from 1) |
 | `${dataset.signups}` | Every row of `datasets/signups.csv` (or `.json`, `.yaml`), for `examples` or `forEach` |
-| `${x \| int}` | A pipe: converts or reshapes a value (`int`, `string`, `json`, `base64`, `upper`, …) |
+| `${var.x \| int}` | A pipe: converts or reshapes a value (`number`, `int`, `bool`, `string`, `fromJson`, `toJson`, `toBase64`, `fromBase64`, `lower`, `upper`, `trim`, `urlEncode`, `default('x')`, `random`, `take(n)`, …; the old `json`, `jsonString`, `base64` are V1019). A pipe takes no path: save a value parsed first (`${response.body.payload | fromJson}`), then read `${var.payload.orderId}` |

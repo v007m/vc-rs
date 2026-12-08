@@ -21,7 +21,7 @@ pub struct Checked {
 #[non_exhaustive]
 pub enum BrowserError {
     /// The project has errors: its diagnostics are printed, then this.
-    #[error("the project has {} error(s); nothing ran", .0.diagnostics.summary().errors)]
+    #[error("the project has {}; nothing ran", .0.diagnostics.summary().errors_text())]
     Invalid(Box<Checked>),
     /// A command the playground cannot carry out, or a selection that matches nothing.
     #[error("{reason}")]

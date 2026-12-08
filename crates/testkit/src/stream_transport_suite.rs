@@ -13,7 +13,10 @@ use vc_model::{RenderedRequest, Size};
 /// number when there is one, then ends, or with `drop=true` drops the connection instead of
 /// ending, which the stream yields as an error; `GET /ws` is a WebSocket that echoes text and binary
 /// frames and answers the text `bye` with a close 1000 `bye`; `GET /status/{code}` answers with
-/// that status and the JSON body `{"status":{code}}`. [`crate::FakeStreamTransport::contract`] speaks it without a network.
+/// that status and the JSON body `{"status":{code}}`; `POST /grpc/echo`, over HTTP/2 by the
+/// `grpc` scheme, answers 200 `application/grpc`, gives back the request body and each message
+/// sent as it arrives, and ends with the trailer `grpc-status: 0` once the client half-closed.
+/// [`crate::FakeStreamTransport::contract`] speaks it without a network.
 ///
 /// # Panics
 ///
@@ -21,6 +24,8 @@ use vc_model::{RenderedRequest, Size};
 pub async fn stream_transport_suite(transport: &dyn StreamTransport, base: &str) {
     body_stream_suite(transport, base).await;
     websockets(transport, base).await;
+    echoes_a_grpc_stream_until_it_half_closes(transport, base).await;
+    sends_only_the_rendered_body_on_a_grpc_stream_that_does_not_send(transport, base).await;
 }
 
 /// The body-stream half of [`stream_transport_suite`], for a transport with no WebSocket yet:
@@ -168,6 +173,67 @@ async fn hands_the_server_s_close_over_as_a_last_frame(transport: &dyn StreamTra
     for _ in 0..2 {
         assert_eq!(stream.next().await, None, "nothing follows the server's close");
     }
+}
+
+/// A `POST` of `body` to `path` over the `grpc` scheme, as a gRPC call is sent.
+fn grpc_request(base: &str, path: &str, body: &'static [u8]) -> RenderedRequest {
+    let base = base.replacen("http://", "grpc://", 1);
+    let mut request = RenderedRequest::new(Method::POST, Uri::try_from(format!("{base}{path}")).unwrap_or_default());
+    request.headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/grpc"));
+    request.headers.insert("te", HeaderValue::from_static("trailers"));
+    request.body = bytes::Bytes::from_static(body);
+    request
+}
+
+/// The next `count` bytes the stream yields, however the network split them.
+async fn read_bytes(stream: &mut dyn MessageStream, count: usize) -> Vec<u8> {
+    let mut read = Vec::new();
+    while read.len() < count {
+        let frame = stream.next().await;
+        assert!(matches!(frame, Some(Ok(StreamFrame::Chunk(_)))), "expected more bytes, got {frame:?}");
+        let Some(Ok(StreamFrame::Chunk(chunk))) = frame else { break };
+        read.extend_from_slice(&chunk);
+    }
+    read
+}
+
+/// The stream's last frame: the OK trailers, then nothing.
+async fn ends_with_ok_trailers(stream: &mut dyn MessageStream) {
+    let ended = stream.next().await;
+    assert!(matches!(ended, Some(Ok(StreamFrame::Trailers(_)))), "trailers end a gRPC stream, not {ended:?}");
+    let Some(Ok(StreamFrame::Trailers(trailers))) = ended else { return };
+    assert_eq!(trailers.get("grpc-status").map(HeaderValue::as_bytes), Some(&b"0"[..]));
+    assert_eq!(stream.next().await, None, "nothing follows the trailers");
+}
+
+/// The request body comes back first, then a message sent as it arrives.
+async fn echoes_each_message(stream: &mut dyn MessageStream) {
+    assert_eq!(read_bytes(stream, 2).await, b"ab", "the request body goes out first");
+    let sent = stream.send(OutgoingFrame::Binary(bytes::Bytes::from_static(b"cd"))).await;
+    assert_eq!(sent, Ok(()));
+    assert_eq!(read_bytes(stream, 2).await, b"cd", "a message sent is read back as it arrives");
+}
+
+async fn echoes_a_grpc_stream_until_it_half_closes(transport: &dyn StreamTransport, base: &str) {
+    let request = grpc_request(base, "/grpc/echo", b"ab");
+    let Some(opened) = open(transport, request, StreamMode::Grpc { sends: true }).await else { return };
+    assert_eq!(opened.head.response.status, StatusCode::OK);
+    let Some(mut stream) = streamed(opened) else { return };
+    echoes_each_message(stream.as_mut()).await;
+    assert_eq!(stream.finish().await, Ok(()));
+    let late = stream.send(OutgoingFrame::Binary(bytes::Bytes::from_static(b"ef"))).await;
+    assert!(matches!(late, Err(TransportError::InvalidRequest { .. })), "sending after the half-close: {late:?}");
+    ends_with_ok_trailers(stream.as_mut()).await;
+}
+
+async fn sends_only_the_rendered_body_on_a_grpc_stream_that_does_not_send(transport: &dyn StreamTransport, base: &str) {
+    let request = grpc_request(base, "/grpc/echo", b"ab");
+    let Some(opened) = open(transport, request, StreamMode::Grpc { sends: false }).await else { return };
+    let Some(mut stream) = streamed(opened) else { return };
+    let sent = stream.send(OutgoingFrame::Binary(bytes::Bytes::from_static(b"cd"))).await;
+    assert!(matches!(sent, Err(TransportError::InvalidRequest { .. })), "{sent:?}");
+    assert_eq!(read_bytes(stream.as_mut(), 2).await, b"ab");
+    ends_with_ok_trailers(stream.as_mut()).await;
 }
 
 async fn ends_at_its_first_error(transport: &dyn StreamTransport, base: &str) {

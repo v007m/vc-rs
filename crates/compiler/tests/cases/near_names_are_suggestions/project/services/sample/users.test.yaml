@@ -1,0 +1,10 @@
+tests:
+  - id: getsUsers
+    call: sample#list
+    expect:
+      body:
+        match:
+          "[0].name": {$notEmpty: true}
+          "[0].id": {$format: ipv6}
+          "[0].n": {$type: int}
+          "[0].when": {$type: Integer}

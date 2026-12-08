@@ -58,7 +58,7 @@ type ExchangeData = Readonly<{
 export type TestData = Readonly<{
   location: string | null;
   blockedBy: string | null;
-  skipReason: string | null;
+  reason: string | null;
   message: string | null;
   checks: readonly CheckData[];
   exchanges: readonly ExchangeData[];

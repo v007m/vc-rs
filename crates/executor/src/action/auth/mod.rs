@@ -15,7 +15,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials};
-use vc_model::{Action, ActionId, Api, AuthDef, AuthId, AuthRef, Failure, Program, VarDefs};
+use vc_model::{Action, ActionId, Api, AuthDef, AuthId, AuthRef, Failure, Program, StatusPattern, VarDefs};
 
 use super::request;
 use crate::{ActionCx, ActionRequest, Around, PipelineParts, Render, RequestStage, Saved};
@@ -29,6 +29,12 @@ pub use token_cache::{AuthKey, Lease, TokenCache};
 
 /// The setting a `flow` keeps its `apply` in; it renders after the steps, not before.
 const APPLY: &str = "apply";
+
+/// The setting a provider without steps reads its token's lifetime from, in seconds (`jwt`).
+const EXPIRES_IN: &str = "expiresIn";
+
+/// The setting whose own `expiresIn` is a lifetime too: the client's signed JWT (D777).
+const ASSERTION: &str = "clientAssertion";
 
 /// The provider a run has until the engine gives it one: it knows no auth type.
 #[derive(Clone, Copy, Debug, Default)]
@@ -47,7 +53,7 @@ pub struct Prepared {
     key: AuthKey,
     request: AuthRequest,
     refresh_before: Duration,
-    refresh_on: Vec<u16>,
+    refresh_on: Vec<StatusPattern>,
 }
 
 /// The auth the call `request` makes uses, if any, with its vars and settings rendered.
@@ -68,7 +74,7 @@ pub fn prepare(
     let key = request.cx.tokens.key(name, &Value::Object(Saved::clone(&given)), &Value::Object(settings.clone()));
     let client_cert = cert_choice(program, request.cx.client_certs(), call)?;
     let mut auth = AuthRequest::new(name, def.kind.clone(), settings).with_client_cert(client_cert);
-    if !def.steps.is_empty() {
+    if !def.requests.is_empty() {
         auth = auth.with_flow(Arc::new(FlowRunner::new(Arc::clone(&request.cx), def, given)));
     }
     let (refresh_before, refresh_on) = (def.refresh_before.get(), def.refresh_on.clone());
@@ -95,7 +101,7 @@ pub fn added(parts: PipelineParts, cx: &ActionCx, prepared: Option<Prepared>) ->
 /// reach them.
 #[must_use]
 pub fn steps(program: &Program, call: (&Api, &Action)) -> Vec<ActionId> {
-    chosen(program, call).map(|(def, _)| def.steps.clone()).unwrap_or_default()
+    chosen(program, call).map(|(def, _)| def.requests.clone()).unwrap_or_default()
 }
 
 /// The auth a call uses: its action's own, else its api's, else its group's; `None` without one.
@@ -148,9 +154,25 @@ fn settings(render: &mut Render<'_>, def: &AuthDef, given: &Arc<Saved>) -> Resul
     let kept = def.settings.iter().filter(|(key, _)| key.as_str() != APPLY);
     let around = Around { given: Arc::clone(given), ..Around::default() };
     let (settings, _) = render.scoped(around, |render| {
-        kept.map(|(key, value)| Ok((key.clone(), render.value(value).map_err(request::failed)?))).collect()
+        let mut settings: Map<String, Value> = kept
+            .map(|(key, value)| Ok((key.clone(), render.value(value).map_err(request::failed)?)))
+            .collect::<Result<_, Failure>>()?;
+        if let Some(template) = def.expires_in.as_ref().filter(|_| def.requests.is_empty()) {
+            let lifetime = render.template(template).map_err(request::failed)?;
+            settings.insert(EXPIRES_IN.to_owned(), flow::seconds(lifetime));
+        }
+        assertion_seconds(&mut settings);
+        Ok(settings)
     });
     settings
+}
+
+/// A `clientAssertion`'s `expiresIn` in whole seconds, as a step-less auth's own is.
+fn assertion_seconds(settings: &mut Map<String, Value>) {
+    let Some(Value::Object(block)) = settings.get_mut(ASSERTION) else { return };
+    if let Some(lifetime) = block.remove(EXPIRES_IN) {
+        block.insert(EXPIRES_IN.to_owned(), flow::seconds(lifetime));
+    }
 }
 
 #[cfg(test)]

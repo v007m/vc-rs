@@ -41,6 +41,8 @@ enum CheckKind {
   CHECK_KIND_CUSTOM = 9;
   CHECK_KIND_ERRORS = 10;
   CHECK_KIND_MESSAGES = 11;
+  CHECK_KIND_STATUS_MESSAGE = 12;
+  CHECK_KIND_TRAILER = 13;
 }
 
 // The HTTP version a call used.
@@ -163,9 +165,12 @@ message Test {
   Failure failure = 8;
   // The shared action whose failure blocked it.
   optional string blocked_by = 9;
+  // The same as `reason`, kept so a client built before D865 still reads it. Removed one round later.
   optional string skip_reason = 10;
   repeated Check checks = 11;
   repeated Exchange exchanges = 12;
+  // Why a skipped test did not run, or the reason an allowed failure was allowed (D865).
+  optional string reason = 13;
 }
 
 // A run as the history keeps it.

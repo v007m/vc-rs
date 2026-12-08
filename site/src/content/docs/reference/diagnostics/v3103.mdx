@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V3103` |
 | Category | V3xxx: Lifecycle |
 | Severity | error |
-| Certain fix | none; `vc check --fix` leaves this one to you |
+| Certain fix | — (suggested: write a reason in place of `true`) |
 
 A `skip` has no reason: it is blank, or `true` or `false`. The reason shows in every report next to the skipped test,
 so that nobody has to guess why it is parked; write it as `skip: <reason>` or `skip: {reason: ..., until: ...}`. To run
@@ -62,7 +62,6 @@ apis:
 ```
 
 ```yaml wrong V3103 title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: listsUsers
@@ -74,9 +73,9 @@ tests:
 ```console
 $ vc check
 error[V3103]: `skip` needs a reason
- --> services/users/crud.test.yaml:7:11
+ --> services/users/crud.test.yaml:6:11
   |
-7 |     skip: ''
+6 |     skip: ''
   |           ^^ no reason given
   = help: say why, for the report: `skip: flaky upstream, see issue 123`
 

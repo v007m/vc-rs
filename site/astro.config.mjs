@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import svelte from '@astrojs/svelte';
+import remarkYamlJsonTabs from './plugins/remark-yaml-json-tabs.mjs';
 
 /** The Pages path; llms.txt, the schema URLs and every link derive from it and `site`. */
 const base = '/vc-rs';
@@ -13,7 +14,26 @@ export default defineConfig({
   site: 'https://v007m.github.io',
   base,
   trailingSlash: 'always',
-  redirects: { '/reference/data/fromregexp/': `${base}/reference/data/from-reg-exp/` },
+  markdown: { remarkPlugins: [remarkYamlJsonTabs] },
+  redirects: {
+    '/reference/data/fromregexp/': `${base}/reference/data/from-reg-exp/`,
+    '/reference/config/vib-variables/': `${base}/reference/config/vc-variables/`,
+    '/reference/config/defaults-concurrency/': `${base}/reference/config/limits/`,
+    '/reference/config/defaults-per-host/': `${base}/reference/config/limits/`,
+    '/reference/config/hooks/': `${base}/reference/config/limits/`,
+    '/reference/syntax/keep/': `${base}/reference/syntax/cleanup-false/`,
+    '/reference/syntax/standalone/': `${base}/reference/syntax/reuse-only/`,
+    '/reference/syntax/provides/': `${base}/reference/syntax/saves/`,
+    '/reference/syntax/size/': `${base}/reference/syntax/body-size/`,
+    '/reference/pipes/json/': `${base}/reference/pipes/from-json/`,
+    '/reference/pipes/json-string/': `${base}/reference/pipes/to-json/`,
+    '/reference/pipes/base64/': `${base}/reference/pipes/to-base64/`,
+    '/reference/lifecycle/provides/': `${base}/reference/lifecycle/saves/`,
+    '/reference/load/checks/': `${base}/reference/load/expect/`,
+    '/reference/load/id/': `${base}/reference/load/`,
+    '/reference/auth/oauth2-refresh/': `${base}/reference/auth/oauth2-refresh-token/`,
+    '/reference/matchers/size/': `${base}/reference/matchers/body-size/`,
+  },
   integrations: [
     svelte(),
     starlight({
@@ -56,6 +76,7 @@ export default defineConfig({
       ],
       sidebar: [
         dir('Start here', 'start'),
+        dir('Tutorial', 'tutorial'),
         { label: 'Playground', link: '/playground/' },
         dir('Walkthroughs', 'walkthroughs'),
         {

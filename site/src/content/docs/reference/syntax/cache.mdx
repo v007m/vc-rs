@@ -60,7 +60,8 @@ beforeAll:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `cache.for` | duration | — | yes | How long an entry stays fresh, such as `30m` or `12h`. |
-| `cache.check` | action | — | no | Runs on a hit. If it fails, the entry is dropped and the action runs again. |
+| `cache` | duration | — | no | The short form: `cache: 12h` is `cache: {for: 12h}`. |
+| `cache.verify` | action | — | no | Runs on a hit. If it fails, the entry is dropped and the action runs again. |
 
 `cache` belongs on an action in `beforeAll` (or `beforeRun` in the config). Anywhere else it warns V3202.
 
@@ -69,7 +70,6 @@ beforeAll:
 ### Create an admin once an hour
 
 ```yaml title="services/flow/cache.test.yaml"
-id: flow.cache
 beforeAll:
   - id: admin
     call: sample#createUser
@@ -77,7 +77,7 @@ beforeAll:
       email: admin@example.com
     cache:
       for: 1h
-      check:
+      verify:
         call: sample#getUser
 tests:
   - id: readsCachedAdmin
@@ -92,17 +92,17 @@ The first run sends the `POST` and stores the result. The user's cleanup is not 
 
 ```console
 $ vc run flow.cache
-plan  1 test in 1 file · lifecycle: beforeAll admin · profile default
+plan  1 test in 1 file · lifecycle: beforeAll admin · profile dev
 ...
 $ vc cache list
-sample#createUser  expires 2026-11-10 18:42Z  profile default
+sample#createUser  expires 2026-11-10 18:42Z  profile dev
 ```
 
-On the next run, the `POST` is not sent. The test still reads `${var.admin.userId}`. With `--reporter json`, there are two `exchanged` events: the check's `GET`, then the test's own.
+On the next run, the `POST` is not sent. The test still reads `${var.admin.userId}`. With `--reporter json`, there are two `exchanged` events: the `verify` call's `GET`, then the test's own.
 
 ### When the data is gone
 
-`check` runs on a hit, with the cached values. Here `sample#getUser` reads the cached `userId`. If the user was deleted, the check gets a 404, the entry is dropped, and `sample#createUser` runs again.
+`verify` runs on a hit, with the cached values. Here `sample#getUser` reads the cached `userId`. If the user was deleted, the `verify` call gets a 404, the entry is dropped, and `sample#createUser` runs again.
 
 ### Skip or clear the cache
 
@@ -123,13 +123,13 @@ the cache is empty
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.cache
+<Playground client:visible kind="test" code={`
 beforeAll:
   - id: admin
     call: sample#createUser
     cache:
       for: 12h
-      check:
+      verify:
         call: sample#getUser
 tests:
   - id: readsCachedAdmin
@@ -142,13 +142,13 @@ tests:
 
 - Entries are stored in `.vibranium/cache.db`, per profile.
 - The key is the api or test, the action's resolved vars and the active profiles. Vars that read `fake.*` are left out, so a call with a fake email still hits.
-- A hit returns only the saved values. The action sends no request and its `expect` is not checked. The `check` call is reported like any other, hit or miss.
+- A hit returns only the saved values. The action sends no request and its `expect` is not checked. The `verify` call is reported like any other, hit or miss.
 - Only a passed result is stored.
 - A cached action's cleanup runs when you clear the entry with `vc cache clear`, not at the end of the run. A replaced or expired entry's cleanup runs outside any test, so it shows only when it fails, as a warning.
-- Entries are encrypted with ChaCha20-Poly1305. The key comes from `VIB_CACHE_KEY` (64 hex digits) or the OS keychain. With neither, the cache is off and `vc` prints V5113.
+- Entries are encrypted with ChaCha20-Poly1305. The key comes from `VC_CACHE_KEY` (64 hex digits) or the OS keychain. With neither, or when the keychain does not answer within 5 seconds, the cache is off and `vc` prints the warning V5113, which says to set `VC_CACHE_KEY`.
 
 <Aside type="tip">
-In CI, set `VIB_CACHE_KEY` from a secret, or pass `--no-cache`. A runner with no keychain otherwise runs without the cache.
+In CI, set `VC_CACHE_KEY` from a secret, or pass `--no-cache`. A runner with no keychain otherwise runs without the cache.
 </Aside>
 
 ## Common errors
@@ -168,16 +168,17 @@ A duration needs a unit:
 
 ```console
 error[V2301]: invalid duration `12`
-   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
-   = fix: Write 12ms (certain)
+   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
+   = fix: Write `12ms`
+   = fix: Write `12s`
 ```
 
-Check the suggested unit before you accept that fix: `12` meant as hours should be `12h`.
+Neither suggested fix is applied by `--fix`. `12` meant as hours should be `12h`.
 
 See [V3202](/vc-rs/reference/diagnostics/v3202/), [V2301](/vc-rs/reference/diagnostics/v2301/) and [V5113](/vc-rs/reference/diagnostics/v5113/).
 
 ## Related
 
 - [beforeAll](/vc-rs/reference/syntax/before-all/)
-- [cleanup](/vc-rs/reference/syntax/cleanup/) and [keep](/vc-rs/reference/syntax/keep/)
+- [cleanup](/vc-rs/reference/syntax/cleanup/) and [cleanup: false](/vc-rs/reference/syntax/cleanup-false/)
 - [vc cache](/vc-rs/reference/cli/)

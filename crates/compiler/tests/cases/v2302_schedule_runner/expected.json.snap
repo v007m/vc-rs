@@ -33,7 +33,7 @@ input_file: crates/compiler/tests/cases/v2302_schedule_runner/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "expected boolean, found text",
+      "message": "expected a boolean, found text",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
@@ -42,7 +42,7 @@ input_file: crates/compiler/tests/cases/v2302_schedule_runner/project
           "endLine": 10,
           "endColumn": 23
         },
-        "text": "expected boolean"
+        "text": "expected a boolean"
       },
       "secondary": [],
       "notes": [],

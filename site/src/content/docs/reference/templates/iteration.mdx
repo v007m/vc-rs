@@ -56,7 +56,7 @@ $ vc call sample#createUser --var 'name=User 1'
 | `iteration.index` | number | — | — | 1 for the first pass. |
 | `iteration.count` | number | — | — | Total passes. |
 
-Available inside `repeat` and `forEach` on an action, and in a test with `repeat` (anything else is V2102).
+Available inside `repeat` and `forEach` on an action, and in a test with `repeat` (anything else is V2102). With `vc run --repeat N`, `iteration.count` is `N`, the number of passes that run makes.
 
 ## Examples
 
@@ -117,6 +117,7 @@ error[V2102]: `iteration` is not available here
 ```
 
 - [V2102](/vc-rs/reference/diagnostics/v2102/): `iteration` outside a loop.
+- [V2105](/vc-rs/reference/diagnostics/v2105/): a part an iteration does not have, such as `iteration.idx`. The help lists `index` and `count`.
 
 ## Related
 

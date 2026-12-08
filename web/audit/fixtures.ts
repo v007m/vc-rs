@@ -164,7 +164,7 @@ export function storedRun(id: bigint): MessageInitShape<typeof E.GetRunResponseS
         ...(failed && {
           failure: { action: 'charge', code: 'V5101', message: 'expected status 402, got 200' },
         }),
-        ...(skipped && { skipReason: 'tagged wip' }),
+        ...(skipped && { reason: 'tagged wip' }),
         checks: skipped ? [] : checksOf(test, failed),
         exchanges: skipped ? [] : [exchange(200, ms)],
       };

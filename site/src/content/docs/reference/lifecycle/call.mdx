@@ -50,16 +50,18 @@ beforeEach:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `call` | api ID | — | yes | The full ID, `<service>#<api>` (`demo#createItem`) |
+| `call` | api ID | — | yes | The full ID, `<fileId>#<id>` (`demo#createItem`) |
 | `id` | camelCase text | — | in `beforeRun`/`beforeAll` when it saves | Names the action; shared values live under it |
 | `vars` | map | — | no | Values for this call; they beat every other level |
-| `auth` | auth ID, `none`, or `id` + `vars` | the api's | no | See [Using auth](/vc-rs/reference/auth/using-auth/) |
-| `headers`, `query`, `body` | map / any | the api's | no | Merged over the api's own |
+| `auth` | auth ID, `none`, or `use` + `vars` | the api's | no | See [Using auth](/vc-rs/reference/auth/using-auth/) |
+| `headers`, `query` | map | the api's | no | Merged over the api's own |
+| `body` | any | the api's | no | Replaces the api's body for this call |
 | `expect` | checks | the api's | no | Merged with the api's checks |
 | `save` | map of templates | — | no | Runs whatever the status, once checks hold |
-| `poll`, `retry` | object | — | no | As on a test |
-| `keep` | boolean | `false` | no | Skip the api's cleanup for this call |
-| `cache` | object | — | no | Reuse the result across runs; see [Cross-run cache](/vc-rs/reference/lifecycle/cache/) |
+| `poll` | map | — | no | As on a test |
+| `retry` | integer or map | — | no | As on a test: `retry: 2` is `retry: {max: 2}` |
+| `cleanup` | boolean | `true` | no | `false` skips the api's cleanup for this call |
+| `cache` | duration or map | — | no | Reuse the result across runs; see [Cross-run cache](/vc-rs/reference/lifecycle/cache/) |
 | `repeat`, `forEach`, `parallel` | number / list / number | — | no | See [Loops on actions](/vc-rs/reference/lifecycle/loops/) |
 | `timeout` | duration | the api's, else `defaults.timeout` | no | Limit on each request attempt; see [Action timeout](/vc-rs/reference/lifecycle/timeout/) |
 
@@ -92,7 +94,7 @@ beforeAll:
 # later: ${var.shared.userId}
 ```
 
-Keep what the call made. With `keep: true` the api's cleanup does not run:
+Keep what the call made. With `cleanup: false` the api's cleanup does not run:
 
 ```yaml
 steps:
@@ -100,7 +102,7 @@ steps:
     vars:
       label: first
   - call: demo#createItem
-    keep: true
+    cleanup: false
     vars:
       label: kept
 ```
@@ -135,11 +137,11 @@ before:
 
 - An api's `save` runs on every call whose status matches its `saveOn`. A `call` action's own `save` runs once its checks hold.
 - A successful call registers its api's `cleanup`. It runs after the test, file or run that owns the call, newest first.
-- `vc call <api>` sends one api from the terminal the same way; `vc call --keep` skips its cleanup. See [Cleanups](/vc-rs/reference/lifecycle/cleanups/).
+- `vc call <api>` sends one api from the terminal the same way; `vc call --no-cleanup` skips its cleanup. See [Cleanups](/vc-rs/reference/lifecycle/cleanups/).
 
 ## Common errors
 
-- [V2003](/vc-rs/reference/diagnostics/v2003/): the api ID does not exist (`unknown api "demo#nope"`). A bare `whoami` is read as an item of this file, and the fix suggests `demo#whoami`.
+- [V2003](/vc-rs/reference/diagnostics/v2003/): the api ID does not exist (the message reads unknown api and the ID, as in `` unknown api `demo#nope` ``). A bare `whoami` is read as an item of this file, and a close ID such as `demo#whoami` is a suggested fix.
 - [V2210](/vc-rs/reference/diagnostics/v2210/): a `beforeRun` or `beforeAll` call saves values but has no `id`.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): a check failed. [V5104](/vc-rs/reference/diagnostics/v5104/): no response within the timeout. [V5105](/vc-rs/reference/diagnostics/v5105/): the connection failed.
 

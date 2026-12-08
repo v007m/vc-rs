@@ -48,18 +48,18 @@ tests:
 
 ```console
 $ vc check
-error[V2003]: unknown api "sample#creatUser"
+error[V2003]: unknown api `sample#creatUser`
  --> services/orders/checkout.test.yaml:5:11
   |
 5 |     call: sample#creatUser
   |           ^^^^^^^^^^^^^^^^ no api has this ID
   = help: did you mean one of `sample#createUser`, `sample#getUser`?
 
-error[V2101]: ${var.userId} is used but never set
-  --> services/sample/sample.api.yaml:45:18
+error[V2101]: `${var.userId}` is used but never set
+  --> services/sample/sample.api.yaml:44:18
    |
-45 |     path: /users/${var.userId}
-   |                  ^^^^^^^^^^^^^ no level sets userId for profile default
+44 |     path: /users/${var.userId}
+   |                  ^^^^^^^^^^^^^ no level sets `userId` for the profile `dev`
   ::: services/orders/checkout.test.yaml:8:11
    |
  8 |     call: sample#getUser
@@ -67,15 +67,30 @@ error[V2101]: ${var.userId} is used but never set
    = help: set it in this test's vars, in the file's vars, or in the config's vars
 
 2 errors · 0 warnings · 4 files checked
+more checks run once these are fixed
 $ echo $?
 2
 ```
 
-Each diagnostic has a code, the file, line and column, the lines it points at, and a `help:` line. A `:::` block shows a second place that matters, here the test whose call needs the var. Run [`vc explain V2101`](/vc-rs/reference/cli/explain/) for a longer explanation, or open the [diagnostics reference](/vc-rs/reference/diagnostics/).
+Each diagnostic has a code, the file, line and column, the lines it points at, and a `help:` line. A `:::` block shows a second place that matters, here the test whose call needs the var. The last line appears when errors stopped the later checks from running: a file that does not compile is not linked, so fixing these two can show more. In `--json` the same fact is `"complete": false`. Run [`vc explain V2101`](/vc-rs/reference/cli/explain/) for a longer explanation, or open the [diagnostics reference](/vc-rs/reference/diagnostics/).
 
 ### Warnings with fixes
 
 Here `checkout.test.yaml` is the file the `--fix` diff below starts from:
+
+```yaml title="services/orders/checkout.test.yaml"
+tags: [Slow_Net]
+tests:
+  - id: PlacesAnOrder
+    name: Places an order
+    call: sample#createUser
+  - id: findsUser
+    name: Finds a user
+    call: sample#listUsers
+    skip:
+      reason: flaky upstream
+      until: 2026-01-01
+```
 
 ```console
 $ vc check
@@ -85,29 +100,29 @@ warning[V4004]: tag `Slow_Net` is not lower kebab-case
 1 | tags: [Slow_Net]
   |        ^^^^^^^^ rename it
   = help: tags are lower case, with a dash between words: `slow-net`
-  = fix: Rename to slow-net (certain)
+  = fix: Rename `Slow_Net` to `slow-net`
 
-warning[V4001]: test ID `PlacesOrder` is not camelCase
+warning[V4001]: test ID `PlacesAnOrder` is not camelCase
  --> services/orders/checkout.test.yaml:3:9
   |
-3 |   - id: PlacesOrder
-  |         ^^^^^^^^^^^ rename it
+3 |   - id: PlacesAnOrder
+  |         ^^^^^^^^^^^^^ rename it
   = help: test IDs are camelCase third-person verbs: `placesAnOrder`
-  = fix: Rename to placesAnOrder (certain)
+  = fix: Write `placesAnOrder` (certain)
 
 warning[V3104]: this skip expired after 2026-01-01
   --> services/orders/checkout.test.yaml:11:14
    |
 11 |       until: 2026-01-01
-   |              ^^^^^^^^^^ today is 2026-11-10
+   |              ^^^^^^^^^^ today is 2026-12-07
    = note: an expired skip is ignored, so the test runs again
    = help: remove the skip, or move `until` later if the reason still holds
-   = fix: Remove the skip (certain)
+   = fix: Drop `skip` (certain)
 
 0 errors · 3 warnings · 4 files checked
 ```
 
-Warnings do not change the exit code. A `fix:` marked `(certain)` is one `--fix` can apply.
+Warnings do not change the exit code. Every fix prints a `fix:` line, and a certain fix ends in `(certain)`. A certain fix writes the same word (a difference in case alone, an old spelling, a plural), or rewrites one value that has only one meaning. A suggested fix has no marker: the new name is derived from the old one, or the separator changes, as in `Slow_Net` to `slow-net`. `--fix` leaves a suggested fix for you to decide. For a test, api or file ID, `vc rename` applies it everywhere the ID is used. A close name, such as `sample#createUser` for `sample#creatUser`, is a suggestion too: it appears in `help:` as "did you mean".
 
 ### Apply the fixes
 
@@ -116,10 +131,9 @@ $ vc check --fix
 --- a/services/orders/checkout.test.yaml
 +++ b/services/orders/checkout.test.yaml
 @@ -1,11 +1,8 @@
--tags: [Slow_Net]
-+tags: [slow-net]
+ tags: [Slow_Net]
  tests:
--  - id: PlacesOrder
+-  - id: PlacesAnOrder
 +  - id: placesAnOrder
      name: Places an order
      call: sample#createUser
@@ -129,24 +143,60 @@ $ vc check --fix
 -    skip:
 -      reason: flaky upstream
 -      until: 2026-01-01
-Apply 3 fixes? [y/N] y
-✓ applied 3 fixes
-0 errors · 0 warnings · 4 files checked
+Apply 2 fixes? [y/N] y
+✓ applied 2 fixes
+warning[V4004]: tag `Slow_Net` is not lower kebab-case
+ --> services/orders/checkout.test.yaml:1:8
+  |
+1 | tags: [Slow_Net]
+  |        ^^^^^^^^ rename it
+  = help: tags are lower case, with a dash between words: `slow-net`
+  = fix: Rename `Slow_Net` to `slow-net`
+
+0 errors · 1 warning · 4 files checked
 ```
 
 Answer `n` (or press Enter) and it prints `nothing changed`. With nothing to fix it prints the diagnostics, then `no certain fixes to apply`.
+
+`--fix` applies a fix only when it adds no error. An error that a fix only uncovers does not count as added: one from a stage that did not run before, a link error after a file that now loads, or an error in an item that already had one. Such a fix applies, and the check that follows shows what is left. A fix that would add an error is not applied, and a line says why: `not applied: <the fix> (it would add error[V2302] at services/orders/checkout.test.yaml:5: …)`. A JSON file takes the fixes that edit a value, and the rest are `not applied`. Each pass that wrote prints `✓ applied N fixes`, and the check that follows shows what is left.
+
+### Environment variables
+
+`vc check` also reads the process environment and the project's `.env`. A `VIB_` name (the old prefix) is V4018, and a `VC_` name that vc does not read is V4020. They are warnings, counted in the summary and listed in `--json`, with the `.env` line they point at:
+
+```console
+$ vc check
+warning[V4018]: `VIB_PROFILE` is set; the prefix is now `VC_`
+ --> .env:1:1
+  |
+1 | VIB_PROFILE=
+  | ^^^^^^^^^^^
+  = help: rename it `VC_PROFILES`
+
+warning[V4020]: `VC_PROFILE` is set, but vc does not read a variable of that name
+ --> .env:2:1
+  |
+2 | VC_PROFILE=
+  | ^^^^^^^^^^
+  = help: it is what vc gives Varlock; to choose a profile set `VC_PROFILES`
+
+0 errors · 2 warnings · 4 files checked
+```
+
+The values are never printed. A variable of the process environment, not of `.env`, has no line to point at, so its diagnostic names the variable alone.
 
 ### JSON for scripts and editors
 
 ```console
 $ vc check --json
 {
+  "complete": true,
+  "diagnostics": [],
   "summary": {
     "errors": 0,
-    "warnings": 0,
-    "infos": 0
-  },
-  "diagnostics": []
+    "infos": 0,
+    "warnings": 0
+  }
 }
 ```
 
@@ -161,12 +211,13 @@ $ vc check --json
 
 ```json
 {
+  "complete": false,
   "summary": { "errors": 1, "warnings": 0, "infos": 0 },
   "diagnostics": [
     {
       "code": "V2003",
       "severity": "error",
-      "message": "unknown api \"sample#creatUser\"",
+      "message": "unknown api `sample#creatUser`",
       "primary": {
         "span": { "path": "services/orders/checkout.test.yaml", "line": 5, "column": 11, "endLine": 5, "endColumn": 27 },
         "text": "no api has this ID"
@@ -180,12 +231,12 @@ $ vc check --json
 }
 ```
 
-`severity` is `error`, `warning` or `info`. `secondary` holds the `:::` spans, each with a `span` and `text`. Lines and columns start at 1.
+`complete` is `false` when errors stopped later checks from running, the case in which the console prints `more checks run once these are fixed`. `severity` is `error`, `warning` or `info`. `secondary` holds the `:::` spans, each with a `span` and `text`. Lines and columns start at 1.
 
 ## How it behaves
 
 - `vc run`, `vc watch` and `vc plan` run the same check first and stop on any error.
-- Codes start with a letter and a digit for their group: V1 syntax, V2 references and types, V3 lifecycle, V4 conventions, V5 run time. `vc check` prints V1 to V4. V5 codes appear during a run.
+- Codes start with a letter and a digit for their group: V1 syntax, V2 references and types, V3 lifecycle, V4 conventions, V5 run time. `vc check` prints V1 to V4, and the few V5 codes it can tell before a run: V5117 for an alert channel's settings and V5120 for a plugin a run cannot use. The other V5 codes appear during a run.
 - `NO_COLOR` turns off colors. Output to a pipe has no colors either.
 
 ## Related

@@ -33,8 +33,10 @@ Only `syntaxVersion` and one profile are required. Everything else has a default
 | [`syntaxVersion`](/vc-rs/reference/config/syntax-version/) | integer | — | yes | File-format version. Write `2`. |
 | [`project`](/vc-rs/reference/config/project/) | text | `vibranium` | no | Name shown in reports. |
 | [`paths`](/vc-rs/reference/config/paths/) | `include`, `exclude` | everything except `node_modules` and `.vibranium` | no | Which files are definitions. |
-| [`defaults`](/vc-rs/reference/config/defaults/) | map | see the page | no | `timeout`, `concurrency`, `perHost`, `retry`, `headers`. |
+| [`defaults`](/vc-rs/reference/config/defaults/) | map | see the page | no | `timeout`, `retry`, `headers`. |
+| [`limits`](/vc-rs/reference/config/limits/) | `concurrency`, `connectionsPerHost`, `hookThreads` | `16`, `8`, `1` | no | How much runs at once. |
 | [`http`](/vc-rs/reference/config/http-retry/) | `retry`, [`tls`](/vc-rs/reference/auth/mtls/) | retry off, no client certificates | no | Transport retry of one request; extra trusted roots and client certificates. |
+| [`grpc`](/vc-rs/reference/syntax/grpc/) | `protoRoots` | `[proto]` | no | Folders, relative to the project root, where `.proto` files and their imports are looked up. |
 | [`vars`](/vc-rs/reference/config/vars/) | map | — | no | Project-wide values. |
 | [`profiles`](/vc-rs/reference/config/profiles/) | list | — | yes | At least one, and one `default: true`. |
 | [`auth`](/vc-rs/reference/config/auth/) | list | — | no | Auth definitions. |
@@ -42,8 +44,7 @@ Only `syntaxVersion` and one profile are required. Everything else has a default
 | [`generators`](/vc-rs/reference/config/generators/) | list | — | no | Named fake-data generators. |
 | [`datasets`](/vc-rs/reference/config/datasets/) | `files`, `allowRoots` | every file in `datasets/` | no | Data lists kept elsewhere. |
 | [`reports`](/vc-rs/reference/config/reports/) | `dir`, `formats`, `html` | CTRF in `.vibranium/reports` | no | Report files. |
-| [`history`](/vc-rs/reference/config/history/) | `bodies`, `maxBodySize`, `keep` | `failures`, `64kb`, `50` | no | What `history.db` keeps. |
-| [`hooks`](/vc-rs/reference/config/hooks/) | `threads` | `1` | no | How many runtimes run hooks at once. |
+| [`history`](/vc-rs/reference/config/history/) | `bodies`, `maxBodySize`, `keepRuns` | `failed`, `64kb`, `50` | no | What `history.db` keeps. |
 | [`alerts`](/vc-rs/reference/config/alerts/) | list | — | no | Notifications after a run. |
 | [`schedules`](/vc-rs/reference/config/schedules/) | list | — | no | Runs `vc ui` starts on a cron, or exports to GitHub Actions. |
 | [`plugins`](/vc-rs/reference/config/plugins/) | list | — | no | Third-party plugins. |
@@ -61,15 +62,15 @@ A setting can come from several places. From lowest to highest:
 3. `vibranium.config.yaml`
 4. The active [profiles](/vc-rs/reference/config/profiles/), in the order given
 5. [`.env`](/vc-rs/reference/config/dotenv/) at the project root
-6. [`VIB_*` environment variables](/vc-rs/reference/config/vib-variables/)
+6. [`VC_*` environment variables](/vc-rs/reference/config/vc-variables/)
 7. `--set key=value` on the command line
 
-[`vc config explain`](/vc-rs/reference/config/config-explain/) shows which layer won. Here it runs in [the project these pages use](#the-project-these-pages-use), with `VIB_VAR_region=dotenv` in `.env`:
+[`vc config explain`](/vc-rs/reference/config/config-explain/) shows which layer won. Here it runs in [the project these pages use](#the-project-these-pages-use), with `VC_VAR_region=dotenv` in `.env`:
 
 ```console
-$ VIB_VAR_region=envvar vc config explain vars.region --profile staging --set vars.region=flag
+$ VC_VAR_region=envvar vc config explain vars.region --profile staging --set vars.region=flag
 vars.region = flag  (--set)
-  over envvar  (VIB_VAR_region)
+  over envvar  (VC_VAR_region)
   over dotenv  (.env)
   over us  (profile staging)
   over local  (vibranium.config.yaml)
@@ -87,7 +88,7 @@ vars:
   region: local
 
 profiles:
-  - id: default
+  - id: dev
     default: true
   - id: staging
     vars:
@@ -100,7 +101,6 @@ profiles:
 The tests that run call a `slow` service on the demo server (`vc demo start`):
 
 ```yaml title="services/slow/slow.api.yaml"
-id: slow
 baseUrl: ${var.sampleUrl}
 apis:
   - id: wait
@@ -125,6 +125,8 @@ apis:
     vars:
       payload: {}
     body: ${var.payload}
+  - id: hdr
+    path: /echo
 ```
 
 ```yaml title="services/slow/par.test.yaml"
@@ -147,7 +149,7 @@ tests:
       ms: 2000
 ```
 
-`GET /slow?ms=n` answers after `n` milliseconds. `GET /flaky?key=k&failTimes=n` answers 503 to the first `n` calls for each key, then 200; the demo keeps a key's count for as long as it runs, so the tests build their keys from `${run.startedAt}`. `/status/n` answers status `n`. `POST /echo` answers with the request it got.
+`GET /echo` (the `hdr` api) answers with the headers it got; the pages on headers, auth, secrets and redaction add headers to it. `GET /slow?ms=n` answers after `n` milliseconds. `GET /flaky?key=k&failTimes=n` answers 503 to the first `n` calls for each key, then 200; the demo keeps a key's count for as long as it runs, so the tests build their keys from `${run.startedAt}`. `/status/n` answers status `n`. `POST /echo` answers with the request it got.
 
 ## Try it
 

@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
 
-use vc_diagnostics::{Diagnostics, Summary};
+use vc_diagnostics::{Diagnostics, DiagnosticsError, JsonRenderer, Render as _, Stage, Summary};
 use vc_model::SourceFiles;
 
 use crate::check_alerts;
+use crate::check_schedules;
 use crate::edit::FileChange;
+use crate::env_findings;
+use crate::fix_json;
 use crate::project::Compiled;
 use crate::selection::Selection;
 use crate::{Engine, EngineError};
@@ -39,13 +42,49 @@ pub struct CheckReport {
     /// Problems that did not affect the result, such as a compile cache that could not be
     /// read or written; one line each.
     pub notices: Vec<String>,
+    /// Whether every check stage ran: the follow and lint checks wait until the errors before
+    /// them are fixed (D979).
+    pub complete: bool,
 }
 
 impl CheckReport {
+    /// The report as `vc check --json` prints it: the diagnostics' JSON with `"complete"`, whether
+    /// every check stage ran.
+    ///
+    /// # Errors
+    ///
+    /// [`DiagnosticsError`] when a span names a file the report does not hold.
+    pub fn json(&self) -> Result<String, DiagnosticsError> {
+        let text = JsonRenderer.render(&self.diagnostics, &self.files)?;
+        let mut report: serde_json::Value =
+            serde_json::from_str(&text).map_err(|error| DiagnosticsError::Json(error.to_string()))?;
+        if let Some(object) = report.as_object_mut() {
+            object.insert("complete".to_owned(), self.complete.into());
+        }
+        serde_json::to_string_pretty(&report).map_err(|error| DiagnosticsError::Json(error.to_string()))
+    }
+
+    /// Whether the report has errors and later checks are waiting on them, which `vc check` says
+    /// under its count (D979).
+    #[must_use]
+    pub fn more_checks_follow(&self) -> bool {
+        !self.complete && self.has_errors()
+    }
+
     /// The count of each severity.
     #[must_use]
     pub fn summary(&self) -> Summary {
         self.diagnostics.summary()
+    }
+
+    /// The `runRefused` line a `--reporter json` run prints in place of its events when these
+    /// errors stop it: one line holding this report as `vc check --json` writes it.
+    ///
+    /// # Errors
+    ///
+    /// [`DiagnosticsError`] when a span names a file the report does not hold.
+    pub fn refused_event(&self) -> Result<String, DiagnosticsError> {
+        Ok(vc_adapter_reporters::run_refused(&JsonRenderer.render(&self.diagnostics, &self.files)?))
     }
 
     /// Whether any diagnostic is an error.
@@ -83,8 +122,14 @@ impl Engine {
     pub fn check(&self, request: &CheckRequest) -> Result<CheckReport, EngineError> {
         let overlay = request.overlay.iter().map(|(path, text)| self.unsaved(path, text));
         let overlay = overlay.collect::<Result<Vec<_>, _>>()?;
-        let compiled = self.with_check_findings(self.compiled_with(&overlay)?, &request.paths);
-        Self::selected(compiled, request)
+        let mut compiled = self.with_check_findings(self.compiled_with(&overlay)?, &request.paths);
+        fix_json::demote_untakable(&mut compiled.diagnostics, &compiled.files);
+        let program = compiled.program.clone();
+        let mut report = Self::selected(compiled, request)?;
+        let (findings, dot_env) = self.environment_findings(program.as_deref());
+        report.diagnostics.extend(env_findings::diagnostics(&findings, dot_env.as_deref(), &mut report.files));
+        report.diagnostics.sort();
+        Ok(report)
     }
 
     /// `compiled` with what a check of `paths` finds beyond the compiler: alerts, profiles,
@@ -93,23 +138,27 @@ impl Engine {
     pub(crate) fn with_check_findings(&self, mut compiled: Compiled, paths: &[String]) -> Compiled {
         compiled.diagnostics.extend(check_alerts::unknown_channels(&compiled.files, &self.channels()));
         if let Some(program) = compiled.program.clone() {
+            compiled.stages.insert(Stage::Engine);
             compiled.diagnostics.extend(self.channel_settings(&program, &compiled.files));
+            compiled.diagnostics.extend(check_schedules::diagnostics(&compiled.files, &program));
             compiled.diagnostics.extend(self.no_active_profile(&program, &compiled.files));
             compiled.diagnostics.extend(self.plugin_problems(&program, &compiled.files));
             if config_selected(paths, &compiled.files) {
                 compiled.diagnostics.extend(self.tls_problems(&program, &compiled.files));
             }
         }
+        compiled.diagnostics.stamp(Stage::Engine);
         compiled
     }
 
     /// The diagnostics of `compiled` on the files `request` selects.
     pub(crate) fn selected(compiled: Compiled, request: &CheckRequest) -> Result<CheckReport, EngineError> {
+        let complete = [Stage::Follow, Stage::Lint].iter().all(|stage| compiled.stages.contains(stage));
         let (diagnostics, files, notices) = compiled.shown();
         let selection = Selection::new(&request.paths, &files)?;
         let mut diagnostics = selection.keep(diagnostics, &files);
         diagnostics.sort();
-        Ok(CheckReport { checked: selection.count(&files), diagnostics, files, notices })
+        Ok(CheckReport { checked: selection.count(&files), diagnostics, files, notices, complete })
     }
 
     /// `text` in the editor at `path`, as a change to compile in place of the file.

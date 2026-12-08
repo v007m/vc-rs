@@ -28,7 +28,7 @@ input_file: crates/compiler/tests/cases/v2211_lone_keys/project
         "a run stops early only when a threshold on the metric is breached"
       ],
       "help": [
-        "add a threshold such as `thresholds: {p95: {lt: …}}`, or remove `p95` from `abortOn`"
+        "add a threshold such as `thresholds: {p95: {$lt: …}}`, or remove `p95` from `abortOn`"
       ],
       "fixes": []
     },

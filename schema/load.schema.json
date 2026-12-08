@@ -39,7 +39,7 @@
           "examples": [
             "2m"
           ],
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "users": {
@@ -63,12 +63,12 @@
       "properties": {
         "max": {
           "description": "Longest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         "min": {
           "description": "Shortest pause",
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         }
       },
@@ -86,37 +86,117 @@
           "description": "Share of failed iterations",
           "examples": [
             {
-              "lt": "1%"
+              "$lt": "1%"
             }
-          ]
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "iterations": {
+          "description": "Iterations completed per second; the summary prints it as `(x/s)`",
+          "examples": [
+            {
+              "$gte": 20
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "max": {
-          "description": "Slowest request"
+          "description": "Slowest iteration",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p50": {
           "description": "Median latency",
           "examples": [
             {
-              "lt": "200ms"
+              "$lt": "200ms"
             }
-          ]
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p90": {
-          "description": "90th percentile latency"
+          "description": "90th percentile latency",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p95": {
-          "description": "95th percentile latency"
+          "description": "95th percentile latency",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "p99": {
-          "description": "99th percentile latency"
+          "description": "99th percentile latency",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         },
         "rps": {
           "description": "Requests per second",
           "examples": [
             {
-              "gte": 100
+              "$gte": 100
             }
-          ]
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
         }
       },
       "type": "object"
@@ -127,9 +207,13 @@
   "additionalProperties": false,
   "description": "A load file: existing tests as a traffic mix",
   "properties": {
+    "$schema": {
+      "description": "The schema's URL, which an editor reads; vc ignores it.",
+      "type": "string"
+    },
     "abortOn": {
       "default": [],
-      "description": "Stop early when one of these is breached",
+      "description": "Stop early when one of these scenario thresholds is breached",
       "items": {
         "enum": [
           "p50",
@@ -138,22 +222,19 @@
           "p99",
           "max",
           "errorRate",
-          "rps"
+          "rps",
+          "iterations"
         ]
       },
       "type": "array"
     },
-    "checks": {
+    "expect": {
       "default": "api",
-      "description": "`full` evaluates every test's `expect`",
+      "description": "`all` evaluates every test's `expect`",
       "enum": [
         "api",
-        "full"
+        "all"
       ]
-    },
-    "id": {
-      "description": "Scenario ID; must match the path",
-      "type": "string"
     },
     "mix": {
       "description": "The tests and their weights",
@@ -176,7 +257,7 @@
     "thinkTime": {
       "anyOf": [
         {
-          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
           "type": "string"
         },
         {

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { Request } from "@vibranium/sdk";
+import { Request } from "@v007m/vibranium-sdk";
 import axios from "axios";
 import { header } from "./headers";
 

@@ -133,11 +133,25 @@ pub fn summary() -> RunSummary {
         .profiles(["dev"])
 }
 
+/// The script's blocked test, its cause the failed action's own failure as the executor hands it
+/// on (V5101), not the V5106 the script gives it.
+pub fn caused_by_a_failed_action(events: Vec<Event>) -> Vec<Event> {
+    let cause = |event| match event {
+        Event::TestFinished { mut result } if result.status == vc_model::TestStatus::Blocked => {
+            result.failure =
+                result.failure.map(|failure| vc_model::Failure { code: Some("V5101".to_owned()), ..failure });
+            Event::TestFinished { result }
+        }
+        other => other,
+    };
+    events.into_iter().map(cause).collect()
+}
+
 /// The script's events with its failed test allowed to fail for `upstream sandbox` (D248).
 pub fn allowing(events: Vec<Event>) -> Vec<Event> {
     let allow = |mut result: TestResult| {
         result.status = TestStatus::AllowedFailure;
-        result.skip_reason = Some("upstream sandbox".to_owned());
+        result.reason = Some("upstream sandbox".to_owned());
         result
     };
     let event = |event| match event {
@@ -336,10 +350,10 @@ fn finished(test: TestId, instance: Option<u32>, status: TestStatus, failure: Op
         TestStatus::Skipped | TestStatus::Blocked => 0,
         TestStatus::Passed | TestStatus::Failed | TestStatus::AllowedFailure => 1,
     };
-    let skip_reason = (status == TestStatus::Skipped).then(|| "rewrite pending".to_owned());
+    let reason = (status == TestStatus::Skipped).then(|| "rewrite pending".to_owned());
     let instance = instance.map(InstanceId::new);
     let duration = Duration::from_millis(150 * u64::from(attempts));
-    let result = TestResult { test, instance, status, attempts, failure, skip_reason, duration };
+    let result = TestResult { test, instance, status, attempts, failure, reason, duration };
     Event::TestFinished { result }
 }
 

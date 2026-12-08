@@ -1,16 +1,15 @@
-id: checkout.peak
 name: Black Friday checkout mix
 
 mix:
-  - test: users.crud.getsCreatedUser
+  - test: users.crud#getsCreatedUser
     weight: 6
-  - test: catalog.browse.searchesProducts
+  - test: catalog.browse#searchesProducts
     weight: 3
-  - test: orders.checkout.placesOrder
+  - test: orders.checkout#placesOrder
     weight: 1
     thresholds:
       p95:
-        lt: 1200ms
+        $lt: 1200ms
 
 stages:
   - duration: 1m
@@ -23,11 +22,11 @@ stages:
 thinkTime:
   min: 500ms
   max: 2s
-checks: api
+expect: api
 
 thresholds:
   p99:
-    lt: 800ms
+    $lt: 800ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 abortOn: [errorRate]

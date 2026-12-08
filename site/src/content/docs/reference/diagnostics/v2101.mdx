@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2101` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | close var name |
+| Certain fix | the close var name (suggested) |
 
 A `${var.x}` is used, but for some profile nothing sets `x` before that spot: no call `vars`, earlier `save`, file or
 config var, or profile. The diagnostic names the profiles where it is missing and the places it could be set.
@@ -55,7 +55,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V2101 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -65,7 +64,6 @@ apis:
 ```
 
 ```yaml wrong V2101 title="services/users/crud.test.yaml"
-id: users.crud
 name: Users CRUD
 tests:
   - id: getsUser
@@ -75,18 +73,19 @@ tests:
 
 ```console
 $ vc check
-error[V2101]: ${var.userId} is used but never set
- --> services/users/users.api.yaml:7:18
+error[V2101]: `${var.userId}` is used but never set
+ --> services/users/users.api.yaml:6:18
   |
-7 |     path: /users/${var.userId}
-  |                  ^^^^^^^^^^^^^ no level sets userId for profile default
- ::: services/users/crud.test.yaml:6:11
+6 |     path: /users/${var.userId}
+  |                  ^^^^^^^^^^^^^ no level sets `userId` for the profile `dev`
+ ::: services/users/crud.test.yaml:5:11
   |
-6 |     call: users#getUser
+5 |     call: users#getUser
   |           ------------- called from here
   = help: set it in this test's vars, in the file's vars, or in the config's vars
 
 1 error · 0 warnings · 3 files checked
+more checks run once these are fixed
 $ echo $?
 2
 ```

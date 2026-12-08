@@ -53,7 +53,7 @@ pub struct Second {
     pub rows: Vec<Interval>,
     /// The rolling window's totals, over the last [`crate::WINDOW_SECONDS`].
     pub window: Totals,
-    /// Whole iterations per second over the last [`crate::RATE_SECONDS`], for the live view.
+    /// Whole requests per second over the last [`crate::RATE_SECONDS`], for the live view.
     pub rps: u64,
     /// The thresholds failing in the rolling window.
     pub breaching: Vec<Breach>,

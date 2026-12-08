@@ -23,7 +23,7 @@ apis:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `query` | map of name to template | — | no | On an api, a test, a step or a `call`/`test` action. |
+| `query` | map of name to template | — | no | On an api, a test, a step or a `call` action. |
 | value | string, number, boolean, list or template | — | — | Numbers and booleans are sent as text. A list repeats the name. A value that renders `null` is left out. |
 
 ## Examples
@@ -33,7 +33,6 @@ apis:
 The term `café & co` holds an accent, spaces and `&`. Write it as is:
 
 ```yaml title="services/req/req.api.yaml"
-id: req
 baseUrl: ${var.sampleUrl}
 vars:
   pageSize: 20
@@ -168,11 +167,11 @@ tests:
 
 ```console
 $ vc run req.shape
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ req.shape#mergesQuery                                           3ms
 
-1 passed                                                     3ms · profile default
+1 passed                                                     3ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -180,7 +179,7 @@ To remove one of the api's parameters for one call, set it to a var that holds `
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: req.shape
+<Playground client:visible kind="test" code={`
 tests:
   - id: mergesQuery
     call: req#search
@@ -213,18 +212,18 @@ apis:
 ```
 
 ```console
-error[V2302]: expected template, found null
+error[V2302]: expected a template, found null
  --> services/m/m.api.yaml:5:13
   |
 5 |       gone: null
-  |             ^^^^ expected template
+  |             ^^^^ expected a template
 ```
 
 A var no level sets fails `vc check` with [V2101](/vc-rs/reference/diagnostics/v2101/). See also [V2302](/vc-rs/reference/diagnostics/v2302/).
 
 ## Related
 
-- [path](/vc-rs/reference/syntax/path/): path values are not encoded, so they do need `urlEncode`
+- [path](/vc-rs/reference/syntax/path/): each `${…}` value in a path is percent-encoded as one segment, so it needs no `urlEncode`
 - [headers](/vc-rs/reference/syntax/headers/): merged the same way
 - [vars](/vc-rs/reference/syntax/vars/)
 - [Pipes](/vc-rs/reference/pipes/)

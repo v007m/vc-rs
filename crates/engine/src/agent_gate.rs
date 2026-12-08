@@ -1,14 +1,18 @@
-//! The agent policy's gate on what an agent sends (D178, D195): the methods a call or a run
-//! would send, its cleanups and the steps of the `flow` auths it uses included, and the
+//! The agent policy's gate on what an agent sends (D178, D195): the effects a call or a run
+//! would have, by protocol and method (D849), its cleanups and the requests of the `flow` auths
+//! it uses included, and the
 //! `command:` and `function:` actions it would run (D202), judged and, where the policy asks,
 //! approved before anything goes out; and the log entry once it is done, or once it fails
 //! before the gate (D204).
+
+mod effects;
+mod sends;
 
 use std::collections::BTreeSet;
 
 use serde_json::json;
 use vc_executor::auth_steps;
-use vc_model::{Action, ActionId, ActionKind, ApiId, Method, Plan, Program, TestBody, TestId};
+use vc_model::{Action, ActionId, ActionKind, ApiId, Effect, Method, Plan, Program, TestBody, TestId};
 
 use crate::approvals::{APPROVAL_WAIT, Admission, AgentOutcome};
 use crate::plan::Prepared;
@@ -19,8 +23,11 @@ use crate::{Engine, EngineError, RunRequest, history};
 /// The tool an agent's run is judged and logged as.
 pub const RUN_TOOL: &str = "run_tests";
 
-/// What a person can do about a refused agent call.
+/// What a person can do about an agent call that was asked about and not approved.
 pub const REFUSED_HELP: &str = "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`";
+
+/// What a person can do about a call a `deny` rule refused: no request exists to approve.
+pub const DENIED_HELP: &str = "a person can widen the profile's `agents` block in vibranium.config.yaml";
 
 /// An admitted agent call, and who approved it.
 pub type Gated = (AgentCall, Option<String>);
@@ -37,7 +44,10 @@ impl Engine {
             Admission::Allowed { approved_by } => {
                 Ok((AgentCall { started_ms: Some(self.clock.now_ms()), ..call }, approved_by))
             }
-            Admission::Refused { reason } => Err(EngineError::Refused { reason, help: Some(REFUSED_HELP.to_owned()) }),
+            Admission::Refused { reason, by_rule } => {
+                let help = if by_rule { DENIED_HELP } else { REFUSED_HELP };
+                Err(EngineError::Refused { reason, help: Some(help.to_owned()) })
+            }
         }
     }
 
@@ -58,7 +68,7 @@ impl Engine {
         let selector = history::selector(&request.plan.select);
         let reached = plan_reach(&prepared.program, &prepared.plan);
         let summary = format!("run {count} {tests} {selector}").trim_end().to_owned();
-        let call = AgentCall { methods: reached.methods, code: reached.code, runs: true, summary, ..call };
+        let call = AgentCall { effects: reached.effects, code: reached.code, runs: true, summary, ..call };
         self.gated(call).await.map(Some)
     }
 
@@ -107,10 +117,13 @@ pub fn run_call(request: &RunRequest) -> Option<AgentCall> {
     })
 }
 
-/// What a call or a run reaches: the methods it sends and the code it runs, in order, each once.
+/// What a call or a run reaches: the methods it sends, their effects and the code it runs, in
+/// order, each once.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Reached {
     pub methods: Vec<Method>,
+    /// What the requests do to the service, which the policy judges (D849).
+    pub effects: Vec<Effect>,
     /// Each `command:` and `function:` action, named by the test or block it sits in and what
     /// it runs.
     pub code: Vec<String>,
@@ -124,7 +137,7 @@ pub fn call_reach(program: &Program, action: ActionId, keep: bool) -> Reached {
     let mut reach = Reach::new(program, program.str(api.sym()).unwrap_or_default());
     if keep {
         reach.seen.insert(Seen::Api(*api));
-        reach.method(program.apis.get(api).map_or(Method::Get, |api| api.method));
+        reach.api_methods(*api);
     }
     reach.action(action);
     reach.reached
@@ -198,7 +211,10 @@ impl<'p> Reach<'p> {
                 self.code(&format!("command `{text}`"));
             }
             ActionKind::Function(hook) => self.code(&format!("function `{}#{}`", hook.file, hook.export)),
-            ActionKind::Inline(inline) => self.method(inline.method),
+            ActionKind::Inline(inline) => {
+                self.method(inline.method);
+                self.effect(Effect::of_method(inline.method));
+            }
         }
     }
 
@@ -217,6 +233,16 @@ impl<'p> Reach<'p> {
         }
     }
 
+    fn effect(&mut self, effect: Effect) {
+        if !self.reached.effects.contains(&effect) {
+            self.reached.effects.push(effect);
+        }
+    }
+
+    fn shown(&self, id: ApiId) -> &str {
+        self.program.str(id.sym()).unwrap_or_default()
+    }
+
     fn code(&mut self, what: &str) {
         let named = format!("{}: {what}", self.place);
         if !self.reached.code.contains(&named) {
@@ -229,9 +255,22 @@ impl<'p> Reach<'p> {
         if !self.seen.insert(Seen::Api(id)) {
             return;
         }
-        self.method(api.method);
+        self.api_methods(id);
         if let Some(cleanup) = api.cleanup {
             self.action(cleanup);
+        }
+    }
+
+    /// What the api `id` sends: its protocol's methods and its effects, and, for a protocol no rule
+    /// classifies, code, which always asks.
+    fn api_methods(&mut self, id: ApiId) {
+        let Some(api) = self.program.apis.get(&id) else { return };
+        for effect in effects::effects(api) {
+            self.effect(effect);
+        }
+        match sends::sends(api) {
+            Some(methods) => methods.into_iter().for_each(|method| self.method(method)),
+            None => self.code(&format!("a `{}` api `{}` that no rule classifies", api.protocol.key(), self.shown(id))),
         }
     }
 

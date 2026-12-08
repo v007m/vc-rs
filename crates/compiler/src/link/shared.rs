@@ -40,7 +40,7 @@ fn missing_id(source: &Source<'_>, (action, block): (&Node, &str), taken: &HashS
     let start = span.start;
     let indent = " ".repeat(usize::try_from(start.column).unwrap_or(1).saturating_sub(1));
     let edit = TextEdit::replace(SourceSpan::new(source.file, start, start), format!("id: {id}\n{indent}"));
-    let title = format!("Add id: {id}");
+    let title = format!("Add `id: {id}`");
     let fix = if taken.contains(id) { Fix::suggested(title, vec![edit]) } else { Fix::certain(title, vec![edit]) };
     diagnostic.fix(fix)
 }

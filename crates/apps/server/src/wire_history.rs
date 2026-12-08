@@ -42,7 +42,8 @@ pub fn test(row: &TestRow) -> wire::Test {
         duration_ms: row.duration_ms,
         failure: row.message.clone().map(|message| wire::Failure { message, ..wire::Failure::default() }),
         blocked_by: row.blocked_by.clone(),
-        skip_reason: row.skip_reason.clone(),
+        skip_reason: row.reason.clone(),
+        reason: row.reason.clone(),
         checks: row.checks.iter().map(check).collect(),
         exchanges: row.exchanges.iter().map(exchange).collect(),
     }

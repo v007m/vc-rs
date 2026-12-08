@@ -1,0 +1,71 @@
+---
+title: "V2214 — Two keys that exclude each other"
+description: "Two keys of one map are written, and only one of them can apply."
+sidebar:
+  label: "V2214 Two keys that exclude each other"
+  order: 2214
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2214` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+Two keys of one map are written, and only one of them can apply. `repeat` runs a step a fixed number of times and
+`forEach` runs it once per element, so a step or an action cannot take both. Keep the one you mean, or put the other on an outer or
+an inner step. A test with `examples` and `repeat` is not this error: it runs every row `repeat` times, rows × repeat.
+
+## Wrong
+
+```yaml wrong V2214 title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
+```yaml wrong V2214 title="services/users/crud.test.yaml"
+tests:
+  - id: getsUsers
+    steps:
+      - call: users#getUser
+        repeat: 3
+        forEach: [1, 2, 3]
+```
+
+## Right
+
+```yaml title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/1
+```
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: getsUsers
+    steps:
+      - call: users#getUser
+        forEach: [1, 2, 3]
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2214
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

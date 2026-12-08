@@ -1,5 +1,5 @@
 profiles:
-  - id: dev
+  - profile: dev
     vars: {userId: 1}
 tests:
   - id: getsUser

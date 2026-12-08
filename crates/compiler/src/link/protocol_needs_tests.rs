@@ -20,20 +20,23 @@ fn needs(apis: &str) -> Vec<Diagnostic> {
 fn an_http_api_without_a_path_is_reported_as_the_shape_check_would() {
     let found = needs("baseUrl: http://x\napis:\n  - id: get\n");
     let [missing] = found.as_slice() else { panic!("{found:?}") };
-    assert_eq!(missing.message, "an apiEntry needs `path`");
+    assert_eq!(missing.message, "an api needs `path`");
     assert_eq!((missing.primary.span.start.line, missing.primary.span.start.column), (3, 5));
     assert_eq!(missing.help, ["add `path: /users/${var.userId}`: Appended to `baseUrl`"]);
 }
 
 #[test]
-fn a_graphql_api_needs_a_query_but_no_path() {
-    let found = needs("baseUrl: http://x\ntype: graphql\napis:\n  - id: getUser\n    body: {variables: {}}\n");
+fn a_graphql_api_needs_a_document_but_no_path() {
+    let found = needs("baseUrl: http://x\ntype: graphql\napis:\n  - id: getUser\n    vars: {}\n");
     let [missing] = found.as_slice() else { panic!("{found:?}") };
-    assert_eq!(missing.message, "a `graphql` api needs `body.query`");
+    assert_eq!(missing.message, "a `graphql` api needs `graphql.document`");
     assert_eq!(missing.primary.span.start.line, 4);
-    assert_eq!(missing.help, ["add `body.query`: a `graphql` api cannot be sent without it"]);
-    let written = "baseUrl: http://x\napis:\n  - id: getUser\n    type: graphql\n    body: {query: '{ me { id } }'}\n";
+    assert_eq!(missing.help, ["add `graphql.document`: a `graphql` api cannot be sent without it"]);
+    let written =
+        "baseUrl: http://x\napis:\n  - id: getUser\n    type: graphql\n    graphql: {document: '{ me { id } }'}\n";
     assert_eq!(needs(written), []);
+    let old = "baseUrl: http://x\napis:\n  - id: getUser\n    type: graphql\n    body: {query: '{ me { id } }'}\n";
+    assert_eq!(needs(old), [], "the old `body.query` still counts");
 }
 
 #[test]
@@ -42,6 +45,6 @@ fn an_api_without_a_body_needs_one_only_when_it_is_graphql() {
     let found = needs("baseUrl: http://x\napis:\n  - id: get\n    type: graphql\n");
     assert_eq!(
         found.iter().map(|found| found.message.as_str()).collect::<Vec<_>>(),
-        ["a `graphql` api needs `body.query`"]
+        ["a `graphql` api needs `graphql.document`"]
     );
 }

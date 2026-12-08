@@ -2,6 +2,7 @@
 //! files, follows each spot's vars per profile, and finds `test:` cycles; the build stage then
 //! turns the units into the program, and the lint stage checks the lifecycle rules over both.
 
+mod action_keys;
 mod assets;
 mod auth_keys;
 mod body_schema;
@@ -13,9 +14,13 @@ mod examples;
 mod exchange_keys;
 mod fakes;
 mod flow;
+mod grpc;
+mod grpc_body;
 mod hooks;
 mod ids;
+mod jwt;
 mod layer;
+mod path_rule;
 mod project;
 mod protocol_checks;
 mod protocol_keys;
@@ -25,6 +30,7 @@ mod reports_dir;
 mod saves;
 mod schedules;
 mod secrets;
+mod shadow;
 mod shared;
 mod sigv4;
 mod spec_files;
@@ -32,19 +38,29 @@ mod tls;
 mod uses;
 
 #[cfg(test)]
+mod renames_tests;
+#[cfg(test)]
+mod test_keys_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wording_tests;
 
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
-use vc_diagnostics::Diagnostics;
+use vc_diagnostics::{Code, Diagnostics, Stage, Stages};
 use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles, SourcePath, SourceSpan, StringTable};
 
 pub use assets::folder;
 pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as schema_nodes};
-pub use build::{ProtocolRulesRegistry, body_path, duration, flag};
+pub use build::{ProtocolRulesRegistry, body_path, duration, flag, root_free};
 pub use data::DataWanted;
-pub use project::{Project, Source, TEST_BLOCKS, actions, list, protocol, text, tls_clients, whole_lines};
+pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
+pub use path_rule::{PATH_RULE, close_names};
+pub use project::{
+    Project, Source, TEST_BLOCKS, actions, list, one_or_more, protocol, schedules, text, tls_clients, whole_lines,
+};
 pub use sigv4::{scopes as sigv4_scopes, secrets as sigv4_secrets};
 pub use tls::{literals as tls_literals, masked};
 pub use uses::piece_refs;
@@ -65,6 +81,9 @@ pub struct Linked {
     pub hooks_wanted: Vec<SourcePath>,
     /// Where the config writes a client key or passphrase as text, for [`masked`] (D353).
     pub secrets: Vec<SourceSpan>,
+    /// The steps that ran: [`Stage::Unit`] and [`Stage::Link`] always, [`Stage::Follow`] when every file was clean
+    /// enough, [`Stage::Lint`] when the program was built.
+    pub stages: Stages,
 }
 
 /// What linking is told besides the units: the names they share, and what the files cannot say.
@@ -89,7 +108,7 @@ pub struct World<'w> {
 /// items may be missing. The lints run over a built program; an error among them drops it.
 pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> Linked {
     let (sources, unreadable) = sources(entries, files);
-    let clean = entries.iter().filter_map(|entry| entry.unit.as_deref()).all(|unit| !unit.diagnostics.has_errors());
+    let clean = migrating_only(entries);
     let project = Project::new(sources, world.strings, unreadable);
     let (data, mut diagnostics) = Data::new(&project, (entries, files), world.assets);
     let data_wanted = data.wanted(&project, world.assets);
@@ -98,13 +117,14 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
     diagnostics.extend(hooks.diagnostics);
     always(&project, (&data, files, world), &mut diagnostics);
     let secrets = tls::secrets(&project, (entries, files));
+    diagnostics.stamp(Stage::Link);
+    let mut stages = Stages::from([Stage::Unit, Stage::Link]);
     if !clean {
-        return Linked { diagnostics, program: None, data_wanted, hooks_wanted, secrets };
+        return Linked { diagnostics, program: None, data_wanted, hooks_wanted, secrets, stages };
     }
-    diagnostics.extend(flow::check(&project));
-    cycles::check(&project, &mut diagnostics);
-    shared::check(&project, &mut diagnostics);
-    let program = if diagnostics.has_errors() {
+    stages.insert(Stage::Follow);
+    follow(&project, &data, &mut diagnostics);
+    let program = if diagnostics.has_errors() || !all_error_free(entries) {
         None
     } else {
         let none = SchemaNames::default();
@@ -112,13 +132,39 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
     };
     if let Some(program) = &program {
         diagnostics.extend(lints((&project, data.documents()), program, world.today));
+        stages.insert(Stage::Lint);
     }
     let program = program.filter(|_| !diagnostics.has_errors());
-    Linked { diagnostics, program, data_wanted, hooks_wanted, secrets }
+    Linked { diagnostics, program, data_wanted, hooks_wanted, secrets, stages }
+}
+
+/// The checks that follow vars, `test:` references and reuse through the project.
+fn follow(project: &Project<'_>, data: &Data<'_>, diagnostics: &mut Diagnostics) {
+    diagnostics.extend(flow::check(project, data));
+    cycles::check(project, diagnostics);
+    shared::check(project, diagnostics);
+    diagnostics.stamp(Stage::Follow);
 }
 
 /// The ID, reference, asset, data, key and profile checks, which run whether or not a file has
 /// an error of its own.
+/// Whether every unit's only errors are V1019. The unit's tree is already migrated in memory
+/// (`stage::unit`), so such a unit links as if its old spellings were fixed, and its link-stage
+/// V1019s show beside the key-level ones in one pass.
+#[must_use]
+pub fn migrating_only(entries: &[CacheEntry]) -> bool {
+    entries.iter().filter_map(|entry| entry.unit.as_deref()).all(|unit| migrating(&unit.diagnostics))
+}
+
+fn migrating(diagnostics: &Diagnostics) -> bool {
+    diagnostics.iter().filter(|found| found.is_error()).all(|found| found.code == Code::V1019)
+}
+
+/// Whether no unit has an error at all, V1019 included: a file with an old spelling builds no program.
+fn all_error_free(entries: &[CacheEntry]) -> bool {
+    entries.iter().filter_map(|entry| entry.unit.as_deref()).all(|unit| !unit.diagnostics.has_errors())
+}
+
 fn always(
     project: &Project<'_>,
     (data, files, world): (&Data<'_>, &SourceFiles, &World<'_>),
@@ -132,11 +178,14 @@ fn always(
     diagnostics.extend(data::unknown(project, data));
     diagnostics.extend(fakes::check(project));
     diagnostics.extend(auth_keys::check(project));
+    diagnostics.extend(jwt::check(project));
     diagnostics.extend(tls::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
     diagnostics.extend(exchange_keys::check(project));
+    diagnostics.extend(action_keys::check(project));
     diagnostics.extend(protocol_needs::check(project));
     diagnostics.extend(protocol_checks::check(project, data.documents()));
+    diagnostics.extend(grpc::check(project, &grpc::Given { data, files, assets: world.assets }));
     diagnostics.extend(reports_dir::check(project));
     diagnostics.extend(schedules::check(project));
     diagnostics.extend(shared::profiles(project));
@@ -150,6 +199,7 @@ fn lints((project, documents): (&Project<'_>, &Documents<'_>), program: &Program
     let cx = LintCx { project, program, rules: &rules, documents, operations: &operations, today };
     let mut diagnostics = LintRegistry::builtin().run(&cx);
     diagnostics.extend(LintRegistry::conventions().run(&cx));
+    diagnostics.stamp(Stage::Lint);
     diagnostics
 }
 
@@ -160,7 +210,7 @@ fn sources<'a>(entries: &'a [CacheEntry], files: &'a SourceFiles) -> (Vec<Source
     for entry in entries {
         let (Some(unit), Some(file)) = (entry.unit.as_deref(), files.get(entry.file)) else { continue };
         let Some(kind) = unit.kind else { continue };
-        if unit.diagnostics.has_errors() {
+        if !migrating(&unit.diagnostics) {
             unreadable.insert(if kind == FileKind::Config {
                 String::new()
             } else {

@@ -12,21 +12,21 @@ input_file: crates/compiler/tests/cases/v1005_generator_kind/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "this generator has no kind",
+      "message": "a generator needs `fake`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
           "line": 7,
           "column": 5,
           "endLine": 7,
-          "endColumn": 17
+          "endColumn": 7
         },
-        "text": ""
+        "text": "`fake` is missing"
       },
       "secondary": [],
       "notes": [],
       "help": [
-        "write one of `fromRegExp`, `oneOf`, `int`, `lorem`"
+        "add `fake: string.fromRegExp('[A-Z][a-z]{4,12} Team')`: The Faker call, written as in `${fake.…}` without the wrapper"
       ],
       "fixes": []
     }

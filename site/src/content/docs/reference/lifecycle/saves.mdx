@@ -1,0 +1,108 @@
+---
+title: "`saves`"
+description: "saves declares the names a function or test action saves, so vc check can count them as set."
+sidebar: { order: 13 }
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`vc check` cannot always see what a `function:` or `test:` action saves. `saves: [name, …]` declares those names, so a var read later counts as set.
+
+```yaml
+before:
+  - function: ../../hooks/seed.ts#seedTenant
+    vars:
+      name: acme
+    saves: [tenantId, profiles]
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `saves` | list of names | — | no | On `function:` and `test:` actions only |
+
+## Examples
+
+Without `saves`, `vc check` reports the var as never set. The call, `demo#whoami`, is a `GET /echo` on the demo server (`vc demo start`):
+
+```yaml
+before:
+  - function: ../../hooks/seed.ts#seedTenant
+    vars:
+      name: acme
+call: demo#whoami
+query:
+  tenant: ${var.tenantId}
+  profiles: ${var.profiles}
+```
+
+```console
+error[V2101]: `${var.profiles}` is used but never set
+```
+
+The check reports that no level sets `profiles` for the active profile. Add the names to `saves` and the check passes.
+
+A reused test needs `saves` only for a name `vc check` can't see it save, one that a `function:` step inside it returns. What its calls save is already known. If `makesAnItem` also ran a function that returned `sessionId`:
+
+```yaml
+before:
+  - test: demo.reuse#makesAnItem
+    saves: [sessionId]
+```
+
+Using a name that an action saved without declaring it is a warning. The run goes on:
+
+```console
+! warning[V5108]: `var.profiles` was saved by a `function:` step that does not declare it; add `saves: [profiles]` to that step
+```
+
+Declaring a name the action did not save fails the action. This function returns `42`, so nothing is saved:
+
+```yaml
+before:
+  - function: ../../hooks/seed.ts#returnsNothing
+    saves: [tenantId]
+```
+
+```console
+⊘ demo.fails#missesASavedName blocked                           238ms
+  error[V5106]: blocked by function hooks/seed.ts#returnsNothing
+  error[V5109]: declared in `saves` but not saved: `tenantId`
+     = at: function hooks/seed.ts#returnsNothing
+```
+
+<Playground client:visible kind="test" code={`tests:
+  - id: usesATenant
+    name: Uses a tenant made by a function
+    before:
+      - function: ../../hooks/seed.ts#seedTenant
+        vars:
+          name: acme
+        saves: [tenantId, profiles]
+    call: demo#whoami
+    query:
+      tenant: \${var.tenantId}
+      profiles: \${var.profiles}
+`} />
+
+## How it behaves
+
+- `saves` only tells `vc check` and the run what to expect. The values themselves come from what the action returns or saves.
+- In `beforeRun` and `beforeAll`, the provided names live under the action's `id`, as with any shared save.
+- `call:` actions do not need `saves`: vc reads the api's `save`.
+
+## Common errors
+
+- [V2101](/vc-rs/reference/diagnostics/v2101/): a var is used but never set. Add it to `saves`.
+- [V5108](/vc-rs/reference/diagnostics/v5108/): a saved name is read but not declared (warning).
+- [V5109](/vc-rs/reference/diagnostics/v5109/): a declared name was not saved.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="function action" href="/vc-rs/reference/lifecycle/function/" />
+  <LinkCard title="test action" href="/vc-rs/reference/lifecycle/test-action/" />
+  <LinkCard title="Shared values" href="/vc-rs/reference/lifecycle/shared-values/" />
+</CardGrid>

@@ -21,7 +21,7 @@ macro_rules! code_table {
 
 code_table! {
     // V1xxx: syntax
-    V1001 = 1001, Error, "File is not valid YAML or JSON, or its suffix is not a known kind";
+    V1001 = 1001, Error, "File is not valid YAML or JSON";
     V1002 = 1002, Error, "YAML structure error (indentation, a mapping expected)";
     V1003 = 1003, Error, "`syntaxVersion` newer than this Vibranium, or missing";
     V1004 = 1004, Error, "Unknown key";
@@ -38,6 +38,8 @@ code_table! {
     V1015 = 1015, Error, "GraphQL schema file is neither SDL nor an introspection result";
     V1016 = 1016, Error, "Client certificate given two ways, or not at all";
     V1017 = 1017, Error, "Not a host pattern";
+    V1018 = 1018, Error, "A `.proto` file does not compile";
+    V1019 = 1019, Error, "Renamed or moved key";
     // V2xxx: references and types
     V2001 = 2001, Error, "Duplicate ID";
     V2002 = 2002, Error, "Unknown auth, profile, dataset or generator";
@@ -45,15 +47,14 @@ code_table! {
     V2004 = 2004, Error, "`$file`, spec or snapshot reference not found";
     V2005 = 2005, Error, "Hook export not found";
     V2006 = 2006, Error, "Reserved ID";
-    V2007 = 2007, Error, "File ID doesn't match its path";
     V2008 = 2008, Error, "Hook import not allowed";
     V2009 = 2009, Error, "`operationName` does not pick one query or mutation";
     V2011 = 2011, Error, "A client certificate, key or trusted root file cannot be read";
     V2012 = 2012, Error, "A client certificate, key or trusted root does not load";
     V2101 = 2101, Error, "Var used but never set for some profile";
-    V2102 = 2102, Error, "`${item}`, `${example}` or `${iteration}` used outside its block";
+    V2102 = 2102, Error, "`${item}`, `${example}`, `${iteration}` or `${field}` used outside its block";
     V2103 = 2103, Error, "Unknown example or dataset column";
-    V2105 = 2105, Error, "Template or CEL root not available at that spot";
+    V2105 = 2105, Error, "Unknown root, step or part, or one not available at that spot";
     V2106 = 2106, Error, "`${secret.X}` names a secret `.env.schema` does not declare";
     V2107 = 2107, Error, "`${env.X}` names a secret declared in `.env.schema`";
     V2108 = 2108, Error, "GraphQL variable missing from `variables`";
@@ -62,8 +63,12 @@ code_table! {
     V2205 = 2205, Error, "Cycle through `test:` reuse";
     V2210 = 2210, Error, "Shared action saves values but has no `id`";
     V2211 = 2211, Error, "A key that works only beside another one that is missing";
-    V2213 = 2213, Error, "A key that does not apply to the api's `type`";
-    V2301 = 2301, Error, "Invalid duration or size";
+    V2213 = 2213, Error, "A key that does not apply where it is written";
+    V2214 = 2214, Error, "Two keys that exclude each other";
+    V2215 = 2215, Error, "An action `id` equals a var name in scope";
+    V2216 = 2216, Error, "Matcher and literal keys in one map";
+    V2217 = 2217, Error, "A matcher inside a literal object";
+    V2301 = 2301, Error, "Invalid duration, size or rate";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
     V2304 = 2304, Error, "Pipe or path cannot apply to that value's type";
@@ -79,26 +84,29 @@ code_table! {
     V2315 = 2315, Error, "GraphQL variable value does not fit its type";
     V2316 = 2316, Error, "An AWS signing `region` or `service` is not a scope name";
     V2317 = 2317, Error, "A schedule's `cron` is not five cron fields";
+    V2318 = 2318, Error, "A `clientAssertion` is set beside a `clientSecret`";
+    V2319 = 2319, Error, "Unknown gRPC service or rpc";
+    V2320 = 2320, Error, "A gRPC request field does not fit its message";
+    V2321 = 2321, Error, "An `exchange` does not fit the rpc's streaming kind";
+    V2322 = 2322, Error, "A JWT's `headers` set `alg`";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";
     V3103 = 3103, Error, "`skip` without a reason";
     V3104 = 3104, Warning, "Skip expired; the test runs again";
+    V3105 = 3105, Error, "`allowFailure` without a reason";
     V3107 = 3107, Warning, "A client certificate expires within 30 days";
     V3108 = 3108, Warning, "A client certificate has expired or is not valid yet";
     V3201 = 3201, Warning, "`PUT`, `PATCH` or `DELETE` uses a shared value from `beforeRun` or `beforeAll`";
     V3202 = 3202, Warning, "`cache` on a per-test action";
     V3203 = 3203, Warning, "Call to a `deprecated` api";
     V3204 = 3204, Warning, "Unquoted value that YAML cut at `  # ` (a comment)";
-    V3205 = 3205, Warning, "A test-level `body` default reaches a GET or HEAD step";
-    V3206 = 3206, Warning, "A test-level default that no step uses";
-    V3207 = 3207, Warning, "A key a `test:` action ignores";
-    V3208 = 3208, Warning, "A literal object whose one key is close to a matcher's name";
+    V3210 = 3210, Warning, "An HS* signing secret is shorter than its hash";
     // V4xxx: conventions
     V4001 = 4001, Warning, "Test ID breaks the convention";
     V4002 = 4002, Warning, "Api ID breaks the convention";
-    V4003 = 4003, Warning, "File name or folder breaks the convention";
-    V4004 = 4004, Warning, "Tag, profile or dataset name breaks the convention";
+    V4003 = 4003, Warning, "File name breaks the convention";
+    V4004 = 4004, Warning, "Tag or profile ID breaks the convention";
     V4005 = 4005, Warning, "`baseUrl` ends in `/`, or a `path` does not start with one";
     V4006 = 4006, Warning, "A `path` holds a `{name}` placeholder";
     V4007 = 4007, Warning, "A value in a `path` ends in the `urlEncode` pipe, which a run applies already";
@@ -108,6 +116,13 @@ code_table! {
     V4012 = 4012, Warning, "A client key file can be read by other users";
     V4013 = 4013, Warning, "A client key or passphrase is written in the config";
     V4014 = 4014, Warning, "An AWS secret access key or session token is written in the config";
+    V4015 = 4015, Warning, "A JWT signing key is written in the config";
+    V4016 = 4016, Warning, "A path starts with `$`";
+    V4017 = 4017, Warning, "A save shadows a later call's api default";
+    V4018 = 4018, Warning, "A `VIB_*` environment variable is set; the prefix is now `VC_`";
+    V4019 = 4019, Warning, "An example column is hidden by a test var";
+    V4020 = 4020, Warning, "A `VC_*` environment variable is set that vc does not read";
+    V4021 = 4021, Warning, "A config tag or selector matches no test";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";
@@ -116,8 +131,8 @@ code_table! {
     V5105 = 5105, Error, "Transport error";
     V5106 = 5106, Error, "A lifecycle action this test needs failed";
     V5107 = 5107, Warning, "Cleanup failed";
-    V5108 = 5108, Warning, "A dynamically saved value is used but not declared in `provides`";
-    V5109 = 5109, Error, "A value declared in `provides` was not saved";
+    V5108 = 5108, Warning, "A dynamically saved value is used but not declared in `saves`";
+    V5109 = 5109, Error, "A value declared in `saves` was not saved";
     V5110 = 5110, Error, "Command exited non-zero";
     V5111 = 5111, Error, "Template failed to render at run time";
     V5112 = 5112, Error, "Dataset row missing a column";
@@ -131,13 +146,15 @@ code_table! {
     V5120 = 5120, Warning, "A run cannot use a plugin in the config";
     V5121 = 5121, Warning, "The project's report folder leads outside the project";
     V5123 = 5123, Error, "An `expect.errors` check failed";
-    V5124 = 5124, Error, "The response is not a GraphQL response";
+    V5124 = 5124, Error, "The response is not a GraphQL or gRPC response";
     V5125 = 5125, Error, "A client certificate or trusted root cannot be read";
     V5126 = 5126, Error, "A client certificate's parts do not fit together";
     V5127 = 5127, Error, "The server refused the client certificate";
-    V5128 = 5128, Warning, "The response has GraphQL errors";
-    V5129 = 5129, Warning, "Save skipped: the response has GraphQL errors";
     V5130 = 5130, Error, "A `receive` was not met before the stream ended or the time ran out";
     V5131 = 5131, Error, "The stream did not open";
     V5132 = 5132, Error, "A client's report folder is not inside the project";
+    V5133 = 5133, Error, "A signing key cannot be read or does not fit its algorithm";
+    V5134 = 5134, Error, "The server did not agree to HTTP/2, which gRPC needs";
+    V5135 = 5135, Error, "A gRPC call does not fit the descriptors the server reflected";
+    V5136 = 5136, Error, "The server does not support gRPC reflection";
 }

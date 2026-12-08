@@ -80,12 +80,26 @@ fn check(tls: &str, findings: Vec<TlsFinding>) -> (Vec<Found>, Receiver<Vec<Stri
     (found.map(|found| (found.clone(), span(found))).collect(), told)
 }
 
+/// The paths of `certs/` the config names, as empty files, so the `$file` they migrate to (D875)
+/// is in the project; what the factory reads is scripted.
+pub fn named_files(config: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for word in config.split(|part: char| !(part.is_ascii_alphanumeric() || "/._-".contains(part))) {
+        if word.starts_with("certs/") && !found.iter().any(|known| known == word) {
+            found.push(word.to_owned());
+        }
+    }
+    found
+}
+
 /// An engine on a project of `config` and an api file, with a factory finding `findings`.
 fn engine(config: &str, findings: Vec<TlsFinding>) -> (Engine, Receiver<Vec<String>>) {
-    let files = [
+    let named = named_files(config);
+    let mut files = vec![
         ("vibranium.config.yaml", config.as_bytes()),
         (API, b"baseUrl: http://x\napis:\n  - id: list\n    method: GET\n    path: /users\n".as_slice()),
     ];
+    files.extend(named.iter().map(|path| (path.as_str(), b"".as_slice())));
     let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
     let (asked, told) = channel();
     let env = [("CA", "x"), ("KEY", "x"), ("P12", "x"), ("PASS", "x")];
@@ -125,17 +139,18 @@ fn valid(from: i64, until: i64) -> TlsFinding {
     TlsFinding::Validity { part: client("good", "cert"), not_before: at(from, 43_200), not_after: at(until, 43_200) }
 }
 
-const GOOD: &str = "    clients:\n      - id: good\n        cert: certs/god.pem\n        key: certs/good.key\n";
+const GOOD: &str =
+    "    clients:\n      - id: good\n        cert: {$file: certs/god.pem}\n        key: {$file: certs/good.key}\n";
 
 const PEM: &str = "-----BEGIN CERTIFICATE-----";
 
 #[test]
 fn probes_each_value_written_as_text_under_every_profile() {
     let tls = format!(
-        "    ca:\n      - certs/ca.pem\n      - ${{env.CA}}\n      - |\n        {PEM}\n        AA==\n        -----END CERTIFICATE-----\n\
+        "    ca:\n      - {{$file: certs/ca.pem}}\n      - ${{env.CA}}\n      - |\n        {PEM}\n        AA==\n        -----END CERTIFICATE-----\n\
          \x20   clients:\n\
-         \x20     - id: good\n        cert: ' certs/good.pem '\n        key: ${{env.KEY}}\n\
-         \x20     - id: stage\n        profiles: [staging]\n        cert: certs/stage.pem\n        key: certs/stage.key\n\
+         \x20     - id: good\n        cert: {{$file: certs/good.pem}}\n        key: ${{env.KEY}}\n\
+         \x20     - id: stage\n        profiles: [staging]\n        cert: {{$file: certs/stage.pem}}\n        key: {{$file: certs/stage.key}}\n\
          \x20     - id: rendered\n        cert: ${{env.KEY}}\n        key: ${{env.KEY}}\n\
          \x20     - id: bank\n        pkcs12: certs/bank.p12\n        passphrase: fixture\n\
          \x20     - id: open\n        pkcs12: certs/open.p12\n\
@@ -168,7 +183,7 @@ fn asks_nothing_when_no_value_is_written_as_text() {
 }
 
 #[test]
-fn offers_the_one_close_name_in_the_folder_as_a_certain_fix() {
+fn offers_the_one_close_name_in_the_folder_as_a_suggested_fix() {
     let (found, span) = one(GOOD, unreadable(client("good", "cert"), &["good.pem", "ca.pem", "good.key"]));
     assert_eq!(
         (found.code, span.as_str(), found.primary.text.as_str()),
@@ -180,12 +195,20 @@ fn offers_the_one_close_name_in_the_folder_as_a_certain_fix() {
     );
     assert_eq!(found.help, ["did you mean `certs/good.pem`?"]);
     let [fix] = found.fixes.as_slice() else { panic!("{:?}", found.fixes) };
-    assert!(fix.certain && fix.title == "Replace with certs/good.pem", "{fix:?}");
+    assert!(!fix.certain && fix.title == "Write `certs/good.pem`", "{fix:?}");
     let [edit] = fix.edits.as_slice() else { panic!("{:?}", fix.edits) };
     assert_eq!(
         (edit.range.clone(), edit.new_text.as_str()),
         (found.primary.span.start.offset..found.primary.span.end.offset, "certs/good.pem")
     );
+}
+
+#[test]
+fn a_missing_pem_is_not_fixed_to_the_key() {
+    let tls = GOOD.replace("certs/god.pem", "certs/payments-client.pem");
+    let (found, _) = one(&tls, unreadable(client("good", "cert"), &["payments-client.key"]));
+    assert!(found.fixes.is_empty(), "{found:?}");
+    assert_eq!(found.help, [vc_compiler::PATH_RULE]);
 }
 
 #[test]
@@ -199,17 +222,17 @@ fn only_suggests_a_name_for_a_quoted_path_or_one_of_several() {
         "{found:?}"
     );
     let (found, _) = one(GOOD, unreadable(client("good", "cert"), &["ca.pem"]));
-    assert!(found.fixes.is_empty() && found.help == ["paths are relative to the project root"], "{found:?}");
+    assert!(found.fixes.is_empty() && found.help == [vc_compiler::PATH_RULE], "{found:?}");
 }
 
 #[test]
 fn underlines_the_ca_entry_a_finding_names() {
-    let (found, span) = one("    ca: certs/ca.pem\n", unreadable(TlsPart::Ca(0), &[]));
+    let (found, span) = one("    ca: {$file: certs/ca.pem}\n", unreadable(TlsPart::Ca(0), &[]));
     assert_eq!((found.code, span.as_str()), (Code::V2011, "certs/ca.pem"));
-    let list = "    ca:\n      - certs/one.pem\n      - certs/two.pem\n";
+    let list = "    ca:\n      - {$file: certs/one.pem}\n      - {$file: certs/two.pem}\n";
     let (found, span) = one(list, unreadable(TlsPart::Ca(1), &[]));
     assert_eq!((span.as_str(), found.message.split(':').next()), ("certs/two.pem", Some("`ca` certificate 2")));
-    let (found, span) = one("    ca: certs/ca.pem\n", unreadable(TlsPart::Ca(5), &[]));
+    let (found, span) = one("    ca: {$file: certs/ca.pem}\n", unreadable(TlsPart::Ca(5), &[]));
     assert_eq!((found.code, span.as_str()), (Code::V2011, "certs/ca.pem"), "no entry 5: the whole `ca`");
     let (_, span) = one(list, unreadable(TlsPart::Ca(5), &[]));
     assert!(span.contains("certs/one.pem") && span.contains("certs/two.pem"), "the whole list: {span}");
@@ -219,8 +242,8 @@ fn underlines_the_ca_entry_a_finding_names() {
 
 #[test]
 fn fixes_a_name_in_a_flow_list_in_place() {
-    let (found, span) = one("    ca: [ certs/ca.pm ]\n", unreadable(TlsPart::Ca(0), &["ca.pem"]));
-    assert_eq!(span, "certs/ca.pm", "the name alone, without the list's padding");
+    let (found, span) = one("    ca: [ {$file: certs/cb.pem} ]\n", unreadable(TlsPart::Ca(0), &["ca.pem"]));
+    assert_eq!(span, "certs/cb.pem", "the name alone, without the list's padding");
     let [fix] = found.fixes.as_slice() else { panic!("{:?}", found.fixes) };
     assert_eq!(fix.edits[0].new_text, "certs/ca.pem");
 }
@@ -238,7 +261,7 @@ fn reports_material_that_does_not_load_or_fit_as_v2012() {
     let part = TlsPart::Client { id: "good".to_owned(), field: None };
     let (found, span) = one(GOOD, TlsFinding::Mismatch { part, reason: "the key is not the certificate's".to_owned() });
     assert_eq!((found.code, found.primary.text.as_str()), (Code::V2012, "does not fit"));
-    assert!(span.starts_with("id: good") && span.contains("key: certs/good.key"), "the whole entry: {span}");
+    assert!(span.starts_with("id: good") && span.contains("key: {$file: certs/good.key}"), "the whole entry: {span}");
     assert_eq!(found.help, ["use the key issued with the certificate, or the bundle's own passphrase"]);
 }
 
@@ -364,11 +387,23 @@ fn reads_nothing_for_a_check_of_paths_that_leave_out_the_config() {
 
 #[test]
 fn a_fix_gathers_the_close_name_for_a_file_that_cannot_be_read() {
-    let (engine, told) = engine(&config(GOOD), vec![unreadable(client("good", "cert"), &["good.pem"])]);
+    let old =
+        GOOD.replace("{$file: certs/god.pem}", "certs/god.pem").replace("{$file: certs/good.key}", "certs/good.key");
+    let (engine, told) = engine(&config(&old), vec![unreadable(client("good", "cert"), &["good.pem"])]);
     let fixes = engine.fix(&CheckRequest::default()).unwrap();
-    assert!(told.try_recv().is_ok(), "the fix reads the files as the check does");
-    assert_eq!(fixes.changes.titles, ["Replace with certs/good.pem"]);
-    let [change] = fixes.changes.files.as_slice() else { panic!("{:?}", fixes.changes.files) };
-    assert!(change.after.contains("        cert: certs/good.pem\n"), "{}", change.after);
-    assert!(fixes.report.diagnostics.iter().any(|found| found.code == Code::V2011), "the check as it is now");
+    // V1019 is an error, so the files are not read until the old spelling is fixed (D875); the
+    // close name is offered once the path is a `{$file}` (V2004), by the next pass of `--fix`.
+    assert!(told.try_recv().is_err(), "nothing is read while the file has an old spelling");
+    assert_eq!(fixes.changes.titles, ["Write `cert: {$file: certs/god.pem}`", "Write `key: {$file: certs/good.key}`"]);
+    assert!(fixes.report.diagnostics.iter().any(|found| found.code == Code::V1019 && found.is_error()));
+}
+
+#[test]
+fn v2012_help_states_the_path_rule() {
+    let reason = "it holds no PEM certificate".to_owned();
+    let (found, _) = one(GOOD, TlsFinding::Unusable { part: client("good", "cert"), reason });
+    let help = found.help.join(" ");
+    assert!(help.contains("PEM text or `{$file: path}`"), "{help}");
+    assert!(help.contains("a leading `/` is the project root"), "{help}");
+    assert!(!help.contains("or inline"), "{help}");
 }

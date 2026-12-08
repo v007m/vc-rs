@@ -72,7 +72,7 @@ impl Bodies {
     /// The value written as `word`, if it is one.
     #[must_use]
     pub fn parse(word: &str) -> Option<Self> {
-        [("none", Self::None), ("failures", Self::Failures), ("all", Self::All)]
+        [("none", Self::None), ("failed", Self::Failures), ("all", Self::All)]
             .into_iter()
             .find_map(|(name, bodies)| (name == word).then_some(bodies))
     }
@@ -108,7 +108,7 @@ mod tests {
     fn bodies_parse_their_words() {
         assert_eq!(Bodies::parse("all"), Some(Bodies::All));
         assert_eq!(Bodies::parse("none"), Some(Bodies::None));
-        assert_eq!(Bodies::parse("failures"), Some(Bodies::Failures));
+        assert_eq!(Bodies::parse("failed"), Some(Bodies::Failures));
         assert_eq!(Bodies::parse("some"), None);
     }
 

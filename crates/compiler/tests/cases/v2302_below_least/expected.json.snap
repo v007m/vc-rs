@@ -117,14 +117,14 @@ input_file: crates/compiler/tests/cases/v2302_below_least/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "`perHost` takes a whole number of at least 1, found -1",
+      "message": "`connectionsPerHost` takes a whole number of at least 1, found -1",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
           "line": 10,
-          "column": 12,
+          "column": 23,
           "endLine": 10,
-          "endColumn": 14
+          "endColumn": 25
         },
         "text": "below 1"
       },
@@ -138,21 +138,21 @@ input_file: crates/compiler/tests/cases/v2302_below_least/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "`threads` takes a whole number of at least 1, found 0",
+      "message": "`hookThreads` takes a whole number of at least 1, found 0",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
-          "line": 12,
-          "column": 12,
-          "endLine": 12,
-          "endColumn": 13
+          "line": 11,
+          "column": 16,
+          "endLine": 11,
+          "endColumn": 17
         },
         "text": "below 1"
       },
       "secondary": [],
       "notes": [],
       "help": [
-        "write 1 or more: `threads: 4`"
+        "write 1 or more: `hookThreads: 4`"
       ],
       "fixes": []
     }

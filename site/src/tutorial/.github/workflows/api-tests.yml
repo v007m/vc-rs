@@ -1,0 +1,38 @@
+name: API tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    env:
+      DEMO_CLIENT_SECRET: ${{ secrets.DEMO_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install vc and the demo service
+        run: |
+          rustup toolchain install 1.99 --profile minimal
+          cargo +1.99 install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
+
+      - name: Start the demo
+        run: vc demo start --detach
+
+      - name: Check the definitions
+        run: vc check
+
+      - name: Run the tests
+        run: vc run --report junit,ctrf,html --out reports
+
+      - name: Fail on spec drift
+        run: vc sync --check
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-reports
+          path: reports

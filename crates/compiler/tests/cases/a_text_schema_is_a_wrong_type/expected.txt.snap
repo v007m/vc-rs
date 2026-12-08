@@ -1,0 +1,18 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_text_schema_is_a_wrong_type/project
+---
+error[V2302]: `schema` takes a JSON Schema: write `schema: {$file: /schemas/user.json}`
+ --> services/sample/crud.test.yaml:5:22
+  |
+5 |       body: {schema: /schemas/user.json}
+  |                      ^^^^^^^^^^^^^^^^^^ a text, not a schema
+  = fix: Write `{$file: /schemas/user.json}` (certain)
+
+error[V2302]: `schema` takes a JSON Schema: write `schema: {$file: schemas/missing.json}`
+ --> services/sample/crud.test.yaml:9:22
+  |
+9 |       body: {schema: schemas/missing.json}
+  |                      ^^^^^^^^^^^^^^^^^^^^ a text, not a schema
+  = help: a path is read from this file's folder; one that starts with `/` is read from the project root
+  = fix: Write `{$file: schemas/missing.json}`

@@ -1,12 +1,12 @@
-//! A plugin's `vibranium-plugin.yaml`: its ID, version and kind, the program that starts it,
+//! A plugin's `vibranium.plugin.yaml`: its ID, version and type, the program that starts it,
 //! and what it may reach.
 //!
 //! ```yaml
 //! id: htmlReport
 //! version: 1.2.0
-//! kind: reporter
+//! type: reporter
 //! entry: {command: python3, args: [report.py]}
-//! permissions: {network: [], secrets: [reportToken], files: [.vibranium/reports]}
+//! permissions: {hosts: [], secrets: [reportToken], files: [.vibranium/reports]}
 //! ```
 
 use vc_interfaces::{PluginKind, PluginManifest, PluginPermissions};
@@ -18,24 +18,36 @@ use vc_parser::{Node, Syntax, Value};
 /// # Errors
 ///
 /// What is wrong with it, for a refusal: not YAML, a field missing, an ID that is not
-/// camelCase or a kind no host runs.
+/// camelCase or a type no host runs; or an old key name (D880, D885), with the new one.
 pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let root = yaml(text)?;
+    renamed(&root)?;
     let id = required(&root, "id")?;
     if !vc_compiler::is_camel_id(&id) {
         return Err(format!("its id `{id}` is not a camelCase word, such as `{}`", vc_compiler::camel_id(&id)));
     }
     let version = required(&root, "version")?;
-    let kind = required(&root, "kind")?;
+    let kind = required(&root, "type")?;
     let kind = PluginKind::named(&kind).ok_or_else(|| {
         let kinds = PluginKind::ALL.map(PluginKind::name).join(", ");
-        format!("its kind `{kind}` is none of {kinds}")
+        format!("its type `{kind}` is none of {kinds}")
     })?;
     let entry = root.get("entry").ok_or_else(|| "it has no `entry`".to_owned())?;
     let command = required(entry, "command").map_err(|_| "it has no `entry.command`".to_owned())?;
     let args = texts(Some(entry), "args")?;
     let permissions = permissions(root.get("permissions"))?;
     Ok(PluginManifest { id, version, kind, command, args, permissions })
+}
+
+/// Refuses `kind` and `permissions.network`, the old names of `type` and `permissions.hosts`.
+fn renamed(root: &Node) -> Result<(), String> {
+    if root.get("kind").is_some() {
+        return Err("it has `kind`, which is now `type`: rename the key".to_owned());
+    }
+    if root.get("permissions").is_some_and(|permissions| permissions.get("network").is_some()) {
+        return Err("it has `permissions.network`, which is now `permissions.hosts`: rename the key".to_owned());
+    }
+    Ok(())
 }
 
 /// `text` parsed as YAML.
@@ -58,17 +70,19 @@ pub fn required(node: &Node, key: &str) -> Result<String, String> {
     text.filter(|text| !text.is_empty()).ok_or_else(|| format!("it has no `{key}`"))
 }
 
-/// The `network`, `secrets` and `files` lists under `node`; each is empty when left out.
+/// The `hosts`, `secrets` and `files` lists under `node`; each is empty when left out.
 ///
 /// # Errors
 ///
 /// When one is not a list of text.
 pub fn permissions(node: Option<&Node>) -> Result<PluginPermissions, String> {
-    Ok(PluginPermissions {
-        network: texts(node, "network")?,
-        secrets: texts(node, "secrets")?,
-        files: texts(node, "files")?,
-    })
+    Ok(PluginPermissions { network: hosts(node)?, secrets: texts(node, "secrets")?, files: texts(node, "files")? })
+}
+
+/// `hosts`; a lock written before D885 holds the same list as `network`.
+fn hosts(node: Option<&Node>) -> Result<Vec<String>, String> {
+    let hosts = texts(node, "hosts")?;
+    if hosts.is_empty() { texts(node, "network") } else { Ok(hosts) }
 }
 
 /// The list of scalars under `key`; empty when it is left out.
@@ -90,7 +104,7 @@ mod tests {
     #[test]
     fn reads_a_manifest_with_its_permissions() {
         let text = concat!(
-            "id: htmlReport\nversion: 1\nkind: reporter\n",
+            "id: htmlReport\nversion: 1\ntype: reporter\n",
             "entry: {command: python3, args: [report.py, --quiet]}\n",
             "permissions:\n  secrets: [reportToken]\n  files: [.vibranium/reports]\n",
         );
@@ -108,7 +122,7 @@ mod tests {
 
     #[test]
     fn says_what_is_wrong() {
-        let base = "version: 1\nkind: reporter\nentry: {command: x}\n";
+        let base = "version: 1\ntype: reporter\nentry: {command: x}\n";
         let wrong = |text: &str| manifest(text).unwrap_err();
         assert_eq!(wrong(base), "it has no `id`");
         assert_eq!(
@@ -116,14 +130,25 @@ mod tests {
             "its id `html-report` is not a camelCase word, such as `htmlReport`"
         );
         assert_eq!(
-            wrong("id: a\nversion: 1\nkind: pager\n"),
-            "its kind `pager` is none of reporter, auth, importer, executor"
+            wrong("id: a\nversion: 1\ntype: pager\n"),
+            "its type `pager` is none of reporter, auth, importer, executor"
         );
-        assert_eq!(wrong("id: a\nversion: 1\nkind: auth\nentry: {}\n"), "it has no `entry.command`");
+        assert_eq!(wrong("id: a\nversion: 1\ntype: auth\nentry: {}\n"), "it has no `entry.command`");
         assert_eq!(
             wrong(&format!("id: a\n{base}permissions: {{secrets: apiKey}}\n")),
             "`secrets` is a value, not a list"
         );
         assert_eq!(wrong("id: [\n"), "it is not valid YAML");
+    }
+
+    #[test]
+    fn the_old_key_names_are_refused_with_the_new_ones() {
+        let old = "id: a\nversion: 1\nkind: reporter\nentry: {command: x}\n";
+        assert_eq!(manifest(old).unwrap_err(), "it has `kind`, which is now `type`: rename the key");
+        let network = "id: a\nversion: 1\ntype: auth\nentry: {command: x}\npermissions: {network: [api.acme.dev]}\n";
+        let error = manifest(network).unwrap_err();
+        assert_eq!(error, "it has `permissions.network`, which is now `permissions.hosts`: rename the key");
+        let hosts = "id: a\nversion: 1\ntype: auth\nentry: {command: x}\npermissions: {hosts: [api.acme.dev]}\n";
+        assert_eq!(manifest(hosts).unwrap().permissions.network, ["api.acme.dev"]);
     }
 }

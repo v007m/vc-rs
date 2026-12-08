@@ -17,17 +17,17 @@ $ vc approve [OPTIONS] <ID>
 | Flag | Value | Description |
 | --- | --- | --- |
 | `<ID>` | | The request number, as `vc approvals` lists it, with or without the `#` (`3` or `#3`) |
-| `--always` | | Also allows calls like it (same profile, tool and method) from now on. A write, or a run that reaches a `command:` or `function:` action, still asks every time |
+| `--always` | | Also allows calls like it (same profile, tool and effect: read, change or delete) from now on. A write, or a run that reaches a `command:` or `function:` action, still asks every time |
 | `--deny` | | Refuses the call instead. Cannot be combined with `--always` |
 | `--project` | `<DIR>` | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
 
-These examples use the [`vc approvals`](/vc-rs/reference/cli/approvals/) profile with `writeDefinitions: ask` added to its `agents` block. Requests 1 to 3 are an agent's `call_api` on `sample#createUser`, and request 4 is a `write_definition`.
+These examples use the [`vc approvals`](/vc-rs/reference/cli/approvals/) profile, whose `agents` block has `write: ask`. Requests 1 to 3 are an agent's `call_api` on `sample#createUser`, and request 4 is a `write_definition`.
 
 ```console
 $ vc approvals
-#1  claude-code  call_api  default  POST sample#createUser
+#1  claude-code  call_api  dev  change+delete  POST sample#createUser
 $ vc approve 1
 ✓ approved request #1
 ```
@@ -41,7 +41,7 @@ $ vc approve 2 --deny
 
 ```console
 $ vc approve 3 --always
-✓ approved request #3, and POST, DELETE calls like it from now on; a write or code still asks
+✓ approved request #3, and change, delete calls like it from now on; a write or code still asks
 ```
 
 For a request no rule can cover, it approves the call once and says so:
@@ -51,7 +51,7 @@ $ vc approve 4 --always
 ✓ approved request #4 once; no rule kept: a write or a run that reaches code asks every time
 ```
 
-The rule is kept in `.vibranium/history.db`, never in the YAML, so it stays on this machine. It covers every method the call needed: approving a `POST` whose cleanup sends a `DELETE` allows both. A run or call that reaches a `command:` or `function:` action still asks every time; see [what "always allow" covers](/vc-rs/agents/policy-and-approvals/).
+The rule is kept in `.vibranium/history.db`, never in the YAML, so it stays on this machine. It covers every effect the call needed: approving a `POST` whose cleanup sends a `DELETE` allows `change` and `delete` calls like it, whatever their method. A run or call that reaches a `command:` or `function:` action still asks every time; see [what "always allow" covers](/vc-rs/agents/policy-and-approvals/).
 
 ## Exit codes
 

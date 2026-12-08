@@ -7,7 +7,7 @@ sidebar: { order: 10 }
 import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-Tests run in parallel, up to `defaults.concurrency`. Values saved in `beforeRun` and `beforeAll` are computed once and shared by every test, so treat them as read-only. When a shared action fails, only the tests that read its values are blocked.
+Tests run in parallel, up to `limits.concurrency`. Values saved in `beforeRun` and `beforeAll` are computed once and shared by every test, so treat them as read-only. When a shared action fails, only the tests that read its values are blocked.
 
 The example calls the demo server (`vc demo start`) through a small api file, `demo`. `demo#createItem` is a `POST /users` that saves the new user's ID as `itemId`, and `demo#deleteItem` deletes it; `demo#status` is a `GET /status/${var.code}` that answers with that status, so `code: 503` makes it fail; `demo#whoami` is a `GET /echo`, which sends the request back:
 
@@ -65,7 +65,9 @@ tests:
 | --- | --- | --- | --- |
 | `beforeRun` | every test in the run | `${var.<id>.<name>}` | no |
 | `beforeAll` | every test in the file | `${var.<id>.<name>}` | no |
-| `beforeEach`, `before`, steps | one test instance | `${var.<name>}` | yes |
+| `beforeEach`, `before`, steps | one test instance | `${var.<name>}`, and `${var.<id>.<name>}` when the action has an `id` | yes |
+
+In a per-test block or a step, an action with an `id` also publishes what it saved under that `id`, so moving the action to `beforeAll` changes where it sits and not how you read it. Give an action an `id` that is not the name of a var in scope: `id: userId` next to `vars: {userId: 1}` is [V2215](/vc-rs/reference/diagnostics/v2215/).
 
 Within one test, actions and steps run in order. Different tests run at the same time.
 
@@ -76,24 +78,26 @@ A failing `beforeAll` blocks only the test that reads it:
 ```console
 $ vc run demo.blocked
 ✕ seed (file demo.blocked) failed
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: seed
 ⊘ demo.blocked#needsSeed blocked
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5106]: blocked by seed
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: seed
-✓ demo.blocked#ignoresSeed                                        0ms
+✓ demo.blocked#ignoresSeed                                        1ms
 ```
 
 A failing `beforeRun` works the same way across the whole run:
 
 ```console
 ✕ admin (run) failed
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: admin
 ⊘ demo.needsadmin#readsAdmin blocked
-  error[V5101]: status: expected ["2xx"], got 503
+  error[V5106]: blocked by admin
+  error[V5101]: expect.status: expected ["2xx"], got 503
      = at: admin
-✓ demo.needsadmin#ignoresAdmin                                    1ms
+✓ demo.needsadmin#ignoresAdmin                                    0ms
 
 1 passed · 1 blocked
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
@@ -107,7 +111,7 @@ tests:
   - id: deletesItem
     before:
       - call: demo#createItem
-        keep: true             # the test deletes it itself
+        cleanup: false             # the test deletes it itself
     call: demo#deleteItem
 ```
 

@@ -20,13 +20,13 @@ The full pages are at https://v007m.github.io/vc-rs/agents/.
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `list_definitions` | `kind` (`tests`, `apis`, `files`; tests by default), `ids`, `tags` | IDs, names, tags, files |
-| `search` | `query` (required) | Definitions whose ID, name or text matches |
-| `get_definition` | `id` (required): `users.crud#getsUser` or `users#getUser` | The definition as compiled, with its source |
+| `search` | `query` (required) | Tests and apis whose ID or name contains the query (case ignored) |
+| `get_definition` | `id` (required): `users.crud#getsUser` or `users#getUser` | The test or api resolved: request, vars, auth, checks and where each comes from (the `vc explain` text) |
 | `check` | `paths` | Diagnostics, as `vc check --json` |
 | `query_history` | `limit` (20), `run` (a number or `last`) | Runs, or one run with its tests |
-| `explain_failure` | `test` (required), `run` | Why the test failed: the failed checks, the request and response, diffs |
+| `explain_failure` | `test` (required), `run` | How the test ended in the run: status, failure message (with the diff) and what blocked it, beside its resolved definition |
 | `run_tests` | `ids`, `tags`, `grep` | The run's result. With no selection it runs every test, so always pass one |
-| `call_api` | `api` (required), `vars` (`{"userId": 7}`), `keep` | The response; its cleanup runs unless `keep: true` |
+| `call_api` | `api` (required), `vars` (`{"userId": 7}`), `cleanup` | The response; its cleanup runs unless `cleanup: false` |
 | `write_definition` | `path`, `text` (both required; the whole file) | Writes after compiling the project with the change |
 
 - Input schemas are strict. A wrong or unknown argument comes back as an error of kind `arguments` that names the arguments the tool takes. Read the tool's schema and use those names.
@@ -44,20 +44,22 @@ project: shop
 vars:
   usersUrl: http://localhost:7421
 profiles:
-  - id: local
+  - id: dev
     default: true
     agents:
-      run: true                         # run_tests allowed
-      call: [GET, HEAD]                 # sent without asking
-      approve: [POST, PUT, PATCH, DELETE]   # sent once a person approves
-      writeDefinitions: ask             # true, false or ask
+      run: allow                        # run_tests: allow, ask or deny
+      call:                             # what a request does: read, change or delete
+        read: allow                     # GET, HEAD, OPTIONS, a GraphQL query
+        change: ask                     # POST, PUT, PATCH, a GraphQL mutation, a gRPC call
+        delete: ask                     # DELETE; an api's `effect: read|change|delete` overrides
+      write: ask                        # write_definition: allow, ask or deny
   - id: staging                         # no agents block: read only
     vars:
       usersUrl: https://users.staging.example
 ```
 
 - **No block means read only**: list, search, get, check and history work; `run_tests`, `call_api` and `write_definition` are refused.
-- **What a call needs**: `call_api` needs the api's method plus the methods of its cleanup chain (unless `keep: true`). `run_tests` needs `run: true` plus every method the plan can send, lifecycle blocks and cleanups included. A run asks once for everything.
+- **What a call needs**: `call_api` needs the effect of the api (read, change or delete; its `effect:` key wins) plus those of its cleanup chain (unless `cleanup: false`). `run_tests` needs `run` plus every effect the plan can send, lifecycle blocks and cleanups included. A run asks once for everything.
 - **Code always asks**: a run or call that reaches a `command:` or `function:` action asks a person every time.
 - **Writes are compiled first**: a `write_definition` that would add an error is refused before anyone is asked. `vibranium.config.yaml` is never writable by an agent.
 - **Several profiles** (`--profile staging,eu`): each field is judged per profile and the strictest wins.
@@ -65,7 +67,7 @@ profiles:
 A refusal looks like this; it creates no approval request:
 
 ```json
-{ "kind": "refused", "reason": "refused: staging: agents.run is false", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
+{ "kind": "refused", "reason": "refused: staging: agents.run is deny", "help": "a person can widen the profile's `agents` block in vibranium.config.yaml, or approve the call with `vc approve <id>`" }
 ```
 
 ### Approvals
@@ -73,7 +75,7 @@ A refusal looks like this; it creates no approval request:
 When a call needs a person, it waits in a queue for up to 10 minutes. Tell the user what you asked for and why, then:
 
 - `vc approvals` lists the waiting requests (`--all` adds decided and expired ones);
-- `vc approve <id>` lets one through; `--always` also saves a standing rule for the same profile, tool and method; `--deny` refuses it;
+- `vc approve <id>` lets one through; `--always` also saves a standing rule for the same profile, tool and effect (a `change` rule covers every change; it never turns a `run` or `write` that asks into an allow); `--deny` refuses it;
 - the web UI's Agents page shows the same queue.
 
 Never run `vc approve` yourself, edit the `agents` block, or switch to a wider profile to get past a refusal. Those are the user's decisions.
@@ -86,7 +88,7 @@ Never run `vc approve` yourself, edit the `agents` block, or switch to a wider p
 | `vc plan --json` | Files, lifecycle actions and test instances, in order |
 | `vc list tests\|apis\|files --json` | An array of definitions |
 | `vc history --json` | Runs: `id`, `kind` (`run`, `load`, `adhoc`), `status`, `seed`, `startedMs`, `finishedMs` |
-| `vc history show [run] --json` | `{run, tests: [{id, status, message, blockedBy, skipReason, attempts, durationMs}]}`. `message` holds the first failure with its diff |
+| `vc history show [run] --json` | `{run, tests: [{id, status, message, blockedBy, reason, attempts, durationMs}]}`. `message` holds the first failure with its diff |
 | `vc load <id> --json` | The final load report |
 | `vc run --json` (`--reporter json`) | One event per line (NDJSON) |
 
@@ -103,4 +105,4 @@ Run events, in order: `runStarted`, `fileStarted`, `actionStarted`, `exchanged` 
    - **The environment**: connection, DNS and TLS errors (V5105), timeouts (V5104), 5xx from a dependency, missing secrets (V5114). Report them; do not add retries to hide them.
 5. Blocked tests point at a failed `before*` action (`blockedBy`); fix that one first.
 6. `vc run --failed` reruns what failed; `--seed <n>` replays the same generated data.
-7. Flaky (passed on retry) tests are reported as such; investigate them instead of raising `retry.attempts`.
+7. Flaky (passed on retry) tests are reported as such; investigate them instead of raising `retry.max`.

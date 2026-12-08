@@ -1,18 +1,19 @@
 //! The stored runs (D170): `vc history` lists them and shows one, `vc report` renders a
 //! stored run's report files again from its snapshot (D167).
 
-use std::fmt::{Debug, Write as _};
+use std::fmt::{Display, Write as _};
 use std::path::PathBuf;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use vc_adapter_reporters::{RunSnapshot, millis};
 use vc_interfaces::{ApiTrend, FindingRow, RunFilter, RunRow, TestRow, TestTrend};
-use vc_model::{Date, Program, instance_marks, one_line, printable};
+use vc_model::{Date, Program, TestStatus, instance_marks, one_line, printable};
 
 use crate::history::history_error;
 use crate::load::LOAD_KIND;
 use crate::load_findings;
+use crate::load_report::counted;
 use crate::reporting::{self, Chosen};
 use crate::settings::{Named, Settings, Sourced};
 use crate::{Engine, EngineError, ReportFlags};
@@ -223,11 +224,13 @@ impl StoredRun {
     #[must_use]
     pub fn text(&self) -> String {
         let mut out = format!("{}\n{}", run_line(&self.run), load_findings::text(&self.findings));
-        let shown = self.tests.iter().filter(|test| text(test.status.as_ref()) != "passed");
-        for test in shown {
-            let _ = writeln!(out, "  {:<8} {}", text(test.status.as_ref()), instance_label(test));
-            if let Some(why) = test.message.as_ref().or(test.blocked_by.as_ref()).or(test.skip_reason.as_ref()) {
-                let _ = writeln!(out, "           {}", printable(why));
+        let words = self.tests.iter().map(|test| (test, word(test.status)));
+        let shown: Vec<_> = words.filter(|(_, word)| *word != "passed").collect();
+        let width = shown.iter().map(|(_, word)| word.len()).fold(8, usize::max);
+        for (test, word) in shown {
+            let _ = writeln!(out, "  {word:<width$} {}", instance_label(test));
+            if let Some(why) = test.message.as_ref().or(test.blocked_by.as_ref()).or(test.reason.as_ref()) {
+                let _ = writeln!(out, "  {:width$} {}", "", printable(why));
             }
         }
         out
@@ -248,12 +251,13 @@ impl StoredRun {
 fn run_line(run: &RunRow) -> String {
     let totals = &run.totals;
     let counts = if run.start.kind == LOAD_KIND {
-        format!("load · {} iterations · {} errors", totals.passed.saturating_add(totals.failed), totals.failed)
-    } else {
         format!(
-            "{} passed · {} failed · {} blocked · {} skipped",
-            totals.passed, totals.failed, totals.blocked, totals.skipped
+            "load · {} · {}",
+            counted(totals.passed.saturating_add(totals.failed) as u64, "iteration"),
+            counted(totals.failed as u64, "error")
         )
+    } else {
+        totals.summary()
     };
     let mut line = format!("{:>5}  {}  {:<9}  {counts}", run.id.get(), started(run.start.started_ms), status(run));
     if !run.start.profiles.is_empty() {
@@ -291,7 +295,7 @@ fn test_json(test: &TestRow) -> Value {
         "attempts": test.attempts,
         "message": test.message,
         "blockedBy": test.blocked_by,
-        "skipReason": test.skip_reason,
+        "reason": test.reason,
     })
 }
 
@@ -300,9 +304,14 @@ fn status(run: &RunRow) -> String {
     if run.finished_ms.is_none() { "running".to_owned() } else { text(run.status.as_ref()) }
 }
 
-/// A status enum's name in lower case.
-fn text(status: Option<&impl Debug>) -> String {
-    status.map_or_else(String::new, |status| format!("{status:?}").to_lowercase())
+/// A test's status as a person reads it (`allowed to fail`); empty when there is none.
+fn word(status: Option<TestStatus>) -> &'static str {
+    status.map_or("", TestStatus::word)
+}
+
+/// A status as the reports name it (`failed`, `allowedFailure`); empty when there is none.
+fn text(status: Option<&impl Display>) -> String {
+    status.map_or_else(String::new, ToString::to_string)
 }
 
 /// A stored test instance as the run labelled it: `users.crud#listsUsers › Oslo [repeat 3]`.

@@ -31,14 +31,28 @@ const INDENT_HELP: &str = "check the indentation: a nested key needs more spaces
 
 /// The scanner stopped: V1002 when the message is about structure, V1007 for an alias, V1001
 /// otherwise.
-pub fn scan_error(at: SourceSpan, info: &str) -> Diagnostic {
+pub fn scan_error(at: SourceSpan, (info, text): (&str, &str)) -> Diagnostic {
     match SCAN_KINDS.iter().find(|(needle, _)| info.contains(needle)).map(|&(_, kind)| kind) {
         Some(ScanKind::Structure) => {
-            Diagnostic::new(Code::V1002, at, info).label("the structure breaks here").help(INDENT_HELP)
+            let help = quote_help(info, (at, text)).unwrap_or_else(|| INDENT_HELP.to_owned());
+            Diagnostic::new(Code::V1002, at, info).label("the structure breaks here").help(help)
         }
         Some(ScanKind::Alias) => alias(at),
         None => Diagnostic::new(Code::V1001, at, format!("not valid YAML: {info}")).label("here").help(SYNTAX_HELP),
     }
+}
+
+/// The help for a plain text with `: ` in it, as `name: Reason: with colon`: it is written in
+/// quotes. The text itself is not repeated, since it may be a secret (D353).
+fn quote_help(info: &str, (at, text): (SourceSpan, &str)) -> Option<String> {
+    if !info.contains("mapping values are not allowed") {
+        return None;
+    }
+    let line = text.lines().nth(usize::try_from(at.start.line).ok()?.checked_sub(1)?)?.trim_start();
+    let (key, rest) = line.strip_prefix("- ").unwrap_or(line).split_once(": ")?;
+    let rest = rest.trim();
+    let plain = !rest.starts_with(['"', '\'', '[', '{', '|', '>']) && !rest.contains('"') && rest.contains(": ");
+    plain.then(|| format!("quote the text: write `{key}: \"…\"` with the whole text between the quotes"))
 }
 
 /// A JSON file breaks the grammar at `at`.

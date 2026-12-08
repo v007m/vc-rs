@@ -48,13 +48,13 @@ The IR is the single typed model every stage after parsing works on, so YAML, JS
 | `ApiGroup` | id, name, base URL, auth reference, headers, vars, profile overrides, OpenAPI source, request hooks, apis | One per `*.api.yaml` |
 | `Api` | id, name, method, path template, headers, query, body (JSON, text, file, bytes, extend; encoding from content-type), vars, auth, expect, save, cleanup action, request hooks | Request template, checks that always hold, and how to undo a call |
 | `TestFile` | id, name, tags, vars, profile overrides, lifecycle blocks (`beforeAll`, `afterAll`, `beforeEach`, `afterEach`), tests | One per `*.test.yaml` |
-| `Test` | id, name, tags, vars, `before` and `after` blocks, call or steps, auth, body, expect, save, poll, examples, repeat, retry, timeout, skip, standalone | Unit of pass/fail |
+| `Test` | id, name, tags, vars, `before` and `after` blocks, call or steps, auth, body, expect, save, poll, examples, repeat, retry, timeout, skip, reuse-only flag (`reuseOnly`), `defaults` for its steps | Unit of pass/fail |
 | `LifecycleBlock` | owner (`RUN`, `FILE`, `INSTANCE`), phase (`BEFORE`, `AFTER`), per-test or per-file, actions | Placement fixes the lifetime of what its actions create |
-| `Action` | kind (`CALL`, `TEST`, `FUNCTION`, `COMMAND`, `INLINE_REQUEST`), target, id, vars, auth, body, expect, save, poll, retry, keep, cache, loop (repeat, forEach, parallel) | One entry in a block, a test's steps or a flow auth |
+| `Action` | kind (`CALL`, `TEST`, `FUNCTION`, `COMMAND`, `INLINE_REQUEST`), target, id, vars, auth, body, expect, save, poll, retry, cleanup (`cleanup: false` skips the api's), cache, loop (repeat, forEach, parallel) | One entry in a block, a test's steps or a flow auth |
 | `Check` | kind (status, header, match, schema, equals, size, timing, cel, custom), operator, expected value, origin (api or test), source span | One reported result each |
 | `VarScope` | level (call, test saves, file saves, test file, run saves, api, api file, config), values, profile overrides | Resolved innermost first |
 | `Profile` | id, name, default, vars, agents policy | At least one; selected with `--profile`, several in order |
-| `AuthDef` | id, type, vars, settings; for `flow`: steps, apply, expiresIn, refreshBefore, refreshOn, cache | Resolved once per run and set of vars |
+| `AuthDef` | id, type, vars, settings; for `flow`: requests, apply, expiresIn, refreshBefore, refreshOn | Resolved once per run and set of vars |
 | `RequestHook` | point (`beforeRequest`, `afterResponse`), function reference | Api file and api level |
 | `LoadScenario` | id, mix (test, weight, thresholds), stages, think time, check mode, thresholds, abortOn | Load only |
 | `Template` | literal parts plus references, pipes and generator calls with literal arguments; or a CEL expression for `$cel` | Parsed once, rendered per execution |
@@ -91,10 +91,10 @@ The executor walks the planned graph and runs each test instance as soon as the 
 
 - **Owner frames:** the executor keeps a frame per owner (run, file, instance) holding saved values, a cleanup stack and a status. A frame closes when its owner ends: it runs the matching `after` block, then pops its cleanup stack.
 - **Singleflight:** concurrent instances that need the same `beforeRun` or `beforeAll` action wait on one in-flight execution; its saved values are stored in the owner frame under the action's `id` and are read-only.
-- **Cleanup stack:** every 2xx call whose api declares `cleanup` pushes that cleanup, with vars resolved against the response, unless the call has `keep: true`. Frames pop newest first, also after cancellation; cleanup failures are reported but do not change test results.
+- **Cleanup stack:** every 2xx call whose api declares `cleanup` pushes that cleanup, with vars resolved against the response, unless the call has `cleanup: false`. Frames pop newest first, also after cancellation; cleanup failures are reported but do not change test results.
 - **Loops:** `repeat` and `forEach` expand into iterations run through a semaphore sized by `parallel` (default 1); each iteration writes its saved values into slot `i` of a pre-sized list, so the order is deterministic under parallelism.
 - **Failure:** an action retries per its policy; a test's `retry` re-runs the whole instance, running its cleanups between attempts (D126). A failed shared action marks every dependent instance `blocked`, as decided by the needs analysis (D122), with the action's id, the failing request and response, and the check that failed (D11). A per-instance failure blocks only that instance; its `after` blocks and cleanups still run.
-- **Cache:** an action with `cache` first looks up the `CacheStore` by (api or test id, canonical hash of resolved vars, profile). A live hit runs `cache.check` if present; on success the saved values are restored and nothing is pushed to the cleanup stack. An expired entry has its recorded cleanup run before a fresh execution. Values derived from secrets are sealed with a key from the OS keychain, or `VIB_CACHE_KEY` where there is none.
+- **Cache:** an action with `cache` first looks up the `CacheStore` by (api or test id, canonical hash of resolved vars, profile). A live hit runs `cache.verify` if present; on success the saved values are restored and nothing is pushed to the cleanup stack. An expired entry has its recorded cleanup run before a fresh execution. Values derived from secrets are sealed with a key from the OS keychain, or `VC_CACHE_KEY` where there is none.
 - **Static checks:** the linker builds the reuse graph from `test:` actions and reports cycles; it warns on `PUT`, `PATCH` or `DELETE` calls that read shared values, and on `cache` in per-instance blocks.
 
 ### Results per test instance
@@ -156,13 +156,13 @@ Lifecycle:
 Permissions manifest:
 
 ```yaml
-# vibranium-plugin.yaml
+# vibranium.plugin.yaml
 name: acme-auth
-kind: auth
+type: auth
 protocol: vibranium.plugin.v1
 entry: { command: ["python3", "-m", "acme_auth"] }
 permissions:
-  network: ["login.acme.example"]
+  hosts: ["login.acme.example"]
   secrets: ["ACME_*"]
   filesystem: none
 ```
@@ -180,10 +180,10 @@ Discovery walks up from the working directory to the first `vibranium.config.yam
 3. Project `vibranium.config.yaml`
 4. The active profiles (`--profile`), in order
 5. `.env` and `.env.<name>` files, which should be git-ignored
-6. `VIB_*` environment variables
+6. `VC_*` environment variables (the old `VIB_*` names are read below them, D876)
 7. CLI flags and `--set key=value`
 
-Each layer is a `ConfigSource`, and every value keeps its origin (D129). The merged config is validated against its schema once; `vc config explain <key>` prints the value and its layer.
+Each layer is a `ConfigSource`, and every value keeps its origin (D129). A key renamed in a later release still reads under its old spelling with error V1019 and a fix that `vc check --fix` applies (D844). The merged config is validated against its schema once; `vc config explain <key>` prints the value and its layer.
 
 Secrets:
 
@@ -209,8 +209,8 @@ The default `ResultStore` adapter is SQLite in WAL mode at `.vibranium/history.d
 | `exchanges` | Request and response | test result id, api id, method, URL, status, phase timings, headers and body per policy |
 | `load_intervals` | Test × second in a load run | run id, test id, second, count, errors, HDR histogram blob |
 
-- Body policy (D22): headers plus the first 4 KB of the body on failure by default; `none`, `failures` or `all` configurable; always redacted.
-- Retention: keep the last N runs (`history.keep`, D170); `vc history prune` on demand.
+- Body policy (D22): headers plus the first 4 KB of the body on failure by default; `none`, `failed` or `all` configurable; always redacted.
+- Retention: keep the last N runs (`history.keepRuns`, D170, D881); `vc history prune` on demand.
 - Indexes on test id and start time keep the common queries (last failures, flaky tests, trend for one test) fast.
 
 ### Reports
@@ -232,7 +232,7 @@ v1 wrote every error, payload and response body into one HTML file, which became
 - **Works from disk.** The data files are JavaScript (`VIB.load("tests/0042", {...})`) rather than JSON, because browsers block `fetch` on `file://` but allow `<script>` tags. A report opened by double-clicking, from a CI artifact or from an emailed zip works the same way.
 - **Only visible rows are drawn.** The tests table is virtualized and search runs over the in-memory index, so filtering 10,000 rows stays instant.
 - **Direct links.** Every test has its own address (`index.html#/test/orders.checkout%23placesOrder`), which loads only that test's shard, so links from CI comments and alerts open quickly.
-- **Bodies follow the history policy.** Bodies follow `history.bodies` (default: failures only) and are truncated at `history.maxBodySize`, with the size and a note when cut. Load runs store per-second aggregates and a sample of errors (the first few per api and status), never every exchange.
+- **Bodies follow the history policy.** Bodies follow `history.bodies` (default: failed tests only) and are truncated at `history.maxBodySize`, with the size and a note when cut. Load runs store per-second aggregates and a sample of errors (the first few per api and status), never every exchange.
 - **Single-file option.** `reports.html.layout: single` produces one file for emailing. Each test's details are gzip-compressed and base64-encoded inside it and only decompressed (with the browser's `DecompressionStream`) when expanded, so even a single file opens fast. Above 20 MB, `vc` warns and suggests the folder layout.
 - **One renderer.** The report and the web UI's run view share the same renderer, and `vc report <run>` can rebuild any report later from `history.db`.
 
@@ -242,7 +242,7 @@ Budgets checked in CI against a generated 10,000-test run: first paint under 1 s
 
 ```yaml
 alerts:
-  - when: [failure, recovery, flaky, threshold]
+  - on: [failed, recovered, flaky, thresholdBreached]
     notify: [slack:qa-channel, webhook:incident-bot]
     profiles: [staging, prod]
 ```
@@ -264,12 +264,12 @@ profiles:
     vars:
       ordersUrl: https://orders.shop.example
     agents:
-      run: true
-      call: [GET, HEAD]
-      approve: [POST, PUT, PATCH, DELETE]
-      writeDefinitions: false
+      run: allow
+      call: {read: allow, change: ask, delete: ask}
+      write: deny
 ```
 
+- A request's effect is read, change or delete, from its HTTP method, its GraphQL operation type or the api's own `effect:`; a gRPC call, a stream send and anything unclassified is a change, so a new protocol fails closed (D849). Approvals and "always allow" are remembered per profile, tool and effect.
 - A denied call returns a structured refusal naming the rule; an approval-required call pauses until a human approves it through the client's confirmation prompt or the web UI.
 - `write_definition` compiles the change before saving and returns diagnostics instead of writing invalid YAML.
 - All agent output passes through the redactor, and every agent action is recorded in the history store with the tool name and arguments.

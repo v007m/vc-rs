@@ -25,7 +25,7 @@ fn result(test: TestId, instance: Option<u32>) -> TestResult {
         status: TestStatus::Passed,
         attempts: 1,
         failure: None,
-        skip_reason: None,
+        reason: None,
         duration: std::time::Duration::ZERO,
     }
 }
@@ -101,7 +101,7 @@ fn names_actions_owners_and_places() {
     assert_eq!(names.action(*call), "call users#get");
     assert_eq!(names.owner(OwnerKey::Run), "run");
     assert_eq!(names.owner(OwnerKey::File(plan.files[0].id)), "file users.crud");
-    assert_eq!(names.owner(OwnerKey::Instance(InstanceId::new(3))), "instance 3");
+    assert_eq!(names.owner(OwnerKey::Instance(InstanceId::new(3))), "instance 4");
     let at = names.test_location(gets).unwrap();
     assert_eq!((at.path.as_str(), at.line, at.column), ("services/users/crud.test.yaml", 7, 5));
     assert_eq!(names.text(gets.sym()), "users.crud#getsUser");
@@ -128,7 +128,9 @@ fn labels_checks_by_their_expect_key() {
         (CheckKind::Schema, "body.schema"),
         (CheckKind::Match, "body.match.items[*].price[2]"),
         (CheckKind::Equals, "body.equals"),
-        (CheckKind::Size, "size"),
+        (CheckKind::Size, "body.size"),
+        (CheckKind::StatusMessage, "statusMessage"),
+        (CheckKind::Trailer, "trailers.items[*].price[2]"),
         (CheckKind::Timing, "timing.items[*].price[2]"),
         (CheckKind::Cel, "cel.items[*].price[2]"),
         (CheckKind::Custom, "custom"),
@@ -140,4 +142,14 @@ fn labels_checks_by_their_expect_key() {
     check.kind = CheckKind::Match;
     check.target = Some(Path { segments: Vec::new() });
     assert_eq!(check_label(&check), "body.match");
+}
+
+#[test]
+fn a_list_index_label_has_no_dot() {
+    let (program, _) = testing::project();
+    let test = *program.tests.keys().next().unwrap();
+    let mut check = testing::sample_check(test);
+    check.kind = CheckKind::Match;
+    check.target = Some(Path { segments: vec![Segment::Index(0), Segment::Key("name".into())] });
+    assert_eq!(check_label(&check), "body.match[0].name");
 }

@@ -4,11 +4,11 @@ import { userKeyProblem, userRows, withEdit } from './userKeys.ts';
 import { scopeOf } from './userScope.ts';
 
 describe('userKeyProblem', () => {
-  it('takes profile, defaults.*, reports.* and vars.<name>', () => {
+  it('takes profiles, limits.*, defaults.*, reports.* and vars.<name>', () => {
     for (const key of [
-      'profile',
+      'profiles',
       'defaults.timeout',
-      'defaults.retry.attempts',
+      'defaults.retry.max',
       'reports.dir',
       'reports.html.layout',
       'vars.region',
@@ -21,7 +21,7 @@ describe('userKeyProblem', () => {
   it('says which keys it takes for any other', () => {
     for (const key of ['plugins.allowUnconfined', 'defaults', 'defaults.', 'profiles.dev', 'x']) {
       expect(userKeyProblem(key), key).toBe(
-        'Use profile, defaults.<name>, reports.<name> or vars.<name>.',
+        'Use profiles, limits.<name>, defaults.<name>, reports.<name> or vars.<name>.',
       );
     }
     expect(userKeyProblem('')).toBe('Enter a key.');
@@ -38,26 +38,26 @@ describe('userRows', () => {
   const settings = [
     { key: 'defaults.timeout', value: '12s', shadowed: true },
     { key: 'vars.token', value: MASKED, shadowed: false },
-    { key: 'profile', value: 'dev', shadowed: false },
+    { key: 'profiles', value: 'dev', shadowed: false },
   ];
 
   it('marks a masked value and stages edits over the file', () => {
     const edits = [
-      { key: 'profile', value: 'qa' },
+      { key: 'profiles', value: 'qa' },
       { key: 'vars.token' },
       { key: 'vars.region', value: 'eu' },
     ];
     expect(userRows(settings, edits)).toEqual([
       { key: 'defaults.timeout', value: '12s', shadowed: true, masked: false },
       { key: 'vars.token', value: MASKED, shadowed: false, masked: true, change: 'removed' },
-      { key: 'profile', value: 'qa', shadowed: false, masked: false, change: 'edited' },
+      { key: 'profiles', value: 'qa', shadowed: false, masked: false, change: 'edited' },
       { key: 'vars.region', value: 'eu', shadowed: false, masked: false, change: 'added' },
     ]);
   });
 
   it('keeps one edit per key, the last', () => {
-    const edits = withEdit([{ key: 'profile', value: 'qa' }], { key: 'profile', value: 'dev' });
-    expect(edits).toEqual([{ key: 'profile', value: 'dev' }]);
+    const edits = withEdit([{ key: 'profiles', value: 'qa' }], { key: 'profiles', value: 'dev' });
+    expect(edits).toEqual([{ key: 'profiles', value: 'dev' }]);
   });
 });
 

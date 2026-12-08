@@ -1,14 +1,33 @@
 <script lang="ts">
   import Playground from './Playground.svelte';
-  import { examples } from './playground/examples';
+  import { examples, examplesOf } from './playground/examples';
 
   import { pieces } from './playground/ansi';
 
-  let current = $state(examples[0].id);
-  const active = $derived(examples.find((e) => e.id === current) ?? examples[0]);
+  interface Props {
+    /** A whole project's files by path, in place of the nine starter files; tabs show its definition files. */
+    project?: Record<string, string>;
+    /** The button that gets the emphasis: the runner has only these two commands, and no selectors. */
+    command?: 'run' | 'check';
+    /** The file whose tab is open first; the first tab when not given. */
+    file?: string;
+    /** The line beside the buttons, in place of the usual one. */
+    caption?: string;
+  }
 
-  /** Every file of the project as edited so far: switching tabs keeps the edits. */
-  const files: Record<string, string> = $state(Object.fromEntries(examples.map((e) => [e.file, e.code])));
+  let { project, command = 'run', file, caption }: Props = $props();
+
+  const list = $derived(project ? examplesOf(project) : examples);
+  /** Every file the run is sent: the whole project, or the starter files. */
+  const base: Record<string, string> = $derived(
+    project ?? Object.fromEntries(examples.map((e) => [e.file, e.code])),
+  );
+  let picked: string | undefined = $state();
+  const current = $derived(picked ?? list.find((e) => e.file === file)?.id ?? list[0].id);
+  const active = $derived(list.find((e) => e.id === current) ?? list[0]);
+
+  /** The files edited so far: switching tabs keeps the edits. */
+  let edits: Record<string, string> = $state({});
   let output = $state('');
   let exit: number | undefined = $state();
   let busy = $state(false);
@@ -16,13 +35,13 @@
   const printed = $derived(pieces(output));
 
   /** `vc run` or `vc check` on the edited files, in the page; the runner loads on first use. */
-  async function play(command: 'run' | 'check') {
+  async function play(which: 'run' | 'check') {
     busy = true;
     exit = undefined;
-    output = `$ vc ${command}\n`;
+    output = `$ vc ${which}\n`;
     try {
       runner ??= await import('./playground/runner');
-      exit = await runner.play($state.snapshot(files), command, (_, text) => (output += text));
+      exit = await runner.play({ ...base, ...$state.snapshot(edits) }, which, (_, text) => (output += text));
     } catch (error) {
       if (runner && error instanceof runner.Stopped) output += '\nStopped.\n';
       else output += `The runner could not start: ${error instanceof Error ? error.message : String(error)}\n`;
@@ -44,37 +63,41 @@
 
 <div class="pgf not-content">
   <div class="pgf-tabs" role="tablist" aria-label="Starter examples">
-    {#each examples as ex (ex.id)}
+    {#each list as ex (ex.id)}
       <button
         type="button"
         role="tab"
         aria-selected={ex.id === current}
         class:active={ex.id === current}
-        onclick={() => (current = ex.id)}
+        onclick={() => (picked = ex.id)}
       >
         <span class="pgf-kind">{ex.kind}</span>{ex.label}
       </button>
     {/each}
   </div>
-  <p class="pgf-blurb">{@html inlineCode(active.blurb)}</p>
+  {#if active.blurb}<p class="pgf-blurb">{@html inlineCode(active.blurb)}</p>{/if}
   {#key active.id}
     <Playground
       kind={active.kind}
       code={active.code}
-      value={files[active.file]}
+      value={edits[active.file] ?? active.code}
       title={active.file}
       height={460}
-      onchange={(text) => (files[active.file] = text)}
+      onchange={(text) => (edits[active.file] = text)}
     />
   {/key}
   <div class="pgf-run">
-    <button type="button" class="pgf-primary" onclick={() => play('run')} disabled={busy}>Run</button>
-    <button type="button" onclick={() => play('check')} disabled={busy}>Check</button>
+    <button type="button" class:pgf-primary={command === 'run'} onclick={() => play('run')} disabled={busy}>Run</button>
+    <button type="button" class:pgf-primary={command === 'check'} onclick={() => play('check')} disabled={busy}>Check</button>
     {#if busy}
       <button type="button" onclick={stop}>Stop</button>
     {/if}
     <span class="pgf-hint">
-      Runs all nine files with the real <code>vc</code>, in your browser, against the demo service.
+      {#if caption}
+        {caption}
+      {:else}
+        Runs all nine files with the real <code>vc</code>, in your browser, against the demo service.
+      {/if}
     </span>
   </div>
   {#if output}

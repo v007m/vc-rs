@@ -1,0 +1,6 @@
+profiles:
+  - profile: prod
+    vars: {couponCode: 1}
+tests:
+  - id: getsCoupon
+    call: shop#getCoupon

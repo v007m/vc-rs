@@ -108,7 +108,16 @@ async fn imported_curl_commands_compile_and_write_no_credential() {
 
 #[test]
 fn the_importers_are_listed_by_name() {
-    assert_eq!(Engine::importers(), ["bruno", "curl", "har", "http", "openapi", "postman"]);
+    assert_eq!(Engine::importers(), ["bruno", "curl", "grpc", "har", "http", "openapi", "postman"]);
+}
+
+#[tokio::test]
+async fn an_unknown_kind_names_itself_in_backticks_and_lists_the_importers_once() {
+    let Err(EngineError::Edit { reason, help }) = engine().import(&request("nope", "x.json")).await else {
+        panic!("refused")
+    };
+    assert_eq!(reason, "unknown import kind `nope`");
+    assert_eq!(help.as_deref(), Some("the importers are bruno, curl, grpc, har, http, openapi, postman"));
 }
 
 #[tokio::test]
@@ -117,7 +126,7 @@ async fn what_cannot_be_imported_is_refused_with_help() {
     let missing = engine().import(&request("openapi", "https://specs.test/gone.json")).await;
     assert_eq!(help(missing).as_deref(), Some("give a URL, or a path inside the project"));
     let unknown = engine().import(&request("wsdl", "https://specs.test/petstore.json")).await;
-    assert_eq!(help(unknown).as_deref(), Some("the importers are bruno, curl, har, http, openapi, postman"));
+    assert_eq!(help(unknown).as_deref(), Some("the importers are bruno, curl, grpc, har, http, openapi, postman"));
     let folder = engine().import(&request("bruno", "https://specs.test/shop")).await;
     let export = "give the Bruno collection's folder (the one with its bruno.json) or the collection exported as JSON";
     assert_eq!(help(folder).as_deref(), Some(export));
@@ -296,7 +305,7 @@ async fn an_explicit_id_puts_a_recording_of_one_origin_in_that_file() {
         "{paths:?}"
     );
     let demo = after(&changes, "services/demo/demo.api.yaml");
-    assert!(demo.contains("\nid: demo\n") && demo.contains("baseUrl: ${var.demoUrl}\n"), "{demo}");
+    assert!(!demo.contains("\nid: demo\n") && demo.contains("baseUrl: ${var.demoUrl}\n"), "{demo}");
     assert!(after(&changes, "vibranium.config.yaml").contains("demoUrl: https://api.shop.test"), "{changes:?}");
     assert!(changes.titles.iter().any(|title| title.contains("api.shop.test → demo")), "{:?}", changes.titles);
     let into_shop = ImportRequest { file_id: Some("shop".to_owned()), ..curl };
@@ -397,7 +406,7 @@ async fn a_filter_that_keeps_no_operation_is_refused_naming_it() {
     };
     assert_eq!(
         reason,
-        "no operation in https://specs.test/petstore.json matches the filter `--include nope --only missingOp`"
+        "no operation in https://specs.test/petstore.json matches the filter `--include nope --operation missingOp`"
     );
     assert!(help.is_some_and(|help| help.contains("operation ID")));
 }

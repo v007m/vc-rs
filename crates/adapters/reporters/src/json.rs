@@ -3,9 +3,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
 use vc_interfaces::{Artifact, ReportError, Reporter, RunSummary};
-use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey};
+use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, TestResult, TestStatus};
 
 use crate::collect::Collector;
+use crate::failure::BLOCKED;
 use crate::teardown::Teardown;
 use crate::{Destination, ReporterContext, encode, text};
 
@@ -36,7 +37,8 @@ impl JsonReporter {
     #[must_use]
     pub fn summary(&self, run: &RunSummary) -> Value {
         let failures = self.teardown.failures(&self.collector.lifecycle);
-        with(summary(&self.names, run), json!({"teardownFailures": failures}))
+        let setup = self.teardown.setup_failures(&self.collector.lifecycle);
+        with(summary(&self.names, run), json!({"teardownFailures": failures, "setupFailures": setup}))
     }
 
     /// `event` as its line, after the collector has seen it (a `testFinished` line reads the
@@ -94,17 +96,28 @@ impl JsonReporter {
     fn test(&self) -> Value {
         let Some(record) = self.collector.tests.last() else { return json!({}) };
         let result = &record.result;
-        json!({
-            "test": self.names.test(result.test),
-            "instance": result.instance.map(InstanceId::index),
-            "label": self.names.instance(result),
-            "name": self.names.test_name(result.test),
-            "status": text::status(result.status),
-            "attempts": result.attempts,
-            "durationMs": text::millis(record.duration()),
-            "failure": result.failure.as_ref().map(|failure| encode::failure(&self.names, failure)),
-            "skipReason": result.skip_reason,
-        })
+        let blocked =
+            self.blocked_by(result).map_or_else(|| json!({}), |action| json!({"code": BLOCKED, "blockedBy": action}));
+        with(
+            json!({
+                "test": self.names.test(result.test),
+                "instance": result.instance.map(InstanceId::index),
+                "label": self.names.instance(result),
+                "name": self.names.test_name(result.test),
+                "status": text::status(result.status),
+                "attempts": result.attempts,
+                "durationMs": text::millis(record.duration()),
+                "failure": result.failure.as_ref().map(|failure| encode::failure(&self.names, failure)),
+                "reason": result.reason,
+            }),
+            blocked,
+        )
+    }
+
+    /// The action a blocked test waited for.
+    fn blocked_by(&self, result: &TestResult) -> Option<String> {
+        let action = result.failure.as_ref().and_then(|failure| failure.action);
+        action.filter(|_| result.status == TestStatus::Blocked).map(|action| self.names.action(action))
     }
 }
 
@@ -119,6 +132,14 @@ impl Reporter for JsonReporter {
         self.line(&self.summary(run))?;
         Ok(Vec::new())
     }
+}
+
+/// The `runRefused` line of a run the project's errors stopped: `check` is the `vc check --json`
+/// report of the project, as text, and the line is one line of it.
+#[must_use]
+pub fn run_refused(check: &str) -> String {
+    let check = serde_json::from_str::<Value>(check).unwrap_or(Value::Null);
+    json!({"event": "runRefused", "check": check}).to_string()
 }
 
 /// The `summary` line: how the run ended, its totals, its profiles with the `name` of each that

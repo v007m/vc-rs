@@ -1,4 +1,3 @@
-id: carts
 name: Shopping carts
 baseUrl: ${var.cartsUrl}/api/v1
 auth: shopOauth

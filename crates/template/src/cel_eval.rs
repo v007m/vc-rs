@@ -15,6 +15,7 @@ use vc_model::Namespace;
 use crate::cel_lex::VAR_ALIAS;
 use crate::cel_time;
 use crate::expr::{Activation, Expr, ExprError};
+use crate::parse::STEP_ROOT;
 
 /// The function every comprehension's range is passed through, to count steps. The `@` keeps
 /// it out of reach of expressions, as for the macros' `@result`.
@@ -23,14 +24,26 @@ const STEPS: &str = "@steps";
 /// `sum()`, added to the standard library.
 const SUM: &str = "sum";
 
+/// A root a CEL program reads: its name in the program, the activation root, and for `step` the
+/// id of the step it reads (`step.login` binds `step` to a map holding `login`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Binding {
+    /// The name in the program.
+    pub name: String,
+    /// The activation root.
+    pub root: Namespace,
+    /// The step id under `step`.
+    pub step: Option<String>,
+}
+
 /// A parsed CEL program, passed through [`instrument`], and the roots it reads.
 pub struct CelExpr {
     /// The standard library.
     pub env: Arc<Env>,
     /// The instrumented program.
     pub expr: IdedExpr,
-    /// For each root the program reads, its name in the program and the activation root.
-    pub bindings: Vec<(String, Namespace)>,
+    /// For each root the program reads, what it is bound to.
+    pub bindings: Vec<Binding>,
     /// The expression as written, for debugging.
     pub text: String,
 }
@@ -38,10 +51,19 @@ pub struct CelExpr {
 impl CelExpr {
     fn context(&self, activation: &Activation) -> Result<Context<'_, '_>, ExprError> {
         let mut context = Context::with_env(Arc::clone(&self.env));
-        for (name, root) in &self.bindings {
+        let mut steps = serde_json::Map::new();
+        for Binding { name, root, step } in &self.bindings {
             let shown = if name == VAR_ALIAS { "var" } else { name.as_str() };
-            let value = activation.get(*root).ok_or_else(|| ExprError::MissingRoot(shown.to_owned()))?;
-            context.add_variable_from_value(name.as_str(), from_json(value));
+            let missing =
+                || ExprError::MissingRoot(step.as_ref().map_or_else(|| shown.to_owned(), |id| format!("step.{id}")));
+            let value = activation.get(*root).ok_or_else(missing)?;
+            match step {
+                Some(id) => drop(steps.insert(id.clone(), value.clone())),
+                None => context.add_variable_from_value(name.as_str(), from_json(value)),
+            }
+        }
+        if !steps.is_empty() {
+            context.add_variable_from_value(STEP_ROOT, from_json(&Json::Object(steps)));
         }
         let used = AtomicU64::new(0);
         let limit = activation.step_limit();
@@ -92,7 +114,10 @@ pub fn instrument(expr: &mut IdedExpr) {
             ];
             parts.into_iter().for_each(instrument);
         }
-        Node::Call(call) => call.target.iter_mut().map(AsMut::as_mut).chain(&mut call.args).for_each(instrument),
+        Node::Call(call) => {
+            crate::cel_headers::lowercase_key(call);
+            call.target.iter_mut().map(AsMut::as_mut).chain(&mut call.args).for_each(instrument);
+        }
         Node::Select(select) => instrument(&mut select.operand),
         Node::List(list) => list.elements.iter_mut().for_each(instrument),
         Node::Map(map) => map.entries.iter_mut().for_each(|entry| instrument_entry(&mut entry.expr)),

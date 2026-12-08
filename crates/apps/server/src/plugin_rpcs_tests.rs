@@ -7,9 +7,9 @@ use crate::Code;
 use crate::engine_fixture::{SECRET, project};
 
 const MANIFEST: &str = concat!(
-    "id: report\nversion: 1.0.0\nkind: reporter\n",
+    "id: report\nversion: 1.0.0\ntype: reporter\n",
     "entry: {command: python3, args: [report.py]}\n",
-    "permissions: {secrets: [reportToken], network: [api.example.com]}\n",
+    "permissions: {secrets: [reportToken], hosts: [api.example.com]}\n",
 );
 
 fn add(source: &str, expected: Option<String>) -> wire::PluginAddRequest {
@@ -20,7 +20,7 @@ fn add(source: &str, expected: Option<String>) -> wire::PluginAddRequest {
 async fn a_plugin_is_previewed_added_with_the_digest_listed_then_removed() {
     let (dir, api) = project();
     fs::create_dir_all(dir.path().join("plugin")).unwrap();
-    fs::write(dir.path().join("plugin/vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(dir.path().join("plugin/vibranium.plugin.yaml"), MANIFEST).unwrap();
     let preview = plugin_add(api.clone(), add("path:plugin", None)).await.unwrap();
     let manifest = preview.manifest.clone().unwrap();
     assert_eq!((manifest.id.as_str(), manifest.kind.as_str()), ("report", "reporter"));

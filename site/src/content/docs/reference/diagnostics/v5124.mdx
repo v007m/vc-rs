@@ -1,8 +1,8 @@
 ---
-title: "V5124 — The response is not a GraphQL response"
+title: "V5124 — The response is not a GraphQL or gRPC response"
 description: "A call to a graphql api got a 2xx response whose body is not a GraphQL response: not a JSON object with data or a non-null errors, or one whose errors is not a list."
 sidebar:
-  label: "V5124 The response is not a GraphQL response"
+  label: "V5124 The response is not a GraphQL or gRPC response"
   order: 5124
 ---
 
@@ -22,7 +22,9 @@ A call to a `graphql` api got a 2xx response whose body is not a GraphQL respons
 non-null `errors`, or one whose `errors` is not a list. This usually means a wrong endpoint, such as a web page or a
 REST route answering where the GraphQL server should be, so the step fails even without `expect.errors`. A response with
 a status other than 2xx is left to the status check, since GraphQL servers answer 400 to a document they cannot run.
-Here `graphql.path` points at the web app's home page instead of its `/graphql` endpoint.
+A call to a `grpc` api fails the same way when the reply is not whole, uncompressed frames of the rpc's output message, as
+when the server answers with another `.proto`'s message or compresses it. Here `graphql.path` points at the web app's
+home page instead of its `/graphql` endpoint.
 
 ## Wrong
 
@@ -32,8 +34,8 @@ graphql:
   path: /
 apis:
   - id: getMe
-    body:
-      query: '{ me { id name } }'
+    graphql:
+      document: 'query GetMe { me { id name } }'
 ```
 
 ## Right
@@ -44,8 +46,8 @@ graphql:
   path: /graphql
 apis:
   - id: getMe
-    body:
-      query: '{ me { id name } }'
+    graphql:
+      document: 'query GetMe { me { id name } }'
 ```
 
 

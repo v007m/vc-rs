@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 expect:
   timing:
     total:
-      lt: 500ms
+      $lt: 500ms
 ```
 
 ## Syntax
@@ -27,7 +27,7 @@ expect:
 | `timing.download` | matcher | none | no | Reading the response body. |
 | `timing.total` | matcher | none | no | The whole request. |
 
-Durations are a whole number and a unit, with no space: `250ms`, `2s`, `1m`, `12h`. Use them in `gt`, `gte`, `lt`, `lte` and `between`. Times are compared in milliseconds.
+Durations are a whole number and a unit, with no space: `250ms`, `2s`, `1m`, `12h`, `2d`, or several from the largest to the smallest, `1m30s`. Use them in `$gt`, `$gte`, `$lt`, `$lte` and `$between`. Times are compared in milliseconds.
 
 ## Examples
 
@@ -37,18 +37,18 @@ Durations are a whole number and a unit, with no space: `250ms`, `2s`, `1m`, `12
 expect:
   timing:
     total:
-      lt: 500ms
+      $lt: 500ms
 ```
 
-A failure shows both sides in milliseconds:
+A failure shows the limit as you wrote it and the measured time:
 
 ```console
-✕ tm.timing#tooSlowSeconds                                       22ms
+✕ users.tm#failsTooFast                                           2ms
   error[V5101]: expect.timing.total
-    --> services/tm/timing.test.yaml:23:11
-     |
-  23 |           gt: 1s
-     |           ^^^^^^ expected {"gt":1000.0}, got 2.7995
+   --> services/users/tm.test.yaml:7:11
+    |
+  7 |           $gt: 1s
+    |           ^^^^^^^ expected {"$gt":"1s"}, got 2.05ms
 ```
 
 **Several phases.** Each phase is its own check.
@@ -57,11 +57,11 @@ A failure shows both sides in milliseconds:
 expect:
   timing:
     total:
-      lt: 500ms
+      $lt: 500ms
     firstByte:
-      lt: 2s
+      $lt: 2s
     download:
-      lte: 100ms
+      $lte: 100ms
 ```
 
 **A budget on every call of an api.** Put it on the api, and every test that calls it inherits it. A test can loosen it for one slow case by writing `timing.total` again.
@@ -74,7 +74,7 @@ apis:
       status: 200
       timing:
         total:
-          lt: 300ms
+          $lt: 300ms
 ```
 
 ```yaml
@@ -84,7 +84,7 @@ tests:
     expect:
       timing:
         total:
-          lt: 2s
+          $lt: 2s
 ```
 
 **In CEL.** `response.timing.total` is a number of milliseconds, so it can be combined with other values.
@@ -103,19 +103,19 @@ expect:
     expect:
       timing:
         total:
-          lt: 500ms
+          $lt: 500ms
         firstByte:
-          lt: 300ms
+          $lt: 300ms
 `} />
 
 ## How it behaves
 
 - **Merging.** Each phase is its own check. A more specific level replaces the check for that phase only.
-- **Phases that did not happen** report `got nothing` and fail. A `tls` check on an `http` URL fails with `expected {"lt":1000.0}, got nothing`.
+- **Phases that did not happen** read `0`. A `tls` check on an `http` URL sees 0, so `tls: {$lt: 1s}` passes there.
 - **Timing is noisy.** Keep functional budgets generous. For latency targets under load, use thresholds in a load file instead.
 
 <Aside type="caution">
-`dns` and `connect` only happen when a new connection is opened. When a later step of a test reuses the connection to the same host, those phases are absent, and a `dns` or `connect` check fails with `got nothing`. Check `total` or `firstByte` on steps after the first.
+`dns` and `connect` only happen when a new connection is opened. When a later step of a test reuses the connection to the same host, those phases are absent, and they read `0`, so a `dns` or `connect` check such as `$gt: 1ms` fails. Check `total` or `firstByte` on steps after the first.
 </Aside>
 
 ## Common errors
@@ -123,12 +123,12 @@ expect:
 | Code | When |
 | --- | --- |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | A phase name that is not one of the six. |
-| [V2301](/vc-rs/reference/diagnostics/v2301/) | Not a valid duration, such as `soon`. The help reads: write a whole number and a unit, `250ms`, `2s`, `1m` or `12h`. |
-| [V5101](/vc-rs/reference/diagnostics/v5101/) | A phase took longer (or shorter) than allowed, or did not happen. |
+| [V2301](/vc-rs/reference/diagnostics/v2301/) | Not a valid duration, such as `soon`. The help reads: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`. |
+| [V5101](/vc-rs/reference/diagnostics/v5101/) | A phase took longer (or shorter) than allowed. |
 
 ## Related
 
 - [expect](/vc-rs/reference/syntax/expect/)
-- [size](/vc-rs/reference/syntax/size/)
+- [size](/vc-rs/reference/syntax/body-size/)
 - [timeout](/vc-rs/reference/syntax/timeout/), which stops a request instead of checking it afterward
 - [cel](/vc-rs/reference/syntax/cel/)

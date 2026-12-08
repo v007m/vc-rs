@@ -83,7 +83,12 @@ fn objects(path: &Path) -> Vec<String> {
     let mut statement =
         connection.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").unwrap();
     let objects: Vec<String> = statement.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
-    let altered = ["CREATE TABLE runs (", "CREATE TABLE agent_actions ("];
+    let altered = [
+        "CREATE TABLE runs (",
+        "CREATE TABLE agent_actions (",
+        "CREATE TABLE approvals (",
+        "CREATE TABLE approval_rules (",
+    ];
     objects.into_iter().filter(|object| !altered.iter().any(|table| object.starts_with(table))).collect()
 }
 

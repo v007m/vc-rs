@@ -3,9 +3,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use bytes::Bytes;
 use http::header::{AUTHORIZATION, CONTENT_TYPE, SET_COOKIE};
-use http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
+use http::{HeaderMap, HeaderValue, Method, Uri};
 use serde_json::{Value, json};
-use vc_model::{ConnectionInfo, Exchange, HttpResponse, RedactRule, RenderedRequest, StreamMessage, Timing};
+use vc_model::{ConnectionInfo, Exchange, RedactRule, RenderedRequest, StreamMessage, Timing};
 
 use super::{MASKED_IN_URL, exchange};
 use crate::MASKED;
@@ -25,7 +25,7 @@ fn sent(uri: &str, headers: HeaderMap, body: &[u8]) -> Exchange {
         headers,
         body: Bytes::copy_from_slice(body),
     };
-    let response = HttpResponse { status: StatusCode::OK, headers: HeaderMap::new(), body: Bytes::new(), wire_size: 0 };
+    let response = vc_testkit::status(200);
     Exchange {
         request,
         response,

@@ -203,8 +203,8 @@ function place(check: AddedCheck): string[] {
 
 function expected(check: AddedCheck): unknown {
   if (check.op === 'equals') return literal(check.value.trim());
-  if (check.op === 'exists') return { exists: check.value.trim() !== 'false' };
-  return { [check.op]: literal(check.value.trim()) };
+  if (check.op === 'exists') return { $exists: check.value.trim() !== 'false' };
+  return { ['$' + check.op]: literal(check.value.trim()) };
 }
 
 function has(api: WrittenApi, keys: readonly string[]): boolean {
@@ -213,9 +213,9 @@ function has(api: WrittenApi, keys: readonly string[]): boolean {
   return node !== undefined;
 }
 
-/** `check` as one matcher of several on its key: an equality is `eq`. */
+/** `check` as one matcher of several on its key: an equality is `$eq`. */
 function matcher(check: AddedCheck): unknown {
-  return check.op === 'equals' ? { eq: literal(check.value.trim()) } : expected(check);
+  return check.op === 'equals' ? { $eq: literal(check.value.trim()) } : expected(check);
 }
 
 /**

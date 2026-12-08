@@ -10,6 +10,8 @@ const PAGES = [
   `${BASE}/start/install/`,
   `${BASE}/start/quickstart/`,
   `${BASE}/start/concepts/`,
+  `${BASE}/tutorial/`,
+  `${BASE}/tutorial/meet-the-shop/`,
   `${BASE}/reference/cli/`,
   `${BASE}/guides/`,
 ];
@@ -55,12 +57,14 @@ for (const theme of ['dark', 'light']) {
             return { text: e.textContent ?? '', clipped: e.scrollWidth - e.clientWidth, lines };
           }),
         );
-        expect(titles.map((t) => t.text)).toContain('services/users/users.api.yaml');
+        expect(titles.map((t) => t.text)).toEqual(
+          expect.arrayContaining(['services/users/users.api.yaml', 'Vibranium', 'Jest + supertest', 'When a check fails']),
+        );
         for (const title of titles) {
           expect(title.clipped, title.text).toBeLessThanOrEqual(0);
           expect(title.lines.every((n) => n === 1), `${title.text}: ${title.lines}`).toBe(true);
         }
-        const wrapped = titles.find((t) => t.text === 'services/users/signup.test.yaml');
+        const wrapped = titles.find((t) => t.text === 'services/users/crud.test.yaml');
         expect(wrapped?.lines.length, 'a path is cut after each slash').toBe(3);
       });
     }

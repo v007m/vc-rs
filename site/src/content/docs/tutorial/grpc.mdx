@@ -1,0 +1,171 @@
+---
+title: "Call a gRPC service"
+description: Import a gRPC service by server reflection, test a call that succeeds and one that returns an error status, and see what a misspelled rpc looks like.
+sidebar: { order: 15, label: "15. Call a gRPC service" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+The shop's greeting service is not a REST API. It speaks gRPC, and you want the same kind of tests for it: send a request, check the status and the reply. You don't write a `.proto` file or a client for that. The server describes itself.
+
+You will:
+
+- import a gRPC service with `vc import grpc`
+- test a call that returns `OK` and one that returns an error status
+- break the rpc name and read the error
+
+This takes about six minutes.
+
+<Aside type="note" title="Local only">
+The browser runner can't open a gRPC connection, so this chapter runs with `vc` on your machine.
+</Aside>
+
+## The demo's gRPC service
+
+`demo.v1.GreeterService/SayHello` answers on the same port as everything else, `grpc://localhost:7421`, over cleartext HTTP/2. `{name}` gets `Hello, <name>!`, and an empty name gets the status `INVALID_ARGUMENT` with the message `name is required`. The service supports server reflection, which is how `vc` finds out what it offers.
+
+## Build it
+
+<Steps>
+
+1. **Import it.** Give `vc import grpc` the server's address:
+
+   ```console
+   $ vc import grpc grpc://localhost:7421
+   ✓ imported grpc://localhost:7421
+   ```
+
+   It asks the server to describe itself, writes an api file for the service, and adds the server's address to the config as a var:
+
+   ```yaml title="services/greeter/greeter.api.yaml"
+   # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+   # greeter · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+   name: demo.v1.GreeterService
+   type: grpc
+   baseUrl: ${var.greeterUrl}
+   grpc:
+     service: demo.v1.GreeterService
+     reflection: true
+
+   apis:
+     - id: sayHello
+       name: Say hello
+       grpc:
+         rpc: SayHello
+       body:
+         name: ""
+   ```
+
+   ```yaml title="vibranium.config.yaml (excerpt)"
+   vars:
+     usersUrl: http://localhost:7421
+     greeterUrl: grpc://localhost:7421
+   ```
+
+   A `type: grpc` file names the service and says to use reflection. Each api is one rpc, and its `body` is a request message written as proto3 JSON, which is plain JSON with the field names from the service.
+
+2. **Test both outcomes.** `status` is the gRPC status, by name. A reply is checked like any body. The error test also reads the message the server sent with the status. It uses a CEL check, so the check can carry a label; `statusMessage: name is required` beside `status` says the same without one.
+
+   ```yaml title="services/greeter/hello.test.yaml"
+   tests:
+     - id: greetsByName
+       name: Greets by name
+       call: greeter#sayHello
+       body:
+         name: Ada
+       expect:
+         status: OK
+         body:
+           match:
+             message: Hello, Ada!
+
+     - id: rejectsEmptyName
+       name: Rejects an empty name
+       call: greeter#sayHello
+       body:
+         name: ""
+       expect:
+         status: INVALID_ARGUMENT
+         cel:
+           says why: response.statusMessage == "name is required"
+   ```
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 17 files checked
+
+   $ vc run greeter.hello
+   plan  2 tests in 1 file · profile dev
+
+   ✓ greeter.hello#rejectsEmptyName — Rejects an empty name         17ms
+   ✓ greeter.hello#greetsByName — Greets by name                    17ms
+
+   2 passed                                                     20ms · profile dev
+   reports  ~/shop/.vibranium/reports/71/{ctrf.json,junit.xml,index.html}
+   ```
+
+3. **Expect the wrong message.** Change the CEL check to `"name is needed"`:
+
+   ```yaml title="services/greeter/hello.test.yaml (excerpt)"
+       expect:
+         status: INVALID_ARGUMENT
+         cel:
+           says why: response.statusMessage == "name is needed"
+   ```
+
+   ```console
+   $ vc run greeter.hello
+   plan  2 tests in 1 file · profile dev
+
+   ✕ greeter.hello#rejectsEmptyName — Rejects an empty name        177ms
+     error[V5102]: expect.cel.says why
+       --> services/greeter/hello.test.yaml:21:19
+        |
+     21 |         says why: response.statusMessage == "name is needed"
+        |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected true, got false
+   ✓ greeter.hello#greetsByName — Greets by name                   178ms
+
+   1 passed · 1 failed                                          179ms · profile dev
+   reports  ~/shop/.vibranium/reports/72/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   The label you gave the check (`says why`) is the name in the error, so write one that reads well. Change it back.
+
+4. **Misspell the rpc.** Change `rpc: SayHello` to `rpc: SayHelo` under `grpc:`. `vc check` can't know that, because it never calls the server. The run asks the server, and it knows:
+
+   ```console
+   $ vc run greeter.hello
+   plan  2 tests in 1 file · profile dev
+
+   ✕ greeter.hello#rejectsEmptyName — Rejects an empty name          3ms
+     error[V5135]: `demo.v1.GreeterService` has no rpc `SayHelo`
+        = at: call greeter#sayHello
+   ✕ greeter.hello#greetsByName — Greets by name                     3ms
+     error[V5135]: `demo.v1.GreeterService` has no rpc `SayHelo`
+        = at: call greeter#sayHello
+
+   0 passed · 2 failed                                          4ms · profile dev
+   reports  ~/shop/.vibranium/reports/73/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   Both tests fail with the service's name and the rpc that doesn't exist. The descriptors come from the server at run time, so this kind of mistake shows up when you run, not when you check. Put `SayHello` back, and both tests pass again.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+A gRPC api is an api like the others: the file says how to call it, the test says what to expect. Messages are proto3 JSON in both directions, and `status` is the name of the gRPC status code (`OK`, `INVALID_ARGUMENT`, `UNIMPLEMENTED`). Reflection means the schema comes from the running server, so a `vc import grpc` run is all the setup there is. If your server doesn't offer reflection, point the `grpc` block at a `.proto` file instead.
+</Aside>
+
+<Aside type="tip" title="GraphQL">
+`vc demo` has no GraphQL endpoint yet, so the tutorial can't call one. A GraphQL api is a `type: graphql` file whose `graphql.document` holds the query, and its checks work like the ones you have used. The [`graphql`](/vc-rs/reference/syntax/graphql/) reference has a full example, and the [index of this tutorial](/vc-rs/tutorial/) says where it fits.
+</Aside>
+
+## Go deeper
+
+- [`grpc`](/vc-rs/reference/syntax/grpc/) covers where the service's descriptors come from, and how a body, a status and a stream are written.
+- [`vc import`](/vc-rs/reference/cli/import/#a-grpc-service) lists the import options.
+- [`graphql`](/vc-rs/reference/syntax/graphql/) is the GraphQL reference.
+
+Next, [chapter 16](/vc-rs/tutorial/load/) puts the tests you have under load.

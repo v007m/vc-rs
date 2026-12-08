@@ -54,9 +54,7 @@ pub fn run(args: &ListArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
         Ok(report) => report,
         Err(error) => return Ok(Outcome::Engine(error)),
     };
-    for notice in &report.notices {
-        eprintln!("warning: {notice}");
-    }
+    crate::notice::print(&report.notices);
     let mut out = stdout::out();
     if args.json {
         writeln!(out, "{:#}", report.json())?;

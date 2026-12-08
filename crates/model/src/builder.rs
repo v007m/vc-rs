@@ -113,6 +113,12 @@ impl ProgramBuilder {
         self.program.schemas.entry(key).or_insert(schema);
     }
 
+    /// Adds the encoded descriptors of the `.proto` at project path `path` (D782), keeping the
+    /// first.
+    pub fn descriptor(&mut self, path: String, encoded: Vec<u8>) {
+        self.program.descriptors.entry(path).or_insert(encoded);
+    }
+
     /// The finished program, shared read-only from here on.
     #[must_use]
     pub fn freeze(self) -> Arc<Program> {

@@ -1,6 +1,6 @@
 ---
 title: "Metrics"
-description: "What p50, p90, p95, p99, max, errorRate and rps measure in a load run, and where each one is shown."
+description: "What p50, p90, p95, p99, max, errorRate, rps and iterations measure in a load run, and where each one is shown."
 sidebar: { order: 9 }
 ---
 
@@ -16,13 +16,14 @@ latency p50 3.7 ms · p90 8.4 ms · p95 9.9 ms · p99 22.9 ms · max 50.9 ms
 
 | Metric | Measures | Threshold value | Live line | Summary | `--json` field |
 | --- | --- | --- | --- | --- | --- |
-| `p50` | Median iteration time | duration (`lt: 200ms`) | yes | yes | `p50Ms` |
+| `p50` | Median iteration time | duration (`$lt: 200ms`) | yes | yes | `p50Ms` |
 | `p90` | 90th percentile | duration | no | yes | `p90Ms` |
 | `p95` | 95th percentile | duration | yes | yes | `p95Ms` |
 | `p99` | 99th percentile | duration | yes | yes | `p99Ms` |
 | `max` | Slowest iteration | duration | no | yes | `maxMs` |
-| `errorRate` | Failed iterations ÷ iterations | rate (`lt: 1%` or `lt: 0.01`) | as an `errors` count | as an `errors` count | `errors`, with `iterations` |
-| `rps` | Iterations per second | number (`gte: 100`) | yes | yes | `rps` |
+| `errorRate` | Failed iterations ÷ iterations | rate (`$lt: 1%`) | as an `errors` count | as an `errors` count | `errors`, with `iterations` |
+| `rps` | Requests per second, cleanups included | number (`$gte: 100`) | yes | yes | `rps` |
+| `iterations` | Iterations per second | number (`$gte: 20`) | no | yes, as `(20.1/s)` | `iterationsPerSecond` |
 
 The live line leaves `p90` out; the summary and the JSON have it.
 
@@ -30,21 +31,21 @@ The live line leaves `p90` out; the summary and the JSON have it.
 
 ### The live line
 
-One line a second, on stderr. `rps` is the iterations per second over the last 3 seconds, so one slow second does not make it jump; latency, over the last 10 seconds, is rounded to whole milliseconds; `breaching:` appears only when a threshold is breached on the last 10 seconds:
+One line a second, on stderr. `rps` is the requests per second over the last 3 seconds, so one slow second does not make it jump; latency, over the last 10 seconds, is rounded to whole milliseconds; `breaching:` appears only when a threshold is breached on the last 10 seconds:
 
 ```console
-    4s  3 users  1286 rps  p50 1 ms  p95 2 ms  p99 3 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
+    4s  3 users  1699 rps  p50 1 ms  p95 3 ms  p99 4 ms  0 errors  breaching: p99, sample.basics#getsCreatedUser: p95
 ```
 
 ### The summary
 
 ```console
-sample.strict — Too strict on purpose · finished after 5 s · 4925 iterations · 985.0 rps · 0 errors
-latency p50 1.5 ms · p90 2.2 ms · p95 2.7 ms · p99 4.0 ms · max 14.0 ms
-breached p99 at 4.043 ms (lt 1 ms)
-breached sample.basics#getsCreatedUser: p95 at 3.369 ms (lt 2 ms)
-test sample.basics#listsUsers · 3701 iterations · 740.2 rps · 0 errors · p50 1.5 ms · p90 2.0 ms · p95 2.3 ms · p99 3.6 ms · max 11.6 ms
-test sample.basics#getsCreatedUser · 1224 iterations · 244.8 rps · 0 errors · p50 1.7 ms · p90 2.8 ms · p95 3.4 ms · p99 4.6 ms · max 14.0 ms
+sample.strict — Too strict on purpose · finished after 5 s · 4367 iterations (873.4/s) · 1319.8 rps · 0 errors
+latency p50 1.8 ms · p90 2.9 ms · p95 3.5 ms · p99 4.4 ms · max 17.0 ms
+breached p99 at 4.359ms ($lt 1ms)
+breached sample.basics#getsCreatedUser: p95 at 4.207ms ($lt 2ms)
+test sample.basics#listsUsers · 3251 iterations (650.2/s) · 650.2 rps · 0 errors · p50 1.5 ms · p90 2.2 ms · p95 2.5 ms · p99 2.9 ms · max 17.0 ms
+test sample.basics#getsCreatedUser · 1116 iterations (223.2/s) · 669.6 rps · 0 errors · p50 2.3 ms · p90 3.8 ms · p95 4.2 ms · p99 4.9 ms · max 7.3 ms
 ```
 
 ### The JSON report
@@ -58,40 +59,43 @@ $ vc load sample.smoke --json
   "errorKinds": [],
   "errors": 0,
   "exit": 0,
-  "iterations": 201,
-  "maxMs": 13.183,
+  "iterations": 200,
+  "iterationsPerSecond": 20.0,
+  "maxMs": 7.763,
   "name": "Sample smoke load",
   "notices": [],
-  "p50Ms": 3.389,
-  "p90Ms": 5.039,
-  "p95Ms": 7.351,
-  "p99Ms": 10.191,
-  "rps": 20.1,
-  "runId": 16,
+  "p50Ms": 3.301,
+  "p90Ms": 6.103,
+  "p95Ms": 6.563,
+  "p99Ms": 7.131,
+  "rps": 31.6,
+  "runId": 11,
   "scenario": "sample.smoke",
   "seconds": 10,
-  "seed": 6830329382894516,
+  "seed": 701032718526610,
   "tests": [
     {
       "errors": 0,
-      "iterations": 152,
-      "maxMs": 12.583,
-      "p50Ms": 3.315,
-      "p90Ms": 5.187,
-      "p95Ms": 7.703,
-      "p99Ms": 10.191,
-      "rps": 15.2,
+      "iterations": 142,
+      "iterationsPerSecond": 14.2,
+      "maxMs": 6.951,
+      "p50Ms": 3.025,
+      "p90Ms": 4.127,
+      "p95Ms": 4.291,
+      "p99Ms": 5.175,
+      "rps": 14.2,
       "test": "sample.basics#listsUsers"
     },
     {
       "errors": 0,
-      "iterations": 49,
-      "maxMs": 13.183,
-      "p50Ms": 3.413,
-      "p90Ms": 4.891,
-      "p95Ms": 5.759,
-      "p99Ms": 13.183,
-      "rps": 4.9,
+      "iterations": 58,
+      "iterationsPerSecond": 5.8,
+      "maxMs": 7.763,
+      "p50Ms": 5.631,
+      "p90Ms": 6.683,
+      "p95Ms": 7.131,
+      "p99Ms": 7.763,
+      "rps": 17.4,
       "test": "sample.basics#getsCreatedUser"
     }
   ]
@@ -108,19 +112,19 @@ stages:
     users: 20
 thresholds:
   p90:
-    lt: 300ms
+    $lt: 300ms
   max:
-    lt: 2s
+    $lt: 2s
   rps:
-    gte: 15
+    $gte: 15
 `} />
 
 ## How it behaves
 
-- **A sample is an iteration, not a request.** A test with three steps is one sample, timed over all three. `rps` is iterations per second.
+- **A sample is an iteration, not a request.** A test with three steps is one sample, timed over all three. `iterations` is iterations per second; `rps` counts every request an iteration sent, cleanups included.
 - **Setup isn't sampled.** Requests from `beforeAll`, `beforeEach` and `before` are not samples. See [Lifecycle in load runs](/vc-rs/reference/load/lifecycle/).
 - **Think time isn't latency.** The pause from [`thinkTime`](/vc-rs/reference/load/thinktime/) is not counted in any latency metric.
-- **Errors.** An iteration fails when a check fails (which checks count depends on [`checks`](/vc-rs/reference/load/checks/)) or a request fails. An iteration that passes only on a [`retry`](/vc-rs/reference/syntax/retry/) counts as an error too, blamed on the call that failed its last failed attempt. The summary's `errors` lines group failures under the test that failed, by the api of the call that failed, the status it got and the failure's code, as `  errors sample#listUsers 200 V5101 × 10`; a `before` call or cleanup around it is never blamed. The JSON has the same groups in `errorKinds`, as `{api, test, status, code, count}`.
+- **Errors.** An iteration fails when a check fails (which checks count depends on [`expect`](/vc-rs/reference/load/expect/)) or a request fails. An iteration that passes only on a [`retry`](/vc-rs/reference/syntax/retry/) counts as an error too, blamed on the call that failed its last failed attempt. The summary's `errors` lines group failures under the test that failed, by the api of the call that failed, the status it got and the failure's code, as `  errors sample#listUsers 200 V5101 × 10`; a `before` call or cleanup around it is never blamed. The JSON has the same groups in `errorKinds`, as `{api, test, status, code, count}`.
 - **Per test.** The summary gives each test of the mix a `test` line with its own iterations, `rps`, errors and latency; the JSON has them in `tests`. A mix entry's thresholds are measured on the same numbers.
 - **Scope.** Scenario thresholds use every mix test together; a mix entry's thresholds use that test's samples only.
 

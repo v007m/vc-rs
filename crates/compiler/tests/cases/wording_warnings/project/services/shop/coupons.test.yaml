@@ -1,0 +1,6 @@
+tests:
+  - id: getsSkipped
+    skip: true
+    call: shop#getCoupon
+  - id: getTest
+    call: shop#getCoupon

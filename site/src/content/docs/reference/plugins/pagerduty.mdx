@@ -10,10 +10,10 @@ The `pagerduty` channel sends an event to the PagerDuty Events API v2. A failure
 
 ```yaml title="vibranium.config.yaml"
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     notify:
       - pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
 ```
 
 ## Syntax
@@ -30,45 +30,47 @@ The event:
 | --- | --- |
 | `routing_key` | `routingKey` |
 | `event_action` | `resolve` for a recovery, otherwise `trigger` |
-| `dedup_key` | `<project>#<profiles>`, with several profiles joined by `+` |
+| `dedup_key` | `<project>/<profiles>`, with several profiles joined by `+` |
 | `payload.summary` | `<headline> — <counts>` |
 | `payload.source` | The project name |
 | `payload.severity` | `severity` |
-| `payload.custom_details` | `trigger`, `project`, `profiles`, `failures`, `moreFailures`, `breaches` and `report`, as in the [webhook](/vc-rs/reference/plugins/webhook/) body |
+| `payload.custom_details` | `trigger`, `project`, `profiles`, `failures`, `moreFailures`, `breaches`, `report`, `setupFailed`, `teardownFailed` and `test`, as in the [webhook](/vc-rs/reference/plugins/webhook/) body |
 
 ## Examples
 
 **A failed run triggers.**
 
 ```json
-{"dedup_key":"try-syntax-b#default","event_action":"trigger","payload":{"custom_details":{"breaches":[],"failures":[{"message":"status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/18/ctrf.json","teardownFailed":[],"trigger":"failure"},"severity":"error","source":"try-syntax-b","summary":"try-syntax-b: run failed (default) — 0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
+{"dedup_key":"try-syntax-b/dev","event_action":"trigger","payload":{"custom_details":{"breaches":[],"failures":[{"message":"expect.status: expected [418], got 200","test":"sample.flip#listsUsersWithStatus"}],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/1/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"failed"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run failed (dev) — 0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
 ```
 
 **The next passing run resolves.** It has the same `dedup_key`, so PagerDuty closes the same incident. This rule set `severity: critical`.
 
 ```json
-{"dedup_key":"try-syntax-b#default","event_action":"resolve","payload":{"custom_details":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["default"],"project":"try-syntax-b","report":".vibranium/reports/33/ctrf.json","teardownFailed":[],"trigger":"recovery"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run recovered (default) — 1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTE"}
+{"dedup_key":"try-syntax-b/dev","event_action":"resolve","payload":{"custom_details":{"breaches":[],"failures":[],"moreFailures":0,"profiles":["dev"],"project":"try-syntax-b","report":".vibranium/reports/2/ctrf.json","setupFailed":[],"teardownFailed":[],"test":false,"trigger":"recovered"},"severity":"critical","source":"try-syntax-b","summary":"try-syntax-b: run recovered (dev) — 1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped"},"routing_key":"R0UTINGKEY123"}
 ```
 
 **Page only for load breaches.**
 
 ```yaml
 alerts:
-  - on: [threshold]
+  - on: [thresholdBreached]
     notify:
       - pagerduty:
-          routingKey: ${secret.pdRoutingKey}
+          routingKey: ${secret.PD_ROUTING_KEY}
           severity: warning
 ```
 
 **A missing key, and a severity PagerDuty does not know.**
 
 ```console
-warning: V5117: the `pagerduty` alert channel needs `routingKey`
-warning: V5117: the `pagerduty` alert channel `severity` is one of critical, error, warning, info
+warning[V5117]: the `pagerduty` alert channel needs `routingKey`; a run cannot send to it
+warning[V5117]: the `pagerduty` alert channel `severity` is one of critical, error, warning, info; a run cannot send to it
 ```
 
 `vc check` reports these too, at the channel's key, when the settings hold no `${…}` template; a templated setting is checked when the run ends.
+
+**Try it without sending.** `vc alerts test --dry-run` prints the channel's `url` as written and the body it would post, and sends nothing: it reads no secret and opens no connection. With no `url`, it says `would post to the PagerDuty Events API`. The `routing_key` stays `${secret.PD_ROUTING_KEY}` as written.
 
 ## Try it
 
@@ -78,18 +80,18 @@ profiles:
     default: true
   - id: prod
 alerts:
-  - on: [failure, recovery]
+  - on: [failed, recovered]
     profiles: [prod]
     notify:
       - pagerduty:
-          routingKey: \${secret.pdRoutingKey}
+          routingKey: \${secret.PD_ROUTING_KEY}
           severity: critical
 `} />
 
 ## How it behaves
 
 - One incident per project and profile set. Runs under `prod` and under `staging` open separate incidents.
-- Add `recovery` to `on` if you want incidents closed for you. Without it, they stay open until someone resolves them.
+- Add `recovered` to `on` if you want incidents closed for you. Without it, they stay open until someone resolves them.
 - Any non-2xx answer is a `V5117` warning. The run's exit code does not change.
 
 ## Common errors

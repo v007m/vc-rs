@@ -15,7 +15,7 @@ mod store;
 mod tls;
 
 pub use error::MockError;
-pub use routes::{AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY};
+pub use routes::{AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, GRPC_PROTO, JWT_AUDIENCE, JWT_SECRET};
 pub use server::{MockHandle, MockServer};
 pub use stats::Stats;
 pub use tls::{ClientAuth, MockTls};

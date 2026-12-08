@@ -1,0 +1,99 @@
+---
+title: "`toJson`"
+description: "Encode any value as compact JSON text."
+sidebar: { order: 6 }
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+import Playground from '~/components/Playground.svelte';
+
+`toJson` encodes any value as compact JSON text. Use it when a field must hold JSON as a string, such as a form field or a header.
+
+```yaml
+      metadata: ${var.order | toJson}
+```
+
+## Syntax
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| input | any value | — | yes |  |
+| output | text | — | — | Compact JSON, with no spaces. |
+| arguments | none | — | — |  |
+
+## The API
+
+The examples call `sample#echo`. It posts the `payload` var to the demo's `/echo`, and the demo sends the request back, so what a test sent shows up under `body`. To follow along, run `vc demo start` in a project made by `vc init` and add this entry to `services/sample/sample.api.yaml`:
+
+```yaml title="services/sample/sample.api.yaml (excerpt)"
+  - id: echo
+    method: POST
+    path: /echo
+    vars:
+      payload: {}
+    body: ${var.payload}
+```
+
+```console
+$ vc call sample#echo --var 'payload={"orderId": "o-1"}'
+200 OK · 2 ms · api expect passed
+{
+  "body": {
+    "orderId": "o-1"
+  },
+  ...
+}
+```
+
+## Examples
+
+Results below are the body that the demo's `/echo` api sent back.
+
+```yaml
+vars:
+  order:
+    id: 7
+    items: [a, b]
+  cities: [Tokyo, Delhi, Paris, Lima]
+  nothing: null
+```
+
+| Template | Result |
+| --- | --- |
+| `${var.order \| toJson}` | `"{\"id\":7,\"items\":[\"a\",\"b\"]}"` |
+| `${var.cities \| toJson}` | `"[\"Tokyo\",\"Delhi\",\"Paris\",\"Lima\"]"` |
+| `"hi"` piped to `toJson` | `"\"hi\""` |
+| `${var.nothing \| toJson}` | `"null"` |
+
+Unlike [`string`](/vc-rs/reference/pipes/string/), text gets JSON quotes: `string` gives `hi`, `toJson` gives `"hi"`.
+
+## Try it
+
+<Playground client:visible kind="test" code={`tests:
+  - id: sendsJsonText
+    call: sample#echo
+    vars:
+      order:
+        id: 7
+        items: [a, b]
+      payload:
+        metadata: \${var.order | toJson}
+`} />
+
+## How it behaves
+
+- It never fails on a value that is there. A missing value is [V5111](/vc-rs/reference/diagnostics/v5111/); add `default` first.
+- The reverse is [`fromJson`](/vc-rs/reference/pipes/from-json/).
+
+## Common errors
+
+- [V2308](/vc-rs/reference/diagnostics/v2308/): an unknown pipe name, or the wrong number of arguments.
+- [V5111](/vc-rs/reference/diagnostics/v5111/): the value before the pipe is missing. Add `default` first.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="fromJson" href="/vc-rs/reference/pipes/from-json/" />
+  <LinkCard title="string" href="/vc-rs/reference/pipes/string/" />
+  <LinkCard title="Pipes" href="/vc-rs/reference/pipes/" />
+</CardGrid>

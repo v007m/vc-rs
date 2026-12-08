@@ -69,11 +69,11 @@ tests:
 
 ```console
 $ vc run sample.bodyequals#listsBothUsers
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.bodyequals#listsBothUsers — Lists exactly two users      5ms
 
-1 passed                                                     7ms · profile default
+1 passed                                                     7ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -96,7 +96,7 @@ tests:
 
 ```console
 $ vc run sample.bodyequals#failsOnName
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ sample.bodyequals#failsOnName — Lists Grace Kelly               4ms
   error[V5101]: expect.body.equals
@@ -119,7 +119,7 @@ plan  1 test in 1 file · profile default
         ]
        \ No newline at end of file
 
-0 passed · 1 failed                                          5ms · profile default
+0 passed · 1 failed                                          5ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -154,4 +154,4 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 - [Literal equality](/vc-rs/reference/matchers/literal/)
 - [body.schema](/vc-rs/reference/matchers/body-schema/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [All matchers](/vc-rs/reference/matchers/)

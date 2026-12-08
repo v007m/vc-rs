@@ -152,7 +152,7 @@ fn put(opened: &Opened<'_>, spec: &ScheduleSpec) -> Result<Changes, EngineError>
     let (change, title) = if item(opened.document.root(), LIST, &spec.id).is_some() {
         (crate::schedule_put::patched(opened, spec)?, "Change")
     } else {
-        let comment = format!("# {} · schedule · keys: {DOCS}#schedules", spec.id);
+        let comment = format!("# {} · schedule · keys: {DOCS}config/schedules/", spec.id);
         (commented_item(opened, &ListItem { list: LIST, yaml: &yaml, comment: &comment })?.0, "Add")
     };
     Ok(Changes { files: vec![change], titles: vec![format!("{title} schedule {}", spec.id)] })
@@ -181,8 +181,8 @@ fn yaml(spec: &ScheduleSpec) -> Result<String, EngineError> {
         lines.push(format!("name: {}", write_text(name, false)));
     }
     lines.push(format!("cron: {}", write_text(&spec.cron, false)));
-    lines.extend(words("selector", &spec.selector));
-    lines.extend(words("profile", &spec.profiles));
+    lines.extend(words("selectors", &spec.selector));
+    lines.extend(words("profiles", &spec.profiles));
     if !spec.notify.is_empty() {
         lines.push("notify:".to_owned());
         for channel in &spec.notify {
@@ -239,8 +239,8 @@ pub fn spec(node: &Node) -> Option<ScheduleSpec> {
         id: id_of(node)?,
         name: text("name"),
         cron: text("cron").unwrap_or_default(),
-        selector: listed(node, "selector"),
-        profiles: listed(node, "profile"),
+        selector: listed(node, "selectors"),
+        profiles: listed(node, "profiles"),
         notify: node.get("notify").map(Node::items).unwrap_or_default().iter().filter_map(channel).collect(),
         runner,
         enabled: !disabled,

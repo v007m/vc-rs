@@ -42,6 +42,8 @@ pub enum Admission {
     Refused {
         /// Why, for the agent: the rule, the denial or the wait that ran out.
         reason: String,
+        /// Whether a `deny` rule refused it outright: no request exists, so none can be approved.
+        by_rule: bool,
     },
 }
 
@@ -69,14 +71,14 @@ impl Engine {
         let arguments = self.redacted(&program, &call.arguments).await;
         let admission = match permission {
             Permission::Allow => Admission::Allowed { approved_by: None },
-            Permission::Refuse { rule } => Admission::Refused { reason: rule },
-            Permission::Ask { profile, methods, code, .. } => {
+            Permission::Refuse { rule } => Admission::Refused { reason: rule, by_rule: true },
+            Permission::Ask { profile, effects, code, .. } => {
                 let (agent, tool, summary) = (call.agent.clone(), call.tool.clone(), with_code(&call.summary, &code));
-                let request = ApprovalRequest { agent, tool, profile, methods, summary, arguments: arguments.clone() };
+                let request = ApprovalRequest { agent, tool, profile, effects, summary, arguments: arguments.clone() };
                 self.ask(&request, wait).await?
             }
         };
-        if let Admission::Refused { reason } = &admission {
+        if let Admission::Refused { reason, .. } = &admission {
             self.log(call, arguments, &AgentOutcome { result: format!("refused: {reason}"), approved_by: None })?;
         }
         Ok(admission)
@@ -106,7 +108,7 @@ impl Engine {
     }
 
     /// Records the user's verdict on request `id`; `always-allow` also keeps a standing rule
-    /// for its profiles, tool and methods, which the result names.
+    /// for its profiles, tool and effects, which the result names.
     ///
     /// # Errors
     ///
@@ -149,10 +151,11 @@ impl Engine {
         let status = queue.wait(id, wait).await.map_err(|error| store_error(&error))?;
         Ok(match status {
             ApprovalStatus::Approved => Admission::Allowed { approved_by: decided_by(queue.as_ref(), id) },
-            ApprovalStatus::Denied => Admission::Refused { reason: format!("request {id} was denied") },
-            ApprovalStatus::Pending | ApprovalStatus::Expired => {
-                Admission::Refused { reason: format!("no one approved request {id} within {}", span(wait)) }
-            }
+            ApprovalStatus::Denied => Admission::Refused { reason: format!("request {id} was denied"), by_rule: false },
+            ApprovalStatus::Pending | ApprovalStatus::Expired => Admission::Refused {
+                reason: format!("no one approved request {id} within {}", span(wait)),
+                by_rule: false,
+            },
         })
     }
 

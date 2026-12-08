@@ -63,7 +63,6 @@ Users write two things: an **api** says how to call an endpoint, what must alway
 
 ```yaml
 # services/users/crud.test.yaml
-id: users.crud
 name: User accounts
 
 beforeAll:
@@ -99,7 +98,7 @@ Requirements are grouped by area; the release column follows the plan below (v2.
 | ID | Area | Requirement | Release |
 | --- | --- | --- | --- |
 | R1 | Config | Discover `vibranium.``config.yaml (or .json)` by walking up from the working directory; minimal user-global config for preferences only | v2.0 |
-| R2 | Config | Layering: defaults, user-global, project, active profiles, `.env`, `VIB_*` variables, CLI flags; `config explain <key>` shows the winning layer | v2.0 |
+| R2 | Config | Layering: defaults, user-global, project, active profiles, `.env`, `VC_*` variables, CLI flags; `config explain <key>` shows the winning layer | v2.0 |
 | R3 | Secrets | `${secret.*}` references resolved through a Varlock-based provider layer; every resolved value is redacted from logs, reports, history and agent output | v2.0 |
 | R4 | Compile | Parse YAML and JSON with source positions; validate against typed schemas; publish a JSON Schema for editor autocomplete | v2.0 |
 | R5 | Compile | Link by ID: uniqueness, missing references with "did you mean" suggestions, cycle detection that prints the cycle, a warning when a `PUT`, `PATCH` or `DELETE` uses a shared value from `beforeRun` or `beforeAll`, and an error when no profile is active | v2.0 |
@@ -122,7 +121,7 @@ Requirements are grouped by area; the release column follows the plan below (v2.
 | R22 | Alerts | Microsoft Teams, PagerDuty and email notifiers | v2.2 |
 | R23 | Load | `*.load.yaml` with virtual-user stages, think time, thresholds; live metrics; latency histograms stored per interval | v2.1 |
 | R24 | Agents | MCP server: list, search, read history, run, explain failures, create and edit tests, call apis ad hoc | v2.1 |
-| R25 | Agents | Guardrail policy per environment: allowed methods and writes; human approval for writes where configured | v2.1 |
+| R25 | Agents | Guardrail policy per environment: allowed effects (read, change, delete), runs and writes; human approval for writes where configured | v2.1 |
 | R26 | Agents | A published agent skill that teaches the file formats and workflows | v2.1 |
 | R27 | SDKs | Protobuf-generated types for TypeScript, Python, Go and Java/Kotlin, internal to each SDK; the builders are the public API (D33, D334). Planned (#100) | post-v0.1 (#102) |
 | R28 | SDKs | Builder APIs over every YAML key that send their tests to the engine through a `vc sdk serve` sidecar (D334); typed apis from `vc sdk generate` (D337); each test instance a native test case in Vitest, Jest and pytest (D338); `vc build` hands off to the project's own SDK, which writes code tests as gitignored YAML in `.vibranium/build/` for `vc run`, the TUI and the web UI (D335, D341). `vc build` is the one `vc` command that starts a language runtime. Custom code in three tiers: declarative everywhere, named `hooks/*.ts` functions everywhere, inline callbacks and package imports only in the test runner (D340). TypeScript and Python first, together, then Go, then Java/Kotlin (D336). Planned (#100) | post-v0.1 (#102) |

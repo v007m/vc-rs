@@ -1,8 +1,10 @@
 //! The lint stage: lifecycle rules (V3xxx) over a linked project whose program was built. Each
 //! rule is a [`Lint`] in a file of its own, listed once in [`LintRegistry::builtin`].
 
-mod body_on_read;
+mod allow_reasons;
+mod body_paths;
 mod body_schemas;
+mod config_uses;
 #[cfg(test)]
 mod convention_tests;
 mod default_profiles;
@@ -17,23 +19,24 @@ mod graphql_values;
 mod graphql_variables;
 mod header_names;
 mod item_ids;
+mod jwt_keys;
 mod load_ranges;
+mod load_thresholds;
 mod lone_keys;
 mod names;
 mod path_encode;
 mod placeholders;
 mod redact_rules;
-mod reuse_keys;
 mod shared_writes;
 mod sigv4_scopes;
 mod sigv4_secrets;
 mod skip_reasons;
 mod source_headers;
+mod status_kinds;
 mod test_cache;
 #[cfg(test)]
 mod tests;
 mod tls_literals;
-mod unused_defaults;
 mod urls;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
@@ -79,15 +82,15 @@ impl LintRegistry {
         let lints: Vec<Box<dyn Lint>> = vec![
             Box::new(default_profiles::DefaultProfiles),
             Box::new(skip_reasons::SkipReasons),
+            Box::new(allow_reasons::AllowReasons),
             Box::new(expired::SKIPS),
             Box::new(shared_writes::SharedWrites),
             Box::new(test_cache::TestCache),
             Box::new(deprecated_calls::DeprecatedCalls),
-            Box::new(body_on_read::BodyOnRead),
-            Box::new(unused_defaults::UnusedDefaults),
-            Box::new(reuse_keys::ReuseKeys),
             Box::new(lone_keys::LoneKeys),
             Box::new(load_ranges::LoadRanges),
+            Box::new(load_thresholds::ThresholdMatchers),
+            Box::new(load_thresholds::ThresholdUnits),
             Box::new(header_names::HeaderNames),
             Box::new(redact_rules::RedactRules),
             Box::new(body_schemas::BodySchemas),
@@ -97,6 +100,8 @@ impl LintRegistry {
             Box::new(graphql_schemas::GraphqlSchemas),
             Box::new(graphql_values::GraphqlValues),
             Box::new(sigv4_scopes::Sigv4Scopes),
+            Box::new(jwt_keys::ShortHmacKeys),
+            Box::new(status_kinds::StatusKinds),
         ];
         Self { lints }
     }
@@ -111,10 +116,12 @@ impl LintRegistry {
             Box::new(urls::ApiUrls),
             Box::new(placeholders::PathPlaceholders),
             Box::new(path_encode::PathEncode),
+            Box::new(body_paths::JsonPaths),
             Box::new(expired::ALLOWED_FAILURES),
             Box::new(source_headers::SourceHeaders),
             Box::new(tls_literals::TlsLiterals),
             Box::new(sigv4_secrets::Sigv4Secrets),
+            Box::new(jwt_keys::JwtKeys),
             Box::new(graphql_names::GraphqlNames),
         ];
         Self { lints }

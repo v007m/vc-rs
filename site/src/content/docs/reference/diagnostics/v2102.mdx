@@ -1,8 +1,8 @@
 ---
-title: "V2102 — ${item}, ${example} or ${iteration} used outside its block"
-description: "${item}, ${example} and ${iteration} exist only inside the block that makes them: item inside forEach, example in a test with examples, and iteration inside repeat, forEach or a repeated test."
+title: "V2102 — ${item}, ${example}, ${iteration} or ${field} used outside its block"
+description: "${item}, ${example}, ${iteration} and ${field} exist only inside the block that makes them: item inside forEach, example in a test with examples, iteration inside repeat, forEach or a repeated test, and field in a redact cel rule."
 sidebar:
-  label: "V2102 ${item}, ${example} or ${iteration} used outside its block"
+  label: "V2102 ${item}, ${example}, ${iteration} or ${field} used outside its block"
   order: 2102
 ---
 
@@ -17,8 +17,9 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
-`${item}`, `${example}` and `${iteration}` exist only inside the block that makes them: `item` inside `forEach`,
-`example` in a test with `examples`, and `iteration` inside `repeat`, `forEach` or a repeated test.
+`${item}`, `${example}`, `${iteration}` and `${field}` exist only inside the block that makes them: `item` inside
+`forEach`, `example` in a test with `examples`, `iteration` inside `repeat`, `forEach` or a repeated test, and `field`
+in a redact `cel` rule.
 
 ## Wrong
 

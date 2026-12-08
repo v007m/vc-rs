@@ -1,0 +1,93 @@
+---
+title: "V2321 — An exchange does not fit the rpc's streaming kind"
+description: "A unary rpc takes one request and gives one response: its api sends body and checks the response with expect."
+sidebar:
+  label: "V2321 An exchange does not fit the rpc's streaming kind"
+  order: 2321
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2321` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A unary rpc takes one request and gives one response: its api sends `body` and checks the response with `expect`. A
+streaming rpc (`stream` on its request, its response or both) sends and receives messages in turn, so its api writes
+them as an `exchange`, as a `websocket` api does. A streaming rpc without an `exchange`, or a unary one with one, is an
+error: the first could check nothing it receives, the second would never be sent as written.
+
+## Wrong
+
+```yaml wrong V2321 title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: http://localhost:50051
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+apis:
+  - id: watchOrder
+    grpc: {rpc: WatchOrder}
+    body: {orderId: o-1}
+```
+
+```proto wrong V2321 title="proto/shop/v1/orders.proto"
+syntax = "proto3";
+package shop.v1;
+service Orders {
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc WatchOrder (GetOrderRequest) returns (stream Order);
+}
+enum Status { STATUS_UNSPECIFIED = 0; PLACED = 1; SHIPPED = 2; }
+message GetOrderRequest { string order_id = 1; }
+message Order { string id = 1; Status status = 2; }
+```
+
+## Right
+
+```yaml title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: http://localhost:50051
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+apis:
+  - id: watchOrder
+    grpc: {rpc: WatchOrder}
+    body: {orderId: o-1}
+    exchange:
+      - receive: {data: {match: {status: SHIPPED}}}
+```
+
+```proto title="proto/shop/v1/orders.proto"
+syntax = "proto3";
+package shop.v1;
+service Orders {
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc WatchOrder (GetOrderRequest) returns (stream Order);
+}
+enum Status { STATUS_UNSPECIFIED = 0; PLACED = 1; SHIPPED = 2; }
+message GetOrderRequest { string order_id = 1; }
+message Order { string id = 1; Status status = 2; }
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2321
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

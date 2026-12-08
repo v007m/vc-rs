@@ -11,7 +11,7 @@ use vc_interfaces::{
     AgentAction, AgentActionReader, AgentActionWriter, Approval, ApprovalError, ApprovalId, ApprovalRequest,
     ApprovalStatus, Approvals, Decided, Decision, LoggedAction, StandingRule, Verdict,
 };
-use vc_model::Method;
+use vc_model::Effect;
 
 use crate::codec::{from_json, json, now_ms, unreadable};
 use crate::schema;
@@ -28,7 +28,7 @@ const STATUSES: [(ApprovalStatus, &str); 4] = [
 ];
 
 /// The columns a request is read from, in [`approval`]'s order.
-const COLUMNS: &str = "id, created_at, agent, tool, profile, methods, summary, arguments, status, decided_by";
+const COLUMNS: &str = "id, created_at, agent, tool, profile, effects, summary, arguments, status, decided_by";
 
 /// The columns [`logged`] reads, in its order.
 const ACTION_COLUMNS: &str = "at, agent, tool, profile, arguments, result, approved_by, took_ms, ran";
@@ -156,14 +156,14 @@ impl Approvals for SqliteApprovals {
     fn create(&self, request: &ApprovalRequest) -> Result<ApprovalId, ApprovalError> {
         self.write(|connection| {
             connection.execute(
-                "INSERT INTO approvals (created_at, agent, tool, profile, methods, summary, arguments, status)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending')",
+                "INSERT INTO approvals (created_at, agent, tool, profile, methods, effects, summary, arguments, status)
+                 VALUES (?1, ?2, ?3, ?4, '[]', ?5, ?6, ?7, 'pending')",
                 params![
                     now_ms(),
                     &request.agent,
                     &request.tool,
                     &request.profile,
-                    json(&method_names(&request.methods))?,
+                    json(&effect_keys(&request.effects))?,
                     &request.summary,
                     &request.arguments,
                 ],
@@ -193,9 +193,9 @@ impl Approvals for SqliteApprovals {
 
     fn always_allowed(&self, rule: &StandingRule) -> Result<bool, ApprovalError> {
         self.read(|connection| {
-            let sql = "SELECT 1 FROM approval_rules WHERE profile = ?1 AND tool = ?2 AND method = ?3";
+            let sql = "SELECT 1 FROM approval_rules WHERE profile = ?1 AND tool = ?2 AND effect = ?3";
             let found: Option<u8> = connection
-                .query_row(sql, params![&rule.profile, &rule.tool, rule.method.name()], |row| row.get(0))
+                .query_row(sql, params![&rule.profile, &rule.tool, rule.effect.key()], |row| row.get(0))
                 .optional()?;
             Ok(found.is_some())
         })
@@ -250,25 +250,25 @@ fn status_of(connection: &Connection, id: ApprovalId) -> rusqlite::Result<Option
     connection.query_row("SELECT status FROM approvals WHERE id = ?1", [id.get()], |row| row.get(0)).optional()
 }
 
-/// The profile, tool and methods an always-allow of a request covers.
+/// The profile, tool and effects an always-allow of a request covers.
 struct Covered {
     profile: String,
     tool: String,
-    methods: Vec<Method>,
+    effects: Vec<Effect>,
 }
 
 /// The status of request `id` and what an always-allow would cover, when there is one.
 fn standing(transaction: &Transaction<'_>, id: ApprovalId) -> rusqlite::Result<Option<(String, Covered)>> {
-    let sql = "SELECT status, profile, tool, methods FROM approvals WHERE id = ?1";
+    let sql = "SELECT status, profile, tool, effects FROM approvals WHERE id = ?1";
     transaction
         .query_row(sql, [id.get()], |row| {
-            let covered = Covered { profile: row.get(1)?, tool: row.get(2)?, methods: methods(row, 3)? };
+            let covered = Covered { profile: row.get(1)?, tool: row.get(2)?, effects: effects(row, 3)? };
             Ok((row.get(0)?, covered))
         })
         .optional()
 }
 
-/// Records `decision`, and for an always-allow a standing rule per method, which it names.
+/// Records `decision`, and for an always-allow a standing rule per effect, which it names.
 fn settle(transaction: &Transaction<'_>, decision: &Decision, covered: Covered) -> rusqlite::Result<Decided> {
     let status = match decision.verdict {
         Verdict::Approve | Verdict::AlwaysAllow => ApprovalStatus::Approved,
@@ -278,26 +278,26 @@ fn settle(transaction: &Transaction<'_>, decision: &Decision, covered: Covered) 
     transaction.execute(sql, params![status_text(status), now_ms(), &decision.by, decision.id.get()])?;
     if decision.verdict == Verdict::AlwaysAllow {
         let mut add = transaction.prepare(
-            "INSERT OR IGNORE INTO approval_rules (profile, tool, method, created_at, created_by)
+            "INSERT OR IGNORE INTO approval_rules (profile, tool, effect, created_at, created_by)
              VALUES (?1, ?2, ?3, ?4, ?5)",
         )?;
-        for method in &covered.methods {
-            add.execute(params![&covered.profile, &covered.tool, method.name(), now_ms(), &decision.by])?;
+        for effect in &covered.effects {
+            add.execute(params![&covered.profile, &covered.tool, effect.key(), now_ms(), &decision.by])?;
         }
-        return Ok(Decided { status, kept: covered.methods });
+        return Ok(Decided { status, kept: covered.effects });
     }
     Ok(Decided { status, kept: Vec::new() })
 }
 
 /// One request, read from [`COLUMNS`].
 fn approval(row: &SqlRow<'_>) -> rusqlite::Result<Approval> {
-    let methods = methods(row, 5)?;
+    let effects = effects(row, 5)?;
     let text: String = row.get(8)?;
     let request = ApprovalRequest {
         agent: row.get(2)?,
         tool: row.get(3)?,
         profile: row.get(4)?,
-        methods,
+        effects,
         summary: row.get(6)?,
         arguments: row.get(7)?,
     };
@@ -327,15 +327,15 @@ fn status_text(status: ApprovalStatus) -> &'static str {
     STATUSES.iter().find(|(known, _)| *known == status).map_or("pending", |(_, text)| text)
 }
 
-/// The methods in column `index`, a JSON list of their names.
-fn methods(row: &SqlRow<'_>, index: usize) -> rusqlite::Result<Vec<Method>> {
-    let text: String = row.get(index)?;
-    let names: Vec<String> = from_json(index, &text)?;
-    names.iter().map(|name| Method::named(name).ok_or_else(|| unreadable(index, name))).collect()
+/// The effects in column `index`, a JSON list of their keys; none for a row an older `vc` wrote.
+fn effects(row: &SqlRow<'_>, index: usize) -> rusqlite::Result<Vec<Effect>> {
+    let text: Option<String> = row.get(index)?;
+    let keys: Vec<String> = from_json(index, text.as_deref().unwrap_or("[]"))?;
+    keys.iter().map(|key| Effect::from_key(key).ok_or_else(|| unreadable(index, key))).collect()
 }
 
-fn method_names(methods: &[Method]) -> Vec<&'static str> {
-    methods.iter().map(|&method| method.name()).collect()
+fn effect_keys(effects: &[Effect]) -> Vec<&'static str> {
+    effects.iter().map(|&effect| effect.key()).collect()
 }
 
 #[cfg(test)]

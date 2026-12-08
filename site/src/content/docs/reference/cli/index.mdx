@@ -30,7 +30,6 @@ Unless a page shows its own files, the examples in this section run in a project
 ```yaml title="services/sample/extra.test.yaml"
 # More tests on the vc init sample. They have no beforeAll, so start
 # the demo service first: vc demo start
-id: sample.extra
 tags: [extra]
 
 tests:
@@ -49,8 +48,6 @@ tests:
       - name: no at sign
         email: ada.example.com
     call: sample#createUser
-    vars:
-      email: ${example.email}
     expect:
       status: [201, 400]
 
@@ -75,9 +72,9 @@ stages:
     users: 1
 thresholds:
   p95:
-    lt: 1ms
+    $lt: 1ms
   errorRate:
-    lt: 1%
+    $lt: 1%
 ```
 
 ## Commands by job
@@ -98,7 +95,7 @@ thresholds:
 | --- | --- |
 | [`vc new`](/vc-rs/reference/cli/new/) | Adds an api, test or auth definition, or creates an empty definition file |
 | [`vc call`](/vc-rs/reference/cli/call/) | Sends one api and prints the response; can save it as a test |
-| [`vc import`](/vc-rs/reference/cli/import/) | Creates apis from an OpenAPI spec, a HAR recording, curl commands, a `.http` file or a Postman collection |
+| [`vc import`](/vc-rs/reference/cli/import/) | Creates apis from an OpenAPI spec, a gRPC `.proto` or server, a HAR recording, curl commands, a `.http` file, or a Postman or Bruno collection |
 | [`vc sync`](/vc-rs/reference/cli/sync/) | Merges spec changes into api files and keeps your edits |
 | [`vc rename`](/vc-rs/reference/cli/rename/) | Renames an ID and every reference to it |
 | [`vc fmt`](/vc-rs/reference/cli/fmt/) | Rewrites definition files in the house style |
@@ -139,6 +136,7 @@ thresholds:
 | [`vc mcp`](/vc-rs/reference/cli/mcp/) | Starts the MCP server for AI agents over stdio |
 | [`vc approvals`](/vc-rs/reference/cli/approvals/) / [`vc approve`](/vc-rs/reference/cli/approve/) | Lists agent calls that wait for a person, and approves or denies one |
 | [`vc plugin`](/vc-rs/reference/cli/plugin/) | Adds, lists and removes plugins and their permissions |
+| [`vc alerts`](/vc-rs/reference/cli/alerts/) | Sends a sample notice through the alert channels |
 
 ## Global flags
 
@@ -164,17 +162,20 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 
 | Flag | Value | Used by | Description |
 | --- | --- | --- | --- |
-| `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, mcp, tui, ui, config explain | The active profiles, as a comma list or repeated; later ones win |
-| `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, config explain | Sets one config value over every other config layer |
-| `--json` | | check, plan, list, history, cache list, load, new auth | Prints JSON instead of text |
+| `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, sync, mcp, tui, ui, alerts test, config explain | The active profiles, as a comma list or repeated; later ones win |
+| `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, alerts test, config explain | Sets one config value over every other config layer |
+| `--var` | `<NAME=VALUE>` | run, watch, load, call | Sets one var for this run, over every other level; repeat it for more |
+| `--json` | | check, run, watch, plan, list, history, cache list, load, new auth | Prints JSON instead of text (on run and watch, one event per line) |
 
-`--set` accepts these keys: `profile`, `defaults.concurrency`, `defaults.perHost`, `defaults.timeout`, `defaults.retry.attempts`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
+`--set` accepts these keys: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry` (a count), `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, and `vars.<name>`. Anything else stops with exit code 2:
 
 ```console
 $ vc run --set defaults.foo=1
 error: --set: `defaults.foo`: not a setting
-  = help: the settings are profile, defaults.concurrency, defaults.perHost, defaults.timeout, defaults.retry.attempts, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout and vars.<name>
 ```
+
+An old key is read as its new name, with a notice: `vc plan --set defaults.retry.attempts=2` prints ``warning: --set `defaults.retry.attempts` is now `defaults.retry.max`; read as that``. A `VIB_*` or unknown `VC_*` name in the environment or `.env` prints `warning[V4018]` or `warning[V4020]` the same way, on every command.
 
 ## Selectors
 
@@ -189,7 +190,7 @@ error: --set: `defaults.foo`: not a setting
 | Path | `services/sample/extra.test.yaml`, `services/users` | The tests in a file, or in every test file under a folder |
 | `-t`, `--tag` | `-t smoke`, `-t '!slow'`, `-t 'smoke,slow'` | Tests with this tag expression. `!` excludes, `,` means or. Repeat `-t` to require every expression |
 | `-g`, `--grep` | `-g ada` | Tests whose full ID or name contains the text, ignoring case |
-| `--changed [<REF>]` | `--changed`, `--changed origin/master` | Tests in files changed since the git ref, or in uncommitted and untracked files when no ref is given |
+| `--changed [<REF>]` | `--changed`, `--changed origin/master` | Tests in files changed since the git ref, or in uncommitted and untracked files when no ref is given. When no test is touched, `vc run` and `vc plan` print a note and exit 0, and `vc list` warns and exits 0 |
 | `--changed-since <DURATION>` | `--changed-since 7d` | Tests in files committed in the last hours (`h`), days (`d`) or weeks (`w`), at most 10 years, merges included, plus uncommitted and untracked files, and the tests that call apis in them. Not with `--changed`. Needs git 2.37 or later |
 | `--failed` | `--failed` | The tests that failed or were blocked in the last run, under its profiles (`vc run` and `vc watch`) |
 | `--include-skipped` | | Also plans the tests marked `skip` |
@@ -198,7 +199,7 @@ With no selector, every test in the project is picked.
 
 ```console
 $ vc plan 'sample.extra#rejectsBadEmail:2'
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 sample.extra
   sample.extra#rejectsBadEmail › no at sign
 $ vc list tests -t '!sample' -t extra
@@ -230,35 +231,37 @@ error: no test or test file matches `sample.nope`
 
 | Variable | Effect |
 | --- | --- |
-| `VIB_VAR_<name>` | Sets the var `<name>`, over the config and profiles. `VIB_VAR_sampleUrl=http://x:1` sets `vars.sampleUrl` |
-| `VIB_PROFILE` | The active profiles, like `--profile` |
-| `VIB_DEFAULTS_CONCURRENCY` | `defaults.concurrency` |
-| `VIB_DEFAULTS_PER_HOST` | `defaults.perHost` |
-| `VIB_DEFAULTS_TIMEOUT` | `defaults.timeout`, for example `9s` |
-| `VIB_DEFAULTS_RETRY_ATTEMPTS` | `defaults.retry.attempts`, for example `1` |
-| `VIB_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay`, for example `100ms` |
-| `VIB_REPORTS_DIR` | `reports.dir` |
-| `VIB_REPORTS_FORMATS` | `reports.formats`, for example `ctrf,junit` |
-| `VIB_CACHE_KEY` | The key for the cross-run cache, as 64 hex digits. Set it in CI, where there is no OS keychain |
+| `VC_VAR_<name>` | Sets the var `<name>`, over the config and profiles. `VC_VAR_sampleUrl=http://x:1` sets `vars.sampleUrl` |
+| `VC_PROFILES` | The active profiles, like `--profile` |
+| `VC_LIMITS_CONCURRENCY` | `limits.concurrency` |
+| `VC_LIMITS_CONNECTIONS_PER_HOST` | `limits.connectionsPerHost` |
+| `VC_DEFAULTS_TIMEOUT` | `defaults.timeout`, for example `9s` |
+| `VC_DEFAULTS_RETRY` | `defaults.retry`, a count, for example `2` |
+| `VC_DEFAULTS_RETRY_MAX` | `defaults.retry.max`, for example `1` |
+| `VC_DEFAULTS_RETRY_DELAY` | `defaults.retry.delay`, for example `100ms` |
+| `VC_REPORTS_DIR` | `reports.dir` |
+| `VC_REPORTS_FORMATS` | `reports.formats`, for example `ctrf,junit` |
+| `VC_REPORTS_HTML_LAYOUT` | `reports.html.layout`, `folder` or `single` |
+| `VC_CACHE_KEY` | The key for the cross-run cache, as 64 hex digits. Set it in CI, where there is no OS keychain |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Proxy settings for requests (lowercase names work too) |
 | `NO_COLOR` | Any non-empty value turns off colored output |
 | `XDG_CONFIG_HOME` | Where the user config lives: `$XDG_CONFIG_HOME/vibranium/config.yaml`, else `~/.config/vibranium/config.yaml` (`%APPDATA%\vibranium\config.yaml` on Windows) |
 
-Config values come from layers. From lowest to highest: built-in defaults, the user config, `vibranium.config.yaml`, the active profiles, `.env`, `VIB_*` variables, then `--set`. `vc config explain` shows which layer won:
+Config values come from layers. From lowest to highest: built-in defaults, the user config, `vibranium.config.yaml`, the active profiles, `.env`, `VC_*` variables, then `--set`. `vc config explain` shows which layer won:
 
 ```console
-$ VIB_DEFAULTS_TIMEOUT=9s vc config explain defaults.timeout
-defaults.timeout = 9s  (VIB_DEFAULTS_TIMEOUT)
+$ VC_DEFAULTS_TIMEOUT=9s vc config explain defaults.timeout
+defaults.timeout = 9s  (VC_DEFAULTS_TIMEOUT)
   over 30s  (vibranium.config.yaml)
   over 30s  (built-in)
 ```
 
-A `VIB_*` variable can also go in `.env` at the project root. An unknown profile in `VIB_PROFILE` stops the command:
+A `VC_*` variable can also go in `.env` at the project root. An unknown profile in `VC_PROFILES` stops the command:
 
 ```console
-$ VIB_PROFILE=nope vc plan
-error: VIB_PROFILE: no profile `nope`
-  = help: the profiles are default
+$ VC_PROFILES=nope vc plan
+error: VC_PROFILES: no profile `nope`
+  = help: the profiles are dev
 ```
 
 <Aside type="tip">

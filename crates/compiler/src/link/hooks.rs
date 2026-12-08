@@ -23,7 +23,10 @@ const HOOK_LISTS: [&str; 2] = ["beforeRequest", "afterResponse"];
 const SUFFIX_HELP: &str = "hook files are ES modules ending in .ts, .mts, .js or .mjs";
 /// The help for a module a hook may not import, by the start of its name.
 const IMPORT_HELP: [(&str, &str); 2] = [
-    ("@vibranium/sdk", "`@vibranium/sdk` holds only types: write `import type { … } from \"@vibranium/sdk\"`"),
+    (
+        "@v007m/vibranium-sdk",
+        "`@v007m/vibranium-sdk` holds only types: write `import type { … } from \"@v007m/vibranium-sdk\"`",
+    ),
     ("node:", "hooks run in the engine, not Node: `vibranium:std` has the helpers a hook may use"),
 ];
 /// The help for any other module a hook may not import.
@@ -63,7 +66,7 @@ fn functions<'a>(source: &Source<'a>) -> Vec<&'a Node> {
     holders.extend(source.root.get("redact").map(|redact| project::list(redact, "rules")).unwrap_or_default());
     holders.push(source.root);
     let checks: Vec<&Node> =
-        holders.iter().filter_map(|holder| holder.get("cache").and_then(|cache| cache.get("check"))).collect();
+        holders.iter().filter_map(|holder| holder.get("cache").and_then(|cache| cache.get("verify"))).collect();
     holders.extend(checks);
     holders.into_iter().flat_map(references).collect()
 }
@@ -185,7 +188,7 @@ impl<'a> Linker<'a> {
         }
         let scripts = self.paths.iter().flatten().filter(|path| script::is_script(path));
         let paths = scripts.copied().collect();
-        let known = Known { paths, folder: assets::folder(at.source.path), what: "hook paths" };
+        let known = Known { paths, folder: assets::folder(at.source.path) };
         assets::hint(diagnostic, (at.source, at.node, at.file), &known)
     }
 
@@ -263,15 +266,15 @@ impl<'a> Linker<'a> {
 fn missing(found: &Found<'_>, (span, written): (SourceSpan, &str)) -> Diagnostic {
     match found {
         Found::NotScript => {
-            let message = format!("{written} is not a TypeScript or JavaScript module");
+            let message = format!("`{written}` is not a TypeScript or JavaScript module");
             Diagnostic::new(Code::V2008, span, message).label("not a hook file").help(SUFFIX_HELP)
         }
         Found::Missing(path) => {
-            let message = format!("{written} is not in the project");
+            let message = format!("`{written}` is not in the project");
             Diagnostic::new(Code::V2004, span, message).label(format!("no file at {path}"))
         }
         Found::Given(..) | Found::Broken | Found::Wanted | Found::Outside => {
-            let message = format!("{written} is not in the project");
+            let message = format!("`{written}` is not in the project");
             Diagnostic::new(Code::V2004, span, message).label("leads out of the project")
         }
     }

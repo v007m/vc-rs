@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/config.schema.json
+# ─ Project config ─────────────────────────────────────────────
+# One per project, at the root: profiles, project-wide vars, auth,
+# secrets and run settings. Only syntaxVersion and one profile are required.
+# Reference: https://v007m.github.io/vc-rs/reference/config/
+# See where a value comes from: vc config explain defaults.timeout
+# ─────────────────────────────────────────────────────────────
+syntaxVersion: 2
+project: shop
+
+defaults:
+  timeout: 30s            # per request
+  headers:
+    accept: application/json
+    user-agent: vibranium/2
+
+limits:
+  concurrency: 16         # test instances running at once
+  connectionsPerHost: 8   # open connections per host
+
+profiles:
+  - id: dev
+    default: true
+    agents:
+      call: {read: allow, change: ask, delete: ask}
+      run: allow
+      write: ask
+  - id: staging
+    vars:
+      usersUrl: http://localhost:7422
+      greeterUrl: grpc://localhost:7422
+    agents:
+      call: {read: allow, change: ask, delete: ask}
+      run: allow
+
+auth:
+  - id: demoLogin
+    name: Log in to the demo, then send the token as a bearer header
+    type: flow
+    requests:
+      - id: login
+        method: POST
+        url: ${var.usersUrl}/auth/token
+        expect:
+          status: 200
+        save:
+          accessToken: ${response.body.access_token}
+          lifetime: ${response.body.expires_in | int}
+    apply:
+      headers:
+        authorization: Bearer ${var.accessToken}
+    expiresIn: ${var.lifetime}s
+    refreshOn: [401]
+
+  - id: demoClient
+    name: OAuth2 client credentials for the demo's client
+    type: oauth2ClientCredentials
+    tokenUrl: ${var.usersUrl}/oauth/token
+    clientId: vc-client
+    clientSecret: ${secret.DEMO_CLIENT_SECRET}
+    scopes: [users.read]
+
+secrets:
+  provider: env            # environment and .env; varlock adds 1Password, Vault, AWS and more
+  schema: .env.schema      # declares the secret names
+
+reports:
+  dir: .vibranium/reports
+  formats:
+    - ctrf
+    - junit
+    - html
+
+history:
+  bodies: failed           # store request/response bodies for failures only
+  maxBodySize: 4kb         # cut longer bodies (default 64kb)
+  keepRuns: 50             # runs kept after each run, or `all`
+vars:
+  usersUrl: http://localhost:7421
+  greeterUrl: grpc://localhost:7421

@@ -1,35 +1,35 @@
 ---
-title: "`regex`"
-description: "The regex matcher checks a string against a regular expression."
+title: "`$regex`"
+description: "The `$regex` matcher checks a string against a regular expression."
 sidebar: { order: 28 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-`regex` passes when a string matches the pattern anywhere in it.
+`$regex` passes when a string matches the pattern anywhere in it.
 
 ```yaml
 expect:
   body:
     match:
-      body.id: {regex: "^ord_\\d+$"}
+      id: {$regex: "^ord_\\d+$"}
 ```
 
 ## Syntax
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `regex` | string | — | yes | Rust regex syntax. Not anchored: add `^` and `$` to match the whole string. |
+| `$regex` | string | — | yes | Rust regex syntax. Not anchored: add `^` and `$` to match the whole string. |
 
 ## The API
 
-The examples call `sample#echoOrder`. It posts a sample order to the demo's `/echo`, and the demo sends the request back, so the order shows up under `body`. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
+The examples call `sample#reflectOrder`. It posts a sample order to the demo's `/reflect`, and the demo sends the request body back as the response. Here are the fields these examples check; [Following along](/vc-rs/reference/matchers/#following-along) has the whole entry and how to start the demo.
 
 ```yaml title="services/sample/sample.api.yaml (excerpt)"
-  - id: echoOrder
-    name: Echo a sample order
+  - id: reflectOrder
+    name: Reflect a sample order
     method: POST
-    path: /echo
+    path: /reflect
     body:
       id: ord_123
       qty: 3
@@ -37,14 +37,11 @@ The examples call `sample#echoOrder`. It posts a sample order to the demo's `/ec
 ```
 
 ```console
-$ vc call sample#echoOrder
-200 OK · 2 ms · api expect passed
+$ vc call sample#reflectOrder
+200 OK · 1 ms · api expect passed
 {
-  "body": {
-    "id": "ord_123",
-    "qty": 3,
-    ...
-  },
+  "id": "ord_123",
+  "qty": 3,
   ...
 }
 ```
@@ -57,22 +54,22 @@ Quote the pattern, and double each backslash inside double quotes.
 
 ```yaml title="services/sample/regex.test.yaml"
 tests:
-  - id: idPattern
+  - id: matchesIdPattern
     name: ID is ord_ and digits
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {regex: "^ord_\\d+$"}
+          id: {$regex: "^ord_\\d+$"}
 ```
 
 ```console
-$ vc run sample.regex#idPattern
-plan  1 test in 1 file · profile default
+$ vc run sample.regex#matchesIdPattern
+plan  1 test in 1 file · profile dev
 
-✓ sample.regex#idPattern — ID is ord_ and digits                 36ms
+✓ sample.regex#matchesIdPattern — ID is ord_ and digits          36ms
 
-1 passed                                                     39ms · profile default
+1 passed                                                     39ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -82,22 +79,22 @@ Start the pattern with `(?i)`.
 
 ```yaml title="services/sample/regex.test.yaml"
 tests:
-  - id: idAnyCase
+  - id: matchesIdInAnyCase
     name: ID starts with ORD in any case
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {regex: "(?i)^ORD"}
+          id: {$regex: "(?i)^ORD"}
 ```
 
 ```console
-$ vc run sample.regex#idAnyCase
-plan  1 test in 1 file · profile default
+$ vc run sample.regex#matchesIdInAnyCase
+plan  1 test in 1 file · profile dev
 
-✓ sample.regex#idAnyCase — ID starts with ORD in any case        25ms
+✓ sample.regex#matchesIdInAnyCase — ID starts with ORD in any case    25ms
 
-1 passed                                                     79ms · profile default
+1 passed                                                     79ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -109,56 +106,56 @@ reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 tests:
   - id: failsOnCase
     name: ID starts with ORD
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {regex: "^ORD"}
+          id: {$regex: "^ORD"}
 ```
 
 ```console
 $ vc run sample.regex#failsOnCase
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.regex#failsOnCase — ID starts with ORD                   0ms
-  error[V5101]: expect.body.match.body.id
-    --> services/sample/regex.test.yaml:22:20
+✕ sample.regex#failsOnCase — ID starts with ORD                   2ms
+  error[V5101]: expect.body.match.id
+    --> services/sample/regex.test.yaml:22:15
      |
-  22 |           body.id: {regex: "^ORD"}
-     |                    ^^^^^^^^^^^^^^^ expected {"regex":"^ORD"}, got "ord_123"
+  22 |           id: {$regex: "^ORD"}
+     |               ^^^^^^^^^^^^^^^^ expected {"$regex":"^ORD"}, got "ord_123"
 
-0 passed · 1 failed                                          17ms · profile default
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
 ### Numbers do not match
 
-`regex` reads strings only. To check a number, use a comparison.
+`$regex` reads strings only. To check a number, use a comparison.
 
 ```yaml title="services/sample/regex.test.yaml"
 tests:
   - id: failsOnNumber
     name: Quantity has a 3
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.qty: {regex: "3"}
+          qty: {$regex: "3"}
 ```
 
 ```console
 $ vc run sample.regex#failsOnNumber
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.regex#failsOnNumber — Quantity has a 3                   0ms
-  error[V5101]: expect.body.match.body.qty
-    --> services/sample/regex.test.yaml:29:21
+✕ sample.regex#failsOnNumber — Quantity has a 3                   2ms
+  error[V5101]: expect.body.match.qty
+    --> services/sample/regex.test.yaml:29:16
      |
-  29 |           body.qty: {regex: "3"}
-     |                     ^^^^^^^^^^^^ expected {"regex":"3"}, got 3
+  29 |           qty: {$regex: "3"}
+     |                ^^^^^^^^^^^^^ expected {"$regex":"3"}, got 3
 
-0 passed · 1 failed                                          25ms · profile default
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -168,13 +165,13 @@ next     vc run --failed
 Edit the test below. The editor checks it against the real schema as you type.
 
 <Playground client:visible kind="test" code={`tests:
-  - id: idPattern
+  - id: matchesIdPattern
     name: ID is ord_ and digits
-    call: sample#echoOrder
+    call: sample#reflectOrder
     expect:
       body:
         match:
-          body.id: {regex: "^ord_\\\\d+$"}
+          id: {$regex: "^ord_\\\\d+$"}
 `} />
 
 ## How it behaves
@@ -186,12 +183,12 @@ Edit the test below. The editor checks it against the real schema as you type.
 
 ## Common errors
 
-- [V2306](/vc-rs/reference/diagnostics/v2306/): the pattern does not compile, for example `regex has an invalid pattern: ... unclosed character class`.
+- [V2306](/vc-rs/reference/diagnostics/v2306/): the pattern does not compile, for example `$regex` has an invalid pattern: error: unclosed group.
 - [V5101](/vc-rs/reference/diagnostics/v5101/): the check did not hold for the response. The report shows the expected and the actual value.
 
 ## Related
 
-- [format](/vc-rs/reference/matchers/format/)
-- [startsWith](/vc-rs/reference/matchers/starts-with/)
-- [contains](/vc-rs/reference/matchers/contains/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [$format](/vc-rs/reference/matchers/format/)
+- [$startsWith](/vc-rs/reference/matchers/starts-with/)
+- [$contains](/vc-rs/reference/matchers/contains/)
+- [All matchers](/vc-rs/reference/matchers/)

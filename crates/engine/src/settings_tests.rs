@@ -29,11 +29,11 @@ fn layer(origin: &str, pairs: &[(&str, &str)]) -> Layer {
 
 #[test]
 fn later_layers_win_and_the_flags_sit_below_set() {
-    let env = layer(".env", &[("profile", "dev"), ("defaults.concurrency", "2")]);
-    let set = layer("--set", &[("defaults.concurrency", "8"), ("vars.userId", "7")]);
+    let env = layer(".env", &[("profiles", "dev"), ("limits.concurrency", "2")]);
+    let set = layer("--set", &[("limits.concurrency", "8"), ("vars.userId", "7")]);
     let flags = [
-        ConfigEntry::new("profile", "staging, eu", "--profile"),
-        ConfigEntry::new("defaults.concurrency", "4", "--concurrency"),
+        ConfigEntry::new("profiles", "staging, eu", "--profile"),
+        ConfigEntry::new("limits.concurrency", "4", "--concurrency"),
     ];
     let settings = Settings::resolve(&[&env, &set], &flags).unwrap();
     let profiles = Named { names: vec!["staging".into(), "eu".into()], origin: "--profile".into() };
@@ -45,9 +45,9 @@ fn later_layers_win_and_the_flags_sit_below_set() {
 #[test]
 fn every_key_reads_its_value() {
     let pairs = [
-        ("defaults.perHost", "3"),
+        ("limits.connectionsPerHost", "3"),
         ("defaults.timeout", "2s"),
-        ("defaults.retry.attempts", "0"),
+        ("defaults.retry.max", "0"),
         ("defaults.retry.delay", "250ms"),
         ("reports.dir", "out"),
         ("reports.formats", "ctrf,junit"),
@@ -56,7 +56,7 @@ fn every_key_reads_its_value() {
     let settings = Settings::resolve(&[&layer("--set", &pairs)], &[]).unwrap();
     assert_eq!(settings.per_host, Some(3));
     assert_eq!(settings.timeout.map(vc_model::Duration::get), Some(Duration::from_secs(2)));
-    assert_eq!(settings.retry_attempts, Some(0));
+    assert_eq!(settings.retry_max, Some(0));
     assert_eq!(settings.retry_delay.map(vc_model::Duration::get), Some(Duration::from_millis(250)));
     assert_eq!(settings.reports_folder(), Some("out"));
     assert!(!settings.project_reports_dir(), "`--set` is the user's");
@@ -83,10 +83,10 @@ fn an_unknown_key_or_a_bad_value_names_its_layer() {
     assert_eq!(error.to_string(), "--set: `colour`: not a setting");
     assert!(error.help().is_some_and(|help| help.contains("vars.<name>")), "{error:?}");
     for (key, value) in [
-        ("defaults.concurrency", "0"),
-        ("defaults.perHost", "x"),
+        ("limits.concurrency", "0"),
+        ("limits.connectionsPerHost", "x"),
         ("defaults.timeout", "soon"),
-        ("defaults.retry.attempts", "-1"),
+        ("defaults.retry.max", "-1"),
         ("defaults.retry.delay", "soon"),
         ("reports.dir", " "),
         ("reports.html.layout", "x"),
@@ -102,7 +102,7 @@ fn applied_settings_replace_the_configs_defaults_field_by_field() {
     let mut program = Program::default();
     program.config.defaults.retry = Some(written);
     let mut program = Arc::new(program);
-    let attempts = Settings { retry_attempts: Some(5), ..Settings::default() };
+    let attempts = Settings { retry_max: Some(5), ..Settings::default() };
     attempts.apply(&mut program);
     assert_eq!(program.config.defaults.retry, Some(Retry { attempts: 5, ..written }));
     let mut bare = Arc::new(Program::default());
@@ -119,4 +119,27 @@ fn applied_settings_replace_the_configs_defaults_field_by_field() {
 fn a_layer_that_cannot_be_read_stops_the_run() {
     let error = Settings::resolve(&[&Broken, &layer("--set", &[])], &[]).unwrap_err();
     assert_eq!(error.to_string(), ".env: `oops` is not key=value");
+}
+
+#[test]
+fn var_entries_are_overrides_apart_from_the_config_vars() {
+    let set = layer("--set", &[("vars.region", "eu"), ("var.region", "ap"), ("var.page", "3")]);
+    let settings = Settings::resolve(&[&set], &[]).unwrap();
+    assert_eq!(settings.vars, [("region".to_owned(), "eu".to_owned())]);
+    assert_eq!(settings.overrides, [("region".to_owned(), "ap".to_owned()), ("page".to_owned(), "3".to_owned())]);
+    assert_eq!(settings.repeat, None);
+}
+
+#[test]
+fn set_defaults_retry_is_retry_max() {
+    let settings = Settings::resolve(&[&layer("--set", &[("defaults.retry", "2")])], &[]).unwrap();
+    assert_eq!(settings.retry_max, Some(2));
+}
+
+#[test]
+fn old_key_defaults_retry_attempts_is_read_with_notice() {
+    let entries = [ConfigEntry::new("defaults.retry.attempts", "4", "--set")];
+    assert_eq!(Settings::applied(&entries).unwrap().retry_max, Some(4));
+    assert_eq!(super::renamed_key("defaults.retry.attempts"), "defaults.retry.max");
+    assert_eq!(super::renamed_key("defaults.retry"), "defaults.retry", "a shorter spelling is no old key");
 }

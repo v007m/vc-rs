@@ -21,7 +21,7 @@ auth:
     service: s3
     accessKeyId: ${secret.AWS_ACCESS_KEY_ID}
     secretAccessKey: ${secret.AWS_SECRET_ACCESS_KEY}
-    payload: unsigned
+    payloadSigning: unsigned
   - id: searchDomain
     type: awsSigV4
     region: ${var.awsRegion}
@@ -29,4 +29,4 @@ auth:
     accessKeyId: ${secret.AWS_ACCESS_KEY_ID}
     secretAccessKey: ${secret.AWS_SECRET_ACCESS_KEY}
     sessionToken: ''
-    payload: signed
+    payloadSigning: signed

@@ -1,0 +1,37 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/v2302_says_what_to_write/project
+---
+error[V2302]: `save` takes a map: write `save: {name: …}`
+ --> services/shop/shop.api.yaml:4:11
+  |
+4 |     save: [userId]
+  |           ^^^^^^^^ found a list
+
+error[V2302]: `query` takes a map: write `query: {name: …}`
+ --> services/shop/shop.api.yaml:5:12
+  |
+5 |     query: [a, b]
+  |            ^^^^^^ found a list
+
+error[V2302]: `expect` takes a map: write `expect: {status: 200}`
+ --> services/shop/users.test.yaml:4:13
+  |
+4 |     expect: 200
+  |             ^^^ found an integer
+
+error[V1019]: `on` is written another way now
+ --> vibranium.config.yaml:7:5
+  |
+7 |   - on: failure
+  |     ^^ old spelling
+  = help: write `on: failed`
+  = fix: Write `on: failed` (certain)
+
+error[V2302]: `notify` takes a list: write `notify: [{slack: …}]`
+  --> vibranium.config.yaml:9:7
+   |
+ 9 |       slack:
+   |       ^^^^^^
+10 |         url: "${secret.SLACK_WEBHOOK}"
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ found a map

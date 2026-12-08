@@ -332,7 +332,7 @@ impl Reporters {
             .find(|artifact| artifact.reporter == HTML)
             .and_then(|html| crate::paths::plain(&root, &html.path));
         let ending = watch.map(|watch| watch.ending(report)).unwrap_or_default();
-        let ending = Ending { teardown: snapshot.teardown_failed(), ..ending };
+        let ending = Ending { teardown: snapshot.teardown_failed(), setup: snapshot.setup_failed(), ..ending };
         if let Some(history) = history
             && let Err(error) = close(history, keep, (&run, &snapshot)).await
         {
@@ -355,7 +355,7 @@ fn plugins(chosen: &Chosen, setup: &Setup, run: Option<RunId>) -> (Vec<PluginRep
         match setup.plugins.get(id, PluginKind::Reporter) {
             Ok(host) => reporters.push(PluginReporter::new(host, &context)),
             Err(reason) => {
-                problems.insert(format!("{reason}; its report is not written"));
+                problems.insert(format!("{}: {reason}; its report is not written", Code::V5120));
             }
         }
     }

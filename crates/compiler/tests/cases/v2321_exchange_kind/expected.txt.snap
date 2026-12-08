@@ -1,0 +1,21 @@
+---
+source: crates/compiler/tests/golden.rs
+assertion_line: 69
+input_file: crates/compiler/tests/cases/v2321_exchange_kind/project
+---
+error[V2321]: `GetOrder` is unary, so the api takes no `exchange`
+  --> services/orders/orders.api.yaml:10:5
+   |
+ 8 |     grpc: {rpc: GetOrder}
+   |                 -------- one request, one response
+ 9 |     body: {orderId: o-1}
+10 |     exchange:
+   |     ^^^^^^^^ only for a streaming rpc
+   = help: send the request as `body` and check the response with `expect`
+
+error[V2321]: `WatchOrder` streams, so the api needs an `exchange`
+  --> services/orders/orders.api.yaml:13:17
+   |
+13 |     grpc: {rpc: WatchOrder}
+   |                 ^^^^^^^^^^ a streaming rpc
+   = help: add an `exchange` of the messages to send and the ones to wait for

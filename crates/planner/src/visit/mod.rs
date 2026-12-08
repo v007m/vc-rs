@@ -219,7 +219,7 @@ impl<'p, V: Visit> Walker<'p, V> {
             self.values(def.settings.values());
             self.vars(&def.vars);
             self.templates(def.expires_in.iter());
-            self.actions(&def.steps);
+            self.actions(&def.requests);
         }
     }
 

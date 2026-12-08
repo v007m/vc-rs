@@ -16,6 +16,8 @@ pub enum Level {
     Call(Arc<Defined>),
     /// A cleanup's vars, rendered when its call registered it; they stand in for its own.
     Given(Arc<Saved>),
+    /// The columns of the instance's example row, below the test's own vars (D850).
+    Row(Arc<Saved>),
     /// Values saved earlier in this test instance.
     Saved(Arc<Saved>),
     /// The file's `beforeAll` saves, under each action's id.
@@ -49,7 +51,7 @@ impl Level {
             | Self::Api(defined)
             | Self::ApiFile(defined)
             | Self::Config(defined) => defined.get(name).map(Found::Defined),
-            Self::Given(saved) | Self::Saved(saved) => saved.get(name).cloned().map(Found::Value),
+            Self::Given(saved) | Self::Row(saved) | Self::Saved(saved) => saved.get(name).cloned().map(Found::Value),
             Self::File(slots) | Self::Run(slots) => published(program, slots, name).map(Found::Value),
         }
     }
@@ -61,13 +63,13 @@ impl Level {
             | Self::Api(defined)
             | Self::ApiFile(defined)
             | Self::Config(defined) => Some(defined),
-            Self::Given(_) | Self::Saved(_) | Self::File(_) | Self::Run(_) => None,
+            Self::Given(_) | Self::Row(_) | Self::Saved(_) | Self::File(_) | Self::Run(_) => None,
         }
     }
 
     fn saved(&self) -> Option<&Saved> {
         match self {
-            Self::Given(saved) | Self::Saved(saved) => Some(saved),
+            Self::Given(saved) | Self::Row(saved) | Self::Saved(saved) => Some(saved),
             Self::Call(_)
             | Self::TestFile(_)
             | Self::Api(_)
@@ -113,13 +115,13 @@ impl Scope {
         scope.levels.push(Level::Run(Arc::clone(&frame.run)));
         scope.api_levels(values, &cx.program, action);
         scope.levels.push(Level::Config(values.config()));
-        scope
+        scope.over(values)
     }
 
     /// The scope a config value renders in before the run, such as `http.tls`: the config's
     /// vars alone.
     pub fn of_config(values: &RunValues) -> Self {
-        Self { levels: smallvec::smallvec![Level::Config(values.config())] }
+        Self { levels: smallvec::smallvec![Level::Config(values.config())] }.over(values)
     }
 
     /// The scope `test`'s example rows render in before the run: the test's vars, its file's and
@@ -129,7 +131,16 @@ impl Scope {
         scope.push(values.test(test.id).map(Level::Call));
         scope.push(values.test_file(test.file).map(Level::TestFile));
         scope.levels.push(Level::Config(values.config()));
-        scope
+        scope.over(values)
+    }
+
+    /// Puts the command line's `--var` values in front of every other level.
+    fn over(mut self, values: &RunValues) -> Self {
+        let overrides = values.overrides();
+        if !overrides.is_empty() {
+            self.define(overrides);
+        }
+        self
     }
 
     fn api_levels(&mut self, values: &RunValues, program: &Program, action: Option<&Action>) {
@@ -142,6 +153,13 @@ impl Scope {
     /// Puts `vars` in front of every other level, as definitions that may read each other.
     pub fn define(&mut self, vars: Arc<Defined>) {
         self.levels.insert(0, Level::Call(vars));
+    }
+
+    /// Puts the columns of an example row, a map, below the instance test's vars: before the
+    /// level of saved values, which follows them.
+    pub fn row(&mut self, columns: Arc<Saved>) {
+        let at = self.levels.iter().position(|level| matches!(level, Level::Saved(_))).unwrap_or(0);
+        self.levels.insert(at, Level::Row(columns));
     }
 
     /// Puts `given` in front of every other level.

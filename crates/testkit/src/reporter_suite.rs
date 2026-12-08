@@ -115,7 +115,7 @@ fn results(ids: Ids) -> Vec<Event> {
             status,
             attempts: u32::from(instance.is_some()),
             failure,
-            skip_reason: instance.is_none().then(|| "parked".to_owned()),
+            reason: instance.is_none().then(|| "parked".to_owned()),
             duration: std::time::Duration::ZERO,
         },
     };

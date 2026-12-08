@@ -30,11 +30,11 @@ async fn run_tests_runs_the_selection_and_returns_each_test() {
 async fn acting_tools_follow_the_profiles_agent_rules() {
     let (dir, engine) = project();
     let bare = cx(&engine, "bare");
-    assert_eq!(refused(RunTests.call(&bare, &args(json!({}))).await), "bare: agents.run is false");
+    assert_eq!(refused(RunTests.call(&bare, &args(json!({}))).await), "bare: agents.run is deny");
     let call = args(json!({"api": "users#create", "vars": {"name": "Ada"}}));
-    assert!(refused(CallApi.call(&cx(&engine, "dev"), &call).await).contains("POST"));
+    assert!(refused(CallApi.call(&cx(&engine, "dev"), &call).await).contains("agents.call.change"));
     let write = args(json!({"path": "services/users/crud.test.yaml", "text": CRUD}));
-    assert!(refused(WriteDefinition.call(&bare, &write).await).contains("writeDefinitions"));
+    assert!(refused(WriteDefinition.call(&bare, &write).await).contains("agents.write"));
     assert_eq!(fs::read_to_string(dir.path().join("services/users/crud.test.yaml")).unwrap(), CRUD);
 }
 
@@ -44,6 +44,14 @@ async fn call_api_sends_an_allowed_api() {
     let called = CallApi.call(&cx(&engine, "dev"), &args(json!({"api": "users#list", "keep": true}))).await.unwrap();
     assert_eq!(called["exit"], 1, "{called}");
     assert!(called["text"].is_string());
+}
+
+#[test]
+fn a_call_leaves_what_it_made_on_cleanup_false_and_on_the_old_keep_true() {
+    let leaves = |given: serde_json::Value| super::leaves(&args(given)).unwrap();
+    assert!(!leaves(json!({})) && !leaves(json!({"cleanup": true})));
+    assert!(leaves(json!({"cleanup": false})) && leaves(json!({"keep": true})));
+    assert!(!leaves(json!({"keep": false})));
 }
 
 #[tokio::test]

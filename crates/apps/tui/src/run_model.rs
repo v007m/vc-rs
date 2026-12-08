@@ -225,23 +225,14 @@ fn finished(names: &Names, result: &TestResult, checks: Vec<CheckLine>) -> Finis
     let label = instance.split_once('#').map_or(instance.as_str(), |(_, label)| label).to_owned();
     let location = names.test_location(result.test).map(|at| format!("{}:{}", at.path, at.line));
     let failure = result.failure.as_ref().map(|failure| failure.message.clone());
-    let reason = failure.or_else(|| result.skip_reason.clone()).map(|reason| clean(&reason));
+    let reason = failure.or_else(|| result.reason.clone()).map(|reason| clean(&reason));
     Finished { test, label, status: result.status, attempts: result.attempts, location, reason, checks }
 }
 
 fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
     let line = names.location(check.span).map(|at| at.line);
-    let detail = (!check.passed).then(|| clean(&check_detail(check)));
+    let detail = (!check.passed).then(|| clean(&vc_engine::check_detail(check)));
     CheckLine { passed: check.passed, label: clean(&vc_engine::check_label(check)), line, detail }
-}
-
-/// `expected 201, got 200`, or the error the check hit.
-fn check_detail(check: &CheckResult) -> String {
-    if let Some(error) = &check.error {
-        return error.clone();
-    }
-    let actual = check.actual.as_ref().map_or_else(|| "nothing".to_owned(), ToString::to_string);
-    format!("expected {}, got {actual}", check.expected)
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {

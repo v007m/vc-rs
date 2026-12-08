@@ -24,6 +24,15 @@ async fn echo_describes_the_request() {
 }
 
 #[tokio::test]
+async fn reflect_returns_the_body_at_the_root() {
+    let app = router();
+    let body = r#"{"items":[{"price":3}]}"#;
+    assert_eq!(send(&app, Method::POST, "/reflect", body).await, (StatusCode::OK, json!({"items": [{"price": 3}]})));
+    assert_eq!(send(&app, Method::PUT, "/reflect", "plain").await, (StatusCode::OK, json!("plain")));
+    assert_eq!(send(&app, Method::GET, "/reflect", "").await, (StatusCode::OK, Value::Null));
+}
+
+#[tokio::test]
 async fn echo_names_the_pid_of_the_demo() {
     let request = Request::builder().uri("/echo").body(Body::empty()).unwrap();
     let response = router().oneshot(request).await.unwrap();

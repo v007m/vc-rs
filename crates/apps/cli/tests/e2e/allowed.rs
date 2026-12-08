@@ -19,12 +19,12 @@ const SANDBOX: (&str, &str) = (
     ),
 );
 
-/// A test's own `allowFailure`, as `true` and as an object with only a reason.
+/// A test's own `allowFailure`, as a bare reason and as an object with only a reason.
 const OWN: (&str, &str) = (
     "services/users/own.test.yaml",
     concat!(
         "tests:\n",
-        "  - id: toleratesAnError\n    call: users#list\n    expect: {status: 500}\n    allowFailure: true\n",
+        "  - id: toleratesAnError\n    call: users#list\n    expect: {status: 500}\n    allowFailure: tolerated\n",
         "  - id: tracksAnError\n    call: users#list\n    expect: {status: 404}\n",
         "    allowFailure: {reason: 'see #212'}\n",
     ),
@@ -44,7 +44,7 @@ const LAPSED: (&str, &str) = (
 const OFF: (&str, &str) = (
     "services/users/off.test.yaml",
     concat!(
-        "allowFailure: true\n",
+        "allowFailure: tolerated\n",
         "tests:\n",
         "  - id: mayFail\n    call: users#list\n    expect: {status: 500}\n",
         "  - id: mustPass\n    call: users#list\n    expect: {status: 500}\n    allowFailure: false\n",
@@ -82,14 +82,19 @@ async fn allowed_failures_are_reported_apart_and_keep_the_run_passing() {
     let junit = fs::read_to_string(project.path().join("out/junit.xml")).unwrap();
     assert!(junit.contains(r#"<testsuites name="vibranium" tests="4" failures="0" errors="0" skipped="3""#), "{junit}");
     assert!(
-        junit.contains(r#"<skipped message="allowed to fail (upstream sandbox): status: expected [500], got 200">"#),
+        junit.contains(
+            r#"<skipped message="allowed to fail (upstream sandbox): expect.status: expected [500], got 200">"#
+        ),
         "{junit}"
     );
     assert!(
-        junit.contains(r#"<skipped message="allowed to fail (see #212): status: expected [404], got 200">"#),
+        junit.contains(r#"<skipped message="allowed to fail (see #212): expect.status: expected [404], got 200">"#),
         "{junit}"
     );
-    assert!(junit.contains(r#"<skipped message="allowed to fail: status: expected [500], got 200">"#), "{junit}");
+    assert!(
+        junit.contains(r#"<skipped message="allowed to fail (tolerated): expect.status: expected [500], got 200">"#),
+        "{junit}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -124,7 +129,7 @@ async fn a_lapsed_allow_failure_fails_the_run_and_warns_v4008() {
     let warned = said(&check);
     assert_eq!(check.status.code(), Some(0), "a warning, not an error: {warned}");
     assert!(warned.contains("warning[V4008]: this allowFailure expired after 2020-01-01"), "{warned}");
-    assert!(warned.contains("fix: Remove the allowFailure (certain)"), "{warned}");
+    assert!(warned.contains("fix: Drop `allowFailure` (certain)"), "{warned}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

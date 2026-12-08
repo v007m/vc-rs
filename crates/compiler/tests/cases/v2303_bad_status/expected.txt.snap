@@ -7,4 +7,4 @@ error[V2303]: invalid status `99x`
   |
 6 |       status: 99x
   |               ^^^
-  = help: write a code from 100 to 599 or a class from 1xx to 5xx
+  = help: write a code from 100 to 599 or a class from 1xx to 5xx; on a `grpc` api, a gRPC code by name (`NOT_FOUND`) or from 0 to 16

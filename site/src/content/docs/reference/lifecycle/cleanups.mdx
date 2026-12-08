@@ -71,8 +71,8 @@ apis:
 | --- | --- | --- | --- | --- |
 | `cleanup.call` | api ID | — | yes | An api in the same file can be named bare (`deleteItem`) |
 | `cleanup.vars` | map | — | no | Rendered from the response that created the thing |
-| `keep` (on a call or action) | boolean | `false` | no | Skip the cleanup for this one call |
-| `vc call --keep` | flag | off | no | Skip the cleanup of a call from the terminal |
+| `cleanup: false` (on a call or action) | boolean | `true` | no | Skip the cleanup for this one call |
+| `vc call --no-cleanup` | flag | off | no | Skip the cleanup of a call from the terminal |
 
 ## Examples
 
@@ -91,7 +91,7 @@ tests:
         vars:
           label: second
       - call: demo#createItem
-        keep: true
+        cleanup: false
         vars:
           label: kept
 ```
@@ -136,12 +136,12 @@ Ctrl-C cancels the run, and the cleanups still run before vc exits with code 130
 
 ```console
 $ vc run demo.cleanup#cleansUpOnCtrlC
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ^C
-- demo.cleanup#cleansUpOnCtrlC skipped: cancelled                7.4s
+- demo.cleanup#cleansUpOnCtrlC skipped: cancelled                6.9s
 
-0 passed · 1 skipped · cancelled                             7.4s · profile default
+0 passed · 1 skipped · cancelled                             6.9s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -153,7 +153,7 @@ DELETE /users/10
 
 A second Ctrl-C ends the grace period, and the cleanups still run. A third stops them: vc lists the cleanups that did not finish, the one it stopped first (its request may already have reached the server), then the rest, newest first.
 
-`vc call` registers the cleanup too. Pass `--keep` to leave the item in place:
+`vc call` registers the cleanup too. Pass `--no-cleanup` to leave the item in place:
 
 ```console
 $ vc call demo#createItem --var label=adhoc
@@ -165,17 +165,16 @@ $ vc call demo#createItem --var label=adhoc
 }
 ```
 
-The server saw `POST /users` and then `DELETE /users/11`. With `vc call demo#createItem --keep`, no `DELETE` is sent.
+The server saw `POST /users` and then `DELETE /users/11`. With `vc call demo#createItem --no-cleanup`, no `DELETE` is sent.
 
 A cleanup that fails is a warning. The test keeps its result:
 
 ```console
-! cleanup call demo#status (instance 0) failed: status: expected ["2xx"], got 500
+! error[V5107]: cleanup call demo#status (instance 1) failed: expect.status: expected ["2xx"], got 500
 ✓ demo.cfail#warnsOnFailedCleanup                                 6ms
 ```
 
-<Playground client:visible kind="api" code={`id: demo
-name: Demo server
+<Playground client:visible kind="api" code={`name: Demo server
 baseUrl: \${var.sampleUrl}
 apis:
   - id: createItem
@@ -202,7 +201,7 @@ apis:
 
 ## How it behaves
 
-- Only a call that passed its checks registers a cleanup. A 400 that created nothing registers none.
+- Only a call whose response has the api's success status (`2xx`; `101` on a `websocket` api; `OK` on a `grpc` api) and, on a `graphql` api, no errors registers a cleanup, whatever its checks say. A 400 that created nothing registers none.
 - The owner decides when it runs: the test instance for `before`, `beforeEach` and steps; the file for `beforeAll`; the run for `beforeRun`.
 - Order is newest first within the owner, so a group is deleted before the members it holds.
 - Each iteration of a loop registers its own cleanup.

@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 ```yaml title="vibranium.config.yaml"
 defaults:
   retry:
-    attempts: 1
+    max: 1
     delay: 100ms
 ```
 
@@ -20,7 +20,8 @@ defaults:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `defaults.retry.attempts` | integer | — | yes | Further attempts after the first. `1` means up to two runs. |
+| `defaults.retry` | integer, or a map | — | no | A count is `max` alone: `retry: 2` is `retry: {max: 2}`. |
+| `defaults.retry.max` | integer | — | yes, in the map form | Further attempts after the first. `1` means up to two runs. |
 | `defaults.retry.delay` | duration | `0s` | no | Pause between attempts. |
 
 ## Examples
@@ -37,7 +38,7 @@ apis:
       failTimes: ${var.failTimes}
 ```
 
-An endpoint fails the first call and passes the second. With `attempts: 1` the test is flaky, and the run still passes (exit 0):
+An endpoint fails the first call and passes the second. With `max: 1` the test is flaky, and the run still passes (exit 0):
 
 ```yaml title="services/slow/tr.test.yaml"
 tests:
@@ -52,11 +53,11 @@ tests:
 
 ```console
 $ vc run slow.tr
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ~ slow.tr#passesOnSecondTry flaky (2 attempts)                  114ms
 
-0 passed · 1 flaky                                           157ms · profile default
+0 passed · 1 flaky                                           157ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -74,11 +75,11 @@ A test that fails every attempt, such as `failsAfterThree503s` from [`http.retry
      |               ^^^ expected [200], got 503
 ```
 
-`--set`, `VIB_DEFAULTS_RETRY_ATTEMPTS` and `VIB_DEFAULTS_RETRY_DELAY` set either field for one run, over the file's. `vc config explain defaults.retry` shows both and where each came from:
+`--set`, `VC_DEFAULTS_RETRY_MAX` and `VC_DEFAULTS_RETRY_DELAY` set either field for one run, over the file's. `vc config explain defaults.retry` shows both and where each came from:
 
 ```console
-$ vc config explain defaults.retry --set defaults.retry.attempts=3
-defaults.retry.attempts = 3  (--set)
+$ vc config explain defaults.retry --set defaults.retry.max=3
+defaults.retry.max = 3  (--set)
   over 1  (vibranium.config.yaml)
   over 0  (built-in)
 defaults.retry.delay = 100ms  (vibranium.config.yaml)
@@ -96,14 +97,14 @@ tests:
       key: off-${run.startedAt}
       failTimes: 1
     retry:
-      attempts: 0
+      max: 0
     expect:
       status: 200
 ```
 
 The server saw one call, and the test failed.
 
-`attempts` is required:
+`max` is required:
 
 ```yaml wrong V1005 title="vibranium.config.yaml"
 syntaxVersion: 2
@@ -117,12 +118,14 @@ defaults:
 
 ```console
 $ vc check
-error[V1005]: a retry needs `attempts`
+error[V1005]: `retry` needs `max`
  --> vibranium.config.yaml:7:5
   |
 7 |     delay: 100ms
-  |     ^^^^^ `attempts` is missing
-  = help: add `attempts: 2`: Further attempts after the first
+  |     ^^^^^ `max` is missing
+  = help: add `max: 2`: Further attempts after the first
+
+1 error · 0 warnings · 1 file checked
 ```
 
 ## Try it
@@ -130,7 +133,7 @@ error[V1005]: a retry needs `attempts`
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 defaults:
   retry:
-    attempts: 2
+    max: 2
     delay: 1s
 profiles:
   - id: dev
@@ -142,14 +145,14 @@ profiles:
 - It re-runs the whole test instance: setup, the call, checks and cleanup.
 - Each attempt generates fresh `${fake.*}` data.
 - A test's own [`retry`](/vc-rs/reference/syntax/retry/) replaces it, even when `--set` sets `defaults.retry`.
-- `--set defaults.retry.attempts=1` on a project with no `defaults.retry` retries with no delay.
+- `--set defaults.retry.max=1` on a project with no `defaults.retry` retries with no delay.
 - It is not the same as [`http.retry`](/vc-rs/reference/config/http-retry/), which re-sends one request after a network error or a 502/503/504, before any check runs.
 
-<Aside>Retries hide real failures. Prefer fixing a flaky test over raising `attempts`.</Aside>
+<Aside>Retries hide real failures. Prefer fixing a flaky test over raising `max`.</Aside>
 
 ## Common errors
 
-- [V1005](/vc-rs/reference/diagnostics/v1005/): `attempts` is missing.
+- [V1005](/vc-rs/reference/diagnostics/v1005/): `max` is missing.
 - [V2301](/vc-rs/reference/diagnostics/v2301/): `delay` is not a duration.
 
 ## Related

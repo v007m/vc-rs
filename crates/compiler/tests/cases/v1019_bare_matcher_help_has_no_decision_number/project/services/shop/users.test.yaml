@@ -1,0 +1,7 @@
+tests:
+  - id: getsUser
+    call: shop#getUser
+    expect:
+      body:
+        match:
+          "[0].n": {gt: 0}

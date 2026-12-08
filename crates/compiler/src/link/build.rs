@@ -12,7 +12,9 @@ mod exchange;
 #[cfg(test)]
 mod exchange_tests;
 mod expect;
+mod expect_status;
 mod graphql;
+mod grpc;
 mod http_retry;
 mod items;
 mod load;
@@ -48,7 +50,7 @@ use super::project;
 use super::project::{Project, Source};
 use super::saves::Saves;
 use action::Place;
-pub use expect::path as body_path;
+pub use expect::{path as body_path, root_free};
 pub use protocol::ProtocolRulesRegistry;
 pub use read::{duration, flag};
 pub use tls::NO_CLIENT_CERT;
@@ -107,6 +109,7 @@ impl<'a> Build<'_, 'a> {
             self.load_file(source)?;
         }
         self.schemas();
+        self.descriptors();
         self.datasets()
     }
 
@@ -129,7 +132,7 @@ impl<'a> Build<'_, 'a> {
         let values = self.values(source, node.get("vars"))?;
         let mut by_profile = IndexMap::new();
         for profile in project::list(node, "profiles") {
-            let Some(id) = project::text(profile, "id") else { continue };
+            let Some(id) = project::text(profile, "profile") else { continue };
             by_profile.insert(ProfileId::new(self.sym(id)?), self.values(source, profile.get("vars"))?);
         }
         Ok(VarDefs { values, by_profile })
@@ -148,7 +151,7 @@ impl<'a> Build<'_, 'a> {
     /// `auth`: an ID, `none`, or an ID with vars.
     fn auth(&mut self, source: &Source<'a>, node: &Node) -> Built<Option<AuthRef>> {
         let Some(auth) = node.get("auth") else { return Ok(None) };
-        let Some(id) = auth.as_scalar().map(|id| id.text.as_str()).or_else(|| project::text(auth, "id")) else {
+        let Some(id) = auth.as_scalar().map(|id| id.text.as_str()).or_else(|| project::text(auth, "use")) else {
             return Ok(None);
         };
         if id == "none" {

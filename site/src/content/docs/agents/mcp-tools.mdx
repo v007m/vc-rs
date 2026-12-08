@@ -29,7 +29,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 
   | `kind` | Meaning | Example `reason` |
   | --- | --- | --- |
-  | `refused` | The agent rules or a person said no | `refused: default: agents.run is false` |
+  | `refused` | The agent rules or a person said no | `refused: dev: agents.run is deny` |
   | `arguments` | A bad argument | ``argument `query`: is required`` |
   | `error` | Anything else | ``no test or test file matches `nope.none` `` |
 
@@ -54,7 +54,7 @@ These never send a request to your api and are never gated. They are always allo
 | `ids` | string[] | no | Test or file IDs to narrow the list to, such as `users.crud` or `users.crud#getsUser` |
 | `tags` | string[] | no | Only tests with one of these tags |
 
-Output: `{items: [{id, name, path, skipped, tags}], notices}`. Same data as `vc list <kind> --json`.
+Output: `{items: [{id, name, path, reason, skipExpired, skipUntil, skipped, tags}], notices}`; `reason` and `skipUntil` are `null` for a test that is not skipped. Same data as `vc list <kind> --json`.
 
 ```json title="call"
 { "name": "list_definitions", "arguments": { "kind": "apis", "ids": ["people"] } }
@@ -63,10 +63,10 @@ Output: `{items: [{id, name, path, skipped, tags}], notices}`. Same data as `vc 
 ```json title="structuredContent"
 {
   "items": [
-    { "id": "people#listPeople", "name": "List people", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] },
-    { "id": "people#createPerson", "name": "Create a person", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] },
-    { "id": "people#getPerson", "name": "Get a person", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] },
-    { "id": "people#echo", "name": "Echo a body", "path": "services/people/people.api.yaml", "skipped": false, "tags": [] }
+    { "id": "people#listPeople", "name": "List people", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] },
+    { "id": "people#createPerson", "name": "Create a person", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] },
+    { "id": "people#getPerson", "name": "Get a person", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] },
+    { "id": "people#echo", "name": "Echo a body", "path": "services/people/people.api.yaml", "reason": null, "skipExpired": false, "skipUntil": null, "skipped": false, "tags": [] }
   ],
   "notices": []
 }
@@ -117,7 +117,7 @@ Output: `{id, text, notices}`. `text` is exactly what `vc explain <id>` prints.
 {
   "id": "people.openapi#getsPerson",
   "notices": [],
-  "text": "people.openapi#getsPerson  Get a person returns 200\nprofile  default\ncall people#getPerson\n  GET http://localhost:7531/users/1\n  vars\n    sampleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  1  (test)\n  expect\n    status: 200  (test people.openapi#getsPerson)\n    match name: Ada Lovelace  (test people.openapi#getsPerson)\n"
+  "text": "people.openapi#getsPerson  Get a person\nprofile  local\nbefore  call people#createPerson\ncall people#getPerson\n  GET http://localhost:7531/users/${var.userId}\n  vars\n    peopleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  ${var.userId}  (test)\n    userId  ${response.body.id}  (saved by call people#createPerson)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    expect.status: 200  (test people.openapi#getsPerson)\n    expect.body.schema: openapi/people.yaml#/components/schemas/Person  (test people.openapi#getsPerson)\n"
 }
 ```
 
@@ -148,7 +148,7 @@ Output: `{summary: {checked, errors, warnings}, diagnostics: {diagnostics: [...]
 }
 ```
 
-A project with errors is still a successful tool call (`isError: false`); read `summary.errors`. Each diagnostic's `fixes` holds the edits for its certain fixes, so an agent can apply them itself or ask you to run `vc check --fix`.
+A project with errors is still a successful tool call (`isError: false`); read `summary.errors`. Each diagnostic's `fixes` holds the edits for its fixes. `certain: true` marks the ones `vc check --fix` applies, and a fix without it is a suggestion, such as a close name, that the agent reads before it applies it.
 
 ### query_history
 
@@ -169,24 +169,52 @@ Without `run`, the output is `{runs: [...]}`, newest first. `kind` is `run` for 
 {
   "runs": [
     {
-      "finishedMs": 1794332281152, "id": 26, "kind": "run", "profiles": ["default"],
-      "seed": 12141534653887325439, "selector": "people.diff",
-      "startedMs": 1794332280956, "status": "failed",
-      "totals": { "allowedFailures": 0, "blocked": 0, "failed": 1, "flaky": 0, "passed": 0, "skipped": 0 },
+      "finishedMs": 1796280527015,
+      "id": 18,
+      "kind": "run",
+      "profiles": [
+        "local"
+      ],
+      "seed": 2133479112767906,
+      "selector": "people.diff",
+      "startedMs": 1796280527012,
+      "status": "failed",
+      "totals": {
+        "allowedFailures": 0,
+        "blocked": 0,
+        "failed": 1,
+        "flaky": 0,
+        "passed": 0,
+        "skipped": 0
+      },
       "vcVersion": "0.1.0"
     },
     {
-      "finishedMs": 1794332280917, "id": 25, "kind": "adhoc", "profiles": ["default"],
-      "seed": null, "selector": "people#getPerson",
-      "startedMs": 1794332280755, "status": "passed",
-      "totals": { "allowedFailures": 0, "blocked": 0, "failed": 0, "flaky": 0, "passed": 1, "skipped": 0 },
+      "finishedMs": 1796280508801,
+      "id": 17,
+      "kind": "run",
+      "profiles": [
+        "local"
+      ],
+      "seed": 2764298353789722,
+      "selector": "people.diff",
+      "startedMs": 1796280508796,
+      "status": "failed",
+      "totals": {
+        "allowedFailures": 0,
+        "blocked": 0,
+        "failed": 1,
+        "flaky": 0,
+        "passed": 0,
+        "skipped": 0
+      },
       "vcVersion": "0.1.0"
     }
   ]
 }
 ```
 
-With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status, attempts, durationMs, message, blockedBy, skipReason}`.
+With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status, attempts, durationMs, message, blockedBy, reason}`.
 
 ```json title="call"
 { "name": "query_history", "arguments": { "run": "last" } }
@@ -198,10 +226,10 @@ With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 3,
+      "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
-      "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-      "skipReason": null,
+      "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "reason": null,
       "status": "failed"
     }
   ]
@@ -210,8 +238,8 @@ With `run`, the output is `{run, tests}`: the run, plus each test's `{id, status
 
 With no stored run yet, the tool returns an error, `history: no run is stored yet`, with the help ``"`vc history` lists the stored runs"``.
 
-<Aside type="caution" title="Seeds are large numbers">
-`seed` can be above 2^53. A JavaScript client's `JSON.parse` rounds it. If you need to replay a run with `--seed`, read the seed from the console line `seed N: pass --seed N ...` or parse the JSON with big-integer support.
+<Aside type="caution" title="Seeds can be large numbers">
+A `seed` the run picks itself is below 2^53, so `JSON.parse` reads it exactly. One you pass with `--seed` can be any unsigned 64-bit number, and a JavaScript client's `JSON.parse` rounds it above 2^53. If you need to replay a run with `--seed`, read the seed from the console line `seed N: pass --seed N ...` or parse the JSON with big-integer support.
 </Aside>
 
 ### explain_failure
@@ -231,23 +259,37 @@ Output: `{run, results, definition}`. `results` holds one row per instance of th
 
 ```json title="structuredContent"
 {
-  "definition": "people.diff#getsGraceExactly  Gets Grace exactly\nprofile  default\ncall people#getPerson\n  GET http://localhost:7531/users/2\n  vars\n    sampleUrl  http://localhost:7531  (vibranium.config.yaml)\n    id  2  (test)\n  expect\n    status: 200  (test people.diff#getsGraceExactly)\n    equals: {id: 2, name: Grace Brewster Hopper}  (test people.diff#getsGraceExactly)\n",
+  "definition": "people.diff#getsGraceExactly  Gets Grace exactly\nprofile  local\ncall people#getPerson\n  GET http://localhost:7492/users/2\n  vars\n    peopleUrl  http://localhost:7492  (vibranium.config.yaml)\n    id  2  (test)\n  headers\n    accept  application/json  (vibranium.config.yaml)\n    user-agent  vibranium/2  (vibranium.config.yaml)\n  expect\n    status: 2xx  (default)\n    equals: {id: 2, name: Grace Brewster Hopper}  (test people.diff#getsGraceExactly)\n",
   "results": [
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 3,
+      "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
-      "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-      "skipReason": null,
+      "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "reason": null,
       "status": "failed"
     }
   ],
   "run": {
-    "finishedMs": 1794332281152, "id": 26, "kind": "run", "profiles": ["default"],
-    "seed": 12141534653887325439, "selector": "people.diff",
-    "startedMs": 1794332280956, "status": "failed",
-    "totals": { "allowedFailures": 0, "blocked": 0, "failed": 1, "flaky": 0, "passed": 0, "skipped": 0 },
+    "finishedMs": 1796280527015,
+    "id": 18,
+    "kind": "run",
+    "profiles": [
+      "local"
+    ],
+    "seed": 2133479112767906,
+    "selector": "people.diff",
+    "startedMs": 1796280527012,
+    "status": "failed",
+    "totals": {
+      "allowedFailures": 0,
+      "blocked": 0,
+      "failed": 1,
+      "flaky": 0,
+      "passed": 0,
+      "skipped": 0
+    },
     "vcVersion": "0.1.0"
   }
 }
@@ -269,7 +311,7 @@ These send requests or write files, so the [agent rules](/vc-rs/agents/policy-an
 | `tags` | string[] | no | Only tests with one of these tags |
 | `grep` | string | no | Only tests whose name contains this |
 
-Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, blockedBy, skipReason}], notices}`. `exit` is the exit code `vc run` would have (0 pass, 1 fail or blocked, 2 nothing ran). `run` is the run's number in the history, for `query_history` and `explain_failure`.
+Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, blockedBy, reason}], notices}`. `exit` is the exit code `vc run` would have (0 pass, 1 fail or blocked, 2 nothing ran). `run` is the run's number in the history, for `query_history` and `explain_failure`.
 
 ```json title="call"
 { "name": "run_tests", "arguments": { "ids": ["people.diff"] } }
@@ -279,16 +321,16 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
 {
   "exit": 1,
   "notices": [],
-  "run": 26,
-  "seed": 12141534653887325439,
+  "run": 18,
+  "seed": 2133479112767906,
   "tests": [
     {
       "attempts": 1,
       "blockedBy": null,
-      "durationMs": 3,
+      "durationMs": 1,
       "id": "people.diff#getsGraceExactly",
-      "message": "equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
-      "skipReason": null,
+      "message": "expect.body.equals: expected {\"id\":\"2\",\"name\":\"Grace Brewster Hopper\"}, got {\"id\":\"2\",\"name\":\"Grace Hopper\"}\n--- expected\n+++ actual\n@@ -1,4 +1,4 @@\n {\n   \"id\": \"2\",\n-  \"name\": \"Grace Brewster Hopper\"\n+  \"name\": \"Grace Hopper\"\n }\n\\ No newline at end of file\n",
+      "reason": null,
       "status": "failed"
     }
   ]
@@ -297,17 +339,17 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
 
 A failing test is not a tool error: `isError` is `false` and `exit` is 1. A selection that matches nothing is an error: ``no test or test file matches `nope.none` ``.
 
-The gate looks at the whole run before anything is sent: `agents.run` must be `true`, and every HTTP method the plan can send (tests, their steps, lifecycle blocks, cleanups and auth flows) must be allowed. The run asks once, not per request. A run that reaches a `command:` or `function:` action always asks. See [What a run reaches](/vc-rs/agents/policy-and-approvals/#what-a-run-or-call-reaches).
+The gate looks at the whole run before anything is sent: `agents.run` must be `allow` (or `ask`), and every effect the plan can send (tests, their steps, lifecycle blocks, cleanups and auth flows) must be allowed or asked for under `agents.call`. The run asks once, not per request. A run that reaches a `command:` or `function:` action always asks. See [What a run reaches](/vc-rs/agents/policy-and-approvals/#what-a-run-or-call-reaches).
 
 ### call_api
 
-> Sends one api with its auth and checks, then runs its cleanup unless `keep` is true. The project's agent rules may refuse the call or wait for a person to approve it.
+> Sends one api with its auth and checks, then runs its cleanup unless `cleanup` is false. The project's agent rules may refuse the call or wait for a person to approve it.
 
 | Input | Type | Required | Description |
 | --- | --- | --- | --- |
 | `api` | string | yes | The api's full ID, such as `users#create` |
 | `vars` | object | no | Vars to send it with, over the api's own: `{"userId": 7}` |
-| `keep` | boolean | no | Leaves what the call made: its cleanup does not run |
+| `cleanup` | boolean | no | `false` leaves what the call made: its cleanup does not run. Default `true` |
 
 Output: `{exit, response: {status, headers, body, timing}, text, notices}`. `timing` is in milliseconds. `text` is what `vc call` prints.
 
@@ -324,16 +366,16 @@ Output: `{exit, response: {status, headers, body, timing}, text, notices}`. `tim
     "headers": {
       "content-length": "32",
       "content-type": "application/json",
-      "date": "Tue, 10 Nov 2026 17:38:00 GMT"
+      "date": "Sun, 06 Dec 2026 17:58:38 GMT"
     },
     "status": 200,
-    "timing": { "connect": 0.63875, "dns": 2.785167, "download": 0.014208, "firstByte": 4.306082999999999, "total": 4.320291 }
+    "timing": { "connect": 0.281875, "dns": 0.817875, "download": 0.009209, "firstByte": 1.467416, "tls": 0.0, "total": 1.476625 }
   },
-  "text": "200 OK · 4 ms · api expect passed\n{\n  \"id\": \"1\",\n  \"name\": \"Ada Lovelace\"\n}\n"
+  "text": "200 OK · 1 ms · api expect passed\n{\n  \"id\": \"1\",\n  \"name\": \"Ada Lovelace\"\n}\n"
 }
 ```
 
-The gate judges the api's method and, unless `keep` is true, the methods of its cleanup. Calling `createUser` (POST) with a `cleanup` that calls `deleteUser` (DELETE) needs both POST and DELETE to be allowed or approved.
+The gate judges the api's effect (its method, or its own `effect:`) and, unless `cleanup` is false, the effects of its cleanup. Calling `createUser` (POST) with a `cleanup` that calls `deleteUser` (DELETE) needs `change` and `delete` to be allowed or approved.
 
 ### write_definition
 
@@ -365,10 +407,10 @@ Output: `{written: [paths], titles: [...]}`. A title starts with `Create` for a 
 
 The order of checks is:
 
-1. The path must end in `.api.yaml`, `.test.yaml` or `.load.yaml`. Otherwise: "`notes.txt` is not a definition file", help "give a project path ending in .api.yaml, .test.yaml or .load.yaml".
+1. The path must end in `.api.yaml`, `.test.yaml` or `.load.yaml`, or the same with `.json`. Otherwise: "`notes.txt` is not a definition file", help "give a project path ending in .api.yaml, .test.yaml or .load.yaml".
 2. It must not be `vibranium.config.yaml`: "an agent cannot write vibranium.config.yaml", help "it holds the agent rules; a person edits it".
-3. The project with the new text must compile with no errors. Otherwise nothing is written, and the first error comes back with its code, place and help, for example: `nothing was written: the change would add error[V2003] at services/sample/extra.test.yaml:4: unknown api "sample#listUser"`, help "did you mean `sample#listUsers`?".
-4. Then `agents.writeDefinitions` decides: `true` writes, `ask` waits for a person, `false` refuses.
+3. The project with the new text must compile with no errors. Otherwise nothing is written, and the first error comes back with its code, place and help, for example: ``nothing was written: the change would add error[V2003] at services/people/listing.test.yaml:4: unknown api `people#listPeeple` ``, help "did you mean `people#listPeople`?".
+4. Then `agents.write` decides: `allow` writes, `ask` waits for a person, `deny` refuses.
 
 Because the compile check comes first, a person is never asked to approve a write that would break the project.
 

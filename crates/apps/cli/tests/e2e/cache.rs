@@ -15,7 +15,7 @@ const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccdde
 const LISTS: (&str, &str) = ("services/users/lists.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n");
 
 /// A `cache:` whose check always fails, so every run makes a fresh admin that replaces the entry.
-const CHECKED: &str = "{for: 1h, check: {call: users#list, expect: {status: 404}}}";
+const CHECKED: &str = "{for: 1h, verify: {call: users#list, expect: {status: 404}}}";
 
 /// A config whose `beforeRun` makes an admin user once an hour.
 fn config(base: &str) -> String {
@@ -104,7 +104,7 @@ async fn a_replaced_entry_is_cleaned_up_after_every_test_and_a_failed_cleanup_wa
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cache_check_shows_its_call_in_the_events() {
     let server = MockServer::start().await.unwrap();
-    let checked = config(&server.base_url()).replace("{for: 1h}", "{for: 1h, check: {call: users#list}}");
+    let checked = config(&server.base_url()).replace("{for: 1h}", "{for: 1h, verify: {call: users#list}}");
     let project = Project::new(&[("vibranium.config.yaml", &checked), USERS, LISTS]);
     keyed(&project, &["run"]).assert().code(0);
     let run = keyed(&project, &["run", "--reporter", "json"]).output().unwrap();
@@ -139,7 +139,7 @@ async fn a_malformed_key_turns_the_cache_off_with_v5113() {
     let run = project.vc(&["run"]).env("VIB_CACHE_KEY", "not-a-key").output().unwrap();
     assert_eq!(run.status.code(), Some(0), "a cache that is off never fails the run: {}", said(&run));
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("warning: cache: V5113") && stderr.contains("run every time this run"), "{stderr}");
+    assert!(stderr.contains("warning[V5113]: cache:") && stderr.contains("run every time this run"), "{stderr}");
     let stats = server.stats().await.unwrap();
     assert_eq!(stats.count("DELETE /users/{id}"), 1, "uncached, the cleanup runs at the end: {stats:?}");
 }

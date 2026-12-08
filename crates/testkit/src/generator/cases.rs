@@ -2,7 +2,7 @@
 pub const PREPARE: &str = "
   - id: preparesItem
     name: Prepares a record for the other files
-    standalone: false
+    reuseOnly: true
     steps:
       - call: %svc%#create
       - id: checkStep
@@ -21,9 +21,9 @@ pub const CASES: &[&str] = &[
       body:
         match:
           label:
-            startsWith: %word%
+            $startsWith: %word%
           quantity:
-            type: integer
+            $type: integer
 ",
     "
   - id: getsCreatedItem
@@ -44,8 +44,8 @@ pub const CASES: &[&str] = &[
       body:
         match:
           items:
-            length:
-              lte: %page%
+            $length:
+              $lte: %page%
       cel:
         fits one page: size(response.body.items) <= %page%
 ",
@@ -61,9 +61,9 @@ pub const CASES: &[&str] = &[
         call: %svc%#get
         expect:
           cel:
-            keeps the new label: response.body.label == renameStep.body.label
-    save:
-      finalLabel: ${response.body.label}
+            keeps the new label: response.body.label == step.renameStep.body.label
+        save:
+          finalLabel: ${response.body.label}
 ",
     "
   - id: rejectsMissingItem
@@ -85,7 +85,7 @@ pub const CASES: &[&str] = &[
       body:
         match:
           label:
-            startsWith: seed-
+            $startsWith: seed-
 ",
     "
   - id: readsAdminItem
@@ -97,7 +97,7 @@ pub const CASES: &[&str] = &[
       body:
         match:
           label:
-            empty: false
+            $empty: false
 ",
     "
   - id: createsSeveralItems
@@ -124,8 +124,6 @@ pub const CASES: &[&str] = &[
       - quantity: 0
       - quantity: -%qty%
     call: %svc%#create
-    vars:
-      quantity: ${example.quantity}
     expect:
       status: 400
       cel:
@@ -142,7 +140,7 @@ pub const CASES: &[&str] = &[
           label: ${item}
         expect:
           status:
-            anyOf: [{eq: 200}, {eq: 204}]
+            $anyOf: [{$eq: 200}, {$eq: 204}]
 ",
     "
   - id: waitsForItemToSettle
@@ -153,7 +151,7 @@ pub const CASES: &[&str] = &[
         body:
           match:
             state:
-              in: [ready, active]
+              $in: [ready, active]
       every: 1s
       timeout: 10s
 ",
@@ -176,6 +174,6 @@ pub const CASES: &[&str] = &[
         match:
           quantity: %double%
           label:
-            regex: \"^%area%-\"
+            $regex: \"^%area%-\"
 ",
 ];

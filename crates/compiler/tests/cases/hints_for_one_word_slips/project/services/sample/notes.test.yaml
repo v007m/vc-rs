@@ -1,0 +1,4 @@
+tests:
+  - id: getsNote
+    name: Reason: with colon
+    call: sample#getUser

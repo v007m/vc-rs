@@ -16,7 +16,7 @@ use crate::envelope;
 
 const RUN_LOAD: &str = "/api/vibranium.engine.v1.EngineService/RunLoad";
 const SCENARIO: &str = "load/users/peak.load.yaml";
-const PEAK: &str = "mix:\n  - {test: users.crud#listsUsers, weight: 1}\nstages:\n  - {duration: 0s, users: 1}\n  - {duration: 1s, users: 1}\nthinkTime: 100ms\nthresholds: {errorRate: {lt: 0.5}}\n";
+const PEAK: &str = "mix:\n  - {test: users.crud#listsUsers, weight: 1}\nstages:\n  - {duration: 0s, users: 1}\n  - {duration: 1s, users: 1}\nthinkTime: 100ms\nthresholds: {errorRate: {$lt: 50%}}\n";
 
 /// The fixture project with the scenario `users.peak`, its api answered by a local server.
 fn loaded() -> (tempfile::TempDir, Arc<EngineApi>) {

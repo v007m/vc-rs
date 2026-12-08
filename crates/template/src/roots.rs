@@ -1,25 +1,89 @@
 use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
-use vc_model::{Namespace, Reference, StringTable, Sym};
+use vc_model::{Namespace, Reference, Segment, StringTable, Sym};
 
 use crate::codes;
 use crate::parse;
+use crate::root_parts;
 
 /// Roots available everywhere (D125).
-const EVERYWHERE: &[Namespace] =
-    &[Namespace::Var, Namespace::Env, Namespace::Secret, Namespace::Fake, Namespace::Dataset, Namespace::Run];
+const EVERYWHERE: &[Namespace] = &[
+    Namespace::Var,
+    Namespace::Env,
+    Namespace::Secret,
+    Namespace::Fake,
+    Namespace::Generator,
+    Namespace::Dataset,
+    Namespace::Run,
+];
 
 /// The code and the explanation for each root that is only sometimes available (D125, D137).
 const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Response, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Request, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Item, codes::LOOP_ROOT, "only inside forEach"),
+    (Namespace::Field, codes::LOOP_ROOT, "only in a redact `cel` rule"),
     (Namespace::Iteration, codes::LOOP_ROOT, "only inside repeat, forEach or a repeated test"),
     (Namespace::Example, codes::LOOP_ROOT, "only in a test with examples"),
 ];
 
+/// `steps`, which is meant as the `step` root.
+const PLURAL_STEP: &str = "steps";
+
+/// A root written where another is meant: an old name (V1019) or a response part written without
+/// `response.` (V2105). The fix is certain when the root's span is exact.
+struct Close {
+    /// The root as written.
+    written: &'static str,
+    /// What to write instead.
+    right: &'static str,
+    /// The root that must be available at the spot for `right` to be meant.
+    when: Namespace,
+    code: Code,
+    why: &'static str,
+}
+
+/// The names that stand for a nearby root where that root is available.
+const CLOSE_ROOTS: &[Close] = &[
+    Close {
+        written: "item",
+        right: "field",
+        when: Namespace::Field,
+        code: Code::V1019,
+        why: "a redact rule reads the matched value as `field`",
+    },
+    Close {
+        written: "body",
+        right: "response.body",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+    Close {
+        written: "status",
+        right: "response.status",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+    Close {
+        written: "headers",
+        right: "response.headers",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+    Close {
+        written: "timing",
+        right: "response.timing",
+        when: Namespace::Response,
+        code: codes::ROOT_UNAVAILABLE,
+        why: "the call's reply is read under `response`",
+    },
+];
+
 /// Which template and CEL roots are available at one spot in a file (D125).
 ///
-/// `var`, `env`, `secret`, `fake`, `dataset` and `run` are available everywhere; the others
+/// `var`, `env`, `secret`, `fake`, `generator`, `dataset` and `run` are available everywhere; the others
 /// only where the builder methods add them. A spot read before the run starts takes only the
 /// roots [`Roots::only`] names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -27,9 +91,6 @@ pub struct Roots {
     added: Vec<Namespace>,
     only: Option<(&'static [Namespace], &'static str)>,
 }
-
-/// Parts of `response` written without it; a bare one is a step id unless reported (D150).
-const RESPONSE_FIELDS: &[&str] = &["status", "headers", "body"];
 
 impl Roots {
     /// Only the roots available everywhere.
@@ -48,6 +109,12 @@ impl Roots {
     #[must_use]
     pub fn in_for_each(self) -> Self {
         self.with(&[Namespace::Item, Namespace::Iteration])
+    }
+
+    /// In a redact `cel` rule: `field`; the older `item` is V1019 with a fix to `field`.
+    #[must_use]
+    pub fn in_redact_rule(self) -> Self {
+        self.with(&[Namespace::Field])
     }
 
     /// Inside `repeat` or a repeated test: `iteration`.
@@ -85,21 +152,19 @@ impl Roots {
     /// # Errors
     ///
     /// V2102 for `item`, `example` or `iteration` outside its block, V2105 for any other root
-    /// not available here. A bare `status`, `headers` or `body` that is not an available step
-    /// is V2105 with a certain fix to `response.…` (D150). Whether a step id names a step at all
-    /// is the linker's check.
+    /// not available here. Whether a step id names a step at all is the linker's check.
     pub fn check(&self, reference: &Reference, strings: &StringTable) -> Result<(), Box<Diagnostic>> {
         let ns = reference.ns;
         if let Some((roots, why)) = self.only {
             return if roots.contains(&ns) { Ok(()) } else { Err(Box::new(outside(reference, strings, why))) };
         }
         if EVERYWHERE.contains(&ns) || self.added.contains(&ns) {
-            return Ok(());
+            return Self::unknown_part(reference, strings).map_or(Ok(()), |found| Err(Box::new(found)));
+        }
+        if let Some(close) = self.close(reference, strings) {
+            return Err(Box::new(close));
         }
         let step = step_name(ns, strings);
-        if let Some(name) = step.filter(|name| RESPONSE_FIELDS.contains(name)) {
-            return Err(Box::new(bare_response_field(reference, name)));
-        }
         let (code, needs) = LIMITED
             .iter()
             .find(|(root, ..)| *root == ns)
@@ -109,6 +174,34 @@ impl Roots {
         let name = parse::root_name(ns).or(step).unwrap_or("step");
         let diagnostic = Diagnostic::new(code, reference.span, format!("`{name}` is not available here"));
         Err(Box::new(diagnostic.help(format!("`{name}` is available {needs}"))))
+    }
+}
+
+impl Roots {
+    /// V2105 when the first key after `response`, `request`, `run`, `iteration` or `step.<id>` is
+    /// not one of its parts, with the close part as a suggested fix when the reference is written plainly.
+    #[must_use]
+    pub fn unknown_part(reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
+        root_parts::unknown(reference, strings)
+    }
+
+    /// The diagnostic for a root of [`CLOSE_ROOTS`] written where the root it stands for is
+    /// available, with a certain fix when the root's span is exact.
+    fn close(&self, reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
+        let name = parse::root_name(reference.ns).or_else(|| step_name(reference.ns, strings))?;
+        let close = CLOSE_ROOTS.iter().find(|close| close.written == name && self.added.contains(&close.when))?;
+        let message = if close.code == Code::V1019 {
+            format!("`{name}` is now read as `{}`", close.right)
+        } else {
+            format!("`{name}` is not available here")
+        };
+        let label = if close.code == Code::V1019 { "old spelling" } else { "not a root" };
+        let diagnostic = Diagnostic::new(close.code, reference.root_span, message).label(label).help(close.why);
+        if reference.root_span.byte_range().len() != name.len() {
+            return Some(diagnostic);
+        }
+        let edit = TextEdit::replace(reference.root_span, close.right);
+        Some(diagnostic.fix(Fix::certain(format!("Write {}", close.right), vec![edit])))
     }
 }
 
@@ -127,53 +220,77 @@ fn step_name(ns: Namespace, strings: &StringTable) -> Option<&str> {
 
 impl Roots {
     /// V2105 for a step id that no action in reach declares, where [`Roots::check`] says only
-    /// that it is not available: the roots there are, the `steps` that ran earlier, and the close
-    /// names. `None` for a bare `status`, `headers` or `body`, which [`Roots::check`] reports.
+    /// that it is not available. A bare word lists the roots a template can start with, and the
+    /// `steps` that ran earlier; a `step.<id>` lists only those ids (D943).
     #[must_use]
-    pub fn undeclared(reference: &Reference, name: &str, steps: &[&str]) -> Option<Diagnostic> {
-        if RESPONSE_FIELDS.contains(&name) {
-            return None;
-        }
-        let roots = parse::root_names().collect::<Vec<_>>().join(", ");
-        let message = format!("`{name}` is not a root or a step id");
-        let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message).label("unknown root").help(
-            format!("start it with a root ({roots}) or the id of an action that ran earlier in the same test or block"),
-        );
+    pub fn undeclared(reference: &Reference, name: &str, steps: &[&str]) -> Diagnostic {
+        let message = if reference.bare {
+            format!("`{name}` is not a root or a step ID")
+        } else {
+            format!("`step.{name}` is not the id of a step")
+        };
+        let help = if reference.bare { roots_help() } else { ids_help(steps) };
+        let label = if reference.bare { "unknown root" } else { "unknown step" };
+        let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message).label(label).help(help);
         let diagnostic = match steps {
             [] => diagnostic,
             some => diagnostic.note(format!("ran earlier here: {}", some.join(", "))),
         };
-        Some(closest(diagnostic, (reference, name), steps))
+        closest(diagnostic, (reference, name), steps)
     }
 }
 
-/// `diagnostic` with the roots and `steps` close to `name`: as help, and as a certain fix when
-/// exactly one is and the root's span is exact.
+/// The roots a template starts with. `field` is left out: it is read only in a redact rule.
+fn roots_help() -> String {
+    let field = parse::root_name(Namespace::Field);
+    let roots = parse::root_names().filter(|root| Some(*root) != field).collect::<Vec<_>>().join(", ");
+    format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that id")
+}
+
+fn ids_help(steps: &[&str]) -> String {
+    if steps.is_empty() {
+        "no action with an `id` ran earlier in this test or block; `step.<id>` reads one that did".to_owned()
+    } else {
+        "`step.<id>` reads the action that ran earlier with that id".to_owned()
+    }
+}
+
+/// `diagnostic` with the roots and `steps` close to `name`: as help, and as a fix when exactly one
+/// is and the root's span is exact. The fix is certain only for the same word in another case, or
+/// `steps` for `step` (D952); a near root or step id is a suggestion.
 fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps: &[&str]) -> Diagnostic {
     let limit = (name.chars().count() / 3).max(1);
     let distance = |known: &str| strsim::damerau_levenshtein(&name.to_lowercase(), &known.to_lowercase());
-    let roots = parse::root_names().map(|root| -> &str { root });
+    let roots =
+        parse::root_names().filter(|root| reference.bare && *root != parse::STEP_ROOT).map(|root| -> &str { root });
     let close: Vec<&str> = roots.chain(steps.iter().copied()).filter(|known| distance(known) <= limit).collect();
-    let one = match close.as_slice() {
+    let (one, certain) = match close.as_slice() {
+        [] if reference.bare && name == PLURAL_STEP => (parse::STEP_ROOT, true),
         [] => return diagnostic,
-        [one] => *one,
+        [one] => (*one, one.eq_ignore_ascii_case(name)),
         several => return diagnostic.help(format!("did you mean one of {}?", several.join(", "))),
     };
     let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
     if reference.root_span.byte_range().len() != name.len() {
         return diagnostic;
     }
-    diagnostic.fix(Fix::certain(format!("Replace with {one}"), vec![TextEdit::replace(reference.root_span, one)]))
+    let (title, written) = if reference.bare && steps.contains(&one) {
+        (format!("Write `step.{one}{}`", rest(reference)), format!("step.{one}"))
+    } else {
+        (format!("Write `{one}`"), one.to_owned())
+    };
+    let edit = vec![TextEdit::replace(reference.root_span, written)];
+    diagnostic.fix(if certain { Fix::certain(title, edit) } else { Fix::suggested(title, edit) })
 }
 
-fn bare_response_field(reference: &Reference, name: &str) -> Diagnostic {
-    let message = format!("`{name}` is not a root; did you mean `response.{name}`?");
-    let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, reference.span, message);
-    let diagnostic = diagnostic.help(format!("write `response.{name}`"));
-    let root = reference.root_span;
-    if root.byte_range().len() != name.len() {
-        return diagnostic;
-    }
-    let edit = TextEdit::replace(root, format!("response.{name}"));
-    diagnostic.fix(Fix::certain(format!("Write response.{name}"), vec![edit]))
+/// The path after the root, as written: `.body.id`, `[0]`.
+fn rest(reference: &Reference) -> String {
+    let segments = reference.path.segments.iter();
+    segments
+        .map(|segment| match segment {
+            Segment::Key(key) => format!(".{key}"),
+            Segment::Index(at) => format!("[{at}]"),
+            Segment::All => "[*]".to_owned(),
+        })
+        .collect()
 }

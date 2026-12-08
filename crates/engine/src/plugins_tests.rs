@@ -14,7 +14,7 @@ use crate::{Engine, EngineBuilder, EngineError};
 
 const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n";
 const MANIFEST: &str = concat!(
-    "id: report\nversion: 1.0.0\nkind: reporter\n",
+    "id: report\nversion: 1.0.0\ntype: reporter\n",
     "entry: {command: python3, args: [report.py]}\n",
     "permissions: {secrets: [reportToken]}\n",
 );
@@ -29,7 +29,7 @@ fn project_with(stderr: PluginStderr) -> (tempfile::TempDir, Engine) {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("vibranium.config.yaml"), CONFIG).unwrap();
     fs::create_dir_all(dir.path().join("plugin")).unwrap();
-    fs::write(dir.path().join("plugin/vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(dir.path().join("plugin/vibranium.plugin.yaml"), MANIFEST).unwrap();
     fs::write(dir.path().join("plugin/report.py"), "print()\n").unwrap();
     let engine = plugin_engine(dir.path(), stderr);
     (dir, engine)
@@ -90,7 +90,7 @@ fn approving_again_from_the_same_source_only_updates_the_lock() {
     let (dir, engine) = project();
     added(&engine, "path:plugin");
     fs::write(
-        dir.path().join("plugin/vibranium-plugin.yaml"),
+        dir.path().join("plugin/vibranium.plugin.yaml"),
         MANIFEST.replace("[reportToken]", "[reportToken, apiKey]"),
     )
     .unwrap();
@@ -106,7 +106,7 @@ fn another_source_for_the_same_id_is_refused_and_dropped() {
     let (dir, engine) = project();
     added(&engine, "path:plugin");
     fs::create_dir_all(dir.path().join("other")).unwrap();
-    fs::write(dir.path().join("other/vibranium-plugin.yaml"), MANIFEST).unwrap();
+    fs::write(dir.path().join("other/vibranium.plugin.yaml"), MANIFEST).unwrap();
     let offer = engine.plugin_fetch("path:other").unwrap();
     let (reason, help) = refusal(&engine.plugin_approve(&offer).unwrap_err());
     assert_eq!(reason, "the config has the plugin `report` from `path:plugin` already");
@@ -131,16 +131,16 @@ fn a_bad_source_or_manifest_is_refused_with_why() {
     let (reason, help) = refusal(&engine.plugin_fetch("git:acme/report").unwrap_err());
     assert_eq!(reason, "`git:acme/report` is not a plugin source");
     assert_eq!(help.as_deref(), Some("a plugin source is `npm:<package>[@<range>]` or `path:<folder>`"));
-    fs::write(dir.path().join("plugin/vibranium-plugin.yaml"), MANIFEST.replace("reporter", "pager")).unwrap();
+    fs::write(dir.path().join("plugin/vibranium.plugin.yaml"), MANIFEST.replace("reporter", "pager")).unwrap();
     let (reason, _) = refusal(&engine.plugin_fetch("path:plugin").unwrap_err());
     assert_eq!(
         reason,
-        "the vibranium-plugin.yaml of `path:plugin`: its kind `pager` is none of reporter, auth, importer, executor"
+        "the vibranium.plugin.yaml of `path:plugin`: its type `pager` is none of reporter, auth, importer, executor"
     );
     assert!(fs::read_dir(dir.path().join(".vibranium/plugins/.staged")).unwrap().next().is_none());
     let (reason, help) = refusal(&engine.plugin_fetch("path:nowhere").unwrap_err());
     assert!(reason.starts_with("cannot fetch `path:nowhere`: "), "{reason}");
-    let folder = "check the folder: a `path:` source is a folder, from the project root, holding vibranium-plugin.yaml";
+    let folder = "check the folder: a `path:` source is a folder, from the project root, holding vibranium.plugin.yaml";
     assert_eq!(help.as_deref(), Some(folder));
 }
 
@@ -148,7 +148,7 @@ fn a_bad_source_or_manifest_is_refused_with_why() {
 fn the_list_says_why_a_run_cannot_use_a_plugin() {
     let (dir, engine) = project();
     added(&engine, "path:plugin");
-    let installed = dir.path().join(".vibranium/plugins/report/vibranium-plugin.yaml");
+    let installed = dir.path().join(".vibranium/plugins/report/vibranium.plugin.yaml");
     fs::write(&installed, MANIFEST.replace("[reportToken]", "[reportToken, apiKey]")).unwrap();
     assert_eq!(engine.plugin_list().unwrap()[0].state, PluginState::AsksForMore(vec!["secret apiKey".to_owned()]));
     fs::remove_dir_all(dir.path().join(".vibranium/plugins/report")).unwrap();
@@ -176,10 +176,10 @@ fn the_list_says_a_plugin_changed_since_the_lock_or_without_its_entry_program_is
         "V5118: its installed files changed since vibranium.lock approved them; `vc plugin add` it again"
     );
     let missing = MANIFEST.replace("command: python3", "command: vibranium-no-such-program");
-    fs::write(dir.path().join("plugin/vibranium-plugin.yaml"), missing).unwrap();
+    fs::write(dir.path().join("plugin/vibranium.plugin.yaml"), missing).unwrap();
     let offer = engine.plugin_fetch("path:plugin").unwrap();
     let warning = "its entry program `vibranium-no-such-program` cannot be found: install it, or fix \
-                   `entry.command` in its vibranium-plugin.yaml";
+                   `entry.command` in its vibranium.plugin.yaml";
     assert_eq!(offer.warnings, [warning]);
     engine.write(&engine.plugin_approve(&offer).unwrap()).unwrap();
     let state = engine.plugin_list().unwrap().remove(0).state;
@@ -231,7 +231,7 @@ fn a_run_gets_a_host_for_each_usable_plugin_and_why_not_for_the_others() {
     assert_eq!(id("report", PluginKind::Auth), Err("plugin `report` is a `reporter` plugin, not `auth`".to_owned()));
     let other = "plugin `other`: not approved: `vc plugin add` it";
     assert_eq!(id("other", PluginKind::Reporter), Err(other.to_owned()));
-    assert_eq!(hosts.notices(&[]), [other]);
+    assert_eq!(hosts.notices(&[]), [format!("V5120: {other}")]);
     assert_eq!(hosts.notices(&["other".to_owned()]), Vec::<String>::new(), "the reports name a reporter once");
     assert_eq!(id("nope", PluginKind::Reporter), Err("there is no plugin `nope` in the config".to_owned()));
     let more = PluginState::AsksForMore(vec!["secret apiKey".to_owned()]);
@@ -248,7 +248,7 @@ fn a_plugin_config_takes_literal_values_only() {
     fs::write(&path, format!("{config}    config: {{theme: '${{env.HOME}}'}}\n")).unwrap();
     let notices = hosts(&engine).notices(&[]);
     let [notice] = notices.as_slice() else { panic!("one notice, not {notices:?}") };
-    assert!(notice.starts_with("plugin `report`: its `config`: "), "{notice}");
+    assert!(notice.starts_with("V5120: plugin `report`: its `config`: "), "{notice}");
     assert!(notice.contains("takes literal values; the plugin reads a secret with `secrets/get`"), "{notice}");
 }
 
@@ -270,7 +270,7 @@ async fn a_plugin_s_files_are_checked_on_its_first_call_and_it_keeps_its_own_in_
     assert_eq!(hosts.notices(&[]), Vec::<String>::new(), "a changed plugin is only refused when used");
     let PluginError::Start { reason, .. } = call(hosts).await else { panic!("a changed plugin does not start") };
     assert!(reason.starts_with("V5118: its installed files changed since vibranium.lock approved them"), "{reason}");
-    assert!(reason.contains("$VIB_PLUGIN_DATA"), "{reason}");
+    assert!(reason.contains("$VC_PLUGIN_DATA") && !reason.contains("VIB_"), "{reason}");
 }
 
 /// Starts the plugin `report` among `hosts` with a call; what the hosts said meanwhile, but for

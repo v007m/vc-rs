@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use http::header::COOKIE;
 use http::{HeaderName, HeaderValue, Uri};
 use vc_interfaces::{AuthError, AuthProvider, Credentials, Secret, TransportError};
-use vc_model::RenderedRequest;
+use vc_model::{RenderedRequest, StatusPattern};
 
 use super::{Lease, Prepared, TokenCache};
 use crate::action::request;
@@ -128,7 +128,7 @@ pub struct RefreshOn {
     inner: Arc<dyn RetryPolicy>,
     tokens: Arc<TokenCache>,
     lease: Arc<Lease>,
-    statuses: Vec<u16>,
+    statuses: Vec<StatusPattern>,
     fired: AtomicBool,
 }
 
@@ -142,7 +142,7 @@ impl RefreshOn {
     pub fn new(
         inner: Arc<dyn RetryPolicy>,
         (tokens, lease): (Arc<TokenCache>, Arc<Lease>),
-        statuses: Vec<u16>,
+        statuses: Vec<StatusPattern>,
     ) -> Self {
         Self { inner, tokens, lease, statuses, fired: AtomicBool::new(false) }
     }
@@ -151,7 +151,9 @@ impl RefreshOn {
 impl RetryPolicy for RefreshOn {
     fn delay(&self, attempt: &Attempted<'_>) -> Option<Duration> {
         let status = attempt.result.as_ref().ok().map(|exchange| exchange.response.status.as_u16());
-        if status.is_some_and(|status| self.statuses.contains(&status)) && !self.fired.swap(true, Ordering::SeqCst) {
+        if status.is_some_and(|status| self.statuses.iter().any(|pattern| pattern.matches(status)))
+            && !self.fired.swap(true, Ordering::SeqCst)
+        {
             self.tokens.invalidate(&self.lease);
             return Some(Duration::ZERO);
         }

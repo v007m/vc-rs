@@ -9,7 +9,7 @@ sidebar:
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`saveOn` decides when an api's [`save`](/vc-rs/reference/syntax/save/) runs. By default an api saves only when the status matches its own `expect.status`. Set `saveOn` to save on other statuses, such as an error body on a 400.
+`saveOn` decides when an api's [`save`](/vc-rs/reference/syntax/save/) runs. By default an api saves when the call succeeded: the status is the api's success status (`2xx`; `101` for a `websocket` api, `OK` for a `grpc` one) and every check holds. Set `saveOn` to save on other statuses, such as an error body on a 400.
 
 ```yaml title="services/prec/saveon.api.yaml"
 apis:
@@ -27,7 +27,7 @@ apis:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `saveOn` | status code, list of codes, class (`2xx`) or matcher | the api's `expect.status`, else `2xx` | no | Same forms as [`status`](/vc-rs/reference/syntax/status/) |
+| `saveOn` | status code, list of codes, class (`2xx`) or matcher | the success status: `2xx`, `101` on `websocket`, `OK` on `grpc` | no | Same forms as [`status`](/vc-rs/reference/syntax/status/) |
 
 `saveOn` is written on an `apis` entry only. A test's or step's own `save` has no `saveOn`; it runs whatever the status, once its checks hold.
 
@@ -36,11 +36,11 @@ apis:
 | Code | `saveOn: 201` | 201 only |
 | Class | `saveOn: 4xx` | any 400–499 |
 | List | `saveOn: [400, 422]` | 400 or 422 |
-| Matcher | `saveOn: {in: [400, 409]}`, `saveOn: {between: [400, 499]}` | what the matcher accepts |
+| Matcher | `saveOn: {$in: [400, 409]}`, `saveOn: {$between: [400, 499]}` | what the matcher accepts |
 
 ## Examples
 
-### The default follows the api's status
+### The default is the success status
 
 The demo's `create` expects 201 and saves `userId`. A test that sends a bad body expects 400 instead. The api's save is skipped, so the file's `userId: none-yet` survives.
 
@@ -128,13 +128,13 @@ tests:
 
 ```console
 $ vc run prec.status
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
 ✓ prec.status#skipsOn201                                         26ms
 ✓ prec.status#skipsSaveOn400                                     30ms
 ✓ prec.status#savesOn400                                         30ms
 
-3 passed                                                     35ms · profile default
+3 passed                                                     35ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -170,7 +170,7 @@ apis:
     expect:
       status: [201, 400]
     saveOn:
-      in: [400, 409]
+      $in: [400, 409]
     save:
       problem: ${response.body.error}
 ```
@@ -224,13 +224,13 @@ apis:
 
 ## How it behaves
 
-- `saveOn` gates the api's `save` only. It does not change the api's checks, and it does not affect [`cleanup`](/vc-rs/reference/syntax/cleanup/): cleanup is registered on the success status (`2xx`; `101` for a `websocket` api), whatever `saveOn` or `expect.status` says.
-- The default is the api's own `expect.status`, not the caller's. A test that expects another status skips the api's save unless `saveOn` covers it.
+- `saveOn` gates the api's `save` only. It does not change the api's checks, and it does not affect [`cleanup`](/vc-rs/reference/syntax/cleanup/): cleanup is registered on the success status (`2xx`; `101` for a `websocket` api; `OK` for a `grpc` api), whatever `saveOn` or `expect.status` says.
+- The default is the api type's success status, not the api's `expect.status` and not the caller's. An api that expects `[204, 404]` saves on the 204 only; to save on the 404 write `saveOn`. A call that expects another status skips the api's save unless `saveOn` covers it, and a save never runs when a check failed.
 - A skipped save leaves the var at its next level down, such as the test file's `vars`. If no level sets it, `vc check` already reported V2101.
 - Test and step `save` blocks ignore `saveOn`.
 
 <Aside type="caution">
-A map with a key that is not a matcher, such as `saveOn: {oneOf: [400, 409]}`, is not reported by `vc check` today. It never matches, so the save silently never runs. Use `in`.
+A map with a key that is not a matcher, such as `saveOn: {oneOf: [400, 409]}`, is [V1004](/vc-rs/reference/diagnostics/v1004/): ``unknown matcher `oneOf` ``, with `$anyOf` as the close name in its help, and no fix. To save on several statuses write a list or `$in`: `saveOn: {$in: [400, 409]}`.
 </Aside>
 
 ## Common errors

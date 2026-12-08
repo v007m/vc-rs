@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use tokio::time::{self, Instant};
@@ -31,11 +32,13 @@ impl ActionExecutor for TestExecutor {
         };
         let steps = body_actions(&test.body);
         let declared = request.cx.action(request.action);
-        let deadline = declared.and_then(|action| action.timeout).map(|limit| Instant::now() + limit.get());
+        let deadline =
+            declared.and_then(|action| action.timeout).map(|limit| (Instant::now() + limit.get(), limit.get()));
         let kept = CleanupCollector::under(request.frame.sink.clone());
         let mut frame = kept.frame(&request.frame);
         frame.callers.extend(callers(&request));
         frame.test_file = Some(test.file);
+        frame.keep |= declared.is_some_and(|action| action.keep);
         let mut report = ActionReport::passed();
         for action in steps {
             let step = ActionRequest { action, frame: frame.clone(), ..request.clone() };
@@ -71,10 +74,15 @@ impl ActionExecutor for TestExecutor {
 }
 
 /// `work`'s report, or the V5104 failure of the reuse `id` once `deadline` passes.
-async fn within(deadline: Option<Instant>, work: impl Future<Output = ActionReport>, id: ActionId) -> ActionReport {
-    let Some(deadline) = deadline else { return work.await };
+async fn within(
+    deadline: Option<(Instant, Duration)>,
+    work: impl Future<Output = ActionReport>,
+    id: ActionId,
+) -> ActionReport {
+    let Some((deadline, limit)) = deadline else { return work.await };
     time::timeout_at(deadline, work).await.unwrap_or_else(|_| {
-        let failure = Failure::new("the reused test ran past its `timeout`").with_code(Code::V5104.to_string());
+        let message = format!("test timeout {}: the reused test did not finish", vc_model::Duration::new(limit));
+        let failure = Failure::new(message).with_code(Code::V5104.to_string());
         ActionReport::failed(failure.at(id))
     })
 }

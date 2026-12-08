@@ -15,11 +15,11 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V3101` |
 | Category | V3xxx: Lifecycle |
 | Severity | error |
-| Certain fix | add `default: true` to the only profile |
+| Certain fix | — (help: add `profiles:` with one profile marked `default: true`) |
 
 The config defines no profile, or a run has no active profile. Profiles say which environment a run talks to, so a
 project needs at least one, and one of them marked `default: true` for runs that name none. `vc check` reports a
-config whose profiles are all `default: false` unless the user config, `.env` or `VIB_PROFILE` names one.
+config whose profiles are all `default: false` unless the user config, `.env` or `VC_PROFILES` names one.
 
 ## Wrong
 

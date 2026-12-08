@@ -9,11 +9,11 @@ type Sets = fn(&Program) -> bool;
 
 /// Every key the user config may set but the `vars.` ones, and how to tell the project sets it.
 const PROJECT: &[(&str, Sets)] = &[
-    ("profile", |program| program.profiles.values().any(|profile| profile.default)),
-    ("defaults.concurrency", |program| program.config.defaults.concurrency.is_some()),
-    ("defaults.perHost", |program| program.config.defaults.per_host.is_some()),
+    ("profiles", |program| program.profiles.values().any(|profile| profile.default)),
+    ("limits.concurrency", |program| program.config.defaults.concurrency.is_some()),
+    ("limits.connectionsPerHost", |program| program.config.defaults.per_host.is_some()),
     ("defaults.timeout", |program| program.config.defaults.timeout.is_some()),
-    ("defaults.retry.attempts", |program| program.config.defaults.retry.is_some()),
+    ("defaults.retry.max", |program| program.config.defaults.retry.is_some()),
     ("defaults.retry.delay", |program| program.config.defaults.retry.is_some()),
     ("reports.dir", |program| program.config.reports_dir.is_some()),
     ("reports.formats", |program| !program.config.report_formats.is_empty()),
@@ -38,7 +38,8 @@ impl<'a> UnderProject<'a> {
         if let Some(name) = entry.key.strip_prefix(VARS) {
             return !defines(self.program, name);
         }
-        PROJECT.iter().find(|(key, _)| *key == entry.key).is_none_or(|(_, sets)| !sets(self.program))
+        let key = crate::settings::current_key(&entry.key);
+        PROJECT.iter().find(|(known, _)| *known == key).is_none_or(|(_, sets)| !sets(self.program))
     }
 }
 
@@ -68,7 +69,7 @@ mod tests {
     use super::UnderProject;
     use crate::EngineBuilder;
 
-    const CONFIG: &[u8] = b"syntaxVersion: 2\ndefaults: {timeout: 5s, retry: {attempts: 1}}\nvars: {userId: 1}\n\
+    const CONFIG: &[u8] = b"syntaxVersion: 2\ndefaults: {timeout: 5s, retry: {max: 1}}\nvars: {userId: 1}\n\
         profiles:\n  - id: dev\n    default: true\n    vars: {region: eu}\n";
 
     struct Layer(Vec<ConfigEntry>);
@@ -89,10 +90,10 @@ mod tests {
             .unwrap();
         let (program, _) = engine.program().unwrap();
         let pairs = [
-            ("profile", "prod"),
+            ("profiles", "prod"),
             ("defaults.timeout", "9s"),
-            ("defaults.concurrency", "3"),
-            ("defaults.retry.attempts", "4"),
+            ("limits.concurrency", "3"),
+            ("defaults.retry.max", "4"),
             ("defaults.retry.delay", "1s"),
             ("vars.userId", "2"),
             ("vars.region", "us"),
@@ -101,6 +102,6 @@ mod tests {
         let user = Layer(pairs.iter().map(|(key, value)| ConfigEntry::new(*key, *value, "~/config.yaml")).collect());
         let kept: Vec<String> =
             UnderProject::new(&user, &program).entries().unwrap().into_iter().map(|entry| entry.key).collect();
-        assert_eq!(kept, ["defaults.concurrency", "vars.mine"]);
+        assert_eq!(kept, ["limits.concurrency", "vars.mine"]);
     }
 }

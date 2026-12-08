@@ -19,7 +19,7 @@ import Playground from '~/components/Playground.svelte';
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `fake.<module>.<name>` | text or number | — | yes | Such as `person.fullName`, `string.uuid`, `number.int(1, 100)`. |
-| `fake.<generatorId>` | text or number | — | no | A named generator from the config's `generators`. |
+| `generator.<id>` | text or number | — | no | A named generator from the config's `generators`, read as `${generator.<id>}`, not `${fake.<id>}`. |
 
 Arguments are literals: numbers, `true`, `false` and single-quoted text.
 
@@ -66,9 +66,9 @@ error[V2002]: `fake.person.fullname` is not a generator
   |
 9 |       payload: ${fake.person.fullname}
   |                ^^^^^^^^^^^^^^^^^^^^^^^ no generator has this name
-  = note: the generators are `commerce.price`, `date.future`, `date.past`, `date.recent`, `helpers.arrayElement`, `internet.email`, `internet.userName`, `location.city`, `location.country`, `location.countryCode`, `location.streetAddress`, `location.zipCode`, `lorem.paragraphs`, `lorem.sentence`, `lorem.word`, `lorem.words`, `number.float`, `number.int`, `person.firstName`, `person.fullName`, `person.jobTitle`, `phone.number`, `string.alphanumeric`, `string.fromRegExp`, `string.uuid`
+  = note: the generators are `commerce.price`, `date.future`, `date.past`, `date.recent`, `helpers.arrayElement`, `internet.email`, `internet.username`, `location.city`, `location.country`, `location.countryCode`, `location.streetAddress`, `location.zipCode`, `lorem.paragraphs`, `lorem.sentence`, `lorem.word`, `lorem.words`, `number.float`, `number.int`, `person.firstName`, `person.fullName`, `person.jobTitle`, `phone.number`, `string.alphanumeric`, `string.fromRegExp`, `string.uuid`
   = help: did you mean `person.fullName`?
-  = fix: Replace with person.fullName (certain)
+  = fix: Write `person.fullName` (certain)
 ```
 
 - [V2002](/vc-rs/reference/diagnostics/v2002/): not a generator.

@@ -1,0 +1,24 @@
+name: Jobs on the demo server
+baseUrl: ${var.usersUrl}
+
+apis:
+  - id: jobStatus
+    name: Read a job's status
+    path: /poll/${var.jobId}
+    query:
+      after: 3
+    expect:
+      status: 200
+
+  - id: flaky
+    name: Fail the first calls for a key
+    path: /flaky
+    query:
+      key: ${var.key}
+      failTimes: ${var.failTimes}
+
+  - id: slow
+    name: Answer after a delay
+    path: /slow
+    query:
+      ms: ${var.ms}

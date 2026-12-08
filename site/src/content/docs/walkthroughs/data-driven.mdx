@@ -49,7 +49,7 @@ You will call the demo service. Two of its endpoints matter here:
      schemas/  datasets/  hooks/  openapi/  load/
    next: vc new api <service>#<id> --path /…
    $ vc demo start --port 7481 --detach
-   demo running on http://localhost:7481 (pid 5603); `vc demo stop` stops it
+   demo running on http://localhost:7481 (pid 5603); stop it with `vc demo stop --port 7481`
    ```
 
    `vc init --no-sample` writes no `vars:`. Add a `vars:` block to the end of `vibranium.config.yaml`, with a var for the demo:
@@ -117,9 +117,6 @@ You will call the demo service. Two of its endpoints matter here:
          - name: Alan Turing
            email: alan@example.com
        call: people#create
-       vars:
-         name: ${example.name}
-         email: ${example.email}
        expect:
          body:
            match:
@@ -133,8 +130,6 @@ You will call the demo service. Two of its endpoints matter here:
          - email: true
          - email: null
        call: people#create
-       vars:
-         email: ${example.email}
        expect:
          status: 400
          body:
@@ -161,9 +156,6 @@ You will call the demo service. Two of its endpoints matter here:
        examples:
          $file: signup-rows.yaml
        call: people#create
-       vars:
-         name: ${example.name}
-         email: ${example.email}
        expect:
          body:
            match:
@@ -174,19 +166,19 @@ You will call the demo service. Two of its endpoints matter here:
 
    ```console
    $ vc run people.signup
-   plan  3 tests (8 instances) in 1 file · profile default
+   plan  3 tests (8 instances) in 1 file · profile dev
 
    Sign-up with many inputs
    ✓ people.signup#rejectsBadEmail [row 1] — Rejects an email that is not text    4ms
-   ✓ people.signup#rejectsBadEmail [row 2] — Rejects an email that is not text    4ms
-   ✓ people.signup#createsEachUser › Ada Lovelace — Creates a user for every row    5ms
-   ✓ people.signup#createsEachUser › Grace Hopper — Creates a user for every row    5ms
-   ✓ people.signup#createsEachUser › Alan Turing — Creates a user for every row    5ms
-   ✓ people.signup#rejectsBadEmail [row 3] — Rejects an email that is not text    4ms
-   ✓ people.signup#createsUsersFromFile › Linus Torvalds — Creates a user for every row in signup-rows.yaml    4ms
-   ✓ people.signup#createsUsersFromFile › Margaret Hamilton — Creates a user for every row in signup-rows.yaml    5ms
+   ✓ people.signup#createsUsersFromFile › Margaret Hamilton — Creates a user for every row in signup-rows.yaml    7ms
+   ✓ people.signup#rejectsBadEmail [row 2] — Rejects an email that is not text    8ms
+   ✓ people.signup#rejectsBadEmail [row 3] — Rejects an email that is not text    7ms
+   ✓ people.signup#createsEachUser › Grace Hopper — Creates a user for every row    9ms
+   ✓ people.signup#createsUsersFromFile › Linus Torvalds — Creates a user for every row in signup-rows.yaml    9ms
+   ✓ people.signup#createsEachUser › Ada Lovelace — Creates a user for every row    9ms
+   ✓ people.signup#createsEachUser › Alan Turing — Creates a user for every row    9ms
 
-   8 passed                                                     7ms · profile default
+   8 passed                                                     11ms · profile dev
    reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
    ```
 
@@ -234,24 +226,24 @@ You will call the demo service. Two of its endpoints matter here:
            match:
              body.city: ${example.name}
              body.population:
-               type: integer
+               $type: integer
    ```
 
    CSV cells are always text. The `int` pipe turns `"37400000"` into the number `37400000`. Without it, the check fails:
 
    ```console
    $ vc run people.datasets#sendsEveryCity:1
-   plan  1 test in 1 file · profile default
+   plan  1 test in 1 file · profile dev
 
    Tests fed by datasets
-   ✕ people.datasets#sendsEveryCity › Tokyo — Sends each city from datasets/cities.csv    1ms
+   ✕ people.datasets#sendsEveryCity › Tokyo — Sends each city from datasets/cities.csv    6ms
      error[V5101]: expect.body.match.body.population
        --> services/people/datasets.test.yaml:20:13
         |
-     20 |             type: integer
-        |             ^^^^^^^^^^^^^ expected {"type":"integer"}, got "37400000"
+     20 |             $type: integer
+        |             ^^^^^^^^^^^^^^ expected {"$type":"integer"}, got "37400000"
 
-   0 passed · 1 failed                                          2ms · profile default
+   0 passed · 1 failed                                          8ms · profile dev
    reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
    next     vc run --failed
    ```
@@ -279,7 +271,7 @@ You will call the demo service. Two of its endpoints matter here:
              body:
                match:
                  body.ids:
-                   length: 3
+                   $length: 3
    ```
 
    - `${item}` is the current element; `${item.name}` reads a column.
@@ -327,42 +319,40 @@ You will call the demo service. Two of its endpoints matter here:
                  body.plan: ${item}
    ```
 
-   If you write both `repeat` and `forEach` on one action, `forEach` is used. Run the file:
+   An action takes `repeat` or `forEach`, not both: writing both is error V2214. Run the file:
 
    ```console
    $ vc run people.datasets
-   plan  4 tests (7 instances) in 1 file · profile default
+   plan  4 tests (7 instances) in 1 file · profile dev
 
    Tests fed by datasets
-   ✓ people.datasets#sendsEveryCity › Tokyo — Sends each city from datasets/cities.csv    2ms
-   ✓ people.datasets#sendsEveryCity › Lagos — Sends each city from datasets/cities.csv    2ms
    ✓ people.datasets#sendsEveryCity › Delhi — Sends each city from datasets/cities.csv    2ms
    ✓ people.datasets#sendsEveryCity › Paris — Sends each city from datasets/cities.csv    3ms
-   ✓ people.datasets#triesEachPlan — Sends one request per plan name    3ms
-   ✓ people.datasets#countsTo — Sends the same request three times    3ms
-   ✓ people.datasets#createsEveryAdmin — Creates every admin, three at a time, then sends their IDs    3ms
+   ✓ people.datasets#sendsEveryCity › Lagos — Sends each city from datasets/cities.csv    3ms
+   ✓ people.datasets#sendsEveryCity › Tokyo — Sends each city from datasets/cities.csv    4ms
+   ✓ people.datasets#countsTo — Sends the same request three times    4ms
+   ✓ people.datasets#triesEachPlan — Sends one request per plan name    5ms
+   ✓ people.datasets#createsEveryAdmin — Creates every admin, three at a time, then sends their IDs    6ms
 
-   7 passed                                                     4ms · profile default
+   7 passed                                                     7ms · profile dev
    reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
    ```
 
    A loop is one test instance with one line in the console. Only `examples` (and `repeat` on a whole test, below) add lines.
 
-9. **Generated data and named generators.** Declare generators you reuse in the config. Each has exactly one kind: `fromRegExp`, `oneOf`, `int` or `lorem`.
+9. **Generated data and named generators.** Declare generators you reuse in the config. Each is an `id` and a `fake` call.
 
    ```yaml title="vibranium.config.yaml (excerpt)"
    generators:
      - id: ticketCode
-       fromRegExp: "TCK-[A-Z]{3}-[0-9]{4}"
+       fake: "string.fromRegExp('TCK-[A-Z]{3}-[0-9]{4}')"
      - id: plan
-       oneOf: [free, pro, team]
+       fake: helpers.arrayElement('free', 'pro', 'team')
      - id: seats
-       int:
-         min: 1
-         max: 50
+       fake: number.int(1, 50)
    ```
 
-   Use them like built-in ones: `${fake.ticketCode}`. Then write a test that sends a mix of generated values to `/echo`:
+   Read them as `${generator.ticketCode}`. Then write a test that sends a mix of generated values to `/echo`:
 
    ```yaml title="services/people/fake.test.yaml"
    # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/test.schema.json
@@ -379,9 +369,9 @@ You will call the demo service. Two of its endpoints matter here:
          first: ${var.email}
          again: ${var.email}
          fresh: ${fake.internet.email}
-         ticket: ${fake.ticketCode}
-         plan: ${fake.plan}
-         seats: ${fake.seats}
+         ticket: ${generator.ticketCode}
+         plan: ${generator.plan}
+         seats: ${generator.seats}
          city: ${dataset.cities | random}
          sample: ${dataset.cities | shuffle | take(2)}
        expect:
@@ -390,17 +380,17 @@ You will call the demo service. Two of its endpoints matter here:
              body.first: ${var.email}
              body.again: ${var.email}
              body.fresh:
-               ne: ${var.email}
+               $ne: ${var.email}
              body.ticket:
-               regex: "^TCK-[A-Z]{3}-[0-9]{4}$"
+               $regex: "^TCK-[A-Z]{3}-[0-9]{4}$"
              body.plan:
-               in: [free, pro, team]
+               $in: [free, pro, team]
              body.seats:
-               between: [1, 50]
+               $between: [1, 50]
              body.city.name:
-               type: string
+               $type: string
              body.sample:
-               length: 2
+               $length: 2
    ```
 
    The two rules to remember:
@@ -429,20 +419,20 @@ You will call the demo service. Two of its endpoints matter here:
             match:
               body.email: ${var.email}
               body.round:
-                between: [1, 3]
+                $between: [1, 3]
     ```
 
     ```console
     $ vc run people.fake
-    plan  2 tests (4 instances) in 1 file · profile default
+    plan  2 tests (4 instances) in 1 file · profile dev
 
     Generated data
-    ✓ people.fake#sendsFreshDataEachRun [repeat 1] — Each repeat gets its own generated email    1ms
-    ✓ people.fake#sendsFreshDataEachRun [repeat 2] — Each repeat gets its own generated email    1ms
-    ✓ people.fake#sendsFreshDataEachRun [repeat 3] — Each repeat gets its own generated email    1ms
-    ✓ people.fake#sendsGeneratedData — Sends generated values and gets them back    2ms
+    ✓ people.fake#sendsFreshDataEachRun [repeat 3] — Each repeat gets its own generated email    2ms
+    ✓ people.fake#sendsFreshDataEachRun [repeat 2] — Each repeat gets its own generated email    2ms
+    ✓ people.fake#sendsFreshDataEachRun [repeat 1] — Each repeat gets its own generated email    2ms
+    ✓ people.fake#sendsGeneratedData — Sends generated values and gets them back    4ms
 
-    4 passed                                                     2ms · profile default
+    4 passed                                                     4ms · profile dev
     reports  …/.vibranium/reports/5/{ctrf.json,junit.xml,index.html}
     ```
 
@@ -450,14 +440,14 @@ You will call the demo service. Two of its endpoints matter here:
 
     ```console
     $ vc run people.fake#sendsGeneratedData --repeat 3
-    plan  1 test (3 instances) in 1 file · profile default
+    plan  1 test (3 instances) in 1 file · profile dev
 
     Generated data
     ✓ people.fake#sendsGeneratedData [repeat 1] — Sends generated values and gets them back    2ms
     ✓ people.fake#sendsGeneratedData [repeat 3] — Sends generated values and gets them back    2ms
     ✓ people.fake#sendsGeneratedData [repeat 2] — Sends generated values and gets them back    2ms
 
-    3 passed                                                     2ms · profile default
+    3 passed                                                     2ms · profile dev
     reports  …/.vibranium/reports/6/{ctrf.json,junit.xml,index.html}
     ```
 
@@ -505,7 +495,7 @@ You will call the demo service. Two of its endpoints matter here:
 
     ```console
     $ vc check
-    error[V2103]: ${example.nmae} names no column of this test's examples
+    error[V2103]: `${example.nmae}` names no column of this test's examples
       --> services/people/datasets.test.yaml:11:13
        |
      8 |     examples: ${dataset.cities}
@@ -515,9 +505,9 @@ You will call the demo service. Two of its endpoints matter here:
        |             ^^^^^^^^^^^^^^^ no row has `nmae`
        = help: the columns are `country`, `name`, `population`
        = help: did you mean `name`?
-       = fix: Replace with name (certain)
+       = fix: Write `name`
 
-    error[V2103]: ${example.nmae} names no column of this test's examples
+    error[V2103]: `${example.nmae}` names no column of this test's examples
       --> services/people/datasets.test.yaml:18:22
        |
      8 |     examples: ${dataset.cities}
@@ -527,25 +517,28 @@ You will call the demo service. Two of its endpoints matter here:
        |                      ^^^^^^^^^^^^^^^ no row has `nmae`
        = help: the columns are `country`, `name`, `population`
        = help: did you mean `name`?
-       = fix: Replace with name (certain)
+       = fix: Write `name`
 
     error[V2002]: `dataset.users.admin` names no dataset
-      --> services/people/datasets.test.yaml:25:18
+      --> services/people/datasets.test.yaml:26:18
        |
-    25 |         forEach: ${dataset.users.admin}
+    26 |         forEach: ${dataset.users.admin}
        |                  ^^^^^^^^^^^^^^^^^^^^^^ no dataset has this ID
        = note: the datasets are `cities`, `users.admins`; a dataset is a file under `datasets/` or an entry of `datasets.files` in the config
        = help: did you mean `users.admins`?
-       = fix: Replace with users.admins (certain)
+       = fix: Write `users.admins`
 
-    3 errors · 0 warnings · 8 files checked
+    3 errors · 0 warnings · 5 files checked
+    more checks run once these are fixed
     ```
+
+    The `fix:` lines have no `(certain)` mark: a close name is a suggested fix, so `vc check --fix` leaves it for you to apply.
 
 13. **Run one row.** `vc plan` shows each row's position; add `:n` to a test ID to run just that row. The run still labels the row by its `name`:
 
     ```console
     $ vc plan people.datasets
-    plan  4 tests (7 instances) in 1 file · profile default
+    plan  4 tests (7 instances) in 1 file · profile dev
     people.datasets
       people.datasets#sendsEveryCity [row 1]
       people.datasets#sendsEveryCity [row 2]
@@ -555,12 +548,12 @@ You will call the demo service. Two of its endpoints matter here:
       people.datasets#countsTo
       people.datasets#triesEachPlan
     $ vc run people.datasets#sendsEveryCity:3
-    plan  1 test in 1 file · profile default
+    plan  1 test in 1 file · profile dev
 
     Tests fed by datasets
     ✓ people.datasets#sendsEveryCity › Paris — Sends each city from datasets/cities.csv   18ms
 
-    1 passed                                                     23ms · profile default
+    1 passed                                                     23ms · profile dev
     reports  …/.vibranium/reports/11/{ctrf.json,junit.xml,index.html}
     ```
 
@@ -593,7 +586,7 @@ The api file is in step 2, `signup.test.yaml` is steps 3 and 4, `datasets.test.y
 
 ```console
 $ vc run --seed 42
-plan  9 tests (19 instances) in 3 files · profile default
+plan  9 tests (19 instances) in 3 files · profile dev
 
 Tests fed by datasets
 ✓ people.datasets#sendsEveryCity › Lagos — Sends each city from datasets/cities.csv    2ms
@@ -620,7 +613,7 @@ Generated data
 ✓ people.fake#sendsFreshDataEachRun [repeat 2] — Each repeat gets its own generated email    3ms
 ✓ people.fake#sendsGeneratedData — Sends generated values and gets them back    3ms
 
-19 passed                                                    4ms · profile default
+19 passed                                                    4ms · profile dev
 reports  …/.vibranium/reports/12/{ctrf.json,junit.xml,index.html}
 ```
 

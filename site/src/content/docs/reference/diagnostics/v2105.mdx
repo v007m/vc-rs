@@ -1,8 +1,8 @@
 ---
-title: "V2105 — Template or CEL root not available at that spot"
-description: "A template root is used where it does not exist yet: response and request only once a call has been made, and an action or step ID only after that action has run, in the same test or block."
+title: "V2105 — Unknown root, step or part, or one not available at that spot"
+description: "A template root is used where it does not exist yet: response and request only once a call has been made, and step.<id> only after the action with that id has run, in the same test or block."
 sidebar:
-  label: "V2105 Template or CEL root not available at that spot"
+  label: "V2105 Unknown root, step or part, or one not available at that spot"
   order: 2105
 ---
 
@@ -15,12 +15,12 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2105` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | none; `vc check --fix` leaves this one to you |
+| Certain fix | ``Drop `.response` `` and ``Write `step` `` are certain; a close part or root is suggested |
 
-A template root is used where it does not exist yet: `response` and `request` only once a call has been made, and an
-action or step ID only after that action has run, in the same test or block. Move the use later, or the action earlier.
-A root that no action in the file or the config has as its `id` is "not a root or a step id": the help lists the
-roots, and a close root or step ID is offered as a fix.
+A template root is used where it does not exist yet: `response` and `request` only once a call has been made, and
+`step.<id>` only after the action with that `id` has run, in the same test or block. Move the use later, or the action
+earlier. A `step.<id>` that no action in the file or the config has as its `id` is "not the id of a step": the help
+lists the steps that ran earlier, and a close step ID is offered as a suggested fix. The first key after `response` or `step.<id>` must be a part of a response (`status`, `statusMessage`, `headers`, `trailers`, `body`, `timing`, `messages` or `exchange`); any other is V2105 with the close part as a suggested fix, and `step.<id>.response` is the response already, so the fix drops `response`.
 An `examples` written as one template is read before the run starts, so it reads only `var`, `env` and `dataset`,
 and so must each var it reads (one a profile defines is checked when a run starts under that profile). The `$file`
 path of `examples` is written as it is, with no template. `http.tls` is read once when the run starts, so it reads only
@@ -41,7 +41,7 @@ tests:
     steps:
       - call: users#getUser
         vars:
-          id: ${fetch.body.id}
+          id: ${step.fetch.body.id}
       - id: fetch
         call: users#getUser
 ```
@@ -62,7 +62,7 @@ tests:
         call: users#getUser
       - call: users#getUser
         vars:
-          id: ${fetch.body.id}
+          id: ${step.fetch.body.id}
 ```
 
 

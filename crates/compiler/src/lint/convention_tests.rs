@@ -66,7 +66,7 @@ fn a_test_id_that_is_not_camel_case_is_renamed_from_its_name_or_itself() {
 }
 
 #[test]
-fn a_test_id_that_is_not_a_third_person_verb_is_renamed_from_its_name_or_conjugated() {
+fn a_test_id_that_is_not_a_third_person_verb_is_renamed_from_its_name_and_a_guess_gets_no_fix() {
     let tests = concat!(
         "tests:\n",
         "  - id: getUser\n    name: Gets the user\n    call: users#get\n",
@@ -92,17 +92,14 @@ fn a_test_id_that_is_not_a_third_person_verb_is_renamed_from_its_name_or_conjuga
     assert_eq!(
         warnings,
         [
-            ("test ID `getUser` does not start with a third-person verb", Some(true)),
-            ("test ID `get_all` is not camelCase", Some(false)),
-            ("test ID `userTest` does not start with a third-person verb", Some(false)),
+            ("test ID `getUser` does not start with a third-person verb", Some(false)),
+            ("test ID `get_all` is not camelCase", None),
+            ("test ID `userTest` does not start with a third-person verb", None),
         ]
     );
     let found = found(&[CONFIG, USERS, ("services/users/crud.test.yaml", tests)]);
     let edits: Vec<_> = found.into_iter().flat_map(|(_, _, edits)| edits).collect();
-    assert_eq!(
-        edits,
-        [renamed("getUser", "getsTheUser"), renamed("get_all", "getsAll"), renamed("userTest", "usersTest")]
-    );
+    assert_eq!(edits, [renamed("getUser", "getsTheUser")]);
 }
 
 #[test]
@@ -132,8 +129,8 @@ fn a_file_id_tag_or_profile_that_breaks_the_conventions_is_reported() {
     assert_eq!(
         messages,
         [
-            (Code::V4003, "the file ID `users.CRUD` is not lower case", 0),
-            (Code::V4004, "profile `Dev` is not a lower-case word", 0),
+            (Code::V4003, "the file ID `users.CRUD` has `C`; file IDs are lowercase kebab words", 0),
+            (Code::V4004, "profile `Dev` is not camelCase", 0),
             (Code::V4004, "tag `Big Data` is not lower kebab-case", 0),
             (Code::V4004, "tag `SlowNetwork` is not lower kebab-case", 1),
         ]
@@ -219,4 +216,40 @@ fn a_credential_header_in_source_headers_written_as_a_literal_is_a_warning_that_
     };
     assert_eq!(found, [literal("authorization"), literal("cookie"), literal("x-api-key")]);
     assert!(found.iter().all(|(_, message, _)| !message.contains("t0k3n") && !message.contains("12345")));
+}
+
+#[test]
+fn v4003_names_the_underscore() {
+    let tests = "tests:\n  - id: readsUser\n    call: users#get\n";
+    let found = found(&[CONFIG, USERS, ("services/users/user_accounts.test.yaml", tests)]);
+    let message = "the file ID `users.user_accounts` has `_`; file IDs are lowercase kebab words".to_owned();
+    assert_eq!(found, [(Code::V4003, message, Vec::new())]);
+}
+
+#[test]
+fn v4003_names_a_capital() {
+    let tests = "tests:\n  - id: readsUser\n    call: users#get\n";
+    let upper = found(&[CONFIG, USERS, ("services/users/Shop2.test.yaml", tests)]);
+    let underscore = found(&[CONFIG, USERS, ("services/users/my_shop.test.yaml", tests)]);
+    assert_eq!(upper[0].1, "the file ID `users.Shop2` has `S`; file IDs are lowercase kebab words");
+    assert_eq!(underscore[0].1, "the file ID `users.my_shop` has `_`; file IDs are lowercase kebab words");
+}
+
+#[test]
+fn v4004_says_profile_ids() {
+    let config = CONFIG.1.replace("id: dev", "id: Dev");
+    let found = crate::compile(CompileInput {
+        files: vec![file(CONFIG.0, &config), file(USERS.0, USERS.1)],
+        ..CompileInput::default()
+    });
+    let profile = found.diagnostics.iter().find(|found| found.code == Code::V4004).expect("V4004");
+    assert_eq!(profile.help, ["profile IDs are camelCase: `dev`, also where it is used"]);
+}
+
+#[test]
+fn v4001_guess_offers_no_fix() {
+    let tests = "tests:\n  - id: userTest\n    call: users#get\n  - id: getsUser\n    name: Gets the user\n    call: users#get\n";
+    let found = found(&[CONFIG, USERS, ("services/users/crud.test.yaml", tests)]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].2, Vec::<(String, String)>::new());
 }

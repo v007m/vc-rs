@@ -18,9 +18,9 @@ pub struct FileSchema {
 }
 
 /// What a duration is written as: a whole number and `ms`, `s`, `m` or `h`.
-const DURATION: &str = "^[0-9]+(ms|s|m|h)$";
+const DURATION: &str = "^([0-9]+(ms|s|m|h|d))+$";
 /// What a size is written as: a whole number and `b`, `kb`, `mb` or `gb`.
-const SIZE: &str = "^[0-9]+(b|kb|mb|gb)$";
+const SIZE: &str = "^[0-9]+(b|kb|mb|gb|kib|mib|gib)$";
 
 /// Where the docs site publishes the schemas (D258); `<kind>.schema.json` is appended.
 const BASE_URL: &str = "https://v007m.github.io/vc-rs/schema/";
@@ -49,6 +49,10 @@ fn schema_of(kind: FileKind) -> Value {
         "title": format!("Vibranium {} file", kind.name()),
     });
     merge(&mut schema, object(root));
+    if let Some(Value::Object(properties)) = schema.get_mut("properties") {
+        let note = "The schema's URL, which an editor reads; vc ignores it.";
+        properties.insert("$schema".to_owned(), json!({ "type": "string", "description": note }));
+    }
     merge(&mut schema, json!({ "$defs": defs }));
     schema
 }
@@ -107,11 +111,13 @@ fn of_type(ty: Ty) -> Value {
     match ty {
         Ty::Int => json!({ "type": "integer" }),
         Ty::Bool => json!({ "type": "boolean" }),
+        Ty::False => json!({ "const": false }),
         Ty::Enum(words) => json!({ "enum": words }),
-        Ty::Schema => json!({ "type": ["object", "string"] }),
+        Ty::Schema => json!({ "type": "object" }),
         Ty::Status => json!({ "type": ["integer", "string", "array", "object"] }),
         Ty::Date => json!({ "type": "string", "format": "date" }),
         Ty::Value | Ty::Matcher(_) => json!({}),
+        Ty::Ordering(_) => json!({ "type": "object", "propertyNames": { "enum": ["$lt", "$lte", "$gt", "$gte"] } }),
         Ty::List(item) => json!({ "type": "array", "items": of_type(*item) }),
         Ty::MapOf(value) => json!({ "type": "object", "additionalProperties": of_type(*value) }),
         Ty::Obj(shape) => json!({ "$ref": format!("#/$defs/{}", shape().title) }),

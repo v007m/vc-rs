@@ -49,18 +49,26 @@ const PENDING = new Set([]);
  * a page's project cannot write the file out, so its wrong example reports only a missing file
  * (V2011, which the docs check forgives) and is not marked.
  */
-const ON_DISK = new Set(['V2012', 'V3107', 'V3108']);
+const ON_DISK = new Set(['V2011', 'V2012', 'V3107', 'V3108']);
+
+/**
+ * The codes reserved before the check that reports them lands (`RESERVED` in
+ * `crates/engine/tests/explain.rs`): their examples show the planned spelling and are left out of
+ * the docs check.
+ */
+const RESERVED = new Set([]);
 
 /** A V1–V3 code is reported by `vc check`, so `explain.rs` holds its wrong example to it. */
 const checked = (code) =>
-  '123'.includes(code[1]) && !UNCHECKABLE.has(code) && !PENDING.has(code) && !ON_DISK.has(code);
+  '123'.includes(code[1]) && !UNCHECKABLE.has(code) && !PENDING.has(code) && !ON_DISK.has(code) && !RESERVED.has(code);
 
 /**
  * The info words that mark a block of a V1–V3 wrong example for the docs check
  * (`crates/engine/tests/docs_examples.rs`): `wrong <code>` keeps it out of the page's project
  * and makes the example report that code.
  */
-const wrongTag = (code) => (checked(code) ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : '');
+const wrongTag = (code) =>
+  checked(code) || code === 'V4001' ? ` wrong ${code}` : PENDING.has(code) ? ' wrong' : RESERVED.has(code) ? ' skip' : '';
 
 /**
  * The codes whose right example uses config keys the parser does not read yet (`http.tls`,
@@ -69,7 +77,7 @@ const wrongTag = (code) => (checked(code) ? ` wrong ${code}` : PENDING.has(code)
 const UNPARSED = new Set(['V5127']);
 
 /** The info word for a block of a right example: a pending or unparsed code's is left out of the check. */
-const rightTag = (code) => (PENDING.has(code) || UNPARSED.has(code) ? ' skip' : '');
+const rightTag = (code) => (PENDING.has(code) || UNPARSED.has(code) || RESERVED.has(code) ? ' skip' : '');
 
 const readIf = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
 
@@ -92,8 +100,20 @@ function readLldRows() {
   return map;
 }
 
-/** `text` without the decision numbers the LLD cites, `(D139)`, which mean nothing to a reader of the site. */
-const withoutDecisions = (text) => text.replace(/\s*\(D\d+(?:, D\d+)*\)/g, '').trim();
+/**
+ * `text` without the decision numbers the LLD cites, which mean nothing to a reader of the site:
+ * a `D139` item inside parentheses goes (`(D139)`, `(D139, D140)`, `(suggested, D955)`), and a
+ * pair of parentheses it empties goes with it.
+ */
+const withoutDecisions = (text) =>
+  text
+    .replace(/(\s*)\(([^()]*)\)/g, (group, space, inner) => {
+      const items = inner.split(/\s*,\s*/);
+      const kept = items.filter((item) => !/^D\d{2,3}$/.test(item.trim()));
+      if (kept.length === items.length) return group;
+      return kept.length ? `${space}(${kept.join(', ')})` : '';
+    })
+    .trim();
 
 /** Escapes MDX-hostile characters in prose, leaving inline code spans as they are. */
 function escapeProse(line) {
@@ -277,8 +297,8 @@ function main() {
   }
   const template = readFileSync(indexTemplate, 'utf8');
   const index = template
-    .replace('{/* CODE_COUNT */}', String(pages.length))
-    .replace('{/* CODE_TABLE */}', codeTable(pages, severities));
+    .replace('{/* CODE_COUNT */}', () => String(pages.length))
+    .replace('{/* CODE_TABLE */}', () => codeTable(pages, severities));
   writeFileSync(join(outDir, 'index.mdx'), index);
   const missing = Object.keys(examples).filter((c) => !pages.some((p) => p.code === c));
   if (missing.length) console.warn(`examples for unknown codes: ${missing.join(', ')}`);

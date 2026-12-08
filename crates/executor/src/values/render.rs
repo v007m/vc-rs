@@ -239,9 +239,15 @@ impl<'a> Render<'a> {
         let Some(instance) = &frame.instance else { return Ok(()) };
         let Some(test) = self.program.tests.get(&instance.test) else { return Ok(()) };
         let index = u64::from(instance.repeat_index) + 1;
-        self.bind(Namespace::Iteration, json!({ "index": index, "count": test.repeat }));
+        self.bind(
+            Namespace::Iteration,
+            json!({ "index": index, "count": self.values.inputs().repeat.unwrap_or(test.repeat) }),
+        );
         let Some(row) = instance.example_row else { return Ok(()) };
         let value = self.example(test, usize::try_from(row).unwrap_or(usize::MAX))?;
+        if let Value::Object(columns) = &value {
+            self.scope.row(Arc::new(columns.clone()));
+        }
         self.bind(Namespace::Example, value);
         Ok(())
     }
@@ -289,7 +295,7 @@ impl<'a> Render<'a> {
 
     pub(super) fn label(&self, ns: Namespace) -> String {
         match ns {
-            Namespace::Step(id) => self.program.str(id).unwrap_or("step").to_owned(),
+            Namespace::Step(id) => format!("step.{}", self.program.str(id).unwrap_or("?")),
             other => vc_template::root_name(other).unwrap_or("root").to_owned(),
         }
     }
@@ -298,7 +304,7 @@ impl<'a> Render<'a> {
 /// A var defined as exactly one `${fake.…}` is generated once per instance (D131).
 fn is_fake(def: &TemplateValue) -> bool {
     let TemplateValue::String(template) = def else { return false };
-    template.single_ref().is_some_and(|reference| reference.ns == Namespace::Fake)
+    template.single_ref().is_some_and(|reference| matches!(reference.ns, Namespace::Fake | Namespace::Generator))
 }
 
 /// The levels [`Render::scoped`] puts around the scope: `vars` defined and `given` over them in

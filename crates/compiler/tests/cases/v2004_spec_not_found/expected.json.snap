@@ -12,14 +12,14 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`source.openapi` names ../outside.yaml, which is not in the project",
+      "message": "`source.openapi` names /../outside.yaml, which is not in the project",
       "primary": {
         "span": {
           "path": "services/orders/orders.api.yaml",
           "line": 3,
           "column": 12,
           "endLine": 3,
-          "endColumn": 27
+          "endColumn": 28
         },
         "text": "leads out of the project"
       },
@@ -28,21 +28,21 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
         "`vc sync` reads the spec from it"
       ],
       "help": [
-        "`source.openapi` paths are relative to the project root"
+        "a path is read from this file's folder; one that starts with `/` is read from the project root"
       ],
       "fixes": []
     },
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`source.openapi` names specs/user.yaml, which is not in the project",
+      "message": "`source.openapi` names /specs/user.yaml, which is not in the project",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
           "line": 3,
           "column": 12,
           "endLine": 3,
-          "endColumn": 27
+          "endColumn": 28
         },
         "text": "no file at specs/user.yaml"
       },
@@ -51,20 +51,20 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
         "`vc sync` reads the spec from it"
       ],
       "help": [
-        "did you mean `specs/users.yaml`?"
+        "did you mean `/specs/users.yaml`?"
       ],
       "fixes": [
         {
-          "title": "Replace with specs/users.yaml",
-          "certain": true,
+          "title": "Write `/specs/users.yaml`",
+          "certain": false,
           "edits": [
             {
               "path": "services/users/users.api.yaml",
               "range": {
                 "start": 43,
-                "end": 58
+                "end": 59
               },
-              "newText": "specs/users.yaml"
+              "newText": "/specs/users.yaml"
             }
           ]
         }

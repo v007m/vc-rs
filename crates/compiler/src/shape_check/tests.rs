@@ -24,16 +24,24 @@ fn reports_an_unknown_key_with_a_certain_fix_for_one_close_key() {
     let walk = walk(FileKind::Api, "nmae: users\n");
     let unknown = only(&walk);
     assert_eq!(unknown.code, Code::V1004);
-    assert_eq!(unknown.message, "unknown key `nmae` in api");
+    assert_eq!(unknown.message, "unknown key `nmae` in an api file");
     assert_eq!(unknown.help, ["did you mean `name`?"]);
     assert_eq!(unknown.fixes[0].edits[0].new_text, "name");
+}
+
+#[test]
+fn a_close_key_the_map_already_writes_is_not_offered_as_a_rename() {
+    let walk = walk(FileKind::Api, "nmae: users\nname: users\n");
+    let unknown = only(&walk);
+    assert_eq!(unknown.code, Code::V1004);
+    assert_eq!(unknown.fixes, []);
 }
 
 #[test]
 fn lists_the_keys_when_nothing_is_close() {
     let walk = walk(FileKind::Load, "mix: []\nstages: []\nzzz: 1\n");
     let unknown = only(&walk);
-    assert!(unknown.help[0].starts_with("expected one of `id`, `name`, `mix`"), "{:?}", unknown.help);
+    assert!(unknown.help[0].starts_with("expected one of `name`, `mix`"), "{:?}", unknown.help);
     assert_eq!(unknown.fixes, []);
 }
 
@@ -42,7 +50,7 @@ fn reports_missing_required_keys_at_the_first_key() {
     let walk = walk(FileKind::Api, "apis:\n  - path: /users\n");
     let missing = only(&walk);
     assert_eq!(missing.code, Code::V1005);
-    assert_eq!(missing.message, "an apiEntry needs `id`");
+    assert_eq!(missing.message, "an api needs `id`");
     assert_eq!(missing.primary.span.start.line, 2);
     assert!(missing.help[0].starts_with("add `id: create`"));
     let config = walk_config("project: x\n");
@@ -57,8 +65,8 @@ fn walk_config(text: &str) -> Walk {
 fn offers_to_unquote_a_quoted_number_or_flag() {
     let walk = walk_config("syntaxVersion: '2'\n");
     let wrong = only(&walk);
-    assert_eq!((wrong.code, wrong.message.as_str()), (Code::V2302, "expected integer, found text"));
-    assert_eq!(wrong.fixes[0].title, "Write 2 without quotes");
+    assert_eq!((wrong.code, wrong.message.as_str()), (Code::V2302, "expected an integer, found text"));
+    assert_eq!(wrong.fixes[0].title, "Write `2`");
     let walk = walk_config("syntaxVersion: 2\ndefaults: {concurrency: x}\n");
     assert_eq!(only(&walk).fixes, []);
     let flag = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: \"true\"}]\n");
@@ -70,7 +78,7 @@ fn checks_maps_lists_and_words() {
     let not_map = walk(FileKind::Api, "apis: [x]\n");
     assert_eq!(only(&not_map).message, "expected a map of `id`, `name`, `method`, …, found text");
     let not_list = walk(FileKind::Api, "apis: {}\n");
-    assert_eq!(only(&not_list).message, "expected a list of maps of `id`, `name`, `method`, …, found a map");
+    assert_eq!(only(&not_list).message, "`apis` takes a list: write `apis: [{id: …}]`");
     let word = walk(FileKind::Api, "apis: [{id: a, path: /, method: GTE}]\n");
     let word = only(&word);
     assert_eq!(word.message, "expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, found `GTE`");
@@ -79,29 +87,26 @@ fn checks_maps_lists_and_words() {
 
 #[test]
 fn a_word_no_alternative_takes_is_named_with_every_alternative() {
-    let flag =
-        walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: true, agents: {writeDefinitions: maybe}}]\n");
+    let flag = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: true, agents: {write: maybe}}]\n");
     let flag = only(&flag);
-    assert_eq!(flag.message, "expected one of true, false, ask, found `maybe`");
-    assert_eq!(flag.help, Vec::<String>::new());
-    let close =
-        walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: true, agents: {writeDefinitions: aks}}]\n");
+    assert_eq!(flag.message, "expected one of allow, ask, deny, found `maybe`");
+    assert_eq!(flag.help, ["expected one of `allow`, `ask`, `deny`"]);
+    let close = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: true, agents: {write: aks}}]\n");
     assert_eq!(only(&close).help, ["did you mean `ask`?"]);
-    let retry =
-        walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {attempts: 2, on: [timeout, teapot, 503]}}}]\n");
-    assert_eq!(only(&retry).message, "expected an integer or one of connect, timeout, found `teapot`");
+    let retry = walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {max: 2, on: [timeout, teapot, 503]}}}]\n");
+    assert_eq!(
+        only(&retry).message,
+        "expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found `teapot`"
+    );
 }
 
 #[test]
 fn needs_exactly_one_of_a_group() {
     let none = walk(FileKind::Test, "tests: [{id: getsUser}]\n");
-    assert_eq!(
-        (only(&none).code, only(&none).message.as_str()),
-        (Code::V2201, "a testEntry needs one of `call`, `steps`")
-    );
+    assert_eq!((only(&none).code, only(&none).message.as_str()), (Code::V2201, "a test needs `call` or `steps`"));
     let both = walk(FileKind::Test, "tests: [{id: getsUser, call: users#get, steps: []}]\n");
     let both = only(&both);
-    assert_eq!(both.message, "write only one of `call`, `steps`");
+    assert_eq!(both.message, "write only one of `call` or `steps`");
     assert_eq!(both.secondary.len(), 1);
     assert!(both.primary.span.start.column > both.secondary[0].span.start.column);
 }
@@ -143,16 +148,16 @@ fn records_the_ids_of_actions() {
 
 #[test]
 fn takes_the_first_alternative_that_fits() {
-    let walk = walk(FileKind::Api, "auth: {id: shopOauth, vars: {a: 1}}\napis: [{id: a, path: /, auth: none}]\n");
+    let walk = walk(FileKind::Api, "auth: {use: shopOauth, vars: {a: 1}}\napis: [{id: a, path: /, auth: none}]\n");
     assert!(walk.diagnostics.is_empty(), "{:?}", walk.diagnostics);
     let wrong = super::check(&tree("auth: [x]\n"), shapes::root(FileKind::Api));
-    assert_eq!(only(&wrong).message, "expected reference or authUse, found a list");
+    assert_eq!(only(&wrong).message, "expected a reference or a map of `use`, `vars`, found a list");
 }
 
 #[test]
 fn checks_inside_the_alternative_it_takes() {
-    let walk = walk(FileKind::Api, "auth: {id: shopOauth, varz: {a: 1}}\n");
-    assert_eq!(only(&walk).message, "unknown key `varz` in authUse");
+    let walk = walk(FileKind::Api, "auth: {use: shopOauth, varz: {a: 1}}\n");
+    assert_eq!(only(&walk).message, "unknown key `varz` in an auth override");
     let id = walk_config("syntaxVersion: 2\nprofiles: [{id: 5}]\n");
     assert_eq!(only(&id).code, Code::V2302);
 }
@@ -172,4 +177,94 @@ fn adds_sibling_roots_only_when_the_sibling_is_written() {
     assert!(!walk.leaves[0].scope.has(Scope::EXAMPLES), "{:?}", walk.leaves);
     let sizes = walk_config("syntaxVersion: 2\nhistory: {maxBodySize: 1mb}\n");
     assert_eq!(sizes.leaves.iter().map(|leaf| leaf.ty).collect::<Vec<_>>(), [LeafTy::Size]);
+}
+
+#[test]
+fn a_top_level_dollar_schema_is_allowed_in_every_kind_and_ignored() {
+    for kind in FileKind::ALL {
+        let text = "$schema: https://example.com/x.schema.json\nnmae: 1\n";
+        let walk = walk(kind, text);
+        let unknown: Vec<_> = walk.diagnostics.iter().filter(|d| d.code == Code::V1004).collect();
+        assert_eq!(unknown.len(), 1, "{kind:?}: only `nmae` is unknown: {unknown:?}");
+        assert_eq!(unknown[0].primary.span.start.line, 2);
+    }
+    let nested = walk(FileKind::Api, "headers: {x: 1}\napis:\n  - id: a\n    $schema: x\n");
+    assert!(nested.diagnostics.iter().any(|d| d.code == Code::V1004), "only the top level is allowed");
+}
+
+#[test]
+fn unknown_key_in_a_flow_request_says_a_flow_request() {
+    let text = "auth:\n  - id: login\n    type: flow\n    requests:\n      - url: http://x\n        call: y\n";
+    let walk = walk(FileKind::Config, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert_eq!(unknown.message, "unknown key `call` in a flow request");
+}
+
+#[test]
+fn test_defaults_timeout_has_help_line() {
+    let text = "tests:\n  - id: a\n    steps: [{call: users#get}]\n    defaults: {timeout: 5s}\n";
+    let walk = walk(FileKind::Test, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert_eq!(unknown.message, "unknown key `timeout` in a test's `defaults`");
+    assert!(
+        unknown.help.iter().any(|help| help.contains("`timeout` and `retry` go on the test")),
+        "{:?}",
+        unknown.help
+    );
+}
+
+#[test]
+fn unknown_key_in_body_expect_names_expect_body_and_match() {
+    let text = "apis:\n  - id: a\n    path: /\n    expect: {body: {email: a@example.com}}\n";
+    let walk = walk(FileKind::Api, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert_eq!(unknown.message, "unknown key `email` in `expect.body`");
+    assert!(unknown.help.iter().any(|help| help.contains("paths go under `match:`")), "{:?}", unknown.help);
+}
+
+#[test]
+fn cleanup_on_a_test_with_call_has_the_step_help() {
+    let text = "tests:\n  - id: keepsUser\n    call: sample#createUser\n    cleanup: false\n";
+    let walk = walk(FileKind::Test, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert!(
+        unknown.help.iter().any(|help| help.contains("write the call as a step to keep what it made")),
+        "{:?}",
+        unknown.help
+    );
+}
+
+#[test]
+fn missing_key_in_think_time_uses_its_noun() {
+    let text = "mix: [{test: a.b, weight: 1}]\nstages: [{users: 1, duration: 1s}]\nthinkTime: {max: 1s}\n";
+    let walk = walk(FileKind::Load, text);
+    let missing = walk.diagnostics.iter().find(|found| found.code == Code::V1005).expect("V1005");
+    assert_eq!(missing.message, "`thinkTime` needs `min`");
+}
+
+#[test]
+fn v2302_names_every_alternative_with_one_article() {
+    let retry = walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {max: 2, on: [{a: 1}]}}}]\n");
+    assert_eq!(
+        only(&retry).message,
+        "expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found a map"
+    );
+}
+
+#[test]
+fn a_key_that_is_the_only_one_known_is_named_alone() {
+    let grpc = walk_config("syntaxVersion: 2\ngrpc: {protoRoot: x}\n");
+    assert_eq!(only(&grpc).help, ["did you mean `protoRoots`?"].map(str::to_owned));
+    let none = walk_config("syntaxVersion: 2\ngrpc: {zzzzzzzzzzzz: x}\n");
+    assert_eq!(only(&none).help, ["expected `protoRoots`".to_owned()]);
+}
+
+#[test]
+fn v2302_says_what_to_write_for_a_map_or_a_list() {
+    let save = walk(FileKind::Api, "apis: [{id: a, path: /, save: [userId]}]\n");
+    assert_eq!(only(&save).message, "`save` takes a map: write `save: {name: …}`");
+    let expect = walk(FileKind::Test, "tests: [{id: getsUser, call: users#getUser, expect: 200}]\n");
+    assert_eq!(only(&expect).message, "`expect` takes a map: write `expect: {status: 200}`");
+    let notify = walk_config("syntaxVersion: 2\nalerts: [{notify: {slack: {url: x}}}]\n");
+    assert_eq!(only(&notify).message, "`notify` takes a list: write `notify: [{slack: …}]`");
 }

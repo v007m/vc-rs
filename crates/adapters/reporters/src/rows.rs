@@ -19,7 +19,7 @@ pub fn test(names: &Names, record: &TestRecord, view: &TestView) -> TestRow {
         duration_ms: record.duration().as_secs_f64() * 1_000.0,
         attempts: view.attempts,
         blocked_by: view.blocked_by.clone(),
-        skip_reason: view.skip_reason.clone(),
+        reason: view.reason.clone(),
         message: view.message.clone(),
         checks,
         exchanges: view.exchanges.iter().map(exchange).collect(),

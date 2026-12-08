@@ -68,7 +68,7 @@ pub struct RunRequest {
     pub seed: Option<u64>,
     /// `--bail`: stop starting tests after the first failure.
     pub bail: bool,
-    /// `--concurrency`: test instances at once, over `defaults.concurrency`.
+    /// `--concurrency`: test instances at once, over `limits.concurrency`.
     pub concurrency: Option<u32>,
     /// `--reporter`: the console format, `spec` when `None`.
     pub console: Option<String>,
@@ -107,11 +107,11 @@ impl RunRequest {
         self.agent.is_some() || self.watch.is_some() || self.schedule.is_some()
     }
 
-    /// The run flags that are settings, as the layer between `VIB_*` and `--set` (D129).
+    /// The run flags that are settings, as the layer between `VC_*` and `--set` (D129).
     pub(crate) fn flags(&self) -> Vec<ConfigEntry> {
         let mut flags = Vec::new();
         if let Some(concurrency) = self.concurrency {
-            flags.push(ConfigEntry::new("defaults.concurrency", concurrency.to_string(), "--concurrency"));
+            flags.push(ConfigEntry::new("limits.concurrency", concurrency.to_string(), "--concurrency"));
         }
         if !self.files.formats.is_empty() {
             flags.push(ConfigEntry::new("reports.formats", self.files.formats.join(","), "--report"));
@@ -197,7 +197,7 @@ pub struct CallRequest {
     pub api: String,
     /// `--var name=value`, in order; each beats the vars the api and the config define.
     pub vars: Vec<String>,
-    /// `--keep`: the api's cleanup does not run afterwards.
+    /// `--no-cleanup` (`--keep`): the api's cleanup does not run afterwards.
     pub keep: bool,
     /// `--profile`, in order; later ones win. Each may be a comma list.
     pub profiles: Vec<String>,

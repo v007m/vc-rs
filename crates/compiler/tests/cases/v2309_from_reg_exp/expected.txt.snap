@@ -9,7 +9,7 @@ error[V2309]: `fake.string.fromRegExp` cannot make text for this pattern: `\b` i
   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[V2309]: generator `teamCode` cannot make text for this pattern: lookarounds and named groups `(?…)` are not supported; use `(…)` or `(?:…)`
- --> vibranium.config.yaml:8:17
+ --> vibranium.config.yaml:8:11
   |
-8 |     fromRegExp: "(?=A)[A-Z]{3}"
-  |                 ^^^^^^^^^^^^^^^
+8 |     fake: "string.fromRegExp('(?=A)[A-Z]{3}')"
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

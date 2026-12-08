@@ -35,7 +35,7 @@ fn has_python() -> bool {
 const LISTS: (&str, &str) = ("services/users/list.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n");
 
 const MANIFEST: &str = concat!(
-    "id: report\nversion: 1.0.0\nkind: reporter\n",
+    "id: report\nversion: 1.0.0\ntype: reporter\n",
     "entry: {command: python3, args: [report.py]}\n",
     "permissions: {secrets: [reportToken]}\n",
 );
@@ -43,7 +43,7 @@ const MANIFEST: &str = concat!(
 #[test]
 fn a_plugin_is_added_listed_and_removed() {
     let project =
-        Project::new(&[CONFIG, ("plugin/vibranium-plugin.yaml", MANIFEST), ("plugin/report.py", "print()\n")]);
+        Project::new(&[CONFIG, ("plugin/vibranium.plugin.yaml", MANIFEST), ("plugin/report.py", "print()\n")]);
     let asked = project.vc(&["plugin", "add", "path:plugin"]).output().unwrap();
     assert_eq!(asked.status.code(), Some(2), "{}", said(&asked));
     assert!(said(&asked).contains("asks to reach: secret reportToken"), "{}", said(&asked));
@@ -78,7 +78,7 @@ async fn a_reporter_plugin_reads_its_granted_secret_only_and_writes_its_report()
     }
     let server = MockServer::start().await.unwrap();
     let schema = (".env.schema", "reportToken=\napiKey=\n");
-    let plugin = [("plugin/vibranium-plugin.yaml", MANIFEST), ("plugin/report.py", REPORT_PY)];
+    let plugin = [("plugin/vibranium.plugin.yaml", MANIFEST), ("plugin/report.py", REPORT_PY)];
     let project = Project::new(&[CONFIG, USERS, LISTS, schema, plugin[0], plugin[1], RPC]);
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
@@ -111,13 +111,13 @@ fn stamped() -> Project {
                 \x20         \"headers['x-calls']\": '1'\n          headers.cookie: session=s-partnerStamp\n";
     let tests =
         "tests:\n  - id: echoesStamped\n    call: partner#echo\n  - id: echoesStampedAgain\n    call: partner#echo\n";
-    let manifest = "id: stamp\nversion: 0.1.0\nkind: auth\nentry: {command: python3, args: [stamp.py]}\n";
+    let manifest = "id: stamp\nversion: 0.1.0\ntype: auth\nentry: {command: python3, args: [stamp.py]}\n";
     Project::new(&[
         ("vibranium.config.yaml", config),
         ("services/partner/partner.api.yaml", apis),
         ("services/partner/stamp.test.yaml", tests),
         (".env.schema", "STAMP_KEY=\n"),
-        ("plugin/vibranium-plugin.yaml", manifest),
+        ("plugin/vibranium.plugin.yaml", manifest),
         ("plugin/stamp.py", STAMP_PY),
         RPC,
     ])
@@ -125,7 +125,7 @@ fn stamped() -> Project {
 
 /// `type: plugin` sends the rendered `config` to the plugin `plugin` names and applies its
 /// headers and cookies; with no `expiresIn` its answer is kept for the run. Before the plugin is
-/// added, the call fails with V5114.
+/// listed, the check refuses the run with V2002.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_auth_plugin_signs_every_request_with_what_it_answered_once() {
     if !has_python() {
@@ -134,8 +134,8 @@ async fn an_auth_plugin_signs_every_request_with_what_it_answered_once() {
     let server = MockServer::start().await.unwrap();
     let project = stamped();
     let refused = project.run(&server.base_url(), &[]).env("STAMP_KEY", "k3y").output().unwrap();
-    assert_eq!(refused.status.code(), Some(1), "{}", said(&refused));
-    assert!(said(&refused).contains("V5114"), "{}", said(&refused));
+    assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
+    assert!(said(&refused).contains("V2002"), "{}", said(&refused));
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
     let run = project.run(&server.base_url(), &["--concurrency", "1"]).env("STAMP_KEY", "k3y").output().unwrap();
@@ -186,8 +186,8 @@ async fn a_plugin_hears_shutdown_then_its_stdin_close_before_vc_exits() {
         return;
     }
     let server = MockServer::start().await.unwrap();
-    let manifest = "id: heard\nversion: 1.0.0\nkind: reporter\nentry: {command: python3, args: [heard.py]}\n";
-    let plugin = [("plugin/vibranium-plugin.yaml", manifest), ("plugin/heard.py", HEARD_PY)];
+    let manifest = "id: heard\nversion: 1.0.0\ntype: reporter\nentry: {command: python3, args: [heard.py]}\n";
+    let plugin = [("plugin/vibranium.plugin.yaml", manifest), ("plugin/heard.py", HEARD_PY)];
     let project = Project::new(&[CONFIG, USERS, LISTS, plugin[0], plugin[1], RPC]);
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
@@ -206,11 +206,11 @@ async fn a_plugin_hears_shutdown_then_its_stdin_close_before_vc_exits() {
 fn the_list_shows_a_plugin_whose_files_changed_or_whose_entry_program_is_missing_as_not_usable() {
     let missing = MANIFEST.replace("command: python3", "command: vibranium-no-such-program");
     let project =
-        Project::new(&[CONFIG, ("plugin/vibranium-plugin.yaml", &missing), ("plugin/report.py", "print()\n")]);
+        Project::new(&[CONFIG, ("plugin/vibranium.plugin.yaml", &missing), ("plugin/report.py", "print()\n")]);
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
     let entry = "its entry program `vibranium-no-such-program` cannot be found: install it, or fix \
-                 `entry.command` in its vibranium-plugin.yaml";
+                 `entry.command` in its vibranium.plugin.yaml";
     assert!(said(&added).contains(&format!("  warning: {entry}\n")), "{}", said(&added));
     let listed = project.vc(&["plugin", "list"]).output().unwrap();
     let row = format!("report  reporter 1.0.0  path:plugin  {entry}  may reach: secret reportToken\n");
@@ -228,7 +228,7 @@ fn the_list_shows_a_plugin_whose_files_changed_or_whose_entry_program_is_missing
 async fn a_reporter_plugin_whose_entry_is_missing_gets_a_notice_and_never_starts() {
     let server = MockServer::start().await.unwrap();
     let missing = MANIFEST.replace("command: python3", "command: vibranium-no-such-program");
-    let plugin = [("plugin/vibranium-plugin.yaml", missing.as_str()), ("plugin/report.py", "print()\n")];
+    let plugin = [("plugin/vibranium.plugin.yaml", missing.as_str()), ("plugin/report.py", "print()\n")];
     let project = Project::new(&[CONFIG, USERS, LISTS, plugin[0], plugin[1]]);
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
@@ -240,7 +240,7 @@ async fn a_reporter_plugin_whose_entry_is_missing_gets_a_notice_and_never_starts
     assert!(!said.contains("execvp"), "{said}");
     let notice = "warning[V5118]: cannot write the `report` report: plugin `report` could not start: cannot run \
                   `vibranium-no-such-program`: it cannot be found: install it, or fix `entry.command` in its \
-                  vibranium-plugin.yaml";
+                  vibranium.plugin.yaml";
     assert_eq!(said.matches(notice).count(), 1, "{said}");
 }
 
@@ -250,18 +250,18 @@ async fn a_reporter_plugin_whose_entry_is_missing_gets_a_notice_and_never_starts
 async fn a_reporter_plugin_asking_for_more_than_the_lock_grants_gets_one_run_notice() {
     let server = MockServer::start().await.unwrap();
     let granted = MANIFEST.replace("{secrets: [reportToken]}", "{}");
-    let plugin = [("plugin/vibranium-plugin.yaml", granted.as_str()), ("plugin/report.py", "print()\n")];
+    let plugin = [("plugin/vibranium.plugin.yaml", granted.as_str()), ("plugin/report.py", "print()\n")];
     let project = Project::new(&[CONFIG, USERS, LISTS, plugin[0], plugin[1]]);
     let added = project.vc(&["plugin", "add", "path:plugin", "--yes"]).output().unwrap();
     assert_eq!(added.status.code(), Some(0), "{}", said(&added));
-    project.write(".vibranium/plugins/report/vibranium-plugin.yaml", MANIFEST);
+    project.write(".vibranium/plugins/report/vibranium.plugin.yaml", MANIFEST);
     let config = fs::read_to_string(project.path().join(CONFIG.0)).unwrap();
     project.write(CONFIG.0, &format!("{config}reports: {{formats: [report]}}\n"));
     let run = project.run(&server.base_url(), &[]).output().unwrap();
     assert_eq!(run.status.code(), Some(0), "{}", said(&run));
     let said = said(&run);
     assert_eq!(said.matches("asks for more").count(), 1, "{said}");
-    let notice = "plugin `report`: asks for more: secret reportToken; `vc plugin add` it again; its report is \
+    let notice = "warning[V5120]: plugin `report`: asks for more: secret reportToken; `vc plugin add` it again; its report is \
                   not written";
     assert!(said.contains(notice), "{said}");
 }
@@ -301,6 +301,6 @@ fn a_source_that_cannot_be_fetched_says_npm_s_reason_or_points_at_the_folder() {
     let folder = project.vc(&["plugin", "add", "path:nope", "--yes"]).output().unwrap();
     assert_eq!(folder.status.code(), Some(2), "{}", said(&folder));
     let help = "  = help: check the folder: a `path:` source is a folder, from the project root, holding \
-                vibranium-plugin.yaml\n";
+                vibranium.plugin.yaml\n";
     assert!(said(&folder).contains(help), "{}", said(&folder));
 }

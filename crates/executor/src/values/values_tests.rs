@@ -199,12 +199,15 @@ fn a_named_generator_calls_its_built_in_and_dates_follow_the_run_start() {
     let id = fixture.sym("code");
     let generator = GeneratorDef { id, fake: "string.fromRegExp".to_owned(), args: vec![json!("[A-C]{3}")] };
     fixture.program.generators.insert(id, generator);
-    let (named, recent) = (fixture.value("${fake.code}"), fixture.value("${fake.date.recent}"));
+    let (named, recent) = (fixture.value("${generator.code}"), fixture.value("${fake.date.recent}"));
+    let old = fixture.value("${fake.code}");
     let unknown = fixture.value("${fake.person.age}");
     let cx = fixture.cx_with(ActionExecutors::new(), fixture::inputs(&[]).with_started_at(86_400_000));
     let code = run_level(&cx, action, &named).unwrap();
     let letters = |code: &str| code.len() == 3 && code.chars().all(|letter| ('A'..='C').contains(&letter));
     assert!(code.as_str().is_some_and(letters), "{code}");
+    let code = run_level(&cx, action, &old).unwrap();
+    assert!(code.as_str().is_some_and(letters), "the old spelling still draws: {code}");
     let date = run_level(&cx, action, &recent).unwrap();
     assert!(date.as_str().is_some_and(|date| date.starts_with("1970-01-01T")), "{date}");
     assert!(run_level(&cx, action, &unknown).unwrap_err().message.contains("is not a generator"));
@@ -298,7 +301,11 @@ fn step_ids_and_shared_saves_are_read_by_name() {
     let action = fixture.call("/users");
     let shared = fixture.call("/token");
     fixture.action_mut(shared).id = Some(fixture.sym("user"));
-    let probe = TemplateValue::List(vec![fixture.value("${created.body.id}"), fixture.value("${var.user.token}")]);
+    let probe = TemplateValue::List(vec![
+        fixture.value("${step.created.body.id}"),
+        fixture.value("${created.body.id}"),
+        fixture.value("${var.user.token}"),
+    ]);
     let (created, unbound) = (fixture.sym("created"), fixture.value("${response.status}"));
     let cx = fixture.cx(ActionExecutors::new());
     let run = SharedSlots::new([shared]);
@@ -306,9 +313,21 @@ fn step_ids_and_shared_saves_are_read_by_name() {
     assert!(run.fill(shared, &report));
     let steps = BTreeMap::from([(created, Arc::new(json!({ "body": { "id": 7 } })))]);
     let frame = Frame { run: Arc::new(run), steps: Arc::new(steps), ..Frame::default() };
-    assert_eq!(render_one(&cx, action, frame, &probe), Ok(json!([7, "t"])));
+    assert_eq!(render_one(&cx, action, frame, &probe), Ok(json!([7, 7, "t"])));
     let error = run_level(&cx, action, &unbound).map_err(|error| error.message);
     assert_eq!(error, Err("`response` has no value here".to_owned()));
+}
+
+#[test]
+fn a_missing_step_path_names_the_step_root() {
+    let mut fixture = Fixture::new();
+    let action = fixture.call("/users");
+    let (created, probe) = (fixture.sym("created"), fixture.value("${step.created.body.nope}"));
+    let cx = fixture.cx(ActionExecutors::new());
+    let steps = BTreeMap::from([(created, Arc::new(json!({ "body": { "id": 7 } })))]);
+    let frame = Frame { steps: Arc::new(steps), ..Frame::default() };
+    let error = render_one(&cx, action, frame, &probe).unwrap_err();
+    assert_eq!(error.message, "`step.created.body.nope` is missing: `step.created.body` is {\"id\":7}");
 }
 
 #[test]
@@ -379,7 +398,7 @@ fn reading_a_value_a_function_saved_undeclared_is_one_v5108_warning() {
     assert_eq!(found, [(Some(Code::V5108.to_string()), Some(seed))], "`n` is not read; `userId` is declared");
     assert_eq!(
         warnings[0].message,
-        "`var.token` was saved by a `function:` step that does not declare it; add `provides: [token]` to that step"
+        "`var.token` was saved by a `function:` step that does not declare it; add `saves: [token]` to that step"
     );
     let hook = Render::new(&request).unwrap();
     assert_eq!((hook.hook_vars()["n"].clone(), hook.warnings()), (json!(2), vec![]), "a hook's vars are not reads");
@@ -417,4 +436,65 @@ fn a_scoped_level_reads_first_and_is_gone_afterwards() {
     assert_eq!(render.var_value("name"), Ok(json!("outer")));
     assert!(render.var_value("token").is_err(), "the given level is dropped too");
     assert!(render.var_value("region").is_err(), "and so is the fallback");
+}
+
+#[test]
+fn command_line_vars_win_over_every_level_and_over_saved_values() {
+    let mut fixture = Fixture::new();
+    let action = fixture.call("/users");
+    fixture.program.config.vars.values = fixture.vars(&[("page", "config"), ("region", "config")]);
+    fixture.action_mut(action).vars.values = fixture.vars(&[("page", "call")]);
+    let probe = TemplateValue::List(vec![fixture.value("${var.page}"), fixture.value("${var.region}")]);
+    let over = [("page", "7"), ("region", "9")]
+        .map(|(name, value)| (name.to_owned(), TemplateValue::String(fixture::literal(value))))
+        .into();
+    let inputs = fixture::inputs(&[]).with_overrides(over);
+    let cx = Arc::new(ActionCx::new(Arc::new(fixture.program), Arc::new(ActionExecutors::new()), inputs));
+    let frame = Frame { saved: saved(&[("page", json!("saved"))]), ..Frame::default() };
+    assert_eq!(render_one(&cx, action, frame, &probe), Ok(json!(["7", "9"])));
+    assert_eq!(run_level(&cx, action, &probe), Ok(json!(["7", "9"])));
+}
+
+#[test]
+fn iteration_count_follows_repeat_from_the_command_line() {
+    for (repeat, expected) in [(None, "3/2"), (Some(3), "3/3")] {
+        let mut fixture = Fixture::new();
+        let action = fixture.call("/users");
+        let test = fixture.test(vec![action], None);
+        fixture.test_mut(test).repeat = 2;
+        let probe = fixture.value("${iteration.index}/${iteration.count}");
+        let instance =
+            Instance { id: InstanceId::new(0), test, example_row: None, repeat_index: 2, needs: Needs::default() };
+        let owner = OwnerKey::Instance(InstanceId::new(0));
+        let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
+        let cx = fixture.cx_with(ActionExecutors::new(), fixture::inputs(&[]).with_repeat(repeat));
+        assert_eq!(render(&cx, (action, owner), frame, &probe), Ok(json!(expected)));
+    }
+}
+
+#[test]
+fn an_action_with_an_id_saves_under_it_and_under_plain_names() {
+    let mut fixture = Fixture::new();
+    let made = fixture.call("/users");
+    fixture.action_mut(made).id = Some(fixture.sym("created"));
+    let later = fixture.call("/users");
+    let probe = fixture.value("${var.created.userId}-${var.userId}");
+    let cx = fixture.cx(ActionExecutors::new());
+    let mut frame = Frame::default();
+    let report = ActionReport { saved: Saved::clone(&saved(&[("userId", json!("u7"))])), ..ActionReport::passed() };
+    frame.absorb(&cx.program, made, &report);
+    assert_eq!(render_one(&cx, later, frame, &probe), Ok(json!("u7-u7")));
+}
+
+#[test]
+fn a_plain_save_named_like_the_action_id_is_not_replaced() {
+    let mut fixture = Fixture::new();
+    let made = fixture.call("/users");
+    fixture.action_mut(made).id = Some(fixture.sym("userId"));
+    let probe = fixture.value("${var.userId}");
+    let cx = fixture.cx(ActionExecutors::new());
+    let mut frame = Frame::default();
+    let report = ActionReport { saved: Saved::clone(&saved(&[("userId", json!("u7"))])), ..ActionReport::passed() };
+    frame.absorb(&cx.program, made, &report);
+    assert_eq!(render_one(&cx, made, frame, &probe), Ok(json!("u7")));
 }

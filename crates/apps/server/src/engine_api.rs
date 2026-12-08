@@ -171,6 +171,7 @@ const fn code(error: &EngineError) -> Code {
         EngineError::NoFilesMatch { .. } => Code::NotFound,
         EngineError::Edit { .. }
         | EngineError::Selection { .. }
+        | EngineError::NothingSelected { .. }
         | EngineError::Setting { .. }
         | EngineError::Reporter { .. } => Code::InvalidArgument,
         EngineError::Refused { .. } => Code::PermissionDenied,

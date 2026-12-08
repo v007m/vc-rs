@@ -37,5 +37,5 @@ $ vc run
 Copy each example into the path shown above its editor, and replace the generated `vibranium.config.yaml` with the config example.
 
 <Aside type="note" title="The editor's checks and Check">
-The editor checks the shape of one file as you type: keys, types and allowed values. **Check** does what `vc check` does: it resolves references across files (`users#create`, `${var.userId}`), checks that IDs match file paths, parses durations and runs every convention rule.
+The editor checks the shape of one file as you type: keys, types and allowed values. **Check** does what `vc check` does: it resolves references across files (`users#create`, `${var.userId}`), derives each file's ID from its path, parses durations and runs every convention rule.
 </Aside>

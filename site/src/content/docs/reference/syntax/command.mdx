@@ -53,17 +53,16 @@ $ vc call sample#listUsers
 ### Set up files before a run
 
 ```yaml title="services/flow/cmd.test.yaml"
-id: flow.cmd
 beforeAll:
   - command: mkdir -p build && pwd > build/where.txt
 tests:
   - id: seesConfigVars
     before:
-      - command: test "$VIB_VAR_sampleUrl" = "http://localhost:7421"
+      - command: test "$VC_VAR_sampleUrl" = "http://localhost:7421"
     call: sample#listUsers
 ```
 
-`build/where.txt` holds the project root. Each config var is in the environment as `VIB_VAR_<name>`.
+`build/where.txt` holds the project root. Each config var is in the environment as `VC_VAR_<name>`.
 
 ### Template values are quoted
 
@@ -104,19 +103,21 @@ No file named `hacked` is created. The text reached `echo` as one argument.
 
 ```console
 $ vc run flow.cmd
-plan  4 tests in 1 file · lifecycle: beforeAll command · profile default
+plan  4 tests in 1 file · lifecycle: beforeAll command · profile dev
 
-⊘ flow.cmd#failsOnExit blocked                                   14ms
+✓ flow.cmd#seesConfigVars                                        11ms
+✓ flow.cmd#quotesValues                                          12ms
+⊘ flow.cmd#failsOnExit blocked                                   18ms
+  error[V5106]: blocked by command
   error[V5110]: the command exited with 1:
   ls: no-such-dir: No such file or directory
      = at: command
-✓ flow.cmd#seesConfigVars                                        45ms
-✓ flow.cmd#quotesValues                                          45ms
 ⊘ flow.cmd#timesOut blocked                                      1.0s
-  error[V5104]: `sh` did not finish within 1000ms
+  error[V5106]: blocked by command
+  error[V5104]: command timeout 1s: `sh` did not finish
      = at: command
 
-2 passed · 2 blocked                                         1.0s · profile default
+2 passed · 2 blocked                                         1.0s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -125,7 +126,7 @@ A failed command in `before` blocks the test; the call never runs. A V5110 error
 
 ## Try it
 
-<Playground client:visible kind="test" code={`id: flow.cmd
+<Playground client:visible kind="test" code={`
 vars:
   word: "it's; touch hacked"
 tests:
@@ -139,7 +140,7 @@ tests:
 ## How it behaves
 
 - The command runs through `sh -c` in the project root, whichever folder the test file is in.
-- Its environment is the process environment, plus lines from the project's `.env` that the process does not already set, plus `VIB_VAR_<name>` for each config var. A variable set in the shell wins over the same name in `.env`.
+- Its environment is the process environment, plus lines from the project's `.env` that the process does not already set, plus `VC_VAR_<name>` for each config var. A variable set in the shell wins over the same name in `.env`.
 - The folder of the running `vc` goes on the end of `PATH` when it is not there yet, so `vc demo start` in a line works even when you started vc as `/path/to/vc run`. A `vc` already on your `PATH` is still the one the line finds.
 - Template values are inserted as single-quoted POSIX words. Write `${var.x}` bare, not inside your own quotes.
 - On Windows, a value with `&`, `|`, `<`, `>`, `^`, `%`, `!`, `"`, `(`, `)` or a newline cannot be quoted safely. The action fails with V5111 instead of running.

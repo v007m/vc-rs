@@ -62,7 +62,7 @@ pub fn blocks(markdown: &str) -> Vec<(String, String, Block)> {
 /// hold no config, checked on a fixed day.
 pub fn check(files: &[(String, String)]) -> Outcome<CheckReport> {
     let mut owned: Vec<(&str, &[u8])> = files.iter().map(|(path, text)| (path.as_str(), text.as_bytes())).collect();
-    if !owned.iter().any(|(path, _)| *path == CONFIG_PATH) {
+    if !owned.iter().any(|(path, _)| vc_model::CONFIG_FILES.contains(path)) {
         owned.push((CONFIG_PATH, CONFIG.as_bytes()));
     }
     let today = Date::parse(TODAY).ok_or("TODAY is not a date")?;

@@ -1,0 +1,59 @@
+---
+title: "V5136 — The server does not support gRPC reflection"
+description: "With grpc.reflection: true the run asks the server for its descriptors through the grpc.reflection.v1 service, then grpc.reflection.v1alpha."
+sidebar:
+  label: "V5136 The server does not support gRPC reflection"
+  order: 5136
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5136` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+With `grpc.reflection: true` the run asks the server for its descriptors through the `grpc.reflection.v1` service,
+then `grpc.reflection.v1alpha`. A server that answers `UNIMPLEMENTED` to both has no reflection, so the api file's
+calls cannot be encoded and each one fails. Turn reflection on in the server (most gRPC frameworks ship it as one
+line), or name the service's `.proto` in `grpc.proto` instead; a `.proto` also gives the checks at `vc check` time.
+
+## Wrong
+
+```yaml title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: grpc://localhost:50051
+grpc:
+  service: shop.v1.Orders
+  reflection: true
+```
+
+## Right
+
+```yaml title="services/orders/orders.api.yaml"
+type: grpc
+baseUrl: grpc://localhost:50051
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5136
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

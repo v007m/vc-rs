@@ -38,13 +38,14 @@ pub fn compile(project: &MemorySources, today: Date) -> Result<Project, BrowserE
         files: found.files,
         previous: CompileCache::new(),
         today: Some(today),
-        assets: Some(found.assets.into_iter().collect()),
+        assets: Some(found.assets.iter().cloned().collect()),
         secret_schema,
     };
     let (compiled, unread) = compile_wanted(project, input)?;
     let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);
     vc_interfaces::add_problems(&found.problems, &mut diagnostics, &mut files);
     vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
+    vc_interfaces::add_yml_warnings(&found.assets, &mut diagnostics, &mut files);
     diagnostics.sort();
     Ok(Project { program: compiled.program, diagnostics, files })
 }

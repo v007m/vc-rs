@@ -14,7 +14,7 @@ expect:
   body:
     match:
       id:
-        type: string
+        $type: string
       name: Ada Lovelace
 ```
 
@@ -26,7 +26,7 @@ This page covers checks on the **response**. To send a request body, see [body](
 | --- | --- | --- | --- | --- |
 | `body.match` | map of path to literal or matcher | none | no | Each path is its own check. Values can use templates. |
 | `body.equals` | any value | none | no | The whole body must equal it, compared deeply. |
-| `body.schema` | JSON Schema, or `$file: <path>` | none | no | The path is relative to the file that holds it. |
+| `body.schema` | a JSON Schema map, or `{$file: <path>}` | none | no | Only these two forms; a text is V2302. The path is read from this file's folder, or from the project root when it starts with `/`. |
 
 The three can be used together. All of them run, and each failure is reported on its own.
 
@@ -44,9 +44,9 @@ The three can be used together. All of them run, and each failure is reported on
 
 ### Literal or matcher
 
-A value is a **matcher** when it is a map and at least one of its keys is a matcher name, such as `type`, `contains` or `every` (see [Matchers](/vc-rs/reference/matchers/)). Several matchers in one map must all pass.
+A value is a **matcher** when it is a map whose keys all start with `$`, such as `$type`, `$contains` or `$every` (see [Matchers](/vc-rs/reference/matchers/)). Several matchers in one map must all pass.
 
-Anything else is a **literal**, and the value at the path must equal it exactly. That includes a map with no matcher key: it is compared deeply, so the object at that path must have exactly those fields.
+Anything else is a **literal**, and the value at the path must equal it exactly. That includes a map of plain keys: it is compared deeply, so the object at that path must have exactly those fields. A map that mixes plain and `$` keys is [V2216](/vc-rs/reference/diagnostics/v2216/), and a `$` matcher inside a literal object is [V2217](/vc-rs/reference/diagnostics/v2217/): name the field by its path instead (`payment.amount: {$gt: 0}`), or write the object whole under `$eq:`.
 
 ## Examples
 
@@ -110,31 +110,31 @@ expect:
       body.tags[0]: a
       body.tags[-1]: b
       body.tags[*]:
-        every:
-          in: [a, b]
+        $every:
+          $in: [a, b]
       headers["user-agent"]:
-        startsWith: vibranium
+        $startsWith: vibranium
       query:
-        empty: true
+        $empty: true
 ```
 
 Each failing path is its own error, with the expected and the actual value:
 
 ```console
-✕ lab.fails#badMatch                                              3ms
+✕ lab.fails#badMatch                                              2ms
   error[V5101]: expect.body.match.body.name
-    --> services/lab/fails.test.yaml:19:22
-     |
-  19 |           body.name: Grace
-     |                      ^^^^^ expected "Grace", got "Ada"
+   --> services/lab/fails.test.yaml:7:22
+    |
+  7 |           body.name: Grace
+    |                      ^^^^^ expected "Grace", got "Ada"
   error[V5101]: expect.body.match.body.tags
-    --> services/lab/fails.test.yaml:21:13
-     |
-  21 |             length: 5
-     |             ^^^^^^^^^ expected {"length":5}, got ["a","b"]
+   --> services/lab/fails.test.yaml:9:13
+    |
+  9 |             $length: 5
+    |             ^^^^^^^^^^ expected {"$length":5}, got {"$length":2}
 ```
 
-A path that is not in the body reports `got nothing`. Only `exists: false` passes there.
+A path that is not in the body reports `got nothing`. Only `$exists: false` passes there.
 
 **A body that is a list.** Quote the keys that start with `[`.
 
@@ -145,8 +145,8 @@ A path that is not in the body reports `got nothing`. Only `exists: false` passe
     body:
       match:
         "[*].id":
-          every:
-            type: string
+          $every:
+            $type: string
         "[0]":
           id: "1"
           name: Ada Lovelace
@@ -182,21 +182,34 @@ A path that is not in the body reports `got nothing`. Only `exists: false` passe
 A failure prints a diff of the expected and the actual body:
 
 ```console
-✕ lab.fails#badEquals                                             4ms
+✕ lab.fails#badEquals                                             2ms
   error[V5101]: expect.body.equals
-    --> services/lab/fails.test.yaml:30:11
+    --> services/lab/fails.test.yaml:15:11
      |
-  30 |           method: POST
-     |           ^^^^^^^^^^^^ expected {"method":"POST"}, got {"body":"plain words", ...}
+  15 |           method: POST
+     |           ^^^^^^^^^^^^ expected {"method":"POST"}, got {"body":{"word":"plain words"},"headers":{"accept":"application/json","accept-encoding":"gzip, br, zstd, deflate","content-length":"22","content-type":"application/json","host":"localhost:7421","user-agent":"vibranium/2"},"method":"POST","path":"/echo","query":{}}
      = diff:
        --- expected
        +++ actual
-       @@ -1,3 +1,15 @@
+       @@ -1,3 +1,16 @@
         {
        -  "method": "POST"
-       +  "body": "plain words",
+       +  "body": {
+       +    "word": "plain words"
+       +  },
        +  "headers": {
-       ...
+       +    "accept": "application/json",
+       +    "accept-encoding": "gzip, br, zstd, deflate",
+       +    "content-length": "22",
+       +    "content-type": "application/json",
+       +    "host": "localhost:7421",
+       +    "user-agent": "vibranium/2"
+       +  },
+       +  "method": "POST",
+       +  "path": "/echo",
+       +  "query": {}
+        }
+       \ No newline at end of file
 ```
 
 **A JSON Schema, from a file or inline.**
@@ -224,11 +237,11 @@ expect:
 A failure names the JSON pointer and the rule that failed:
 
 ```console
-✕ lab.fails#badSchema                                             4ms
+✕ lab.fails#badSchema                                             2ms
   error[V5101]: expect.body.schema
-    --> services/lab/fails.test.yaml:36:11
+    --> services/lab/fails.test.yaml:21:11
      |
-  36 |           $file: ../../schemas/echo.json
+  21 |           $file: ../../schemas/echo.json
      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ /body/word: value is not of type "integer"
 ```
 
@@ -241,26 +254,26 @@ A failure names the JSON pointer and the rule that failed:
       body:
         match:
           "[*].id":
-            every:
-              type: string
+            $every:
+              $type: string
           "[0].name":
-            startsWith: Ada
+            $startsWith: Ada
 `} />
 
 ## How it behaves
 
 - **Merging.** Each `match` path is its own check, keyed by the path as written. A more specific level replaces the check for the same path only. `equals` and `schema` are one check each.
 - **Paths are compared as written.** `body: { word: hi }` is the path `body` with a literal map, and `body.word: hi` is the path `body.word`. They are different checks, so both run. The first also requires `body` to have no other fields.
-- **`[*]` yields a list.** Use a list matcher on it: `every`, `some`, `none`, `length` or `contains`.
+- **`[*]` yields a list.** Use a list matcher on it: `$every`, `$some`, `$none`, `$length` or `$contains`.
 - **Templates.** `match` and `equals` values can use `${…}`. Schema files are read as written.
 
 <Aside type="caution">
-Some mistakes are not caught by `vc check` yet and only fail at run time:
+Mistakes to watch for:
 
-- A misspelt matcher that is alone in its map, such as `{ startWith: A }`, is read as a literal map and fails with `expected {"startWith":"A"}, got "Ada"`. When its name is close to a matcher's, `vc check` warns [V3208](/vc-rs/reference/diagnostics/v3208/); next to a real matcher it is the error [V1004](/vc-rs/reference/diagnostics/v1004/).
-- A scalar matcher on a `[*]` path, such as `tags[*]: { gt: 1 }`, is the error [V2306](/vc-rs/reference/diagnostics/v2306/); wrap it in `every` or `some`.
+- A misspelt `$` matcher, such as `{ $startWith: A }`, is the error [V1004](/vc-rs/reference/diagnostics/v1004/) with the close name in its help and as a suggested fix (`--fix` does not apply it); a bare name such as `{ startWith: A }` is a literal map.
+- A scalar matcher on a `[*]` path, such as `tags[*]: { $gt: 1 }`, is the error [V2306](/vc-rs/reference/diagnostics/v2306/); wrap it in `$every` or `$some`.
 - A schema file that is not a valid JSON Schema fails with `is not a valid JSON Schema`.
-- A JSONPath-style `$.id` is read as a field named `$` and reports `got nothing`. Write `id`.
+- A JSONPath-style `$.id` is the warning [V4016](/vc-rs/reference/diagnostics/v4016/), with `id` as a certain fix.
 </Aside>
 
 ## Common errors
@@ -268,8 +281,9 @@ Some mistakes are not caught by `vc check` yet and only fail at run time:
 | Code | When |
 | --- | --- |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown key under `body`, or an unknown matcher next to a known one. |
-| [V2306](/vc-rs/reference/diagnostics/v2306/) | A matcher argument is invalid: a `type` that is not a JSON type, a `format` that is not known, or a regex that does not compile. |
+| [V2306](/vc-rs/reference/diagnostics/v2306/) | A matcher argument is invalid: a `$type` that is not a JSON type, a `$format` that is not known, or a regex that does not compile. |
 | [V2004](/vc-rs/reference/diagnostics/v2004/) | The `$file` of a schema is not in the project. |
+| [V2302](/vc-rs/reference/diagnostics/v2302/) | `schema` is a text instead of `{$file: <path>}` or a map. |
 | [V2101](/vc-rs/reference/diagnostics/v2101/) | A template reads a var that no level sets. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A body check failed at run time. |
 

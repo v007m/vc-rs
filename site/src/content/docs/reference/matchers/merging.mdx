@@ -47,11 +47,11 @@ The examples call `sample#createUser` from the `vc init` sample. It sends `POST 
 
 ```console
 $ vc call sample#createUser
-201 Created · 4 ms · api expect passed
+201 Created · 1 ms · api expect passed
 {
-  "email": "george@example.org",
-  "id": "10",
-  "name": "Carmela Hartmann"
+  "email": "melyna@example.org",
+  "id": "5",
+  "name": "Lourdes Mayer"
 }
 ```
 
@@ -71,25 +71,25 @@ tests:
     expect:
       body:
         match:
-          error: {contains: email}
+          error: {$contains: email}
 ```
 
 ```console
 $ vc run sample.merging#keepsApiStatus
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
-✕ sample.merging#keepsApiStatus — Missing email, api status still expected    0ms
+✕ sample.merging#keepsApiStatus — Missing email, api status still expected    1ms
   error[V5101]: expect.status
-    --> services/sample/sample.api.yaml:35:15
+    --> services/sample/sample.api.yaml:34:15
      |
-  35 |       status: 201
+  34 |       status: 201
      |               ^^^ expected [201], got 400
      = note: expected by api sample#createUser
 
-0 passed · 1 failed                                          33ms · profile default
+0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 5998138905167938: pass `--seed 5998138905167938` to run with the same generated data
+seed 409481854828238: pass `--seed 409481854828238` to run with the same generated data
 ```
 
 ### A check with the same key replaces it
@@ -107,16 +107,16 @@ tests:
       status: 400
       body:
         match:
-          error: {contains: email}
+          error: {$contains: email}
 ```
 
 ```console
 $ vc run sample.merging#rejectsMissingEmail
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✓ sample.merging#rejectsMissingEmail — Rejects a user without an email    0ms
 
-1 passed                                                     27ms · profile default
+1 passed                                                     27ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -126,23 +126,23 @@ With `replace: true`, only the checks written here apply.
 
 ```yaml title="services/sample/merging.test.yaml"
 tests:
-  - id: onlyChecksId
+  - id: checksOnlyId
     name: Only the ID matters
     call: sample#createUser
     expect:
       replace: true
       body:
         match:
-          id: {exists: true}
+          id: {$exists: true}
 ```
 
 ```console
-$ vc run sample.merging#onlyChecksId
-plan  1 test in 1 file · profile default
+$ vc run sample.merging#checksOnlyId
+plan  1 test in 1 file · profile dev
 
-✓ sample.merging#onlyChecksId — Only the ID matters               4ms
+✓ sample.merging#checksOnlyId — Only the ID matters               4ms
 
-1 passed                                                     10ms · profile default
+1 passed                                                     10ms · profile dev
 reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 ```
 
@@ -159,14 +159,14 @@ Edit the test below. The editor checks it against the real schema as you type.
     expect:
       body:
         match:
-          error: {contains: email}
+          error: {$contains: email}
 `} />
 
 ## How it behaves
 
 - Checks are keyed by kind and leaf path: `status`, `headers.content-type`, `timing.total`, or a `body.match` path.
 - A key written at a more specific level replaces the inherited check with the same key. Other inherited checks still apply.
-- `cel` and `custom` checks are never replaced, only added.
+- A `cel` check with the same label as an inherited one replaces it; a different label is added. `custom` checks are never replaced, only added.
 - `replace: true` drops every inherited check, including `cel` and `custom`.
 - A failure from an inherited check points at the file that declared it, with a note such as `expected by api sample#createUser`.
 
@@ -179,4 +179,4 @@ Edit the test below. The editor checks it against the real schema as you type.
 - [status](/vc-rs/reference/matchers/status/)
 - [cel](/vc-rs/reference/matchers/cel/)
 - [custom](/vc-rs/reference/matchers/custom/)
-- [All matchers](/vc-rs/reference/matchers//)
+- [All matchers](/vc-rs/reference/matchers/)

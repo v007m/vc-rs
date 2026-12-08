@@ -52,7 +52,7 @@ async fn refused(api: &str) -> String {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_body_is_sent_as_the_files_bytes_with_its_extensions_type() {
     let api = "    body: {$file: ../../fixtures/users.csv}\n    expect:\n      body:\n        match:\n\
-               \x20         body: \"id,name\\n1,Ada\\n2,Grace\\n\"\n          \"headers['content-type']\": {startsWith: text/csv}\n";
+               \x20         body: \"id,name\\n1,Ada\\n2,Grace\\n\"\n          \"headers['content-type']\": {$startsWith: text/csv}\n";
     let output = sends(api).await;
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
 }
@@ -70,9 +70,9 @@ async fn a_map_with_a_form_content_type_is_sent_url_encoded() {
 async fn a_map_with_a_multipart_content_type_sends_file_and_text_parts() {
     let api = "    headers: {content-type: multipart/form-data}\n\
                \x20   body: {file: {$file: ../../fixtures/note.txt}, caption: x}\n    expect:\n      body:\n        match:\n\
-               \x20         \"headers['content-type']\": {startsWith: 'multipart/form-data; boundary='}\n\
-               \x20         body: {allOf: [{contains: 'name=\"file\"; filename=\"note.txt\"'}, \
-               {contains: a note for the upload}, {contains: 'name=\"caption\"'}]}\n";
+               \x20         \"headers['content-type']\": {$startsWith: 'multipart/form-data; boundary='}\n\
+               \x20         body: {$allOf: [{$contains: 'name=\"file\"; filename=\"note.txt\"'}, \
+               {$contains: a note for the upload}, {$contains: 'name=\"caption\"'}]}\n";
     let output = sends(api).await;
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
 }
@@ -81,7 +81,7 @@ async fn a_map_with_a_multipart_content_type_sends_file_and_text_parts() {
 async fn a_templated_multipart_content_type_sends_the_file_part() {
     let api = "    headers: {content-type: '${var.uploadType}'}\n\
                \x20   body: {file: {$file: ../../fixtures/note.txt}}\n    expect:\n      body:\n        match:\n\
-               \x20         body: {allOf: [{contains: 'filename=\"note.txt\"'}, {contains: a note for the upload}]}\n";
+               \x20         body: {$allOf: [{$contains: 'filename=\"note.txt\"'}, {$contains: a note for the upload}]}\n";
     let output = sends(api).await;
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
 }
@@ -90,8 +90,8 @@ async fn a_templated_multipart_content_type_sends_the_file_part() {
 async fn an_extended_multipart_body_sends_its_file_part() {
     let api = "    headers: {content-type: multipart/form-data}\n\
                \x20   body: {$extend: '${var.base}', file: {$file: ../../fixtures/note.txt}}\n    expect:\n      body:\n\
-               \x20       match:\n          body: {allOf: [{contains: 'filename=\"note.txt\"'}, \
-               {contains: a note for the upload}, {contains: 'name=\"kept\"'}]}\n";
+               \x20       match:\n          body: {$allOf: [{$contains: 'filename=\"note.txt\"'}, \
+               {$contains: a note for the upload}, {$contains: 'name=\"kept\"'}]}\n";
     let output = sends(api).await;
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
 }
@@ -173,7 +173,7 @@ async fn the_sweep_of_an_expired_entry_sends_its_cleanups_file_body() {
 const CLEANED: &str = "baseUrl: ${var.baseUrl}\napis:\n  - id: make\n    method: POST\n    path: /echo\n\
                        \x20   cleanup: {call: drop}\n  - id: drop\n    method: PUT\n    path: /echo\n\
                        \x20   body: {$file: ../../fixtures/note.txt}\n\
-                       \x20   expect: {body: {match: {body: {contains: a note for the upload}}}}\n\
+                       \x20   expect: {body: {match: {body: {$contains: a note for the upload}}}}\n\
                        \x20 - id: peek\n    path: /echo\n";
 
 const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";

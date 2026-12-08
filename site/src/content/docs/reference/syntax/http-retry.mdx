@@ -7,7 +7,7 @@ sidebar: { order: 119, badge: { text: 'api', variant: 'note' } }
 import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`http.retry` resends a single request when the network or a gateway fails. It is off until you set `attempts`. It is not a test retry: the test's checks run once, on the last response.
+`http.retry` resends a single request when the network or a gateway fails. It is off until you set `max`; `http: {retry: 2}` is the short form of `retry: {max: 2}`. It is not a test retry: the test's checks run once, on the last response.
 
 ```yaml title="services/slow/slow.api.yaml"
 apis:
@@ -15,7 +15,7 @@ apis:
     path: /flaky
     http:
       retry:
-        attempts: 2
+        max: 2
 ```
 
 ## Syntax
@@ -24,10 +24,10 @@ apis:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `attempts` | whole number | `0` | no | Extra tries after the first. `0` is off. `2` means up to 3 requests. |
-| `on` | list of `connect`, `timeout` and status codes | `[connect, timeout, 502, 503, 504]` | no | What counts as a failure worth retrying. |
+| `max` | whole number | `0` | no | Extra tries after the first. `0` is off. `2` means up to 3 requests. |
+| `on` | list of `connect`, `timeout`, status codes and classes such as `5xx` | `[connect, timeout, 502, 503, 504]` | no | What counts as a failure worth retrying. |
 | `methods` | list of methods | `[GET, HEAD, OPTIONS, PUT, DELETE]` | no | Only these methods are retried. `POST` and `PATCH` are left out because they may not be safe to repeat. |
-| `backoff.base` | duration | `100ms` | no | Wait before the first retry. It doubles each time. |
+| `backoff.delay` | duration | `100ms` | no | Wait before the first retry. It doubles each time. |
 | `backoff.max` | duration | `2s` | no | Longest wait between tries. |
 | `backoff.jitter` | boolean | `true` | no | Randomize each wait. |
 
@@ -55,12 +55,12 @@ $ vc call slow#flakyOff
 {
   "attempt": 1
 }
-✗ status: expected ["2xx"], got 503
+✕ expect.status: expected ["2xx"], got 503
 ```
 
 ### Retry an api
 
-With `attempts: 2`, a request that gets 503 twice succeeds on the third try:
+With `max: 2`, a request that gets 503 twice succeeds on the third try:
 
 ```yaml title="services/slow/slow.api.yaml"
   - id: flaky
@@ -70,9 +70,9 @@ With `attempts: 2`, a request that gets 503 twice succeeds on the third try:
       failTimes: "2"
     http:
       retry:
-        attempts: 2
+        max: 2
         backoff:
-          base: 100ms
+          delay: 100ms
           max: 1s
     vars:
       key: ${fake.string.uuid}
@@ -88,25 +88,23 @@ $ vc call slow#flaky
 
 The body shows the 200 came on the third request for that key.
 
-`vc call` reports the time of the last attempt. `vc run` reports the whole test, backoff included:
+`vc call` reports the time of the last attempt. `vc run` reports the whole test, backoff included. This test file runs `flaky` with its retry, `flakyOff` with none, and `flakyPost`, which the [POST section](#post-is-not-retried-unless-you-say-so) below defines in the same api file, after `flaky`:
+
+```yaml title="services/slow/time.test.yaml"
+tests:
+  - id: retriesTransport
+    call: slow#flaky
+  - id: skipsRetryByDefault
+    call: slow#flakyOff
+  - id: sendsPostOnce
+    call: slow#flakyPost
+```
 
 ```console
-$ vc run slow.time#retriesTransport slow.time#noRetryByDefault slow.time#postNotRetried
-plan  3 tests in 1 file · profile default
+$ vc run slow.time
+plan  3 tests in 1 file · profile dev
 
-✕ slow.time#postNotRetried                                        3ms
-  error[V5101]: expect.status
-    --> services/slow/slow.api.yaml:23:5
-     |
-  23 |   - id: flakyPost
-     |     ^^^^^^^^^^^^^
-  24 |     method: POST
-     |     ^^^^^^^^^^^^
-  ...
-  28 |         attempts: 3
-     |         ^^^^^^^^^^^ expected ["2xx"], got 503
-     = note: expected by api slow#flakyPost
-✕ slow.time#noRetryByDefault                                      2ms
+✕ slow.time#skipsRetryByDefault                                  14ms
   error[V5101]: expect.status
    --> services/slow/slow.api.yaml:3:5
     |
@@ -118,21 +116,33 @@ plan  3 tests in 1 file · profile default
   9 |       key: ${fake.string.uuid}
     |       ^^^^^^^^^^^^^^^^^^^^^^^^ expected ["2xx"], got 503
     = note: expected by api slow#flakyOff
-✓ slow.time#retriesTransport                                    271ms
+✕ slow.time#sendsPostOnce                                        17ms
+  error[V5101]: expect.status
+    --> services/slow/slow.api.yaml:23:5
+     |
+  23 |   - id: flakyPost
+     |     ^^^^^^^^^^^^^
+  24 |     method: POST
+     |     ^^^^^^^^^^^^
+  ...
+  28 |         max: 3
+     |         ^^^^^^ expected ["2xx"], got 503
+     = note: expected by api slow#flakyPost
+✓ slow.time#retriesTransport                                    250ms
 
-1 passed · 2 failed                                          274ms · profile default
-reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
+1 passed · 2 failed                                          252ms · profile dev
+reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 8386810112310141: pass `--seed 8386810112310141` to run with the same generated data
+seed 5011378922629743: pass `--seed 5011378922629743` to run with the same generated data
 ```
 
 <Aside>
-The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep them; `/status/503` answers 503 every time. A rerun with the same `--seed` sends `/flaky` keys the demo has already counted, so `noRetryByDefault` passes on its first request, while `postNotRetried` fails the same way. To reproduce a run exactly, restart the demo first: `vc demo stop`, then `vc demo start --detach`. `stop` ends the demo, and so clears its counts, only once no other project has joined it; see [Share a running demo](/vc-rs/reference/cli/demo/#share-a-running-demo). `/flaky` and `/poll` each count at most 1024 keys, so a long-running demo that gets a new key on every call eventually answers new keys with 400; see [what the demo serves](/vc-rs/reference/cli/demo/#what-it-serves).
+The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep them; `/status/503` answers 503 every time. A rerun with the same `--seed` sends `/flaky` keys the demo has already counted, so `skipsRetryByDefault` passes on its first request, while `sendsPostOnce` fails the same way. To reproduce a run exactly, restart the demo first: `vc demo stop`, then `vc demo start --detach`. `stop` ends the demo, and so clears its counts, only once no other project has joined it; see [Share a running demo](/vc-rs/reference/cli/demo/#share-a-running-demo). `/flaky` and `/poll` each count at most 1024 keys, so a long-running demo that gets a new key on every call eventually answers new keys with 400; see [what the demo serves](/vc-rs/reference/cli/demo/#what-it-serves).
 </Aside>
 
 ### POST is not retried unless you say so
 
-`flakyPost` sets `attempts: 3`, but `POST` is not in the default `methods`, so it is sent once. List the method to retry it:
+`flakyPost` sets `max: 3`, but `POST` is not in the default `methods`, so it is sent once. List the method to retry it:
 
 ```yaml title="services/slow/slow.api.yaml"
   - id: flakyPost
@@ -140,7 +150,7 @@ The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep 
     path: /status/503
     http:
       retry:
-        attempts: 3
+        max: 3
   - id: postRetried
     method: POST
     path: /status/503
@@ -151,21 +161,21 @@ The counts live in the demo, not in the run, and only `/flaky` and `/poll` keep 
 
 ### Project-wide, with per-api changes
 
-Set the default in the config. `postRetried` above sets only `methods`, so it keeps the config's `attempts: 2` and is sent three times:
+Set the default in the config. `postRetried` above sets only `methods`, so it keeps the config's `max: 2` and is sent three times:
 
 ```yaml title="vibranium.config.yaml"
 http:
   retry:
-    attempts: 2
+    max: 2
 ```
 
 ```yaml title="services/slow/retry.test.yaml"
 tests:
-  - id: configRetryApplies
+  - id: retriesFromConfig
     call: slow#flakyOff
   - id: methodsOverrideKeepsAttempts
     call: slow#postRetried
-  - id: timeoutRetried
+  - id: retriesTimeouts
     call: slow#slowRetry
 ```
 
@@ -179,16 +189,16 @@ tests:
       ms: "500"
     http:
       retry:
-        attempts: 1
+        max: 1
         on: [timeout]
 ```
 
 ```console
 $ vc run slow.retry
-plan  3 tests in 1 file · profile default
+plan  3 tests in 1 file · profile dev
 
-✓ slow.retry#configRetryApplies                                  90ms
-✕ slow.retry#methodsOverrideKeepsAttempts                       203ms
+✓ slow.retry#retriesFromConfig                                   59ms
+✕ slow.retry#methodsOverrideKeepsAttempts                       218ms
   error[V5101]: expect.status
     --> services/slow/slow.api.yaml:29:5
      |
@@ -200,31 +210,31 @@ plan  3 tests in 1 file · profile default
   34 |         methods: [POST]
      |         ^^^^^^^^^^^^^^^ expected ["2xx"], got 503
      = note: expected by api slow#postRetried
-✕ slow.retry#timeoutRetried                                     703ms
-  error[V5104]: no response within 300ms
+✕ slow.retry#retriesTimeouts                                    682ms
+  error[V5104]: request timeout 300ms (api `slow#slowRetry`, attempt 2/2)
      = at: call slow#slowRetry
 
-1 passed · 2 failed                                          705ms · profile default
-reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
+1 passed · 2 failed                                          682ms · profile dev
+reports  …/.vibranium/reports/4/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
-seed 6088530227387890: pass `--seed 6088530227387890` to run with the same generated data
+seed 5413232915173409: pass `--seed 5413232915173409` to run with the same generated data
 ```
 
-`flakyOff` now passes, thanks to the config. `postRetried` still fails, after three sends: `/status/503` always answers 503. `timeoutRetried` took about 700 ms: two attempts of 300 ms each, plus the backoff. The api's `attempts: 1` replaced the config's `2`.
+`flakyOff` now passes, thanks to the config. `postRetried` still fails, after three sends: `/status/503` always answers 503. `retriesTimeouts` took about 700 ms: two attempts of 300 ms each, plus the backoff. The api's `max: 1` replaced the config's `2`.
 
 ## Try it
 
-<Playground client:visible kind="api" code={`id: slow
+<Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 apis:
   - id: flaky
     path: /flaky
     http:
       retry:
-        attempts: 2
+        max: 2
         on: [connect, timeout, 503]
         backoff:
-          base: 100ms
+          delay: 100ms
           max: 1s
 `} />
 
@@ -238,13 +248,13 @@ apis:
 
 ## Common errors
 
-`on` takes `connect`, `timeout` and status codes only:
+`on` takes `connect`, `timeout`, status codes and status classes only:
 
 ```console
-error[V2302]: expected an integer or one of connect, timeout, found `reset`
-  --> services/bad/bad.api.yaml:24:28
+error[V2302]: expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found `reset`
+  --> services/bad/bad.api.yaml:21:28
    |
-24 |         on: [connect, 500, reset]
+21 |         on: [connect, 500, reset]
    |                            ^^^^^ not a known value
 ```
 
@@ -252,11 +262,11 @@ Backoff values are durations:
 
 ```console
 error[V2301]: invalid duration `fast`
-  --> services/bad/bad.api.yaml:26:17
+  --> services/bad/bad.api.yaml:28:18
    |
-26 |           base: fast
-   |                 ^^^^
-   = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+28 |           delay: fast
+   |                  ^^^^
+   = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 ```
 
 See [V2302](/vc-rs/reference/diagnostics/v2302/), [V2301](/vc-rs/reference/diagnostics/v2301/) and [V5104](/vc-rs/reference/diagnostics/v5104/).

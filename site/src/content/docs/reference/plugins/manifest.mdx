@@ -1,22 +1,22 @@
 ---
-title: "`vibranium-plugin.yaml`"
-description: "The manifest at the top of every plugin folder, which gives the plugin's ID, version, kind, the program to start and what it asks to reach."
+title: "`vibranium.plugin.yaml`"
+description: "The manifest at the top of every plugin folder, which gives the plugin's ID, version, type, the program to start and what it asks to reach."
 sidebar: { order: 3 }
 ---
 
 import Playground from '~/components/Playground.svelte';
 
-Every plugin has a `vibranium-plugin.yaml` at the top of its folder. `vc plugin add` reads it, shows it to you and records what it asks for.
+Every plugin has a `vibranium.plugin.yaml` at the top of its folder. `vc plugin add` reads it, shows it to you and records what it asks for.
 
-```yaml title="plugins/summary/vibranium-plugin.yaml"
+```yaml title="plugins/summary/vibranium.plugin.yaml"
 id: summary
 version: 1.0.0
-kind: reporter
+type: reporter
 entry:
   command: python3
   args: [report.py]
 permissions:
-  secrets: [reportToken]
+  secrets: [REPORT_TOKEN]
 ```
 
 ## Syntax
@@ -25,10 +25,10 @@ permissions:
 | --- | --- | --- | --- | --- |
 | `id` | camelCase word | — | yes | The name the config uses for it. `Bad-Name` is refused |
 | `version` | text | — | yes | Shown by `vc plugin add` and `vc plugin list` |
-| `kind` | `reporter` \| `auth` \| `importer` \| `executor` | — | yes | `importer` and `executor` are accepted but have no host methods yet |
+| `type` | `reporter` \| `auth` \| `importer` \| `executor` | — | yes | `importer` and `executor` are accepted but have no host methods yet |
 | `entry.command` | text | — | yes | A file in the plugin folder or a program on `PATH`. Started directly, never through a shell |
 | `entry.args` | list of text | `[]` | no | Arguments passed to the command |
-| `permissions.network` | list of hosts | `[]` | no | Hosts it reaches. None means no network. Enforced by the OS on macOS and Linux |
+| `permissions.hosts` | list of hosts | `[]` | no | Hosts it reaches. None means no network. Enforced by the OS on macOS and Linux |
 | `permissions.secrets` | list of names | `[]` | no | Secrets it may ask for with `secrets/get`. Enforced by `vc` |
 | `permissions.files` | list of project paths | `[]` | no | Paths it reads and writes. Enforced by the OS on macOS and Linux |
 
@@ -39,12 +39,12 @@ permissions:
 ```yaml
 id: summary
 version: 1.0.0
-kind: reporter
+type: reporter
 entry:
   command: python3
   args: [report.py]
 permissions:
-  secrets: [reportToken]
+  secrets: [REPORT_TOKEN]
 ```
 
 **An auth plugin.**
@@ -52,12 +52,12 @@ permissions:
 ```yaml
 id: stamp
 version: 0.1.0
-kind: auth
+type: auth
 entry:
   command: python3
   args: [stamp.py]
 permissions:
-  secrets: [stampKey]
+  secrets: [STAMP_KEY]
 ```
 
 **A Node plugin that declares everything it touches.**
@@ -65,13 +65,13 @@ permissions:
 ```yaml
 id: htmlReport
 version: 1.2.0
-kind: reporter
+type: reporter
 entry:
   command: node
   args: [dist/index.js]
 permissions:
-  network: [reports.acme.io]
-  secrets: [reportToken]
+  hosts: [reports.acme.io]
+  secrets: [REPORT_TOKEN]
   files: [reports/]
 ```
 
@@ -81,7 +81,7 @@ permissions:
 $ vc plugin add path:plugins/summary --yes
 summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
-  asks to reach: secret reportToken
+  asks to reach: secret REPORT_TOKEN
 ✓ added plugin summary from path:plugins/summary
 ```
 
@@ -102,26 +102,27 @@ reports:
 
 ## How it behaves
 
-- The command runs in the plugin's installed folder, `.vibranium/plugins/<id>/`.
-- `vc plugin add` checks the manifest's shape, and warns, but still adds the plugin, when `entry.command` cannot be found. The run then cannot start it. On macOS:
+- The command runs in the plugin's installed folder, `.vibranium/plugins/<id>/`. `entry.command` is a program started directly, with `entry.args`, and never through a shell: the same way Docker and Kubernetes run an exec-form command.
+- A manifest that says `kind` or `permissions.network`, the old names of `type` and `permissions.hosts`, is refused with a help line that names the new key. A plugin folder holds `vibranium.plugin.yaml`; the old `vibranium-plugin.yaml` is not read.
+- `vc plugin add` checks the manifest's shape, and warns, but still adds the plugin, when `entry.command` cannot be found: the add prints ``warning: its entry program `ghost-program` cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml``. The run then cannot start it:
 
   ```console
-  warning[V5118]: cannot write the `ghost` report: plugin `ghost` could not start: `initialize` failed: plugin `ghost` stopped: it exited with exit status: 71
+  warning[V5118]: cannot write the `ghost` report: plugin `ghost` could not start: cannot run `ghost-program`: it cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml
   ```
 - When you change `permissions`, run `vc plugin add` again. Until then the run refuses the plugin, because it asks for more than `vibranium.lock` grants.
 
 ## Common errors
 
-`vc plugin add` refuses a bad manifest and exits 2. Here `plugins/bad/vibranium-plugin.yaml` has `kind: notifier`, then `id: Bad-Name`:
+`vc plugin add` refuses a bad manifest and exits 2. Here `plugins/bad/vibranium.plugin.yaml` has `type: notifier`, then `id: Bad-Name`:
 
 ```console
 $ vc plugin add path:plugins/bad --yes
-error: the vibranium-plugin.yaml of `path:plugins/bad`: its kind `notifier` is none of reporter, auth, importer, executor
-  = help: a plugin's vibranium-plugin.yaml has id, version, kind, entry.command and permissions
+error: the vibranium.plugin.yaml of `path:plugins/bad`: its type `notifier` is none of reporter, auth, importer, executor
+  = help: a plugin's vibranium.plugin.yaml has id, version, type, entry.command and permissions
 ```
 
 ```console
-error: the vibranium-plugin.yaml of `path:plugins/bad`: its id `Bad-Name` is not a camelCase word, such as `badName`
+error: the vibranium.plugin.yaml of `path:plugins/bad`: its id `Bad-Name` is not a camelCase word, such as `badName`
 ```
 
 At run time, plugin failures are [V5118](/vc-rs/reference/diagnostics/v5118/).

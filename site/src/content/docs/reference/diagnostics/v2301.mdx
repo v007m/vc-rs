@@ -1,8 +1,8 @@
 ---
-title: "V2301 — Invalid duration or size"
-description: "A duration or size is not written in a form Vibranium reads."
+title: "V2301 — Invalid duration, size or rate"
+description: "A duration, size or rate is not written in a form Vibranium reads."
 sidebar:
-  label: "V2301 Invalid duration or size"
+  label: "V2301 Invalid duration, size or rate"
   order: 2301
 ---
 
@@ -15,13 +15,15 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2301` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | add the unit when unambiguous |
+| Certain fix | a size gets its unit; a duration offers `ms` and `s` to choose from; a share written as a rate becomes a percentage |
 
-A duration or size is not written in a form Vibranium reads. Units are always written out: durations as `250ms`, `2s`
-or `1m`, sizes as `4kb` or `1mb`. A bare number is never milliseconds.
+A duration, size or rate is not written in a form Vibranium reads. Units are always written out: durations as `250ms`,
+`2s`, `1m`, `12h` or `2d`, or several from the largest to the smallest (`1m30s`); sizes as `4kb` or `1mb` (`kib`, `mib`
+and `gib` mean the same as `kb`, `mb` and `gb`); rates as a percentage (`1%`, not `0.01`). A bare number is never
+milliseconds. `vc check` offers `ms` and `s` for a bare duration, and `vc check --fix` writes a share as its percentage.
 
 A duration or size key also takes no template (`timeout: ${var.t}`): write the value out. To change the default timeout
-per run, use `--set defaults.timeout=10s` or `VIB_DEFAULTS_TIMEOUT`. Only a flow auth's `expiresIn` is rendered from a
+per run, use `--set defaults.timeout=10s` or `VC_DEFAULTS_TIMEOUT`. Only a flow auth's `expiresIn` is rendered from a
 template.
 
 ## Wrong
@@ -59,7 +61,6 @@ tests:
 This is real output from `vc`, run against the files below.
 
 ```yaml wrong V2301 title="services/users/users.api.yaml"
-id: users
 name: Users
 baseUrl: http://localhost:7421
 apis:
@@ -72,13 +73,14 @@ apis:
 ```console
 $ vc check
 error[V2301]: invalid duration `5 seconds`
- --> services/users/users.api.yaml:8:14
+ --> services/users/users.api.yaml:7:14
   |
-8 |     timeout: 5 seconds
+7 |     timeout: 5 seconds
   |              ^^^^^^^^^
-  = help: write a whole number and a unit: `250ms`, `2s`, `1m` or `12h`
+  = help: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`
 
 1 error · 0 warnings · 2 files checked
+more checks run once these are fixed
 $ echo $?
 2
 ```

@@ -7,13 +7,13 @@ sidebar: { order: 10 }
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`auth:` picks the credentials for a request. Write it on an api file, an api, a test, a step or an action; the closest one wins.
+`auth:` picks the credentials for a request. Write it on an api file, an api, a test, a step or an action; the closest one wins. A test with `steps` writes it as `defaults.auth`.
 
 ```yaml skip
 auth: labBearer            # by ID
 auth: none                 # no auth
 auth:                      # by ID, with values
-  id: labLogin
+  use: labLogin
   vars:
     user: bob
 ```
@@ -24,13 +24,13 @@ auth:                      # by ID, with values
 | --- | --- |
 | `auth: <id>` | Use the definition with that `id` |
 | `auth: none` | Send no auth, even if a wider level sets one |
-| `auth: {id, vars}` | Use the definition with these values over its own `vars` |
+| `auth: {use, vars}` | Use the definition `use` names, with these values over its own `vars` |
 
 | Written on | Applies to |
 | --- | --- |
 | an api file | every api in the file |
 | an api | that api |
-| a test | the test's own call and steps |
+| a test | the test's own call; with `steps`, write `defaults.auth` and it applies to every `call` step |
 | a step | that step |
 | an action | that action's call |
 
@@ -39,7 +39,6 @@ auth:                      # by ID, with values
 Set auth once for a service:
 
 ```yaml title="services/lab/lab.api.yaml (excerpt)"
-id: lab
 baseUrl: ${var.labUrl}
 auth: labBearer
 ```
@@ -62,7 +61,7 @@ tests:
   - id: logsInAsBob
     call: lab#whoami
     auth:
-      id: labLogin
+      use: labLogin
       vars:
         user: bob
 ```
@@ -71,7 +70,7 @@ tests:
 POST /login body={"password":"open-sesame","username":"bob"}
 ```
 
-Test-level auth reaches the test's own call and steps, not its lifecycle actions. In this test, `before` uses the api's auth (here none), while the call uses `labBearer`:
+Test-level auth reaches the test's own call, not its lifecycle actions. (A test with `steps` writes `defaults.auth` instead, which each `call` step uses; a bare `auth:` beside `steps` is V1019.) In this test, `before` uses the api's auth (here none), while the call uses `labBearer`:
 
 ```yaml
 tests:
@@ -100,7 +99,7 @@ GET /whoami?from=call   authorization: Bearer tok-static-9f2c
     name: Bob sees his own items
     call: lab#whoami
     auth:
-      id: labLogin
+      use: labLogin
       vars:
         user: bob
 `} />
@@ -108,7 +107,7 @@ GET /whoami?from=call   authorization: Bearer tok-static-9f2c
 ## How it behaves
 
 - Each api takes its auth from its own file, so one test can call several services and each request gets the right credentials.
-- The closest `auth:` wins: action or step, then test, then api, then api file.
+- The closest `auth:` wins: action or step, then test (`defaults.auth` when the test has `steps`), then api, then api file.
 - `auth.vars` beat the definition's own `vars`.
 
 ## Common errors

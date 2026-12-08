@@ -1,0 +1,25 @@
+type: grpc
+baseUrl: ${var.ordersUrl}
+grpc:
+  service: shop.v1.Orders
+  proto: shop/v1/orders.proto
+apis:
+  - id: getOrder
+    grpc: {rpc: GetOrder}
+    body: {orderId: o-1}
+    expect:
+      body:
+        match: {status: PLACED}
+  - id: watchOrder
+    grpc: {rpc: WatchOrder}
+    body: {orderId: o-1}
+    exchange:
+      - receive: {data: {match: {status: SHIPPED}}}
+  - id: placeOrder
+    grpc: {rpc: PlaceOrder}
+    body:
+      customerId: c-1
+      total: {cents: '1999', currency: EUR}
+      tags: [gift]
+      status: PLACED
+      deliverBy: '2026-12-24T09:00:00Z'

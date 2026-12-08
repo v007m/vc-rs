@@ -20,11 +20,12 @@ error[V2302]: `fake.location.city` takes no arguments
 5 |   city: ${fake.location.city(1)}
   |         ^^^^^^^^^^^^^^^^^^^^^^^^
 
-error[V2302]: `fake.teamCode` is a named generator and takes no arguments
+error[V2305]: `generator` takes no arguments; only `fake` generators do
  --> services/users/users.api.yaml:6:9
   |
-6 |   code: ${fake.teamCode(2)}
-  |         ^^^^^^^^^^^^^^^^^^^
+6 |   code: ${generator.teamCode(2)}
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: remove the `(…)`
 
 error[V2304]: pipe `upper` takes text, not a number
  --> services/users/users.api.yaml:7:30
@@ -33,22 +34,13 @@ error[V2304]: pipe `upper` takes text, not a number
   |                              ^^^^^
 
 error[V2302]: generator `quantity` takes nothing or two whole numbers, min then max
-  --> vibranium.config.yaml:9:7
-   |
- 9 |       min: 5
-   |       ^^^^^^
-10 |       max: 1
-   |       ^^^^^^
+ --> vibranium.config.yaml:8:11
+  |
+8 |     fake: number.int(5, 1)
+  |           ^^^^^^^^^^^^^^^^
 
-error[V2302]: a generator has one kind, but this one has several
-  --> vibranium.config.yaml:11:5
+error[V2302]: generator `label` takes nothing or one whole number from 0 to 10000
+  --> vibranium.config.yaml:10:11
    |
-11 |   - id: label
-   |     ^^^^^^^^^
-12 |     oneOf: [a, b]
-   |     ^^^^^^^^^^^^^
-13 |     lorem:
-   |     ^^^^^^
-14 |       words: 3
-   |       ^^^^^^^^
-   = help: write one of `fromRegExp`, `oneOf`, `int`, `lorem`
+10 |     fake: lorem.words(3, 4)
+   |           ^^^^^^^^^^^^^^^^^

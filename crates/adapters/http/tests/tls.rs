@@ -150,6 +150,26 @@ async fn tunnels_https_through_a_connect_proxy() -> TestResult {
     Ok(())
 }
 
+/// h2c cannot be forwarded the way plain HTTP/1.1 is, so a cleartext gRPC call tunnels too (D787).
+#[tokio::test]
+async fn tunnels_a_cleartext_grpc_call_through_a_connect_proxy() -> TestResult {
+    let mock = MockServer::start().await?;
+    let (proxy, mut seen) = connect_proxy().await?;
+    let config = ProxyConfig { http: Some(format!("http://{proxy}")), ..ProxyConfig::default() };
+    let uri = Uri::try_from(format!("grpc://{}/orders.v1.OrderService/GetOrder", mock.addr()))?;
+    let mut request = RenderedRequest::new(Method::POST, uri);
+    request.headers.insert(http::header::CONTENT_TYPE, http::HeaderValue::from_static("application/grpc"));
+    request.body = bytes::Bytes::from_static(&[0, 0, 0, 0, 5, 0x0a, 3, b'o', b'-', b'1']);
+    let transport = HttpTransport::new(&HttpOptions { proxy: config, ..HttpOptions::default() })?;
+    let exchange = transport.send(request, &SendContext::default()).await?;
+    assert_eq!((exchange.connection.protocol, exchange.connection.remote), (HttpVersion::Http2, Some(proxy)));
+    assert_eq!(exchange.response.trailers.get("grpc-status").map(http::HeaderValue::as_bytes), Some(&b"0"[..]));
+    let head = Seen::Head(format!("CONNECT {0} HTTP/1.1\r\nHost: {0}\r\n\r\n", mock.addr()));
+    assert_eq!(next(&mut seen).await, Some(head));
+    assert_eq!(next(&mut seen).await, Some(Seen::First(*b"PRI * ")), "then the HTTP/2 preface, relayed");
+    Ok(())
+}
+
 #[tokio::test]
 async fn sends_the_client_certificate_through_the_tunnel_only() -> TestResult {
     let pki = TestPki::new()?;

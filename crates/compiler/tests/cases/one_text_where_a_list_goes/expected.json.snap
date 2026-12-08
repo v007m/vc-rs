@@ -1,0 +1,150 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/one_text_where_a_list_goes/project
+---
+{
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "expected a list of one of p50, p90, p95, p99, max, errorRate, rps, iterations, found text",
+      "primary": {
+        "span": {
+          "path": "load/sample/z.load.yaml",
+          "line": 7,
+          "column": 10,
+          "endLine": 7,
+          "endColumn": 19
+        },
+        "text": "expected a list of one of p50, p90, p95, p99, max, errorRate, rps, iterations"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "write a list: `abortOn: [errorRate]`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `abortOn: [errorRate]`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "load/sample/z.load.yaml",
+              "range": {
+                "start": 96,
+                "end": 105
+              },
+              "newText": "[errorRate]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "expected a list of text, found text",
+      "primary": {
+        "span": {
+          "path": "services/sample/x.test.yaml",
+          "line": 1,
+          "column": 7,
+          "endLine": 1,
+          "endColumn": 12
+        },
+        "text": "expected a list of text"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "write a list: `tags: [smoke]`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `tags: [smoke]`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/x.test.yaml",
+              "range": {
+                "start": 6,
+                "end": 11
+              },
+              "newText": "[smoke]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V1004",
+      "severity": "error",
+      "message": "unknown key `tag` in a test",
+      "primary": {
+        "span": {
+          "path": "services/sample/x.test.yaml",
+          "line": 5,
+          "column": 5,
+          "endLine": 5,
+          "endColumn": 8
+        },
+        "text": "not a known key"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "did you mean `tags`?"
+      ],
+      "fixes": [
+        {
+          "title": "Write `tags: [smoke]`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/sample/x.test.yaml",
+              "range": {
+                "start": 62,
+                "end": 65
+              },
+              "newText": "tags"
+            },
+            {
+              "path": "services/sample/x.test.yaml",
+              "range": {
+                "start": 67,
+                "end": 72
+              },
+              "newText": "[smoke]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2302",
+      "severity": "error",
+      "message": "expected a list of text, found text",
+      "primary": {
+        "span": {
+          "path": "services/sample/y.test.yaml",
+          "line": 1,
+          "column": 7,
+          "endLine": 1,
+          "endColumn": 13
+        },
+        "text": "expected a list of text"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "write a list: `tags: [\"a, b\"]`"
+      ],
+      "fixes": []
+    }
+  ]
+}

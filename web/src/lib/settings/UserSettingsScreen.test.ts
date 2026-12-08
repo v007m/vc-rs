@@ -73,7 +73,7 @@ describe('UserSettingsScreen', () => {
     const { user } = await rendered();
     await user.type(screen.getByRole('textbox', { name: 'Key' }), 'plugins.allowUnconfined');
     await user.click(screen.getByRole('button', { name: 'Set' }));
-    expect(screen.getByText(/Use profile, defaults/)).toBeTruthy();
+    expect(screen.getByText(/Use profiles, limits/)).toBeTruthy();
     expect(screen.queryByText(/unsaved/)).toBeNull();
   });
 
@@ -103,7 +103,7 @@ describe('UserSettingsScreen', () => {
   it('shows the engine refusal inline', async () => {
     const refusal = new ConnectError('edit 1: profile names no profile', Code.InvalidArgument);
     const { user } = await rendered(refusal);
-    await user.type(screen.getByRole('textbox', { name: 'Key' }), 'profile');
+    await user.type(screen.getByRole('textbox', { name: 'Key' }), 'profiles');
     await user.type(screen.getByRole('textbox', { name: 'Value' }), 'nope');
     await user.click(screen.getByRole('button', { name: 'Set' }));
     await user.click(screen.getByRole('button', { name: 'Preview' }));

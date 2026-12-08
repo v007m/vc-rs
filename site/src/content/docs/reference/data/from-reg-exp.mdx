@@ -1,6 +1,6 @@
 ---
 title: "`fromRegExp` patterns"
-description: "The regex subset that fake.string.fromRegExp and fromRegExp generators can make text from, with real samples and the V2309 messages."
+description: "The regex subset that fake.string.fromRegExp, and named generators that call it, can make text from, with real samples and the V2309 messages."
 sidebar: { order: 2 }
 ---
 
@@ -14,7 +14,7 @@ body:
   orderCode: ${fake.string.fromRegExp('[A-Z]{3}-\d{4}')}    # BHI-0220
 ```
 
-The same patterns work in a [named generator](/vc-rs/reference/data/named-generators/) of kind `fromRegExp`.
+The same patterns work in a [named generator](/vc-rs/reference/data/named-generators/) that calls `string.fromRegExp`.
 
 ## Syntax
 
@@ -39,17 +39,17 @@ A pattern can make at most 10,000 characters.
 
 ## Examples
 
-All samples are real output with `--seed 3`.
+All samples are real output with `--seed 3`, each template run on its own.
 
 | Template | Sample |
 | --- | --- |
 | `${fake.string.fromRegExp('[A-Z]{3}-\d{4}')}` | `BHI-0220` |
-| `${fake.string.fromRegExp('(red\|green\|blue)-[a-f0-9]{6}')}` | `green-0dbefe` |
+| `${fake.string.fromRegExp('(red\|green\|blue)-[a-f0-9]{6}')}` | `red-4c69ed` |
 | `${fake.string.fromRegExp('(?:ab){2,3}')}` | `ababab` |
-| `${fake.string.fromRegExp('[^,]{5}')}` | `Q6sX&` |
-| `${fake.string.fromRegExp('.{8}')}` | `4,}F+<_+` |
-| `${fake.string.fromRegExp('x+y*')}` | `xxxxxxxxyyyyyyyyyy` |
-| `${fake.string.fromRegExp('^colou?r$')}` | `color` |
+| `${fake.string.fromRegExp('[^,]{5}')}` | `%0Oh"` |
+| `${fake.string.fromRegExp('.{8}')}` | `[,54JMTO` |
+| `${fake.string.fromRegExp('x+y*')}` | `xxxxxxxxxxyyyyyyy` |
+| `${fake.string.fromRegExp('^colou?r$')}` | `colour` |
 
 ### An order code in a request body
 
@@ -75,12 +75,12 @@ tests:
 
 ### A reusable pattern
 
-When the same pattern appears in many files, give it a name in `vibranium.config.yaml` and write `${fake.teamName}` instead:
+When the same pattern appears in many files, give it a name in `vibranium.config.yaml` and write `${generator.teamName}` instead:
 
 ```yaml title="vibranium.config.yaml"
 generators:
   - id: teamName
-    fromRegExp: "[A-Z][a-z]{4,12} Team"     # Kuuxm Team
+    fake: "string.fromRegExp('[A-Z][a-z]{4,12} Team')"     # Kuuxm Team
 ```
 
 ## Try it

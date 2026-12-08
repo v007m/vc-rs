@@ -13,7 +13,7 @@ import Playground from '~/components/Playground.svelte';
 
 ```yaml title="services/pets/pets.api.yaml"
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 ```
@@ -24,9 +24,9 @@ source:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `source.openapi` | path or URL | — | yes | The spec. A path is relative to the project root |
+| `source.openapi` | path or URL | — | yes | The spec. A path is read from the api file's folder, or from the project root when it starts with `/` |
 | `source.include` | list of tags or path prefixes | every operation | no | Only operations with one of these tags or under one of these paths are imported and synced |
-| `source.only` | list of operation IDs | every operation | no | Only these operations are imported and synced. `vc import --only` writes it |
+| `source.operations` | list of operation IDs | every operation | no | Only these operations are imported and synced. `vc import --operation` writes it |
 | `source.headers` | map of templates | — | no | Headers sent when fetching a protected spec URL, such as an auth token. They read `${var.…}`, `${env.…}` and `${secret.…}`, and go only to the spec URL's own scheme, host and port |
 
 Each api that came from the spec also carries an [`operationId`](/vc-rs/reference/syntax/operation-id/). That is how `vc sync` matches an api to its operation.
@@ -78,11 +78,10 @@ $ vc import openapi specs/pets.yaml --id pets --include pets
 The new api file:
 
 ```yaml title="services/pets/pets.api.yaml"
-id: pets
 name: Pets
 baseUrl: ${var.sampleUrl}
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 
@@ -140,17 +139,17 @@ $ echo $?
 
 ```yaml title="services/pets/pets.api.yaml (excerpt)"
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 ```
 
-`only` takes operation IDs. `vc import openapi specs/pets.yaml --only listPets --only getPet` writes it, and `vc sync` then leaves out an operation the spec adds later. With both keys, an operation must match both.
+`operations` takes operation IDs. `vc import openapi specs/pets.yaml --operation listPets --operation getPet` writes it, and `vc sync` then leaves out an operation the spec adds later. With both keys, an operation must match both.
 
 ```yaml title="services/pets/pets.api.yaml (excerpt)"
 source:
-  openapi: specs/pets.yaml
-  only:
+  openapi: /specs/pets.yaml
+  operations:
     - listPets
     - getPet
 ```
@@ -184,7 +183,7 @@ The headers are rendered under the active profiles (`--profile`, else the `defau
 <Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 source:
-  openapi: specs/pets.yaml
+  openapi: /specs/pets.yaml
   include:
     - pets
 apis:
@@ -219,18 +218,17 @@ apis:
 
 ```console
 $ vc check
-error[V1005]: a source needs `openapi`
+error[V1005]: `source` needs `openapi`
  --> services/src1/src1.api.yaml:3:3
   |
 3 |   include: [pets]
   |   ^^^^^^^ `openapi` is missing
-  = help: add `openapi: specs/users.yaml`: A URL or a file, JSON or YAML
+  = help: add `openapi: /specs/users.yaml`: A URL, or a file from this file's folder or, starting with `/`, from the project root; JSON or YAML
 
 1 error · 0 warnings · 3 files checked
 ```
 
-A spec path that names no file in the project fails `vc check`. A URL is not fetched; a wrong one shows up when you
-sync.
+A spec path that names no file fails `vc check`. A URL is not fetched; a wrong one shows up when you sync. A bare path that names no file beside the api file but one at the project root is [V1019](/vc-rs/reference/diagnostics/v1019/), and its fix writes the path with a leading `/`.
 
 ```console
 $ vc check
@@ -238,15 +236,15 @@ error[V2004]: `source.openapi` names specs/nope.yaml, which is not in the projec
  --> services/src1/src1.api.yaml:3:12
   |
 3 |   openapi: specs/nope.yaml
-  |            ^^^^^^^^^^^^^^^ no file at specs/nope.yaml
+  |            ^^^^^^^^^^^^^^^ no file at services/src1/specs/nope.yaml
   = note: `vc sync` reads the spec from it
-  = help: `source.openapi` paths are relative to the project root
+  = help: a path is read from this file's folder; one that starts with `/` is read from the project root
 ```
 
 | Code | When |
 | --- | --- |
 | [V1005](/vc-rs/reference/diagnostics/v1005/) | `source` is present without `openapi` |
-| [V2004](/vc-rs/reference/diagnostics/v2004/) | `openapi` is a path that names no file in the project |
+| [V2004](/vc-rs/reference/diagnostics/v2004/) | `openapi` is a path that names no file (beside the api file, or at the project root when it starts with `/`) |
 
 Exit code `4` from `vc sync --check` means drift, not an error in your files.
 

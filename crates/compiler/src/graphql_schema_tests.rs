@@ -19,7 +19,7 @@ fn file(path: &str, text: &str) -> SourceFile {
 /// that calls it.
 fn service(service: &str, schema: &str) -> [SourceFile; 2] {
     let api = format!(
-        "type: graphql\nbaseUrl: ${{var.baseUrl}}\ngraphql:\n  schema: {schema}\napis:\n  - id: me\n    body:\n      query: 'query Me {{ users {{ id }} }}'\n"
+        "type: graphql\nbaseUrl: ${{var.baseUrl}}\ngraphql:\n  schema: {schema}\napis:\n  - id: me\n    graphql:\n      document: 'query Me {{ users {{ id }} }}'\n"
     );
     let test = format!("tests:\n  - id: getsMe\n    call: {service}#me\n");
     [

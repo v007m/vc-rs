@@ -22,9 +22,9 @@ use crate::{Engine, EngineError, PlanRequest, SelectRequest};
 /// What `--changed` compares against when no ref is given: the working tree's changes.
 const DEFAULT_BASE: &str = "HEAD";
 /// Files every test reads: a change to one selects every test.
-const SHARED: &[&str] = &["vibranium.config.yaml", ".env.schema"];
+const SHARED: &[&str] = &["vibranium.config.yaml", "vibranium.config.json", ".env.schema"];
 /// What a save in `vc watch` selects every test for: the shared files and the local `.env`.
-const SAVED_SHARED: &[&str] = &["vibranium.config.yaml", ".env.schema", ".env"];
+const SAVED_SHARED: &[&str] = &["vibranium.config.yaml", "vibranium.config.json", ".env.schema", ".env"];
 
 /// What a run would do, without sending a request.
 #[derive(Clone, Debug)]
@@ -137,9 +137,10 @@ impl Engine {
     pub(crate) fn prepare(&self, request: &PlanRequest, extra: Extra) -> Result<Prepared, EngineError> {
         let Extra { mut flags, rerun, seed, strict } = extra;
         flags.splice(0..0, profile_flag(&request.profiles));
-        let Layered { mut program, notices, settings, environment, dot_env, .. } =
+        let Layered { mut program, notices, mut settings, environment, dot_env, .. } =
             self.layered(&request.sets, &flags)?;
         settings.apply(&mut program);
+        settings.repeat = request.repeat;
         let (profiles, names) = profiles(&program, settings.profiles.as_ref())?;
         let mut selection = self.selection(&request.select)?;
         if !rerun.is_empty() {
@@ -148,14 +149,17 @@ impl Engine {
         let mut draw = Draw::new(seed);
         let inputs = RunInputs::new(Arc::clone(&draw.random), Arc::clone(&environment));
         let inputs = inputs.with_profiles(profiles.clone()).with_vars(run::vars(&settings.vars));
+        let inputs = inputs.with_overrides(run::vars(&settings.overrides)).with_repeat(settings.repeat);
         let today = Some(self.clock.today().to_string());
         let options = PlanOptions { repeat: request.repeat, today, strict, ..PlanOptions::default() };
-        let plan = examples::planned(&program, &selection, (inputs, &mut draw, options))?;
+        let plan = examples::planned(&program, &selection, (inputs, &mut draw, options))
+            .map_err(|error| since(error, &request.select))?;
         if !rerun.is_empty() {
             failed::none_left(&plan)?;
         }
         let mut notices = notices;
         notices.extend(vc_planner::no_rows_notices(&program, &plan));
+        notices.extend(crate::var_shadow::notices(&program, &settings));
         Ok(Prepared { program, plan: Arc::new(plan), settings, profiles, names, notices, environment, dot_env, draw })
     }
 
@@ -194,6 +198,30 @@ impl Engine {
     }
 }
 
+/// `error` with what `select` counts its changes from, when it is the refusal of a selection that
+/// touches no test.
+fn since(error: EngineError, select: &SelectRequest) -> EngineError {
+    if !matches!(error, EngineError::NothingChanged { .. }) {
+        return error;
+    }
+    let since = match (&select.saved, select.changed.as_deref(), select.changed_since) {
+        (None, Some(base), _) => format!("`{}`", if base.is_empty() { DEFAULT_BASE } else { base }),
+        (None, None, Some(window)) => format!("`{}`", window_text(window)),
+        _ => "the last run".to_owned(),
+    };
+    EngineError::NothingChanged { since }
+}
+
+/// `window` as `--changed-since` takes it: whole days or hours.
+fn window_text(window: Duration) -> String {
+    let hours = window.as_secs() / 3600;
+    match hours {
+        0 => format!("{}s", window.as_secs()),
+        h if h % 24 == 0 => format!("{}d", h / 24),
+        h => format!("{h}h"),
+    }
+}
+
 /// The IDs of the definition files among `paths`; `None`, every file, when one is `shared`.
 fn affected(paths: &[SourcePath], shared: &[&str]) -> Option<BTreeSet<String>> {
     if paths.iter().any(|path| shared.contains(&path.as_str())) {
@@ -204,7 +232,7 @@ fn affected(paths: &[SourcePath], shared: &[&str]) -> Option<BTreeSet<String>> {
 
 /// `--profile`'s entry, when profiles are named: a comma list of them all, in order.
 pub fn profile_flag(profiles: &[String]) -> Option<ConfigEntry> {
-    (!profiles.is_empty()).then(|| ConfigEntry::new("profile", profiles.join(","), "--profile"))
+    (!profiles.is_empty()).then(|| ConfigEntry::new("profiles", profiles.join(","), "--profile"))
 }
 
 /// The active profiles, by ID and by name: those `named`, else the ones marked `default: true`
@@ -225,6 +253,10 @@ pub fn profiles(program: &Program, named: Option<&Named>) -> Result<ActiveProfil
 pub fn plan_error(error: PlanError, program: &Program) -> EngineError {
     match error {
         PlanError::Diagnostics(found) => invalid(found.into_iter().collect(), program.files.clone(), Vec::new()),
+        PlanError::NothingChanged => EngineError::NothingChanged { since: String::new() },
+        nothing @ PlanError::NothingSelected { .. } => {
+            EngineError::NothingSelected { reason: nothing.to_string(), help: nothing.help() }
+        }
         other => EngineError::Selection { reason: other.to_string(), help: other.help() },
     }
 }

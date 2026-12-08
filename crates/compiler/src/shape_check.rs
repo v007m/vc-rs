@@ -3,11 +3,11 @@
 //! (V2302), and one-of groups (V2201).
 //! Values the next stage compiles (templates, units, matchers, CEL) are collected as leaves.
 
-use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::Date;
 use vc_parser::{Entry, Node, ScalarKind, Value};
 
-use crate::shapes::{Key, Scope, Shape, Ty, Unit};
+use crate::shapes::{Key, Scope, Shape, Ty, Unit, article, mismatch, takes};
 use crate::suggest::{self, Misspelling};
 
 /// What a leaf compiles to.
@@ -50,6 +50,10 @@ pub struct Walk {
     /// Every problem found.
     pub diagnostics: Diagnostics,
 }
+
+/// The top-level key editors read the schema's URL from (`"$schema": "…"`, common in JSON): it
+/// is allowed in every kind of file and ignored.
+const EDITOR_SCHEMA: &str = "$schema";
 
 /// The shape whose `id`s name steps.
 const STEP_SHAPE: &str = "action";
@@ -130,16 +134,24 @@ impl Walker {
 
     fn map(&mut self, node: &Node, shape: &'static Shape, scope: Scope) {
         let Value::Map(entries) = &node.value else {
-            let message = format!("expected {} map, found {}", article(shape.title), found(node));
+            let message = format!("expected {} map, found {}", noun_of(shape.title), found(node));
             return self.push(Diagnostic::new(Code::V2302, node.span, message));
         };
         for (index, entry) in entries.iter().enumerate() {
+            if self.path.is_empty() && entry.key == EDITOR_SCHEMA {
+                continue;
+            }
             let Some(key) = shape.find(&entry.key) else {
-                self.push(unknown_key(entry, shape));
+                self.push(unknown_key(entry, (entries, shape)));
                 continue;
             };
             self.path.push(index);
-            self.value(&entry.value, key.ty, scope.with(key.scope).with(sibling_scope(shape, entries, key)));
+            let scope = scope.with(key.scope).with(sibling_scope(shape, entries, key));
+            match crate::shapes::one_for_list(entry, key) {
+                Some(found) => self.push(found),
+                None if !accepts(key.ty, &entry.value) => self.push(takes(key, &entry.value)),
+                None => self.value(&entry.value, key.ty, scope),
+            }
             self.path.pop();
             self.least(&entry.value, key);
             self.most(&entry.value, key);
@@ -180,12 +192,12 @@ impl Walker {
     fn one_of(&mut self, node: &Node, shape: &'static Shape) {
         let Some(group) = shape.one_of else { return };
         let written: Vec<&Entry> = node.entries().iter().filter(|e| group.keys.contains(&e.key.as_str())).collect();
-        let keys = suggest::quoted(group.keys);
+        let keys = suggest::quoted_or(group.keys);
         let diagnostic = match written.as_slice() {
             [_] => return,
             [] => {
                 let at = node.entries().first().map_or(node.span, |entry| entry.key_span);
-                Diagnostic::new(group.code, at, format!("{} needs one of {keys}", article(shape.title)))
+                Diagnostic::new(group.code, at, format!("{} needs {keys}", noun_of(shape.title)))
             }
             [first, second, ..] => Diagnostic::new(group.code, second.key_span, format!("write only one of {keys}"))
                 .label(format!("`{}` is also written", second.key))
@@ -218,30 +230,12 @@ fn sibling_scope(shape: &Shape, entries: &[Entry], key: &Key) -> Scope {
         .fold(Scope::NONE, |scope, (_, added)| scope.with(*added))
 }
 
-/// Whether `node` fits `ty` all the way down, so the shape check reports nothing in it: a later
-/// stage that finds it does not fit leaves the report to the shape check, not making a second.
-pub fn fits(ty: Ty, node: &Node) -> bool {
-    if !accepts(ty, node) {
-        return false;
-    }
-    match (ty, &node.value) {
-        (Ty::Obj(shape), Value::Map(entries)) => {
-            entries.iter().all(|entry| shape().find(&entry.key).is_some_and(|key| fits(key.ty, &entry.value)))
-        }
-        (Ty::List(item), Value::Seq(items)) => items.iter().all(|child| fits(*item, child)),
-        (Ty::MapOf(item), Value::Map(entries)) => entries.iter().all(|entry| fits(*item, &entry.value)),
-        (Ty::Either(alternatives), _) => alternatives.iter().any(|ty| fits(*ty, node)),
-        (Ty::Enum(words), _) => node.as_str().is_none_or(|text| words.contains(&text)),
-        _ => true,
-    }
-}
-
 /// Whether `node` has the kind `ty` takes; scalars are checked loosely where the next stage
 /// parses them (durations, sizes, statuses).
-fn accepts(ty: Ty, node: &Node) -> bool {
+pub fn accepts(ty: Ty, node: &Node) -> bool {
     match ty {
         Ty::Either(alternatives) => alternatives.iter().any(|ty| accepts(*ty, node)),
-        Ty::Status | Ty::Value | Ty::Matcher(_) => true,
+        Ty::Status | Ty::Value | Ty::Matcher(_) | Ty::Ordering(_) => true,
         Ty::Obj(_) | Ty::MapOf(_) => matches!(node.value, Value::Map(_)),
         Ty::List(_) => matches!(node.value, Value::Seq(_)),
         Ty::Schema => matches!(node.value, Value::Map(_)) || node.as_str().is_some(),
@@ -253,7 +247,7 @@ fn accepts(ty: Ty, node: &Node) -> bool {
 fn scalar_accepts(ty: Ty, kind: ScalarKind) -> bool {
     match ty {
         Ty::Int => kind == ScalarKind::Int,
-        Ty::Bool => kind == ScalarKind::Bool,
+        Ty::Bool | Ty::False => kind == ScalarKind::Bool,
         Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) => kind == ScalarKind::String,
         _ => kind != ScalarKind::Null,
     }
@@ -265,7 +259,7 @@ const fn leaf_ty(ty: Ty) -> Option<LeafTy> {
         Ty::Duration => Some(LeafTy::Duration),
         Ty::Size => Some(LeafTy::Size),
         Ty::Status => Some(LeafTy::Status),
-        Ty::Matcher(unit) => Some(LeafTy::Matcher(unit)),
+        Ty::Matcher(unit) | Ty::Ordering(unit) => Some(LeafTy::Matcher(unit)),
         Ty::Cel => Some(LeafTy::Cel),
         Ty::Value => Some(LeafTy::Value),
         _ => None,
@@ -304,52 +298,23 @@ fn whole(node: &Node) -> Option<i64> {
     node.as_scalar().filter(|scalar| scalar.kind == ScalarKind::Int).and_then(|scalar| scalar.text.parse().ok())
 }
 
-/// How a message names what `ty` takes: a map by its first keys, not by its shape's name.
-fn expected(ty: Ty) -> String {
-    match ty {
-        Ty::Obj(shape) => format!("a map of {}", first_keys(shape())),
-        Ty::List(Ty::Obj(shape)) => format!("a list of maps of {}", first_keys(shape())),
-        other => other.describe(),
-    }
-}
-
-/// `` `min`, `max` ``: a shape's first three keys, and `…` when it has more.
-fn first_keys(shape: &Shape) -> String {
-    let names: Vec<String> = shape.all_keys().take(3).map(|key| format!("`{}`", key.name)).collect();
-    let more = if shape.all_keys().nth(3).is_some() { ", …" } else { "" };
-    format!("{}{more}", names.join(", "))
-}
-
-fn mismatch(node: &Node, ty: Ty) -> Diagnostic {
-    let message = format!("expected {}, found {}", expected(ty), found(node));
-    let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label(format!("expected {}", expected(ty)));
-    match unquoted(node, ty) {
-        Some(text) => {
-            let help = format!("write `{text}` without quotes");
-            let fix = Fix::certain(format!("Write {text} without quotes"), vec![TextEdit::replace(node.span, text)]);
-            diagnostic.help(help).fix(fix)
-        }
-        None => diagnostic,
-    }
-}
-
-/// The text of a quoted scalar that reads as the integer or boolean `ty` takes.
-fn unquoted(node: &Node, ty: Ty) -> Option<String> {
-    let scalar = node.as_scalar().filter(|scalar| scalar.kind == ScalarKind::String)?;
-    let plain = vc_parser::Scalar::new(scalar.text.clone(), vc_parser::ScalarStyle::Plain);
-    let wanted = match ty {
-        Ty::Int => matches!(plain.kind, ScalarKind::Int),
-        Ty::Bool => plain.kind == ScalarKind::Bool,
-        _ => false,
-    };
-    wanted.then_some(plain.text)
-}
-
-fn unknown_key(entry: &Entry, shape: &'static Shape) -> Diagnostic {
-    let message = format!("unknown key `{}` in {}", entry.key, shape.title);
+/// V1004 for `entry`, a key of `shape` that is not known. A key the map already writes is never
+/// the target of a fix: renaming into it would write it twice (D908).
+fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> Diagnostic {
+    let message = format!("unknown key `{}` in {}", entry.key, noun_of(shape.title));
     let diagnostic = Diagnostic::new(Code::V1004, entry.key_span, message).label("not a known key");
     let known: Vec<&str> = shape.all_keys().map(|key| key.name).collect();
-    suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: &known })
+    let mut hinted = suggest::hint(diagnostic, &Misspelling { word: &entry.key, span: entry.key_span, known: &known });
+    let writes_a_sibling = |fix: &vc_diagnostics::Fix| {
+        fix.edits.iter().any(|edit| siblings.iter().any(|sibling| sibling.key == edit.new_text))
+    };
+    let plural = shape.all_keys().find_map(|key| crate::shapes::plural_fix(entry, key));
+    hinted.fixes = plural.map_or(hinted.fixes, |fix| vec![fix]);
+    hinted.fixes.retain(|fix| !writes_a_sibling(fix));
+    match crate::shapes::unknown_key_help(shape.title, &entry.key) {
+        Some(help) => hinted.help(help),
+        None => hinted,
+    }
 }
 
 /// The key `name` missing from `node`, at its first key: V1005, or the code `shape` gives the
@@ -358,7 +323,7 @@ fn unknown_key(entry: &Entry, shape: &'static Shape) -> Diagnostic {
 pub fn missing_key(node: &Node, shape: &'static Shape, (name, subject): (&str, Option<&str>)) -> Diagnostic {
     let at = node.entries().first().map_or(node.span, |entry| entry.key_span);
     let key = shape.find(name);
-    let subject = subject.map_or_else(|| article(shape.title), str::to_owned);
+    let subject = subject.map_or_else(|| noun_of(shape.title), str::to_owned);
     let help = key.map_or_else(|| format!("add `{name}`: {subject} cannot be sent without it"), add_key);
     let code = key.map_or(Code::V1005, |key| key.missing);
     Diagnostic::new(code, at, format!("{subject} needs `{name}`")).label(format!("`{name}` is missing")).help(help)
@@ -369,10 +334,9 @@ fn add_key(key: &Key) -> String {
     format!("add `{written}`: {}", key.doc)
 }
 
-/// "an api", "a test".
-fn article(title: &str) -> String {
-    let vowel = title.starts_with(['a', 'e', 'i', 'o', 'u']);
-    format!("{} {title}", if vowel { "an" } else { "a" })
+/// "an api", "`expect.body`": the shape's noun (D941); a shape without one is a bug a test finds.
+fn noun_of(title: &str) -> String {
+    crate::shapes::noun(title).map_or_else(|| article(title), str::to_owned)
 }
 
 #[cfg(test)]

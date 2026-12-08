@@ -6,7 +6,7 @@ tests:
         schema:
           type: object
           properties:
-            age: {type: integr}
+            age: {$type: integr}
   - id: pollsWithANegativeLength
     call: users#get
     poll:
@@ -34,9 +34,9 @@ tests:
     call: users#get
     expect:
       body:
-        schema: ../../schemas/remote.json
+        schema: {$file: ../../schemas/remote.json}
   - id: namesItsFileByAVar
     call: users#get
     expect:
       body:
-        schema: ${var.schemaFile}
+        schema: {$file: "${var.schemaFile}"}

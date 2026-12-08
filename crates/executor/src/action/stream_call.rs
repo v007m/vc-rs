@@ -5,14 +5,14 @@
 use std::slice;
 use std::time::Duration;
 
-use http::{HeaderName, HeaderValue};
+use bytes::{Bytes, BytesMut};
+use http::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
 use tokio::time::{self, Instant};
 use vc_diagnostics::Code;
-use vc_interfaces::{MessageStream, StreamFrame};
+use vc_interfaces::{MessageStream, OutgoingFrame, StreamFrame};
 use vc_model::{
-    Action, ActionId, Api, CheckKind, CheckResult, Exchange, ExchangeItem, ExchangeKind, Failure, Matcher, Origin,
-    SourceSpan, StreamMessage, TemplateValue,
+    Action, ActionId, Api, Exchange, ExchangeItem, ExchangeKind, Failure, Matcher, Origin, StreamMessage, TemplateValue,
 };
 
 use super::exchange::{ExchangeCursor, Fed, Item, Unmet};
@@ -84,19 +84,6 @@ enum Ended {
     Failed(Failure),
 }
 
-impl Ended {
-    fn reason(&self) -> String {
-        match self {
-            Self::Done | Self::Refused(_) => "the exchange ended".to_owned(),
-            Self::Failed(failure) => failure.message.clone(),
-            Self::Closed => "the stream closed".to_owned(),
-            Self::Dropped(error) => format!("the connection dropped ({error})"),
-            Self::Unresumed(reason) => format!("the reconnect failed ({reason})"),
-            Self::TimedOut(limit) => format!("the {limit:?} time limit passed"),
-        }
-    }
-}
-
 /// One exchange item as the driver reads it.
 struct Shape<'a> {
     send: Option<&'a TemplateValue>,
@@ -112,6 +99,9 @@ fn shape(kind: &ExchangeKind) -> Shape<'_> {
     }
 }
 
+/// A rendered `send` value and the frame it goes out as.
+type Sent = (Value, OutgoingFrame);
+
 /// One stream call's state across its connections.
 struct Session<'a> {
     runtime: &'a dyn StreamRuntime,
@@ -119,9 +109,11 @@ struct Session<'a> {
     shapes: Vec<Shape<'a>>,
     cursor: ExchangeCursor,
     decoder: Box<dyn Decoder>,
-    sends: Vec<Option<Value>>,
+    sends: Vec<Option<Sent>>,
     items: Vec<Value>,
     messages: Vec<StreamMessage>,
+    trailers: HeaderMap,
+    finished: bool,
     kept: u64,
     limit: u64,
     timeout: Duration,
@@ -129,15 +121,15 @@ struct Session<'a> {
 }
 
 impl<'a> Session<'a> {
-    /// A session for `asked`, its sends rendered before anything opens (D377).
+    /// A session for `asked`, its sends rendered and encoded before anything opens (D377).
     fn new(
         runtime: &'a dyn StreamRuntime,
         asked: Asked<'a>,
         (render, call): (&Render<'_>, &Call),
     ) -> Result<Self, Failure> {
         let shapes: Vec<_> = asked.items().iter().map(|item| shape(&item.kind)).collect();
-        let rendered = shapes.iter().map(|shape| shape.send.map(|value| render.value(value)).transpose());
-        let sends = rendered.collect::<Result<Vec<_>, _>>().map_err(request::failed)?;
+        let sends = shapes.iter().map(|shape| shape.send.map(|value| sent(runtime, render, value)).transpose());
+        let sends = sends.collect::<Result<Vec<_>, _>>()?;
         let plan = shapes
             .iter()
             .map(|shape| if shape.send.is_some() { Item::Send } else { Item::Receive(shape.entries.len()) });
@@ -151,6 +143,8 @@ impl<'a> Session<'a> {
             decoder: runtime.decoder(),
             sends,
             messages: Vec::new(),
+            trailers: HeaderMap::new(),
+            finished: false,
             kept: 0,
             limit: call.ctx.body_limit.bytes(),
             timeout: call.timeout,
@@ -163,8 +157,11 @@ impl<'a> Session<'a> {
     async fn converse(
         &mut self,
         (flight, render): (&Flight, &mut Render<'_>),
-        call: Call,
+        mut call: Call,
     ) -> Result<(Exchange, Ended, Option<Opening>), Failure> {
+        if self.runtime.folds() {
+            call.request.body = self.fold(&call.request.body);
+        }
         let mut opening = flight.open(call.clone()).await?;
         self.deadline = Instant::now() + call.timeout;
         let head = opening.head.clone();
@@ -187,12 +184,14 @@ impl<'a> Session<'a> {
             return Ok(Ended::Refused(reason));
         }
         let Some(stream) = opening.stream.as_deref_mut() else { return Ok(Ended::Closed) };
+        let drains = self.runtime.drains();
         loop {
             self.send_due(stream).await?;
-            if self.cursor.is_done() && !self.cursor.reads_to_end() {
+            if self.cursor.is_done() && !self.cursor.reads_to_end() && !drains {
                 return Ok(Ended::Done);
             }
             let frame = match time::timeout_at(self.deadline, stream.next()).await {
+                Err(_) if drains && self.cursor.is_done() => return Ok(Ended::Done),
                 Err(_) => return Ok(Ended::TimedOut(self.timeout)),
                 Ok(None) => return Ok(Ended::Closed),
                 Ok(Some(Err(error))) => return Ok(Ended::Dropped(error.to_string())),
@@ -202,21 +201,41 @@ impl<'a> Session<'a> {
         }
     }
 
-    /// Sends each `send` item the cursor reached.
+    /// The opening request's `body` with the `send` items ahead of the first `receive` after it
+    /// (D829).
+    fn fold(&mut self, body: &Bytes) -> Bytes {
+        let mut folded = BytesMut::from(body.as_ref());
+        while let Some(item) = self.cursor.next_send() {
+            let Some((value, frame)) = self.sends.get_mut(item).and_then(Option::take) else { continue };
+            match frame {
+                OutgoingFrame::Binary(bytes) => folded.extend_from_slice(&bytes),
+                OutgoingFrame::Text(text) => folded.extend_from_slice(text.as_bytes()),
+            }
+            self.keep(item, value);
+        }
+        folded.freeze()
+    }
+
+    /// Sends each `send` item the cursor reached, then, once none is ahead, ends what the client
+    /// sends (a gRPC half-close, D829).
     async fn send_due(&mut self, stream: &mut dyn MessageStream) -> Result<(), Failure> {
         while let Some(item) = self.cursor.next_send() {
-            let value = self.sends.get_mut(item).and_then(Option::take).unwrap_or(Value::Null);
-            let frame = self.runtime.encode(&value);
-            let Ok(sent) = time::timeout_at(self.deadline, stream.send(frame)).await else {
-                let message = format!("a `send` did not go out within the {:?} time limit", self.timeout);
-                return Err(Failure::new(message).with_code(Code::V5104.to_string()));
-            };
-            sent.map_err(|error| Failure::new(error.to_string()).with_code(error.code().to_string()))?;
-            if let Some(slot) = self.items.get_mut(item) {
-                *slot = value;
-            }
+            let Some((value, frame)) = self.sends.get_mut(item).and_then(Option::take) else { continue };
+            within((self.deadline, self.timeout), "a `send` did not go out", stream.send(frame)).await?;
+            self.keep(item, value);
+        }
+        if !self.finished && !self.cursor.sends_ahead() {
+            self.finished = true;
+            within((self.deadline, self.timeout), "the stream did not half-close", stream.finish()).await?;
         }
         Ok(())
+    }
+
+    /// Fills `item` with the `value` it sent.
+    fn keep(&mut self, item: usize, value: Value) {
+        if let Some(slot) = self.items.get_mut(item) {
+            *slot = value;
+        }
     }
 
     /// Decodes `frame` and feeds each message it completes to the cursor.
@@ -225,6 +244,10 @@ impl<'a> Session<'a> {
         if self.kept > self.limit {
             let message = format!("the stream's messages are larger than {} bytes", self.limit);
             return Err(Failure::new(message).with_code(Code::V5105.to_string()));
+        }
+        if let StreamFrame::Trailers(trailers) = frame {
+            self.trailers = trailers;
+            return Ok(());
         }
         for message in self.decoder.push(frame) {
             self.take(judge, message);
@@ -287,52 +310,27 @@ impl<'a> Session<'a> {
             read => (read.unwrap_or_else(Ended::Failed), Some(opening)),
         }
     }
+}
 
-    /// The call's answer: the head with every message, the `exchange` items and the failure.
-    fn answer(self, judge: &Judge<'_>, (head, ended): (Exchange, Ended)) -> Answer {
-        let failed = match ended {
-            Ended::Refused(reason) => self.refused(&head, &reason),
-            Ended::Failed(failure) => Some(self.failure(failure)),
-            ended => self.unmet(judge, &ended),
-        };
-        let exchange = Exchange { messages: self.messages, ..head };
-        Answer { exchange, items: Some(self.items), checks: failed.into_iter().collect() }
-    }
+/// Awaits `step` before `deadline`: V5104, naming `timeout`, when it passes, else the step's own
+/// error.
+async fn within(
+    (deadline, timeout): (Instant, Duration),
+    what: &str,
+    step: impl Future<Output = Result<(), vc_interfaces::TransportError>>,
+) -> Result<(), Failure> {
+    let Ok(done) = time::timeout_at(deadline, step).await else {
+        let message = format!("{what} within the {} time limit", vc_model::Duration::new(timeout));
+        return Err(Failure::new(message).with_code(Code::V5104.to_string()));
+    };
+    done.map_err(|error| Failure::new(error.to_string()).with_code(error.code().to_string()))
+}
 
-    /// V5131 at the first `receive`; with none, at the step, and only when the head itself
-    /// succeeded, as a failed head already fails its status check.
-    fn refused(&self, head: &Exchange, reason: &str) -> Option<CheckResult> {
-        let receive = self.asked.items().iter().zip(&self.shapes).find(|(_, shape)| shape.send.is_none());
-        let succeeded = self.asked.api.success_status().matches(head.response.status.as_u16());
-        let at = match receive {
-            Some((item, _)) => (self.asked.origin(), item.span),
-            None if succeeded => (Origin::Action(self.asked.action.0), self.asked.action.1.span),
-            None => return None,
-        };
-        Some(failed(at, Some(Code::V5131.to_string()), format!("the stream did not open: {reason}")))
-    }
-
-    /// The failed `messages` check at the step for a failure after the stream opened, under
-    /// the failure's own code (D425).
-    fn failure(&self, failure: Failure) -> CheckResult {
-        let at = (Origin::Action(self.asked.action.0), self.asked.action.1.span);
-        failed(at, failure.code, failure.message)
-    }
-
-    /// V5130 at the `receive` still waiting, with what it expected and the messages since the
-    /// last match.
-    fn unmet(&self, judge: &Judge<'_>, ended: &Ended) -> Option<CheckResult> {
-        let Unmet { item, entries, since } = self.cursor.unmet()?;
-        let (written, shape) = (self.asked.items().get(item)?, self.shapes.get(item)?);
-        let mut expected = entries.iter().filter_map(|&entry| shape.entries.get(entry));
-        let mut expected = expected.by_ref().map(|matcher| judge.expected(matcher).unwrap_or_default());
-        let reason = format!("no message matched before {}", ended.reason());
-        let mut result = failed((self.asked.origin(), written.span), Some(Code::V5130.to_string()), reason);
-        result.expected =
-            if shape.grouped { Value::Array(expected.collect()) } else { expected.next().unwrap_or_default() };
-        result.actual = Some(self.messages.get(since..).unwrap_or_default().iter().map(object).collect());
-        Some(result)
-    }
+/// The `send` value `value` renders to, and the frame `runtime` sends it as.
+fn sent(runtime: &dyn StreamRuntime, render: &Render<'_>, value: &TemplateValue) -> Result<Sent, Failure> {
+    let value = render.value(value).map_err(request::failed)?;
+    let frame = runtime.encode(&value)?;
+    Ok((value, frame))
 }
 
 /// Why `opening` is not a stream `runtime` reads, if it is not.
@@ -352,23 +350,6 @@ async fn close(opening: Option<Opening>, (deadline, ended): (Instant, &Ended)) {
     }
 }
 
-/// A failed messages check at `at`.
-fn failed((origin, span): (Origin, SourceSpan), code: Option<String>, error: String) -> CheckResult {
-    let (expected, actual, diff, target) = (Value::Null, None, None, None);
-    CheckResult {
-        kind: CheckKind::Messages,
-        target,
-        origin,
-        span,
-        passed: false,
-        expected,
-        actual,
-        diff,
-        error: Some(error),
-        code,
-    }
-}
-
 fn object(message: &StreamMessage) -> Value {
     Value::Object(message.fields.clone())
 }
@@ -379,9 +360,13 @@ fn size(frame: &StreamFrame) -> u64 {
         StreamFrame::Chunk(bytes) | StreamFrame::Binary(bytes) => bytes.len(),
         StreamFrame::Text(text) => text.len(),
         StreamFrame::Close { reason, .. } => reason.len(),
+        StreamFrame::Trailers(trailers) => trailers.iter().map(|(name, value)| name.as_str().len() + value.len()).sum(),
     };
     u64::try_from(len).unwrap_or(u64::MAX)
 }
+
+#[path = "stream_answer.rs"]
+mod answer;
 
 #[cfg(test)]
 #[path = "stream_call_tests.rs"]

@@ -1,0 +1,10 @@
+baseUrl: http://localhost:7440
+apis:
+  - id: getFour
+    path: /users/${userId}
+  - id: getFive
+    path: /users/${vars.userId}
+    save: {y: "${first.body.id}"}
+  - id: getSix
+    path: /users/${var.userId}
+    body: {b: "${step.x.body}"}

@@ -1,6 +1,6 @@
 ---
 title: "`defaults`"
-description: "Project-wide defaults for every request and test: timeout, concurrency, perHost, retry and headers."
+description: "Project-wide defaults for every request and test: timeout, retry and headers."
 sidebar: { order: 20 }
 ---
 
@@ -12,7 +12,6 @@ import Playground from '~/components/Playground.svelte';
 ```yaml title="vibranium.config.yaml"
 defaults:
   timeout: 10s
-  concurrency: 8
   headers:
     accept: application/json
 ```
@@ -22,9 +21,7 @@ defaults:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | [`timeout`](/vc-rs/reference/config/defaults-timeout/) | duration | `30s` | no | Limit for each request. |
-| [`concurrency`](/vc-rs/reference/config/defaults-concurrency/) | integer | `16` | no | Test instances running at once. |
-| [`perHost`](/vc-rs/reference/config/defaults-per-host/) | integer | `8` | no | Connections per host. |
-| [`retry`](/vc-rs/reference/config/defaults-retry/) | `attempts`, `delay` | none | no | Re-runs a failed test. |
+| [`retry`](/vc-rs/reference/config/defaults-retry/) | a count, or `max` and `delay` | none | no | Re-runs a failed test. `retry: 2` is `retry: {max: 2}`. |
 | [`headers`](/vc-rs/reference/config/defaults-headers/) | map of text | none | no | Sent with every request. |
 
 ## Examples
@@ -33,13 +30,13 @@ Override one default for a single run, in [the project these pages use](/vc-rs/r
 
 ```console
 $ vc run slow.timing --set defaults.timeout=1s
-plan  1 test in 1 file · profile default
+plan  1 test in 1 file · profile dev
 
 ✕ slow.timing#waitsTwoSeconds                                    1.0s
-  error[V5104]: no response within 1000ms
+  error[V5104]: request timeout 1s (api `slow#wait`, attempt 1/1)
      = at: call slow#wait
 
-0 passed · 1 failed                                          1.0s · profile default
+0 passed · 1 failed                                          1.0s · profile dev
 reports  …/.vibranium/reports/1/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
@@ -47,9 +44,9 @@ next     vc run --failed
 See where a default came from:
 
 ```console
-$ vc config explain defaults.concurrency
-defaults.concurrency = 8  (vibranium.config.yaml)
-  over 16  (built-in)
+$ vc config explain defaults.timeout
+defaults.timeout = 10s  (vibranium.config.yaml)
+  over 30s  (built-in)
 ```
 
 ## Try it
@@ -57,10 +54,8 @@ defaults.concurrency = 8  (vibranium.config.yaml)
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 defaults:
   timeout: 10s
-  concurrency: 8
-  perHost: 4
   retry:
-    attempts: 1
+    max: 1
     delay: 500ms
   headers:
     accept: application/json
@@ -72,14 +67,14 @@ profiles:
 
 ## How it behaves
 
-- `timeout`, `concurrency`, `perHost`, `retry.attempts` and `retry.delay` can be set from outside the file with `--set`, `VIB_*` or the user config. `headers` cannot.
+- `timeout`, `retry.max` and `retry.delay` can be set from outside the file with `--set`, `VC_*` or the user config. `headers` cannot.
 - An unknown key under `defaults` is [V1004](/vc-rs/reference/diagnostics/v1004/).
 
 ## Common errors
 
 - [V1004](/vc-rs/reference/diagnostics/v1004/): an unknown key under `defaults`.
 - [V2301](/vc-rs/reference/diagnostics/v2301/): a duration without a unit.
-- [V1005](/vc-rs/reference/diagnostics/v1005/): `retry` without `attempts`.
+- [V1005](/vc-rs/reference/diagnostics/v1005/): `retry` without `max`.
 
 ## Related
 

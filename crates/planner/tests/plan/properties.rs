@@ -88,8 +88,12 @@ fn selection(program: &Program, picks: &[usize], expr: Option<usize>, include_sk
     Selection { ids, tags, include_skipped, ..Selection::default() }
 }
 
+/// The plan, which is empty when the selection picks nothing (a refusal, D960).
 fn run(program: &Program, selection: &Selection) -> Plan {
-    vc_planner::plan(program, selection, &common::today()).unwrap()
+    match vc_planner::plan(program, selection, &common::today()) {
+        Err(vc_planner::PlanError::NothingSelected { .. }) => Plan::default(),
+        planned => planned.unwrap(),
+    }
 }
 
 fn planned_tests(program: &Program, plan: &Plan) -> Vec<String> {

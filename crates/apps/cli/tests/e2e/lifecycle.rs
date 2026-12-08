@@ -1,7 +1,7 @@
 //! `beforeAll` runs once per file, cleanups run newest first on a pass, a failure and Ctrl-C, an
 //! api's `save` runs only on a status its `saveOn` matches (D191), `afterEach` follows every test
 //! and `afterAll` the last one, a failed `afterAll` or `afterRun` fails the run without changing
-//! a test's verdict (D279), a `standalone: false` test runs only where `test:` reuses it (and
+//! a test's verdict (D279), a `reuseOnly: true` test runs only where `test:` reuses it (and
 //! selecting it alone says so), a `test:` reuse runs the reused test as written (D270), an
 //! `afterEach` call's `http.retry` outlasts its own per-attempt `timeout` (D324), and a third
 //! Ctrl-C lists the cleanup it stopped first among those it abandons.
@@ -163,7 +163,7 @@ async fn a_before_all_call_retries_until_it_passes() {
              \x20   expect: {{body: {{match: {{body: {{attempt: 3}}}}}}}}\n"
         )
     };
-    for (retry, exit, sent) in [("    retry: {attempts: 2, delay: 10ms}\n", 0, 3), ("", 1, 1)] {
+    for (retry, exit, sent) in [("    retry: {max: 2, delay: 10ms}\n", 0, 3), ("", 1, 1)] {
         let server = MockServer::start().await.unwrap();
         let file = file(retry);
         let project = Project::new(&[CONFIG, crate::SCRIPTED, ("services/scripted/warm.test.yaml", &file)]);
@@ -178,7 +178,7 @@ async fn a_before_all_call_retries_until_it_passes() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_after_each_call_s_http_retry_outlasts_its_own_timeout() {
     let api = "baseUrl: ${var.baseUrl}\napis:\n  - id: flaky\n    path: /flaky\n    query: {key: after, failTimes: '1'}\n\
-               \x20   http:\n      retry: {attempts: 1, on: [503], backoff: {base: 1s, jitter: false}}\n\
+               \x20   http:\n      retry: {max: 1, on: [503], backoff: {delay: 1s, jitter: false}}\n\
                \x20 - id: quick\n    path: /slow\n    query: {ms: '0'}\n";
     let test = "afterEach:\n  - call: retried#flaky\n    timeout: 300ms\ntests:\n  - id: callsQuick\n    call: retried#quick\n";
     let server = MockServer::start().await.unwrap();
@@ -189,14 +189,14 @@ async fn an_after_each_call_s_http_retry_outlasts_its_own_timeout() {
 }
 
 /// D270: a `test:` reuse runs the reused test as written, so its own `expect: {status: 418}`
-/// fails the caller, while the caller's `expect: {status: 201}` default reaches only its own
+/// fails the caller, while the caller's `defaults: {expect: {status: 201}}` reaches only its own
 /// `users#create` step, not the reused `users#list` call.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reuse_checks_the_reused_tests_own_expect_but_not_the_callers_defaults() {
     let file = |expect: &str| {
         format!(
-            "tests:\n  - id: listsUsers\n    call: users#list\n    standalone: false\n{expect}\
-             \x20 - id: reusesTheList\n    expect: {{status: 201}}\n    steps:\n      - test: listsUsers\n\
+            "tests:\n  - id: listsUsers\n    call: users#list\n    reuseOnly: true\n{expect}\
+             \x20 - id: reusesTheList\n    defaults:\n      expect: {{status: 201}}\n    steps:\n      - test: listsUsers\n\
              \x20     - call: users#create\n"
         )
     };
@@ -246,19 +246,20 @@ async fn after_each_follows_every_test_and_after_all_runs_once_before_the_file_c
     }
 }
 
-/// A flow test that makes a user, `standalone` or not, and a test that reuses it with `test:`.
+/// A flow test that makes a user, `reuseOnly` or not, and a test that reuses it with `test:`.
 fn reused(standalone: bool) -> [(&'static str, String); 2] {
     let flow = format!(
-        "tests:\n  - id: makesUser\n    standalone: {standalone}\n    steps:\n      - call: users#create\n\
-         \x20       save: {{userId: '${{response.body.id}}'}}\n"
+        "tests:\n  - id: makesUser\n    reuseOnly: {}\n    steps:\n      - call: users#create\n\
+         \x20       save: {{userId: '${{response.body.id}}'}}\n",
+        !standalone
     );
     let test = "tests:\n  - id: listsAfterMaking\n    steps:\n      - test: shared.flows#makesUser\n\
                 \x20     - call: users#list\n        expect: {cel: {made: 'size(response.body) == 1'}}\n";
     [("services/shared/flows.test.yaml", flow), ("services/users/reuse.test.yaml", test.to_owned())]
 }
 
-/// `standalone: false` keeps a test from running on its own: only its reuse makes a user. With
-/// `standalone: true` it also runs, and reports, as a test of its own.
+/// `reuseOnly: true` keeps a test from running on its own: only its reuse makes a user. With
+/// `reuseOnly: false` it also runs, and reports, as a test of its own.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_test_that_is_not_standalone_runs_only_where_it_is_reused() {
     for (standalone, ran) in [(false, 1_usize), (true, 2)] {
@@ -284,7 +285,7 @@ async fn selecting_a_test_that_is_not_standalone_says_it_runs_only_when_reused()
     let output = Project::new(&files).run(&server.base_url(), &["shared.flows#makesUser"]).output().unwrap();
     let said = crate::said(&output);
     assert_eq!(output.status.code(), Some(2), "{said}");
-    assert!(said.contains("`shared.flows#makesUser` picks only tests with `standalone: false`"), "{said}");
+    assert!(said.contains("`shared.flows#makesUser` picks only tests with `reuseOnly: true`"), "{said}");
     assert!(said.contains("run a test that has a `test: shared.flows#makesUser` action"), "{said}");
     assert_eq!(server.stats().await.unwrap().count("POST /users"), 0);
 }

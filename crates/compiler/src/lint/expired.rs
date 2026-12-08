@@ -67,6 +67,6 @@ impl Expired {
         let diagnostic = diagnostic.note(self.note).help(self.help);
         let Some(range) = whole_lines(source.text, entry) else { return Some(diagnostic) };
         let edit = TextEdit { file: source.file, range, new_text: String::new() };
-        Some(diagnostic.fix(Fix::certain(format!("Remove the {}", self.key), vec![edit])))
+        Some(diagnostic.fix(Fix::certain(format!("Drop `{}`", self.key), vec![edit])))
     }
 }

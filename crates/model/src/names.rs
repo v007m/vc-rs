@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::labels::InstanceLabels;
 use crate::{
-    ActionId, ActionKind, CheckKind, CheckResult, FileId, InstanceId, OwnerKey, Plan, Program, Segment, SourceSpan,
-    Sym, TestId, TestResult,
+    ActionId, ActionKind, CheckKind, CheckResult, FileId, InstanceId, OwnerKey, Path, Plan, Program, Segment,
+    SourceSpan, Sym, TestId, TestResult,
 };
 
 /// Text shown for an ID the program does not know.
@@ -186,13 +186,13 @@ impl Names {
         }
     }
 
-    /// The frame an action ran in: `run`, `file users.crud`, `instance 3`.
+    /// The frame an action ran in: `run`, `file users.crud`, `instance 4` (counted from 1).
     #[must_use]
     pub fn owner(&self, owner: OwnerKey) -> String {
         match owner {
             OwnerKey::Run => "run".to_owned(),
             OwnerKey::File(file) => format!("file {}", self.file(file)),
-            OwnerKey::Instance(instance) => format!("instance {}", instance.index()),
+            OwnerKey::Instance(instance) => format!("instance {}", instance.index().saturating_add(1)),
         }
     }
 
@@ -227,19 +227,46 @@ impl Names {
 /// The `expect` key a check was written under: `status`, `body.match.items[*].price`.
 #[must_use]
 pub fn check_label(check: &CheckResult) -> String {
-    match check_parts(check) {
+    check_label_of(check.kind, check.target.as_ref())
+}
+
+/// The label of a check of `kind` that targets `target`, as [`check_label`] gives a result's:
+/// the one form every surface prints (D966, D977).
+#[must_use]
+pub fn check_label_of(kind: CheckKind, target: Option<&Path>) -> String {
+    match parts_of(kind, target) {
+        (key, Some(target)) if target.starts_with('[') => format!("{key}{target}"),
         (key, Some(target)) => format!("{key}.{target}"),
         (key, None) => key.to_owned(),
     }
+}
+
+/// What a failed check says, the same on every surface (D945): `expected 201, got 200`, a timing
+/// as `expected {"$lt":"1ms"}, got 3.87ms`, or the error the check hit.
+#[must_use]
+pub fn check_detail(check: &CheckResult) -> String {
+    if let Some(error) = &check.error {
+        return error.clone();
+    }
+    let got = check.actual.as_ref().map_or_else(
+        || "nothing".to_owned(),
+        |actual| check.kind.readout(actual).unwrap_or_else(|| actual.to_string()),
+    );
+    format!("expected {}, got {got}", check.expected)
 }
 
 /// The `expect` key of a check and the path it targets, when the key takes one:
 /// `("body.match", Some("errors[0].field"))`.
 #[must_use]
 pub fn check_parts(check: &CheckResult) -> (&'static str, Option<String>) {
-    let target = check.target.as_ref().map(|path| path_text(&path.segments)).unwrap_or_default();
-    let with_target = matches!(check.kind, CheckKind::Header | CheckKind::Match | CheckKind::Timing | CheckKind::Cel);
-    (check.kind.key(), (with_target && !target.is_empty()).then_some(target))
+    parts_of(check.kind, check.target.as_ref())
+}
+
+fn parts_of(kind: CheckKind, target: Option<&Path>) -> (&'static str, Option<String>) {
+    let target = target.map(|path| path_text(&path.segments)).unwrap_or_default();
+    let with_target =
+        matches!(kind, CheckKind::Header | CheckKind::Trailer | CheckKind::Match | CheckKind::Timing | CheckKind::Cel);
+    (kind.key(), (with_target && !target.is_empty()).then_some(target))
 }
 
 /// A path as written: `items[*].price`.

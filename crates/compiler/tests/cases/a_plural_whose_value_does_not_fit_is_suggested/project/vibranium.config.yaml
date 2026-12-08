@@ -1,0 +1,12 @@
+syntaxVersion: 2
+project: shop
+profiles:
+  - id: dev
+    default: true
+auth:
+  - id: keyAuth
+    type: apiKey
+    name: x-key
+    in: header
+    value: abc
+    header: x-key

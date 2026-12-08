@@ -19,8 +19,9 @@ import { Badge } from '@astrojs/starlight/components';
 | Certain fix | none; `vc check --fix` leaves this one to you |
 
 A `beforeRun`, `beforeAll`, `beforeEach` or `before` action the test depends on failed, so the test is blocked: it is
-not run, and the report points at the action that failed. Fix that action first. Here `beforeAll` creates the user
-with a body the service rejects, so no test in the file can run.
+not run, and the report points at the action that failed. A failed `beforeRun` or `beforeAll` also fails the run, and
+the summary says `setup failed:`. Fix that action first. Here `beforeAll` creates the user with a body the service
+rejects, and the test reads the ID it saves, so no test in the file can run.
 
 ## Wrong
 
@@ -31,20 +32,27 @@ apis:
     path: /users
     body:
       name: ${var.name}
+      email: ${var.email}
     expect:
       status: 201
-  - id: listUsers
-    path: /users
+    save:
+      userId: ${response.body.id}
+  - id: getUser
+    path: /users/${var.userId}
 ```
 
 ```yaml title="services/users/crud.test.yaml"
 beforeAll:
-  - call: users#createUser
+  - id: seed
+    call: users#createUser
     vars:
-      name: ""
+      name: Ada Lovelace
+      email: 42
 tests:
-  - id: listsUsers
-    call: users#listUsers
+  - id: getsSeededUser
+    vars:
+      userId: ${var.seed.userId}
+    call: users#getUser
 ```
 
 ## Right
@@ -56,20 +64,27 @@ apis:
     path: /users
     body:
       name: ${var.name}
+      email: ${var.email}
     expect:
       status: 201
-  - id: listUsers
-    path: /users
+    save:
+      userId: ${response.body.id}
+  - id: getUser
+    path: /users/${var.userId}
 ```
 
 ```yaml title="services/users/crud.test.yaml"
 beforeAll:
-  - call: users#createUser
+  - id: seed
+    call: users#createUser
     vars:
       name: Ada Lovelace
+      email: ada@example.com
 tests:
-  - id: listsUsers
-    call: users#listUsers
+  - id: getsSeededUser
+    vars:
+      userId: ${var.seed.userId}
+    call: users#getUser
 ```
 
 

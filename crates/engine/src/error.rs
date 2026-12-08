@@ -12,6 +12,8 @@ pub enum EngineError {
     NoProject {
         /// Where the search started.
         start: String,
+        /// Whether a `vibranium.config.yml`, which is not read, is in a folder searched (D956).
+        yml: bool,
     },
     /// The project's files cannot be searched at all.
     #[error("{reason}")]
@@ -32,7 +34,7 @@ pub enum EngineError {
         reason: String,
     },
     /// The definitions have errors, so nothing can be planned or run; the report holds them.
-    #[error("the project has {} error(s); nothing ran", .0.summary().errors)]
+    #[error("the project has {}; nothing ran", .0.summary().errors_text())]
     Invalid(Box<CheckReport>),
     /// The selectors or flags select nothing that can run.
     #[error("{reason}")]
@@ -41,6 +43,21 @@ pub enum EngineError {
         reason: String,
         /// What to do instead, when the engine knows.
         help: Option<String>,
+    },
+    /// The flags select no test, or the project has none (D960).
+    #[error("{reason}")]
+    NothingSelected {
+        /// What matched nothing: "no test has the tag `nope`", "the project has no tests".
+        reason: String,
+        /// What to do instead.
+        help: Option<String>,
+    },
+    /// `--changed` or `--changed-since` found no test touched by the changes. Not a failure:
+    /// nothing ran and nothing is reported (D972).
+    #[error("no test is touched by the changes since {since}")]
+    NothingChanged {
+        /// What the changes are counted from, as written for the user: "`HEAD`", "`7d`".
+        since: String,
     },
     /// A setting from `.env`, `VIB_*`, `--set` or a flag is not one the run knows, or its
     /// value does not fit.
@@ -129,10 +146,18 @@ impl EngineError {
     #[must_use]
     pub fn help(&self) -> Option<String> {
         match self {
+            Self::NoProject { yml: true, .. } => {
+                Some(format!("{}; rename it to `vibranium.config.yaml`", vc_model::YML_NOT_READ))
+            }
             Self::NoProject { .. } => {
                 Some("run it inside a project, pass `--project <dir>`, or create one with `vc init`".to_owned())
             }
+            Self::NoFilesMatch { path } if vc_model::yml_renamed(path).is_some() => {
+                let right = vc_model::yml_renamed(path).unwrap_or_default();
+                Some(format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ))
+            }
             Self::Selection { help, .. }
+            | Self::NothingSelected { help, .. }
             | Self::Setting { help, .. }
             | Self::Reporter { help, .. }
             | Self::History { help, .. }
@@ -145,6 +170,14 @@ impl EngineError {
             }
             _ => None,
         }
+    }
+
+    /// The `nothingSelected` line a JSON run prints on stdout when it selects no test: one JSON
+    /// object with the reason; `None` for any other error (D977).
+    #[must_use]
+    pub fn selection_event(&self) -> Option<String> {
+        let (Self::NothingSelected { .. } | Self::NothingChanged { .. }) = self else { return None };
+        Some(serde_json::json!({"event": "nothingSelected", "reason": self.to_string()}).to_string())
     }
 
     /// Whether this is a bug in the engine rather than something the user can fix.

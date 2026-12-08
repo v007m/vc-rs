@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics, Render as _, TextRenderer};
-use vc_model::{CheckResult, Failure, Names, Origin};
+use vc_model::{CheckResult, Failure, Names, Origin, TestStatus};
 
 use crate::collect::{StepRecord, TestRecord};
 use crate::{Color, encode, text};
@@ -16,6 +16,25 @@ const INDENT: &str = "  ";
 /// Every failed check of `record`, else its failure; empty when it has neither. A retried test
 /// shows each different failure once, headed `attempts 1, 2 and 3 of 3:`.
 pub fn block(names: &Names, record: &TestRecord, color: Color) -> String {
+    format!("{}{}", blocked_by(names, record, color), attempts_block(names, record, color))
+}
+
+/// `error[V5106]: blocked by <action>` for a blocked test whose failure is the cause's own, the
+/// line above that cause; empty for any other test.
+fn blocked_by(names: &Names, record: &TestRecord, color: Color) -> String {
+    let result = &record.result;
+    let Some(cause) = result.failure.as_ref().filter(|_| result.status == TestStatus::Blocked) else {
+        return String::new();
+    };
+    let Some(action) = cause.action.filter(|_| cause.code.as_deref() != Some(BLOCKED)) else { return String::new() };
+    let head = paint(&format!("error[{BLOCKED}]"), color);
+    format!("{INDENT}{head}: blocked by {}\n", text::sanitize(&names.action(action)))
+}
+
+/// The code of a test blocked by a setup that failed.
+pub const BLOCKED: &str = "V5106";
+
+fn attempts_block(names: &Names, record: &TestRecord, color: Color) -> String {
     let total = record.result.attempts;
     let tries: Vec<&[StepRecord]> = record.steps.split_inclusive(|step| step.outcome.failure().is_some()).collect();
     if total <= 1 || tries.len() != usize::try_from(total).unwrap_or(0) {
@@ -75,7 +94,8 @@ fn heading(attempts: &[usize], total: u32) -> String {
 pub fn check(names: &Names, check: &CheckResult, color: Color) -> String {
     let code = check.code.as_deref().and_then(|code| code.parse::<Code>().ok()).unwrap_or(Code::V5101);
     let message = format!("expect.{}", vc_model::check_label(check));
-    let mut diagnostic = Diagnostic::new(code, check.span, message).label(detail(check));
+    let mut diagnostic =
+        Diagnostic::new(code, check.span, message).label(text::sanitize(&vc_model::check_detail(check)).into_owned());
     if let Origin::Api(_) = check.origin {
         diagnostic = diagnostic.note(format!("expected by {}", encode::origin(names, check.origin)));
     }
@@ -88,15 +108,6 @@ pub fn check(names: &Names, check: &CheckResult, color: Color) -> String {
         }
     }
     out
-}
-
-/// `expected 400, got 201`, or the error the check hit.
-fn detail(check: &CheckResult) -> String {
-    if let Some(error) = &check.error {
-        return error.clone();
-    }
-    let actual = check.actual.as_ref().map_or_else(|| "nothing".to_owned(), text::value);
-    format!("expected {}, got {actual}", text::value(&check.expected))
 }
 
 /// A failure no check explains: a transport error, a timeout, a setup that failed.

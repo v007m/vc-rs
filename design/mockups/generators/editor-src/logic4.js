@@ -118,7 +118,7 @@ function newFileText(plan, nw, ctx) {
   if (k === 'load') return yDump({ id: plan.id, name: String(nw.name || '').trim() || plan.id, mix: [], stages: [{ duration: '1m', users: 10 }], checks: 'api' }, 'load');
   if (k === 'schema') return JSON.stringify({ $schema: 'https://json-schema.org/draft/2020-12/schema', title: String(nw.name || '').trim(), type: 'object', required: [], properties: {} }, null, 2) + '\n';
   if (k === 'dataset') return csvStringify({ cols: String(nw.columns).split(',').map(function (c) { return c.trim(); }).filter(Boolean), rows: [] });
-  if (k === 'hook') return 'import type { CustomCheck } from "@vibranium/sdk";\n\n' + hookStub(plan.id);
+  if (k === 'hook') return 'import type { CustomCheck } from "@v007m/vibranium-sdk";\n\n' + hookStub(plan.id);
   return '';
 }
 function hookStub(id) { return 'export const ' + id + ': CustomCheck = ({ response }) => {\n  return response.status < 500 || "server error";\n};\n'; }

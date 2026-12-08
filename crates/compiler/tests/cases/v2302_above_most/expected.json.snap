@@ -12,14 +12,14 @@ input_file: crates/compiler/tests/cases/v2302_above_most/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "`threads` takes a whole number of at most 64, found 65",
+      "message": "`hookThreads` takes a whole number of at most 64, found 65",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",
           "line": 6,
-          "column": 12,
+          "column": 16,
           "endLine": 6,
-          "endColumn": 14
+          "endColumn": 18
         },
         "text": "above 64"
       },

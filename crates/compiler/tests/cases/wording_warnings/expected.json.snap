@@ -1,0 +1,70 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/wording_warnings/project
+---
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V3103",
+      "severity": "error",
+      "message": "`skip` needs a reason",
+      "primary": {
+        "span": {
+          "path": "services/shop/coupons.test.yaml",
+          "line": 3,
+          "column": 11,
+          "endLine": 3,
+          "endColumn": 15
+        },
+        "text": "`true` is not a reason"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "`skip` takes the reason itself, not `true`: `skip: flaky upstream, see issue 123`; to run the test, delete `skip`"
+      ],
+      "fixes": [
+        {
+          "title": "Write a reason in place of `true`",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/shop/coupons.test.yaml",
+              "range": {
+                "start": 37,
+                "end": 41
+              },
+              "newText": "TODO say why the test is skipped"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V4001",
+      "severity": "warning",
+      "message": "test ID `getTest` does not start with a third-person verb",
+      "primary": {
+        "span": {
+          "path": "services/shop/coupons.test.yaml",
+          "line": 5,
+          "column": 9,
+          "endLine": 5,
+          "endColumn": 16
+        },
+        "text": "rename it"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "test IDs are camelCase and start with a verb in the third person, as `getsUser`"
+      ],
+      "fixes": []
+    }
+  ]
+}

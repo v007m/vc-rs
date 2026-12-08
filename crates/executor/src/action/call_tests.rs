@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration as StdDuration;
 
 use bytes::Bytes;
+use http::HeaderValue;
 use http::header::{AUTHORIZATION, CONTENT_TYPE};
-use http::{HeaderMap, HeaderValue, StatusCode};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use tokio::time::Instant;
@@ -15,17 +15,11 @@ use vc_model::{
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
 use crate::fixture;
-use crate::fixture::{Fixture, Server};
+use crate::fixture::{Fixture, Server, json_response};
 use crate::{
     ActionExecutors, ActionReport, ActionRequest, BodyFiles, Frame, HostLimits, MASKED, PendingCleanup, PipelineParts,
     Saved, Unread,
 };
-
-fn json_response(code: u16, body: &Value) -> HttpResponse {
-    let body = Bytes::from(body.to_string());
-    let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static("application/json"))]);
-    HttpResponse { status: StatusCode::from_u16(code).unwrap(), headers, wire_size: body.len() as u64, body }
-}
 
 /// Runs `action` in `frame` against a transport answering `answers` in turn, recording what
 /// was sent.
@@ -164,6 +158,24 @@ async fn each_body_kind_sets_its_content_type_unless_one_is_given() {
     )
     .await;
     assert_eq!(extended, Ok((Bytes::from(r#"{"a":1,"b":2}"#), "application/json".to_owned())));
+}
+
+#[tokio::test]
+async fn a_body_that_is_one_template_for_an_object_or_list_is_sent_as_json() {
+    for (payload, sent) in [
+        (object(&[("a", 1), ("b", 2)]), r#"{"a":1,"b":2}"#),
+        (TemplateValue::List(vec![TemplateValue::Number(1.into())]), "[1]"),
+    ] {
+        let body = sent_body(
+            |fixture| {
+                fixture.program.config.vars.values = [(fixture.var("token"), payload)].into();
+                BodySpec::Text(fixture.template("${var.token}"))
+            },
+            &[],
+        )
+        .await;
+        assert_eq!(body, Ok((Bytes::from(sent), "application/json".to_owned())));
+    }
 }
 
 #[tokio::test]
@@ -453,7 +465,11 @@ async fn poll_sends_until_its_checks_hold_or_its_timeout_passes() {
     let (report, sent) = send(fixture, call, Frame::default(), vec![vc_testkit::status(503)]).await;
     let failure = report.outcome.failure().cloned().unwrap_or_else(|| unreachable!("never 200"));
     assert_eq!((failure.code, sent.len()), (Some(Code::V5104.to_string()), 4));
-    assert!(failure.message.starts_with("`poll.until` did not hold within 3s: status"), "{}", failure.message);
+    assert!(
+        failure.message.starts_with("poll timeout 3s: `poll.until` did not hold: expect.status"),
+        "{}",
+        failure.message
+    );
     let statuses: Vec<u16> = report.exchanges.iter().map(|exchange| exchange.response.status.as_u16()).collect();
     assert_eq!(statuses, [503], "a poll that gives up keeps what the server last answered");
 }
@@ -487,7 +503,7 @@ async fn its_debug_names_the_matchers_and_the_protocol_runtimes() {
     assert!(shown.starts_with("CallExecutor { matchers: "), "{shown}");
     assert!(
         shown.contains(
-            "runtimes: ProtocolRuntimes { runtimes: [HttpRuntime, GraphqlRuntime, SseRuntime, WebsocketRuntime] }"
+            "runtimes: ProtocolRuntimes { runtimes: [HttpRuntime, GraphqlRuntime, SseRuntime, WebsocketRuntime, GrpcRuntime] }"
         ),
         "{shown}"
     );

@@ -10,10 +10,10 @@ With `host` it finds the project ([`find_project_root`]), reads its definition f
 `.vibranium/cache/compile.bin` ([`FsCompileCache`], a `CompileCacheStore`) (D132, D133). It
 gives a snapshot of the process environment ([`SystemEnvironment`], an `Environment`) and today's date in UTC
 ([`SystemClock`], a `Clock`). The config layers around the project's files are
-[`UserConfig`] below them and [`DotEnv`], [`VibVars`] and [`SetFlags`] above them, each a
+[`UserConfig`] below them and [`DotEnv`], [`EnvVars`] and [`SetFlags`] above them, each a
 `ConfigSource` (D129, D182). [`ProcessRunner`] runs a program with its arguments as a list,
 never through a shell of its own (a `CommandRunner`), keeping the tail of each output stream
-and ending the whole process group on a timeout (D181); [`SystemHostProbe`] reads the process's CPU time and resident memory for a load run's Hosts
+and ending the whole process group on a timeout; [`SystemHostProbe`] reads the process's CPU time and resident memory for a load run's Hosts
 panel (a `HostProbe`, D676). [`SystemBrowser`] opens a sign-in
 URL with `open` or `xdg-open` through it (a `Browser`). [`NotifyWatcher`] reports the
 project files saved, in batches 200 ms apart, for `vc watch` (a `FileWatcher`, D180, D190).
@@ -50,11 +50,11 @@ host! {
     pub use browser::SystemBrowser;
     pub use command::ProcessRunner;
     pub use compile_cache::FsCompileCache;
-    pub use config_sources::{DOT_ENV, DotEnv, SetFlags, VibVars};
+    pub use config_sources::{DOT_ENV, DotEnv, EnvVars, SetFlags, old_names, read_vc_names, successor, unread_vc_names};
     pub use environment::SystemEnvironment;
     pub use git::GitVcs;
     pub use host::SystemHostProbe;
-    pub use root::{CONFIG_FILE, find_project_root, project_path};
+    pub use root::{CONFIG_FILE, find_project_root, has_yml_config, project_path};
     pub use sources::FsSources;
     pub use user_config::UserConfig;
     pub use watcher::NotifyWatcher;

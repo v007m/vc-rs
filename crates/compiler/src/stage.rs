@@ -4,12 +4,14 @@
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use vc_diagnostics::{Diagnostic, Diagnostics};
+use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_model::{FileKind, Pos, SourceFile, SourceFileId, SourceSpan, StringTable};
 use vc_parser::{GraphqlDocument, Node, ScalarKind, Syntax, Value};
 
 use crate::graphql;
 use crate::graphql_schema::{self, Loaded};
+use crate::grpc;
+use crate::migrate;
 use crate::parts::{self, Cx, Piece, Tools};
 use crate::script::{self, Script};
 use crate::shape_check::{self, Walk};
@@ -59,6 +61,9 @@ pub fn unit(id: SourceFileId, source: &SourceFile, (tools, strings): (&Tools, &m
         let (script, diagnostics) = script::strip(id, source);
         return FileUnit { script, ..FileUnit::bare(None, diagnostics) };
     }
+    if grpc::is_proto(source.path.as_str()) {
+        return FileUnit::bare(None, Diagnostics::new());
+    }
     if graphql::is_text(source.path.as_str()) {
         let (document, diagnostics) = graphql::read_file(id, source);
         let schema = graphql_schema::from_text(id, source, document.as_ref());
@@ -70,14 +75,16 @@ pub fn unit(id: SourceFileId, source: &SourceFile, (tools, strings): (&Tools, &m
         let schema = root.as_ref().and_then(|root| graphql_schema::from_tree(root, &source.text));
         return FileUnit { root, schema, ..FileUnit::bare(kind, diagnostics) };
     };
-    let Some(root) = root.map(empty_as_map) else { return FileUnit::bare(kind, diagnostics) };
-    let walk = shape(&root, file_kind);
+    let Some(mut root) = root.map(empty_as_map) else { return FileUnit::bare(kind, diagnostics) };
+    let migrated = migrate::run(&mut root, shapes::root(file_kind), (&source.text, Syntax::of(&source.path)));
+    let walk = shape(&root, (file_kind, source.path.as_str()));
     let steps = walk.steps.iter().filter_map(|step| strings.intern(step).ok()).collect();
     let mut cx = Cx { text: &source.text, strings, tools, steps, diagnostics: Diagnostics::new() };
     let parts = parts::compile(&root, &walk, &mut cx);
     let later = walk.diagnostics.into_iter().chain(cx.diagnostics);
     let fresh: Vec<Diagnostic> = later.filter(|later| !reported(&diagnostics, later)).collect();
     diagnostics.extend(fresh);
+    diagnostics.extend(migrated);
     FileUnit { root: Some(root), parts, ..FileUnit::bare(kind, diagnostics) }
 }
 
@@ -110,9 +117,14 @@ fn reported(parsed: &Diagnostics, later: &Diagnostic) -> bool {
     parsed.iter().any(|diagnostic| diagnostic.primary.span == later.primary.span)
 }
 
-/// The shape-check stage, with the config's `syntaxVersion` check.
-fn shape(root: &Node, kind: FileKind) -> Walk {
+/// The shape-check stage, with the config's `syntaxVersion` check. The help for a missing `id`
+/// names the file's own ID in its example reference.
+fn shape(root: &Node, (kind, path): (FileKind, &str)) -> Walk {
     let mut walk = shape_check::check(root, shapes::root(kind));
+    let own = format!("`{}#", kind.file_id(path));
+    for diagnostic in walk.diagnostics.iter_mut().filter(|found| found.code == Code::V1005) {
+        diagnostic.help.iter_mut().for_each(|help| *help = help.replace("`users#", &own));
+    }
     if kind == FileKind::Config {
         walk.diagnostics.extend(version::check(root));
     }
@@ -139,6 +151,17 @@ mod tests {
         let file =
             SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) };
         unit(SourceFileId::new(0), &file, (&Tools::new(), &mut StringTable::new()))
+    }
+
+    #[test]
+    fn an_api_without_id_help_uses_the_file_id() {
+        let unit = run("services/sample/noid.api.yaml", "apis:\n  - path: /x\n");
+        let missing = unit.diagnostics.iter().find(|d| d.code == Code::V1005).expect("V1005");
+        assert!(
+            missing.help[0].contains("`sample.noid#create`") && !missing.help[0].contains("users#"),
+            "{:?}",
+            missing.help
+        );
     }
 
     #[test]

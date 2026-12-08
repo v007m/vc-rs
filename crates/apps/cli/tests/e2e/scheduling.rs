@@ -16,13 +16,44 @@ use crate::{CONFIG, Project, SCRIPTED, USERS, events, of_kind, said};
 async fn a_pass_after_a_failed_attempt_is_flaky() {
     let server = MockServer::start().await.unwrap();
     let test = "tests:\n  - id: passesSecondTime\n    call: scripted#flaky\n    expect: {status: 200}\n\
-                \x20   retry: {attempts: 2, delay: 10ms}\n";
+                \x20   retry: {max: 2, delay: 10ms}\n";
     let project = Project::new(&[CONFIG, SCRIPTED, ("services/scripted/flaky.test.yaml", test)]);
     let output = project.run(&server.base_url(), &["--reporter", "json"]).assert().code(0).get_output().clone();
     let events = events(&output.stdout);
     let finished = of_kind(&events, "testFinished");
     assert_eq!(finished.len(), 1, "{events:#?}");
     assert_eq!((&finished[0]["status"], &finished[0]["attempts"]), (&"flaky".into(), &2.into()), "{events:#?}");
+    assert_eq!(server.stats().await.unwrap().count("GET /flaky"), 2);
+}
+
+/// `retry: 2` on a step is up to three tries of that step, and a test that passed only after one
+/// is flaky although it ran once (D862).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_s_number_retry_makes_three_tries_and_the_test_is_flaky() {
+    let server = MockServer::start().await.unwrap();
+    let test = "tests:\n  - id: passesThirdTime\n    steps:\n      - call: scripted#flaky\n        query: {failTimes: '2'}\n\
+                \x20       retry: 2\n        expect: {status: 200}\n";
+    let project = Project::new(&[CONFIG, SCRIPTED, ("services/scripted/steps.test.yaml", test)]);
+    let output = project.run(&server.base_url(), &["--reporter", "json"]).assert().code(0).get_output().clone();
+    let events = events(&output.stdout);
+    let finished = of_kind(&events, "testFinished");
+    assert_eq!((&finished[0]["status"], &finished[0]["attempts"]), (&"flaky".into(), &3.into()), "{events:#?}");
+    assert_eq!(server.stats().await.unwrap().count("GET /flaky"), 3);
+}
+
+/// `http.retry.on: [5xx]` resends a 503 by its class (D862).
+#[tokio::test(flavor = "multi_thread")]
+async fn http_retry_on_a_status_class_resends_a_503() {
+    let server = MockServer::start().await.unwrap();
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\n\
+                  http:\n  retry: {max: 1, on: [5xx], backoff: {delay: 10ms, jitter: false}}\n";
+    let test = "tests:\n  - id: passesSecondTry\n    call: scripted#flaky\n    expect: {status: 200}\n";
+    let project =
+        Project::new(&[("vibranium.config.yaml", config), SCRIPTED, ("services/scripted/class.test.yaml", test)]);
+    let output = project.run(&server.base_url(), &["--reporter", "json"]).assert().code(0).get_output().clone();
+    let events = events(&output.stdout);
+    let finished = of_kind(&events, "testFinished");
+    assert_eq!((&finished[0]["status"], &finished[0]["attempts"]), (&"passed".into(), &1.into()), "{events:#?}");
     assert_eq!(server.stats().await.unwrap().count("GET /flaky"), 2);
 }
 
@@ -33,11 +64,11 @@ async fn defaults_retry_applies_unless_the_test_writes_its_own() {
     let config = (
         "vibranium.config.yaml",
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n\
-                  vars: {baseUrl: 'http://x'}\ndefaults: {retry: {attempts: 2, delay: 10ms}}\n",
+                  vars: {baseUrl: 'http://x'}\ndefaults: {retry: {max: 2, delay: 10ms}}\n",
     );
     let test = "tests:\n  - id: passesThroughDefaults\n    call: scripted#flaky\n    vars: {key: a}\n\
                 \x20   expect: {status: 200}\n  - id: failsWithItsOwn\n    call: scripted#flaky\n    vars: {key: b}\n\
-                \x20   expect: {status: 200}\n    retry: {attempts: 0}\n";
+                \x20   expect: {status: 200}\n    retry: 0\n";
     let project = Project::new(&[config, SCRIPTED, ("services/scripted/flaky.test.yaml", test)]);
     let output = project.run(&server.base_url(), &["--reporter", "json"]).assert().code(1).get_output().clone();
     let events = events(&output.stdout);
@@ -51,13 +82,13 @@ async fn defaults_retry_applies_unless_the_test_writes_its_own() {
     assert_eq!(server.stats().await.unwrap().count("GET /flaky"), 3);
 }
 
-/// `--set defaults.retry.attempts=1` retries a test the project gives no `retry`.
+/// `--set defaults.retry.max=1` retries a test the project gives no `retry`.
 #[tokio::test(flavor = "multi_thread")]
 async fn set_defaults_retry_retries_a_test_without_its_own() {
     let server = MockServer::start().await.unwrap();
     let test = "tests:\n  - id: passesOnTheRetry\n    call: scripted#flaky\n    expect: {status: 200}\n";
     let project = Project::new(&[CONFIG, SCRIPTED, ("services/scripted/flaky.test.yaml", test)]);
-    let args = ["--set", "defaults.retry.attempts=1", "--set", "defaults.retry.delay=10ms", "--reporter", "json"];
+    let args = ["--set", "defaults.retry.max=1", "--set", "defaults.retry.delay=10ms", "--reporter", "json"];
     let output = project.run(&server.base_url(), &args).assert().code(0).get_output().clone();
     let events = events(&output.stdout);
     let finished = of_kind(&events, "testFinished");
@@ -120,20 +151,24 @@ async fn the_per_host_limit_caps_requests_in_flight() {
         .concat();
     let file = format!("tests:\n{tests}");
     let project = Project::new(&[CONFIG, SCRIPTED, ("services/scripted/hosts.test.yaml", &file)]);
-    project.run(&server.base_url(), &["--concurrency", "12"]).env("VIB_DEFAULTS_PER_HOST", "2").assert().code(0);
+    project
+        .run(&server.base_url(), &["--concurrency", "12"])
+        .env("VC_LIMITS_CONNECTIONS_PER_HOST", "2")
+        .assert()
+        .code(0);
     let stats = server.stats().await.unwrap();
     assert_eq!(stats.count("GET /slow"), 12);
     assert_eq!(stats.max_in_flight_total, 2, "{stats:?}");
 }
 
-/// `defaults.perHost` in the config caps the connections to one host, whatever `--concurrency`.
+/// `limits.connectionsPerHost` in the config caps the connections to one host, whatever `--concurrency`.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_configs_per_host_caps_requests_in_flight() {
     let server = MockServer::start().await.unwrap();
     let config = (
         "vibranium.config.yaml",
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\n\
-         defaults:\n  concurrency: 12\n  perHost: 3\n",
+         limits:\n  concurrency: 12\n  connectionsPerHost: 3\n",
     );
     let tests = (1..=12)
         .map(|n| format!("  - id: sleeps{n}\n    call: scripted#slow\n    vars: {{ms: 60}}\n"))
@@ -152,7 +187,7 @@ async fn the_configs_per_host_caps_requests_in_flight() {
 fn backing_off(max: &str) -> Project {
     let config = format!(
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{baseUrl: 'http://x'}}\n\
-         http:\n  retry:\n    attempts: 2\n    on: [503]\n    backoff: {{base: 400ms, max: {max}, jitter: false}}\n"
+         http:\n  retry:\n    max: 2\n    on: [503]\n    backoff: {{delay: 400ms, max: {max}, jitter: false}}\n"
     );
     let test = "tests:\n  - id: passesThirdTime\n    call: scripted#flaky\n    query: {failTimes: '2'}\n\
                 \x20   expect: {status: 200}\n";

@@ -9,8 +9,9 @@ use serde_json::Value;
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::TestStatus;
 
+use crate::teardown::TeardownView;
+use crate::view::TestView;
 use crate::view::{AbandonedView, CheckView, CleanupView, ExchangeView, FailureView, RunFacts, StepView};
-use crate::view::{TeardownView, TestView};
 use crate::{Destination, Format, RunSnapshot, encode, text};
 
 /// The file the format writes.
@@ -90,6 +91,7 @@ struct RunExtra<'a> {
     cleanups: &'a [CleanupView],
     abandoned: &'a [AbandonedView],
     teardown_failures: &'a [TeardownView],
+    setup_failures: &'a [TeardownView],
 }
 
 #[derive(Serialize)]
@@ -122,7 +124,7 @@ struct TestExtra<'a> {
     attempts: u32,
     failure: Option<&'a FailureView>,
     blocked_by: Option<&'a str>,
-    skip_reason: Option<&'a str>,
+    reason: Option<&'a str>,
     checks: Vec<&'a CheckView>,
     steps: &'a [StepView],
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -162,6 +164,7 @@ fn extra(snapshot: &RunSnapshot) -> RunExtra<'_> {
         cleanups: &snapshot.cleanups,
         abandoned: &snapshot.abandoned,
         teardown_failures: &snapshot.teardown_failures,
+        setup_failures: &snapshot.setup_failures,
     }
 }
 
@@ -196,7 +199,7 @@ fn test_extra(view: &TestView) -> TestExtra<'_> {
         attempts: view.attempts,
         failure: view.failure.as_ref(),
         blocked_by: view.blocked_by.as_deref(),
-        skip_reason: view.skip_reason.as_deref(),
+        reason: view.reason.as_deref(),
         checks: view.checks().collect(),
         steps: &view.steps,
         streams: streamed.map(stream).collect(),

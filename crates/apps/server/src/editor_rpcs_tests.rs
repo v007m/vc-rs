@@ -32,11 +32,11 @@ async fn an_api_explains_as_a_run_sees_it_with_its_values_masked() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_certain_fixes_preview_then_write_with_the_previews_digest() {
     let (dir, api) = project();
-    let misnamed = CRUD.replace("listsUsers", "listUsers");
+    let misnamed = CRUD.replace("[smoke]", "[Smoke]");
     fs::write(dir.path().join(TESTS), &misnamed).unwrap();
     let preview = apply_fixes(api.clone(), wire::ApplyFixesRequest::default()).await.unwrap();
     let [file] = preview.files.as_slice() else { panic!("{preview:?}") };
-    assert!(file.path == TESTS && file.after.contains("id: listsEveryUser"), "{file:?}");
+    assert!(file.path == TESTS && file.after.contains("tags: [smoke]"), "{file:?}");
     assert!(!preview.titles.is_empty(), "{preview:?}");
     assert_eq!(fs::read_to_string(dir.path().join(TESTS)).unwrap(), misnamed, "a preview writes nothing");
     let stale = wire::ApplyFixesRequest { write: true, ..wire::ApplyFixesRequest::default() };
@@ -47,7 +47,7 @@ async fn the_certain_fixes_preview_then_write_with_the_previews_digest() {
         ..wire::ApplyFixesRequest::default()
     };
     apply_fixes(api, write).await.unwrap();
-    assert!(fs::read_to_string(dir.path().join(TESTS)).unwrap().contains("id: listsEveryUser"));
+    assert!(fs::read_to_string(dir.path().join(TESTS)).unwrap().contains("tags: [smoke]"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

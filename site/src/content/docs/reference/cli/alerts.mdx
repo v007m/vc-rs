@@ -1,0 +1,159 @@
+---
+title: "`vc alerts`"
+description: "Sends one sample notice through the alert channels of the active profiles, so a webhook or key is tried before a real run needs it."
+sidebar: { order: 24 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+`vc alerts test` sends one sample notice, titled `[test]`, through every channel of every [`alerts`](/vc-rs/reference/config/alerts/) rule whose `profiles` match. It ignores each rule's `on` and `tags`. Nothing runs and nothing is recorded.
+
+```console
+$ vc alerts test [OPTIONS]
+```
+
+## Options
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--profile` | `<IDS>` | The active profiles, as a comma list or repeated. A rule with `profiles` is tried when it shares one; later ones win |
+| `--set` | `<KEY=VALUE>` | Sets one config value over every other config layer |
+| `--dry-run` | | Prints each channel's endpoint as written and the body it would post, and sends nothing: no secret is read and no connection is opened |
+| `--project` | `<DIR>` | See [global flags](/vc-rs/reference/cli/#global-flags) |
+
+## Examples
+
+Given this config, with the demo service running (`vc demo start`):
+
+```yaml title="vibranium.config.yaml"
+alerts:
+  - id: ciFailures
+    on: failed
+    profiles: dev
+    notify:
+      - webhook:
+          url: http://localhost:7421/echo
+      - webhook:
+          url: http://localhost:7421/status/500
+```
+
+```console
+$ vc alerts test
+✓ webhook (rule 1)
+✕ webhook (rule 1): the `webhook` alert was not sent: HTTP 500
+$ echo $?
+1
+```
+
+Each channel prints one line, with its rule's number: `✓` when it took the notice, `✕` and why when it did not. The secrets in a channel's settings fill as in a run. A line never shows a URL or a key.
+
+### Try a channel without sending
+
+`--dry-run` shows what each channel would send and sends nothing. With a Slack channel and a PagerDuty channel that has no `url`:
+
+```yaml title="vibranium.config.yaml"
+alerts:
+  - id: ciFailures
+    on: failed
+    notify:
+      - slack:
+          url: http://localhost:7421/echo
+      - pagerduty:
+          routingKey: ${secret.PD_ROUTING_KEY}
+```
+
+```console
+$ vc alerts test --dry-run
+slack (rule 1) would post to http://localhost:7421/echo
+  {
+    "blocks": [
+      {
+        "text": {
+          "text": "[test] shop: run failed (dev)",
+          "type": "plain_text"
+        },
+        "type": "header"
+      },
+      {
+        "text": {
+          "text": "1 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      },
+      {
+        "text": {
+          "text": "• shop#sampleTest: this is a test alert",
+          "type": "mrkdwn"
+        },
+        "type": "section"
+      }
+    ],
+    "text": "[test] shop: run failed (dev)"
+  }
+pagerduty (rule 1) would post to the PagerDuty Events API
+  {
+    "dedup_key": "shop/test",
+    "event_action": "trigger",
+    "payload": {
+      "custom_details": {
+        "breaches": [],
+        "failures": [
+          {
+            "message": "this is a test alert",
+            "test": "shop#sampleTest"
+          }
+        ],
+        "moreFailures": 0,
+        "profiles": [
+          "dev"
+        ],
+        "project": "shop",
+        "report": null,
+        "setupFailed": [],
+        "teardownFailed": [],
+        "test": true,
+        "trigger": "failed"
+      },
+      "severity": "info",
+      "source": "shop",
+      "summary": "[test] shop: run failed (dev) — 1 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped"
+    },
+    "routing_key": "${secret.PD_ROUTING_KEY}"
+  }
+$ echo $?
+0
+```
+
+The endpoint is the channel's `url` as written, or the name of the service when the channel has none. A `${secret.…}` stays as written: the dry run reads no secret, so it needs no key and cannot leak one. It exits 0.
+
+A project with no matching rule sends nothing:
+
+```console
+$ vc alerts test
+error: no alert rule matches these profiles
+  = help: add an `alerts` rule, or name the profiles one lists with `--profile`
+$ echo $?
+2
+```
+
+## Exit codes
+
+| Code | When |
+| --- | --- |
+| `0` | Every channel took the notice, or `--dry-run` printed them |
+| `1` | A channel did not |
+| `2` | No rule matches the profiles |
+
+## How it behaves
+
+- PagerDuty gets an `info` event, resolved at once.
+- The notice is a fixed summary, 1 passed and 1 failed, naming `<project>#sampleTest`.
+- The web UI has the same button: Send test alert in Settings, Alerts.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="alerts" href="/vc-rs/reference/config/alerts/" description="The rules the notice goes through." />
+  <LinkCard title="Alert plugins" href="/vc-rs/reference/plugins/alerts/" description="Slack, Teams, PagerDuty and webhook channels." />
+</CardGrid>

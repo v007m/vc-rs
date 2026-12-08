@@ -12,14 +12,14 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
     {
       "code": "V2103",
       "severity": "error",
-      "message": "${example.emial} names no column of this test's examples",
+      "message": "`${example.emial}` names no column of this test's examples",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
           "line": 10,
-          "column": 14,
+          "column": 13,
           "endLine": 10,
-          "endColumn": 30
+          "endColumn": 29
         },
         "text": "no row has `emial`"
       },
@@ -42,14 +42,14 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
       ],
       "fixes": [
         {
-          "title": "Replace with email",
-          "certain": true,
+          "title": "Write `email`",
+          "certain": false,
           "edits": [
             {
               "path": "services/users/crud.test.yaml",
               "range": {
-                "start": 184,
-                "end": 189
+                "start": 183,
+                "end": 188
               },
               "newText": "email"
             }
@@ -60,13 +60,13 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
     {
       "code": "V2103",
       "severity": "error",
-      "message": "${example.title} names no column of this test's examples",
+      "message": "`${example.title}` names no column of this test's examples",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
-          "line": 20,
+          "line": 19,
           "column": 13,
-          "endLine": 20,
+          "endLine": 19,
           "endColumn": 29
         },
         "text": "no row has `title`"
@@ -75,9 +75,9 @@ input_file: crates/compiler/tests/cases/v2103_example_column/project
         {
           "span": {
             "path": "services/users/crud.test.yaml",
-            "line": 16,
+            "line": 15,
             "column": 7,
-            "endLine": 16,
+            "endLine": 15,
             "endColumn": 35
           },
           "text": "the rows"

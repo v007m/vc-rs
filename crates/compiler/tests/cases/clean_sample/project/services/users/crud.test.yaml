@@ -10,10 +10,10 @@ tests:
     vars: {userId: '${var.seed.userId | trim}', next: {$cel: 'var.seed.userId + 1'}}
     expect:
       status: 200
-      size: {lt: 10kb}
-      timing: {total: {lt: 1s}}
+      timing: {total: {$lt: 1s}}
       body:
+        size: {$lt: 10kb}
         match:
-          id: {type: string, length: {gt: 3}}
-          tags: {every: {in: [a, b]}}
+          id: {$type: string, $length: {$gt: 3}}
+          tags: {$every: {$in: [a, b]}}
       cel: {named: response.body.name == 'Ada'}

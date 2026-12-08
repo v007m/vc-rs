@@ -17,7 +17,7 @@ $ vc demo stop [--port <PORT>]
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `--port` | `<PORT>` | `7421` | The port to listen on, or for `stop`, the port it listens on |
+| `--port` | `<PORT>` | `7421` | The port to listen on, or for `stop`, the port it listens on. `stop` without it ends the demo on `7421`, else the one demo `start --detach` recorded on another port; with demos on several ports it names them and asks for `--port` |
 | `--detach` | | | `start` only. Runs it in the background and returns once it answers; `vc demo stop` ends it |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags). The demo does not read the project |
 
@@ -27,7 +27,7 @@ $ vc demo stop [--port <PORT>]
 
 ```console
 $ vc demo start --detach
-demo running on http://localhost:7421 (pid 71526); `vc demo stop` stops it
+demo running on http://localhost:7421 (pid 13075); stop it with `vc demo stop --port 7421`
 $ vc run
 ```
 
@@ -35,7 +35,7 @@ Without `--detach`, it stays in the foreground, says where it listens once it an
 
 ```console
 $ vc demo start
-demo running on http://localhost:7421 (pid 71530); Ctrl-C stops it
+demo running on http://localhost:7421 (pid 13088); Ctrl-C stops it
 ```
 
 ### Share a running demo
@@ -44,7 +44,7 @@ If the demo already answers on the port, `start` does not start a second one. It
 
 ```console
 $ vc demo start --detach
-demo running on http://localhost:7421 (pid 71526); `vc demo stop` stops it
+demo running on http://localhost:7421 (pid 13075); stop it with `vc demo stop --port 7421`
 $ vc run
 $ vc demo stop
 stopped the demo on port 7421
@@ -82,12 +82,14 @@ error: port 7454 is taken by a program that is not the demo
 | `GET /auth/me` | `200` `{"user":"demo"}` with `authorization: Bearer <token>` for a token from either; else `401` |
 | `POST /auth/logout` | `204` with `authorization: Bearer <token>` for a valid token, which is then revoked, so a [`refreshOn`](/vc-rs/reference/auth/token-cache-refresh/) flow has to sign in again; else `401` as for `/auth/me` |
 | `GET /openapi/users.yaml` | The users API as the demo serves it, in OpenAPI 3.0.3, with the server it was asked on; `users-v1.yaml` and `users-v2.yaml` are two older versions, for trying [`vc sync`](/vc-rs/reference/cli/sync/) |
+| any `/reflect` | `200` with the request's body as the body of the reply, so a matcher at the root of the body (`items[*].price`) reads what the test sent. Text that is not JSON comes back as a text value |
 | any `/echo` | `200` with the method, path, query, headers and body it received, and the demo's pid in the `x-vc-demo-pid` header |
 | `GET /slow?ms=N` | `200` `{"sleptMs":N}` after N milliseconds (0 when `ms` is not given; `ms=` with no value is refused); N is at most `10000` |
 | `GET /flaky?key=K&failTimes=N` | `{"attempt":n}`, counted per key: `503` for the first N attempts, then `200` |
 | `GET /poll/{id}?after=N` | `200` `{"attempt":n,"status":"pending"}`, counted per ID, until attempt N, which and later ones are `"done"` |
 | `GET /events?count=N` | `200` `text/event-stream`: N events (3 when not given, at most `100`), each `id: i` and `data: i`, then the end; after the number in a `last-event-id` header when one is sent. `drop=true` drops the connection after the last event, `dropAt=k` drops a first connection (one without `last-event-id`) after event k, `retry=ms` sends a `retry` first (at most `60000`) and `heartbeat=true` a comment before each event |
 | `GET /ws` | A WebSocket (`101`; `426` without a version 13 upgrade): `{"type":"join"}` gets `{"type":"joined","memberId":"m1"}`, `{"type":"say","text":t}` gets `{"type":"message","text":t}` then `{"type":"seen"}`, the text `bye` a close `1000` `bye`, and any other message comes back as sent. A message is at most 64 KiB, and the reply after the `100`th is a close `1008`. The playground does not serve it |
+| `POST /demo.v1.GreeterService/SayHello` | gRPC over HTTP/2 (cleartext, so `grpc://localhost:7421`): `{name}` gets `{"message":"Hello, <name>!"}` with the name trimmed; an empty name, or one over 100 bytes, is `INVALID_ARGUMENT`, and any other rpc of the service `UNIMPLEMENTED`. Server reflection (`grpc.reflection.v1`) describes it, so [`vc import grpc grpc://localhost:7421`](/vc-rs/reference/cli/import/#a-grpc-service) drafts its api file. The playground does not serve it |
 | any `/status/{code}` | that status, with `{"status":code}`, for any code from `200` to `599`; no body for `204`, `205` and `304` |
 | anything else | `404` |
 
@@ -110,7 +112,7 @@ $ curl -s -w ' %{http_code}\n' -H 'authorization: Bearer demo-token-1' localhost
 {"error":"a valid bearer token is needed"} 401
 ```
 
-The last four are test routes, for trying [`retry`](/vc-rs/reference/syntax/retry/), [`http.retry`](/vc-rs/reference/syntax/http-retry/), [`timeout`](/vc-rs/reference/syntax/timeout/), [`poll`](/vc-rs/reference/syntax/poll/) and [load tests](/vc-rs/reference/load/). Each refuses more than it is built for with `400` and a JSON `error`, never a quiet clamp: `ms` over `10000`, a key or ID over 64 bytes, a status outside `200`–`599`, a number in anything but the digits `0`–`9` (`+5`, `-1`, `1.5` or an empty value), or a request it cannot read, such as a path that is not UTF-8. `/flaky` and `/poll` each count up to 1024 keys; a new key past that is refused while the keys it has keep counting, until the demo restarts.
+`/slow`, `/flaky`, `/poll` and `/status` are test routes, for trying [`retry`](/vc-rs/reference/syntax/retry/), [`http.retry`](/vc-rs/reference/syntax/http-retry/), [`timeout`](/vc-rs/reference/syntax/timeout/), [`poll`](/vc-rs/reference/syntax/poll/) and [load tests](/vc-rs/reference/load/). Each refuses more than it is built for with `400` and a JSON `error`, never a quiet clamp: `ms` over `10000`, a key or ID over 64 bytes, a status outside `200`–`599`, a number in anything but the digits `0`–`9` (`+5`, `-1`, `1.5` or an empty value), or a request it cannot read, such as a path that is not UTF-8. `/flaky` and `/poll` each count up to 1024 keys; a new key past that is refused while the keys it has keep counting, until the demo restarts.
 
 ```console
 $ curl -s -w ' %{http_code}\n' 'localhost:7421/flaky?key=pay&failTimes=1'
@@ -142,6 +144,8 @@ no demo running on port 7421
 ```
 
 Stopping when none runs is not an error. `stop` ends only a demo that `start --detach` started on that port, and only once every `start` that joined it has stopped. Two `start`s at the same moment leave one demo: they take turns, and the second joins the first.
+
+On macOS and Linux, a pidfile whose process has died is not counted, so a stale file beside one live demo does not make a bare `vc demo stop` ask for `--port`; `stop` on that port removes the file.
 
 The pidfile and the joins live in `vibranium-demo-<uid>` in the temp folder, which only you can open. When that folder is a link or belongs to another user, `start --detach` refuses (exit 2) and `stop` does not read it:
 

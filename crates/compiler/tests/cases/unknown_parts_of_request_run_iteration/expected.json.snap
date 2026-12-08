@@ -1,0 +1,113 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/unknown_parts_of_request_run_iteration/project
+---
+{
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`request.nope` is not a part of a request",
+      "primary": {
+        "span": {
+          "path": "services/users/crud.test.yaml",
+          "line": 8,
+          "column": 36,
+          "endLine": 8,
+          "endColumn": 40
+        },
+        "text": "unknown part"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "a request has method, url, headers, body"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`run.profile` is not a part of the run",
+      "primary": {
+        "span": {
+          "path": "services/users/crud.test.yaml",
+          "line": 8,
+          "column": 54,
+          "endLine": 8,
+          "endColumn": 61
+        },
+        "text": "unknown part"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "the run has id, profiles, startedAt",
+        "did you mean `profiles`?"
+      ],
+      "fixes": [
+        {
+          "title": "Write `profiles`",
+          "certain": false,
+          "edits": [
+            {
+              "path": "services/users/crud.test.yaml",
+              "range": {
+                "start": 167,
+                "end": 174
+              },
+              "newText": "profiles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`iteration.total` is not a part of an iteration",
+      "primary": {
+        "span": {
+          "path": "services/users/crud.test.yaml",
+          "line": 8,
+          "column": 81,
+          "endLine": 8,
+          "endColumn": 86
+        },
+        "text": "unknown part"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "an iteration has index, count"
+      ],
+      "fixes": []
+    },
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`run.nope` is not a part of the run",
+      "primary": {
+        "span": {
+          "path": "services/users/crud.test.yaml",
+          "line": 9,
+          "column": 21,
+          "endLine": 9,
+          "endColumn": 25
+        },
+        "text": "unknown part"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "the run has id, profiles, startedAt"
+      ],
+      "fixes": []
+    }
+  ]
+}

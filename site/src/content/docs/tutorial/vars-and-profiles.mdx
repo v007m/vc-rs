@@ -1,0 +1,140 @@
+---
+title: "One suite, two environments"
+description: Run the same tests against a second server with a profile, see where each var comes from with vc config explain, and override a var from the command line.
+sidebar: { order: 7, label: "7. One suite, two environments" }
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+**The shop has a staging server. The tests must run there unchanged. Only the address differs.**
+
+You will:
+
+- add a `staging` profile that points at a second demo,
+- run the suite against it and ask `vc` where a value came from,
+- override one var from the command line.
+
+About 7 minutes.
+
+<Aside type="caution" title="Editor only in the browser">
+The in-browser runner can reach only `localhost:7421`, so it cannot run the `staging` profile. Follow this chapter on your machine.
+</Aside>
+
+## Add a profile
+
+A **profile** is a named set of var overrides, like an environment in Postman. `vc init` wrote one, `dev`, and you have used it in every run. Change the `profiles:` part of `vibranium.config.yaml` to add `staging`:
+
+```yaml title="vibranium.config.yaml (excerpt)"
+profiles:
+  - id: dev
+    default: true
+  - id: staging
+    vars:
+      usersUrl: http://localhost:7422
+```
+
+`usersUrl` is the var that every api of the users service reads through `baseUrl`. Under `staging` it points at port 7422.
+
+<Steps>
+1. **Start a second demo.** It is a separate server with its own data.
+
+   ```console
+   $ vc demo start --port 7422 --detach
+   demo running on http://localhost:7422 (pid 80634); stop it with `vc demo stop --port 7422`
+   ```
+
+2. **Run the suite on it.** The plan line names the profile.
+
+   ```console
+   $ vc run --profile staging
+   plan  4 tests in 1 file · profile staging
+
+   ✓ users.crud#listsSeedUsers — Lists the seed users                2ms
+   ✓ users.crud#createsUser — Creates a user                         2ms
+   ✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    3ms
+   ✓ users.crud#getsAda — Gets Ada by ID                             4ms
+
+   4 passed                                                     6ms · profile staging
+   reports  ~/shop/.vibranium/reports/11/{ctrf.json,junit.xml,index.html}
+   ```
+
+   No test file changed. The same four tests went to a different port.
+
+3. **Ask where a value comes from.** `vc config explain` takes the var's path, `vars.usersUrl`.
+
+   ```console
+   $ vc config explain vars.usersUrl
+   vars.usersUrl = http://localhost:7421  (vibranium.config.yaml)
+
+   $ vc config explain vars.usersUrl --profile staging
+   vars.usersUrl = http://localhost:7422  (profile staging)
+     over http://localhost:7421  (vibranium.config.yaml)
+   ```
+
+4. **Override it once, from the command line.** `--set` takes a config path and a value:
+
+   ```console
+   $ vc run --set vars.usersUrl=http://localhost:7422
+   plan  4 tests in 1 file · profile dev
+
+   ✓ users.crud#listsSeedUsers — Lists the seed users                2ms
+   ✓ users.crud#createsUser — Creates a user                         2ms
+   ✓ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    2ms
+   ✓ users.crud#getsAda — Gets Ada by ID                             4ms
+
+   4 passed                                                     5ms · profile dev
+   reports  ~/shop/.vibranium/reports/12/{ctrf.json,junit.xml,index.html}
+   ```
+
+   The profile is still `dev`; only the var changed. `--set` does not beat a `vars` block in a test file or an api file, because those are more specific.
+</Steps>
+
+## Prove the profile took effect
+
+Stop the second demo and run `staging` again. Every test fails to connect, which shows that the requests really went to 7422:
+
+```console
+$ vc demo stop --port 7422
+stopped the demo on port 7422
+
+$ vc run --profile staging
+plan  4 tests in 1 file · profile staging
+
+✕ users.crud#listsSeedUsers — Lists the seed users                2ms
+  error[V5105]: cannot connect to localhost:7422: Connection refused (os error 61)
+     = at: call users#listUsers
+✕ users.crud#createsUser — Creates a user                         2ms
+  error[V5105]: cannot connect to localhost:7422: Connection refused (os error 61)
+     = at: call users#createUser
+✕ users.crud#updatesUserEmail — Creates a user, changes the email, reads it back    2ms
+  error[V5105]: cannot connect to localhost:7422: Connection refused (os error 61)
+     = at: created
+✕ users.crud#getsAda — Gets Ada by ID                             3ms
+  error[V5105]: cannot connect to localhost:7422: Connection refused (os error 61)
+     = at: call users#getUser
+
+0 passed · 4 failed                                          3ms · profile staging
+reports  ~/shop/.vibranium/reports/13/{ctrf.json,junit.xml,index.html}
+next     vc run --failed
+seed 5260687956005771: pass `--seed 5260687956005771` to run with the same generated data
+```
+
+A connection error is `V5105`. Note that the line says which call was in flight (`= at: …`). Run without `--profile` again and everything passes.
+
+<Aside type="note" title="What just happened">
+A setting can be written at several **layers**, and the highest one wins: the built-in default, your user config, the project config, the active profile, a `.env` file, environment variables and, last, `--set` on the command line. A test, api or file can also carry its own `vars`, which win over all of those for the tests that use them. `vc config explain` prints the winner and what it overrode. The active profile is the one marked `default: true`, or the ones you name with `--profile staging,eu` (or with the environment variable `VC_PROFILES`, in the plural: `VC_PROFILES=staging vc run`; a variable called `VC_PROFILE` is ignored). When several apply, later ones win. Real projects put a server address, a tenant or a feature switch in a profile, and keep tests free of any of them.
+</Aside>
+
+## You now have
+
+```text
+vibranium.config.yaml     profiles: dev, staging (usersUrl on 7422)
+```
+
+No other file changed. Next: [set up shared data once](/vc-rs/tutorial/lifecycle/) with lifecycle blocks.
+
+## Go deeper
+
+- [`vars`](/vc-rs/reference/syntax/vars/) and [`profiles`](/vc-rs/reference/syntax/profiles/)
+- [Config profiles](/vc-rs/reference/config/profiles/) and [layering](/vc-rs/reference/config/layering/)
+- [`vc config explain`](/vc-rs/reference/config/config-explain/)
