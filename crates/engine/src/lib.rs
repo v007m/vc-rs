@@ -118,6 +118,7 @@ mod policy;
 mod ports;
 mod project;
 mod project_info;
+mod releases;
 mod rename;
 mod rename_name;
 mod reporting;

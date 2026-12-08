@@ -127,6 +127,13 @@ pub enum EngineError {
         /// What to do instead, when the engine knows.
         help: Option<String>,
     },
+    /// `vc version --check` could not learn the latest release: GitHub could not be reached, or
+    /// its answer names no version (D1021).
+    #[error("cannot check for a newer release: {reason}")]
+    Release {
+        /// What went wrong.
+        reason: String,
+    },
     /// The feature is designed but not built yet.
     #[error("{feature} is not built yet")]
     NotBuilt {
@@ -165,6 +172,9 @@ impl EngineError {
             | Self::Edit { help, .. }
             | Self::Refused { help, .. }
             | Self::Vcs { help, .. } => help.clone(),
+            Self::Release { .. } => {
+                Some("check the network or the proxy, or see https://github.com/v007m/vc-rs/releases".to_owned())
+            }
             Self::Stale { .. } => {
                 Some("open the file again to see it as it is now, then make the change there".to_owned())
             }

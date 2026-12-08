@@ -1,0 +1,72 @@
+---
+title: "`vc version`"
+description: "Prints the version and the build it came from, and with --check asks whether a newer release is out."
+sidebar: { order: 32 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Prints the version of `vc` and the build it came from: the commit, the date of that commit and the target it was built for. `vc --version` prints the same lines, and `vc -V` prints the first one alone. Paste these lines into a bug report.
+
+```console
+$ vc version [--check]
+```
+
+```console
+$ vc version
+vc 0.1.0
+commit: 962d73541
+date: 2026-12-08
+target: aarch64-apple-darwin
+$ vc -V
+vc 0.1.0
+```
+
+A build from a source folder without git says `unknown` for the commit and the date.
+
+## Options
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--check` | | Also asks GitHub whether a newer release is out |
+
+It works outside a project, and `--project` makes no difference to it.
+
+## Checking for a newer release
+
+`vc` never looks for updates on its own: there is no background check and no setting that turns one on. Only `vc version --check` asks, by sending one request to `api.github.com` for the latest release. Pre-releases are not offered. The request goes through the proxy in `HTTPS_PROXY`, as every other request does.
+
+```console
+$ vc version --check
+vc 0.1.0
+commit: 962d73541
+date: 2026-12-08
+target: aarch64-apple-darwin
+vc 0.2.0 is out (this is 0.1.0); to upgrade, see https://v007m.github.io/vc-rs/start/install/
+```
+
+When this is the latest release, the last line says `vc 0.1.0 is the latest release`. Upgrade the way you installed: `brew upgrade vc`, `npm install --global @v007m/vc@latest`, run the installer script again, or pull the newer image.
+
+## Exit codes
+
+| Code | When |
+| --- | --- |
+| `0` | Printed, and with `--check`, GitHub answered |
+| `2` | `--check` could not reach GitHub, or GitHub's answer named no release |
+
+```console
+$ vc version --check
+vc 0.1.0
+commit: 962d73541
+date: 2026-12-08
+target: aarch64-apple-darwin
+error: cannot check for a newer release: GitHub answered 403 Forbidden
+  = help: check the network or the proxy, or see https://github.com/v007m/vc-rs/releases
+```
+
+## Related
+
+<CardGrid>
+  <LinkCard title="Install" href="/vc-rs/start/install/" description="Every way to install or upgrade vc." />
+  <LinkCard title="CLI overview" href="/vc-rs/reference/cli/" description="Global flags, exit codes and environment variables." />
+</CardGrid>

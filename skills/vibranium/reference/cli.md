@@ -6,7 +6,7 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 
 | Job | Commands |
 | --- | --- |
-| Start | `vc init` (config and a sample that runs offline; `--no-sample`), `vc demo start --detach` / `stop` (the users service on :7421), `vc migrate v1` (from Vibranium 1), `vc schema export` (JSON Schema for editors), `vc completion <shell>` |
+| Start | `vc init` (config and a sample that runs offline; `--no-sample`), `vc demo start --detach` / `stop` (the users service on :7421), `vc migrate v1` (from Vibranium 1), `vc schema export` (JSON Schema for editors), `vc completion <shell>`, `vc version` (build info; `--check` asks for a newer release) |
 | Write | `vc new api\|test\|auth`, `vc call`, `vc import openapi\|grpc\|har\|curl\|http\|postman\|bruno`, `vc sync`, `vc rename`, `vc fmt`, `vc skip` / `vc unskip` |
 | Check | `vc check`, `vc plan`, `vc list`, `vc explain`, `vc config explain` |
 | Run | `vc run`, `vc watch` (reruns on save), `vc load` |
