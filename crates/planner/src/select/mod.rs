@@ -154,7 +154,8 @@ impl Known<'_> {
         let wanted = positional.ordinal.and_then(|_| text.rsplit_once(':')).map_or(text, |(test, _)| test);
         let files = candidates.iter().map(|candidate| candidate.file_id);
         let names = candidates.iter().map(|candidate| candidate.full_id).chain(files);
-        let suggestions = suggest::closest(wanted, names);
+        let under = suggest::under(wanted, candidates.iter().map(|candidate| candidate.file_id));
+        let suggestions = if under.is_empty() { suggest::closest(wanted, names) } else { under };
         Err(PlanError::UnknownSelector { selector: text.to_owned(), items: self.items, suggestions })
     }
 }

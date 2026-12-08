@@ -264,7 +264,8 @@ fn suggested(diagnostic: Diagnostic, node: &Node, near: &[String]) -> Diagnostic
     let (folder, name) = written.split_at(written.rfind(['/', '\\']).map_or(0, |at| at + 1));
     let close = vc_compiler::close_names(name, near.iter().map(String::as_str));
     let close: Vec<String> = close.into_iter().map(|close| format!("{folder}{close}")).collect();
-    let Some(help) = did_you_mean(&close) else { return diagnostic.help(vc_compiler::PATH_RULE) };
+    let diagnostic = diagnostic.help(vc_compiler::PATH_RULE);
+    let Some(help) = did_you_mean(&close) else { return diagnostic };
     match close.as_slice() {
         [one] if plain(node) => {
             let edit = TextEdit::replace(node.span, vc_parser::write_text(one, true));

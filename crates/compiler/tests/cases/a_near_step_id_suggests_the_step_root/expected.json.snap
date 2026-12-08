@@ -28,7 +28,7 @@ input_file: crates/compiler/tests/cases/a_near_step_id_suggests_the_step_root/pr
         "ran earlier here: make"
       ],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
+        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID",
         "did you mean `make`?"
       ],
       "fixes": [

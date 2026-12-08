@@ -57,7 +57,7 @@ fn check_names_the_close_file_for_a_path_that_is_not_in_the_project() {
     let project = project(&entry("good", "certs/god.pem", "certs/good.key"));
     good(&project, &pki);
     let (said, code) = check(&project);
-    assert!(said.contains("error[V2004]: `$file` names certs/god.pem, which is not in the project"), "{said}");
+    assert!(said.contains("error[V2004]: `$file` names `certs/god.pem`, which is not in the project"), "{said}");
     assert!(said.contains("did you mean `certs/good.pem`"), "{said}");
     assert_eq!(code, Some(2), "{said}");
     let config = std::fs::read_to_string(project.path().join("vibranium.config.yaml")).unwrap();

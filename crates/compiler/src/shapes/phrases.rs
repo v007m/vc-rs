@@ -14,11 +14,14 @@ const SCALAR_HELP: &[(&str, &str)] = &[("expect", "{status: 200}")];
 /// What to write for a list of maps that no key of the shape says, by the key's name.
 const LIST_HELP: &[(&str, &str)] = &[("notify", "[{slack: …}]")];
 
+/// Words read letter by letter whose first letter sounds like a vowel: "an `mtls` auth".
+const SPELLED: &[&str] = &["ID", "mtls"];
+
 /// `word` with "a" or "an" before it.
 #[must_use]
 pub fn article(word: &str) -> String {
     let bare = word.trim_start_matches('`');
-    let vowel = bare.starts_with(['a', 'e', 'i', 'o', 'u']) || bare.starts_with("ID");
+    let vowel = bare.starts_with(['a', 'e', 'i', 'o', 'u']) || SPELLED.iter().any(|spelled| bare.starts_with(spelled));
     format!("{} {word}", if vowel { "an" } else { "a" })
 }
 
@@ -99,14 +102,20 @@ fn list_example(name: &str, item: Ty) -> String {
     })
 }
 
-/// The text of a quoted scalar that reads as the integer or boolean `ty` takes.
+/// The text of a quoted scalar that reads as the integer or boolean `ty` takes, or one of its
+/// alternatives takes (`retry: "3"`).
 fn unquoted(node: &Node, ty: Ty) -> Option<String> {
     let scalar = node.as_scalar().filter(|scalar| scalar.kind == ScalarKind::String)?;
     let plain = vc_parser::Scalar::new(scalar.text.clone(), vc_parser::ScalarStyle::Plain);
-    let wanted = match ty {
-        Ty::Int => matches!(plain.kind, ScalarKind::Int),
-        Ty::Bool => plain.kind == ScalarKind::Bool,
+    reads_as(plain.kind, ty).then_some(plain.text)
+}
+
+/// Whether a plain scalar of `kind` is the integer or boolean `ty` takes.
+fn reads_as(kind: ScalarKind, ty: Ty) -> bool {
+    match ty {
+        Ty::Int => matches!(kind, ScalarKind::Int),
+        Ty::Bool => kind == ScalarKind::Bool,
+        Ty::Either(alternatives) => alternatives.iter().any(|alternative| reads_as(kind, *alternative)),
         _ => false,
-    };
-    wanted.then_some(plain.text)
+    }
 }

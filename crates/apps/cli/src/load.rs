@@ -100,13 +100,18 @@ fn line(event: &Event) -> Option<String> {
         return None;
     };
     let (p50, p95, p99) = (p50.as_millis(), p95.as_millis(), p99.as_millis());
-    let mut line =
-        format!("{second:>5}s  {users} users  {rps} rps  p50 {p50} ms  p95 {p95} ms  p99 {p99} ms  {errors} errors");
+    let (users, errors) = (counted(u64::from(*users), "user"), counted(*errors, "error"));
+    let mut line = format!("{second:>5}s  {users}  {rps} rps  p50 {p50} ms  p95 {p95} ms  p99 {p99} ms  {errors}");
     if !breaching.is_empty() {
         line.push_str("  breaching: ");
         line.push_str(&breaching.join(", "));
     }
     Some(line)
+}
+
+/// `1 user`, `50 users`.
+fn counted(count: u64, noun: &str) -> String {
+    if count == 1 { format!("1 {noun}") } else { format!("{count} {noun}s") }
 }
 
 /// Prints the notices and the summary (or the JSON report), and ends with the run's exit code.

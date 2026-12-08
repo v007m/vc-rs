@@ -281,6 +281,7 @@ error[V2004]: `../../hooks/seeds.ts` is not in the project
    |
 10 |       - function: ../../hooks/seeds.ts#makeAccount
    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no file at hooks/seeds.ts
+   = help: a path is read from this file's folder; one that starts with `/` is read from the project root
    = help: did you mean `../../hooks/seed.ts`?
    = fix: Write `../../hooks/seed.ts`
 
@@ -292,7 +293,7 @@ error[V2005]: ../../hooks/seed.ts exports no function `makeAcount`
    = help: did you mean `makeAccount`?
    = fix: Write `makeAccount`
 
-error[V2008]: a hook can import only files, by relative path, and `vibranium:std`, not node:fs
+error[V2008]: a hook can import only files, by relative path, and `vibranium:std`, not `node:fs`
  --> hooks/nodey.ts:1:30
   |
 1 | import { readFileSync } from "node:fs";

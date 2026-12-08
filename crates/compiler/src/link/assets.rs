@@ -73,13 +73,13 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
         return None;
     }
     let label = target.map_or_else(|| "leads out of the project".to_owned(), |target| format!("no file at {target}"));
-    let message = format!("`$file` names {written}, which is not in the project");
+    let message = format!("`$file` names `{written}`, which is not in the project");
     let diagnostic = Diagnostic::new(Code::V2004, node.span, message).label(label);
     Some(hint(diagnostic, (source, node, written), known))
 }
 
 /// The path rule as help, with a certain fix when the path exists from the project root, else the
-/// close file names beside it; one is a suggested fix (D952, D955).
+/// close file names beside it as a second help; one is a suggested fix (D952, D955).
 pub fn hint(
     diagnostic: Diagnostic,
     (source, node, written): (&Source<'_>, &Node, &str),
@@ -90,8 +90,9 @@ pub fn hint(
     }
     let mut close = path_rule::close_files(written, known);
     close.truncate(MAX_SUGGESTIONS);
+    let diagnostic = diagnostic.help(PATH_RULE);
     match close.as_slice() {
-        [] => diagnostic.help(PATH_RULE),
+        [] => diagnostic,
         [one] => {
             let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
             match path_range(source, node, written) {

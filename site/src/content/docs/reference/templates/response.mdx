@@ -85,7 +85,7 @@ Check with CEL. `response` is the same object there:
 ## How it behaves
 
 - `response` always means the current call. To read an earlier call, give it an `id` and use a [step ID](/vc-rs/reference/templates/step-ids/).
-- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers` or `body` is V2105. In a template (a bare `body.id` inside `${…}`) the help lists the roots and there is no fix. In a CEL expression (`body.id != ''`) the help says the reply is read under `response`, and the fix `Write response.body` is certain.
+- There are no shorthands: write `response.status`, not `status`. A bare `status`, `headers`, `body` or `timing` is V2105. Where a call has been made (in `expect`, `save` and `poll`), the help says the reply is read under `response` and the fix `` Write `response.body` `` is certain, in a template (a bare `body.id` inside `${…}`) and in a CEL expression (`body.id != ''`) alike. Before the call, such as in a request's `vars`, the help lists the roots and there is no fix.
 - A header name written in another case is read as lowercase: `response.headers["Content-Type"]` reads `content-type`. Names are stored lowercase.
 - In CEL, `response.timing.total` is a number of milliseconds, so compare it with a number such as `2000.0`, not with `duration('2s')`. In `expect.timing`, write durations (`total: { $lt: 500ms }`).
 
@@ -110,10 +110,22 @@ error[V2105]: `status` is not a root or a step ID
   |
 5 |       payload: ${status}
   |                ^^^^^^^^^ unknown root
-  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
+  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID
 ```
 
-A bare `body` in CEL, where the reply can only be `response`:
+A bare `body` in `save`, where the reply can only be `response`:
+
+```console
+error[V2105]: `body` is not available here
+ --> services/tpl/bad.test.yaml:6:20
+  |
+6 |       createdId: ${body.id}
+  |                    ^^^^ not a root
+  = help: the call's reply is read under `response`
+  = fix: Write `response.body` (certain)
+```
+
+The same in CEL:
 
 ```console
 error[V2105]: `body` is not available here
@@ -122,7 +134,7 @@ error[V2105]: `body` is not available here
 11 |         has id: body.id != ''
    |                 ^^^^ not a root
    = help: the call's reply is read under `response`
-   = fix: Write response.body (certain)
+   = fix: Write `response.body` (certain)
 ```
 
 A part a response does not have, with the close part as a suggested fix:
@@ -133,7 +145,7 @@ error[V2105]: `response.stauts` is not a part of a response
   |
 7 |           x: ${response.stauts}
   |                         ^^^^^^ unknown part
-  = help: a response has status, statusMessage, headers, trailers, body, timing, messages, exchange
+  = help: a response has `status`, `statusMessage`, `headers`, `trailers`, `body`, `timing`, `messages`, `exchange`
   = help: did you mean `status`?
   = fix: Write `status`
 ```

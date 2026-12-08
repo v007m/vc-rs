@@ -18,9 +18,31 @@ pub fn closest<'n>(wanted: &str, names: impl Iterator<Item = &'n str>) -> Vec<St
     near.into_iter().take(MAX).map(|(_, name)| name.to_owned()).collect()
 }
 
+/// The selector for the files under `wanted` when it names a folder (`sample` for
+/// `sample.basics`): the one file, or the glob `wanted.*` for several.
+#[must_use]
+pub fn under<'n>(wanted: &str, file_ids: impl Iterator<Item = &'n str>) -> Vec<String> {
+    let prefix = format!("{wanted}.");
+    let mut files: Vec<&str> = file_ids.filter(|id| id.starts_with(&prefix)).collect();
+    files.sort_unstable();
+    files.dedup();
+    match files.as_slice() {
+        [] => Vec::new(),
+        [one] => vec![(*one).to_owned()],
+        _ => vec![format!("{wanted}.*")],
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::closest;
+    use super::{closest, under};
+
+    #[test]
+    fn a_folder_name_suggests_its_file_or_a_glob() {
+        assert_eq!(under("sample", ["sample.basics", "sample.basics", "other.x"].into_iter()), ["sample.basics"]);
+        assert_eq!(under("sample", ["sample.a", "sample.b"].into_iter()), ["sample.*"]);
+        assert_eq!(under("sample", ["samples.a"].into_iter()), Vec::<String>::new());
+    }
 
     #[test]
     fn suggests_near_names_closest_first_and_at_most_three() {

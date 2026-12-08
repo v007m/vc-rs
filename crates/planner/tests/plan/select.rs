@@ -112,7 +112,7 @@ fn every_filter_names_itself_in_the_reason_of_an_empty_selection() {
     let mixed = Selection { tags: vec!["nope".into()], grep: Some("zzz".into()), ..Selection::default() };
     let table = [
         (grep, "no test matches `--grep zzz`"),
-        (both, "no test matches the tags `checkout and smoke`"),
+        (both, "no test matches the tags `checkout` and `smoke`"),
         (several, "no test matches the tags `checkout & smoke`"),
         (mixed, "no test has the tag `nope` and matches `--grep zzz`"),
     ];
@@ -143,6 +143,8 @@ fn bad_selectors_are_errors_with_help() {
     assert!(
         matches!(file, PlanError::UnknownSelector { ref suggestions, .. } if suggestions.contains(&"users.crud".to_owned()))
     );
+    let folder = common::try_plan(&program, &common::ids(&["legacy"])).unwrap_err();
+    assert_eq!(folder.help().as_deref(), Some("did you mean `legacy.old`?"));
 }
 
 #[test]

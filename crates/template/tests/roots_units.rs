@@ -321,9 +321,34 @@ fn a_wrong_step_id_lists_only_step_ids() {
     let mut strings = StringTable::new();
     let read = reference("${step.nope.body}", &mut strings);
     let diagnostic = Roots::undeclared(&read, "nope", &["first", "second"]);
-    assert_eq!(diagnostic.message, "`step.nope` is not the id of a step");
+    assert_eq!(diagnostic.message, "`step.nope` is not the ID of a step");
     assert!(diagnostic.help.iter().all(|help| !help.contains("var, env")), "{:?}", diagnostic.help);
     assert!(diagnostic.help.iter().chain(&diagnostic.notes).any(|text| text.contains("first, second")));
     let none = Roots::undeclared(&read, "nope", &[]);
     assert!(none.help.iter().any(|help| help.contains("no action")), "{:?}", none.help);
+}
+
+#[test]
+fn the_step_root_in_another_case_gets_a_certain_fix() {
+    let mut strings = StringTable::new();
+    let read = reference("${Step.make.body.id}", &mut strings);
+    let diagnostic = Roots::undeclared(&read, "Step", &["make"]);
+    assert!(diagnostic.help.iter().any(|help| help == "did you mean `step`?"), "{:?}", diagnostic.help);
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    assert!(fix.certain && fix.title == "Write `step`", "{fix:?}");
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (2..6, "step"));
+}
+
+#[test]
+fn an_unknown_part_keeps_its_fix_before_a_pipe() {
+    let mut strings = StringTable::new();
+    let read = reference("${step.first.Body.id | upper}", &mut strings);
+    let Namespace::Step(id) = read.ns else { panic!("expected a step") };
+    let diagnostic = *Roots::new().with_step(id).check(&read, &strings).unwrap_err();
+    let [fix] = diagnostic.fixes.as_slice() else { panic!("{:?}", diagnostic.fixes) };
+    assert!(fix.certain && fix.title == "Write `body`", "{fix:?}");
+    assert_eq!((fix.edits[0].range.clone(), fix.edits[0].new_text.as_str()), (13..17, "body"));
+    let tight = reference("${step.first.Body.id|upper}", &mut strings);
+    let diagnostic = *Roots::new().with_step(id).check(&tight, &strings).unwrap_err();
+    assert_eq!(diagnostic.fixes[0].edits[0].range, 13..17);
 }

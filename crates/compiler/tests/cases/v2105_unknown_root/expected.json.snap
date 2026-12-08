@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`step.fecth` is not the id of a step",
+      "message": "`step.fecth` is not the ID of a step",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -28,7 +28,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
         "ran earlier here: fetch"
       ],
       "help": [
-        "`step.<id>` reads the action that ran earlier with that id",
+        "`step.<id>` reads the action that ran earlier with that ID",
         "did you mean `fetch`?"
       ],
       "fixes": [
@@ -51,7 +51,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
     {
       "code": "V2105",
       "severity": "error",
-      "message": "`step.nowhere` is not the id of a step",
+      "message": "`step.nowhere` is not the ID of a step",
       "primary": {
         "span": {
           "path": "services/users/crud.test.yaml",
@@ -67,7 +67,7 @@ input_file: crates/compiler/tests/cases/v2105_unknown_root/project
         "ran earlier here: fetch"
       ],
       "help": [
-        "`step.<id>` reads the action that ran earlier with that id"
+        "`step.<id>` reads the action that ran earlier with that ID"
       ],
       "fixes": []
     }

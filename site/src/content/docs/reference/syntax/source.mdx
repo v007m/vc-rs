@@ -223,7 +223,7 @@ error[V1005]: `source` needs `openapi`
   |
 3 |   include: [pets]
   |   ^^^^^^^ `openapi` is missing
-  = help: add `openapi: /specs/users.yaml`: A URL, or a file from this file's folder or, starting with `/`, from the project root; JSON or YAML
+  = help: add `openapi: /specs/users.yaml`: a URL, or a file from this file's folder or, starting with `/`, from the project root; JSON or YAML
 
 1 error · 0 warnings · 3 files checked
 ```
@@ -232,7 +232,7 @@ A spec path that names no file fails `vc check`. A URL is not fetched; a wrong o
 
 ```console
 $ vc check
-error[V2004]: `source.openapi` names specs/nope.yaml, which is not in the project
+error[V2004]: `source.openapi` names `specs/nope.yaml`, which is not in the project
  --> services/src1/src1.api.yaml:3:12
   |
 3 |   openapi: specs/nope.yaml

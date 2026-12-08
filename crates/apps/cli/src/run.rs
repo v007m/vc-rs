@@ -13,6 +13,7 @@ use crate::select::PlanArgs;
 use crate::stdout;
 
 #[derive(Args)]
+#[command(mut_arg("include_skipped", |arg| arg.help("Also runs the tests marked `skip`")))]
 #[expect(clippy::struct_excessive_bools, reason = "each bool is one independent command-line flag")]
 pub struct RunArgs {
     #[command(flatten)]

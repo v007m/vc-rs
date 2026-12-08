@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2306` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | a difference in case alone (`Integer`) is certain; `int` and `bool` for `integer` and `boolean`, and a close name, are suggested |
+| Certain fix | a difference in case alone (`Integer`) is certain, and so is quoting a bare `null` (`$type: "null"`); `int` and `bool` for `integer` and `boolean`, and a close name, are suggested |
 
 A matcher's argument is not one it accepts: an unknown `$type`, a `$regex` that does not compile, or a `$between` without
 exactly two values. The diagnostic says what the matcher needs.

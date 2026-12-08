@@ -14,14 +14,18 @@ pub fn nothing_selected(program: &Program, selection: &Selection, touched: bool)
     PlanError::NothingSelected { reason }
 }
 
-/// "no test has the tag `nope`", "no test matches `--grep zzz`", or both joined by "and"; the
-/// bare selection when no flag filtered.
+/// "no test has the tag `nope`", "no test matches the tags `a` and `b`" (each `--tag` in its own
+/// backticks, so the "and" is not read as part of one), "no test matches `--grep zzz`", or these
+/// joined by "and"; the bare selection when no flag filtered.
 fn filtered(selection: &Selection) -> String {
     let mut parts = Vec::new();
     match selection.tags.as_slice() {
         [] => {}
         [tag] if tag.chars().all(|c| !",&!".contains(c)) => parts.push(format!("has the tag `{tag}`")),
-        tags => parts.push(format!("matches the tags `{}`", tags.join(" and "))),
+        tags => {
+            let each: Vec<String> = tags.iter().map(|tag| format!("`{tag}`")).collect();
+            parts.push(format!("matches the tags {}", each.join(" and ")));
+        }
     }
     if let Some(text) = &selection.grep {
         parts.push(format!("matches `--grep {text}`"));

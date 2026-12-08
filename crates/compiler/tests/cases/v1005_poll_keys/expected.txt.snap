@@ -7,11 +7,11 @@ error[V1005]: `poll` needs `every`
   |
 5 |       until:
   |       ^^^^^ `every` is missing
-  = help: add `every: 2s`: Pause between calls
+  = help: add `every: 2s`: pause between calls
 
 error[V1005]: `poll` needs `timeout`
  --> services/orders/status.test.yaml:5:7
   |
 5 |       until:
   |       ^^^^^ `timeout` is missing
-  = help: add `timeout: 1m`: Give up after this long
+  = help: add `timeout: 1m`: give up after this long

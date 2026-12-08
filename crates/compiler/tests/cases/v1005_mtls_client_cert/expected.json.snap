@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v1005_mtls_client_cert/project
     {
       "code": "V1005",
       "severity": "error",
-      "message": "a `mtls` auth needs `clientCert`",
+      "message": "an `mtls` auth needs `clientCert`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

@@ -231,7 +231,7 @@ impl PipeRegistry {
         let Some(def) = self.get(&call.name) else { return Err(Box::new(self.unknown(call))) };
         let params = def.signature.args;
         if params.len() != call.args.len() {
-            let message = format!("pipe `{}` takes {} argument(s), not {}", call.name, params.len(), call.args.len());
+            let message = format!("pipe `{}` takes {}, not {}", call.name, arguments(params.len()), call.args.len());
             return Err(Box::new(Diagnostic::new(codes::PIPE_CALL, call.span, message)));
         }
         let bad = params.iter().zip(&call.args).enumerate().find(|(_, (param, arg))| !param.accepts(arg));
@@ -286,5 +286,14 @@ impl PipeRegistry {
         }
         let near = names.iter().map(|name| (strsim::damerau_levenshtein(name, &call.name), *name));
         near.filter(|(distance, _)| *distance <= 2).min().map(|(_, name)| (name, false))
+    }
+}
+
+/// "no arguments", "1 argument" or "2 arguments".
+fn arguments(count: usize) -> String {
+    match count {
+        0 => "no arguments".to_owned(),
+        1 => "1 argument".to_owned(),
+        _ => format!("{count} arguments"),
     }
 }

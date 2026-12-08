@@ -148,13 +148,13 @@ error[V2105]: `later` is not available here
 A `step.<id>` that no action in the file or the config declares. The help says what `step.<id>` reads, a note lists the steps that ran earlier there, and a close ID is offered as a suggested fix (`${step.fecth.body.id}` gets "did you mean `fetch`?"):
 
 ```console
-error[V2105]: `step.fecth` is not the id of a step
+error[V2105]: `step.fecth` is not the ID of a step
   --> services/tpl/bad.test.yaml:15:20
    |
 15 |           payload: ${step.fecth.status}
    |                    ^^^^^^^^^^^^^^^^^^^^ unknown step
    = note: ran earlier here: fetch
-   = help: `step.<id>` reads the action that ran earlier with that id
+   = help: `step.<id>` reads the action that ran earlier with that ID
    = help: did you mean `fetch`?
    = fix: Write `fetch`
 ```

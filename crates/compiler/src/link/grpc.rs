@@ -152,7 +152,7 @@ fn absent(project: &Project<'_>, assets: &BTreeSet<SourcePath>, (name, node): (&
     let names: Vec<String> =
         grpc::wanted(project, assets).iter().filter_map(|path| grpc::import_name(&roots, path)).collect();
     let known: Vec<&str> = names.iter().map(String::as_str).collect();
-    let text = format!("`grpc.proto` names {name}, which is under no `grpc.protoRoots` folder");
+    let text = format!("`grpc.proto` names `{name}`, which is under no `grpc.protoRoots` folder");
     let diagnostic = Diagnostic::new(Code::V2004, node.span, text).label("no such `.proto`");
     let diagnostic = diagnostic
         .note(format!("the roots: {}", suggest::quoted(&roots.iter().map(String::as_str).collect::<Vec<_>>())));

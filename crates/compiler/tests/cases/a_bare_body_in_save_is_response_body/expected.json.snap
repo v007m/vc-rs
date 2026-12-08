@@ -1,0 +1,85 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_bare_body_in_save_is_response_body/project
+---
+{
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "infos": 0
+  },
+  "diagnostics": [
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`body` is not available here",
+      "primary": {
+        "span": {
+          "path": "services/users/crud.test.yaml",
+          "line": 6,
+          "column": 20,
+          "endLine": 6,
+          "endColumn": 24
+        },
+        "text": "not a root"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "the call's reply is read under `response`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `response.body`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/users/crud.test.yaml",
+              "range": {
+                "start": 112,
+                "end": 116
+              },
+              "newText": "response.body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "V2105",
+      "severity": "error",
+      "message": "`status` is not available here",
+      "primary": {
+        "span": {
+          "path": "services/users/crud.test.yaml",
+          "line": 7,
+          "column": 15,
+          "endLine": 7,
+          "endColumn": 21
+        },
+        "text": "not a root"
+      },
+      "secondary": [],
+      "notes": [],
+      "help": [
+        "the call's reply is read under `response`"
+      ],
+      "fixes": [
+        {
+          "title": "Write `response.status`",
+          "certain": true,
+          "edits": [
+            {
+              "path": "services/users/crud.test.yaml",
+              "range": {
+                "start": 135,
+                "end": 141
+              },
+              "newText": "response.status"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

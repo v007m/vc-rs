@@ -1,0 +1,19 @@
+---
+source: crates/compiler/tests/golden.rs
+input_file: crates/compiler/tests/cases/a_bare_body_in_save_is_response_body/project
+---
+error[V2105]: `body` is not available here
+ --> services/users/crud.test.yaml:6:20
+  |
+6 |       createdId: ${body.id}
+  |                    ^^^^ not a root
+  = help: the call's reply is read under `response`
+  = fix: Write `response.body` (certain)
+
+error[V2105]: `status` is not available here
+ --> services/users/crud.test.yaml:7:15
+  |
+7 |       code: ${status}
+  |               ^^^^^^ not a root
+  = help: the call's reply is read under `response`
+  = fix: Write `response.status` (certain)

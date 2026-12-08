@@ -124,7 +124,7 @@ Real APIs are not always instant or reliable. A report takes a few seconds to bu
      |
    9 |       until:
      |       ^^^^^ `every` is missing
-     = help: add `every: 2s`: Pause between calls
+     = help: add `every: 2s`: pause between calls
    ```
 
 3. **See a poll give up.** Add a test whose job never finishes in time. The test's `query` replaces the api's `after: 3` with `after: 100`.

@@ -155,6 +155,17 @@ fn type_takes_int_and_bool_with_a_suggested_fix_to_the_full_word() {
 }
 
 #[test]
+fn a_bare_null_type_is_quoted_by_a_certain_fix() {
+    let bare = unit_with("    expect:\n      body:\n        match:\n          a: {$type: null}\n");
+    let found = bare.diagnostics.iter().next().unwrap();
+    assert_eq!(found.code, Code::V2306);
+    assert!(found.message.starts_with("`$type` needs one of `string`, "), "{}", found.message);
+    assert_eq!(found.help, ["YAML reads a bare `null` as no value; quote it"]);
+    assert_eq!((found.fixes[0].title.as_str(), found.fixes[0].certain), ("Write `\"null\"`", true));
+    assert_eq!(found.fixes[0].edits[0].new_text, "\"null\"");
+}
+
+#[test]
 fn plain_keys_are_a_literal_object_even_when_named_like_a_matcher() {
     let literal = unit_with(
         "    expect:\n      body:\n        match:\n          payment: {type: card, last4: \"4242\"}\n          user: {id: 5}\n          size: {LENGTH: 3}\n          note: {startWith: A}\n",

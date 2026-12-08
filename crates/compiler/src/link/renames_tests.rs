@@ -345,7 +345,7 @@ fn a_bare_var_in_scope_gets_a_var_fix() {
 fn a_wrong_step_id_lists_only_step_ids() {
     let found = compile(APIS, &reading("${step.nope.body.id}"));
     assert_eq!(codes(&found), [Code::V2105]);
-    assert_eq!(found[0].message, "`step.nope` is not the id of a step");
+    assert_eq!(found[0].message, "`step.nope` is not the ID of a step");
     assert!(found[0].help.iter().all(|help| !help.contains("var, env")), "{:?}", found[0].help);
     assert_eq!(found[0].notes, ["ran earlier here: first"]);
     let bare = compile(APIS, &reading("${nope.body.id}"));

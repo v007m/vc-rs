@@ -160,7 +160,7 @@ apis:
 The value is case-sensitive. A lowercase method fails `vc check` with a certain fix:
 
 ```console
-error[V2302]: expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, found `post`
+error[V2302]: expected one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, found `post`
  --> services/m/m.api.yaml:4:13
   |
 4 |     method: post
@@ -172,7 +172,7 @@ error[V2302]: expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, foun
 A method outside the list has no fix:
 
 ```console
-error[V2302]: expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, found `FETCH`
+error[V2302]: expected one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, found `FETCH`
  --> services/m/m.api.yaml:7:13
   |
 7 |     method: FETCH

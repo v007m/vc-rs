@@ -104,7 +104,7 @@ fn a_hook_path_to_no_file_is_v2004_and_to_a_data_file_is_v2008() {
     let listed = ["hooks/sign.ts", "datasets/a.json"];
     let missing = compile(&tests("../../hooks/sing.ts#check"), &[], &listed);
     let found = only(&missing, Code::V2004);
-    assert_eq!(found.help, ["did you mean `../../hooks/sign.ts`?"]);
+    assert_eq!(found.help, [crate::PATH_RULE, "did you mean `../../hooks/sign.ts`?"]);
     assert_eq!(found.fixes.len(), 1);
     let outside = compile(&tests("../../../sign.ts#check"), &[], &listed);
     assert_eq!(only(&outside, Code::V2004).primary.text, "leads out of the project");

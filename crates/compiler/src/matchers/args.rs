@@ -1,6 +1,6 @@
 //! What each matcher's argument takes and how it is lowered; a wrong one is V2306.
 
-use vc_diagnostics::{Code, Diagnostic, TextEdit};
+use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
 use vc_model::{Duration, MatcherArg, Size, TemplateValue};
 use vc_parser::{Node, ScalarKind, Value};
 
@@ -72,7 +72,7 @@ const ALIASES: [(&str, &str); 6] = [
 
 fn word(cx: &mut Cx<'_>, spot: Spot<'_>, words: &'static [&'static str]) -> Option<MatcherArg> {
     let node = spot.at.node;
-    let Some(text) = node.as_str() else { return invalid(cx, spot, &format!("needs one of {}", words.join(", "))) };
+    let Some(text) = node.as_str() else { return not_a_word(cx, spot, words) };
     if !words.contains(&text) {
         let message = format!("`{}` does not know `{text}`", spot.name);
         let diagnostic = Diagnostic::new(Code::V2306, node.span, message);
@@ -82,6 +82,23 @@ fn word(cx: &mut Cx<'_>, spot: Spot<'_>, words: &'static [&'static str]) -> Opti
     Some(MatcherArg::Value(TemplateValue::String(vc_model::Template {
         parts: vec![vc_model::Part::Literal(text.to_owned())],
     })))
+}
+
+/// A value that is not text; one of `words` written bare, such as `null`, which YAML reads as
+/// no value, gets a certain fix that quotes it.
+fn not_a_word(cx: &mut Cx<'_>, spot: Spot<'_>, words: &[&str]) -> Option<MatcherArg> {
+    let node: &Node = spot.at.node;
+    let message = format!("`{}` needs one of {}", spot.name, suggest::quoted(words));
+    let diagnostic = Diagnostic::new(Code::V2306, node.span, message);
+    let bare = node.as_scalar().map(|scalar| scalar.text.as_str()).filter(|text| words.contains(text));
+    cx.push(match bare {
+        Some(text) => diagnostic.help(format!("YAML reads a bare `{text}` as no value; quote it")).fix(Fix::certain(
+            format!("Write `\"{text}\"`"),
+            vec![TextEdit::replace(node.span, format!("\"{text}\""))],
+        )),
+        None => diagnostic,
+    });
+    None
 }
 
 /// `diagnostic` with the word `text` could be: another tool's spelling or a close word, as a

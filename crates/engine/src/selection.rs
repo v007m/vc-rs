@@ -1,5 +1,5 @@
 use vc_diagnostics::{Diagnostics, Label};
-use vc_model::{SourceFile, SourceFileId, SourceFiles};
+use vc_model::{SourceFile, SourceFileId, SourceFiles, yml_renamed};
 
 use crate::EngineError;
 
@@ -33,15 +33,21 @@ impl Selection {
         diagnostics.into_iter().filter(|d| std::iter::once(&d.primary).chain(&d.secondary).any(selected)).collect()
     }
 
-    /// How many files are selected.
+    /// How many files are selected and read: not a `.yml` definition file, which is passed by
+    /// (D956), nor a file that only holds a warning's place, such as `<environment>`.
     pub fn count(&self, files: &SourceFiles) -> usize {
-        all(files).filter(|file| self.selects(file)).count()
+        all(files).filter(|file| self.selects(file) && is_read(file)).count()
     }
 
     /// Whether `file` is selected.
     pub fn selects(&self, file: &SourceFile) -> bool {
         self.prefixes.is_empty() || self.prefixes.iter().any(|prefix| under(file.path.as_str(), prefix))
     }
+}
+
+fn is_read(file: &SourceFile) -> bool {
+    let path = file.path.as_str();
+    yml_renamed(path).is_none() && !crate::env_findings::PLACE_FILES.contains(&path)
 }
 
 fn all(files: &SourceFiles) -> impl Iterator<Item = &SourceFile> {

@@ -21,7 +21,7 @@ fn a_bare_body_in_save_is_response_body() {
     assert!(found.help.iter().any(|help| help.contains("read under `response`")), "{:?}", found.help);
     let [fix] = found.fixes.as_slice() else { panic!("one fix: {:?}", found.fixes) };
     assert!(fix.certain);
-    assert_eq!(fix.title, "Write response.body");
+    assert_eq!(fix.title, "Write `response.body`");
 }
 
 #[test]

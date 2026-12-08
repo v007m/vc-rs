@@ -7,7 +7,7 @@ error[V2105]: `userId` is not a root or a step ID
   |
 4 |     path: /users/${userId}
   |                  ^^^^^^^^^ unknown root
-  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
+  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID
   = help: `userId` is a var here: write `var.userId`
   = fix: Write `var.userId`
 
@@ -16,7 +16,7 @@ error[V2105]: `vars` is not a root or a step ID
   |
 6 |     path: /users/${vars.userId}
   |                  ^^^^^^^^^^^^^^ unknown root
-  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
+  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID
   = help: did you mean `var`?
   = fix: Write `var`
 
@@ -25,4 +25,4 @@ error[V2105]: `first` is not a root or a step ID
   |
 7 |     save: {y: "${first.body.id}"}
   |                ^^^^^^^^^^^^^^^^ unknown root
-  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id
+  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID

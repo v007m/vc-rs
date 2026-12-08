@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2302_schedule_runner/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "expected one of vcServer, githubActions, found `jenkins`",
+      "message": "expected one of `vcServer`, `githubActions`, found `jenkins`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

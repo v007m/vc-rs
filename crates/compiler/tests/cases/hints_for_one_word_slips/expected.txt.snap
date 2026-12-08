@@ -14,7 +14,7 @@ error[V1004]: unknown key `retry` in an api
   |
 4 |     retry: true
   |     ^^^^^ not a known key
-  = help: expected one of `id`, `name`, `method`, `path`, `type`, `vars`, `query`, `headers`, `body`, `graphql`, `grpc`, `auth`, `timeout`, `http`, `sse`, `exchange`, `expect`, `save`, `saveOn`, `effect`, `cleanup`, `operationId`, `beforeRequest`, `afterResponse`, `deprecated`
+  = help: `retry` belongs under `http`: write `http: {retry: …}`
   = help: a test's `retry` goes on the test; the transport retry is `http.retry`
 
 error[V2305]: invalid template: expected `}` or `|`

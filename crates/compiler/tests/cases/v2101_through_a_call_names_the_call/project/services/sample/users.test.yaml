@@ -1,0 +1,6 @@
+beforeAll:
+  - id: seed
+    call: sample#createUser
+tests:
+  - id: getsUser
+    call: sample#getUser

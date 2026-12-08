@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/a_lone_sibling_file_is_not_a_fix/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`$file` names ../../schemas/users.json, which is not in the project",
+      "message": "`$file` names `../../schemas/users.json`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/shop/orders.test.yaml",

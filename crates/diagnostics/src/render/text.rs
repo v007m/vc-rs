@@ -91,7 +91,12 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// The excerpts in `file`; none for a file with no text, such as a `.yml` file that is not
+    /// read or `<environment>`, where the location says all there is.
     fn file(&mut self, file: &FileExcerpts<'_>, tone: Tone) {
+        if self.files.get(file.anchor.file).is_some_and(|source| source.text.is_empty()) {
+            return;
+        }
         self.gutter("", "");
         for (index, excerpt) in file.excerpts.iter().enumerate() {
             if index > 0 {

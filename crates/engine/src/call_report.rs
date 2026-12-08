@@ -159,7 +159,7 @@ async fn shown(cx: &ActionCx, exchange: Option<&Exchange>, outcome: &ActionOutco
         let message = cx.redactor.masked_text(&failure.message).await;
         let _ = writeln!(out, "✕ {message}");
         if let Some(name) = unset_var(&message) {
-            let _ = writeln!(out, "  help: give it with `--var {name}=…`");
+            let _ = writeln!(out, "  = help: give it with `--var {name}=…`");
         }
     }
     out

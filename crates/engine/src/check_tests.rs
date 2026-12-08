@@ -207,7 +207,10 @@ fn passes_today_to_the_compiler() {
 fn passes_the_other_files_to_the_compiler() {
     let api = b"apis:\n  - id: make\n    method: POST\n    path: /users\n    body: {$file: data/usr.json}\n";
     let found = checked_on_a_fixed_day(api);
-    assert_eq!(found, [(Code::V2004, vec!["did you mean `data/user.json`?".to_owned()])]);
+    assert_eq!(
+        found,
+        [(Code::V2004, vec![vc_compiler::PATH_RULE.to_owned(), "did you mean `data/user.json`?".to_owned()])]
+    );
 }
 
 #[test]

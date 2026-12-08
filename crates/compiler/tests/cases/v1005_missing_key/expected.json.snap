@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1005_missing_key/project
       "secondary": [],
       "notes": [],
       "help": [
-        "add `path: /users/${var.userId}`: Appended to `baseUrl`"
+        "add `path: /users/${var.userId}`: appended to `baseUrl`"
       ],
       "fixes": []
     }

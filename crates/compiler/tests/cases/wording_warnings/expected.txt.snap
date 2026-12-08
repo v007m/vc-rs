@@ -15,4 +15,4 @@ warning[V4001]: test ID `getTest` does not start with a third-person verb
   |
 5 |   - id: getTest
   |         ^^^^^^^ rename it
-  = help: test IDs are camelCase and start with a verb in the third person, as `getsUser`
+  = help: test IDs are camelCase third-person verbs, as `getsUser`

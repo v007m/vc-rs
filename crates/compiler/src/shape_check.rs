@@ -121,7 +121,7 @@ impl Walker {
 
     fn word(&mut self, node: &Node, words: &'static [&'static str]) {
         let Some(text) = node.as_str().filter(|text| !words.contains(text)) else { return };
-        let message = format!("expected one of {}, found `{text}`", words.join(", "));
+        let message = format!("expected one of {}, found `{text}`", suggest::quoted(words));
         let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label("not a known value");
         self.push(suggest::hint(diagnostic, &Misspelling { word: text, span: node.span, known: words }));
     }
@@ -284,7 +284,7 @@ fn other_word(node: &Node, text: &str, alternatives: &[Ty]) -> Diagnostic {
     };
     let words: Vec<&str> = alternatives.iter().flat_map(words_of).copied().collect();
     let others = alternatives.iter().filter(|ty| words_of(ty).is_empty()).map(|ty| article(&ty.describe()));
-    let expected: Vec<String> = others.chain([format!("one of {}", words.join(", "))]).collect();
+    let expected: Vec<String> = others.chain([format!("one of {}", suggest::quoted(&words))]).collect();
     let message = format!("expected {}, found `{text}`", expected.join(" or "));
     let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label("not a known value");
     if suggest::close(text, words.iter().copied()).is_empty() {
@@ -311,10 +311,23 @@ fn unknown_key(entry: &Entry, (siblings, shape): (&[Entry], &'static Shape)) -> 
     let plural = shape.all_keys().find_map(|key| crate::shapes::plural_fix(entry, key));
     hinted.fixes = plural.map_or(hinted.fixes, |fix| vec![fix]);
     hinted.fixes.retain(|fix| !writes_a_sibling(fix));
+    let far = suggest::close(&entry.key, known.iter().copied()).is_empty();
+    if let Some(nested) = nested_help(shape, &entry.key).filter(|_| far) {
+        hinted.help = vec![nested];
+    }
     match crate::shapes::unknown_key_help(shape.title, &entry.key) {
         Some(help) => hinted.help(help),
         None => hinted,
     }
+}
+
+/// "`match` belongs under `body`", in place of the list of keys, when `key` is not close to a key
+/// of `shape` but is a key of exactly one map that `shape` holds (`expect.match` for
+/// `expect.body.match`).
+fn nested_help(shape: &Shape, key: &str) -> Option<String> {
+    let mut under = shape.all_keys().filter(|own| matches!(own.ty, Ty::Obj(inner) if inner().find(key).is_some()));
+    let (Some(parent), None) = (under.next(), under.next()) else { return None };
+    Some(format!("`{key}` belongs under `{0}`: write `{0}: {{{key}: …}}`", parent.name))
 }
 
 /// The key `name` missing from `node`, at its first key: V1005, or the code `shape` gives the
@@ -331,7 +344,18 @@ pub fn missing_key(node: &Node, shape: &'static Shape, (name, subject): (&str, O
 
 fn add_key(key: &Key) -> String {
     let written = key.example.map_or_else(|| key.name.to_owned(), |example| format!("{}: {example}", key.name));
-    format!("add `{written}`: {}", key.doc)
+    format!("add `{written}`: {}", lowered(key.doc))
+}
+
+/// `doc` read on after a colon: its first letter in lower case, unless it starts a word in capitals
+/// (`JSON`).
+fn lowered(doc: &str) -> String {
+    let mut chars = doc.chars();
+    let Some(first) = chars.next() else { return String::new() };
+    if chars.next().is_some_and(char::is_uppercase) {
+        return doc.to_owned();
+    }
+    first.to_lowercase().chain(doc.chars().skip(1)).collect()
 }
 
 /// "an api", "`expect.body`": the shape's noun (D941); a shape without one is a bug a test finds.

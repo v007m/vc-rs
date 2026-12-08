@@ -122,7 +122,7 @@ pub(super) fn respelled(source: &Source<'_>, node: &Node, text: &str) -> TextEdi
 /// that only has a guessed fix gets a fixed example, never the guess.
 fn rule_help(code: Code, better: &str, certain: bool) -> String {
     match (code == Code::V4001, certain) {
-        (true, false) => "test IDs are camelCase and start with a verb in the third person, as `getsUser`".to_owned(),
+        (true, false) => "test IDs are camelCase third-person verbs, as `getsUser`".to_owned(),
         (true, true) => format!("test IDs are camelCase third-person verbs: `{better}`"),
         (false, _) => format!("api IDs are camelCase: `{better}`"),
     }

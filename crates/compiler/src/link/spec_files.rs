@@ -37,7 +37,7 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
         return Some(old);
     }
     let label = target.map_or_else(|| "leads out of the project".to_owned(), |target| format!("no file at {target}"));
-    let message = format!("`source.openapi` names {written}, which is not in the project");
+    let message = format!("`source.openapi` names `{written}`, which is not in the project");
     let diagnostic =
         Diagnostic::new(Code::V2004, node.span, message).label(label).note("`vc sync` reads the spec from it");
     Some(assets::hint(diagnostic, (source, node, written), known))
@@ -47,7 +47,7 @@ fn missing(source: &Source<'_>, node: &Node, known: &Known<'_>) -> Option<Diagno
 /// root, where D875's first reading looked; the fix writes it from the root.
 fn at_root((source, node, written): (&Source<'_>, &Node, &str), known: &Known<'_>) -> Option<Diagnostic> {
     let fix = path_rule::rooted_fix((source, node, written), known)?;
-    let message = format!("`source.openapi` names {written}, which is at the project root, not beside this file");
+    let message = format!("`source.openapi` names `{written}`, which is at the project root, not beside this file");
     Some(Diagnostic::new(Code::V1019, node.span, message).label("old spelling").help(PATH_RULE).fix(fix))
 }
 

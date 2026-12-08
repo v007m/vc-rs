@@ -24,7 +24,7 @@ fn the_old_config_spellings_are_errors_and_check_fails() {
     for old in ["`keep` is now `keepRuns`", "`selector` is now `selectors`", "`profile` is now `profiles`"] {
         assert!(shown.contains(old), "{old}\n{shown}");
     }
-    assert!(shown.contains("`defaults` is written another way now"), "{shown}");
+    assert!(shown.contains("part of `defaults` moved to `limits`"), "{shown}");
 }
 
 #[test]

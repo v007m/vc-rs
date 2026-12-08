@@ -1,0 +1,7 @@
+tests:
+  - id: savesABareBody
+    call: users#getUser
+    vars: {id: "${body.id}"}
+    save:
+      createdId: ${body.id}
+      code: ${status}

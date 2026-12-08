@@ -218,7 +218,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             Some(site) => diagnostic.secondary(site, "called from here"),
             None => diagnostic,
         };
-        let diagnostic = self.saved_by_shared(name).into_iter().fold(diagnostic, Diagnostic::help);
+        let diagnostic = self.saved_by_shared(name, spot.site.is_some()).into_iter().fold(diagnostic, Diagnostic::help);
         let first = missing.first().copied().unwrap_or_default();
         let place =
             if set.is_empty() { "in the config's vars".to_owned() } else { format!("under profiles.{first}.vars") };
@@ -227,10 +227,15 @@ impl<'p, 'a> Checker<'p, 'a> {
         did_you_mean(diagnostic, (spot.source, reference, name), &others)
     }
 
-    /// The help for a name that a shared action saves, which is read as `${var.<id>.<name>}`.
-    fn saved_by_shared(&self, name: &str) -> Option<String> {
+    /// The help for a name that a shared action saves, which is read as `${var.<id>.<name>}`. In
+    /// an api reached by a `call`, the edit belongs to the call: it passes the value in its `vars`.
+    fn saved_by_shared(&self, name: &str, called: bool) -> Option<String> {
         let (id, _) = self.shared.iter().find(|(_, saved)| saved.iter().any(|saved| saved == name))?;
-        Some(format!("`{id}` saves it: write `${{var.{id}.{name}}}`"))
+        Some(if called {
+            format!("`{id}` saves it: write `vars: {{{name}: ${{var.{id}.{name}}}}}` on the call")
+        } else {
+            format!("`{id}` saves it: write `${{var.{id}.{name}}}`")
+        })
     }
 
     fn label(&self, name: &str, missing: &[&str]) -> String {

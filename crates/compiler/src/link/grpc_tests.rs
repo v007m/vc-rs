@@ -116,7 +116,7 @@ fn a_proto_under_no_root_is_v2004_with_the_close_name() {
     let compiled = shop(&api_file(block, "  - id: getOrder\n    grpc: {rpc: GetOrder}\n"));
     let found: Vec<_> = compiled.diagnostics.iter().filter(|found| found.code == Code::V2004).collect();
     let [absent] = found.as_slice() else { panic!("{:?}", compiled.diagnostics) };
-    assert_eq!(absent.message, "`grpc.proto` names shop/v1/order.proto, which is under no `grpc.protoRoots` folder");
+    assert_eq!(absent.message, "`grpc.proto` names `shop/v1/order.proto`, which is under no `grpc.protoRoots` folder");
     assert_eq!(absent.fixes[0].title, "Write `shop/v1/orders.proto`");
 }
 

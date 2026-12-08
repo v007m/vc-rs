@@ -8,21 +8,34 @@ use vc_parser::Node;
 
 use super::assets::{self, Known};
 use super::project::Source;
-use crate::suggest;
 
 /// The sentence every path help says.
 pub const PATH_RULE: &str =
     "a path is read from this file's folder; one that starts with `/` is read from the project root";
 
-/// The names in `names` close to `name`: the same extension and close by file name only, so a
-/// `.key` is never offered for a `.pem` and a lone sibling is never a fix.
+/// The names in `names` close to `name`, nearest first.
+///
+/// A close name has the same extension and a stem (the name before it) within about a third of
+/// its length in edits: a `.key` is never offered for a `.pem`, `user.json` is not offered
+/// `order.json`, a one-letter `b.ts` is offered no `a.ts`, and `cb.pem` is offered `ca.pem`.
 pub fn close_names<'a>(name: &str, names: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
-    let extension = extension(name);
-    suggest::close(name, names.into_iter().filter(|other| extension.eq_ignore_ascii_case(self::extension(other))))
+    let (stem, extension) = split(name);
+    let (stem, limit) = (stem.to_lowercase(), (stem.chars().count() + 1) / 3);
+    let mut found: Vec<(usize, &str)> = names
+        .into_iter()
+        .filter_map(|other| {
+            let (other_stem, other_extension) = split(other);
+            let distance = strsim::damerau_levenshtein(&stem, &other_stem.to_lowercase());
+            (extension.eq_ignore_ascii_case(other_extension) && distance <= limit).then_some((distance, other))
+        })
+        .collect();
+    found.sort_unstable();
+    found.into_iter().map(|(_, other)| other).collect()
 }
 
-fn extension(name: &str) -> &str {
-    name.rsplit_once('.').map_or("", |(_, extension)| extension)
+/// A file name's stem and extension: `users` and `json` for `users.json`.
+fn split(name: &str) -> (&str, &str) {
+    name.rsplit_once('.').unwrap_or((name, ""))
 }
 
 /// The files beside the one `written` names whose names are close to its name, written as

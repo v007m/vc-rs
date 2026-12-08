@@ -12,6 +12,9 @@ use crate::settings;
 /// The pseudo-file a name from the process environment is reported on.
 const ENVIRONMENT: &str = "<environment>";
 
+/// The files a finding is placed on, which a check adds and never reads as a definition file.
+pub const PLACE_FILES: [&str; 2] = [ENVIRONMENT, ".env"];
+
 /// One name that is set and not read as written: the name only, never its value.
 pub struct EnvFinding {
     pub code: Code,
@@ -124,7 +127,7 @@ pub fn diagnostics(findings: &[EnvFinding], dot_env_text: Option<&str>, files: &
         return Vec::new();
     }
     let environment = pseudo_file(files, ENVIRONMENT, String::new());
-    let dot_env = dot_env_text.map(names_only).and_then(|text| pseudo_file(files, ".env", text));
+    let dot_env = dot_env_text.map(names_only).and_then(|text| pseudo_file(files, PLACE_FILES[1], text));
     let mut found = Vec::new();
     for finding in findings {
         let at = dot_env.as_ref().and_then(|(id, text)| Some((*id, line_of(text, &finding.name)?)));

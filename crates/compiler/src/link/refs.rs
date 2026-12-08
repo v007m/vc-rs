@@ -283,7 +283,7 @@ impl<'a> Globals<'a> {
             return None;
         }
         let message =
-            format!("expected one of {} or a reporter plugin's ID, found `{name}`", REPORT_FORMATS.join(", "));
+            format!("expected one of {} or a reporter plugin's ID, found `{name}`", suggest::quoted(&REPORT_FORMATS));
         let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label("not a report format or plugin");
         let mut plugins: Vec<&str> = self.plugins.iter().copied().collect();
         plugins.sort_unstable();

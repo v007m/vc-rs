@@ -193,7 +193,7 @@ fn offers_the_one_close_name_in_the_folder_as_a_suggested_fix() {
         found.message,
         "client certificate `good`, its `cert`: `certs/god.pem` cannot be read: No such file or directory (os error 2)"
     );
-    assert_eq!(found.help, ["did you mean `certs/good.pem`?"]);
+    assert_eq!(found.help, [vc_compiler::PATH_RULE, "did you mean `certs/good.pem`?"]);
     let [fix] = found.fixes.as_slice() else { panic!("{:?}", found.fixes) };
     assert!(!fix.certain && fix.title == "Write `certs/good.pem`", "{fix:?}");
     let [edit] = fix.edits.as_slice() else { panic!("{:?}", fix.edits) };
@@ -215,10 +215,14 @@ fn a_missing_pem_is_not_fixed_to_the_key() {
 fn only_suggests_a_name_for_a_quoted_path_or_one_of_several() {
     let quoted = GOOD.replace("certs/god.pem", "'certs/god.pem'");
     let (found, _) = one(&quoted, unreadable(client("good", "cert"), &["good.pem"]));
-    assert!(found.fixes.is_empty() && found.help == ["did you mean `certs/good.pem`?"], "{found:?}");
+    assert!(
+        found.fixes.is_empty() && found.help == [vc_compiler::PATH_RULE, "did you mean `certs/good.pem`?"],
+        "{found:?}"
+    );
     let (found, _) = one(GOOD, unreadable(client("good", "cert"), &["good.pem", "gods.pem"]));
     assert!(
-        found.fixes.is_empty() && found.help == ["did you mean `certs/gods.pem` or `certs/good.pem`?"],
+        found.fixes.is_empty()
+            && found.help == [vc_compiler::PATH_RULE, "did you mean `certs/gods.pem` or `certs/good.pem`?"],
         "{found:?}"
     );
     let (found, _) = one(GOOD, unreadable(client("good", "cert"), &["ca.pem"]));

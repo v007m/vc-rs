@@ -10,7 +10,7 @@ error[V2004]: `hooks/a.ts` is not in the project
   = help: a path is read from this file's folder; one that starts with `/` is read from the project root
   = fix: Write `/hooks/a.ts` (certain)
 
-error[V2004]: `$file` names schemas/users.json, which is not in the project
+error[V2004]: `$file` names `schemas/users.json`, which is not in the project
  --> services/sample/x.test.yaml:9:25
   |
 9 |         schema: {$file: schemas/users.json}
