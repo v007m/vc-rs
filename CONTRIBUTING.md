@@ -41,7 +41,7 @@ Each gate prints its ID (`GATE-FMT`, `GATE-CLIPPY`, `GATE-ARCH`, `GATE-DENY`, `G
 
 - `master` is the integration branch and is protected. Each session works on one long-lived `s/<name>` branch and merges `master` into it to stay current.
 - Keep PRs small: under about 400 changed lines. Every PR passes `mise run gates` and a code review before it merges.
-- Commit subjects are conventional commits: `feat|fix|refactor|test|docs|chore|perf|build|ci`, an optional `(scope)` and `!`, then `: subject`.
+- Commit subjects are conventional commits: `feat|fix|refactor|test|docs|chore|perf|build|ci|style` (`style:` for formatting only), an optional `(scope)` and `!`, then `: subject`.
 - Tidy first: `refactor:` commits never change test assertions. CI rejects one that touches a test file or an `assert` line.
 - Write the milestone's acceptance tests first, then work inward.
 - Update the design docs a change touches in the same PR. A change to a decision in `decision-log.md` is asked, not decided in code.

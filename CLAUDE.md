@@ -23,7 +23,7 @@ The UI mockups are in `design/mockups/`. The Rust feasibility spike (passed) is 
 ## How to work
 
 - Take **one milestone at a time** from the LLD's "Implementation plan". Write its acceptance tests first.
-- Git: `master` is the integration branch. Each session works on one long-lived `s/<name>` branch and lands changes through small PRs to `master` (review with `/code-review`, then merge). Commits use conventional prefixes (`feat|fix|refactor|test|docs|chore|perf|build|ci`); `refactor:` commits never change test assertions.
+- Git: `master` is the integration branch. Each session works on one long-lived `s/<name>` branch and lands changes through small PRs to `master` (review with `/code-review`, then merge). Commits use conventional prefixes (`feat|fix|refactor|test|docs|chore|perf|build|ci|style`; `style:` is formatting only); `refactor:` commits never change test assertions.
 - Keep PRs small: under about 400 changed lines each. Every PR must pass `mise run gates` (which runs `scripts/gates.sh`).
 - If a change would alter a decision in `decision-log.md`, **ask Sarath instead of deciding in code**. Once he answers, add the decision to the log as a new numbered row in a new round.
 - Update the design docs a change touches in the same PR. The docs must describe the code as it is.

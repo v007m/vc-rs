@@ -1656,6 +1656,12 @@ Round 131 (8 December 2026; the user's answers on the commit gate, releases and 
 | D1041 | What `vc check` counts and shows for a file it does not read | `N files checked` counts the definition files read: not a `.yml` definition file passed by (D956), nor the `<environment>` or `.env` place a finding is put on. A diagnostic on a file with no text (a `.yml` file, `<environment>`) prints its location and help with no excerpt. `vc load <id>` whose load file is a `.load.yml` gets the D956 help too. | refines D956 |
 | D1042 | Near misses that name the place | A selector that is a service folder's name (`vc run sample`) suggests its one file (did you mean `sample.basics`?), or `'sample.*'` for several. A key unknown where it is written but known one level down, under one key only, says where it goes (`` `match` belongs under `body`: write `body: {match: …}` ``). V2101 raised through an api a test calls says to write `vars: {<name>: ${var.<id>.<name>}}` on the call. A matcher word written bare that YAML reads as no value (`$type: null`) gets the certain fix that quotes it, a one-meaning rewrite (D952). | — |
 
+Round 132 (8 December 2026; the user's answer on the commit gate):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1043 | `style:` is a commit type | GATE-COMMIT also accepts `style:` (with an optional scope and `!`), for commits that only reformat code, such as a rustfmt pass. A `style:` commit is checked like any other; only `refactor:` commits are held to the no-assertion rule. | D116 (adds a type) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

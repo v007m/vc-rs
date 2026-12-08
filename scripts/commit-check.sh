@@ -10,7 +10,7 @@ if [[ $base == *..* ]]; then
   printf 'commit-check: pass a base ref such as origin/master, not a range (%s)\n' "$base" >&2
   exit 2
 fi
-readonly SUBJECT_RE='^(feat|fix|refactor|test|docs|chore|perf|build|ci)(\([^()]+\))?!?: [^ ]'
+readonly SUBJECT_RE='^(feat|fix|refactor|test|docs|chore|perf|build|ci|style)(\([^()]+\))?!?: [^ ]'
 readonly REFACTOR_RE='^refactor(\([^()]+\))?!?:'
 readonly TEST_FILE_RE='_tests?\.rs$|(^|/)tests\.rs$|\.(test|spec)\.[cm]?[jt]sx?$|(^|/)e2e/|(^|/)snapshots/[^/]+\.snap$'
 readonly TEST_DIR_RE='(^|/)tests/'
