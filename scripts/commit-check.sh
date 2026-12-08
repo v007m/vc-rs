@@ -30,13 +30,15 @@ touches_assertions() {
   # One awk reads every name, so no early exit in a pipe can SIGPIPE a reader under pipefail.
   if awk -v dir="$TEST_DIR_RE" -v src="$SOURCE_DIR_RE" '$0 ~ dir && $0 !~ src { found = 1 } END { exit !found }' \
     <<<"$files"; then return 0; fi
-  # A hunk counts when it changes a line and mentions an assertion anywhere, context included, so
-  # editing the expected value on its own line of a multi-line assert_eq! is caught as well.
+  # A hunk counts when it changes a line and holds an assertion macro (assert!, assert_eq!,
+  # debug_assert_ne!, assert_snapshot!, ...) anywhere, context included, so editing the expected
+  # value on its own line of a multi-line assert_eq! is caught as well; a word such as
+  # clientAssertion is not an assertion (#162).
   git show --format= --unified=3 "$1" -- '*.rs' | awk '
     /^@@/ { if (changed && asserts) found = 1; changed = 0; asserts = 0; next }
     /^(\+\+\+|---) / { next }
     /^[-+]/ { changed = 1 }
-    /assert/ { asserts = 1 }
+    /assert(_[a-z_]+)?!/ { asserts = 1 }
     END { if (changed && asserts) found = 1; exit !found }'
 }
 
