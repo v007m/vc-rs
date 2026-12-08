@@ -1,0 +1,78 @@
+# Lesson 1 of `vc guide` (D984-D989): a project, a test, a run and a failure.
+id: first-test
+title: Your first test
+text: |
+  This folder is a Vibranium project. Tests are plain YAML files, and vc runs them against
+  an HTTP api: here, the demo server on localhost:7421.
+steps:
+  - text: |
+      vibranium.config.yaml names the profile and the demo's address. On the right is
+      services/users/users.api.yaml: each api is one call, with what it sends.
+
+      Ask vc whether the project is sound: type :check and press enter.
+    hint: The colon opens the command line, and check runs vc check, which reads every file without sending a request.
+    file: services/users/users.api.yaml
+    check:
+      ran: check
+      cleanCheck: true
+
+  - text: |
+      A test calls an api and checks what comes back. This one calls users#listUsers, which
+      is listUsers in the users api file.
+
+      Press e to open it in your editor. Under the call, indented like it, add a check that
+      the status is 200:
+
+          expect:
+            status: 200
+
+      Save and quit the editor. The guide checks the file each time it is saved.
+    hint: expect sits at the same depth as call, and status two spaces deeper.
+    file: services/users/crud.test.yaml
+    line: 4
+    files:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+    check:
+      cleanCheck: true
+      fileHas: {path: services/users/crud.test.yaml, text: "status: 200"}
+
+  - text: |
+      Run it: type :run. vc sends the request to the demo server and checks the answer.
+
+      Each test's ID is its file's ID and its own: users.crud#listsSeedUsers. Any vc command
+      takes one to run just that test.
+    hint: Type :run, or :run users.crud#listsSeedUsers for this test alone.
+    file: services/users/crud.test.yaml
+    check:
+      runPassed: users.crud#listsSeedUsers
+
+  - text: |
+      Now see a failure. Change 200 to 404, save, and run again.
+
+      The test fails, and vc names the check that failed: what was expected and what came
+      back. A failing check never hides behind a pass.
+    hint: Press e, change the status, save, then type :run.
+    file: services/users/crud.test.yaml
+    line: 6
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 404
+    check:
+      runFailed: users.crud#listsSeedUsers

@@ -1,0 +1,76 @@
+# The project every lesson starts from (`vc guide`, D984). Each file is written when it is
+# missing, and replaced, after a backup, by `vc guide --restart`.
+files:
+  vibranium.config.yaml: |
+    # The project config: the profiles and the vars every file can read.
+    syntaxVersion: 2
+    project: guide
+    profiles:
+      - id: dev
+        default: true
+    vars:
+      usersUrl: http://localhost:7421
+    auth:
+      - id: demoLogin
+        name: Log in to the demo, then send the token as a bearer header
+        type: flow
+        requests:
+          - id: login
+            method: POST
+            url: ${var.usersUrl}/auth/token
+            expect:
+              status: 200
+            save:
+              accessToken: ${response.body.access_token}
+        apply:
+          headers:
+            authorization: Bearer ${var.accessToken}
+        refreshOn: [401]
+  services/users/users.api.yaml: |
+    # The users api of the demo server (`vc demo start`): what each call sends.
+    name: Users
+    baseUrl: ${var.usersUrl}
+    apis:
+      - id: listUsers
+        name: List users
+        path: /users
+      - id: getUser
+        name: Get user
+        path: /users/${var.id}
+        vars:
+          id: "1"
+      - id: createUser
+        name: Create user
+        method: POST
+        path: /users
+        vars:
+          name: Katherine Johnson
+          email: katherine@example.com
+        body:
+          name: ${var.name}
+          email: ${var.email}
+        expect:
+          status: 201
+        cleanup:
+          call: deleteUser
+          vars:
+            id: ${response.body.id}
+      - id: updateUser
+        name: Update user
+        method: PATCH
+        path: /users/${var.id}
+        vars:
+          id: "1"
+          email: ada@example.org
+        headers:
+          content-type: application/merge-patch+json
+        body:
+          email: ${var.email}
+        expect:
+          status: 200
+      - id: deleteUser
+        name: Delete user
+        method: DELETE
+        path: /users/${var.id}
+        vars:
+          id: "1"

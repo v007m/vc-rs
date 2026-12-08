@@ -1,5 +1,6 @@
 //! The terminal UI (`vc tui`): one screen per tab (Run, Explore, History, Load, Import), drawn
-//! with `ratatui` over `crossterm`.
+//! with `ratatui` over `crossterm`; and the guide (`vc guide`), a tutorial of lessons the
+//! learner works through in their own editor, checked as they go ([`guide`]).
 //!
 //! [`Tui`] holds the state and draws it; it does no I/O, so a test drives it with key events
 //! and the engine's [`Update`]s and renders it to a test backend. A key that needs the engine
@@ -26,6 +27,17 @@ mod edit_view;
 mod error;
 mod explore_screen;
 mod explore_view;
+mod guide_answers;
+mod guide_check;
+mod guide_command;
+mod guide_files;
+mod guide_lesson;
+mod guide_link;
+mod guide_look;
+mod guide_screen;
+mod guide_terminal;
+mod guide_view;
+mod guide_yaml;
 mod history_model;
 mod history_screen;
 mod history_view;
@@ -46,5 +58,9 @@ mod view;
 
 pub use app::{Tui, TuiOptions};
 pub use error::TuiError;
+pub use guide_answers::{Answer, answers};
+pub use guide_files::{Progress, Start, prepare};
+pub use guide_lesson::{Lesson, find, lessons};
+pub use guide_terminal::guide;
 pub use screen::{Ask, Flight, Update};
 pub use terminal::{Quit, run};

@@ -23,9 +23,9 @@ use crate::screen::Update;
 use crate::{Tui, TuiError, TuiOptions, view};
 
 /// How long the key reader waits for a key before it checks whether the UI has quit.
-const POLL: Duration = Duration::from_millis(100);
+pub const POLL: Duration = Duration::from_millis(100);
 /// Key events, or updates, the senders may get ahead of the UI by.
-const QUEUE: usize = 64;
+pub const QUEUE: usize = 64;
 
 /// How the UI ended: whether quitting ended a run or load run still in progress, so the caller
 /// knows the work it began may have left a blocking task behind (D406).
@@ -135,13 +135,13 @@ fn read_keys(sender: &mpsc::Sender<Event>) -> io::Result<()> {
 
 /// The terminal in raw mode on the alternate screen; dropping it restores the terminal, and
 /// so does a panic on the UI thread while it is open, before the panic is printed.
-struct Raw {
-    terminal: Terminal<CrosstermBackend<Stdout>>,
+pub struct Raw {
+    pub terminal: Terminal<CrosstermBackend<Stdout>>,
     _hook: PanicRestore,
 }
 
 impl Raw {
-    fn open() -> io::Result<Self> {
+    pub fn open() -> io::Result<Self> {
         enable_raw_mode()?;
         let hook = PanicRestore::install(restore);
         let mut raw = Self::restoring(Terminal::new(CrosstermBackend::new(io::stdout())), hook)?;
@@ -155,6 +155,20 @@ impl Raw {
         terminal.map(|terminal| Self { terminal, _hook: hook }).inspect_err(|_| {
             let _ = disable_raw_mode();
         })
+    }
+
+    /// Hands the terminal back for a while, as to an editor (`vc guide`, D985): leaves the
+    /// alternate screen and raw mode and shows the cursor.
+    pub fn suspend(&mut self) -> io::Result<()> {
+        execute!(self.terminal.backend_mut(), LeaveAlternateScreen, crossterm::cursor::Show)?;
+        disable_raw_mode()
+    }
+
+    /// Takes the terminal again after [`Raw::suspend`], cleared so the next frame is drawn whole.
+    pub fn resume(&mut self) -> io::Result<()> {
+        enable_raw_mode()?;
+        execute!(self.terminal.backend_mut(), EnterAlternateScreen)?;
+        self.terminal.clear()
     }
 }
 

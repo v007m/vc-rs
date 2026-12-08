@@ -1,0 +1,156 @@
+# Lesson 2 of `vc guide` (D984-D989): checks on the body, and matchers.
+id: matchers
+title: Matchers
+text: |
+  A status is a start. Most checks look inside the body, at a path into the JSON.
+steps:
+  - text: |
+      The demo starts with a few seed users, and Ada Lovelace comes first. Under expect, add:
+
+          body:
+            match:
+              '[0].name': Ada Lovelace
+
+      '[0].name' is a path: the first item's name. Save, then type :run.
+    hint: body sits at the same depth as status.
+    file: services/users/crud.test.yaml
+    line: 6
+    files:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+              body:
+                match:
+                  '[0].name': Ada Lovelace
+    check:
+      fileHas: {path: services/users/crud.test.yaml, text: Ada Lovelace}
+      runPassed: users.crud#listsSeedUsers
+
+  - text: |
+      A value can be a matcher: a key that starts with $. Ask for two users with a query, and
+      check the shape of what comes back. Under call, add:
+
+          query:
+            limit: 2
+
+      and under match:
+
+          '': {$length: 2}
+          '[*].id': {$every: {$type: string}}
+
+      '' is the whole body; [*] is every item. Save and :run.
+    hint: query sits at the same depth as call and expect.
+    file: services/users/crud.test.yaml
+    line: 9
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            query:
+              limit: 2
+            expect:
+              status: 200
+              body:
+                match:
+                  '': {$length: 2}
+                  '[*].id': {$every: {$type: string}}
+                  '[0].name': Ada Lovelace
+    check:
+      fileHas: {path: services/users/crud.test.yaml, text: $every}
+      runPassed: users.crud#listsSeedUsers
+
+  - text: |
+      Add a second test at the end of the file. It gets one user by ID, with a var, and checks
+      the start of the name:
+
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: {$startsWith: Ada}
+
+      Save and :run.
+    hint: The new test is a second item of tests, so its dash lines up with the first one's.
+    file: services/users/crud.test.yaml
+    line: 13
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            query:
+              limit: 2
+            expect:
+              status: 200
+              body:
+                match:
+                  '': {$length: 2}
+                  '[*].id': {$every: {$type: string}}
+                  '[0].name': Ada Lovelace
+
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: {$startsWith: Ada}
+    check:
+      runPassed: users.crud#getsAda
+
+  - text: |
+      Make the matcher fail: change Ada to Grace, save and :run.
+
+      The failure (V5101) names the path, the matcher and the value that came back, so you see
+      why without opening the response.
+    hint: Press e, change Ada to Grace inside the $startsWith matcher, save, then type :run.
+    file: services/users/crud.test.yaml
+    line: 23
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            query:
+              limit: 2
+            expect:
+              status: 200
+              body:
+                match:
+                  '': {$length: 2}
+                  '[*].id': {$every: {$type: string}}
+                  '[0].name': Ada Lovelace
+
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: {$startsWith: Grace}
+    check:
+      runFailed: users.crud#getsAda

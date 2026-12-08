@@ -1,0 +1,28 @@
+---
+source: crates/apps/tui/src/guide_view_tests.rs
+expression: screen(&tutor)
+---
+◆ vibranium guide  lesson 1/10 · Your first test  step 2/4
+┌ Lesson ───────────────────────────────────┐┌ answer · services/users/crud.test.yaml · s writes it┐
+│This folder is a Vibranium project. Tests  ││   2   - id: listsSeedUsers                          │
+│are plain YAML files, and vc runs them     ││   3     name: Lists the seed users                  │
+│against an HTTP api: here, the demo server ││   4     call: users#listUsers                       │
+│on localhost:7421.                         ││   5     expect:                                     │
+│                     ┌ Help ────────────────────────────────────────────────┐                     │
+│A test calls an api a│e      open the step's file in $VISUAL or $EDITOR     │                     │
+│back. This one calls │:      run a vc command, such as :run or :check       │                     │
+│is listUsers in the u│h      show or hide the hint                          │                     │
+│                     │s      show the answer; again, write it               │                     │
+│Press e to open it in│n      skip to the next step                          │                     │
+│the call, indented li│enter  go on once the step is done                    │                     │
+│that the status is 20│l      choose a lesson                                │                     │
+│                     │esc    hide the output, answer and hint               │                     │
+│    expect:          │q      quit; the guide resumes here                   │                     │
+│      status: 200    └──────────────────────────────────────────────────────┘                     │
+│                                           ││                                                     │
+│Save and quit the editor. The guide checks ││                                                     │
+│the file each time it is saved.            ││                                                     │
+│                                           ││                                                     │
+└───────────────────────────────────────────┘└─────────────────────────────────────────────────────┘
+checking…
+  e  edit  :  command  h  hint  s  answer  n  skip  l  lessons  ?  help  q  quit

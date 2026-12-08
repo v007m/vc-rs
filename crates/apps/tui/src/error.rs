@@ -13,4 +13,10 @@ pub enum TuiError {
         /// What went wrong.
         reason: String,
     },
+    /// The guide (`vc guide`) could not set up its project or read a lesson.
+    #[error("the guide failed: {reason}")]
+    Guide {
+        /// What went wrong.
+        reason: String,
+    },
 }

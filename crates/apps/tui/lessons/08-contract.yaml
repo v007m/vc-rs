@@ -1,0 +1,104 @@
+# Lesson 8 of `vc guide` (D984-D989): checking a response against a JSON Schema.
+id: contract
+title: Contracts
+text: |
+  A contract says what shape a response has. body.schema checks the whole body against a
+  JSON Schema, such as one from the api's OpenAPI spec.
+steps:
+  - text: |
+      schemas/user.json is the demo's User schema, from its OpenAPI spec. In getsAda, under
+      body, at the same depth as match, add:
+
+              schema: {$file: ../../schemas/user.json}
+
+      The path is read from the test file's folder. Save, then type :run.
+    hint: schema sits under body, next to match.
+    file: services/users/crud.test.yaml
+    line: 9
+    files:
+      schemas/user.json: |
+        {
+          "type": "object",
+          "required": ["id", "name"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[0-9]+$"},
+            "name": {"type": "string"},
+            "email": {"type": "string", "format": "email"},
+            "role": {"type": "string", "enum": ["admin", "member"]}
+          }
+        }
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: {$startsWith: Ada}
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: {$startsWith: Ada}
+                schema: {$file: ../../schemas/user.json}
+    check:
+      fileHas: {path: services/users/crud.test.yaml, text: schemas/user.json}
+      runPassed: users.crud#getsAda
+
+  - text: |
+      Break the contract on purpose. In schemas/user.json, change the type of id from
+      "string" to "integer". Save and :run.
+
+      The demo still sends "1", text, so the body no longer fits. The failure names the path
+      inside the body (/id) and the rule it broke.
+    hint: Press e, change the first "string" to "integer", save, then type :run.
+    file: schemas/user.json
+    line: 5
+    answer:
+      schemas/user.json: |
+        {
+          "type": "object",
+          "required": ["id", "name"],
+          "properties": {
+            "id": {"type": "integer", "pattern": "^[0-9]+$"},
+            "name": {"type": "string"},
+            "email": {"type": "string", "format": "email"},
+            "role": {"type": "string", "enum": ["admin", "member"]}
+          }
+        }
+    check:
+      runFailed: users.crud#getsAda
+
+  - text: |
+      Put "string" back, save and :run.
+
+      A real project imports the spec with vc import openapi, which writes the api file and a
+      snapshot of the spec under openapi/; vc sync --check exits 4 when the spec has moved
+      on, so CI notices before the tests do.
+    hint: Change "integer" back to "string" in schemas/user.json.
+    file: schemas/user.json
+    line: 5
+    answer:
+      schemas/user.json: |
+        {
+          "type": "object",
+          "required": ["id", "name"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[0-9]+$"},
+            "name": {"type": "string"},
+            "email": {"type": "string", "format": "email"},
+            "role": {"type": "string", "enum": ["admin", "member"]}
+          }
+        }
+    check:
+      runPassed: users.crud#getsAda
