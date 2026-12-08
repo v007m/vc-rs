@@ -45,17 +45,29 @@ impl RequestHandler for Accept {
     }
 }
 
-#[tokio::test]
-async fn a_body_over_the_limit_gets_413() -> TestResult {
+/// The status a PUT with a body of `size` bytes gets from a listener answering with [`Accept`].
+async fn status_for(size: usize) -> Result<StatusCode, Box<dyn Error>> {
     let listening = HttpListener::new().listen(local()).await?;
     let address = listening.address();
     let (stop, stopped) = oneshot::channel::<()>();
     let served = tokio::spawn(listening.serve(Arc::new(Accept), Box::pin(async move { drop(stopped.await) })));
     let mut request = RenderedRequest::new(Method::PUT, Uri::try_from(format!("http://{address}/users/7"))?);
-    request.body = Bytes::from(vec![b'x'; MAX_BODY + 1]);
-    let exchange = client()?.send(request, &SendContext::default()).await?;
-    assert_eq!(exchange.response.status, StatusCode::PAYLOAD_TOO_LARGE);
+    request.body = Bytes::from(vec![b'x'; size]);
+    let client = client()?;
+    let exchange = client.send(request, &SendContext::default()).await?;
     let _ = stop.send(());
     served.await??;
+    Ok(exchange.response.status)
+}
+
+#[tokio::test]
+async fn a_body_over_the_limit_gets_413() -> TestResult {
+    assert_eq!(status_for(MAX_BODY + 1).await?, StatusCode::PAYLOAD_TOO_LARGE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_body_of_exactly_16_mib_reaches_the_handler() -> TestResult {
+    assert_eq!(status_for(16 * 1024 * 1024).await?, StatusCode::OK);
     Ok(())
 }

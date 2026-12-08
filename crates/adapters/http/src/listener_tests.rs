@@ -5,7 +5,10 @@ use super::{BACKOFF, OUT_OF_RESOURCES, pause_for};
 
 #[test]
 fn accepts_again_at_once_after_a_client_gives_up() {
-    for kind in [ErrorKind::ConnectionAborted, ErrorKind::ConnectionReset, ErrorKind::Interrupted] {
+    let gone = [ErrorKind::ConnectionAborted, ErrorKind::ConnectionRefused, ErrorKind::ConnectionReset];
+    let network = [ErrorKind::HostUnreachable, ErrorKind::NetworkDown, ErrorKind::NetworkUnreachable];
+    let retry = [ErrorKind::Interrupted, ErrorKind::TimedOut, ErrorKind::WouldBlock];
+    for kind in gone.into_iter().chain(network).chain(retry) {
         assert_eq!(pause_for(&io::Error::from(kind)), Some(Duration::ZERO), "{kind:?}");
     }
 }
