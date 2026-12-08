@@ -126,6 +126,8 @@ pub enum Done {
     Gone,
     /// There is no such item.
     Missing,
+    /// A create sent an id an item already holds.
+    Taken(String),
 }
 
 /// A handle to the store task.
@@ -179,6 +181,8 @@ impl Items {
         }
     }
 
+    /// Stores a new item. A client id is kept, and a whole-number one moves the next generated
+    /// number past it; a client id already held is `Taken`.
     fn create(&mut self, call: Call, field: &str) -> Done {
         while self.held.len() <= call.resource {
             self.held.push((IndexMap::new(), 1));
@@ -186,22 +190,35 @@ impl Items {
         let made = call.made.filter(Value::is_object).unwrap_or_else(|| json!({}));
         let given = call.sent.as_ref().and_then(|sent| sent.get(field)).filter(|id| !id.is_null()).cloned();
         let Some((items, next)) = self.held.get_mut(call.resource) else { return Done::Missing };
-        let id = given.unwrap_or_else(|| match made.get(field) {
-            Some(Value::Number(_)) => {
-                let id = *next;
-                *next = next.saturating_add(1);
-                Value::from(id)
+        let id = match given {
+            Some(id) if items.contains_key(&key(&id)) => return Done::Taken(key(&id)),
+            Some(id) => {
+                if let Some(number) = id.as_u64() {
+                    *next = (*next).max(number.saturating_add(1));
+                }
+                id
             }
-            _ => sample_of_schema(
+            None if matches!(made.get(field), Some(Value::Number(_))) => Value::from(free_number(items, next)),
+            None => sample_of_schema(
                 &json!({"type": "string", "format": "uuid"}),
                 &Value::Null,
                 &FakeCx::new(&self.random, 0),
             ),
-        });
+        };
         let item = with_id(made, field, id.clone());
         items.insert(key(&id), item.clone());
         Done::Item(item)
     }
+}
+
+/// The next whole number no item holds, and `next` moved past it.
+fn free_number(items: &IndexMap<String, Value>, next: &mut u64) -> u64 {
+    while *next < u64::MAX && items.contains_key(&next.to_string()) {
+        *next = next.saturating_add(1);
+    }
+    let id = *next;
+    *next = next.saturating_add(1);
+    id
 }
 
 /// A read, replace, merge or remove of the item `call.key` names.

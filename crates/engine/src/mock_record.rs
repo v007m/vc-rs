@@ -34,8 +34,8 @@ const NOT_SENT: [&str; 10] = [
     "content-length",
 ];
 
-/// Response headers never relayed or saved: the body arrives decoded and is sent whole.
-const NOT_RELAYED: [&str; 7] =
+/// Response headers never relayed, saved or replayed: the body arrives decoded and is sent whole.
+pub const NOT_RELAYED: [&str; 7] =
     ["connection", "keep-alive", "transfer-encoding", "upgrade", "trailer", "content-length", "content-encoding"];
 
 /// Response headers never saved, whatever the config says (D1001); `date` goes stale.

@@ -76,22 +76,28 @@ impl<'d> Operation<'d> {
         self.doc.pointer(&pointer).map(|_| pointer)
     }
 
+    /// Whether the request body says `required: true`; the spec's default is `false`.
+    pub fn body_required(&self) -> bool {
+        let body = self.op.get("requestBody").map(|body| resolve(self.doc, body));
+        body.and_then(|body| body.get("required")) == Some(&Value::Bool(true))
+    }
+
     /// The `required` query and header parameters, as `(in, name)`; the operation's own
-    /// replace the path item's of the same name.
+    /// replace the path item's with the same place and name (a header's name in any case).
     pub fn required(&self) -> Vec<(String, String)> {
         let listed = |holder: &'d Value| holder.get("parameters").and_then(Value::as_array).into_iter().flatten();
-        let (mut seen, mut found) = (Vec::<String>::new(), Vec::new());
+        let (mut seen, mut found) = (Vec::<(String, String)>::new(), Vec::new());
         for parameter in listed(self.op).chain(listed(self.item)) {
             let parameter = resolve(self.doc, parameter);
             let text = |key: &str| parameter.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-            let (place, name) = (text("in"), text("name"));
-            if seen.iter().any(|held| held.eq_ignore_ascii_case(&name)) {
+            let named = (text("in"), text("name"));
+            if seen.iter().any(|held| same_parameter(held, &named)) {
                 continue;
             }
-            seen.push(name.clone());
+            seen.push(named.clone());
             let required = parameter.get("required") == Some(&Value::Bool(true));
-            if required && ["query", "header"].contains(&place.as_str()) {
-                found.push((place, name));
+            if required && ["query", "header"].contains(&named.0.as_str()) {
+                found.push(named);
             }
         }
         found
@@ -104,6 +110,12 @@ impl<'d> Operation<'d> {
         let response = resolve(self.doc, success.or_else(|| responses.get("default"))?);
         response.get("content")?.get("application/json")
     }
+}
+
+/// Whether two `(in, name)` pairs name one parameter: the same place and name, the name in any
+/// case for a header.
+fn same_parameter((place, name): &(String, String), (other_place, other_name): &(String, String)) -> bool {
+    place == other_place && (name == other_name || (place == "header" && name.eq_ignore_ascii_case(other_name)))
 }
 
 /// `text` as one JSON pointer token.

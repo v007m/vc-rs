@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use http::{HeaderName, HeaderValue, Request, Response, StatusCode, header};
+use http::{HeaderName, HeaderValue, Request, Response, StatusCode};
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedSender;
 use vc_interfaces::RequestHandler;
@@ -16,7 +16,7 @@ use crate::mock::MockHit;
 use crate::mock_answer::{Answer, Answers, Asked, status};
 use crate::mock_check::{Body, Rules, Sent};
 use crate::mock_faults::{Draws, Faults};
-use crate::mock_record::{Place, Recorder, relayed};
+use crate::mock_record::{NOT_RELAYED, Place, Recorder, relayed};
 use crate::mock_reply;
 use crate::mock_routes::Routes;
 use crate::mock_store::{Call, Done, Op, Plan, Store};
@@ -140,6 +140,7 @@ impl Handler {
             Done::Items(items) => mock_reply::json(code, &Value::Array(items)),
             Done::Gone => empty(code),
             Done::Missing => mock_reply::no_item(key.as_deref().unwrap_or_default()),
+            Done::Taken(id) => mock_reply::taken(&id),
         };
         Outcome::bare(response, Some("crud".to_owned()))
     }
@@ -184,6 +185,7 @@ fn query_names(query: Option<&str>) -> Vec<String> {
 }
 
 /// `answer` as a response: no body for none, 204 or 304; text for a saved text body; else JSON.
+/// Saved headers that describe the original transfer (`NOT_RELAYED`) are left out.
 pub fn respond(answer: &Answer) -> Response<Bytes> {
     let body = answer.body.as_ref().filter(|body| !body.is_null() && ![204, 304].contains(&answer.status));
     let saved_type = answer.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("content-type"));
@@ -199,7 +201,7 @@ pub fn respond(answer: &Answer) -> Response<Bytes> {
     };
     for (name, value) in &answer.headers {
         let header = HeaderName::from_bytes(name.as_bytes()).ok().zip(HeaderValue::from_str(value).ok());
-        if let Some((name, value)) = header.filter(|(name, _)| *name != header::CONTENT_LENGTH) {
+        if let Some((name, value)) = header.filter(|(name, _)| !NOT_RELAYED.contains(&name.as_str())) {
             response.headers_mut().insert(name, value);
         }
     }

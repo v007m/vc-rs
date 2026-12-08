@@ -207,11 +207,20 @@ fn answer(status: u16, body: Option<Value>, headers: &[(&str, &str)]) -> Answer 
 }
 
 #[test]
-fn a_saved_answer_keeps_its_headers_and_text_but_never_its_length() {
-    let text = respond(&answer(200, Some(json!("hi")), &[("content-type", "text/plain"), ("content-length", "99")]));
+fn a_saved_answer_keeps_its_headers_and_text_but_never_its_length_or_transfer_headers() {
+    let saved = [
+        ("content-type", "text/plain"),
+        ("content-length", "99"),
+        ("Content-Encoding", "gzip"),
+        ("transfer-encoding", "chunked"),
+        ("connection", "close"),
+    ];
+    let text = respond(&answer(200, Some(json!("hi")), &saved));
     assert_eq!(text.body(), &Bytes::from_static(b"hi"));
     assert_eq!(text.headers()["content-type"], "text/plain");
-    assert!(!text.headers().contains_key("content-length"));
+    for dropped in ["content-length", "content-encoding", "transfer-encoding", "connection"] {
+        assert!(!text.headers().contains_key(dropped), "{dropped}");
+    }
     let quoted = respond(&answer(200, Some(json!("hi")), &[]));
     assert_eq!(quoted.body(), &Bytes::from_static(b"\"hi\""));
     for (code, body) in [(204, Some(json!({"a": 1}))), (304, Some(json!(1))), (200, None), (200, Some(Value::Null))] {

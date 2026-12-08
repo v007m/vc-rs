@@ -86,7 +86,7 @@ The status is the api's `expect.status` (the first of a list; `2xx` gives `200`)
 
 ## Request checks
 
-A request must fit its api before it is answered. With a spec snapshot, its JSON body must match the operation's request schema, and each required query and header parameter must be sent. Without one, a JSON body the api writes as a map must arrive with each of its top-level keys, and each `query` key the api writes must be sent.
+A request must fit its api before it is answered. With a spec snapshot, its JSON body must match the operation's request schema, and each required query and header parameter must be sent. An empty body is refused only when the operation's `requestBody` says `required: true`, which OpenAPI does not assume. Without one, a JSON body the api writes as a map must arrive with each of its top-level keys, and each `query` key the api writes must be sent.
 
 A request that does not fit gets a `400` with [V5137](/vc-rs/reference/diagnostics/v5137/). Each problem names a path and a reason, never a value that was sent:
 
@@ -101,7 +101,7 @@ A request that does not fit gets a `400` with [V5137](/vc-rs/reference/diagnosti
 
 Within one api file, a collection path `C` and an item path `C/${var.<id>}` keep state for the session when there is a `POST C` and at least one of `GET`, `PUT`, `PATCH` or `DELETE` on the item:
 
-- `POST C` stores the answer and gives it an ID when the request has none: the next number when the generated ID is a number, else a UUID. The ID field is the one the create api's `save` of `<id>` reads from `response.body`, else `id`.
+- `POST C` stores the answer and gives it an ID when the request has none: the next number no item holds when the generated ID is a number, else a UUID. An ID the request sends is kept, and a whole-number one moves the next generated number past it. An ID an item already holds gets a `409` with `{"code": "conflict", …}`. The ID field is the one the create api's `save` of `<id>` reads from `response.body`, else `id`.
 - `GET C/x` returns the stored item; `PUT` replaces it; `PATCH` merges a JSON object into it; `DELETE` removes it. Each is a `404` when there is no such item.
 - `GET C` lists the stored items, in the order they were created.
 

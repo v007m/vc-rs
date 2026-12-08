@@ -1,5 +1,6 @@
 //! The answers `vc mock` makes itself, not from an api: no route (D994), a refused request
-//! (V5137, D997), an injected fault (D999) and an unreachable recording target (V5138, D1000).
+//! (V5137, D997), a missing or duplicate CRUD item (D998), an injected fault (D999) and an
+//! unreachable recording target (V5138, D1000).
 
 use bytes::Bytes;
 use http::{HeaderValue, Response, StatusCode, header};
@@ -22,6 +23,11 @@ pub fn no_route(method: &str, path: &str) -> Response<Bytes> {
 /// The 404 for an id the CRUD store does not hold (D998).
 pub fn no_item(id: &str) -> Response<Bytes> {
     json(404, &json!({"code": "notFound", "message": format!("vc mock: no item `{id}`")}))
+}
+
+/// The 409 for a create whose id the CRUD store already holds (D998).
+pub fn taken(id: &str) -> Response<Bytes> {
+    json(409, &json!({"code": "conflict", "message": format!("vc mock: an item `{id}` already exists")}))
 }
 
 /// The 400 for a request that does not fit its api: each problem a path and a reason, with
@@ -47,7 +53,7 @@ pub fn unreachable(reason: &str) -> Response<Bytes> {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{fault, no_route, refused, unreachable};
+    use super::{fault, no_route, refused, taken, unreachable};
 
     fn body(response: &http::Response<bytes::Bytes>) -> Value {
         serde_json::from_slice(response.body()).unwrap()
@@ -67,6 +73,13 @@ mod tests {
         assert_eq!(response.status(), 400);
         assert_eq!(body(&response)["code"], "V5137");
         assert_eq!(body(&response)["problems"], json!([{"path": "body.email", "reason": "is missing"}]));
+    }
+
+    #[test]
+    fn a_duplicate_id_is_a_409_naming_it() {
+        let response = taken("2");
+        assert_eq!(response.status(), 409);
+        assert_eq!(body(&response)["message"], "vc mock: an item `2` already exists");
     }
 
     #[test]

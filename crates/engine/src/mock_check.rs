@@ -1,6 +1,7 @@
 //! `vc mock`'s request checks (V5137, D997): with a spec snapshot, the JSON body against the
-//! operation's request schema and each required query and header parameter; without one, the
-//! top-level keys of a JSON body the api writes as a map, and each `query` key it writes.
+//! operation's request schema (an empty body only when `requestBody.required` is true) and each
+//! required query and header parameter; without one, the top-level keys of a JSON body the api
+//! writes as a map, and each `query` key it writes.
 
 use http::HeaderMap;
 use indexmap::IndexMap;
@@ -16,6 +17,9 @@ use crate::snapshot_guard::snapshot_path;
 #[derive(Debug, Default)]
 pub struct Rules {
     schema: Option<SchemaValidator>,
+    /// Whether an empty body is refused: the snapshot's `requestBody.required`, or, without a
+    /// snapshot, whether the api writes a JSON map.
+    body_required: bool,
     /// Top-level keys a JSON body must have; `None` when the body is not checked by keys.
     keys: Option<Vec<String>>,
     query: Vec<String>,
@@ -65,7 +69,7 @@ impl Rules {
         for (place, name) in operation.required() {
             if place == "query" { query.push(name) } else { headers.push(name) }
         }
-        Self { schema, keys: None, query, headers }
+        Self { schema, body_required: operation.body_required(), keys: None, query, headers }
     }
 
     fn from_api(api: &Api) -> Self {
@@ -73,7 +77,8 @@ impl Rules {
             BodySpec::Json(TemplateValue::Map(entries)) => Some(entries.keys().cloned().collect()),
             _ => None,
         };
-        Self { schema: None, keys, query: api.query.keys().cloned().collect(), headers: Vec::new() }
+        let query = api.query.keys().cloned().collect();
+        Self { schema: None, body_required: keys.is_some(), keys, query, headers: Vec::new() }
     }
 
     /// Where `sent` does not fit; empty when it does.
@@ -92,7 +97,7 @@ impl Rules {
         let json = match body {
             Body::Json(json) => json,
             Body::Other if wants => return vec![problem("body", "is not JSON")],
-            Body::Empty if wants => return vec![problem("body", "is required and missing")],
+            Body::Empty if self.body_required => return vec![problem("body", "is required and missing")],
             Body::Empty | Body::Other => return Vec::new(),
         };
         if let Some(schema) = &self.schema {

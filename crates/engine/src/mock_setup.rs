@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde_json::Value;
-use vc_adapter_system::SystemEnvironment;
 use vc_executor::Redactor;
 use vc_interfaces::{SpecFetcher, TlsSpec};
 use vc_model::{ApiId, Part, Program, Protocol, SourceFileId, SourcePath};
@@ -156,10 +155,9 @@ impl Engine {
         let target = base(url)?;
         let setting = |reason: String| EngineError::Setting { origin: "--record".to_owned(), reason, help: None };
         let writer = self.writer.clone().ok_or_else(|| setting("this engine cannot write project files".to_owned()))?;
-        let environment = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
         let ports = self
             .transports
-            .build(&TlsSpec::default(), environment.as_ref())
+            .build(&TlsSpec::default(), self.process().as_ref())
             .map_err(|error| setting(error.to_string()))?;
         let redactor = Arc::new(Redactor::for_config(&answers.program.config));
         let files = Files::spawn(writer, shown(&target), answers.saved.clone());

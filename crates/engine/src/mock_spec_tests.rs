@@ -47,7 +47,7 @@ fn spec() -> Value {
 fn components() -> Value {
     json!({
         "parameters": {"Fields": {"in": "query", "name": "fields", "required": true}},
-        "requestBodies": {"NewUser": {"content": {"application/json": {"schema": {"required": ["name"]}}}}},
+        "requestBodies": {"NewUser": {"required": true, "content": {"application/json": {"schema": {"required": ["name"]}}}}},
         "responses": {"User": {"content": {"application/json": {
             "schema": {"$ref": "#/components/schemas/User"}
         }}}},
@@ -98,4 +98,30 @@ fn required_parameters_are_query_and_header_ones_with_the_operations_winning() {
     let pairs =
         |list: &[(&str, &str)]| list.iter().map(|(a, b)| ((*a).to_owned(), (*b).to_owned())).collect::<Vec<_>>();
     assert_eq!(required, pairs(&[("query", "fields"), ("header", "x-tenant")]));
+}
+
+#[test]
+fn a_request_body_is_required_only_when_it_says_so_through_a_ref_or_inline() {
+    let doc = spec();
+    let required = ["createUser", "putUser", "getUser"].map(|id| operation(&doc, id).unwrap().body_required());
+    assert_eq!(required, [true, false, false]);
+}
+
+#[test]
+fn parameters_are_told_apart_by_place_and_only_header_names_ignore_case() {
+    let doc = json!({"paths": {"/a": {
+        "parameters": [
+            {"in": "header", "name": "x-tenant", "required": true},
+            {"in": "query", "name": "Page", "required": true},
+            {"in": "query", "name": "id", "required": true}
+        ],
+        "get": {"operationId": "a", "parameters": [
+            {"in": "header", "name": "X-Tenant", "required": false},
+            {"in": "query", "name": "page", "required": true},
+            {"in": "header", "name": "id", "required": true}
+        ]}
+    }}});
+    let required = operation(&doc, "a").unwrap().required();
+    let found: Vec<(&str, &str)> = required.iter().map(|(place, name)| (place.as_str(), name.as_str())).collect();
+    assert_eq!(found, [("query", "page"), ("header", "id"), ("query", "Page"), ("query", "id")]);
 }

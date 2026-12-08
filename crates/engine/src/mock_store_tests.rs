@@ -101,6 +101,28 @@ async fn creates_number_ids_in_turn_and_keeps_an_id_the_request_sends() {
 }
 
 #[tokio::test]
+async fn a_client_number_id_moves_the_next_id_past_it_and_a_duplicate_is_taken() {
+    let store = store("id");
+    let generated = Some(json!({"id": 50}));
+    let given = item(store.ask(call(Op::Create, None, Some(json!({"id": 2})), generated.clone())).await);
+    let first = item(store.ask(call(Op::Create, None, None, generated.clone())).await);
+    let second = item(store.ask(call(Op::Create, None, None, generated.clone())).await);
+    let ids = [&given, &first, &second].map(|made| made["id"].clone());
+    assert_eq!(ids, [json!(2), json!(3), json!(4)]);
+    let again = store.ask(call(Op::Create, None, Some(json!({"id": 2})), generated)).await;
+    assert_eq!(again, Done::Taken("2".to_owned()));
+    assert_eq!(store.ask(call(Op::List, None, None, None)).await, Done::Items(vec![given, first, second]));
+}
+
+#[tokio::test]
+async fn a_generated_number_skips_an_id_a_client_took_as_text() {
+    let store = store("id");
+    let generated = Some(json!({"id": 50}));
+    store.ask(call(Op::Create, None, Some(json!({"id": "1"})), generated.clone())).await;
+    assert_eq!(item(store.ask(call(Op::Create, None, None, generated)).await)["id"], 2);
+}
+
+#[tokio::test]
 async fn a_text_id_is_a_uuid() {
     let store = store("userId");
     let made = item(store.ask(call(Op::Create, None, None, Some(json!({"userId": "x"})))).await);

@@ -18,6 +18,10 @@ apis:
     method: POST
     path: /orders
     operationId: createOrder
+  - id: strict
+    method: PUT
+    path: /orders
+    operationId: replaceOrder
   - id: plain
     path: /health
 "#;
@@ -34,6 +38,11 @@ fn answers() -> Answers {
                 "properties": {"sku": {"type": "string"}, "count": {"type": "integer"}}
             }}}},
             "responses": {"201": {"description": "made"}}
+        },
+        "put": {
+            "operationId": "replaceOrder",
+            "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}},
+            "responses": {"200": {"description": "replaced"}}
         }
     }}});
     Answers {
@@ -87,6 +96,15 @@ fn with_a_snapshot_the_request_schema_and_required_parameters_are_checked() {
     assert!(paths(&found).contains(&"body/count"), "{found:?}");
     assert!(paths(&found).contains(&"query.region"));
     assert!(paths(&found).contains(&"headers.X-Tenant"));
+}
+
+#[test]
+fn an_empty_body_fits_unless_the_snapshot_says_the_body_is_required() {
+    assert_eq!(problems("users#specced", Body::Empty, &["region"], &["x-tenant"]), []);
+    let found = problems("users#strict", Body::Empty, &[], &["x-tenant"]);
+    assert_eq!(found, [("body".to_owned(), "is required and missing".to_owned())]);
+    let not_json = problems("users#specced", Body::Other, &["region"], &["x-tenant"]);
+    assert_eq!(not_json, [("body".to_owned(), "is not JSON".to_owned())]);
 }
 
 #[test]
