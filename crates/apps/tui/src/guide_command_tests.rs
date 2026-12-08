@@ -28,7 +28,7 @@ fn a_leading_vc_is_dropped_and_terminal_commands_are_refused() {
     assert_eq!(typed("vc run"), run(&["run"]));
     assert_eq!(typed("vibranium check --json"), run(&["check", "--json"]));
     assert_eq!(typed("run; rm -rf /"), run(&["run;", "rm", "-rf", "/"]), "no shell: `;` is just text");
-    for command in ["guide", "ui", "tui", "mcp", "watch", "demo start", "vc demo"] {
+    for command in ["guide", "ui", "tui", "mcp", "watch", "demo start", "vc demo", "mock", "vc mock --port 7422"] {
         let Typed::Refused(why) = typed(command) else { panic!("{command} is refused") };
         assert!(why.contains("takes over the terminal"), "{why}");
     }

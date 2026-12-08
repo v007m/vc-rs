@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, StripPrefixError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::TuiError;
@@ -53,7 +53,7 @@ impl Progress {
     /// Saves it in `dir`, the step counted from 1.
     pub(crate) fn save(&self, dir: &Path) -> Result<(), TuiError> {
         let text = serde_json::json!({"lesson": self.lesson, "step": self.step + 1}).to_string();
-        write(&dir.join(PROGRESS), &format!("{text}\n")).map_err(|error| failed("save the progress", &error))
+        write(dir, &dir.join(PROGRESS), &format!("{text}\n")).map_err(|error| failed("save the progress", &error))
     }
 }
 
@@ -143,6 +143,7 @@ pub fn write_files(dir: &Path, files: &[(String, String)], backup: Option<&Path>
     let mut backed_up = None;
     for (path, text) in files {
         let target = dir.join(checked_path(path).map_err(|reason| TuiError::Guide { reason })?);
+        no_linked_folder(dir, &target).map_err(|error| failed(&format!("write {path}"), &error))?;
         let existing = existing(&target, text).map_err(|error| failed(&format!("read {path}"), &error))?;
         let copy_into = match (existing, backup) {
             (Existing::Same, _) | (Existing::Other, None) => continue,
@@ -150,10 +151,11 @@ pub fn write_files(dir: &Path, files: &[(String, String)], backup: Option<&Path>
             (Existing::Other, Some(folder)) => Some(folder),
         };
         if let Some(folder) = copy_into {
-            copy_to(&target, &folder.join(path)).map_err(|error| failed(&format!("back up {path}"), &error))?;
+            copy_to(link_root(dir, folder), &target, &folder.join(path))
+                .map_err(|error| failed(&format!("back up {path}"), &error))?;
             backed_up = Some(folder.to_path_buf());
         }
-        write(&target, text).map_err(|error| failed(&format!("write {path}"), &error))?;
+        write(dir, &target, text).map_err(|error| failed(&format!("write {path}"), &error))?;
     }
     Ok(backed_up)
 }
@@ -181,20 +183,48 @@ fn existing(target: &Path, text: &str) -> io::Result<Existing> {
     }
 }
 
+/// The folder a backup in `folder` is checked for links from: the project `dir` when the backup
+/// is inside it, else `folder` itself, which the caller chose.
+fn link_root<'a>(dir: &'a Path, folder: &'a Path) -> &'a Path {
+    if folder.starts_with(dir) { dir } else { folder }
+}
+
 /// Copies `from` to `to`, making `to`'s folders.
-fn copy_to(from: &Path, to: &Path) -> io::Result<()> {
+fn copy_to(dir: &Path, from: &Path, to: &Path) -> io::Result<()> {
+    no_linked_folder(dir, to)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
     }
     fs::copy(from, to).map(|_| ())
 }
 
-/// Writes `text` to `target`, making its folders.
-fn write(target: &Path, text: &str) -> io::Result<()> {
+/// Writes `text` to `target` in the project `dir`, making its folders.
+fn write(dir: &Path, target: &Path, text: &str) -> io::Result<()> {
+    no_linked_folder(dir, target)?;
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
     fs::write(target, text)
+}
+
+/// Refuses `target` unless it is inside the project `dir` with no folder on the way a link, so
+/// nothing is made, read or written outside the project through a linked folder.
+fn no_linked_folder(dir: &Path, target: &Path) -> io::Result<()> {
+    let outside = |_: StripPrefixError| io::Error::other(format!("{} is outside the project", target.display()));
+    let inner = target.strip_prefix(dir).map_err(outside)?;
+    let mut at = dir.to_path_buf();
+    for part in inner.parent().into_iter().flat_map(Path::components) {
+        at.push(part);
+        match fs::symlink_metadata(&at) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+            Ok(meta) if meta.file_type().is_symlink() => {
+                return Err(io::Error::other(format!("{} is a link", at.display())));
+            }
+            Ok(_) => {}
+        }
+    }
+    Ok(())
 }
 
 /// Now, in milliseconds since the Unix epoch, naming a backup folder.

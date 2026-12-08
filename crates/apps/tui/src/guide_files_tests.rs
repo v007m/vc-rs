@@ -49,6 +49,27 @@ fn a_link_is_never_written_through() {
     assert!(!elsewhere.join("x.yaml").exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_is_never_written_through() {
+    let (_dir, root) = project();
+    let (_outside, elsewhere) = project();
+    std::os::unix::fs::symlink(&elsewhere, root.join("services")).unwrap();
+    let error = write_files(&root, &files(&[("services/users/x.yaml", "x")]), None).unwrap_err().to_string();
+    assert!(error.contains("is a link"), "{error}");
+    assert!(!elsewhere.join("users").exists(), "no folder is made through the link");
+    fs::write(elsewhere.join("y.yaml"), "old").unwrap();
+    let backup = root.join("kept");
+    assert!(write_files(&root, &files(&[("services/y.yaml", "new")]), Some(&backup)).is_err());
+    assert_eq!(fs::read_to_string(elsewhere.join("y.yaml")).unwrap(), "old");
+    assert!(!backup.exists(), "a file behind a linked folder is never read into a backup");
+    std::os::unix::fs::symlink(&elsewhere, root.join(".vibranium")).unwrap();
+    let lessons = lessons().unwrap();
+    let progress = Progress::at(lessons.first().unwrap(), 0);
+    assert!(progress.save(&root).is_err(), "the progress is not saved through a linked folder");
+    assert!(!elsewhere.join("guide.json").exists());
+}
+
 #[test]
 fn only_plain_relative_paths_are_written() {
     assert!(checked_path("services/users/crud.test.yaml").is_ok());

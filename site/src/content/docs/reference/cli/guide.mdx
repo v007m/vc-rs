@@ -31,7 +31,7 @@ The lesson is on the left; on the right is the file the step is about, with each
 | Key | Does |
 | --- | --- |
 | `e` | Opens the step's file in `$VISUAL`, else `$EDITOR`, else `vi` (`notepad` on Windows), at the step's line for editors that take `+<line>` (vi, vim, nvim, nano, emacs, micro, kak, joe, ne, hx). Leaving the editor re-checks the step |
-| `:` | Runs a vc command in the guide project and shows its output, such as `:check` or `:vc run users.crud`. The line is split into words as a shell would, but no shell runs it and nothing is expanded. `guide`, `ui`, `tui`, `mcp`, `watch` and `demo` are refused, as they take over the terminal |
+| `:` | Runs a vc command in the guide project and shows its output, such as `:check` or `:vc run users.crud`. The line is split into words as a shell would, but no shell runs it and nothing is expanded. `guide`, `ui`, `tui`, `mcp`, `watch`, `demo` and `mock` are refused, as they take over the terminal or run until stopped |
 | `h` | Shows or hides the hint |
 | `s` | Shows the answer; a second `s` writes it, first copying the files it replaces to `.vibranium/guide/backup/<time>/` |
 | `n` | Skips to the next step |

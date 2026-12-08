@@ -2,7 +2,7 @@
 //! words the same way but never handed to one, so nothing typed there expands or pipes.
 
 /// The commands the guide does not run: each takes over the terminal or runs until stopped.
-const REFUSED: [&str; 6] = ["guide", "ui", "tui", "mcp", "watch", "demo"];
+const REFUSED: [&str; 7] = ["guide", "ui", "tui", "mcp", "watch", "demo", "mock"];
 
 /// Editors known to take `+<line>` before a file to open it at that line.
 const AT_LINE: [&str; 10] = ["vi", "vim", "nvim", "nano", "emacs", "micro", "kak", "joe", "ne", "hx"];
@@ -27,9 +27,9 @@ pub fn typed(line: &str) -> Typed {
     }
     match words.first() {
         None => Typed::Refused("type a vc command, such as run or check".to_owned()),
-        Some(first) if REFUSED.contains(&first.as_str()) => {
-            Typed::Refused(format!("vc {first} is not run from the guide: it takes over the terminal"))
-        }
+        Some(first) if REFUSED.contains(&first.as_str()) => Typed::Refused(format!(
+            "vc {first} is not run from the guide: it takes over the terminal or runs until stopped"
+        )),
         Some(_) => Typed::Run(words),
     }
 }
