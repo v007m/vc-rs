@@ -226,10 +226,10 @@ fn check_variables(field: &Field, operation: &Operation) -> Result<(), Failure> 
         Input::Var(name) if !operation.variables.contains_key(name) => Some(name),
         _ => None,
     });
-    match undeclared {
-        Some(name) => Err(Failure::new(VALIDATION_FAILED, format!("Variable \"${name}\" is not defined."))),
-        None => Ok(()),
+    if let Some(name) = undeclared {
+        return Err(Failure::new(VALIDATION_FAILED, format!("Variable \"${name}\" is not defined.")));
     }
+    Ok(())
 }
 
 /// A root field returns a `User`: its selection names `User`'s fields, and those take nothing.
