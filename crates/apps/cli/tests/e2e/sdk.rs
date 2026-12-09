@@ -3,14 +3,14 @@
 //! handle against the mock, exports it as YAML and releases it. A client of another major
 //! version, or a frame that is not one, ends the server with exit 2, never as a bug.
 
-use std::io::{BufRead as _, BufReader, Read as _, Write as _};
-use std::process::{Child, ChildStdin, ChildStdout, Stdio};
-use std::time::{Duration, Instant};
+use std::io::{BufRead as _, BufReader, Read as _};
+use std::process::ChildStdout;
+use std::time::Duration;
 
-use assert_cmd::cargo::cargo_bin;
 use serde_json::{Value, json};
 use vc_mock_server::MockServer;
 
+use crate::piped::Piped;
 use crate::{CONFIG, Project, USERS, said};
 
 const EXTRA: &str = "services/users/extra.test.yaml";
@@ -18,24 +18,18 @@ const EXTRA_TEST: &str = "tests:\n  - id: listsAll\n    call: users#list\n";
 
 /// An SDK over a running `vc sdk serve`.
 struct Sdk {
-    child: Child,
-    input: ChildStdin,
+    vc: Piped,
     output: BufReader<ChildStdout>,
 }
 
 impl Sdk {
     fn start(project: &Project) -> Self {
-        let mut vc = std::process::Command::new(cargo_bin!("vc"));
-        vc.current_dir(project.path()).args(["sdk", "serve"]).env("HOME", project.home()).env("NO_COLOR", "1");
-        let mut child = vc.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-        let input = child.stdin.take().unwrap();
-        let output = BufReader::new(child.stdout.take().unwrap());
-        Self { child, input, output }
+        let (vc, output) = Piped::start(project, &["sdk", "serve"]);
+        Self { vc, output: BufReader::new(output) }
     }
 
     fn send_raw(&mut self, bytes: &[u8]) {
-        self.input.write_all(bytes).unwrap();
-        self.input.flush().unwrap();
+        self.vc.send(bytes);
     }
 
     fn send(&mut self, message: &Value) {
@@ -67,22 +61,12 @@ impl Sdk {
 
     /// The exit code, while stdin stays open; a server still running after `most` is a failure.
     fn exit_within(&mut self, most: Duration) -> Option<i32> {
-        let started = Instant::now();
-        while started.elapsed() < most {
-            if let Some(status) = self.child.try_wait().unwrap() {
-                return status.code();
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        self.child.kill().ok();
-        panic!("`vc sdk serve` still ran {most:?} after its session ended");
+        self.vc.exit_within(most)
     }
 
     /// Closes stdin and waits; the exit code and what was printed to stderr.
     fn stop(self) -> (Option<i32>, String) {
-        drop(self.input);
-        let output = self.child.wait_with_output().unwrap();
-        (output.status.code(), String::from_utf8_lossy(&output.stderr).into_owned())
+        self.vc.stop()
     }
 }
 

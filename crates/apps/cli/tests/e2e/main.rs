@@ -48,6 +48,7 @@ mod mock;
 mod mtls;
 mod mtls_check;
 mod paths;
+mod piped;
 mod playground;
 mod plugin;
 mod redaction;

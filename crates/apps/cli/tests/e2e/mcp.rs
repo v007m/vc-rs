@@ -3,14 +3,14 @@
 //! `agents` rules say (D195). A client that names itself nowhere is `agent`; one that breaks
 //! the handshake ends the server with exit 2, never as a bug.
 
-use std::io::{BufRead as _, BufReader, Lines, Write as _};
-use std::process::{Child, ChildStdin, ChildStdout, Stdio};
+use std::io::{BufRead as _, BufReader, Lines};
+use std::process::ChildStdout;
 use std::time::{Duration, Instant};
 
-use assert_cmd::cargo::cargo_bin;
 use serde_json::{Value, json};
 use vc_mock_server::MockServer;
 
+use crate::piped::Piped;
 use crate::{CONFIG, Project, USERS, said};
 
 /// `dev` lets an agent run tests and send reads, asks a person for changes and deletes, and lets
@@ -21,8 +21,7 @@ const CRUD: (&str, &str) = ("services/users/crud.test.yaml", "tests:\n  - id: li
 
 /// An MCP client over a running `vc mcp`.
 struct Agent {
-    child: Child,
-    input: ChildStdin,
+    vc: Piped,
     output: Lines<BufReader<ChildStdout>>,
     next: u64,
 }
@@ -35,12 +34,8 @@ impl Agent {
 
     /// Starts `vc mcp` and initializes it with `hello`.
     fn hello(project: &Project, hello: Value) -> Self {
-        let mut vc = std::process::Command::new(cargo_bin!("vc"));
-        vc.current_dir(project.path()).arg("mcp").env("HOME", project.home()).env("NO_COLOR", "1");
-        let mut child = vc.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
-        let input = child.stdin.take().unwrap();
-        let output = BufReader::new(child.stdout.take().unwrap()).lines();
-        let mut agent = Self { child, input, output, next: 0 };
+        let (vc, output) = Piped::start(project, &["mcp"]);
+        let mut agent = Self { vc, output: BufReader::new(output).lines(), next: 0 };
         let answer = agent.ask("initialize", hello);
         assert_eq!(answer["result"]["serverInfo"]["name"], "vibranium", "{answer}");
         agent.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
@@ -48,8 +43,7 @@ impl Agent {
     }
 
     fn send(&mut self, message: &Value) {
-        writeln!(self.input, "{message}").unwrap();
-        self.input.flush().unwrap();
+        self.vc.send(format!("{message}\n").as_bytes());
     }
 
     /// Sends a request and waits for its answer.
@@ -77,9 +71,8 @@ impl Agent {
     }
 
     /// Closes stdin, which ends the session; the exit code.
-    fn stop(mut self) -> Option<i32> {
-        drop(self.input);
-        self.child.wait().unwrap().code()
+    fn stop(self) -> Option<i32> {
+        self.vc.stop().0
     }
 }
 
