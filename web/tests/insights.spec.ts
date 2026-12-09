@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { requiresVcUi } from './support';
+import { requiresVcUi, runStatus } from './support';
 
 requiresVcUi();
 
@@ -7,7 +7,7 @@ requiresVcUi();
 async function runOnce(page: Page): Promise<void> {
   await page.goto('/runs');
   await page.getByRole('button', { name: 'Run all tests' }).click();
-  await expect(page.getByRole('status')).toHaveText(/Passed|Failed/, { timeout: 30_000 });
+  await expect(runStatus(page)).toHaveText(/Passed|Failed/, { timeout: 30_000 });
 }
 
 test('shows pass rate and duration per stored run', async ({ page }) => {

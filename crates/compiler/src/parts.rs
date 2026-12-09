@@ -269,10 +269,11 @@ pub fn template(cx: &mut Cx<'_>, at: At<'_>) -> Option<Template> {
     let parsed = vc_template::parse(text, source, cx.strings);
     let template = cx.check_template(parsed, at.node.span)?;
     let roots = roots(at.scope);
+    let mut kept = true;
     for reference in template.parts.iter().filter_map(reference) {
-        cx.check_reference(reference, &roots);
+        kept &= cx.check_reference(reference, &roots);
     }
-    Some(template)
+    kept.then_some(template)
 }
 
 const fn reference(part: &Part) -> Option<&Reference> {
@@ -342,19 +343,24 @@ impl Cx<'_> {
             .ok()
     }
 
-    fn check_reference(&mut self, reference: &Reference, roots: &Roots) {
+    /// Checks one reference; `false` when it is a bare reply part such as `${body.id}`, whose
+    /// template is then dropped so the linker does not report it again as an unknown step.
+    fn check_reference(&mut self, reference: &Reference, roots: &Roots) -> bool {
         reference.pipes.iter().filter_map(PipeRegistry::old_spelling).for_each(|found| self.push(found));
         let chain = self.tools.pipes.check_chain(&reference.pipes, ValueType::Any);
         self.check(chain);
         if let Namespace::Step(id) = reference.ns {
             if self.steps.contains(&id) {
                 self.part(reference);
+                return true;
             }
-            return;
+            let close = roots.close_root(reference, self.strings);
+            return close.map(|found| self.push(found)).is_none();
         }
         if let Err(diagnostic) = roots.check(reference, self.strings) {
             self.push(*diagnostic);
         }
+        true
     }
 
     /// V2105 for a step read whose first key is not a part of a response.

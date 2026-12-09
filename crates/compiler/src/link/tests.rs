@@ -349,7 +349,7 @@ fn report_formats_name_a_built_in_format_or_a_reporter_plugin() {
     let found = diagnostics(&config, APIS, &test);
     let [wrong] = found.as_slice() else { panic!("one diagnostic, not {found:?}") };
     assert_eq!(wrong.code, Code::V2302);
-    assert_eq!(wrong.message, "expected one of ctrf, junit, html or a reporter plugin's ID, found `acmeReprt`");
+    assert_eq!(wrong.message, "expected one of `ctrf`, `junit`, `html` or a reporter plugin's ID, found `acmeReprt`");
     assert_eq!(wrong.help, ["did you mean `acmeReport`?"]);
     let unknown = format!("{CONFIG}{plugins}  - id: stamp\n    source: path:stamp\nreports:\n  formats: [ghost]\n");
     let found = diagnostics(&unknown, APIS, &test);

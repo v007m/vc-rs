@@ -27,7 +27,7 @@ The message is a `message` with one Adaptive Card (version 1.4) attachment. The 
 | Element | Holds |
 | --- | --- |
 | `TextBlock` (bold, medium) | `<project>: <what> (<profiles>)` |
-| `TextBlock` | `N passed, N failed, N blocked, N flaky, N skipped` |
+| `TextBlock` | `N passed · N failed · N blocked · N skipped · N flaky`, as the console words it: a count of zero after `passed` is left out, and allowed failures are counted too |
 | `FactSet` | One fact per failure, up to ten: the test ID as the title, the message as the value (only when something failed) |
 | `TextBlock` | `and N more` (only past ten failures) |
 | `TextBlock` | `Breached: …` (only for a load breach) |
@@ -38,7 +38,7 @@ The message is a `message` with one Adaptive Card (version 1.4) attachment. The 
 **A failed run.**
 
 ```json
-{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Medium","text":"try-syntax-b: run failed (dev)","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"TextBlock","wrap":true},{"facts":[{"title":"sample.flip#listsUsersWithStatus","value":"expect.status: expected [418], got 200"}],"type":"FactSet"},{"text":"Report: .vibranium/reports/1/ctrf.json","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive"}],"type":"message"}
+{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"size":"Medium","text":"try-syntax-b: run failed (dev)","type":"TextBlock","weight":"Bolder","wrap":true},{"text":"0 passed · 1 failed","type":"TextBlock","wrap":true},{"facts":[{"title":"sample.flip#listsUsersWithStatus","value":"expect.status: expected [418], got 200"}],"type":"FactSet"},{"text":"Report: .vibranium/reports/1/ctrf.json","type":"TextBlock","wrap":true}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive"}],"type":"message"}
 ```
 
 **Teams next to Slack.** Both get the same alert.

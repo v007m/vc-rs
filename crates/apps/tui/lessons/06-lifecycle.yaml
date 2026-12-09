@@ -1,0 +1,222 @@
+# Lesson 6 of `vc guide` (D984-D989): beforeAll, before, and what a failed setup blocks.
+id: lifecycle
+title: Setup and teardown
+text: |
+  Lifecycle blocks make data around tests: beforeAll once for the file, before for one
+  test. What they create is cleaned up when the block's scope ends.
+steps:
+  - text: |
+      beforeAll creates Shared Sam once, for every test in the file, and saves its id. A
+      value saved in beforeAll is read under the action's id: ${var.shared.userId}.
+
+      getsSharedUser reads Sam back, but checks nothing yet. Under its vars, add:
+
+            expect:
+              body:
+                match:
+                  name: Shared Sam
+
+      Save, then type :run.
+    hint: expect sits at the same depth as call and vars.
+    file: services/users/profile.test.yaml
+    line: 15
+    files:
+      services/users/profile.test.yaml: |
+        beforeAll:
+          - id: shared
+            call: users#createUser
+            vars:
+              name: Shared Sam
+              email: sam@example.com
+            save:
+              userId: ${response.body.id}
+
+        tests:
+          - id: getsSharedUser
+            name: Reads the user made once for the file
+            call: users#getUser
+            vars:
+              id: ${var.shared.userId}
+    answer:
+      services/users/profile.test.yaml: |
+        beforeAll:
+          - id: shared
+            call: users#createUser
+            vars:
+              name: Shared Sam
+              email: sam@example.com
+            save:
+              userId: ${response.body.id}
+
+        tests:
+          - id: getsSharedUser
+            name: Reads the user made once for the file
+            call: users#getUser
+            vars:
+              id: ${var.shared.userId}
+            expect:
+              body:
+                match:
+                  name: Shared Sam
+    check:
+      runPassed: users.profile#getsSharedUser
+
+  - text: |
+      Tests run in parallel and share what beforeAll made, so a test that changes data makes
+      its own in before. Add a test at the end of the file:
+
+          - id: changesOwnEmail
+            name: Changes the email of a user made for this test
+            before:
+              - call: users#createUser
+                save:
+                  userId: ${response.body.id}
+            call: users#updateUser
+            vars:
+              id: ${var.userId}
+              email: own@example.com
+            expect:
+              body:
+                match:
+                  email: own@example.com
+
+      Save and :run. Each user is deleted after its scope: createUser registers a cleanup.
+    hint: The new test is a second item of tests, so its dash lines up with getsSharedUser's.
+    file: services/users/profile.test.yaml
+    line: 19
+    answer:
+      services/users/profile.test.yaml: |
+        beforeAll:
+          - id: shared
+            call: users#createUser
+            vars:
+              name: Shared Sam
+              email: sam@example.com
+            save:
+              userId: ${response.body.id}
+
+        tests:
+          - id: getsSharedUser
+            name: Reads the user made once for the file
+            call: users#getUser
+            vars:
+              id: ${var.shared.userId}
+            expect:
+              body:
+                match:
+                  name: Shared Sam
+
+          - id: changesOwnEmail
+            name: Changes the email of a user made for this test
+            before:
+              - call: users#createUser
+                save:
+                  userId: ${response.body.id}
+            call: users#updateUser
+            vars:
+              id: ${var.userId}
+              email: own@example.com
+            expect:
+              body:
+                match:
+                  email: own@example.com
+    check:
+      runPassed: users.profile#changesOwnEmail
+
+  - text: |
+      Break the setup: in beforeAll, replace the action's vars and their two lines with a
+      body that has no email:
+
+            body:
+              name: Shared Sam
+
+      Save and :run. The demo answers 400, so the setup fails. getsSharedUser reads
+      var.shared, so it is blocked, not failed; changesOwnEmail reads nothing of it and runs.
+    hint: body sits at the same depth as call and save, where vars was.
+    file: services/users/profile.test.yaml
+    line: 4
+    answer:
+      services/users/profile.test.yaml: |
+        beforeAll:
+          - id: shared
+            call: users#createUser
+            body:
+              name: Shared Sam
+            save:
+              userId: ${response.body.id}
+
+        tests:
+          - id: getsSharedUser
+            name: Reads the user made once for the file
+            call: users#getUser
+            vars:
+              id: ${var.shared.userId}
+            expect:
+              body:
+                match:
+                  name: Shared Sam
+
+          - id: changesOwnEmail
+            name: Changes the email of a user made for this test
+            before:
+              - call: users#createUser
+                save:
+                  userId: ${response.body.id}
+            call: users#updateUser
+            vars:
+              id: ${var.userId}
+              email: own@example.com
+            expect:
+              body:
+                match:
+                  email: own@example.com
+    check:
+      runFailed: users.profile#getsSharedUser
+
+  - text: |
+      Put the vars back, save and :run. Both tests pass again.
+
+      afterAll and after run once the tests are done, even when one failed; cleanups run
+      after them, so nothing the tests made is left behind.
+    hint: "Replace body: with the vars lines: name: Shared Sam and email: sam@example.com."
+    file: services/users/profile.test.yaml
+    line: 4
+    answer:
+      services/users/profile.test.yaml: |
+        beforeAll:
+          - id: shared
+            call: users#createUser
+            vars:
+              name: Shared Sam
+              email: sam@example.com
+            save:
+              userId: ${response.body.id}
+
+        tests:
+          - id: getsSharedUser
+            name: Reads the user made once for the file
+            call: users#getUser
+            vars:
+              id: ${var.shared.userId}
+            expect:
+              body:
+                match:
+                  name: Shared Sam
+
+          - id: changesOwnEmail
+            name: Changes the email of a user made for this test
+            before:
+              - call: users#createUser
+                save:
+                  userId: ${response.body.id}
+            call: users#updateUser
+            vars:
+              id: ${var.userId}
+              email: own@example.com
+            expect:
+              body:
+                match:
+                  email: own@example.com
+    check:
+      cleanCheck: true
+      runPassed: users.profile#getsSharedUser

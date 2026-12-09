@@ -1,0 +1,16 @@
+syntaxVersion: 2
+project: shop
+profiles:
+  - id: dev
+    default: true
+schedules:
+  - id: nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagingEveryWeekday
+    cron: "0 2 * * 1-5"
+  - id: nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagin
+    cron: "0 3 * * 1-5"
+  - id: nightlySmokeOfEveryServiceThatTheTeamOwnsAndRunsInStagi
+    cron: "0 4 * * 1-5"
+  - id: nightly.smoke
+    cron: "0 5 * * 1-5"
+  - id: nightly smoke
+    cron: "0 6 * * 1-5"

@@ -2,7 +2,7 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v2302_sigv4_payload/project
 ---
-error[V2302]: expected one of signed, unsigned, found `streaming`
+error[V2302]: expected one of `signed`, `unsigned`, found `streaming`
   --> vibranium.config.yaml:13:21
    |
 13 |     payloadSigning: streaming

@@ -74,7 +74,15 @@ async fn start(api: &Arc<EngineApi>, due: DueSchedule) -> Result<Interrupter, Co
     let (profiles, sets) = api.layers(due.profiles, Vec::new())?;
     let plan = PlanRequest { select: due.select, repeat: None, profiles, sets };
     let (interrupter, interrupts) = vc_engine::interrupts();
-    // Under a handle that is too long, or that a client's run holds, it stops with the server only.
+    // A refused handle is ignored, which is safe (D1013). Every refusal but one cannot happen:
+    // - a bad handle: V2323 makes each `id` a camelCase word of at most 55 characters, so
+    //   `schedule-<id>` is a valid handle, and a project with errors starts nothing (`fire`);
+    // - this schedule's previous run: it holds the handle only while `fire` skips the schedule
+    //   as running, both by `Interrupter::is_finished`;
+    // - no keeper of the runs: only outside a Tokio runtime, where no `Run` gets a handle.
+    // What is left is a client `Run` that named itself `schedule-<id>`: `Cancel` under that
+    // handle then stops the client's own run, and this one stops with the server. Nothing
+    // watches a scheduled run to be told.
     let _cancelable = api.runs().open(&format!("schedule-{}", due.id), &interrupter).await;
     let request = RunRequest { plan, schedule: Some(due.id), ..RunRequest::default() };
     let api = Arc::clone(api);

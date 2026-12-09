@@ -9,7 +9,7 @@ error[V2308]: unknown pipe `zzf`
   |                                   ^^^
   = help: the pipes are `bool`, `default`, `fromBase64`, `fromJson`, `int`, `lower`, `number`, `random`, `shuffle`, `string`, `take`, `toBase64`, `toJson`, `trim`, `upper`, `urlDecode`, `urlEncode`
 
-error[V2308]: pipe `take` takes 1 argument(s), not 0
+error[V2308]: pipe `take` takes 1 argument, not 0
  --> services/sample/crud.test.yaml:8:37
   |
 8 |           b: "${step.first.status | take}"

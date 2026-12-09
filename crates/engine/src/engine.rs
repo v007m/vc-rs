@@ -7,8 +7,8 @@ use std::sync::Arc;
 use vc_adapter_plugins::Confiner;
 use vc_interfaces::{
     AuthProvider, Browser, CacheStore, Clock, CommandRunner, CompileCacheStore, Environment, FileWatcher,
-    HistoryReader, HistoryWriter, HookRunner, HostProbe, Keychain, NotifierFactory, PluginStore, SourceProvider,
-    SourceWriter, StreamTransport, TransportFactory, Vcs,
+    HistoryReader, HistoryWriter, HookRunner, HostProbe, HttpListen, Keychain, NotifierFactory, PluginStore,
+    SourceProvider, SourceWriter, StreamTransport, TransportFactory, Vcs,
 };
 
 use crate::builder::{ApprovalPorts, PluginProcesses};
@@ -42,6 +42,8 @@ pub struct Engine {
     pub(crate) confiner: Arc<Confiner>,
     /// What the process uses of the machine, for a load run's Hosts panel (D676).
     pub(crate) host: Arc<dyn HostProbe>,
+    /// Opens `vc mock`'s port (D995).
+    pub(crate) listener: Arc<dyn HttpListen>,
 }
 
 impl Engine {

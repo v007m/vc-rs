@@ -1,0 +1,120 @@
+# Lesson 4 of `vc guide` (D984-D989): vars, where a value comes from, and profiles.
+id: vars
+title: Vars and profiles
+text: |
+  A var is a named value, read as ${var.<name>}. Vars can be set in the config, a profile,
+  an api, a test or the command line, and the most specific one wins.
+steps:
+  - text: |
+      users#getUser asks for /users/${var.id}, and its api sets id to "1". A test can pass
+      its own. Add a test at the end of the file that gets Grace, user 2:
+
+          - id: getsGrace
+            name: Gets Grace by ID
+            call: users#getUser
+            vars:
+              id: "2"
+            expect:
+              body:
+                match:
+                  name: Grace Hopper
+
+      Save, then type :run.
+    hint: The new test is a second item of tests, so its dash lines up with the first one's.
+    file: services/users/crud.test.yaml
+    line: 7
+    files:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+
+          - id: getsGrace
+            name: Gets Grace by ID
+            call: users#getUser
+            vars:
+              id: "2"
+            expect:
+              body:
+                match:
+                  name: Grace Hopper
+    check:
+      runPassed: users.crud#getsGrace
+
+  - text: |
+      Project-wide vars live in vibranium.config.yaml. usersUrl is one: every api in
+      users.api.yaml reads it through baseUrl.
+
+      Ask vc where its value comes from: type :config explain vars.usersUrl
+    hint: config explain takes a config path, here vars.usersUrl, and names the layer that set it.
+    file: vibranium.config.yaml
+    line: 8
+    check:
+      ran: config explain vars.usersUrl
+
+  - text: |
+      A profile is a named set of vars, like an environment. Add a staging profile that
+      points the same tests at another server. Under the dev profile, add:
+
+            - id: staging
+              vars:
+                usersUrl: http://localhost:7422
+
+      Save. Nothing else changes: the tests never name a server.
+    hint: The new profile is a second item of profiles, so its dash lines up with dev's.
+    file: vibranium.config.yaml
+    line: 6
+    answer:
+      vibranium.config.yaml: |
+        # The project config: the profiles and the vars every file can read.
+        syntaxVersion: 2
+        project: guide
+        profiles:
+          - id: dev
+            default: true
+          - id: staging
+            vars:
+              usersUrl: http://localhost:7422
+        vars:
+          usersUrl: http://localhost:7421
+        auth:
+          - id: demoLogin
+            name: Log in to the demo, then send the token as a bearer header
+            type: flow
+            requests:
+              - id: login
+                method: POST
+                url: ${var.usersUrl}/auth/token
+                expect:
+                  status: 200
+                save:
+                  accessToken: ${response.body.access_token}
+            apply:
+              headers:
+                authorization: Bearer ${var.accessToken}
+            refreshOn: [401]
+    check:
+      cleanCheck: true
+      fileHas: {path: vibranium.config.yaml, text: "id: staging"}
+
+  - text: |
+      Run the suite on staging: type :run --profile staging
+
+      No server listens on port 7422, so every test fails with V5105, cannot connect: proof
+      that the requests went there. :run without --profile uses dev again, the default.
+      --set vars.usersUrl=... overrides a var for one run.
+    hint: Type :run --profile staging, and read the V5105 lines in the output.
+    file: vibranium.config.yaml
+    check:
+      ran: run --profile staging

@@ -1,0 +1,165 @@
+# Lesson 3 of `vc guide` (D984-D989): steps, and reading an earlier step's response.
+id: chaining
+title: Chaining calls
+text: |
+  A test with steps makes its calls in order. A step with an id can be read by the steps
+  after it, as ${step.<id>.body...}.
+steps:
+  - text: |
+      updatesUserEmail creates a user, then changes its email, passing the new user's id with
+      ${step.created.body.id}. Add a third step at its end that reads the user back:
+
+            - id: reread
+              call: users#getUser
+              vars:
+                id: ${step.created.body.id}
+              expect:
+                body:
+                  match:
+                    email: katherine@nasa.example
+
+      Save, and the guide checks it.
+    hint: The new step is a third item of steps, so its dash lines up with the other two.
+    file: services/users/crud.test.yaml
+    line: 19
+    files:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+              body:
+                match:
+                  '[0].name': Ada Lovelace
+
+          - id: updatesUserEmail
+            name: Creates a user, changes the email, reads it back
+            steps:
+              - id: created
+                call: users#createUser
+              - call: users#updateUser
+                vars:
+                  id: ${step.created.body.id}
+                  email: katherine@nasa.example
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+              body:
+                match:
+                  '[0].name': Ada Lovelace
+
+          - id: updatesUserEmail
+            name: Creates a user, changes the email, reads it back
+            steps:
+              - id: created
+                call: users#createUser
+              - call: users#updateUser
+                vars:
+                  id: ${step.created.body.id}
+                  email: katherine@nasa.example
+              - id: reread
+                call: users#getUser
+                vars:
+                  id: ${step.created.body.id}
+                expect:
+                  body:
+                    match:
+                      email: katherine@nasa.example
+    check:
+      cleanCheck: true
+      fileHas: {path: services/users/crud.test.yaml, text: "id: reread"}
+
+  - text: |
+      Type :run. The three calls run in order in one test. The user the first step created is
+      deleted when the test ends: createUser registers its cleanup.
+    hint: Type :run, or :run users.crud#updatesUserEmail for this test alone.
+    file: services/users/crud.test.yaml
+    check:
+      runPassed: users.crud#updatesUserEmail
+
+  - text: |
+      Misspell a step's id: in the last step, change step.created to step.creatd, and save.
+
+      No run is needed. vc check knows which steps ran earlier, and reports V2105 with the one
+      you meant.
+    hint: Press e, change the id line of the reread step, and save.
+    file: services/users/crud.test.yaml
+    line: 23
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+              body:
+                match:
+                  '[0].name': Ada Lovelace
+
+          - id: updatesUserEmail
+            name: Creates a user, changes the email, reads it back
+            steps:
+              - id: created
+                call: users#createUser
+              - call: users#updateUser
+                vars:
+                  id: ${step.created.body.id}
+                  email: katherine@nasa.example
+              - id: reread
+                call: users#getUser
+                vars:
+                  id: ${step.creatd.body.id}
+                expect:
+                  body:
+                    match:
+                      email: katherine@nasa.example
+    check:
+      diagnostic: V2105
+
+  - text: |
+      Put it back, and save. vc check --fix writes only the fixes it is sure of; a guessed
+      name is a suggestion, so you fix this one yourself.
+
+      That is the loop: write, check, run, read the failure. vc help lists every command.
+    hint: Change step.creatd back to step.created.
+    file: services/users/crud.test.yaml
+    line: 23
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: listsSeedUsers
+            name: Lists the seed users
+            call: users#listUsers
+            expect:
+              status: 200
+              body:
+                match:
+                  '[0].name': Ada Lovelace
+
+          - id: updatesUserEmail
+            name: Creates a user, changes the email, reads it back
+            steps:
+              - id: created
+                call: users#createUser
+              - call: users#updateUser
+                vars:
+                  id: ${step.created.body.id}
+                  email: katherine@nasa.example
+              - id: reread
+                call: users#getUser
+                vars:
+                  id: ${step.created.body.id}
+                expect:
+                  body:
+                    match:
+                      email: katherine@nasa.example
+    check:
+      cleanCheck: true

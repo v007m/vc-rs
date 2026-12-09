@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`$file` names data/usr.json, which is not in the project",
+      "message": "`$file` names `data/usr.json`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -26,6 +26,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
       "secondary": [],
       "notes": [],
       "help": [
+        "a path is read from this file's folder; one that starts with `/` is read from the project root",
         "did you mean `data/user.json`?"
       ],
       "fixes": [
@@ -48,7 +49,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`$file` names ../../fixtures/users.csv, which is not in the project",
+      "message": "`$file` names `../../fixtures/users.csv`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -69,7 +70,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`$file` names ../../schema/user.json, which is not in the project",
+      "message": "`$file` names `../../schema/user.json`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -90,7 +91,7 @@ input_file: crates/compiler/tests/cases/v2004_file_not_found/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`$file` names ../../schema/user.json, which is not in the project",
+      "message": "`$file` names `../../schema/user.json`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",

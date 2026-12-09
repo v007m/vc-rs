@@ -20,7 +20,7 @@ error[V2302]: `expect` takes a map: write `expect: {status: 200}`
 4 |     expect: 200
   |             ^^^ found an integer
 
-error[V1019]: `on` is written another way now
+error[V1019]: `on: failure` is now `on: failed`
  --> vibranium.config.yaml:7:5
   |
 7 |   - on: failure

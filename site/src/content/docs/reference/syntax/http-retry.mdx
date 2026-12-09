@@ -251,7 +251,7 @@ apis:
 `on` takes `connect`, `timeout`, status codes and status classes only:
 
 ```console
-error[V2302]: expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found `reset`
+error[V2302]: expected an integer or one of `connect`, `timeout`, `1xx`, `2xx`, `3xx`, `4xx`, `5xx`, found `reset`
   --> services/bad/bad.api.yaml:21:28
    |
 21 |         on: [connect, 500, reset]

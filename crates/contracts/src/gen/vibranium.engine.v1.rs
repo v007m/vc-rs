@@ -1379,7 +1379,8 @@ pub struct FileReferencesRequest {
     #[prost(string, tag="1")]
     pub path: ::prost::alloc::string::String,
 }
-/// One `call:` or `test:` in another file naming an item of the file asked about.
+/// One `call:` or `test:` in another file naming an item of the file asked about, or a schedule
+/// `selectors` word naming the file or one of its items.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct FileReference {
     #[prost(string, tag="1")]
@@ -1387,10 +1388,11 @@ pub struct FileReference {
     /// From 1.
     #[prost(uint32, tag="2")]
     pub line: u32,
-    /// The full ID of the test, api or action that holds it, or its top-level key (`beforeRun`).
+    /// The full ID of the test, api or action that holds it, `schedule <id>` for a selector word,
+    /// or its top-level key (`beforeRun`).
     #[prost(string, tag="3")]
     pub from: ::prost::alloc::string::String,
-    /// The item it names, by full ID.
+    /// The item it names, by full ID, or the file ID a selector word names.
     #[prost(string, tag="4")]
     pub target: ::prost::alloc::string::String,
 }

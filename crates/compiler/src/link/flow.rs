@@ -175,7 +175,7 @@ impl<'p, 'a> Flow<'p, 'a> {
     fn clash(&mut self, action: &Node, scope: &Scope<'a>) {
         let Some(node) = action.get("id") else { return };
         let Some(id) = node.as_str() else { return };
-        if !self.checker.profiles.iter().any(|profile| scope.sets(id, profile)) {
+        if !scope.sets_for_any(id, &self.checker.profiles) {
             return;
         }
         let message = format!("the action `id` `{id}` is also a var name in scope");

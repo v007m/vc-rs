@@ -23,6 +23,9 @@ pub struct Compiled {
     pub secrets: Vec<SourceSpan>,
     /// The steps that ran, as [`vc_compiler::Compiled::stages`].
     pub stages: Stages,
+    /// The files discovery found that are not definitions, such as the recordings under
+    /// `mocks/` that `vc check` reads (D1000); empty when the compile was of some files only.
+    pub assets: Vec<SourcePath>,
 }
 
 impl Compiled {
@@ -77,7 +80,7 @@ impl Engine {
         vc_interfaces::add_yml_warnings(&found.assets, &mut diagnostics, &mut files);
         diagnostics.stamp(Stage::Unit);
         let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
-        Ok(Compiled { program, diagnostics, files, notices, secrets, stages })
+        Ok(Compiled { program, diagnostics, files, notices, secrets, stages, assets: found.assets })
     }
 
     /// The config, `.env.schema` and the api files `file_ids` name, compiled without the rest
@@ -104,7 +107,7 @@ impl Engine {
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
         diagnostics.stamp(Stage::Unit);
         let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
-        Ok(Compiled { program, diagnostics, files, notices: Vec::new(), secrets, stages })
+        Ok(Compiled { program, diagnostics, files, notices: Vec::new(), secrets, stages, assets: Vec::new() })
     }
 
     /// The compiled program, for the commands that need one, and the compile's notices.

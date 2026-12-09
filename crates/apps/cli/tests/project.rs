@@ -5,6 +5,7 @@ use std::path::Path;
 
 use assert_cmd::Command;
 use assert_cmd::cargo::cargo_bin_cmd;
+use predicates::prelude::PredicateBooleanExt;
 use predicates::str;
 use tempfile::TempDir;
 
@@ -131,7 +132,9 @@ fn a_yml_test_file_is_a_warning_and_a_yml_selector_says_why() {
         .assert()
         .code(0)
         .stdout(str::contains("warning[V4003]: not read: definition files end in `.yaml` or `.json`"))
-        .stdout(str::contains("help: rename it to `j.test.yaml`"));
+        .stdout(str::contains("help: rename it to `j.test.yaml`"))
+        .stdout(str::contains("3 files checked"))
+        .stdout(str::contains(" 1 |").not());
     vc(&app, &["run", "services/users/j.test.yml"])
         .assert()
         .code(2)

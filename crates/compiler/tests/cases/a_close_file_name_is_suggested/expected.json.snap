@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/a_close_file_name_is_suggested/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`$file` names ../../schemas/user.json, which is not in the project",
+      "message": "`$file` names `../../schemas/user.json`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/shop/orders.test.yaml",
@@ -26,6 +26,7 @@ input_file: crates/compiler/tests/cases/a_close_file_name_is_suggested/project
       "secondary": [],
       "notes": [],
       "help": [
+        "a path is read from this file's folder; one that starts with `/` is read from the project root",
         "did you mean `../../schemas/users.json`?"
       ],
       "fixes": [

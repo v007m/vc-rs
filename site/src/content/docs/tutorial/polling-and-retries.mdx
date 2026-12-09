@@ -212,7 +212,7 @@ This takes about nine minutes.
 </Steps>
 
 <Aside type="note" title="What just happened">
-The three tools answer three different problems. `poll` is for "the server isn't done yet": the request is fine, so ask again until a condition holds. `retry` is for "the server is unreliable": the call failed, so send it again. `timeout` bounds both, so a test can't wait forever. A passing test that needed a retry is recorded as flaky in the history, and chapter 17 shows where to find it. Use `allowFailure` sparingly, for checks you want to see but don't want to block on.
+The three tools answer three different problems. `poll` is for "the server isn't done yet": the request is fine, so ask again until a condition holds. `retry` is for "the server is unreliable": the call failed, so send it again. `timeout` bounds both, so a test can't wait forever. A passing test that needed a retry is recorded as flaky in the history, and chapter 18 shows where to find it. Use `allowFailure` sparingly, for checks you want to see but don't want to block on.
 </Aside>
 
 ## Go deeper

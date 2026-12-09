@@ -18,6 +18,7 @@ mod demo;
 mod explain;
 mod fix;
 mod fmt;
+mod guide;
 mod history;
 mod import;
 mod init;
@@ -25,6 +26,7 @@ mod list;
 mod load;
 mod mcp;
 mod migrate;
+mod mock;
 mod new;
 mod notice;
 mod outcome;
@@ -41,13 +43,14 @@ mod skip;
 mod stdout;
 mod tui;
 mod ui;
+mod version;
 mod watch;
 
 use outcome::Outcome;
 
 /// Vibranium: functional, contract and load tests for HTTP APIs.
 #[derive(Parser)]
-#[command(name = "vc", version, about, arg_required_else_help = true)]
+#[command(name = "vc", version, long_version = version::LONG, about, arg_required_else_help = true)]
 struct Cli {
     /// The project to work on: this folder or the nearest one above it with a
     /// `vibranium.config.yaml`. Relative paths and selectors then start at the project root.
@@ -120,10 +123,16 @@ enum Command {
     Tui(tui::TuiArgs),
     /// Starts the local web UI, and MCP at `/mcp`, on 127.0.0.1 and opens it in a browser.
     Ui(ui::UiArgs),
+    /// Serves the project's http apis as a mock on 127.0.0.1 until Ctrl-C.
+    Mock(mock::MockArgs),
     /// Starts or stops the demo service the `vc init` sample calls.
     Demo(demo::DemoArgs),
+    /// Teaches vc step by step: an interactive tutorial in the terminal, against the demo.
+    Guide(guide::GuideArgs),
     /// Prints the shell completion script for bash, zsh, fish or powershell.
     Completion(completion::CompletionArgs),
+    /// Prints the version, commit, date and target of this vc; `--check` asks for a newer release.
+    Version(version::VersionArgs),
     /// The test and api IDs, profiles and tags the completion scripts offer.
     #[command(name = "__complete", hide = true)]
     Complete(completion::CompleteArgs),
@@ -177,8 +186,11 @@ fn run(cli: Cli) -> anyhow::Result<Outcome> {
         Command::Mcp(args) => mcp::run(&args, project),
         Command::Tui(args) => tui::run(&args, project),
         Command::Ui(args) => ui::run(&args, project),
+        Command::Mock(args) => mock::run(&args, project),
         Command::Demo(args) => demo::run(&args),
+        Command::Guide(args) => guide::run(&args, project),
         Command::Completion(args) => completion::run(&args),
+        Command::Version(args) => version::run(&args),
         Command::Complete(args) => completion::complete(&args, project),
     }
 }

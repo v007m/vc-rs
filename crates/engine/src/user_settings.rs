@@ -172,7 +172,7 @@ impl Engine {
     }
 
     /// The process environment: the builder's, else this process's.
-    fn process(&self) -> Arc<dyn Environment> {
+    pub(crate) fn process(&self) -> Arc<dyn Environment> {
         self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()))
     }
 

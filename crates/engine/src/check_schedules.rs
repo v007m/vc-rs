@@ -4,7 +4,7 @@
 //! may not import the planner, so these run in the engine, once the program is built.
 
 use vc_diagnostics::{Code, Diagnostic};
-use vc_model::{Program, SourceFiles};
+use vc_model::{Program, SourceFileId, SourceFiles};
 use vc_parser::{Node, Syntax};
 use vc_planner::{PlanError, PlanOptions, Selection};
 
@@ -39,7 +39,7 @@ fn words<'n>(item: &'n Node, key: &str) -> Vec<&'n Node> {
 /// The finding on the selector `word`, when it selects nothing.
 fn word_finding(program: &Program, word: &Node) -> Option<Diagnostic> {
     let text = word.as_str()?;
-    let refusal = refusal(program, &selection(text))?;
+    let refusal = refusal(program, &selection(text, &program.files))?;
     match refusal {
         PlanError::UnknownSelector { .. } if !is_glob(text) => {
             let found = Diagnostic::new(Code::V2003, word.span, refusal.to_string()).label("no such test or file");
@@ -81,8 +81,8 @@ const TAG_FLAGS: [&str; 2] = ["-t", "--tag"];
 const GREP_FLAGS: [&str; 2] = ["-g", "--grep"];
 
 /// The selection a word of `selectors` stands for, written as `vc run` takes it: `-t smoke`,
-/// `--tag smoke`, `--tag=smoke`, `-g text`, `--grep text`, an ID, a glob or a path.
-fn selection(word: &str) -> Selection {
+/// `--tag smoke`, `--tag=smoke`, `-g text`, `--grep text`, an ID, a glob or a path of `files`.
+fn selection(word: &str, files: &SourceFiles) -> Selection {
     let mut selection = Selection::default();
     let mut tokens = word.split_whitespace();
     while let Some(token) = tokens.next() {
@@ -96,7 +96,7 @@ fn selection(word: &str) -> Selection {
             selection.grep = Some(text.to_owned());
         } else if token == "--include-skipped" {
             selection.include_skipped = true;
-        } else if token.contains('/') {
+        } else if names_path(files, token) {
             selection.paths.push(token.to_owned());
         } else {
             selection.ids.push(token.to_owned());
@@ -105,12 +105,49 @@ fn selection(word: &str) -> Selection {
     selection
 }
 
+/// Whether `word` names a file or folder of the project, so it selects as a path, as `vc run`
+/// takes a selector that is there on disk (D1011). The project's files, which discovery found,
+/// stand in for the disk, so `vc ui`, `vc check` and `vc run` read a word the same way.
+pub fn names_path(files: &SourceFiles, word: &str) -> bool {
+    let wanted = word.trim_start_matches("./").trim_end_matches('/');
+    let ids = (0..files.len()).filter_map(|index| u32::try_from(index).ok().map(SourceFileId::new));
+    ids.filter_map(|id| files.get(id)).any(|file| {
+        let path = file.path.as_str();
+        !wanted.is_empty() && (path == wanted || path.strip_prefix(wanted).is_some_and(|rest| rest.starts_with('/')))
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::selection;
+    use vc_model::{ContentHash, SourceFile, SourceFiles, SourcePath};
+
+    use super::{names_path, selection};
+
+    /// A project of one test file, `services/users/crud.test.yaml`.
+    fn files() -> SourceFiles {
+        let path = SourcePath::new("services/users/crud.test.yaml").unwrap();
+        let mut files = SourceFiles::new();
+        files.push(SourceFile { path, text: String::new(), hash: ContentHash::new([0; 32]) }).unwrap();
+        files
+    }
+
+    #[test]
+    fn a_word_is_a_path_when_it_names_a_file_or_folder_of_the_project() {
+        let files = files();
+        for word in ["services", "services/users/", "./services/users", "services/users/crud.test.yaml"] {
+            assert!(names_path(&files, word), "{word}");
+        }
+        for word in ["serv", "services/user", "users.crud", "orders/", "", "./"] {
+            assert!(!names_path(&files, word), "{word}");
+        }
+        assert_eq!(selection("services", &files).paths, ["services"]);
+        assert_eq!(selection("orders/", &files).ids, ["orders/"]);
+    }
 
     #[test]
     fn a_word_is_read_as_vc_run_reads_its_flags() {
+        let files = files();
+        let selection = |word: &str| selection(word, &files);
         let tagged = selection("-t smoke");
         assert_eq!((tagged.tags, tagged.ids), (vec!["smoke".to_owned()], Vec::<String>::new()));
         assert_eq!(selection("--tag=a,b").tags, ["a,b"]);

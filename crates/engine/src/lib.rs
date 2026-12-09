@@ -19,7 +19,8 @@
 //! ([`Engine::policy_check`], [`Engine::admit`],
 //! [`Engine::approvals_list`], [`Engine::approvals_decide`]); an agent's `vc call`, run and
 //! definition write are gated so ([`Engine::write_definition`]).
-//! A load scenario runs its stages and judges its thresholds ([`Engine::load`]). Plugins are
+//! A load scenario runs its stages and judges its thresholds ([`Engine::load`]). A mock
+//! serves the project's apis on a local port ([`Engine::mock`]). Plugins are
 //! fetched, approved and removed ([`Engine::plugin_fetch`], [`Engine::plugin_approve`],
 //! [`Engine::plugin_list`], [`Engine::plugin_remove`]). The model and
 //! diagnostics types apps need are re-exported here (D108).
@@ -49,6 +50,7 @@ mod call_draft;
 mod call_report;
 mod check;
 mod check_alerts;
+mod check_mocks;
 mod check_plugins;
 mod check_profiles;
 mod check_schedules;
@@ -104,6 +106,20 @@ mod load_live;
 mod load_report;
 mod load_warnings;
 mod migrate;
+mod mock;
+mod mock_answer;
+mod mock_check;
+mod mock_faults;
+#[cfg(test)]
+mod mock_fixture;
+mod mock_handler;
+mod mock_record;
+mod mock_reply;
+mod mock_routes;
+mod mock_setup;
+mod mock_spec;
+mod mock_store;
+mod mock_values;
 mod notify;
 mod paths;
 mod plan;
@@ -118,6 +134,7 @@ mod policy;
 mod ports;
 mod project;
 mod project_info;
+mod releases;
 mod rename;
 mod rename_name;
 mod reporting;
@@ -195,6 +212,7 @@ pub use list::{ListReport, Listed};
 pub use list_detail::{ApiCall, action_call};
 pub use live_call::{LiveEvent, LiveIo, LiveSend};
 pub use load_report::{ErrorKind, LoadBreach, LoadEnding, LoadReport, LoadRequest, LoadTestReport, LoadWatch};
+pub use mock::{MOCK_PORT, MockHit, MockRequest, MockRoute, MockServer};
 pub use paths::under;
 pub use plan::PlanReport;
 pub use plugin_client::PluginChange;

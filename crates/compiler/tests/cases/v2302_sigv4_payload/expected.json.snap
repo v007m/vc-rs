@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2302_sigv4_payload/project
     {
       "code": "V2302",
       "severity": "error",
-      "message": "expected one of signed, unsigned, found `streaming`",
+      "message": "expected one of `signed`, `unsigned`, found `streaming`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

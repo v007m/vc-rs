@@ -15,13 +15,10 @@ pub fn headline(notice: &Notice) -> String {
     format!("{test}{}: {} ({})", notice.project, what(notice.trigger), notice.profile_key())
 }
 
-/// `7 passed, 1 failed, 1 blocked, 1 flaky, 2 skipped`.
+/// `7 passed · 1 failed · 1 blocked · 2 skipped · 1 flaky`, the counts as the console and the
+/// history word them, zeros after `passed` left out (D966).
 pub fn counts(notice: &Notice) -> String {
-    let totals = notice.summary.totals;
-    format!(
-        "{} passed, {} failed, {} blocked, {} flaky, {} skipped",
-        totals.passed, totals.failed, totals.blocked, totals.flaky, totals.skipped
-    )
+    notice.summary.totals.summary()
 }
 
 /// The failures a message lists, each message cut to a readable length.

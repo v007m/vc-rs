@@ -7,4 +7,4 @@ error[V1005]: a generator needs `fake`
   |
 7 |   - id: teamName
   |     ^^ `fake` is missing
-  = help: add `fake: string.fromRegExp('[A-Z][a-z]{4,12} Team')`: The Faker call, written as in `${fake.…}` without the wrapper
+  = help: add `fake: string.fromRegExp('[A-Z][a-z]{4,12} Team')`: the Faker call, written as in `${fake.…}` without the wrapper

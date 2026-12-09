@@ -58,7 +58,7 @@ For anything bigger than a small fix, open a feature request first, so the desig
 The rules a pull request follows:
 
 - **Conventional commits**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `build` or `ci`, then `: subject`. A `refactor:` commit never changes a test assertion; CI rejects one that does.
-- **Decisions are asked.** Each settled choice is a numbered row in the [decision log](https://github.com/v007m/vc-rs/blob/master/docs/design/decision-log.md) (`D138`). A change that would alter one is raised with the maintainer, not decided in code, and the answer becomes a new row.
+- **Decisions are asked.** Each settled choice is a numbered row in the [decision log](https://github.com/v007m/vc-rs/blob/master/docs/design/decision-log.md), such as D138. A change that would alter one is raised with the maintainer, not decided in code, and the answer becomes a new row.
 - **A new kind is a registry entry.** A matcher, pipe, auth type, reporter, importer or notifier is one handler plus one registration line, never a new branch of a string `match`.
 - **Docs in the same PR.** A change updates the design docs and site pages it touches. The YAML examples on this site are checked by the test suite, so they can't drift from the code.
 

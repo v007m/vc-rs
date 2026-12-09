@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1005_poll_keys/project
       "secondary": [],
       "notes": [],
       "help": [
-        "add `every: 2s`: Pause between calls"
+        "add `every: 2s`: pause between calls"
       ],
       "fixes": []
     },
@@ -47,7 +47,7 @@ input_file: crates/compiler/tests/cases/v1005_poll_keys/project
       "secondary": [],
       "notes": [],
       "help": [
-        "add `timeout: 1m`: Give up after this long"
+        "add `timeout: 1m`: give up after this long"
       ],
       "fixes": []
     }

@@ -69,7 +69,7 @@ input_file: crates/compiler/tests/cases/v2302_says_what_to_write/project
     {
       "code": "V1019",
       "severity": "error",
-      "message": "`on` is written another way now",
+      "message": "`on: failure` is now `on: failed`",
       "primary": {
         "span": {
           "path": "vibranium.config.yaml",

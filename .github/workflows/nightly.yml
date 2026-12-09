@@ -51,6 +51,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Nightly wall-clock budget breached"
+          # The backticks are a literal Markdown code fence in the printf format, not a command.
+          # shellcheck disable=SC2016
           body="$(printf 'Run: %s\n\n```\n%s\n```\n' "$RUN_URL" "$(cat "$RUNNER_TEMP/budgets.txt")")"
           issue="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')"
           if [ -n "$issue" ]; then

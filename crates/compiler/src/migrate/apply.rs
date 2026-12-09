@@ -227,9 +227,27 @@ fn by_value(entry: &Entry, (pairs, text): (Written, &str)) -> Option<Plan> {
         .collect::<Vec<_>>()
         .join(", ");
     let fix = edits::rewrite(text, entry, &pairs).map(|edits| Fix::certain(format!("Write `{written}`"), edits));
-    let message = format!("`{}` is written another way now", entry.key);
+    let message = value_message(entry, (&pairs, &written), text);
     let help = if written.is_empty() { "remove it".to_owned() } else { format!("write `{written}`") };
     Some(Plan { at: entry.key_span, message, help, fix, tree: Tree::Replace(new), pairs })
+}
+
+/// What a value rewrite changes: `` `on: failure` is now `on: failed` `` when the old value is
+/// written on the key's line, else where its keys went, as in `` part of `defaults` moved to `limits` ``.
+fn value_message(entry: &Entry, (pairs, written): (&Written, &str), text: &str) -> String {
+    let span = entry.value.span;
+    let inline = !super::block::is_block(entry) && !written.is_empty();
+    let old = text.get(span.start.offset..span.end.offset).filter(|old| inline && !old.contains('\n'));
+    if let Some(old) = old {
+        return format!("`{}: {old}` is now `{written}`", entry.key);
+    }
+    let moved: Vec<&str> = pairs.iter().map(|(key, _)| key.as_str()).filter(|key| *key != entry.key).collect();
+    let to = crate::suggest::quoted(&moved);
+    match (moved.is_empty(), pairs.iter().any(|(key, _)| *key == entry.key)) {
+        (true, _) => format!("`{}` is written another way now", entry.key),
+        (false, true) => format!("part of `{}` moved to {to}", entry.key),
+        (false, false) => format!("`{}` moved to {to}", entry.key),
+    }
 }
 
 fn by_fold(entries: &[Entry], entry: &Entry, (folded, text): (Folded, &str)) -> Option<Plan> {

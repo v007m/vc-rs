@@ -79,22 +79,29 @@ struct Written<'r> {
 
 impl Written<'_> {
     /// Where `.key` starts, when the reference is written as `${head.key…}` or, in CEL,
-    /// `head.key…`, with nothing else in it.
+    /// `head.key…`, with nothing else in it, or as `${head.key… | pipe}`.
     fn dot(&self) -> Option<Pos> {
-        let span = self.reference.span;
         let path = select::path_text(&self.reference.path.segments).len();
+        self.reference.pipes.first().map_or_else(|| self.plain_dot(path), |pipe| self.piped_dot(pipe.span, path))
+    }
+
+    /// The dot after the root when the root is written exactly and the path, written plainly,
+    /// leaves one to three bytes (`|` and its spaces) before the first pipe at `pipe`.
+    fn piped_dot(&self, pipe: SourceSpan, path: usize) -> Option<Pos> {
+        let root = self.reference.root_span;
+        let prefixed = matches!(self.reference.ns, Namespace::Step(_)) && !self.reference.bare;
+        let written = if prefixed { self.head.checked_sub(STEP_PREFIX)? } else { self.head };
+        let gap = pipe.start.offset.checked_sub(root.end.offset + path)?;
+        (root.end.offset.checked_sub(root.start.offset)? == written && (1..=3).contains(&gap)).then_some(root.end)
+    }
+
+    fn plain_dot(&self, path: usize) -> Option<Pos> {
+        let span = self.reference.span;
         let wanted = span.end.offset.checked_sub(span.start.offset)?;
-        [(0, 0), (2, 1)]
-            .into_iter()
-            .find(|(lead, trail)| wanted == lead + self.head + path + trail && self.reference.pipes.is_empty())
-            .map(|(lead, _)| {
-                let by = lead + self.head;
-                Pos::new(
-                    span.start.line,
-                    span.start.column + u32::try_from(by).unwrap_or_default(),
-                    span.start.offset + by,
-                )
-            })
+        [(0, 0), (2, 1)].into_iter().find(|(lead, trail)| wanted == lead + self.head + path + trail).map(|(lead, _)| {
+            let by = lead + self.head;
+            Pos::new(span.start.line, span.start.column + u32::try_from(by).unwrap_or_default(), span.start.offset + by)
+        })
     }
 
     /// The span of the key after the dot.
@@ -128,7 +135,8 @@ fn not_a_part(at: &Written<'_>, step: Option<&str>) -> Diagnostic {
     let span = at.key().unwrap_or(at.reference.span);
     let message = format!("`{shown}` is not a part of {}", root.phrase);
     let diagnostic = Diagnostic::new(codes::ROOT_UNAVAILABLE, span, message).label("unknown part");
-    let diagnostic = diagnostic.help(format!("{} has {}", root.phrase, root.list.join(", ")));
+    let list = root.list.iter().map(|part| format!("`{part}`")).collect::<Vec<_>>().join(", ");
+    let diagnostic = diagnostic.help(format!("{} has {list}", root.phrase));
     let limit = (part.chars().count() / 3).max(1);
     let close: Vec<&str> = root
         .list

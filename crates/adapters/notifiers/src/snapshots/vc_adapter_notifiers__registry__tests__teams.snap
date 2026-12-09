@@ -16,7 +16,7 @@ expression: "serde_json::to_string_pretty(&body).unwrap()"
             "wrap": true
           },
           {
-            "text": "7 passed, 1 failed, 1 blocked, 1 flaky, 2 skipped",
+            "text": "7 passed · 1 failed · 1 blocked · 2 skipped · 1 flaky",
             "type": "TextBlock",
             "wrap": true
           },

@@ -2,20 +2,20 @@
 source: crates/compiler/tests/golden.rs
 input_file: crates/compiler/tests/cases/v2105_unknown_root/project
 ---
-error[V2105]: `step.fecth` is not the id of a step
+error[V2105]: `step.fecth` is not the ID of a step
  --> services/users/crud.test.yaml:7:21
   |
 7 |         vars: {id: "${step.fecth.body.id}", note: "${step.nowhere.status}"}
   |                     ^^^^^^^^^^^^^^^^^^^^^ unknown step
   = note: ran earlier here: fetch
-  = help: `step.<id>` reads the action that ran earlier with that id
+  = help: `step.<id>` reads the action that ran earlier with that ID
   = help: did you mean `fetch`?
   = fix: Write `fetch`
 
-error[V2105]: `step.nowhere` is not the id of a step
+error[V2105]: `step.nowhere` is not the ID of a step
  --> services/users/crud.test.yaml:7:52
   |
 7 |         vars: {id: "${step.fecth.body.id}", note: "${step.nowhere.status}"}
   |                                                    ^^^^^^^^^^^^^^^^^^^^^^ unknown step
   = note: ran earlier here: fetch
-  = help: `step.<id>` reads the action that ran earlier with that id
+  = help: `step.<id>` reads the action that ran earlier with that ID

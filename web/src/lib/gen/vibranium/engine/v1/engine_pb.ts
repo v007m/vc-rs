@@ -2862,7 +2862,8 @@ export const FileReferencesRequestSchema: GenMessage<FileReferencesRequest> = /*
   messageDesc(file_vibranium_engine_v1_engine, 74);
 
 /**
- * One `call:` or `test:` in another file naming an item of the file asked about.
+ * One `call:` or `test:` in another file naming an item of the file asked about, or a schedule
+ * `selectors` word naming the file or one of its items.
  *
  * @generated from message vibranium.engine.v1.FileReference
  */
@@ -2880,14 +2881,15 @@ export type FileReference = Message<"vibranium.engine.v1.FileReference"> & {
   line: number;
 
   /**
-   * The full ID of the test, api or action that holds it, or its top-level key (`beforeRun`).
+   * The full ID of the test, api or action that holds it, `schedule <id>` for a selector word,
+   * or its top-level key (`beforeRun`).
    *
    * @generated from field: string from = 3;
    */
   from: string;
 
   /**
-   * The item it names, by full ID.
+   * The item it names, by full ID, or the file ID a selector word names.
    *
    * @generated from field: string target = 4;
    */

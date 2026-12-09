@@ -34,8 +34,13 @@ const VIB_VARS: &[(&str, &str)] = &[
 ];
 
 /// The other `VC_*` names vc reads or sets itself: not settings, so not in [`VC_VARS`].
-const OTHER_VC: &[&str] =
-    &["VC_CACHE_KEY", "VC_PLUGINS_ALLOW_UNCONFINED", "VC_PLUGIN_DATA", "VC_LINK_BUILD_ID"];
+const OTHER_VC: &[&str] = &[
+    "VC_CACHE_KEY",
+    "VC_PLUGINS_ALLOW_UNCONFINED",
+    "VC_PLUGINS_INITIALIZE_TIMEOUT",
+    "VC_PLUGIN_DATA",
+    "VC_LINK_BUILD_ID",
+];
 
 /// The prefixes of the variables that set config vars, each named exactly as written:
 /// `VC_VAR_userId` sets `vars.userId` (D182); the old `VIB_VAR_` one is read below it.

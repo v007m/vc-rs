@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
       "secondary": [],
       "notes": [],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
+        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID",
         "`userId` is a var here: write `var.userId`"
       ],
       "fixes": [
@@ -63,7 +63,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
       "secondary": [],
       "notes": [],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id",
+        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID",
         "did you mean `var`?"
       ],
       "fixes": [
@@ -100,7 +100,7 @@ input_file: crates/compiler/tests/cases/an_uncalled_api_is_checked_alone/project
       "secondary": [],
       "notes": [],
       "help": [
-        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that id"
+        "start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID"
       ],
       "fixes": []
     }

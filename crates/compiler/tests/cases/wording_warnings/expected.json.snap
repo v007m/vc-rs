@@ -62,7 +62,7 @@ input_file: crates/compiler/tests/cases/wording_warnings/project
       "secondary": [],
       "notes": [],
       "help": [
-        "test IDs are camelCase and start with a verb in the third person, as `getsUser`"
+        "test IDs are camelCase third-person verbs, as `getsUser`"
       ],
       "fixes": []
     }

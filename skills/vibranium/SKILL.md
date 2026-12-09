@@ -36,7 +36,7 @@ This file covers the everyday work. The details live next to it, in `reference/`
 
 A "collection" from Postman, Insomnia or Bruno maps to one service folder: an api file (the requests) plus the test files that call it. `vc import postman <file>` (also `bruno`, `har`, `curl`, `http`, `openapi`) writes the api file for you.
 
-A new project: `vc init` writes a config and a sample that runs green offline (`vc init --no-sample` for the config and folders only). `vc demo start --detach` starts a small users service on http://localhost:7421 (`GET`/`POST /users`, `GET`/`DELETE /users/{id}`, `ANY /echo`, SSE at `/events`, a WebSocket at `/ws`, a gRPC `demo.v1.GreeterService` with reflection) to try things against; `vc demo stop` stops it.
+A new project: `vc init` writes a config and a sample that runs green offline (`vc init --no-sample` for the config and folders only). `vc demo start --detach` starts a small users service on http://localhost:7421 (`GET`/`POST /users`, `GET`/`DELETE /users/{id}`, `ANY /echo`, SSE at `/events`, a WebSocket at `/ws`, GraphQL at `/graphql`, a gRPC `demo.v1.GreeterService` with reflection) to try things against; `vc demo stop` stops it.
 
 ## IDs
 

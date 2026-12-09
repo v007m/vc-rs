@@ -47,7 +47,9 @@ fn the_old_expect_spellings_are_errors_and_check_fails() {
     let output = project().vc(&["check"]).output().unwrap();
     let shown = said(&output);
     assert_eq!(output.status.code(), Some(2), "an old spelling is an error\n{shown}");
-    for old in ["`size` moved to `body.size`", "`only` is now `operations`", "`errors` is written another way now"] {
+    for old in
+        ["`size` moved to `body.size`", "`only` is now `operations`", "`errors: any` is now `errors: {$empty: false}`"]
+    {
         assert!(shown.contains(old), "{old}\n{shown}");
     }
     assert!(!shown.contains("V4016"), "the lints wait for the errors to be fixed\n{shown}");

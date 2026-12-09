@@ -23,7 +23,7 @@ workflow carries it over unchanged, so it is the five-field cron both read: minu
 Sunday), in UTC. Each field is `*`, a number, a range `a-b`, a step `*/n`, `a-b/n` or `a/n` (from `a` to the top of the field), or a list of
 those joined with `,`. Names such as `MON` or `JAN`, a sixth seconds field and shortcuts such as
 `@daily` are not read: a schedule written with them would never run. The label says which field
-is wrong. When both day fields are restricted, a day that matches either one fires.
+is wrong. When neither day field starts with `*`, a day that matches either one fires; when one does (`*`, or a step such as `*/3`), a day fires only when it matches both, as in vixie cron.
 
 ## Wrong
 

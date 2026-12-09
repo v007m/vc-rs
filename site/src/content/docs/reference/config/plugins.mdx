@@ -47,7 +47,7 @@ error[V1005]: a plugin needs `id`
   |
 6 |   - source: npm:@acme/vibranium-auth@2
   |     ^^^^^^ `id` is missing
-  = help: add `id: acmeAuth`: Referenced by `plugin:`
+  = help: add `id: acmeAuth`: referenced by `plugin:`
 ```
 
 `vc check` does not open the plugin, so a wrong `source` shows up only when you run `vc plugin add`.

@@ -7,4 +7,4 @@ error[V1005]: an api needs `path`
   |
 2 |   - id: getUser
   |     ^^ `path` is missing
-  = help: add `path: /users/${var.userId}`: Appended to `baseUrl`
+  = help: add `path: /users/${var.userId}`: appended to `baseUrl`

@@ -1,0 +1,258 @@
+---
+title: "Query a GraphQL API"
+description: Test a GraphQL query, chain a mutation into a query, expect a field error with expect.errors, and see what a misspelled field looks like.
+sidebar: { order: 16, label: "16. Query a GraphQL API" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+The shop's mobile app doesn't call `/users`. It asks a GraphQL endpoint for exactly the fields a screen needs. A GraphQL server answers `200` even when part of the query failed, so a status check alone says little. The checks that matter are in the body and in a list of `errors`.
+
+You will:
+
+- point an api file at the demo's `/graphql` and test a query
+- chain a mutation into a query
+- expect an error with `expect.errors`
+- misspell a field and read the error
+
+This takes about eight minutes.
+
+## The demo's GraphQL endpoint
+
+`POST /graphql` on the demo's port, `http://localhost:7421/graphql`, serves the same users as `/users`. It has two queries and one mutation:
+
+| Operation | What it does |
+| --- | --- |
+| `user(id: ID!)` | The user, or `null` when there is no such user |
+| `users(limit: Int)` | Every user in ID order, or the first `limit` |
+| `createUser(name, email!, role)` | Adds a user, as `POST /users` does |
+
+A `User` has `id`, `name`, `email`, `role` and `secretNote`. Nobody may read `secretNote`: asking for it gives the error `FORBIDDEN` and the value `null`, and the rest of the user comes back as usual. The schema is served at `/graphql/schema.graphql`.
+
+## Build it
+
+<Steps>
+
+1. **Save the schema.** With the schema in the project, `vc check` can tell you that a query is wrong before you send it. Fetch it into the api's folder:
+
+   ```console
+   $ mkdir -p services/accounts
+   $ curl -s localhost:7421/graphql/schema.graphql > services/accounts/schema.graphql
+   ```
+
+   ```graphql title="services/accounts/schema.graphql"
+   type Query {
+     user(id: ID!): User
+     users(limit: Int): [User!]!
+   }
+
+   type Mutation {
+     createUser(name: String, email: String!, role: String): User
+   }
+
+   type User {
+     id: ID!
+     name: String!
+     email: String
+     role: String
+     secretNote: String
+   }
+   ```
+
+2. **Write the api and a first test.** A `type: graphql` file holds one api per operation. Each api's `graphql.document` is the query, and `graphql.variables` fills its variables, which is where `${var.…}` goes. The document is sent as written and is never a template, so a value can't change the query itself. Here `userId` is the api's own var, `"1"` unless a test says otherwise:
+
+   ```yaml title="services/accounts/accounts.api.yaml (excerpt)"
+   # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+   # accounts · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+   name: Accounts
+   type: graphql
+   baseUrl: ${var.usersUrl}
+   graphql:
+     schema: {$file: schema.graphql}
+
+   apis:
+     - id: getUser
+       name: Get a user
+       vars:
+         userId: "1"
+       graphql:
+         document: |
+           query GetUser($id: ID!) {
+             user(id: $id) { id name email }
+           }
+         variables:
+           id: ${var.userId}
+   ```
+
+   Each api below goes under `apis:`. The request is always a `POST`, and the path is `/graphql` unless you set `graphql.path`. `graphql.schema` names the schema file you just saved. The body of the response is the usual GraphQL answer, `{"data": …}`, so a matcher reads into `data`:
+
+   ```yaml title="services/accounts/lookup.test.yaml"
+   tests:
+     - id: readsAda
+       name: Reads Ada by ID
+       call: accounts#getUser
+       expect:
+         status: 200
+         body:
+           match:
+             data.user.id: "1"
+             data.user.name: Ada Lovelace
+   ```
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 20 files checked
+
+   $ vc run accounts.lookup
+   plan  1 test in 1 file · profile dev
+
+   ✓ accounts.lookup#readsAda — Reads Ada by ID                      2ms
+
+   1 passed                                                      2ms · profile dev
+   reports  ~/shop/.vibranium/reports/74/{ctrf.json,junit.xml,index.html}
+   ```
+
+3. **Chain a mutation into a query.** Add an api that creates a user, and a test that reads the new user back with the ID the mutation returned. Its `cleanup` is the REST api from chapter 5, because the GraphQL schema has no way to delete a user. The cleanup reads the ID from the mutation's response, so the user is gone when the test ends:
+
+   ```yaml title="services/accounts/accounts.api.yaml (excerpt)"
+     - id: createUser
+       name: Create a user
+       vars:
+         name: Katherine Johnson
+         email: katherine@example.com
+       graphql:
+         document: |
+           mutation CreateUser($name: String, $email: String!) {
+             createUser(name: $name, email: $email) { id name email }
+           }
+         variables:
+           name: ${var.name}
+           email: ${var.email}
+       cleanup:
+         call: users#deleteUser
+         vars:
+           id: ${response.body.data.createUser.id}
+   ```
+
+   ```yaml title="services/accounts/lookup.test.yaml"
+   tests:
+     - id: readsAda
+       name: Reads Ada by ID
+       call: accounts#getUser
+       expect:
+         status: 200
+         body:
+           match:
+             data.user.id: "1"
+             data.user.name: Ada Lovelace
+
+     - id: readsBackANewUser
+       name: Creates a user and reads it back
+       steps:
+         - id: created
+           call: accounts#createUser
+           expect:
+             body:
+               match:
+                 data.createUser.id: {$type: string}
+                 data.createUser.name: Katherine Johnson
+         - call: accounts#getUser
+           vars:
+             userId: ${step.created.body.data.createUser.id}
+           expect:
+             body:
+               match:
+                 data.user.email: katherine@example.com
+   ```
+
+   This is the same chaining as chapter 6. The only difference is where the ID sits: a GraphQL response nests it under `data` and the name of the field, so the step's body is read as `step.created.body.data.createUser.id`.
+
+4. **Expect an error.** `secretNote` is the field nobody may read. Add an api that asks for it, and a test that says what should happen:
+
+   ```yaml title="services/accounts/accounts.api.yaml (excerpt)"
+     - id: getSecretNote
+       name: Get a user's secret note
+       graphql:
+         document: |
+           query GetSecretNote($id: ID!) {
+             user(id: $id) { name secretNote }
+           }
+         variables:
+           id: "2"
+   ```
+
+   ```yaml title="services/accounts/lookup.test.yaml (excerpt)"
+     - id: hidesSecretNote
+       name: Hides the secret note
+       call: accounts#getSecretNote
+       expect:
+         status: 200
+         errors:
+           - code: FORBIDDEN
+             path: user.secretNote
+             message: {$contains: not allowed}
+         body:
+           match:
+             data.user.name: Grace Hopper
+             data.user.secretNote: null
+   ```
+
+   The server answers `200` with the user's name, `secretNote: null` and one entry in `errors`. A call whose response has `errors` fails unless `expect.errors` says which ones it expects, so without that block this test fails with V5123. With it, each expected error is paired with one real error, and `code` is the error's `extensions.code`. The `path` is written with dots, and the keys you leave out aren't compared. The `body` check shows that the rest of the user did come back:
+
+   ```console
+   $ vc run accounts.lookup
+   plan  3 tests in 1 file · profile dev
+
+   ✓ accounts.lookup#readsAda — Reads Ada by ID                      2ms
+   ✓ accounts.lookup#hidesSecretNote — Hides the secret note         2ms
+   ✓ accounts.lookup#readsBackANewUser — Creates a user and reads it back    3ms
+
+   3 passed                                                      3ms · profile dev
+   reports  ~/shop/.vibranium/reports/75/{ctrf.json,junit.xml,index.html}
+   ```
+
+5. **Misspell a field.** In `getUser`'s document, change `name` to `nmae`:
+
+   ```yaml title="services/accounts/accounts.api.yaml (excerpt)"
+         document: |
+           query GetUser($id: ID!) {
+             user(id: $id) { id nmae email }
+           }
+   ```
+
+   ```console
+   $ vc check
+   error[V2314]: the document does not fit the schema: type `User` does not have a field `nmae`
+     --> services/accounts/accounts.api.yaml:17:30
+      |
+   17 |           user(id: $id) { id nmae email }
+      |                              ^^^^ not as the schema has it
+      = help: did you mean `name`?
+      = fix: Write `name`
+
+   1 error · 0 warnings · 20 files checked
+   ```
+
+   The error names the type and the field it lacks, and suggests the close one. This is why you saved the schema in step 1. Without `graphql.schema`, `vc check` would pass, and the server would answer `400` at run time. Change it back to `name`.
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+A GraphQL api is an api like the others: the file says how to call it, the test says what to expect. The request is a `POST` with the `document` and the `variables`, and the response is read as any response is, so the `body` matchers, `save` and `cleanup` work as before. What differs is the errors. A GraphQL server reports them in the body, beside the data it could produce, so `expect.errors` is a check of its own, and a response with errors fails the test unless you expect them. With a `graphql.schema`, `vc check` also validates each document against the schema, the way a server would.
+</Aside>
+
+## Try it in the page
+
+The runner holds the finished project, and the demo's GraphQL endpoint answers in the page too. Change the id a test reads, or the code it expects, and run it.
+
+<PlaygroundFull client:visible project={tutorial} file="services/accounts/lookup.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+## Go deeper
+
+- [`graphql`](/vc-rs/reference/syntax/graphql/) covers the document, variables, `operationName`, a document kept in its own `.graphql` file and the schema checks.
+- [`expect`](/vc-rs/reference/syntax/expect/) lists every check, `errors` included.
+- [V5123](/vc-rs/reference/diagnostics/v5123/) and [V5124](/vc-rs/reference/diagnostics/v5124/) explain a response with unexpected errors and one that isn't GraphQL at all.
+
+Next, [chapter 17](/vc-rs/tutorial/load/) puts the tests you have under load.

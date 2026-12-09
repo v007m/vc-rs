@@ -71,6 +71,8 @@ fn offers_to_unquote_a_quoted_number_or_flag() {
     assert_eq!(only(&walk).fixes, []);
     let flag = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: \"true\"}]\n");
     assert_eq!(only(&flag).fixes[0].edits[0].new_text, "true");
+    let either = walk_config("syntaxVersion: 2\ndefaults: {retry: \"3\"}\n");
+    assert_eq!(only(&either).fixes[0].title, "Write `3`");
 }
 
 #[test]
@@ -81,7 +83,7 @@ fn checks_maps_lists_and_words() {
     assert_eq!(only(&not_list).message, "`apis` takes a list: write `apis: [{id: …}]`");
     let word = walk(FileKind::Api, "apis: [{id: a, path: /, method: GTE}]\n");
     let word = only(&word);
-    assert_eq!(word.message, "expected one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, found `GTE`");
+    assert_eq!(word.message, "expected one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, found `GTE`");
     assert_eq!(word.help, ["did you mean `GET`?"]);
 }
 
@@ -89,14 +91,14 @@ fn checks_maps_lists_and_words() {
 fn a_word_no_alternative_takes_is_named_with_every_alternative() {
     let flag = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: true, agents: {write: maybe}}]\n");
     let flag = only(&flag);
-    assert_eq!(flag.message, "expected one of allow, ask, deny, found `maybe`");
+    assert_eq!(flag.message, "expected one of `allow`, `ask`, `deny`, found `maybe`");
     assert_eq!(flag.help, ["expected one of `allow`, `ask`, `deny`"]);
     let close = walk_config("syntaxVersion: 2\nprofiles: [{id: dev, default: true, agents: {write: aks}}]\n");
     assert_eq!(only(&close).help, ["did you mean `ask`?"]);
     let retry = walk(FileKind::Api, "apis: [{id: a, path: /, http: {retry: {max: 2, on: [timeout, teapot, 503]}}}]\n");
     assert_eq!(
         only(&retry).message,
-        "expected an integer or one of connect, timeout, 1xx, 2xx, 3xx, 4xx, 5xx, found `teapot`"
+        "expected an integer or one of `connect`, `timeout`, `1xx`, `2xx`, `3xx`, `4xx`, `5xx`, found `teapot`"
     );
 }
 
@@ -220,6 +222,14 @@ fn unknown_key_in_body_expect_names_expect_body_and_match() {
     let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
     assert_eq!(unknown.message, "unknown key `email` in `expect.body`");
     assert!(unknown.help.iter().any(|help| help.contains("paths go under `match:`")), "{:?}", unknown.help);
+}
+
+#[test]
+fn a_key_of_a_map_one_level_down_says_where_it_goes() {
+    let text = "apis:\n  - id: a\n    path: /\n    expect: {match: {id: 1}}\n";
+    let walk = walk(FileKind::Api, text);
+    let unknown = walk.diagnostics.iter().find(|found| found.code == Code::V1004).expect("V1004");
+    assert_eq!(unknown.help, ["`match` belongs under `body`: write `body: {match: …}`"]);
 }
 
 #[test]

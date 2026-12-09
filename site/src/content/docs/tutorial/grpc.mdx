@@ -158,14 +158,9 @@ The browser runner can't open a gRPC connection, so this chapter runs with `vc` 
 A gRPC api is an api like the others: the file says how to call it, the test says what to expect. Messages are proto3 JSON in both directions, and `status` is the name of the gRPC status code (`OK`, `INVALID_ARGUMENT`, `UNIMPLEMENTED`). Reflection means the schema comes from the running server, so a `vc import grpc` run is all the setup there is. If your server doesn't offer reflection, point the `grpc` block at a `.proto` file instead.
 </Aside>
 
-<Aside type="tip" title="GraphQL">
-`vc demo` has no GraphQL endpoint yet, so the tutorial can't call one. A GraphQL api is a `type: graphql` file whose `graphql.document` holds the query, and its checks work like the ones you have used. The [`graphql`](/vc-rs/reference/syntax/graphql/) reference has a full example, and the [index of this tutorial](/vc-rs/tutorial/) says where it fits.
-</Aside>
-
 ## Go deeper
 
 - [`grpc`](/vc-rs/reference/syntax/grpc/) covers where the service's descriptors come from, and how a body, a status and a stream are written.
 - [`vc import`](/vc-rs/reference/cli/import/#a-grpc-service) lists the import options.
-- [`graphql`](/vc-rs/reference/syntax/graphql/) is the GraphQL reference.
 
-Next, [chapter 16](/vc-rs/tutorial/load/) puts the tests you have under load.
+Next, [chapter 16](/vc-rs/tutorial/graphql/) tests a GraphQL API.

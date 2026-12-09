@@ -1,0 +1,136 @@
+# Lesson 5 of `vc guide` (D984-D989): examples rows, one row alone, and a CSV dataset.
+id: data-driven
+title: Data-driven tests
+text: |
+  One test can run once per row of data. Each row is an example, read as ${example.<key>}.
+steps:
+  - text: |
+      rejectsBadUser posts a body and expects a status, both from its row. The demo refuses
+      a role it does not know. Add a second row under examples:
+
+            - name: bad role
+              body: {name: Ada, email: ada@example.com, role: owner}
+              status: 400
+
+      Save, then type :run. The test runs once per row.
+    hint: The new row is a second item of examples, so its dash lines up with the first row's.
+    file: services/users/validation.test.yaml
+    line: 7
+    files:
+      services/users/validation.test.yaml: |
+        tests:
+          - id: rejectsBadUser
+            name: Rejects users the demo cannot accept
+            examples:
+              - name: no email
+                body: {name: Ada}
+                status: 400
+            call: users#createUser
+            body: ${example.body}
+            expect:
+              status: ${example.status}
+    answer:
+      services/users/validation.test.yaml: |
+        tests:
+          - id: rejectsBadUser
+            name: Rejects users the demo cannot accept
+            examples:
+              - name: no email
+                body: {name: Ada}
+                status: 400
+              - name: bad role
+                body: {name: Ada, email: ada@example.com, role: owner}
+                status: 400
+            call: users#createUser
+            body: ${example.body}
+            expect:
+              status: ${example.status}
+    check:
+      fileHas: {path: services/users/validation.test.yaml, text: "role: owner"}
+      runPassed: users.validation#rejectsBadUser
+
+  - text: |
+      A row has its own ID: the test's, then :n, from 1. Run the second row alone:
+
+          :run users.validation#rejectsBadUser:2
+    hint: Type the whole line after the colon, :n included.
+    file: services/users/validation.test.yaml
+    check:
+      ran: run users.validation#rejectsBadUser:2
+
+  - text: |
+      For many rows, keep them in a CSV file. datasets/bad-users.csv is now in the project,
+      and a file in datasets/ is a dataset named after it: badUsers. Add a test at the end:
+
+          - id: rejectsEveryBadRole
+            name: Rejects every role in the bad-users dataset
+            examples: ${dataset.badUsers}
+            call: users#createUser
+            body:
+              name: Ada
+              email: ada@example.com
+              role: ${example.role}
+            expect:
+              status: 400
+
+      Save and :run.
+    hint: Each CSV column is a key of the row, so ${example.role} is the role column.
+    file: services/users/validation.test.yaml
+    line: 15
+    files:
+      datasets/bad-users.csv: |
+        name,role
+        empty,
+        uppercase,ADMIN
+        root,root
+        guest,guest
+    answer:
+      services/users/validation.test.yaml: |
+        tests:
+          - id: rejectsBadUser
+            name: Rejects users the demo cannot accept
+            examples:
+              - name: no email
+                body: {name: Ada}
+                status: 400
+              - name: bad role
+                body: {name: Ada, email: ada@example.com, role: owner}
+                status: 400
+            call: users#createUser
+            body: ${example.body}
+            expect:
+              status: ${example.status}
+
+          - id: rejectsEveryBadRole
+            name: Rejects every role in the bad-users dataset
+            examples: ${dataset.badUsers}
+            call: users#createUser
+            body:
+              name: Ada
+              email: ada@example.com
+              role: ${example.role}
+            expect:
+              status: 400
+    check:
+      runPassed: users.validation#rejectsEveryBadRole
+
+  - text: |
+      Add a row the demo accepts to the end of datasets/bad-users.csv:
+
+          member,member
+
+      Save and :run. That row fails alone: the demo creates the user (201), and the failure
+      names the row, so you see which data broke the test.
+    hint: Press e, add the line at the end of the CSV, save, then type :run.
+    file: datasets/bad-users.csv
+    line: 5
+    answer:
+      datasets/bad-users.csv: |
+        name,role
+        empty,
+        uppercase,ADMIN
+        root,root
+        guest,guest
+        member,member
+    check:
+      runFailed: users.validation#rejectsEveryBadRole

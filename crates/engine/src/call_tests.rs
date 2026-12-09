@@ -91,7 +91,7 @@ async fn a_var_that_is_not_set_says_how_to_give_it() {
     let report = engine.call(&call("users#show")).await.unwrap();
     assert_eq!((report.exit, sent(&recordings).len()), (1, 0), "{}", report.text);
     assert!(report.text.contains("✕ `var.userId` is not set"), "{}", report.text);
-    assert!(report.text.contains("help: give it with `--var userId=…`"), "{}", report.text);
+    assert!(report.text.contains("  = help: give it with `--var userId=…`"), "{}", report.text);
 }
 
 #[tokio::test]

@@ -120,13 +120,14 @@ fn a_stepped_day_field_restricts_the_day() {
 }
 
 #[test]
-fn a_stepped_day_of_the_month_and_a_weekday_match_either() {
-    let stepped_or_monday = cron("0 0 */3 * 1");
-    assert!(stepped_or_monday.fires_at(FRIDAY + 3 * DAY), "Monday the 30th fires by the weekday");
-    assert!(stepped_or_monday.fires_at(FRIDAY + DAY), "Saturday the 28th matches */3 (1, 4, ... 28)");
-    assert!(stepped_or_monday.fires_at(FRIDAY + 4 * DAY), "Tuesday 1 December matches */3");
-    assert!(!stepped_or_monday.fires_at(FRIDAY + 2 * DAY), "Sunday the 29th matches neither");
-    assert!(!stepped_or_monday.fires_at(FRIDAY + 5 * DAY), "Wednesday 2 December matches neither");
+fn a_day_field_starting_with_a_star_makes_a_day_match_both_as_vixie_cron_does() {
+    let stepped_and_monday = cron("0 0 */3 * 1");
+    assert!(!stepped_and_monday.fires_at(FRIDAY + 3 * DAY), "Monday the 30th is not in */3 (1, 4, ... 28, 31)");
+    assert!(!stepped_and_monday.fires_at(FRIDAY + DAY), "Saturday the 28th is not a Monday");
+    assert!(stepped_and_monday.fires_at(FRIDAY + 10 * DAY), "Monday 7 December matches both");
+    assert_eq!(stepped_and_monday.next_after(FRIDAY), Some(FRIDAY + 10 * DAY));
+    let monday_or_listed = cron("0 0 1,7 * 1");
+    assert!(monday_or_listed.fires_at(FRIDAY + 3 * DAY), "with no star, Monday the 30th fires by the weekday");
 }
 
 #[test]

@@ -1,0 +1,28 @@
+---
+source: crates/apps/tui/src/guide_view_tests.rs
+expression: screen(&tutor)
+---
+◆ vibranium guide  lesson 1/10 · Your first test  step 2/4
+┌ Lesson ───────────────────────────────────┐┌ services/users/crud.test.yaml ──────────────────────┐
+│This folder is a Vibranium project. Tests  ││   2   - id: listsSeedUsers                          │
+│are plain YAML files, and vc runs them     ││   3     name: Lists the seed users                  │
+│against an HTTP api: here, the demo server ││   4     call: users#listUsers                       │
+│on localhost:7421.                         ││+  5     expect:                                     │
+│                                           ││+  6       status 200                                │
+│A test calls an api and checks what comes  ││                                                     │
+│back. This one calls users#listUsers, which││                                                     │
+│is listUsers in the users api file.        ││                                                     │
+│                                           ││                                                     │
+│Press e to open it in your editor. Under   ││                                                     │
+│the call, indented like it, add a check    ││                                                     │
+│that the status is 200:                    ││                                                     │
+│                                           ││                                                     │
+│    expect:                                ││                                                     │
+│      status: 200                          ││                                                     │
+│                                           ││                                                     │
+│Save and quit the editor. The guide checks ││                                                     │
+│the file each time it is saved.            ││                                                     │
+│                                           ││                                                     │
+└───────────────────────────────────────────┘└─────────────────────────────────────────────────────┘
+fix V1001 at services/users/crud.test.yaml:6: a mapping value is not allowed here
+  e  edit  :  command  h  hint  s  answer  n  skip  l  lessons  ?  help  q  quit

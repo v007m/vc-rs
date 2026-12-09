@@ -79,10 +79,10 @@ fn unknown_pipes_with_nothing_close_have_no_suggestion() {
 #[test]
 fn wrong_argument_counts_and_types_are_v2308() {
     let count = chain_err("take", ValueType::List);
-    assert_eq!((count.code, count.message.as_str()), (Code::V2308, "pipe `take` takes 1 argument(s), not 0"));
+    assert_eq!((count.code, count.message.as_str()), (Code::V2308, "pipe `take` takes 1 argument, not 0"));
     assert_eq!(count.primary.span.byte_range(), 10..14);
     let extra = chain_err("trim(1)", ValueType::Text);
-    assert_eq!(extra.message, "pipe `trim` takes 0 argument(s), not 1");
+    assert_eq!(extra.message, "pipe `trim` takes no arguments, not 1");
     for bad in ["take(-1)", "take('2')", "take(1.5)"] {
         let diagnostic = chain_err(bad, ValueType::List);
         assert_eq!(

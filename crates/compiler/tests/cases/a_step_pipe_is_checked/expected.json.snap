@@ -33,7 +33,7 @@ input_file: crates/compiler/tests/cases/a_step_pipe_is_checked/project
     {
       "code": "V2308",
       "severity": "error",
-      "message": "pipe `take` takes 1 argument(s), not 0",
+      "message": "pipe `take` takes 1 argument, not 0",
       "primary": {
         "span": {
           "path": "services/sample/crud.test.yaml",

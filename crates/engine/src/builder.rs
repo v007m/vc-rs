@@ -2,7 +2,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use vc_adapter_http::HttpTransports;
+use vc_adapter_http::{HttpListener, HttpTransports};
 use vc_adapter_plugins::{Confiner, FsPluginStore};
 use vc_adapter_secrets::OsKeychain;
 use vc_adapter_system::{
@@ -10,8 +10,8 @@ use vc_adapter_system::{
 };
 use vc_interfaces::{
     AgentActionLog, Approvals, AuthProvider, Browser, CacheStore, Clock, CommandRunner, CompileCacheStore, Environment,
-    FileWatcher, HistoryReader, HistoryWriter, HookRunner, HostProbe, Keychain, NotifierFactory, PluginStderr,
-    PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
+    FileWatcher, HistoryReader, HistoryWriter, HookRunner, HostProbe, HttpListen, Keychain, NotifierFactory,
+    PluginStderr, PluginStore, SourceProvider, SourceWriter, StreamTransport, Transport, TransportFactory, Vcs,
 };
 
 use crate::{Engine, EngineError};
@@ -43,6 +43,7 @@ pub struct EngineBuilder {
     plugins: Option<Arc<dyn PluginStore>>,
     plugin_processes: PluginProcesses,
     host: Option<Arc<dyn HostProbe>>,
+    listener: Option<Arc<dyn HttpListen>>,
 }
 
 /// How the engine starts plugin processes: where their stderr goes, and the program that confines
@@ -87,6 +88,7 @@ impl EngineBuilder {
             plugins: None,
             plugin_processes: PluginProcesses { stderr: PluginStderr::Inherit, launcher: None },
             host: None,
+            listener: None,
         }
     }
 
@@ -286,6 +288,13 @@ impl EngineBuilder {
         self
     }
 
+    /// Opens `vc mock`'s port with `listener` instead of hyper's HTTP/1 server (D995).
+    #[must_use]
+    pub fn listener(mut self, listener: Arc<dyn HttpListen>) -> Self {
+        self.listener = Some(listener);
+        self
+    }
+
     /// The engine.
     ///
     /// # Errors
@@ -327,6 +336,7 @@ impl EngineBuilder {
             browser,
             notifiers: self.notifiers,
             host: self.host.unwrap_or_else(|| Arc::new(SystemHostProbe)),
+            listener: self.listener.unwrap_or_else(|| Arc::new(HttpListener::new())),
         })
     }
 }

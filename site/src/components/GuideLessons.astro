@@ -1,0 +1,86 @@
+---
+/**
+ * The `vc guide` lessons as a page (D988): read from the same YAML files the binary embeds
+ * (crates/apps/tui/lessons), so the site and the terminal tutorial never drift apart. Each step
+ * shows its text, the file it starts with or changes, and its answer. The Rust test
+ * crates/apps/cli/tests/e2e/guide_answers.rs runs every answer against the demo.
+ */
+import { Code } from '@astrojs/starlight/components';
+import { parse } from 'yaml';
+
+interface Step {
+  text: string;
+  file?: string;
+  files?: Record<string, string>;
+  answer?: Record<string, string>;
+}
+
+interface Lesson {
+  id: string;
+  title: string;
+  text: string;
+  steps: Step[];
+}
+
+const sources = import.meta.glob<string>('../../../crates/apps/tui/lessons/*.yaml', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+/** The lessons in file order, without the base project every lesson starts from. */
+const lessons: Lesson[] = Object.entries(sources)
+  .filter(([path]) => !path.endsWith('/base.yaml'))
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([, text]) => parse(text) as Lesson);
+
+/** A block of text as paragraphs; one whose lines are all indented is a code block. */
+function blocks(text: string): { code: boolean; text: string }[] {
+  return text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((block) => {
+      const lines = block.split('\n');
+      const code = lines.every((line) => /^ {4}/.test(line));
+      return { code, text: code ? dedent(lines) : lines.join(' ') };
+    });
+}
+
+function dedent(lines: string[]): string {
+  const depth = Math.min(...lines.map((line) => line.length - line.trimStart().length));
+  return lines.map((line) => line.slice(depth)).join('\n');
+}
+
+const langOf = (path: string): string => (path.endsWith('.json') ? 'json' : path.endsWith('.csv') ? 'csv' : 'yaml');
+---
+
+{
+  lessons.map((lesson, at) => (
+    <section class="guide-lesson">
+      <h2 id={lesson.id}>
+        {at + 1}. {lesson.title} <code>{lesson.id}</code>
+      </h2>
+      {blocks(lesson.text).map((block) => (block.code ? <Code code={block.text} lang="yaml" /> : <p>{block.text}</p>))}
+      <ol>
+        {lesson.steps.map((step) => (
+          <li>
+            {blocks(step.text).map((block) =>
+              block.code ? <Code code={block.text} lang="yaml" /> : <p>{block.text}</p>,
+            )}
+            {Object.entries(step.files ?? {}).map(([path, text]) => (
+              <Code code={text} lang={langOf(path)} title={path} />
+            ))}
+            {Object.keys(step.answer ?? {}).length > 0 && (
+              <details>
+                <summary>Answer</summary>
+                {Object.entries(step.answer ?? {}).map(([path, text]) => (
+                  <Code code={text} lang={langOf(path)} title={path} />
+                ))}
+              </details>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))
+}

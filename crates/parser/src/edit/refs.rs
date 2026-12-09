@@ -56,11 +56,9 @@ impl Document {
     /// # Errors
     /// [`ParserError::Unparsable`] when an edited word would not parse.
     pub fn rename_words(&self, from: &str, to: &str) -> Result<Vec<TextEdit>, ParserError> {
-        let schedules = self.root.get("schedules").map(Node::items).unwrap_or_default();
-        let words = schedules.iter().filter_map(|schedule| schedule.get("selectors"));
-        let words = words
-            .flat_map(|value| if value.as_scalar().is_some() { std::slice::from_ref(value) } else { value.items() });
-        words
+        selector_words(&self.root)
+            .into_iter()
+            .map(|(_, word)| word)
             .filter(|word| word.as_str() == Some(from))
             .map(|word| self.set_typed(word, to, ScalarKind::String))
             .collect()
@@ -80,6 +78,19 @@ impl Rename<'_> {
             _ => self.to.to_owned(),
         })
     }
+}
+
+/// Each word of a config's `schedules[].selectors` (one text or a list) under the config's
+/// `root`, in file order, with the schedule that holds it.
+#[must_use]
+pub fn selector_words(root: &Node) -> Vec<(&Node, &Node)> {
+    let schedules = root.get("schedules").map(Node::items).unwrap_or_default();
+    let held = schedules.iter().filter_map(|schedule| Some((schedule, schedule.get("selectors")?)));
+    held.flat_map(|(schedule, value)| {
+        let words = if value.as_scalar().is_some() { std::slice::from_ref(value) } else { value.items() };
+        words.iter().map(move |word| (schedule, word))
+    })
+    .collect()
 }
 
 /// Every text value of a `call` or `test` key under `node`, in file order, without looking into

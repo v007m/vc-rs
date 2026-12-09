@@ -30,18 +30,19 @@ schedules:
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `schedules[].id` | text | Required. camelCase, unique among the schedules. |
+| `schedules[].id` | text | Required. A camelCase word, unique among the schedules, at most 55 characters ([V2323](/vc-rs/reference/diagnostics/v2323/)). |
 | `schedules[].name` | text | Free text. |
 | `schedules[].cron` | text | Required. Five fields, in UTC: minute, hour, day of the month, month, day of the week. |
-| `schedules[].selectors` | text or list | `vc run`'s selector words: IDs, file IDs, `#id`, globs, or a path with a `/`. Every test when absent. |
+| `schedules[].selectors` | text or list | `vc run`'s selector words: IDs, file IDs, `#id`, globs, or the path of a file or folder in the project. Every test when absent. |
 | `schedules[].profiles` | text or list | Profiles to run under. The default profiles when absent. |
 | `schedules[].notify` | list | Channels told when a scheduled run fails or is blocked, as in `alerts`. |
 | `schedules[].runner` | text | `vcServer` (the default) or `githubActions`. |
 | `schedules[].enabled` | boolean | `true` by default. `false` keeps the schedule but never starts it. |
 
 Each `cron` field is `*`, a number, a range `a-b`, a step `*/n` or `a-b/n`, a start with a step `a/n` (from `a` up to the field's top, so `5/1` in the hour field is 5 to 23), or a list of those
-joined with `,`. The day of the week runs from 0 to 7, and both 0 and 7 are Sunday. When both day
-fields are restricted, a day that matches either one fires. Names such as `MON`, a seconds field
+joined with `,`. The day of the week runs from 0 to 7, and both 0 and 7 are Sunday. When neither day
+field starts with `*`, a day that matches either one fires; when one does (`*`, or a step such as
+`*/3`), a day fires only when it matches both, as in vixie cron. Names such as `MON`, a seconds field
 and shortcuts such as `@daily` are not read, so a schedule reads the same in `vc ui` and in
 GitHub Actions.
 

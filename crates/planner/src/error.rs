@@ -96,9 +96,9 @@ impl PlanError {
                 let right = vc_model::yml_renamed(selector).unwrap_or_default();
                 Some(format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ))
             }
-            Self::UnknownSelector { suggestions, .. } => {
-                suggestions.first().map(|best| format!("did you mean `{best}`?"))
-            }
+            Self::UnknownSelector { suggestions, .. } => suggestions.first().map(|best| {
+                if best.contains('*') { format!("did you mean `'{best}'`?") } else { format!("did you mean `{best}`?") }
+            }),
             Self::NothingSelected { .. } => Some("`vc list tests` lists the tests and their tags".into()),
             Self::ReuseOnly { test, .. } => {
                 Some(format!("run a test that has a `test: {test}` action, or remove `reuseOnly: true`"))
@@ -128,6 +128,12 @@ mod tests {
         assert_eq!(unknown.help().as_deref(), Some("did you mean `users.crud`?"));
         let none = PlanError::UnknownSelector { selector: "zzz".into(), items: "test", suggestions: Vec::new() };
         assert_eq!(none.help(), None);
+        let folder = PlanError::UnknownSelector {
+            selector: "sample".into(),
+            items: "test",
+            suggestions: vec!["sample.*".into()],
+        };
+        assert_eq!(folder.help().as_deref(), Some("did you mean `'sample.*'`?"));
         let yml = PlanError::UnknownSelector {
             selector: "services/sample/j.test.yml".into(),
             items: "test or test file",

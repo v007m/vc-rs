@@ -143,6 +143,8 @@ impl Engine {
             compiled.diagnostics.extend(check_schedules::diagnostics(&compiled.files, &program));
             compiled.diagnostics.extend(self.no_active_profile(&program, &compiled.files));
             compiled.diagnostics.extend(self.plugin_problems(&program, &compiled.files));
+            let recordings = self.mock_findings(&program, &mut compiled);
+            compiled.diagnostics.extend(recordings);
             if config_selected(paths, &compiled.files) {
                 compiled.diagnostics.extend(self.tls_problems(&program, &compiled.files));
             }

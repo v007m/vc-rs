@@ -48,6 +48,16 @@ fn leaves_step_roots_to_the_linker() {
 }
 
 #[test]
+fn a_bare_reply_part_drops_its_template_so_the_linker_does_not_report_it_again() {
+    let bare = unit_with("    save: {userId: '${body.id}', name: '${var.name}'}\n");
+    assert_eq!(codes(&bare.diagnostics), [Code::V2105]);
+    assert_eq!(pieces(&bare).len(), 1, "only `name` is kept: {:?}", pieces(&bare));
+    let full = unit_with("    save: {userId: '${response.body.id}', name: '${var.name}'}\n");
+    assert!(full.diagnostics.is_empty(), "{:?}", full.diagnostics);
+    assert!(matches!(pieces(&full)[..], [Piece::Value(_), Piece::Value(_)]), "{:?}", pieces(&full));
+}
+
+#[test]
 fn reads_units_and_statuses() {
     let text = test("    timeout: 2s\n    expect:\n      status: [200, 2xx]\n      body: {size: {$lt: 10kb}}\n");
     let unit = unit(FileKind::Test, &text);
@@ -152,6 +162,17 @@ fn type_takes_int_and_bool_with_a_suggested_fix_to_the_full_word() {
     let texts: Vec<_> = spelt.diagnostics.iter().map(|found| found.fixes[0].edits[0].new_text.as_str()).collect();
     assert_eq!(texts, ["integer", "boolean"]);
     assert!(spelt.diagnostics.iter().all(|found| !found.fixes[0].certain), "an alias is a suggestion (D952)");
+}
+
+#[test]
+fn a_bare_null_type_is_quoted_by_a_certain_fix() {
+    let bare = unit_with("    expect:\n      body:\n        match:\n          a: {$type: null}\n");
+    let found = bare.diagnostics.iter().next().unwrap();
+    assert_eq!(found.code, Code::V2306);
+    assert!(found.message.starts_with("`$type` needs one of `string`, "), "{}", found.message);
+    assert_eq!(found.help, ["YAML reads a bare `null` as no value; quote it"]);
+    assert_eq!((found.fixes[0].title.as_str(), found.fixes[0].certain), ("Write `\"null\"`", true));
+    assert_eq!(found.fixes[0].edits[0].new_text, "\"null\"");
 }
 
 #[test]

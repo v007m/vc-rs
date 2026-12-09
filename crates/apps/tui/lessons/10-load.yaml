@@ -1,0 +1,97 @@
+# Lesson 10 of `vc guide` (D984-D989): a load scenario that reuses the tests, and its thresholds.
+id: load
+title: Load
+text: |
+  A load scenario sends no requests of its own. It picks tests by ID, says how often to run
+  each and how many virtual users run them at once, and sets the lines a run must stay under.
+steps:
+  - text: |
+      load/smoke.load.yaml runs getsAda with 5 users for 2 seconds. Its ID comes from its
+      path: smoke. Type :load smoke
+
+      The summary gives the requests per second, the latency percentiles and the errors.
+      No threshold was breached, so it exits 0.
+    hint: Type :load smoke, and wait the few seconds it runs.
+    file: load/smoke.load.yaml
+    files:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Ada Lovelace
+      load/smoke.load.yaml: |
+        name: Smoke load
+        mix:
+          - test: users.crud#getsAda
+            weight: 1
+        stages:
+          - duration: 2s
+            users: 5
+          - duration: 1s
+            users: 0
+        expect: all
+        thresholds:
+          p95:
+            $lt: 500ms
+          errorRate:
+            $lt: 1%
+        abortOn: [errorRate]
+    check:
+      ran: load smoke
+
+  - text: |
+      expect: all counts a test's own checks, so a wrong answer is an error. In
+      services/users/crud.test.yaml, change Ada Lovelace to Grace Hopper, save, and type
+      :load smoke again.
+
+      Every request errors, the errorRate threshold is breached, abortOn stops the run early,
+      and vc exits 3: a breached threshold, not a failed test (1).
+    hint: Press e, change the name, save, then type :load smoke.
+    file: services/users/crud.test.yaml
+    line: 10
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Grace Hopper
+    check:
+      fileHas: {path: services/users/crud.test.yaml, text: Grace Hopper}
+      ran: load smoke
+
+  - text: |
+      Put Ada Lovelace back, save, and type :load smoke once more. It passes again.
+
+      That is the core of vc: tests in YAML, checked before they run, reused for load. vc
+      help lists every command, and the site's tutorial goes further: streams, gRPC,
+      GraphQL, CI and the web UI.
+    hint: Change Grace Hopper back to Ada Lovelace, save, then type :load smoke.
+    file: services/users/crud.test.yaml
+    line: 10
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Ada Lovelace
+    check:
+      fileHas: {path: services/users/crud.test.yaml, text: Ada Lovelace}
+      ran: load smoke

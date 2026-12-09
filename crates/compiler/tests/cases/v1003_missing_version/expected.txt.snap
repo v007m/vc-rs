@@ -7,4 +7,4 @@ error[V1003]: the config needs `syntaxVersion`
   |
 1 | project: shop
   | ^^^^^^^ `syntaxVersion` is missing
-  = help: add `syntaxVersion: 2`: File-format version
+  = help: add `syntaxVersion: 2`: file-format version

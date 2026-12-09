@@ -85,9 +85,11 @@ thresholds:
 | --- | --- |
 | [`vc init`](/vc-rs/reference/cli/init/) | Creates a project that runs green offline: config, sample apis and tests, folders |
 | [`vc demo`](/vc-rs/reference/cli/demo/) | Starts or stops the demo service the `vc init` sample calls |
+| [`vc guide`](/vc-rs/reference/cli/guide/) | Teaches vc step by step: an interactive tutorial in the terminal, against the demo |
 | [`vc migrate v1`](/vc-rs/reference/cli/migrate/) | Converts a Vibranium v1 project into v2 files |
 | [`vc schema export`](/vc-rs/reference/cli/schema/) | Writes the JSON Schemas that editors use for completion |
 | [`vc completion`](/vc-rs/reference/cli/completion/) | Prints shell completion for bash, zsh, fish or PowerShell |
+| [`vc version`](/vc-rs/reference/cli/version/) | Prints the version and build; `--check` asks whether a newer release is out |
 
 ### Write apis and tests
 
@@ -118,6 +120,7 @@ thresholds:
 | [`vc run`](/vc-rs/reference/cli/run/) | Runs the selected tests |
 | [`vc watch`](/vc-rs/reference/cli/watch/) | Runs the selected tests, then again whenever a file is saved |
 | [`vc load`](/vc-rs/reference/cli/load/) | Runs a load scenario with live metrics |
+| [`vc mock`](/vc-rs/reference/cli/mock/) | Serves the project's http apis as a mock on a local port until Ctrl-C |
 
 ### Look at results
 
@@ -146,7 +149,7 @@ These work with every command.
 | --- | --- | --- |
 | `--project` | `<DIR>` | The project to work on: this folder or the nearest one above it with a `vibranium.config.yaml`. Relative paths and selectors then start at the project root |
 | `-h`, `--help` | | Prints help for the command |
-| `-V`, `--version` | | Prints the version (`vc 0.1.0`) |
+| `-V`, `--version` | | `-V` prints the version (`vc 0.1.0`); `--version` adds the commit, date and target, as [`vc version`](/vc-rs/reference/cli/version/) does |
 
 Without `--project`, `vc` starts from the current folder and walks up until it finds `vibranium.config.yaml`. Outside a project, commands that need one stop with exit code 2:
 
@@ -156,7 +159,7 @@ error: no vibranium.config.yaml in /tmp or any folder above it
   = help: run it inside a project, pass `--project <dir>`, or create one with `vc init`
 ```
 
-`vc init`, `vc migrate v1`, `vc explain <code>`, `vc schema export` and `vc completion` work outside a project.
+`vc init`, `vc migrate v1`, `vc explain <code>`, `vc schema export`, `vc completion` and `vc version` work outside a project.
 
 ### Flags many commands share
 

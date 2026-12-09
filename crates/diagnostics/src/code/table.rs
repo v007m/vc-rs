@@ -89,6 +89,8 @@ code_table! {
     V2320 = 2320, Error, "A gRPC request field does not fit its message";
     V2321 = 2321, Error, "An `exchange` does not fit the rpc's streaming kind";
     V2322 = 2322, Error, "A JWT's `headers` set `alg`";
+    V2323 = 2323, Error, "A schedule's `id` is not a camelCase word of at most 55 characters";
+    V2324 = 2324, Warning, "A recorded response names a file or api the project lacks";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";
@@ -157,4 +159,6 @@ code_table! {
     V5134 = 5134, Error, "The server did not agree to HTTP/2, which gRPC needs";
     V5135 = 5135, Error, "A gRPC call does not fit the descriptors the server reflected";
     V5136 = 5136, Error, "The server does not support gRPC reflection";
+    V5137 = 5137, Error, "A request to `vc mock` does not fit its api";
+    V5138 = 5138, Error, "`vc mock --record` cannot reach the real service";
 }

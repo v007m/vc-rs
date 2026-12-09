@@ -1,0 +1,42 @@
+tests:
+  - id: readsAda
+    name: Reads Ada by ID
+    call: accounts#getUser
+    expect:
+      status: 200
+      body:
+        match:
+          data.user.id: "1"
+          data.user.name: Ada Lovelace
+
+  - id: readsBackANewUser
+    name: Creates a user and reads it back
+    steps:
+      - id: created
+        call: accounts#createUser
+        expect:
+          body:
+            match:
+              data.createUser.id: {$type: string}
+              data.createUser.name: Katherine Johnson
+      - call: accounts#getUser
+        vars:
+          userId: ${step.created.body.data.createUser.id}
+        expect:
+          body:
+            match:
+              data.user.email: katherine@example.com
+
+  - id: hidesSecretNote
+    name: Hides the secret note
+    call: accounts#getSecretNote
+    expect:
+      status: 200
+      errors:
+        - code: FORBIDDEN
+          path: user.secretNote
+          message: {$contains: not allowed}
+      body:
+        match:
+          data.user.name: Grace Hopper
+          data.user.secretNote: null

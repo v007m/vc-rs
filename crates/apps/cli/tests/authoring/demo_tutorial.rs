@@ -16,9 +16,9 @@ const TUTORIAL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../site/src/t
 /// The address the tutorial's files call; the demo under test answers on another port.
 const TUTORIAL_HOST: &str = "localhost:7421";
 
-/// Test instances in the project, so a dropped test fails here: 24 pass, `passesOnSecondTry` ends
+/// Test instances in the project, so a dropped test fails here: 27 pass, `passesOnSecondTry` ends
 /// flaky and `failsFastOnSlowEndpoint` is allowed to fail.
-const INSTANCES: usize = 26;
+const INSTANCES: usize = 29;
 
 /// The tutorial's files, by path, with `host` in place of the demo's own address when given.
 fn files(host: Option<&str>) -> BTreeMap<String, String> {
@@ -81,4 +81,10 @@ fn the_tutorial_spec_has_not_drifted() {
     let demo = Demo::start();
     let output = project(Some(&demo)).vc(&["sync", "--check"]).output().unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+}
+
+#[test]
+fn the_tutorial_graphql_schema_is_the_one_the_demo_serves() {
+    let served = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../demo/specs/schema.graphql")).unwrap();
+    assert_eq!(files(None)["services/accounts/schema.graphql"], served);
 }

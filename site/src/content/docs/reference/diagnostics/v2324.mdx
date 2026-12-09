@@ -1,0 +1,80 @@
+---
+title: "V2324 — A recorded response names a file or api the project lacks"
+description: "vc mock --record saves each response it relays under responses: in mocks/<fileId>.yaml, and each entry's api names the api it answers: its ID within that file, or a full <fileId>#<id>."
+sidebar:
+  label: "V2324 A recorded response names a file or api the project lacks"
+  order: 2324
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2324` |
+| Category | V2xxx: References and types |
+| Severity | warning |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+`vc mock --record` saves each response it relays under `responses:` in `mocks/<fileId>.yaml`, and each entry's `api`
+names the api it answers: its ID within that file, or a full `<fileId>#<id>`. `vc mock` serves an entry only for the
+api it names, so an entry whose file ID matches no api file, or whose `api` is not an api in that file, is never
+served. That happens when an api or its file is renamed or removed after the recording was made. Rename the entry's
+`api` (or the recording file) to match, record it again, or delete the entry.
+
+## Wrong
+
+```yaml wrong V2324 title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/${var.userId}
+vars:
+  userId: 1
+```
+
+```yaml wrong V2324 title="mocks/users.yaml"
+responses:
+  - api: fetchUser
+    method: GET
+    path: /users/1
+    status: 200
+    body:
+      id: 1
+```
+
+## Right
+
+```yaml title="services/users/users.api.yaml"
+apis:
+  - id: getUser
+    path: /users/${var.userId}
+vars:
+  userId: 1
+```
+
+```yaml title="mocks/users.yaml"
+responses:
+  - api: getUser
+    method: GET
+    path: /users/1
+    status: 200
+    body:
+      id: 1
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2324
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

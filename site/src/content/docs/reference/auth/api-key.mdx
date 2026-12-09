@@ -65,7 +65,7 @@ The server received `GET /whoami?api_key=key-77aa`. The output masks it too:
 Only `header` and `query` are accepted. A cookie key is a `vc check` error:
 
 ```console
-error[V2302]: expected one of header, query, found `cookie`
+error[V2302]: expected one of `header`, `query`, found `cookie`
 ```
 
 To send a cookie, use a [flow](/vc-rs/reference/auth/flow/) with `apply.cookies`.

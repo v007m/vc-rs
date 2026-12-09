@@ -24,7 +24,7 @@ use crate::{Entry, Node, ParserError, ScalarKind, ScalarStyle, Syntax, Value};
 
 pub use command::EditCommand;
 pub use format::FormatRules;
-pub use refs::references;
+pub use refs::{references, selector_words};
 
 /// A parsed file kept with its text, so changes to its tree become edits on that text.
 ///

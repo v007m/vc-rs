@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1005_generator_kind/project
       "secondary": [],
       "notes": [],
       "help": [
-        "add `fake: string.fromRegExp('[A-Z][a-z]{4,12} Team')`: The Faker call, written as in `${fake.…}` without the wrapper"
+        "add `fake: string.fromRegExp('[A-Z][a-z]{4,12} Team')`: the Faker call, written as in `${fake.…}` without the wrapper"
       ],
       "fixes": []
     }

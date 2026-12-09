@@ -1010,14 +1010,16 @@ message FileReferencesRequest {
   string path = 1;
 }
 
-// One `call:` or `test:` in another file naming an item of the file asked about.
+// One `call:` or `test:` in another file naming an item of the file asked about, or a schedule
+// `selectors` word naming the file or one of its items.
 message FileReference {
   string path = 1;
   // From 1.
   uint32 line = 2;
-  // The full ID of the test, api or action that holds it, or its top-level key (`beforeRun`).
+  // The full ID of the test, api or action that holds it, `schedule <id>` for a selector word,
+  // or its top-level key (`beforeRun`).
   string from = 3;
-  // The item it names, by full ID.
+  // The item it names, by full ID, or the file ID a selector word names.
   string target = 4;
 }
 

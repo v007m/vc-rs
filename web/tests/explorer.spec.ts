@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { requiresVcUi } from './support';
+import { requiresVcUi, runStatus } from './support';
 
 requiresVcUi();
 
@@ -37,7 +37,7 @@ test('filters by text and runs one test from its detail', async ({ page }) => {
   await page.getByRole('button', { name: 'Run this test' }).click();
   // The detail links to the run; a reload would drop the page's live run.
   await page.getByRole('link', { name: 'See it in Runs' }).click();
-  await expect(page.getByRole('status')).toHaveText(/Running|Passed|Failed/, { timeout: 30_000 });
+  await expect(runStatus(page)).toHaveText(/Running|Passed|Failed/, { timeout: 30_000 });
 });
 
 test('keeps a long test ID inside its column at 1280 px with the sidebar open', async ({

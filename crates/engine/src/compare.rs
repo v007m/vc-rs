@@ -127,9 +127,9 @@ impl Engine {
     pub fn compare_runs(&self, runs: (&str, &str), slower: f64) -> Result<RunComparison, EngineError> {
         if !(slower.is_finite() && slower >= 1.0) {
             return Err(EngineError::Setting {
-                origin: "slower_threshold".to_owned(),
-                reason: "is not a share of the earlier time of 0 or more".to_owned(),
-                help: Some("pass 0.2 for 20%, or 0 for the usual 20%".to_owned()),
+                origin: "slower".to_owned(),
+                reason: "is not a factor of the earlier time of 1 or more".to_owned(),
+                help: Some("pass 1.2 to count a test 20% longer as slower, the usual threshold".to_owned()),
             });
         }
         let (before, after) = (tested(self.stored(runs.0)?)?, tested(self.stored(runs.1)?)?);

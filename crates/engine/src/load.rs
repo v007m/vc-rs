@@ -7,7 +7,7 @@ use vc_diagnostics::Code;
 use vc_executor::{CancelTree, EventBus, ExecutorError, IterationSetup, ProgramIterations, Redactor, RunOptions};
 use vc_interfaces::{Random, RunEnd, RunStart, RunSummary};
 use vc_loadtest::{Ending, LoadError, LoadOutcome};
-use vc_model::{ActionId, ActionKind, LoadScenario, Names, Program, RunStatus, Totals};
+use vc_model::{ActionId, ActionKind, FileKind, LoadScenario, Names, Program, RunStatus, SourcePath, Totals};
 
 use crate::load_findings;
 use crate::load_live::{self, Live};
@@ -110,7 +110,9 @@ impl Engine {
     /// Compiles the project, finds `request`'s scenario and plans its mix tests.
     fn load_session(&self, request: &LoadRequest) -> Result<Session, EngineError> {
         let (program, _) = self.program()?;
-        let scenario = scenario(&program, &request.scenario)?;
+        let Some(scenario) = scenario(&program, &request.scenario) else {
+            return Err(self.no_scenario(&program, &request.scenario));
+        };
         let ids = scenario.mix.iter().filter_map(|entry| program.str(entry.test.sym()).map(str::to_owned)).collect();
         let select = SelectRequest { ids, ..SelectRequest::default() };
         let plan = PlanRequest { select, profiles: request.profiles.clone(), sets: request.sets.clone(), repeat: None };
@@ -222,22 +224,39 @@ fn breach(breached: &LoadBreach) -> String {
 }
 
 /// The scenario whose load file has the ID `id`.
-fn scenario(program: &Program, id: &str) -> Result<LoadScenario, EngineError> {
-    if let Some(found) = program.loads.values().find(|scenario| program.str(scenario.id.sym()) == Some(id)) {
-        return Ok(found.clone());
+fn scenario(program: &Program, id: &str) -> Option<LoadScenario> {
+    program.loads.values().find(|scenario| program.str(scenario.id.sym()) == Some(id)).cloned()
+}
+
+impl Engine {
+    /// That no scenario has the ID `id`; the help names the `.yml` file it is in, when one is
+    /// passed by (D956), else the scenarios there are.
+    fn no_scenario(&self, program: &Program, id: &str) -> EngineError {
+        let help = vc_model::yml_renamed(id).or_else(|| self.unread_load(id)).map_or_else(
+            || known_scenarios(program),
+            |right| format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ),
+        );
+        EngineError::Selection { reason: format!("no load scenario has the ID `{id}`"), help: Some(help) }
     }
+
+    /// The right name of the `.load.yml` file that would have the ID `id`, when there is one.
+    fn unread_load(&self, id: &str) -> Option<String> {
+        let found = self.discover().ok()?;
+        let renamed = found.assets.iter().filter_map(|path| vc_model::yml_renamed(path.as_str()));
+        renamed.filter_map(|right| SourcePath::new(&right).ok()).find_map(|right| {
+            let load = FileKind::from_path(&right) == Some(FileKind::Load);
+            (load && right.file_id().as_deref() == Some(id)).then(|| right.as_str().to_owned())
+        })
+    }
+}
+
+fn known_scenarios(program: &Program) -> String {
     let known: Vec<&str> = program.loads.values().filter_map(|scenario| program.str(scenario.id.sym())).collect();
-    let help = vc_model::yml_renamed(id).map_or_else(
-        || {
-            if known.is_empty() {
-                "add a load file, such as `load/checkout/peak.load.yaml` (scenario `checkout.peak`)".to_owned()
-            } else {
-                format!("the scenarios are: {}", known.join(", "))
-            }
-        },
-        |right| format!("{}; rename it to `{right}`", vc_model::YML_NOT_READ),
-    );
-    Err(EngineError::Selection { reason: format!("no load scenario has the ID `{id}`"), help: Some(help) })
+    if known.is_empty() {
+        "add a load file, such as `load/checkout/peak.load.yaml` (scenario `checkout.peak`)".to_owned()
+    } else {
+        format!("the scenarios are: {}", known.join(", "))
+    }
 }
 
 /// A scenario that cannot be judged or picked from is the user's to fix; anything else is a bug.

@@ -284,7 +284,13 @@ fn the_compile_guard_refuses_a_wrong_cron_or_an_unknown_profile() {
 
 #[test]
 fn an_id_kind_or_setting_key_that_is_not_a_word_is_refused_without_echoing_it() {
-    let (_dir, engine, _) = project(PROFILES);
+    // Without `nightly` the put adds it; with it, the put edits it in place: both are refused.
+    for config in [PROFILES.to_owned(), format!("{PROFILES}{SCHEDULES}")] {
+        refuses_an_id_kind_and_key_that_are_not_words(&project(&config).1);
+    }
+}
+
+fn refuses_an_id_kind_and_key_that_are_not_words(engine: &Engine) {
     let id = ScheduleSpec { id: "x: [evil]".into(), ..nightly() };
     let kind = ScheduleSpec { notify: vec![NotifyChannel { kind: "a: b".into(), settings: vec![] }], ..nightly() };
     let key = ScheduleSpec {
@@ -335,16 +341,16 @@ fn the_due_schedules_are_the_enabled_ones_the_server_runs_in_that_minute() {
 }
 
 #[test]
-fn a_selector_word_with_a_slash_is_a_project_path() {
+fn a_selector_word_is_a_path_when_it_names_a_file_or_folder_of_the_project() {
     let config = format!(
-        "{PROFILES}schedules:\n  - id: all\n    cron: '* * * * *'\n    selectors: [services/users/, users.crud]\n"
+        "{PROFILES}schedules:\n  - id: all\n    cron: '* * * * *'\n    selectors: [services, orders/, users.crud]\n"
     );
-    let (_dir, engine, _) = project(&config);
+    let (dir, engine, _) = project(&config);
+    fs::create_dir_all(dir.path().join("services/users")).unwrap();
+    fs::write(dir.path().join("services/users/users.api.yaml"), "apis:\n  - id: list\n    path: /users\n").unwrap();
     let due = engine.due_schedules(0).unwrap();
-    assert_eq!(
-        (due[0].select.paths.as_slice(), due[0].select.ids.as_slice()),
-        (["services/users/".to_owned()].as_slice(), ["users.crud".to_owned()].as_slice())
-    );
+    assert_eq!(due[0].select.paths, ["services"]);
+    assert_eq!(due[0].select.ids, ["orders/", "users.crud"], "`orders/` names nothing there");
 }
 
 #[test]

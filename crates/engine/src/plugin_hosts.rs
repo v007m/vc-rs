@@ -6,12 +6,12 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::broadcast;
 use vc_adapter_plugins::StdioPluginHost;
-use vc_adapter_system::SystemEnvironment;
-use vc_interfaces::{PluginHost, PluginKind, PluginStderr, Secrets};
+use vc_interfaces::{INITIALIZE_DEADLINE, PluginHost, PluginKind, PluginStderr, Secrets};
 use vc_model::{Program, TemplateValue};
 use vc_template::{PipeRegistry, Renderer};
 
@@ -39,6 +39,11 @@ const HEARD: usize = 64;
 /// The process environment variable that lets plugins run unconfined where they cannot be
 /// confined, when `1` or `true` (D260). It is never read from `.env`, which the project writes.
 pub const ALLOW_UNCONFINED_ENV: &str = "VC_PLUGINS_ALLOW_UNCONFINED";
+
+/// The process environment variable that gives each plugin that many whole seconds, 1 to 300,
+/// to answer `initialize` rather than [`INITIALIZE_DEADLINE`]: for a slow machine, such as a CI
+/// runner (D217, D1014). Like [`ALLOW_UNCONFINED_ENV`], never read from `.env`.
+pub const INITIALIZE_TIMEOUT_ENV: &str = "VC_PLUGINS_INITIALIZE_TIMEOUT";
 
 /// The old name of [`ALLOW_UNCONFINED_ENV`], still read (D876).
 const OLD_ALLOW_UNCONFINED_ENV: &str = "VIB_PLUGINS_ALLOW_UNCONFINED";
@@ -132,12 +137,14 @@ impl Engine {
         }
         let locked = self.locked().map(|(_, locked)| locked).map_err(|error| error.to_string());
         let unconfined = self.unconfined_allowed();
+        let deadline = initialize_deadline(self.process().var(INITIALIZE_TIMEOUT_ENV).as_deref());
         for plugin in &program.config.plugins {
             let id = program.str(plugin.id).unwrap_or_default().to_owned();
             let host = locked
                 .as_ref()
                 .map_err(Clone::clone)
                 .and_then(|locked| self.host(&id, locked.iter().find(|entry| entry.id == id)))
+                .and_then(|(host, approved)| Ok((host.initialize_deadline(deadline.clone()?), approved)))
                 .and_then(|(host, approved)| Ok((host.config(literal(plugin.config.as_ref())?), approved)));
             match host {
                 Ok((host, approved)) => {
@@ -156,7 +163,7 @@ impl Engine {
     /// the user config. Never the project's config, a profile or `.env`, so a cloned project
     /// cannot switch confinement off; a user config that cannot be read allows nothing.
     pub(crate) fn unconfined_allowed(&self) -> bool {
-        let process = self.environment.clone().unwrap_or_else(|| Arc::new(SystemEnvironment::capture()));
+        let process = self.process();
         let on = |name: &str| process.var(name).is_some_and(|value| value == "1" || value == "true");
         let set = on(ALLOW_UNCONFINED_ENV) || on(OLD_ALLOW_UNCONFINED_ENV);
         set || self.user_layer(process.as_ref()).is_ok_and(|user| user.allows_unconfined_plugins())
@@ -177,6 +184,20 @@ impl Engine {
         let logged = self.plugin_processes.stderr == PluginStderr::Log;
         let host = if logged { host.stderr_log(self.root(), Path::new(PLUGIN_LOGS).join(id)) } else { host };
         Ok((host, lock.integrity.clone()))
+    }
+}
+
+/// The time each plugin has to answer `initialize`: [`INITIALIZE_TIMEOUT_ENV`]'s `value` when
+/// set, else [`INITIALIZE_DEADLINE`].
+///
+/// # Errors
+///
+/// Why a set value is refused: every plugin is unusable with it, rather than run with a guess.
+fn initialize_deadline(value: Option<&str>) -> Result<Duration, String> {
+    let Some(value) = value else { return Ok(INITIALIZE_DEADLINE) };
+    match value.trim().parse::<u64>() {
+        Ok(seconds @ 1..=300) => Ok(Duration::from_secs(seconds)),
+        _ => Err(format!("{INITIALIZE_TIMEOUT_ENV} is `{value}`; set it to whole seconds from 1 to 300, or unset it")),
     }
 }
 
@@ -216,7 +237,7 @@ mod tests {
     use vc_interfaces::{PluginError, PluginHost, PluginManifest};
     use vc_testkit::suite_plugin_manifest;
 
-    use super::Hosts;
+    use super::{Hosts, initialize_deadline};
 
     /// A plugin that counts the times it is ended.
     struct Ends {
@@ -236,6 +257,18 @@ mod tests {
 
         async fn shutdown(&self) {
             self.ended.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn the_initialize_timeout_is_whole_seconds_from_1_to_300_and_5_unset() {
+        assert_eq!(initialize_deadline(None), Ok(Duration::from_secs(5)));
+        assert_eq!(initialize_deadline(Some("30")), Ok(Duration::from_secs(30)));
+        assert_eq!(initialize_deadline(Some("300")), Ok(Duration::from_secs(300)));
+        for bad in ["0", "301", "1.5", "-3", "", "30s"] {
+            let refused = initialize_deadline(Some(bad)).unwrap_err();
+            let expected = format!("VC_PLUGINS_INITIALIZE_TIMEOUT is `{bad}`; set it to whole seconds from 1 to 300");
+            assert!(refused.starts_with(&expected), "{refused}");
         }
     }
 

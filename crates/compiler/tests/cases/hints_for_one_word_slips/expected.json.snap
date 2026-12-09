@@ -47,7 +47,7 @@ input_file: crates/compiler/tests/cases/hints_for_one_word_slips/project
       "secondary": [],
       "notes": [],
       "help": [
-        "expected one of `id`, `name`, `method`, `path`, `type`, `vars`, `query`, `headers`, `body`, `graphql`, `grpc`, `auth`, `timeout`, `http`, `sse`, `exchange`, `expect`, `save`, `saveOn`, `effect`, `cleanup`, `operationId`, `beforeRequest`, `afterResponse`, `deprecated`",
+        "`retry` belongs under `http`: write `http: {retry: …}`",
         "a test's `retry` goes on the test; the transport retry is `http.retry`"
       ],
       "fixes": []

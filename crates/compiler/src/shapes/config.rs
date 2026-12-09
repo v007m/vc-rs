@@ -184,7 +184,9 @@ shape! {
 
 shape! {
     schedule = Shape::new("schedule", "A run started on a cron, by `vc ui`'s server or an exported CI workflow", &[
-        types::key("id", Ty::Id).required().doc("Names the schedule in history and the exported workflow")
+        types::key("id", Ty::Id)
+            .required()
+            .doc("Names the schedule in history and its exported workflow; camelCase, at most 55 characters (V2323)")
             .example("nightlySmoke"),
         types::key("name", Ty::Text).doc("Shown in the Schedules list"),
         types::key("cron", Ty::Text).required().doc("Minute, hour, day of the month, month, day of the week, in UTC (V2317)")

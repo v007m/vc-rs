@@ -144,7 +144,7 @@ reports  …/.vibranium/reports/3/{ctrf.json,junit.xml,index.html}
 next     vc run --failed
 ```
 
-### Write response.body, not body
+### Write `response.body`, not `body`
 
 `vc check` knows every root.
 
@@ -166,7 +166,7 @@ error[V2105]: `body` is not available here
 7 |         twoUsers: size(body) == 2
   |                        ^^^^ not a root
   = help: the call's reply is read under `response`
-  = fix: Write response.body (certain)
+  = fix: Write `response.body` (certain)
 
 1 error · 0 warnings · 5 files checked
 ```

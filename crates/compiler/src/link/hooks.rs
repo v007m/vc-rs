@@ -287,7 +287,7 @@ fn not_allowed(import: &Import) -> Diagnostic {
         return diagnostic.label("dynamic import").help("import it at the top of the file instead");
     }
     let specifier = &import.specifier;
-    let message = format!("a hook can import only files, by relative path, and `{STD}`, not {specifier}");
+    let message = format!("a hook can import only files, by relative path, and `{STD}`, not `{specifier}`");
     let help = IMPORT_HELP.iter().find(|(start, _)| specifier.starts_with(start)).map_or(OTHER_HELP, |(_, help)| help);
     Diagnostic::new(Code::V2008, import.span, message).label("not allowed").help(help)
 }

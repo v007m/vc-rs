@@ -29,7 +29,7 @@ The message has a plain-text `text` (for notifications) and these blocks, in ord
 | Block | Holds |
 | --- | --- |
 | `header` | `<project>: <what> (<profiles>)`, where `<what>` is `run failed`, `run recovered`, `flaky tests` or `load thresholds breached` |
-| `section` | `N passed, N failed, N blocked, N flaky, N skipped` |
+| `section` | `N passed · N failed · N blocked · N skipped · N flaky`, as the console words it: a count of zero after `passed` is left out, and allowed failures are counted too |
 | `section` | One `• <test>: <message>` line per failure, up to ten, then `and N more` (only when something failed) |
 | `section` | `Breached: …` (only for a load breach) |
 | `context` | `Report: <path>` (only when a report was written) |
@@ -39,13 +39,13 @@ The message has a plain-text `text` (for notifications) and these blocks, in ord
 **A failed run.**
 
 ```json
-{"blocks":[{"text":{"text":"try-syntax-b: run failed (dev)","type":"plain_text"},"type":"header"},{"text":{"text":"0 passed, 1 failed, 0 blocked, 0 flaky, 0 skipped","type":"mrkdwn"},"type":"section"},{"text":{"text":"• sample.flip#listsUsersWithStatus: expect.status: expected [418], got 200","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/5/ctrf.json","type":"mrkdwn"}],"type":"context"}],"channel":"#qa-alerts","text":"try-syntax-b: run failed (dev)"}
+{"blocks":[{"text":{"text":"try-syntax-b: run failed (dev)","type":"plain_text"},"type":"header"},{"text":{"text":"0 passed · 1 failed","type":"mrkdwn"},"type":"section"},{"text":{"text":"• sample.flip#listsUsersWithStatus: expect.status: expected [418], got 200","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/5/ctrf.json","type":"mrkdwn"}],"type":"context"}],"channel":"#qa-alerts","text":"try-syntax-b: run failed (dev)"}
 ```
 
 **The next run, after the fix.** No failures, so no failure section. No `channel`, so Slack uses the webhook's own.
 
 ```json
-{"blocks":[{"text":{"text":"try-syntax-b: run recovered (dev)","type":"plain_text"},"type":"header"},{"text":{"text":"1 passed, 0 failed, 0 blocked, 0 flaky, 0 skipped","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/6/ctrf.json","type":"mrkdwn"}],"type":"context"}],"text":"try-syntax-b: run recovered (dev)"}
+{"blocks":[{"text":{"text":"try-syntax-b: run recovered (dev)","type":"plain_text"},"type":"header"},{"text":{"text":"1 passed","type":"mrkdwn"},"type":"section"},{"elements":[{"text":"Report: .vibranium/reports/6/ctrf.json","type":"mrkdwn"}],"type":"context"}],"text":"try-syntax-b: run recovered (dev)"}
 ```
 
 **Only for the nightly profile.**

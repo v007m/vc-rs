@@ -22,7 +22,7 @@ fn an_http_api_without_a_path_is_reported_as_the_shape_check_would() {
     let [missing] = found.as_slice() else { panic!("{found:?}") };
     assert_eq!(missing.message, "an api needs `path`");
     assert_eq!((missing.primary.span.start.line, missing.primary.span.start.column), (3, 5));
-    assert_eq!(missing.help, ["add `path: /users/${var.userId}`: Appended to `baseUrl`"]);
+    assert_eq!(missing.help, ["add `path: /users/${var.userId}`: appended to `baseUrl`"]);
 }
 
 #[test]

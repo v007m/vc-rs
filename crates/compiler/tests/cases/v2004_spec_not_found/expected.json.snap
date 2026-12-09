@@ -12,7 +12,7 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`source.openapi` names /../outside.yaml, which is not in the project",
+      "message": "`source.openapi` names `/../outside.yaml`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/orders/orders.api.yaml",
@@ -35,7 +35,7 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
     {
       "code": "V2004",
       "severity": "error",
-      "message": "`source.openapi` names /specs/user.yaml, which is not in the project",
+      "message": "`source.openapi` names `/specs/user.yaml`, which is not in the project",
       "primary": {
         "span": {
           "path": "services/users/users.api.yaml",
@@ -51,6 +51,7 @@ input_file: crates/compiler/tests/cases/v2004_spec_not_found/project
         "`vc sync` reads the spec from it"
       ],
       "help": [
+        "a path is read from this file's folder; one that starts with `/` is read from the project root",
         "did you mean `/specs/users.yaml`?"
       ],
       "fixes": [

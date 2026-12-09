@@ -498,6 +498,19 @@ async fn a_yml_load_file_is_told_it_is_not_read() {
     assert_eq!(help.as_deref(), Some(expected));
 }
 
+#[tokio::test]
+async fn the_id_of_a_yml_load_file_is_told_it_is_not_read() {
+    let soak = scenario("listsUsers", "{duration: 1s, users: 1}");
+    let sources = MemorySources::new(&[CONFIG, USERS, CRUD, ("load/users/soak.load.yml", soak.as_slice())]);
+    let engine = builder(FakeVcs::default()).sources(Arc::new(sources)).build().unwrap();
+    let request = LoadRequest { scenario: "users.soak".to_owned(), ..LoadRequest::default() };
+    let (_interrupter, interrupts) = interrupts();
+    let error = engine.load(&request, LoadWatch { interrupts, ticks: None }).await.unwrap_err();
+    let EngineError::Selection { help, .. } = error else { panic!("{error:?}") };
+    let expected = "definition files end in `.yaml` or `.json`; a `.yml` file is not read; rename it to `load/users/soak.load.yaml`";
+    assert_eq!(help.as_deref(), Some(expected));
+}
+
 #[test]
 fn exits_3_on_a_whole_run_breach_and_130_on_ctrl_c() {
     assert_eq!(exit(Ending::Finished, false), (0, RunStatus::Passed));

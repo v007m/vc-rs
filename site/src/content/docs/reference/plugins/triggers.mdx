@@ -63,8 +63,8 @@ Each example posts to a local `webhook` channel, so you can see exactly what was
 ```console
 $ vc load sample.burst
     1s  0 users  0 rps  p50 0 ms  p95 0 ms  p99 0 ms  0 errors
-    2s  1 users  168 rps  p50 2 ms  p95 6 ms  p99 9 ms  0 errors  breaching: p95
-    3s  1 users  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors  breaching: p95
+    2s  1 user  168 rps  p50 2 ms  p95 6 ms  p99 9 ms  0 errors  breaching: p95
+    3s  1 user  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors  breaching: p95
     3s  0 users  228 rps  p50 2 ms  p95 5 ms  p99 9 ms  0 errors
 sample.burst finished after 3 s · 685 iterations (228.3/s) · 228.3 rps · 0 errors
 latency p50 2.4 ms · p90 4.5 ms · p95 5.7 ms · p99 9.9 ms · max 18.0 ms
@@ -109,7 +109,7 @@ alerts:
 | [V2302](/vc-rs/reference/diagnostics/v2302/) | A value in `on` is not one of the five triggers |
 
 ```console
-error[V2302]: expected one of failed, blocked, recovered, flaky, thresholdBreached, found `crashed`
+error[V2302]: expected one of `failed`, `blocked`, `recovered`, `flaky`, `thresholdBreached`, found `crashed`
  --> vibranium.config.yaml:6:10
   |
 6 |   - on: [crashed]

@@ -1,6 +1,6 @@
 ---
 title: "Install"
-description: Install vc, with its web UI, and the vc-demo service with Homebrew, or build them with Cargo, then add shell completion and check the version.
+description: Install vc, with its web UI, and the vc-demo service with Homebrew, a prebuilt release (installer script, npm or Docker) or Cargo, then add shell completion and check the version.
 sidebar: { order: 1 }
 ---
 
@@ -19,6 +19,48 @@ On macOS and Linux, install from the project's tap:
 <Aside title="Built from master">
 No tagged release carries this language yet, so every install builds the latest `master` from source; there is no prebuilt binary yet. `brew upgrade --fetch-HEAD vibranium` rebuilds it from the newest commit.
 </Aside>
+
+## Prebuilt releases
+
+From the first tagged release, each `v*` tag publishes prebuilt binaries for macOS (Apple silicon and Intel), Linux (x86-64 and ARM64, glibc and static musl builds) and Windows (x86-64 and ARM64) on the [releases page](https://github.com/v007m/vc-rs/releases), with SHA-256 checksums and GitHub build attestations. Every archive holds `vc` and `vibranium`, built with the web UI; `vc-demo` comes in its own archive. Until that release, use Homebrew above or Cargo below.
+
+<Tabs>
+  <TabItem label="macOS and Linux">
+    ```console
+    curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.sh | sh
+    curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-demo-installer.sh | sh
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    ```console
+    powershell -ExecutionPolicy Bypass -c "irm https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.ps1 | iex"
+    powershell -ExecutionPolicy Bypass -c "irm https://github.com/v007m/vc-rs/releases/latest/download/vc-demo-installer.ps1 | iex"
+    ```
+  </TabItem>
+  <TabItem label="Homebrew">
+    ```console
+    brew install v007m/tap/vc
+    ```
+
+    Installs the prebuilt `vc` and `vibranium`, and `vc-demo` with them. It replaces the `--HEAD` formula above, so uninstall that one first: `brew uninstall vibranium`.
+  </TabItem>
+  <TabItem label="npm">
+    ```console
+    npm install --global @v007m/vc @v007m/vc-demo
+    ```
+
+    The package downloads the binary for your platform when it installs.
+  </TabItem>
+  <TabItem label="Docker">
+    ```console
+    docker run --rm -v "$PWD:/work" ghcr.io/v007m/vc run
+    ```
+
+    The image (`linux/amd64` and `linux/arm64`) holds `vc`, `vibranium` and `vc-demo` and runs as a non-root user in `/work`. Mount your project there. To reach a service on your machine, use `host.docker.internal` (Docker Desktop) or `--network host` (Linux).
+  </TabItem>
+</Tabs>
+
+The installer scripts put the binaries in `~/.cargo/bin`, or `$CARGO_HOME/bin` when that is set. To check an archive you downloaded by hand, run `gh attestation verify <file> --repo v007m/vc-rs`.
 
 ## Cargo
 
@@ -71,7 +113,12 @@ error: `vc-demo` is not next to vc (in /home/me/.cargo/bin) or on PATH
 ```console
 $ vc --version
 vc 0.1.0
+commit: 962d73541
+date: 2026-12-08
+target: aarch64-apple-darwin
 ```
+
+`vc -V` prints just the first line. Put these lines in a bug report. vc never looks for updates on its own; `vc version --check` asks GitHub whether a newer release is out (see [`vc version`](/vc-rs/reference/cli/version/)).
 
 ## The `vibranium` name
 
@@ -83,7 +130,7 @@ The full name of the command is `vibranium`, and `vc` is the short form. Both in
 Either way, `vibranium` still works when another tool's `vc` comes first on your `PATH` (the Vercel CLI has one, for example) or a shell aliases it:
 
 ```console
-$ vibranium --version
+$ vibranium -V
 vc 0.1.0
 ```
 

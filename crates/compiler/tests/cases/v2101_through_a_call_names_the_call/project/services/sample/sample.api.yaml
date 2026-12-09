@@ -1,0 +1,8 @@
+apis:
+  - id: getUser
+    path: /users/${var.userId}
+  - id: createUser
+    method: POST
+    path: /users
+    save:
+      userId: ${response.body.id}

@@ -85,6 +85,24 @@ async fn a_plugin_that_exits_fails_the_call_it_left() {
 
 #[cfg(unix)]
 #[tokio::test]
+async fn a_plugin_slower_than_its_initialize_deadline_never_starts() {
+    if !python() {
+        return eprintln!("skipped: python3 is not installed");
+    }
+    let manifest = vc_interfaces::PluginManifest {
+        command: "python3".into(),
+        args: vec!["-c".into(), "import time\ntime.sleep(10)\n".into()],
+        ..suite_plugin_manifest()
+    };
+    let host = StdioPluginHost::new(manifest, suite_dir(), granted()).initialize_deadline(Duration::from_millis(300));
+    let started = std::time::Instant::now();
+    let late = host.call("suite/echo", json!({}), Duration::from_secs(10)).await.unwrap_err();
+    assert!(late.to_string().contains("`initialize` failed"), "{late}");
+    assert!(started.elapsed() < Duration::from_secs(3), "the host's own deadline, not the default 5 s");
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn a_plugin_that_breaks_the_protocol_is_stopped_and_later_calls_fail_at_once() {
     if !python() {
         return eprintln!("skipped: python3 is not installed");

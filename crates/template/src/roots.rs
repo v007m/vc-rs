@@ -185,6 +185,17 @@ impl Roots {
         root_parts::unknown(reference, strings)
     }
 
+    /// V2105 for a bare word that a template reads as a step ID but that stands for a part of the
+    /// reply here, such as `${body.id}` in `save`: the same diagnostic and certain fix as a bare
+    /// `body` in CEL. `None` for any other reference.
+    #[must_use]
+    pub fn close_root(&self, reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
+        if !reference.bare || self.only.is_some() {
+            return None;
+        }
+        self.close(reference, strings)
+    }
+
     /// The diagnostic for a root of [`CLOSE_ROOTS`] written where the root it stands for is
     /// available, with a certain fix when the root's span is exact.
     fn close(&self, reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
@@ -201,7 +212,7 @@ impl Roots {
             return Some(diagnostic);
         }
         let edit = TextEdit::replace(reference.root_span, close.right);
-        Some(diagnostic.fix(Fix::certain(format!("Write {}", close.right), vec![edit])))
+        Some(diagnostic.fix(Fix::certain(format!("Write `{}`", close.right), vec![edit])))
     }
 }
 
@@ -227,7 +238,7 @@ impl Roots {
         let message = if reference.bare {
             format!("`{name}` is not a root or a step ID")
         } else {
-            format!("`step.{name}` is not the id of a step")
+            format!("`step.{name}` is not the ID of a step")
         };
         let help = if reference.bare { roots_help() } else { ids_help(steps) };
         let label = if reference.bare { "unknown root" } else { "unknown step" };
@@ -244,20 +255,20 @@ impl Roots {
 fn roots_help() -> String {
     let field = parse::root_name(Namespace::Field);
     let roots = parse::root_names().filter(|root| Some(*root) != field).collect::<Vec<_>>().join(", ");
-    format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that id")
+    format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that ID")
 }
 
 fn ids_help(steps: &[&str]) -> String {
     if steps.is_empty() {
         "no action with an `id` ran earlier in this test or block; `step.<id>` reads one that did".to_owned()
     } else {
-        "`step.<id>` reads the action that ran earlier with that id".to_owned()
+        "`step.<id>` reads the action that ran earlier with that ID".to_owned()
     }
 }
 
 /// `diagnostic` with the roots and `steps` close to `name`: as help, and as a fix when exactly one
 /// is and the root's span is exact. The fix is certain only for the same word in another case, or
-/// `steps` for `step` (D952); a near root or step id is a suggestion.
+/// `steps` for `step` (D952); a near root or step ID is a suggestion.
 fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps: &[&str]) -> Diagnostic {
     let limit = (name.chars().count() / 3).max(1);
     let distance = |known: &str| strsim::damerau_levenshtein(&name.to_lowercase(), &known.to_lowercase());
@@ -265,10 +276,10 @@ fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps:
         parse::root_names().filter(|root| reference.bare && *root != parse::STEP_ROOT).map(|root| -> &str { root });
     let close: Vec<&str> = roots.chain(steps.iter().copied()).filter(|known| distance(known) <= limit).collect();
     let (one, certain) = match close.as_slice() {
-        [] if reference.bare && name == PLURAL_STEP => (parse::STEP_ROOT, true),
+        [] if reference.bare && is_step_root(name) => (parse::STEP_ROOT, true),
         [] => return diagnostic,
         [one] => (*one, one.eq_ignore_ascii_case(name)),
-        several => return diagnostic.help(format!("did you mean one of {}?", several.join(", "))),
+        several => return diagnostic.help(format!("did you mean one of {}?", quoted(several))),
     };
     let diagnostic = diagnostic.help(format!("did you mean `{one}`?"));
     if reference.root_span.byte_range().len() != name.len() {
@@ -281,6 +292,16 @@ fn closest(diagnostic: Diagnostic, (reference, name): (&Reference, &str), steps:
     };
     let edit = vec![TextEdit::replace(reference.root_span, written)];
     diagnostic.fix(if certain { Fix::certain(title, edit) } else { Fix::suggested(title, edit) })
+}
+
+/// Whether `name` is `step` or `steps` in any case: `Step`, `steps`.
+fn is_step_root(name: &str) -> bool {
+    [parse::STEP_ROOT, PLURAL_STEP].iter().any(|root| name.eq_ignore_ascii_case(root))
+}
+
+/// `words` in backticks, joined with commas: "`make`, `fetch`".
+fn quoted(words: &[&str]) -> String {
+    words.iter().map(|word| format!("`{word}`")).collect::<Vec<_>>().join(", ")
 }
 
 /// The path after the root, as written: `.body.id`, `[0]`.

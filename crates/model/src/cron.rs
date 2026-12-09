@@ -1,9 +1,9 @@
 //! A schedule's `cron` (D520, D700): five fields, minute, hour, day of the month, month and day
 //! of the week, read in UTC as GitHub Actions reads them. Each field is `*`, a number, a range
 //! `a-b`, a step `*/n`, `a-b/n` or `a/n` (`a` up to the field's top), or a list of those joined
-//! with `,`. A day field is unrestricted only when it is exactly `*` (D747): `*/2` restricts it.
-//! When both day fields are restricted, a day matching either fires, as vixie cron has it; a day
-//! of the week of `7` is Sunday, as `0` is.
+//! with `,`. As in vixie cron, a day field written starting with `*` (`*`, `*/2`) is starred
+//! (D747, D1010): when either day field is starred, a day fires only when it matches both; when
+//! neither is, a day matching either fires. A day of the week of `7` is Sunday, as `0` is.
 
 use std::fmt;
 
@@ -27,8 +27,8 @@ const FIELDS: [(&str, u8, u8); 5] =
 pub struct Cron {
     text: String,
     sets: [u64; 5],
-    any_day: bool,
-    any_weekday: bool,
+    star_day: bool,
+    star_weekday: bool,
 }
 
 impl Cron {
@@ -53,8 +53,8 @@ impl Cron {
         if sets[4] & (1 << 7) != 0 {
             sets[4] = (sets[4] | 1) & !(1 << 7);
         }
-        let any = |index: usize| parts.get(index).is_some_and(|part| *part == "*");
-        Ok(Self { text: parts.join(" "), sets, any_day: any(2), any_weekday: any(4) })
+        let star = |index: usize| parts.get(index).is_some_and(|part| part.starts_with('*'));
+        Ok(Self { text: parts.join(" "), sets, star_day: star(2), star_weekday: star(4) })
     }
 
     /// The cron as written, its fields joined by one space.
@@ -94,12 +94,7 @@ impl Cron {
         let month = has(self.sets[3], date.month());
         let by_day = has(self.sets[2], date.day());
         let by_weekday = has(self.sets[4], weekday);
-        let day = match (self.any_day, self.any_weekday) {
-            (true, true) => true,
-            (true, false) => by_weekday,
-            (false, true) => by_day,
-            (false, false) => by_day || by_weekday,
-        };
+        let day = if self.star_day || self.star_weekday { by_day && by_weekday } else { by_day || by_weekday };
         month && day
     }
 

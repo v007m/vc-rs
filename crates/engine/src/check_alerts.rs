@@ -25,7 +25,9 @@ pub fn unknown_channels(files: &SourceFiles, known: &[String]) -> Vec<Diagnostic
 
 /// A warning at each channel of `program` whose settings the notifier `factory` builds for it
 /// refuses. Each literal setting is checked as written; one written as a template stands in as
-/// [`NotifierFactory::stand_in`] gives, and is checked when the run ends (D975).
+/// [`NotifierFactory::stand_in`] gives, and is checked when the run ends (D975). The entries and
+/// the program's channels pair up in order: a program exists only for a config without errors, and
+/// the compiler leaves out an alert, schedule or channel only with an error.
 pub fn bad_settings(files: &SourceFiles, program: &Program, factory: &dyn NotifierFactory) -> Vec<Diagnostic> {
     let alerts = program.config.alerts.iter().flat_map(|alert| &alert.notify);
     let channels = alerts.chain(program.config.schedules.iter().flat_map(|schedule| &schedule.notify));

@@ -129,14 +129,19 @@ fn draw_live(screen: &LoadScreen, frame: &mut Frame<'_>, area: Rect) {
     draw_bars(frame, p95, ("p95 ms", Sparkline::default().data(slow).style(theme::WARN)));
 }
 
+/// `1 user`, `50 users`.
+fn counted(count: u64, noun: &str) -> String {
+    if count == 1 { format!("1 {noun}") } else { format!("{count} {noun}s") }
+}
+
 /// `   12s  50 users  412 rps  p50 31 ms  p95 88 ms  p99 140 ms  0 errors  breaching: p95`.
 fn tick_line(tick: &Tick) -> Line<'static> {
     let [p50, p95, p99] = tick.latencies;
     let mut spans = vec![
         Span::styled(format!("{:>5}s", tick.second), theme::DIM),
-        Span::raw(format!("  {} users  {} rps  ", tick.users, tick.rps)),
+        Span::raw(format!("  {}  {} rps  ", counted(u64::from(tick.users), "user"), tick.rps)),
         Span::styled(format!("p50 {p50} ms  p95 {p95} ms  p99 {p99} ms  "), theme::INFO),
-        Span::styled(format!("{} errors", tick.errors), if tick.errors == 0 { theme::DIM } else { theme::FAIL }),
+        Span::styled(counted(tick.errors, "error"), if tick.errors == 0 { theme::DIM } else { theme::FAIL }),
     ];
     if !tick.breaching.is_empty() {
         spans.push(Span::styled(format!("  breaching: {}", tick.breaching.join(", ")), theme::WARN));

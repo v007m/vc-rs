@@ -3,10 +3,11 @@
 //! ones due in a minute for `vc ui`'s scheduler.
 
 use vc_interfaces::RunFilter;
-use vc_model::{Cron, ScheduleRunner};
+use vc_model::{Cron, ScheduleRunner, SourceFiles};
 use vc_parser::{Node, write_text};
 
 use crate::authoring::{Opened, item, refused};
+use crate::check_schedules::names_path;
 use crate::create::{DOCS, ListItem, commented_item};
 use crate::edit::{Changes, internal};
 use crate::explain::did_you_mean;
@@ -117,14 +118,15 @@ impl Engine {
         });
         let due = due.map(|schedule| DueSchedule {
             id: schedule.id.clone(),
-            select: selected(&schedule.selector),
+            select: selected(&schedule.selector, &program.files),
             profiles: schedule.profiles.clone(),
         });
         Ok(due.collect())
     }
 
     /// The config change that adds, replaces or removes one schedule, checked by the compile
-    /// guard, so a cron that does not parse or a profile the config lacks is refused.
+    /// guard, so a cron that does not parse, an `id` that is not a camelCase word of at most 55
+    /// characters (V2323) or a profile the config lacks is refused.
     ///
     /// # Errors
     ///
@@ -141,9 +143,10 @@ impl Engine {
     }
 }
 
-/// The selection `words` make: each with a `/` a project path, each other an ID.
-fn selected(words: &[String]) -> SelectRequest {
-    let (paths, ids) = words.iter().cloned().partition(|word: &String| word.contains('/'));
+/// The selection `words` make: each that names a file or folder of the project (in `files`) a
+/// path, each other an ID, as `vc run` reads them (D1011).
+fn selected(words: &[String], files: &SourceFiles) -> SelectRequest {
+    let (paths, ids) = words.iter().cloned().partition(|word: &String| names_path(files, word));
     SelectRequest { ids, paths, ..SelectRequest::default() }
 }
 

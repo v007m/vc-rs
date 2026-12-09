@@ -4,6 +4,9 @@ pnpm = "12.16.1"
 buf = "1.75.0"
 cargo-binstall = "1.26.2"
 cargo-deny = "0.20.2"
+# Releases (D991): `dist plan`, `dist build` and `dist generate` for release.yml.
+"github:axodotdev/cargo-dist" = "0.33.1"
+actionlint = "1.7.12"
 "cargo:cargo-nextest" = "0.9.150"
 "cargo:cargo-machete" = "0.9.2"
 "cargo:cargo-mutants" = "27.1.0"
@@ -34,6 +37,18 @@ run = "for c in model interfaces engine; do cargo public-api -p vc-$c -ss > crat
 [tasks."public-api:check"]
 description = "Fail when the public API of vc-model, vc-interfaces or vc-engine differs from its snapshot (D117)"
 run = "for c in model interfaces engine; do cargo public-api -p vc-$c -ss | diff -u crates/$c/public-api.txt - || exit 1; done"
+
+[tasks."release:plan"]
+description = "Show what a release tag would build and publish, and check release.yml matches the dist config (D991)"
+run = "dist plan"
+
+[tasks."release:docker"]
+description = "Build the vc image from source and print its vc --version (D1024)"
+run = ["docker build -t vc:local .", "docker run --rm vc:local --version"]
+
+[tasks.actionlint]
+description = "Lint the GitHub workflows"
+run = "actionlint"
 
 [tasks."report:check"]
 description = "Rebuild the HTML report's script and style and fail if the committed copies differ"

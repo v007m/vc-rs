@@ -1,0 +1,122 @@
+# Lesson 9 of `vc guide` (D984-D989): reading diagnostics, certain fixes, and rerunning failures.
+id: break-fix
+title: Break and fix
+text: |
+  Every problem vc finds has a code, a place and help. V1 to V4 come from vc check, before
+  anything is sent; V5 from a run.
+steps:
+  - text: |
+      Make a slip on purpose: in getsAda, change users#getUser to users#getuser. IDs are
+      case-sensitive, so no api has that ID. Save.
+
+      The result line shows V2003, an unknown ID, with a fix marked certain: only the case
+      differs from users#getUser.
+    hint: Press e, lowercase the U of getUser on the call line, then save.
+    file: services/users/crud.test.yaml
+    line: 4
+    files:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Ada Lovelace
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getuser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Ada Lovelace
+    check:
+      diagnostic: V2003
+
+  - text: |
+      Let vc write the certain fix: type :check --fix --yes
+
+      --fix applies only fixes marked certain, and --yes skips the question that shows each
+      change first. The file is saved with users#getUser again.
+    hint: Type :check --fix --yes, then look at the call line.
+    file: services/users/crud.test.yaml
+    line: 4
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Ada Lovelace
+    check:
+      ran: check --fix --yes
+      cleanCheck: true
+
+  - text: |
+      A wrong expected value checks clean and fails only when it runs. Change Ada Lovelace
+      to Ada Byron, save and :run.
+
+      The failure, V5101, points at the line that set the check, with what it expected and
+      what came back.
+    hint: Press e, change the name on the last line, save, then type :run.
+    file: services/users/crud.test.yaml
+    line: 10
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Ada Byron
+    check:
+      runFailed: users.crud#getsAda
+
+  - text: |
+      Every code has a page, with a wrong and a right example. Type :explain V5101
+    hint: explain takes any code, such as V2003 from the first step.
+    file: services/users/crud.test.yaml
+    check:
+      ran: explain V5101
+
+  - text: |
+      Put Ada Lovelace back and save. Then rerun only what failed in the last run:
+
+          :run --failed
+
+      In a big suite, that is the quick way round the loop.
+    hint: Change Ada Byron back to Ada Lovelace, save, then type :run --failed.
+    file: services/users/crud.test.yaml
+    line: 10
+    answer:
+      services/users/crud.test.yaml: |
+        tests:
+          - id: getsAda
+            name: Gets Ada by ID
+            call: users#getUser
+            vars:
+              id: "1"
+            expect:
+              body:
+                match:
+                  name: Ada Lovelace
+    check:
+      ran: run --failed
+      runPassed: users.crud#getsAda

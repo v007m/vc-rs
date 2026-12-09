@@ -59,6 +59,29 @@ fn the_references_list_names_each_call_from_another_file_and_the_files_it_could_
 }
 
 #[test]
+fn a_schedule_selector_naming_the_file_or_a_full_id_in_it_is_a_reference() {
+    let (dir, engine) = project();
+    let schedules = "schedules:\n  - id: nightly\n    cron: '0 2 * * *'\n    \
+                     selectors: [users.crud, users.crud#listsUsers, users.crudx, services/users/]\n  \
+                     - id: smoke\n    cron: '0 3 * * *'\n    selectors: users.crud\n";
+    fs::write(dir.path().join("vibranium.config.yaml"), format!("{CONFIG}{schedules}")).unwrap();
+    let found = engine.file_references(TESTS).unwrap();
+    let selector = |line: u32, from: &str, target: &str| FileReference {
+        path: "vibranium.config.yaml".into(),
+        line,
+        from: from.into(),
+        target: target.into(),
+    };
+    let expected = vec![
+        selector(7, "schedule nightly", "users.crud"),
+        selector(7, "schedule nightly", "users.crud#listsUsers"),
+        selector(10, "schedule smoke", "users.crud"),
+    ];
+    assert_eq!(found.references, expected);
+    assert_eq!(engine.file_references(API).unwrap().references.len(), 1, "only the call names the api file");
+}
+
+#[test]
 fn a_trashed_file_goes_to_the_bin_only_while_it_is_the_file_opened() {
     let (dir, engine) = project();
     let opened = engine.read_file(TESTS).unwrap();

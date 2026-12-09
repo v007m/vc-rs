@@ -26,7 +26,7 @@ input_file: crates/compiler/tests/cases/v1003_missing_version/project
       "secondary": [],
       "notes": [],
       "help": [
-        "add `syntaxVersion: 2`: File-format version"
+        "add `syntaxVersion: 2`: file-format version"
       ],
       "fixes": []
     }

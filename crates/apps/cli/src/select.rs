@@ -33,7 +33,7 @@ pub struct SelectArgs {
     /// or untracked.
     #[arg(long, value_name = "DURATION", value_parser = window, conflicts_with = "changed")]
     changed_since: Option<Duration>,
-    /// Also list (or plan) tests marked `skip`.
+    /// Also lists the tests marked `skip`.
     #[arg(long)]
     include_skipped: bool,
 }
@@ -83,6 +83,7 @@ fn window(text: &str) -> Result<Duration, String> {
 
 /// The selectors, and the profiles and settings a plan is made with.
 #[derive(Args)]
+#[command(mut_arg("include_skipped", |arg| arg.help("Also plans the tests marked `skip`")))]
 pub struct PlanArgs {
     #[command(flatten)]
     select: SelectArgs,
@@ -121,13 +122,22 @@ mod tests {
 
     use clap::Args as _;
 
-    use super::{SelectArgs, window};
+    use super::{PlanArgs, SelectArgs, window};
+
+    /// The `--include-skipped` help `command` prints.
+    fn include_skipped_help(command: &clap::Command) -> Option<String> {
+        let arg = command.get_arguments().find(|arg| arg.get_id() == "include_skipped");
+        arg.and_then(|arg| arg.get_help()).map(ToString::to_string)
+    }
 
     #[test]
-    fn include_skipped_help_says_list_or_plan() {
-        let command = SelectArgs::augment_args(clap::Command::new("vc"));
-        let help = command.get_arguments().find(|arg| arg.get_id() == "include_skipped").and_then(|arg| arg.get_help());
-        assert_eq!(help.map(ToString::to_string).as_deref(), Some("Also list (or plan) tests marked `skip`"));
+    fn include_skipped_help_says_what_the_command_does() {
+        let list = SelectArgs::augment_args(clap::Command::new("vc"));
+        assert_eq!(include_skipped_help(&list).as_deref(), Some("Also lists the tests marked `skip`"));
+        let plan = PlanArgs::augment_args(clap::Command::new("vc"));
+        assert_eq!(include_skipped_help(&plan).as_deref(), Some("Also plans the tests marked `skip`"));
+        let run = crate::run::RunArgs::augment_args(clap::Command::new("vc"));
+        assert_eq!(include_skipped_help(&run).as_deref(), Some("Also runs the tests marked `skip`"));
     }
 
     #[test]
