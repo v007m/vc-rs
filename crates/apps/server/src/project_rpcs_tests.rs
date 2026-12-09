@@ -208,6 +208,10 @@ async fn plan_shows_what_a_run_of_the_selection_would_do_without_sending() {
     assert!(planned.tree.contains("users.crud#listsUsers"), "{planned:?}");
     let json: serde_json::Value = serde_json::from_str(&planned.plan_json).unwrap();
     assert!(json.is_object(), "{json}");
+    let repeats: Vec<_> = planned.planned.iter().map(|one| (one.test.as_str(), one.repeat_index)).collect();
+    assert_eq!(repeats, [("users.crud#listsUsers", 0), ("users.crud#listsUsers", 1)], "each instance, unrolled");
+    let compiled = wire::PlanRequest { program: "p1".into(), ..request.clone() };
+    assert_eq!(plan(api.clone(), compiled).await.unwrap_err().code, Code::FailedPrecondition, "only vc sdk serve");
     let unknown = wire::PlanRequest { profiles: vec!["nope".into()], ..request };
     assert_eq!(plan(api.clone(), unknown).await.unwrap_err().code, Code::InvalidArgument);
     let none = wire::Selection { ids: vec!["users.crud#nothing".into()], ..wire::Selection::default() };

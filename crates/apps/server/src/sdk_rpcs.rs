@@ -1,15 +1,18 @@
 //! The RPCs only `vc sdk serve` serves (D334): `Compile` keeps the program its overlay compiles
-//! to under a handle, `Run` runs a handle's program (or the files on disk without one),
-//! `Export` gives a handle's overlay files as YAML and `Release` drops a handle. The handles
-//! live in the session's [`Programs`].
+//! to under a handle, `Run` runs and `Plan` plans a handle's program (or the files on disk
+//! without one), its callbacks sent back to the SDK (D1072, D1076), `Export` gives a handle's
+//! overlay files as YAML less what only the SDK's runner can run (D1075), and `Release` drops a
+//! handle. The handles live in the session's [`Programs`].
 
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use vc_contracts::engine::v1 as wire;
+use vc_engine::Callbacks;
 
 use crate::engine_api::{EngineApi, Rpcs};
 use crate::programs::Programs;
+use crate::project_rpcs::plan_program;
 use crate::run_stream::run_program;
 use crate::wire_diagnostics::diagnostics;
 use crate::{Code, ConnectError, Sink};
@@ -20,13 +23,16 @@ const FAILED_WITH_PROGRAM: &str = "`failed` reruns the tests that failed in the 
 
 /// Registers the SDK's RPCs over one session's programs, whose owner runs on `runtime`, `Run`
 /// in place of the Connect one.
-pub fn register(rpcs: Rpcs, runtime: &Handle) -> Rpcs {
+pub fn register(rpcs: Rpcs, (runtime, callbacks): (&Handle, Callbacks)) -> Rpcs {
     let programs = Programs::spawn(runtime);
-    let (compiled, exported, released, ran) = (programs.clone(), programs.clone(), programs.clone(), programs);
+    let (compiled, exported, released, planned) =
+        (programs.clone(), programs.clone(), programs.clone(), programs.clone());
+    let ran = programs;
     rpcs.unary("Compile", move |api, request| compile(api, request, compiled.clone()))
+        .unary("Plan", move |api, request| plan(api, request, planned.clone()))
         .unary("Export", move |api, request| export(api, request, exported.clone()))
         .unary("Release", move |_, request| release(request, released.clone()))
-        .server_stream("Run", move |api, request, sink| run(api, (request, sink), ran.clone()))
+        .server_stream("Run", move |api, request, sink| run(api, (request, sink), (ran.clone(), callbacks.clone())))
 }
 
 /// `Compile`: the overlay compiled as `Check` compiles it, its program kept when the compile
@@ -47,15 +53,34 @@ async fn compile(
     Ok(wire::CompileResponse { program, diagnostics: diagnostics(&report), checked, notices: report.notices })
 }
 
-/// `Export`: each overlay file of the handle's program in the house style.
+/// `Export`: each overlay file of the handle's program in the house style, less what only the
+/// SDK's runner can run, which it lists (D1075).
 async fn export(
     api: Arc<EngineApi>,
     request: wire::ExportRequest,
     programs: Programs,
 ) -> Result<wire::ExportResponse, ConnectError> {
     let program = programs.find(&request.program).await?;
-    let files = api.blocking(move |engine| engine.export(&program)).await?;
-    Ok(wire::ExportResponse { files: files.into_iter().collect() })
+    let export = api.blocking(move |engine| engine.export(&program)).await?;
+    let runner_only = export.runner_only.into_iter().map(|found| wire::RunnerOnly {
+        path: found.path,
+        test: found.test,
+        callbacks: found.callbacks,
+    });
+    Ok(wire::ExportResponse { files: export.files.into_iter().collect(), runner_only: runner_only.collect() })
+}
+
+/// `Plan`: the handle's program planned, or the files on disk without one (D1076).
+async fn plan(
+    api: Arc<EngineApi>,
+    request: wire::PlanRequest,
+    programs: Programs,
+) -> Result<wire::PlanResponse, ConnectError> {
+    let program = match request.program.as_str() {
+        "" => None,
+        handle => Some(programs.find(handle).await?),
+    };
+    plan_program(api, (request, program)).await
 }
 
 /// `Release`: the handle dropped.
@@ -69,12 +94,12 @@ async fn release(request: wire::ReleaseRequest, programs: Programs) -> Result<wi
 async fn run(
     api: Arc<EngineApi>,
     (request, sink): (wire::RunRequest, Sink<wire::RunResponse>),
-    programs: Programs,
+    (programs, callbacks): (Programs, Callbacks),
 ) -> Result<(), ConnectError> {
     let program = match request.program.as_str() {
         "" => None,
         _ if request.failed => return Err(ConnectError::new(Code::InvalidArgument, FAILED_WITH_PROGRAM)),
-        handle => Some(programs.find(handle).await?),
+        handle => Some(programs.find(handle).await?.calling(callbacks)),
     };
     run_program(api, (request, program), sink).await
 }

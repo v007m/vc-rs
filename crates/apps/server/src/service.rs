@@ -19,6 +19,7 @@ use prost::Message;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::{mpsc, watch};
+use vc_engine::CallbackInbox;
 
 use crate::codec::{Codec, Shape};
 use crate::envelope::{self, MAX_MESSAGE};
@@ -45,6 +46,8 @@ pub struct ConnectService {
     name: &'static str,
     rpcs: HashMap<&'static str, Rpc>,
     stopping: watch::Receiver<bool>,
+    /// The calls of the SDK's callbacks its runs make, for `vc sdk serve` to send (D1072).
+    callbacks: Option<CallbackInbox>,
 }
 
 /// The methods by name, and the server's stop signal their streams watch.
@@ -64,7 +67,7 @@ impl ConnectService {
     /// A service with no methods yet; `name` is its full protobuf name.
     #[must_use]
     pub fn new(name: &'static str) -> Self {
-        Self { name, rpcs: HashMap::new(), stopping: watch::channel(false).1 }
+        Self { name, rpcs: HashMap::new(), stopping: watch::channel(false).1, callbacks: None }
     }
 
     /// The service's full protobuf name.
@@ -77,6 +80,18 @@ impl ConnectService {
     pub(crate) fn stopped_by(mut self, stopping: watch::Receiver<bool>) -> Self {
         self.stopping = stopping;
         self
+    }
+
+    /// A service whose runs send the SDK's callbacks to `inbox`.
+    #[must_use]
+    pub(crate) fn calling_back(mut self, inbox: CallbackInbox) -> Self {
+        self.callbacks = Some(inbox);
+        self
+    }
+
+    /// The inbox of its runs' callback calls, which `vc sdk serve` answers; taken once.
+    pub(crate) const fn take_callbacks(&mut self) -> Option<CallbackInbox> {
+        self.callbacks.take()
     }
 
     /// Serves `method` as a unary call: one request message, one response message, in the

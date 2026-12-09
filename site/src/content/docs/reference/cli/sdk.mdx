@@ -28,7 +28,8 @@ The first request is `initialize` with the SDK's contract version; a different m
 | --- | --- |
 | `engine/compile` | Compiles in-memory test and api files over the project's own, and keeps the program under a handle (`p1`, `p2`, …) when the compile finds no errors. An error only `vc check`'s wider findings give, such as a schedule naming a missing test, is reported but does not stop it, as it does not stop `vc run`. Each compile that gives a handle drops every handle the session holds that was not pinned (`pin: true`), so keep a handle you will use after another compile pinned, and `engine/release` it when done |
 | `engine/run` | Runs a handle's program, or the project's files without one; each event comes as an `engine/runEvent` notification, then the result. A handle's run cannot take `failed` (error -32000, `invalid_argument`), since the last run's failures may not be in its files; select the tests instead |
-| `engine/export` | Gives a handle's files as YAML in the house style, as `vc build` writes them |
+| `engine/plan` | Plans a handle's program (`program`), or the project's files without one, as `vc plan` does, without sending anything; `planned` lists each test instance in run order, example rows and repeats unrolled, labelled as the run labels them |
+| `engine/export` | Gives a handle's files as YAML in the house style, as `vc build` writes them. What needs an inline callback is left out and listed in `runnerOnly` as `{path, test, callbacks}`: a test is cut with its full ID; an api file that holds a callback, and a test file with none of its tests left, is left out whole with no `test` |
 | `engine/release` | Drops a handle |
 
 A streamed call's notification has the params `{handle, id, event}`: the `handle` the request named (empty without one), the request's `id`, and the stream's message whole under `event`, so `engine/runEvent`'s run event is `params.event.event`.
@@ -38,6 +39,10 @@ Every method is a request and needs an `id`: a notification is not run, and the 
 The `Content-Length` value is ASCII digits only. A header line ends in CRLF or LF, and the headers end at the first empty line, at most 8 KiB in all. Once stdin closes, calls still running get 5 seconds to end before they are cut off, and the server then exits within 10 seconds, even when the SDK no longer reads stdout.
 
 Overlay paths stay inside the project and may not name `.vibranium/`, except `.vibranium/build/ts/` and `.vibranium/build/py/`, where `vc build` writes, and not through a link to a folder or a file that leads out of the project; a file there takes the ID of its path after that folder, so one with the ID of a project file is V2001.
+
+## Inline callbacks
+
+When a run reaches `callback:<id>` (an inline function the SDK wrote), the server sends the SDK a request of its own on stdout, `{"jsonrpc": "2.0", "id": "vc:1", "method": "callback.invoke", "params": {"id": "cb1", "input": {…}}}`. The SDK runs the function and answers with `result`, or with an `error` whose `message` the hook fails with ([V5103](/vc-rs/reference/diagnostics/v5103/) in a check, [V5115](/vc-rs/reference/diagnostics/v5115/) elsewhere, cut to 4096 characters). A `function:` action waits up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the server sends the notification `{"method": "$/cancelRequest", "params": {"id": "vc:1"}}`, as it does when the run is cancelled. At most 64 callbacks wait at once; the rest queue. An input over 16 MiB fails the hook with V5115 and is not sent. An answer to a request nothing waits for any more is dropped with a line on stderr. Keep reading and answering while your own `engine/run` is in flight; an answer must fit in one frame, so answer a larger value with an error instead.
 
 ## Exit codes
 

@@ -18,6 +18,9 @@ pub use custom::judge;
 pub use redact::RuleHooks;
 pub use stage::HookStage;
 
+/// How long a `callback:` hook waits for the SDK when no `timeout:` is written (D1073).
+const CALLBACK_WAIT: Duration = Duration::from_secs(30);
+
 /// Calls hooks with the program's hook files through the run's runner, when it has one.
 #[derive(Clone)]
 pub struct HookBridge {
@@ -58,7 +61,8 @@ impl HookBridge {
             return Err(HookError::Unavailable { reason: "this run has no hook runner".to_owned() });
         };
         let mut call = HookCall::new(self.modules.clone(), hook.clone(), input).with_secrets(self.secrets.clone());
-        if let Some(time) = self.time {
+        let waits = hook.callback_id().map(|_| CALLBACK_WAIT);
+        if let Some(time) = self.time.or(waits) {
             let mut budget = Budget::default();
             budget.time = time;
             call = call.with_budget(budget);

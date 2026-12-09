@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::runtime::Handle;
 use vc_contracts::engine::v1 as wire;
-use vc_engine::{Engine, EngineError};
+use vc_engine::{Callbacks, Engine, EngineError};
 
 use crate::cancel_rpcs::Runs;
 use crate::live_rpcs::LiveStreams;
@@ -70,7 +70,8 @@ impl EngineApi {
     #[must_use]
     pub fn into_sdk_service(self) -> ConnectService {
         let runtime = self.runtime.clone();
-        sdk_rpcs::register(Self::rpcs(Arc::new(self)), &runtime).service
+        let (callbacks, inbox) = Callbacks::channel();
+        sdk_rpcs::register(Self::rpcs(Arc::new(self)), (&runtime, callbacks)).service.calling_back(inbox)
     }
 
     fn serving(api: Arc<Self>) -> ConnectService {

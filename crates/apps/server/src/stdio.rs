@@ -33,11 +33,12 @@ use tokio::time::{Duration, Instant};
 use vc_contracts::engine::v1 as wire;
 use vc_contracts::{read_frame, write_frame};
 
+use crate::callbacks;
 use crate::envelope;
 use crate::service::{ConnectService, Reply};
 use crate::stdio_messages::{
-    BUSY, ENGINE_ERROR, INVALID_PARAMS, INVALID_REQUEST, NO_SUCH_METHOD, NOT_INITIALIZED, PARSE_ERROR, Parsed, Request,
-    failure, major, no_such_method, not_a_request, parse, rpc_name,
+    BUSY, ENGINE_ERROR, INVALID_PARAMS, INVALID_REQUEST, NO_SUCH_METHOD, NOT_A_REQUEST, NOT_INITIALIZED, PARSE_ERROR,
+    Parsed, Request, Response, failure, major, no_such_method, not_a_request, parse, rpc_name,
 };
 
 /// The engine.v1 contract version this server speaks; a client must share its major version.
@@ -77,6 +78,8 @@ struct Session {
     initialized: bool,
     calls: JoinSet<()>,
     enders: JoinSet<()>,
+    /// Where the client's answers to `callback.invoke` go, when the service makes callbacks.
+    responses: Option<mpsc::UnboundedSender<Response>>,
 }
 
 /// Where a call's stream messages go: the notification method, the `handle` and `id` each
@@ -94,7 +97,7 @@ struct Events {
 /// to [`GRACE`], and for its writes up to [`FLUSH`] past that wait, or to the end of the grace
 /// when later; a stream still running is told the session is stopping, and what is left is cut
 /// off.
-pub async fn serve_stdio<R, W, E>(service: ConnectService, (mut reader, writer, errors): (R, W, E)) -> SessionEnd
+pub async fn serve_stdio<R, W, E>(mut service: ConnectService, (mut reader, writer, errors): (R, W, E)) -> SessionEnd
 where
     R: AsyncBufRead + Unpin + Send,
     W: AsyncWrite + Unpin + Send + 'static,
@@ -105,15 +108,20 @@ where
     let (notes, to_stderr) = mpsc::unbounded_channel();
     let (writing, noting) =
         (tokio::spawn(write_out(writer, (answered, outbox))), tokio::spawn(write_notes(errors, to_stderr)));
+    let calling = service.take_callbacks().map(|inbox| callbacks::spawn(inbox, (out.clone(), notes.clone())));
+    let (responses, caller) = calling.unzip();
     let service = service.stopped_by(stopping);
     let (calls, enders) = (JoinSet::new(), JoinSet::new());
-    let mut session = Session { service, out, answers, notes, initialized: false, calls, enders };
+    let mut session = Session { service, out, answers, notes, initialized: false, calls, enders, responses };
     let end = session.serve(&mut reader).await;
     stop.send_replace(true);
     let deadline = Instant::now() + GRACE;
     session.wind_down(deadline).await;
     drop(session);
     let flushed = deadline.max(Instant::now() + FLUSH);
+    if let Some(caller) = caller {
+        finish(caller, flushed).await;
+    }
     finish(writing, flushed).await;
     finish(noting, flushed).await;
     end
@@ -180,6 +188,10 @@ impl Session {
             Ok(Parsed::Request(request)) => request,
             Ok(Parsed::Notification(method)) => {
                 self.notes.send(not_a_request(&method)).ok();
+                return None;
+            }
+            Ok(Parsed::Response(response)) => {
+                self.take_answer(response);
                 return None;
             }
             Err(refused) => {
@@ -266,6 +278,15 @@ impl Session {
     }
 
     /// Forgets the calls that have ended.
+    /// Gives the client's answer to the callbacks task; a server that makes no callbacks sent no
+    /// request, so it refuses the message as it refuses any other without a method.
+    fn take_answer(&self, response: Response) {
+        match &self.responses {
+            Some(responses) => drop(responses.send(response)),
+            None => self.send(failure(&json!(response.id), INVALID_REQUEST, NOT_A_REQUEST)),
+        }
+    }
+
     fn reap(&mut self) {
         while self.calls.try_join_next().is_some() {}
         while self.enders.try_join_next().is_some() {}
@@ -332,3 +353,7 @@ mod tests;
 #[cfg(test)]
 #[path = "stdio_calls_tests.rs"]
 mod calls_tests;
+
+#[cfg(test)]
+#[path = "stdio_callbacks_tests.rs"]
+mod callbacks_tests;

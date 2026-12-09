@@ -10,7 +10,7 @@ use vc_model::{Program, SourcePath};
 use crate::edit::{FileChange, internal};
 use crate::format::formatted;
 use crate::project::{Overlay, Valid};
-use crate::{CheckReport, CheckRequest, Engine, EngineError};
+use crate::{Callbacks, CheckReport, CheckRequest, Engine, EngineError};
 
 /// A program compiled without errors from overlay files: what a `vc sdk serve` program handle
 /// holds. The program is immutable and shared; a run of it plans it as `vc run` plans the files on
@@ -20,6 +20,7 @@ pub struct CompiledProgram {
     program: Arc<Program>,
     overlay: BTreeMap<String, String>,
     notices: Vec<String>,
+    callbacks: Option<Callbacks>,
 }
 
 impl CompiledProgram {
@@ -27,6 +28,23 @@ impl CompiledProgram {
     #[must_use]
     pub const fn overlay(&self) -> &BTreeMap<String, String> {
         &self.overlay
+    }
+
+    /// This program, its `callback:` hooks sent through `callbacks` when it runs (D1072): `vc sdk
+    /// serve`'s session channel. Without one a callback fails V5115.
+    #[must_use]
+    pub fn calling(self, callbacks: Callbacks) -> Self {
+        Self { callbacks: Some(callbacks), ..self }
+    }
+
+    /// The channel its callbacks go through, when it has one.
+    pub(crate) fn callbacks(&self) -> Option<Callbacks> {
+        self.callbacks.clone()
+    }
+
+    /// The program.
+    pub(crate) fn program(&self) -> &Program {
+        &self.program
     }
 
     /// The program and its compile's notices, which a run of it reports as `vc run` reports its
@@ -77,18 +95,8 @@ impl Engine {
         let overlay = changes.iter().map(|change| (change.path.clone(), change.after.clone())).collect();
         let (program, report) = self.check_compiled((&changes, Overlay::Sdk), &CheckRequest::default())?;
         let notices = report.notices.clone();
-        let program = program.map(|program| CompiledProgram { program, overlay, notices });
+        let program = program.map(|program| CompiledProgram { program, overlay, notices, callbacks: None });
         Ok(Compilation { program, report })
-    }
-
-    /// Each overlay file of `program` in the house style, as `vc fmt` writes it, by path: the
-    /// YAML `vc build` writes (D335). JSON text comes out as block YAML.
-    ///
-    /// # Errors
-    ///
-    /// [`EngineError::Edit`] when an overlay cannot be formatted without changing what it says.
-    pub fn export(&self, program: &CompiledProgram) -> Result<BTreeMap<String, String>, EngineError> {
-        program.overlay.iter().map(|(path, text)| Ok((path.clone(), exported(path, text)?))).collect()
     }
 
     /// `text` at `path` as a change to compile in place of the file there.
@@ -99,7 +107,7 @@ impl Engine {
 }
 
 /// `text`, an overlay file at `path` that compiled, in the house style.
-fn exported(path: &str, text: &str) -> Result<String, EngineError> {
+pub fn exported(path: &str, text: &str) -> Result<String, EngineError> {
     formatted(SourcePath::new(path).map_err(internal)?, text, false)
 }
 

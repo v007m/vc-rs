@@ -503,10 +503,14 @@ pub struct PlanRequest {
     pub sets: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(uint32, optional, tag="4")]
     pub repeat: ::core::option::Option<u32>,
+    /// A program handle from `Compile` (`vc sdk serve` only): plan that program in place of the
+    /// files on disk, as `RunRequest.program` runs it. Over Connect it is `failed_precondition`.
+    #[prost(string, tag="5")]
+    pub program: ::prost::alloc::string::String,
 }
 /// The plan, as `vc plan` prints it. Its rows are labelled offline and masked by the config's
 /// rules; no secret is loaded and no value drawn from the environment is shown (D316).
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PlanResponse {
     /// `4 tests (6 instances) in 2 files · beforeEach ×3 actions · profile dev`.
     #[prost(string, tag="1")]
@@ -523,6 +527,10 @@ pub struct PlanResponse {
     /// Problems that did not stop the plan, one line each.
     #[prost(string, repeated, tag="5")]
     pub notices: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Each test instance in run order, example rows and repeats unrolled, labelled as
+    /// `TestFinished` labels it: what an SDK's native test cases are made from.
+    #[prost(message, repeated, tag="6")]
+    pub planned: ::prost::alloc::vec::Vec<PlannedInstance>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunRequest {
@@ -2516,6 +2524,23 @@ pub struct ExportResponse {
     /// Each overlay file's YAML in the house style, by its project-relative path.
     #[prost(map="string, string", tag="1")]
     pub files: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+    /// The work left out because only the SDK's test runner can run it: a test whose tree, file
+    /// lifecycle or called api holds a callback, and any api file with one.
+    #[prost(message, repeated, tag="2")]
+    pub runner_only: ::prost::alloc::vec::Vec<RunnerOnly>,
+}
+/// Work `Export` left out of the files: it calls functions only the SDK that wrote it holds.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RunnerOnly {
+    /// The overlay file's project-relative path.
+    #[prost(string, tag="1")]
+    pub path: ::prost::alloc::string::String,
+    /// The test's full ID; empty when the whole file was left out.
+    #[prost(string, tag="2")]
+    pub test: ::prost::alloc::string::String,
+    /// The ids of the callbacks it holds, without the `callback:` prefix (`cb1`).
+    #[prost(string, repeated, tag="3")]
+    pub callbacks: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ReleaseRequest {

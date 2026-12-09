@@ -42,7 +42,8 @@ pub fn action_call(names: &Names, action: ActionId) -> Option<ApiCall> {
     called(names.program(), action)
 }
 
-fn body(test: &Test) -> &[ActionId] {
+/// The actions of `test`'s call or steps.
+pub fn body(test: &Test) -> &[ActionId] {
     match &test.body {
         TestBody::Call(action) => std::slice::from_ref(action),
         TestBody::Steps(steps) => steps,

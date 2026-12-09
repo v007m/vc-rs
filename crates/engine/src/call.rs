@@ -103,7 +103,7 @@ impl Engine {
         settings.apply(&mut program);
         let (profiles, names) = plan::profiles(&program, settings.profiles.as_ref())?;
         let (plan, draw) = (Arc::default(), Draw::new(None));
-        Ok(Prepared { program, plan, settings, profiles, names, notices, environment, dot_env, draw })
+        Ok(Prepared { program, plan, settings, profiles, names, notices, environment, dot_env, draw, callbacks: None })
     }
 
     /// The settings `request` layers, under its profiles, with its draft compiled in place of

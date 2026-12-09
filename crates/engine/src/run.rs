@@ -193,7 +193,7 @@ impl Engine {
         prepared: &Prepared,
         (inputs, plugins, secured): (RunInputs, &Hosts, &Secured),
     ) -> ActionCx {
-        let hooks = self.hook_runner(&prepared.program);
+        let hooks = Some(crate::callbacks::routed(self.hook_runner(&prepared.program), prepared.callbacks.clone()));
         let rules =
             MaskRules::standard().with_hooks(RuleHooks::new(hooks.clone(), inputs.secrets.clone()), &prepared.program);
         let auth = self.auth(Arc::clone(&secured.transport), plugins);
@@ -296,7 +296,8 @@ fn unwritten(chosen: Chosen) -> Chosen {
 /// What the run adds to its plan request: `rerun`, its setting flags, `--seed` and `--strict`.
 fn extra(request: &RunRequest, rerun: Vec<TestRow>) -> Extra {
     let program = request.program.as_ref().map(CompiledProgram::valid);
-    Extra { program, flags: request.flags(), rerun, seed: request.seed, strict: request.strict }
+    let callbacks = request.program.as_ref().and_then(CompiledProgram::callbacks);
+    Extra { program, callbacks, flags: request.flags(), rerun, seed: request.seed, strict: request.strict }
 }
 
 /// What a run's end needs besides its reporters: the seed and whether the run generated data
