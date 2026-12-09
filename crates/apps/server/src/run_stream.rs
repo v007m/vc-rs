@@ -64,6 +64,8 @@ pub async fn run_program(
     relayed
 }
 
+/// The report folder `out` names, `None` when empty; `invalid_argument` (V5132) when it is not
+/// a folder inside the project, checked before the run holds its handle (D671).
 async fn client_out(api: &Arc<EngineApi>, out: String) -> Result<Option<PathBuf>, ConnectError> {
     if out.is_empty() {
         return Ok(None);
