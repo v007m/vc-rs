@@ -18,6 +18,7 @@ import {
   type ListRunsResponseJson,
   ListRunsResponseSchema,
   type RunRequestJson,
+  RunResponseSchema,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
 import { type RunEventJson, RunEventSchema } from '../gen/vibranium/engine/v1/events_pb.js';
 import { ConnectionError, INVALID_PARAMS, JsonRpcClient, RpcError } from './client.js';
@@ -104,11 +105,14 @@ export class EngineClient {
     return checked(CompileResponseSchema, await this.#rpc.request('engine/compile', request));
   }
 
-  /** Runs, sending each event to `onEvent` as it arrives; resolves after the last one. */
+  /**
+   * Runs, sending each event to `onEvent` as it arrives; resolves after the last one. A
+   * notification carries the stream's `RunResponse` whole under `event` (D1044).
+   */
   async run(request: RunRequestJson, onEvent: (event: RunEventJson) => void): Promise<void> {
     await this.#rpc.request('engine/run', request, (params) => {
-      const event = (params as { event?: unknown }).event;
-      onEvent(checked(RunEventSchema, event));
+      const response = checked(RunResponseSchema, (params as { event?: unknown }).event);
+      onEvent(checked(RunEventSchema, response.event));
     });
   }
 

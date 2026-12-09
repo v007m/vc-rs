@@ -134,7 +134,7 @@ const run = (id, params) => {
       return send({ id, error });
     }
   }
-  const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { seq: String(seq), ...body } } });
+  const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { event: { seq: String(seq), ...body } } } });
   event(1, { warned: { warning: { message: JSON.stringify(params) } } });
   event(2, { futureKind: { x: 1 } });
   event(3, { runFinished: { status: params.selection?.ids?.includes('fails') ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: { passed: 2 } } });
@@ -149,7 +149,7 @@ const handle = (message) => {
     if (message.id === 'cb-1' && pendingCallback) {
       const { id, params } = pendingCallback;
       pendingCallback = undefined;
-      send({ method: 'engine/runEvent', params: { id, event: { seq: '1', warned: { warning: { message: JSON.stringify(message.error) } } } } });
+      send({ method: 'engine/runEvent', params: { id, event: { event: { seq: '1', warned: { warning: { message: JSON.stringify(message.error) } } } } } });
       send({ id, result: null });
       void params;
     }

@@ -364,7 +364,7 @@ describe('project', () => {
   it('fails the run on a malformed event, without an uncaught exception', async () => {
     await using p = fake();
     await expect(p.run({ select: 'malformed' })).rejects.toThrow(
-      /malformed vibranium.engine.v1.RunEvent/,
+      /malformed vibranium.engine.v1.RunResponse/,
     );
   });
 
