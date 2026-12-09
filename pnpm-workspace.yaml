@@ -4,5 +4,7 @@ packages:
   - sdks/*
 
 # esbuild (through tsup, sdks/typescript) finds its platform binary without its install script.
+# So does @parcel/watcher (through jest-haste-map, sdks/jest): its script only builds from source.
 allowBuilds:
   esbuild: false
+  '@parcel/watcher': false

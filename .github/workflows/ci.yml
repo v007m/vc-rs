@@ -135,7 +135,8 @@ jobs:
               - 'mise.toml'
               - '.github/workflows/**'
 
-  # #100: the TypeScript SDK's lint, typecheck, tests, build and the src/gen staleness check.
+  # #100: the TypeScript SDK's lint, typecheck, tests, build and the src/gen staleness check, then
+  # the Vitest and Jest plugins' (D338), which pnpm runs after the SDK they build on.
   # Runs only when the SDK, proto/ or the JS toolchain changes.
   sdk-typescript:
     needs: changes
@@ -147,7 +148,7 @@ jobs:
         with:
           install_args: "node pnpm buf"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @v007m/vibranium-sdk run ci
+      - run: pnpm --filter @v007m/vibranium-sdk --filter @v007m/vibranium-vitest --filter @v007m/vibranium-jest run ci
 
   # #100: the Python SDK's format, lint, strict typecheck, tests, the protobuf staleness check and
   # a wheel build (D339). uv is pinned by sdks/python's `required-version`; buf and protoc by mise.
