@@ -13,6 +13,7 @@ import { emitYaml } from '../yaml/emit.js';
 import { SourceMap } from '../yaml/sourcemap.js';
 import { CompileError, type Diagnostic, mapDiagnostic } from './diagnostics.js';
 import { EventStream, type RunEvent, toRunEvent } from './events.js';
+import { parseResponse } from './responses.js';
 import { MOST_PINNED, Slots } from './slots.js';
 
 /** A `--set` value. */
@@ -142,21 +143,6 @@ function totals(json: Partial<Record<keyof Totals, number>> | undefined): Totals
     skipped: json?.skipped ?? 0,
     allowedFailures: json?.allowedFailures ?? 0,
   };
-}
-
-/** The status and JSON body of `responseJson`, the response as `{status, headers, body, timing}`. */
-function parseResponse(json: string | undefined): { status?: number; body?: unknown } {
-  if (!json) return {};
-  try {
-    const response = JSON.parse(json) as { status?: unknown; body?: unknown } | null;
-    if (typeof response !== 'object' || response === null) return {};
-    return {
-      ...(typeof response.status === 'number' ? { status: response.status } : {}),
-      ...(response.body === undefined ? {} : { body: response.body }),
-    };
-  } catch {
-    return {};
-  }
 }
 
 /**
