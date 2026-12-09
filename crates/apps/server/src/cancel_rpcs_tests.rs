@@ -196,6 +196,25 @@ async fn a_find_waits_a_moment_for_its_run_to_open_and_then_gives_up() {
     assert_eq!(started.elapsed(), Duration::from_secs(1));
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_late_cancel_for_a_run_that_returned_never_stops_the_next_run_with_its_handle() {
+    let runs = std::sync::Arc::new(Runs::spawn(&tokio::runtime::Handle::current()));
+    let (first, interrupts) = vc_engine::interrupts();
+    runs.open("again", &first).await.unwrap();
+    drop(interrupts);
+    let started = tokio::time::Instant::now();
+    let finding = tokio::spawn({
+        let runs = runs.clone();
+        async move { runs.find("again".to_owned()).await.is_some() }
+    });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (next, _interrupts) = vc_engine::interrupts();
+    runs.open("again", &next).await.unwrap();
+    assert!(!finding.await.unwrap(), "the cancel was for the run that returned");
+    assert_eq!(started.elapsed(), Duration::from_millis(100), "and it said so at once");
+    assert!(runs.find("again".to_owned()).await.is_some(), "a cancel sent now finds the next run");
+}
+
 #[test]
 fn once_the_runtime_stops_no_run_is_kept() {
     let stopped = tokio::runtime::Builder::new_current_thread().build().unwrap();

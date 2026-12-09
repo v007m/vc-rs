@@ -4,7 +4,8 @@
 //! are abandoned. The running runs are known by their handles, which a task of their own keeps
 //! and looks up, so no state is shared; a run that has returned is forgotten at the next ask. A
 //! cancel sent together with its run can reach the keeper first: it waits up to [`OPENING`]
-//! for the run to open (D1066).
+//! for the run to open (D1066). A cancel for a handle whose run has returned is `not_found` at
+//! once, so a late cancel never stops a later run that reuses the handle (D1068).
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -23,6 +24,8 @@ const LONGEST: usize = 64;
 /// How long a cancel waits for a run with its handle to open, and how many cancels may wait.
 const OPENING: Duration = Duration::from_secs(1);
 const WAITING: usize = 64;
+/// How many handles of runs that have returned the keeper remembers.
+const RETURNED: usize = 256;
 
 /// Serves `Cancel`.
 pub fn register(rpcs: Rpcs) -> Rpcs {
@@ -67,7 +70,8 @@ impl Runs {
         Err(ConnectError::new(Code::AlreadyExists, format!("a run `{handle}` is already running")))
     }
 
-    /// The running run `handle`, or the one that opens with it within [`OPENING`].
+    /// The running run `handle`, or the one that opens with it within [`OPENING`]; none at once
+    /// for a handle whose run has returned.
     async fn find(&self, handle: String) -> Option<Interrupter> {
         if handle.is_empty() {
             return None;
@@ -97,17 +101,19 @@ async fn keep(mut asks: mpsc::UnboundedReceiver<Ask>) {
     }
 }
 
-/// The running runs by handle, and the finds waiting for a run to open, the oldest first.
+/// The running runs by handle, the finds waiting for a run to open and the handles of the runs
+/// that have returned since, the oldest first.
 #[derive(Default)]
 struct Kept {
     running: HashMap<String, Interrupter>,
     waiting: VecDeque<(String, oneshot::Sender<Interrupter>)>,
+    returned: VecDeque<String>,
 }
 
 impl Kept {
     /// Answers `ask`, once the runs that have returned and the finds that gave up are dropped.
     fn answer(&mut self, ask: Ask) {
-        self.running.retain(|_, run| !run.is_finished());
+        self.forget_returned();
         self.waiting.retain(|(_, reply)| !reply.is_closed());
         match ask {
             Ask::Open(handle, run, reply) => {
@@ -117,12 +123,24 @@ impl Kept {
         }
     }
 
+    /// Drops the runs that have returned and remembers their handles; past [`RETURNED`], the
+    /// oldest is forgotten.
+    fn forget_returned(&mut self) {
+        for (handle, _) in self.running.extract_if(|_, run| run.is_finished()) {
+            if self.returned.len() == RETURNED {
+                drop(self.returned.pop_front());
+            }
+            self.returned.push_back(handle);
+        }
+    }
+
     /// Keeps `run` as `handle`'s and hands it to the finds waiting for it; whether `handle` was
     /// free.
     fn open(&mut self, handle: String, run: Interrupter) -> bool {
         if self.running.contains_key(&handle) {
             return false;
         }
+        self.returned.retain(|named| *named != handle);
         let (waited, others) = std::mem::take(&mut self.waiting).into_iter().partition(|(named, _)| *named == handle);
         self.waiting = others;
         for (_, reply) in waited {
@@ -132,11 +150,15 @@ impl Kept {
         true
     }
 
-    /// Answers with the running run `handle`, or keeps `reply` until one opens; past
-    /// [`WAITING`] finds, the oldest gives up.
+    /// Answers with the running run `handle`, or keeps `reply` until one opens; a handle whose
+    /// run has returned is answered at once with none. Past [`WAITING`] finds, the oldest gives
+    /// up.
     fn find(&mut self, handle: String, reply: oneshot::Sender<Interrupter>) {
         if let Some(run) = self.running.get(&handle) {
             reply.send(run.clone()).ok();
+            return;
+        }
+        if self.returned.contains(&handle) {
             return;
         }
         if self.waiting.len() == WAITING {

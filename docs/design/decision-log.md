@@ -1700,6 +1700,7 @@ Round 135 (9 December 2026; #100 final fix pass, decided in design):
 
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
+| D1068 | A late cancel never stops a later run with the same handle | Handles are the client's and can repeat, and one keeper serves every client of a server. A cancel for a handle whose run has returned is `not_found` at once instead of waiting for a run to open (D1066), so a cancel that arrives after its run ended never stops a later, unrelated run that reuses the handle. The keeper remembers the last 256 such handles; a run that opens with one clears it. A cancel sent together with a run that reuses a handle is therefore `not_found`: give each run a fresh handle to cancel it early. | refines D1066 |
 | D1069 | A run aborted while it waits for a call slot is never sent | Past 64 calls at once, a run waits in the SDK's queue for a call slot, and `engine/cancel` does not wait in that queue. So when a run's `signal` aborts while it still waits, it leaves the queue and is never sent, instead of a cancel that could miss it (D1066 waits only 1 s for its run to open) and a run that starts later with nobody listening. A run already sent is cancelled by its handle, as D1065 says. | — |
 
 ## Open
