@@ -295,7 +295,7 @@ fn unwritten(chosen: Chosen) -> Chosen {
 
 /// What the run adds to its plan request: `rerun`, its setting flags, `--seed` and `--strict`.
 fn extra(request: &RunRequest, rerun: Vec<TestRow>) -> Extra {
-    let program = request.program.as_ref().map(CompiledProgram::program);
+    let program = request.program.as_ref().map(CompiledProgram::valid);
     Extra { program, flags: request.flags(), rerun, seed: request.seed, strict: request.strict }
 }
 

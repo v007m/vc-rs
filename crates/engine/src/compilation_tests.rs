@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
+use vc_interfaces::{CompileCacheError, CompileCacheStore};
 use vc_model::{Event, Sequenced};
 use vc_testkit::{FakeTransport, FakeVcs, status};
 
@@ -153,6 +154,32 @@ async fn a_run_of_a_program_runs_the_overlay_not_the_files_on_disk() {
 }
 
 /// The labels of the tests a run of `program` finished.
+/// A compile cache that cannot be read, so every compile has a notice.
+struct Unreadable;
+
+impl CompileCacheStore for Unreadable {
+    fn load(&self) -> Result<Option<Vec<u8>>, CompileCacheError> {
+        Err(CompileCacheError::Read { location: "cache".to_owned(), reason: "no disk".to_owned() })
+    }
+
+    fn save(&self, _bytes: &[u8]) -> Result<(), CompileCacheError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_run_of_a_program_reports_the_notices_of_its_compile() {
+    let transport = Arc::new(FakeTransport::new(|_, _| Ok(status(200))));
+    let engine: Engine =
+        builder(FakeVcs::default()).transport(transport).compile_cache(Arc::new(Unreadable)).build().unwrap();
+    let compiled = engine.compile(&overlay(&[(EXTRA, EXTRA_TEST)])).unwrap();
+    let notice = "the compile cache was not used: ";
+    assert!(compiled.report.notices.iter().any(|said| said.starts_with(notice)), "{:?}", compiled.report.notices);
+    let request = RunRequest { program: compiled.program, unrecorded: true, ..RunRequest::default() };
+    let report = engine.run(&request, interrupts().1).await.unwrap();
+    assert!(report.notices.iter().any(|said| said.starts_with(notice)), "{:?}", report.notices);
+}
+
 async fn ran(engine: &Engine, program: Option<crate::CompiledProgram>) -> Vec<String> {
     let (sender, mut feed) = mpsc::channel(1_024);
     let request = RunRequest { program, unrecorded: true, watch: Some(RunWatch::new(sender)), ..RunRequest::default() };

@@ -9,6 +9,7 @@ use vc_model::{Program, SourcePath};
 
 use crate::edit::{FileChange, internal};
 use crate::format::formatted;
+use crate::project::Valid;
 use crate::{CheckReport, CheckRequest, Engine, EngineError};
 
 /// A program compiled without errors from overlay files: what a `vc sdk serve` program handle
@@ -18,6 +19,7 @@ use crate::{CheckReport, CheckRequest, Engine, EngineError};
 pub struct CompiledProgram {
     program: Arc<Program>,
     overlay: BTreeMap<String, String>,
+    notices: Vec<String>,
 }
 
 impl CompiledProgram {
@@ -27,8 +29,10 @@ impl CompiledProgram {
         &self.overlay
     }
 
-    pub(crate) fn program(&self) -> Arc<Program> {
-        Arc::clone(&self.program)
+    /// The program and its compile's notices, which a run of it reports as `vc run` reports its
+    /// own compile's.
+    pub(crate) fn valid(&self) -> Valid {
+        (Arc::clone(&self.program), self.notices.clone())
     }
 }
 
@@ -69,7 +73,8 @@ impl Engine {
         let overlay = changes.iter().map(|change| (change.path.clone(), change.after.clone())).collect();
         let (program, report) = self.check_compiled(&changes, &CheckRequest::default())?;
         let program = program.filter(|_| !report.has_errors());
-        let program = program.map(|program| CompiledProgram { program, overlay });
+        let notices = report.notices.clone();
+        let program = program.map(|program| CompiledProgram { program, overlay, notices });
         Ok(Compilation { program, report })
     }
 

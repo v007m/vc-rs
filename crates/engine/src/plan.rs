@@ -14,7 +14,7 @@ use vc_planner::{ActiveProfiles, PlanError, PlanOptions, Selection};
 use crate::examples::{self, Draw};
 use crate::failed;
 use crate::ports::Layered;
-use crate::project::invalid;
+use crate::project::{Valid, invalid};
 use crate::run;
 use crate::settings::{Named, Settings};
 use crate::{Engine, EngineError, PlanRequest, SelectRequest};
@@ -99,9 +99,9 @@ pub struct Prepared {
 /// runs again, `--seed`, which the example rows are drawn with too, and `--strict` (D248).
 #[derive(Default)]
 pub struct Extra {
-    /// A program compiled already, from an SDK's overlays (D334), planned in place of the
-    /// project on disk.
-    pub program: Option<Arc<Program>>,
+    /// A program compiled already, from an SDK's overlays (D334), with its compile's notices,
+    /// planned in place of the project on disk.
+    pub program: Option<Valid>,
     pub flags: Vec<ConfigEntry>,
     pub rerun: Vec<TestRow>,
     pub seed: Option<u64>,
