@@ -1,0 +1,51 @@
+---
+title: "`vc build`"
+description: "Runs the project's SDK build, which writes its TypeScript and Python code tests as YAML under .vibranium/build/, where vc run finds them."
+sidebar: { order: 33 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Hands off to the project's own SDK, which loads the code tests (`*.vc.ts`, `test_*.py`) and writes their YAML to `.vibranium/build/ts/` or `.vibranium/build/py/`, mirroring the source path. `vc run`, `vc check`, the TUI and the web UI then read those files like any other: they are gitignored build output, and their file IDs drop the `.vibranium/build/<lang>/` prefix, so `services/users/crud.vc.ts` is `users.crud`. It is usually wired into `prebuild` or `pretest`.
+
+```console
+$ vc build [--portable]
+```
+
+## Options
+
+| Flag | Value | Description |
+| --- | --- | --- |
+| `--portable` | | Exits 1 when a test has an inline callback, which only the test runner can run |
+
+## Which SDK runs
+
+`vc build` looks only in the project, never for a global SDK, and starts no shell and no download:
+
+- **TypeScript** when `package.json` lists `@v007m/vibranium-sdk` in `dependencies` or `devDependencies`. It runs the installed package's `vibranium-sdk` bin with `node` from `PATH`. The package must resolve inside the project and the bin inside the package.
+- **Python** when `pyproject.toml` or a `requirements*.txt` at the root has a requirement named exactly `vibranium` (`pytest-vibranium` does not count). It runs `<python> -m vibranium build`, where `<python>` is `VIBRANIUM_PYTHON`, then `$VIRTUAL_ENV/bin/python`, then `.venv/bin/python` (`.venv\Scripts\python.exe` on Windows), then `python3`, then `python`.
+
+Both run when both are listed, TypeScript first. Each starts in the project root with `VIBRANIUM_BIN` set to this `vc`. With neither, `vc build` fails with [V5122](/vc-rs/reference/diagnostics/v5122/).
+
+## Diagnostics point at your code
+
+Next to each file it writes, the SDK writes `<file>.map.json`, which maps YAML lines to source lines. A diagnostic in a built file gets a note such as `built by vc build from services/users/crud.vc.ts:12:7`. A map over 1 MiB, or one whose source is not a path in the project, is ignored with a notice. A file with the same ID as a built one, in YAML or the other language, is a duplicate (V2001).
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Built |
+| 1 | `--portable` found tests that only the test runner can run |
+| 2 | The build found errors; or no SDK is listed (V5122), the listed Node SDK is not installed, or the project's Python cannot be found |
+| 70 | A build ended with any other code, or could not be started |
+| 130 | Cancelled |
+
+When both SDKs build, the worst code wins: 70, then 2, then 1, then 0.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="vc sdk" href="/vc-rs/reference/cli/sdk/" description="The engine the SDKs start, and their typed helpers." />
+  <LinkCard title="TypeScript SDK" href="/vc-rs/guides/typescript-sdk/" description="Writing tests in TypeScript." />
+</CardGrid>

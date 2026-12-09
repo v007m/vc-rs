@@ -43,6 +43,7 @@ mod approvals;
 mod authoring;
 mod body_files;
 mod body_shape;
+mod build_map;
 mod builder;
 mod cache;
 mod call;

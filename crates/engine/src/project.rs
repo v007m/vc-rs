@@ -9,9 +9,9 @@ use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_interfaces::{Discovery, SourceError, SourceFilter};
 use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
 
-use crate::adhoc;
 use crate::edit::{self, FileChange};
 use crate::{CheckReport, Engine, EngineError};
+use crate::{adhoc, build_map};
 
 /// The project as compiled: the program when nothing stops one, every diagnostic (discovery
 /// problems included), the files they point into and where the config writes a client key or
@@ -95,6 +95,7 @@ impl Engine {
         vc_interfaces::add_problems(&found.problems, &mut diagnostics, &mut files);
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
         vc_interfaces::add_yml_warnings(&found.assets, &mut diagnostics, &mut files);
+        notices.extend(build_map::point_back(&*self.sources, (&files, changes), &mut diagnostics));
         diagnostics.stamp(Stage::Unit);
         let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
         Ok(Compiled { program, diagnostics, files, notices, secrets, stages, assets: found.assets })

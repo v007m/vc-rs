@@ -62,6 +62,17 @@ fn leaves_out_other_files_skipped_folders_and_paths_outside_the_root() {
 }
 
 #[test]
+fn reports_what_vc_build_writes_but_nothing_else_in_vibranium() {
+    let event = modified(&[
+        "/project/.vibranium/build/ts/services/users/crud.test.yaml",
+        "/project/.vibranium/build/ts/services/users/crud.test.yaml.map.json",
+        "/project/.vibranium/build/go/services/users/crud.test.yaml",
+        "/project/.vibranium/cache/x.test.yaml",
+    ]);
+    assert_eq!(texts(&saved().of(&event)), [".vibranium/build/ts/services/users/crud.test.yaml"]);
+}
+
+#[test]
 fn reading_a_file_is_not_a_save() {
     let read = Event::new(EventKind::Access(AccessKind::Any)).add_path("/project/a.test.yaml".into());
     assert_eq!(saved().of(&read), Vec::<SourcePath>::new());

@@ -1,12 +1,13 @@
 //! M5 acceptance: the commands that write definitions (`init`, `new`, `rename`, `fmt`,
 //! `check --fix`, `skip`/`unskip`, `call --save-as-test`) and the ones that help while writing
-//! them (`explain`, `config explain`, `watch`, `completion`, `demo`, `sdk generate`). Every
+//! them (`explain`, `config explain`, `watch`, `completion`, `demo`, `sdk generate`, `build`). Every
 //! writing command goes through `parser::edit` and the engine's compile guard (D107): it keeps
 //! the bytes it does not change, and it refuses an edit that would add an error. Each test gets its own project and
 //! home folder.
 
 #![cfg(test)]
 
+mod build;
 mod call;
 mod completion;
 mod config;

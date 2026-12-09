@@ -380,7 +380,10 @@ fn a_build_mirror_through_a_link_that_leaves_the_project_is_not_compiled() {
     assert_not_compiled(&engine, file_link, "links to a file outside");
     let mirror = ".vibranium/build/py/services/users/extra.test.yaml";
     let kept = engine.compile(&[(mirror.to_owned(), MIRRORED.to_owned())].into());
-    assert!(kept.is_ok_and(|compiled| compiled.program.is_some()), "a mirror with no link is taken");
+    let report = kept.unwrap().report;
+    let messages: Vec<&str> = report.diagnostics.iter().map(|found| found.message.as_str()).collect();
+    let refused = format!("{file_link}: links to a file outside the project or a hidden one");
+    assert_eq!(messages, [refused.as_str()], "discovery refuses the link and takes the mirror with no link");
     assert_eq!(fs::read_to_string(outside.path().join("secret.test.yaml")).unwrap(), "kept\n");
     assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1, "nothing was written outside");
 }

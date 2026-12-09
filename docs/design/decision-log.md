@@ -1759,7 +1759,7 @@ Round 138 (9 December 2026; #100 the Python SDK as built, decided in design):
 | D1116 | A cancel on a closed session is quiet | When a run is cancelled while the SDK closes the session, and the connection is already gone, the Python SDK skips the cancel warning: the sidecar has ended and its runs with it. Any other refused cancel is still a `RuntimeWarning`, as TypeScript's `VIBRANIUM_CANCEL`. | |
 | D1117 | Making a Python platform wheel | `scripts/platform_wheel.py <vc-binary> <tag> <out-dir> [--from <pure-wheel>]` retags the pure wheel instead of building per platform, so every wheel of a release holds the same Python files. It accepts only `manylinux_*`/`musllinux_*` for x86_64 and aarch64, `macosx_*` for x86_64, arm64 and universal2, and `win_amd64`/`win_arm64`; the binary goes in as `vibranium/_bin/vc` (`vc.exe` on Windows) with mode 0755 and a fixed 1980 timestamp, WHEEL says `Root-Is-Purelib: false` and the one tag `py3-none-<tag>`, and RECORD is written fresh with SHA-256 digests. Exit 2 on a bad tag, a missing binary or bad arguments. | |
 
-Round 139 (9 December 2026; #100 `vc sdk generate` as built, decided in design):
+Round 140 (9 December 2026; #100 `vc sdk generate` as built, decided in design):
 
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
@@ -1767,7 +1767,7 @@ Round 139 (9 December 2026; #100 `vc sdk generate` as built, decided in design):
 | D1119 | The Python modules `vc sdk generate` writes | `vc_gen/__init__.py` imports none of the modules. An api with no vars is `def name() -> CallAction:`. A signature longer than 100 characters is written one parameter per line, and its `api_call(...)` likewise. Strings use JSON's escapes, which Python reads the same. | refines D1078 |
 | D1120 | The `vc sdk generate` command | `--out` is relative to the working folder, or to the project root with `--project`, as `vc schema export --out` is. Only the config and the selected api files are compiled. A file whose text would not change is not written. `--watch` uses the project's watcher and writes again after a save of an api file, the config or a file under `hooks/`; a failed write prints its error and the watch goes on. A file ID no api file has is a selection error, exit 2. | refines D1077, D1078 |
 
-Round 140 (9 December 2026; #100 `pytest-vibranium` as built, decided in design):
+Round 141 (9 December 2026; #100 `pytest-vibranium` as built, decided in design):
 
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
@@ -1779,11 +1779,24 @@ Round 140 (9 December 2026; #100 `pytest-vibranium` as built, decided in design)
 | D1126 | The plugin's options | `--vc-root DIR` (`vibranium_root`), `--vc-profile NAME` (`vibranium_profile`, repeatable, joined as `vc run -p` takes them), `--vc-set NAME=VALUE` (repeatable; a value with no `=` is a usage error) and the ini `vibranium_timeout`; a timeout that is not a number is a usage error. | |
 | D1127 | `vibranium.runner` | The SDK exposes its build loader (`CODE_TEST`, `find_modules`, `load_builders`) as `vibranium.runner`, so a test-runner plugin loads code tests exactly as `vc build` does, as `@v007m/vibranium-sdk/runner` does for TypeScript. | |
 
-Round 142 (9 December 2026; #100 the contract suite as built, decided in design):
+Round 142 (9 December 2026; #100 `vc build` and the build folder as built, decided in design):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1128 | How `vc build` starts the SDKs | Both SDKs build when the project lists both, Node first; a build that exits 130 stops the next. Detection reads the root's `package.json` (`dependencies`, `devDependencies`), `pyproject.toml` (any string in an array, so PEP 621 dependencies, optional dependencies and dependency groups, and a `vibranium =` key in a table whose name ends in `dependencies`, as Poetry writes it) and each root `requirements*.txt`, comparing names as PEP 503 normalizes them. The Node SDK's package folder must resolve inside the root and its `vibranium-sdk` bin inside that folder; a listed SDK that is not installed, or a bin that leads out, exits 2 before anything starts, as does a project whose Python cannot be found. A child that cannot be started counts as exit 70. The child inherits vc's environment and stdio. | refines D335, D1080 |
+| D1129 | Reading `.vibranium/build/` | The root walk leaves `.vibranium/` out; a second walk, rooted at `.vibranium/build/` and blind to the ignore files, reads `ts/` and `py/` under it, and nothing when `.vibranium` or `.vibranium/build` is a link. The `paths` globs never leave those files out, any other folder under `.vibranium/` stays out, and no file under `.vibranium/` is an asset, so the `.map.json` files are not. The watcher reports saves there through the same filter. | refines D335, D1081 |
+
+Round 143 (9 December 2026; #100 the contract suite as built, decided in design):
 
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
 | D1131 | What the contract suite's comparison ignores | Two CTRF reports compare equal once each drops the summary's and each test's `start`, `stop` and `duration`, the `actual` of a `timing.*` check, the values an `id` check met (`actual`, and an `expected` that is not a matcher; the demo hands ids out in the order tests that run at once reach it) and `results.extra.seed`, with tests and `results.extra.cleanups` sorted. Paths under `.vibranium/build/ts/` or `py/` read as their source paths. Against the site's hand-written YAML, places in a `.test.yaml` lose their line and column, as that file need not be laid out as the builders write it; the two code legs keep them. | refines D339 |
+
+Round 144 (9 December 2026; #100 source maps, decided in design):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1132 | Source-map notes | A diagnostic whose file is under `.vibranium/build/ts/` or `py/` gets the note "built by `vc build` from <source>:<line>:<column>" from the last map entry whose YAML line is at or before its line. A missing map adds nothing. A map over 1 MiB, not JSON, of a version other than 1, whose source is not a path in the project (absolute, `..`, or hidden), or with an entry that is not three numbers is ignored with one notice per file that names the map and the reason and never quotes it. A file an SDK overlay sends is not mapped from the disk, since its map there may be stale. | refines D1081 |
 
 ## Open
 

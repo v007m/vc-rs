@@ -1,0 +1,55 @@
+---
+title: "V5122 — No Vibranium SDK in the project for vc build"
+description: "vc build hands off to the project's own SDK, which loads the code tests and writes their YAML under .vibranium/build/."
+sidebar:
+  label: "V5122 No Vibranium SDK in the project for vc build"
+  order: 5122
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5122` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+`vc build` hands off to the project's own SDK, which loads the code tests and writes their YAML under
+`.vibranium/build/`. It looks only in the project: `@v007m/vibranium-sdk` in `package.json`'s `dependencies` or
+`devDependencies` for TypeScript, and a requirement named exactly `vibranium` in `pyproject.toml` or a
+`requirements*.txt` at the root for Python (`pytest-vibranium` and the like do not count). With neither, there is
+nothing to build: `vc build` exits 2 and starts nothing. There is no global lookup and no download. Add the SDK to the
+project, install it, and run `vc build` again.
+
+## Wrong
+
+`package.json` lists only the test runner.
+
+```json
+{"devDependencies": {"vitest": "^3.2.0"}}
+```
+
+## Right
+
+```json
+{"devDependencies": {"vitest": "^3.2.0", "@v007m/vibranium-sdk": "^0.1.0"}}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5122
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

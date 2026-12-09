@@ -1,5 +1,5 @@
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use vc_model::{FileKind, SourcePath};
+use vc_model::{BUILD_ROOTS, FileKind, SourcePath, build_mirror};
 
 use crate::SourceError;
 
@@ -9,12 +9,18 @@ const DEFAULT_EXCLUDE: [&str; 1] = ["**/node_modules"];
 /// Vibranium's own state (cache, history, reports) and git's: never definition files.
 const ALWAYS_EXCLUDED: [&str; 2] = [".vibranium", "**/.git"];
 
+/// The folder `vc build` writes into, which holds definition files though `.vibranium` is
+/// left out (D335).
+const BUILD: &str = ".vibranium/build";
+
 /// Which files discovery reads: the config's `paths.include` and `paths.exclude`.
 ///
 /// Globs match the path relative to the project root, with `/` separators: `*` stays within
 /// one folder and `**` crosses folders. An exclude glob that matches a folder leaves out
 /// everything in it. With no include globs, every file is included. `.vibranium/` and `.git/`
-/// folders are always left out; [`SourceFilter::default`] also leaves out `node_modules` ones.
+/// folders are always left out, but for the files `vc build` wrote under
+/// `.vibranium/build/<ts|py>/`, which the globs never leave out (D335);
+/// [`SourceFilter::default`] also leaves out `node_modules` ones.
 #[derive(Clone, Debug)]
 pub struct SourceFilter {
     include: Option<GlobSet>,
@@ -53,6 +59,9 @@ impl SourceFilter {
         let text = path.as_str();
         let included =
             |include: &GlobSet| include.is_match(text) || FileKind::from_path(path) == Some(FileKind::Config);
+        if build_mirror(text).is_some() {
+            return true;
+        }
         self.include.as_ref().is_none_or(included) && !self.skips(text)
     }
 
@@ -79,13 +88,18 @@ impl SourceFilter {
     #[must_use]
     pub fn asset(&self, relative: &str) -> Option<SourcePath> {
         let path = SourcePath::new(relative).ok()?;
-        (FileKind::from_path(&path).is_none() && !self.skips(path.as_str())).then_some(path)
+        let built = path.as_str().starts_with(".vibranium/");
+        (FileKind::from_path(&path).is_none() && !built && !self.skips(path.as_str())).then_some(path)
     }
 
     /// Whether `path` (a file or a folder, relative to the root) is excluded, by itself or
-    /// through a folder it is in. A walker uses this to skip whole folders.
+    /// through a folder it is in. A walker uses this to skip whole folders; it enters
+    /// `.vibranium` and `.vibranium/build` only on the way to the build output.
     #[must_use]
     pub fn skips(&self, path: &str) -> bool {
+        if on_the_way_to_build(path) || build_mirror(path).is_some() {
+            return false;
+        }
         let folders = path.match_indices('/').filter_map(|(at, _)| path.get(..at));
         folders.chain([path]).any(|part| self.exclude.is_match(part))
     }
@@ -96,6 +110,13 @@ impl Default for SourceFilter {
         let include: [&str; 0] = [];
         Self::new(&include, &DEFAULT_EXCLUDE).unwrap_or_else(|_| Self { include: None, exclude: GlobSet::empty() })
     }
+}
+
+/// Whether `path` is a folder a walker passes through to reach the build output:
+/// `.vibranium`, `.vibranium/build` or one of its language folders.
+fn on_the_way_to_build(path: &str) -> bool {
+    let languages = BUILD_ROOTS.iter().filter_map(|root| root.strip_suffix('/'));
+    [".vibranium", BUILD].into_iter().chain(languages).any(|folder| folder == path)
 }
 
 fn glob_set<'a>(globs: impl Iterator<Item = &'a str>) -> Result<GlobSet, SourceError> {
@@ -127,7 +148,7 @@ mod tests {
         assert!(!allows(&filter, "web/node_modules/x.api.yaml"));
         assert!(!allows(&filter, ".vibranium/cache/x.api.yaml"));
         assert!(!allows(&filter, ".git/x.api.yaml") && !allows(&filter, "sub/.git/x.api.yaml"));
-        assert!(filter.skips("web/node_modules") && filter.skips(".vibranium"));
+        assert!(filter.skips("web/node_modules") && filter.skips(".vibranium/cache"));
         assert!(!filter.skips("services"));
     }
 
@@ -195,7 +216,23 @@ mod tests {
         assert_eq!(filter.asset("services/users/users.api.yaml"), None, "a definition file is not an asset");
         assert_eq!(filter.asset("legacy/user.json"), None);
         assert_eq!(filter.asset(".vibranium/cache/compile.bin"), None);
+        assert_eq!(filter.asset(".vibranium/history.db"), None);
+        assert_eq!(filter.asset(".vibranium/build/ts/services/users/crud.test.yaml.map.json"), None);
         assert_eq!(filter.asset("k:v.json"), None);
+    }
+
+    #[test]
+    fn the_build_output_is_read_whatever_the_globs_say_and_the_rest_of_vibranium_is_not() {
+        let filter = SourceFilter::new(&["services/**"], &["services/legacy"]).unwrap();
+        assert!(allows(&filter, ".vibranium/build/ts/services/users/crud.test.yaml"));
+        assert!(allows(&filter, ".vibranium/build/py/services/legacy/old.test.yaml"));
+        assert!(!allows(&filter, ".vibranium/build/go/services/users/crud.test.yaml"), "only ts and py");
+        assert!(!allows(&filter, ".vibranium/reports/x.test.yaml") && !allows(&filter, ".vibranium/x.api.yaml"));
+        for folder in [".vibranium", ".vibranium/build", ".vibranium/build/ts", ".vibranium/build/py"] {
+            assert!(!filter.skips(folder), "{folder} leads to the build output");
+        }
+        assert!(filter.skips(".vibranium/cache") && filter.skips(".vibranium/build/go"));
+        assert!(filter.skips(".vibranium/history.db"));
     }
 
     #[test]
