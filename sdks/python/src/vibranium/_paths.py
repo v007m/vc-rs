@@ -12,6 +12,7 @@ BUILD_ROOT = ".vibranium/build/py/"
 """Where `python -m vibranium build` writes Python code tests as YAML, mirroring their source paths."""
 
 _CODE_SUFFIX = re.compile(r"(?:\.vc)?\.py$")
+_PYTEST_NAME = re.compile(r"^test_|_test$")
 _BUILD_PREFIX = re.compile(r"^\.vibranium/build/(?:ts|py)/")
 _KIND_FOLDER = re.compile(r"^(?:services|load)/")
 _WINDOWS_ROOT = re.compile(r"^(?:[A-Za-z]:|//)")
@@ -51,13 +52,18 @@ def site_source(site: CallSite) -> str:
 
 
 def overlay_path(source: str, kind: str) -> str:
-    """The overlay path of a code module's file: `services/users/test_crud.py` is `.vibranium/build/py/services/users/test_crud.test.yaml`."""
+    """The overlay path of a code module's file: `services/users/test_crud.py` is `.vibranium/build/py/services/users/crud.test.yaml`.
+
+    A pytest `test_` prefix or `_test` suffix is dropped with the `.py` (or `.vc.py`), as the
+    TypeScript SDK drops `.test` and `.spec`, so the file ID is the one a YAML file there has.
+    """
     if not _CODE_SUFFIX.search(source):
         raise ValueError(
             f"{source} is not a Python module (.py): give add() the path of the module that builds the file"
         )
-    stem = _CODE_SUFFIX.sub("", source)
-    return f"{BUILD_ROOT}{stem}.{kind}.yaml"
+    folder, _, name = _CODE_SUFFIX.sub("", source).rpartition("/")
+    name = _PYTEST_NAME.sub("", name) or name
+    return f"{BUILD_ROOT}{folder + '/' if folder else ''}{name}.{kind}.yaml"
 
 
 def file_id(path: str, kind: str) -> str:

@@ -111,11 +111,11 @@ def map_diagnostic(diagnostic: pb.Diagnostic, overlays: Overlays) -> Diagnostic:
     )
 
 
-def _place(file: str, line: int, column: int) -> str:
-    """A path relative to the working directory when it is under it; engine spans are project paths."""
+def _place(file: str, line: int, column: int, start: str | None) -> str:
+    """A path relative to `start` (the working directory) when under it; engine spans are project paths."""
     if os.path.isabs(file):
         try:
-            near = os.path.relpath(file)
+            near = os.path.relpath(file, start)
         except ValueError:
             near = ""
         if near and not near.startswith("..") and not os.path.isabs(near):
@@ -123,23 +123,26 @@ def _place(file: str, line: int, column: int) -> str:
     return f"{file}:{line}:{column}"
 
 
-def _where(item: CallSite | Location) -> str:
-    return _place(item.file, item.line, item.column)
+def _where(item: CallSite | Location, start: str | None) -> str:
+    return _place(item.file, item.line, item.column, start)
 
 
-def format_diagnostic(diagnostic: Diagnostic) -> str:
-    """`vc check`'s layout: the code and message, where, then its labels, notes and help."""
+def format_diagnostic(diagnostic: Diagnostic, start: str | None = None) -> str:
+    """`vc check`'s layout: the code and message, where, then its labels, notes and help.
+
+    Paths are relative to `start` when under it, the working directory when absent.
+    """
     lines = [f"{diagnostic.severity}[{diagnostic.code}]: {diagnostic.message}"]
     if diagnostic.site is not None:
-        lines.append(f"  --> {_where(diagnostic.site)}")
+        lines.append(f"  --> {_where(diagnostic.site, start)}")
     if diagnostic.at is not None:
-        at = _where(diagnostic.at)
+        at = _where(diagnostic.at, start)
         lines.append(f"  (in {at})" if diagnostic.site is not None else f"  --> {at}")
     if diagnostic.text:
         lines.append(f"   = {diagnostic.text}")
     for label in diagnostic.secondary:
         where = label.site or label.at
-        lines.append(f"   = {_where(where) + ': ' if where else ''}{label.text}")
+        lines.append(f"   = {_where(where, start) + ': ' if where else ''}{label.text}")
     lines += [f"   = note: {note}" for note in diagnostic.notes]
     lines += [f"   = help: {help_}" for help_ in diagnostic.help]
     lines += [f"   = fix: {fix.title}" for fix in diagnostic.fixes]

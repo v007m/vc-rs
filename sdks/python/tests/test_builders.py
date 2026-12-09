@@ -213,8 +213,26 @@ def test_refuses_duplicate_keys() -> None:
         (
             "services/users/test_crud.py",
             "test",
-            ".vibranium/build/py/services/users/test_crud.test.yaml",
-            "users.test_crud",
+            ".vibranium/build/py/services/users/crud.test.yaml",
+            "users.crud",
+        ),
+        (
+            "services/users/crud_test.py",
+            "test",
+            ".vibranium/build/py/services/users/crud.test.yaml",
+            "users.crud",
+        ),
+        (
+            "services/users/test_.py",
+            "test",
+            ".vibranium/build/py/services/users/test_.test.yaml",
+            "users.test_",
+        ),
+        (
+            "test_smoke.py",
+            "test",
+            ".vibranium/build/py/smoke.test.yaml",
+            "smoke",
         ),
         (
             "services/users/users.py",

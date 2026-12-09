@@ -64,6 +64,12 @@ class SiteMap:
                 return site
         return None
 
+    def within(self, file: str) -> SiteMap:
+        """Only the sites in `file`: a node a helper module built then maps to an ancestor."""
+        kept = SiteMap()
+        kept._sites = {path: site for path, site in self._sites.items() if site.file == file}
+        return kept
+
     def __len__(self) -> int:
         return len(self._sites)
 
