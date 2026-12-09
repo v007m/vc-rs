@@ -1779,6 +1779,12 @@ Round 140 (9 December 2026; #100 `pytest-vibranium` as built, decided in design)
 | D1126 | The plugin's options | `--vc-root DIR` (`vibranium_root`), `--vc-profile NAME` (`vibranium_profile`, repeatable, joined as `vc run -p` takes them), `--vc-set NAME=VALUE` (repeatable; a value with no `=` is a usage error) and the ini `vibranium_timeout`; a timeout that is not a number is a usage error. | |
 | D1127 | `vibranium.runner` | The SDK exposes its build loader (`CODE_TEST`, `find_modules`, `load_builders`) as `vibranium.runner`, so a test-runner plugin loads code tests exactly as `vc build` does, as `@v007m/vibranium-sdk/runner` does for TypeScript. | |
 
+Round 142 (9 December 2026; #100 the contract suite as built, decided in design):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1131 | What the contract suite's comparison ignores | Two CTRF reports compare equal once each drops the summary's and each test's `start`, `stop` and `duration`, the `actual` of a `timing.*` check, the values an `id` check met (`actual`, and an `expected` that is not a matcher; the demo hands ids out in the order tests that run at once reach it) and `results.extra.seed`, with tests and `results.extra.cleanups` sorted. Paths under `.vibranium/build/ts/` or `py/` read as their source paths. Against the site's hand-written YAML, places in a `.test.yaml` lose their line and column, as that file need not be laid out as the builders write it; the two code legs keep them. | refines D339 |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
