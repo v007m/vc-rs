@@ -59,6 +59,13 @@ describe('framing', () => {
     expect(new FrameDecoder().push(blank)).toEqual(['{}']);
   });
 
+  it('reads header lines as UTF-8, as vc does', () => {
+    const nbsp = Buffer.from('X-Name: é\r\nContent-Length: 2\r\n\u00a0\r\n{}', 'utf8');
+    expect(new FrameDecoder().push(nbsp)).toEqual(['{}']);
+    const invalid = Buffer.concat([Buffer.from('X: '), Buffer.from([0xff]), Buffer.from('\r\n')]);
+    expect(() => new FrameDecoder().push(invalid)).toThrow('a header line is not UTF-8');
+  });
+
   it('counts the 1 KiB line limit with the line ending, LF or CRLF', () => {
     const pad = (bytes: number): string => `X-Pad: ${'a'.repeat(bytes - 'X-Pad: '.length)}`;
     const lf = Buffer.from(`${pad(1023)}\nContent-Length: 2\n\n{}`);

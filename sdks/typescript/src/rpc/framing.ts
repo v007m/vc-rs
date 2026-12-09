@@ -7,6 +7,16 @@ const MAX_HEADER = 8 * 1024;
 /** The longest header line, its line ending included, as `vc sdk serve` reads them. */
 const MAX_LINE = 1024;
 const lineTooLong = (): FramingError => new FramingError(`a header line is over ${MAX_LINE} bytes`);
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/** A header line's text: UTF-8, as vc reads it. */
+function utf8(bytes: Buffer): string {
+  try {
+    return UTF8.decode(bytes);
+  } catch {
+    throw new FramingError('a header line is not UTF-8');
+  }
+}
 
 /** A stream that does not follow the `Content-Length` framing. */
 export class FramingError extends Error {
@@ -88,7 +98,7 @@ export class FrameDecoder {
         if (this.#buffer.length > MAX_HEADER) throw new FramingError('a header block never ends');
         return undefined;
       }
-      const line = this.#buffer.subarray(at, end).toString('ascii').trimEnd();
+      const line = utf8(this.#buffer.subarray(at, end)).trimEnd();
       at = end + 1;
       if (line === '') {
         if (length === undefined) throw new FramingError('a message has no Content-Length header');
