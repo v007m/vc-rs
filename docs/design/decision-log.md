@@ -1672,6 +1672,26 @@ Round 133 (9 December 2026; #100 phase 1, the engine.v1 sidecar as built, decide
 | D1047 | Frame limits on stdin | The sidecar reads with the plugin framing: a `Content-Length` that is not a number or is over 16 MiB, or a header line over 1 KiB, is -32700 and ends the session with exit 2. The error may quote the client's own header value; it never carries engine data. | refines D334 |
 | D1048 | `vc-server` is always linked into `vc` | `vc sdk serve` needs `EngineService` in every build, so `vc-cli` depends on `vc-server` without the `web-ui` feature; that feature now only adds the embedded UI and MCP over HTTP, and `vc ui` still exists only in a build with it. The extra size is the Connect router and its small dependencies. | refines D224, D334 |
 
+Round 134 (9 December 2026; #100 phase 2, the TypeScript SDK core as built, decided in design):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1049 | Where code files land | The TypeScript SDK adds each code file at `.vibranium/build/ts/<source path>`, with `.vc.ts` or `.ts` replaced by `.test.yaml` or `.api.yaml`, so its file ID is the source path's (D139) and a clash with a YAML file is V2001 at the builder call (D1045). | refines D334 |
+| D1050 | Matchers in TypeScript | Matchers live in an `is` namespace and on each check subject (`body('$.total').gt(0)`); the keys inside `body.match` are dotted paths, as in YAML. | — |
+| D1051 | Method setters | `get(path)` and the other method setters write the method and the path together, and a later one replaces an earlier one. | — |
+| D1052 | Call sites | A builder call's site is the first stack frame outside the SDK. | — |
+| D1053 | The source map | Spans are mapped back by parsing the written YAML again, rather than tracking positions while writing it, so the map always matches the text the engine read. | — |
+| D1054 | engine.v1 types stay internal | The generated engine.v1 types are not exported (D334). `RunEvent` reaches users as a `{type, seq, data}` union, and an event kind the SDK does not know is dropped, so a newer `vc` does not break an older SDK. | — |
+| D1055 | The SDK's own codegen | `sdks/typescript` has its own `buf.gen.yaml` and `pnpm run proto`, apart from the root one; `proto:check` fails when `src/gen` is stale, and the `sdk-typescript` CI job runs it. | — |
+| D1056 | Requests from the sidecar | Until tier 3 (D340) lands, any request the sidecar sends, `callback.invoke` included, is answered with -32601. | — |
+| D1057 | YAML the SDK writes | YAML 1.2, no line wrapping, flow lists of scalars, and a blank line between top-level blocks and between the items of `tests` and `apis`, so the output reads like hand-written files. | — |
+| D1058 | When the sidecar starts | On the first engine call, not when the project is opened; after a failed start, the next call starts a new one. | — |
+| D1059 | Protocol errors | A malformed message, or an event that fails validation, fails the whole connection rather than one call. | — |
+| D1060 | A sidecar that misbehaves at start | One that breaks the protocol while starting is closed after a 1 s grace. The error gives its exit code and stderr when it died, or says it broke the protocol when it is still alive. | — |
+| D1061 | Paths in SDK diagnostics | Builder-call locations are shown relative to the working directory, as test runners show them; engine locations stay relative to the project. | — |
+| D1062 | `run()` and its events | `run()` returns a real Promise with `.events()` added, and each call to `.events()` replays from the first event. | — |
+| D1063 | `call()` reaches the files on disk | `CallRequest` takes no program, so `call()` reaches only the apis on disk, not ones defined in code; it reports the response's `status` and `body`. Calling code-defined apis needs a program on `Call` later. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
