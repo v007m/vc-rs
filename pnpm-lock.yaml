@@ -170,6 +170,19 @@ importers:
         specifier: 5.4.2
         version: 5.4.2
 
+  sdks/contract:
+    dependencies:
+      '@v007m/vibranium-sdk':
+        specifier: workspace:^
+        version: link:../typescript
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   sdks/jest:
     dependencies:
       '@v007m/vibranium-sdk':
