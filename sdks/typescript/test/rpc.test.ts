@@ -176,6 +176,19 @@ describe('JSON-RPC client', () => {
     await expect(waiting).rejects.toThrow(/closed its output/);
   });
 
+  it('fails every request on an error with a null id, as the server sends for a bad message', async () => {
+    const { client } = wired((message, send) => {
+      if (message.method === 'bad')
+        send({ id: null, error: { code: -32700, message: 'not JSON' } });
+    });
+    const waiting = client.request('slow', {});
+    await expect(client.request('bad', {})).rejects.toThrow(
+      /the sidecar refused a message: not JSON \(-32700\)/,
+    );
+    await expect(waiting).rejects.toBeInstanceOf(ConnectionError);
+    await expect(client.request('later', {})).rejects.toBeInstanceOf(ConnectionError);
+  });
+
   it('fails on a body that is not JSON', async () => {
     const { client, toClient } = wired(() => undefined);
     const pending = client.request('x', {});

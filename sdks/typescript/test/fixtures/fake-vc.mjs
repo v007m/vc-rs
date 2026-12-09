@@ -1,9 +1,32 @@
 #!/usr/bin/env node
 // A stand-in for `vc sdk serve`: JSON-RPC 2.0 with Content-Length framing. FAKE_VC_MODE picks a
 // misbehaviour: `major` (contract 2.0.0), `exit` (dies at once), `trickle` (one byte per write),
-// `garbage` (bad framing), `callback` (asks the SDK for a tier-3 callback during a run).
+// `garbage` (bad framing), `callback` (asks the SDK for a tier-3 callback during a run),
+// `refuse` (refuses `initialize` as vc does another major, and stays up), `nullid` (answers the
+// first engine request with a parse error whose id is null). FAKE_VC_PID_FILE gets its pid.
+// Programs follow D1046: a clean compile replaces the handles not pinned, at most 64 are pinned,
+// and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long.
+import { writeFileSync } from 'node:fs';
+
 const mode = process.env.FAKE_VC_MODE ?? '';
 const argv = process.argv.slice(2);
+if (process.env.FAKE_VC_PID_FILE) writeFileSync(process.env.FAKE_VC_PID_FILE, String(process.pid));
+const MOST_PINNED = 64;
+const programs = new Map();
+let nextProgram = 0;
+const engineError = (code, message) => ({ code: -32000, message, data: { code } });
+const known = (handle) => {
+  if (!programs.has(handle)) throw engineError('not_found', `this session holds no program \`${handle}\``);
+};
+const keep = (pin) => {
+  for (const [handle, pinned] of programs) if (!pinned) programs.delete(handle);
+  if (pin && programs.size >= MOST_PINNED) {
+    throw engineError('resource_exhausted', `the session holds ${MOST_PINNED} pinned programs`);
+  }
+  const handle = `p${++nextProgram}`;
+  programs.set(handle, pin);
+  return handle;
+};
 
 if (mode === 'exit') {
   process.stderr.write('boom: no project here\n');
@@ -51,13 +74,20 @@ const diagnosticsFor = (overlay) => {
 };
 
 const handlers = {
-  'engine/compile': ({ overlay }) => {
+  'engine/compile': ({ overlay, pin }) => {
     const diagnostics = diagnosticsFor(overlay);
     const failed = diagnostics.some((d) => d.severity === 'SEVERITY_ERROR');
-    return { program: failed ? '' : 'prog-1', diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
+    return { program: failed ? '' : keep(pin === true), diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
   },
-  'engine/release': () => ({}),
-  'engine/export': ({ program }) => ({ files: { 'services/x.test.yaml': `program ${program}\n` } }),
+  'engine/release': ({ program }) => {
+    known(program);
+    programs.delete(program);
+    return {};
+  },
+  'engine/export': ({ program }) => {
+    known(program);
+    return { files: { 'services/x.test.yaml': `program ${program}\n` } };
+  },
   'engine/call': (params) => ({
     exit: params.api === 'users#fails' ? 1 : 0,
     text: `called ${params.api} with ${JSON.stringify(params)}`,
@@ -77,11 +107,19 @@ const handlers = {
 };
 
 const run = (id, params) => {
+  if (params.program) {
+    try {
+      known(params.program);
+    } catch (error) {
+      return send({ id, error });
+    }
+  }
   const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { seq: String(seq), ...body } } });
   event(1, { warned: { warning: { message: JSON.stringify(params) } } });
   event(2, { futureKind: { x: 1 } });
   event(3, { runFinished: { status: params.selection?.ids?.includes('fails') ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: { passed: 2 } } });
   event(4, { report: { exit: 0, seed: '7', notices: [] } });
+  if (params.selection?.ids?.includes('rejects')) return send({ id, error: engineError('invalid_argument', 'no test rejects') });
   if (params.selection?.ids?.includes('malformed')) event(5, { runStarted: { run: 'not a number' } });
   send({ id, result: null });
 };
@@ -98,17 +136,25 @@ const handle = (message) => {
     return;
   }
   const { id, method, params } = message;
+  if (method === 'initialize' && mode === 'refuse') {
+    const given = params?.contractVersion;
+    const reason = `this vc speaks engine contract 2.0.0 and the client ${given}: their major versions differ`;
+    return send({ id, error: { code: -32602, message: reason } });
+  }
   if (method === 'initialize') {
     initialized = true;
     const contractVersion = mode === 'major' ? '2.0.0' : '1.0.0';
     return send({ id, result: { contractVersion, vcVersion: JSON.stringify({ argv, cwd: process.cwd() }) } });
   }
   if (!initialized) return send({ id, error: { code: -32002, message: 'initialize first' } });
+  if (mode === 'nullid') return send({ id: null, error: { code: -32700, message: 'the message is not JSON' } });
   if (method === 'engine/run') {
     if (mode === 'callback') {
       pendingCallback = { id, params };
       return send({ id: 'cb-1', method: 'callback.invoke', params: { id: 'fn-1', input: {} } });
     }
+    const delay = Number(process.env.FAKE_VC_RUN_DELAY_MS ?? 0);
+    if (delay > 0) return void setTimeout(() => run(id, params), delay);
     return run(id, params);
   }
   const handler = handlers[method];

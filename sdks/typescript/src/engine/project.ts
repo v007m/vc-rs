@@ -13,6 +13,7 @@ import { emitYaml } from '../yaml/emit.js';
 import { SourceMap } from '../yaml/sourcemap.js';
 import { CompileError, type Diagnostic, mapDiagnostic } from './diagnostics.js';
 import { EventStream, type RunEvent, toRunEvent } from './events.js';
+import { MOST_PINNED, Slots } from './slots.js';
 
 /** A `--set` value. */
 export type SetValue = string | number | boolean;
@@ -167,6 +168,7 @@ export class Project implements AsyncDisposable {
   readonly root: string;
   readonly #options: ProjectOptions;
   readonly #files = new Map<string, Emitted>();
+  readonly #pins = new Slots(MOST_PINNED);
   #client: Promise<EngineClient> | undefined;
   #vcVersion: string | undefined;
 
@@ -209,20 +211,14 @@ export class Project implements AsyncDisposable {
 
   /** Compiles the project as `vc check` does and returns every diagnostic, mapped to the builder calls. */
   async check(): Promise<readonly Diagnostic[]> {
-    const program = await this.#compile(false);
-    if (program.handle) await (await this.#engine()).release(program.handle);
-    return program.diagnostics;
+    return this.#withProgram(false, async (program) => program.diagnostics);
   }
 
   /** The files the builders add, as the engine writes them in the house style. */
   async export(): Promise<Readonly<Record<string, string>>> {
-    const engine = await this.#engine();
-    const program = await this.#compiled();
-    try {
-      return program.handle ? ((await engine.export(program.handle)).files ?? {}) : {};
-    } finally {
-      if (program.handle) await engine.release(program.handle);
-    }
+    return this.#withProgram(true, async (program, engine) =>
+      program.handle ? ((await engine.export(program.handle)).files ?? {}) : {},
+    );
   }
 
   /** Runs tests; with no selection, every test in the project. */
@@ -312,47 +308,53 @@ export class Project implements AsyncDisposable {
     };
   }
 
-  async #compile(throwOnError: boolean): Promise<Program> {
+  /**
+   * Compiles the builders' files to a program pinned for `use` alone, so operations at once never
+   * evict each other's program (D1046), and releases it however `use` ends. A session pins at most
+   * `MOST_PINNED` programs; past that, operations wait for one to end.
+   */
+  async #withProgram<T>(
+    strict: boolean,
+    use: (program: Program, engine: EngineClient) => Promise<T>,
+  ): Promise<T> {
     const engine = await this.#engine();
-    const overlay = Object.fromEntries([...this.#files].map(([path, file]) => [path, file.text]));
-    const response = await engine.compile({ overlay });
-    const maps = new Map([...this.#files].map(([path, file]) => [path, file.map]));
-    const diagnostics = (response.diagnostics ?? []).map((json) => mapDiagnostic(json, maps));
-    const handle = response.program || undefined;
-    if (throwOnError && (!handle || diagnostics.some((item) => item.severity === 'error'))) {
-      if (handle) await engine.release(handle);
-      throw new CompileError(diagnostics);
-    }
-    return { handle, diagnostics };
-  }
-
-  #compiled(): Promise<Program> {
-    return this.#compile(true);
+    return this.#pins.hold(async () => {
+      const overlay = Object.fromEntries([...this.#files].map(([path, file]) => [path, file.text]));
+      const response = await engine.compile({ overlay, pin: true });
+      const handle = response.program || undefined;
+      try {
+        const maps = new Map([...this.#files].map(([path, file]) => [path, file.map]));
+        const diagnostics = (response.diagnostics ?? []).map((json) => mapDiagnostic(json, maps));
+        if (strict && (!handle || diagnostics.some((item) => item.severity === 'error'))) {
+          throw new CompileError(diagnostics);
+        }
+        return await use({ handle, diagnostics }, engine);
+      } finally {
+        if (handle) await engine.release(handle).catch(() => undefined);
+      }
+    });
   }
 
   async #run(options: RunOptions, events: EventStream<RunEvent>): Promise<RunResult> {
-    const engine = await this.#engine();
-    const program =
-      this.#files.size > 0 ? await this.#compiled() : { handle: undefined, diagnostics: [] };
-    let finished: RunEvent | undefined;
-    try {
+    const execute = async (program: Program, engine: EngineClient): Promise<RunResult> => {
+      let finished: RunEvent | undefined;
       await engine.run(this.#runRequest(options, program.handle), (json) => {
         const event = toRunEvent(json);
         if (!event) return;
         if (event.type === 'runFinished') finished = event;
         events.push(event);
       });
-    } finally {
-      if (program.handle) await engine.release(program.handle).catch(() => undefined);
-    }
-    const data = finished?.type === 'runFinished' ? finished.data : undefined;
-    const status = STATUS[data?.status ?? ''] ?? 'unknown';
-    return {
-      status,
-      ok: status === 'passed',
-      totals: totals(data?.totals),
-      diagnostics: program.diagnostics,
+      const data = finished?.type === 'runFinished' ? finished.data : undefined;
+      const status = STATUS[data?.status ?? ''] ?? 'unknown';
+      return {
+        status,
+        ok: status === 'passed',
+        totals: totals(data?.totals),
+        diagnostics: program.diagnostics,
+      };
     };
+    if (this.#files.size > 0) return this.#withProgram(true, execute);
+    return execute({ handle: undefined, diagnostics: [] }, await this.#engine());
   }
 
   #runRequest(options: RunOptions, program: string | undefined): RunRequestJson {

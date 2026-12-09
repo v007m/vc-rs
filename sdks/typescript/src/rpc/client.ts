@@ -34,6 +34,8 @@ export class ConnectionError extends Error {
 
 export const ENGINE_ERROR = -32000;
 export const METHOD_NOT_FOUND = -32601;
+/** What vc answers an `initialize` whose contract major it doesn't speak. */
+export const INVALID_PARAMS = -32602;
 
 type Id = number;
 interface Pending {
@@ -137,6 +139,11 @@ export class JsonRpcClient {
     }
     if (message.method !== undefined) {
       this.#incoming(message);
+      return;
+    }
+    if (message.id === null && message.error) {
+      const { code, message: text } = message.error;
+      this.fail(new ConnectionError(`the sidecar refused a message: ${text} (${code})`));
       return;
     }
     if (typeof message.id !== 'number') return;

@@ -1,10 +1,11 @@
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   CompileError,
+  ConnectionError,
   EngineError,
   SidecarError,
   VersionMismatchError,
@@ -23,8 +24,18 @@ const FAKE = fileURLToPath(new URL('./fixtures/fake-vc.mjs', import.meta.url));
 
 function fake(mode = '', extra: Partial<ProjectOptions> = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-sdk-')));
-  const env = { ...process.env, VIBRANIUM_BIN: FAKE, FAKE_VC_MODE: mode };
-  return project({ root, env, ...extra });
+  const env = { ...process.env, VIBRANIUM_BIN: FAKE, FAKE_VC_MODE: mode, ...extra.env };
+  return project({ ...extra, root, env });
+}
+
+/** Whether a process is still running. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The fake echoes what it got in a warning's message. */
@@ -76,6 +87,27 @@ describe('sidecar', () => {
     expect((error as Error).message).toMatch(
       /vc speaks engine contract 2.0.0, this SDK speaks 1.0.0/,
     );
+  });
+
+  it('maps a refused initialize to VersionMismatchError and stops the sidecar', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
+    const p = fake('refuse', { env: { FAKE_VC_PID_FILE: pidFile } });
+    const error = await p.listRuns().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(VersionMismatchError);
+    expect((error as Error).message).toMatch(
+      /vc refused this SDK's engine contract 1\.0\.0: this vc speaks engine contract 2\.0\.0/,
+    );
+    expect(alive(Number(readFileSync(pidFile, 'utf8')))).toBe(false);
+  });
+
+  it('fails every request when the sidecar sends an error with a null id', async () => {
+    await using p = fake('nullid');
+    const error = await p.listRuns().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConnectionError);
+    expect((error as Error).message).toMatch(
+      /the sidecar refused a message: the message is not JSON \(-32700\)/,
+    );
+    await expect(p.getRun()).rejects.toThrow(ConnectionError);
   });
 
   it('reports how the sidecar died, with its stderr', async () => {
@@ -221,7 +253,7 @@ describe('project', () => {
       record: false,
       strict: false,
       reports: [],
-      program: 'prog-1',
+      program: 'p1',
     });
     expect(result).toMatchObject({ status: 'failed', ok: false, totals: { passed: 2, failed: 0 } });
     const again: RunEvent[] = [];
@@ -242,10 +274,35 @@ describe('project', () => {
     expect(result).toMatchObject({ status: 'passed', ok: true, diagnostics: [] });
   });
 
+  it('runs at once on programs of their own, each pinned until it ends', async () => {
+    await using p = fake('', { env: { FAKE_VC_RUN_DELAY_MS: '20' } });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const [a, b] = await Promise.all([p.run({ tags: ['a'] }), p.run({ tags: ['b'] })]);
+    expect([a.status, b.status]).toEqual(['passed', 'passed']);
+  });
+
+  it('waits for a free pin past the 64 programs a session may pin', async () => {
+    await using p = fake('', { env: { FAKE_VC_RUN_DELAY_MS: '20' } });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const runs = Array.from({ length: 70 }, () => p.run());
+    expect((await Promise.all(runs)).every((run) => run.ok)).toBe(true);
+  });
+
+  it('releases its program on every path, failures included', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    for (let round = 0; round < 70; round += 1) {
+      await expect(p.run({ select: 'rejects' })).rejects.toThrow(EngineError);
+      await p.check();
+      await p.export();
+    }
+    await expect(p.run()).resolves.toMatchObject({ ok: true });
+  });
+
   it('exports the compiled files', async () => {
     await using p = fake();
     p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
-    expect(await p.export()).toEqual({ 'services/x.test.yaml': 'program prog-1\n' });
+    expect(await p.export()).toEqual({ 'services/x.test.yaml': 'program p1\n' });
   });
 
   it('calls an api and takes the status and body from its response', async () => {
@@ -276,6 +333,8 @@ describe('project', () => {
     expect(() => p.add(broken(), 'services/a.vc.ts')).toThrow(
       /two test files come from services\/a.vc.ts/,
     );
+    expect(() => p.add(broken(), './services/../services/a.vc.ts')).toThrow(/two test files/);
+    expect(() => p.add(broken(), '.\\services\\a.vc.ts')).toThrow(/two test files/);
     expect(() => p.add(broken())).toThrow(/not inside the project/);
     expect([...p.files().keys()]).toEqual(['.vibranium/build/ts/services/a.test.yaml']);
   });

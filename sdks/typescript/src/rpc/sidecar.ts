@@ -20,7 +20,7 @@ import {
   type RunRequestJson,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
 import { type RunEventJson, RunEventSchema } from '../gen/vibranium/engine/v1/events_pb.js';
-import { ConnectionError, JsonRpcClient } from './client.js';
+import { ConnectionError, INVALID_PARAMS, JsonRpcClient, RpcError } from './client.js';
 
 /** The engine.v1 contract version this SDK was generated from. */
 export const CONTRACT_VERSION = '1.0.0';
@@ -68,7 +68,15 @@ export class EngineClient {
   /** Connects over `channel` and exchanges contract versions. */
   static async connect(channel: Channel): Promise<{ client: EngineClient; vcVersion: string }> {
     const client = new EngineClient(channel);
-    const result = await client.#rpc.request('initialize', { contractVersion: CONTRACT_VERSION });
+    const result = await client.#rpc
+      .request('initialize', { contractVersion: CONTRACT_VERSION })
+      .catch(async (error: unknown) => {
+        if (!(error instanceof RpcError) || error.code !== INVALID_PARAMS) throw error;
+        await client.close();
+        throw new VersionMismatchError(
+          `vc refused this SDK's engine contract ${CONTRACT_VERSION}: ${error.message}`,
+        );
+      });
     const init: InitializeResponseJson = checked(InitializeResponseSchema, result);
     const theirs = init.contractVersion ?? '';
     if (major(theirs) !== major(CONTRACT_VERSION)) {
@@ -205,7 +213,10 @@ export async function startSidecar(
     const { client, vcVersion } = await EngineClient.connect(channel);
     return { client, vcVersion, child };
   } catch (error) {
-    if (!(error instanceof ConnectionError)) throw error;
+    if (!(error instanceof ConnectionError)) {
+      await channel.close();
+      throw error;
+    }
     await waitClose(child, DEATH_GRACE_MS);
     if (spawnError) throw new SidecarError(`could not start ${bin}: ${spawnError.message}`);
     if (child.exitCode === null && child.signalCode === null) {

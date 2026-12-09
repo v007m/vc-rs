@@ -75,6 +75,23 @@ describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
     expect(events.at(-1)?.type).toBe('report');
   });
 
+  it('runs two at once in one session, each on its own program', async () => {
+    await using p = project({ root: scratch() });
+    p.add(
+      testFile('Users from code').tests(
+        test('listsUsersFromCode').call('users#list').expect(status(200)),
+      ),
+      'services/users/fromcode.vc.ts',
+    );
+    const [a, b] = await Promise.all([
+      p.run({ select: 'users.fromcode', record: false }),
+      p.run({ tags: ['smoke'], record: false }),
+    ]);
+    expect(a).toMatchObject({ ok: true, totals: { passed: 1 } });
+    expect(b.ok).toBe(true);
+    expect((await p.check()).filter((d) => d.severity === 'error')).toEqual([]);
+  });
+
   it('runs the YAML tests by tag', async () => {
     await using p = project({ root: scratch() });
     const result = await p.run({ tags: ['smoke'], record: false });
