@@ -1,0 +1,20 @@
+name: Users service
+baseUrl: ${var.usersUrl}
+apis:
+  - id: createUser
+    name: Create a user
+    method: POST
+    path: /users
+    vars:
+      name: Ada
+    body:
+      email: ${var.email}
+      name: ${var.name}
+  - id: getUser
+    name: Get a user
+    path: /users/${var.userId}
+  - id: listUsers
+    name: List users
+    path: /users
+    query:
+      limit: ${var.limit}
