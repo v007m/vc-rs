@@ -84,7 +84,7 @@ describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
   it('calls an api from the files on disk', async () => {
     await using p = project({ root: scratch() });
     const result = await p.call('users#list');
-    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ ok: true, status: 200 });
     expect(Array.isArray(result.body)).toBe(true);
   });
 

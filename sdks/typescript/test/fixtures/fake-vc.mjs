@@ -61,7 +61,10 @@ const handlers = {
   'engine/call': (params) => ({
     exit: params.api === 'users#fails' ? 1 : 0,
     text: `called ${params.api} with ${JSON.stringify(params)}`,
-    responseJson: JSON.stringify({ id: 'u1' }),
+    responseJson:
+      params.api === 'users#fails'
+        ? 'not json'
+        : JSON.stringify({ status: 201, headers: {}, body: { id: 'u1' }, timing: { total: 1 } }),
     saved: [{ name: 'userId', from: 'users#create', value: 'u1' }],
     notices: ['a notice'],
     checks: [],

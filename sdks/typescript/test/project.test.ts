@@ -247,7 +247,7 @@ describe('project', () => {
     expect(await p.export()).toEqual({ 'services/x.test.yaml': 'program prog-1\n' });
   });
 
-  it('calls an api and parses its body', async () => {
+  it('calls an api and takes the status and body from its response', async () => {
     await using p = fake();
     const result = await p.call(
       'users#create',
@@ -257,12 +257,16 @@ describe('project', () => {
     expect(result).toMatchObject({
       exit: 0,
       ok: true,
+      status: 201,
       body: { id: 'u1' },
       saved: [{ name: 'userId', from: 'users#create', value: 'u1' }],
       notices: ['a notice'],
     });
     expect(result.text).toContain('"vars":["name=Ada","age=36"],"keep":true,"profiles":["ci"]');
-    expect((await p.call('users#fails')).ok).toBe(false);
+    const failed = await p.call('users#fails');
+    expect(failed.ok).toBe(false);
+    expect(failed).not.toHaveProperty('body');
+    expect(failed).not.toHaveProperty('status');
   });
 
   it('refuses two files from one source path, and keeps paths in the project', () => {

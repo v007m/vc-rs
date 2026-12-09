@@ -99,6 +99,8 @@ export interface CallResult {
   readonly ok: boolean;
   /** As `vc call` prints it. */
   readonly text: string;
+  /** The response's status code, when a response came. */
+  readonly status?: number;
   /** The response body, when it was JSON. */
   readonly body?: unknown;
   readonly saved: readonly SavedValue[];
@@ -141,12 +143,18 @@ function totals(json: Partial<Record<keyof Totals, number>> | undefined): Totals
   };
 }
 
-function parseBody(json: string | undefined): unknown {
-  if (json === undefined || json === '') return undefined;
+/** The status and JSON body of `responseJson`, the response as `{status, headers, body, timing}`. */
+function parseResponse(json: string | undefined): { status?: number; body?: unknown } {
+  if (json === undefined || json === '') return {};
   try {
-    return JSON.parse(json) as unknown;
+    const response = JSON.parse(json) as { status?: unknown; body?: unknown } | null;
+    if (typeof response !== 'object' || response === null) return {};
+    return {
+      ...(typeof response.status === 'number' ? { status: response.status } : {}),
+      ...(response.body === undefined ? {} : { body: response.body }),
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -247,7 +255,7 @@ export class Project implements AsyncDisposable {
       exit,
       ok: exit === 0,
       text: response.text ?? '',
-      body: parseBody(response.responseJson),
+      ...parseResponse(response.responseJson),
       saved: (response.saved ?? []).map((s) => ({
         name: s.name ?? '',
         from: s.from ?? '',
