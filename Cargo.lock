@@ -6008,6 +6008,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "vc-contracts",
  "vc-interfaces",
  "vc-testkit",
 ]
@@ -6191,6 +6192,8 @@ dependencies = [
  "pbjson",
  "prost",
  "serde",
+ "serde_json",
+ "tokio",
  "vc-model",
 ]
 

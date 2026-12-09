@@ -1,11 +1,12 @@
-//! The LSP framing of each JSON-RPC message on a plugin's stdin and stdout: a
-//! `Content-Length: <bytes>` header, a blank line, then the JSON body.
+//! The LSP framing of each JSON-RPC message on stdio: a `Content-Length: <bytes>` header, a
+//! blank line, then the JSON body. Plugins speak it to the host and an SDK to `vc sdk serve`
+//! (D334); both take it from here, so the two cannot drift (D1047).
 
 use serde_json::Value;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 
-/// The largest message a plugin may send: 16 MiB.
-pub const MAX_MESSAGE: usize = 16 * 1024 * 1024;
+/// The largest message read: 16 MiB.
+pub const MAX_FRAME: usize = 16 * 1024 * 1024;
 
 /// The longest header line read, end of line included; a longer one is refused unread.
 const MAX_HEADER: usize = 1024;
@@ -14,9 +15,9 @@ const MAX_HEADER: usize = 1024;
 ///
 /// # Errors
 ///
-/// Why the bytes are not a message: those of [`read_body`], or a body that is not JSON.
-pub async fn read<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<Value>, String> {
-    let Some(body) = read_body(reader).await? else { return Ok(None) };
+/// Why the bytes are not a message: those of [`read_frame`], or a body that is not JSON.
+pub async fn read_json_frame<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<Value>, String> {
+    let Some(body) = read_frame(reader).await? else { return Ok(None) };
     serde_json::from_slice(&body).map(Some).map_err(|error| format!("a message is not JSON: {error}"))
 }
 
@@ -26,12 +27,12 @@ pub async fn read<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Opti
 /// # Errors
 ///
 /// Why the bytes are not a message: a header line over 1 KiB, a missing or bad
-/// `Content-Length`, a body over [`MAX_MESSAGE`], or a stream that ends inside one. After an
+/// `Content-Length`, a body over [`MAX_FRAME`], or a stream that ends inside one. After an
 /// error the stream is no longer at a message.
-pub async fn read_body<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<Vec<u8>>, String> {
+pub async fn read_frame<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<Vec<u8>>, String> {
     let Some(length) = content_length(reader).await? else { return Ok(None) };
-    if length > MAX_MESSAGE {
-        return Err(format!("a message of {length} bytes is over the {MAX_MESSAGE}-byte limit"));
+    if length > MAX_FRAME {
+        return Err(format!("a message of {length} bytes is over the {MAX_FRAME}-byte limit"));
     }
     let mut body = vec![0; length];
     reader.read_exact(&mut body).await.map_err(|error| format!("the stream ended inside a message: {error}"))?;
@@ -42,8 +43,8 @@ pub async fn read_body<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result
 ///
 /// # Errors
 ///
-/// When the stream cannot be written: the plugin closed its stdin or stopped.
-pub async fn write<W: AsyncWrite + Unpin + Send>(writer: &mut W, message: &Value) -> std::io::Result<()> {
+/// When the stream cannot be written, such as a reader that has gone.
+pub async fn write_frame<W: AsyncWrite + Unpin + Send>(writer: &mut W, message: &Value) -> std::io::Result<()> {
     let body = message.to_string();
     writer.write_all(format!("Content-Length: {}\r\n\r\n{body}", body.len()).as_bytes()).await?;
     writer.flush().await
@@ -96,7 +97,7 @@ fn header_length(header: &str) -> Result<Option<usize>, String> {
 mod tests {
     use serde_json::json;
 
-    use super::{MAX_MESSAGE, read, read_body, write};
+    use super::{MAX_FRAME, read_frame, read_json_frame as read, write_frame as write};
 
     #[tokio::test]
     async fn a_written_message_reads_back_and_the_end_is_none() {
@@ -129,7 +130,7 @@ mod tests {
             let read = read(&mut reader).await.unwrap_err();
             assert!(read.starts_with(error), "{read}");
         }
-        let huge = format!("Content-Length: {}\r\n\r\n", MAX_MESSAGE + 1);
+        let huge = format!("Content-Length: {}\r\n\r\n", MAX_FRAME + 1);
         assert!(read(&mut huge.as_bytes()).await.unwrap_err().contains("over the"));
         let overflow = format!("Content-Length: 1{}\r\n\r\n", "0".repeat(40));
         assert!(read(&mut overflow.as_bytes()).await.unwrap_err().contains("is not a Content-Length"));
@@ -172,7 +173,7 @@ mod tests {
     #[tokio::test]
     async fn a_body_that_is_not_json_leaves_the_stream_at_the_next_message() {
         let mut reader: &[u8] = b"Content-Length: 3\r\n\r\nnotContent-Length: 2\r\n\r\n{}";
-        assert_eq!(read_body(&mut reader).await, Ok(Some(b"not".to_vec())));
+        assert_eq!(read_frame(&mut reader).await, Ok(Some(b"not".to_vec())));
         assert_eq!(read(&mut reader).await, Ok(Some(json!({}))));
     }
 }

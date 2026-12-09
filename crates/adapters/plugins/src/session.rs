@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncRead, BufReader};
 use tokio::process::{Child, ChildStdin};
 use tokio::sync::{mpsc, oneshot};
+use vc_contracts::{read_json_frame, write_frame};
 use vc_interfaces::{CALL_DEADLINE, PERMISSION_DENIED, PluginError, Secrets};
 
-use crate::framing;
 use crate::rpc::{self, Incoming, METHOD_NOT_FOUND};
 
 /// How long a plugin has to answer `shutdown`, and then to exit, before it is killed.
@@ -124,7 +124,7 @@ impl Session {
 
     /// Writes `message` to the plugin's stdin, which it must read within `within`.
     async fn write(&mut self, message: &Value, within: Duration) -> Result<(), PluginError> {
-        match tokio::time::timeout(within, framing::write(&mut self.stdin, message)).await {
+        match tokio::time::timeout(within, write_frame(&mut self.stdin, message)).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => Err(self.crashed(format!("cannot write to it: {error}"))),
             Err(_) => Err(self.crashed(format!("it did not read its input within {within:?}"))),
@@ -213,7 +213,7 @@ fn messages(stdout: impl AsyncRead + Unpin + Send + 'static, room: usize) -> mps
     let (sender, receiver) = mpsc::channel(room);
     tokio::spawn(async move {
         let mut reader = BufReader::new(stdout);
-        while let Some(read) = framing::read(&mut reader).await.transpose() {
+        while let Some(read) = read_json_frame(&mut reader).await.transpose() {
             let broken = read.is_err();
             let full = sender.capacity() <= 1;
             let read = if full { Err(flooded(room)) } else { read };

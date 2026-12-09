@@ -1,6 +1,6 @@
 //! `vc sdk serve`: a service over stdin and stdout for the SDKs (D334), beside the Connect
 //! transport. Each message is JSON-RPC 2.0 in the LSP framing plugins use, a `Content-Length`
-//! header, a blank line and the JSON body, no larger than [`vc_engine::MAX_FRAME`].
+//! header, a blank line and the JSON body, no larger than [`vc_contracts::MAX_FRAME`].
 //!
 //! The first request is `initialize` with the client's contract version; a client of another
 //! major version is refused with a message naming both, and `data` that says so
@@ -23,7 +23,7 @@ use tokio::io::{AsyncBufRead, AsyncWrite};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 use vc_contracts::engine::v1 as wire;
-use vc_engine::{read_frame, write_frame};
+use vc_contracts::{read_frame, write_frame};
 
 use crate::envelope;
 use crate::service::{ConnectService, Reply};

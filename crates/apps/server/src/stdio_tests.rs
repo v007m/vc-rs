@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncWriteExt as _, BufReader, DuplexStream, ReadHalf, WriteHalf};
 use tokio::task::JoinHandle;
 use vc_contracts::engine::v1 as wire;
-use vc_engine::{read_frame, write_frame};
+use vc_contracts::{read_frame, write_frame};
 
 use super::{CONTRACT_VERSION, SessionEnd, major, rpc_name, serve_stdio};
 use crate::engine_fixture::{SECRET, project};
@@ -233,7 +233,7 @@ async fn a_frame_that_is_not_one_ends_the_session() {
     for frame in [
         "Content-Length: abc\r\n\r\n{}".to_owned(),
         format!("Content-Length: {}\r\n\r\n", u64::MAX),
-        format!("Content-Length: {}\r\n\r\n", vc_engine::MAX_FRAME + 1),
+        format!("Content-Length: {}\r\n\r\n", vc_contracts::MAX_FRAME + 1),
         format!("X-Long: {}\r\n\r\n", "a".repeat(2_000)),
         "\r\n".to_owned(),
     ] {

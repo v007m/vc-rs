@@ -7,8 +7,10 @@
 //! refers to its sibling packages by path.
 
 mod convert;
+mod framing;
 
 pub use convert::{count, millis};
+pub use framing::{MAX_FRAME, read_frame, read_json_frame, write_frame};
 
 /// `vibranium.results.v1`: run, test, check and exchange records.
 pub mod results {
