@@ -10,7 +10,7 @@ __vibranium_generated__ = True
 
 HookName = Literal["checkTotal", "seedProducts"]
 
-HOOKS: dict[str, str] = {
+HOOKS: dict[HookName, str] = {
     "checkTotal": "/hooks/seed.ts#checkTotal",
     "seedProducts": "/hooks/seed.ts#seedProducts",
 }

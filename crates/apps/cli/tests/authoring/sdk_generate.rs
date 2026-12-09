@@ -32,7 +32,7 @@ fn a_pyproject_gets_the_vc_gen_package_under_out_for_the_file_ids_given() {
     project.write("services/orders/orders.api.yaml", "apis:\n  - id: list\n    path: /orders\n");
     project.vc(&["sdk", "generate", "--out", "tests", "users"]).assert().success();
     let module = project.read("tests/vc_gen/users.py");
-    assert!(module.contains("def list(*, baseUrl: Valueish | Unset = UNSET) -> CallAction:\n"), "{module}");
+    assert!(module.contains("def list_(*, base_url: Valueish | Unset = UNSET) -> CallAction:\n"), "{module}");
     assert!(module.contains("__vibranium_generated__ = True\n"), "{module}");
     assert!(project.exists("tests/vc_gen/__init__.py") && project.exists("tests/vc_gen/hooks.py"));
     assert!(!project.exists("tests/vc_gen/orders.py"), "only the api files named");

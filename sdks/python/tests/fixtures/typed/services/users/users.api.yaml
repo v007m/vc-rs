@@ -18,3 +18,8 @@ apis:
     path: /users
     query:
       limit: ${var.limit}
+  - id: list
+    name: List users from a cursor
+    path: /users/all
+    query:
+      from: ${var.from}

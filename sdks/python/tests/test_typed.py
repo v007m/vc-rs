@@ -1,7 +1,8 @@
 """The `vc_gen` package `vc sdk generate --lang py` writes (D1078, D1119), used as tests use it.
 
 `tests/fixtures/typed/vc_gen` was written by `vc sdk generate --lang py` from the project beside
-it; with a real `vc` in `VIBRANIUM_BIN`, the last test writes it again and compares."""
+it; with a real `vc` in `VIBRANIUM_BIN`, the last test writes it again and compares. The package
+must pass `ruff check` (with the builtin and naming rules) and `mypy --strict` (D1134)."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from mypy import api as mypy_api
+from ruff.__main__ import find_ruff_bin
 
 from vibranium import CallAction, body, emit_yaml, fake, fn, test, test_file, v
 
@@ -40,11 +42,12 @@ def test_an_api_function_writes_the_call_its_api_id_names() -> None:
         .before(fn(hooks.hook("seedProducts")))
         .steps(
             users.create_user(email=fake.internet.email()).save(userId=body("$.id")),
-            users.get_user(userId=v("userId")),
-            users.list_users(),
+            users.get_user(user_id=v("userId")),
+            users.list_users(limit=10),
+            users.list_(from_="abc"),
         )
     )
-    assert isinstance(users.list_users(), CallAction)
+    assert isinstance(users.list_users(limit=10), CallAction)
     assert emit_yaml(made.build().tree) == (
         "name: Users\n"
         "\n"
@@ -62,6 +65,11 @@ def test_an_api_function_writes_the_call_its_api_id_names() -> None:
         "        vars:\n"
         "          userId: ${var.userId}\n"
         "      - call: users#listUsers\n"
+        "        vars:\n"
+        "          limit: 10\n"
+        "      - call: users#list\n"
+        "        vars:\n"
+        "          from: abc\n"
     )
 
 
@@ -78,20 +86,27 @@ def test_mypy_rejects_a_var_the_api_does_not_have(tmp_path: Path) -> None:
     shutil.copytree(TYPED / "vc_gen", tmp_path / "vc_gen")
     script = tmp_path / "uses_gen.py"
     script.write_text(
-        "from vc_gen import users\n"
+        "from vc_gen import hooks, users\n"
         "\n"
-        "users.get_user(userId='1')\n"
-        "users.get_user(userid='1')  # wrong case\n"
-        "users.list_users('1')  # positional\n",
+        "users.get_user(user_id='1')\n"
+        "users.get_user(userId='1')  # the var's own name\n"
+        "users.list_users(limit='1')\n"
+        "users.list_users('1')  # positional\n"
+        "users.create_user(name='Ann')  # no email\n"
+        "hooks.hook('seedProducts')\n"
+        "hooks.hook('nope')\n",
         encoding="utf-8",
     )
     out, _, status = mypy_api.run(
         ["--strict", "--no-incremental", "--cache-dir", os.devnull, str(script)]
     )
     assert status == 1, out
-    assert 'Unexpected keyword argument "userid" for "get_user"' in out
+    assert 'Unexpected keyword argument "userId" for "get_user"' in out
     assert 'Too many positional arguments for "list_users"' in out
-    assert "uses_gen.py:3:" not in out, "a var the api has is fine"
+    assert 'Missing named argument "email" for "create_user"' in out
+    assert "uses_gen.py:9: error: Argument 1 has incompatible type" in out, "a hook name it lacks"
+    for fine in (3, 5, 8):
+        assert f"uses_gen.py:{fine}:" not in out, f"line {fine} is fine"
 
 
 def test_the_generated_modules_pass_mypy_strict() -> None:
@@ -99,6 +114,19 @@ def test_the_generated_modules_pass_mypy_strict() -> None:
         ["--strict", "--no-incremental", "--cache-dir", os.devnull, str(TYPED / "vc_gen")]
     )
     assert status == 0, out
+
+
+def test_the_generated_modules_pass_ruff() -> None:
+    ruff = find_ruff_bin()
+    rules = "E,W,F,I,B,UP,N,A,ANN,RUF,SIM,PL"
+    for check in (["check", "--select", rules], ["format", "--check"]):
+        done = subprocess.run(
+            [ruff, *check, "--isolated", "--line-length", "100", str(TYPED / "vc_gen")],
+            capture_output=True,
+            check=False,
+            text=True,
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
 
 
 def _real_vc() -> str | None:

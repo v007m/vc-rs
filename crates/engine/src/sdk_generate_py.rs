@@ -1,7 +1,8 @@
 //! The `vc_gen` package (D1078): `vc_gen/<file ID, . as _>.py` per api file, with a keyword-only
-//! function per api that gives an `api_call(...)`, every var optional; `vc_gen/hooks.py` with
-//! the hook names; and `vc_gen/__init__.py`. Each module sets `__vibranium_generated__`, so the
-//! SDK records call sites past it.
+//! function per api that gives an `api_call(...)`, with snake_case parameters and no default for a
+//! var the api needs (D1134); `vc_gen/hooks.py` with the hook names, which `hook()` takes; and
+//! `vc_gen/__init__.py`. Each module sets `__vibranium_generated__`, so the SDK records call sites
+//! past it.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -18,10 +19,89 @@ const KEYWORDS: &[&str] = &[
     "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
 ];
 
+/// The builtins a name would shadow (ruff's A001 and A002); the others are not lowercase.
+const BUILTINS: &[&str] = &[
+    "abs",
+    "aiter",
+    "all",
+    "anext",
+    "any",
+    "ascii",
+    "bin",
+    "bool",
+    "breakpoint",
+    "bytearray",
+    "bytes",
+    "callable",
+    "chr",
+    "classmethod",
+    "compile",
+    "complex",
+    "copyright",
+    "credits",
+    "delattr",
+    "dict",
+    "dir",
+    "divmod",
+    "enumerate",
+    "eval",
+    "exec",
+    "exit",
+    "filter",
+    "float",
+    "format",
+    "frozenset",
+    "getattr",
+    "globals",
+    "hasattr",
+    "hash",
+    "help",
+    "hex",
+    "id",
+    "input",
+    "int",
+    "isinstance",
+    "issubclass",
+    "iter",
+    "len",
+    "license",
+    "list",
+    "locals",
+    "map",
+    "max",
+    "memoryview",
+    "min",
+    "next",
+    "object",
+    "oct",
+    "open",
+    "ord",
+    "pow",
+    "print",
+    "property",
+    "quit",
+    "range",
+    "repr",
+    "reversed",
+    "round",
+    "set",
+    "setattr",
+    "slice",
+    "sorted",
+    "staticmethod",
+    "str",
+    "sum",
+    "super",
+    "tuple",
+    "type",
+    "vars",
+    "zip",
+];
+
 /// The names an api module imports, which its functions must not take.
 const IMPORTED: &[&str] = &["CallAction", "UNSET", "Unset", "Valueish", "annotations", "api_call"];
 
-/// The longest signature kept on one line.
+/// The longest line a signature or call is kept on.
 const WIDEST: usize = 100;
 
 /// The `vc_gen` package's files for `shapes`, by path.
@@ -61,26 +141,15 @@ fn module_text(file: &ApiFile) -> String {
     text
 }
 
-/// One api's function: `def create_user(*, email: Valueish | Unset = UNSET) -> CallAction:`.
+/// One api's function: `def get_user(*, user_id: Valueish) -> CallAction:`.
 fn function(name: &str, api: &ApiShape) -> String {
-    let mut taken: Vec<String> = IMPORTED.iter().map(|&name| name.to_owned()).collect();
-    let mut params = Vec::new();
-    let mut given = Vec::new();
-    for var in &api.vars {
-        let param = unique(&identifier(&var.name), &taken);
-        params.push(format!("{param}: Valueish | Unset = UNSET"));
-        given.push(if param == var.name {
-            format!("{param}={param}")
-        } else {
-            format!("**{{{}: {param}}}", string(&var.name))
-        });
-        taken.push(param);
-    }
+    let (params, given) = parameters(api);
     let id = string(&api.id);
-    let one_line = format!("\n\ndef {name}({}) -> CallAction:\n", signature(&params));
-    if params.is_empty() || one_line.len() <= WIDEST + 3 {
-        let call = std::iter::once(id).chain(given).collect::<Vec<_>>().join(", ");
-        return format!("{one_line}    return api_call({call})\n");
+    let def = format!("def {name}({}) -> CallAction:", signature(&params));
+    let call = std::iter::once(id.clone()).chain(given.iter().cloned()).collect::<Vec<_>>().join(", ");
+    let call = format!("    return api_call({call})");
+    if params.is_empty() || (def.len() <= WIDEST && call.len() <= WIDEST) {
+        return format!("\n\n{def}\n{call}\n");
     }
     let mut text = format!("\n\ndef {name}(\n    *,\n");
     for param in &params {
@@ -94,22 +163,50 @@ fn function(name: &str, api: &ApiShape) -> String {
     text
 }
 
+/// Each var's parameter, snake_case, with no default when nothing gives the var a value; and how
+/// the call passes it on by the var's own name (`userId=user_id`, or `**{"from": from_}`).
+fn parameters(api: &ApiShape) -> (Vec<String>, Vec<String>) {
+    let mut taken: Vec<String> = IMPORTED.iter().map(|&name| name.to_owned()).collect();
+    let (mut params, mut given) = (Vec::new(), Vec::new());
+    for var in &api.vars {
+        let param = unique(&snake(&var.name), &taken);
+        let kind = if var.optional { "Valueish | Unset = UNSET" } else { "Valueish" };
+        params.push(format!("{param}: {kind}"));
+        given.push(if is_name(&var.name) {
+            format!("{}={param}", var.name)
+        } else {
+            format!("**{{{}: {param}}}", string(&var.name))
+        });
+        taken.push(param);
+    }
+    (params, given)
+}
+
+/// Whether `name` can be a keyword argument as it is.
+fn is_name(name: &str) -> bool {
+    identifier(name) == name && !KEYWORDS.contains(&name)
+}
+
 /// The parameters on one line: keyword-only when there are any.
 fn signature(params: &[String]) -> String {
     if params.is_empty() { String::new() } else { format!("*, {}", params.join(", ")) }
 }
 
-/// `vc_gen/hooks.py`.
+/// `vc_gen/hooks.py`: `HOOKS` is keyed by `HookName`, so `hook()` takes only those names.
 fn hooks(hooks: &[HookName]) -> String {
     let mut text = header(None);
-    text.push_str("\nfrom __future__ import annotations\n\nfrom typing import Literal\n\n");
+    text.push_str("\nfrom __future__ import annotations\n\n");
+    if !hooks.is_empty() {
+        text.push_str("from typing import Literal\n\n");
+    }
     text.push_str("from vibranium.generated import hooks\n\n");
     text.push_str(MARK);
-    let names: Vec<String> = hooks.iter().map(|hook| string(&hook.key)).collect();
-    if names.is_empty() {
-        text.push_str("\nHookName = str\n\nHOOKS: dict[str, str] = {}\n");
+    if hooks.is_empty() {
+        text.push_str("\nHookName = str\n\nHOOKS: dict[HookName, str] = {}\n");
     } else {
-        let _ = write!(text, "\nHookName = Literal[{}]\n\nHOOKS: dict[str, str] = {{\n", names.join(", "));
+        let names: Vec<String> = hooks.iter().map(|hook| string(&hook.key)).collect();
+        text.push_str(&literal(&names));
+        text.push_str("\nHOOKS: dict[HookName, str] = {\n");
         for hook in hooks {
             let _ = writeln!(text, "    {}: {},", string(&hook.key), string(&hook.value));
         }
@@ -119,10 +216,20 @@ fn hooks(hooks: &[HookName]) -> String {
     text
 }
 
-/// `name`, with `_` added until it is no keyword and not in `taken`.
+/// `HookName = Literal[...]`, one name per line when the line would be too long.
+fn literal(names: &[String]) -> String {
+    let line = format!("HookName = Literal[{}]", names.join(", "));
+    if line.len() <= WIDEST {
+        return format!("\n{line}\n");
+    }
+    let names: String = names.iter().map(|name| format!("    {name},\n")).collect();
+    format!("\nHookName = Literal[\n{names}]\n")
+}
+
+/// `name`, with `_` added until it is no keyword or builtin and not in `taken`.
 fn unique(name: &str, taken: &[String]) -> String {
     let mut name = name.to_owned();
-    while KEYWORDS.contains(&name.as_str()) || taken.contains(&name) {
+    while KEYWORDS.contains(&name.as_str()) || BUILTINS.contains(&name.as_str()) || taken.contains(&name) {
         name.push('_');
     }
     name

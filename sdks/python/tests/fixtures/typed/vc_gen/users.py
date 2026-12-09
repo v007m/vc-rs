@@ -11,28 +11,24 @@ __vibranium_generated__ = True
 def create_user(
     *,
     name: Valueish | Unset = UNSET,
-    usersUrl: Valueish | Unset = UNSET,
-    email: Valueish | Unset = UNSET,
+    users_url: Valueish | Unset = UNSET,
+    email: Valueish,
 ) -> CallAction:
     return api_call(
         "users#createUser",
         name=name,
-        usersUrl=usersUrl,
+        usersUrl=users_url,
         email=email,
     )
 
 
-def get_user(*, userId: Valueish | Unset = UNSET, usersUrl: Valueish | Unset = UNSET) -> CallAction:
-    return api_call("users#getUser", userId=userId, usersUrl=usersUrl)
+def get_user(*, user_id: Valueish, users_url: Valueish | Unset = UNSET) -> CallAction:
+    return api_call("users#getUser", userId=user_id, usersUrl=users_url)
 
 
-def list_users(
-    *,
-    usersUrl: Valueish | Unset = UNSET,
-    limit: Valueish | Unset = UNSET,
-) -> CallAction:
-    return api_call(
-        "users#listUsers",
-        usersUrl=usersUrl,
-        limit=limit,
-    )
+def list_users(*, users_url: Valueish | Unset = UNSET, limit: Valueish) -> CallAction:
+    return api_call("users#listUsers", usersUrl=users_url, limit=limit)
+
+
+def list_(*, users_url: Valueish | Unset = UNSET, from_: Valueish) -> CallAction:
+    return api_call("users#list", usersUrl=users_url, **{"from": from_})

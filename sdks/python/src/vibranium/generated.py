@@ -19,10 +19,12 @@ def api_call(api: str, /, **values: Valueish) -> CallAction:
     return call(api, given)
 
 
-def hooks(names: Mapping[str, str]) -> Callable[[str], str]:
-    """A function from a hook's name to its reference, `hook('checkTotal')`; an unknown name raises."""
+def hooks(names: Mapping[K, str]) -> Callable[[K], str]:
+    """A function from a hook's name to its reference, `hook('checkTotal')`; an unknown name raises.
 
-    def hook(name: str) -> str:
+    Keyed by the generated `HookName`, the function takes only those names."""
+
+    def hook(name: K) -> str:
         ref = names.get(name)
         if ref is None:
             raise KeyError(f"no hook is named {name}")
