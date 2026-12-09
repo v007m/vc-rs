@@ -1,0 +1,81 @@
+---
+title: "V2325 — A callback: function outside an SDK overlay"
+description: "callback:<id> names a function that lives in the TypeScript or Python test runner that built the file."
+sidebar:
+  label: "V2325 A callback: function outside an SDK overlay"
+  order: 2325
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2325` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+`callback:<id>` names a function that lives in the TypeScript or Python test runner that built the file. The SDK
+writes it where a `path#export` function goes (a `function:` action, a `custom` check, a `beforeRequest` or
+`afterResponse` entry) and sends the file to `vc sdk serve`, which calls the runner back when the hook runs. Only such
+an overlay file may hold one: in a file on disk, `.vibranium/build/` included, in the config, or in a `redact` rule
+(redaction also runs for reports after the runner has gone) nothing could answer it. The id is 1 to 64 letters, digits,
+`_`, `.` or `-`. Name a hook file's function instead, or run the test from its SDK.
+
+## Wrong
+
+```yaml wrong V2325 title="services/users/users.api.yaml"
+apis:
+  - id: createUser
+    method: POST
+    path: /users
+```
+
+```yaml wrong V2325 title="services/users/crud.test.yaml"
+tests:
+  - id: createsUser
+    name: Creates a user
+    before:
+      - function: callback:cb1
+    call: users#createUser
+```
+
+## Right
+
+```yaml title="services/users/users.api.yaml"
+apis:
+  - id: createUser
+    method: POST
+    path: /users
+```
+
+```yaml title="services/users/crud.test.yaml"
+tests:
+  - id: createsUser
+    name: Creates a user
+    before:
+      - function: ../../hooks/users.ts#makeUser
+    call: users#createUser
+```
+
+```ts title="hooks/users.ts"
+export function makeUser() {}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2325
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

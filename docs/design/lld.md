@@ -1521,7 +1521,7 @@ Planned (#100, D334–D341). Phase 1's sidecar is built (D1044–D1048): the eng
   | 2 | Functions in `hooks/*.ts` named with `hook('checkTotal')` (typed by `vc sdk generate`) | Everywhere, `vc run` included, in the embedded QuickJS (Hook bridge) |
   | 3 | Inline callbacks, npm or pip imports, Python functions | Only in the test runner |
 
-  A tier-3 callback is a node in the tree that holds an id reference. When the engine reaches one, the sidecar sends a reverse JSON-RPC call, `callback.invoke {id, input}`, over the same stdio channel to the SDK process, which runs it in the real Node or Python runtime, so the debugger and any package work. `vc build` exports tiers 1 and 2 only.
+  A tier-3 callback is a node in the tree that holds an id reference, written `callback:<id>` where a `path#export` goes (a `function:` action, a custom check, a request hook; D1070). The compiler keeps it as a `HookRef` with no export and allows it only in the files of `CompileInput.callback_files`, which `Engine::compile` fills with its overlay's paths and every other compile leaves empty; anywhere else, in a redact rule or with a bad id it is V2325 (D1071). When the engine reaches one, the sidecar sends a reverse JSON-RPC call, `callback.invoke {id, input}`, over the same stdio channel to the SDK process, which runs it in the real Node or Python runtime, so the debugger and any package work. `vc build` exports tiers 1 and 2 only.
 - **Phases.** The SDKs are the last item of the post-v0.1 roadmap (#102):
   1. the contract: `Compile` with overlays, `Run` by handle, `Export`, and `vc sdk serve`;
   2. the TypeScript and Python core: builders, the sidecar client, the run and call API, mapped diagnostics;
@@ -1606,6 +1606,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2322 | error | A `jwt` auth's or a `clientAssertion`'s `headers` set `alg`, which is always the signing `alg` (D797) | remove the entry |
 | V2323 | error | A schedule's `id` is not a camelCase word (a lowercase letter, then ASCII letters and digits) of at most 55 characters, so `schedule-<id>`, its run's cancel handle, is a handle of at most 64 and `vibranium-<id>.yml` a workflow file name (D1013) | — |
 | V2324 | warning | `vc check`: a recording in `mocks/<fileId>.yaml` names a file or api the project lacks, so `vc mock` never answers with it (D1001) | — |
+| V2325 | error | A `callback:<id>` function (tier 3) outside an SDK overlay sent to `vc sdk serve`: in a file on disk, `.vibranium/build/` included, in the config or in a `redact` rule, or with an id that is not 1 to 64 letters, digits, `_`, `.` or `-` (D1070, D1071) | — |
 | V3101 | error | No profile defined, or no active profile for this run | — (help: add `profiles:` with one profile marked `default: true`) |
 | V3102 | error | More than one default profile | — |
 | V3103 | error | `skip` without a reason | — (suggested: write a reason in place of `true`) |

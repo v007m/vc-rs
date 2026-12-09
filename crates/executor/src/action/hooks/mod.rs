@@ -78,7 +78,7 @@ pub fn returned(hook: &HookRef, what: &str) -> Failure {
 }
 
 fn coded(hook: &HookRef, message: &str, code: Code) -> Failure {
-    Failure::new(format!("`{}#{}`: {message}", hook.file, hook.export)).with_code(code.to_string())
+    Failure::new(format!("`{hook}`: {message}")).with_code(code.to_string())
 }
 
 /// `api`'s request hooks: its api file's, then its own.

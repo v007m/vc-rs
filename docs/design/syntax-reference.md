@@ -1494,6 +1494,8 @@ export const addUploadSignature: BeforeRequestHook = ({ request }) => {
 
 TypeScript and JavaScript functions run inside the engine; functions in other languages run through the plugin protocol. A function that throws fails its action, which is reported like any other failed action (a failure in `beforeRun` or `beforeAll` blocks the tests that need it).
 
+A test written with the TypeScript or Python SDK may pass a function of its own runner where a function goes; the SDK writes it as `callback:<id>` (D340, D1070), and `vc sdk serve` calls the runner back through `callback.invoke` when it runs (D1072). It may stand in a `function:` action, a custom check's `function` and a `beforeRequest` or `afterResponse` entry, never in a `redact` rule; the id is 1 to 64 letters, digits, `_`, `.` or `-`. It compiles only in a file the SDK sends to `engine/compile`: in a file on disk, `.vibranium/build/` included, or the config, it is V2325 (D1071). It waits up to the action's `timeout:` when one is written, else 30 seconds (D1073). `vc build` leaves a test that needs one out of the YAML it writes and lists it (D1075).
+
 ## Plugins and alerts
 
 ```yaml

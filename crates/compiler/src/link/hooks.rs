@@ -6,10 +6,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
-use vc_model::{HookModules, SourceFiles, SourcePath, SourceSpan, import_paths};
+use vc_model::{FileKind, HookModules, SourceFiles, SourcePath, SourceSpan, import_paths};
 use vc_parser::Node;
 
+use super::World;
 use super::assets::{self, Known};
+use super::callbacks::{self, Place};
 use super::project::{self, Project, Source};
 use crate::cache::CacheEntry;
 use crate::script::{self, Import, Script};
@@ -43,15 +45,21 @@ pub struct Hooks {
 }
 
 /// Links every `function:` reference in `project`.
-pub fn link(
-    project: &Project<'_>,
-    (entries, files): (&[CacheEntry], &SourceFiles),
-    assets: Option<&BTreeSet<SourcePath>>,
-) -> Hooks {
-    let mut linker = Linker::new((entries, files), assets);
+pub fn link(project: &Project<'_>, (entries, files): (&[CacheEntry], &SourceFiles), world: &World<'_>) -> Hooks {
+    let mut linker = Linker::new((entries, files), world.assets);
     for source in &project.sources {
-        for node in functions(source) {
-            linker.reference(source, node);
+        let overlay =
+            source.kind != FileKind::Config && world.callback_files.iter().any(|path| path.as_str() == source.path);
+        for (node, redact) in functions(source) {
+            let place = match (redact, overlay) {
+                (true, _) => Place::Redact,
+                (false, true) => Place::Overlay,
+                (false, false) => Place::Disk,
+            };
+            match callbacks::written(node) {
+                Some(id) => linker.diagnostics.extend(callbacks::check(node, id, place)),
+                None => linker.reference(source, node),
+            }
         }
     }
     linker.follow();
@@ -60,15 +68,16 @@ pub fn link(
 
 /// Every `function` value in `source`: of an action, a request hook, a custom check or a
 /// redact rule.
-fn functions<'a>(source: &Source<'a>) -> Vec<&'a Node> {
+fn functions<'a>(source: &Source<'a>) -> Vec<(&'a Node, bool)> {
     let mut holders = project::actions(source);
     holders.extend(["tests", "apis"].iter().flat_map(|key| project::list(source.root, key)));
-    holders.extend(source.root.get("redact").map(|redact| project::list(redact, "rules")).unwrap_or_default());
     holders.push(source.root);
     let checks: Vec<&Node> =
         holders.iter().filter_map(|holder| holder.get("cache").and_then(|cache| cache.get("verify"))).collect();
     holders.extend(checks);
-    holders.into_iter().flat_map(references).collect()
+    let rules = source.root.get("redact").map(|redact| project::list(redact, "rules")).unwrap_or_default();
+    let plain = holders.into_iter().flat_map(references).map(|node| (node, false));
+    plain.chain(rules.iter().flat_map(references).map(|node| (node, true))).collect()
 }
 
 /// The `function` values `holder` itself holds.

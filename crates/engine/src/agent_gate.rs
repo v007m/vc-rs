@@ -210,7 +210,7 @@ impl<'p> Reach<'p> {
                 let text = Shown { program, vars: &[] }.template(command);
                 self.code(&format!("command `{text}`"));
             }
-            ActionKind::Function(hook) => self.code(&format!("function `{}#{}`", hook.file, hook.export)),
+            ActionKind::Function(hook) => self.code(&format!("function `{hook}`")),
             ActionKind::Inline(inline) => {
                 self.method(inline.method);
                 self.effect(Effect::of_method(inline.method));

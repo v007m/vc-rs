@@ -91,6 +91,7 @@ code_table! {
     V2322 = 2322, Error, "A JWT's `headers` set `alg`";
     V2323 = 2323, Error, "A schedule's `id` is not a camelCase word of at most 55 characters";
     V2324 = 2324, Warning, "A recorded response names a file or api the project lacks";
+    V2325 = 2325, Error, "A `callback:` function outside an SDK overlay";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";

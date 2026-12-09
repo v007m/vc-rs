@@ -16,6 +16,7 @@ mod alerts;
 mod api;
 mod body_file;
 mod builder;
+mod callback;
 mod config;
 mod credential;
 mod cron;
@@ -57,6 +58,7 @@ pub use alerts::{Alert, AlertChannel, AlertTrigger};
 pub use api::{Api, ApiGroup, ApiSource, BodySpec, ExchangeItem, ExchangeKind, GraphqlBody, PartSpec, StreamSettings};
 pub use body_file::{FILE_KEY, MULTIPART, basename, file_parts, file_path, is_multipart, part_pointer};
 pub use builder::ProgramBuilder;
+pub use callback::{CALLBACK_PREFIX, is_callback_id};
 pub use config::{
     AUTH_NEEDS, AUTH_OWN_NEEDS, AuthDef, Config, Dataset, Defaults, GeneratorDef, HooksConfig, HttpRetry, LoadScenario,
     LoadStage, MixEntry, PluginRef, Profile, auth_needs, auth_own_needs,

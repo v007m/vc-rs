@@ -18,7 +18,8 @@ pub fn compile(read: Vec<SourceFile>) -> Compiled {
     let assets = Some(others.iter().map(|file| file.path.clone()).collect());
     let secret_schema = others.iter().find(|file| file.path.as_str() == SECRET_SCHEMA).cloned();
     let today = Date::parse(TODAY);
-    let mut input = CompileInput { files, previous: CompileCache::new(), today, assets, secret_schema };
+    let mut input =
+        CompileInput { files, previous: CompileCache::new(), today, assets, secret_schema, ..CompileInput::default() };
     loop {
         let compiled = vc_compiler::compile(input.clone());
         let data = compiled.data_wanted.iter().map(|data| &data.path);

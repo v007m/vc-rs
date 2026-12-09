@@ -263,6 +263,7 @@ export const isDocument: CustomCheck = ({ response }) => {
   ```
 - **`saves`.** Without it, `vc check` can't see what a function saves, and reading such a var is [V2101](/vc-rs/reference/diagnostics/v2101/) (`is used but never set`). A declared name the function didn't return is [V5109](/vc-rs/reference/diagnostics/v5109/) at run time: ``declared in `saves` but not saved: `ownerId` ``.
 - **Order.** The api file's hooks run before the api's own.
+- **Functions from an SDK.** A test written with the [TypeScript SDK](/vc-rs/guides/typescript-sdk/) may pass a function of its own runner where a function goes. The SDK writes it as `callback:<id>` and `vc sdk serve` calls the runner back when it runs, waiting up to the action's `timeout` or 30 seconds. Only a file the SDK compiles may hold one: in a file on disk or in a `redact` rule it is [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` leaves a test that needs one out of the YAML it writes.
 
 ## Common errors
 
@@ -314,6 +315,7 @@ error[V2008]: `../../services/sample/rows.yaml` is not a TypeScript or JavaScrip
 | [V2004](/vc-rs/reference/diagnostics/v2004/) | No file at that path |
 | [V2005](/vc-rs/reference/diagnostics/v2005/) | The file has no such export |
 | [V2008](/vc-rs/reference/diagnostics/v2008/) | Not a hook file, or a forbidden import (a package such as `dayjs`, or a `node:` module) |
+| [V2325](/vc-rs/reference/diagnostics/v2325/) | A `callback:` function outside a file an SDK compiles |
 | [V5115](/vc-rs/reference/diagnostics/v5115/) | The hook threw |
 | [V5116](/vc-rs/reference/diagnostics/v5116/) | The hook ran past its time budget |
 

@@ -2,8 +2,8 @@
 
 use indexmap::IndexMap;
 use vc_model::{
-    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CallAccess, Duration, Effect, Examples, FILE_KEY, HookRef,
-    Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
+    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CALLBACK_PREFIX, CallAccess, Duration, Effect, Examples,
+    FILE_KEY, HookRef, Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
 };
 use vc_parser::{Node, ScalarKind};
 
@@ -168,8 +168,12 @@ pub fn looping(source: &Source<'_>, node: &Node) -> Option<Loop> {
     Some(Loop::Repeat { times: number(node, "repeat")?, parallel })
 }
 
-/// A `path#export` function reference, with the path made project-relative (D172).
+/// A `path#export` function reference, with the path made project-relative (D172); a
+/// `callback:<id>` is kept as written (D1070).
 pub fn hook(source: &Source<'_>, written: &str) -> HookRef {
+    if let Some(id) = written.strip_prefix(CALLBACK_PREFIX) {
+        return HookRef::callback(id);
+    }
     let (file, export) = written.split_once('#').unwrap_or((written, ""));
     let file = assets::resolve(&assets::folder(source.path), file).unwrap_or_else(|| file.to_owned());
     HookRef { file, export: export.to_owned() }

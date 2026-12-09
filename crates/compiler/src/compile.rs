@@ -26,6 +26,9 @@ pub struct CompileInput {
     /// The project root's `.env.schema`, which declares the secret names (D165); `None` leaves
     /// undeclared `${secret.X}` (V2106) and `${env.X}` of a secret (V2107) unchecked.
     pub secret_schema: Option<SourceFile>,
+    /// The files that may hold `callback:<id>` functions: an SDK's overlay files (D1071). A
+    /// callback anywhere else is V2325.
+    pub callback_files: BTreeSet<SourcePath>,
 }
 
 /// What one compile produced.
@@ -70,11 +73,11 @@ pub struct Compiled {
 /// back without linking (D333).
 #[must_use]
 pub fn compile(input: CompileInput) -> Compiled {
+    let key = LinkKey::of(&input);
     let mut sources = input.files;
     sources.sort_by(|a, b| a.path.cmp(&b.path));
     sources.dedup_by(|later, first| later.path == first.path);
     let files = file_table(sources);
-    let key = LinkKey::of(input.today, input.assets.as_ref(), input.secret_schema.as_ref());
     let damaged_memo = match input.previous.replay(&files, &key) {
         Recall::Hit(replay) => return replayed_compile(replay, files, input.previous),
         Recall::Miss => false,
@@ -88,6 +91,7 @@ pub fn compile(input: CompileInput) -> Compiled {
         today: input.today,
         assets: input.assets.as_ref(),
         secrets: declared.as_ref(),
+        callback_files: &input.callback_files,
     };
     let linked = link::link(&entries, &files, &world);
     let stages = linked.stages;

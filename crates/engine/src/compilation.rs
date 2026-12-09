@@ -9,7 +9,7 @@ use vc_model::{Program, SourcePath};
 
 use crate::edit::{FileChange, internal};
 use crate::format::formatted;
-use crate::project::Valid;
+use crate::project::{Overlay, Valid};
 use crate::{CheckReport, CheckRequest, Engine, EngineError};
 
 /// A program compiled without errors from overlay files: what a `vc sdk serve` program handle
@@ -75,7 +75,7 @@ impl Engine {
         let changes = overlay.iter().map(|(path, text)| self.overlay_change(path, text));
         let changes = changes.collect::<Result<Vec<_>, _>>()?;
         let overlay = changes.iter().map(|change| (change.path.clone(), change.after.clone())).collect();
-        let (program, report) = self.check_compiled(&changes, &CheckRequest::default())?;
+        let (program, report) = self.check_compiled((&changes, Overlay::Sdk), &CheckRequest::default())?;
         let notices = report.notices.clone();
         let program = program.map(|program| CompiledProgram { program, overlay, notices });
         Ok(Compilation { program, report })

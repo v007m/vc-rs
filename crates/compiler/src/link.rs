@@ -7,6 +7,7 @@ mod assets;
 mod auth_keys;
 mod body_schema;
 mod build;
+mod callbacks;
 mod columns;
 mod cycles;
 mod data;
@@ -97,6 +98,8 @@ pub struct World<'w> {
     pub assets: Option<&'w BTreeSet<SourcePath>>,
     /// The secret names `.env.schema` declares; `None` leaves V2106 and V2107 out.
     pub secrets: Option<&'w SchemaNames>,
+    /// The files that may hold `callback:<id>` functions (D1071).
+    pub callback_files: &'w BTreeSet<SourcePath>,
 }
 
 /// Links the units in `entries`, whose spans point into `files`.
@@ -112,7 +115,7 @@ pub fn link(entries: &[CacheEntry], files: &SourceFiles, world: &World<'_>) -> L
     let project = Project::new(sources, world.strings, unreadable);
     let (data, mut diagnostics) = Data::new(&project, (entries, files), world.assets);
     let data_wanted = data.wanted(&project, world.assets);
-    let hooks = hooks::link(&project, (entries, files), world.assets);
+    let hooks = hooks::link(&project, (entries, files), world);
     let hooks_wanted = hooks.wanted;
     diagnostics.extend(hooks.diagnostics);
     always(&project, (&data, files, world), &mut diagnostics);
