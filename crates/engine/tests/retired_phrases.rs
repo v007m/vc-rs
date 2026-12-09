@@ -264,8 +264,8 @@ fn no_retired_message_in_a_capture() -> Outcome<()> {
 /// `v0.1.0` tag or calls it the stable release, and the retired `a load needs` message.
 const ANYWHERE: [&str; 3] = ["--tag v0.1.0", "This installs the stable release", "a load needs"];
 
-/// The pages and sources that must not name a tag `v0.1.0` to install: no tagged release carries
-/// this language, so every recipe builds `master`.
+/// The pages and sources that must not name the tag `v0.1.0` to install: that tag predates the
+/// release pipeline and has no release (D1130).
 fn install_texts() -> Outcome<Vec<(String, String)>> {
     let mut pages = site_pages()?;
     pages
