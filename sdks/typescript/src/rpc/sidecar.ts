@@ -174,12 +174,14 @@ export class EngineClient {
   }
 
   /**
-   * Cancels the run named `run` without waiting. A run vc no longer knows has ended already; any
-   * other failure is a process warning, as the run may still be going.
+   * Cancels the run named `run` without waiting. A run vc no longer knows has ended already, as
+   * has every run of a sidecar whose connection is gone (D1116); any other failure is a process
+   * warning, as the run may still be going.
    */
   stop(run: string): void {
     this.cancel(run).catch((error: unknown) => {
       if (error instanceof EngineError && error.connectCode === 'not_found') return;
+      if (error instanceof ConnectionError) return;
       const reason = error instanceof Error ? error.message : String(error);
       process.emitWarning(`vc could not cancel run ${run}: ${reason}`, {
         code: 'VIBRANIUM_CANCEL',

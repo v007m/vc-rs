@@ -13,7 +13,8 @@
 // and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long. A run
 // selecting `hang` waits for `engine/cancel` of its handle (after a bad event, with `malformed`).
 // FAKE_VC_LOG_FILE logs each run, cancel, hung run's end and release, one JSON line each; a cancel
-// answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set.
+// answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set (`exit`
+// dies instead of answering).
 // With FAKE_VC_EXPORT=echo, `engine/export` gives the program's overlay back, cut as D1075 cuts:
 // a test holding `callback:` goes, an api file holding one goes whole, and so does a test file
 // left with no test; each cut is listed in `runnerOnly`. With FAKE_VC_TESTS=1, `engine/plan` and
@@ -182,6 +183,7 @@ const handlers = {
     hanging.delete(params.run);
     setImmediate(finish);
     const refusal = process.env.FAKE_VC_CANCEL_ERROR;
+    if (refusal === 'exit') process.exit(0);
     if (refusal) throw engineError(refusal, `cancel refused: ${refusal}`);
     return {};
   },

@@ -596,6 +596,22 @@ describe('project', () => {
     },
   );
 
+  it('stays quiet when the cancel finds the sidecar gone, as its runs went with it', async () => {
+    const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      await using p = fake('', { env: { FAKE_VC_CANCEL_ERROR: 'exit' } });
+      const controller = new AbortController();
+      const handle = p.run({ select: 'hang', signal: controller.signal });
+      await handle.events()[Symbol.asyncIterator]().next();
+      controller.abort();
+      await expect(handle).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(p.listRuns()).rejects.toThrow();
+      expect(emitWarning).not.toHaveBeenCalled();
+    } finally {
+      emitWarning.mockRestore();
+    }
+  });
+
   it('never sends a run that aborts while it waits for a call slot', async () => {
     const log = join(mkdtempSync(join(tmpdir(), 'vc-sdk-log-')), 'log');
     await using p = fake('', { env: { FAKE_VC_LOG_FILE: log } });
