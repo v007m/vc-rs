@@ -16,7 +16,7 @@
 //! request: a notification (no `id`) is not run, and stderr gets a line naming it. The session
 //! ends at the end of stdin or at a frame that is not one, once its calls end; those still
 //! running 5 seconds later, such as one waiting on a client that no longer reads stdout, are cut
-//! off.
+//! off. The writes get a second more past the calls' end, so the last answers still go out.
 //!
 //! The session's state stays in the task that reads stdin, and the writes in the one task that
 //! owns stdout: they talk through two channels, and nothing is locked. The answers the reader
@@ -52,6 +52,8 @@ const OUTBOX: usize = 256;
 const EVENTS: usize = 64;
 /// How long calls and writes may take to end once the session has, before they are cut off.
 const GRACE: Duration = Duration::from_secs(5);
+/// How long the writes may take past the calls' end, so the answers the last calls made go out.
+const FLUSH: Duration = Duration::from_secs(1);
 
 /// How a session ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,9 +90,10 @@ struct Events {
 
 /// Serves `service` to the client on `reader` and `writer` until the session ends.
 ///
-/// Each message skipped gets a line on `errors`. Once the session ends it waits for its calls,
-/// and its writes, up to [`GRACE`]; a stream still running is told the session is stopping, and
-/// what is left at the end of the grace is cut off.
+/// Each message skipped gets a line on `errors`. Once the session ends it waits for its calls up
+/// to [`GRACE`], and for its writes up to [`FLUSH`] past that wait, or to the end of the grace
+/// when later; a stream still running is told the session is stopping, and what is left is cut
+/// off.
 pub async fn serve_stdio<R, W, E>(service: ConnectService, (mut reader, writer, errors): (R, W, E)) -> SessionEnd
 where
     R: AsyncBufRead + Unpin + Send,
@@ -110,8 +113,9 @@ where
     let deadline = Instant::now() + GRACE;
     session.wind_down(deadline).await;
     drop(session);
-    finish(writing, deadline).await;
-    finish(noting, deadline).await;
+    let flushed = deadline.max(Instant::now() + FLUSH);
+    finish(writing, flushed).await;
+    finish(noting, flushed).await;
     end
 }
 

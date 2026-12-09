@@ -111,3 +111,20 @@ async fn a_session_whose_client_stopped_reading_stdout_still_ends_once_stdin_doe
     let ended = tokio::time::timeout(Duration::from_secs(60), &mut client.session).await;
     assert!(matches!(ended, Ok(Ok(SessionEnd::Closed))), "the session ends after its grace: {ended:?}");
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_a_call_makes_at_the_end_of_its_grace_still_goes_out() {
+    let service =
+        ConnectService::new("vibranium.engine.v1.EngineService").unary("Release", |_: wire::ReleaseRequest| async {
+            tokio::time::sleep(Duration::from_millis(4_900)).await;
+            Ok(wire::ReleaseResponse::default())
+        });
+    let mut client = Client::serving_through(service, tempfile::tempdir().unwrap(), 16);
+    let reply = client.request(1, "initialize", json!({"contractVersion": CONTRACT_VERSION})).await;
+    assert!(reply.get("result").is_some(), "{reply}");
+    client.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "engine/release", "params": {}})).await;
+    client.to.shutdown().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(5_500)).await;
+    let released = client.next().await;
+    assert_eq!(released, json!({"jsonrpc": "2.0", "id": 2, "result": {}}), "flushed after the calls' grace");
+}

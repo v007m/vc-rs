@@ -5,6 +5,7 @@
 
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::process::{Child, ChildStdin, ChildStdout, Stdio};
+use std::time::{Duration, Instant};
 
 use assert_cmd::cargo::cargo_bin;
 use serde_json::{Value, json};
@@ -62,6 +63,19 @@ impl Sdk {
     fn ask(&mut self, id: u64, method: &str, params: &Value) -> Value {
         self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
         self.next()
+    }
+
+    /// The exit code, while stdin stays open; a server still running after `most` is a failure.
+    fn exit_within(&mut self, most: Duration) -> Option<i32> {
+        let started = Instant::now();
+        while started.elapsed() < most {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return status.code();
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        self.child.kill().ok();
+        panic!("`vc sdk serve` still ran {most:?} after its session ended");
     }
 
     /// Closes stdin and waits; the exit code and what was printed to stderr.
@@ -124,6 +138,17 @@ fn a_client_of_another_major_version_ends_the_server_with_exit_2() {
     let (code, stderr) = sdk.stop();
     assert_eq!(code, Some(2), "{stderr}");
     assert!(stderr.contains("another major version"), "{stderr}");
+}
+
+#[test]
+fn a_client_that_stopped_reading_stdout_and_keeps_stdin_open_still_sees_the_server_exit_2() {
+    let project = Project::new(&[CONFIG, USERS]);
+    let mut sdk = Sdk::start(&project);
+    for id in 0..5_000 {
+        sdk.send(&json!({"jsonrpc": "2.0", "id": id, "method": "engine/check", "params": {}}));
+    }
+    sdk.send_raw(b"Content-Length: two\r\n\r\n");
+    assert_eq!(sdk.exit_within(Duration::from_secs(25)), Some(2), "a write to the full stdout never returns");
 }
 
 #[test]

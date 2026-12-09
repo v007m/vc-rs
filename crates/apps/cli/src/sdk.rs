@@ -3,6 +3,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use clap::{Args, Subcommand};
 use tokio::io::BufReader;
@@ -10,6 +11,11 @@ use vc_server::{CONTRACT_VERSION, EngineApi, SessionEnd, serve_stdio};
 
 use crate::explain::LayerArgs;
 use crate::{Outcome, project};
+
+/// How long the close waits for the session's runs to finish their cleanups: the session's end
+/// is not an interrupt, so the close waits (D406), but not for ever, since a write to a stdout
+/// the SDK no longer reads never returns.
+const CLEANUPS: Duration = Duration::from_secs(10);
 
 /// `vc sdk`.
 #[derive(Subcommand)]
@@ -44,8 +50,7 @@ pub fn run(command: &SdkCommand, project: Option<&Path>) -> anyhow::Result<Outco
     let service = api.into_sdk_service();
     let stdio = (BufReader::new(tokio::io::stdin()), tokio::io::stdout(), tokio::io::stderr());
     let ended = runtime.block_on(serve_stdio(service, stdio));
-    // The SDK closing stdin is the session's end, not an interrupt, so the close waits (D406).
-    crate::run::close(runtime, false);
+    runtime.shutdown_timeout(CLEANUPS);
     Ok(outcome(ended))
 }
 

@@ -32,7 +32,12 @@ impl Client {
 
     /// A client of a session over `service`, which keeps `dir` until it goes.
     pub(super) fn serving(service: ConnectService, dir: tempfile::TempDir) -> Self {
-        let (client, server) = tokio::io::duplex(1 << 20);
+        Self::serving_through(service, dir, 1 << 20)
+    }
+
+    /// A client of a session over `service` whose stdout holds at most `pipe` bytes unread.
+    pub(super) fn serving_through(service: ConnectService, dir: tempfile::TempDir, pipe: usize) -> Self {
+        let (client, server) = tokio::io::duplex(pipe);
         let (errors, server_errors) = tokio::io::duplex(1 << 16);
         let (server_in, server_out) = tokio::io::split(server);
         let session = tokio::spawn(serve_stdio(service, (BufReader::new(server_in), server_out, server_errors)));

@@ -5,8 +5,8 @@
 //! The grammar read: each header line ends at a LF, with or without a CR before it, and the
 //! headers end at the first line that is empty once its trailing whitespace is trimmed. A line
 //! is at most 1 KiB and the headers at most 8 KiB in all, the blank line included. A header
-//! other than `Content-Length` (in any case) is skipped, and the last `Content-Length` counts.
-//! The body is exactly that many bytes. Writes always end lines in CRLF.
+//! other than `Content-Length` (in any case) is skipped, and the last `Content-Length` counts;
+//! its value, trimmed, is ASCII digits only (no sign). The body is exactly that many bytes. Writes always end lines in CRLF.
 
 use serde_json::Value;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
@@ -99,7 +99,9 @@ async fn header_line<R: AsyncBufRead + Unpin + Send>(reader: &mut R, first: bool
 fn header_length(header: &str) -> Result<Option<usize>, String> {
     match header.split_once(':') {
         Some((name, value)) if name.trim().eq_ignore_ascii_case("content-length") => {
-            value.trim().parse().map(Some).map_err(|_| format!("`{}` is not a Content-Length", value.trim()))
+            let value = value.trim();
+            let length = value.bytes().all(|byte| byte.is_ascii_digit()).then(|| value.parse().ok()).flatten();
+            length.map(Some).ok_or_else(|| format!("`{value}` is not a Content-Length"))
         }
         _ => Ok(None),
     }
@@ -150,9 +152,11 @@ mod tests {
 
     #[tokio::test]
     async fn broken_frames_say_what_is_wrong() {
-        let cases: [(&[u8], &str); 5] = [
+        let cases: [(&[u8], &str); 7] = [
             (b"X: 1\r\n\r\n{}", "a message has no Content-Length"),
             (b"Content-Length: two\r\n\r\n", "`two` is not a Content-Length"),
+            (b"Content-Length: +2\r\n\r\n{}", "`+2` is not a Content-Length"),
+            (b"Content-Length: \r\n\r\n{}", "`` is not a Content-Length"),
             (b"Content-Length: 2\r\n", "the stream ended inside the headers"),
             (b"Content-Length: 5\r\n\r\n{}", "the stream ended inside a message"),
             (b"Content-Length: 3\r\n\r\nnot", "a message is not JSON"),

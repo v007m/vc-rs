@@ -134,6 +134,19 @@ async fn a_handle_a_running_run_holds_is_refused_and_a_finished_one_is_free_agai
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_cancel_sent_together_with_its_run_stops_it_once_it_opens() {
+    let (_dir, router, mut reached) = hanging();
+    let late = async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        run(router.clone(), "early").await
+    };
+    let both = async { tokio::join!(cancelled(&router, "early", wire::CancelLevel::Abandon), late) };
+    let (status, (_, end)) = tokio::time::timeout(Duration::from_secs(4), both).await.unwrap();
+    assert_eq!((status, end), (StatusCode::OK, serde_json::json!({})), "the hung run was stopped");
+    assert!(reached.try_recv().is_err(), "stopped before its request was sent");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_handle_that_is_not_one_ends_the_stream_before_the_run() {
     let (_dir, router, _reached) = hanging();
     let (events, end) = run(router, "../a b").await;
@@ -165,6 +178,22 @@ async fn the_keeper_keeps_a_run_until_it_returns_and_never_an_unnamed_one() {
     drop(interrupts);
     assert!(runs.find("run-1".to_owned()).await.is_none());
     runs.open("run-1", &interrupter).await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_find_waits_a_moment_for_its_run_to_open_and_then_gives_up() {
+    let runs = std::sync::Arc::new(Runs::spawn(&tokio::runtime::Handle::current()));
+    let finding = tokio::spawn({
+        let runs = runs.clone();
+        async move { runs.find("late".to_owned()).await.is_some() }
+    });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (interrupter, _interrupts) = vc_engine::interrupts();
+    runs.open("late", &interrupter).await.unwrap();
+    assert!(finding.await.unwrap(), "found once it opened");
+    let started = tokio::time::Instant::now();
+    assert!(runs.find("never".to_owned()).await.is_none());
+    assert_eq!(started.elapsed(), Duration::from_secs(1));
 }
 
 #[test]

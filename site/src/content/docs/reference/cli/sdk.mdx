@@ -33,9 +33,9 @@ The first request is `initialize` with the SDK's contract version; a different m
 
 A streamed call's notification has the params `{handle, id, event}`: the `handle` the request named (empty without one), the request's `id`, and the stream's message whole under `event`, so `engine/runEvent`'s run event is `params.event.event`.
 
-Every method is a request and needs an `id`: a notification is not run, and the server writes a line naming it to stderr. Requests run side by side, at most 64 at once. One past them is answered with error -32001 (the server is busy; send it again once a call ends), while `engine/cancel` and `engine/release` always go through and do not count. The server keeps reading stdin while the SDK is not reading stdout, so a cancel always arrives.
+Every method is a request and needs an `id`: a notification is not run, and the server writes a line naming it to stderr. Requests run side by side, at most 64 at once. One past them is answered with error -32001 (the server is busy; send it again once a call ends), while `engine/cancel` and `engine/release` always go through and do not count. The server keeps reading stdin while the SDK is not reading stdout, so a cancel always arrives. An `engine/cancel` sent together with its `engine/run` may arrive first: it waits up to a second for that run to start and then stops it, and only after that is it `not_found`.
 
-A header line ends in CRLF or LF, and the headers end at the first empty line, at most 8 KiB in all. Once stdin closes, calls still running get 5 seconds to end before they are cut off.
+The `Content-Length` value is ASCII digits only. A header line ends in CRLF or LF, and the headers end at the first empty line, at most 8 KiB in all. Once stdin closes, calls still running get 5 seconds to end before they are cut off, and the server then exits within 10 seconds, even when the SDK no longer reads stdout.
 
 Overlay paths stay inside the project and may not name `.vibranium/`, except `.vibranium/build/ts/` and `.vibranium/build/py/`, where `vc build` writes, and not through a link to a folder or a file that leads out of the project; a file there takes the ID of its path after that folder, so one with the ID of a project file is V2001.
 
