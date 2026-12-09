@@ -117,8 +117,8 @@ abortOn: [errorRate]
 import { hooks, typedApi } from '@v007m/vibranium-sdk';
 
 export const users = {
-  create: typedApi<{ email: string; name?: string }, '$.id' | '$.email'>('users#create'),
-  get: typedApi<{ userId: string }, '$.id' | '$.email'>('users#get'),
+  create: typedApi<{ email: string; name?: string }, '$' | '$.id' | '$.email'>('users#create'),
+  get: typedApi<{ userId: string }, '$' | '$.id' | '$.email'>('users#get'),
 } as const;
 
 export const hook = hooks({
