@@ -32,7 +32,7 @@ def _check_lines(check: results_pb.Check, root: str, site_of: SiteOf) -> list[st
         actual = check.actual if check.HasField("actual") else "nothing"
         got = f"expected {check.expected or '?'}, got {actual}"
     code = f" [{check.code}]" if check.HasField("code") else ""
-    lines = [f"  ✗ {what}: {got}{code}"]
+    lines = [f"  ✕ {what}: {got}{code}"]
     if check.HasField("diff"):
         lines += [f"      {line}" for line in check.diff.split("\n")]
     at = _place(check.span, root, site_of)

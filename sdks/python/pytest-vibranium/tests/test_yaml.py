@@ -80,7 +80,7 @@ def test_a_failure_shows_the_check_the_place_and_the_redacted_exchange(
     result.stdout.fnmatch_lines(
         [
             "users.crud#rejectsFails: 1 check failed [V5101] (in call)",
-            "  ✗ status: expected 200, got 500",
+            "  ✕ status: expected 200, got 500",
             "      - 200",
             "      + 500",
             f"    --> services/users/crud.test.yaml:{line}:5",

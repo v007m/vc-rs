@@ -71,7 +71,7 @@ def test_a_failure_points_at_the_python_line(project: Write, pytester: pytest.Py
     result.stdout.fnmatch_lines(
         [
             "users.users#listsFails: 1 check failed [V5101] (in call)",
-            "  ✗ status: expected 200, got 500",
+            "  ✕ status: expected 200, got 500",
             f"    --> services/users/test_users.py:{line}:*",
         ]
     )
