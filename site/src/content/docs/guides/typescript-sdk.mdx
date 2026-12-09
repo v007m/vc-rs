@@ -71,6 +71,43 @@ Two escape hatches cover what the builders do not:
 - `.raw({...})` on any builder adds YAML keys as they are.
 - `fromYaml('services/users/crud.test.yaml')` starts a builder from a YAML file, so code can extend a test written by hand.
 
+## Apis, streams and load files
+
+`apiFile()` and `api()` write `*.api.yaml` files, and `loadFile()` writes a `*.load.yaml` file. Every key the YAML formats take has a builder method, and the SDK's tests check that against the published JSON Schemas. GraphQL, gRPC and SSE apis take `.graphql(…)`, `.grpc(…)` and `.sse(…)`, and a stream test lists its `exchange` with `send(…)` and `receive(…)`. The file ID comes from the module's path, as in YAML, so no builder writes an `id` for the file.
+
+```ts title="load/checkout/peak.vc.ts"
+import { is, loadFile } from '@v007m/vibranium-sdk';
+
+export const peak = loadFile('Checkout at peak')
+  .stages({ duration: '30s', users: 10 }, { duration: '2m', users: 50 })
+  .mix(
+    { test: 'checkout.flow#buysItem', weight: 3 },
+    { test: 'catalog.browse#listsItems', weight: 7 },
+  )
+  .thresholds({ p95: is.lt('300ms'), errorRate: is.lt(0.01) })
+  .abortOn('errorRate');
+```
+
+```yaml
+name: Checkout at peak
+stages:
+  - duration: 30s
+    users: 10
+  - duration: 2m
+    users: 50
+mix:
+  - test: checkout.flow#buysItem
+    weight: 3
+  - test: catalog.browse#listsItems
+    weight: 7
+thresholds:
+  p95:
+    $lt: 300ms
+  errorRate:
+    $lt: 0.01
+abortOn: [errorRate]
+```
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`. A `.test` or `.spec` before the code suffix is dropped too, so `signup.test.ts` also gives `users.signup`.

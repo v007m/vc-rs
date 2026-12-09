@@ -37,6 +37,8 @@ export {
   statusMessage,
   timing,
   bodySize,
+  errors,
+  messages,
   bodyEquals,
   schema,
   cel,
@@ -44,19 +46,44 @@ export {
   replace,
   check,
 } from './builders/checks.js';
-export { type ValueMap, type Auth, type Retry, type Poll } from './builders/request.js';
+export {
+  type ValueMap,
+  type Auth,
+  type Retry,
+  type Poll,
+  send,
+  receive,
+} from './builders/request.js';
 export { Action, CallAction, OtherAction, call, reuse, fn, command } from './builders/actions.js';
 export { type StepDefaults, TestBuilder, test } from './builders/test.js';
-export { type HttpMethod, type ApiType, type HttpRetry, ApiBuilder, api } from './builders/api.js';
+export {
+  type HttpMethod,
+  type ApiType,
+  type HttpRetry,
+  type GraphqlOperation,
+  ApiBuilder,
+  api,
+} from './builders/api.js';
 export {
   type ProfileVars,
   type FileKind,
   type BuiltFile,
+  type OpenApiSource,
+  type GraphqlEndpoint,
+  type GrpcService,
+  type SseOptions,
+  type LoadMetric,
+  type Thresholds,
+  type MixEntry,
+  type Stage,
   FileBuilder,
+  VarsFileBuilder,
   TestFileBuilder,
   ApiFileBuilder,
+  LoadFileBuilder,
   testFile,
   apiFile,
+  loadFile,
 } from './builders/files.js';
 export { fromYaml } from './builders/from-yaml.js';
 export { BUILD_ROOT, overlayPath, fileId } from './builders/paths.js';

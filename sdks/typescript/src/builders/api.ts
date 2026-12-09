@@ -95,6 +95,27 @@ export class ApiBuilder extends RequestNode {
   deprecated(deprecated = true): this {
     return this.with('deprecated', deprecated);
   }
+
+  /** A `graphql` api's operation: its document (text or `file('…')`), name and variables. */
+  graphql(document: Valueish, options: GraphqlOperation = {}): this {
+    return this.with('graphql', { document, ...options });
+  }
+
+  /** A `grpc` api's method on the file's service. */
+  grpc(rpc: string): this {
+    return this.with('grpc', { rpc });
+  }
+
+  /** This api's `sse` options, over the file's. */
+  sse(sse: { readonly reconnect?: boolean }): this {
+    return this.with('sse', sse);
+  }
+}
+
+/** A GraphQL operation's name and variables, beside its document. */
+export interface GraphqlOperation {
+  readonly operationName?: string;
+  readonly variables?: Valueish;
 }
 
 /** An api: `api('create', 'Create a user').post('/users')`. */

@@ -202,6 +202,12 @@ export const cel = (label: string, expression: string): Check =>
 /** A custom check function, `path#export`; several add up. */
 export const custom = (fn: string): Check =>
   new Check(['custom'], { function: fn }, captureSite(), true);
+/** A `graphql` api's `errors`: `errors([])` (none), a list of expected errors, or a matcher. */
+export const errors = (value: Valueish): Check => new Check(['errors'], value, captureSite());
+
+/** A matcher on the messages a stream call received: `messages({$none: {type: 'close'}})`. */
+export const messages = (value: Valueish): Check => new Check(['messages'], value, captureSite());
+
 /** Drops every inherited check and keeps only the ones written here. */
 export const replace = (): Check => new Check(['replace'], true, captureSite());
 /** Any other check, at a path of the `expect` map: `check(['errors'], [])`. */
