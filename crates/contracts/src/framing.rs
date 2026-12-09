@@ -3,9 +3,10 @@
 //! (D334); both take it from here, so the two cannot drift (D1047).
 //!
 //! The grammar read: each header line ends at a LF, with or without a CR before it, and the
-//! headers end at the first line that is empty once its trailing whitespace is trimmed. A
-//! header other than `Content-Length` (in any case) is skipped, and the last `Content-Length`
-//! counts. The body is exactly that many bytes. Writes always end lines in CRLF.
+//! headers end at the first line that is empty once its trailing whitespace is trimmed. A line
+//! is at most 1 KiB and the headers at most 8 KiB in all, the blank line included. A header
+//! other than `Content-Length` (in any case) is skipped, and the last `Content-Length` counts.
+//! The body is exactly that many bytes. Writes always end lines in CRLF.
 
 use serde_json::Value;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
@@ -15,6 +16,9 @@ pub const MAX_FRAME: usize = 16 * 1024 * 1024;
 
 /// The longest header line read, end of line included; a longer one is refused unread.
 const MAX_HEADER: usize = 1024;
+
+/// The most header bytes one message may have in all, the blank line included.
+const MAX_HEADER_BLOCK: usize = 8 * 1024;
 
 /// Reads the next message: `None` once the stream ends between messages.
 ///
@@ -55,14 +59,17 @@ pub async fn write_frame<W: AsyncWrite + Unpin + Send>(writer: &mut W, message: 
     writer.flush().await
 }
 
-/// The headers up to the blank line: the `Content-Length` they give, `None` when the stream
-/// ends before the first header byte.
+/// The headers up to the blank line, at most [`MAX_HEADER_BLOCK`] bytes: the `Content-Length`
+/// they give, `None` when the stream ends before the first header byte.
 async fn content_length<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<usize>, String> {
     let mut length = None;
-    let mut first = true;
+    let mut read = 0;
     loop {
-        let Some(line) = header_line(reader, first).await? else { return Ok(None) };
-        first = false;
+        let Some(line) = header_line(reader, read == 0).await? else { return Ok(None) };
+        read += line.len();
+        if read > MAX_HEADER_BLOCK {
+            return Err(format!("a message's headers are over {MAX_HEADER_BLOCK} bytes"));
+        }
         let header = line.trim_end();
         if header.is_empty() {
             return length.map(Some).ok_or_else(|| "a message has no Content-Length".to_owned());
@@ -128,6 +135,17 @@ mod tests {
         assert_eq!(read(&mut reader).await, Ok(Some(json!({}))));
         assert_eq!(read(&mut reader).await, Ok(Some(json!([1]))));
         assert_eq!(read(&mut reader).await, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn the_headers_of_a_message_are_at_most_8_kib_in_all() {
+        let block = |last: usize| {
+            let padding = format!("X: {}\r\n", "a".repeat(995)).repeat(8) + &format!("X: {}\r\n", "a".repeat(last));
+            format!("{padding}Content-Length: 2\r\n\r\n{{}}").into_bytes()
+        };
+        assert_eq!(read(&mut block(166).as_slice()).await, Ok(Some(json!({}))), "8192 bytes of headers are read");
+        let over = read(&mut block(167).as_slice()).await;
+        assert_eq!(over, Err("a message's headers are over 8192 bytes".to_owned()));
     }
 
     #[tokio::test]

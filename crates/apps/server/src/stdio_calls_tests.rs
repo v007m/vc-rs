@@ -1,11 +1,12 @@
 use std::time::Duration;
 
 use serde_json::json;
+use tokio::io::AsyncWriteExt as _;
 use tokio::sync::mpsc;
 use vc_contracts::engine::v1 as wire;
 
-use super::CONTRACT_VERSION;
 use super::tests::{Client, error_code};
+use super::{CONTRACT_VERSION, SessionEnd};
 use crate::{Code, ConnectError, ConnectService, Sink};
 
 /// A service whose `Run` never ends and whose `Cancel` and `Release` answer at once.
@@ -98,4 +99,15 @@ async fn a_client_that_stops_reading_stdout_can_still_cancel() {
     client.send(&json!({"jsonrpc": "2.0", "id": 3, "method": "engine/cancel", "params": {"run": "h1"}})).await;
     let cancel = tokio::time::timeout(Duration::from_secs(10), cancelled.recv()).await;
     assert_eq!(cancel, Ok(Some(())), "the cancel was read while stdout was full");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_session_whose_client_stopped_reading_stdout_still_ends_once_stdin_does() {
+    let ((ticks, mut ticked), (cancels, _cancelled)) = (mpsc::unbounded_channel(), mpsc::unbounded_channel());
+    let mut client = initialized(flooding_service(ticks, cancels)).await;
+    runs(&mut client, 100, 1).await;
+    while tokio::time::timeout(Duration::from_millis(300), ticked.recv()).await.is_ok() {}
+    client.to.shutdown().await.unwrap();
+    let ended = tokio::time::timeout(Duration::from_secs(60), &mut client.session).await;
+    assert!(matches!(ended, Ok(Ok(SessionEnd::Closed))), "the session ends after its grace: {ended:?}");
 }

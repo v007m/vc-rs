@@ -14,7 +14,9 @@
 //! most 64 at once: stdin is always read, a request past them is answered busy (-32001), and
 //! `engine/cancel` and `engine/release` always go through and do not count. Every method is a
 //! request: a notification (no `id`) is not run, and stderr gets a line naming it. The session
-//! ends at the end of stdin or at a frame that is not one, once its calls end.
+//! ends at the end of stdin or at a frame that is not one, once its calls end; those still
+//! running 5 seconds later, such as one waiting on a client that no longer reads stdout, are cut
+//! off.
 //!
 //! The session's state stays in the task that reads stdin, and the writes in the one task that
 //! owns stdout: they talk through two channels, and nothing is locked. The answers the reader
@@ -26,24 +28,20 @@ use bytes::Bytes;
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncBufRead, AsyncWrite, AsyncWriteExt as _};
 use tokio::sync::{mpsc, watch};
-use tokio::task::JoinSet;
+use tokio::task::{JoinHandle, JoinSet};
+use tokio::time::{Duration, Instant};
 use vc_contracts::engine::v1 as wire;
 use vc_contracts::{read_frame, write_frame};
 
 use crate::envelope;
 use crate::service::{ConnectService, Reply};
+use crate::stdio_messages::{
+    BUSY, ENGINE_ERROR, INVALID_PARAMS, INVALID_REQUEST, NO_SUCH_METHOD, NOT_INITIALIZED, PARSE_ERROR, Parsed, Request,
+    failure, major, no_such_method, not_a_request, parse, rpc_name,
+};
 
 /// The engine.v1 contract version this server speaks; a client must share its major version.
 pub const CONTRACT_VERSION: &str = "1.0.0";
-
-/// The JSON-RPC error codes the session answers with.
-const PARSE_ERROR: i64 = -32_700;
-const INVALID_REQUEST: i64 = -32_600;
-const NO_SUCH_METHOD: i64 = -32_601;
-const INVALID_PARAMS: i64 = -32_602;
-const NOT_INITIALIZED: i64 = -32_002;
-const BUSY: i64 = -32_001;
-const ENGINE_ERROR: i64 = -32_000;
 
 /// The most calls that run at once; a request past them is answered busy, but for the methods
 /// that end calls, which always go through.
@@ -52,8 +50,8 @@ const ALWAYS_THROUGH: [&str; 2] = ["engine/cancel", "engine/release"];
 /// Messages waiting for stdout, and stream messages waiting to be sent, before a sender waits.
 const OUTBOX: usize = 256;
 const EVENTS: usize = 64;
-/// The longest method name or version named back in an error.
-const LONGEST_NAMED: usize = 64;
+/// How long calls and writes may take to end once the session has, before they are cut off.
+const GRACE: Duration = Duration::from_secs(5);
 
 /// How a session ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,19 +77,6 @@ struct Session {
     enders: JoinSet<()>,
 }
 
-/// One message read: a request, or a notification of the method it names.
-enum Parsed {
-    Request(Request),
-    Notification(String),
-}
-
-/// One request: its id, method and params.
-struct Request {
-    id: Value,
-    method: String,
-    params: Value,
-}
-
 /// Where a call's stream messages go: the notification method, the `handle` and `id` each
 /// one carries, and stderr for one that is skipped.
 struct Events {
@@ -103,8 +88,9 @@ struct Events {
 
 /// Serves `service` to the client on `reader` and `writer` until the session ends.
 ///
-/// Each message skipped gets a line on `errors`. Once the session ends it waits for its calls; a
-/// stream still running is told the session is stopping.
+/// Each message skipped gets a line on `errors`. Once the session ends it waits for its calls,
+/// and its writes, up to [`GRACE`]; a stream still running is told the session is stopping, and
+/// what is left at the end of the grace is cut off.
 pub async fn serve_stdio<R, W, E>(service: ConnectService, (mut reader, writer, errors): (R, W, E)) -> SessionEnd
 where
     R: AsyncBufRead + Unpin + Send,
@@ -121,12 +107,19 @@ where
     let mut session = Session { service, out, answers, notes, initialized: false, calls, enders };
     let end = session.serve(&mut reader).await;
     stop.send_replace(true);
-    while session.calls.join_next().await.is_some() {}
-    while session.enders.join_next().await.is_some() {}
+    let deadline = Instant::now() + GRACE;
+    session.wind_down(deadline).await;
     drop(session);
-    writing.await.ok();
-    noting.await.ok();
+    finish(writing, deadline).await;
+    finish(noting, deadline).await;
     end
+}
+
+/// Waits for `task` until `deadline`, then cuts it off.
+async fn finish(mut task: JoinHandle<()>, deadline: Instant) {
+    if tokio::time::timeout_at(deadline, &mut task).await.is_err() {
+        task.abort();
+    }
 }
 
 /// Writes each message to `writer`, the reader's own answers first, until every sender has gone
@@ -254,6 +247,20 @@ impl Session {
         drop(if ender { &mut self.enders } else { &mut self.calls }.spawn(call));
     }
 
+    /// Waits for the calls until `deadline`, then cuts off those still running, such as one
+    /// waiting on a client that no longer reads stdout.
+    async fn wind_down(&mut self, deadline: Instant) {
+        let (calls, enders) = (&mut self.calls, &mut self.enders);
+        let ended = tokio::time::timeout_at(deadline, async {
+            while calls.join_next().await.is_some() {}
+            while enders.join_next().await.is_some() {}
+        });
+        if ended.await.is_err() {
+            self.calls.abort_all();
+            self.enders.abort_all();
+        }
+    }
+
     /// Forgets the calls that have ended.
     fn reap(&mut self) {
         while self.calls.try_join_next().is_some() {}
@@ -306,80 +313,12 @@ impl Events {
     }
 }
 
-/// The request in `body`, or the method of a notification, which is not answered; the error
-/// answer for a body that is not a JSON-RPC 2.0 request.
-fn parse(body: &[u8]) -> Result<Parsed, Value> {
-    let Ok(message) = serde_json::from_slice::<Value>(body) else {
-        return Err(failure(&Value::Null, PARSE_ERROR, "a message is not JSON"));
-    };
-    let Value::Object(mut message) = message else {
-        return Err(failure(&Value::Null, INVALID_REQUEST, "a message must be a JSON-RPC 2.0 object"));
-    };
-    let shaped = message.get("jsonrpc").and_then(Value::as_str) == Some("2.0");
-    let (id, method) = (message.remove("id"), message.remove("method"));
-    let params = message.remove("params").unwrap_or(Value::Null);
-    match (id, method) {
-        (None, Some(Value::String(method))) if shaped => Ok(Parsed::Notification(method)),
-        (Some(id @ (Value::String(_) | Value::Number(_))), Some(Value::String(method))) if shaped => {
-            Ok(Parsed::Request(Request { id, method, params }))
-        }
-        (id, _) => {
-            let id = id.filter(|id| id.is_string() || id.is_number()).unwrap_or(Value::Null);
-            Err(failure(&id, INVALID_REQUEST, "a request needs `jsonrpc: \"2.0\"`, a `method` and an `id`"))
-        }
-    }
-}
-
-/// The service method `method` calls: `engine/compile` calls `Compile`.
-fn rpc_name(method: &str) -> Option<String> {
-    let name = method.strip_prefix("engine/")?;
-    let mut letters = name.chars();
-    let first = letters.next().filter(char::is_ascii_lowercase)?;
-    letters
-        .clone()
-        .all(|letter| letter.is_ascii_alphanumeric())
-        .then(|| format!("{}{}", first.to_ascii_uppercase(), letters.as_str()))
-}
-
-/// The major version of `version`, a version such as `1.0.0`: numbers and dots, then perhaps a
-/// `-` or `+` suffix of letters, digits, dots, `-` and `+` (`1.0.0-rc.1`, `1.0.0+abc`).
-fn major(version: &str) -> Option<u64> {
-    let allowed = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '.' | '-' | '+');
-    if version.len() > LONGEST_NAMED || !version.chars().all(allowed) {
-        return None;
-    }
-    let core = version.split(['-', '+']).next()?;
-    let numbers = core.split('.').all(|part| !part.is_empty() && part.bytes().all(|digit| digit.is_ascii_digit()));
-    numbers.then(|| core.split('.').next()?.parse().ok()).flatten()
-}
-
 /// Why a client of contract `given`, of another major version, is refused.
 fn other_major(given: &str) -> String {
     format!(
         "this vc speaks engine contract {CONTRACT_VERSION} and the client {given}: their major versions differ, \
          so install the SDK release made for this vc, or the vc its SDK names"
     )
-}
-
-/// Why `method` is not served, naming it only when it is shaped like a method.
-fn no_such_method(method: &str) -> String {
-    if shaped_method(method) { format!("there is no method `{method}`") } else { "there is no such method".to_owned() }
-}
-
-/// Why the notification of `method` was not run, naming it only when it is shaped like a method.
-fn not_a_request(method: &str) -> String {
-    let named = if shaped_method(method) { format!("`{method}`") } else { "a method".to_owned() };
-    format!("{named} came as a notification, with no `id`, and was not run: every method is a request")
-}
-
-/// Whether `method` is short and only letters, digits and `/`, so it can be named back.
-fn shaped_method(method: &str) -> bool {
-    method.len() <= LONGEST_NAMED && method.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '/')
-}
-
-/// The error answer to request `id`.
-fn failure(id: &Value, code: i64, message: &str) -> Value {
-    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
 #[cfg(test)]

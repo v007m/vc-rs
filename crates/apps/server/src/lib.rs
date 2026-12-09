@@ -55,6 +55,7 @@ mod sdk_rpcs;
 mod service;
 mod site;
 mod stdio;
+mod stdio_messages;
 mod token;
 mod user_settings_rpcs;
 mod vcs_rpcs;
