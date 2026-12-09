@@ -72,6 +72,20 @@ describe('paths', () => {
     expect(() => projectPath('/p', '/p')).toThrow(/not inside/);
     expect(() => projectPath('/p', '../a.vc.ts')).toThrow(/not inside/);
   });
+
+  it('normalizes a source path to one POSIX path relative to the project', () => {
+    expect(projectPath('/p', './services/a.vc.ts')).toBe('services/a.vc.ts');
+    expect(projectPath('/p', 'services/../services/a.vc.ts')).toBe('services/a.vc.ts');
+    expect(projectPath('/p', 'services//users/./x.vc.ts')).toBe('services/users/x.vc.ts');
+    expect(projectPath('/p', '/p/services/../services/a.vc.ts')).toBe('services/a.vc.ts');
+    expect(projectPath('/p', '.\\services\\a.vc.ts')).toBe('services/a.vc.ts');
+    expect(projectPath('/p', 'services\\users\\x.vc.ts')).toBe('services/users/x.vc.ts');
+    expect(() => projectPath('/p', 'services/../../a.vc.ts')).toThrow(/not inside the project/);
+    expect(() => projectPath('/p', '..\\a.vc.ts')).toThrow(/not inside the project/);
+    expect(() => projectPath('/p', 'C:\\x.vc.ts')).toThrow(/not inside the project/);
+    expect(() => projectPath('/p', '\\\\host\\share\\x.vc.ts')).toThrow(/not inside/);
+    expect(() => projectPath('/p', '/p/services/..')).toThrow(/not inside/);
+  });
 });
 
 describe('house style', () => {
@@ -140,6 +154,22 @@ describe('source map', () => {
     expect(map.siteAt(...find('id: one'))?.line).toBe(lineOf(HERE, 'MAP:' + 'test'));
     expect(map.siteAt(...find('name: Map'))?.line).toBe(lineOf(HERE, 'MAP:' + 'file'));
     expect(map.siteAt(999, 1)).toBeDefined();
+  });
+
+  it("counts the engine's columns in characters, as an é or an emoji before them shows", () => {
+    const built = testFile('Wide')
+      .tests(test('one').call('users#get').tags('é', '🎉🎉🎉', 'b'))
+      .build();
+    const text = emitYaml(built.tree);
+    const map = new SourceMap(text, built.sites);
+    const lines = text.split('\n');
+    const index = lines.findIndex((line) => line.includes('🎉'));
+    const line = lines[index] ?? '';
+    const column = [...line.slice(0, line.lastIndexOf('b'))].length + 1;
+    expect(line.lastIndexOf('b') + 1 - column).toBe(3);
+    expect(map.pathAt(index + 1, column)).toEqual(['tests', 0, 'tags', 2]);
+    const accent = [...line.slice(0, line.indexOf('🎉'))].length + 1;
+    expect(map.pathAt(index + 1, accent)).toEqual(['tests', 0, 'tags', 1]);
   });
 });
 

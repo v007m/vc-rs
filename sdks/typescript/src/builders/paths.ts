@@ -1,4 +1,4 @@
-import { isAbsolute, relative, sep } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { type FileKind } from './files.js';
 
 /** Where `vc build` writes TypeScript code tests as YAML, mirroring their source paths (D335). */
@@ -6,14 +6,30 @@ export const BUILD_ROOT = '.vibranium/build/ts/';
 
 const CODE_SUFFIX = /(?:\.vc)?\.[cm]?[jt]sx?$/;
 
-/** `path` relative to `root`, with `/` separators; an error when it lies outside the project. */
+/** A Windows drive or UNC path, which a POSIX host can't place in the project. */
+const WINDOWS_ROOT = /^(?:[A-Za-z]:|\/\/)/;
+
+/**
+ * `path` as one POSIX path relative to `root`, backslashes read as `/` and `.` and `..` resolved
+ * against the project, so every spelling of a file gives the same overlay key. An error when the
+ * path lies outside the project.
+ */
 export function projectPath(root: string, path: string): string {
-  const rel = isAbsolute(path) ? relative(root, path) : path;
-  const posix = rel.split(sep).join('/');
-  if (posix === '' || posix.startsWith('../') || posix === '..' || isAbsolute(posix)) {
-    throw new Error(`${path} is not inside the project at ${root}`);
+  const slashed = path.replaceAll('\\', '/');
+  const foreign = sep === '/' && WINDOWS_ROOT.test(slashed);
+  const rel = foreign ? '..' : relative(root, resolve(root, slashed)).split(sep).join('/');
+  if (
+    rel === '' ||
+    rel === '..' ||
+    rel.startsWith('../') ||
+    isAbsolute(rel) ||
+    WINDOWS_ROOT.test(rel)
+  ) {
+    throw new Error(
+      `${path} is not inside the project at ${root}: give add() a source path under the project root`,
+    );
   }
-  return posix;
+  return rel;
 }
 
 /**

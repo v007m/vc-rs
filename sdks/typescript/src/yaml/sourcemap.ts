@@ -35,6 +35,19 @@ function pathAt(node: unknown, offset: number, path: (string | number)[]): (stri
   return path;
 }
 
+/**
+ * The UTF-16 index of a 1-based column on the line starting at `lineStart`. The engine counts
+ * columns in characters (Unicode scalar values), so an emoji is one column but two UTF-16 units.
+ */
+function utf16Offset(text: string, lineStart: number, column: number): number {
+  let offset = lineStart;
+  for (let left = column - 1; left > 0 && offset < text.length; left -= 1) {
+    if (text[offset] === '\n') break;
+    offset += (text.codePointAt(offset) ?? 0) > 0xffff ? 2 : 1;
+  }
+  return offset;
+}
+
 /** Maps a line and column of emitted YAML back to the builder call that wrote that node. */
 export class SourceMap {
   readonly #text: string;
@@ -47,7 +60,7 @@ export class SourceMap {
     this.#sites = sites;
   }
 
-  /** The node path at a 1-based line and column. */
+  /** The node path at a 1-based line and column, the column counted in characters as the engine counts it. */
   pathAt(line: number, column: number): NodePath {
     if (!this.#doc || !this.#lines) {
       this.#lines = new LineCounter();
@@ -55,7 +68,7 @@ export class SourceMap {
     }
     const starts = this.#lines.lineStarts;
     const lineStart = starts[Math.max(0, Math.min(line - 1, starts.length - 1))] ?? 0;
-    return pathAt(this.#doc.contents, lineStart + Math.max(0, column - 1), []);
+    return pathAt(this.#doc.contents, utf16Offset(this.#text, lineStart, column), []);
   }
 
   /** The call site of the node at a line and column, or of its nearest recorded ancestor. */
