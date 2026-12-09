@@ -95,6 +95,8 @@ async fn a_client_of_another_major_version_is_refused_naming_both() {
     assert_eq!(error_code(&reply), -32_602);
     let message = reply["error"]["message"].as_str().unwrap();
     assert!(message.contains("1.0.0") && message.contains("2.0.0"), "{message}");
+    let data = json!({"kind": "contractVersion", "server": CONTRACT_VERSION, "client": "2.0.0"});
+    assert_eq!(reply["error"]["data"], data, "the refusal says it is the version's");
     let end = tokio::time::timeout(Duration::from_secs(20), client.session).await.unwrap().unwrap();
     assert_eq!(end, SessionEnd::Refused, "the session ends without waiting for stdin");
 }

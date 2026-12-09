@@ -3,7 +3,8 @@
 //! header, a blank line and the JSON body, no larger than [`vc_engine::MAX_FRAME`].
 //!
 //! The first request is `initialize` with the client's contract version; a client of another
-//! major version is refused with a message naming both and the session ends. Then
+//! major version is refused with a message naming both, and `data` that says so
+//! (`{"kind": "contractVersion", "server", "client"}`), and the session ends. Then
 //! `engine/<method>` calls the service's `<Method>` (`engine/compile` calls `Compile`) with
 //! the params as its protobuf JSON request, and answers with its protobuf JSON response. A
 //! stream sends each message as an `engine/<method>Event` notification (`engine/runEvent`),
@@ -166,7 +167,9 @@ impl Session {
             return None;
         };
         if major(&given) != major(CONTRACT_VERSION) {
-            self.send(failure(&request.id, INVALID_PARAMS, &other_major(&given))).await;
+            let mut refusal = failure(&request.id, INVALID_PARAMS, &other_major(&given));
+            refusal["error"]["data"] = json!({"kind": "contractVersion", "server": CONTRACT_VERSION, "client": given});
+            self.send(refusal).await;
             return Some(SessionEnd::Refused);
         }
         self.initialized = true;
