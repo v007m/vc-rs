@@ -1,0 +1,387 @@
+---
+title: "Python SDK"
+description: "Write tests in Python with builders that write the same YAML, run them with pytest beside your YAML tests, and drive vc from code."
+sidebar: { order: 12 }
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+`vibranium` lets you write tests and apis in Python and drive the engine from code. It holds no engine of its own: each builder writes the same tree a `*.test.yaml` or `*.api.yaml` file holds, and `vc` checks, plans and runs it as it does your YAML. Lifecycle, auth, matchers, redaction and diagnostics are the YAML ones. `pytest-vibranium` runs each vc test as a pytest test.
+
+<Aside type="caution" title="Not published yet">
+The packages live in `sdks/python` in the repository (`vibranium` and, in `pytest-vibranium/`, the pytest plugin) and are not on PyPI yet. Until they are, install them from a checkout of the repository.
+</Aside>
+
+## Set up
+
+The SDK starts `vc sdk serve` as a sidecar and talks to it over stdin and stdout. It runs the `vc` that `VIBRANIUM_BIN` names, else the one bundled in the platform wheel of `vibranium` (macOS, Linux and Windows). It never looks on `PATH`, so a test run always uses the binary you chose. To use another `vc`:
+
+```console
+$ export VIBRANIUM_BIN="$(command -v vc)"
+```
+
+When neither is there, the first engine call raises a `SidecarError` that says so. A `vc` that speaks another major version of the contract raises a `VersionMismatchError` with both versions named. The SDK needs Python 3.11 or later; its only dependencies are `protobuf` and `PyYAML`.
+
+## Write a test
+
+A builder is immutable: each method returns a new value, so a shared base can be extended in several ways. Nothing reaches the engine until you check or run the project.
+
+```python title="services/users/signup.vc.py"
+from vibranium import body, example, test, test_file
+
+signup = (
+    test_file("Sign-up rules")
+    .tags("users")
+    .tests(
+        test("createsUsersFromRows", "Creates a user for each row")
+        .examples(
+            [
+                {"name": "Ada Lovelace", "email": "ada@example.com"},
+                {"name": "Grace Hopper", "email": "grace@example.com"},
+            ]
+        )
+        .call("users#create")
+        .expect(body("name").equals(example("name")), body("email").equals(example("email"))),
+    )
+)
+```
+
+That builder writes this YAML, in the house style `vc fmt` keeps:
+
+```yaml
+name: Sign-up rules
+tags: [users]
+
+tests:
+  - id: createsUsersFromRows
+    name: Creates a user for each row
+    examples:
+      - name: Ada Lovelace
+        email: ada@example.com
+      - name: Grace Hopper
+        email: grace@example.com
+    call: users#create
+    expect:
+      body:
+        match:
+          name: ${example.name}
+          email: ${example.email}
+```
+
+Values such as `v("userId")`, `example("name")`, `response("body.id")`, `secret("apiKey")` and `fake.internet.email()` write the matching `${...}` template. Matchers come from `is_` and from each check subject: `body("id").type("string")`, `body("total").gt(0)`, `header("content-type").contains("json")`, `timing("total").lt("500ms")`. Where a name clashes with a Python keyword it ends in `_`: `is_`, `in_`, `and_`.
+
+Two escape hatches cover what the builders do not:
+
+- `.raw({...})` on any builder adds YAML keys as they are.
+- `from_yaml("services/users/crud.test.yaml")` starts a builder from a YAML file, so code can extend a test written by hand.
+
+## Apis, streams and load files
+
+`api_file()` and `api()` write `*.api.yaml` files, and `load_file()` writes a `*.load.yaml` file. Every key the YAML formats take has a builder method, in snake case, and the SDK's tests check that against the published JSON Schemas. GraphQL, gRPC and SSE apis take `.graphql(…)`, `.grpc(…)` and `.sse(…)`, and a stream test lists its `exchange` with `send(…)` and `receive(…)`. The file ID comes from the module's path, as in YAML, so no builder writes an `id` for the file.
+
+```python title="load/checkout/peak.vc.py"
+from vibranium import is_, load_file
+
+peak = (
+    load_file("Checkout at peak")
+    .stages({"duration": "30s", "users": 10}, {"duration": "2m", "users": 50})
+    .mix(
+        {"test": "checkout.flow#buysItem", "weight": 3},
+        {"test": "catalog.browse#listsItems", "weight": 7},
+    )
+    .thresholds(p95=is_.lt("300ms"), errorRate=is_.lt(0.01))
+    .abort_on("errorRate")
+)
+```
+
+```yaml
+name: Checkout at peak
+stages:
+  - duration: 30s
+    users: 10
+  - duration: 2m
+    users: 50
+mix:
+  - test: checkout.flow#buysItem
+    weight: 3
+  - test: catalog.browse#listsItems
+    weight: 7
+thresholds:
+  p95:
+    $lt: 300ms
+  errorRate:
+    $lt: 0.01
+abortOn: [errorRate]
+```
+
+## Typed apis
+
+`vc sdk generate --lang py` reads your api files and writes the `vc_gen` package at the project root (`--out` picks another folder). It holds one module per api file, named by its file ID with `.` as `_`, with one function per api, and `hooks`, whose `hook()` takes the names of the functions in `hooks/`. Run it again when an api file changes. Each function takes the api's vars as keyword arguments, so mypy and your editor catch a var the api does not have:
+
+```python title="vc_gen/users.py"
+# Generated by `vc sdk generate --lang py` from services/users/users.api.yaml; do not edit.
+
+from __future__ import annotations
+
+from vibranium import CallAction
+from vibranium.generated import UNSET, Unset, Valueish, api_call
+
+__vibranium_generated__ = True
+
+
+def create(*, email: Valueish | Unset = UNSET, name: Valueish | Unset = UNSET) -> CallAction:
+    return api_call("users#create", email=email, name=name)
+
+
+def get(*, userId: Valueish | Unset = UNSET) -> CallAction:
+    return api_call("users#get", userId=userId)
+```
+
+```python title="vc_gen/hooks.py"
+# Generated by `vc sdk generate --lang py`; do not edit.
+
+from __future__ import annotations
+
+from typing import Literal
+
+from vibranium.generated import hooks
+
+__vibranium_generated__ = True
+
+HookName = Literal["seedShop"]
+
+HOOKS: dict[str, str] = {
+    "seedShop": "/hooks/fixtures.ts#seedShop",
+}
+
+hook = hooks(HOOKS)
+```
+
+```python title="services/users/typed.vc.py"
+from vc_gen import hooks, users
+from vibranium import body, fn, status, test, test_file, v
+
+typed = test_file("Typed accounts").tests(
+    test("getsCreatedUser", "Returns the user that was just created")
+    .before(
+        fn(hooks.hook("seedShop")),
+        users.create(email="ada@example.com").save(userId=body("$.id")),
+    )
+    .call(users.get(userId=v("userId")))
+    .expect(status(200), body("email").equals("ada@example.com")),
+)
+```
+
+```yaml
+name: Typed accounts
+
+tests:
+  - id: getsCreatedUser
+    name: Returns the user that was just created
+    before:
+      - function: /hooks/fixtures.ts#seedShop
+      - call: users#create
+        vars:
+          email: ada@example.com
+        save:
+          userId: ${response.body.id}
+    call: users#get
+    vars:
+      userId: ${var.userId}
+    expect:
+      status: 200
+      body:
+        match:
+          email: ada@example.com
+```
+
+`users.get(userid="1")` is a type error, and so is `users.get("1")`: the vars are keyword-only. A var left out is not written, so the api's default or a saved value fills it, and `hook("nope")` raises a `KeyError`. Unlike the TypeScript helpers, the Python ones do not yet mark a var with no default as required or type the paths `save` takes.
+
+## Functions inline
+
+Where a YAML file names a hook function, a builder also takes a plain Python function: `fn(…)` for a `function:` action, `custom(…)` for a custom check, and `before_request(…)` and `after_response(…)` on an api file or an api. The function runs in your Python process when the engine reaches it, so it can use your own modules, fixtures and clients. It takes the input the matching hook in `hooks/` gets, as a `dict`, and, if it has a second parameter, a `CallbackContext` whose `cancelled` event is set when vc gives up on it. It may be `async`, and what it returns must be JSON.
+
+```python title="services/orders/totals.vc.py"
+from vibranium import custom, fn, test, test_file
+
+
+def seed_products(shop: object) -> str:
+    """Stands in for your own fixture code."""
+    return f"product-of-{shop}"
+
+
+totals = test_file("Order totals").tests(
+    test("addsUpLines", "Adds up the order lines")
+    .before(fn(lambda given: {"productId": seed_products(given["vars"]["shopId"])}))
+    .call("orders#create")
+    .expect(custom(lambda given: given["response"]["status"] == 201 or "not created")),
+)
+```
+
+The YAML names each function `callback:<id>`:
+
+```yaml
+name: Order totals
+
+tests:
+  - id: addsUpLines
+    name: Adds up the order lines
+    before:
+      - function: callback:cb1
+    call: orders#create
+    expect:
+      custom:
+        - function: callback:cb2
+```
+
+Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `function:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the context's `cancelled` event is set. A function that raises fails the hook with its message; vc does not keep the traceback, so pass `on_callback_error` to `project()` to see it (pytest shows it for you):
+
+```python
+p = project(".", on_callback_error=lambda error, entry: print(entry.site, repr(error)))
+```
+
+## Run it beside the YAML tests
+
+`project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/py/` plus the path of the module that called `test_file()` (pass a second argument to choose the path). The file ID comes from that path as for any file, so `services/users/signup.vc.py` gives `users.signup`. A `test_` prefix or a `_test` suffix is dropped too, so `test_signup.py` and `signup_test.py` also give `users.signup`.
+
+```python title="scripts/signup.py"
+import sys
+
+from vibranium import project, test, test_file
+
+smoke = test_file("Smoke").tests(test("listsUsers").call("users#list"))
+
+with project(".", profile="local") as p:
+    p.add(smoke, "services/users/smoke.vc.py")
+    run = p.run(select="users.smoke", record=False)
+    for event in run.events():
+        if event.type == "testFinished":
+            print(event.data)
+    sys.exit(0 if run.result().ok else 1)
+```
+
+`vibranium.runner.load_builders(root)` loads every code test module as `vc build` does and gives each builder with its module's path, ready for `add()`.
+
+`run()` takes the selectors and flags `vc run` does, as keyword arguments: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. The SDK is synchronous: `run()` returns a `RunHandle` at once, whose `result()` waits for the result (`status`, `ok`, `totals` and the compile's `diagnostics`) and whose `events()` gives the run's events from the first, each with `type`, `seq` and `data`. With no selection it runs every test in the project, YAML and code alike. `record=False` makes it a check run, with no history entry or report files. `failed=True` reruns the tests that failed in the last run of the files on disk, so once `add()` has added files it raises an `OptionError`, before anything is compiled: rerun failures with `select` and their test IDs.
+
+To stop a run, call `run.cancel()`, or pass an `Abort` as `abort` and call its `abort()` from any thread. The SDK cancels the run in the sidecar, as one Ctrl-C stops `vc run`, and `result()` and `events()` raise `Cancelled` (or the reason you gave `abort()`). If `vc` cannot cancel a run that may still be going, the SDK warns with a `RuntimeWarning`.
+
+The sidecar starts on the first engine call and stops when the project closes (the `with` block ends, or `p.close()`). If its connection breaks, the call that saw it raises `ConnectionLost`, the SDK stops that sidecar, and the next call starts a new one. One project can run, check and export at once, from several threads; a sidecar runs at most 64 requests at once, and the rest wait their turn.
+
+## Run tests with pytest
+
+`pytest-vibranium` runs your code tests and YAML tests as pytest tests, beside your own. Install it and it loads itself, through pytest's entry points, for any project with a `vibranium.config.yaml` at the root (the pytest rootdir, unless `--vc-root` says otherwise). Each vc test file is a pytest node named by its file ID, and each test instance is one item in it, named as `vc plan` names it:
+
+```console
+$ pytest -v
+services/users/crud.test.yaml::users.crud::listsUsers PASSED
+services/users/signup.test.yaml::users.signup::rejectsBadBodies [row 1] PASSED
+services/users/test_more.py::users.more::wantsTeapot FAILED
+services/users/test_more.py::test_calls_users PASSED
+```
+
+It collects:
+
+- each `*.test.yaml` file;
+- each test file builder in a module pytest collects (`test_*.py`, `*_test.py`), in the module that made it, so a module that imports it from another does not run it twice;
+- each `*.vc.py` module.
+
+Pytest's own options work as usual. `-k` and node IDs pick instances, `--lf` reruns the failures, and a rerun plugin runs a failed instance again on its own. Before a file's first test, the plugin starts one vc run of the instances pytest will run, which records nothing; each test then waits for its instance. Under `pytest-xdist` each worker starts its own sidecar and runs each item on its own, so a test that needs another test's saved values gets them as `vc run test:n` does. A test that vc skips is skipped, and a flaky test or an allowed failure passes.
+
+A failed test shows what failed, each failed check at the builder call or YAML line that wrote it, and the request and response with secrets masked. An inline function that raised shows its traceback:
+
+```console
+users.more#wantsTeapot: expect.status: expected [418], got 200 [V5101] (in call users#list)
+  ✗ status: expected [418], got 200 [V5101]
+    --> services/users/test_more.py:10:51
+
+exchanges (redacted):
+  GET http://localhost:7421/users → 200
+    > accept: application/json
+    < content-type: application/json
+```
+
+When the tests do not compile, or a module does not import, every vc node fails collection, the first with the diagnostics at your builder calls.
+
+Two session-scoped fixtures reach the engine from your own tests: `vc_project`, the session's `Project` with every code test module's builders added, and `vc`, which sends one api as `vc call` does:
+
+```python title="services/users/test_accounts.py"
+def test_the_first_user_has_an_email(vc):
+    result = vc("users#get", {"userId": "1"})
+    assert result.status == 200
+    assert "email" in result.body
+```
+
+Its options, also as `pytest.ini` or `[tool.pytest.ini_options]` keys:
+
+| Option | Ini key | Does |
+| --- | --- | --- |
+| `--vc-root DIR` | `vibranium_root` | The project root, relative to the rootdir |
+| `--vc-profile NAME` | `vibranium_profile` | A profile of every run, as `vc run -p`; give it again for more |
+| `--vc-set NAME=VALUE` | | A `--set` value of every run; give it again for more |
+| | `vibranium_timeout` | How long one test instance may take, in seconds; 300 when not given |
+
+## Build for `vc run`
+
+`vc build` hands off to the SDK when the project has no Node SDK and `vibranium` imports: it runs `python -m vibranium build`. The SDK loads every `test_*.py`, `*_test.py` and `*.vc.py` module under the project root (dot folders, `node_modules`, `__pycache__`, `site-packages` and virtual environments are skipped), with the root and each module's first folder outside a package on `sys.path`, as pytest puts them. It asks `vc` to write the files they hold in the house style and puts them in `.vibranium/build/py/`, mirroring each module's path. Then `vc run`, `vc check`, the TUI and the web UI see your code tests as they see YAML. The folder is build output: the build clears it first, and it is never committed.
+
+```console
+$ vc build && vc run
+```
+
+Beside each file goes `<file>.map.json`, which maps its lines back to your builder calls, so a diagnostic on a built file points at your `.py` line.
+
+A module runs once, when the build loads it, and the values it computes then are written into the YAML as they were: a loop of ten tests writes ten tests. A value that looks random or time-based, from `time.time()`, `datetime.now()`, `random`, `uuid4()` or `secrets`, would be the same on every run, so the build warns with its file and line; write `fake.*` for a value per run, or `${now}` for the time.
+
+A test with an inline function runs only from code, so the build leaves it out and lists it with the function's file and line. A file left with no test, or an api file with an inline hook, is left out whole. With `--portable`, any such test makes the build fail.
+
+| Exit code | Means |
+| --- | --- |
+| 0 | Built |
+| 1 | `--portable`, and some tests run only from code |
+| 2 | A module did not load, or a code test does not compile; nothing is written |
+
+## Errors point at your code
+
+`vc` checks the files the builders wrote, and the SDK maps each diagnostic back to the builder call that wrote the line it points at. A diagnostic keeps its code, message, help and fixes, and gains a `site`: the file, line and column of that call in your module. Its `at` is still the place in the YAML.
+
+`run()` raises a `CompileError` when the project does not compile. Its message lists each error as `vc check` would, first at your call and then at the YAML:
+
+```python
+from vibranium import CompileError
+
+try:
+    p.run().result()
+except CompileError as error:
+    print(error)
+    raise
+```
+
+As `vc run` does, a run still goes ahead when the only errors are ones `vc check` finds beyond the compiler, such as a schedule whose selector names no test ([V2003](/vc-rs/reference/diagnostics/v2003/)). Those errors are in the result's `diagnostics`, mapped to your calls.
+
+`p.check()` returns the same diagnostics, warnings included, without running anything.
+
+A code file and a YAML file with the same ID are [V2001](/vc-rs/reference/diagnostics/v2001/): adding `services/users/test_crud.py` to a project that has `services/users/crud.test.yaml` reports two files with the ID `users.crud`, at the `test_file()` call and at the YAML file.
+
+## Drive the engine from code
+
+The project also reaches the rest of the engine:
+
+| Call | Does |
+| --- | --- |
+| `p.check()` | Every diagnostic, as `vc check` |
+| `p.plan()` | The instances a run would run, as `vc plan`, with the selectors `run()` takes |
+| `p.export()` | The files the builders add, as the engine writes them, and the compile's diagnostics; it raises a `CompileError` as `run()` does |
+| `p.files()` | The same files as the SDK wrote them, without starting `vc` |
+| `p.call("users#get", {"userId": "1"})` | One api call, as `vc call`; the result has `ok`, `text`, the response's `status` and JSON `body`, and the `saved` values |
+| `p.list_runs()`, `p.get_run(id)` | Recorded runs, newest first, and one run in full |
+
+`call()` reaches the apis in the files on disk; an api added in code is not seen by it yet.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="TypeScript SDK" href="/vc-rs/guides/typescript-sdk/" description="The same builders and runners in TypeScript, with Vitest and Jest." />
+  <LinkCard title="vc sdk serve" href="/vc-rs/reference/cli/sdk/" description="The sidecar the SDK starts, and its protocol." />
+  <LinkCard title="Errors and fixes" href="/vc-rs/guides/errors-and-fixes/" description="Read a diagnostic, apply its fix and look up its code." />
+</CardGrid>
