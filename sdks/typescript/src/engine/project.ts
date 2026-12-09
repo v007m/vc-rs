@@ -14,7 +14,7 @@ import { SourceMap } from '../yaml/sourcemap.js';
 import { CompileError, type Diagnostic, mapDiagnostic } from './diagnostics.js';
 import { EventStream, type RunEvent, toRunEvent } from './events.js';
 import { parseResponse } from './responses.js';
-import { MOST_PINNED, Slots } from './slots.js';
+import { MOST_PINNED, Slots } from '../rpc/slots.js';
 
 /** A `--set` value. */
 export type SetValue = string | number | boolean;
