@@ -21,7 +21,7 @@ import {
   RunResponseSchema,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
 import { type RunEventJson, RunEventSchema } from '../gen/vibranium/engine/v1/events_pb.js';
-import { ConnectionError, INVALID_PARAMS, JsonRpcClient, RpcError } from './client.js';
+import { ConnectionError, EngineError, INVALID_PARAMS, JsonRpcClient, RpcError } from './client.js';
 
 /** The engine.v1 contract version this SDK was generated from. */
 export const CONTRACT_VERSION = '1.0.0';
@@ -108,14 +108,21 @@ export class EngineClient {
   /**
    * Runs, sending each event to `onEvent` as it arrives; resolves after the last one. A
    * notification carries the stream's `RunResponse` whole under `event` (D1044); one with no
-   * run event in it is skipped, as the server skips a message it cannot read.
+   * run event in it is skipped, as the server skips a message it cannot read. When an event
+   * cannot be read or `onEvent` throws, the run is cancelled by its handle and fails with that
+   * error once vc answers it, so its call slot and program stay held until the run has ended.
    */
   async run(request: RunRequestJson, onEvent: (event: RunEventJson) => void): Promise<void> {
     await this.#rpc.request('engine/run', request, (params) => {
-      const message = (params as { event?: unknown }).event;
-      if (message === undefined || message === null) return;
-      const { event } = checked(RunResponseSchema, message);
-      if (event) onEvent(checked(RunEventSchema, event));
+      try {
+        const message = (params as { event?: unknown }).event;
+        if (message === undefined || message === null) return;
+        const { event } = checked(RunResponseSchema, message);
+        if (event) onEvent(checked(RunEventSchema, event));
+      } catch (error) {
+        if (request.handle) this.stop(request.handle);
+        throw error;
+      }
     });
   }
 
@@ -126,6 +133,20 @@ export class EngineClient {
   /** Stops the run named `run` as one Ctrl-C does; sent even at the call limit. */
   async cancel(run: string): Promise<void> {
     await this.#rpc.request('engine/cancel', { run, level: 'CANCEL_LEVEL_STOP' });
+  }
+
+  /**
+   * Cancels the run named `run` without waiting. A run vc no longer knows has ended already; any
+   * other failure is a process warning, as the run may still be going.
+   */
+  stop(run: string): void {
+    this.cancel(run).catch((error: unknown) => {
+      if (error instanceof EngineError && error.connectCode === 'not_found') return;
+      const reason = error instanceof Error ? error.message : String(error);
+      process.emitWarning(`vc could not cancel run ${run}: ${reason}`, {
+        code: 'VIBRANIUM_CANCEL',
+      });
+    });
   }
 
   async release(program: string): Promise<void> {

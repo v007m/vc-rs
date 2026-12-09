@@ -1,6 +1,12 @@
 import { PassThrough } from 'node:stream';
-import { describe, expect, it } from 'vitest';
-import { ConnectionError, EngineError, JsonRpcClient, RpcError } from '../src/rpc/client.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ConnectionError,
+  EngineError,
+  JsonRpcClient,
+  MOST_CALLS,
+  RpcError,
+} from '../src/rpc/client.js';
 import { FrameDecoder, FramingError, MAX_MESSAGE, encodeFrame } from '../src/rpc/framing.js';
 
 const frame = (text: string): Buffer =>
@@ -57,6 +63,27 @@ describe('framing', () => {
     expect(new FrameDecoder().push(mixed)).toEqual(['{}']);
     const blank = Buffer.from('Content-Length: 9\r\nContent-Length: 2\r\n  \t\r\n{}');
     expect(new FrameDecoder().push(blank)).toEqual(['{}']);
+  });
+
+  it('copies a 16 MiB frame in 64 KiB chunks once, not once a chunk', () => {
+    const text = JSON.stringify('x'.repeat(MAX_MESSAGE - 2));
+    const whole = frame(text);
+    const concat = vi.spyOn(Buffer, 'concat');
+    const decoder = new FrameDecoder();
+    const bodies: string[] = [];
+    let copied: number;
+    try {
+      for (let at = 0; at < whole.length; at += 64 * 1024) {
+        bodies.push(...decoder.push(whole.subarray(at, at + 64 * 1024)));
+      }
+      copied = concat.mock.results.reduce((n, r) => n + (r.value as Buffer).length, 0);
+    } finally {
+      concat.mockRestore();
+    }
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0] === text).toBe(true);
+    expect(decoder.pending).toBe(0);
+    expect(copied).toBeLessThanOrEqual(2 * whole.length);
   });
 
   it('reads header lines as UTF-8, as vc does', () => {
@@ -194,6 +221,40 @@ describe('JSON-RPC client', () => {
     await expect(good).resolves.toBeNull();
     expect(events).toEqual([{ id: 2, event: { seq: '1' } }]);
     expect(client.closed).toBe(false);
+  });
+
+  it('holds the slot of a request whose event handler threw until its answer, and skips its later events', async () => {
+    const { client, seen, send } = wired(() => undefined);
+    let handled = 0;
+    const failing = Array.from({ length: MOST_CALLS }, () =>
+      client.request('engine/run', {}, () => {
+        handled += 1;
+        throw new Error('bad event');
+      }),
+    );
+    let settled = 0;
+    for (const request of failing)
+      request.then(
+        () => (settled += 1),
+        () => (settled += 1),
+      );
+    await vi.waitFor(() => expect(seen).toHaveLength(MOST_CALLS));
+    for (let id = 1; id <= MOST_CALLS; id += 1) {
+      send({ method: 'engine/runEvent', params: { id, event: { seq: '1' } } });
+      send({ method: 'engine/runEvent', params: { id, event: { seq: '2' } } });
+    }
+    const next = client.request('x', {});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(handled).toBe(MOST_CALLS);
+    expect(settled).toBe(0);
+    expect(seen).toHaveLength(MOST_CALLS);
+    send({ id: 1, result: null });
+    await expect(failing[0]).rejects.toThrow('bad event');
+    await vi.waitFor(() => expect(seen).toHaveLength(MOST_CALLS + 1));
+    send({ id: MOST_CALLS + 1, result: 'ok' });
+    await expect(next).resolves.toBe('ok');
+    client.fail(new ConnectionError('closed'));
+    await expect(failing[1]).rejects.toThrow('bad event');
   });
 
   it('maps errors, with the Connect code for engine errors', async () => {

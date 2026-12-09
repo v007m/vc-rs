@@ -9,8 +9,14 @@
 // (-32001), but for cancel and release; FAKE_VC_BUSY answers that many engine requests busy first.
 // Programs follow D1046: a compile that gives a handle replaces the handles not pinned, at most 64 are pinned,
 // and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long. A run
-// selecting `hang` waits for `engine/cancel` of its handle, which FAKE_VC_CANCEL_FILE logs.
+// selecting `hang` waits for `engine/cancel` of its handle (after a bad event, with `malformed`).
+// FAKE_VC_LOG_FILE logs each cancel, hung run's end and release, one JSON line each; a cancel
+// answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set.
 import { appendFileSync, writeFileSync } from 'node:fs';
+
+const log = (entry) => {
+  if (process.env.FAKE_VC_LOG_FILE) appendFileSync(process.env.FAKE_VC_LOG_FILE, `${JSON.stringify(entry)}\n`);
+};
 
 const mode = process.env.FAKE_VC_MODE ?? '';
 const argv = process.argv.slice(2);
@@ -101,6 +107,7 @@ const handlers = {
     return { program: failed ? '' : keep(pin === true), diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
   },
   'engine/release': ({ program }) => {
+    log({ released: program });
     if (mode === 'norelease') throw engineError('internal', 'release failed');
     known(program);
     programs.delete(program);
@@ -122,11 +129,13 @@ const handlers = {
     checks: [],
   }),
   'engine/cancel': (params) => {
-    if (process.env.FAKE_VC_CANCEL_FILE) appendFileSync(process.env.FAKE_VC_CANCEL_FILE, `${JSON.stringify(params)}\n`);
+    log({ cancel: params });
     const finish = hanging.get(params.run);
     if (!finish) throw engineError('not_found', `no run \`${params.run}\` is running`);
     hanging.delete(params.run);
     setImmediate(finish);
+    const refusal = process.env.FAKE_VC_CANCEL_ERROR;
+    if (refusal) throw engineError(refusal, `cancel refused: ${refusal}`);
     return {};
   },
   'engine/listRuns': () => ({ runs: [] }),
@@ -152,8 +161,10 @@ const run = (id, params) => {
   }
   event(1, { warned: { warning: { message: JSON.stringify(params) } } });
   if (params.selection?.ids?.includes('hang')) {
+    if (params.selection.ids.includes('malformed')) event(2, { runStarted: { run: 'not a number' } });
     return void hanging.set(params.handle, () => {
-      event(2, { runFinished: { status: 'RUN_STATUS_CANCELLED', totals: {} } });
+      log({ finished: params.handle });
+      event(3, { runFinished: { status: 'RUN_STATUS_CANCELLED', totals: {} } });
       send({ id, result: null });
     });
   }

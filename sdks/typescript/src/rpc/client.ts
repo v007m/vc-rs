@@ -51,6 +51,8 @@ interface Pending {
   resolve(value: unknown): void;
   reject(error: Error): void;
   onEvent?: ((params: unknown) => void) | undefined;
+  /** What its event handler threw; the request fails with it once its answer comes. */
+  failed?: Error;
 }
 
 interface Message {
@@ -140,7 +142,7 @@ export class JsonRpcClient {
   fail(error: Error): void {
     if (this.#closed) return;
     this.#closed = error;
-    for (const pending of this.#pending.values()) pending.reject(error);
+    for (const pending of this.#pending.values()) pending.reject(pending.failed ?? error);
     this.#pending.clear();
     for (const listener of this.#onFail.splice(0)) listener(error);
   }
@@ -188,7 +190,8 @@ export class JsonRpcClient {
     const pending = this.#pending.get(message.id);
     if (!pending) return;
     this.#pending.delete(message.id);
-    if (message.error) pending.reject(toError(message.error));
+    if (pending.failed) pending.reject(pending.failed);
+    else if (message.error) pending.reject(toError(message.error));
     else pending.resolve(message.result ?? null);
   }
 
@@ -200,8 +203,10 @@ export class JsonRpcClient {
       try {
         target?.onEvent?.(params);
       } catch (error) {
-        if (id !== undefined) this.#pending.delete(id);
-        target?.reject(error instanceof Error ? error : new ConnectionError(String(error)));
+        if (target) {
+          target.failed = error instanceof Error ? error : new ConnectionError(String(error));
+          target.onEvent = undefined;
+        }
       }
       return;
     }

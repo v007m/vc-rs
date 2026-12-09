@@ -53,12 +53,22 @@ function headerLength(line: string): number | undefined {
  */
 export class FrameDecoder {
   #buffer: Buffer = Buffer.alloc(0);
+  /** A body still arriving: its chunks, kept apart until they make up the whole frame. */
+  #body: { readonly need: number; readonly chunks: Buffer[]; held: number } | undefined;
   #failed: FramingError | undefined;
 
   /** The whole message bodies the chunk completes, as UTF-8 text. */
   push(chunk: Buffer): string[] {
     if (this.#failed) throw this.#failed;
-    this.#buffer = this.#buffer.length === 0 ? chunk : Buffer.concat([this.#buffer, chunk]);
+    if (this.#body) {
+      this.#body.chunks.push(chunk);
+      this.#body.held += chunk.length;
+      if (this.#body.held < this.#body.need) return [];
+      this.#buffer = Buffer.concat(this.#body.chunks, this.#body.held);
+      this.#body = undefined;
+    } else {
+      this.#buffer = this.#buffer.length === 0 ? chunk : Buffer.concat([this.#buffer, chunk]);
+    }
     const bodies: string[] = [];
     try {
       for (let body = this.#next(); body !== undefined; body = this.#next()) bodies.push(body);
@@ -71,14 +81,18 @@ export class FrameDecoder {
 
   /** Bytes held back for a message not yet complete. */
   get pending(): number {
-    return this.#buffer.length;
+    return this.#body?.held ?? this.#buffer.length;
   }
 
   #next(): string | undefined {
     const header = this.#header();
     if (!header) return undefined;
     const { length, start } = header;
-    if (this.#buffer.length < start + length) return undefined;
+    if (this.#buffer.length < start + length) {
+      this.#body = { need: start + length, chunks: [this.#buffer], held: this.#buffer.length };
+      this.#buffer = Buffer.alloc(0);
+      return undefined;
+    }
     const body = this.#buffer.subarray(start, start + length).toString('utf8');
     this.#buffer = this.#buffer.subarray(start + length);
     return body;

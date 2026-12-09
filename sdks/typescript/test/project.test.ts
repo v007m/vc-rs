@@ -22,6 +22,15 @@ import {
 import { sidecarArgs, startSidecar, vcBinary } from '../src/rpc/sidecar.js';
 import { lineOf } from './helpers.js';
 
+/** The fake sidecar's FAKE_VC_LOG_FILE entries. */
+const logged = (path: string): unknown[] =>
+  existsSync(path)
+    ? readFileSync(path, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as unknown)
+    : [];
+
 const HERE = fileURLToPath(import.meta.url);
 const FAKE = fileURLToPath(new URL('./fixtures/fake-vc.mjs', import.meta.url));
 
@@ -378,8 +387,8 @@ describe('project', () => {
   });
 
   it('cancels a run when its signal aborts, and events() ends with the same error', async () => {
-    const cancels = join(mkdtempSync(join(tmpdir(), 'vc-sdk-cancel-')), 'cancels');
-    await using p = fake('', { env: { FAKE_VC_CANCEL_FILE: cancels } });
+    const log = join(mkdtempSync(join(tmpdir(), 'vc-sdk-log-')), 'log');
+    await using p = fake('', { env: { FAKE_VC_LOG_FILE: log } });
     p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
     const controller = new AbortController();
     const handle = p.run({ select: 'hang', signal: controller.signal });
@@ -389,13 +398,46 @@ describe('project', () => {
     const error = await handle.catch((e: unknown) => e);
     expect(error).toMatchObject({ name: 'AbortError' });
     await expect(events.next()).rejects.toBe(error);
-    await vi.waitFor(() => expect(existsSync(cancels)).toBe(true));
-    expect(JSON.parse(readFileSync(cancels, 'utf8'))).toEqual({
-      run: 'sdk-1',
-      level: 'CANCEL_LEVEL_STOP',
-    });
+    await vi.waitFor(() => expect(logged(log)).toContainEqual({ finished: 'sdk-1' }));
+    expect(logged(log)[0]).toEqual({ cancel: { run: 'sdk-1', level: 'CANCEL_LEVEL_STOP' } });
     await expect(p.run()).resolves.toMatchObject({ ok: true });
   });
+
+  it('cancels a run whose event it cannot read, and releases its program once the run ends', async () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'vc-sdk-log-')), 'log');
+    await using p = fake('', { env: { FAKE_VC_LOG_FILE: log } });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    await expect(p.run({ select: ['malformed', 'hang'] })).rejects.toThrow(/RunResponse/);
+    expect(logged(log)).toEqual([
+      { cancel: { run: 'sdk-1', level: 'CANCEL_LEVEL_STOP' } },
+      { finished: 'sdk-1' },
+      { released: expect.any(String) },
+    ]);
+  });
+
+  it.each([
+    ['not_found', 0],
+    ['internal', 1],
+  ])(
+    'warns of a cancel refused with %s only when the run may still be going',
+    async (code, warnings) => {
+      const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+      try {
+        await using p = fake('', { env: { FAKE_VC_CANCEL_ERROR: code } });
+        const controller = new AbortController();
+        const handle = p.run({ select: 'hang', signal: controller.signal });
+        await handle.events()[Symbol.asyncIterator]().next();
+        controller.abort();
+        await expect(handle).rejects.toMatchObject({ name: 'AbortError' });
+        await p.listRuns();
+        expect(emitWarning).toHaveBeenCalledTimes(warnings);
+        if (warnings)
+          expect(String(emitWarning.mock.calls[0]?.[0])).toMatch(/sdk-1.*cancel refused: internal/);
+      } finally {
+        emitWarning.mockRestore();
+      }
+    },
+  );
 
   it('rejects with the reason the signal was aborted with', async () => {
     await using p = fake();
@@ -558,7 +600,10 @@ describe('project', () => {
     const p = fake();
     p.add(broken(), 'services/a.vc.ts');
     expect(() => p.add(broken(), 'services/a.vc.ts')).toThrow(
-      /two test files come from services\/a.vc.ts/,
+      /two test files map to .*services\/a.test.yaml: services\/a.vc.ts and services\/a.vc.ts/,
+    );
+    expect(() => p.add(broken(), 'services/a.test.ts')).toThrow(
+      /two test files map to .*services\/a.test.yaml: services\/a.vc.ts and services\/a.test.ts/,
     );
     expect(() => p.add(broken(), './services/../services/a.vc.ts')).toThrow(/two test files/);
     expect(() => p.add(broken(), '.\\services\\a.vc.ts')).toThrow(/two test files/);

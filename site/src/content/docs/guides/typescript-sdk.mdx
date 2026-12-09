@@ -92,7 +92,7 @@ process.exitCode = result.ok ? 0 : 1;
 
 `run()` takes the selectors and flags `vc run` does: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. It returns a promise of the result (`status`, `ok`, `totals` and the compile's `diagnostics`) that also has `events()`: each call gives the run's events from the first, as `{ type, seq, data }`. With no selection it runs every test in the project, YAML and code alike. `record: false` makes it a check run, with no history entry or report files. `failed` reruns the tests that failed in the last run of the files on disk, so once `add()` has added files it is an `OptionError`, before anything is compiled: rerun failures with `select` and their test IDs, or from a project with no code files.
 
-To stop a run, pass an `AbortSignal` as `signal`. When it aborts, the SDK cancels the run in the sidecar, as one Ctrl-C stops `vc run`, and the promise rejects at once with the signal's reason: an `AbortError`, unless you passed `abort()` a reason of your own. `events()` ends with the same error. A signal that has already aborted rejects before anything is compiled.
+To stop a run, pass an `AbortSignal` as `signal`. When it aborts, the SDK cancels the run in the sidecar, as one Ctrl-C stops `vc run`, and the promise rejects at once with the signal's reason: an `AbortError`, unless you passed `abort()` a reason of your own. `events()` ends with the same error. A signal that has already aborted rejects before anything is compiled. If `vc` cannot cancel a run that may still be going, the SDK emits a process warning with the code `VIBRANIUM_CANCEL`.
 
 ```ts
 const controller = new AbortController();

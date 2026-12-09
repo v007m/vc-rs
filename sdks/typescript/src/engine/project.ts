@@ -134,6 +134,8 @@ export interface CallResult {
 }
 
 interface Emitted {
+  /** The source path it came from, relative to the root. */
+  readonly from: string;
   readonly id: string;
   readonly text: string;
   readonly map: SourceMap;
@@ -194,14 +196,16 @@ export class Project implements AsyncDisposable {
   add(file: FileBuilder, source?: string): this {
     const from = projectPath(this.root, source ?? siteSource(file.site));
     const path = overlayPath(from, file.kind);
-    if (this.#files.has(path)) {
+    const taken = this.#files.get(path);
+    if (taken) {
       throw new Error(
-        `two ${file.kind} files come from ${from}: give one a source path with add(file, source)`,
+        `two ${file.kind} files map to ${path}: ${taken.from} and ${from}; give one a source path with add(file, source)`,
       );
     }
     const built = file.build();
     const text = emitYaml(built.tree);
     this.#files.set(path, {
+      from,
       id: fileId(path, file.kind),
       text,
       map: new SourceMap(text, built.sites),
@@ -371,7 +375,7 @@ export class Project implements AsyncDisposable {
     const run = `sdk-${++this.#runs}`;
     const execute = async (program: Program, engine: EngineClient): Promise<RunResult> => {
       signal?.throwIfAborted();
-      const cancel = (): void => void engine.cancel(run).catch(() => undefined);
+      const cancel = (): void => engine.stop(run);
       signal?.addEventListener('abort', cancel, { once: true });
       let finished: RunEvent | undefined;
       try {
