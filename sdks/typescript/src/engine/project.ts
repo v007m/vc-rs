@@ -14,6 +14,7 @@ import { SourceMap } from '../yaml/sourcemap.js';
 import { CompileError, type Diagnostic, mapDiagnostic } from './diagnostics.js';
 import { OptionError } from './errors.js';
 import { EventStream, type RunEvent, toRunEvent } from './events.js';
+import { abortable } from './abort.js';
 import { parseResponse } from './responses.js';
 import { MOST_PINNED, Slots } from '../rpc/slots.js';
 
@@ -62,6 +63,12 @@ export interface RunOptions extends Overrides {
   /** Report formats to write, such as `junit`. */
   readonly reports?: readonly string[];
   readonly out?: string;
+  /**
+   * Cancels the run when it aborts: `engine/cancel` stops it as one Ctrl-C does, and the run
+   * rejects with the signal's reason (an `AbortError` unless `abort()` was given one). A signal
+   * already aborted rejects before anything is compiled.
+   */
+  readonly signal?: AbortSignal;
 }
 
 export type RunStatus = 'passed' | 'failed' | 'cancelled' | 'unknown';
@@ -173,6 +180,7 @@ export class Project implements AsyncDisposable {
   #client: Promise<EngineClient> | undefined;
   readonly #retiring = new Set<Promise<void>>();
   #vcVersion: string | undefined;
+  #runs = 0;
 
   constructor(options: ProjectOptions) {
     this.root = resolve(options.root);
@@ -211,9 +219,15 @@ export class Project implements AsyncDisposable {
     return this.#vcVersion;
   }
 
-  /** Compiles the project as `vc check` does and returns every diagnostic, mapped to the builder calls. */
+  /**
+   * Compiles the project as `vc check` does and returns every diagnostic, mapped to the builder
+   * calls. With no files added, the compile pins nothing, so there is nothing to release.
+   */
   async check(): Promise<readonly Diagnostic[]> {
-    return this.#withProgram(false, async (program) => program.diagnostics);
+    if (this.#files.size > 0)
+      return this.#withProgram(false, async (program) => program.diagnostics);
+    const response = await (await this.#engine()).compile({ overlay: {}, pin: false });
+    return (response.diagnostics ?? []).map((json) => mapDiagnostic(json, new Map()));
   }
 
   /** The files the builders add, as the engine writes them in the house style. */
@@ -351,15 +365,25 @@ export class Project implements AsyncDisposable {
   }
 
   async #run(options: RunOptions, events: EventStream<RunEvent>): Promise<RunResult> {
+    const { signal } = options;
+    signal?.throwIfAborted();
     if (options.failed && this.#files.size > 0) throw failedWithFiles();
+    const run = `sdk-${++this.#runs}`;
     const execute = async (program: Program, engine: EngineClient): Promise<RunResult> => {
+      signal?.throwIfAborted();
+      const cancel = (): void => void engine.cancel(run).catch(() => undefined);
+      signal?.addEventListener('abort', cancel, { once: true });
       let finished: RunEvent | undefined;
-      await engine.run(this.#runRequest(options, program.handle), (json) => {
-        const event = toRunEvent(json);
-        if (!event) return;
-        if (event.type === 'runFinished') finished = event;
-        events.push(event);
-      });
+      try {
+        await engine.run(this.#runRequest(options, program.handle, run), (json) => {
+          const event = toRunEvent(json);
+          if (!event) return;
+          if (event.type === 'runFinished') finished = event;
+          events.push(event);
+        });
+      } finally {
+        signal?.removeEventListener('abort', cancel);
+      }
       const data = finished?.type === 'runFinished' ? finished.data : undefined;
       const status = STATUS[data?.status ?? ''] ?? 'unknown';
       return {
@@ -369,12 +393,17 @@ export class Project implements AsyncDisposable {
         diagnostics: program.diagnostics,
       };
     };
-    if (this.#files.size > 0) return this.#withProgram(true, execute);
-    return execute({ handle: undefined, diagnostics: [] }, await this.#engine());
+    const work =
+      this.#files.size > 0
+        ? this.#withProgram(true, execute)
+        : this.#engine().then((engine) => execute({ handle: undefined, diagnostics: [] }, engine));
+    return signal ? abortable(work, signal) : work;
   }
 
-  #runRequest(options: RunOptions, program: string | undefined): RunRequestJson {
+  /** The request for a run named `run`, the handle `engine/cancel` stops it by (D1065). */
+  #runRequest(options: RunOptions, program: string | undefined, run: string): RunRequestJson {
     return {
+      handle: run,
       selection: {
         ids: list(options.select),
         tags: [...(options.tags ?? [])],

@@ -8,8 +8,9 @@
 // fails). FAKE_VC_PID_FILE gets its pid. As vc does, past 64 calls running it answers busy
 // (-32001), but for cancel and release; FAKE_VC_BUSY answers that many engine requests busy first.
 // Programs follow D1046: a compile that gives a handle replaces the handles not pinned, at most 64 are pinned,
-// and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long.
-import { writeFileSync } from 'node:fs';
+// and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long. A run
+// selecting `hang` waits for `engine/cancel` of its handle, which FAKE_VC_CANCEL_FILE logs.
+import { appendFileSync, writeFileSync } from 'node:fs';
 
 const mode = process.env.FAKE_VC_MODE ?? '';
 const argv = process.argv.slice(2);
@@ -52,6 +53,7 @@ let busyLeft = Number(process.env.FAKE_VC_BUSY ?? 0);
 let refusals = 0;
 const busy = (id, reason) => send({ id, error: { code: -32001, message: `the server is busy: ${reason} (refusal ${++refusals})` } });
 let pendingCallback;
+const hanging = new Map();
 
 const diagnosticsFor = (overlay) => {
   const out = [];
@@ -119,6 +121,14 @@ const handlers = {
     notices: ['a notice'],
     checks: [],
   }),
+  'engine/cancel': (params) => {
+    if (process.env.FAKE_VC_CANCEL_FILE) appendFileSync(process.env.FAKE_VC_CANCEL_FILE, `${JSON.stringify(params)}\n`);
+    const finish = hanging.get(params.run);
+    if (!finish) throw engineError('not_found', `no run \`${params.run}\` is running`);
+    hanging.delete(params.run);
+    setImmediate(finish);
+    return {};
+  },
   'engine/listRuns': () => ({ runs: [] }),
   'engine/getRun': ({ id }) => {
     if (id === '404') throw { code: -32000, message: 'no run 404', data: { code: 'not_found' } };
@@ -144,6 +154,12 @@ const run = (id, params) => {
   event(2, { futureKind: { x: 1 } });
   event(3, { runFinished: { status: params.selection?.ids?.includes('fails') ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: { passed: 2 } } });
   event(4, { report: { exit: 0, seed: '7', notices: [] } });
+  if (params.selection?.ids?.includes('hang')) {
+    return void hanging.set(params.handle, () => {
+      event(5, { runFinished: { status: 'RUN_STATUS_CANCELLED', totals: {} } });
+      send({ id, result: null });
+    });
+  }
   if (params.selection?.ids?.includes('rejects')) return send({ id, error: engineError('invalid_argument', 'no test rejects') });
   if (params.selection?.ids?.includes('malformed')) event(5, { runStarted: { run: 'not a number' } });
   send({ id, result: null });

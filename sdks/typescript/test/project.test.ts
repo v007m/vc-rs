@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,7 @@ import {
   type ProjectOptions,
   type RunEvent,
 } from '../src/index.js';
-import { sidecarArgs, vcBinary } from '../src/rpc/sidecar.js';
+import { sidecarArgs, startSidecar, vcBinary } from '../src/rpc/sidecar.js';
 import { lineOf } from './helpers.js';
 
 const HERE = fileURLToPath(import.meta.url);
@@ -338,6 +338,7 @@ describe('project', () => {
     ]);
     const sent = JSON.parse(echoed(events[0])) as Record<string, unknown>;
     expect(sent).toEqual({
+      handle: 'sdk-1',
       selection: {
         ids: ['users.ok#ok', 'fails'],
         tags: ['smoke'],
@@ -360,6 +361,81 @@ describe('project', () => {
     const again: RunEvent[] = [];
     for await (const event of handle.events()) again.push(event);
     expect(again).toEqual(events);
+  });
+
+  it('gives each run a handle of its own', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const handles = new Set<unknown>();
+    for (const handle of [p.run(), p.run(), p.run()]) {
+      await handle;
+      for await (const event of handle.events()) {
+        if (event.type === 'warned')
+          handles.add(JSON.parse(event.data.warning?.message ?? '').handle);
+      }
+    }
+    expect([...handles]).toEqual(['sdk-1', 'sdk-2', 'sdk-3']);
+  });
+
+  it('cancels a run when its signal aborts, and events() ends with the same error', async () => {
+    const cancels = join(mkdtempSync(join(tmpdir(), 'vc-sdk-cancel-')), 'cancels');
+    await using p = fake('', { env: { FAKE_VC_CANCEL_FILE: cancels } });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const controller = new AbortController();
+    const handle = p.run({ select: 'hang', signal: controller.signal });
+    const events = handle.events()[Symbol.asyncIterator]();
+    expect((await events.next()).value).toMatchObject({ type: 'warned' });
+    controller.abort();
+    const error = await handle.catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    await expect(events.next()).rejects.toBe(error);
+    await vi.waitFor(() => expect(existsSync(cancels)).toBe(true));
+    expect(JSON.parse(readFileSync(cancels, 'utf8'))).toEqual({
+      run: 'sdk-1',
+      level: 'CANCEL_LEVEL_STOP',
+    });
+    await expect(p.run()).resolves.toMatchObject({ ok: true });
+  });
+
+  it('rejects with the reason the signal was aborted with', async () => {
+    await using p = fake();
+    const controller = new AbortController();
+    const handle = p.run({ select: 'hang', signal: controller.signal });
+    await handle.events()[Symbol.asyncIterator]().next();
+    const reason = new Error('the user pressed stop');
+    controller.abort(reason);
+    await expect(handle).rejects.toBe(reason);
+  });
+
+  it('rejects a run whose signal has already aborted, before the sidecar starts', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const handle = p.run({ signal: AbortSignal.abort() });
+    const error = await handle.catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    await expect(handle.events()[Symbol.asyncIterator]().next()).rejects.toBe(error);
+    expect(p.vcVersion).toBeUndefined();
+  });
+
+  it('checks the files on disk unpinned, with no release that could drop the sidecar', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
+    await using p = fake('norelease', { env: { FAKE_VC_PID_FILE: pidFile } });
+    await expect(p.check()).resolves.toEqual([]);
+    const pid = readFileSync(pidFile, 'utf8');
+    await expect(p.check()).resolves.toEqual([]);
+    await expect(p.listRuns()).resolves.toEqual({ runs: [] });
+    expect(readFileSync(pidFile, 'utf8')).toBe(pid);
+  });
+
+  it('survives a second error from the sidecar process or its stderr', async () => {
+    const env = { ...process.env, VIBRANIUM_BIN: FAKE, FAKE_VC_MODE: '' };
+    const { client, child } = await startSidecar({ root: tmpdir(), env });
+    expect(() => {
+      child.emit('error', new Error('first'));
+      child.emit('error', new Error('second'));
+      child.stderr?.emit('error', new Error('stderr broke'));
+    }).not.toThrow();
+    await client.close();
   });
 
   it('refuses failed once builder files are added, before the sidecar starts', async () => {

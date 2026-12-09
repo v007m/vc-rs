@@ -92,6 +92,14 @@ process.exitCode = result.ok ? 0 : 1;
 
 `run()` takes the selectors and flags `vc run` does: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. It returns a promise of the result (`status`, `ok`, `totals` and the compile's `diagnostics`) that also has `events()`: each call gives the run's events from the first, as `{ type, seq, data }`. With no selection it runs every test in the project, YAML and code alike. `record: false` makes it a check run, with no history entry or report files. `failed` reruns the tests that failed in the last run of the files on disk, so once `add()` has added files it is an `OptionError`, before anything is compiled: rerun failures with `select` and their test IDs, or from a project with no code files.
 
+To stop a run, pass an `AbortSignal` as `signal`. When it aborts, the SDK cancels the run in the sidecar, as one Ctrl-C stops `vc run`, and the promise rejects at once with the signal's reason: an `AbortError`, unless you passed `abort()` a reason of your own. `events()` ends with the same error. A signal that has already aborted rejects before anything is compiled.
+
+```ts
+const controller = new AbortController();
+setTimeout(() => controller.abort(), 30_000);
+await p.run({ select: 'users', signal: controller.signal });
+```
+
 The sidecar starts on the first engine call and stops when the project is disposed (`await using`, or `await p.close()`). If its connection breaks, the call that saw it fails, the SDK stops that sidecar, and the next call starts a new one. One project can run, check and export at once: each call compiles its own program and releases it when it ends. A sidecar keeps at most 64 such programs and runs at most 64 requests at once, so past 64 calls at once the rest wait their turn; if the sidecar still answers busy, the SDK retries a few times before the call fails.
 
 ## Errors point at your code

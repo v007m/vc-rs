@@ -123,6 +123,11 @@ export class EngineClient {
     return checked(ExportResponseSchema, await this.#rpc.request('engine/export', { program }));
   }
 
+  /** Stops the run named `run` as one Ctrl-C does; sent even at the call limit. */
+  async cancel(run: string): Promise<void> {
+    await this.#rpc.request('engine/cancel', { run, level: 'CANCEL_LEVEL_STOP' });
+  }
+
   async release(program: string): Promise<void> {
     await this.#rpc.request('engine/release', { program });
   }
@@ -227,8 +232,9 @@ export async function startSidecar(
   child.stderr?.on('data', (chunk: Buffer) => {
     stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_TAIL);
   });
-  child.once('error', (error) => {
-    spawnError = error;
+  child.stderr?.on('error', () => undefined);
+  child.on('error', (error) => {
+    spawnError ??= error;
     child.stdout?.destroy();
   });
   const channel = childChannel(child);

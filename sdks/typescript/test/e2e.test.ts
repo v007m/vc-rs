@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { project, status, test, testFile, type RunEvent } from '../src/index.js';
+import { api, apiFile, project, status, test, testFile, type RunEvent } from '../src/index.js';
 import { lineOf } from './helpers.js';
 
 const HERE = fileURLToPath(import.meta.url);
@@ -74,6 +74,31 @@ describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
     expect(events.at(-2)?.type).toBe('runFinished');
     expect(events.at(-1)?.type).toBe('report');
   });
+
+  it('cancels a run on a slow route when its signal aborts, and the session goes on', async () => {
+    await using p = project({ root: scratch() });
+    p.add(
+      apiFile('Slow').baseUrl('${var.usersUrl}').apis(api('wait').get('/slow?ms=10000')),
+      'services/slow/slow.vc.ts',
+    );
+    p.add(
+      testFile('Slow').tests(test('waitsLong').call('slow#wait').expect(status(200))),
+      'services/slow/waits.vc.ts',
+    );
+    const controller = new AbortController();
+    const handle = p.run({ select: 'slow.waits', record: false, signal: controller.signal });
+    for await (const event of handle.events()) {
+      if (event.type === 'actionStarted') break;
+    }
+    controller.abort();
+    await expect(handle).rejects.toMatchObject({ name: 'AbortError' });
+    expect((await p.check()).filter((d) => d.severity === 'error')).toEqual([]);
+    // vc sdk serve exits once its calls end, so a run the cancel did not stop holds the close
+    // until the SDK kills the sidecar 5 s on.
+    const closing = Date.now();
+    await p[Symbol.asyncDispose]();
+    expect(Date.now() - closing).toBeLessThan(3000);
+  }, 20_000);
 
   it('runs two at once in one session, each on its own program', async () => {
     await using p = project({ root: scratch() });
