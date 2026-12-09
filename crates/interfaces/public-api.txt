@@ -1535,6 +1535,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::MemorySources
 impl vc_interfaces::SourceProvider for vc_interfaces::MemorySources
 pub fn vc_interfaces::MemorySources::discover(&self, &vc_interfaces::SourceFilter) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::ignores(&self, &vc_model::source::SourcePath) -> bool
+pub fn vc_interfaces::MemorySources::linked(&self, &vc_model::source::SourcePath) -> bool
 pub fn vc_interfaces::MemorySources::read(&self, &[vc_model::source::SourcePath]) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::read_bytes(&self, &vc_model::source::SourcePath) -> core::result::Result<alloc::vec::Vec<u8>, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::read_outside(&self, &[(vc_model::source::SourcePath, vc_model::source::SourcePath)]) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
@@ -2110,6 +2111,7 @@ pub fn vc_interfaces::SecretProvider::load<'life0, 'life1, 'async_trait>(&'life0
 pub trait vc_interfaces::SourceProvider: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::SourceProvider::discover(&self, &vc_interfaces::SourceFilter) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
 pub fn vc_interfaces::SourceProvider::ignores(&self, &vc_model::source::SourcePath) -> bool
+pub fn vc_interfaces::SourceProvider::linked(&self, &vc_model::source::SourcePath) -> bool
 pub fn vc_interfaces::SourceProvider::read(&self, &[vc_model::source::SourcePath]) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
 pub fn vc_interfaces::SourceProvider::read_bytes(&self, &vc_model::source::SourcePath) -> core::result::Result<alloc::vec::Vec<u8>, vc_interfaces::SourceError>
 pub fn vc_interfaces::SourceProvider::read_outside(&self, &[(vc_model::source::SourcePath, vc_model::source::SourcePath)]) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
@@ -2117,6 +2119,7 @@ pub fn vc_interfaces::SourceProvider::real(&self, &vc_model::source::SourcePath)
 impl vc_interfaces::SourceProvider for vc_interfaces::MemorySources
 pub fn vc_interfaces::MemorySources::discover(&self, &vc_interfaces::SourceFilter) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::ignores(&self, &vc_model::source::SourcePath) -> bool
+pub fn vc_interfaces::MemorySources::linked(&self, &vc_model::source::SourcePath) -> bool
 pub fn vc_interfaces::MemorySources::read(&self, &[vc_model::source::SourcePath]) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::read_bytes(&self, &vc_model::source::SourcePath) -> core::result::Result<alloc::vec::Vec<u8>, vc_interfaces::SourceError>
 pub fn vc_interfaces::MemorySources::read_outside(&self, &[(vc_model::source::SourcePath, vc_model::source::SourcePath)]) -> core::result::Result<vc_interfaces::Discovery, vc_interfaces::SourceError>

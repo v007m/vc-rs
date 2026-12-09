@@ -354,3 +354,33 @@ fn a_file_that_cannot_be_read_or_is_not_utf8_is_an_error_and_is_never_saved_over
     let missing = engine.read_file("services/users/missing.test.yaml");
     assert!(matches!(missing, Err(EngineError::NoFilesMatch { .. })), "{missing:?}");
 }
+
+const MIRRORED: &str = "tests:\n  - id: listsUsers\n    call: users#list\n";
+
+/// Asserts `engine` refuses to compile an overlay at `path`, for a `reason` that holds `why`.
+fn assert_not_compiled(engine: &Engine, path: &str, why: &str) {
+    let compiled = engine.compile(&[(path.to_owned(), MIRRORED.to_owned())].into());
+    assert!(matches!(&compiled, Err(EngineError::Edit { reason, .. }) if reason.contains(why)), "{path}: {compiled:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_build_mirror_through_a_link_that_leaves_the_project_is_not_compiled() {
+    let (dir, engine) = project();
+    let outside = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join(".vibranium/build")).unwrap();
+    std::os::unix::fs::symlink(outside.path(), dir.path().join(".vibranium/build/ts")).unwrap();
+    for path in [".vibranium/build/ts/services/users/extra.test.yaml", ".vibranium/build/ts/extra.test.yaml"] {
+        assert_not_compiled(&engine, path, "through a link");
+    }
+    fs::write(outside.path().join("secret.test.yaml"), "kept\n").unwrap();
+    fs::create_dir_all(dir.path().join(".vibranium/build/py/services/users")).unwrap();
+    let file_link = ".vibranium/build/py/services/users/secret.test.yaml";
+    std::os::unix::fs::symlink(outside.path().join("secret.test.yaml"), dir.path().join(file_link)).unwrap();
+    assert_not_compiled(&engine, file_link, "links to a file outside");
+    let mirror = ".vibranium/build/py/services/users/extra.test.yaml";
+    let kept = engine.compile(&[(mirror.to_owned(), MIRRORED.to_owned())].into());
+    assert!(kept.is_ok_and(|compiled| compiled.program.is_some()), "a mirror with no link is taken");
+    assert_eq!(fs::read_to_string(outside.path().join("secret.test.yaml")).unwrap(), "kept\n");
+    assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1, "nothing was written outside");
+}

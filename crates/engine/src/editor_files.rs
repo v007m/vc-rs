@@ -197,7 +197,8 @@ impl Engine {
     /// `text` as an overlay path an SDK compiles ([`Engine::compile`]): a path the editor checks
     /// ([`Engine::editor_path`]), or an api, test or load path under `.vibranium/build/<ts|py>/`,
     /// which stands in for the YAML `vc build` writes there (D335). The rest of `.vibranium/`
-    /// stays refused.
+    /// stays refused, and so does a mirror path through a linked folder or a file that links
+    /// out of the project (D1046).
     ///
     /// # Errors
     ///
@@ -206,8 +207,14 @@ impl Engine {
         let path =
             SourcePath::new(text).map_err(|_| refused(format!("`{text}` is not a path in the project"), PATH_HELP))?;
         let Some(mirror) = build_mirror(path.as_str()) else { return self.editor_path(text) };
+        if self.sources.linked(&path) {
+            return Err(refused(
+                format!("`{text}` goes through a link to a folder, which may lead out of the project"),
+                PATH_HELP,
+            ));
+        }
         match definition(mirror) {
-            Ok((_, EditorKind::Definition)) => Ok(path),
+            Ok((_, EditorKind::Definition)) => self.current(&path).map(|_| path),
             _ => Err(not_opened(text)),
         }
     }
