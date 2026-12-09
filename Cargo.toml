@@ -230,6 +230,8 @@ targets = [
 tap = "v007m/homebrew-tap"
 npm-scope = "@v007m"
 publish-jobs = ["homebrew", "npm", "./publish-docker"]
+# The SDK packages (D1133): built as workflow artifacts from this release's binaries, never published.
+global-artifacts-jobs = ["./build-sdk-packages"]
 github-attestations = true
 # Tags only: a pull request or a push to master never runs the release workflow.
 pr-run-mode = "skip"
@@ -251,6 +253,7 @@ aarch64-pc-windows-msvc = "windows-11-arm"
 # The image job writes ghcr.io/v007m/vc and attests it; it reads nothing else.
 [workspace.metadata.dist.github-custom-job-permissions]
 publish-docker = { contents = "read", packages = "write", id-token = "write", attestations = "write" }
+build-sdk-packages = { contents = "read" }
 
 # The same pinned commits the other workflows use, so a moved tag cannot change a release.
 [workspace.metadata.dist.github-action-commits]
