@@ -90,7 +90,7 @@ const result = await run;
 process.exitCode = result.ok ? 0 : 1;
 ```
 
-`run()` takes the selectors and flags `vc run` does: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. It returns a promise of the result (`status`, `ok`, `totals` and any warnings) that also has `events()`: each call gives the run's events from the first, as `{ type, seq, data }`. With no selection it runs every test in the project, YAML and code alike. `record: false` makes it a check run, with no history entry or report files.
+`run()` takes the selectors and flags `vc run` does: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. It returns a promise of the result (`status`, `ok`, `totals` and the compile's `diagnostics`) that also has `events()`: each call gives the run's events from the first, as `{ type, seq, data }`. With no selection it runs every test in the project, YAML and code alike. `record: false` makes it a check run, with no history entry or report files.
 
 The sidecar starts on the first engine call and stops when the project is disposed (`await using`, or `await p.close()`). If its connection breaks, the call that saw it fails, the SDK stops that sidecar, and the next call starts a new one. One project can run, check and export at once: each call compiles its own program and releases it when it ends. A sidecar keeps at most 64 such programs, so past 64 calls at once the rest wait their turn.
 
@@ -98,7 +98,7 @@ The sidecar starts on the first engine call and stops when the project is dispos
 
 `vc` checks the files the builders wrote, and the SDK maps each diagnostic back to the builder call that wrote the line it points at. A diagnostic keeps its code, message, help and fixes, and gains a `site`: the file, line and column of that call in your module. Its `at` is still the place in the YAML.
 
-`run()` throws a `CompileError` when the project has an error. Its message lists each error as `vc check` would, first at your call and then at the YAML:
+`run()` throws a `CompileError` when the project does not compile. Its message lists each error as `vc check` would, first at your call and then at the YAML:
 
 ```ts
 import { CompileError } from '@v007m/vibranium-sdk';
@@ -111,6 +111,8 @@ try {
 }
 ```
 
+As `vc run` does, a run still goes ahead when the only errors are ones `vc check` finds beyond the compiler, such as a schedule whose selector names no test ([V2003](/vc-rs/reference/diagnostics/v2003/)). Those errors are in the result's `diagnostics`, mapped to your calls.
+
 `p.check()` returns the same diagnostics, warnings included, without running anything.
 
 A code file and a YAML file with the same ID are [V2001](/vc-rs/reference/diagnostics/v2001/): adding `services/users/crud.vc.ts` to a project that has `services/users/crud.test.yaml` reports two files with the ID `users.crud`, at the `testFile()` call and at the YAML file.
@@ -122,7 +124,7 @@ The project also reaches the rest of the engine:
 | Call | Does |
 | --- | --- |
 | `p.check()` | Every diagnostic, as `vc check` |
-| `p.export()` | The files the builders add, as the engine writes them |
+| `p.export()` | `{ files, diagnostics }`: the files the builders add, as the engine writes them, and the compile's diagnostics; it throws a `CompileError` as `run()` does |
 | `p.files()` | The same files as the SDK wrote them, without starting `vc` |
 | `p.call('users#get', { userId: '1' })` | One api call, as `vc call`; the result has `ok`, `text`, the response's `status` and JSON `body`, and the `saved` values |
 | `p.listRuns()`, `p.getRun(id)` | Recorded runs, newest first, and one run in full |

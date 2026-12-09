@@ -4,7 +4,7 @@
  * up, and stop it after.
  */
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, realpathSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +90,29 @@ describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
     expect(a).toMatchObject({ ok: true, totals: { passed: 1 } });
     expect(b.ok).toBe(true);
     expect((await p.check()).filter((d) => d.severity === 'error')).toEqual([]);
+  });
+
+  it('still runs and exports when a schedule names a missing test, and gives its V2003', async () => {
+    const root = scratch();
+    appendFileSync(
+      join(root, 'vibranium.config.yaml'),
+      '\nschedules:\n  - id: nightly\n    cron: "0 2 * * *"\n    selectors: users.crud#nope\n',
+    );
+    await using p = project({ root });
+    p.add(
+      testFile('Users from code').tests(
+        test('listsUsersFromCode').call('users#list').expect(status(200)),
+      ),
+      'services/users/fromcode.vc.ts',
+    );
+    const result = await p.run({ select: 'users.fromcode', record: false });
+    expect(result).toMatchObject({ ok: true, totals: { passed: 1 } });
+    const at = expect.objectContaining({ file: 'vibranium.config.yaml' }) as unknown;
+    const v2003 = { code: 'V2003', severity: 'error', at };
+    expect(result.diagnostics).toContainEqual(expect.objectContaining(v2003));
+    const exported = await p.export();
+    expect(Object.keys(exported.files)).not.toEqual([]);
+    expect(exported.diagnostics).toContainEqual(expect.objectContaining(v2003));
   });
 
   it('runs the YAML tests by tag', async () => {

@@ -251,6 +251,20 @@ describe('project', () => {
     await expect(p.export()).rejects.toBeInstanceOf(CompileError);
   });
 
+  it('runs and exports when only a check finding is an error, and gives that error', async () => {
+    await using p = fake();
+    const file = testFile('CHECKONLY'); // SITE:checkonly
+    p.add(file.tests(test('ok').call('users#get')), 'services/users/checkonly.vc.ts');
+    const site = { file: HERE, line: lineOf(HERE, 'SITE:' + 'checkonly') };
+    const result = await p.run();
+    expect(result.status).toBe('passed');
+    expect(result.diagnostics).toMatchObject([{ code: 'V2003', severity: 'error', site }]);
+    const exported = await p.export();
+    expect(exported.files).toEqual({ 'services/x.test.yaml': 'program p2\n' });
+    expect(exported.diagnostics).toMatchObject([{ code: 'V2003', severity: 'error', site }]);
+    expect((await p.check()).map((d) => d.code)).toEqual(['V2003']);
+  });
+
   it('keeps warnings and still runs', async () => {
     await using p = fake();
     p.add(testFile('WARN').tests(test('ok').call('users#get')), 'services/users/warn.vc.ts');
@@ -346,7 +360,10 @@ describe('project', () => {
   it('exports the compiled files', async () => {
     await using p = fake();
     p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
-    expect(await p.export()).toEqual({ 'services/x.test.yaml': 'program p1\n' });
+    expect(await p.export()).toEqual({
+      files: { 'services/x.test.yaml': 'program p1\n' },
+      diagnostics: [],
+    });
   });
 
   it('calls an api and takes the status and body from its response', async () => {

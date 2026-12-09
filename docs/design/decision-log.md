@@ -1691,6 +1691,7 @@ Round 134 (9 December 2026; #100 phase 2, the TypeScript SDK core as built, deci
 | D1061 | Paths in SDK diagnostics | Builder-call locations are shown relative to the working directory, as test runners show them; engine locations stay relative to the project. | — |
 | D1062 | `run()` and its events | `run()` returns a real Promise with `.events()` added, and each call to `.events()` replays from the first event. | — |
 | D1063 | `call()` reaches the files on disk | `CallRequest` takes no program, so `call()` reaches only the apis on disk, not ones defined in code; it reports the response's `status` and `body`. Calling code-defined apis needs a program on `Call` later. | — |
+| D1064 | SDK compile gating follows `vc run` | `run()` and `export()` throw a `CompileError` only when the compile gives no program. When it gives one with errors that only checks find (such as a schedule's V2003), they go on, as `vc run` does, and return those diagnostics mapped to the builder calls: on the run's result, and with `export()`'s files as `{ files, diagnostics }`. `check()` is unchanged. | — |
 
 ## Open
 

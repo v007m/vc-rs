@@ -74,7 +74,17 @@ export interface RunResult {
   readonly status: RunStatus;
   readonly ok: boolean;
   readonly totals: Totals;
-  /** Warnings the compile gave; a compile with errors throws a `CompileError` instead. */
+  /**
+   * What the compile found. A compile that gives no program throws a `CompileError` instead; one
+   * that gives a program runs, as `vc run` does, with any errors only checks find (D1064).
+   */
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+/** `export()`'s files, and what the compile found, as `RunResult.diagnostics` holds it. */
+export interface ExportResult {
+  /** The files the builders add, as the engine writes them in the house style, by path. */
+  readonly files: Readonly<Record<string, string>>;
   readonly diagnostics: readonly Diagnostic[];
 }
 
@@ -202,10 +212,11 @@ export class Project implements AsyncDisposable {
   }
 
   /** The files the builders add, as the engine writes them in the house style. */
-  async export(): Promise<Readonly<Record<string, string>>> {
-    return this.#withProgram(true, async (program, engine) =>
-      program.handle ? ((await engine.export(program.handle)).files ?? {}) : {},
-    );
+  async export(): Promise<ExportResult> {
+    return this.#withProgram(true, async ({ handle, diagnostics }, engine) => ({
+      files: handle ? ((await engine.export(handle)).files ?? {}) : {},
+      diagnostics,
+    }));
   }
 
   /** Runs tests; with no selection, every test in the project. */
@@ -309,10 +320,11 @@ export class Project implements AsyncDisposable {
   /**
    * Compiles the builders' files to a program pinned for `use` alone, so operations at once never
    * evict each other's program (D1046), and releases it however `use` ends. A session pins at most
-   * `MOST_PINNED` programs; past that, operations wait for one to end.
+   * `MOST_PINNED` programs; past that, operations wait for one to end. With `needed`, a compile
+   * that gives no program throws a `CompileError`; errors with a program go on, as in `vc run`.
    */
   async #withProgram<T>(
-    strict: boolean,
+    needed: boolean,
     use: (program: Program, engine: EngineClient) => Promise<T>,
   ): Promise<T> {
     const engine = await this.#engine();
@@ -323,9 +335,7 @@ export class Project implements AsyncDisposable {
       try {
         const maps = new Map([...this.#files].map(([path, file]) => [path, file.map]));
         const diagnostics = (response.diagnostics ?? []).map((json) => mapDiagnostic(json, maps));
-        if (strict && (!handle || diagnostics.some((item) => item.severity === 'error'))) {
-          throw new CompileError(diagnostics);
-        }
+        if (needed && !handle) throw new CompileError(diagnostics);
         return await use({ handle, diagnostics }, engine);
       } finally {
         if (handle) await engine.release(handle).catch(() => undefined);

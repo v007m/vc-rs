@@ -5,7 +5,7 @@
 // `refuse` (refuses `initialize` as vc does another major, and stays up), `badinit` (refuses it
 // for another reason), `nullid` (answers the
 // first engine request with a parse error whose id is null). FAKE_VC_PID_FILE gets its pid.
-// Programs follow D1046: a clean compile replaces the handles not pinned, at most 64 are pinned,
+// Programs follow D1046: a compile that gives a handle replaces the handles not pinned, at most 64 are pinned,
 // and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long.
 import { writeFileSync } from 'node:fs';
 
@@ -67,6 +67,16 @@ const diagnosticsFor = (overlay) => {
         fixes: [{ title: 'use users#get', certain: true, edits: [{ file, start: 1, end: 2, newText: 'users#get' }] }],
       });
     });
+    const checkOnly = lines.findIndex((line) => line.includes('CHECKONLY'));
+    if (checkOnly >= 0) {
+      const at = lines[checkOnly].indexOf('CHECKONLY');
+      out.push({
+        code: 'V2003',
+        severity: 'SEVERITY_ERROR',
+        message: 'a schedule selects no test',
+        primary: { span: { file, startLine: checkOnly + 1, startColumn: at + 1, endLine: checkOnly + 1, endColumn: at + 10 } },
+      });
+    }
     if (text.includes('WARN')) {
       out.push({ code: 'V4001', severity: 'SEVERITY_WARNING', message: 'a convention', primary: { span: { file, startLine: 1, startColumn: 1 } } });
     }
@@ -77,7 +87,8 @@ const diagnosticsFor = (overlay) => {
 const handlers = {
   'engine/compile': ({ overlay, pin }) => {
     const diagnostics = diagnosticsFor(overlay);
-    const failed = diagnostics.some((d) => d.severity === 'SEVERITY_ERROR');
+    // As fad60391: an error only a check finding gives (V2003 here) still leaves a program.
+    const failed = diagnostics.some((d) => d.severity === 'SEVERITY_ERROR' && d.code !== 'V2003');
     return { program: failed ? '' : keep(pin === true), diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
   },
   'engine/release': ({ program }) => {

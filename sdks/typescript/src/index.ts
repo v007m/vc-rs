@@ -80,6 +80,7 @@ export {
   type RunStatus,
   type Totals,
   type RunResult,
+  type ExportResult,
   type RunHandle,
   type CallOptions,
   type SavedValue,
