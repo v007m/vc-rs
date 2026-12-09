@@ -39,6 +39,7 @@ mod run;
 mod save_call;
 mod schema;
 mod sdk;
+mod sdk_generate;
 mod select;
 mod skip;
 mod stdout;
@@ -120,7 +121,8 @@ enum Command {
     Plugin(plugin::PluginArgs),
     /// Starts the MCP server for AI agents, over stdio.
     Mcp(mcp::McpArgs),
-    /// Serves the engine to the TypeScript and Python SDKs over stdio.
+    /// Serves the engine to the TypeScript and Python SDKs over stdio, and writes their typed
+    /// helpers.
     #[command(subcommand)]
     Sdk(sdk::SdkCommand),
     /// Opens the terminal UI.

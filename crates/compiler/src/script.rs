@@ -59,6 +59,16 @@ pub fn is_script(path: &str) -> bool {
     SUFFIXES.iter().any(|suffix| path.ends_with(suffix))
 }
 
+/// The value exports of the hook file `source`, by name; `None` when it is no hook file or does
+/// not parse. A build without oxc knows none (D1077).
+#[must_use]
+pub fn hook_exports(source: &SourceFile) -> Option<Vec<String>> {
+    if !is_script(source.path.as_str()) {
+        return None;
+    }
+    strip(SourceFileId::new(0), source).0.map(|script| script.exports)
+}
+
 /// Strips `source`, numbered `id`; V1013 when it does not parse.
 #[cfg(feature = "hooks")]
 pub fn strip(id: SourceFileId, source: &SourceFile) -> (Option<Script>, Diagnostics) {

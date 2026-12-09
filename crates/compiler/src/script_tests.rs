@@ -1,12 +1,14 @@
 use vc_diagnostics::Code;
 use vc_model::{ContentHash, SourceFile, SourceFileId, SourcePath};
 
-use super::{Script, is_script, position, strip};
+use super::{Script, hook_exports, is_script, position, strip};
+
+fn file(path: &str, text: &str) -> SourceFile {
+    SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }
+}
 
 fn run(path: &str, text: &str) -> (Option<Script>, vc_diagnostics::Diagnostics) {
-    let file =
-        SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) };
-    strip(SourceFileId::new(3), &file)
+    strip(SourceFileId::new(3), &file(path, text))
 }
 
 const SIGN: &str = "\
@@ -66,6 +68,16 @@ fn javascript_files_and_star_exports_are_read_too() {
     assert!(script.stars && script.exports == ["b"]);
     let (script, _) = run("hooks/ns.js", "export * as ns from './a.js';\n");
     assert!(script.is_some_and(|script| !script.stars && script.exports == ["ns"]));
+}
+
+#[test]
+fn hook_exports_names_a_hook_files_value_exports_and_nothing_for_another_file() {
+    assert_eq!(
+        hook_exports(&file("hooks/sign.ts", SIGN)),
+        Some(["alias", "default", "later", "sign"].map(String::from).to_vec())
+    );
+    assert_eq!(hook_exports(&file("hooks/bad.ts", "export function (\n")), None, "it does not parse");
+    assert_eq!(hook_exports(&file("hooks/a.cjs", "exports.a = 1;\n")), None, "no hook file");
 }
 
 #[test]

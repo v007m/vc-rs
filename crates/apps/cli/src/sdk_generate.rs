@@ -1,0 +1,122 @@
+//! `vc sdk generate [--lang ts|py] [--out <path>] [--watch] [fileId...]` (D1077, D1078): typed
+//! helpers for the SDKs, written from the api files. A file whose text is already what it would
+//! be is left alone, so a watch is not woken by its own writes.
+
+use std::path::{Path, PathBuf};
+
+use clap::{Args, ValueEnum};
+use vc_engine::{Engine, SdkGenerateRequest, SdkLang, SourcePath};
+
+use crate::{Outcome, outcome, project};
+
+/// The SDK to write for.
+#[derive(Clone, Copy, ValueEnum)]
+pub enum Lang {
+    /// `vc.gen.ts`, for `@v007m/vibranium-sdk`.
+    Ts,
+    /// The `vc_gen` package, for `vibranium`.
+    Py,
+}
+
+/// `vc sdk generate`.
+#[derive(Args)]
+pub struct GenerateArgs {
+    /// The SDK: `ts` when the root has a `package.json`, `py` when it has a `pyproject.toml`.
+    #[arg(long, value_enum)]
+    lang: Option<Lang>,
+    /// The folder to write into; the project root when left out.
+    #[arg(long, value_name = "PATH")]
+    out: Option<PathBuf>,
+    /// Writes again each time an api file, the config or a hook file is saved, until Ctrl-C.
+    #[arg(long)]
+    watch: bool,
+    /// The api files to write for, by file ID; every one when none is given.
+    #[arg(value_name = "FILE_ID")]
+    files: Vec<String>,
+}
+
+/// `vc sdk generate`: exit 0 once written, 2 when the SDK cannot be told, an ID names no api
+/// file, or an api file has errors (nothing is written then).
+pub fn run(args: &GenerateArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
+    let located = match project::locate(project)? {
+        Ok(located) => located,
+        Err(outcome) => return Ok(outcome),
+    };
+    let root = located.engine.root().to_path_buf();
+    let Some(lang) = args.lang.map(sdk_lang).or_else(|| detected(&root)) else {
+        return Ok(Outcome::Helped(
+            "cannot tell which SDK to write for".to_owned(),
+            Some("give `--lang ts` or `--lang py`".to_owned()),
+        ));
+    };
+    let out = args.out.as_ref().map_or_else(|| root.clone(), |out| vc_engine::under(&located.base, out));
+    let request = SdkGenerateRequest { lang, files: args.files.clone() };
+    let written = write(&located.engine, &request, &out);
+    if !args.watch || !matches!(written, Outcome::Done) {
+        return Ok(written);
+    }
+    watch(&located.engine, &request, &out)
+}
+
+/// Writes again after each save that can change what is written, printing what a write
+/// refused, until the watcher stops.
+fn watch(engine: &Engine, request: &SdkGenerateRequest, out: &Path) -> anyhow::Result<Outcome> {
+    let batches = match engine.watch() {
+        Ok(batches) => batches,
+        Err(error) => return Ok(Outcome::Engine(error)),
+    };
+    eprintln!("watching for saves; press Ctrl-C to stop");
+    for batch in batches {
+        if batch.iter().any(feeds_generate) {
+            // The watch goes on: what a write refused is printed and its exit code is not used.
+            _ = outcome::finish(Ok(write(engine, request, out)));
+        }
+    }
+    anyhow::bail!("the file watcher stopped, so no save can be seen; start `vc sdk generate --watch` again")
+}
+
+/// Whether a save of `path` can change what is written: an api file, the config or a hook.
+fn feeds_generate(path: &SourcePath) -> bool {
+    let path = path.as_str();
+    path.starts_with("hooks/")
+        || path.starts_with("vibranium.config.")
+        || [".api.yaml", ".api.yml", ".api.json"].iter().any(|suffix| path.ends_with(suffix))
+}
+
+/// Writes the files for `request` into `out`, each only when its text changed.
+fn write(engine: &Engine, request: &SdkGenerateRequest, out: &Path) -> Outcome {
+    let generated = match engine.sdk_generate(request) {
+        Ok(generated) => generated,
+        Err(error) => return Outcome::Engine(error),
+    };
+    let mut wrote = 0_usize;
+    for (relative, text) in &generated.files {
+        let path = vc_engine::under(out, relative);
+        if std::fs::read_to_string(&path).is_ok_and(|old| old == *text) {
+            continue;
+        }
+        let made = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&path, text));
+        if let Err(error) = made {
+            return Outcome::Refused(format!("{}: {error}", path.display()));
+        }
+        wrote += 1;
+    }
+    eprintln!("wrote {wrote} of {} generated files to {}", generated.files.len(), out.display());
+    Outcome::Done
+}
+
+const fn sdk_lang(lang: Lang) -> SdkLang {
+    match lang {
+        Lang::Ts => SdkLang::Ts,
+        Lang::Py => SdkLang::Py,
+    }
+}
+
+/// The SDK the root's manifest names: `package.json` or `pyproject.toml`, but not both.
+fn detected(root: &Path) -> Option<SdkLang> {
+    match (root.join("package.json").is_file(), root.join("pyproject.toml").is_file()) {
+        (true, false) => Some(SdkLang::Ts),
+        (false, true) => Some(SdkLang::Py),
+        _ => None,
+    }
+}

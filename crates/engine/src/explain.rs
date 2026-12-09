@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use vc_interfaces::ConfigEntry;
 use vc_model::{Action, ActionId, ActionKind, Api, ProfileId, Program, Sym, VarDefs};
 
-pub use self::api::{ApiExplained, AuthShown, SentHeader};
+pub use self::api::{ApiExplained, AuthShown, SentHeader, body_references};
 use self::call::Called;
 
 use crate::plan::{self, profile_flag};
