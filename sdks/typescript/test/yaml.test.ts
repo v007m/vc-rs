@@ -42,6 +42,14 @@ describe('paths', () => {
     );
   });
 
+  it('refuses a source path that is not a code module', () => {
+    for (const source of ['services/users/crud.test.yaml', 'services/users/crud', 'crud.vc.py']) {
+      expect(() => overlayPath(source, 'test')).toThrow(
+        `${source} is not a code module (.ts, .js, .mts, …): give add() the path of the module that builds the file`,
+      );
+    }
+  });
+
   it('names file IDs as the engine does (D139)', () => {
     expect(fileId('services/users/users.api.yaml', 'api')).toBe('users');
     expect(fileId('services/users/admin.api.yaml', 'api')).toBe('users.admin');

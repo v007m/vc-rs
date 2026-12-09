@@ -38,6 +38,23 @@ describe('framing', () => {
     expect(decoder.push(chunk)).toEqual(['{}']);
   });
 
+  it('skips a header line with no colon, as vc does, and reads lines up to 1 KiB', () => {
+    const decoder = new FrameDecoder();
+    const long = `X-Pad: ${'a'.repeat(1000)}`;
+    const chunk = Buffer.from(`garbage\r\n${long}\r\nContent-Length: 2\r\n\r\n{}`);
+    expect(decoder.push(chunk)).toEqual(['{}']);
+  });
+
+  it('refuses a header line over 1 KiB, before it ends', () => {
+    const decoder = new FrameDecoder();
+    expect(() => decoder.push(Buffer.from(`X-Pad: ${'a'.repeat(2000)}`))).toThrow(
+      'a header line is over 1024 bytes',
+    );
+    const ended = new FrameDecoder();
+    const line = `X-Pad: ${'a'.repeat(1100)}\r\nContent-Length: 2\r\n\r\n{}`;
+    expect(() => ended.push(Buffer.from(line))).toThrow('a header line is over 1024 bytes');
+  });
+
   it('refuses a frame over the limit, before reading its body', () => {
     const decoder = new FrameDecoder();
     expect(() => decoder.push(Buffer.from(`Content-Length: ${MAX_MESSAGE + 1}\r\n\r\n`))).toThrow(
@@ -54,8 +71,8 @@ describe('framing', () => {
     expect(bad('Content-Length: ten\r\n\r\n')).toThrow(/not a number: ten/);
     expect(bad('Content-Length: -1\r\n\r\n')).toThrow(/not a number/);
     expect(bad('Content-Type: x\r\n\r\n')).toThrow(/no Content-Length/);
-    expect(bad('garbage\r\n\r\n')).toThrow(/no name/);
-    expect(bad('x'.repeat(9000))).toThrow(/never ends/);
+    expect(bad('garbage\r\n\r\n')).toThrow(/no Content-Length/);
+    expect(bad('X: 1\r\n'.repeat(2000))).toThrow(/never ends/);
     const decoder = new FrameDecoder();
     expect(() => decoder.push(Buffer.from('nope\r\n\r\n'))).toThrow(FramingError);
     expect(() => decoder.push(frame('{}'))).toThrow(FramingError);

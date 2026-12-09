@@ -50,6 +50,11 @@ export function siteSource(site: CallSite): string {
  * the kind's suffix (`services/users/crud.vc.ts` is `.vibranium/build/ts/services/users/crud.test.yaml`).
  */
 export function overlayPath(source: string, kind: FileKind): string {
+  if (!CODE_SUFFIX.test(source)) {
+    throw new Error(
+      `${source} is not a code module (.ts, .js, .mts, …): give add() the path of the module that builds the file`,
+    );
+  }
   const stem = source.replace(CODE_SUFFIX, '');
   return `${BUILD_ROOT}${stem}.${kind}.yaml`;
 }

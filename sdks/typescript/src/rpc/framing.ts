@@ -4,6 +4,9 @@ export const MAX_MESSAGE = 16 * 1024 * 1024;
 const SEPARATOR = Buffer.from('\r\n\r\n');
 /** The most header bytes read before a header block is called malformed. */
 const MAX_HEADER = 8 * 1024;
+/** The longest header line, its `\r\n` included, as `vc sdk serve` reads them. */
+const MAX_LINE = 1024;
+const lineTooLong = (): FramingError => new FramingError(`a header line is over ${MAX_LINE} bytes`);
 
 /** A stream that does not follow the `Content-Length` framing. */
 export class FramingError extends Error {
@@ -21,12 +24,13 @@ export function encodeFrame(message: unknown): Buffer {
   return Buffer.concat([Buffer.from(`Content-Length: ${body.length}\r\n\r\n`, 'ascii'), body]);
 }
 
+/** The `Content-Length` value; other lines, a colon or not, are skipped, as vc skips them. */
 function contentLength(header: string): number {
   let length: number | undefined;
   for (const line of header.split('\r\n')) {
+    if (line.length + 2 > MAX_LINE) throw lineTooLong();
     const colon = line.indexOf(':');
-    if (colon <= 0) throw new FramingError(`a header line has no name: ${JSON.stringify(line)}`);
-    if (line.slice(0, colon).trim().toLowerCase() !== 'content-length') continue;
+    if (colon < 0 || line.slice(0, colon).trim().toLowerCase() !== 'content-length') continue;
     const value = line.slice(colon + 1).trim();
     if (!/^\d+$/.test(value)) throw new FramingError(`Content-Length is not a number: ${value}`);
     length = Number(value);
@@ -68,6 +72,8 @@ export class FrameDecoder {
   #next(): string | undefined {
     const end = this.#buffer.indexOf(SEPARATOR);
     if (end < 0) {
+      const line = this.#buffer.length - (this.#buffer.lastIndexOf('\n') + 1);
+      if (line >= MAX_LINE) throw lineTooLong();
       if (this.#buffer.length > MAX_HEADER) throw new FramingError('a header block never ends');
       return undefined;
     }
