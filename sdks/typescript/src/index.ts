@@ -119,6 +119,16 @@ export {
 export { RpcError, EngineError, ConnectionError } from './rpc/client.js';
 export { FramingError } from './rpc/framing.js';
 export {
+  type CallbackContext,
+  type CallbackEntry,
+  type CallbackErrorListener,
+  type Inline,
+  type InlineAfterResponse,
+  type InlineBeforeRequest,
+  type InlineCheck,
+  type InlineFunction,
+} from './builders/callback.js';
+export {
   type TypedPath,
   type VarValue,
   type TypedVars,

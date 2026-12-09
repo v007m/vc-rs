@@ -108,6 +108,48 @@ thresholds:
 abortOn: [errorRate]
 ```
 
+## Functions inline
+
+Where a YAML file names a hook function, a builder also takes a plain function: `fn(…)` for a `function:` action, `custom(…)` for a custom check, and `beforeRequest(…)` and `afterResponse(…)` on an api file or an api. The function runs in your Node process when the engine reaches it, so it can use your own modules, fixtures and clients. Its input is the one the matching hook in `hooks/` gets (the types are `InlineFunction`, `InlineCheck`, `InlineBeforeRequest` and `InlineAfterResponse`), it may be `async`, and what it returns must be JSON.
+
+```ts title="services/orders/totals.vc.ts"
+import { custom, fn, test, testFile } from '@v007m/vibranium-sdk';
+
+/** Stands in for your own fixture code. */
+async function seedProducts(shop: unknown): Promise<string> {
+  return `product-of-${String(shop)}`;
+}
+
+export const totals = testFile('Order totals').tests(
+  test('addsUpLines', 'Adds up the order lines')
+    .before(fn(async ({ vars }) => ({ productId: await seedProducts(vars['shopId']) })))
+    .call('orders#create')
+    .expect(custom(({ response }) => response.status === 201 || `got ${response.status}`)),
+);
+```
+
+The YAML names each function `callback:<id>`:
+
+```yaml
+name: Order totals
+
+tests:
+  - id: addsUpLines
+    name: Adds up the order lines
+    before:
+      - function: callback:cb1
+    call: orders#create
+    expect:
+      custom:
+        - function: callback:cb2
+```
+
+Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `function:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the function's `signal` (its second argument) aborts. A function that throws fails the hook with its message; vc does not keep the stack, so pass `onCallbackError` to `project()` to see it:
+
+```ts
+await using p = project({ root: '.', onCallbackError: (error) => console.error(error) });
+```
+
 ## Run it beside the YAML tests
 
 `project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`. A `.test` or `.spec` before the code suffix is dropped too, so `signup.test.ts` also gives `users.signup`.

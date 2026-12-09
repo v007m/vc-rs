@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { type CallbackErrorListener, CallbackRegistry } from '../builders/callback.js';
 import { type FileBuilder } from '../builders/files.js';
 import { fileId, overlayPath, projectPath, siteSource } from '../builders/paths.js';
 import {
@@ -18,6 +19,9 @@ import { abortable } from './abort.js';
 import { parseResponse } from './responses.js';
 import { MOST_PINNED, Slots } from '../rpc/slots.js';
 
+/** The request vc sends to run an inline function (D1072). */
+const CALLBACK_INVOKE = 'callback.invoke';
+
 /** A `--set` value. */
 export type SetValue = string | number | boolean;
 
@@ -28,8 +32,13 @@ export interface ProjectOptions {
   readonly profile?: string | readonly string[];
   /** Default `--set` overrides for every run and call. */
   readonly sets?: Readonly<Record<string, SetValue>>;
-  /** The environment the sidecar runs in; `process.env` when left out. It must hold `VIBRANIUM_BIN`. */
+  /** The environment the sidecar runs in; `process.env` when left out. */
   readonly env?: NodeJS.ProcessEnv;
+  /**
+   * Told when an inline function throws or returns what is not JSON. vc reports the message
+   * (V5103 in a check, V5115 elsewhere) but not the stack, which this receives (D1072).
+   */
+  readonly onCallbackError?: CallbackErrorListener;
 }
 
 /** Profiles and overrides for one run or call, on top of the project's. */
@@ -178,6 +187,7 @@ export class Project implements AsyncDisposable {
   readonly root: string;
   readonly #options: ProjectOptions;
   readonly #files = new Map<string, Emitted>();
+  readonly #callbacks: CallbackRegistry;
   readonly #pins = new Slots(MOST_PINNED);
   #client: Promise<EngineClient> | undefined;
   readonly #retiring = new Set<Promise<void>>();
@@ -187,11 +197,13 @@ export class Project implements AsyncDisposable {
   constructor(options: ProjectOptions) {
     this.root = resolve(options.root);
     this.#options = options;
+    this.#callbacks = new CallbackRegistry(options.onCallbackError);
   }
 
   /**
    * Adds a builder's file. Its path mirrors the module that called `testFile()` or `apiFile()`,
-   * or `source` (a path inside the project) when given.
+   * or `source` (a path inside the project) when given. Inline functions in it run in this
+   * process when the engine reaches them (D340); such a file compiles only here, not on disk.
    */
   add(file: FileBuilder, source?: string): this {
     const from = projectPath(this.root, source ?? siteSource(file.site));
@@ -202,7 +214,7 @@ export class Project implements AsyncDisposable {
         `two ${file.kind} files map to ${path}: ${taken.from} and ${from}; give one a source path with add(file, source)`,
       );
     }
-    const built = file.build();
+    const built = file.build(this.#callbacks);
     const text = emitYaml(built.tree);
     this.#files.set(path, {
       from,
@@ -315,6 +327,7 @@ export class Project implements AsyncDisposable {
       ...(this.#options.env ? { env: this.#options.env } : {}),
     }).then(({ client, vcVersion }) => {
       this.#vcVersion = vcVersion;
+      client.serve(CALLBACK_INVOKE, (params, signal) => this.#callbacks.invoke(params, signal));
       client.onBroken(() => this.#retire(started, client));
       return client;
     });

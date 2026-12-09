@@ -1,4 +1,5 @@
 import { Matchable, Matcher } from './matchers.js';
+import { type InlineCheck, hookRef } from './callback.js';
 import {
   BUILD,
   type Buildable,
@@ -202,9 +203,9 @@ export const schema = (value: Valueish): Check =>
 /** A CEL expression that must be true, under a label: `cel('is sorted', 'size(…) > 0')`. */
 export const cel = (label: string, expression: string): Check =>
   new Check(['cel', label], expression, captureSite());
-/** A custom check function, `path#export`; several add up. */
-export const custom = (fn: string): Check =>
-  new Check(['custom'], { function: fn }, captureSite(), true);
+/** A custom check: a function `path#export`, or an inline one the test runner runs; several add up. */
+export const custom = (fn: string | InlineCheck): Check =>
+  new Check(['custom'], { function: hookRef(fn) }, captureSite(), true);
 /** A `graphql` api's `errors`: `errors([])` (none), a list of expected errors, or a matcher. */
 export const errors = (value: Valueish): Check => new Check(['errors'], value, captureSite());
 

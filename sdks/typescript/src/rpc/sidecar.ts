@@ -22,7 +22,14 @@ import {
 } from '../gen/vibranium/engine/v1/engine_pb.js';
 import { type RunEventJson, RunEventSchema } from '../gen/vibranium/engine/v1/events_pb.js';
 import { SidecarError, vcBinary } from './binary.js';
-import { ConnectionError, EngineError, INVALID_PARAMS, JsonRpcClient, RpcError } from './client.js';
+import {
+  ConnectionError,
+  EngineError,
+  INVALID_PARAMS,
+  JsonRpcClient,
+  type RequestHandler,
+  RpcError,
+} from './client.js';
 
 /** The engine.v1 contract version this SDK was generated from. */
 export const CONTRACT_VERSION = '1.0.0';
@@ -187,6 +194,11 @@ export class EngineClient {
 
   async getRun(request: GetRunRequestJson): Promise<GetRunResponseJson> {
     return checked(GetRunResponseSchema, await this.#rpc.request('engine/getRun', request));
+  }
+
+  /** Answers the sidecar's `method` requests, such as `callback.invoke`, with `handler`. */
+  serve(method: string, handler: RequestHandler): void {
+    this.#rpc.serve(method, handler);
   }
 
   /** Calls `listener` once, when the connection breaks or the session ends. */

@@ -12,13 +12,20 @@ import {
   RpcError,
   SidecarError,
   VersionMismatchError,
+  api,
+  apiFile,
+  call,
+  custom,
+  fn,
   project,
   status,
   test,
   testFile,
+  type InlineFunction,
   type ProjectOptions,
   type RunEvent,
 } from '../src/index.js';
+import { type HookRequest } from '../src/hooks.js';
 import { sidecarArgs, startSidecar, vcBinary } from '../src/rpc/sidecar.js';
 import { lineOf } from './helpers.js';
 
@@ -243,14 +250,160 @@ describe('sidecar', () => {
     expect(error).toBeInstanceOf(EngineError);
     expect(error).toMatchObject({ connectCode: 'not_found', message: 'no run 404' });
   });
+});
 
-  it('answers a tier-3 callback with method-not-found, and the run goes on', async () => {
-    await using p = fake('callback');
+describe('inline callbacks (tier 3)', () => {
+  /** The answers the fake warns once it has invoked every callback of the run's program. */
+  async function answers(p: ReturnType<typeof fake>, select?: string): Promise<unknown[]> {
     const events: RunEvent[] = [];
-    for await (const event of p.run().events()) events.push(event);
-    const reply = JSON.parse(echoed(events[0])) as { code: number; message: string };
-    expect(reply.code).toBe(-32601);
-    expect(reply.message).toMatch(/test-runner session \(D340\)/);
+    for await (const event of p.run(select ? { select } : {}).events()) events.push(event);
+    return JSON.parse(echoed(events[0])) as unknown[];
+  }
+
+  const ORDERS = 'services/orders/inline.vc.ts';
+
+  it('writes each function as callback:<id> and answers callback.invoke with its value', async () => {
+    await using p = fake('callback');
+    const seed: InlineFunction = async ({ vars }) => ({ seeded: vars['n'] ?? null });
+    p.add(
+      testFile('Inline').tests(
+        test('seeds').steps(
+          fn(seed),
+          call('orders#create').expect(custom(() => true)),
+          fn(seed),
+          fn(() => undefined),
+        ),
+      ),
+      ORDERS,
+    );
+    const text = p.files().get('.vibranium/build/ts/services/orders/inline.test.yaml') ?? '';
+    expect(text.match(/callback:cb\d/g)).toEqual([
+      'callback:cb1',
+      'callback:cb2',
+      'callback:cb1',
+      'callback:cb3',
+    ]);
+    expect(await answers(p)).toEqual([
+      { result: { seeded: 0 } },
+      { result: true },
+      { result: null },
+    ]);
+  });
+
+  it('takes inline beforeRequest and afterResponse hooks on an api file and an api', async () => {
+    await using p = fake('callback');
+    const sign = ({ request }: { request: HookRequest }) => ({
+      ...request,
+      headers: { ...request.headers, 'x-sig': 'abc' },
+    });
+    p.add(
+      apiFile('Orders')
+        .beforeRequest(sign)
+        .apis(
+          api('create')
+            .post('/orders')
+            .afterResponse(() => undefined),
+        ),
+      'services/orders/orders.vc.ts',
+    );
+    const text = [...p.files().values()][0] ?? '';
+    expect(text).toContain('beforeRequest:\n  - function: callback:cb1\n');
+    expect(text).toContain('afterResponse:\n      - function: callback:cb2\n');
+  });
+
+  it('answers a throw with its message, and tells onCallbackError the stack and the call site', async () => {
+    const seen: { error: unknown; line: number }[] = [];
+    await using p = fake('callback', {
+      onCallbackError: (error, callback) => seen.push({ error, line: callback.site.line }),
+    });
+    p.add(
+      testFile('Inline').tests(
+        test('checks').steps(
+          call('orders#create').expect(
+            custom(() => {
+              // SITE:throws
+              throw new Error('total is wrong');
+            }),
+          ),
+        ),
+      ),
+      ORDERS,
+    );
+    const [answer] = (await answers(p)) as {
+      error: { code: number; message: string; data: { stack: string } };
+    }[];
+    expect(answer?.error).toMatchObject({ code: -32000, message: 'total is wrong' });
+    expect(answer?.error.data.stack).toContain(HERE);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.error).toMatchObject({ message: 'total is wrong' });
+    expect(seen[0]?.line).toBe(lineOf(HERE, '// SITE:' + 'throws') - 1);
+  });
+
+  it('refuses a value that is not JSON, and a callback the project does not have', async () => {
+    await using p = fake('callback');
+    p.add(testFile('Inline').tests(test('big').steps(fn(() => ({ n: 10n }) as never))), ORDERS);
+    expect(await answers(p)).toEqual([
+      {
+        error: expect.objectContaining({
+          code: -32000,
+          message: expect.stringMatching(/bigint at n, which is not JSON/),
+        }),
+      },
+    ]);
+    await using empty = fake('callback');
+    expect(await answers(empty)).toEqual([
+      {
+        error: expect.objectContaining({ message: 'this project has no inline callback missing' }),
+      },
+    ]);
+  });
+
+  it('aborts a callback vc gives up on, and never answers it late', async () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'vc-log-')), 'log');
+    await using p = fake('callback', { env: { FAKE_VC_LOG_FILE: log } });
+    let reason: unknown = 'not aborted';
+    p.add(
+      testFile('Inline').tests(
+        test('hangs').steps(
+          fn((_, { signal }) => {
+            signal.addEventListener('abort', () => (reason = signal.reason));
+            return new Promise((resolve) => setTimeout(() => resolve({}), 80));
+          }),
+        ),
+      ),
+      ORDERS,
+    );
+    expect(await answers(p, 'timeout')).toEqual([{ cancelled: 'cb1' }]);
+    expect(reason).toMatchObject({ name: 'AbortError' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(logged(log).filter((entry) => 'late' in (entry as object))).toEqual([]);
+  });
+
+  it('numbers callbacks per project, the same function keeping its ID', () => {
+    const shared = () => ({});
+    const file = testFile('Inline').tests(
+      test('a').steps(
+        fn(() => ({})),
+        fn(shared),
+      ),
+    );
+    const one = project({ root: '.' }).add(file, ORDERS);
+    const two = project({ root: '.' })
+      .add(testFile('Other').tests(test('b').steps(fn(shared))), 'services/orders/other.vc.ts')
+      .add(file, ORDERS);
+    const ids = (p: ReturnType<typeof project>, path: string) =>
+      (p.files().get(path) ?? '').match(/callback:cb\d/g);
+    expect(ids(one, '.vibranium/build/ts/services/orders/inline.test.yaml')).toEqual([
+      'callback:cb1',
+      'callback:cb2',
+    ]);
+    expect(ids(two, '.vibranium/build/ts/services/orders/other.test.yaml')).toEqual([
+      'callback:cb1',
+    ]);
+    expect(ids(two, '.vibranium/build/ts/services/orders/inline.test.yaml')).toEqual([
+      'callback:cb2',
+      'callback:cb1',
+    ]);
   });
 });
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // A stand-in for `vc sdk serve`: JSON-RPC 2.0 with Content-Length framing. FAKE_VC_MODE picks a
 // misbehaviour: `major` (contract 2.0.0), `exit` (dies at once), `trickle` (one byte per write),
-// `garbage` (bad framing), `callback` (asks the SDK for a tier-3 callback during a run),
+// `garbage` (bad framing), `callback` (a run invokes each `callback:<id>` its program's overlay
+// holds, or `missing` when there is none, then warns the answers as JSON; selecting `timeout`
+// sends `$/cancelRequest` for each after 50 ms instead of waiting, as D1073 does),
 // `refuse` (refuses `initialize` as vc does another major, and stays up), `badinit` (refuses it
 // for another reason), `nullid` (answers the
 // first engine request with a parse error whose id is null), `norelease` (`engine/release`
@@ -58,7 +60,9 @@ let running = 0;
 let busyLeft = Number(process.env.FAKE_VC_BUSY ?? 0);
 let refusals = 0;
 const busy = (id, reason) => send({ id, error: { code: -32001, message: `the server is busy: ${reason} (refusal ${++refusals})` } });
-let pendingCallback;
+const awaiting = new Map();
+const overlays = new Map();
+let nextCallback = 0;
 const hanging = new Map();
 
 const diagnosticsFor = (overlay) => {
@@ -104,7 +108,9 @@ const handlers = {
     const diagnostics = diagnosticsFor(overlay);
     // As fad60391: an error only a check finding gives (V2003 here) still leaves a program.
     const failed = diagnostics.some((d) => d.severity === 'SEVERITY_ERROR' && d.code !== 'V2003');
-    return { program: failed ? '' : keep(pin === true), diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
+    const program = failed ? '' : keep(pin === true);
+    if (program) overlays.set(program, overlay ?? {});
+    return { program, diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
   },
   'engine/release': ({ program }) => {
     log({ released: program });
@@ -177,15 +183,38 @@ const run = (id, params) => {
   send({ id, result: null });
 };
 
+// Invokes the program's callbacks one at a time, then warns their answers and ends the run.
+const callbacks = async (id, params) => {
+  const text = Object.values(overlays.get(params.program) ?? {}).join('\n');
+  const named = [...new Set([...text.matchAll(/callback:([A-Za-z0-9_.-]+)/g)].map((m) => m[1]))];
+  const answers = [];
+  for (const [n, name] of (named.length > 0 ? named : ['missing']).entries()) {
+    const request = `vc:${++nextCallback}`;
+    const answer = new Promise((resolve) => awaiting.set(request, resolve));
+    send({ id: request, method: 'callback.invoke', params: { id: name, input: { vars: { n } } } });
+    if (params.selection?.ids?.includes('timeout')) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      awaiting.delete(request);
+      send({ method: '$/cancelRequest', params: { id: request } });
+      answers.push({ cancelled: name });
+    } else {
+      answers.push(await answer);
+    }
+  }
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { event: { seq: String(seq), ...body } } } });
+  event(1, { warned: { warning: { message: JSON.stringify(answers) } } });
+  event(2, { runFinished: { status: 'RUN_STATUS_PASSED', totals: {} } });
+  send({ id, result: null });
+};
+
 const handle = (message) => {
   if (message.method === undefined) {
-    if (message.id === 'cb-1' && pendingCallback) {
-      const { id, params } = pendingCallback;
-      pendingCallback = undefined;
-      send({ method: 'engine/runEvent', params: { id, event: { event: { seq: '1', warned: { warning: { message: JSON.stringify(message.error) } } } } } });
-      send({ id, result: null });
-      void params;
-    }
+    const answered = awaiting.get(message.id);
+    awaiting.delete(message.id);
+    // An answer to a request vc gave up on is dropped, as vc drops it; the log shows it came.
+    if (!answered && String(message.id).startsWith('vc:')) log({ late: message.id });
+    answered?.(message.error ? { error: message.error } : { result: message.result });
     return;
   }
   const { id, method, params } = message;
@@ -213,10 +242,7 @@ const handle = (message) => {
     return busy(id, `${MOST_CALLS} calls are running`);
   }
   if (method === 'engine/run') {
-    if (mode === 'callback') {
-      pendingCallback = { id, params };
-      return send({ id: 'cb-1', method: 'callback.invoke', params: { id: 'fn-1', input: {} } });
-    }
+    if (mode === 'callback') return void callbacks(id, params);
     const delay = Number(process.env.FAKE_VC_RUN_DELAY_MS ?? 0);
     if (delay > 0) {
       running += 1;

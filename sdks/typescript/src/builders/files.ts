@@ -3,12 +3,18 @@ import { type ApiBuilder, type ApiType, fnList } from './api.js';
 import {
   BUILD,
   BuildContext,
+  type CallbackNamer,
   type Field,
   Node,
   type Plain,
   SiteMap,
   type Valueish,
 } from './node.js';
+import {
+  CallbackRegistry,
+  type InlineAfterResponse,
+  type InlineBeforeRequest,
+} from './callback.js';
 import { type Matcher } from './matchers.js';
 import { type Auth, type ValueMap, reasonUntil } from './request.js';
 import { type CallSite, captureSite } from './site.js';
@@ -38,10 +44,13 @@ export abstract class FileBuilder extends Node {
     return this.with('name', name);
   }
 
-  /** The node tree, with the call site of each node. */
-  build(): BuiltFile {
+  /**
+   * The node tree, with the call site of each node. Inline functions get their IDs from
+   * `callbacks`; a project passes its own, so IDs are unique across its files.
+   */
+  build(callbacks: CallbackNamer = new CallbackRegistry()): BuiltFile {
     const sites = new SiteMap();
-    return { kind: this.kind, tree: this[BUILD](new BuildContext([], sites)), sites };
+    return { kind: this.kind, tree: this[BUILD](new BuildContext([], sites, callbacks)), sites };
   }
 }
 
@@ -137,11 +146,11 @@ export class ApiFileBuilder extends VarsFileBuilder {
     return this.with('sse', sse as unknown as Valueish);
   }
 
-  beforeRequest(...refs: string[]): this {
+  beforeRequest(...refs: (string | InlineBeforeRequest)[]): this {
     return this.with('beforeRequest', fnList(refs), 'append');
   }
 
-  afterResponse(...refs: string[]): this {
+  afterResponse(...refs: (string | InlineAfterResponse)[]): this {
     return this.with('afterResponse', fnList(refs), 'append');
   }
 
