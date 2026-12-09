@@ -71,7 +71,8 @@ describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
     const result = await handle;
     expect(result).toMatchObject({ status: 'passed', ok: true, totals: { passed: 1, failed: 0 } });
     expect(events.filter((e) => e.type === 'testFinished')).toHaveLength(1);
-    expect(events.at(-1)?.type).toBe('runFinished');
+    expect(events.at(-2)?.type).toBe('runFinished');
+    expect(events.at(-1)?.type).toBe('report');
   });
 
   it('runs the YAML tests by tag', async () => {

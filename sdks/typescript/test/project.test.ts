@@ -201,6 +201,7 @@ describe('project', () => {
     expect(events.map((e) => [e.type, e.seq])).toEqual([
       ['warned', 1],
       ['runFinished', 3],
+      ['report', 4],
     ]);
     const sent = JSON.parse(echoed(events[0])) as Record<string, unknown>;
     expect(sent).toEqual({

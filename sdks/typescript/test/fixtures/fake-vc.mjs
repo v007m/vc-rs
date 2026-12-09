@@ -81,7 +81,8 @@ const run = (id, params) => {
   event(1, { warned: { warning: { message: JSON.stringify(params) } } });
   event(2, { futureKind: { x: 1 } });
   event(3, { runFinished: { status: params.selection?.ids?.includes('fails') ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: { passed: 2 } } });
-  if (params.selection?.ids?.includes('malformed')) event(4, { runStarted: { run: 'not a number' } });
+  event(4, { report: { exit: 0, seed: '7', notices: [] } });
+  if (params.selection?.ids?.includes('malformed')) event(5, { runStarted: { run: 'not a number' } });
   send({ id, result: null });
 };
 
