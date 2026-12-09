@@ -124,7 +124,7 @@ The project also reaches the rest of the engine:
 | `p.check()` | Every diagnostic, as `vc check` |
 | `p.export()` | The files the builders add, as the engine writes them |
 | `p.files()` | The same files as the SDK wrote them, without starting `vc` |
-| `p.call('users#get', { userId: '1' })` | One api call, as `vc call`; the result has `ok`, `text`, the JSON `body` and the `saved` values |
+| `p.call('users#get', { userId: '1' })` | One api call, as `vc call`; the result has `ok`, `text`, the response's `status` and JSON `body`, and the `saved` values |
 | `p.listRuns()`, `p.getRun(id)` | Recorded runs, newest first, and one run in full |
 
 `call()` reaches the apis in the files on disk; an api added in code is not seen by it yet.
