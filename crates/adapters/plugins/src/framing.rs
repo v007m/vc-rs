@@ -49,20 +49,14 @@ pub async fn write<W: AsyncWrite + Unpin + Send>(writer: &mut W, message: &Value
     writer.flush().await
 }
 
-/// The headers up to the blank line: the `Content-Length` they give, `None` at the end.
+/// The headers up to the blank line: the `Content-Length` they give, `None` when the stream
+/// ends before the first header byte.
 async fn content_length<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<usize>, String> {
     let mut length = None;
-    let mut line = String::new();
+    let mut first = true;
     loop {
-        line.clear();
-        let limited = (&mut *reader).take(MAX_HEADER as u64).read_line(&mut line).await;
-        let read = limited.map_err(|error| format!("cannot read a header: {error}"))?;
-        if read == MAX_HEADER && !line.ends_with('\n') {
-            return Err(format!("a header line is over {MAX_HEADER} bytes"));
-        }
-        if read == 0 {
-            return length.map_or(Ok(None), |_| Err("the stream ended inside the headers".to_owned()));
-        }
+        let Some(line) = header_line(reader, first).await? else { return Ok(None) };
+        first = false;
         let header = line.trim_end();
         if header.is_empty() {
             return length.map(Some).ok_or_else(|| "a message has no Content-Length".to_owned());
@@ -71,7 +65,24 @@ async fn content_length<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Resul
     }
 }
 
-/// The length a `Content-Length` header gives; `None` for any other header.
+/// One header line, end of line included, read no further than [`MAX_HEADER`] bytes; `None`
+/// when the stream ends before it and `first` says no header byte came before it.
+async fn header_line<R: AsyncBufRead + Unpin + Send>(reader: &mut R, first: bool) -> Result<Option<String>, String> {
+    let mut line = Vec::new();
+    let limited = (&mut *reader).take(MAX_HEADER as u64).read_until(b'\n', &mut line).await;
+    let read = limited.map_err(|error| format!("cannot read a header: {error}"))?;
+    if read == 0 && first {
+        return Ok(None);
+    }
+    if line.ends_with(b"\n") {
+        return String::from_utf8(line).map(Some).map_err(|_| "a header line is not UTF-8".to_owned());
+    }
+    if read == MAX_HEADER {
+        return Err(format!("a header line is over {MAX_HEADER} bytes"));
+    }
+    Err("the stream ended inside the headers".to_owned())
+}
+
 fn header_length(header: &str) -> Result<Option<usize>, String> {
     match header.split_once(':') {
         Some((name, value)) if name.trim().eq_ignore_ascii_case("content-length") => {
@@ -133,6 +144,29 @@ mod tests {
         assert_eq!(refused, "a header line is over 1024 bytes");
         let long = format!("X-Pad: {}\r\nContent-Length: 2\r\n\r\n{{}}", "a".repeat(1000));
         assert_eq!(read(&mut long.as_bytes()).await, Ok(Some(json!({}))), "a long line under the limit is read");
+    }
+
+    #[tokio::test]
+    async fn a_header_line_cut_inside_a_character_is_too_long_not_garbled() {
+        let line = format!("X-Pad: {}é\r\nContent-Length: 2\r\n\r\n{{}}", "a".repeat(1016));
+        assert_eq!(read(&mut line.as_bytes()).await, Err("a header line is over 1024 bytes".to_owned()));
+        let mut latin: &[u8] = b"X-Pad: \xe9\r\nContent-Length: 2\r\n\r\n{}";
+        assert_eq!(read(&mut latin).await, Err("a header line is not UTF-8".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn the_stream_may_end_only_between_messages() {
+        let mut nothing: &[u8] = b"";
+        assert_eq!(read(&mut nothing).await, Ok(None), "an end before any header byte is a clean close");
+        for cut in [&b"X-Pad: 1\r\n"[..], b"Content-Le", b"\r"] {
+            let mut reader = cut;
+            assert_eq!(
+                read(&mut reader).await,
+                Err("the stream ended inside the headers".to_owned()),
+                "{}",
+                String::from_utf8_lossy(cut)
+            );
+        }
     }
 
     #[tokio::test]

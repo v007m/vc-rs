@@ -39,7 +39,7 @@ The OS holds the plugin's process to these permissions on Linux (Landlock) and m
 ## Transport
 
 - JSON-RPC 2.0, one process per plugin per run, started on first use in the plugin's folder.
-- Each message is framed as in LSP: a `Content-Length: <bytes>` header, a blank line (`\r\n\r\n`), then the UTF-8 JSON body. Other headers are ignored. A message is at most 16 MiB.
+- Each message is framed as in LSP: a `Content-Length: <bytes>` header, a blank line (`\r\n\r\n`), then the UTF-8 JSON body. Other headers are ignored. A message is at most 16 MiB, and a header line, end of line included, at most 1 KiB of UTF-8; the stream may end only between messages, so an end inside the headers or the body breaks the session (D1047).
 - stdout carries only protocol messages. stderr is passed through to the user's terminal.
 - A message that is not a framed JSON-RPC object stops the plugin for the rest of the run: the calls in flight fail, and so does every later call.
 - The plugin must read its stdin: a call it does not read within the call's deadline stops it the same way. The host holds at most 1023 of its messages unread; a plugin that writes more than that before the host reads them is stopped too. A stopped plugin's process is killed.
