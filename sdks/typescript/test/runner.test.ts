@@ -248,11 +248,11 @@ export const broken = testFile('Broken').tests(
       expect(failed.message).toContain(
         'users.crud#failsLogin: status 500 is not 200 [V5101] (in call users#get)',
       );
-      expect(failed.message).toContain('✗ status: expected 200, got 500 [V5101]');
+      expect(failed.message).toContain('✕ status: expected 200, got 500 [V5101]');
       expect(failed.message).toContain(
         `--> services/users/crud.vc.ts:${lineIn(CRUD, 'SITE:fails')}:`,
       );
-      expect(failed.message).toContain('✗ body $.name: expected "Ann", got "Bob"');
+      expect(failed.message).toContain('✕ body $.name: expected "Ann", got "Bob"');
       expect(failed.message).toContain('GET http://localhost:9/users/1 → 500');
       expect(failed.message).toContain('> authorization: ••••');
       expect(failed.message).toContain('< {"name":"Bob"}');
@@ -351,7 +351,7 @@ export const broken = testFile('Broken').tests(
     expect(text).toBe(
       [
         'orders.list#failsPaging: blocked by orders.list#seeds',
-        '  ✗ status: no response',
+        '  ✕ status: no response',
         '    --> services/orders/list.test.yaml:4:5',
       ].join('\n'),
     );

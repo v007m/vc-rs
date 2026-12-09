@@ -25,7 +25,7 @@ function checkLines(check: CheckJson, root: string, siteOf: SiteOf): string[] {
   const kind = (check.kind ?? 'check').replace(KIND, '').toLowerCase();
   const what = check.target ? `${kind} ${check.target}` : kind;
   const got = check.error ?? `expected ${check.expected ?? '?'}, got ${check.actual ?? 'nothing'}`;
-  const lines = [`  ✗ ${what}: ${got}${check.code ? ` [${check.code}]` : ''}`];
+  const lines = [`  ✕ ${what}: ${got}${check.code ? ` [${check.code}]` : ''}`];
   if (check.diff) lines.push(...check.diff.split('\n').map((line) => `      ${line}`));
   const at = place(check.span, root, siteOf);
   if (at) lines.push(`    --> ${at}`);
