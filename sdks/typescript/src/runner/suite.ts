@@ -170,10 +170,15 @@ class FileRun {
     return `vc ended the run (${result.status}) before this test finished`;
   }
 
-  /** Runs the test of `item`: passes, skips, or throws its failure. */
+  /**
+   * Runs the test of `item`: passes, skips, or throws its failure. A slot is used once, so a
+   * framework retry runs the instance again on its own.
+   */
   async settle(item: CollectedInstance, skip: (reason: string) => void): Promise<void> {
-    if (!this.#slots.has(instanceKey(item))) this.#run([`${item.test}:${item.ordinal}`], [item]);
-    const outcome = await (this.#slots.get(instanceKey(item)) as Promise<Outcome>);
+    const key = instanceKey(item);
+    if (!this.#slots.has(key)) this.#run([`${item.test}:${item.ordinal}`], [item]);
+    const outcome = await (this.#slots.get(key) as Promise<Outcome>);
+    this.#slots.delete(key);
     if ('error' in outcome) throw new Error(outcome.error);
     switch (outcome.test.status) {
       case 'TEST_STATUS_PASSED':

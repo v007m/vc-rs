@@ -265,7 +265,7 @@ export const broken = testFile('Broken').tests(
     }
   });
 
-  it('runs only the instances the framework will run, and one it did not expect on its own', async () => {
+  it('runs only the instances the framework will run, one it did not expect, and a retry, on their own', async () => {
     const root = scratch();
     const log = join(root, 'fake.log');
     const file = join(root, 'services/users/crud.vc.ts');
@@ -278,10 +278,12 @@ export const broken = testFile('Broken').tests(
       for (const start of framework.starts) await start((name) => chosen.has(name));
       expect(await outcome(bodyOf(framework, 'users.crud readsRows [row 2]'))).toBe('passed');
       expect(await outcome(bodyOf(framework, 'users.crud readsRows [row 1]'))).toBe('passed');
+      expect(await outcome(bodyOf(framework, 'users.crud readsRows [row 2]'))).toBe('passed');
       for (const end of framework.ends) await end();
       expect(ran(log)).toEqual([
         ['users.crud#getsUser', 'users.crud#readsRows:2'],
         ['users.crud#readsRows:1'],
+        ['users.crud#readsRows:2'],
       ]);
     } finally {
       delete process.env.VIBRANIUM_BIN;

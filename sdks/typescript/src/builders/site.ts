@@ -12,16 +12,23 @@ const IN_PARENS = /\(((?:file:\/\/)?[^()]+):(\d+):(\d+)\)$/;
 /** `at path:line:col`, a frame with no function name. */
 const BARE = /^at (?:async )?((?:file:\/\/)?[^()]+):(\d+):(\d+)$/;
 
-function sdkPrefix(): string {
+/**
+ * The SDK's own code folders. Both count, as a runner that inlines a linked SDK maps its `dist/`
+ * frames back to `src/` through the source maps.
+ */
+function sdkFolders(): readonly string[] {
   const here = fileURLToPath(import.meta.url);
   const marks = ['/src/', '/dist/', '\\src\\', '\\dist\\'].map(
     (m) => [m, here.lastIndexOf(m)] as const,
   );
   const [mark, at] = marks.reduce((best, next) => (next[1] > best[1] ? next : best));
-  return at < 0 ? here : here.slice(0, at + mark.length);
+  if (at < 0) return [here];
+  const sep = mark.charAt(0);
+  const root = here.slice(0, at);
+  return [`${root}${sep}src${sep}`, `${root}${sep}dist${sep}`];
 }
 
-const SDK_PREFIX = sdkPrefix();
+const SDK_FOLDERS = sdkFolders();
 
 /** A stack line's file, line and column, or `undefined` for a frame that names no file. */
 export function parseFrame(line: string): CallSite | undefined {
@@ -41,7 +48,7 @@ export function captureSite(): CallSite {
   Error.stackTraceLimit = limit;
   for (const line of stack.split('\n').slice(1)) {
     const site = parseFrame(line);
-    if (site && !site.file.startsWith(SDK_PREFIX)) return site;
+    if (site && !SDK_FOLDERS.some((folder) => site.file.startsWith(folder))) return site;
   }
   return { file: '<unknown>', line: 0, column: 0 };
 }
