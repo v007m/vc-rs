@@ -1703,6 +1703,12 @@ Round 135 (9 December 2026; #100 final fix pass, decided in design):
 | D1068 | A late cancel never stops a later run with the same handle | Handles are the client's and can repeat, and one keeper serves every client of a server. A cancel for a handle whose run has returned is `not_found` at once instead of waiting for a run to open (D1066), so a cancel that arrives after its run ended never stops a later, unrelated run that reuses the handle. The keeper remembers the last 256 such handles; a run that opens with one clears it. A cancel sent together with a run that reuses a handle is therefore `not_found`: give each run a fresh handle to cancel it early. | refines D1066 |
 | D1069 | A run aborted while it waits for a call slot is never sent | Past 64 calls at once, a run waits in the SDK's queue for a call slot, and `engine/cancel` does not wait in that queue. So when a run's `signal` aborts while it still waits, it leaves the queue and is never sent, instead of a cancel that could miss it (D1066 waits only 1 s for its run to open) and a run that starts later with nobody listening. A run already sent is cancelled by its handle, as D1065 says. | — |
 
+Round 139 (9 December 2026; first tagged release, decided with Sarath):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1130 | The first release is 0.2.0, published by hand until the tokens exist | The `v0.1.0` tag from 12 November predates the release pipeline, and a pushed tag is never moved, so the first release the pipeline builds is 0.2.0. Until `HOMEBREW_TAP_TOKEN` and `NPM_TOKEN` are repository secrets, the release workflow's tap and npm jobs fail and the formulas and npm packages it built are published from the release by hand; once the secrets exist, a `v*` tag publishes everything. The install pages lead with the release formula `v007m/tap/vc`; the hand-written `--HEAD` formula `vibranium` stays for building `master`. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

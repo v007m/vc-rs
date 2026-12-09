@@ -14,12 +14,12 @@ $ vc version [--check]
 
 ```console
 $ vc version
-vc 0.1.0
+vc 0.2.0
 commit: 962d73541
 date: 2026-12-08
 target: aarch64-apple-darwin
 $ vc -V
-vc 0.1.0
+vc 0.2.0
 ```
 
 A build from a source folder without git says `unknown` for the commit and the date.
@@ -38,14 +38,14 @@ It works outside a project, and `--project` makes no difference to it.
 
 ```console
 $ vc version --check
-vc 0.1.0
+vc 0.2.0
 commit: 962d73541
 date: 2026-12-08
 target: aarch64-apple-darwin
-vc 0.2.0 is out (this is 0.1.0); to upgrade, see https://v007m.github.io/vc-rs/start/install/
+vc 0.3.0 is out (this is 0.2.0); to upgrade, see https://v007m.github.io/vc-rs/start/install/
 ```
 
-When this is the latest release, the last line says `vc 0.1.0 is the latest release`. Upgrade the way you installed: `brew upgrade vc`, `npm install --global @v007m/vc@latest`, run the installer script again, or pull the newer image.
+When this is the latest release, the last line says `vc 0.2.0 is the latest release`. Upgrade the way you installed: `brew upgrade vc`, `npm install --global @v007m/vc@latest`, run the installer script again, or pull the newer image.
 
 ## Exit codes
 
@@ -56,7 +56,7 @@ When this is the latest release, the last line says `vc 0.1.0 is the latest rele
 
 ```console
 $ vc version --check
-vc 0.1.0
+vc 0.2.0
 commit: 962d73541
 date: 2026-12-08
 target: aarch64-apple-darwin

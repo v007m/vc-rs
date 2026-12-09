@@ -18,13 +18,14 @@ Each one fails the step with a non-zero exit code, so you need no extra scriptin
 
 ## Install vc
 
-There is no prebuilt binary or setup action yet, so build `master` with Cargo (Rust 1.99 or later):
+Install the latest release with its installer script; there is no setup action yet:
 
 ```console
-$ cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked
+$ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.sh | sh
+$ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/v007m/vc-rs/releases/latest/download/vc-demo-installer.sh | sh
 ```
 
-On a runner with Homebrew, `brew install --HEAD v007m/tap/vibranium` builds the same code. `vc-demo` is only needed if your tests call the [demo service](/vc-rs/reference/cli/demo/), like the `vc init` sample does.
+On a runner with Homebrew, `brew install v007m/tap/vc` installs the same binaries, and the [Docker image](/vc-rs/start/install/#prebuilt-releases) needs no install step. To test `master` instead, build it with Cargo (Rust 1.99 or later): `cargo install --git https://github.com/v007m/vc-rs vc-cli vc-demo --locked`. `vc-demo` is only needed if your tests call the [demo service](/vc-rs/reference/cli/demo/), like the `vc init` sample does.
 
 ## Exit codes
 
