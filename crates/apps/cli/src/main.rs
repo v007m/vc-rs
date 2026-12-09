@@ -38,6 +38,7 @@ mod report;
 mod run;
 mod save_call;
 mod schema;
+mod sdk;
 mod select;
 mod skip;
 mod stdout;
@@ -119,6 +120,9 @@ enum Command {
     Plugin(plugin::PluginArgs),
     /// Starts the MCP server for AI agents, over stdio.
     Mcp(mcp::McpArgs),
+    /// Serves the engine to the TypeScript and Python SDKs over stdio.
+    #[command(subcommand)]
+    Sdk(sdk::SdkCommand),
     /// Opens the terminal UI.
     Tui(tui::TuiArgs),
     /// Starts the local web UI, and MCP at `/mcp`, on 127.0.0.1 and opens it in a browser.
@@ -184,6 +188,7 @@ fn run(cli: Cli) -> anyhow::Result<Outcome> {
         Command::Migrate(command) => migrate::run(&command, project),
         Command::Plugin(args) => plugin::run(&args, project),
         Command::Mcp(args) => mcp::run(&args, project),
+        Command::Sdk(command) => sdk::run(&command, project),
         Command::Tui(args) => tui::run(&args, project),
         Command::Ui(args) => ui::run(&args, project),
         Command::Mock(args) => mock::run(&args, project),

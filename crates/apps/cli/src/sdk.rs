@@ -1,0 +1,66 @@
+//! `vc sdk serve`: the engine for the TypeScript and Python SDKs, over stdio (D334). Stdout
+//! carries the protocol, so nothing else is printed there.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use clap::{Args, Subcommand};
+use tokio::io::BufReader;
+use vc_server::{CONTRACT_VERSION, EngineApi, SessionEnd, serve_stdio};
+
+use crate::explain::LayerArgs;
+use crate::{Outcome, project};
+
+/// `vc sdk`.
+#[derive(Subcommand)]
+pub enum SdkCommand {
+    /// Serves the engine.v1 contract over stdin and stdout (JSON-RPC 2.0, LSP framing) to the
+    /// SDK that started it, until it closes stdin.
+    Serve(ServeArgs),
+}
+
+/// `vc sdk serve`.
+#[derive(Args)]
+pub struct ServeArgs {
+    #[command(flatten)]
+    layers: LayerArgs,
+}
+
+/// `vc sdk serve [--profile] [--set]`: serves until the SDK closes stdin; exit 0, or 2 when the
+/// project cannot be found, a profile or `--set` is bad, the SDK speaks another major version of
+/// the contract, or a message on stdin is not framed.
+pub fn run(command: &SdkCommand, project: Option<&Path>) -> anyhow::Result<Outcome> {
+    let SdkCommand::Serve(args) = command;
+    let located = match project::locate(project)? {
+        Ok(located) => located,
+        Err(outcome) => return Ok(outcome),
+    };
+    let layers = args.layers.request();
+    if let Err(error) = located.engine.check_layers(&layers) {
+        return Ok(Outcome::Engine(error));
+    }
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    let api = EngineApi::new(Arc::new(located.engine), layers.profiles, layers.sets);
+    let service = api.into_sdk_service(runtime.handle());
+    let stdio = (BufReader::new(tokio::io::stdin()), tokio::io::stdout());
+    let ended = runtime.block_on(serve_stdio(service, stdio));
+    // The SDK closing stdin is the session's end, not an interrupt, so the close waits (D406).
+    crate::run::close(runtime, false);
+    Ok(outcome(ended))
+}
+
+/// The exit a session's end gives.
+fn outcome(ended: SessionEnd) -> Outcome {
+    match ended {
+        SessionEnd::Closed => Outcome::Done,
+        SessionEnd::Refused => Outcome::Helped(
+            format!("the SDK speaks another major version of the engine contract than this vc ({CONTRACT_VERSION})"),
+            Some("install the SDK release made for this vc".to_owned()),
+        ),
+        SessionEnd::Broken => Outcome::Helped(
+            "a message on stdin was not one".to_owned(),
+            Some("frame each JSON-RPC message with a `Content-Length` header, as LSP does".to_owned()),
+        ),
+        _ => Outcome::Failed,
+    }
+}

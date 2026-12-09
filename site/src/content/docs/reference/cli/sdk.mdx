@@ -1,0 +1,48 @@
+---
+title: "`vc sdk serve`"
+description: "The engine sidecar an SDK starts: engine.v1 as JSON-RPC 2.0 over stdin and stdout."
+sidebar: { order: 33 }
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+The process the TypeScript and Python SDKs start, one per test session, to compile and run the tests their code builds. You do not run it yourself. It reads the project as `vc run` does and serves the `vibranium.engine.v1` contract as JSON-RPC 2.0 on stdin and stdout, each message framed with a `Content-Length` header as LSP does. Stdout carries only the protocol.
+
+```console
+$ vc sdk serve [OPTIONS]
+```
+
+## Options
+
+| Flag | Value | Default | Description |
+| --- | --- | --- | --- |
+| `--profile` | `<IDS>` | the config's default | The profiles a request runs with when it names none |
+| `--set` | `<KEY=VALUE>` | | Sets one config value over every other layer, for every request |
+| `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
+
+## The session
+
+The first request is `initialize` with the SDK's contract version; a different major version is refused with an error naming both, and the server exits. Then:
+
+| Method | Does |
+| --- | --- |
+| `engine/compile` | Compiles in-memory test and api files over the project's own, and keeps the program under a handle (`p1`, `p2`, …) when it has no errors. A new compile replaces the last one unless it was pinned |
+| `engine/run` | Runs a handle's program, or the project's files without one; each event comes as an `engine/runEvent` notification, then the result |
+| `engine/export` | Gives a handle's files as YAML in the house style, as `vc build` writes them |
+| `engine/release` | Drops a handle |
+
+Overlay paths stay inside the project and may not name `.vibranium/`, except `.vibranium/build/ts/` and `.vibranium/build/py/`, where `vc build` writes; a file there takes the ID of its path after that folder, so one with the ID of a project file is V2001.
+
+## Exit codes
+
+| Code | When |
+| --- | --- |
+| `0` | The SDK closed stdin |
+| `2` | No project, a bad profile or `--set`, another major version of the contract, or a message that is not framed |
+
+## Related
+
+<CardGrid>
+  <LinkCard title="vc mcp" href="/vc-rs/reference/cli/mcp/" description="The engine for AI agents, over stdio." />
+  <LinkCard title="vc run" href="/vc-rs/reference/cli/run/" description="For CI and scripts." />
+</CardGrid>

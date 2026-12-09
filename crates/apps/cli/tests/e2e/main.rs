@@ -4,7 +4,7 @@
 //! form and multipart bodies, `graphql`, `sse`, `websocket` and `grpc` apis, client certificates and
 //! `vc check` of their files, `awsSigV4` signatures and `jwt` tokens the mock checks, the report files, `vc call`,
 //! `vc explain`, the completion scripts, `vc guide --list` and every lesson's answers, `vc ui`,
-//! `vc sync` with `source.headers`, and the docs playground printing what `vc run` prints.
+//! `vc sync` with `source.headers`, `vc sdk serve`, and the docs playground printing what `vc run` prints.
 //! Each test gets its own project, home folder and server.
 
 #![cfg(test)]
@@ -54,6 +54,7 @@ mod redaction;
 mod report_dir;
 mod reports;
 mod scheduling;
+mod sdk;
 mod setup;
 mod sigv4;
 mod spec_headers;
