@@ -341,3 +341,11 @@ async fn a_run_whose_reports_dir_set_leaves_the_project_is_refused_before_it_tak
     }
     assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0, "nothing is written outside");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_web_ui_run_refuses_a_program_handle() {
+    let body = stream(&wire::RunRequest { program: "p1".to_owned(), ..wire::RunRequest::default() }).await;
+    let (events, end) = parse(&body);
+    assert!(events.is_empty(), "{events:?}");
+    assert_eq!(end["error"]["code"], "failed_precondition", "{end}");
+}

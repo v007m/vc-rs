@@ -15,7 +15,7 @@ use crate::live_rpcs::LiveStreams;
 use crate::{
     Code, ConnectError, ConnectService, McpAccess, Sink, authoring_rpcs, cancel_rpcs, client_rpcs, compare_rpcs,
     edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs, plugin_rpcs,
-    project_rpcs, run_stream, schedule_rpcs, scheduler, user_settings_rpcs, vcs_rpcs,
+    project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, user_settings_rpcs, vcs_rpcs,
 };
 
 /// The service's full protobuf name.
@@ -55,13 +55,27 @@ impl EngineApi {
         Self::serving(api)
     }
 
+    /// The service `vc sdk serve` serves (D334): every RPC [`EngineApi::into_service`] has, with
+    /// `Compile`, `Export` and `Release` over the session's program handles, and a `Run` that
+    /// runs a handle's program. The session's programs are owned by a task on `runtime`, the
+    /// one that serves the session.
+    #[must_use]
+    pub fn into_sdk_service(self, runtime: &tokio::runtime::Handle) -> ConnectService {
+        sdk_rpcs::register(Self::rpcs(Arc::new(self)), runtime).service
+    }
+
     fn serving(api: Arc<Self>) -> ConnectService {
+        Self::rpcs(api).service
+    }
+
+    /// Every module's RPCs over `api`.
+    fn rpcs(api: Arc<Self>) -> Rpcs {
         let rpcs = user_settings_rpcs::register(Rpcs { service: ConnectService::new(SERVICE), api });
         let rpcs = onboarding_rpcs::register(plugin_rpcs::register(schedule_rpcs::register(rpcs)));
         let rpcs = project_rpcs::register(client_rpcs::register(edit_rpcs::register(rpcs)));
         let rpcs = run_stream::register(authoring_rpcs::register(history_rpcs::register(cancel_rpcs::register(rpcs))));
         let rpcs = load_stream::register(compare_rpcs::register(vcs_rpcs::register(live_rpcs::register(rpcs))));
-        file_rpcs::register(editor_rpcs::register(rpcs)).service
+        file_rpcs::register(editor_rpcs::register(rpcs))
     }
 
     /// The engine.

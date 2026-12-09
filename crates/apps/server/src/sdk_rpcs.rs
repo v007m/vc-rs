@@ -1,0 +1,77 @@
+//! The RPCs only `vc sdk serve` serves (D334): `Compile` keeps the program its overlay compiles
+//! to under a handle, `Run` runs a handle's program (or the files on disk without one),
+//! `Export` gives a handle's overlay files as YAML and `Release` drops a handle. The handles
+//! live in the session's [`Programs`].
+
+use std::sync::Arc;
+
+use tokio::runtime::Handle;
+use vc_contracts::engine::v1 as wire;
+
+use crate::engine_api::{EngineApi, Rpcs};
+use crate::programs::Programs;
+use crate::run_stream::run_program;
+use crate::wire_diagnostics::diagnostics;
+use crate::{ConnectError, Sink};
+
+/// Registers the SDK's RPCs over one session's programs, whose owner runs on `runtime`, `Run`
+/// in place of the Connect one.
+pub fn register(rpcs: Rpcs, runtime: &Handle) -> Rpcs {
+    let programs = Programs::spawn(runtime);
+    let (compiled, exported, released, ran) = (programs.clone(), programs.clone(), programs.clone(), programs);
+    rpcs.unary("Compile", move |api, request| compile(api, request, compiled.clone()))
+        .unary("Export", move |api, request| export(api, request, exported.clone()))
+        .unary("Release", move |_, request| release(request, released.clone()))
+        .server_stream("Run", move |api, request, sink| run(api, (request, sink), ran.clone()))
+}
+
+/// `Compile`: the overlay compiled as `Check` compiles it, its program kept when no diagnostic
+/// is an error.
+async fn compile(
+    api: Arc<EngineApi>,
+    request: wire::CompileRequest,
+    programs: Programs,
+) -> Result<wire::CompileResponse, ConnectError> {
+    let overlay = request.overlay.into_iter().collect();
+    let compiled = api.blocking(move |engine| engine.compile(&overlay)).await?;
+    let program = match compiled.program {
+        Some(program) => programs.keep(program, request.pin).await?,
+        None => String::new(),
+    };
+    let report = compiled.report;
+    let checked = u32::try_from(report.checked).unwrap_or(u32::MAX);
+    Ok(wire::CompileResponse { program, diagnostics: diagnostics(&report), checked, notices: report.notices })
+}
+
+/// `Export`: each overlay file of the handle's program in the house style.
+async fn export(
+    api: Arc<EngineApi>,
+    request: wire::ExportRequest,
+    programs: Programs,
+) -> Result<wire::ExportResponse, ConnectError> {
+    let program = programs.find(&request.program).await?;
+    let files = api.blocking(move |engine| engine.export(&program)).await?;
+    Ok(wire::ExportResponse { files: files.into_iter().collect() })
+}
+
+/// `Release`: the handle dropped.
+async fn release(request: wire::ReleaseRequest, programs: Programs) -> Result<wire::ReleaseResponse, ConnectError> {
+    programs.release(&request.program).await.map(|()| wire::ReleaseResponse {})
+}
+
+/// `Run` of the handle's program, or of the files on disk when the request names none.
+async fn run(
+    api: Arc<EngineApi>,
+    (request, sink): (wire::RunRequest, Sink<wire::RunResponse>),
+    programs: Programs,
+) -> Result<(), ConnectError> {
+    let program = match request.program.as_str() {
+        "" => None,
+        handle => Some(programs.find(handle).await?),
+    };
+    run_program(api, (request, program), sink).await
+}
+
+#[cfg(test)]
+#[path = "sdk_rpcs_tests.rs"]
+mod tests;

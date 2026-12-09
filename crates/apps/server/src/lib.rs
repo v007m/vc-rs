@@ -16,6 +16,9 @@
 //!
 //! [`EngineApi`] is `vibranium.engine.v1.EngineService` over one engine: each RPC a thin
 //! adapter over one engine facade method, and `Run` the run's events as they happen.
+//!
+//! [`serve_stdio`] is `vc sdk serve` (D334): [`EngineApi::into_sdk_service`], which adds the
+//! SDK's program handles, as JSON-RPC 2.0 on stdin and stdout in the LSP framing.
 
 mod authoring_rpcs;
 mod builder;
@@ -43,12 +46,15 @@ mod live_rpcs;
 mod load_stream;
 mod onboarding_rpcs;
 mod plugin_rpcs;
+mod programs;
 mod project_rpcs;
 mod run_stream;
 mod schedule_rpcs;
 mod scheduler;
+mod sdk_rpcs;
 mod service;
 mod site;
+mod stdio;
 mod token;
 mod user_settings_rpcs;
 mod vcs_rpcs;
@@ -66,3 +72,4 @@ pub use engine_api::EngineApi;
 pub use error::{ConnectError, ServerError};
 pub use service::{ConnectService, Sink};
 pub use site::Files;
+pub use stdio::{CONTRACT_VERSION, SessionEnd, serve_stdio};
