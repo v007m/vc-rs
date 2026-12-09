@@ -40,8 +40,8 @@ pub fn run(command: &SdkCommand, project: Option<&Path>) -> anyhow::Result<Outco
         return Ok(Outcome::Engine(error));
     }
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
-    let api = EngineApi::new(Arc::new(located.engine), layers.profiles, layers.sets);
-    let service = api.into_sdk_service(runtime.handle());
+    let api = EngineApi::new(Arc::new(located.engine), runtime.handle()).layered(layers.profiles, layers.sets);
+    let service = api.into_sdk_service();
     let stdio = (BufReader::new(tokio::io::stdin()), tokio::io::stdout());
     let ended = runtime.block_on(serve_stdio(service, stdio));
     // The SDK closing stdin is the session's end, not an interrupt, so the close waits (D406).

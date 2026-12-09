@@ -37,12 +37,10 @@ enum Ask {
 }
 
 impl Runs {
-    /// The runs, kept by a task on the current Tokio runtime; outside one, none is kept.
-    pub fn spawn() -> Self {
+    /// The runs, kept by a task on `runtime`; once it stops, no run is kept.
+    pub fn spawn(runtime: &Handle) -> Self {
         let (asks, inbox) = mpsc::unbounded_channel();
-        if let Ok(runtime) = Handle::try_current() {
-            drop(runtime.spawn(keep(inbox)));
-        }
+        drop(runtime.spawn(keep(inbox)));
         Self { asks }
     }
 

@@ -30,7 +30,7 @@ async fn post(router: &Router, method: &str, request: &Value) -> (StatusCode, Va
 /// The SDK service over the fixture project, as routes.
 fn sdk() -> (tempfile::TempDir, Router) {
     let (dir, api) = project();
-    (dir, Arc::into_inner(api).unwrap().into_sdk_service(&tokio::runtime::Handle::current()).into_router())
+    (dir, Arc::into_inner(api).unwrap().into_sdk_service().into_router())
 }
 
 #[tokio::test(flavor = "multi_thread")]

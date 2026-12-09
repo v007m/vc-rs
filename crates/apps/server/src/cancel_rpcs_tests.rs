@@ -155,7 +155,7 @@ async fn a_cancel_names_its_level_and_a_run_that_is_running() {
 
 #[tokio::test]
 async fn the_keeper_keeps_a_run_until_it_returns_and_never_an_unnamed_one() {
-    let runs = Runs::spawn();
+    let runs = Runs::spawn(&tokio::runtime::Handle::current());
     let (interrupter, interrupts) = vc_engine::interrupts();
     runs.open("", &interrupter).await.unwrap();
     assert!(runs.find(String::new()).await.is_none());
@@ -168,8 +168,10 @@ async fn the_keeper_keeps_a_run_until_it_returns_and_never_an_unnamed_one() {
 }
 
 #[test]
-fn outside_a_runtime_no_run_is_kept() {
-    let runs = Runs::spawn();
+fn once_the_runtime_stops_no_run_is_kept() {
+    let stopped = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let runs = Runs::spawn(stopped.handle());
+    drop(stopped);
     let (interrupter, _interrupts) = vc_engine::interrupts();
     let opened = tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(runs.open("a", &interrupter));
     assert_eq!(opened.unwrap_err().code, Code::Unavailable);

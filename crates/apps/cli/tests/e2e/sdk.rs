@@ -154,3 +154,41 @@ fn an_unknown_profile_is_refused_before_the_server_starts() {
     assert!(said(&refused).contains("error: --profile: no profile `nope`"), "{}", said(&refused));
     assert!(refused.stdout.is_empty(), "stdout carries only the protocol: {}", said(&refused));
 }
+
+/// A server on a free local port that takes connections and never answers; its base URL.
+fn silent_server() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    drop(std::thread::spawn(move || {
+        let held: Vec<_> = listener.incoming().collect();
+        drop(held);
+    }));
+    url
+}
+
+#[test]
+fn an_sdk_cancels_a_run_by_its_handle() {
+    let project = Project::new(&[USERS]);
+    project.write(CONFIG.0, &CONFIG.1.replace("http://x", &silent_server()));
+    project.write(EXTRA, EXTRA_TEST);
+    let mut sdk = Sdk::start(&project);
+    assert!(sdk.ask(1, "initialize", &json!({"contractVersion": "1.0.0"})).get("result").is_some());
+    let run = json!({"handle": "h1", "selection": {"ids": ["users.extra"]}});
+    sdk.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "engine/run", "params": run}));
+    let first = sdk.next();
+    assert_eq!((&first["method"], &first["params"]["handle"]), (&json!("engine/runEvent"), &json!("h1")), "{first}");
+
+    let cancel = json!({"run": "h1", "level": "CANCEL_LEVEL_ABANDON"});
+    sdk.send(&json!({"jsonrpc": "2.0", "id": 3, "method": "engine/cancel", "params": cancel}));
+    let mut answers = Vec::new();
+    while answers.len() < 2 {
+        let message = sdk.next();
+        if message.get("id").is_some() {
+            answers.push(message);
+        }
+    }
+    answers.sort_by_key(|answer| answer["id"].as_i64());
+    assert_eq!(answers[0]["result"], Value::Null, "the run ended: {}", answers[0]);
+    assert_eq!(answers[1]["result"], json!({}), "the run was cancelled: {}", answers[1]);
+    assert_eq!(sdk.stop(), (Some(0), String::new()));
+}

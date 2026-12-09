@@ -14,7 +14,7 @@ use crate::{Code, EngineApi};
 fn folder() -> (TempDir, Arc<EngineApi>) {
     let dir = tempfile::tempdir().unwrap();
     let engine = EngineBuilder::new(dir.path().to_path_buf()).build().unwrap();
-    (dir, Arc::new(EngineApi::new(Arc::new(engine), Vec::new(), Vec::new())))
+    (dir, Arc::new(EngineApi::new(Arc::new(engine), &tokio::runtime::Handle::current())))
 }
 
 fn wizard(expected: Option<String>) -> wire::InitRequest {

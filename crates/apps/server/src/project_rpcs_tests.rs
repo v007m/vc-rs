@@ -178,7 +178,8 @@ async fn test_auth_names_the_credentials_of_a_secret_token_and_never_sends_the_t
     )
     .unwrap();
     let engine = vc_engine::EngineBuilder::for_project(dir.path()).unwrap().build().unwrap();
-    let api = std::sync::Arc::new(crate::EngineApi::new(std::sync::Arc::new(engine), Vec::new(), Vec::new()));
+    let api =
+        std::sync::Arc::new(crate::EngineApi::new(std::sync::Arc::new(engine), &tokio::runtime::Handle::current()));
     let request = wire::TestAuthRequest { auth: "shop".into(), ..wire::TestAuthRequest::default() };
     let tested = test_auth(api, request).await.unwrap();
     assert_eq!(

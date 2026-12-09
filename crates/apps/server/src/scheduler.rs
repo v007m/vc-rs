@@ -28,11 +28,9 @@ pub struct Fired {
     last: HashMap<String, u64>,
 }
 
-/// Starts the scheduler on the current Tokio runtime; outside one, nothing is scheduled.
-pub fn spawn(api: Weak<EngineApi>) {
-    if let Ok(runtime) = Handle::try_current() {
-        drop(runtime.spawn(tick(api)));
-    }
+/// Starts the scheduler on `runtime`.
+pub fn spawn(api: Weak<EngineApi>, runtime: &Handle) {
+    drop(runtime.spawn(tick(api)));
 }
 
 /// Fires each minute until the API has gone.
@@ -79,7 +77,7 @@ async fn start(api: &Arc<EngineApi>, due: DueSchedule) -> Result<Interrupter, Co
     //   `schedule-<id>` is a valid handle, and a project with errors starts nothing (`fire`);
     // - this schedule's previous run: it holds the handle only while `fire` skips the schedule
     //   as running, both by `Interrupter::is_finished`;
-    // - no keeper of the runs: only outside a Tokio runtime, where no `Run` gets a handle.
+    // - no keeper of the runs: only once the API's runtime has stopped, when no `Run` gets one.
     // What is left is a client `Run` that named itself `schedule-<id>`: `Cancel` under that
     // handle then stops the client's own run, and this one stops with the server. Nothing
     // watches a scheduled run to be told.

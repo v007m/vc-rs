@@ -194,7 +194,7 @@ async fn streamed_report(reports: &str, dir: Option<String>) -> (tempfile::TempD
     std::fs::write(root.path().join("vibranium.config.yaml"), format!("{CONFIG}reports: {reports}\n")).unwrap();
     let engine = Arc::new(vc_engine::EngineBuilder::for_project(root.path()).unwrap().build().unwrap());
     let sets = dir.map(|dir| format!("reports.dir={dir}")).into_iter().collect();
-    let api = Arc::new(EngineApi::new(engine, Vec::new(), sets));
+    let api = Arc::new(EngineApi::new(engine, &tokio::runtime::Handle::current()).layered(Vec::new(), sets));
     let (events, _) = parse(&stream_from(api, &wire::RunRequest::default()).await);
     let Some(Kind::Report(report)) = events.last().and_then(|event| event.kind.clone()) else { panic!("{events:?}") };
     (root, report)

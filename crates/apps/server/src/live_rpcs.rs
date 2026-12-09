@@ -56,12 +56,10 @@ struct Kept {
 }
 
 impl LiveStreams {
-    /// The streams, kept by a task on the current Tokio runtime; outside one, none opens.
-    pub fn spawn() -> Self {
+    /// The streams, kept by a task on `runtime`; once it stops, none opens.
+    pub fn spawn(runtime: &Handle) -> Self {
         let (asks, inbox) = mpsc::unbounded_channel();
-        if let Ok(runtime) = Handle::try_current() {
-            drop(runtime.spawn(keep(inbox)));
-        }
+        drop(runtime.spawn(keep(inbox)));
         Self { asks }
     }
 

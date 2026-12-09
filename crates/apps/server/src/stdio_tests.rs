@@ -24,7 +24,7 @@ struct Client {
 impl Client {
     fn start() -> Self {
         let (dir, api) = project();
-        let service = Arc::into_inner(api).unwrap().into_sdk_service(&tokio::runtime::Handle::current());
+        let service = Arc::into_inner(api).unwrap().into_sdk_service();
         let (client, server) = tokio::io::duplex(1 << 20);
         let (server_in, server_out) = tokio::io::split(server);
         let session = tokio::spawn(serve_stdio(service, (BufReader::new(server_in), server_out)));
