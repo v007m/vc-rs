@@ -121,6 +121,11 @@ export class EngineClient {
     return checked(GetRunResponseSchema, await this.#rpc.request('engine/getRun', request));
   }
 
+  /** Calls `listener` once, when the connection breaks or the session ends. */
+  onBroken(listener: (error: Error) => void): void {
+    this.#rpc.onFail(listener);
+  }
+
   /** Ends the session: the sidecar exits once its input closes. */
   async close(): Promise<void> {
     this.#rpc.fail(new ConnectionError('the session is closed'));

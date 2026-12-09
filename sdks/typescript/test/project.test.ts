@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CompileError,
   ConnectionError,
@@ -108,6 +108,29 @@ describe('sidecar', () => {
       /the sidecar refused a message: the message is not JSON \(-32700\)/,
     );
     await expect(p.getRun()).rejects.toThrow(ConnectionError);
+  });
+
+  it('drops a broken sidecar, stops it, and starts a new one on the next call', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
+    const env: NodeJS.ProcessEnv = { FAKE_VC_PID_FILE: pidFile };
+    await using p = fake('', { env });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    await expect(p.run({ select: 'malformed' })).rejects.toThrow(ConnectionError);
+    const first = Number(readFileSync(pidFile, 'utf8'));
+    await expect(p.run()).resolves.toMatchObject({ ok: true });
+    const second = Number(readFileSync(pidFile, 'utf8'));
+    expect(second).not.toBe(first);
+    await vi.waitFor(() => expect(alive(first)).toBe(false));
+    expect(alive(second)).toBe(true);
+  });
+
+  it('starts a new sidecar after an error with a null id', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-sdk-')));
+    const env: NodeJS.ProcessEnv = { ...process.env, VIBRANIUM_BIN: FAKE, FAKE_VC_MODE: 'nullid' };
+    await using p = project({ root, env });
+    await expect(p.listRuns()).rejects.toThrow(ConnectionError);
+    env['FAKE_VC_MODE'] = '';
+    await expect(p.listRuns()).resolves.toEqual({ runs: [] });
   });
 
   it('reports how the sidecar died, with its stderr', async () => {

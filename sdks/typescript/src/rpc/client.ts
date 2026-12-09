@@ -72,6 +72,7 @@ export class JsonRpcClient {
   readonly #output: Writable;
   readonly #decoder = new FrameDecoder();
   readonly #pending = new Map<Id, Pending>();
+  readonly #onFail: ((error: Error) => void)[] = [];
   #nextId = 1;
   #closed: Error | undefined;
 
@@ -99,12 +100,19 @@ export class JsonRpcClient {
     return this.#closed !== undefined;
   }
 
+  /** Calls `listener` once, when the connection fails or closes. */
+  onFail(listener: (error: Error) => void): void {
+    if (this.#closed) listener(this.#closed);
+    else this.#onFail.push(listener);
+  }
+
   /** Fails every request in flight, and every later one, with `error`. */
   fail(error: Error): void {
     if (this.#closed) return;
     this.#closed = error;
     for (const pending of this.#pending.values()) pending.reject(error);
     this.#pending.clear();
+    for (const listener of this.#onFail.splice(0)) listener(error);
   }
 
   #send(message: Message): void {

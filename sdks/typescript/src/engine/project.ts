@@ -146,7 +146,7 @@ function totals(json: Partial<Record<keyof Totals, number>> | undefined): Totals
 
 /** The status and JSON body of `responseJson`, the response as `{status, headers, body, timing}`. */
 function parseResponse(json: string | undefined): { status?: number; body?: unknown } {
-  if (json === undefined || json === '') return {};
+  if (!json) return {};
   try {
     const response = JSON.parse(json) as { status?: unknown; body?: unknown } | null;
     if (typeof response !== 'object' || response === null) return {};
@@ -161,8 +161,8 @@ function parseResponse(json: string | undefined): { status?: number; body?: unkn
 
 /**
  * A project the engine compiles and runs: the YAML files on disk, plus the files builders add,
- * which the engine reads as unsaved files under `.vibranium/build/ts/` (D335). The `vc sdk serve`
- * sidecar starts on the first engine call and stops on `close()`.
+ * which the engine reads as unsaved files under `.vibranium/build/ts/` (D335). The sidecar starts
+ * on the first engine call, is replaced once its connection breaks (D1058), and stops on `close()`.
  */
 export class Project implements AsyncDisposable {
   readonly root: string;
@@ -170,6 +170,7 @@ export class Project implements AsyncDisposable {
   readonly #files = new Map<string, Emitted>();
   readonly #pins = new Slots(MOST_PINNED);
   #client: Promise<EngineClient> | undefined;
+  readonly #retiring = new Set<Promise<void>>();
   #vcVersion: string | undefined;
 
   constructor(options: ProjectOptions) {
@@ -278,6 +279,7 @@ export class Project implements AsyncDisposable {
     const client = this.#client;
     this.#client = undefined;
     if (client) await (await client.catch(() => undefined))?.close();
+    await Promise.all(this.#retiring);
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -285,20 +287,30 @@ export class Project implements AsyncDisposable {
   }
 
   #engine(): Promise<EngineClient> {
-    this.#client ??= startSidecar({
+    if (this.#client) return this.#client;
+    const started: Promise<EngineClient> = startSidecar({
       root: this.root,
       profiles: list(this.#options.profile),
       sets: sets(this.#options.sets),
       ...(this.#options.env ? { env: this.#options.env } : {}),
     }).then(({ client, vcVersion }) => {
       this.#vcVersion = vcVersion;
+      client.onBroken(() => this.#retire(started, client));
       return client;
     });
-    const client = this.#client;
-    client.catch(() => {
-      if (this.#client === client) this.#client = undefined;
+    this.#client = started;
+    started.catch(() => {
+      if (this.#client === started) this.#client = undefined;
     });
-    return client;
+    return started;
+  }
+
+  #retire(started: Promise<EngineClient>, client: EngineClient): void {
+    if (this.#client !== started) return;
+    this.#client = undefined;
+    const closing = client.close().catch(() => undefined);
+    this.#retiring.add(closing);
+    void closing.then(() => this.#retiring.delete(closing));
   }
 
   #overrides(options: Overrides): { profiles?: string[]; sets?: string[] } {
