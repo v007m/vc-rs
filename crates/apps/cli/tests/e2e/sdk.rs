@@ -96,7 +96,7 @@ async fn an_sdk_compiles_runs_exports_and_releases_a_program() {
             break message;
         }
         assert_eq!((&message["method"], &message["params"]["id"]), (&json!("engine/runEvent"), &json!(4)), "{message}");
-        events.push(message["params"]["event"].clone());
+        events.push(message["params"]["event"]["event"].clone());
     };
     assert_eq!(result["result"], Value::Null, "{result}");
     assert!(json!(events).to_string().contains("listsAll"), "{events:?}");

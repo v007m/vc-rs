@@ -12,7 +12,11 @@ use crate::engine_api::{EngineApi, Rpcs};
 use crate::programs::Programs;
 use crate::run_stream::run_program;
 use crate::wire_diagnostics::diagnostics;
-use crate::{ConnectError, Sink};
+use crate::{Code, ConnectError, Sink};
+
+/// Why a `Run` of a program refuses `failed`.
+const FAILED_WITH_PROGRAM: &str = "`failed` reruns the tests that failed in the project's last run, which a program's \
+     overlay may not have; it cannot be used with `program`: select the tests by `selection` instead";
 
 /// Registers the SDK's RPCs over one session's programs, whose owner runs on `runtime`, `Run`
 /// in place of the Connect one.
@@ -59,7 +63,9 @@ async fn release(request: wire::ReleaseRequest, programs: Programs) -> Result<wi
     programs.release(&request.program).await.map(|()| wire::ReleaseResponse {})
 }
 
-/// `Run` of the handle's program, or of the files on disk when the request names none.
+/// `Run` of the handle's program, or of the files on disk when the request names none. A
+/// program's run refuses `failed`, whose IDs come from the last run of the files on disk, which
+/// the program's overlay may not have (D1046).
 async fn run(
     api: Arc<EngineApi>,
     (request, sink): (wire::RunRequest, Sink<wire::RunResponse>),
@@ -67,6 +73,7 @@ async fn run(
 ) -> Result<(), ConnectError> {
     let program = match request.program.as_str() {
         "" => None,
+        _ if request.failed => return Err(ConnectError::new(Code::InvalidArgument, FAILED_WITH_PROGRAM)),
         handle => Some(programs.find(handle).await?),
     };
     run_program(api, (request, program), sink).await

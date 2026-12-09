@@ -7,9 +7,9 @@
 //! (`{"kind": "contractVersion", "server", "client"}`), and the session ends. Then
 //! `engine/<method>` calls the service's `<Method>` (`engine/compile` calls `Compile`) with
 //! the params as its protobuf JSON request, and answers with its protobuf JSON response. A
-//! stream sends each message as an `engine/<method>Event` notification (`engine/runEvent`),
-//! the message's fields with `handle`, the request's `handle` (empty without one), and `id`,
-//! the request's id; the result, `null`, follows the last. Calls run side by side, at most 64
+//! stream sends each message as an `engine/<method>Event` notification (`engine/runEvent`)
+//! whose params are `{handle, id, event}`: the request's `handle` (empty without one), the
+//! request's id, and the message's protobuf JSON; the result, `null`, follows the last. Calls run side by side, at most 64
 //! at once: stdin is always read, a request past them is answered busy (-32001), and
 //! `engine/cancel` and `engine/release` always go through. The session ends at the end of
 //! stdin or at a frame that is not one, once its calls end.
@@ -233,14 +233,11 @@ async fn answer_call(reply: Reply, mut feed: mpsc::Receiver<Bytes>, (events, out
 }
 
 impl Events {
-    /// The notification of one stream message, `payload` its protobuf JSON.
+    /// The notification of one stream message, `payload` its protobuf JSON, nested whole under
+    /// `event` so none of its fields is taken for the call's `handle` or `id` (D1044).
     fn notification(&self, payload: &[u8]) -> Value {
-        let mut params = match serde_json::from_slice(payload) {
-            Ok(Value::Object(params)) => params,
-            _ => Map::new(),
-        };
-        params.insert("handle".to_owned(), self.handle.clone());
-        params.insert("id".to_owned(), self.id.clone());
+        let event = serde_json::from_slice(payload).unwrap_or_else(|_| json!({}));
+        let params = json!({"handle": self.handle, "id": self.id, "event": event});
         json!({"jsonrpc": "2.0", "method": self.method, "params": params})
     }
 }

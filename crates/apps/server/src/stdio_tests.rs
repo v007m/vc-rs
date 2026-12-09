@@ -7,7 +7,7 @@ use tokio::task::JoinHandle;
 use vc_contracts::engine::v1 as wire;
 use vc_contracts::{read_frame, write_frame};
 
-use super::{CONTRACT_VERSION, SessionEnd, major, rpc_name, serve_stdio};
+use super::{CONTRACT_VERSION, Events, SessionEnd, major, rpc_name, serve_stdio};
 use crate::engine_fixture::{SECRET, project};
 use crate::{ConnectError, ConnectService, Sink};
 
@@ -194,7 +194,7 @@ async fn a_bad_overlay_gives_diagnostics_and_a_good_one_runs_and_exports_by_hand
     for event in &events {
         assert_eq!(event["method"], "engine/runEvent");
         assert_eq!((&event["params"]["handle"], &event["params"]["id"]), (&json!("h1"), &json!("run-1")));
-        assert!(event["params"]["event"].is_object(), "{event}");
+        assert!(event["params"]["event"]["event"].is_object(), "the RunResponse, nested whole: {event}");
     }
     assert!(json!(events).to_string().contains("getsExtra"), "the overlay's test ran");
     let exported = client.request(4, "engine/export", json!({"program": program})).await;
@@ -295,4 +295,23 @@ fn a_version_has_a_major_only_when_it_is_numbers_and_dots() {
     for refused in ["", "v1", "1.x", "1..0", "-1.0", &"1.".repeat(40)] {
         assert_eq!(major(refused), None, "{refused}");
     }
+}
+
+#[test]
+fn a_stream_message_is_nested_under_event_so_its_own_id_and_handle_are_kept() {
+    let events = Events { method: "engine/callStreamEvent".to_owned(), handle: json!("h1"), id: json!(7) };
+    let message = json!({"id": "its-own", "handle": "its-own", "opened": {}});
+    let notification = events.notification(message.to_string().as_bytes());
+    let params = json!({"handle": "h1", "id": 7, "event": message});
+    assert_eq!(notification, json!({"jsonrpc": "2.0", "method": "engine/callStreamEvent", "params": params}));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_of_a_program_cannot_rerun_the_failed_tests_of_the_last_run() {
+    let mut client = Client::initialized().await;
+    let reply = client.request(2, "engine/compile", json!({"overlay": {EXTRA: EXTRA_TEST}})).await;
+    let program = reply["result"]["program"].as_str().unwrap().to_owned();
+    let refused = client.request(3, "engine/run", json!({"program": program, "failed": true})).await;
+    assert_eq!((error_code(&refused), &refused["error"]["data"]["code"]), (-32_000, &json!("invalid_argument")));
+    assert!(refused["error"]["message"].as_str().unwrap().contains("`failed`"), "{refused}");
 }
