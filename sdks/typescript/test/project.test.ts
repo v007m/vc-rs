@@ -142,6 +142,48 @@ describe('sidecar', () => {
     expect(alive(second)).toBe(true);
   });
 
+  it('compiles a queued operation on the sidecar that replaced a broken one', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
+    await using p = fake('', { env: { FAKE_VC_RUN_DELAY_MS: '300', FAKE_VC_PID_FILE: pidFile } });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const holding = Array.from({ length: 64 }, () => p.run().catch((error: unknown) => error));
+    const queued = p.run();
+    const first = await vi.waitFor(() => Number(readFileSync(pidFile, 'utf8')));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    process.kill(first, 'SIGKILL');
+    expect((await Promise.all(holding)).every((e) => e instanceof ConnectionError)).toBe(true);
+    await expect(queued).resolves.toMatchObject({ ok: true });
+    expect(Number(readFileSync(pidFile, 'utf8'))).not.toBe(first);
+  });
+
+  it('drops the sidecar when a release fails, so the pins it held go with it', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
+    await using p = fake('norelease', { env: { FAKE_VC_PID_FILE: pidFile } });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    await expect(p.run()).resolves.toMatchObject({ ok: true });
+    const first = Number(readFileSync(pidFile, 'utf8'));
+    await vi.waitFor(() => expect(alive(first)).toBe(false));
+    await expect(p.check()).resolves.toEqual([]);
+    expect(Number(readFileSync(pidFile, 'utf8'))).not.toBe(first);
+  });
+
+  it('keeps at most 64 requests in flight, the most vc sdk serve runs at once', async () => {
+    await using p = fake('', { env: { FAKE_VC_RUN_DELAY_MS: '600' } });
+    const runs = Array.from({ length: 70 }, () => p.run());
+    const others = Array.from({ length: 10 }, () => [p.listRuns(), p.call('users#get')]).flat();
+    expect((await Promise.all(runs)).every((run) => run.ok)).toBe(true);
+    await Promise.all(others);
+  });
+
+  it('retries a busy answer a few times, with backoff', async () => {
+    await using once = fake('', { env: { FAKE_VC_BUSY: '3' } });
+    await expect(once.listRuns()).resolves.toBeDefined();
+    await using always = fake('', { env: { FAKE_VC_BUSY: '100' } });
+    const error = await always.listRuns().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RpcError);
+    expect(error).toMatchObject({ code: -32001, message: expect.stringMatching(/\(refusal 5\)$/) });
+  });
+
   it('fails only the run with a malformed event, and another run at once completes', async () => {
     const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
     await using p = fake('', { env: { FAKE_VC_RUN_DELAY_MS: '20', FAKE_VC_PID_FILE: pidFile } });

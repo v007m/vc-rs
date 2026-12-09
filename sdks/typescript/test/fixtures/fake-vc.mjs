@@ -4,7 +4,9 @@
 // `garbage` (bad framing), `callback` (asks the SDK for a tier-3 callback during a run),
 // `refuse` (refuses `initialize` as vc does another major, and stays up), `badinit` (refuses it
 // for another reason), `nullid` (answers the
-// first engine request with a parse error whose id is null). FAKE_VC_PID_FILE gets its pid.
+// first engine request with a parse error whose id is null), `norelease` (`engine/release`
+// fails). FAKE_VC_PID_FILE gets its pid. As vc does, past 64 calls running it answers busy
+// (-32001), but for cancel and release; FAKE_VC_BUSY answers that many engine requests busy first.
 // Programs follow D1046: a compile that gives a handle replaces the handles not pinned, at most 64 are pinned,
 // and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long.
 import { writeFileSync } from 'node:fs';
@@ -44,6 +46,11 @@ const send = (message) => {
 };
 
 let initialized = false;
+const MOST_CALLS = 64;
+let running = 0;
+let busyLeft = Number(process.env.FAKE_VC_BUSY ?? 0);
+let refusals = 0;
+const busy = (id, reason) => send({ id, error: { code: -32001, message: `the server is busy: ${reason} (refusal ${++refusals})` } });
 let pendingCallback;
 
 const diagnosticsFor = (overlay) => {
@@ -92,6 +99,7 @@ const handlers = {
     return { program: failed ? '' : keep(pin === true), diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
   },
   'engine/release': ({ program }) => {
+    if (mode === 'norelease') throw engineError('internal', 'release failed');
     known(program);
     programs.delete(program);
     return {};
@@ -164,13 +172,26 @@ const handle = (message) => {
   }
   if (!initialized) return send({ id, error: { code: -32002, message: 'initialize first' } });
   if (mode === 'nullid') return send({ id: null, error: { code: -32700, message: 'the message is not JSON' } });
+  if (busyLeft > 0) {
+    busyLeft -= 1;
+    return busy(id, 'told to be');
+  }
+  if (running >= MOST_CALLS && method !== 'engine/release' && method !== 'engine/cancel') {
+    return busy(id, `${MOST_CALLS} calls are running`);
+  }
   if (method === 'engine/run') {
     if (mode === 'callback') {
       pendingCallback = { id, params };
       return send({ id: 'cb-1', method: 'callback.invoke', params: { id: 'fn-1', input: {} } });
     }
     const delay = Number(process.env.FAKE_VC_RUN_DELAY_MS ?? 0);
-    if (delay > 0) return void setTimeout(() => run(id, params), delay);
+    if (delay > 0) {
+      running += 1;
+      return void setTimeout(() => {
+        running -= 1;
+        run(id, params);
+      }, delay);
+    }
     return run(id, params);
   }
   const handler = handlers[method];

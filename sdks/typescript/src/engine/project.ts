@@ -322,13 +322,15 @@ export class Project implements AsyncDisposable {
    * evict each other's program (D1046), and releases it however `use` ends. A session pins at most
    * `MOST_PINNED` programs; past that, operations wait for one to end. With `needed`, a compile
    * that gives no program throws a `CompileError`; errors with a program go on, as in `vc run`.
+   * A failed release retires the connection, so the pins it held go with it.
    */
   async #withProgram<T>(
     needed: boolean,
     use: (program: Program, engine: EngineClient) => Promise<T>,
   ): Promise<T> {
-    const engine = await this.#engine();
     return this.#pins.hold(async () => {
+      const started = this.#engine();
+      const engine = await started;
       const overlay = Object.fromEntries([...this.#files].map(([path, file]) => [path, file.text]));
       const response = await engine.compile({ overlay, pin: true });
       const handle = response.program || undefined;
@@ -338,7 +340,7 @@ export class Project implements AsyncDisposable {
         if (needed && !handle) throw new CompileError(diagnostics);
         return await use({ handle, diagnostics }, engine);
       } finally {
-        if (handle) await engine.release(handle).catch(() => undefined);
+        if (handle) await engine.release(handle).catch(() => this.#retire(started, engine));
       }
     });
   }

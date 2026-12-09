@@ -1,5 +1,6 @@
 import { type Readable, type Writable } from 'node:stream';
 import { FrameDecoder, encodeFrame } from './framing.js';
+import { Slots } from './slots.js';
 
 /** A JSON-RPC error the sidecar answered with. */
 export class RpcError extends Error {
@@ -36,6 +37,14 @@ export const ENGINE_ERROR = -32000;
 export const METHOD_NOT_FOUND = -32601;
 /** JSON-RPC's invalid-params code; vc answers a refused `initialize` with it. */
 export const INVALID_PARAMS = -32602;
+/** vc's answer to a request past `MOST_CALLS`. */
+export const BUSY = -32001;
+/** The most requests `vc sdk serve` runs at once; past them it answers busy, but `ALWAYS_THROUGH`. */
+export const MOST_CALLS = 64;
+const ALWAYS_THROUGH = new Set(['engine/cancel', 'engine/release']);
+/** How often a busy answer is retried, after 25, 50, 100 and 200 ms. */
+const BUSY_RETRIES = 4;
+const BUSY_BACKOFF_MS = 25;
 
 type Id = number;
 interface Pending {
@@ -68,9 +77,11 @@ function toError(error: NonNullable<Message['error']>): RpcError {
  * JSON-RPC 2.0 over a pair of streams with `Content-Length` framing. A request may take an event
  * handler: the `engine/runEvent` notifications that carry its id go to it, before its result.
  * A handler that throws fails only its request, whose later events and result are then ignored.
+ * At most `MOST_CALLS` requests are in flight; the rest wait, and a busy answer is retried.
  */
 export class JsonRpcClient {
   readonly #output: Writable;
+  readonly #calls = new Slots(MOST_CALLS);
   readonly #decoder = new FrameDecoder();
   readonly #pending = new Map<Id, Pending>();
   readonly #onFail: ((error: Error) => void)[] = [];
@@ -87,7 +98,25 @@ export class JsonRpcClient {
   }
 
   /** Sends a request; `onEvent` receives the run events streamed for it. */
-  request<T>(method: string, params: unknown, onEvent?: (params: unknown) => void): Promise<T> {
+  async request<T>(
+    method: string,
+    params: unknown,
+    onEvent?: (params: unknown) => void,
+  ): Promise<T> {
+    const send = (): Promise<T> => this.#request<T>(method, params, onEvent);
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await (ALWAYS_THROUGH.has(method) ? send() : this.#calls.hold(send));
+      } catch (error) {
+        if (!(error instanceof RpcError) || error.code !== BUSY || attempt >= BUSY_RETRIES) {
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, BUSY_BACKOFF_MS * 2 ** attempt));
+      }
+    }
+  }
+
+  #request<T>(method: string, params: unknown, onEvent?: (params: unknown) => void): Promise<T> {
     if (this.#closed) return Promise.reject(this.#closed);
     const id = this.#nextId++;
     return new Promise<T>((resolve, reject) => {
