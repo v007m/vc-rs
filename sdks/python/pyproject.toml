@@ -1,0 +1,81 @@
+[project]
+name = "vibranium"
+version = "0.0.0"
+description = "Write Vibranium API tests in Python and drive the vc engine from code"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["protobuf>=7.36.2,<8", "pyyaml>=6.0.2,<7"]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/v007m/vc-rs"
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vibranium"]
+
+[tool.uv]
+required-version = "==0.13.6"
+
+[tool.uv.workspace]
+members = ["pytest-vibranium"]
+
+[tool.uv.sources]
+pytest-vibranium = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "pytest-xdist==3.8.0",
+  "ruff==0.17.6",
+  "types-protobuf==7.35.1.20261122",
+  "types-pyyaml==6.0.12.20261206",
+  "pytest-vibranium",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["src/vibranium/engine/v1", "src/vibranium/results/v1"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C90", "PL", "RUF", "SIM", "PT", "N", "ANN"]
+ignore = ["PLR2004", "S101", "E501"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 4
+max-statements = 40
+max-branches = 12
+
+[tool.ruff.lint.per-file-ignores]
+"src/**" = ["PT028"]
+"scripts/**" = ["S311", "RUF001"]
+"tests/**" = ["S", "ANN", "PLR0913", "N802"]
+"pytest-vibranium/tests/**" = ["S", "ANN", "N802"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+mypy_path = ["src", "pytest-vibranium/src"]
+packages = ["vibranium", "pytest_vibranium"]
+exclude = ['_pb2\.py$']
+
+[[tool.mypy.overrides]]
+module = ["vibranium.engine.v1.*", "vibranium.results.v1.*"]
+ignore_errors = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "pytest-vibranium/tests"]
+addopts = "-p no:vibranium"

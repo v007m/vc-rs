@@ -1,0 +1,71 @@
+"""Where Python code tests go as YAML (D335, D1081), and the file IDs those paths give (D139)."""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+from vibranium._site import CallSite
+
+BUILD_ROOT = ".vibranium/build/py/"
+"""Where `python -m vibranium build` writes Python code tests as YAML, mirroring their source paths."""
+
+_CODE_SUFFIX = re.compile(r"(?:\.vc)?\.py$")
+_BUILD_PREFIX = re.compile(r"^\.vibranium/build/(?:ts|py)/")
+_KIND_FOLDER = re.compile(r"^(?:services|load)/")
+_WINDOWS_ROOT = re.compile(r"^(?:[A-Za-z]:|//)")
+
+
+def project_path(root: str | Path, path: str | Path) -> str:
+    """The path as one POSIX path relative to the project root; an error when it lies outside.
+
+    Backslashes read as `/`, and `.` and `..` are resolved against the root, so every spelling
+    of a file gives the same overlay key.
+    """
+    slashed = str(path).replace("\\", "/")
+    rel = ".."
+    if not (os.sep == "/" and _WINDOWS_ROOT.match(slashed)):
+        base = os.path.abspath(root)
+        full = os.path.normpath(os.path.join(base, slashed))
+        try:
+            rel = os.path.relpath(full, base).replace(os.sep, "/")
+        except ValueError:
+            rel = ".."
+    if rel in {"", ".", ".."} or rel.startswith("../") or _WINDOWS_ROOT.match(rel):
+        raise ValueError(
+            f"{path} is not inside the project at {root}: "
+            "give add() a source path under the project root"
+        )
+    return rel
+
+
+def site_source(site: CallSite) -> str:
+    """The module a builder was called from; code with no module file is an error."""
+    if Path(site.file).is_absolute():
+        return site.file
+    raise ValueError(
+        f"could not tell which module built this file (the stack names {site.file}, as in a REPL "
+        "or exec'd code): pass its path with add(file, source=…)"
+    )
+
+
+def overlay_path(source: str, kind: str) -> str:
+    """The overlay path of a code module's file: `services/users/test_crud.py` is `.vibranium/build/py/services/users/test_crud.test.yaml`."""
+    if not _CODE_SUFFIX.search(source):
+        raise ValueError(
+            f"{source} is not a Python module (.py): give add() the path of the module that builds the file"
+        )
+    stem = _CODE_SUFFIX.sub("", source)
+    return f"{BUILD_ROOT}{stem}.{kind}.yaml"
+
+
+def file_id(path: str, kind: str) -> str:
+    """A definition file's ID from its project path: the build prefix, `services/` or `load/` and the suffix dropped."""
+    rest = _BUILD_PREFIX.sub("", path)
+    rest = _KIND_FOLDER.sub("", rest)
+    rest = re.sub(rf"\.{re.escape(kind)}\.(?:yaml|json)$", "", rest)
+    words = rest.split("/")
+    if kind == "api" and len(words) > 1 and words[-1] == words[-2]:
+        words.pop()
+    return ".".join(words)

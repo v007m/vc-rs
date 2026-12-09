@@ -1,0 +1,10 @@
+# The SDK's internal engine.v1 types (D101), generated from proto/ by `uv run python scripts/proto.py`.
+# `uv run python scripts/proto.py --check` fails when src/ differs from what proto/ generates.
+# protoc comes from mise.toml; its Python output imports each file by its proto package
+# (`vibranium.engine.v1`), so the files land in the vibranium package itself.
+version: v2
+plugins:
+  - protoc_builtin: python
+    out: src
+  - protoc_builtin: pyi
+    out: src
