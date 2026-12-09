@@ -73,7 +73,7 @@ Two escape hatches cover what the builders do not:
 
 ## Run it beside the YAML tests
 
-`project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`.
+`project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`. A `.test` or `.spec` before the code suffix is dropped too, so `signup.test.ts` also gives `users.signup`.
 
 ```ts title="scripts/signup.ts"
 import { project } from '@v007m/vibranium-sdk';
@@ -90,7 +90,7 @@ const result = await run;
 process.exitCode = result.ok ? 0 : 1;
 ```
 
-`run()` takes the selectors and flags `vc run` does: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. It returns a promise of the result (`status`, `ok`, `totals` and the compile's `diagnostics`) that also has `events()`: each call gives the run's events from the first, as `{ type, seq, data }`. With no selection it runs every test in the project, YAML and code alike. `record: false` makes it a check run, with no history entry or report files.
+`run()` takes the selectors and flags `vc run` does: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. It returns a promise of the result (`status`, `ok`, `totals` and the compile's `diagnostics`) that also has `events()`: each call gives the run's events from the first, as `{ type, seq, data }`. With no selection it runs every test in the project, YAML and code alike. `record: false` makes it a check run, with no history entry or report files. `failed` reruns the tests that failed in the last run of the files on disk, so once `add()` has added files it is an `OptionError`, before anything is compiled: rerun failures with `select` and their test IDs, or from a project with no code files.
 
 The sidecar starts on the first engine call and stops when the project is disposed (`await using`, or `await p.close()`). If its connection breaks, the call that saw it fails, the SDK stops that sidecar, and the next call starts a new one. One project can run, check and export at once: each call compiles its own program and releases it when it ends. A sidecar keeps at most 64 such programs and runs at most 64 requests at once, so past 64 calls at once the rest wait their turn; if the sidecar still answers busy, the SDK retries a few times before the call fails.
 

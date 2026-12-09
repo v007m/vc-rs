@@ -1676,7 +1676,7 @@ Round 134 (9 December 2026; #100 phase 2, the TypeScript SDK core as built, deci
 
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
-| D1049 | Where code files land | The TypeScript SDK adds each code file at `.vibranium/build/ts/<source path>`, with `.vc.ts` or `.ts` replaced by `.test.yaml` or `.api.yaml`, so its file ID is the source path's (D139) and a clash with a YAML file is V2001 at the builder call (D1045). | refines D334 |
+| D1049 | Where code files land | The TypeScript SDK adds each code file at `.vibranium/build/ts/<source path>`, with `.vc.ts` or `.ts` replaced by `.test.yaml` or `.api.yaml`, so its file ID is the source path's (D139) and a clash with a YAML file is V2001 at the builder call (D1045). A `.test` or `.spec` before the code suffix is dropped too, so `crud.test.ts` gives `crud.test.yaml` and the file ID `users.crud`, not `users.crud.test`. | refines D334 |
 | D1050 | Matchers in TypeScript | Matchers live in an `is` namespace and on each check subject (`body('$.total').gt(0)`); the keys inside `body.match` are dotted paths, as in YAML. | — |
 | D1051 | Method setters | `get(path)` and the other method setters write the method and the path together, and a later one replaces an earlier one. | — |
 | D1052 | Call sites | A builder call's site is the first stack frame outside the SDK. | — |

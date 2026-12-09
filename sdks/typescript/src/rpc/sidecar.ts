@@ -107,12 +107,15 @@ export class EngineClient {
 
   /**
    * Runs, sending each event to `onEvent` as it arrives; resolves after the last one. A
-   * notification carries the stream's `RunResponse` whole under `event` (D1044).
+   * notification carries the stream's `RunResponse` whole under `event` (D1044); one with no
+   * run event in it is skipped, as the server skips a message it cannot read.
    */
   async run(request: RunRequestJson, onEvent: (event: RunEventJson) => void): Promise<void> {
     await this.#rpc.request('engine/run', request, (params) => {
-      const response = checked(RunResponseSchema, (params as { event?: unknown }).event);
-      onEvent(checked(RunEventSchema, response.event));
+      const message = (params as { event?: unknown }).event;
+      if (message === undefined || message === null) return;
+      const { event } = checked(RunResponseSchema, message);
+      if (event) onEvent(checked(RunEventSchema, event));
     });
   }
 

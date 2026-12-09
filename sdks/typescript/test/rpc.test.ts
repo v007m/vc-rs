@@ -45,6 +45,32 @@ describe('framing', () => {
     expect(decoder.push(chunk)).toEqual(['{}']);
   });
 
+  it('ends the header block at the first empty line, each line ending in CRLF or LF, as vc does', () => {
+    const lf = Buffer.from('Content-Length: 2\n\n{}Content-Length: 7\r\n\n{"a":1}');
+    for (let cut = 0; cut <= lf.length; cut += 1) {
+      const decoder = new FrameDecoder();
+      const bodies = [...decoder.push(lf.subarray(0, cut)), ...decoder.push(lf.subarray(cut))];
+      expect(bodies).toEqual(['{}', '{"a":1}']);
+      expect(decoder.pending).toBe(0);
+    }
+    const mixed = Buffer.from('X-One: 1\nContent-Length: 2\r\nX-Two: 2\n\r\n{}');
+    expect(new FrameDecoder().push(mixed)).toEqual(['{}']);
+  });
+
+  it('counts the 1 KiB line limit with the line ending, LF or CRLF', () => {
+    const pad = (bytes: number): string => `X-Pad: ${'a'.repeat(bytes - 'X-Pad: '.length)}`;
+    const lf = Buffer.from(`${pad(1023)}\nContent-Length: 2\n\n{}`);
+    expect(new FrameDecoder().push(lf)).toEqual(['{}']);
+    const crlf = Buffer.from(`${pad(1022)}\r\nContent-Length: 2\r\n\r\n{}`);
+    expect(new FrameDecoder().push(crlf)).toEqual(['{}']);
+    expect(() => new FrameDecoder().push(Buffer.from(pad(1024)))).toThrow(
+      'a header line is over 1024 bytes',
+    );
+    expect(new FrameDecoder().push(Buffer.from(pad(1023)))).toEqual([]);
+    const over = Buffer.from(`${pad(1024)}\nContent-Length: 2\n\n{}`);
+    expect(() => new FrameDecoder().push(over)).toThrow('a header line is over 1024 bytes');
+  });
+
   it('refuses a header line over 1 KiB, before it ends', () => {
     const decoder = new FrameDecoder();
     expect(() => decoder.push(Buffer.from(`X-Pad: ${'a'.repeat(2000)}`))).toThrow(
@@ -72,6 +98,8 @@ describe('framing', () => {
     expect(bad('Content-Length: -1\r\n\r\n')).toThrow(/not a number/);
     expect(bad('Content-Type: x\r\n\r\n')).toThrow(/no Content-Length/);
     expect(bad('garbage\r\n\r\n')).toThrow(/no Content-Length/);
+    expect(bad('\n{}')).toThrow(/no Content-Length/);
+    expect(bad('X: 1\n'.repeat(2000))).toThrow(/never ends/);
     expect(bad('X: 1\r\n'.repeat(2000))).toThrow(/never ends/);
     const decoder = new FrameDecoder();
     expect(() => decoder.push(Buffer.from('nope\r\n\r\n'))).toThrow(FramingError);

@@ -72,6 +72,7 @@ export {
   CompileError,
 } from './engine/diagnostics.js';
 export { type RunEvent } from './engine/events.js';
+export { OptionError } from './engine/errors.js';
 export {
   type SetValue,
   type ProjectOptions,

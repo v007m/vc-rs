@@ -1,10 +1,10 @@
 /** The largest message either side sends, as `vc sdk serve` caps it. */
 export const MAX_MESSAGE = 16 * 1024 * 1024;
 
-const SEPARATOR = Buffer.from('\r\n\r\n');
+const LF = 0x0a;
 /** The most header bytes read before a header block is called malformed. */
 const MAX_HEADER = 8 * 1024;
-/** The longest header line, its `\r\n` included, as `vc sdk serve` reads them. */
+/** The longest header line, its line ending included, as `vc sdk serve` reads them. */
 const MAX_LINE = 1024;
 const lineTooLong = (): FramingError => new FramingError(`a header line is over ${MAX_LINE} bytes`);
 
@@ -24,18 +24,13 @@ export function encodeFrame(message: unknown): Buffer {
   return Buffer.concat([Buffer.from(`Content-Length: ${body.length}\r\n\r\n`, 'ascii'), body]);
 }
 
-/** The `Content-Length` value; other lines, a colon or not, are skipped, as vc skips them. */
-function contentLength(header: string): number {
-  let length: number | undefined;
-  for (const line of header.split('\r\n')) {
-    if (line.length + 2 > MAX_LINE) throw lineTooLong();
-    const colon = line.indexOf(':');
-    if (colon < 0 || line.slice(0, colon).trim().toLowerCase() !== 'content-length') continue;
-    const value = line.slice(colon + 1).trim();
-    if (!/^\d+$/.test(value)) throw new FramingError(`Content-Length is not a number: ${value}`);
-    length = Number(value);
-  }
-  if (length === undefined) throw new FramingError('a message has no Content-Length header');
+/** A header line's `Content-Length` value; `undefined` for any other line, a colon or not, as vc skips them. */
+function headerLength(line: string): number | undefined {
+  const colon = line.indexOf(':');
+  if (colon < 0 || line.slice(0, colon).trim().toLowerCase() !== 'content-length') return undefined;
+  const value = line.slice(colon + 1).trim();
+  if (!/^\d+$/.test(value)) throw new FramingError(`Content-Length is not a number: ${value}`);
+  const length = Number(value);
   if (length > MAX_MESSAGE) {
     throw new FramingError(`a message of ${length} bytes is over the ${MAX_MESSAGE}-byte limit`);
   }
@@ -70,18 +65,36 @@ export class FrameDecoder {
   }
 
   #next(): string | undefined {
-    const end = this.#buffer.indexOf(SEPARATOR);
-    if (end < 0) {
-      const line = this.#buffer.length - (this.#buffer.lastIndexOf('\n') + 1);
-      if (line >= MAX_LINE) throw lineTooLong();
-      if (this.#buffer.length > MAX_HEADER) throw new FramingError('a header block never ends');
-      return undefined;
-    }
-    const length = contentLength(this.#buffer.subarray(0, end).toString('ascii'));
-    const start = end + SEPARATOR.length;
+    const header = this.#header();
+    if (!header) return undefined;
+    const { length, start } = header;
     if (this.#buffer.length < start + length) return undefined;
     const body = this.#buffer.subarray(start, start + length).toString('utf8');
     this.#buffer = this.#buffer.subarray(start + length);
     return body;
+  }
+
+  /**
+   * The header block as vc reads it: lines ending in LF or CRLF, up to the first empty one. The
+   * body's length and where it starts, or `undefined` while the block is still arriving.
+   */
+  #header(): { length: number; start: number } | undefined {
+    let length: number | undefined;
+    for (let at = 0; ;) {
+      const end = this.#buffer.indexOf(LF, at);
+      const used = (end < 0 ? this.#buffer.length + 1 : end + 1) - at;
+      if (used > MAX_LINE) throw lineTooLong();
+      if (end < 0 || end + 1 > MAX_HEADER) {
+        if (this.#buffer.length > MAX_HEADER) throw new FramingError('a header block never ends');
+        return undefined;
+      }
+      const line = this.#buffer.subarray(at, end).toString('ascii').trimEnd();
+      at = end + 1;
+      if (line === '') {
+        if (length === undefined) throw new FramingError('a message has no Content-Length header');
+        return { length, start: at };
+      }
+      length = headerLength(line) ?? length;
+    }
   }
 }

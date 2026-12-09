@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CompileError,
   ConnectionError,
+  OptionError,
   EngineError,
   RpcError,
   SidecarError,
@@ -359,6 +360,40 @@ describe('project', () => {
     const again: RunEvent[] = [];
     for await (const event of handle.events()) again.push(event);
     expect(again).toEqual(events);
+  });
+
+  it('refuses failed once builder files are added, before the sidecar starts', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const handle = p.run({ failed: true });
+    const error = await handle.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OptionError);
+    expect(error).toMatchObject({ name: 'OptionError', option: 'failed' });
+    expect(String(error)).toMatch(/rerun failures with `select`/);
+    await expect(handle.events()[Symbol.asyncIterator]().next()).rejects.toBe(error);
+    expect(p.vcVersion).toBeUndefined();
+  });
+
+  it('runs failed on the files on disk when no builder file is added', async () => {
+    await using p = fake();
+    const handle = p.run({ failed: true });
+    await expect(handle).resolves.toMatchObject({ ok: true });
+    const first: RunEvent[] = [];
+    for await (const event of handle.events()) first.push(event);
+    const sent = JSON.parse(
+      first[0]?.type === 'warned' ? (first[0].data.warning?.message ?? '') : '',
+    );
+    expect(sent).toMatchObject({ failed: true });
+    expect(sent).not.toHaveProperty('program');
+  });
+
+  it('skips a run notification with no event, and the run goes on', async () => {
+    await using p = fake();
+    const handle = p.run({ select: 'empty' });
+    await expect(handle).resolves.toMatchObject({ status: 'passed', ok: true });
+    const seen: string[] = [];
+    for await (const event of handle.events()) seen.push(event.type);
+    expect(seen).toEqual(['warned', 'runFinished', 'report']);
   });
 
   it('fails the run on a malformed event, without an uncaught exception', async () => {

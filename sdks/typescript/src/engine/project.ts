@@ -12,6 +12,7 @@ import { type EngineClient, startSidecar } from '../rpc/sidecar.js';
 import { emitYaml } from '../yaml/emit.js';
 import { SourceMap } from '../yaml/sourcemap.js';
 import { CompileError, type Diagnostic, mapDiagnostic } from './diagnostics.js';
+import { OptionError } from './errors.js';
 import { EventStream, type RunEvent, toRunEvent } from './events.js';
 import { parseResponse } from './responses.js';
 import { MOST_PINNED, Slots } from '../rpc/slots.js';
@@ -48,7 +49,11 @@ export interface RunOptions extends Overrides {
   readonly seed?: string | number | bigint;
   readonly bail?: boolean;
   readonly concurrency?: number;
-  /** Only the tests that failed in the last run. */
+  /**
+   * Only the tests that failed in the last run of the files on disk. Not once `add()` has added
+   * files, whose program that run may not match: that is an `OptionError`, so rerun failures with
+   * `select`, or from a project with no code files.
+   */
   readonly failed?: boolean;
   readonly noCache?: boolean;
   /** `false` makes a check run: no history entry, report files or alerts (D670). Kept by default. */
@@ -346,6 +351,7 @@ export class Project implements AsyncDisposable {
   }
 
   async #run(options: RunOptions, events: EventStream<RunEvent>): Promise<RunResult> {
+    if (options.failed && this.#files.size > 0) throw failedWithFiles();
     const execute = async (program: Program, engine: EngineClient): Promise<RunResult> => {
       let finished: RunEvent | undefined;
       await engine.run(this.#runRequest(options, program.handle), (json) => {
@@ -391,6 +397,15 @@ export class Project implements AsyncDisposable {
     };
   }
 }
+
+/** Why `failed` and builder files don't mix: the server refuses `failed` with a program (D1046). */
+const failedWithFiles = (): OptionError =>
+  new OptionError(
+    'failed',
+    "it reruns the tests that failed in the last run of the files on disk, which the builders' " +
+      'files may not match, so it cannot be used once add() has added files: rerun failures with ' +
+      '`select` (their test IDs), or from a project with no code files',
+  );
 
 /** A project at `root`; builders' files join it with `add()`. */
 export function project(options: ProjectOptions): Project {

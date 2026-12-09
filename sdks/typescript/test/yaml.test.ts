@@ -42,6 +42,24 @@ describe('paths', () => {
     );
   });
 
+  it('drops a .test or .spec before the code suffix, so the file ID has no extra word', () => {
+    for (const source of [
+      'services/users/crud.test.ts',
+      'services/users/crud.spec.mts',
+      'services/users/crud.test.vc.js',
+    ]) {
+      const path = overlayPath(source, 'test');
+      expect(path).toBe('.vibranium/build/ts/services/users/crud.test.yaml');
+      expect(fileId(path, 'test')).toBe('users.crud');
+    }
+    expect(overlayPath('services/users/users.spec.ts', 'api')).toBe(
+      '.vibranium/build/ts/services/users/users.api.yaml',
+    );
+    expect(overlayPath('services/users/contest.ts', 'test')).toBe(
+      '.vibranium/build/ts/services/users/contest.test.yaml',
+    );
+  });
+
   it('refuses a source path that is not a code module', () => {
     for (const source of ['services/users/crud.test.yaml', 'services/users/crud', 'crud.vc.py']) {
       expect(() => overlayPath(source, 'test')).toThrow(

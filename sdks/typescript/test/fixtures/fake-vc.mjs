@@ -135,6 +135,11 @@ const run = (id, params) => {
     }
   }
   const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { event: { seq: String(seq), ...body } } } });
+  if (params.selection?.ids?.includes('empty')) {
+    send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id } });
+    send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: {} } });
+    send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: null } });
+  }
   event(1, { warned: { warning: { message: JSON.stringify(params) } } });
   event(2, { futureKind: { x: 1 } });
   event(3, { runFinished: { status: params.selection?.ids?.includes('fails') ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: { passed: 2 } } });
