@@ -92,10 +92,10 @@ impl Held {
     /// The handle of `program`, kept in place of the programs not pinned; `None` when it is to
     /// be pinned and [`MOST_PINNED`] are.
     fn keep(&mut self, program: CompiledProgram, pin: bool) -> Option<String> {
-        self.programs.retain(|_, (_, pinned)| *pinned);
-        if pin && self.programs.len() >= MOST_PINNED {
+        if pin && self.programs.values().filter(|(_, pinned)| *pinned).count() >= MOST_PINNED {
             return None;
         }
+        self.programs.retain(|_, (_, pinned)| *pinned);
         self.next += 1;
         let handle = format!("p{}", self.next);
         drop(self.programs.insert(handle.clone(), (program, pin)));

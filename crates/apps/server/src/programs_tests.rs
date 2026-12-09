@@ -89,3 +89,17 @@ fn once_the_runtime_stops_the_programs_are_unavailable() {
     let error = runtime.block_on(programs.find("p1")).unwrap_err();
     assert_eq!(error.code, Code::Unavailable);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pinned_compile_over_the_limit_leaves_the_unpinned_program_in_place() {
+    let (_dir, program) = compiled().await;
+    let mut held = Held::default();
+    for _ in 0..MOST_PINNED {
+        assert!(held.keep(program.clone(), true).is_some());
+    }
+    let unpinned = held.keep(program.clone(), false).unwrap();
+    assert_eq!(held.keep(program.clone(), true), None);
+    assert!(held.find(&unpinned).is_some(), "a refused compile drops nothing");
+    assert!(held.keep(program, false).is_some());
+    assert!(held.find(&unpinned).is_none(), "a kept compile replaces the unpinned one");
+}
