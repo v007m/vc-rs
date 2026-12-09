@@ -2,6 +2,9 @@
 node = "26.13.0"
 pnpm = "12.16.1"
 buf = "1.75.0"
+# The Python SDK (sdks/python, D339): protoc backs buf's python and pyi plugins. uv is pinned by
+# `required-version` in sdks/python/pyproject.toml; mise's aqua attestation check cannot reach sigstore here.
+protoc = "36.2"
 cargo-binstall = "1.26.2"
 cargo-deny = "0.20.2"
 # Releases (D991): `dist plan`, `dist build` and `dist generate` for release.yml.
