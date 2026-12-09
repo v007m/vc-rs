@@ -55,6 +55,8 @@ describe('framing', () => {
     }
     const mixed = Buffer.from('X-One: 1\nContent-Length: 2\r\nX-Two: 2\n\r\n{}');
     expect(new FrameDecoder().push(mixed)).toEqual(['{}']);
+    const blank = Buffer.from('Content-Length: 9\r\nContent-Length: 2\r\n  \t\r\n{}');
+    expect(new FrameDecoder().push(blank)).toEqual(['{}']);
   });
 
   it('counts the 1 KiB line limit with the line ending, LF or CRLF', () => {
