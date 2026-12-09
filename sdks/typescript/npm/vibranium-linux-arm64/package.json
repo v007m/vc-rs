@@ -1,0 +1,21 @@
+{
+  "name": "@v007m/vibranium-linux-arm64",
+  "version": "0.0.0",
+  "description": "The vc binary for linux arm64, used by @v007m/vibranium-sdk",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/v007m/vc-rs.git",
+    "directory": "sdks/typescript/npm/vibranium-linux-arm64"
+  },
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "files": [
+    "bin"
+  ],
+  "preferUnplugged": true
+}

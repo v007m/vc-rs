@@ -14,13 +14,13 @@ The package lives in `sdks/typescript` in the repository and is not on npm yet. 
 
 ## Set up
 
-The SDK starts `vc sdk serve` as a sidecar and talks to it over stdin and stdout. It finds `vc` through `VIBRANIUM_BIN` only, never on `PATH`, so a test run always uses the binary you chose:
+The SDK starts `vc sdk serve` as a sidecar and talks to it over stdin and stdout. It runs the `vc` that `VIBRANIUM_BIN` names, else the one bundled in the package for your platform (`@v007m/vibranium-darwin-arm64`, `-darwin-x64`, `-linux-x64`, `-linux-arm64` or `-win32-x64`, installed with the SDK as an optional dependency). It never looks on `PATH`, so a test run always uses the binary you chose. To use another `vc`:
 
 ```console
 $ export VIBRANIUM_BIN="$(command -v vc)"
 ```
 
-When `VIBRANIUM_BIN` is not set, the first engine call fails with an error that says so. A `vc` that speaks another major version of the contract is refused with both versions named. The SDK needs Node 22.18 or later.
+When neither is there, the first engine call fails with an error that names the missing package. A `vc` that speaks another major version of the contract is refused with both versions named. The SDK needs Node 22.18 or later.
 
 ## Write a test
 

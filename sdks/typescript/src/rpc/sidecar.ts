@@ -21,15 +21,13 @@ import {
   RunResponseSchema,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
 import { type RunEventJson, RunEventSchema } from '../gen/vibranium/engine/v1/events_pb.js';
+import { SidecarError, vcBinary } from './binary.js';
 import { ConnectionError, EngineError, INVALID_PARAMS, JsonRpcClient, RpcError } from './client.js';
 
 /** The engine.v1 contract version this SDK was generated from. */
 export const CONTRACT_VERSION = '1.0.0';
 
-/** `VIBRANIUM_BIN` is unset, or the sidecar could not start. */
-export class SidecarError extends Error {
-  override readonly name = 'SidecarError';
-}
+export { SidecarError, vcBinary } from './binary.js';
 
 /** The sidecar speaks a different major contract version. */
 export class VersionMismatchError extends SidecarError {}
@@ -213,17 +211,6 @@ export interface SidecarOptions {
   readonly sets?: readonly string[];
   /** The environment; `process.env` when left out. */
   readonly env?: NodeJS.ProcessEnv;
-}
-
-/** The `vc` binary: `VIBRANIUM_BIN`, never a `PATH` lookup. */
-export function vcBinary(env: NodeJS.ProcessEnv): string {
-  const bin = env['VIBRANIUM_BIN'];
-  if (!bin) {
-    throw new SidecarError(
-      'VIBRANIUM_BIN is not set: set it to the path of the vc binary (the SDK never looks on PATH)',
-    );
-  }
-  return bin;
 }
 
 export function sidecarArgs(options: SidecarOptions): string[] {
