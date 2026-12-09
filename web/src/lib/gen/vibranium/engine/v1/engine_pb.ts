@@ -5927,7 +5927,9 @@ export type CompileRequest = Message<"vibranium.engine.v1.CompileRequest"> & {
   overlay: { [key: string]: string };
 
   /**
-   * Keep this handle when a later `Compile` replaces it; only `Release` drops it.
+   * Keep this handle when a later `Compile` replaces it; only `Release` drops it. Without it, the
+   * handle lasts until the session's next `Compile` that gives one, which drops every unpinned
+   * handle (D1046).
    *
    * @generated from field: bool pin = 2;
    */
@@ -5946,7 +5948,7 @@ export const CompileRequestSchema: GenMessage<CompileRequest> = /*@__PURE__*/
  */
 export type CompileResponse = Message<"vibranium.engine.v1.CompileResponse"> & {
   /**
-   * The program handle, for `Run`, `Export` and `Release`; empty when a diagnostic is an error.
+   * The program handle, for `Run`, `Export` and `Release`; empty when the compile found an error.
    *
    * @generated from field: string program = 1;
    */
@@ -7036,9 +7038,12 @@ export const EngineService: GenService<{
   },
   /**
    * Compiles the project with in-memory overlay files, as an SDK sends its builders' output to
-   * `vc sdk serve` (D334): the diagnostics as `Check` gives them, and, when none is an error, a
-   * program handle the session keeps. In one session a new `Compile` drops the previous handle
-   * unless that one was pinned. Only `vc sdk serve` answers it; `vc ui` answers `unimplemented`.
+   * `vc sdk serve` (D334): the diagnostics as `Check` gives them, and, when the compile found no
+   * error, a program handle the session keeps (an error only `Check`'s findings beyond the
+   * compiler give, such as a schedule's, does not stop it, as it does not stop a run). Every
+   * `Compile` that gives a handle, pinned or not, drops every handle the session holds that was
+   * not pinned, so an unpinned handle lasts until the next such `Compile` (D1046). Only
+   * `vc sdk serve` answers it; `vc ui` answers `unimplemented`.
    *
    * @generated from rpc vibranium.engine.v1.EngineService.Compile
    */

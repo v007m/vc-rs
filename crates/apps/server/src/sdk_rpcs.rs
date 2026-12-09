@@ -25,8 +25,8 @@ pub fn register(rpcs: Rpcs, runtime: &Handle) -> Rpcs {
         .server_stream("Run", move |api, request, sink| run(api, (request, sink), ran.clone()))
 }
 
-/// `Compile`: the overlay compiled as `Check` compiles it, its program kept when no diagnostic
-/// is an error.
+/// `Compile`: the overlay compiled as `Check` compiles it, its program kept when the compile
+/// found no error, in place of every unpinned one (D1046).
 async fn compile(
     api: Arc<EngineApi>,
     request: wire::CompileRequest,

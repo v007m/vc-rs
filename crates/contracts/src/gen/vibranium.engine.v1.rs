@@ -2486,13 +2486,15 @@ pub struct CompileRequest {
     /// file, as `Check`'s overlay. Each path must be a definition file inside the project.
     #[prost(map="string, string", tag="1")]
     pub overlay: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
-    /// Keep this handle when a later `Compile` replaces it; only `Release` drops it.
+    /// Keep this handle when a later `Compile` replaces it; only `Release` drops it. Without it, the
+    /// handle lasts until the session's next `Compile` that gives one, which drops every unpinned
+    /// handle (D1046).
     #[prost(bool, tag="2")]
     pub pin: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CompileResponse {
-    /// The program handle, for `Run`, `Export` and `Release`; empty when a diagnostic is an error.
+    /// The program handle, for `Run`, `Export` and `Release`; empty when the compile found an error.
     #[prost(string, tag="1")]
     pub program: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="2")]
