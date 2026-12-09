@@ -8,8 +8,10 @@
 //! the params as its protobuf JSON request, and answers with its protobuf JSON response. A
 //! stream sends each message as an `engine/<method>Event` notification (`engine/runEvent`),
 //! the message's fields with `handle`, the request's `handle` (empty without one), and `id`,
-//! the request's id; the result, `null`, follows the last. Calls run side by side; the
-//! session ends at the end of stdin or at a frame that is not one, once its calls end.
+//! the request's id; the result, `null`, follows the last. Calls run side by side, at most 64
+//! at once: stdin is always read, a request past them is answered busy (-32001), and
+//! `engine/cancel` and `engine/release` always go through. The session ends at the end of
+//! stdin or at a frame that is not one, once its calls end.
 //!
 //! The session's state stays in the task that reads stdin, and the writes in the one task that
 //! owns stdout: they talk through a channel, and nothing is locked.
@@ -34,10 +36,13 @@ const INVALID_REQUEST: i64 = -32_600;
 const NO_SUCH_METHOD: i64 = -32_601;
 const INVALID_PARAMS: i64 = -32_602;
 const NOT_INITIALIZED: i64 = -32_002;
+const BUSY: i64 = -32_001;
 const ENGINE_ERROR: i64 = -32_000;
 
-/// The most calls that run at once; a request past them waits for one to end.
+/// The most calls that run at once; a request past them is answered busy, but for the methods
+/// that end calls, which always go through.
 const MOST_CALLS: usize = 64;
+const ALWAYS_THROUGH: [&str; 2] = ["engine/cancel", "engine/release"];
 /// Messages waiting for stdout, and stream messages waiting to be sent, before a sender waits.
 const OUTBOX: usize = 256;
 const EVENTS: usize = 64;
@@ -180,13 +185,17 @@ impl Session {
             params @ Value::Object(_) => params,
             _ => return self.send(failure(&request.id, INVALID_PARAMS, "params must be an object")).await,
         };
+        while self.calls.try_join_next().is_some() {}
+        if self.calls.len() >= MOST_CALLS && !ALWAYS_THROUGH.contains(&request.method.as_str()) {
+            let reason = format!("the server is busy: {MOST_CALLS} calls are running; send this one once one ends");
+            return self.send(failure(&request.id, BUSY, &reason)).await;
+        }
         let (sender, feed) = mpsc::channel(EVENTS);
         let body = Bytes::from(params.to_string());
         let reply = rpc_name(&request.method).and_then(|rpc| self.service.call(&rpc, body, sender));
         let Some(reply) = reply else {
             return self.send(failure(&request.id, NO_SUCH_METHOD, &no_such_method(&request.method))).await;
         };
-        while self.calls.len() >= MOST_CALLS && self.calls.join_next().await.is_some() {}
         let handle = params.get("handle").filter(|handle| handle.is_string()).cloned().unwrap_or_else(|| json!(""));
         let events = Events { method: format!("{}Event", request.method), handle, id: request.id };
         drop(self.calls.spawn(answer_call(reply, feed, (events, self.out.clone()))));

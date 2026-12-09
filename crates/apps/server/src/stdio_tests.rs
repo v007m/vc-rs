@@ -4,10 +4,12 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::io::{AsyncWriteExt as _, BufReader, DuplexStream, ReadHalf, WriteHalf};
 use tokio::task::JoinHandle;
+use vc_contracts::engine::v1 as wire;
 use vc_engine::{read_frame, write_frame};
 
 use super::{CONTRACT_VERSION, SessionEnd, major, rpc_name, serve_stdio};
 use crate::engine_fixture::{SECRET, project};
+use crate::{ConnectError, ConnectService, Sink};
 
 const EXTRA: &str = "services/users/extra.test.yaml";
 const EXTRA_TEST: &str = "tests:\n  - id: getsExtra\n    call: users#list\n";
@@ -24,7 +26,11 @@ struct Client {
 impl Client {
     fn start() -> Self {
         let (dir, api) = project();
-        let service = Arc::into_inner(api).unwrap().into_sdk_service();
+        Self::serving(Arc::into_inner(api).unwrap().into_sdk_service(), dir)
+    }
+
+    /// A client of a session over `service`, which keeps `dir` until it goes.
+    fn serving(service: ConnectService, dir: tempfile::TempDir) -> Self {
         let (client, server) = tokio::io::duplex(1 << 20);
         let (server_in, server_out) = tokio::io::split(server);
         let session = tokio::spawn(serve_stdio(service, (BufReader::new(server_in), server_out)));
@@ -236,6 +242,33 @@ async fn a_frame_that_is_not_one_ends_the_session() {
         let end = tokio::time::timeout(Duration::from_secs(20), client.session).await.unwrap().unwrap();
         assert_eq!(end, SessionEnd::Broken, "{frame:.40}");
     }
+}
+
+/// A service whose `Run` never ends and whose `Cancel` and `Release` answer at once.
+fn slow_service() -> ConnectService {
+    ConnectService::new("vibranium.engine.v1.EngineService")
+        .server_stream("Run", |_: wire::RunRequest, _: Sink<wire::RunEvent>| {
+            std::future::pending::<Result<(), ConnectError>>()
+        })
+        .unary("Cancel", |_: wire::CancelRequest| async { Ok(wire::CancelResponse::default()) })
+        .unary("Release", |_: wire::ReleaseRequest| async { Ok(wire::ReleaseResponse::default()) })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn past_the_most_calls_a_request_is_busy_while_cancel_and_release_go_through() {
+    let mut client = Client::serving(slow_service(), tempfile::tempdir().unwrap());
+    assert!(
+        client.request(1, "initialize", json!({"contractVersion": CONTRACT_VERSION})).await.get("result").is_some()
+    );
+    for id in 0..64 {
+        client.send(&json!({"jsonrpc": "2.0", "id": 100 + id, "method": "engine/run", "params": {}})).await;
+    }
+    let busy = client.request(2, "engine/run", json!({})).await;
+    assert_eq!((error_code(&busy), &busy["id"]), (-32_001, &json!(2)), "{busy}");
+    let cancelled = client.request(3, "engine/cancel", json!({"run": "h1", "level": "CANCEL_LEVEL_STOP"})).await;
+    assert_eq!(cancelled, json!({"jsonrpc": "2.0", "id": 3, "result": {}}));
+    let released = client.request(4, "engine/release", json!({"program": "p1"})).await;
+    assert_eq!(released, json!({"jsonrpc": "2.0", "id": 4, "result": {}}));
 }
 
 #[tokio::test(flavor = "multi_thread")]
