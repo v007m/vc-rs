@@ -737,6 +737,7 @@ describe('project', () => {
     expect(await p.export()).toEqual({
       files: { 'services/x.test.yaml': 'program p1\n' },
       diagnostics: [],
+      runnerOnly: [],
     });
   });
 

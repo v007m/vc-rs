@@ -14,7 +14,11 @@
 // selecting `hang` waits for `engine/cancel` of its handle (after a bad event, with `malformed`).
 // FAKE_VC_LOG_FILE logs each run, cancel, hung run's end and release, one JSON line each; a cancel
 // answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set.
+// With FAKE_VC_EXPORT=echo, `engine/export` gives the program's overlay back, cut as D1075 cuts:
+// a test holding `callback:` goes, an api file holding one goes whole, and so does a test file
+// left with no test; each cut is listed in `runnerOnly`.
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { isSeq, parseDocument } from 'yaml';
 
 const log = (entry) => {
   if (process.env.FAKE_VC_LOG_FILE) appendFileSync(process.env.FAKE_VC_LOG_FILE, `${JSON.stringify(entry)}\n`);
@@ -103,6 +107,40 @@ const diagnosticsFor = (overlay) => {
   return out;
 };
 
+const callbackIds = (text) => [...text.matchAll(/callback:([A-Za-z0-9_.-]+)/g)].map((m) => m[1]);
+const fileIdOf = (path) =>
+  path.replace(/^\.vibranium\/build\/ts\/(?:services\/)?/, '').replace(/\.test\.yaml$/, '').replaceAll('/', '.');
+
+/** One overlay file as D1075 exports it: its text, or undefined when it is cut whole. */
+function cutFile(path, text, runnerOnly) {
+  if (!text.includes('callback:')) return text;
+  const doc = parseDocument(text);
+  const tests = doc.get('tests');
+  if (!path.endsWith('.test.yaml') || !isSeq(tests)) {
+    runnerOnly.push({ path, test: '', callbacks: callbackIds(text) });
+    return undefined;
+  }
+  tests.items = tests.items.filter((item) => {
+    const callbacks = callbackIds(JSON.stringify(item.toJSON()));
+    if (callbacks.length === 0) return true;
+    runnerOnly.push({ path, test: `${fileIdOf(path)}#${item.get('id')}`, callbacks });
+    return false;
+  });
+  if (tests.items.length > 0) return String(doc);
+  runnerOnly.push({ path, test: '', callbacks: [] });
+  return undefined;
+}
+
+function echoExport(overlay) {
+  const files = {};
+  const runnerOnly = [];
+  for (const [path, text] of Object.entries(overlay)) {
+    const kept = cutFile(path, text, runnerOnly);
+    if (kept !== undefined) files[path] = kept;
+  }
+  return { files, runnerOnly };
+}
+
 const handlers = {
   'engine/compile': ({ overlay, pin }) => {
     const diagnostics = diagnosticsFor(overlay);
@@ -121,6 +159,7 @@ const handlers = {
   },
   'engine/export': ({ program }) => {
     known(program);
+    if (process.env.FAKE_VC_EXPORT === 'echo') return echoExport(overlays.get(program) ?? {});
     return { files: { 'services/x.test.yaml': `program ${program}\n` } };
   },
   'engine/call': (params) => ({

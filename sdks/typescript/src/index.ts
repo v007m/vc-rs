@@ -109,6 +109,8 @@ export {
   type Totals,
   type RunResult,
   type ExportResult,
+  type RunnerOnly,
+  type AddedFile,
   type RunHandle,
   type CallOptions,
   type SavedValue,
@@ -140,3 +142,14 @@ export {
 } from './builders/typed.js';
 export { CONTRACT_VERSION, SidecarError, VersionMismatchError } from './rpc/sidecar.js';
 export type * from './hooks.js';
+export {
+  type BuildOptions,
+  type BuildResult,
+  BUILT,
+  RUNNER_ONLY,
+  FAILED,
+  build,
+} from './build/build.js';
+export { findModules, loadModule } from './build/collect.js';
+export { type FrozenValue } from './build/frozen.js';
+export { type LineMap } from './build/maps.js';

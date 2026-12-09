@@ -107,25 +107,28 @@ export function mapDiagnostic(json: DiagnosticJson, overlays: Overlays): Diagnos
 }
 
 /** A builder call site relative to the working directory when it is under it; engine spans are project paths. */
-function place(loc: Location): string {
-  const near = isAbsolute(loc.file) ? relative(process.cwd(), loc.file) : '';
+function place(loc: Location, from: string): string {
+  const near = isAbsolute(loc.file) ? relative(from, loc.file) : '';
   const file =
     near && !near.startsWith('..') && !isAbsolute(near) ? near.split(sep).join('/') : loc.file;
   return `${file}:${loc.line}:${loc.column}`;
 }
 
-/** `vc check`'s layout: the code and message, where, then its labels, notes and help. */
-export function formatDiagnostic(diagnostic: Diagnostic): string {
+/**
+ * `vc check`'s layout: the code and message, where, then its labels, notes and help. Paths under
+ * `from` (the current folder when left out) are written relative to it.
+ */
+export function formatDiagnostic(diagnostic: Diagnostic, from = process.cwd()): string {
   const lines = [`${diagnostic.severity}[${diagnostic.code}]: ${diagnostic.message}`];
-  if (diagnostic.site) lines.push(`  --> ${place(diagnostic.site)}`);
+  if (diagnostic.site) lines.push(`  --> ${place(diagnostic.site, from)}`);
   if (diagnostic.at)
     lines.push(
-      `  ${diagnostic.site ? '(in' : '-->'} ${place(diagnostic.at)}${diagnostic.site ? ')' : ''}`,
+      `  ${diagnostic.site ? '(in' : '-->'} ${place(diagnostic.at, from)}${diagnostic.site ? ')' : ''}`,
     );
   if (diagnostic.text) lines.push(`   = ${diagnostic.text}`);
   for (const item of diagnostic.secondary) {
     const where = item.site ?? item.at;
-    lines.push(`   = ${where ? `${place(where)}: ` : ''}${item.text}`);
+    lines.push(`   = ${where ? `${place(where, from)}: ` : ''}${item.text}`);
   }
   for (const note of diagnostic.notes) lines.push(`   = note: ${note}`);
   for (const help of diagnostic.help) lines.push(`   = help: ${help}`);

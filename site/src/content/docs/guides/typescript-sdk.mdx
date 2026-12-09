@@ -9,7 +9,7 @@ import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 `@v007m/vibranium-sdk` lets you write tests and apis in TypeScript and drive the engine from code. It holds no engine of its own: each builder writes the same tree a `*.test.yaml` or `*.api.yaml` file holds, and `vc` checks, plans and runs it as it does your YAML. Lifecycle, auth, matchers, redaction and diagnostics are the YAML ones.
 
 <Aside type="caution" title="Not published yet">
-The package lives in `sdks/typescript` in the repository and is not on npm yet. `vc build`, the test-runner plugins and the generated api functions are still to come.
+The package lives in `sdks/typescript` in the repository and is not on npm yet. The test-runner plugins and the generated api functions are still to come.
 </Aside>
 
 ## Set up
@@ -180,6 +180,30 @@ await p.run({ select: 'users', signal: controller.signal });
 ```
 
 The sidecar starts on the first engine call and stops when the project is disposed (`await using`, or `await p.close()`). If its connection breaks, the call that saw it fails, the SDK stops that sidecar, and the next call starts a new one. One project can run, check and export at once: each call compiles its own program and releases it when it ends. A sidecar keeps at most 64 such programs and runs at most 64 requests at once, so past 64 calls at once the rest wait their turn; if the sidecar still answers busy, the SDK retries a few times before the call fails.
+
+## Build for `vc run`
+
+`vc build` hands off to the SDK in your project's `node_modules`. The SDK loads every `*.vc.ts` module under the project root (also `.mts`, `.js` and `.mjs`; `node_modules` and dot folders are skipped), asks `vc` to write the files they export in the house style, and puts them in `.vibranium/build/ts/`, mirroring each module's path. Then `vc run`, `vc check`, the TUI and the web UI see your code tests as they see YAML. The folder is build output: the build clears it first, and it is never committed. Wire it in where your tests start:
+
+```json title="package.json"
+{
+  "scripts": {
+    "pretest": "vc build"
+  }
+}
+```
+
+Beside each file goes `<file>.map.json`, which maps its lines back to your builder calls, so a diagnostic on a built file points at your `.ts` line. Node runs the modules as they are, with its own TypeScript type stripping, so they must use only syntax Node can strip, and they import each other by their `.ts` names.
+
+A module runs once, when the build loads it, and the values it computes then are written into the YAML as they were: a loop of ten tests writes ten tests. A value that looks random or time-based, from `Date.now()`, `new Date()`, `Math.random()` or `randomUUID()`, would be the same on every run, so the build warns with its file and line; write `fake.*` for a value per run, or `${now}` for the time.
+
+A test with an inline function runs only from code, so the build leaves it out and lists it with the function's file and line. A file left with no test, or an api file with an inline hook, is left out whole. With `--portable`, any such test makes the build fail.
+
+| Exit code | Means |
+| --- | --- |
+| 0 | Built |
+| 1 | `--portable`, and some tests run only from code |
+| 2 | A module did not load, or a code test does not compile; nothing is written |
 
 ## Errors point at your code
 
