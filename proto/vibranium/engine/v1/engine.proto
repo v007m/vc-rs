@@ -163,6 +163,16 @@ service EngineService {
   // The demo project (`vc init`'s with the sample) in that folder, previewed or written the same
   // way, and whether `vc demo`'s service answers; the server never starts it (D717).
   rpc Demo(DemoRequest) returns (DemoResponse);
+  // Compiles the project with in-memory overlay files, as an SDK sends its builders' output to
+  // `vc sdk serve` (D334): the diagnostics as `Check` gives them, and, when none is an error, a
+  // program handle the session keeps. In one session a new `Compile` drops the previous handle
+  // unless that one was pinned. Only `vc sdk serve` answers it; `vc ui` answers `unimplemented`.
+  rpc Compile(CompileRequest) returns (CompileResponse);
+  // Each overlay file of a compiled program as YAML in the house style, by path, for `vc build`
+  // (D335). Only `vc sdk serve` answers it.
+  rpc Export(ExportRequest) returns (ExportResponse);
+  // Drops a program handle; a later use of it is `not_found`. Only `vc sdk serve` answers it.
+  rpc Release(ReleaseRequest) returns (ReleaseResponse);
 }
 
 // Which tests or apis to act on, as `vc run` selects them.
@@ -372,6 +382,10 @@ message RunRequest {
   string out = 14;
   // `--single-file`: the HTML report as one self-contained file, over `reports.html.layout`.
   bool single_file = 15;
+  // A program handle from `Compile` in this `vc sdk serve` session: the run plans and runs that
+  // program, not the files on disk. Empty: the project as it is on disk. `vc ui` refuses a
+  // handle with `failed_precondition`.
+  string program = 16;
 }
 
 // How far `Cancel` stops a run.
@@ -1805,3 +1819,51 @@ message DemoResponse {
   // The command that starts it, which the UI shows to copy.
   string start = 4;
 }
+
+// `initialize`, the first exchange of a `vc sdk serve` session (D334); it is no RPC of the
+// service. A client of another major version is refused with a message naming both.
+message InitializeRequest {
+  // The engine.v1 contract version the client was generated from, such as `1.0.0`.
+  string contract_version = 1;
+}
+
+message InitializeResponse {
+  // The contract version `vc sdk serve` speaks.
+  string contract_version = 1;
+  // The `vc` version, such as `0.1.0`.
+  string vc_version = 2;
+}
+
+message CompileRequest {
+  // Unsaved text by project-relative path, compiled in place of the file on disk or as a new
+  // file, as `Check`'s overlay. Each path must be a definition file inside the project.
+  map<string, string> overlay = 1;
+  // Keep this handle when a later `Compile` replaces it; only `Release` drops it.
+  bool pin = 2;
+}
+
+message CompileResponse {
+  // The program handle, for `Run`, `Export` and `Release`; empty when a diagnostic is an error.
+  string program = 1;
+  repeated Diagnostic diagnostics = 2;
+  // How many files were checked.
+  uint32 checked = 3;
+  repeated string notices = 4;
+}
+
+message ExportRequest {
+  // A program handle from `Compile`.
+  string program = 1;
+}
+
+message ExportResponse {
+  // Each overlay file's YAML in the house style, by its project-relative path.
+  map<string, string> files = 1;
+}
+
+message ReleaseRequest {
+  // A program handle from `Compile`.
+  string program = 1;
+}
+
+message ReleaseResponse {}

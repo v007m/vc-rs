@@ -577,6 +577,11 @@ pub struct RunRequest {
     /// `--single-file`: the HTML report as one self-contained file, over `reports.html.layout`.
     #[prost(bool, tag="15")]
     pub single_file: bool,
+    /// A program handle from `Compile` in this `vc sdk serve` session: the run plans and runs that
+    /// program, not the files on disk. Empty: the project as it is on disk. `vc ui` refuses a
+    /// handle with `failed_precondition`.
+    #[prost(string, tag="16")]
+    pub program: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CancelRequest {
@@ -2457,6 +2462,67 @@ pub struct DemoResponse {
     /// The command that starts it, which the UI shows to copy.
     #[prost(string, tag="4")]
     pub start: ::prost::alloc::string::String,
+}
+/// `initialize`, the first exchange of a `vc sdk serve` session (D334); it is no RPC of the
+/// service. A client of another major version is refused with a message naming both.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct InitializeRequest {
+    /// The engine.v1 contract version the client was generated from, such as `1.0.0`.
+    #[prost(string, tag="1")]
+    pub contract_version: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct InitializeResponse {
+    /// The contract version `vc sdk serve` speaks.
+    #[prost(string, tag="1")]
+    pub contract_version: ::prost::alloc::string::String,
+    /// The `vc` version, such as `0.1.0`.
+    #[prost(string, tag="2")]
+    pub vc_version: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompileRequest {
+    /// Unsaved text by project-relative path, compiled in place of the file on disk or as a new
+    /// file, as `Check`'s overlay. Each path must be a definition file inside the project.
+    #[prost(map="string, string", tag="1")]
+    pub overlay: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+    /// Keep this handle when a later `Compile` replaces it; only `Release` drops it.
+    #[prost(bool, tag="2")]
+    pub pin: bool,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CompileResponse {
+    /// The program handle, for `Run`, `Export` and `Release`; empty when a diagnostic is an error.
+    #[prost(string, tag="1")]
+    pub program: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="2")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+    /// How many files were checked.
+    #[prost(uint32, tag="3")]
+    pub checked: u32,
+    #[prost(string, repeated, tag="4")]
+    pub notices: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ExportRequest {
+    /// A program handle from `Compile`.
+    #[prost(string, tag="1")]
+    pub program: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ExportResponse {
+    /// Each overlay file's YAML in the house style, by its project-relative path.
+    #[prost(map="string, string", tag="1")]
+    pub files: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReleaseRequest {
+    /// A program handle from `Compile`.
+    #[prost(string, tag="1")]
+    pub program: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReleaseResponse {
 }
 /// What to list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
