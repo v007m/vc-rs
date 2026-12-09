@@ -1,0 +1,11 @@
+# The SDK's internal engine.v1 types (D101), generated from proto/ by `pnpm run proto`.
+# `pnpm run proto:check` fails when src/gen differs from what proto/ generates.
+version: v2
+clean: true
+plugins:
+  - local: node_modules/.bin/protoc-gen-es
+    out: src/gen
+    opt:
+      - target=ts
+      - json_types=true
+      - import_extension=js

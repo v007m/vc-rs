@@ -2,3 +2,7 @@ packages:
   - web
   - site
   - sdks/*
+
+# esbuild (through tsup, sdks/typescript) finds its platform binary without its install script.
+allowBuilds:
+  esbuild: false
