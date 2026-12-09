@@ -37,7 +37,7 @@ pub fn project() -> (TempDir, Arc<EngineApi>) {
         fs::write(dir.path().join(path), text).unwrap();
     }
     let engine = EngineBuilder::for_project(dir.path()).unwrap().build().unwrap();
-    (dir, Arc::new(EngineApi::new(Arc::new(engine), Vec::new(), Vec::new())))
+    (dir, Arc::new(EngineApi::new(Arc::new(engine), &tokio::runtime::Handle::current())))
 }
 
 /// The body the large-body server answers with: past the default `history.maxBodySize` of 64 KiB.

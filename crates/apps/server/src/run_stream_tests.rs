@@ -194,7 +194,7 @@ async fn streamed_report(reports: &str, dir: Option<String>) -> (tempfile::TempD
     std::fs::write(root.path().join("vibranium.config.yaml"), format!("{CONFIG}reports: {reports}\n")).unwrap();
     let engine = Arc::new(vc_engine::EngineBuilder::for_project(root.path()).unwrap().build().unwrap());
     let sets = dir.map(|dir| format!("reports.dir={dir}")).into_iter().collect();
-    let api = Arc::new(EngineApi::new(engine, Vec::new(), sets));
+    let api = Arc::new(EngineApi::new(engine, &tokio::runtime::Handle::current()).layered(Vec::new(), sets));
     let (events, _) = parse(&stream_from(api, &wire::RunRequest::default()).await);
     let Some(Kind::Report(report)) = events.last().and_then(|event| event.kind.clone()) else { panic!("{events:?}") };
     (root, report)
@@ -340,4 +340,12 @@ async fn a_run_whose_reports_dir_set_leaves_the_project_is_refused_before_it_tak
         assert!(!message.contains(&absolute), "{dir}: the path is not echoed");
     }
     assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0, "nothing is written outside");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_web_ui_run_refuses_a_program_handle() {
+    let body = stream(&wire::RunRequest { program: "p1".to_owned(), ..wire::RunRequest::default() }).await;
+    let (events, end) = parse(&body);
+    assert!(events.is_empty(), "{events:?}");
+    assert_eq!(end["error"]["code"], "failed_precondition", "{end}");
 }

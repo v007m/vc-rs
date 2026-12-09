@@ -208,6 +208,10 @@ impl SourceProvider for FsSources {
         let real = crate::project_path(&self.root, &self.root.join(path.as_str()))?;
         SourcePath::new(&real).ok()
     }
+
+    fn linked(&self, path: &SourcePath) -> bool {
+        self.under_link(&self.root.join(path.as_str()))
+    }
 }
 
 impl FsSources {

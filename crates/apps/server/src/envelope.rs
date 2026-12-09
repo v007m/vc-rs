@@ -51,6 +51,11 @@ pub fn message(payload: &[u8]) -> Bytes {
     frame(0, payload)
 }
 
+/// The payload of `frame`, one message of a server stream ([`message`]).
+pub fn payload(frame: &Bytes) -> Bytes {
+    frame.slice(HEAD.min(frame.len())..)
+}
+
 /// The message that ends a server stream, with its end-stream JSON.
 pub fn end_stream(json: &[u8]) -> Bytes {
     frame(END_STREAM, json)

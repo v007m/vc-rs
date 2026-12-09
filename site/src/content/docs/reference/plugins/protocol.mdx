@@ -20,7 +20,7 @@ Content-Length: 119\r\n
 | Rule | Value |
 | --- | --- |
 | Encoding | JSON-RPC 2.0, UTF-8 |
-| Framing | As in LSP: a `Content-Length: <bytes>` header, a blank line (`\r\n\r\n`), then the JSON body. Other headers are ignored |
+| Framing | As in LSP: a `Content-Length: <bytes>` header (ASCII digits only), a blank line (`\r\n\r\n`), then the JSON body. Other headers are ignored. A message is at most 16 MiB, a header line at most 1 KiB and its headers at most 8 KiB in all; ending the stream inside a message breaks the session |
 | Largest message | 16 MiB |
 | stdout | Protocol messages only |
 | stderr | Passed through to your terminal. Use it for logs |

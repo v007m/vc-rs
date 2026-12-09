@@ -14,12 +14,12 @@ use serde::Serialize;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{self, Receiver};
 use vc_contracts::engine::v1 as wire;
-use vc_engine::{Interrupter, PlanRequest, ReportFlags, RunRequest, RunWatch};
+use vc_engine::{CompiledProgram, Interrupter, PlanRequest, ReportFlags, RunRequest, RunWatch};
 
 use crate::engine_api::{EngineApi, Rpcs};
 use crate::project_rpcs::select;
 use crate::wire_events::WireFeed;
-use crate::{ConnectError, Sink};
+use crate::{Code, ConnectError, Sink};
 
 /// Feed items that wait for a slow client before the engine counts the rest as missed.
 const FEED: usize = 256;
@@ -32,14 +32,28 @@ pub fn register(rpcs: Rpcs) -> Rpcs {
 /// Runs what `request` selects, streaming its feed to `sink` while it runs.
 async fn run(
     api: Arc<EngineApi>,
-    mut request: wire::RunRequest,
+    request: wire::RunRequest,
+    sink: Sink<wire::RunResponse>,
+) -> Result<(), ConnectError> {
+    if !request.program.is_empty() {
+        let reason = "`program` names a program `vc sdk serve` compiled; this server runs the project's files";
+        return Err(ConnectError::new(Code::FailedPrecondition, reason));
+    }
+    run_program(api, (request, None), sink).await
+}
+
+/// `Run` of `program`, the files on disk when `None`: the run of `request` streamed to `sink`.
+pub async fn run_program(
+    api: Arc<EngineApi>,
+    (mut request, program): (wire::RunRequest, Option<CompiledProgram>),
     sink: Sink<wire::RunResponse>,
 ) -> Result<(), ConnectError> {
     let (interrupter, interrupts) = vc_engine::interrupts();
     let (sender, feed) = mpsc::channel(FEED);
     let handle = request.handle.clone();
     let out = client_out(&api, std::mem::take(&mut request.out)).await?;
-    let request = run_request(&api, (request, out), RunWatch::new(sender))?;
+    let mut request = run_request(&api, (request, out), RunWatch::new(sender))?;
+    request.program = program;
     api.runs().open(&handle, &interrupter).await?;
     let running = api.blocking(move |engine| Handle::current().block_on(engine.run(&request, interrupts)));
     let mut wire = WireFeed::default();

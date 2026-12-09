@@ -20,7 +20,6 @@ mod confine_linux;
 mod confine_macos;
 mod folder;
 mod found;
-mod framing;
 mod host;
 mod npm;
 mod owned;

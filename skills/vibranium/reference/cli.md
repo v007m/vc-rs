@@ -11,7 +11,7 @@ Every command takes `--project <dir>` (default: the nearest folder above with a 
 | Check | `vc check`, `vc plan`, `vc list`, `vc explain`, `vc config explain` |
 | Run | `vc run`, `vc watch` (reruns on save), `vc load`, `vc mock` (serves the http apis on :7422 until Ctrl-C; point tests at it with `--set vars.<name>=<url>`) |
 | Look back | `vc history`, `vc report`, `vc cache list\|clear` |
-| Interfaces | `vc tui`, `vc ui` (web UI on port 7420, with MCP at `/mcp`), `vc mcp` (MCP over stdio), `vc approvals` / `vc approve`, `vc plugin` |
+| Interfaces | `vc tui`, `vc ui` (web UI on port 7420, with MCP at `/mcp`), `vc mcp` (MCP over stdio), `vc sdk serve` (the SDKs' engine sidecar), `vc approvals` / `vc approve`, `vc plugin` |
 
 ## Exit codes
 

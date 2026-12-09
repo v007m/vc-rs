@@ -71,6 +71,14 @@ pub trait SourceProvider: Send + Sync {
     fn real(&self, _path: &SourcePath) -> Option<SourcePath> {
         None
     }
+
+    /// Whether a folder between the project root and `path` is a link, there or not yet under
+    /// it: a link may lead out of the project, and discovery never walks one. The engine refuses
+    /// an SDK's overlay under `.vibranium/build/` through one (D1046). A provider without links
+    /// keeps this default.
+    fn linked(&self, _path: &SourcePath) -> bool {
+        false
+    }
 }
 
 /// Writes the definition files authoring commands change (D107). The engine calls it only with

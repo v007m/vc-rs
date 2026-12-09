@@ -106,6 +106,7 @@ jobs:
       pull-requests: read
     outputs:
       gates: ${{ steps.filter.outputs.gates }}
+      sdk: ${{ steps.filter.outputs.sdk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -125,6 +126,28 @@ jobs:
               - 'pnpm-lock.yaml'
               - '.github/workflows/**'
               - 'crates/arch-tests/**'
+            sdk:
+              - 'sdks/**'
+              - 'proto/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'mise.toml'
+              - '.github/workflows/**'
+
+  # #100: the TypeScript SDK's lint, typecheck, tests, build and the src/gen staleness check.
+  # Runs only when the SDK, proto/ or the JS toolchain changes.
+  sdk-typescript:
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          install_args: "node pnpm buf"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @v007m/vibranium-sdk run ci
 
   # D121: every gate must still reject its bad-patch fixture. Runs only when a gate changes.
   selftest:

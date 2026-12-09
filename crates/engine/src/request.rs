@@ -6,7 +6,7 @@ use std::time::Duration;
 use vc_interfaces::ConfigEntry;
 use vc_model::SourcePath;
 
-use crate::{CallDraft, RunWatch};
+use crate::{CallDraft, CompiledProgram, RunWatch};
 
 /// Which tests a command selects (cli-workflow "Selectors"); everything when empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -98,6 +98,10 @@ pub struct RunRequest {
     /// `notify` channels told when it fails (D702, D704), and nothing printed. `None` for every
     /// other run.
     pub schedule: Option<String>,
+    /// A program [`crate::Engine::compile`] compiled from an SDK's overlays (`vc sdk serve`,
+    /// D334): the run plans and runs it in place of the project on disk. `None` for every other
+    /// run.
+    pub program: Option<CompiledProgram>,
 }
 
 impl RunRequest {

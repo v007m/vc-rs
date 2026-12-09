@@ -1,0 +1,147 @@
+---
+title: "TypeScript SDK"
+description: "Write tests in TypeScript with builders that write the same YAML, run them beside your YAML tests, and drive vc from code."
+sidebar: { order: 11 }
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+`@v007m/vibranium-sdk` lets you write tests and apis in TypeScript and drive the engine from code. It holds no engine of its own: each builder writes the same tree a `*.test.yaml` or `*.api.yaml` file holds, and `vc` checks, plans and runs it as it does your YAML. Lifecycle, auth, matchers, redaction and diagnostics are the YAML ones.
+
+<Aside type="caution" title="Not published yet">
+The package lives in `sdks/typescript` in the repository and is not on npm yet. `vc build`, the test-runner plugins and the generated api functions are still to come.
+</Aside>
+
+## Set up
+
+The SDK starts `vc sdk serve` as a sidecar and talks to it over stdin and stdout. It finds `vc` through `VIBRANIUM_BIN` only, never on `PATH`, so a test run always uses the binary you chose:
+
+```console
+$ export VIBRANIUM_BIN="$(command -v vc)"
+```
+
+When `VIBRANIUM_BIN` is not set, the first engine call fails with an error that says so. A `vc` that speaks another major version of the contract is refused with both versions named. The SDK needs Node 22.18 or later.
+
+## Write a test
+
+A builder is immutable: each method returns a new value, so a shared base can be extended in several ways. Nothing reaches the engine until you check or run the project.
+
+```ts title="services/users/signup.vc.ts"
+import { body, example, status, test, testFile } from '@v007m/vibranium-sdk';
+
+export const signup = testFile('Sign-up rules')
+  .tags('users')
+  .tests(
+    test('createsUsersFromRows', 'Creates a user for each row')
+      .examples([
+        { name: 'Ada Lovelace', email: 'ada@example.com' },
+        { name: 'Grace Hopper', email: 'grace@example.com' },
+      ])
+      .call('users#create')
+      .expect(body('name').equals(example('name')), body('email').equals(example('email'))),
+  );
+```
+
+That builder writes this YAML, in the house style `vc fmt` keeps:
+
+```yaml
+name: Sign-up rules
+tags: [users]
+
+tests:
+  - id: createsUsersFromRows
+    name: Creates a user for each row
+    examples:
+      - name: Ada Lovelace
+        email: ada@example.com
+      - name: Grace Hopper
+        email: grace@example.com
+    call: users#create
+    expect:
+      body:
+        match:
+          name: ${example.name}
+          email: ${example.email}
+```
+
+Values such as `v('userId')`, `example('name')`, `response('body.id')`, `secret('apiKey')` and `fake.internet.email()` write the matching `${...}` template. Matchers come from `is` and from each check subject: `body('id').type('string')`, `body('total').gt(0)`, `header('content-type').contains('json')`, `timing('total').lt('500ms')`.
+
+Two escape hatches cover what the builders do not:
+
+- `.raw({...})` on any builder adds YAML keys as they are.
+- `fromYaml('services/users/crud.test.yaml')` starts a builder from a YAML file, so code can extend a test written by hand.
+
+## Run it beside the YAML tests
+
+`project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`. A `.test` or `.spec` before the code suffix is dropped too, so `signup.test.ts` also gives `users.signup`.
+
+```ts title="scripts/signup.ts"
+import { project } from '@v007m/vibranium-sdk';
+import { signup } from '../services/users/signup.vc.js';
+
+await using p = project({ root: '.', profile: 'local' });
+p.add(signup, 'services/users/signup.vc.ts');
+
+const run = p.run({ select: 'users.signup', record: false });
+for await (const event of run.events()) {
+  if (event.type === 'testFinished') console.log(event.data);
+}
+const result = await run;
+process.exitCode = result.ok ? 0 : 1;
+```
+
+`run()` takes the selectors and flags `vc run` does: `select`, `tags`, `grep`, `failed`, `repeat`, `seed`, `bail`, `concurrency`, `profile`, `sets` and the rest. It returns a promise of the result (`status`, `ok`, `totals` and the compile's `diagnostics`) that also has `events()`: each call gives the run's events from the first, as `{ type, seq, data }`. With no selection it runs every test in the project, YAML and code alike. `record: false` makes it a check run, with no history entry or report files. `failed` reruns the tests that failed in the last run of the files on disk, so once `add()` has added files it is an `OptionError`, before anything is compiled: rerun failures with `select` and their test IDs, or from a project with no code files.
+
+To stop a run, pass an `AbortSignal` as `signal`. When it aborts, the SDK cancels the run in the sidecar, as one Ctrl-C stops `vc run` (a run still waiting its turn behind 64 others is dropped unsent), and the promise rejects at once with the signal's reason: an `AbortError`, unless you passed `abort()` a reason of your own. `events()` ends with the same error. A signal that has already aborted rejects before anything is compiled. If `vc` cannot cancel a run that may still be going, the SDK emits a process warning with the code `VIBRANIUM_CANCEL`.
+
+```ts
+const controller = new AbortController();
+setTimeout(() => controller.abort(), 30_000);
+await p.run({ select: 'users', signal: controller.signal });
+```
+
+The sidecar starts on the first engine call and stops when the project is disposed (`await using`, or `await p.close()`). If its connection breaks, the call that saw it fails, the SDK stops that sidecar, and the next call starts a new one. One project can run, check and export at once: each call compiles its own program and releases it when it ends. A sidecar keeps at most 64 such programs and runs at most 64 requests at once, so past 64 calls at once the rest wait their turn; if the sidecar still answers busy, the SDK retries a few times before the call fails.
+
+## Errors point at your code
+
+`vc` checks the files the builders wrote, and the SDK maps each diagnostic back to the builder call that wrote the line it points at. A diagnostic keeps its code, message, help and fixes, and gains a `site`: the file, line and column of that call in your module. Its `at` is still the place in the YAML.
+
+`run()` throws a `CompileError` when the project does not compile. Its message lists each error as `vc check` would, first at your call and then at the YAML:
+
+```ts
+import { CompileError } from '@v007m/vibranium-sdk';
+
+try {
+  await p.run();
+} catch (error) {
+  if (error instanceof CompileError) console.error(error.message);
+  throw error;
+}
+```
+
+As `vc run` does, a run still goes ahead when the only errors are ones `vc check` finds beyond the compiler, such as a schedule whose selector names no test ([V2003](/vc-rs/reference/diagnostics/v2003/)). Those errors are in the result's `diagnostics`, mapped to your calls.
+
+`p.check()` returns the same diagnostics, warnings included, without running anything.
+
+A code file and a YAML file with the same ID are [V2001](/vc-rs/reference/diagnostics/v2001/): adding `services/users/crud.vc.ts` to a project that has `services/users/crud.test.yaml` reports two files with the ID `users.crud`, at the `testFile()` call and at the YAML file.
+
+## Drive the engine from code
+
+The project also reaches the rest of the engine:
+
+| Call | Does |
+| --- | --- |
+| `p.check()` | Every diagnostic, as `vc check` |
+| `p.export()` | `{ files, diagnostics }`: the files the builders add, as the engine writes them, and the compile's diagnostics; it throws a `CompileError` as `run()` does |
+| `p.files()` | The same files as the SDK wrote them, without starting `vc` |
+| `p.call('users#get', { userId: '1' })` | One api call, as `vc call`; the result has `ok`, `text`, the response's `status` and JSON `body`, and the `saved` values |
+| `p.listRuns()`, `p.getRun(id)` | Recorded runs, newest first, and one run in full |
+
+`call()` reaches the apis in the files on disk; an api added in code is not seen by it yet.
+
+## Related
+
+<CardGrid>
+  <LinkCard title="vc sdk serve" href="/vc-rs/reference/cli/sdk/" description="The sidecar the SDK starts, and its protocol." />
+  <LinkCard title="Errors and fixes" href="/vc-rs/guides/errors-and-fixes/" description="Read a diagnostic, apply its fix and look up its code." />
+</CardGrid>

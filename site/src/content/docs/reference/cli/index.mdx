@@ -137,6 +137,7 @@ thresholds:
 | [`vc tui`](/vc-rs/reference/cli/tui/) | Opens the terminal UI |
 | [`vc ui`](/vc-rs/reference/cli/ui/) | Starts the local web UI, with MCP over HTTP at `/mcp` |
 | [`vc mcp`](/vc-rs/reference/cli/mcp/) | Starts the MCP server for AI agents over stdio |
+| [`vc sdk serve`](/vc-rs/reference/cli/sdk/) | The engine sidecar the TypeScript and Python SDKs start, over stdio |
 | [`vc approvals`](/vc-rs/reference/cli/approvals/) / [`vc approve`](/vc-rs/reference/cli/approve/) | Lists agent calls that wait for a person, and approves or denies one |
 | [`vc plugin`](/vc-rs/reference/cli/plugin/) | Adds, lists and removes plugins and their permissions |
 | [`vc alerts`](/vc-rs/reference/cli/alerts/) | Sends a sample notice through the alert channels |
@@ -165,8 +166,8 @@ error: no vibranium.config.yaml in /tmp or any folder above it
 
 | Flag | Value | Used by | Description |
 | --- | --- | --- | --- |
-| `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, sync, mcp, tui, ui, alerts test, config explain | The active profiles, as a comma list or repeated; later ones win |
-| `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, ui, alerts test, config explain | Sets one config value over every other config layer |
+| `--profile` | `<IDS>` | run, watch, plan, explain, call, load, import, sync, mcp, sdk serve, tui, ui, alerts test, config explain | The active profiles, as a comma list or repeated; later ones win |
+| `--set` | `<KEY=VALUE>` | run, watch, plan, explain, call, load, mcp, sdk serve, ui, alerts test, config explain | Sets one config value over every other config layer |
 | `--var` | `<NAME=VALUE>` | run, watch, load, call | Sets one var for this run, over every other level; repeat it for more |
 | `--json` | | check, run, watch, plan, list, history, cache list, load, new auth | Prints JSON instead of text (on run and watch, one event per line) |
 

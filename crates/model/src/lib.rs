@@ -95,7 +95,8 @@ pub use secrets::{
     schema_names, secret_name,
 };
 pub use source::{
-    CONFIG_FILES, ContentHash, FileKind, SourceFile, SourcePath, YML_NOT_READ, hidden_part, resolve_path, yml_renamed,
+    BUILD_ROOTS, CONFIG_FILES, ContentHash, FileKind, SourceFile, SourcePath, YML_NOT_READ, build_mirror, hidden_part,
+    resolve_path, yml_renamed,
 };
 pub use span::{Pos, SourceSpan};
 pub use strings::{StringTable, Sym};

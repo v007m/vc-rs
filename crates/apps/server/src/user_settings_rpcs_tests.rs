@@ -17,7 +17,7 @@ fn project() -> (TempDir, std::path::PathBuf, Arc<EngineApi>) {
     fs::write(dir.path().join(".env"), format!("SHOP_TOKEN={SECRET}\n")).unwrap();
     let user = dir.path().join("home/config.yaml");
     let engine = EngineBuilder::for_project(dir.path()).unwrap().user_config(user.clone()).build().unwrap();
-    (dir, user, Arc::new(EngineApi::new(Arc::new(engine), Vec::new(), Vec::new())))
+    (dir, user, Arc::new(EngineApi::new(Arc::new(engine), &tokio::runtime::Handle::current())))
 }
 
 fn setting(key: &str, value: Option<&str>) -> wire::UserSettingEdit {

@@ -124,6 +124,7 @@ impl RunArgs {
             agent: None,
             watch: None,
             schedule: None,
+            program: None,
         }))
     }
 }

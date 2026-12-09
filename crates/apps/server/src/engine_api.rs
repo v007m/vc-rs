@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use tokio::runtime::Handle;
 use vc_contracts::engine::v1 as wire;
 use vc_engine::{Engine, EngineError};
 
@@ -15,7 +16,7 @@ use crate::live_rpcs::LiveStreams;
 use crate::{
     Code, ConnectError, ConnectService, McpAccess, Sink, authoring_rpcs, cancel_rpcs, client_rpcs, compare_rpcs,
     edit_rpcs, editor_rpcs, file_rpcs, history_rpcs, live_rpcs, load_stream, onboarding_rpcs, plugin_rpcs,
-    project_rpcs, run_stream, schedule_rpcs, scheduler, user_settings_rpcs, vcs_rpcs,
+    project_rpcs, run_stream, schedule_rpcs, scheduler, sdk_rpcs, user_settings_rpcs, vcs_rpcs,
 };
 
 /// The service's full protobuf name.
@@ -28,16 +29,24 @@ pub struct EngineApi {
     sets: Vec<String>,
     live: LiveStreams,
     runs: Runs,
+    runtime: Handle,
 }
 
 impl EngineApi {
-    /// The API over `engine`. A call that names no profile uses `profiles` (the config's default
-    /// ones when empty), and every call's `--set` values come after `sets`. Built on a Tokio
-    /// runtime, it keeps its live streams and running runs there (D543, D551); built outside one, it
-    /// opens none and cancels none.
+    /// The API over `engine`, with no server layers. Tasks on `runtime` keep its live streams and
+    /// running runs (D543, D551), and its scheduler and program handles; once the runtime stops,
+    /// it opens none and cancels none.
     #[must_use]
-    pub fn new(engine: Arc<Engine>, profiles: Vec<String>, sets: Vec<String>) -> Self {
-        Self { engine, profiles, sets, live: LiveStreams::spawn(), runs: Runs::spawn() }
+    pub fn new(engine: Arc<Engine>, runtime: &Handle) -> Self {
+        let (live, runs) = (LiveStreams::spawn(runtime), Runs::spawn(runtime));
+        Self { engine, profiles: Vec::new(), sets: Vec::new(), live, runs, runtime: runtime.clone() }
+    }
+
+    /// The API with the server's layers: a call that names no profile uses `profiles` (the
+    /// config's default ones when empty), and every call's `--set` values come after `sets`.
+    #[must_use]
+    pub fn layered(self, profiles: Vec<String>, sets: Vec<String>) -> Self {
+        Self { profiles, sets, ..self }
     }
 
     /// The Connect service that serves every RPC.
@@ -47,21 +56,35 @@ impl EngineApi {
     }
 
     /// The Connect service, with `vc ui`'s scheduler running the config's schedules beside it
-    /// until the service is dropped (D703). Built outside a Tokio runtime, nothing is scheduled.
+    /// until the service is dropped (D703).
     #[must_use]
     pub fn into_scheduled_service(self) -> ConnectService {
         let api = Arc::new(self);
-        scheduler::spawn(Arc::downgrade(&api));
+        scheduler::spawn(Arc::downgrade(&api), &api.runtime);
         Self::serving(api)
     }
 
+    /// The service `vc sdk serve` serves (D334): every RPC [`EngineApi::into_service`] has, with
+    /// `Compile`, `Export` and `Release` over the session's program handles, and a `Run` that
+    /// runs a handle's program. The session's programs are owned by a task on the API's runtime.
+    #[must_use]
+    pub fn into_sdk_service(self) -> ConnectService {
+        let runtime = self.runtime.clone();
+        sdk_rpcs::register(Self::rpcs(Arc::new(self)), &runtime).service
+    }
+
     fn serving(api: Arc<Self>) -> ConnectService {
+        Self::rpcs(api).service
+    }
+
+    /// Every module's RPCs over `api`.
+    fn rpcs(api: Arc<Self>) -> Rpcs {
         let rpcs = user_settings_rpcs::register(Rpcs { service: ConnectService::new(SERVICE), api });
         let rpcs = onboarding_rpcs::register(plugin_rpcs::register(schedule_rpcs::register(rpcs)));
         let rpcs = project_rpcs::register(client_rpcs::register(edit_rpcs::register(rpcs)));
         let rpcs = run_stream::register(authoring_rpcs::register(history_rpcs::register(cancel_rpcs::register(rpcs))));
         let rpcs = load_stream::register(compare_rpcs::register(vcs_rpcs::register(live_rpcs::register(rpcs))));
-        file_rpcs::register(editor_rpcs::register(rpcs)).service
+        file_rpcs::register(editor_rpcs::register(rpcs))
     }
 
     /// The engine.

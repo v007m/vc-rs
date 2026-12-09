@@ -1,4 +1,4 @@
-use super::{ContentHash, FileKind, SourcePath, hidden_part};
+use super::{ContentHash, FileKind, SourcePath, build_mirror, hidden_part};
 
 fn kind(path: &str) -> Option<FileKind> {
     FileKind::from_path(&SourcePath::new(path).unwrap())
@@ -97,6 +97,22 @@ fn a_path_names_the_file_id_of_its_kind() {
     assert_eq!(id("users.api.yaml").as_deref(), Some("users"));
     assert_eq!(id("vibranium.config.yaml"), None);
     assert_eq!(id("datasets/cities.csv"), None);
+}
+
+#[test]
+fn a_file_vc_build_wrote_has_the_id_of_the_path_it_mirrors() {
+    let id = |path: &str| SourcePath::new(path).unwrap().file_id();
+    assert_eq!(id(".vibranium/build/ts/services/users/crud.test.yaml").as_deref(), Some("users.crud"));
+    assert_eq!(id(".vibranium/build/py/services/users/users.api.yaml").as_deref(), Some("users"));
+    assert_eq!(id(".vibranium/build/ts/load/checkout.load.yaml").as_deref(), Some("checkout"));
+    let other = id(".vibranium/build/go/services/users/crud.test.yaml");
+    assert_eq!(other.as_deref(), Some(".vibranium.build.go.services.users.crud"), "only ts and py are build roots");
+    assert_eq!(
+        build_mirror(".vibranium/build/ts/services/users/crud.test.yaml"),
+        Some("services/users/crud.test.yaml")
+    );
+    assert_eq!(build_mirror(".vibranium/build/services/users/crud.test.yaml"), None);
+    assert_eq!(build_mirror("services/users/crud.test.yaml"), None);
 }
 
 #[test]

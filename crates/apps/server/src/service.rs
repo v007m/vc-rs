@@ -30,6 +30,10 @@ const STREAM_BUFFER: usize = 64;
 type Unary = Arc<dyn Fn(Bytes, Codec) -> BoxFuture<'static, Result<Vec<u8>, ConnectError>> + Send + Sync>;
 type Streaming = Arc<dyn Fn(Bytes, Frames) -> BoxFuture<'static, Result<(), ConnectError>> + Send + Sync>;
 
+/// What a call made with [`ConnectService::call`] gives: a unary call's reply, `None` for a
+/// stream.
+pub type Reply = BoxFuture<'static, Result<Option<Vec<u8>>, ConnectError>>;
+
 #[derive(Clone)]
 enum Rpc {
     Unary(Unary),
@@ -109,6 +113,22 @@ impl ConnectService {
         });
         self.rpcs.insert(method, Rpc::ServerStream(rpc));
         self
+    }
+
+    /// A call of `method` with `body`, protobuf JSON, as `vc sdk serve` makes it: the reply, or
+    /// `None` for a server stream, whose messages go to `messages` as they come, each one
+    /// framed as [`envelope::message`] frames it. `None` when the service has no such method.
+    pub(crate) fn call(&self, method: &str, body: Bytes, messages: mpsc::Sender<Bytes>) -> Option<Reply> {
+        let rpc = self.rpcs.get(method)?.clone();
+        let stopping = self.stopping.clone();
+        Some(Box::pin(async move {
+            match rpc {
+                Rpc::Unary(call) => call(body, Codec::Json).await.map(Some),
+                Rpc::ServerStream(call) => {
+                    call(body, Frames { sender: messages, codec: Codec::Json, stopping }).await.map(|()| None)
+                }
+            }
+        }))
     }
 
     /// The routes that serve the methods.

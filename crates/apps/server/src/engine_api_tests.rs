@@ -20,7 +20,7 @@ const HOST: &str = "127.0.0.1:7420";
 /// The engine service and an MCP mount behind the guard, as `vc ui` serves them; with `mcp`
 /// false, the engine service alone.
 fn served(api: &EngineApi, token: &Arc<Token>, mcp: bool) -> Router {
-    let engine = EngineApi::new(Arc::clone(&api.engine), Vec::new(), Vec::new()).into_service();
+    let engine = EngineApi::new(Arc::clone(&api.engine), &tokio::runtime::Handle::current()).into_service();
     let builder = ServerBuilder::new(0).service(engine);
     let builder = if mcp { builder.mcp(Router::new().route("/", post(|| async { "mcp" }))) } else { builder };
     builder.guarded(Arc::clone(token), 7420)
@@ -56,11 +56,12 @@ fn an_engine_error_keeps_its_message_and_help_under_the_code_that_fits() {
     assert_eq!(missing.code, Code::NotFound);
 }
 
-#[test]
-fn a_call_with_no_profile_takes_the_servers_and_its_sets_come_last() {
+#[tokio::test]
+async fn a_call_with_no_profile_takes_the_servers_and_its_sets_come_last() {
     let (_dir, api) = project();
     let engine = Arc::clone(&api.engine);
-    let api = EngineApi::new(engine, vec!["bare".into()], vec!["vars.a=1".into()]);
+    let api = EngineApi::new(engine, &tokio::runtime::Handle::current())
+        .layered(vec!["bare".into()], vec!["vars.a=1".into()]);
     let (profiles, sets) = api.layers(Vec::new(), vec!["vars.a=2".into()]).unwrap();
     assert_eq!((profiles, sets), (vec!["bare".to_owned()], vec!["vars.a=1".to_owned(), "vars.a=2".to_owned()]));
     let (profiles, _) = api.layers(vec!["dev".into()], Vec::new()).unwrap();
@@ -112,13 +113,14 @@ async fn connection_gives_the_browser_the_mcp_url_and_the_agent_token() {
 }
 
 #[cfg(unix)]
-#[test]
-fn a_call_s_reports_dir_set_must_stay_inside_the_project_and_the_server_s_own_is_trusted() {
+#[tokio::test]
+async fn a_call_s_reports_dir_set_must_stay_inside_the_project_and_the_server_s_own_is_trusted() {
     let (root, _) = project();
     let outside = tempfile::tempdir().unwrap();
     std::os::unix::fs::symlink(outside.path(), root.path().join("linked")).unwrap();
     let engine = Arc::new(vc_engine::EngineBuilder::for_project(root.path()).unwrap().build().unwrap());
-    let api = EngineApi::new(engine, Vec::new(), vec!["reports.dir=/srv/reports".into()]);
+    let api = EngineApi::new(engine, &tokio::runtime::Handle::current())
+        .layered(Vec::new(), vec!["reports.dir=/srv/reports".into()]);
     let absolute = outside.path().to_string_lossy().into_owned();
     for dir in [absolute.as_str(), "../up", "reports/../..", "linked"] {
         let error = api.layers(Vec::new(), vec![format!("reports.dir={dir}")]).unwrap_err();

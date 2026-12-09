@@ -54,6 +54,16 @@ impl Engine {
         self.layered_with(sets, flags, &[])
     }
 
+    /// As [`Engine::layered`], over `program` when it is given: a program compiled already, with
+    /// the notices of its compile.
+    pub(crate) fn layered_for(
+        &self,
+        program: Option<Valid>,
+        (sets, flags): (&[String], &[ConfigEntry]),
+    ) -> Result<Layered, EngineError> {
+        program.map_or_else(|| self.layered(sets, flags), |valid| self.layered_over(valid, (sets, flags)))
+    }
+
     /// As [`Engine::layered`], over the program compiled with `changes` in place of the files
     /// they change.
     pub(crate) fn layered_with(
