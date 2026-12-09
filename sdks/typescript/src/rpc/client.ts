@@ -34,7 +34,7 @@ export class ConnectionError extends Error {
 
 export const ENGINE_ERROR = -32000;
 export const METHOD_NOT_FOUND = -32601;
-/** What vc answers an `initialize` whose contract major it doesn't speak. */
+/** JSON-RPC's invalid-params code; vc answers a refused `initialize` with it. */
 export const INVALID_PARAMS = -32602;
 
 type Id = number;
@@ -67,6 +67,7 @@ function toError(error: NonNullable<Message['error']>): RpcError {
 /**
  * JSON-RPC 2.0 over a pair of streams with `Content-Length` framing. A request may take an event
  * handler: the `engine/runEvent` notifications that carry its id go to it, before its result.
+ * A handler that throws fails only its request, whose later events and result are then ignored.
  */
 export class JsonRpcClient {
   readonly #output: Writable;
@@ -165,11 +166,13 @@ export class JsonRpcClient {
   #incoming(message: Message): void {
     if (message.method === RUN_EVENT) {
       const params = message.params as { id?: unknown } | undefined;
-      const target = typeof params?.id === 'number' ? this.#pending.get(params.id) : undefined;
+      const id = typeof params?.id === 'number' ? params.id : undefined;
+      const target = id === undefined ? undefined : this.#pending.get(id);
       try {
         target?.onEvent?.(params);
       } catch (error) {
-        this.fail(error instanceof Error ? error : new ConnectionError(String(error)));
+        if (id !== undefined) this.#pending.delete(id);
+        target?.reject(error instanceof Error ? error : new ConnectionError(String(error)));
       }
       return;
     }

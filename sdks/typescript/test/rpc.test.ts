@@ -124,6 +124,24 @@ describe('JSON-RPC client', () => {
     ]);
   });
 
+  it('fails only the request whose event handler throws, and keeps the connection', async () => {
+    const { client, send } = wired(() => undefined);
+    const bad = client.request('engine/run', {}, () => {
+      throw new Error('bad event');
+    });
+    const events: unknown[] = [];
+    const good = client.request('engine/run', {}, (params) => events.push(params));
+    send({ method: 'engine/runEvent', params: { id: 1, event: { seq: '1' } } });
+    send({ method: 'engine/runEvent', params: { id: 2, event: { seq: '1' } } });
+    send({ method: 'engine/runEvent', params: { id: 1, event: { seq: '2' } } });
+    send({ id: 1, result: null });
+    send({ id: 2, result: null });
+    await expect(bad).rejects.toThrow('bad event');
+    await expect(good).resolves.toBeNull();
+    expect(events).toEqual([{ id: 2, event: { seq: '1' } }]);
+    expect(client.closed).toBe(false);
+  });
+
   it('maps errors, with the Connect code for engine errors', async () => {
     const { client } = wired((m, send) => {
       if (m.method === 'engine')
