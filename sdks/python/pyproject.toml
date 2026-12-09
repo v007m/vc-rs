@@ -45,7 +45,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = ["src/vibranium/engine/v1", "src/vibranium/results/v1"]
+extend-exclude = ["src/vibranium/engine/v1", "src/vibranium/results/v1", "tests/fixtures/typed/vc_gen"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "C90", "PL", "RUF", "SIM", "PT", "N", "ANN"]
@@ -78,4 +78,4 @@ ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "pytest-vibranium/tests"]
-addopts = "-p no:vibranium"
+addopts = "-p no:vibranium -p pytester"

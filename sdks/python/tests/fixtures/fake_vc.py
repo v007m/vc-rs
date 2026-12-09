@@ -1,17 +1,22 @@
 """A stand-in for `vc sdk serve`: JSON-RPC over stdio with canned answers, steered by FAKE_VC_* vars.
 
-FAKE_VC_MODE: exit, major, refuse, badinit, nullid, trickle, garbage, callback, norelease.
+FAKE_VC_MODE: exit, major, refuse, badinit, nullid, trickle, garbage, callback, norelease, runner.
 Run selection IDs steer runs: hang, malformed, empty, fails, rejects, timeout.
+In runner mode, plan and run read the tests of the overlay and of the `*.test.yaml` files on disk;
+a word in a test's ID sets its status: Fails, Blocked, Skips, Flaky, Allowed, Lost (no result),
+Hangs (30 s first); a test with an inline function fails with the error it raises.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 MODE = os.environ.get("FAKE_VC_MODE", "")
@@ -146,7 +151,7 @@ def callback_ids(text: str) -> list[str]:
 
 
 def file_id_of(path: str) -> str:
-    rest = re.sub(r"^\.vibranium/build/py/(?:services/)?", "", path)
+    rest = re.sub(r"^(?:\.vibranium/build/py/)?(?:services/)?", "", path)
     return re.sub(r"\.test\.yaml$", "", rest).replace("/", ".")
 
 
@@ -248,6 +253,8 @@ def get_run(params: dict[str, Any]) -> dict[str, Any]:
 def plan(params: dict[str, Any]) -> dict[str, Any]:
     if params.get("program"):
         known(params["program"])
+    if MODE == "runner":
+        return runner_plan(params)
     planned = [
         {"instance": 1, "test": "users.ok#ok", "label": "ok"},
         {
@@ -266,6 +273,168 @@ def plan(params: dict[str, Any]) -> dict[str, Any]:
         "notices": ["a notice"],
         "planned": planned,
     }
+
+
+def runner_files(program: str) -> dict[str, str]:
+    files = dict(overlays.get(program, {}))
+    for found in sorted(Path.cwd().rglob("*.test.yaml")):
+        rel = found.relative_to(Path.cwd())
+        if not any(part.startswith(".") for part in rel.parts) and rel.as_posix() not in files:
+            files[rel.as_posix()] = found.read_text(encoding="utf-8")
+    return files
+
+
+def label_of(test: str, row: int | None, repeat: int) -> str:
+    marks = ([f"row {row + 1}"] if row is not None else []) + (
+        [f"repeat {repeat + 1}"] if repeat else []
+    )
+    return f"{test} [{', '.join(marks)}]" if marks else test
+
+
+def runner_instances(program: str) -> list[dict[str, Any]]:
+    import yaml  # noqa: PLC0415 - only runner mode reads YAML
+
+    out: list[dict[str, Any]] = []
+    for path, text in runner_files(program).items():
+        tree = yaml.safe_load(text) or {}
+        for item in tree.get("tests") or []:
+            test = f"{file_id_of(path)}#{item['id']}"
+            rows = list(range(len(item.get("examples") or []))) or [None]
+            ordinal = 0
+            for row in rows:
+                for repeat in range(int(item.get("repeat", 1))):
+                    ordinal += 1
+                    out.append(
+                        {
+                            "test": test,
+                            "row": row,
+                            "repeat": repeat,
+                            "ordinal": ordinal,
+                            "path": path,
+                            "text": text,
+                            "item": item,
+                        }
+                    )
+    return out
+
+
+def planned_of(n: int, found: dict[str, Any]) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "instance": n,
+        "test": found["test"],
+        "label": label_of(found["test"], found["row"], found["repeat"]),
+        "repeatIndex": found["repeat"],
+    }
+    if found["row"] is not None:
+        entry["exampleRow"] = found["row"]
+    return entry
+
+
+def runner_plan(params: dict[str, Any]) -> dict[str, Any]:
+    found = runner_instances(params.get("program", ""))
+    log({"planned": params.get("selection") or {}, "argv": sys.argv[1:]})
+    planned = [planned_of(n, item) for n, item in enumerate(found, 1)]
+    return {"line": "", "tree": "", "instances": len(planned), "notices": [], "planned": planned}
+
+
+def chosen(found: dict[str, Any], ids: list[str]) -> bool:
+    test = found["test"]
+    owner = test.partition("#")[0]
+    return not ids or owner in ids or test in ids or f"{test}:{found['ordinal']}" in ids
+
+
+def invoke(name: str) -> dict[str, Any]:
+    with _state_lock:
+        counters["callback"] += 1
+        request = f"vc:{counters['callback']}"
+    done, slot = threading.Event(), []
+    awaiting[request] = (done, slot)
+    params = {"id": name, "input": {"vars": {}}}
+    send({"id": request, "method": "callback.invoke", "params": params})
+    done.wait()
+    return slot[0]  # type: ignore[no-any-return]
+
+
+def failing_check(found: dict[str, Any]) -> dict[str, Any]:
+    lines = found["text"].split("\n")
+    line = next((n for n, text in enumerate(lines, 1) if f"id: {found['item']['id']}" in text), 1)
+    return {
+        "kind": "CHECK_KIND_STATUS",
+        "origin": "expect",
+        "span": span(found["path"], line, 5),
+        "passed": False,
+        "expected": "200",
+        "actual": "500",
+        "diff": "- 200\n+ 500",
+    }
+
+
+def exchange() -> dict[str, Any]:
+    return {
+        "action": "call",
+        "method": "GET",
+        "url": "http://api.test/users/1",
+        "status": 500,
+        "requestHeaders": [{"name": "authorization", "value": "[redacted]"}],
+        "responseHeaders": [{"name": "content-type", "value": "application/json"}],
+        "responseBody": base64.b64encode(b'{"error":"boom"}').decode(),
+    }
+
+
+def outcome(found: dict[str, Any]) -> dict[str, Any] | None:
+    name = found["item"]["id"]
+    for callback in callback_ids(json.dumps(found["item"])):
+        answer = invoke(callback)
+        if "error" in answer:
+            message = answer["error"].get("message", "")
+            return {"status": "TEST_STATUS_FAILED", "failure": {"message": message}}
+    if "Lost" in name:
+        return None
+    if "Hangs" in name:
+        time.sleep(30)
+    if "Fails" in name:
+        return {
+            "status": "TEST_STATUS_FAILED",
+            "failure": {"message": "1 check failed", "code": "V5101", "action": "call"},
+        }
+    if "Blocked" in name:
+        return {"status": "TEST_STATUS_BLOCKED", "blockedBy": "users.ok#ok"}
+    if "Skips" in name:
+        return {"status": "TEST_STATUS_SKIPPED", "skipReason": "not today"}
+    statuses = {"Flaky": "TEST_STATUS_FLAKY", "Allowed": "TEST_STATUS_ALLOWED_FAILURE"}
+    status = next((s for word, s in statuses.items() if word in name), "TEST_STATUS_PASSED")
+    return {"status": status}
+
+
+def runner_run(request_id: Any, params: dict[str, Any]) -> None:
+    ids = (params.get("selection") or {}).get("ids") or []
+    log({"selected": ids})
+    event = event_sender(request_id, params)
+    seq, passed = 0, True
+    for n, found in enumerate(runner_instances(params.get("program", "")), 1):
+        if not chosen(found, ids):
+            continue
+        result = outcome(found)
+        if result is None:
+            passed = False
+            continue
+        planned = planned_of(n, found)
+        test = {"id": found["test"], "label": planned["label"], "repeatIndex": found["repeat"]}
+        if found["row"] is not None:
+            test["exampleRow"] = found["row"]
+        if "Fails" in found["test"]:
+            owner = {"label": planned["label"], "instance": n}
+            event(seq + 1, {"exchanged": {"owner": owner, "exchange": exchange()}})
+            passing = {"kind": "CHECK_KIND_HEADER", "target": "etag", "passed": True}
+            event(seq + 2, {"checkEvaluated": {"owner": owner, "check": passing}})
+            event(seq + 3, {"checkEvaluated": {"owner": owner, "check": failing_check(found)}})
+            seq += 3
+        seq += 1
+        event(seq, {"testFinished": {"test": {**test, **result}, "instance": n}})
+        passed = passed and result["status"] != "TEST_STATUS_FAILED"
+    status = "RUN_STATUS_PASSED" if passed else "RUN_STATUS_FAILED"
+    event(seq + 1, {"runFinished": {"status": status, "totals": {}}})
+    send({"id": request_id, "result": None})
 
 
 HANDLERS = {
@@ -411,6 +580,9 @@ def delayed_run(request_id: Any, params: dict[str, Any], delay: float) -> None:
 
 
 def start_run(request_id: Any, params: dict[str, Any]) -> None:
+    if MODE == "runner":
+        threading.Thread(target=runner_run, args=(request_id, params), daemon=True).start()
+        return
     if MODE == "callback":
         threading.Thread(target=callbacks, args=(request_id, params), daemon=True).start()
         return
