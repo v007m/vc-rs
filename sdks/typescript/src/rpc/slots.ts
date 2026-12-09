@@ -11,11 +11,14 @@ export class Slots {
     this.#size = size;
   }
 
-  /** Runs `use` once a slot is free, and frees it when `use` settles. */
-  async hold<T>(use: () => Promise<T>): Promise<T> {
-    if (this.#held >= this.#size) {
-      await new Promise<void>((resolve) => this.#waiting.push(resolve));
-    } else {
+  /**
+   * Runs `use` once a slot is free, and frees it when `use` settles. If `signal` aborts while it
+   * waits, it leaves the queue and rejects with the signal's reason, and `use` never runs.
+   */
+  async hold<T>(use: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted();
+    if (this.#held >= this.#size) await this.#wait(signal);
+    else {
       this.#held += 1;
     }
     try {
@@ -25,5 +28,20 @@ export class Slots {
       if (next) next();
       else this.#held -= 1;
     }
+  }
+
+  #wait(signal: AbortSignal | undefined): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const abort = (): void => {
+        this.#waiting.splice(this.#waiting.indexOf(wake), 1);
+        reject(signal?.reason as unknown);
+      };
+      const wake = (): void => {
+        signal?.removeEventListener('abort', abort);
+        resolve();
+      };
+      this.#waiting.push(wake);
+      signal?.addEventListener('abort', abort, { once: true });
+    });
   }
 }

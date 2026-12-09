@@ -375,19 +375,18 @@ export class Project implements AsyncDisposable {
     const run = `sdk-${++this.#runs}`;
     const execute = async (program: Program, engine: EngineClient): Promise<RunResult> => {
       signal?.throwIfAborted();
-      const cancel = (): void => engine.stop(run);
-      signal?.addEventListener('abort', cancel, { once: true });
       let finished: RunEvent | undefined;
-      try {
-        await engine.run(this.#runRequest(options, program.handle, run), (json) => {
+      const request = this.#runRequest(options, program.handle, run);
+      await engine.run(
+        request,
+        (json) => {
           const event = toRunEvent(json);
           if (!event) return;
           if (event.type === 'runFinished') finished = event;
           events.push(event);
-        });
-      } finally {
-        signal?.removeEventListener('abort', cancel);
-      }
+        },
+        signal,
+      );
       const data = finished?.type === 'runFinished' ? finished.data : undefined;
       const status = STATUS[data?.status ?? ''] ?? 'unknown';
       return {

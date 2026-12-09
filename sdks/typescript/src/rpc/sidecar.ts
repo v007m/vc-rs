@@ -111,19 +111,45 @@ export class EngineClient {
    * run event in it is skipped, as the server skips a message it cannot read. When an event
    * cannot be read or `onEvent` throws, the run is cancelled by its handle and fails with that
    * error once vc answers it, so its call slot and program stay held until the run has ended.
+   * When `signal` aborts, a run still waiting for a call slot is never sent, and one already
+   * sent is cancelled by its handle (D1069).
    */
-  async run(request: RunRequestJson, onEvent: (event: RunEventJson) => void): Promise<void> {
-    await this.#rpc.request('engine/run', request, (params) => {
-      try {
-        const message = (params as { event?: unknown }).event;
-        if (message === undefined || message === null) return;
-        const { event } = checked(RunResponseSchema, message);
-        if (event) onEvent(checked(RunEventSchema, event));
-      } catch (error) {
-        if (request.handle) this.stop(request.handle);
-        throw error;
-      }
-    });
+  async run(
+    request: RunRequestJson,
+    onEvent: (event: RunEventJson) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    let sent = false;
+    const stop = (): void => {
+      if (sent && request.handle) this.stop(request.handle);
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+    try {
+      await this.#rpc.request(
+        'engine/run',
+        request,
+        (params) => this.#event(params, onEvent, stop),
+        {
+          signal,
+          onSent: () => (sent = true),
+        },
+      );
+    } finally {
+      signal?.removeEventListener('abort', stop);
+    }
+  }
+
+  /** Hands a run notification's event to `onEvent`; a failure stops the run and is rethrown. */
+  #event(params: unknown, onEvent: (event: RunEventJson) => void, stop: () => void): void {
+    try {
+      const message = (params as { event?: unknown }).event;
+      if (message === undefined || message === null) return;
+      const { event } = checked(RunResponseSchema, message);
+      if (event) onEvent(checked(RunEventSchema, event));
+    } catch (error) {
+      stop();
+      throw error;
+    }
   }
 
   async export(program: string): Promise<ExportResponseJson> {

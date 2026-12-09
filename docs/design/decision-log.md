@@ -1696,6 +1696,12 @@ Round 134 (9 December 2026; #100 phase 2, the TypeScript SDK core as built, deci
 | D1066 | A cancel sent together with its run | Over stdio a run and its `engine/cancel` run side by side, so the cancel can reach the keeper of the runs before the run has opened its handle. A `Cancel` for a handle no run holds waits up to 1 second for a run to open with it and then stops that run; only after that is it `not_found`. At most 64 cancels wait; past them the oldest gives up. So a `not_found` now comes 1 second late, and a run that opens with a handle a cancel just named is cancelled. | refines D553 |
 | D1067 | How `vc sdk serve` closes | Once the session ends, `vc sdk serve` waits at most 10 seconds for its runs' cleanups and then exits, rather than waiting for everything (D406): a write to a stdout the SDK no longer reads never returns, so waiting for everything could hang. The runs were stopped at the session's end and had its 5 seconds of grace before that. | refines D406, D1044 |
 
+Round 135 (9 December 2026; #100 final fix pass, decided in design):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1069 | A run aborted while it waits for a call slot is never sent | Past 64 calls at once, a run waits in the SDK's queue for a call slot, and `engine/cancel` does not wait in that queue. So when a run's `signal` aborts while it still waits, it leaves the queue and is never sent, instead of a cancel that could miss it (D1066 waits only 1 s for its run to open) and a run that starts later with nobody listening. A run already sent is cancelled by its handle, as D1065 says. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

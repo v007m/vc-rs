@@ -47,6 +47,14 @@ const BUSY_RETRIES = 4;
 const BUSY_BACKOFF_MS = 25;
 
 type Id = number;
+
+/** How a request waits for its call slot. */
+export interface Queue {
+  /** Takes a request still waiting out of the queue, unsent, when it aborts. */
+  readonly signal?: AbortSignal | undefined;
+  /** Told each time the request goes out. */
+  readonly onSent?: () => void;
+}
 interface Pending {
   resolve(value: unknown): void;
   reject(error: Error): void;
@@ -99,16 +107,25 @@ export class JsonRpcClient {
     output.on('error', (error: Error) => this.fail(new ConnectionError(error.message)));
   }
 
-  /** Sends a request; `onEvent` receives the run events streamed for it. */
+  /**
+   * Sends a request; `onEvent` receives the run events streamed for it. While it waits for a
+   * call slot, `queue.signal` aborting takes it out of the queue unsent (D1069); `onSent` is
+   * told each time it goes out.
+   */
   async request<T>(
     method: string,
     params: unknown,
     onEvent?: (params: unknown) => void,
+    queue: Queue = {},
   ): Promise<T> {
-    const send = (): Promise<T> => this.#request<T>(method, params, onEvent);
+    const send = async (): Promise<T> => {
+      queue.signal?.throwIfAborted();
+      queue.onSent?.();
+      return this.#request<T>(method, params, onEvent);
+    };
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await (ALWAYS_THROUGH.has(method) ? send() : this.#calls.hold(send));
+        return await (ALWAYS_THROUGH.has(method) ? send() : this.#calls.hold(send, queue.signal));
       } catch (error) {
         if (!(error instanceof RpcError) || error.code !== BUSY || attempt >= BUSY_RETRIES) {
           throw error;

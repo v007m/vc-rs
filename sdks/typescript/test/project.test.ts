@@ -399,7 +399,10 @@ describe('project', () => {
     expect(error).toMatchObject({ name: 'AbortError' });
     await expect(events.next()).rejects.toBe(error);
     await vi.waitFor(() => expect(logged(log)).toContainEqual({ finished: 'sdk-1' }));
-    expect(logged(log)[0]).toEqual({ cancel: { run: 'sdk-1', level: 'CANCEL_LEVEL_STOP' } });
+    expect(logged(log).slice(0, 2)).toEqual([
+      { ran: 'sdk-1' },
+      { cancel: { run: 'sdk-1', level: 'CANCEL_LEVEL_STOP' } },
+    ]);
     await expect(p.run()).resolves.toMatchObject({ ok: true });
   });
 
@@ -409,6 +412,7 @@ describe('project', () => {
     p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
     await expect(p.run({ select: ['malformed', 'hang'] })).rejects.toThrow(/RunResponse/);
     expect(logged(log)).toEqual([
+      { ran: 'sdk-1' },
       { cancel: { run: 'sdk-1', level: 'CANCEL_LEVEL_STOP' } },
       { finished: 'sdk-1' },
       { released: expect.any(String) },
@@ -438,6 +442,28 @@ describe('project', () => {
       }
     },
   );
+
+  it('never sends a run that aborts while it waits for a call slot', async () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'vc-sdk-log-')), 'log');
+    await using p = fake('', { env: { FAKE_VC_LOG_FILE: log } });
+    const controllers = Array.from({ length: 64 }, () => new AbortController());
+    const holding = controllers.map((c) => p.run({ select: 'hang', signal: c.signal }));
+    for (const run of holding) run.catch(() => undefined);
+    await vi.waitFor(() => expect(logged(log)).toContainEqual({ ran: 'sdk-64' }));
+    const queued = new AbortController();
+    const late = p.run({ select: 'hang', signal: queued.signal });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    queued.abort();
+    await expect(late).rejects.toMatchObject({ name: 'AbortError' });
+    controllers[0]?.abort();
+    await vi.waitFor(() => expect(logged(log)).toContainEqual({ finished: 'sdk-1' }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const entries = logged(log);
+    expect(entries).not.toContainEqual({ ran: 'sdk-65' });
+    expect(entries).not.toContainEqual({ cancel: { run: 'sdk-65', level: 'CANCEL_LEVEL_STOP' } });
+    for (const c of controllers) c.abort();
+    await Promise.allSettled(holding);
+  });
 
   it('rejects with the reason the signal was aborted with', async () => {
     await using p = fake();

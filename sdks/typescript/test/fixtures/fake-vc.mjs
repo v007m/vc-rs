@@ -10,7 +10,7 @@
 // Programs follow D1046: a compile that gives a handle replaces the handles not pinned, at most 64 are pinned,
 // and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long. A run
 // selecting `hang` waits for `engine/cancel` of its handle (after a bad event, with `malformed`).
-// FAKE_VC_LOG_FILE logs each cancel, hung run's end and release, one JSON line each; a cancel
+// FAKE_VC_LOG_FILE logs each run, cancel, hung run's end and release, one JSON line each; a cancel
 // answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set.
 import { appendFileSync, writeFileSync } from 'node:fs';
 
@@ -159,6 +159,7 @@ const run = (id, params) => {
     send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: {} } });
     send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: null } });
   }
+  log({ ran: params.handle });
   event(1, { warned: { warning: { message: JSON.stringify(params) } } });
   if (params.selection?.ids?.includes('hang')) {
     if (params.selection.ids.includes('malformed')) event(2, { runStarted: { run: 'not a number' } });

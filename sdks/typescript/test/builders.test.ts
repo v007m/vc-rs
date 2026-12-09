@@ -19,6 +19,8 @@ import {
   replace,
   header,
 } from '../src/index.js';
+import { parseFrame } from '../src/builders/site.js';
+import { abortable } from '../src/engine/abort.js';
 import { emit, lineOf } from './helpers.js';
 
 const HERE = fileURLToPath(import.meta.url);
@@ -360,6 +362,29 @@ describe('apis and files', () => {
 });
 
 describe('call sites', () => {
+  it.each([
+    [
+      '    at build (/Users/me/My Projects/api tests/users.vc.ts:12:7)',
+      '/Users/me/My Projects/api tests/users.vc.ts',
+    ],
+    [
+      '    at /Users/me/My Projects/api tests/users.vc.ts:12:7',
+      '/Users/me/My Projects/api tests/users.vc.ts',
+    ],
+    [
+      '    at async build (file:///Users/me/My%20Projects/users.vc.ts:12:7)',
+      '/Users/me/My Projects/users.vc.ts',
+    ],
+    ['    at C:\\My Projects\\users.vc.ts:12:7', 'C:\\My Projects\\users.vc.ts'],
+  ])('reads a frame with spaces in its path: %s', (frame, file) => {
+    expect(parseFrame(frame)).toEqual({ file, line: 12, column: 7 });
+  });
+
+  it('skips frames that name no file', () => {
+    expect(parseFrame('    at Array.map (<anonymous>)')).toBeUndefined();
+    expect(parseFrame('    at node:internal/modules/run_main:1:2')).toBeUndefined();
+  });
+
   it('records the line and column of the call that made each node', () => {
     const t = test('a') // SITE:test
       .call('users#get') // SITE:call
@@ -389,5 +414,14 @@ describe('call sites', () => {
   it('gives a file builder the module that called testFile() or apiFile()', () => {
     expect(testFile().site.file).toBe(HERE);
     expect(apiFile().site.file).toBe(HERE);
+  });
+});
+
+describe('abortable', () => {
+  it('rejects at once with the reason of a signal already aborted', async () => {
+    const reason = new Error('stopped before it began');
+    await expect(abortable(Promise.resolve('done'), AbortSignal.abort(reason))).rejects.toBe(
+      reason,
+    );
   });
 });

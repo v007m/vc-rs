@@ -7,7 +7,10 @@ export interface CallSite {
   readonly column: number;
 }
 
-const FRAME = /\(?((?:file:\/\/)?[^()\s]+?):(\d+):(\d+)\)?$/;
+/** `at fn (path:line:col)`; the path may hold spaces, so `:line:col` at the end anchors it. */
+const IN_PARENS = /\(((?:file:\/\/)?[^()]+):(\d+):(\d+)\)$/;
+/** `at path:line:col`, a frame with no function name. */
+const BARE = /^at (?:async )?((?:file:\/\/)?[^()]+):(\d+):(\d+)$/;
 
 function sdkPrefix(): string {
   const here = fileURLToPath(import.meta.url);
@@ -20,8 +23,10 @@ function sdkPrefix(): string {
 
 const SDK_PREFIX = sdkPrefix();
 
-function parseFrame(line: string): CallSite | undefined {
-  const match = FRAME.exec(line.trim());
+/** A stack line's file, line and column, or `undefined` for a frame that names no file. */
+export function parseFrame(line: string): CallSite | undefined {
+  const frame = line.trim();
+  const match = IN_PARENS.exec(frame) ?? BARE.exec(frame);
   if (!match?.[1] || match[1].startsWith('node:')) return undefined;
   const raw = match[1];
   const file = raw.startsWith('file://') ? fileURLToPath(raw) : raw;
