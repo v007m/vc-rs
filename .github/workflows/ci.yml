@@ -64,6 +64,19 @@ jobs:
         run: |
           cargo clippy -p vc-cli -p vc-server -p vc-mcp --all-targets --features vc-cli/web-ui --locked -- -D warnings
           cargo nextest run -p vc-cli -p vc-server -p vc-mcp -p vc-demo --features vc-cli/web-ui --locked
+      # #100 (D339, D1131): the contract suite runs each scenario as YAML, as Python code tests and
+      # as TypeScript code tests through the vc the step above built, and compares the CTRF
+      # reports. It runs here, not in the SDK jobs, so vc is built once.
+      - name: sdk-contract
+        working-directory: sdks/python
+        run: |
+          pnpm --filter @v007m/vibranium-sdk run build
+          pipx install uv==0.13.6
+          uv sync --locked
+          VIBRANIUM_NODE=$(command -v node)
+          export VIBRANIUM_BIN="$GITHUB_WORKSPACE/target/debug/vc" VIBRANIUM_NODE
+          test -x "$VIBRANIUM_BIN" && test -x "$VIBRANIUM_NODE"
+          uv run pytest -q -p no:cacheprovider ../contract/test_contract.py
       # The HTML report's committed script and style match a fresh build of `web/report`.
       - name: report-check
         run: mise run report:check
