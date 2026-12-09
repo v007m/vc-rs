@@ -142,15 +142,18 @@ export function bodyPath(path: string): string {
  * A path in the response body: a check subject (`body('$.email').equals('ada@example.com')`), and,
  * where a value goes (`save`, `vars`), the template `${response.body.email}`.
  */
-export class BodyPath extends CheckSubject implements Buildable {
+export class BodyPath<P extends string = string> extends CheckSubject implements Buildable {
   readonly #template: Template;
+  /** The path as written: `body('$.id').path` is `'$.id'`. */
+  readonly path: P;
 
   /** @internal */
-  constructor(path: string) {
+  constructor(path: P) {
     const inner = bodyPath(path);
     super(['body', 'match', inner === '' ? '$' : path.startsWith('$.') ? inner : path]);
     const sep = inner === '' || inner.startsWith('[') ? '' : '.';
     this.#template = new Template(`response.body${sep}${inner}`);
+    this.path = path;
   }
 
   /** The template, with a pipe: `body('total').pipe('number')`. */
@@ -168,7 +171,7 @@ export class BodyPath extends CheckSubject implements Buildable {
 }
 
 /** A path in the response body, to check or to read: `body('$.id')`, `body('items[*].price')`. */
-export const body = (path: string): BodyPath => new BodyPath(path);
+export const body = <const P extends string>(path: P): BodyPath<P> => new BodyPath(path);
 
 /** The response status: a code (`200`), a class (`'2xx'`), several of those, or a matcher. */
 export function status(...codes: (number | string)[] | [Matcher]): Check {

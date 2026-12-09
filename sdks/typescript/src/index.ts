@@ -118,5 +118,15 @@ export {
 } from './engine/project.js';
 export { RpcError, EngineError, ConnectionError } from './rpc/client.js';
 export { FramingError } from './rpc/framing.js';
+export {
+  type TypedPath,
+  type VarValue,
+  type TypedVars,
+  type SaveValue,
+  type TypedApi,
+  TypedCall,
+  typedApi,
+  hooks,
+} from './builders/typed.js';
 export { CONTRACT_VERSION, SidecarError, VersionMismatchError } from './rpc/sidecar.js';
 export type * from './hooks.js';
