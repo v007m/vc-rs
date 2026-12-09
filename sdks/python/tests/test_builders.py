@@ -51,7 +51,9 @@ def test_emits_every_corpus_tree_as_the_typescript_emitter_does() -> None:
 
 
 def test_writes_numbers_as_the_yaml_library_does() -> None:
-    assert emit_yaml({"a": -0.0, "b": 1e21, "c": 1.5, "d": 2.0}) == "a: -0\nb: 1e+21\nc: 1.5\nd: 2\n"
+    assert (
+        emit_yaml({"a": -0.0, "b": 1e21, "c": 1.5, "d": 2.0}) == "a: -0\nb: 1e+21\nc: 1.5\nd: 2\n"
+    )
 
 
 def test_builders_are_immutable() -> None:
@@ -83,9 +85,13 @@ def test_merges_checks_on_the_same_subject() -> None:
 
 
 def test_combines_matchers_on_one_subject() -> None:
-    tree = test_file().tests(test("t").call("a").expect(body("n").matches(is_.gt(1).and_(is_.lt(5)))))
+    tree = test_file().tests(
+        test("t").call("a").expect(body("n").matches(is_.gt(1).and_(is_.lt(5))))
+    )
     assert load_yaml(emit_yaml(tree.build().tree)) == {
-        "tests": [{"id": "t", "call": "a", "expect": {"body": {"match": {"n": {"$gt": 1, "$lt": 5}}}}}]
+        "tests": [
+            {"id": "t", "call": "a", "expect": {"body": {"match": {"n": {"$gt": 1, "$lt": 5}}}}}
+        ]
     }
 
 

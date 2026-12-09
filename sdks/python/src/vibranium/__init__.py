@@ -1,9 +1,10 @@
 """Vibranium tests in Python: builders that write the same `*.test.yaml` and `*.api.yaml` trees as
 hand-written files, and a project that compiles and runs them through `vc sdk serve`."""
 
+from vibranium._abort import Abort, Cancelled
 from vibranium._actions import Action, CallAction, OtherAction, call, command, fn, reuse
 from vibranium._api import ApiBuilder, ApiType, HttpMethod, api
-from vibranium._callback import Callback, CallbackContext
+from vibranium._callback import Callback, CallbackContext, CallbackEntry
 from vibranium._checks import (
     BodyPath,
     Check,
@@ -26,7 +27,17 @@ from vibranium._checks import (
     timing,
     trailer,
 )
+from vibranium._diagnostics import CompileError, Diagnostic, Fix, Label, Location, format_diagnostic
 from vibranium._emit import emit_yaml
+from vibranium._errors import (
+    ConnectionLost,
+    EngineError,
+    OptionError,
+    RpcError,
+    SidecarError,
+    VersionMismatchError,
+)
+from vibranium._events import RunEvent
 from vibranium._files import (
     ApiFileBuilder,
     BuiltFile,
@@ -44,7 +55,26 @@ from vibranium._from_yaml import from_yaml
 from vibranium._matchers import Format, JsonType, Matchable, Matcher, is_
 from vibranium._node import UNSET, Plain, Unset, Valueish
 from vibranium._paths import BUILD_ROOT, file_id, overlay_path
+from vibranium._project import Project, RunHandle, project
 from vibranium._request import receive, send
+from vibranium._results import (
+    AddedFile,
+    CallOptions,
+    CallResult,
+    ExportResult,
+    Plan,
+    ProjectOptions,
+    RunFilter,
+    RunnerOnly,
+    RunOptions,
+    RunResult,
+    RunStatus,
+    SavedValue,
+    SelectOptions,
+    SetValue,
+    Totals,
+)
+from vibranium._sidecar import CONTRACT_VERSION
 from vibranium._site import CallSite, format_site
 from vibranium._testcase import TestBuilder, test
 from vibranium._values import (
@@ -68,38 +98,71 @@ from vibranium._values import (
 
 __all__ = [
     "BUILD_ROOT",
+    "CONTRACT_VERSION",
     "UNSET",
+    "Abort",
     "Action",
+    "AddedFile",
     "ApiBuilder",
     "ApiFileBuilder",
     "ApiType",
     "BodyPath",
     "BuiltFile",
     "CallAction",
+    "CallOptions",
+    "CallResult",
     "CallSite",
     "Callback",
     "CallbackContext",
+    "CallbackEntry",
+    "Cancelled",
     "Check",
     "CheckLike",
     "CheckSubject",
+    "CompileError",
+    "ConnectionLost",
+    "Diagnostic",
+    "EngineError",
     "Expect",
+    "ExportResult",
     "FileBuilder",
     "FileKind",
+    "Fix",
     "Format",
     "HttpMethod",
     "JsonType",
+    "Label",
     "LoadFileBuilder",
     "LoadMetric",
+    "Location",
     "Matchable",
     "Matcher",
+    "OptionError",
     "OtherAction",
     "Plain",
+    "Plan",
+    "Project",
+    "ProjectOptions",
+    "RpcError",
+    "RunEvent",
+    "RunFilter",
+    "RunHandle",
+    "RunOptions",
+    "RunResult",
+    "RunStatus",
+    "RunnerOnly",
+    "SavedValue",
+    "SelectOptions",
+    "SetValue",
+    "SidecarError",
     "Template",
     "TestBuilder",
     "TestFileBuilder",
+    "Totals",
     "Unset",
     "Valueish",
     "VarsFileBuilder",
+    "VersionMismatchError",
     "api",
     "api_file",
     "body",
@@ -120,6 +183,7 @@ __all__ = [
     "file",
     "file_id",
     "fn",
+    "format_diagnostic",
     "format_site",
     "from_yaml",
     "generator",
@@ -130,6 +194,7 @@ __all__ = [
     "load_file",
     "messages",
     "overlay_path",
+    "project",
     "receive",
     "replace",
     "request",

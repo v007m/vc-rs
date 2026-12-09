@@ -288,30 +288,34 @@ class CheckResponse(_message.Message):
     def __init__(self, diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., checked: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class PlanRequest(_message.Message):
-    __slots__ = ("selection", "profiles", "sets", "repeat")
+    __slots__ = ("selection", "profiles", "sets", "repeat", "program")
     SELECTION_FIELD_NUMBER: _ClassVar[int]
     PROFILES_FIELD_NUMBER: _ClassVar[int]
     SETS_FIELD_NUMBER: _ClassVar[int]
     REPEAT_FIELD_NUMBER: _ClassVar[int]
+    PROGRAM_FIELD_NUMBER: _ClassVar[int]
     selection: Selection
     profiles: _containers.RepeatedScalarFieldContainer[str]
     sets: _containers.RepeatedScalarFieldContainer[str]
     repeat: int
-    def __init__(self, selection: _Optional[_Union[Selection, _Mapping]] = ..., profiles: _Optional[_Iterable[str]] = ..., sets: _Optional[_Iterable[str]] = ..., repeat: _Optional[int] = ...) -> None: ...
+    program: str
+    def __init__(self, selection: _Optional[_Union[Selection, _Mapping]] = ..., profiles: _Optional[_Iterable[str]] = ..., sets: _Optional[_Iterable[str]] = ..., repeat: _Optional[int] = ..., program: _Optional[str] = ...) -> None: ...
 
 class PlanResponse(_message.Message):
-    __slots__ = ("line", "tree", "plan_json", "instances", "notices")
+    __slots__ = ("line", "tree", "plan_json", "instances", "notices", "planned")
     LINE_FIELD_NUMBER: _ClassVar[int]
     TREE_FIELD_NUMBER: _ClassVar[int]
     PLAN_JSON_FIELD_NUMBER: _ClassVar[int]
     INSTANCES_FIELD_NUMBER: _ClassVar[int]
     NOTICES_FIELD_NUMBER: _ClassVar[int]
+    PLANNED_FIELD_NUMBER: _ClassVar[int]
     line: str
     tree: str
     plan_json: str
     instances: int
     notices: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, line: _Optional[str] = ..., tree: _Optional[str] = ..., plan_json: _Optional[str] = ..., instances: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ...) -> None: ...
+    planned: _containers.RepeatedCompositeFieldContainer[_events_pb2.PlannedInstance]
+    def __init__(self, line: _Optional[str] = ..., tree: _Optional[str] = ..., plan_json: _Optional[str] = ..., instances: _Optional[int] = ..., notices: _Optional[_Iterable[str]] = ..., planned: _Optional[_Iterable[_Union[_events_pb2.PlannedInstance, _Mapping]]] = ...) -> None: ...
 
 class RunRequest(_message.Message):
     __slots__ = ("selection", "profiles", "sets", "repeat", "seed", "bail", "concurrency", "failed", "no_cache", "handle", "record", "strict", "reports", "out", "single_file", "program")
@@ -2007,7 +2011,7 @@ class ExportRequest(_message.Message):
     def __init__(self, program: _Optional[str] = ...) -> None: ...
 
 class ExportResponse(_message.Message):
-    __slots__ = ("files",)
+    __slots__ = ("files", "runner_only")
     class FilesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -2016,8 +2020,20 @@ class ExportResponse(_message.Message):
         value: str
         def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
     FILES_FIELD_NUMBER: _ClassVar[int]
+    RUNNER_ONLY_FIELD_NUMBER: _ClassVar[int]
     files: _containers.ScalarMap[str, str]
-    def __init__(self, files: _Optional[_Mapping[str, str]] = ...) -> None: ...
+    runner_only: _containers.RepeatedCompositeFieldContainer[RunnerOnly]
+    def __init__(self, files: _Optional[_Mapping[str, str]] = ..., runner_only: _Optional[_Iterable[_Union[RunnerOnly, _Mapping]]] = ...) -> None: ...
+
+class RunnerOnly(_message.Message):
+    __slots__ = ("path", "test", "callbacks")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    TEST_FIELD_NUMBER: _ClassVar[int]
+    CALLBACKS_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    test: str
+    callbacks: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, path: _Optional[str] = ..., test: _Optional[str] = ..., callbacks: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ReleaseRequest(_message.Message):
     __slots__ = ("program",)
