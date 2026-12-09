@@ -17,6 +17,9 @@ import {
   type ListRunsRequestJson,
   type ListRunsResponseJson,
   ListRunsResponseSchema,
+  type PlanRequestJson,
+  type PlanResponseJson,
+  PlanResponseSchema,
   type RunRequestJson,
   RunResponseSchema,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
@@ -155,6 +158,10 @@ export class EngineClient {
       stop();
       throw error;
     }
+  }
+
+  async plan(request: PlanRequestJson): Promise<PlanResponseJson> {
+    return checked(PlanResponseSchema, await this.#rpc.request('engine/plan', request));
   }
 
   async export(program: string): Promise<ExportResponseJson> {

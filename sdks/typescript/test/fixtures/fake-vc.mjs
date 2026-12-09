@@ -16,9 +16,11 @@
 // answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set.
 // With FAKE_VC_EXPORT=echo, `engine/export` gives the program's overlay back, cut as D1075 cuts:
 // a test holding `callback:` goes, an api file holding one goes whole, and so does a test file
-// left with no test; each cut is listed in `runnerOnly`.
+// left with no test; each cut is listed in `runnerOnly`. With FAKE_VC_TESTS=1, `engine/plan` and
+// `engine/run` plan and run the project's tests as fake-tests.mjs says.
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { isSeq, parseDocument } from 'yaml';
+import { instances, planned, result } from './fake-tests.mjs';
 
 const log = (entry) => {
   if (process.env.FAKE_VC_LOG_FILE) appendFileSync(process.env.FAKE_VC_LOG_FILE, `${JSON.stringify(entry)}\n`);
@@ -183,6 +185,11 @@ const handlers = {
     if (refusal) throw engineError(refusal, `cancel refused: ${refusal}`);
     return {};
   },
+  'engine/plan': (params) => {
+    if (params.program) known(params.program);
+    const found = instances(overlays.get(params.program) ?? {}, params);
+    return { line: `${found.length} instances`, instances: found.length, planned: found.map(planned) };
+  },
   'engine/listRuns': () => ({ runs: [] }),
   'engine/getRun': ({ id }) => {
     if (id === '404') throw { code: -32000, message: 'no run 404', data: { code: 'not_found' } };
@@ -199,6 +206,14 @@ const run = (id, params) => {
     }
   }
   const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { event: { seq: String(seq), ...body } } } });
+  if (process.env.FAKE_VC_TESTS === '1') {
+    log({ ran: params.handle, ids: params.selection?.ids ?? [] });
+    const ran = instances(overlays.get(params.program) ?? {}, params).map((item) => ({ instance: item.instance, test: result(item) }));
+    ran.forEach((finished, n) => event(n + 1, { testFinished: finished }));
+    const failed = ran.some(({ test }) => test.status === 'TEST_STATUS_FAILED');
+    event(ran.length + 1, { runFinished: { status: failed ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: {} } });
+    return send({ id, result: null });
+  }
   if (params.selection?.ids?.includes('empty')) {
     send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id } });
     send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: {} } });

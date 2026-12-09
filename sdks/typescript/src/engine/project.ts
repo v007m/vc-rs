@@ -23,6 +23,8 @@ import { EventStream, type RunEvent, toRunEvent } from './events.js';
 import { abortable } from './abort.js';
 import { parseResponse } from './responses.js';
 import { MOST_PINNED, Slots } from '../rpc/slots.js';
+import { type PlanResult, type SelectOptions, plannedInstance, selection } from './plan.js';
+import { type CallSite } from '../builders/site.js';
 
 /** The request vc sends to run an inline function (D1072). */
 const CALLBACK_INVOKE = 'callback.invoke';
@@ -52,13 +54,7 @@ export interface Overrides {
   readonly sets?: Readonly<Record<string, SetValue>>;
 }
 
-export interface RunOptions extends Overrides {
-  /** Test, file or api IDs: `users.crud#getsCreatedUser`, `users.crud`, `users.crud#rejectsBadEmail:2`. */
-  readonly select?: string | readonly string[];
-  readonly tags?: readonly string[];
-  readonly paths?: readonly string[];
-  readonly grep?: string;
-  readonly includeSkipped?: boolean;
+export interface RunOptions extends Overrides, SelectOptions {
   readonly repeat?: number;
   /** Replays a run with its seed. */
   readonly seed?: string | number | bigint;
@@ -105,6 +101,11 @@ export interface RunResult {
    * that gives a program runs, as `vc run` does, with any errors only checks find (D1064).
    */
   readonly diagnostics: readonly Diagnostic[];
+}
+
+/** What `plan()` takes: a selection, profiles and overrides, and a repeat count. */
+export interface PlanOptions extends Overrides, SelectOptions {
+  readonly repeat?: number;
 }
 
 /** A test, or a whole file, the export left out because only this process can run it (D1075). */
@@ -290,6 +291,38 @@ export class Project implements AsyncDisposable {
     });
   }
 
+  /**
+   * The test instances a run with `options` would run, in run order, as `vc plan` lists them
+   * (D1076): one per example row and repeat. Nothing runs and no secret is loaded.
+   */
+  async plan(options: PlanOptions = {}): Promise<PlanResult> {
+    const request = (program: string | undefined) => ({
+      selection: selection(options),
+      ...this.#overrides(options),
+      ...(options.repeat === undefined ? {} : { repeat: options.repeat }),
+      ...(program ? { program } : {}),
+    });
+    const planned = async ({ handle, diagnostics }: Program, engine: EngineClient) => {
+      const response = await engine.plan(request(handle));
+      return {
+        line: response.line ?? '',
+        instances: (response.planned ?? []).map(plannedInstance),
+        notices: response.notices ?? [],
+        diagnostics,
+      };
+    };
+    if (this.#files.size > 0) return this.#withProgram(true, planned);
+    return planned({ handle: undefined, diagnostics: [] }, await this.#engine());
+  }
+
+  /**
+   * The builder call behind a place in a file `add()` added, given as the engine gives places:
+   * its project path and 1-based line and column; `undefined` for any other file.
+   */
+  siteOf(path: string, line: number, column: number): CallSite | undefined {
+    return this.#files.get(path)?.map.siteAt(line, column);
+  }
+
   /** Runs tests; with no selection, every test in the project. */
   run(options: RunOptions = {}): RunHandle {
     const events = new EventStream<RunEvent>();
@@ -456,13 +489,7 @@ export class Project implements AsyncDisposable {
   #runRequest(options: RunOptions, program: string | undefined, run: string): RunRequestJson {
     return {
       handle: run,
-      selection: {
-        ids: list(options.select),
-        tags: [...(options.tags ?? [])],
-        paths: [...(options.paths ?? [])],
-        ...(options.grep === undefined ? {} : { grep: options.grep }),
-        includeSkipped: options.includeSkipped ?? false,
-      },
+      selection: selection(options),
       ...this.#overrides(options),
       ...(options.repeat === undefined ? {} : { repeat: options.repeat }),
       ...(options.seed === undefined ? {} : { seed: String(options.seed) }),

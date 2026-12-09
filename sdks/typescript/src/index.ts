@@ -99,12 +99,14 @@ export {
   CompileError,
 } from './engine/diagnostics.js';
 export { type RunEvent } from './engine/events.js';
+export { type SelectOptions, type PlannedInstance, type PlanResult } from './engine/plan.js';
 export { OptionError } from './engine/errors.js';
 export {
   type SetValue,
   type ProjectOptions,
   type Overrides,
   type RunOptions,
+  type PlanOptions,
   type RunStatus,
   type Totals,
   type RunResult,
@@ -150,6 +152,6 @@ export {
   FAILED,
   build,
 } from './build/build.js';
-export { findModules, loadModule } from './build/collect.js';
+export { buildersOf, findModules, loadModule } from './build/collect.js';
 export { type FrozenValue } from './build/frozen.js';
 export { type LineMap } from './build/maps.js';
