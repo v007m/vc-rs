@@ -7,20 +7,35 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncReadExt as _, AsyncWrit
 /// The largest message a plugin may send: 16 MiB.
 pub const MAX_MESSAGE: usize = 16 * 1024 * 1024;
 
+/// The longest header line read, end of line included; a longer one is refused unread.
+const MAX_HEADER: usize = 1024;
+
 /// Reads the next message: `None` once the stream ends between messages.
 ///
 /// # Errors
 ///
-/// Why the bytes are not a message: a missing or bad `Content-Length`, a body over
-/// [`MAX_MESSAGE`], a stream that ends inside one, or a body that is not JSON.
+/// Why the bytes are not a message: those of [`read_body`], or a body that is not JSON.
 pub async fn read<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<Value>, String> {
+    let Some(body) = read_body(reader).await? else { return Ok(None) };
+    serde_json::from_slice(&body).map(Some).map_err(|error| format!("a message is not JSON: {error}"))
+}
+
+/// Reads the next message's body, unparsed, so a body that is not JSON leaves the stream at
+/// the next message: `None` once the stream ends between messages.
+///
+/// # Errors
+///
+/// Why the bytes are not a message: a header line over 1 KiB, a missing or bad
+/// `Content-Length`, a body over [`MAX_MESSAGE`], or a stream that ends inside one. After an
+/// error the stream is no longer at a message.
+pub async fn read_body<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Result<Option<Vec<u8>>, String> {
     let Some(length) = content_length(reader).await? else { return Ok(None) };
     if length > MAX_MESSAGE {
         return Err(format!("a message of {length} bytes is over the {MAX_MESSAGE}-byte limit"));
     }
     let mut body = vec![0; length];
     reader.read_exact(&mut body).await.map_err(|error| format!("the stream ended inside a message: {error}"))?;
-    serde_json::from_slice(&body).map(Some).map_err(|error| format!("a message is not JSON: {error}"))
+    Ok(Some(body))
 }
 
 /// Writes `message` with its header.
@@ -40,7 +55,11 @@ async fn content_length<R: AsyncBufRead + Unpin + Send>(reader: &mut R) -> Resul
     let mut line = String::new();
     loop {
         line.clear();
-        let read = reader.read_line(&mut line).await.map_err(|error| format!("cannot read a header: {error}"))?;
+        let limited = (&mut *reader).take(MAX_HEADER as u64).read_line(&mut line).await;
+        let read = limited.map_err(|error| format!("cannot read a header: {error}"))?;
+        if read == MAX_HEADER && !line.ends_with('\n') {
+            return Err(format!("a header line is over {MAX_HEADER} bytes"));
+        }
         if read == 0 {
             return length.map_or(Ok(None), |_| Err("the stream ended inside the headers".to_owned()));
         }
@@ -66,7 +85,7 @@ fn header_length(header: &str) -> Result<Option<usize>, String> {
 mod tests {
     use serde_json::json;
 
-    use super::{MAX_MESSAGE, read, write};
+    use super::{MAX_MESSAGE, read, read_body, write};
 
     #[tokio::test]
     async fn a_written_message_reads_back_and_the_end_is_none() {
@@ -101,5 +120,25 @@ mod tests {
         }
         let huge = format!("Content-Length: {}\r\n\r\n", MAX_MESSAGE + 1);
         assert!(read(&mut huge.as_bytes()).await.unwrap_err().contains("over the"));
+        let overflow = format!("Content-Length: 1{}\r\n\r\n", "0".repeat(40));
+        assert!(read(&mut overflow.as_bytes()).await.unwrap_err().contains("is not a Content-Length"));
+        let negative: &[u8] = b"Content-Length: -1\r\n\r\n";
+        assert!(read(&mut { negative }).await.unwrap_err().contains("is not a Content-Length"));
+    }
+
+    #[tokio::test]
+    async fn a_header_line_over_the_limit_is_refused_unread() {
+        let endless = format!("X-Pad: {}", "a".repeat(64 * 1024));
+        let refused = read(&mut endless.as_bytes()).await.unwrap_err();
+        assert_eq!(refused, "a header line is over 1024 bytes");
+        let long = format!("X-Pad: {}\r\nContent-Length: 2\r\n\r\n{{}}", "a".repeat(1000));
+        assert_eq!(read(&mut long.as_bytes()).await, Ok(Some(json!({}))), "a long line under the limit is read");
+    }
+
+    #[tokio::test]
+    async fn a_body_that_is_not_json_leaves_the_stream_at_the_next_message() {
+        let mut reader: &[u8] = b"Content-Length: 3\r\n\r\nnotContent-Length: 2\r\n\r\n{}";
+        assert_eq!(read_body(&mut reader).await, Ok(Some(b"not".to_vec())));
+        assert_eq!(read(&mut reader).await, Ok(Some(json!({}))));
     }
 }

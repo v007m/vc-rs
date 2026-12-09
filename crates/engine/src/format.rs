@@ -75,15 +75,19 @@ impl Engine {
     /// [`EngineError::Edit`] when the editor does not open `path` (as [`Engine::read_file`]),
     /// or the text does not parse or cannot be formatted without changing what it says.
     pub fn format_text(&self, path: &str, text: &str, strip_comments: bool) -> Result<String, EngineError> {
-        let path = self.editor_path(path)?;
-        let kind = FileKind::from_path(&path).ok_or_else(|| internal(format!("{path} has no kind")))?;
-        let shown = path.to_string();
-        let file = source_file(path, text.as_bytes().to_vec()).map_err(internal)?;
-        let opened = Authoring::open((SourceFileId::new(0), &file))?;
-        opened.document.format(&HouseStyle { kind, strip: strip_comments }).map_err(|error| {
-            refused(format!("{shown}: {error}"), "format it by hand, or move the comment out of the `[..]` or `{..}`")
-        })
+        formatted(self.editor_path(path)?, text, strip_comments)
     }
+}
+
+/// `text`, the file at `path`, in the house style, without or with its comments.
+pub fn formatted(path: SourcePath, text: &str, strip_comments: bool) -> Result<String, EngineError> {
+    let kind = FileKind::from_path(&path).ok_or_else(|| internal(format!("{path} has no kind")))?;
+    let shown = path.to_string();
+    let file = source_file(path, text.as_bytes().to_vec()).map_err(internal)?;
+    let opened = Authoring::open((SourceFileId::new(0), &file))?;
+    opened.document.format(&HouseStyle { kind, strip: strip_comments }).map_err(|error| {
+        refused(format!("{shown}: {error}"), "format it by hand, or move the comment out of the `[..]` or `{..}`")
+    })
 }
 
 /// `text`, a new file at `path` of kind `kind`, in the house style.

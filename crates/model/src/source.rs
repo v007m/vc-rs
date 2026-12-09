@@ -180,6 +180,17 @@ const KIND_PATTERNS: [(&str, FileKind); 8] = [
 /// The extensions a definition file may carry: YAML or JSON (D18).
 const FILE_EXTENSIONS: [&str; 2] = ["yaml", "json"];
 
+/// The folders `vc build` writes code tests to as YAML, one per SDK language, each mirroring the
+/// source paths below it (D335).
+pub const BUILD_ROOTS: [&str; 2] = [".vibranium/build/ts/", ".vibranium/build/py/"];
+
+/// The path a file in a [`BUILD_ROOTS`] folder mirrors: `services/users/crud.test.yaml` for
+/// `.vibranium/build/ts/services/users/crud.test.yaml`; `None` for a path outside them.
+#[must_use]
+pub fn build_mirror(path: &str) -> Option<&str> {
+    BUILD_ROOTS.iter().find_map(|root| path.strip_prefix(root))
+}
+
 /// The names the root config may have, in YAML and JSON (D18). A project has one of them.
 pub const CONFIG_FILES: [&str; 2] = ["vibranium.config.yaml", "vibranium.config.json"];
 
@@ -229,9 +240,11 @@ impl FileKind {
     }
 
     /// The ID of a file of this kind at `path`: the root folder and kind suffix dropped, the rest
-    /// joined with dots, and an api file named like its folder collapsed (D139, D142).
+    /// joined with dots, and an api file named like its folder collapsed (D139, D142). A file
+    /// `vc build` wrote has the ID of the path it mirrors ([`build_mirror`], D335).
     #[must_use]
     pub fn file_id(self, path: &str) -> String {
+        let path = build_mirror(path).unwrap_or(path);
         let path = ["services/", "load/"].iter().find_map(|root| path.strip_prefix(root)).unwrap_or(path);
         let name = self.name();
         let stripped = FILE_EXTENSIONS.iter().find_map(|ext| path.strip_suffix(&format!(".{name}.{ext}")));

@@ -3020,6 +3020,7 @@ impl<'de> serde_core::de::Deserialize<'de> for vc_model::VarName
 pub fn vc_model::VarName::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub const vc_model::AUTH_NEEDS: [(&str, &[&str]); 13]
 pub const vc_model::AUTH_OWN_NEEDS: [(&str, &[&str]); 1]
+pub const vc_model::BUILD_ROOTS: [&str; 2]
 pub const vc_model::CONFIG_FILES: [&str; 2]
 pub const vc_model::DEFAULT_KEEP: u32
 pub const vc_model::DEFAULT_MAX_BODY: vc_model::Size
@@ -3035,6 +3036,7 @@ pub const vc_model::YML_NOT_READ: &str
 pub fn vc_model::auth_needs(&str) -> core::option::Option<&'static [&'static str]>
 pub fn vc_model::auth_own_needs(&str) -> &'static [&'static str]
 pub fn vc_model::basename(&str) -> &str
+pub fn vc_model::build_mirror(&str) -> core::option::Option<&str>
 pub fn vc_model::check_detail(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label(&vc_model::CheckResult) -> alloc::string::String
 pub fn vc_model::check_label_of(vc_model::CheckKind, core::option::Option<&vc_model::Path>) -> alloc::string::String

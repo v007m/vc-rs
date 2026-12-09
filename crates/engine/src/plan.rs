@@ -99,6 +99,9 @@ pub struct Prepared {
 /// runs again, `--seed`, which the example rows are drawn with too, and `--strict` (D248).
 #[derive(Default)]
 pub struct Extra {
+    /// A program compiled already, from an SDK's overlays (D334), planned in place of the
+    /// project on disk.
+    pub program: Option<Arc<Program>>,
     pub flags: Vec<ConfigEntry>,
     pub rerun: Vec<TestRow>,
     pub seed: Option<u64>,
@@ -135,10 +138,10 @@ impl Engine {
 
     /// Reads the settings, compiles, applies the settings, picks the profiles and plans.
     pub(crate) fn prepare(&self, request: &PlanRequest, extra: Extra) -> Result<Prepared, EngineError> {
-        let Extra { mut flags, rerun, seed, strict } = extra;
+        let Extra { program, mut flags, rerun, seed, strict } = extra;
         flags.splice(0..0, profile_flag(&request.profiles));
         let Layered { mut program, notices, mut settings, environment, dot_env, .. } =
-            self.layered(&request.sets, &flags)?;
+            self.layered_for(program, (&request.sets, &flags))?;
         settings.apply(&mut program);
         settings.repeat = request.repeat;
         let (profiles, names) = profiles(&program, settings.profiles.as_ref())?;

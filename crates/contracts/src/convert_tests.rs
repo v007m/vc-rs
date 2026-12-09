@@ -56,3 +56,25 @@ fn every_status_keeps_its_proto_number() {
         assert_eq!(wire::TestStatus::from(status) as i32, number);
     }
 }
+
+#[test]
+fn the_sdk_messages_round_trip_in_binary() {
+    use crate::engine::v1::{
+        CompileRequest, CompileResponse, Diagnostic, ExportRequest, ExportResponse, InitializeRequest,
+        InitializeResponse, ReleaseRequest, RunRequest,
+    };
+    fn again<M: prost::Message + Default + PartialEq + std::fmt::Debug>(message: &M) {
+        assert_eq!(&M::decode(message.encode_to_vec().as_slice()).unwrap(), message);
+    }
+    let file = || [("services/users/extra.test.yaml".to_owned(), "tests: []\n".to_owned())].into();
+    again(&InitializeRequest { contract_version: "1.0.0".to_owned() });
+    again(&InitializeResponse { contract_version: "1.0.0".to_owned(), vc_version: "0.1.0".to_owned() });
+    again(&CompileRequest { overlay: file(), pin: true });
+    let diagnostic = Diagnostic { code: "V2001".to_owned(), ..Diagnostic::default() };
+    let notices = vec!["a notice".to_owned()];
+    again(&CompileResponse { program: "p1".to_owned(), diagnostics: vec![diagnostic], checked: 3, notices });
+    again(&ExportRequest { program: "p1".to_owned() });
+    again(&ExportResponse { files: file() });
+    again(&ReleaseRequest { program: "p1".to_owned() });
+    again(&RunRequest { program: "p2".to_owned(), ..RunRequest::default() });
+}

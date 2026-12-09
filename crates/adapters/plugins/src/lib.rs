@@ -31,6 +31,7 @@ mod store;
 
 pub use confine::{Confiner, LAUNCHER_ARG, launch};
 pub use found::entry_found;
+pub use framing::{MAX_MESSAGE as MAX_FRAME, read_body as read_frame, write as write_frame};
 pub use host::{DATA_ENV, PROTOCOL_VERSION, StdioPluginHost};
 pub use stderr_log::{LOG_LIMIT, STDERR_LOG};
 pub use store::FsPluginStore;

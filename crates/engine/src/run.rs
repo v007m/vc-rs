@@ -23,7 +23,7 @@ use crate::plugin_hosts::Hosts;
 use crate::reporting::{self, Chosen, Reported, Reporters, Setup};
 use crate::run_feed::Watching;
 use crate::secured::Secured;
-use crate::{Engine, EngineError, Interrupts, RunRequest, history, notify};
+use crate::{CompiledProgram, Engine, EngineError, Interrupts, RunRequest, history, notify};
 
 /// Room for this many events between the bus and the reporters before they miss some.
 const FEED: usize = 65_536;
@@ -295,7 +295,8 @@ fn unwritten(chosen: Chosen) -> Chosen {
 
 /// What the run adds to its plan request: `rerun`, its setting flags, `--seed` and `--strict`.
 fn extra(request: &RunRequest, rerun: Vec<TestRow>) -> Extra {
-    Extra { flags: request.flags(), rerun, seed: request.seed, strict: request.strict }
+    let program = request.program.as_ref().map(CompiledProgram::program);
+    Extra { program, flags: request.flags(), rerun, seed: request.seed, strict: request.strict }
 }
 
 /// What a run's end needs besides its reporters: the seed and whether the run generated data
