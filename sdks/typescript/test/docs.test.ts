@@ -7,7 +7,8 @@ import { FileBuilder, emitYaml } from '../src/index.js';
 
 /**
  * The guides' code examples run: each `ts` block titled `….vc.ts` is imported as written, and the
- * file it exports must emit the `yaml` block that follows it.
+ * file it exports must emit the `yaml` block that follows it. Other `ts` blocks with a `.ts` title,
+ * such as `vc.gen.ts`, are written beside them for those examples to import.
  */
 
 const GUIDES = fileURLToPath(new URL('../../../site/src/content/docs/guides/', import.meta.url));
@@ -21,14 +22,24 @@ interface Example {
 
 const BLOCK = /```(\w+)([^\n]*)\n([\s\S]*?)\n```/g;
 
-/** The `.vc.ts` blocks of a guide, each with the `yaml` block after it. */
-function examples(guide: string): Example[] {
+interface Block {
+  readonly lang: string;
+  readonly title: string;
+  readonly body: string;
+}
+
+function blocksOf(guide: string): Block[] {
   const text = readFileSync(join(GUIDES, guide), 'utf8');
-  const blocks = [...text.matchAll(BLOCK)].map(([, lang, meta, body]) => ({
+  return [...text.matchAll(BLOCK)].map(([, lang, meta, body]) => ({
     lang: lang as string,
     title: /title="([^"]+)"/.exec(meta as string)?.[1] ?? '',
     body: body as string,
   }));
+}
+
+/** The `.vc.ts` blocks of a guide, each with the `yaml` block after it. */
+function examples(guide: string): Example[] {
+  const blocks = blocksOf(guide);
   return blocks.flatMap((block, index) => {
     const next = blocks[index + 1];
     if (block.lang !== 'ts' || !block.title.endsWith('.vc.ts')) return [];
@@ -40,16 +51,30 @@ function examples(guide: string): Example[] {
 
 const scratch = mkdtempSync(join(tmpdir(), 'vc-docs-'));
 
-async function load(example: Example): Promise<FileBuilder[]> {
-  const path = join(scratch, example.title);
+function place(title: string, code: string): string {
+  const path = join(scratch, title);
   mkdirSync(join(path, '..'), { recursive: true });
-  writeFileSync(path, example.code.replaceAll("'@v007m/vibranium-sdk'", `'${SDK}'`));
+  writeFileSync(path, code.replaceAll("'@v007m/vibranium-sdk'", `'${SDK}'`));
+  return path;
+}
+
+/** Writes the guide's support modules, the `.ts` blocks that are not examples. */
+function support(guide: string): void {
+  for (const block of blocksOf(guide)) {
+    const helper = block.title.endsWith('.ts') && !block.title.endsWith('.vc.ts');
+    if (block.lang === 'ts' && helper) place(block.title, block.body);
+  }
+}
+
+async function load(example: Example): Promise<FileBuilder[]> {
+  const path = place(example.title, example.code);
   const module = (await import(pathToFileURL(path).href)) as Record<string, unknown>;
   return Object.values(module).filter((value) => value instanceof FileBuilder);
 }
 
 describe.each(['typescript-sdk.mdx'])('the examples of %s', (guide) => {
   const found = examples(guide);
+  support(guide);
 
   it('has examples', () => {
     expect(found.length).toBeGreaterThan(0);
