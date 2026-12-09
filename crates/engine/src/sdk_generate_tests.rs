@@ -193,7 +193,7 @@ fn python_with_no_hooks_types_the_name_as_a_string_and_shuns_builtins() {
 fn python_puts_one_hook_name_per_line_when_they_do_not_fit_on_one() {
     let names =
         ["seedsTheProductCatalogue", "removesEveryTestCustomer", "signsTheWebhookPayload", "checksTheOrderTotals"];
-    let text: String = names.iter().map(|name| format!("export function {name}() {{}}\n")).collect();
+    let text = names.map(|name| format!("export function {name}() {{}}\n")).concat();
     let engine = engine(&[CONFIG, ORDERS, ("hooks/long.ts", text.as_bytes())]);
     let files = engine.sdk_generate(&SdkGenerateRequest { lang: SdkLang::Py, files: Vec::new() }).unwrap().files;
     let wrapped = "HookName = Literal[\n    \"checksTheOrderTotals\",\n    \"removesEveryTestCustomer\",\n    \"seedsTheProductCatalogue\",\n    \"signsTheWebhookPayload\",\n]\n";

@@ -1,5 +1,5 @@
 //! The `vc_gen` package (D1078): `vc_gen/<file ID, . as _>.py` per api file, with a keyword-only
-//! function per api that gives an `api_call(...)`, with snake_case parameters and no default for a
+//! function per api that gives an `api_call(...)`, with `snake_case` parameters and no default for a
 //! var the api needs (D1134); `vc_gen/hooks.py` with the hook names, which `hook()` takes; and
 //! `vc_gen/__init__.py`. Each module sets `__vibranium_generated__`, so the SDK records call sites
 //! past it.
@@ -163,7 +163,7 @@ fn function(name: &str, api: &ApiShape) -> String {
     text
 }
 
-/// Each var's parameter, snake_case, with no default when nothing gives the var a value; and how
+/// Each var's parameter, `snake_case`, with no default when nothing gives the var a value; and how
 /// the call passes it on by the var's own name (`userId=user_id`, or `**{"from": from_}`).
 fn parameters(api: &ApiShape) -> (Vec<String>, Vec<String>) {
     let mut taken: Vec<String> = IMPORTED.iter().map(|&name| name.to_owned()).collect();
@@ -222,8 +222,12 @@ fn literal(names: &[String]) -> String {
     if line.len() <= WIDEST {
         return format!("\n{line}\n");
     }
-    let names: String = names.iter().map(|name| format!("    {name},\n")).collect();
-    format!("\nHookName = Literal[\n{names}]\n")
+    let mut text = String::from("\nHookName = Literal[\n");
+    for name in names {
+        let _ = writeln!(text, "    {name},");
+    }
+    text.push_str("]\n");
+    text
 }
 
 /// `name`, with `_` added until it is no keyword or builtin and not in `taken`.
