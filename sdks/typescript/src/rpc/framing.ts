@@ -1,0 +1,81 @@
+/** The largest message either side sends, as `vc sdk serve` caps it. */
+export const MAX_MESSAGE = 16 * 1024 * 1024;
+
+const SEPARATOR = Buffer.from('\r\n\r\n');
+/** The most header bytes read before a header block is called malformed. */
+const MAX_HEADER = 8 * 1024;
+
+/** A stream that does not follow the `Content-Length` framing. */
+export class FramingError extends Error {
+  override readonly name = 'FramingError';
+}
+
+/** One message with its `Content-Length` header, as LSP and `vc sdk serve` frame them. */
+export function encodeFrame(message: unknown): Buffer {
+  const body = Buffer.from(JSON.stringify(message), 'utf8');
+  if (body.length > MAX_MESSAGE) {
+    throw new FramingError(
+      `a message of ${body.length} bytes is over the ${MAX_MESSAGE}-byte limit`,
+    );
+  }
+  return Buffer.concat([Buffer.from(`Content-Length: ${body.length}\r\n\r\n`, 'ascii'), body]);
+}
+
+function contentLength(header: string): number {
+  let length: number | undefined;
+  for (const line of header.split('\r\n')) {
+    const colon = line.indexOf(':');
+    if (colon <= 0) throw new FramingError(`a header line has no name: ${JSON.stringify(line)}`);
+    if (line.slice(0, colon).trim().toLowerCase() !== 'content-length') continue;
+    const value = line.slice(colon + 1).trim();
+    if (!/^\d+$/.test(value)) throw new FramingError(`Content-Length is not a number: ${value}`);
+    length = Number(value);
+  }
+  if (length === undefined) throw new FramingError('a message has no Content-Length header');
+  if (length > MAX_MESSAGE) {
+    throw new FramingError(`a message of ${length} bytes is over the ${MAX_MESSAGE}-byte limit`);
+  }
+  return length;
+}
+
+/**
+ * Cuts a byte stream into message bodies: a chunk may hold part of a message or several. After a
+ * `FramingError` the stream cannot be trusted, and the decoder refuses more input.
+ */
+export class FrameDecoder {
+  #buffer: Buffer = Buffer.alloc(0);
+  #failed: FramingError | undefined;
+
+  /** The whole message bodies the chunk completes, as UTF-8 text. */
+  push(chunk: Buffer): string[] {
+    if (this.#failed) throw this.#failed;
+    this.#buffer = this.#buffer.length === 0 ? chunk : Buffer.concat([this.#buffer, chunk]);
+    const bodies: string[] = [];
+    try {
+      for (let body = this.#next(); body !== undefined; body = this.#next()) bodies.push(body);
+    } catch (error) {
+      if (error instanceof FramingError) this.#failed = error;
+      throw error;
+    }
+    return bodies;
+  }
+
+  /** Bytes held back for a message not yet complete. */
+  get pending(): number {
+    return this.#buffer.length;
+  }
+
+  #next(): string | undefined {
+    const end = this.#buffer.indexOf(SEPARATOR);
+    if (end < 0) {
+      if (this.#buffer.length > MAX_HEADER) throw new FramingError('a header block never ends');
+      return undefined;
+    }
+    const length = contentLength(this.#buffer.subarray(0, end).toString('ascii'));
+    const start = end + SEPARATOR.length;
+    if (this.#buffer.length < start + length) return undefined;
+    const body = this.#buffer.subarray(start, start + length).toString('utf8');
+    this.#buffer = this.#buffer.subarray(start + length);
+    return body;
+  }
+}

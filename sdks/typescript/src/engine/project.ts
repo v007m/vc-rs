@@ -1,0 +1,378 @@
+import { resolve } from 'node:path';
+import { type FileBuilder } from '../builders/files.js';
+import { fileId, overlayPath, projectPath } from '../builders/paths.js';
+import {
+  type CallResponseJson,
+  type GetRunResponseJson,
+  type ListRunsRequestJson,
+  type ListRunsResponseJson,
+  type RunRequestJson,
+} from '../gen/vibranium/engine/v1/engine_pb.js';
+import { type EngineClient, startSidecar } from '../rpc/sidecar.js';
+import { emitYaml } from '../yaml/emit.js';
+import { SourceMap } from '../yaml/sourcemap.js';
+import { CompileError, type Diagnostic, mapDiagnostic } from './diagnostics.js';
+import { EventStream, type RunEvent, toRunEvent } from './events.js';
+
+/** A `--set` value. */
+export type SetValue = string | number | boolean;
+
+export interface ProjectOptions {
+  /** The project root, where `vibranium.config.yaml` is. */
+  readonly root: string;
+  /** Default profiles for every run and call, as `--profile`. */
+  readonly profile?: string | readonly string[];
+  /** Default `--set` overrides for every run and call. */
+  readonly sets?: Readonly<Record<string, SetValue>>;
+  /** The environment the sidecar runs in; `process.env` when left out. It must hold `VIBRANIUM_BIN`. */
+  readonly env?: NodeJS.ProcessEnv;
+}
+
+/** Profiles and overrides for one run or call, on top of the project's. */
+export interface Overrides {
+  readonly profile?: string | readonly string[];
+  readonly sets?: Readonly<Record<string, SetValue>>;
+}
+
+export interface RunOptions extends Overrides {
+  /** Test, file or api IDs: `users.crud#getsCreatedUser`, `users.crud`, `users.crud#rejectsBadEmail:2`. */
+  readonly select?: string | readonly string[];
+  readonly tags?: readonly string[];
+  readonly paths?: readonly string[];
+  readonly grep?: string;
+  readonly includeSkipped?: boolean;
+  readonly repeat?: number;
+  /** Replays a run with its seed. */
+  readonly seed?: string | number | bigint;
+  readonly bail?: boolean;
+  readonly concurrency?: number;
+  /** Only the tests that failed in the last run. */
+  readonly failed?: boolean;
+  readonly noCache?: boolean;
+  /** `false` makes a check run: no history entry, report files or alerts (D670). Kept by default. */
+  readonly record?: boolean;
+  readonly strict?: boolean;
+  /** Report formats to write, such as `junit`. */
+  readonly reports?: readonly string[];
+  readonly out?: string;
+}
+
+export type RunStatus = 'passed' | 'failed' | 'cancelled' | 'unknown';
+
+export interface Totals {
+  readonly passed: number;
+  readonly failed: number;
+  readonly blocked: number;
+  readonly flaky: number;
+  readonly skipped: number;
+  readonly allowedFailures: number;
+}
+
+export interface RunResult {
+  readonly status: RunStatus;
+  readonly ok: boolean;
+  readonly totals: Totals;
+  /** Warnings the compile gave; a compile with errors throws a `CompileError` instead. */
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+/** A run in progress: await it for the result, or iterate `events()` as they arrive. */
+export type RunHandle = Promise<RunResult> & {
+  /** The run's events, from the first; each call gives a reader of its own. */
+  events(): AsyncIterable<RunEvent>;
+};
+
+export interface CallOptions extends Overrides {
+  /** Keep what the call creates instead of running its cleanup. */
+  readonly keep?: boolean;
+}
+
+export interface SavedValue {
+  readonly name: string;
+  readonly from: string;
+  readonly value: string;
+}
+
+export interface CallResult {
+  /** `vc call`'s exit code: 0 when every check passed. */
+  readonly exit: number;
+  readonly ok: boolean;
+  /** As `vc call` prints it. */
+  readonly text: string;
+  /** The response body, when it was JSON. */
+  readonly body?: unknown;
+  readonly saved: readonly SavedValue[];
+  readonly notices: readonly string[];
+  readonly checks: NonNullable<CallResponseJson['checks']>;
+  readonly exchange?: CallResponseJson['exchange'];
+}
+
+interface Emitted {
+  readonly id: string;
+  readonly text: string;
+  readonly map: SourceMap;
+}
+
+interface Program {
+  readonly handle: string | undefined;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+const STATUS: Record<string, RunStatus> = {
+  RUN_STATUS_PASSED: 'passed',
+  RUN_STATUS_FAILED: 'failed',
+  RUN_STATUS_CANCELLED: 'cancelled',
+};
+
+const list = (value: string | readonly string[] | undefined): string[] =>
+  value === undefined ? [] : typeof value === 'string' ? [value] : [...value];
+
+const sets = (values: Readonly<Record<string, SetValue>> | undefined): string[] =>
+  Object.entries(values ?? {}).map(([key, value]) => `${key}=${String(value)}`);
+
+function totals(json: Partial<Record<keyof Totals, number>> | undefined): Totals {
+  return {
+    passed: json?.passed ?? 0,
+    failed: json?.failed ?? 0,
+    blocked: json?.blocked ?? 0,
+    flaky: json?.flaky ?? 0,
+    skipped: json?.skipped ?? 0,
+    allowedFailures: json?.allowedFailures ?? 0,
+  };
+}
+
+function parseBody(json: string | undefined): unknown {
+  if (json === undefined || json === '') return undefined;
+  try {
+    return JSON.parse(json) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A project the engine compiles and runs: the YAML files on disk, plus the files builders add,
+ * which the engine reads as unsaved files under `.vibranium/build/ts/` (D335). The `vc sdk serve`
+ * sidecar starts on the first engine call and stops on `close()`.
+ */
+export class Project implements AsyncDisposable {
+  readonly root: string;
+  readonly #options: ProjectOptions;
+  readonly #files = new Map<string, Emitted>();
+  #client: Promise<EngineClient> | undefined;
+  #vcVersion: string | undefined;
+
+  constructor(options: ProjectOptions) {
+    this.root = resolve(options.root);
+    this.#options = options;
+  }
+
+  /**
+   * Adds a builder's file. Its path mirrors the module that called `testFile()` or `apiFile()`,
+   * or `source` (a path inside the project) when given.
+   */
+  add(file: FileBuilder, source?: string): this {
+    const from = projectPath(this.root, source ?? file.site.file);
+    const path = overlayPath(from, file.kind);
+    if (this.#files.has(path)) {
+      throw new Error(
+        `two ${file.kind} files come from ${from}: give one a source path with add(file, source)`,
+      );
+    }
+    const built = file.build();
+    const text = emitYaml(built.tree);
+    this.#files.set(path, {
+      id: fileId(path, file.kind),
+      text,
+      map: new SourceMap(text, built.sites),
+    });
+    return this;
+  }
+
+  /** The YAML text of each file the builders add, by the path the engine reads it at. */
+  files(): ReadonlyMap<string, string> {
+    return new Map([...this.#files].map(([path, file]) => [path, file.text]));
+  }
+
+  /** The `vc` version the sidecar reported, once it has started. */
+  get vcVersion(): string | undefined {
+    return this.#vcVersion;
+  }
+
+  /** Compiles the project as `vc check` does and returns every diagnostic, mapped to the builder calls. */
+  async check(): Promise<readonly Diagnostic[]> {
+    const program = await this.#compile(false);
+    if (program.handle) await (await this.#engine()).release(program.handle);
+    return program.diagnostics;
+  }
+
+  /** The files the builders add, as the engine writes them in the house style. */
+  async export(): Promise<Readonly<Record<string, string>>> {
+    const engine = await this.#engine();
+    const program = await this.#compiled();
+    try {
+      return program.handle ? ((await engine.export(program.handle)).files ?? {}) : {};
+    } finally {
+      if (program.handle) await engine.release(program.handle);
+    }
+  }
+
+  /** Runs tests; with no selection, every test in the project. */
+  run(options: RunOptions = {}): RunHandle {
+    const events = new EventStream<RunEvent>();
+    const result = this.#run(options, events);
+    result.then(
+      () => events.end(),
+      (error: unknown) => events.end(error),
+    );
+    result.catch(() => undefined);
+    return Object.assign(result, { events: () => events });
+  }
+
+  /** Calls one api from the files on disk, as `vc call` does. */
+  async call(
+    api: string,
+    vars: Readonly<Record<string, SetValue>> = {},
+    options: CallOptions = {},
+  ): Promise<CallResult> {
+    const engine = await this.#engine();
+    const response = await engine.call({
+      api,
+      vars: sets(vars),
+      keep: options.keep ?? false,
+      ...this.#overrides(options),
+    });
+    const exit = response.exit ?? 0;
+    return {
+      exit,
+      ok: exit === 0,
+      text: response.text ?? '',
+      body: parseBody(response.responseJson),
+      saved: (response.saved ?? []).map((s) => ({
+        name: s.name ?? '',
+        from: s.from ?? '',
+        value: s.value ?? '',
+      })),
+      notices: response.notices ?? [],
+      checks: response.checks ?? [],
+      exchange: response.exchange,
+    };
+  }
+
+  /** Recorded runs, newest first. */
+  async listRuns(filter: ListRunsRequestJson = {}): Promise<ListRunsResponseJson> {
+    return (await this.#engine()).listRuns(filter);
+  }
+
+  /** One recorded run with its tests; the latest when `id` is left out. */
+  async getRun(id?: number | bigint | string): Promise<GetRunResponseJson> {
+    return (await this.#engine()).getRun(id === undefined ? {} : { id: String(id) });
+  }
+
+  /** Stops the sidecar. */
+  async close(): Promise<void> {
+    const client = this.#client;
+    this.#client = undefined;
+    if (client) await (await client.catch(() => undefined))?.close();
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.close();
+  }
+
+  #engine(): Promise<EngineClient> {
+    this.#client ??= startSidecar({
+      root: this.root,
+      profiles: list(this.#options.profile),
+      sets: sets(this.#options.sets),
+      ...(this.#options.env ? { env: this.#options.env } : {}),
+    }).then(({ client, vcVersion }) => {
+      this.#vcVersion = vcVersion;
+      return client;
+    });
+    const client = this.#client;
+    client.catch(() => {
+      if (this.#client === client) this.#client = undefined;
+    });
+    return client;
+  }
+
+  #overrides(options: Overrides): { profiles?: string[]; sets?: string[] } {
+    return {
+      ...(options.profile === undefined ? {} : { profiles: list(options.profile) }),
+      ...(options.sets === undefined ? {} : { sets: sets(options.sets) }),
+    };
+  }
+
+  async #compile(throwOnError: boolean): Promise<Program> {
+    const engine = await this.#engine();
+    const overlay = Object.fromEntries([...this.#files].map(([path, file]) => [path, file.text]));
+    const response = await engine.compile({ overlay });
+    const maps = new Map([...this.#files].map(([path, file]) => [path, file.map]));
+    const diagnostics = (response.diagnostics ?? []).map((json) => mapDiagnostic(json, maps));
+    const handle = response.program || undefined;
+    if (throwOnError && (!handle || diagnostics.some((item) => item.severity === 'error'))) {
+      if (handle) await engine.release(handle);
+      throw new CompileError(diagnostics);
+    }
+    return { handle, diagnostics };
+  }
+
+  #compiled(): Promise<Program> {
+    return this.#compile(true);
+  }
+
+  async #run(options: RunOptions, events: EventStream<RunEvent>): Promise<RunResult> {
+    const engine = await this.#engine();
+    const program =
+      this.#files.size > 0 ? await this.#compiled() : { handle: undefined, diagnostics: [] };
+    let finished: RunEvent | undefined;
+    try {
+      await engine.run(this.#runRequest(options, program.handle), (json) => {
+        const event = toRunEvent(json);
+        if (!event) return;
+        if (event.type === 'runFinished') finished = event;
+        events.push(event);
+      });
+    } finally {
+      if (program.handle) await engine.release(program.handle).catch(() => undefined);
+    }
+    const data = finished?.type === 'runFinished' ? finished.data : undefined;
+    const status = STATUS[data?.status ?? ''] ?? 'unknown';
+    return {
+      status,
+      ok: status === 'passed',
+      totals: totals(data?.totals),
+      diagnostics: program.diagnostics,
+    };
+  }
+
+  #runRequest(options: RunOptions, program: string | undefined): RunRequestJson {
+    return {
+      selection: {
+        ids: list(options.select),
+        tags: [...(options.tags ?? [])],
+        paths: [...(options.paths ?? [])],
+        ...(options.grep === undefined ? {} : { grep: options.grep }),
+        includeSkipped: options.includeSkipped ?? false,
+      },
+      ...this.#overrides(options),
+      ...(options.repeat === undefined ? {} : { repeat: options.repeat }),
+      ...(options.seed === undefined ? {} : { seed: String(options.seed) }),
+      bail: options.bail ?? false,
+      ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
+      failed: options.failed ?? false,
+      noCache: options.noCache ?? false,
+      ...(options.record === undefined ? {} : { record: options.record }),
+      strict: options.strict ?? false,
+      reports: [...(options.reports ?? [])],
+      ...(options.out === undefined ? {} : { out: options.out }),
+      ...(program ? { program } : {}),
+    };
+  }
+}
+
+/** A project at `root`; builders' files join it with `add()`. */
+export function project(options: ProjectOptions): Project {
+  return new Project(options);
+}

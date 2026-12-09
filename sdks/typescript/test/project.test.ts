@@ -1,0 +1,277 @@
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  CompileError,
+  EngineError,
+  SidecarError,
+  VersionMismatchError,
+  project,
+  status,
+  test,
+  testFile,
+  type ProjectOptions,
+  type RunEvent,
+} from '../src/index.js';
+import { sidecarArgs, vcBinary } from '../src/rpc/sidecar.js';
+import { lineOf } from './helpers.js';
+
+const HERE = fileURLToPath(import.meta.url);
+const FAKE = fileURLToPath(new URL('./fixtures/fake-vc.mjs', import.meta.url));
+
+function fake(mode = '', extra: Partial<ProjectOptions> = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-sdk-')));
+  const env = { ...process.env, VIBRANIUM_BIN: FAKE, FAKE_VC_MODE: mode };
+  return project({ root, env, ...extra });
+}
+
+/** The fake echoes what it got in a warning's message. */
+const echoed = (event: RunEvent | undefined): string =>
+  event?.type === 'warned' ? (event.data.warning?.message ?? '') : '';
+
+const broken = () =>
+  testFile('Broken').tests(
+    test('callsNothing')
+      .call('BROKEN') // SITE:broken
+      .expect(status(200)),
+  );
+
+describe('sidecar', () => {
+  it('needs VIBRANIUM_BIN and never looks on PATH', async () => {
+    expect(() => vcBinary({ PATH: '/usr/bin' })).toThrow(/VIBRANIUM_BIN is not set/);
+    expect(() => vcBinary({ VIBRANIUM_BIN: '' })).toThrow(SidecarError);
+    const root = mkdtempSync(join(tmpdir(), 'vc-sdk-'));
+    await expect(
+      project({ root, env: { PATH: process.env['PATH'] ?? '' } }).listRuns(),
+    ).rejects.toThrow(/VIBRANIUM_BIN is not set/);
+  });
+
+  it('starts `vc sdk serve` in the project root with the default profile and sets', async () => {
+    await using p = fake('', { profile: ['ci', 'eu'], sets: { userId: 'u1', limit: 3, on: true } });
+    await p.listRuns();
+    expect(JSON.parse(p.vcVersion ?? '')).toEqual({
+      argv: [
+        'sdk',
+        'serve',
+        '--profile',
+        'ci,eu',
+        '--set',
+        'userId=u1',
+        '--set',
+        'limit=3',
+        '--set',
+        'on=true',
+      ],
+      cwd: p.root,
+    });
+    expect(sidecarArgs({ root: '/' })).toEqual(['sdk', 'serve']);
+  });
+
+  it('refuses a vc of another contract major', async () => {
+    const p = fake('major');
+    const error = await p.listRuns().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(VersionMismatchError);
+    expect((error as Error).message).toMatch(
+      /vc speaks engine contract 2.0.0, this SDK speaks 1.0.0/,
+    );
+  });
+
+  it('reports how the sidecar died, with its stderr', async () => {
+    const p = fake('exit');
+    await expect(p.listRuns()).rejects.toThrow(
+      /sdk serve exited with code 3:\nboom: no project here/,
+    );
+    const missing = project({ root: tmpdir(), env: { VIBRANIUM_BIN: '/nonexistent/vc' } });
+    await expect(missing.listRuns()).rejects.toThrow(/could not start \/nonexistent\/vc: .*ENOENT/);
+  });
+
+  it('starts again after a failed start', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-sdk-')));
+    const env: NodeJS.ProcessEnv = { ...process.env, VIBRANIUM_BIN: FAKE, FAKE_VC_MODE: 'exit' };
+    await using p = project({ root, env });
+    await expect(p.listRuns()).rejects.toThrow(SidecarError);
+    env['FAKE_VC_MODE'] = '';
+    await expect(p.listRuns()).resolves.toEqual({ runs: [] });
+  });
+
+  it('fails cleanly on a sidecar that breaks the framing', async () => {
+    const p = fake('garbage');
+    await expect(p.listRuns()).rejects.toThrow(
+      /sdk serve broke the protocol: the sidecar broke the framing/,
+    );
+    await p.close();
+  });
+
+  it('reads messages written a byte at a time', async () => {
+    await using p = fake('trickle');
+    await expect(p.listRuns()).resolves.toEqual({ runs: [] });
+  });
+
+  it('surfaces engine errors with their Connect code', async () => {
+    await using p = fake();
+    const error = await p.getRun(404).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(EngineError);
+    expect(error).toMatchObject({ connectCode: 'not_found', message: 'no run 404' });
+  });
+
+  it('answers a tier-3 callback with method-not-found, and the run goes on', async () => {
+    await using p = fake('callback');
+    const events: RunEvent[] = [];
+    for await (const event of p.run().events()) events.push(event);
+    const reply = JSON.parse(echoed(events[0])) as { code: number; message: string };
+    expect(reply.code).toBe(-32601);
+    expect(reply.message).toMatch(/test-runner session \(D340\)/);
+  });
+});
+
+describe('project', () => {
+  it('maps a diagnostic back to the builder call, with its code, help and fix', async () => {
+    await using p = fake();
+    p.add(broken(), 'services/users/broken.vc.ts');
+    const [error, warning] = [...(await p.check())];
+    expect(error).toMatchObject({
+      code: 'V2001',
+      severity: 'error',
+      message: 'unknown api BROKEN',
+      text: 'no api has this ID',
+      at: { file: '.vibranium/build/ts/services/users/broken.test.yaml' },
+      site: { file: HERE, line: lineOf(HERE, 'SITE:' + 'broken') },
+      notes: ['IDs are case-sensitive'],
+      help: ['call an api that exists'],
+      fixes: [{ title: 'use users#get', certain: true }],
+      secondary: [
+        {
+          at: { file: 'services/users/users.api.yaml', line: 4, column: 3 },
+          text: 'apis are here',
+        },
+      ],
+    });
+    expect(error?.secondary[0]?.site).toBeUndefined();
+    expect(warning).toBeUndefined();
+  });
+
+  it('throws a CompileError before running a project with errors', async () => {
+    await using p = fake();
+    p.add(broken(), 'services/users/broken.vc.ts');
+    const error = await p.run().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CompileError);
+    expect((error as CompileError).diagnostics).toHaveLength(1);
+    const line = lineOf(HERE, 'SITE:' + 'broken');
+    expect((error as Error).message).toBe(
+      [
+        'the project has 1 error:',
+        'error[V2001]: unknown api BROKEN',
+        `  --> test/project.test.ts:${line}:8`,
+        '  (in .vibranium/build/ts/services/users/broken.test.yaml:5:11)',
+        '   = no api has this ID',
+        '   = services/users/users.api.yaml:4:3: apis are here',
+        '   = note: IDs are case-sensitive',
+        '   = help: call an api that exists',
+        '   = fix: use users#get',
+      ].join('\n'),
+    );
+    await expect(p.export()).rejects.toBeInstanceOf(CompileError);
+  });
+
+  it('keeps warnings and still runs', async () => {
+    await using p = fake();
+    p.add(testFile('WARN').tests(test('ok').call('users#get')), 'services/users/warn.vc.ts');
+    const result = await p.run();
+    expect(result.status).toBe('passed');
+    expect(result.diagnostics.map((d) => [d.code, d.severity])).toEqual([['V4001', 'warning']]);
+  });
+
+  it('runs the compiled program with the request the options describe, and streams events', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const handle = p.run({
+      select: ['users.ok#ok', 'fails'],
+      tags: ['smoke'],
+      seed: 7n,
+      record: false,
+      repeat: 2,
+      profile: 'ci',
+      sets: { a: 1 },
+    });
+    const events: RunEvent[] = [];
+    for await (const event of handle.events()) events.push(event);
+    const result = await handle;
+    expect(events.map((e) => [e.type, e.seq])).toEqual([
+      ['warned', 1],
+      ['runFinished', 3],
+    ]);
+    const sent = JSON.parse(echoed(events[0])) as Record<string, unknown>;
+    expect(sent).toEqual({
+      selection: {
+        ids: ['users.ok#ok', 'fails'],
+        tags: ['smoke'],
+        paths: [],
+        includeSkipped: false,
+      },
+      profiles: ['ci'],
+      sets: ['a=1'],
+      repeat: 2,
+      seed: '7',
+      bail: false,
+      failed: false,
+      noCache: false,
+      record: false,
+      strict: false,
+      reports: [],
+      program: 'prog-1',
+    });
+    expect(result).toMatchObject({ status: 'failed', ok: false, totals: { passed: 2, failed: 0 } });
+    const again: RunEvent[] = [];
+    for await (const event of handle.events()) again.push(event);
+    expect(again).toEqual(events);
+  });
+
+  it('fails the run on a malformed event, without an uncaught exception', async () => {
+    await using p = fake();
+    await expect(p.run({ select: 'malformed' })).rejects.toThrow(
+      /malformed vibranium.engine.v1.RunEvent/,
+    );
+  });
+
+  it('runs the files on disk with no program when nothing is added', async () => {
+    await using p = fake();
+    const result = await p.run({ tags: ['smoke'] });
+    expect(result).toMatchObject({ status: 'passed', ok: true, diagnostics: [] });
+  });
+
+  it('exports the compiled files', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    expect(await p.export()).toEqual({ 'services/x.test.yaml': 'program prog-1\n' });
+  });
+
+  it('calls an api and parses its body', async () => {
+    await using p = fake();
+    const result = await p.call(
+      'users#create',
+      { name: 'Ada', age: 36 },
+      { keep: true, profile: ['ci'] },
+    );
+    expect(result).toMatchObject({
+      exit: 0,
+      ok: true,
+      body: { id: 'u1' },
+      saved: [{ name: 'userId', from: 'users#create', value: 'u1' }],
+      notices: ['a notice'],
+    });
+    expect(result.text).toContain('"vars":["name=Ada","age=36"],"keep":true,"profiles":["ci"]');
+    expect((await p.call('users#fails')).ok).toBe(false);
+  });
+
+  it('refuses two files from one source path, and keeps paths in the project', () => {
+    const p = fake();
+    p.add(broken(), 'services/a.vc.ts');
+    expect(() => p.add(broken(), 'services/a.vc.ts')).toThrow(
+      /two test files come from services\/a.vc.ts/,
+    );
+    expect(() => p.add(broken())).toThrow(/not inside the project/);
+    expect([...p.files().keys()]).toEqual(['.vibranium/build/ts/services/a.test.yaml']);
+  });
+});

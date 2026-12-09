@@ -1,0 +1,185 @@
+import { PassThrough } from 'node:stream';
+import { describe, expect, it } from 'vitest';
+import { ConnectionError, EngineError, JsonRpcClient, RpcError } from '../src/rpc/client.js';
+import { FrameDecoder, FramingError, MAX_MESSAGE, encodeFrame } from '../src/rpc/framing.js';
+
+const frame = (text: string): Buffer =>
+  Buffer.from(`Content-Length: ${Buffer.byteLength(text)}\r\n\r\n${text}`);
+
+describe('framing', () => {
+  it('encodes a message with its byte length', () => {
+    expect(encodeFrame({ a: 'é' }).toString()).toBe('Content-Length: 10\r\n\r\n{"a":"é"}');
+  });
+
+  it('waits for the rest of a partial frame, split anywhere', () => {
+    const bytes = frame('{"id":1,"text":"héllo"}');
+    for (let cut = 1; cut < bytes.length; cut += 1) {
+      const decoder = new FrameDecoder();
+      expect(decoder.push(bytes.subarray(0, cut))).toEqual([]);
+      expect(decoder.push(bytes.subarray(cut))).toEqual(['{"id":1,"text":"héllo"}']);
+      expect(decoder.pending).toBe(0);
+    }
+  });
+
+  it('gives two frames in one chunk, and keeps the start of a third', () => {
+    const decoder = new FrameDecoder();
+    const third = frame('{"c":3}');
+    const chunk = Buffer.concat([frame('{"a":1}'), frame('{"b":2}'), third.subarray(0, 5)]);
+    expect(decoder.push(chunk)).toEqual(['{"a":1}', '{"b":2}']);
+    expect(decoder.pending).toBe(5);
+    expect(decoder.push(third.subarray(5))).toEqual(['{"c":3}']);
+  });
+
+  it('ignores other headers and reads the length case-insensitively', () => {
+    const decoder = new FrameDecoder();
+    const chunk = Buffer.from(
+      'content-type: application/vscode-jsonrpc\r\ncontent-length: 2\r\n\r\n{}',
+    );
+    expect(decoder.push(chunk)).toEqual(['{}']);
+  });
+
+  it('refuses a frame over the limit, before reading its body', () => {
+    const decoder = new FrameDecoder();
+    expect(() => decoder.push(Buffer.from(`Content-Length: ${MAX_MESSAGE + 1}\r\n\r\n`))).toThrow(
+      /over the 16777216-byte limit/,
+    );
+    expect(() => encodeFrame({ text: 'x'.repeat(MAX_MESSAGE) })).toThrow(FramingError);
+  });
+
+  it('refuses bad headers, and stays failed after', () => {
+    const bad =
+      (text: string): (() => string[]) =>
+      () =>
+        new FrameDecoder().push(Buffer.from(text));
+    expect(bad('Content-Length: ten\r\n\r\n')).toThrow(/not a number: ten/);
+    expect(bad('Content-Length: -1\r\n\r\n')).toThrow(/not a number/);
+    expect(bad('Content-Type: x\r\n\r\n')).toThrow(/no Content-Length/);
+    expect(bad('garbage\r\n\r\n')).toThrow(/no name/);
+    expect(bad('x'.repeat(9000))).toThrow(/never ends/);
+    const decoder = new FrameDecoder();
+    expect(() => decoder.push(Buffer.from('nope\r\n\r\n'))).toThrow(FramingError);
+    expect(() => decoder.push(frame('{}'))).toThrow(FramingError);
+  });
+});
+
+/** A client wired to a scripted server: `reply` gets each request and may answer. */
+function wired(
+  reply: (
+    message: { id: number; method: string; params: unknown },
+    send: (m: object) => void,
+  ) => void,
+) {
+  const toServer = new PassThrough();
+  const toClient = new PassThrough();
+  const send = (message: object): void => {
+    toClient.write(encodeFrame({ jsonrpc: '2.0', ...message }));
+  };
+  const decoder = new FrameDecoder();
+  const seen: unknown[] = [];
+  toServer.on('data', (chunk: Buffer) => {
+    for (const body of decoder.push(chunk)) {
+      const message = JSON.parse(body) as { id: number; method: string; params: unknown };
+      seen.push(message);
+      reply(message, send);
+    }
+  });
+  return { client: new JsonRpcClient(toClient, toServer), toClient, seen, send };
+}
+
+describe('JSON-RPC client', () => {
+  it('matches responses to requests by id, in any order', async () => {
+    const held: { id: number; params: unknown }[] = [];
+    const { client } = wired((message, send) => {
+      held.push(message);
+      if (held.length === 2) for (const m of held.reverse()) send({ id: m.id, result: m.params });
+    });
+    const [a, b] = await Promise.all([
+      client.request('x', { n: 1 }),
+      client.request('x', { n: 2 }),
+    ]);
+    expect(a).toEqual({ n: 1 });
+    expect(b).toEqual({ n: 2 });
+  });
+
+  it('sends JSON-RPC 2.0 requests', async () => {
+    const { client, seen } = wired((m, send) => send({ id: m.id, result: null }));
+    await client.request('engine/compile', { overlay: {} });
+    expect(seen).toEqual([
+      { jsonrpc: '2.0', id: 1, method: 'engine/compile', params: { overlay: {} } },
+    ]);
+  });
+
+  it('routes run events to their request by id, before its result', async () => {
+    const { client } = wired((m, send) => {
+      send({ method: 'engine/runEvent', params: { id: m.id, event: { seq: '1' } } });
+      send({ method: 'engine/runEvent', params: { id: 99, event: { seq: 'other' } } });
+      send({ method: 'engine/runEvent', params: { id: m.id, event: { seq: '2' } } });
+      send({ id: m.id, result: null });
+    });
+    const events: unknown[] = [];
+    await client.request('engine/run', {}, (params) => events.push(params));
+    expect(events).toEqual([
+      { id: 1, event: { seq: '1' } },
+      { id: 1, event: { seq: '2' } },
+    ]);
+  });
+
+  it('maps errors, with the Connect code for engine errors', async () => {
+    const { client } = wired((m, send) => {
+      if (m.method === 'engine')
+        send({
+          id: m.id,
+          error: { code: -32000, message: 'no run 9', data: { code: 'not_found' } },
+        });
+      else send({ id: m.id, error: { code: -32601, message: 'unknown method' } });
+    });
+    const engine = await client.request('engine', {}).catch((e: unknown) => e);
+    expect(engine).toBeInstanceOf(EngineError);
+    expect(engine).toMatchObject({ code: -32000, connectCode: 'not_found', message: 'no run 9' });
+    const other = await client.request('other', {}).catch((e: unknown) => e);
+    expect(other).toBeInstanceOf(RpcError);
+    expect(other).not.toBeInstanceOf(EngineError);
+    expect(other).toMatchObject({ code: -32601 });
+  });
+
+  it('answers a tier-3 callback and any other server request with method-not-found', async () => {
+    const { client, seen, send } = wired(() => undefined);
+    send({ id: 'cb', method: 'callback.invoke', params: { id: 'f', input: {} } });
+    send({ id: 7, method: 'something/else', params: {} });
+    send({ method: 'a/notification', params: {} });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen).toEqual([
+      {
+        jsonrpc: '2.0',
+        id: 'cb',
+        error: { code: -32601, message: expect.stringMatching(/test-runner session/) },
+      },
+      {
+        jsonrpc: '2.0',
+        id: 7,
+        error: { code: -32601, message: 'the SDK has no method something/else' },
+      },
+    ]);
+    expect(client.closed).toBe(false);
+  });
+
+  it('fails every request in flight when the stream breaks the framing or closes', async () => {
+    const { client, toClient } = wired(() => undefined);
+    const pending = client.request('x', {});
+    toClient.write('Content-Length: x\r\n\r\n');
+    await expect(pending).rejects.toThrow(/broke the framing: Content-Length is not a number/);
+    await expect(client.request('y', {})).rejects.toBeInstanceOf(ConnectionError);
+
+    const second = wired(() => undefined);
+    const waiting = second.client.request('x', {});
+    second.toClient.end();
+    await expect(waiting).rejects.toThrow(/closed its output/);
+  });
+
+  it('fails on a body that is not JSON', async () => {
+    const { client, toClient } = wired(() => undefined);
+    const pending = client.request('x', {});
+    toClient.write(Buffer.from('Content-Length: 3\r\n\r\n{x}'));
+    await expect(pending).rejects.toThrow(/not JSON/);
+  });
+});

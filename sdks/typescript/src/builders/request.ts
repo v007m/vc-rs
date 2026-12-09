@@ -1,0 +1,89 @@
+import { type CheckLike, checks } from './checks.js';
+import { Node, type Valueish } from './node.js';
+
+/** A map of values, each plain data, a template or another builder value. */
+export type ValueMap = { readonly [key: string]: Valueish };
+
+/** An auth ID, `'none'`, or a definition with its own vars. */
+export type Auth = string | { readonly use: string; readonly vars?: ValueMap };
+
+/** `retry: 2`, or the most attempts and the delay between them. */
+export type Retry = number | { readonly max: number; readonly delay?: string };
+
+/** `poll`: re-send until the `until` checks hold, every interval, up to the timeout. */
+export interface Poll {
+  readonly until: readonly CheckLike[];
+  readonly every: string;
+  readonly timeout: string;
+}
+
+/** A skip or allowed failure: the reason, and the date (`YYYY-MM-DD`) it ends. */
+export function reasonUntil(reason: string, until?: string): Valueish {
+  return until === undefined ? reason : { reason, until };
+}
+
+/** The keys every request-shaped node (an api, a test, a `call` action) has. */
+export abstract class RequestNode extends Node {
+  /** Values for this node; a second call adds to the first. */
+  vars(vars: ValueMap): this {
+    return this.with('vars', vars, 'merge');
+  }
+
+  /** Calls as another identity: `auth('admin')`, `auth('none')`, `auth('login', {user: 'grace'})`. */
+  auth(auth: Auth, vars?: ValueMap): this {
+    const value: Valueish = typeof auth === 'string' && vars ? { use: auth, vars } : auth;
+    return this.with('auth', value);
+  }
+
+  headers(headers: ValueMap): this {
+    return this.with('headers', headers, 'merge');
+  }
+
+  query(query: ValueMap): this {
+    return this.with('query', query, 'merge');
+  }
+
+  /** The request body; replaces any earlier one. */
+  body(body: Valueish): this {
+    return this.with('body', body);
+  }
+
+  /** Checks; later calls add to them. */
+  expect(...items: CheckLike[]): this {
+    return this.with('expect', checks(items), 'merge');
+  }
+
+  /** Values to keep from the response: `save({userId: body('$.id')})`. */
+  save(values: ValueMap): this {
+    return this.with('save', values, 'merge');
+  }
+
+  /** A duration such as `'5s'`. */
+  timeout(duration: string): this {
+    return this.with('timeout', duration);
+  }
+
+  /** A stream call's `exchange`, as written. */
+  exchange(items: readonly Valueish[]): this {
+    return this.with('exchange', items);
+  }
+}
+
+/** The keys a test and a `call` action share beyond the request: retries, polling, repeats. */
+export abstract class RunnableNode extends RequestNode {
+  retry(retry: Retry): this {
+    return this.with('retry', retry);
+  }
+
+  poll(poll: Poll): this {
+    return this.with('poll', {
+      until: checks(poll.until),
+      every: poll.every,
+      timeout: poll.timeout,
+    });
+  }
+
+  repeat(times: number): this {
+    return this.with('repeat', times);
+  }
+}

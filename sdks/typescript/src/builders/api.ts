@@ -1,0 +1,108 @@
+import { type Field, type Valueish } from './node.js';
+import { RequestNode, type ValueMap } from './request.js';
+import { captureSite } from './site.js';
+import { type Matcher } from './matchers.js';
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
+export type ApiType = 'http' | 'graphql' | 'sse' | 'websocket' | 'grpc';
+
+/** Transport retry of one request (`http.retry`). */
+export type HttpRetry =
+  | number
+  | {
+      readonly max: number;
+      readonly on?: readonly (number | string)[];
+      readonly methods?: readonly HttpMethod[];
+      readonly backoff?: Valueish;
+    };
+
+const fnList = (refs: readonly string[]): Valueish => refs.map((ref) => ({ function: ref }));
+
+/** One api of a `*.api.yaml` file. */
+export class ApiBuilder extends RequestNode {
+  type(type: ApiType): this {
+    return this.with('type', type);
+  }
+
+  method(method: HttpMethod): this {
+    return this.with('method', method);
+  }
+
+  /** Appended to the file's `baseUrl`: `path('/users/${v('userId')}')`. */
+  path(path: string): this {
+    return this.with('path', path);
+  }
+
+  /** A `GET`: the default, so only `path` is written, and a method set before is dropped. */
+  get(path: string): this {
+    return this.withAll(
+      [
+        ['method', undefined, 'replace'],
+        ['path', path, 'replace'],
+      ],
+      captureSite(),
+    );
+  }
+
+  post(path: string): this {
+    return this.method('POST').path(path);
+  }
+
+  put(path: string): this {
+    return this.method('PUT').path(path);
+  }
+
+  patch(path: string): this {
+    return this.method('PATCH').path(path);
+  }
+
+  delete(path: string): this {
+    return this.method('DELETE').path(path);
+  }
+
+  /** Transport retry for this api (`http.retry`). */
+  httpRetry(retry: HttpRetry): this {
+    return this.with('http', { retry }, 'merge');
+  }
+
+  /** The statuses on which `save` applies. */
+  saveOn(status: number | string | readonly (number | string)[] | Matcher): this {
+    return this.with('saveOn', status as Valueish);
+  }
+
+  effect(effect: 'read' | 'change' | 'delete'): this {
+    return this.with('effect', effect);
+  }
+
+  /** How to undo a successful call: `cleanup('delete', {userId: body('$.id')})`. */
+  cleanup(api: string, vars?: ValueMap): this {
+    return this.with('cleanup', { call: api, vars });
+  }
+
+  operationId(id: string): this {
+    return this.with('operationId', id);
+  }
+
+  /** Request hooks, `path#export`; later calls add more. */
+  beforeRequest(...refs: string[]): this {
+    return this.with('beforeRequest', fnList(refs), 'append');
+  }
+
+  afterResponse(...refs: string[]): this {
+    return this.with('afterResponse', fnList(refs), 'append');
+  }
+
+  deprecated(deprecated = true): this {
+    return this.with('deprecated', deprecated);
+  }
+}
+
+/** An api: `api('create', 'Create a user').post('/users')`. */
+export function api(id: string, name?: string): ApiBuilder {
+  const site = captureSite();
+  const fields: Field[] = [{ key: 'id', value: id, site }];
+  if (name !== undefined) fields.push({ key: 'name', value: name, site });
+  return new ApiBuilder(fields, site);
+}
+
+export { fnList };

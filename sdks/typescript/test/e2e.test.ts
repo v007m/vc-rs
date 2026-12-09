@@ -1,0 +1,121 @@
+/**
+ * Against a real `vc`: set VC_E2E=1 and VIBRANIUM_BIN to a vc binary. The run and call tests also
+ * need the demo server on port 7421; they start it with `vc demo start --detach` when it is not
+ * up, and stop it after.
+ */
+import { execFile } from 'node:child_process';
+import { cpSync, mkdtempSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { project, status, test, testFile, type RunEvent } from '../src/index.js';
+import { lineOf } from './helpers.js';
+
+const HERE = fileURLToPath(import.meta.url);
+const EXAMPLES = fileURLToPath(new URL('../../../site/src/examples/', import.meta.url));
+const DEMO = 'http://localhost:7421';
+const run = promisify(execFile);
+
+/** A scratch copy of the site examples, so `vc` never writes into site/src/examples. */
+function scratch(): string {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-sdk-e2e-')));
+  cpSync(EXAMPLES, root, { recursive: true });
+  return root;
+}
+
+const up = (): Promise<boolean> =>
+  fetch(DEMO, { signal: AbortSignal.timeout(1000) }).then(
+    () => true,
+    () => false,
+  );
+
+describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
+  const bin = process.env['VIBRANIUM_BIN'] ?? '';
+  let started = false;
+
+  beforeAll(async () => {
+    if (await up()) return;
+    await run(bin, ['demo', 'start', '--detach']);
+    started = true;
+  }, 30_000);
+
+  afterAll(async () => {
+    if (started) await run(bin, ['demo', 'stop']);
+  });
+
+  it('speaks the same contract major', async () => {
+    await using p = project({ root: scratch() });
+    await p.listRuns();
+    expect(p.vcVersion).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it('checks the examples with no errors', async () => {
+    await using p = project({ root: scratch() });
+    const errors = (await p.check()).filter((d) => d.severity === 'error');
+    expect(errors).toEqual([]);
+  });
+
+  it('runs a test written in code beside the YAML ones', async () => {
+    await using p = project({ root: scratch() });
+    p.add(
+      testFile('Users from code').tests(
+        test('listsUsersFromCode').call('users#list').expect(status(200)),
+      ),
+      'services/users/fromcode.vc.ts',
+    );
+    const handle = p.run({ select: 'users.fromcode', record: false });
+    const events: RunEvent[] = [];
+    for await (const event of handle.events()) events.push(event);
+    const result = await handle;
+    expect(result).toMatchObject({ status: 'passed', ok: true, totals: { passed: 1, failed: 0 } });
+    expect(events.filter((e) => e.type === 'testFinished')).toHaveLength(1);
+    expect(events.at(-1)?.type).toBe('runFinished');
+  });
+
+  it('runs the YAML tests by tag', async () => {
+    await using p = project({ root: scratch() });
+    const result = await p.run({ tags: ['smoke'], record: false });
+    expect(result.ok).toBe(true);
+    expect(result.totals.passed).toBeGreaterThan(0);
+  });
+
+  it('calls an api from the files on disk', async () => {
+    await using p = project({ root: scratch() });
+    const result = await p.call('users#list');
+    expect(result.ok).toBe(true);
+    expect(Array.isArray(result.body)).toBe(true);
+  });
+
+  it('maps a broken reference to the builder call that made it', async () => {
+    await using p = project({ root: scratch() });
+    p.add(
+      testFile('Broken').tests(
+        test('callsNothing').call('users#nope'), // E2E:nope
+      ),
+      'services/users/broken.vc.ts',
+    );
+    const found = (await p.check()).find((d) => d.at?.file.startsWith('.vibranium/build/ts/'));
+    expect(found).toMatchObject({
+      severity: 'error',
+      site: { file: HERE, line: lineOf(HERE, 'E2E:' + 'nope') },
+    });
+    expect(found?.code).toMatch(/^V2/);
+  });
+
+  it('gives V2001 when a code file has the ID of a YAML file, at the builder call', async () => {
+    await using p = project({ root: scratch() });
+    const file = testFile('Collides'); // E2E:collides
+    p.add(file.tests(test('collides').call('users#list')), 'services/users/crud.vc.ts');
+    const collision = (await p.check()).find((d) => d.code === 'V2001');
+    expect(collision?.message).toBe('two files have the ID `users.crud`');
+    const labels = [{ at: collision?.at, site: collision?.site }, ...(collision?.secondary ?? [])];
+    const ours = labels.find(
+      (label) => label.at?.file === '.vibranium/build/ts/services/users/crud.test.yaml',
+    );
+    expect(ours?.site).toMatchObject({ file: HERE, line: lineOf(HERE, 'E2E:' + 'collides') });
+    expect(labels.some((label) => label.at?.file === 'services/users/crud.test.yaml')).toBe(true);
+    expect(collision?.help).toEqual(['rename or move one of the files']);
+  });
+});
