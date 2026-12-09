@@ -3,9 +3,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
-use vc_interfaces::{CompileCacheError, CompileCacheStore};
+use vc_diagnostics::{Code, Severity};
+use vc_interfaces::{CompileCacheError, CompileCacheStore, SourceProvider};
 use vc_model::{Event, Sequenced};
-use vc_testkit::{FakeTransport, FakeVcs, status};
+use vc_testkit::{FakeTransport, FakeVcs, MemoryEnvironment, MemorySources, status};
 
 use crate::sample::{builder, engine};
 use crate::{CheckRequest, Engine, EngineError, RunFeed, RunRequest, RunWatch, interrupts};
@@ -200,4 +201,29 @@ async fn ran(engine: &Engine, program: Option<crate::CompiledProgram>) -> Vec<St
     });
     assert_eq!(report.unwrap().unwrap().exit, 0, "{labels:?}");
     labels
+}
+
+#[test]
+fn an_error_only_a_check_finds_keeps_the_program_as_a_run_would_and_is_still_reported() {
+    let config = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {baseUrl: 'http://x'}\nschedules:\n  - id: nightly\n    cron: \"0 2 * * *\"\n    selectors: [nope.nope]\n";
+    let api = "baseUrl: ${var.baseUrl}\napis:\n  - id: list\n    path: /users\n";
+    let files = [("vibranium.config.yaml", config.as_bytes()), ("services/users/users.api.yaml", api.as_bytes())];
+    let sources: Arc<dyn SourceProvider> = Arc::new(MemorySources::new(&files));
+    let engine = builder(FakeVcs::default()).sources(sources).build().unwrap();
+    let compiled = engine.compile(&overlay(&[(EXTRA, EXTRA_TEST)])).unwrap();
+    let found = compiled.report.diagnostics.iter().find(|found| found.code == Code::V2003);
+    assert_eq!(found.map(|found| found.severity), Some(Severity::Error), "{:?}", compiled.report.diagnostics);
+    assert!(compiled.program.is_some(), "the schedule's error is the check's, not the compile's");
+}
+
+#[tokio::test]
+async fn a_run_of_a_program_gives_each_environment_notice_once() {
+    let transport = Arc::new(FakeTransport::new(|_, _| Ok(status(200))));
+    let environment = Arc::new(MemoryEnvironment::new(&[("VC_DEFAULTS_RETRY_ATTEMPTS", "1")]));
+    let engine: Engine = builder(FakeVcs::default()).transport(transport).environment(environment).build().unwrap();
+    let compiled = engine.compile(&overlay(&[(EXTRA, EXTRA_TEST)])).unwrap();
+    let request = RunRequest { program: compiled.program, unrecorded: true, ..RunRequest::default() };
+    let report = engine.run(&request, interrupts().1).await.unwrap();
+    let named = report.notices.iter().filter(|said| said.contains("VC_DEFAULTS_RETRY_ATTEMPTS")).count();
+    assert_eq!(named, 1, "{:?}", report.notices);
 }

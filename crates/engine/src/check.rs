@@ -130,20 +130,23 @@ impl Engine {
     }
 
     /// [`Engine::check`]'s report on `request.paths`, with `overlay` in place of the files on
-    /// disk, and the program the compile gave, if any.
+    /// disk, and the program the compile gave when the compile, as a run's does, found no error:
+    /// an error only the check's findings add leaves it in place.
     pub(crate) fn check_compiled(
         &self,
         overlay: &[FileChange],
         request: &CheckRequest,
     ) -> Result<Checked, EngineError> {
-        let mut compiled = self.with_check_findings(self.compiled_with(overlay)?, &request.paths);
+        let compiled = self.compiled_with(overlay)?;
+        let failed = compiled.diagnostics.has_errors();
+        let mut compiled = self.with_check_findings(compiled, &request.paths);
         fix_json::demote_untakable(&mut compiled.diagnostics, &compiled.files);
         let program = compiled.program.clone();
         let mut report = Self::selected(compiled, request)?;
         let (findings, dot_env) = self.environment_findings(program.as_deref());
         report.diagnostics.extend(env_findings::diagnostics(&findings, dot_env.as_deref(), &mut report.files));
         report.diagnostics.sort();
-        Ok((program, report))
+        Ok((program.filter(|_| !failed), report))
     }
 
     /// `compiled` with what a check of `paths` finds beyond the compiler: alerts, profiles,

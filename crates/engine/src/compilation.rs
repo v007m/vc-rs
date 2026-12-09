@@ -45,11 +45,14 @@ impl PartialEq for CompiledProgram {
 
 impl Eq for CompiledProgram {}
 
-/// What [`Engine::compile`] gives: the diagnostics, and the program when none is an error.
+/// What [`Engine::compile`] gives: the diagnostics, and the program when the compile found no
+/// error.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Compilation {
-    /// The program; `None` when a diagnostic is an error.
+    /// The program; `None` when the compile found an error. An error only [`Engine::check`]'s
+    /// findings beyond the compiler give (a schedule, alert or plugin problem) does not stop it,
+    /// as it does not stop a run of the files on disk.
     pub program: Option<CompiledProgram>,
     /// The diagnostics on the whole project, as [`Engine::check`] reports them.
     pub report: CheckReport,
@@ -57,10 +60,11 @@ pub struct Compilation {
 
 impl Engine {
     /// Compiles the project with `overlay` (unsaved text by project-relative path) in place of
-    /// the files on disk, as [`Engine::check`] does, and keeps the program when no diagnostic is
-    /// an error. An overlay path may also be an api, test or load path under
-    /// `.vibranium/build/<ts|py>/`, which stands in for the YAML `vc build` writes there: its file
-    /// ID is that of the path it mirrors, so a project file with the same ID is V2001 (D335).
+    /// the files on disk, as [`Engine::check`] does, and keeps the program when the compile, as
+    /// a run's, found no error; the report still has every diagnostic the check finds. An
+    /// overlay path may also be an api, test or load path under `.vibranium/build/<ts|py>/`,
+    /// which stands in for the YAML `vc build` writes there: its file ID is that of the path it
+    /// mirrors, so a project file with the same ID is V2001 (D335).
     ///
     /// # Errors
     ///
@@ -72,7 +76,6 @@ impl Engine {
         let changes = changes.collect::<Result<Vec<_>, _>>()?;
         let overlay = changes.iter().map(|change| (change.path.clone(), change.after.clone())).collect();
         let (program, report) = self.check_compiled(&changes, &CheckRequest::default())?;
-        let program = program.filter(|_| !report.has_errors());
         let notices = report.notices.clone();
         let program = program.map(|program| CompiledProgram { program, overlay, notices });
         Ok(Compilation { program, report })
