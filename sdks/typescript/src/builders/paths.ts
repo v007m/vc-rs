@@ -1,5 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { type FileKind } from './files.js';
+import { type CallSite } from './site.js';
 
 /** Where `vc build` writes TypeScript code tests as YAML, mirroring their source paths (D335). */
 export const BUILD_ROOT = '.vibranium/build/ts/';
@@ -30,6 +31,18 @@ export function projectPath(root: string, path: string): string {
     );
   }
   return rel;
+}
+
+/**
+ * The module a builder was called from, as an absolute path. Bundled, eval'd or REPL code has no
+ * such module in its stack, so that is an error asking for the source path instead.
+ */
+export function siteSource(site: CallSite): string {
+  if (isAbsolute(site.file)) return site.file;
+  throw new Error(
+    `could not tell which module built this file (the stack names ${site.file}, as in bundled, ` +
+      "eval'd or REPL code): pass its path with add(file, source)",
+  );
 }
 
 /**

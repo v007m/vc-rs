@@ -2,11 +2,13 @@ import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInThisContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CompileError,
   ConnectionError,
   EngineError,
+  RpcError,
   SidecarError,
   VersionMismatchError,
   project,
@@ -95,8 +97,18 @@ describe('sidecar', () => {
     const error = await p.listRuns().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(VersionMismatchError);
     expect((error as Error).message).toMatch(
-      /vc refused this SDK's engine contract 1\.0\.0: this vc speaks engine contract 2\.0\.0/,
+      /vc speaks engine contract 2\.0\.0, this SDK speaks 1\.0\.0/,
     );
+    expect(alive(Number(readFileSync(pidFile, 'utf8')))).toBe(false);
+  });
+
+  it('keeps any other refused initialize an RpcError, and stops the sidecar', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
+    const p = fake('badinit', { env: { FAKE_VC_PID_FILE: pidFile } });
+    const error = await p.listRuns().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RpcError);
+    expect(error).not.toBeInstanceOf(VersionMismatchError);
+    expect(error).toMatchObject({ code: -32602, message: 'initialize needs a contractVersion' });
     expect(alive(Number(readFileSync(pidFile, 'utf8')))).toBe(false);
   });
 
@@ -111,12 +123,18 @@ describe('sidecar', () => {
   });
 
   it('drops a broken sidecar, stops it, and starts a new one on the next call', async () => {
-    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
-    const env: NodeJS.ProcessEnv = { FAKE_VC_PID_FILE: pidFile };
-    await using p = fake('', { env });
-    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
-    await expect(p.run({ select: 'malformed' })).rejects.toThrow(ConnectionError);
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-sdk-')));
+    const pidFile = join(root, 'pid');
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      VIBRANIUM_BIN: FAKE,
+      FAKE_VC_MODE: 'nullid',
+      FAKE_VC_PID_FILE: pidFile,
+    };
+    await using p = project({ root, env });
+    await expect(p.listRuns()).rejects.toThrow(ConnectionError);
     const first = Number(readFileSync(pidFile, 'utf8'));
+    env['FAKE_VC_MODE'] = '';
     await expect(p.run()).resolves.toMatchObject({ ok: true });
     const second = Number(readFileSync(pidFile, 'utf8'));
     expect(second).not.toBe(first);
@@ -124,13 +142,16 @@ describe('sidecar', () => {
     expect(alive(second)).toBe(true);
   });
 
-  it('starts a new sidecar after an error with a null id', async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'vc-sdk-')));
-    const env: NodeJS.ProcessEnv = { ...process.env, VIBRANIUM_BIN: FAKE, FAKE_VC_MODE: 'nullid' };
-    await using p = project({ root, env });
-    await expect(p.listRuns()).rejects.toThrow(ConnectionError);
-    env['FAKE_VC_MODE'] = '';
+  it('fails only the run with a malformed event, and another run at once completes', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'vc-sdk-pid-')), 'pid');
+    await using p = fake('', { env: { FAKE_VC_RUN_DELAY_MS: '20', FAKE_VC_PID_FILE: pidFile } });
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const [bad, good] = await Promise.allSettled([p.run({ select: 'malformed' }), p.run()]);
+    const pid = readFileSync(pidFile, 'utf8');
+    expect(bad.status === 'rejected' && String(bad.reason)).toMatch(/malformed/);
+    expect(good).toMatchObject({ status: 'fulfilled', value: { ok: true } });
     await expect(p.listRuns()).resolves.toEqual({ runs: [] });
+    expect(readFileSync(pidFile, 'utf8')).toBe(pid);
   });
 
   it('reports how the sidecar died, with its stderr', async () => {
@@ -348,6 +369,19 @@ describe('project', () => {
     expect(failed.ok).toBe(false);
     expect(failed).not.toHaveProperty('body');
     expect(failed).not.toHaveProperty('status');
+  });
+
+  it('asks for a source path when it cannot tell which module built a file', () => {
+    const p = fake();
+    const build = runInThisContext('(make) => make("Repl")', { filename: 'REPL1' }) as (
+      make: typeof testFile,
+    ) => ReturnType<typeof testFile>;
+    const file = build(testFile);
+    expect(() => p.add(file)).toThrow(
+      /could not tell which module built this file .*: pass its path with add\(file, source\)/,
+    );
+    p.add(file, 'services/repl.vc.ts');
+    expect([...p.files().keys()]).toEqual(['.vibranium/build/ts/services/repl.test.yaml']);
   });
 
   it('refuses two files from one source path, and keeps paths in the project', () => {

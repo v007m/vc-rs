@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { type FileBuilder } from '../builders/files.js';
-import { fileId, overlayPath, projectPath } from '../builders/paths.js';
+import { fileId, overlayPath, projectPath, siteSource } from '../builders/paths.js';
 import {
   type CallResponseJson,
   type GetRunResponseJson,
@@ -183,7 +183,7 @@ export class Project implements AsyncDisposable {
    * or `source` (a path inside the project) when given.
    */
   add(file: FileBuilder, source?: string): this {
-    const from = projectPath(this.root, source ?? file.site.file);
+    const from = projectPath(this.root, source ?? siteSource(file.site));
     const path = overlayPath(from, file.kind);
     if (this.#files.has(path)) {
       throw new Error(

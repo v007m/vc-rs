@@ -2,7 +2,8 @@
 // A stand-in for `vc sdk serve`: JSON-RPC 2.0 with Content-Length framing. FAKE_VC_MODE picks a
 // misbehaviour: `major` (contract 2.0.0), `exit` (dies at once), `trickle` (one byte per write),
 // `garbage` (bad framing), `callback` (asks the SDK for a tier-3 callback during a run),
-// `refuse` (refuses `initialize` as vc does another major, and stays up), `nullid` (answers the
+// `refuse` (refuses `initialize` as vc does another major, and stays up), `badinit` (refuses it
+// for another reason), `nullid` (answers the
 // first engine request with a parse error whose id is null). FAKE_VC_PID_FILE gets its pid.
 // Programs follow D1046: a clean compile replaces the handles not pinned, at most 64 are pinned,
 // and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long.
@@ -139,7 +140,11 @@ const handle = (message) => {
   if (method === 'initialize' && mode === 'refuse') {
     const given = params?.contractVersion;
     const reason = `this vc speaks engine contract 2.0.0 and the client ${given}: their major versions differ`;
-    return send({ id, error: { code: -32602, message: reason } });
+    const data = { kind: 'contractVersion', server: '2.0.0', client: given };
+    return send({ id, error: { code: -32602, message: reason, data } });
+  }
+  if (method === 'initialize' && mode === 'badinit') {
+    return send({ id, error: { code: -32602, message: 'initialize needs a contractVersion' } });
   }
   if (method === 'initialize') {
     initialized = true;

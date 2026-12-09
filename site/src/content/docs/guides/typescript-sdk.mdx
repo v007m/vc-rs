@@ -73,7 +73,7 @@ Two escape hatches cover what the builders do not:
 
 ## Run it beside the YAML tests
 
-`project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`.
+`project()` opens the project at its root. `add()` puts a builder's file into the project in memory, at `.vibranium/build/ts/` plus the path of the module that called `testFile()` (pass a second argument to choose the path). Bundled, eval'd and REPL code has no such module, so there `add()` needs the second argument. The file ID comes from that path as for any file, so `services/users/signup.vc.ts` gives `users.signup`.
 
 ```ts title="scripts/signup.ts"
 import { project } from '@v007m/vibranium-sdk';

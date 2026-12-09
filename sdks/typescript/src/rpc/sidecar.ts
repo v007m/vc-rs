@@ -47,6 +47,21 @@ function checked<D extends DescMessage>(schema: D, value: unknown): MessageJsonT
 
 const major = (version: string): string => version.split('.')[0] ?? version;
 
+const mismatch = (server: string): VersionMismatchError =>
+  new VersionMismatchError(
+    `vc speaks engine contract ${server || '(none)'}, this SDK speaks ${CONTRACT_VERSION}; ` +
+      'install an SDK and a vc of the same major version',
+  );
+
+/** The contract version vc names when it refuses this SDK's at `initialize`, if that was why. */
+function refusedContract(error: unknown): string | undefined {
+  if (!(error instanceof RpcError) || error.code !== INVALID_PARAMS) return undefined;
+  const data = error.data as { kind?: unknown; server?: unknown } | null | undefined;
+  return data?.kind === 'contractVersion' && typeof data.server === 'string'
+    ? data.server
+    : undefined;
+}
+
 /** The streams an engine client talks over, and how to end them. */
 export interface Channel {
   readonly input: NodeJS.ReadableStream & import('node:stream').Readable;
@@ -71,20 +86,16 @@ export class EngineClient {
     const result = await client.#rpc
       .request('initialize', { contractVersion: CONTRACT_VERSION })
       .catch(async (error: unknown) => {
-        if (!(error instanceof RpcError) || error.code !== INVALID_PARAMS) throw error;
+        const server = refusedContract(error);
+        if (server === undefined) throw error;
         await client.close();
-        throw new VersionMismatchError(
-          `vc refused this SDK's engine contract ${CONTRACT_VERSION}: ${error.message}`,
-        );
+        throw mismatch(server);
       });
     const init: InitializeResponseJson = checked(InitializeResponseSchema, result);
     const theirs = init.contractVersion ?? '';
     if (major(theirs) !== major(CONTRACT_VERSION)) {
       await client.close();
-      throw new VersionMismatchError(
-        `vc speaks engine contract ${theirs || '(none)'}, this SDK speaks ${CONTRACT_VERSION}; ` +
-          'install an SDK and a vc of the same major version',
-      );
+      throw mismatch(theirs);
     }
     return { client, vcVersion: init.vcVersion ?? '' };
   }
