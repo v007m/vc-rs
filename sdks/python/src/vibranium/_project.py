@@ -41,6 +41,7 @@ from vibranium._results import (
     set_list,
 )
 from vibranium._sidecar import EngineClient, sidecar_args, start_sidecar
+from vibranium._site import CallSite
 from vibranium._slots import MOST_PINNED, Slots
 from vibranium._sourcemap import SourceMap
 from vibranium.engine.v1 import engine_pb2 as pb
@@ -158,6 +159,12 @@ class Project:
     def files(self) -> dict[str, str]:
         """Each added file's YAML, by overlay path."""
         return {path: item.added.text for path, item in self._files.items()}
+
+    def site_of(self, path: str, line: int, column: int) -> CallSite | None:
+        """The builder call behind a place in a file `add()` added, given as vc gives places: its
+        project path and 1-based line and column; `None` for any other file."""
+        item = self._files.get(path)
+        return item.map.site_at(line, column) if item is not None else None
 
     def check(self) -> list[Diagnostic]:
         """Compiles the project with the added files, as `vc check` does; gives every diagnostic."""
@@ -306,8 +313,8 @@ class Project:
             self._client = None
         closing = threading.Thread(target=client.close, name="vibranium-retire", daemon=True)
         with self._lock:
+            closing.start()
             self._retiring = [t for t in self._retiring if t.is_alive()] + [closing]
-        closing.start()
 
     def _with_program(
         self,

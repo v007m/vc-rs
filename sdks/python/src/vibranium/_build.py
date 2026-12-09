@@ -7,16 +7,15 @@ import shutil
 import sys
 import traceback
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 from typing import TypedDict, Unpack
 
-from vibranium._collect import builders_of, find_modules, holds, importable, load_module
+from vibranium._collect import load_builders
 from vibranium._diagnostics import CompileError, Diagnostic, format_diagnostic
 from vibranium._files import FileBuilder
 from vibranium._frozen import FrozenValue, watch_frozen
-from vibranium._paths import BUILD_ROOT, project_path
+from vibranium._paths import BUILD_ROOT
 from vibranium._project import Project
 from vibranium._results import ExportResult, RunnerOnly
 from vibranium._site import _SDK_DIR, format_site
@@ -54,8 +53,8 @@ class BuildResult:
 
 @dataclass
 class _Loaded:
-    builders: list[tuple[str, FileBuilder]] = field(default_factory=list)
-    frozen: list[FrozenValue] = field(default_factory=list)
+    builders: list[tuple[str, FileBuilder]]
+    frozen: list[FrozenValue]
 
 
 def _stderr(line: str) -> None:
@@ -74,42 +73,10 @@ def _own_code(root: Path) -> Callable[[str], bool]:
     return keep
 
 
-def _modules_by_file() -> dict[str, ModuleType]:
-    found: dict[str, ModuleType] = {}
-    for module in list(sys.modules.values()):
-        file = getattr(module, "__file__", None)
-        if isinstance(file, str):
-            found.setdefault(str(Path(file).resolve()), module)
-    return found
-
-
-def _source_of(
-    root: Path, builder: FileBuilder, holder: str, modules: dict[str, ModuleType]
-) -> str:
-    """The module a builder belongs to: where it was made when that module holds it, else `holder`."""
-    maker = modules.get(builder.site.file)
-    if maker is not None and holds(maker, builder):
-        try:
-            return project_path(root, builder.site.file)
-        except ValueError:
-            return holder
-    return holder
-
-
 def _load(root: Path) -> _Loaded:
-    loaded = _Loaded()
-    held: list[tuple[str, FileBuilder]] = []
-    with importable(root), watch_frozen(_own_code(root)) as frozen:
-        for path in find_modules(root):
-            held += [(path, item) for item in builders_of(load_module(root, path))]
-    loaded.frozen = frozen
-    modules = _modules_by_file()
-    seen: set[int] = set()
-    for holder, builder in held:
-        if id(builder) not in seen:
-            seen.add(id(builder))
-            loaded.builders.append((_source_of(root, builder, holder, modules), builder))
-    return loaded
+    with watch_frozen(_own_code(root)) as frozen:
+        builders = load_builders(root)
+    return _Loaded(builders, frozen)
 
 
 def _in_code(diagnostics: Sequence[Diagnostic]) -> list[Diagnostic]:
