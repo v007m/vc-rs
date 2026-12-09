@@ -1,6 +1,11 @@
 //! The LSP framing of each JSON-RPC message on stdio: a `Content-Length: <bytes>` header, a
 //! blank line, then the JSON body. Plugins speak it to the host and an SDK to `vc sdk serve`
 //! (D334); both take it from here, so the two cannot drift (D1047).
+//!
+//! The grammar read: each header line ends at a LF, with or without a CR before it, and the
+//! headers end at the first line that is empty once its trailing whitespace is trimmed. A
+//! header other than `Content-Length` (in any case) is skipped, and the last `Content-Length`
+//! counts. The body is exactly that many bytes. Writes always end lines in CRLF.
 
 use serde_json::Value;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
@@ -115,6 +120,14 @@ mod tests {
     async fn other_headers_are_skipped_and_case_does_not_matter() {
         let mut reader: &[u8] = b"content-type: application/json\r\ncontent-length: 2\r\n\r\n{}";
         assert_eq!(read(&mut reader).await, Ok(Some(json!({}))));
+    }
+
+    #[tokio::test]
+    async fn a_line_may_end_in_lf_alone_and_the_headers_end_at_the_first_empty_line() {
+        let mut reader: &[u8] = b"Content-Length: 2\n\n{}Content-Length: 3\nX: 1\r\n\n[1]";
+        assert_eq!(read(&mut reader).await, Ok(Some(json!({}))));
+        assert_eq!(read(&mut reader).await, Ok(Some(json!([1]))));
+        assert_eq!(read(&mut reader).await, Ok(None));
     }
 
     #[tokio::test]

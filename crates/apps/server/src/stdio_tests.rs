@@ -2,56 +2,59 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncWriteExt as _, BufReader, DuplexStream, ReadHalf, WriteHalf};
+use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, DuplexStream, ReadHalf, WriteHalf};
+use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use vc_contracts::engine::v1 as wire;
 use vc_contracts::{read_frame, write_frame};
 
 use super::{CONTRACT_VERSION, Events, SessionEnd, major, rpc_name, serve_stdio};
+use crate::ConnectService;
 use crate::engine_fixture::{SECRET, project};
-use crate::{ConnectError, ConnectService, Sink};
 
 const EXTRA: &str = "services/users/extra.test.yaml";
 const EXTRA_TEST: &str = "tests:\n  - id: getsExtra\n    call: users#list\n";
 
 /// A client of a session over the fixture project, and everything the session wrote to it.
-struct Client {
-    to: WriteHalf<DuplexStream>,
+pub(super) struct Client {
+    pub(super) to: WriteHalf<DuplexStream>,
     from: BufReader<ReadHalf<DuplexStream>>,
-    session: JoinHandle<SessionEnd>,
+    errors: BufReader<DuplexStream>,
+    pub(super) session: JoinHandle<SessionEnd>,
     seen: Vec<Value>,
     _dir: tempfile::TempDir,
 }
 
 impl Client {
-    fn start() -> Self {
+    pub(super) fn start() -> Self {
         let (dir, api) = project();
         Self::serving(Arc::into_inner(api).unwrap().into_sdk_service(), dir)
     }
 
     /// A client of a session over `service`, which keeps `dir` until it goes.
-    fn serving(service: ConnectService, dir: tempfile::TempDir) -> Self {
+    pub(super) fn serving(service: ConnectService, dir: tempfile::TempDir) -> Self {
         let (client, server) = tokio::io::duplex(1 << 20);
+        let (errors, server_errors) = tokio::io::duplex(1 << 16);
         let (server_in, server_out) = tokio::io::split(server);
-        let session = tokio::spawn(serve_stdio(service, (BufReader::new(server_in), server_out)));
+        let session = tokio::spawn(serve_stdio(service, (BufReader::new(server_in), server_out, server_errors)));
         let (from, to) = tokio::io::split(client);
-        Self { to, from: BufReader::new(from), session, seen: Vec::new(), _dir: dir }
+        let errors = BufReader::new(errors);
+        Self { to, from: BufReader::new(from), errors, session, seen: Vec::new(), _dir: dir }
     }
 
     /// A client whose session is initialized.
-    async fn initialized() -> Self {
+    pub(super) async fn initialized() -> Self {
         let mut client = Self::start();
         let reply = client.request(1, "initialize", json!({"contractVersion": CONTRACT_VERSION})).await;
         assert!(reply.get("result").is_some(), "{reply}");
         client
     }
 
-    async fn send(&mut self, message: &Value) {
+    pub(super) async fn send(&mut self, message: &Value) {
         write_frame(&mut self.to, message).await.unwrap();
     }
 
     /// The session's next message.
-    async fn next(&mut self) -> Value {
+    pub(super) async fn next(&mut self) -> Value {
         let body = tokio::time::timeout(Duration::from_secs(20), read_frame(&mut self.from)).await;
         let message: Value = serde_json::from_slice(&body.unwrap().unwrap().unwrap()).unwrap();
         self.seen.push(message.clone());
@@ -59,9 +62,17 @@ impl Client {
     }
 
     /// The answer to the request `method` with `params` and the id `id`.
-    async fn request(&mut self, id: i64, method: &str, params: Value) -> Value {
+    pub(super) async fn request(&mut self, id: i64, method: &str, params: Value) -> Value {
         self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})).await;
         self.next().await
+    }
+
+    /// The next line the session wrote to stderr.
+    pub(super) async fn note(&mut self) -> String {
+        let mut line = String::new();
+        let read = tokio::time::timeout(Duration::from_secs(20), self.errors.read_line(&mut line)).await;
+        assert!(read.unwrap().unwrap() > 0, "stderr ended");
+        line
     }
 
     /// How the session ends once stdin does.
@@ -73,7 +84,7 @@ impl Client {
     }
 }
 
-fn error_code(reply: &Value) -> i64 {
+pub(super) fn error_code(reply: &Value) -> i64 {
     reply["error"]["code"].as_i64().unwrap_or_else(|| panic!("an error: {reply}"))
 }
 
@@ -141,6 +152,10 @@ async fn a_message_that_is_not_a_request_is_answered_and_the_session_goes_on() {
         assert_eq!((error_code(&reply), &reply["id"]), (-32_600, &id), "{message}");
     }
     client.send(&json!({"jsonrpc": "2.0", "method": "engine/getProject"})).await;
+    let note = client.note().await;
+    assert!(note.contains("`engine/getProject`") && note.contains("request"), "{note}");
+    client.send(&json!({"jsonrpc": "2.0", "method": "engine/a b; rm"})).await;
+    assert!(!client.note().await.contains("a b; rm"), "a method not shaped like one is not echoed");
     let reply = client.request(5, "engine/nope", json!({})).await;
     assert_eq!(reply["id"], 5, "a notification is not answered");
     assert_eq!(error_code(&reply), -32_601);
@@ -246,33 +261,6 @@ async fn a_frame_that_is_not_one_ends_the_session() {
     }
 }
 
-/// A service whose `Run` never ends and whose `Cancel` and `Release` answer at once.
-fn slow_service() -> ConnectService {
-    ConnectService::new("vibranium.engine.v1.EngineService")
-        .server_stream("Run", |_: wire::RunRequest, _: Sink<wire::RunEvent>| {
-            std::future::pending::<Result<(), ConnectError>>()
-        })
-        .unary("Cancel", |_: wire::CancelRequest| async { Ok(wire::CancelResponse::default()) })
-        .unary("Release", |_: wire::ReleaseRequest| async { Ok(wire::ReleaseResponse::default()) })
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn past_the_most_calls_a_request_is_busy_while_cancel_and_release_go_through() {
-    let mut client = Client::serving(slow_service(), tempfile::tempdir().unwrap());
-    assert!(
-        client.request(1, "initialize", json!({"contractVersion": CONTRACT_VERSION})).await.get("result").is_some()
-    );
-    for id in 0..64 {
-        client.send(&json!({"jsonrpc": "2.0", "id": 100 + id, "method": "engine/run", "params": {}})).await;
-    }
-    let busy = client.request(2, "engine/run", json!({})).await;
-    assert_eq!((error_code(&busy), &busy["id"]), (-32_001, &json!(2)), "{busy}");
-    let cancelled = client.request(3, "engine/cancel", json!({"run": "h1", "level": "CANCEL_LEVEL_STOP"})).await;
-    assert_eq!(cancelled, json!({"jsonrpc": "2.0", "id": 3, "result": {}}));
-    let released = client.request(4, "engine/release", json!({"program": "p1"})).await;
-    assert_eq!(released, json!({"jsonrpc": "2.0", "id": 4, "result": {}}));
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn the_end_of_stdin_closes_the_session() {
     let client = Client::start();
@@ -289,21 +277,35 @@ fn a_method_names_the_rpc_in_upper_camel_case() {
 }
 
 #[test]
-fn a_version_has_a_major_only_when_it_is_numbers_and_dots() {
+fn a_version_has_a_major_only_when_it_is_numbers_and_dots_with_any_semver_suffix() {
     assert_eq!(major("1.0.0"), Some(1));
     assert_eq!(major("12"), Some(12));
-    for refused in ["", "v1", "1.x", "1..0", "-1.0", &"1.".repeat(40)] {
+    assert_eq!(
+        (major("1.0.0-rc.1"), major("1.0.0+abc"), major("2.1.0-beta.2+exp.5114f85")),
+        (Some(1), Some(1), Some(2))
+    );
+    for refused in ["", "v1", "1.x", "1..0", "-1.0", "+1", "1.0.0-rc 1", "1.0.0-; rm -rf", &"1.".repeat(40)] {
         assert_eq!(major(refused), None, "{refused}");
     }
 }
 
 #[test]
 fn a_stream_message_is_nested_under_event_so_its_own_id_and_handle_are_kept() {
-    let events = Events { method: "engine/callStreamEvent".to_owned(), handle: json!("h1"), id: json!(7) };
+    let (notes, _) = mpsc::unbounded_channel();
+    let events = Events { method: "engine/callStreamEvent".to_owned(), handle: json!("h1"), id: json!(7), notes };
     let message = json!({"id": "its-own", "handle": "its-own", "opened": {}});
     let notification = events.notification(message.to_string().as_bytes());
     let params = json!({"handle": "h1", "id": 7, "event": message});
-    assert_eq!(notification, json!({"jsonrpc": "2.0", "method": "engine/callStreamEvent", "params": params}));
+    assert_eq!(notification, Some(json!({"jsonrpc": "2.0", "method": "engine/callStreamEvent", "params": params})));
+}
+
+#[test]
+fn a_stream_message_that_is_not_json_is_skipped_with_a_line_on_stderr() {
+    let (notes, mut to_stderr) = mpsc::unbounded_channel();
+    let events = Events { method: "engine/runEvent".to_owned(), handle: json!(""), id: json!(7), notes };
+    assert_eq!(events.notification(b"{\"token\": \"abc"), None, "no event is made up");
+    let note = to_stderr.try_recv().unwrap();
+    assert!(note.contains("engine/runEvent") && !note.contains("abc"), "{note}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

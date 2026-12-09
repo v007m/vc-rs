@@ -9,17 +9,22 @@
 //! the params as its protobuf JSON request, and answers with its protobuf JSON response. A
 //! stream sends each message as an `engine/<method>Event` notification (`engine/runEvent`)
 //! whose params are `{handle, id, event}`: the request's `handle` (empty without one), the
-//! request's id, and the message's protobuf JSON; the result, `null`, follows the last. Calls run side by side, at most 64
-//! at once: stdin is always read, a request past them is answered busy (-32001), and
-//! `engine/cancel` and `engine/release` always go through. The session ends at the end of
-//! stdin or at a frame that is not one, once its calls end.
+//! request's id, and the message's protobuf JSON; the result, `null`, follows the last. A
+//! stream message that is not JSON is skipped, with a line on stderr. Calls run side by side, at
+//! most 64 at once: stdin is always read, a request past them is answered busy (-32001), and
+//! `engine/cancel` and `engine/release` always go through and do not count. Every method is a
+//! request: a notification (no `id`) is not run, and stderr gets a line naming it. The session
+//! ends at the end of stdin or at a frame that is not one, once its calls end.
 //!
 //! The session's state stays in the task that reads stdin, and the writes in the one task that
-//! owns stdout: they talk through a channel, and nothing is locked.
+//! owns stdout: they talk through two channels, and nothing is locked. The answers the reader
+//! makes itself (errors, busy, `initialize`) go on an unbounded lane the writer serves first, so
+//! a client that stops reading stdout never stops stdin being read; it holds one answer per
+//! request the client sent. Stream messages and calls' answers go on a bounded lane.
 
 use bytes::Bytes;
 use serde_json::{Map, Value, json};
-use tokio::io::{AsyncBufRead, AsyncWrite};
+use tokio::io::{AsyncBufRead, AsyncWrite, AsyncWriteExt as _};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 use vc_contracts::engine::v1 as wire;
@@ -62,12 +67,22 @@ pub enum SessionEnd {
     Broken,
 }
 
-/// The state of one session: the service, the way to stdout, and the calls running.
+/// The state of one session: the service, the lanes to stdout and stderr, and the calls
+/// running, those that end calls apart.
 struct Session {
     service: ConnectService,
     out: mpsc::Sender<Value>,
+    answers: mpsc::UnboundedSender<Value>,
+    notes: mpsc::UnboundedSender<String>,
     initialized: bool,
     calls: JoinSet<()>,
+    enders: JoinSet<()>,
+}
+
+/// One message read: a request, or a notification of the method it names.
+enum Parsed {
+    Request(Request),
+    Notification(String),
 }
 
 /// One request: its id, method and params.
@@ -77,37 +92,67 @@ struct Request {
     params: Value,
 }
 
-/// Where a call's stream messages go: the notification method, and the `handle` and `id` each
-/// one carries.
+/// Where a call's stream messages go: the notification method, the `handle` and `id` each
+/// one carries, and stderr for one that is skipped.
 struct Events {
     method: String,
     handle: Value,
     id: Value,
+    notes: mpsc::UnboundedSender<String>,
 }
 
-/// Serves `service` to the client on `reader` and `writer` until the session ends, then waits
-/// for its calls; a stream still running is told the session is stopping.
-pub async fn serve_stdio<R, W>(service: ConnectService, (mut reader, writer): (R, W)) -> SessionEnd
+/// Serves `service` to the client on `reader` and `writer` until the session ends.
+///
+/// Each message skipped gets a line on `errors`. Once the session ends it waits for its calls; a
+/// stream still running is told the session is stopping.
+pub async fn serve_stdio<R, W, E>(service: ConnectService, (mut reader, writer, errors): (R, W, E)) -> SessionEnd
 where
     R: AsyncBufRead + Unpin + Send,
     W: AsyncWrite + Unpin + Send + 'static,
+    E: AsyncWrite + Unpin + Send + 'static,
 {
     let (stop, stopping) = watch::channel(false);
-    let (out, outbox) = mpsc::channel(OUTBOX);
-    let writing = tokio::spawn(write_out(writer, outbox));
-    let mut session = Session { service: service.stopped_by(stopping), out, initialized: false, calls: JoinSet::new() };
+    let ((out, outbox), (answers, answered)) = (mpsc::channel(OUTBOX), mpsc::unbounded_channel());
+    let (notes, to_stderr) = mpsc::unbounded_channel();
+    let (writing, noting) =
+        (tokio::spawn(write_out(writer, (answered, outbox))), tokio::spawn(write_notes(errors, to_stderr)));
+    let service = service.stopped_by(stopping);
+    let (calls, enders) = (JoinSet::new(), JoinSet::new());
+    let mut session = Session { service, out, answers, notes, initialized: false, calls, enders };
     let end = session.serve(&mut reader).await;
     stop.send_replace(true);
     while session.calls.join_next().await.is_some() {}
+    while session.enders.join_next().await.is_some() {}
     drop(session);
     writing.await.ok();
+    noting.await.ok();
     end
 }
 
-/// Writes each message to `writer` until every sender has gone or `writer` fails.
-async fn write_out<W: AsyncWrite + Unpin + Send>(mut writer: W, mut outbox: mpsc::Receiver<Value>) {
-    while let Some(message) = outbox.recv().await {
+/// Writes each message to `writer`, the reader's own answers first, until every sender has gone
+/// or `writer` fails.
+async fn write_out<W: AsyncWrite + Unpin + Send>(
+    mut writer: W,
+    (mut answers, mut outbox): (mpsc::UnboundedReceiver<Value>, mpsc::Receiver<Value>),
+) {
+    loop {
+        let message = tokio::select! {
+            biased;
+            Some(message) = answers.recv() => message,
+            Some(message) = outbox.recv() => message,
+            else => return,
+        };
         if write_frame(&mut writer, &message).await.is_err() {
+            return;
+        }
+    }
+}
+
+/// Writes each note to `errors` as one line, until every sender has gone or `errors` fails.
+async fn write_notes<E: AsyncWrite + Unpin + Send>(mut errors: E, mut noted: mpsc::UnboundedReceiver<String>) {
+    while let Some(note) = noted.recv().await {
+        let line = format!("vc sdk serve: {note}\n");
+        if errors.write_all(line.as_bytes()).await.is_err() || errors.flush().await.is_err() {
             return;
         }
     }
@@ -117,59 +162,62 @@ impl Session {
     /// Answers each message on `reader` until the session ends.
     async fn serve<R: AsyncBufRead + Unpin + Send>(&mut self, reader: &mut R) -> SessionEnd {
         loop {
-            while self.calls.try_join_next().is_some() {}
+            self.reap();
             let body = match read_frame(reader).await {
                 Ok(Some(body)) => body,
                 Ok(None) => return SessionEnd::Closed,
                 Err(reason) => {
-                    self.send(failure(&Value::Null, PARSE_ERROR, &format!("{reason}; the session ends"))).await;
+                    self.send(failure(&Value::Null, PARSE_ERROR, &format!("{reason}; the session ends")));
                     return SessionEnd::Broken;
                 }
             };
-            if let Some(end) = self.answer(&body).await {
+            if let Some(end) = self.answer(&body) {
                 return end;
             }
         }
     }
 
     /// Answers one message; the end of the session when it ends it.
-    async fn answer(&mut self, body: &[u8]) -> Option<SessionEnd> {
+    fn answer(&mut self, body: &[u8]) -> Option<SessionEnd> {
         let request = match parse(body) {
-            Ok(Some(request)) => request,
-            Ok(None) => return None,
+            Ok(Parsed::Request(request)) => request,
+            Ok(Parsed::Notification(method)) => {
+                self.notes.send(not_a_request(&method)).ok();
+                return None;
+            }
             Err(refused) => {
-                self.send(refused).await;
+                self.send(refused);
                 return None;
             }
         };
         if request.method == "initialize" {
-            return self.initialize(&request).await;
+            return self.initialize(&request);
         }
         if self.initialized {
-            self.dispatch(request).await;
+            self.dispatch(request);
         } else {
-            self.send(failure(&request.id, NOT_INITIALIZED, "send `initialize` first")).await;
+            self.send(failure(&request.id, NOT_INITIALIZED, "send `initialize` first"));
         }
         None
     }
 
     /// Answers `initialize`: the server's versions, or the refusal of another major version,
     /// which ends the session.
-    async fn initialize(&mut self, request: &Request) -> Option<SessionEnd> {
+    fn initialize(&mut self, request: &Request) -> Option<SessionEnd> {
         if self.initialized {
-            self.send(failure(&request.id, INVALID_REQUEST, "the session is initialized already")).await;
+            self.send(failure(&request.id, INVALID_REQUEST, "the session is initialized already"));
             return None;
         }
         let given = serde_json::from_value::<wire::InitializeRequest>(request.params.clone()).ok();
         let Some(given) = given.map(|given| given.contract_version).filter(|version| major(version).is_some()) else {
             let reason = format!("`initialize` takes `contractVersion`, such as \"{CONTRACT_VERSION}\"");
-            self.send(failure(&request.id, INVALID_PARAMS, &reason)).await;
+            self.send(failure(&request.id, INVALID_PARAMS, &reason));
             return None;
         };
         if major(&given) != major(CONTRACT_VERSION) {
             let mut refusal = failure(&request.id, INVALID_PARAMS, &other_major(&given));
             refusal["error"]["data"] = json!({"kind": "contractVersion", "server": CONTRACT_VERSION, "client": given});
-            self.send(refusal).await;
+            self.send(refusal);
             return Some(SessionEnd::Refused);
         }
         self.initialized = true;
@@ -177,36 +225,45 @@ impl Session {
             contract_version: CONTRACT_VERSION.to_owned(),
             vc_version: env!("CARGO_PKG_VERSION").to_owned(),
         };
-        self.send(json!({"jsonrpc": "2.0", "id": request.id, "result": versions})).await;
+        self.send(json!({"jsonrpc": "2.0", "id": request.id, "result": versions}));
         None
     }
 
     /// Starts the call `request` names, which answers when it ends.
-    async fn dispatch(&mut self, request: Request) {
+    fn dispatch(&mut self, request: Request) {
         let params = match request.params {
             Value::Null => Value::Object(Map::new()),
             params @ Value::Object(_) => params,
-            _ => return self.send(failure(&request.id, INVALID_PARAMS, "params must be an object")).await,
+            _ => return self.send(failure(&request.id, INVALID_PARAMS, "params must be an object")),
         };
-        while self.calls.try_join_next().is_some() {}
-        if self.calls.len() >= MOST_CALLS && !ALWAYS_THROUGH.contains(&request.method.as_str()) {
+        self.reap();
+        let ender = ALWAYS_THROUGH.contains(&request.method.as_str());
+        if self.calls.len() >= MOST_CALLS && !ender {
             let reason = format!("the server is busy: {MOST_CALLS} calls are running; send this one once one ends");
-            return self.send(failure(&request.id, BUSY, &reason)).await;
+            return self.send(failure(&request.id, BUSY, &reason));
         }
         let (sender, feed) = mpsc::channel(EVENTS);
         let body = Bytes::from(params.to_string());
         let reply = rpc_name(&request.method).and_then(|rpc| self.service.call(&rpc, body, sender));
         let Some(reply) = reply else {
-            return self.send(failure(&request.id, NO_SUCH_METHOD, &no_such_method(&request.method))).await;
+            return self.send(failure(&request.id, NO_SUCH_METHOD, &no_such_method(&request.method)));
         };
         let handle = params.get("handle").filter(|handle| handle.is_string()).cloned().unwrap_or_else(|| json!(""));
-        let events = Events { method: format!("{}Event", request.method), handle, id: request.id };
-        drop(self.calls.spawn(answer_call(reply, feed, (events, self.out.clone()))));
+        let (method, notes) = (format!("{}Event", request.method), self.notes.clone());
+        let call = answer_call(reply, feed, (Events { method, handle, id: request.id, notes }, self.out.clone()));
+        drop(if ender { &mut self.enders } else { &mut self.calls }.spawn(call));
     }
 
-    /// Sends `message` to stdout; dropped once stdout has gone.
-    async fn send(&self, message: Value) {
-        self.out.send(message).await.ok();
+    /// Forgets the calls that have ended.
+    fn reap(&mut self) {
+        while self.calls.try_join_next().is_some() {}
+        while self.enders.try_join_next().is_some() {}
+    }
+
+    /// Sends `message`, an answer the reader makes itself, to stdout on the lane it never waits
+    /// on; dropped once stdout has gone.
+    fn send(&self, message: Value) {
+        self.answers.send(message).ok();
     }
 }
 
@@ -214,7 +271,9 @@ impl Session {
 async fn answer_call(reply: Reply, mut feed: mpsc::Receiver<Bytes>, (events, out): (Events, mpsc::Sender<Value>)) {
     let relay = async {
         while let Some(frame) = feed.recv().await {
-            out.send(events.notification(&envelope::payload(&frame))).await.ok();
+            if let Some(notification) = events.notification(&envelope::payload(&frame)) {
+                out.send(notification).await.ok();
+            }
         }
     };
     let (outcome, ()) = tokio::join!(reply, relay);
@@ -234,17 +293,22 @@ async fn answer_call(reply: Reply, mut feed: mpsc::Receiver<Bytes>, (events, out
 
 impl Events {
     /// The notification of one stream message, `payload` its protobuf JSON, nested whole under
-    /// `event` so none of its fields is taken for the call's `handle` or `id` (D1044).
-    fn notification(&self, payload: &[u8]) -> Value {
-        let event = serde_json::from_slice(payload).unwrap_or_else(|_| json!({}));
+    /// `event` so none of its fields is taken for the call's `handle` or `id` (D1044); `None`,
+    /// with a line on stderr, when it is not JSON, so no event is made up.
+    fn notification(&self, payload: &[u8]) -> Option<Value> {
+        let Ok(event) = serde_json::from_slice::<Value>(payload) else {
+            let note = format!("a `{}` message from the engine is not JSON, so it was skipped", self.method);
+            self.notes.send(note).ok();
+            return None;
+        };
         let params = json!({"handle": self.handle, "id": self.id, "event": event});
-        json!({"jsonrpc": "2.0", "method": self.method, "params": params})
+        Some(json!({"jsonrpc": "2.0", "method": self.method, "params": params}))
     }
 }
 
-/// The request in `body`: `None` for a notification, which is not answered; the error answer
-/// for a body that is not a JSON-RPC 2.0 request.
-fn parse(body: &[u8]) -> Result<Option<Request>, Value> {
+/// The request in `body`, or the method of a notification, which is not answered; the error
+/// answer for a body that is not a JSON-RPC 2.0 request.
+fn parse(body: &[u8]) -> Result<Parsed, Value> {
     let Ok(message) = serde_json::from_slice::<Value>(body) else {
         return Err(failure(&Value::Null, PARSE_ERROR, "a message is not JSON"));
     };
@@ -255,9 +319,9 @@ fn parse(body: &[u8]) -> Result<Option<Request>, Value> {
     let (id, method) = (message.remove("id"), message.remove("method"));
     let params = message.remove("params").unwrap_or(Value::Null);
     match (id, method) {
-        (None, Some(Value::String(_))) if shaped => Ok(None),
+        (None, Some(Value::String(method))) if shaped => Ok(Parsed::Notification(method)),
         (Some(id @ (Value::String(_) | Value::Number(_))), Some(Value::String(method))) if shaped => {
-            Ok(Some(Request { id, method, params }))
+            Ok(Parsed::Request(Request { id, method, params }))
         }
         (id, _) => {
             let id = id.filter(|id| id.is_string() || id.is_number()).unwrap_or(Value::Null);
@@ -277,10 +341,16 @@ fn rpc_name(method: &str) -> Option<String> {
         .then(|| format!("{}{}", first.to_ascii_uppercase(), letters.as_str()))
 }
 
-/// The major version of `version`, a version such as `1.0.0`.
+/// The major version of `version`, a version such as `1.0.0`: numbers and dots, then perhaps a
+/// `-` or `+` suffix of letters, digits, dots, `-` and `+` (`1.0.0-rc.1`, `1.0.0+abc`).
 fn major(version: &str) -> Option<u64> {
-    let shaped = version.len() <= LONGEST_NAMED && version.split('.').all(|part| part.parse::<u64>().is_ok());
-    shaped.then(|| version.split('.').next()?.parse().ok()).flatten()
+    let allowed = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '.' | '-' | '+');
+    if version.len() > LONGEST_NAMED || !version.chars().all(allowed) {
+        return None;
+    }
+    let core = version.split(['-', '+']).next()?;
+    let numbers = core.split('.').all(|part| !part.is_empty() && part.bytes().all(|digit| digit.is_ascii_digit()));
+    numbers.then(|| core.split('.').next()?.parse().ok()).flatten()
 }
 
 /// Why a client of contract `given`, of another major version, is refused.
@@ -293,9 +363,18 @@ fn other_major(given: &str) -> String {
 
 /// Why `method` is not served, naming it only when it is shaped like a method.
 fn no_such_method(method: &str) -> String {
-    let shaped =
-        method.len() <= LONGEST_NAMED && method.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '/');
-    if shaped { format!("there is no method `{method}`") } else { "there is no such method".to_owned() }
+    if shaped_method(method) { format!("there is no method `{method}`") } else { "there is no such method".to_owned() }
+}
+
+/// Why the notification of `method` was not run, naming it only when it is shaped like a method.
+fn not_a_request(method: &str) -> String {
+    let named = if shaped_method(method) { format!("`{method}`") } else { "a method".to_owned() };
+    format!("{named} came as a notification, with no `id`, and was not run: every method is a request")
+}
+
+/// Whether `method` is short and only letters, digits and `/`, so it can be named back.
+fn shaped_method(method: &str) -> bool {
+    method.len() <= LONGEST_NAMED && method.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '/')
 }
 
 /// The error answer to request `id`.
@@ -306,3 +385,7 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
 #[cfg(test)]
 #[path = "stdio_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stdio_calls_tests.rs"]
+mod calls_tests;
