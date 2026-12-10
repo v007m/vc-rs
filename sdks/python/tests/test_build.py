@@ -207,6 +207,13 @@ orders = api_file("Orders").before_request(lambda ctx: None).apis(api("list").ge
         assert f"{link} leads outside the project; remove it by hand" in out
         assert list(outside.iterdir()) == []
 
+    def test_refuses_a_vibranium_folder_that_links_to_itself(self, tmp_path: Path, built: Built):
+        root = project_with(tmp_path / "project", {"services/orders/orders.vc.py": ORDERS})
+        (root / ".vibranium").symlink_to(root / ".vibranium", target_is_directory=True)
+        result, out = built(root)
+        assert (result.exit, result.written) == (2, ())
+        assert ".vibranium leads outside the project; remove it by hand" in out
+
     def test_warns_about_random_and_time_based_values_the_load_freezes(
         self, tmp_path: Path, built: Built
     ):

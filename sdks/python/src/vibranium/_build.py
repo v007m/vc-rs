@@ -138,6 +138,15 @@ def _report(root: Path, say: Print, result: BuildResult) -> None:
     say(f"built {files} file{'' if files == 1 else 's'} into {BUILD_ROOT}")
 
 
+def _resolves_inside(folder: Path, inside: str) -> bool:
+    """Whether `folder` resolves under `inside`. A link loop (`RuntimeError` before Python 3.13,
+    `OSError` after) or a link to nothing does not."""
+    try:
+        return str(folder.resolve(strict=True)).startswith(inside)
+    except (OSError, RuntimeError):
+        return False
+
+
 def _clear(root: Path) -> None:
     """Removes the Python build folder, and nothing outside the project.
 
@@ -150,7 +159,7 @@ def _clear(root: Path) -> None:
         folder = folder / part
         if not folder.exists() and not folder.is_symlink():
             return
-        if not str(folder.resolve()).startswith(inside):
+        if not _resolves_inside(folder, inside):
             where = folder.relative_to(root).as_posix()
             raise ValueError(f"{where} leads outside the project; remove it by hand")
     if folder.is_symlink():
