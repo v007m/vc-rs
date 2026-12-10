@@ -200,6 +200,9 @@ pub enum BodySpec {
     Multipart(IndexMap<String, PartSpec>),
     /// A `graphql` api's request: sent as the JSON `{query, variables, operationName}` (D343).
     Graphql(GraphqlBody),
+    /// A `jsonrpc` api's request: sent as the JSON-RPC 2.0 envelope `{jsonrpc, method, params,
+    /// id}`, its `id` counted per run (D1143).
+    Jsonrpc(JsonrpcBody),
 }
 
 /// A `graphql` api's request, from its `graphql` block (D343, D852).
@@ -215,6 +218,19 @@ pub struct GraphqlBody {
     pub variables: TemplateValue,
     /// `operationName`, when set.
     pub operation_name: Option<String>,
+}
+
+/// A `jsonrpc` api's request, from its `jsonrpc` block (D1143).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct JsonrpcBody {
+    /// `method`: the method's name as written, never a template.
+    pub method: String,
+    /// `params`: an object or a list of templates; left out of the request when unset.
+    pub params: Option<TemplateValue>,
 }
 
 /// One part of a multipart body.

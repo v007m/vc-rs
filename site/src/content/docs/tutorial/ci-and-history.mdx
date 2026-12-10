@@ -1,12 +1,12 @@
 ---
 title: "Run it in CI and read the history"
 description: Use exit codes, JUnit, CTRF and HTML reports and a GitHub Actions workflow to gate a pull request, then read the local run history and its flaky tests.
-sidebar: { order: 18, label: "18. Run it in CI and read the history" }
+sidebar: { order: 19, label: "19. Run it in CI and read the history" }
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 
-You have 21 tests, a spec to keep in step with, and a teammate who will break something on Friday. The suite should run on every pull request, and tell the reviewer what it found.
+You have 33 tests, a spec to keep in step with, and a teammate who will break something on Friday. The suite should run on every pull request, and tell the reviewer what it found.
 
 You will:
 
@@ -53,7 +53,7 @@ The browser runner writes no report files and keeps no history. This chapter run
 
    ```console
    $ vc run --report junit,ctrf,html --out reports
-   plan  21 tests (26 instances) in 8 files · lifecycle: beforeAll shared · profile dev
+   plan  33 tests (38 instances) in 13 files · lifecycle: beforeAll shared · profile dev
 
    ✓ users.validation#rejectsBadUser › no email — Rejects users the demo cannot accept    2ms
    ✓ users.validation#rejectsEveryBadRole › empty — Rejects every role in the bad-users dataset    3ms
@@ -65,11 +65,11 @@ The browser runner writes no report files and keeps no history. This chapter run
    ✓ jobs.async#waitsForJob — Waits until the job is done          410ms
    ✓ jobs.async#buildsSlowReport — Builds a report that takes half a second  506ms
 
-   27 passed · 1 flaky · 1 allowed to fail                      507ms · profile dev
+   36 passed · 1 flaky · 1 allowed to fail                      507ms · profile dev
    reports  ~/shop/reports/{junit.xml,ctrf.json,index.html}
    ```
 
-   That run has 24 tests and 29 instances, because the tests with `examples` run once per row. Read the summary: 27 passed, 1 flaky and 1 allowed to fail. The exit code is `0`, because those two are expected. `~` is the test from chapter 13 that only passed on its second attempt, and `⚠` is the one that was allowed to fail.
+   That run has 33 tests and 38 instances, because the tests with `examples` run once per row. Read the summary: 36 passed, 1 flaky and 1 allowed to fail. The exit code is `0`, because those two are expected. `~` is the test from chapter 13 that only passed on its second attempt, and `⚠` is the one that was allowed to fail.
 
    ```console
    $ ls reports
@@ -91,18 +91,18 @@ The browser runner writes no report files and keeps no history. This chapter run
 
    ```console
    $ vc history --limit 5
-       5  2026-12-06 17:53Z  passed     27 passed · 1 flaky · 1 allowed to fail  profile dev
+       5  2026-12-06 17:53Z  passed     36 passed · 1 flaky · 1 allowed to fail  profile dev
        4  2026-12-06 17:53Z  passed     1 passed  profile dev  jobs.async#buildsSlowReport
        3  2026-12-06 17:53Z  passed     load · 564 iterations · 0 errors  profile dev  smoke
-       2  2026-12-06 17:53Z  passed     27 passed · 1 flaky · 1 allowed to fail  profile dev
-       1  2026-12-06 17:50Z  failed     26 passed · 1 failed · 1 flaky · 1 allowed to fail  profile dev
+       2  2026-12-06 17:53Z  passed     36 passed · 1 flaky · 1 allowed to fail  profile dev
+       1  2026-12-06 17:50Z  failed     35 passed · 1 failed · 1 flaky · 1 allowed to fail  profile dev
    ```
 
    `vc history show` opens the latest run and lists what didn't simply pass:
 
    ```console
    $ vc history show
-       5  2026-12-06 17:53Z  passed     27 passed · 1 flaky · 1 allowed to fail  profile dev
+       5  2026-12-06 17:53Z  passed     36 passed · 1 flaky · 1 allowed to fail  profile dev
      flaky           jobs.async#passesOnSecondTry
                      expect.status: expected [200], got 503
      allowed to fail jobs.async#failsFastOnSlowEndpoint
@@ -181,4 +181,4 @@ vc's exit codes carry the verdict, so the workflow needs no scripting: a failed 
 - [`reports`](/vc-rs/reference/config/reports/) and [`history`](/vc-rs/reference/config/history/) list the config keys.
 - The [CI pipeline](/vc-rs/walkthroughs/ci-pipeline/) walkthrough builds this workflow step by step.
 
-Next, [chapter 19](/vc-rs/tutorial/tui-web-ui-and-agents/) shows the same project from a terminal UI, a browser and an agent.
+Next, [chapter 20](/vc-rs/tutorial/tui-web-ui-and-agents/) shows the same project from a terminal UI, a browser and an agent.

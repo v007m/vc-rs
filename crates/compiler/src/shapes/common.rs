@@ -20,6 +20,7 @@ pub const PROTOCOLS: &[&str] = &[
     Protocol::Sse.key(),
     Protocol::Websocket.key(),
     Protocol::Grpc.key(),
+    Protocol::Jsonrpc.key(),
 ];
 
 /// `vars`: any values, templates allowed.
@@ -70,6 +71,9 @@ shape! {
         types::key("errors", Ty::Matcher(Unit::Errors))
             .doc("A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any")
             .example("[{code: FORBIDDEN, path: user.secretNote}]"),
+        types::key("error", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
+            .doc("A `jsonrpc` answer's `error`: a matcher at a path in it, as `body.match`; unset, a `jsonrpc` call fails on any")
+            .example("{code: -32001, message: {$contains: user}}"),
         types::key("messages", Ty::Matcher(Unit::Messages))
             .doc("A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`")
             .example("{none: {data: {match: {type: error}}}}"),

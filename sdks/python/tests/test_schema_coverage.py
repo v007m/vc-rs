@@ -24,6 +24,7 @@ from vibranium import (
     cel,
     command,
     custom,
+    error,
     errors,
     file,
     fn,
@@ -94,6 +95,7 @@ full_api = (
     )
     .graphql(path="/graphql", schema=file("schema.graphql"))
     .grpc(service="users.Users", proto="users.proto", reflection=False)
+    .jsonrpc(path="/rpc")
     .sse(reconnect=True)
     .before_request("/hooks/sign.ts#sign")
     .after_response("/hooks/log.ts#log")
@@ -146,6 +148,7 @@ SHARED: Table = {
         "body": lambda: checks(body("$.id").exists()),
         "cel": lambda: checks(cel("sorted", "true")),
         "custom": lambda: checks(custom("/hooks/checks.ts#total")),
+        "error": lambda: checks(error({"code": -32001})),
         "errors": lambda: checks(errors([])),
         "headers": lambda: checks(header("content-type").contains("json")),
         "messages": lambda: checks(messages({"$none": {"type": "close"}})),
@@ -272,6 +275,7 @@ API_TABLES: Table = {
             "graphql",
             "grpc",
             "headers",
+            "jsonrpc",
             "name",
             "profiles",
             "source",
@@ -296,6 +300,7 @@ API_TABLES: Table = {
         "headers": lambda: built(api("a").headers(a="1")),
         "http": lambda: built(api("a").http_retry(2)),
         "id": lambda: built(api("a")),
+        "jsonrpc": lambda: built(api("a").jsonrpc("users.get")),
         "method": lambda: built(api("a").method("GET")),
         "name": lambda: built(api("a", "Gets a user")),
         "operationId": lambda: built(api("a").operation_id("getUser")),
@@ -354,6 +359,11 @@ API_TABLES: Table = {
             "http",
             "retry",
         ),
+    ),
+    "jsonrpc": {"path": lambda: at(tree(full_api), "jsonrpc")},
+    "jsonrpcRequest": same(
+        ["method", "params"],
+        lambda: at(built(api("a").jsonrpc("users.get", params={"id": "1"})), "jsonrpc"),
     ),
     "profileVars": same(["profile", "vars"], lambda: at(tree(full_api), "profiles", 0)),
     "source": same(

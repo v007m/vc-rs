@@ -147,7 +147,7 @@ This takes about eight minutes.
 </Steps>
 
 <Aside type="note" title="What just happened">
-The snapshot is the spec as it was when you last synced. `vc sync` compares the live spec to the snapshot, and merges only what changed into your api files, so the edits you made (`save`, `cleanup`, `expect`) stay. It matches your apis to the spec's operations by `operationId`, which is why the apis you added by hand (`updateUser`, `replaceUser`) carry one. `vc sync --check` writes nothing and exits `4` when there is drift, so a CI job can fail on it. Chapter 17 puts that line in a workflow.
+The snapshot is the spec as it was when you last synced. `vc sync` compares the live spec to the snapshot, and merges only what changed into your api files, so the edits you made (`save`, `cleanup`, `expect`) stay. It matches your apis to the spec's operations by `operationId`, which is why the apis you added by hand (`updateUser`, `replaceUser`) carry one. `vc sync --check` writes nothing and exits `4` when there is drift, so a CI job can fail on it. Chapter 19 puts that line in a workflow.
 </Aside>
 
 <Aside type="tip" title="Optional: a spec that drops an api">

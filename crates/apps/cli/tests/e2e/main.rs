@@ -36,6 +36,7 @@ mod history;
 mod hooks;
 mod import;
 mod json_files;
+mod jsonrpc;
 mod jwt;
 mod labels;
 mod layers;

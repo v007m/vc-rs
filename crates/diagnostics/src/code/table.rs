@@ -163,4 +163,5 @@ code_table! {
     V5136 = 5136, Error, "The server does not support gRPC reflection";
     V5137 = 5137, Error, "A request to `vc mock` does not fit its api";
     V5138 = 5138, Error, "`vc mock --record` cannot reach the real service";
+    V5139 = 5139, Error, "A JSON-RPC answer is an error, or is not a JSON-RPC answer";
 }

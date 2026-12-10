@@ -169,6 +169,7 @@ pub fn body_references<'b>(body: &'b BodySpec, found: &mut Vec<&'b Reference>) {
         BodySpec::None => {}
         BodySpec::Json(value) => value.collect_references(found),
         BodySpec::Graphql(graphql) => graphql.variables.collect_references(found),
+        BodySpec::Jsonrpc(jsonrpc) => jsonrpc.params.iter().for_each(|params| params.collect_references(found)),
         BodySpec::Text(template) | BodySpec::File(template) | BodySpec::Base64(template) => {
             found.extend(template.references());
         }

@@ -70,6 +70,8 @@ const NOUNS: &[Noun] = &[
     plain("graphqlRequest", "a `graphql` request"),
     plain("documentFile", "a GraphQL document file"),
     plain("grpcRequest", "a `grpc` call"),
+    plain("jsonrpcRequest", "a `jsonrpc` call"),
+    plain("jsonrpc", "`jsonrpc`"),
     plain("sse", "`sse`"),
     plain("grpc", "`grpc`"),
     Noun { title: "apiEntry", phrase: "an api", any_key: None, keys: &[("retry", API_RETRY_HELP)] },

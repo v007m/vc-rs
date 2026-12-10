@@ -264,8 +264,15 @@ pub fn check_parts(check: &CheckResult) -> (&'static str, Option<String>) {
 
 fn parts_of(kind: CheckKind, target: Option<&Path>) -> (&'static str, Option<String>) {
     let target = target.map(|path| path_text(&path.segments)).unwrap_or_default();
-    let with_target =
-        matches!(kind, CheckKind::Header | CheckKind::Trailer | CheckKind::Match | CheckKind::Timing | CheckKind::Cel);
+    let with_target = matches!(
+        kind,
+        CheckKind::Header
+            | CheckKind::Trailer
+            | CheckKind::Match
+            | CheckKind::Error
+            | CheckKind::Timing
+            | CheckKind::Cel
+    );
     (kind.key(), (with_target && !target.is_empty()).then_some(target))
 }
 

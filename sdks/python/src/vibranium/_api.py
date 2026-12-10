@@ -12,7 +12,7 @@ from vibranium._request import RequestNode
 from vibranium._site import capture_site
 
 HttpMethod: TypeAlias = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
-ApiType: TypeAlias = Literal["http", "graphql", "sse", "websocket", "grpc"]
+ApiType: TypeAlias = Literal["http", "graphql", "sse", "websocket", "grpc", "jsonrpc"]
 HookRef: TypeAlias = str | InlineFunction
 
 
@@ -99,6 +99,10 @@ class ApiBuilder(RequestNode):
             "variables": variables,
         }
         return self._with("graphql", value)
+
+    def jsonrpc(self, method: str, *, params: Valueish | Unset = UNSET) -> Self:
+        """A `jsonrpc` api's method, sent as written, and its params (a map or a list)."""
+        return self._with("jsonrpc", {"method": method, "params": params})
 
     def grpc(self, rpc: str) -> Self:
         """A `grpc` api's method on the file's service."""

@@ -134,6 +134,7 @@ fn labels_checks_by_their_expect_key() {
         (CheckKind::Timing, "timing.items[*].price[2]"),
         (CheckKind::Cel, "cel.items[*].price[2]"),
         (CheckKind::Custom, "custom"),
+        (CheckKind::Error, "error.items[*].price[2]"),
     ];
     for (kind, label) in labels {
         check.kind = kind;

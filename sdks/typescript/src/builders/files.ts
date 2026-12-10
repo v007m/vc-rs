@@ -136,6 +136,11 @@ export class ApiFileBuilder extends VarsFileBuilder {
     return this.with('graphql', graphql as unknown as Valueish);
   }
 
+  /** A `jsonrpc` file's endpoint path, `/` when unset. */
+  jsonrpc(jsonrpc: JsonrpcEndpoint): this {
+    return this.with('jsonrpc', jsonrpc as unknown as Valueish);
+  }
+
   /** A `grpc` file's service, from a `.proto` file or server reflection. */
   grpc(grpc: GrpcService): this {
     return this.with('grpc', grpc as unknown as Valueish);
@@ -206,6 +211,11 @@ export interface OpenApiSource {
 export interface GraphqlEndpoint {
   readonly path?: string;
   readonly schema?: Valueish;
+}
+
+/** A JSON-RPC endpoint: the path its apis post to. */
+export interface JsonrpcEndpoint {
+  readonly path?: string;
 }
 
 /** A gRPC service, read from a `.proto` file or from server reflection. */

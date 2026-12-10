@@ -12,6 +12,7 @@ import {
   cel,
   command,
   custom,
+  error,
   errors,
   file,
   fn,
@@ -85,6 +86,7 @@ const fullApi = apiFile('Users')
   })
   .graphql({ path: '/graphql', schema: file('schema.graphql') })
   .grpc({ service: 'users.Users', proto: 'users.proto', reflection: false })
+  .jsonrpc({ path: '/rpc' })
   .sse({ reconnect: true })
   .beforeRequest('/hooks/sign.ts#sign')
   .afterResponse('/hooks/log.ts#log')
@@ -128,6 +130,7 @@ const shared: Table = {
     body: () => checks(body('$.id').exists()),
     cel: () => checks(cel('sorted', 'true')),
     custom: () => checks(custom('/hooks/checks.ts#total')),
+    error: () => checks(error({ code: -32001 })),
     errors: () => checks(errors([])),
     headers: () => checks(header('content-type').contains('json')),
     messages: () => checks(messages({ $none: { type: 'close' } })),
@@ -299,6 +302,7 @@ const apiTables: Table = {
       'graphql',
       'grpc',
       'headers',
+      'jsonrpc',
       'name',
       'profiles',
       'source',
@@ -322,6 +326,7 @@ const apiTables: Table = {
     headers: () => apiEntry(api('a').headers({ a: '1' })),
     http: () => apiEntry(api('a').httpRetry(2)),
     id: () => apiEntry(api('a')),
+    jsonrpc: () => apiEntry(api('a').jsonrpc('users.get')),
     method: () => apiEntry(api('a').method('GET')),
     name: () => apiEntry(api('a', 'Gets a user')),
     operationId: () => apiEntry(api('a').operationId('getUser')),
@@ -397,6 +402,13 @@ const apiTables: Table = {
           'http',
           'retry',
         ),
+    ]),
+  ),
+  jsonrpc: { path: () => at(fullApi.build().tree, 'jsonrpc') },
+  jsonrpcRequest: Object.fromEntries(
+    ['method', 'params'].map((key) => [
+      key,
+      () => at(apiEntry(api('a').jsonrpc('users.get', { id: '1' })), 'jsonrpc'),
     ]),
   ),
   profileVars: {

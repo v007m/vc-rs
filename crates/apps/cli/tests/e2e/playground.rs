@@ -175,6 +175,6 @@ async fn the_playground_prints_what_vc_run_prints_for_the_tutorial_project() {
     let (page, page_out) = in_the_page(files).await;
     assert_eq!(native, 0, "{said}");
     assert_eq!(page, 0, "{page_out}");
-    assert!(page_out.contains("21 passed · 1 flaky · 1 allowed to fail"), "{page_out}");
+    assert!(page_out.contains("30 passed · 1 flaky · 1 allowed to fail"), "{page_out}");
     assert_eq!(masked(&page_out, &headings), masked(&native_out, &headings));
 }

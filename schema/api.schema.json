@@ -30,7 +30,7 @@
           "type": "array"
         },
         "body": {
-          "description": "Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql`, which has its own block"
+          "description": "Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql` or `jsonrpc`, which have their own block"
         },
         "cleanup": {
           "$ref": "#/$defs/cleanup",
@@ -88,6 +88,10 @@
             "create"
           ],
           "type": "string"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/jsonrpcRequest",
+          "description": "The method and params of a `jsonrpc` api, sent in the JSON-RPC 2.0 envelope"
         },
         "method": {
           "default": "GET",
@@ -157,7 +161,8 @@
             "graphql",
             "sse",
             "websocket",
-            "grpc"
+            "grpc",
+            "jsonrpc"
           ]
         },
         "vars": {
@@ -363,6 +368,19 @@
             "$ref": "#/$defs/function"
           },
           "type": "array"
+        },
+        "error": {
+          "additionalProperties": {},
+          "description": "A `jsonrpc` answer's `error`: a matcher at a path in it, as `body.match`; unset, a `jsonrpc` call fails on any",
+          "examples": [
+            {
+              "code": -32001,
+              "message": {
+                "$contains": "user"
+              }
+            }
+          ],
+          "type": "object"
         },
         "errors": {
           "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any",
@@ -691,6 +709,45 @@
       },
       "type": "object"
     },
+    "jsonrpc": {
+      "additionalProperties": false,
+      "description": "The defaults of a `type: jsonrpc` api file",
+      "properties": {
+        "path": {
+          "description": "The `path` of each `jsonrpc` api that sets none",
+          "examples": [
+            "/rpc"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "jsonrpcRequest": {
+      "additionalProperties": false,
+      "description": "The call of a `jsonrpc` api: a method and its params",
+      "properties": {
+        "method": {
+          "description": "The JSON-RPC method, sent as written, never a template",
+          "examples": [
+            "users.get"
+          ],
+          "type": "string"
+        },
+        "params": {
+          "description": "The method's params, a map or a list; templates; left out of the request when unset",
+          "examples": [
+            {
+              "id": "${var.userId}"
+            }
+          ]
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
     "profileVars": {
       "additionalProperties": false,
       "description": "A profile's overrides of this file's vars",
@@ -857,6 +914,10 @@
       "description": "Default headers",
       "type": "object"
     },
+    "jsonrpc": {
+      "$ref": "#/$defs/jsonrpc",
+      "description": "Defaults for the file's `jsonrpc` apis; only on a `type: jsonrpc` file"
+    },
     "name": {
       "description": "Shown in listings",
       "type": "string"
@@ -884,7 +945,8 @@
         "graphql",
         "sse",
         "websocket",
-        "grpc"
+        "grpc",
+        "jsonrpc"
       ]
     },
     "vars": {

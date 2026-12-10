@@ -1,0 +1,117 @@
+---
+title: "`jsonrpc`"
+description: A JSON-RPC 2.0 api file, its default path, the method and params each api sends, and how an error answer is checked.
+sidebar: { order: 108, badge: { text: 'api', variant: 'note' } }
+---
+
+A file with [`type: jsonrpc`](/vc-rs/reference/syntax/type/) holds JSON-RPC 2.0 apis. Each one sends the `method` and `params` of its own `jsonrpc` block as a JSON `POST`, and vc writes the rest of the request: `jsonrpc: "2.0"` and an `id`. The answer is read as any HTTP response is, so `body.match` reads `result`. The file's `jsonrpc` block sets the path its apis post to.
+
+```yaml title="services/rpc/rpc.api.yaml"
+type: jsonrpc
+baseUrl: ${var.baseUrl}
+jsonrpc:
+  path: /rpc
+apis:
+  - id: getUser
+    jsonrpc:
+      method: users.get
+      params:
+        id: ${var.userId}
+    expect:
+      body:
+        match:
+          result.id: ${var.userId}
+```
+
+## Syntax
+
+On the api file:
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `jsonrpc.path` | template | `/` | no | The `path` of each `jsonrpc` api in the file that sets none. Only on a `type: jsonrpc` file; elsewhere it is V2213 |
+
+In the `jsonrpc` block of an api (the file-level `jsonrpc` above is a different block, with the default path):
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `method` | text | — | yes | The method's name, sent as written, never a template; left out, it is V1005 |
+| `params` | map or list of templates | none | no | Sent as `params`, only when set; this is where `${…}` values go. A value that renders to neither a map nor a list fails the call (V5111) |
+
+A `jsonrpc` api always sends a `POST`, so `method` and `body` on the api are V2213, and so is `body` on a test or step that calls it; a test changes the call through `vars`. An api's own `path` wins over the file's `jsonrpc.path`. A `jsonrpc` block on an api or a file of another type is V2213. `content-type: application/json` and `accept: application/json` are added unless a header you set names them.
+
+The request body is `{"id": n, "jsonrpc": "2.0", "method": …, "params": …}`. `n` is a whole number that no other call of the run sends, so answers are never mixed up.
+
+An api of another type in a `jsonrpc` file, such as `type: http`, does not read the file's `jsonrpc` block, so it writes its own `path`.
+
+## Checking the error
+
+A JSON-RPC server answers an error with a `200` and an `error` member, so a status check cannot see it. A `jsonrpc` call therefore fails on any `error` by default, as [V5139](/vc-rs/reference/diagnostics/v5139/), naming its code and message:
+
+```text
+error[V5139]: expect.error: the answer is a JSON-RPC error: -32001 No such user; check it with `expect.error` if the call is meant to fail
+```
+
+When the error is what the test expects, check it with `expect.error`. It matches the `error` member as [`body.match`](/vc-rs/reference/syntax/expect-body/) matches the body: each key is a path into the error, its value a literal or a matcher, and the keys you leave out are not compared, so `code: -32001` passes whatever `message` and `data` the error carries. With `expect.error`, an answer with a `result` fails.
+
+| Field | Type | Default | Required | Notes |
+| --- | --- | --- | --- | --- |
+| `expect.error` | map of paths to values or matchers | an `error` fails the call | no | Only on a `jsonrpc` api; V2213 on any other. `expect.errors`, GraphQL's, is V2213 on a `jsonrpc` api |
+
+A 2xx answer that is not JSON-RPC, such as a web page at the wrong `path`, fails with V5139 too: it needs to be a JSON object with `jsonrpc: "2.0"` and a `result` or an `error` object. Any other status is left to the status check.
+
+An answer with an `error` registers no [`cleanup`](/vc-rs/reference/syntax/cleanup/), and the api's `save` does not run, even when `expect.error` expected the error. A `saveOn` you write is status only, so it saves whatever the answer holds.
+
+## Examples
+
+### A missing user
+
+`vc demo` answers `users.get` for an unknown ID with the error `-32001`, `No such user`:
+
+```yaml title="services/rpc/users.test.yaml"
+tests:
+  - id: reportsMissingUser
+    call: rpc#getUser
+    vars:
+      userId: '0'
+    expect:
+      error:
+        code: -32001
+        message: {$contains: user}
+```
+
+### Positional params
+
+`params` may be a list, for a method that takes its params by position:
+
+```yaml title="services/math/math.api.yaml"
+type: jsonrpc
+baseUrl: ${var.baseUrl}
+apis:
+  - id: add
+    path: /math
+    jsonrpc:
+      method: math.add
+      params: [1, 2]
+    expect:
+      body:
+        match:
+          result: 3
+```
+
+### Batches and notifications
+
+A batch (a JSON list of calls) and a notification (a call with no `id`, which gets no answer) are not `jsonrpc` apis: send them as an `http` api with the JSON-RPC text as its `body`. Give the api `type: http` in a `jsonrpc` file, or put it in a file of its own:
+
+```yaml title="services/rpc/http.api.yaml"
+baseUrl: ${var.baseUrl}
+apis:
+  - id: batch
+    method: POST
+    path: /rpc
+    body:
+      - {jsonrpc: '2.0', method: users.get, params: {id: '1'}, id: 1}
+      - {jsonrpc: '2.0', method: users.list, id: 2}
+    expect:
+      status: 200
+```

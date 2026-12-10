@@ -27,6 +27,7 @@ shape! {
         types::key("graphql", Ty::Obj(graphql)).doc("Defaults for the file's `graphql` apis; only on a `type: graphql` file"),
         types::key("sse", Ty::Obj(sse)).doc("Defaults for the file's `sse` apis; only on a `type: sse` file"),
         types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
+        types::key("jsonrpc", Ty::Obj(jsonrpc)).doc("Defaults for the file's `jsonrpc` apis; only on a `type: jsonrpc` file"),
         types::key("apis", Ty::List(&Ty::Obj(api))).doc("The apis"),
     ])
     .renamed(&[common::FILE_ID])
@@ -65,6 +66,21 @@ shape! {
 }
 
 shape! {
+    /// `jsonrpc`: the defaults of a `type: jsonrpc` file (D1143).
+    jsonrpc = Shape::new("jsonrpc", "The defaults of a `type: jsonrpc` api file", &[
+        types::key("path", Ty::Template).default("/").doc("The `path` of each `jsonrpc` api that sets none").example("/rpc"),
+    ])
+}
+
+shape! {
+    jsonrpc_request = Shape::new("jsonrpcRequest", "The call of a `jsonrpc` api: a method and its params", &[
+        types::key("method", Ty::Text).required().doc("The JSON-RPC method, sent as written, never a template").example("users.get"),
+        types::key("params", Ty::Value).doc("The method's params, a map or a list; templates; left out of the request when unset")
+            .example("{id: '${var.userId}'}"),
+    ])
+}
+
+shape! {
     grpc_request = Shape::new("grpcRequest", "The call of a `grpc` api: the rpc of its file's service", &[
         types::key("rpc", Ty::Text).required().doc("The rpc of the file's service the api calls").example("GetOrder"),
     ])
@@ -94,13 +110,14 @@ shape! {
         types::key("id", Ty::Id).required().doc("camelCase; `create` is referenced as `users#create`").example("create"),
         types::key("name", Ty::Text).doc("Shown in listings"),
         types::key("method", Ty::Enum(METHODS)).default("GET").doc("HTTP method"),
-        types::key("path", Ty::Template).default("required, except on `graphql`: there the file's `graphql.path`").doc("Appended to `baseUrl`").example("/users/${var.userId}"),
+        types::key("path", Ty::Template).default("required, except on `graphql` and `jsonrpc`: there the file's `graphql.path` or `jsonrpc.path`").doc("Appended to `baseUrl`").example("/users/${var.userId}"),
         types::key("type", Ty::Enum(PROTOCOLS)).default("the file's, else http").doc("What the api speaks; decides which keys apply"),
         types::key("vars", VARS).doc("Defaults for this api; callers override them"),
         types::key("query", TEMPLATES).doc("Query string"),
         types::key("headers", TEMPLATES).doc("Merged over the file's headers"),
-        types::key("body", Ty::Value).doc("Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql`, which has its own block"),
+        types::key("body", Ty::Value).doc("Request body: a map, text, `$file`, `$base64` or `$extend`; not on `graphql` or `jsonrpc`, which have their own block"),
         types::key("graphql", Ty::Obj(graphql_request)).doc("The document, variables and operation of a `graphql` api"),
+        types::key("jsonrpc", Ty::Obj(jsonrpc_request)).doc("The method and params of a `jsonrpc` api, sent in the JSON-RPC 2.0 envelope"),
         types::key("grpc", Ty::Obj(grpc_request)).doc("The rpc of the file's service that a `grpc` api calls; the file's own `grpc` block names the service"),
         types::key("auth", AUTH).default("the file's").doc("Overrides the file's auth"),
         types::key("timeout", Ty::Duration).default("defaults.timeout").doc("Per request attempt"),

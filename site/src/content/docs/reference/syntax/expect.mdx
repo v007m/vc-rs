@@ -38,6 +38,7 @@ apis:
 | `cel` | map of label to CEL expression | none | no | Each must be true. See [cel](/vc-rs/reference/syntax/cel/). |
 | `custom` | list of `function: path#export` | none | no | A hook function decides. See [custom](/vc-rs/reference/syntax/custom/). |
 | `errors` | `[]`, `{$empty: false}`, list or matcher | any error fails the call | no | A `graphql` api's GraphQL errors; V2213 on an `http` one. See [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors). |
+| `error` | map of paths to values or matchers | an `error` fails the call | no | A `jsonrpc` answer's `error`, matched as `body.match` matches the body; V2213 on any other api. See [jsonrpc](/vc-rs/reference/syntax/jsonrpc/#checking-the-error). |
 | `messages` | matcher on the list of messages | none | no | The messages a stream call received; only on an `sse`, `websocket` or streaming `grpc` api (else V2213). |
 | `replace` | boolean | `false` | no | Drop every inherited check. See [replace](/vc-rs/reference/syntax/replace/). |
 

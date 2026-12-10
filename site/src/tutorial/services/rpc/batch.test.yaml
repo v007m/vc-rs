@@ -1,0 +1,12 @@
+tests:
+  - id: answersBatch
+    name: Answers a batch with one response per request
+    call: rpc.http#getTwoUsers
+    expect:
+      body:
+        match:
+          '': {$length: 2}
+          '[0].result.name': Ada Lovelace
+          '[1].error.code': -32001
+      cel:
+        request 2 got the error: response.body.exists(r, r.id == 2 && r.error.code == -32001)

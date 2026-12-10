@@ -366,6 +366,19 @@
           },
           "type": "array"
         },
+        "error": {
+          "additionalProperties": {},
+          "description": "A `jsonrpc` answer's `error`: a matcher at a path in it, as `body.match`; unset, a `jsonrpc` call fails on any",
+          "examples": [
+            {
+              "code": -32001,
+              "message": {
+                "$contains": "user"
+              }
+            }
+          ],
+          "type": "object"
+        },
         "errors": {
           "description": "A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any",
           "examples": [

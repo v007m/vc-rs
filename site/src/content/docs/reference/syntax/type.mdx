@@ -20,20 +20,23 @@ apis:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc` | `http` | no | On the api file, the default for its apis |
-| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc` | the file's, else `http` | no | On an `apis` entry; wins over the file's |
+| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc`, `jsonrpc` | `http` | no | On the api file, the default for its apis |
+| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc`, `jsonrpc` | the file's, else `http` | no | On an `apis` entry; wins over the file's |
 
 `type` belongs to the api. A test or step that calls it uses the api's type and can't set its own.
 
 | Type | Speaks | Needs | Keys it does not take |
 | --- | --- | --- | --- |
-| `http` | HTTP requests as written | `path` | `expect.errors`; an `sse` block |
-| `graphql` | one GraphQL operation as a JSON `POST`; see [`graphql`](/vc-rs/reference/syntax/graphql/) | `graphql.document` | `method` and `body` on the api; `body` on a test or step that calls it |
-| `sse` | server-sent events read from one request's streamed response | `path` | `expect.errors`; `poll` on a test or step that calls it |
-| `websocket` | messages over one WebSocket connection, opened with a `GET` | `path` | `method`, `body` and an `sse` block on the api; `expect.errors`; `body` and `poll` on a test or step that calls it |
-| `grpc` | one rpc of the file's `grpc.service`, over HTTP/2; see [`grpc`](/vc-rs/reference/syntax/grpc/) | `grpc.rpc`, and `grpc.service` on the file | `method`, `path` and `query`; `expect.errors`; an `sse` block |
+| `http` | HTTP requests as written | `path` | `expect.errors` and `expect.error`; an `sse` block |
+| `graphql` | one GraphQL operation as a JSON `POST`; see [`graphql`](/vc-rs/reference/syntax/graphql/) | `graphql.document` | `method` and `body` on the api; `expect.error`; `body` on a test or step that calls it |
+| `sse` | server-sent events read from one request's streamed response | `path` | `expect.errors` and `expect.error`; `poll` on a test or step that calls it |
+| `websocket` | messages over one WebSocket connection, opened with a `GET` | `path` | `method`, `body` and an `sse` block on the api; `expect.errors` and `expect.error`; `body` and `poll` on a test or step that calls it |
+| `grpc` | one rpc of the file's `grpc.service`, over HTTP/2; see [`grpc`](/vc-rs/reference/syntax/grpc/) | `grpc.rpc`, and `grpc.service` on the file | `method`, `path` and `query`; `expect.errors` and `expect.error`; an `sse` block |
+| `jsonrpc` | one JSON-RPC 2.0 call as a JSON `POST`; see [`jsonrpc`](/vc-rs/reference/syntax/jsonrpc/) | `jsonrpc.method` | `method` and `body` on the api; `expect.errors`; `body` on a test or step that calls it |
 
 `sse` calls run over HTTP: the call reads the events as they arrive and checks them with its `exchange` and `expect.messages`. `websocket` calls open a WebSocket with an HTTP/1.1 upgrade, then send and receive their `exchange` over it; their `baseUrl` may be `ws://`, `wss://`, `http://` or `https://`. `grpc` calls send and read protobuf, written as proto3 JSON, and a streaming rpc runs its `exchange` too, with each message as `{data: …}`.
+
+JSON-RPC has its own type, `jsonrpc`: it writes the request envelope and fails a call whose answer has an `error` member, which a JSON-RPC server sends with a `200`. tRPC has none: a tRPC call is an `http` api that names its procedure in the `path`, and its failures come back as HTTP statuses. [Call JSON-RPC and tRPC](/vc-rs/tutorial/json-rpc-and-trpc/) shows both.
 
 An `sse` api, or a `type: sse` file for all of its apis, may set `sse.reconnect: true`: when the stream ends early the call opens it once more, sending `last-event-id`. It is `false` when left out, and an `sse` block anywhere else is V2213.
 

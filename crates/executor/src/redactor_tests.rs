@@ -310,6 +310,17 @@ async fn a_match_on_a_hidden_field_is_masked_as_it_is_in_the_body_and_so_is_its_
 }
 
 #[tokio::test]
+async fn an_error_check_on_a_hidden_field_of_the_answers_error_is_masked_as_it_is_in_the_body() {
+    let key = |name: &str| Segment::Key(name.to_owned());
+    let check =
+        CheckResult { kind: CheckKind::Error, ..matched(vec![key("data"), key("password")], json!("hunter22")) };
+    let masked = configured().checked(check).await;
+    assert_eq!((&masked.expected, &masked.actual), (&json!(MASKED), &Some(json!(MASKED))), "D1144");
+    let shown = CheckResult { kind: CheckKind::Error, ..matched(vec![key("message")], json!("hunter22")) };
+    assert_eq!(configured().checked(shown).await.actual, Some(json!("hunter22")));
+}
+
+#[tokio::test]
 async fn a_failed_check_on_a_map_holding_a_hidden_field_has_its_error_masked_whole() {
     let profile = vec![Segment::Key("profile".to_owned())];
     let mut check = matched(profile, json!({"password": "hunter22", "name": "ada"}));

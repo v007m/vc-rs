@@ -300,6 +300,16 @@ pub fn json_response(code: u16, body: &serde_json::Value) -> vc_model::HttpRespo
     response
 }
 
+/// The value of the `name` header `request` sent, or empty.
+pub fn sent_header(request: &RenderedRequest, name: http::HeaderName) -> &str {
+    request.headers.get(name).and_then(|value| value.to_str().ok()).unwrap_or_default()
+}
+
+/// The JSON body `request` sent.
+pub fn sent_json(request: &RenderedRequest) -> serde_json::Value {
+    serde_json::from_slice(&request.body).unwrap()
+}
+
 pub fn literal(text: &str) -> Template {
     Template { parts: vec![Part::Literal(text.to_owned())] }
 }

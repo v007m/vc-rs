@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+# rpc.http · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+name: Users over JSON-RPC, as plain HTTP
+type: http
+baseUrl: ${var.usersUrl}
+
+apis:
+  - id: getTwoUsers
+    name: Get two users in one batch
+    method: POST
+    path: /rpc
+    effect: read
+    body:
+      - {jsonrpc: "2.0", method: users.get, params: {id: "1"}, id: 1}
+      - {jsonrpc: "2.0", method: users.get, params: {id: "0"}, id: 2}

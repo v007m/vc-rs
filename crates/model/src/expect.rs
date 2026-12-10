@@ -70,11 +70,14 @@ pub enum CheckKind {
     StatusMessage,
     /// `trailers.<name>`: a `grpc` response's trailer (D860).
     Trailer,
+    /// `error.<path>`: a `jsonrpc` answer's `error` member, matched as `body.match` matches the
+    /// body (D1144).
+    Error,
 }
 
 impl CheckKind {
     /// Every kind, in `expect` key order.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Status,
         Self::Header,
         Self::Schema,
@@ -88,6 +91,7 @@ impl CheckKind {
         Self::Messages,
         Self::StatusMessage,
         Self::Trailer,
+        Self::Error,
     ];
 
     /// The `expect` key it is written under, which the history stores: `body.match`.
@@ -107,6 +111,7 @@ impl CheckKind {
             Self::Messages => "messages",
             Self::StatusMessage => "statusMessage",
             Self::Trailer => "trailers",
+            Self::Error => "error",
         }
     }
 
@@ -262,7 +267,8 @@ mod tests {
             | CheckKind::Errors
             | CheckKind::Messages
             | CheckKind::StatusMessage
-            | CheckKind::Trailer => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
+            | CheckKind::Trailer
+            | CheckKind::Error => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
         };
         for kind in CheckKind::ALL {
             assert_eq!((listed(kind), CheckKind::from_key(kind.key())), (1, Some(kind)), "{kind:?}");

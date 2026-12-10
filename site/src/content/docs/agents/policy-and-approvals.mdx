@@ -49,7 +49,7 @@ profiles:
 
 `allow` goes ahead, `ask` waits for a person, `deny` refuses. An effect left out is `deny`.
 
-Each request has an effect. `GET`, `HEAD` and `OPTIONS` are `read`; `POST`, `PUT` and `PATCH` are `change`; `DELETE` is `delete`. A GraphQL query is `read` and a mutation is `change`. gRPC calls and stream sends are `change`, and anything `vc` cannot classify is `change`, so a new protocol fails closed. An api can state its own `effect: read|change|delete`, which wins over all of these. See [`agents`](/vc-rs/reference/config/agents/).
+Each request has an effect. `GET`, `HEAD` and `OPTIONS` are `read`; `POST`, `PUT` and `PATCH` are `change`; `DELETE` is `delete`. A GraphQL query is `read` and a mutation is `change`. gRPC calls and stream sends are `change`, and anything `vc` cannot classify is `change`, so a new protocol fails closed. An api can state its own `effect: read|change|delete`, which wins over all of these, so a JSON-RPC `POST` that only reads says `effect: read`. See [`agents`](/vc-rs/reference/config/agents/).
 
 <Playground client:visible kind="config" code={`syntaxVersion: 2
 project: shop

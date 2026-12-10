@@ -1,0 +1,26 @@
+tests:
+  - id: readsAda
+    name: Reads Ada by ID
+    call: rpc#getUser
+    expect:
+      body:
+        match:
+          result.id: "1"
+          result.name: Ada Lovelace
+
+  - id: reportsMissingUser
+    name: Answers a missing user with an error
+    call: rpc#getUser
+    vars:
+      userId: "0"
+    expect:
+      error:
+        code: -32001
+        message: No such user
+
+  - id: rejectsUnknownMethod
+    name: Rejects a method it does not have
+    call: rpc#removeUser
+    expect:
+      error:
+        code: -32601

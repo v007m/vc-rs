@@ -43,6 +43,7 @@ enum CheckKind {
   CHECK_KIND_MESSAGES = 11;
   CHECK_KIND_STATUS_MESSAGE = 12;
   CHECK_KIND_TRAILER = 13;
+  CHECK_KIND_ERROR = 14;
 }
 
 // The HTTP version a call used.

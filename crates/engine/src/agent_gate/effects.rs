@@ -9,13 +9,15 @@ use vc_parser::OperationKind;
 pub(super) type Effects = fn(&Api) -> Vec<Effect>;
 
 /// Each protocol's rule. HTTP and SSE have their method's effect; a GraphQL operation has its
-/// kind's; a gRPC call changes; a WebSocket is opened with its method and its sends change.
-pub(super) const EFFECTS: [(Protocol, Effects); 5] = [
+/// kind's; a gRPC or JSON-RPC call changes (D1143); a WebSocket is opened with its method and its
+/// sends change.
+pub(super) const EFFECTS: [(Protocol, Effects); 6] = [
     (Protocol::Http, by_method),
     (Protocol::Sse, by_method),
     (Protocol::Graphql, graphql),
     (Protocol::Grpc, change),
     (Protocol::Websocket, websocket),
+    (Protocol::Jsonrpc, change),
 ];
 
 /// The effects `api` has: the one it states, else its protocol's rule; a protocol with no rule

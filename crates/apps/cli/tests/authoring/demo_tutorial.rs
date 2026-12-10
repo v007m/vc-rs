@@ -16,9 +16,9 @@ const TUTORIAL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../site/src/t
 /// The address the tutorial's files call; the demo under test answers on another port.
 const TUTORIAL_HOST: &str = "localhost:7421";
 
-/// Test instances in the project, so a dropped test fails here: 27 pass, `passesOnSecondTry` ends
+/// Test instances in the project, so a dropped test fails here: 36 pass, `passesOnSecondTry` ends
 /// flaky and `failsFastOnSlowEndpoint` is allowed to fail.
-const INSTANCES: usize = 29;
+const INSTANCES: usize = 38;
 
 /// The tutorial's files, by path, with `host` in place of the demo's own address when given.
 fn files(host: Option<&str>) -> BTreeMap<String, String> {
