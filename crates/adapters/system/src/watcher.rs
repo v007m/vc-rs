@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use notify::event::ModifyKind;
 use notify::{Event, EventKind, RecursiveMode, Watcher as _};
@@ -124,9 +124,12 @@ impl Burst {
         self.paths.is_empty() && self.folders.is_empty()
     }
 
-    fn add(&mut self, saved: &Saved, event: &Event) {
+    /// Adds `event`'s saves and new folders; whether it had any.
+    fn add(&mut self, saved: &Saved, event: &Event) -> bool {
+        let before = self.paths.len() + self.folders.len();
         self.paths.extend(saved.of(event));
         self.folders.extend(saved.folders(event));
+        self.paths.len() + self.folders.len() > before
     }
 
     /// The burst's saves in path order, each once; the burst is empty after.
@@ -141,12 +144,18 @@ impl Burst {
 
 /// Collects saved paths until the files have been quiet for [`DEBOUNCE`], then sends them as
 /// one batch, in path order and each once; ends when the events stop or the batches' receiver
-/// is gone. Events with nothing to report never start a batch, and an empty batch is not sent.
+/// is gone. Events with nothing to report (a file read, which inotify reports on Linux) never
+/// start a batch or hold one open, and an empty batch is not sent.
 fn debounce(events: &Events, batches: &Sender<Vec<SourcePath>>, saved: &Saved) {
     let mut burst = Burst::default();
+    let mut quiet = Instant::now();
     loop {
-        match next(events, burst.is_empty()) {
-            Ok(Ok(event)) => burst.add(saved, &event),
+        match next(events, (!burst.is_empty()).then_some(quiet)) {
+            Ok(Ok(event)) => {
+                if burst.add(saved, &event) {
+                    quiet = Instant::now() + DEBOUNCE;
+                }
+            }
             Ok(Err(_)) => {}
             Err(RecvTimeoutError::Timeout) => {
                 let batch = burst.take(saved);
@@ -159,10 +168,13 @@ fn debounce(events: &Events, batches: &Sender<Vec<SourcePath>>, saved: &Saved) {
     }
 }
 
-/// The next event: waiting for as long as it takes when no batch is open, else for the rest
-/// of the debounce window.
-fn next(events: &Events, idle: bool) -> Result<notify::Result<Event>, RecvTimeoutError> {
-    if idle { events.recv().map_err(|_| RecvTimeoutError::Disconnected) } else { events.recv_timeout(DEBOUNCE) }
+/// The next event: waiting for as long as it takes when no batch is open, else until the open
+/// batch's files are `quiet`.
+fn next(events: &Events, quiet: Option<Instant>) -> Result<notify::Result<Event>, RecvTimeoutError> {
+    quiet.map_or_else(
+        || events.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        |quiet| events.recv_timeout(quiet.saturating_duration_since(Instant::now())),
+    )
 }
 
 #[cfg(test)]

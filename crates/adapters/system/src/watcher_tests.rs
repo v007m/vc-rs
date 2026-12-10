@@ -99,6 +99,27 @@ fn a_burst_of_saves_arrives_as_one_batch_in_path_order() {
 }
 
 #[test]
+fn reads_during_a_burst_do_not_hold_its_batch_back() {
+    let (events, raw) = mpsc::channel();
+    let (send, batches) = mpsc::channel();
+    let worker = std::thread::spawn(move || debounce(&raw, &send, &saved()));
+    events.send(Ok(modified(&["/project/a.test.yaml"]))).unwrap();
+    let reader = std::thread::spawn(move || {
+        for _ in 0..20 {
+            let read = Event::new(EventKind::Access(AccessKind::Any)).add_path("/project/a.test.yaml".into());
+            if events.send(Ok(read)).is_err() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    });
+    let batch = batches.recv_timeout(Duration::from_millis(800)).expect("the batch goes out while reads go on");
+    assert_eq!(texts(&batch), ["a.test.yaml"]);
+    reader.join().unwrap();
+    worker.join().unwrap();
+}
+
+#[test]
 fn stops_once_the_batches_are_not_wanted() {
     let (events, raw) = mpsc::channel();
     let (send, batches) = mpsc::channel();
