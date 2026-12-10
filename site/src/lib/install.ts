@@ -3,12 +3,12 @@
  * them, so a change to the tap or the formula is a change here only.
  */
 
-/** Homebrew, through the project's own tap. `--HEAD` builds `master`, which is the only build until a tagged release carries this language. */
-export const BREW_INSTALL = 'brew install --HEAD v007m/tap/vibranium';
+/** Homebrew, through the project's own tap: the formula of the latest release. */
+export const BREW_INSTALL = 'brew install v007m/tap/vc';
 
 /** What the Homebrew command does, in one sentence. */
 export const BREW_NOTE =
-  'Builds from source with Homebrew’s Rust and Node, so it takes a few minutes, and installs `vc` with its web UI, `vibranium` (a link to `vc`) and `vc-demo`.';
+  'Installs the prebuilt `vc` of the latest release, with its web UI, `vibranium` and `vc-demo`.';
 
 /** The fallback: Cargo straight from Git, from `master` (Rust 1.99 or later). */
 export const CARGO_INSTALL =

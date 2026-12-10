@@ -1759,6 +1759,12 @@ Round 138 (9 December 2026; #100 the Python SDK as built, decided in design):
 | D1116 | A cancel on a closed session is quiet | When a run is cancelled while the SDK closes the session, and the connection is already gone, the Python SDK skips the cancel warning: the sidecar has ended and its runs with it. Any other refused cancel is still a `RuntimeWarning`, as TypeScript's `VIBRANIUM_CANCEL`. | |
 | D1117 | Making a Python platform wheel | `scripts/platform_wheel.py <vc-binary> <tag> <out-dir> [--from <pure-wheel>]` retags the pure wheel instead of building per platform, so every wheel of a release holds the same Python files. It accepts only `manylinux_*`/`musllinux_*` for x86_64 and aarch64, `macosx_*` for x86_64, arm64 and universal2, and `win_amd64`/`win_arm64`; the binary goes in as `vibranium/_bin/vc` (`vc.exe` on Windows) with mode 0755 and a fixed 1980 timestamp, WHEEL says `Root-Is-Purelib: false` and the one tag `py3-none-<tag>`, and RECORD is written fresh with SHA-256 digests. Exit 2 on a bad tag, a missing binary or bad arguments. | |
 
+Round 139 (9 December 2026; first tagged release, decided with Sarath):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1130 | The first release is 0.2.0, published by hand until the tokens exist | The `v0.1.0` tag from 12 November predates the release pipeline, and a pushed tag is never moved, so the first release the pipeline builds is 0.2.0. Until `HOMEBREW_TAP_TOKEN` and `NPM_TOKEN` are repository secrets, the release workflow's tap and npm jobs fail and the formulas and npm packages it built are published from the release by hand; once the secrets exist, a `v*` tag publishes everything. The install pages lead with the release formula `v007m/tap/vc`; the hand-written `--HEAD` formula `vibranium` stays for building `master`. | — |
+
 Round 140 (9 December 2026; #100 `vc sdk generate` as built, decided in design):
 
 | # | Topic | Decision | Supersedes |

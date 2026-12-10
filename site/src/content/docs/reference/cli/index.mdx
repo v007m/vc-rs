@@ -18,7 +18,7 @@ Commands:
   init        Creates a project that runs green offline: config, sample apis and tests, folders
 ...
 $ vc -V
-vc 0.1.0
+vc 0.2.0
 ```
 
 Run `vc <command> --help` for the flags of any command. The pages in this section list the same flags and show what each command prints.
@@ -151,7 +151,7 @@ These work with every command.
 | --- | --- | --- |
 | `--project` | `<DIR>` | The project to work on: this folder or the nearest one above it with a `vibranium.config.yaml`. Relative paths and selectors then start at the project root |
 | `-h`, `--help` | | Prints help for the command |
-| `-V`, `--version` | | `-V` prints the version (`vc 0.1.0`); `--version` adds the commit, date and target, as [`vc version`](/vc-rs/reference/cli/version/) does |
+| `-V`, `--version` | | `-V` prints the version (`vc 0.2.0`); `--version` adds the commit, date and target, as [`vc version`](/vc-rs/reference/cli/version/) does |
 
 Without `--project`, `vc` starts from the current folder and walks up until it finds `vibranium.config.yaml`. Outside a project, commands that need one stop with exit code 2:
 

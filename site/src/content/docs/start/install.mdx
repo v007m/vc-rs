@@ -16,13 +16,15 @@ On macOS and Linux, install from the project's tap:
 
 <InstallCommand method="brew" />
 
-<Aside title="Built from master">
-No tagged release carries this language yet, so every install builds the latest `master` from source; there is no prebuilt binary yet. `brew upgrade --fetch-HEAD vibranium` rebuilds it from the newest commit.
+`brew upgrade vc` moves to a newer release.
+
+<Aside title="Build master instead">
+`brew install --HEAD v007m/tap/vibranium` builds the latest `master` from source with Homebrew's Rust and Node, which takes a few minutes; `brew upgrade --fetch-HEAD vibranium` rebuilds it from the newest commit. Both formulas install `vc`, so uninstall one before you install the other.
 </Aside>
 
 ## Prebuilt releases
 
-From the first tagged release, each `v*` tag publishes prebuilt binaries for macOS (Apple silicon and Intel), Linux (x86-64 and ARM64, glibc and static musl builds) and Windows (x86-64 and ARM64) on the [releases page](https://github.com/v007m/vc-rs/releases), with SHA-256 checksums and GitHub build attestations. Every archive holds `vc` and `vibranium`, built with the web UI; `vc-demo` comes in its own archive. Until that release, use Homebrew above or Cargo below.
+Each `v*` tag publishes prebuilt binaries for macOS (Apple silicon and Intel), Linux (x86-64 and ARM64, glibc and static musl builds) and Windows (x86-64 and ARM64) on the [releases page](https://github.com/v007m/vc-rs/releases), with SHA-256 checksums and GitHub build attestations. Every archive holds `vc` and `vibranium`, built with the web UI; `vc-demo` comes in its own archive.
 
 <Tabs>
   <TabItem label="macOS and Linux">
@@ -36,13 +38,6 @@ From the first tagged release, each `v*` tag publishes prebuilt binaries for mac
     powershell -ExecutionPolicy Bypass -c "irm https://github.com/v007m/vc-rs/releases/latest/download/vc-cli-installer.ps1 | iex"
     powershell -ExecutionPolicy Bypass -c "irm https://github.com/v007m/vc-rs/releases/latest/download/vc-demo-installer.ps1 | iex"
     ```
-  </TabItem>
-  <TabItem label="Homebrew">
-    ```console
-    brew install v007m/tap/vc
-    ```
-
-    Installs the prebuilt `vc` and `vibranium`, and `vc-demo` with them. It replaces the `--HEAD` formula above, so uninstall that one first: `brew uninstall vibranium`.
   </TabItem>
   <TabItem label="npm">
     ```console
@@ -112,7 +107,7 @@ error: `vc-demo` is not next to vc (in /home/me/.cargo/bin) or on PATH
 
 ```console
 $ vc --version
-vc 0.1.0
+vc 0.2.0
 commit: 962d73541
 date: 2026-12-08
 target: aarch64-apple-darwin
@@ -122,16 +117,16 @@ target: aarch64-apple-darwin
 
 ## The `vibranium` name
 
-The full name of the command is `vibranium`, and `vc` is the short form. Both install methods give you both names:
+The full name of the command is `vibranium`, and `vc` is the short form. Every install method gives you both names:
 
-- **Homebrew** links `vibranium` to `vc` in the same folder.
+- **Homebrew** and the prebuilt releases put `vibranium` next to `vc`: a link to it from the `--HEAD` formula, the launcher below from a release.
 - **Cargo**: `vc-cli` installs `vibranium` as a tiny launcher that runs the `vc` in its own folder.
 
 Either way, `vibranium` still works when another tool's `vc` comes first on your `PATH` (the Vercel CLI has one, for example) or a shell aliases it:
 
 ```console
 $ vibranium -V
-vc 0.1.0
+vc 0.2.0
 ```
 
 The Cargo launcher looks for `vc` only in the folder of its real file, after following any link to it, and never on your `PATH`, so it can't run another tool's `vc`. If `vc` isn't in that folder, it exits 2:
