@@ -1,0 +1,383 @@
+---
+title: "Call JSON-RPC and tRPC"
+description: Test a JSON-RPC 2.0 endpoint and a tRPC one with plain HTTP apis, check the error member a JSON-RPC server sends with a 200, send a batch, and read a tRPC error.
+sidebar: { order: 17, label: "17. Call JSON-RPC and tRPC" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import PlaygroundFull from '~/components/PlaygroundFull.svelte';
+import { tutorial } from '~/components/playground/tutorial';
+
+The shop's back office talks JSON-RPC, and its admin dashboard talks tRPC. Neither needs anything new from vc. A JSON-RPC call is a `POST` with a small envelope in the body, and a tRPC call is a `GET` or a `POST` to a path named after the procedure. You write them as the plain HTTP apis you already know.
+
+There is one catch. A JSON-RPC server answers `200` even when the call failed, and puts an `error` member in the body instead of a `result`. A test that only checks the status passes on a failure. So every JSON-RPC check reads `result` or `error`.
+
+You will:
+
+- write a JSON-RPC api that fails on an `error` member
+- expect an error on purpose, and send a batch
+- call a tRPC query and a tRPC mutation
+- read a tRPC error
+
+This takes about eight minutes.
+
+## The demo's endpoints
+
+Both serve the same users as `/users`, so user `1` is Ada Lovelace and user `2` is Grace Hopper.
+
+| Endpoint | Calls | What it does |
+| --- | --- | --- |
+| `POST /rpc` | `users.get`, `users.list`, `users.create` | JSON-RPC 2.0. A missing user is error `-32001`, an unknown method `-32601`, bad params `-32602`. The HTTP status is `200` either way |
+| `GET /trpc/users.byId`, `GET /trpc/users.list` | tRPC queries | The input is JSON in the `input` query parameter |
+| `POST /trpc/users.create` | tRPC mutation | The input is the JSON body |
+
+## Build the JSON-RPC tests
+
+<Steps>
+
+1. **Write the api.** A JSON-RPC request is a `POST` whose body says which method to run. `jsonrpc` is always `"2.0"`, `method` names the method, `params` holds its arguments, and `id` lets you pair the answer with the request. Write one api per method, with `${var.…}` in `params`:
+
+   ```yaml title="services/rpc/rpc.api.yaml (excerpt)"
+   # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+   # rpc · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+   name: Users over JSON-RPC
+   baseUrl: ${var.usersUrl}
+
+   apis:
+     - id: getUser
+       name: Get a user
+       method: POST
+       path: /rpc
+       effect: read
+       vars:
+         userId: "1"
+       body:
+         jsonrpc: "2.0"
+         method: users.get
+         params:
+           id: ${var.userId}
+         id: 1
+       expect:
+         body:
+           match:
+             error: {$exists: false}
+   ```
+
+   Two lines matter more than they look. `expect` says that a call of this api fails when the body has an `error`. Because it sits on the api, every test that calls `getUser` gets that check without writing it. And `effect: read` tells the [agent policy](/vc-rs/reference/config/agents/) that this `POST` only reads. Without it, every `POST` counts as a change.
+
+2. **Read a user, and a user who isn't there.** The answer is `{"jsonrpc": "2.0", "result": …, "id": 1}`, so a matcher reads into `result`:
+
+   ```yaml title="services/rpc/lookup.test.yaml"
+   tests:
+     - id: readsAda
+       name: Reads Ada by ID
+       call: rpc#getUser
+       expect:
+         body:
+           match:
+             result.id: "1"
+             result.name: Ada Lovelace
+
+     - id: reportsMissingUser
+       name: Answers a missing user with an error
+       call: rpc#getUser
+       vars:
+         userId: "0"
+       expect:
+         status: 200
+         body:
+           match:
+             error: {$exists: true}
+             error.code: -32001
+             error.message: No such user
+             result: {$exists: false}
+
+     - id: rejectsUnknownMethod
+       name: Rejects a method it does not have
+       call: rpc#getUser
+       body:
+         jsonrpc: "2.0"
+         method: users.remove
+         params:
+           id: "1"
+         id: 1
+       expect:
+         body:
+           match:
+             error: {$exists: true}
+             error.code: -32601
+   ```
+
+   There is no user `0`, so `reportsMissingUser` expects the error. It writes `error` at the same path as the api's check, which replaces that one check, as in chapter 3. The other two lines read the error's `code` and `message`, and the `status: 200` is there to show that the status says nothing here. `rejectsUnknownMethod` sends its own `body`, which replaces the api's whole, with a method the server doesn't have.
+
+   ```console
+   $ vc run rpc.lookup
+   plan  3 tests in 1 file · profile dev
+
+   ✓ rpc.lookup#readsAda — Reads Ada by ID                           2ms
+   ✓ rpc.lookup#reportsMissingUser — Answers a missing user with an error    2ms
+   ✓ rpc.lookup#rejectsUnknownMethod — Rejects a method it does not have    2ms
+
+   3 passed                                                      3ms · profile dev
+   reports  ~/shop/.vibranium/reports/76/{ctrf.json,junit.xml,index.html}
+   ```
+
+3. **Create a user.** Add an api for `users.create`, with the same `error` check. Its `cleanup` is the REST api from chapter 5, as in chapter 16:
+
+   ```yaml title="services/rpc/rpc.api.yaml (excerpt)"
+     - id: createUser
+       name: Create a user
+       method: POST
+       path: /rpc
+       vars:
+         name: Katherine Johnson
+         email: katherine@example.com
+       body:
+         jsonrpc: "2.0"
+         method: users.create
+         params:
+           name: ${var.name}
+           email: ${var.email}
+         id: 1
+       expect:
+         body:
+           match:
+             error: {$exists: false}
+       cleanup:
+         call: users#deleteUser
+         vars:
+           id: ${response.body.result.id}
+   ```
+
+   ```yaml title="services/rpc/create.test.yaml"
+   tests:
+     - id: createsUser
+       name: Creates a user
+       call: rpc#createUser
+       expect:
+         body:
+           match:
+             result.id: {$type: string}
+             result.name: Katherine Johnson
+
+     - id: rejectsUserWithoutEmail
+       name: Rejects a user without an email
+       steps:
+         - call: rpc#createUser
+           cleanup: false
+           vars:
+             email: null
+           expect:
+             body:
+               match:
+                 error: {$exists: true}
+                 error.code: -32602
+   ```
+
+   The second test needs `cleanup: false`, and the reason is the same `200`. vc registers an api's cleanup on any `2xx` answer, and a JSON-RPC error is a `200`. The cleanup would then look for `result.id` in a body that has none, and the test would fail with V5111. `cleanup: false` is a key of a step, so the test has one step.
+
+   ```console
+   $ vc run rpc.create
+   plan  2 tests in 1 file · profile dev
+
+   ✓ rpc.create#rejectsUserWithoutEmail — Rejects a user without an email    2ms
+   ✓ rpc.create#createsUser — Creates a user                         3ms
+
+   2 passed                                                      3ms · profile dev
+   reports  ~/shop/.vibranium/reports/77/{ctrf.json,junit.xml,index.html}
+   ```
+
+4. **Send a batch.** A JSON-RPC body can also be a list of requests. The server runs them all and answers with a list. Add an api that asks for user `1` and user `0` at once:
+
+   ```yaml title="services/rpc/rpc.api.yaml (excerpt)"
+     - id: getTwoUsers
+       name: Get two users in one batch
+       method: POST
+       path: /rpc
+       effect: read
+       body:
+         - {jsonrpc: "2.0", method: users.get, params: {id: "1"}, id: 1}
+         - {jsonrpc: "2.0", method: users.get, params: {id: "0"}, id: 2}
+   ```
+
+   ```yaml title="services/rpc/batch.test.yaml"
+   tests:
+     - id: answersBatch
+       name: Answers a batch with one response per request
+       call: rpc#getTwoUsers
+       expect:
+         body:
+           match:
+             '': {$length: 2}
+             '[0].result.name': Ada Lovelace
+             '[1].error.code': -32001
+         cel:
+           request 2 got the error: response.body.exists(r, r.id == 2 && r.error.code == -32001)
+   ```
+
+   The body is a list, so its paths start with an index, in quotes. One request failed and the other didn't, and the batch is still a `200`. This api has no `error` check, because the body has no top-level `error` to check.
+
+   The JSON-RPC spec lets a server answer a batch in any order. The demo keeps the order of the requests, so `[0]` and `[1]` are safe here. For a server that doesn't, pair the answers by `id`: the CEL check finds the response whose `id` is `2` wherever it is.
+
+   ```console
+   $ vc run rpc.batch
+   plan  1 test in 1 file · profile dev
+
+   ✓ rpc.batch#answersBatch — Answers a batch with one response per request    2ms
+
+   1 passed                                                      2ms · profile dev
+   reports  ~/shop/.vibranium/reports/78/{ctrf.json,junit.xml,index.html}
+   ```
+
+5. **See what the api's check catches.** Add a test that asks for user `0` and only checks the status, the way you might test a REST api:
+
+   ```yaml title="services/rpc/lookup.test.yaml (excerpt)"
+     - id: readsNobody
+       name: Reads a user who isn't there
+       call: rpc#getUser
+       vars:
+         userId: "0"
+       expect:
+         status: 200
+   ```
+
+   ```console
+   $ vc run rpc.lookup#readsNobody
+   plan  1 test in 1 file · profile dev
+
+   ✕ rpc.lookup#readsNobody — Reads a user who isn't there           2ms
+     error[V5101]: expect.body.match.error
+       --> services/rpc/rpc.api.yaml:23:18
+        |
+     23 |           error: {$exists: false}
+        |                  ^^^^^^^^^^^^^^^^ expected {"$exists":false}, got {"code":-32001,"data":{"id":"0"},"message":"No such user"}
+        = note: expected by api rpc#getUser
+
+   0 passed · 1 failed                                          2ms · profile dev
+   reports  ~/shop/.vibranium/reports/79/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   The test checked only the status, and the status was `200`. It failed anyway, because of the check on the api, and the note says where that check came from. Without it, this test would pass on a call that failed. Take `readsNobody` out again.
+
+</Steps>
+
+## Build the tRPC tests
+
+<Steps>
+
+1. **Write the api.** tRPC names each procedure in the path. A query is a `GET` whose input is JSON in the `input` query parameter, and a mutation is a `POST` whose body is the input:
+
+   ```yaml title="services/trpc/trpc.api.yaml"
+   # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+   # trpc · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+   name: Users over tRPC
+   baseUrl: ${var.usersUrl}
+
+   apis:
+     - id: getUser
+       name: Get a user
+       path: /trpc/users.byId
+       vars:
+         userId: "1"
+       query:
+         input: '{"id":"${var.userId}"}'
+
+     - id: createUser
+       name: Create a user
+       method: POST
+       path: /trpc/users.create
+       vars:
+         name: Katherine Johnson
+         email: katherine@example.com
+       body:
+         name: ${var.name}
+         email: ${var.email}
+       cleanup:
+         call: users#deleteUser
+         vars:
+           id: ${response.body.result.data.id}
+   ```
+
+   Write the input as the JSON text it is. vc percent-encodes every query value, so the request line is:
+
+   ```console
+   GET /trpc/users.byId?input=%7B%22id%22%3A%221%22%7D HTTP/1.1
+   ```
+
+   Don't add `| urlEncode`, which would encode it twice. For an input with more fields, keep it in a var and send `${var.input | toJson}`.
+
+   A `GET` is a read, so `getUser` needs no `effect`. Neither api checks the body for errors, because tRPC reports a failure with an HTTP status as well, and vc already expects a `2xx`.
+
+2. **Test the query, the mutation and a missing user.** A tRPC answer is `{"result": {"data": …}}`:
+
+   ```yaml title="services/trpc/users.test.yaml"
+   tests:
+     - id: readsAda
+       name: Reads Ada by ID
+       call: trpc#getUser
+       expect:
+         body:
+           match:
+             result.data.id: "1"
+             result.data.name: Ada Lovelace
+
+     - id: createsUser
+       name: Creates a user
+       call: trpc#createUser
+       expect:
+         body:
+           match:
+             result.data.id: {$type: string}
+             result.data.name: Katherine Johnson
+
+     - id: reportsMissingUser
+       name: Answers a missing user with 404
+       call: trpc#getUser
+       vars:
+         userId: "0"
+       expect:
+         status: 404
+         body:
+           match:
+             error.data.code: NOT_FOUND
+             error.data.httpStatus: 404
+             error.data.path: users.byId
+   ```
+
+   An error is `{"error": {"message", "code", "data"}}`. `code` is a JSON-RPC number, `-32004` here, and `data.code` is the name tRPC gives it, which is easier to read. A missing user is a `404`, so the test writes `status`. As a failed call isn't a `2xx`, it registers no cleanup either.
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 26 files checked
+
+   $ vc run trpc.users
+   plan  3 tests in 1 file · profile dev
+
+   ✓ trpc.users#readsAda — Reads Ada by ID                           2ms
+   ✓ trpc.users#reportsMissingUser — Answers a missing user with 404    2ms
+   ✓ trpc.users#createsUser — Creates a user                         3ms
+
+   3 passed                                                      3ms · profile dev
+   reports  ~/shop/.vibranium/reports/80/{ctrf.json,junit.xml,index.html}
+   ```
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+JSON-RPC and tRPC are HTTP with a convention on top, so an api file covers them: a path, a method, a body or a query, and matchers on the answer. The difference is where a failure shows. tRPC uses the HTTP status, so the default `2xx` check catches it. JSON-RPC always answers `200` and reports a failure in an `error` member, so the check belongs on the api, where no test can forget it. A test that expects an error replaces that one check by writing the same path. Because a JSON-RPC error is a `2xx`, its cleanup is registered too, so a test that expects a create to fail turns the cleanup off.
+</Aside>
+
+## Try it in the page
+
+The runner holds the finished project, and the demo's `/rpc` and `/trpc` answer in the page too. Change the user a test reads, or the code it expects, and run it.
+
+<PlaygroundFull client:visible project={tutorial} file="services/rpc/lookup.test.yaml" command="run" caption="Runs every test of the finished shop project in your browser, against the demo service. Streams, gRPC, secrets and load need vc on your machine." />
+
+## Go deeper
+
+- [`body`](/vc-rs/reference/syntax/body/) and [`query`](/vc-rs/reference/syntax/query/) cover what a request sends and how a query value is encoded.
+- [`expect`](/vc-rs/reference/syntax/expect/) explains how a test's checks merge over its api's, path by path.
+- [`$exists`](/vc-rs/reference/matchers/exists/), [`cel`](/vc-rs/reference/matchers/cel/) and [`cleanup: false`](/vc-rs/reference/syntax/cleanup-false/) are the pieces this chapter leaned on.
+
+Next, [chapter 18](/vc-rs/tutorial/load/) puts the tests you have under load.

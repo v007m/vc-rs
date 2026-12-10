@@ -1816,6 +1816,13 @@ Round 145 (10 December 2026; #100 review round 1 on the SDK work, decided in des
 | D1138 | One SDK that cannot start | When the project lists both SDKs and one cannot start (the Node SDK not installed or its bin leading out, or no Python found), that one is reported and counts as exit 2, and the other still builds; the worst code wins. With one SDK listed nothing changes: it exits 2 before anything starts. | refines D1128 |
 | D1139 | SDK builds never write outside the project | Before clearing or writing, both SDK builds check `.vibranium`, `.vibranium/build` and their own `<ts|py>` folder: one that resolves outside the root, does not resolve (a link loop or a link to nothing), or is the build folder itself as a link is refused with `<folder> leads outside the project; remove it by hand` and exit 2, with nothing written. The TypeScript build now matches the Python one. | refines D1115 |
 
+Round 146 (10 December 2026; #91 JSON-RPC and tRPC recipes, decided in design):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1140 | `/rpc` on `vc demo` | JSON-RPC 2.0 at `POST /rpc` over the users store: `users.get` (`{id}`, text or number; `-32001` "No such user" with `data: {id}`), `users.list` (`{limit?}` or no params) and `users.create` (`{name?, email, role?}`, checked as `POST /users`; `-32602` "Invalid params" with `data: {reason}`). Spec errors `-32700` (id null), `-32600`, `-32601` (`data: {method}`). A batch answers an array in request order; an empty batch one `-32600`; notifications run unanswered, and an answer with nothing left is `204`. Every answer with a body is `200` JSON; other methods `405`. The playground serves it. | — |
+| D1141 | `/trpc` on `vc demo` | tRPC's HTTP shape (v10/v11, no transformer, no batching) at `/trpc/{procedure}` over the users store: queries `users.byId` (`{id}`) and `users.list` (`{limit?}`) by `GET` with URL-encoded JSON in `?input=`, mutation `users.create` by `POST` with the JSON body. Success `200` `{"result":{"data":…}}`; errors `{"error":{"message","code","data":{"code","httpStatus","path"}}}`: `404` NOT_FOUND `-32004` (no such procedure or user), `400` BAD_REQUEST `-32600` (bad input), `405` METHOD_NOT_SUPPORTED `-32005` (wrong method). The playground serves it. | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

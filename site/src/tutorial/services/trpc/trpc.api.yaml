@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
+# trpc · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
+name: Users over tRPC
+baseUrl: ${var.usersUrl}
+
+apis:
+  - id: getUser
+    name: Get a user
+    path: /trpc/users.byId
+    vars:
+      userId: "1"
+    query:
+      input: '{"id":"${var.userId}"}'
+
+  - id: createUser
+    name: Create a user
+    method: POST
+    path: /trpc/users.create
+    vars:
+      name: Katherine Johnson
+      email: katherine@example.com
+    body:
+      name: ${var.name}
+      email: ${var.email}
+    cleanup:
+      call: users#deleteUser
+      vars:
+        id: ${response.body.result.data.id}

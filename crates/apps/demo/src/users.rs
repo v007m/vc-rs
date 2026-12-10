@@ -87,17 +87,18 @@ impl Users {
         answer.await.map_err(|_| Refusal::Stopped)
     }
 
-    /// The user `id`, for `/graphql`; none when there is no such user.
+    /// The user `id`, for `/graphql`, `/rpc` and `/trpc`; none when there is no such user.
     pub async fn find(&self, id: u64) -> Option<User> {
         self.call(move |book| book.users.get(&id).cloned()).await.ok().flatten()
     }
 
-    /// The first `limit` users in ID order, or all of them, for `/graphql`.
+    /// The first `limit` users in ID order, or all of them, for `/graphql`, `/rpc` and `/trpc`.
     pub async fn all(&self, limit: Option<usize>) -> Vec<User> {
         self.call(move |book| book.list(limit)).await.unwrap_or_default()
     }
 
-    /// Adds `user` as `POST /users` does, for `/graphql`; the reason in words when it is refused.
+    /// Adds `user` as `POST /users` does, for `/graphql`, `/rpc` and `/trpc`; the reason in words
+    /// when it is refused.
     pub async fn create(&self, user: User) -> Result<User, String> {
         let user = valid(user).map_err(|Refused(reason)| reason)?;
         match self.call(move |book| book.add(user)).await.and_then(identity) {
@@ -168,7 +169,7 @@ impl Book {
     }
 }
 
-/// The users routes, over `users`, the store `/graphql` reads and changes too.
+/// The users routes, over `users`, the store `/graphql`, `/rpc` and `/trpc` read and change too.
 pub fn routes(users: Users) -> Router {
     Router::new()
         .route("/users", get(list).post(create))
@@ -221,10 +222,15 @@ async fn remove(State(users): State<Users>, id: Segment) -> Answer {
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-/// The user number `id` names, in its plain form (`3`, never `03` or `+3`); else no user has it.
+/// The user number `id` names; else no user has it.
 fn numbered(id: Segment) -> Result<u64, Refusal> {
     let Path(id) = id.map_err(|rejection| Refusal::Bad(rejection.into()))?;
-    id.parse::<u64>().ok().filter(|number| number.to_string() == id).ok_or(Refusal::Missing)
+    plain_number(&id).ok_or(Refusal::Missing)
+}
+
+/// The number `id` is in its plain form (`3`, never `03` or `+3`); none for any other text.
+pub fn plain_number(id: &str) -> Option<u64> {
+    id.parse::<u64>().ok().filter(|number| number.to_string() == id)
 }
 
 /// The body as a JSON object, at most [`MAX_BODY_BYTES`].

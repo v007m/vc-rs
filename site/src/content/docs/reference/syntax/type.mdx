@@ -35,6 +35,8 @@ apis:
 
 `sse` calls run over HTTP: the call reads the events as they arrive and checks them with its `exchange` and `expect.messages`. `websocket` calls open a WebSocket with an HTTP/1.1 upgrade, then send and receive their `exchange` over it; their `baseUrl` may be `ws://`, `wss://`, `http://` or `https://`. `grpc` calls send and read protobuf, written as proto3 JSON, and a streaming rpc runs its `exchange` too, with each message as `{data: …}`.
 
+JSON-RPC and tRPC have no type of their own. They are `http` apis: a JSON-RPC call is a `POST` with the envelope in its `body`, and a tRPC call names its procedure in the `path`. [Call JSON-RPC and tRPC](/vc-rs/tutorial/json-rpc-and-trpc/) shows both, with the `error` check a JSON-RPC api needs because its errors come back as `200`.
+
 An `sse` api, or a `type: sse` file for all of its apis, may set `sse.reconnect: true`: when the stream ends early the call opens it once more, sending `last-event-id`. It is `false` when left out, and an `sse` block anywhere else is V2213.
 
 ## Examples

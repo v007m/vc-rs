@@ -1,0 +1,22 @@
+tests:
+  - id: createsUser
+    name: Creates a user
+    call: rpc#createUser
+    expect:
+      body:
+        match:
+          result.id: {$type: string}
+          result.name: Katherine Johnson
+
+  - id: rejectsUserWithoutEmail
+    name: Rejects a user without an email
+    steps:
+      - call: rpc#createUser
+        cleanup: false
+        vars:
+          email: null
+        expect:
+          body:
+            match:
+              error: {$exists: true}
+              error.code: -32602

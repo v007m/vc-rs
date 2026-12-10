@@ -1,5 +1,5 @@
 //! The demo's router: `/users`, kept in [`crate::users`], and `ANY /echo` and `ANY /reflect` here; the test routes
-//! in [`crate::scripted`], server-sent events in [`crate::events`], `/graphql` in [`crate::graphql`], the binary's WebSocket in `crate::ws` and its gRPC in `crate::grpc`, sign-in in [`crate::auth`] and the users specs in [`crate::openapi`].
+//! in [`crate::scripted`], server-sent events in [`crate::events`], `/graphql` in [`crate::graphql`], JSON-RPC `/rpc` in [`crate::jsonrpc`] and tRPC `/trpc` in [`crate::trpc`] (their users calls in [`crate::calls`]), the binary's WebSocket in `crate::ws` and its gRPC in `crate::grpc`, sign-in in [`crate::auth`] and the users specs in [`crate::openapi`].
 
 use std::collections::BTreeMap;
 
@@ -12,7 +12,7 @@ use axum::routing::any;
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use crate::{auth, events, graphql, openapi, scripted, users};
+use crate::{auth, events, graphql, jsonrpc, openapi, scripted, trpc, users};
 
 /// The largest body `/echo` reads.
 const BODY_LIMIT: usize = 1024 * 1024;
@@ -28,7 +28,9 @@ pub fn router() -> Router {
         .route("/echo", any(echo))
         .route("/reflect", any(reflect))
         .merge(users::routes(store.clone()))
-        .merge(graphql::routes(store))
+        .merge(graphql::routes(store.clone()))
+        .merge(jsonrpc::routes(store.clone()))
+        .merge(trpc::routes(store))
         .merge(scripted::routes())
         .merge(events::routes())
         .merge(auth::routes())

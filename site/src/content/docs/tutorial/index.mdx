@@ -12,7 +12,7 @@ You will not start from a blank page. Vibranium ships with a demo version of tha
 
 ## What you need
 
-- `vc` and `vc-demo` installed. See [Install](/vc-rs/start/install/). The Cargo install has no web UI, so chapter 19 needs the Homebrew build for that one part.
+- `vc` and `vc-demo` installed. See [Install](/vc-rs/start/install/). The Cargo install has no web UI, so chapter 20 needs the Homebrew build for that one part.
 - A terminal and a text editor.
 - If your shell already uses `vc` for something else, type `vibranium` wherever the tutorial says `vc`.
 
@@ -33,6 +33,7 @@ shop/
     events/  chat/          SSE and WebSocket tests
     greeter/                a gRPC service
     accounts/               a GraphQL API
+    rpc/  trpc/             JSON-RPC and tRPC endpoints
   load/smoke.load.yaml      a load scenario that reuses the tests
   .github/workflows/        the CI pipeline
 ```
@@ -73,15 +74,16 @@ Each chapter shows a file, runs it and, in most, breaks something on purpose so 
 | 14 | [Listen to a stream](/vc-rs/tutorial/streams/) | SSE and WebSocket |
 | 15 | [Call a gRPC service](/vc-rs/tutorial/grpc/) | Import by reflection and test a unary call |
 | 16 | [Query a GraphQL API](/vc-rs/tutorial/graphql/) | A query, a mutation chained into a query and an expected error |
+| 17 | [Call JSON-RPC and tRPC](/vc-rs/tutorial/json-rpc-and-trpc/) | Plain HTTP apis for RPC endpoints, an `error` check for a `200`, and a batch |
 
 ### Part 4: Ship it
 
 | # | Chapter | You learn |
 | --- | --- | --- |
-| 17 | [Put it under load](/vc-rs/tutorial/load/) | Reuse the tests as a load scenario with thresholds |
-| 18 | [Run it in CI and read the history](/vc-rs/tutorial/ci-and-history/) | Exit codes, reports and run history |
-| 19 | [Drive it from the TUI, the browser or an agent](/vc-rs/tutorial/tui-web-ui-and-agents/) | Four front ends on one engine, and agent rules |
-| 20 | [In the terminal: `vc guide`](/vc-rs/tutorial/guide/) | The same ground as ten lessons in the terminal, checked as you go |
+| 18 | [Put it under load](/vc-rs/tutorial/load/) | Reuse the tests as a load scenario with thresholds |
+| 19 | [Run it in CI and read the history](/vc-rs/tutorial/ci-and-history/) | Exit codes, reports and run history |
+| 20 | [Drive it from the TUI, the browser or an agent](/vc-rs/tutorial/tui-web-ui-and-agents/) | Four front ends on one engine, and agent rules |
+| 21 | [In the terminal: `vc guide`](/vc-rs/tutorial/guide/) | The same ground as ten lessons in the terminal, checked as you go |
 
 ## How each chapter works
 
