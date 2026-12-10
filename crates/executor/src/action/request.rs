@@ -227,7 +227,8 @@ fn body(render: &Render<'_>, spec: &BodySpec, sending: &Sending<'_>) -> Result<O
             (Bytes::from(payload.to_string()), ContentType::Implied(JSON))
         }
         BodySpec::Jsonrpc(body) => {
-            let params = body.params.as_ref().map(|params| render.value(params)).transpose().map_err(failed)?;
+            let rendered = body.params.as_ref().map(|params| render.value(params).map_err(failed));
+            let params = rendered.map(|params| params.and_then(jsonrpc::params)).transpose()?;
             let payload = jsonrpc::payload(body, params, render.values().request_id());
             (Bytes::from(payload.to_string()), ContentType::Implied(JSON))
         }

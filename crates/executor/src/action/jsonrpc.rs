@@ -53,7 +53,7 @@ impl ProtocolRuntime for JsonrpcRuntime {
     }
 }
 
-/// The `error` of a JSON-RPC answer `body`, if it has one.
+/// The `error` of a JSON-RPC answer `body`, if it has one; an `error: null` is none.
 fn read(body: Option<&Value>) -> Result<Option<Value>, &'static str> {
     let Some(answer) = body.and_then(Value::as_object) else {
         return Err("the body is not a JSON object");
@@ -61,12 +61,21 @@ fn read(body: Option<&Value>) -> Result<Option<Value>, &'static str> {
     if answer.get("jsonrpc").and_then(Value::as_str) != Some(VERSION) {
         return Err("the body has no `jsonrpc: \"2.0\"`");
     }
-    match (answer.get("result"), answer.get("error")) {
+    match (answer.get("result"), answer.get("error").filter(|error| !error.is_null())) {
         (_, Some(error)) if error.is_object() => Ok(Some(error.clone())),
         (_, Some(_)) => Err("its `error` is not an object"),
         (Some(_), None) => Ok(None),
         (None, None) => Err("the body has neither a `result` nor an `error`"),
     }
+}
+
+/// `params` as JSON-RPC 2.0 allows them, an object or a list; anything else fails the call
+/// before it is sent (V5111, D1143).
+pub fn params(params: Value) -> Result<Value, Failure> {
+    if params.is_object() || params.is_array() {
+        return Ok(params);
+    }
+    Err(Failure::new("`jsonrpc.params` is neither a map nor a list").with_code(Code::V5111.to_string()))
 }
 
 /// The JSON a `jsonrpc` api sends: the envelope with its method as written, the rendered `params`

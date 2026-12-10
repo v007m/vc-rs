@@ -113,6 +113,14 @@ async fn unset_params_are_left_out_and_a_list_is_sent_as_a_list() {
 }
 
 #[tokio::test]
+async fn params_that_are_neither_a_map_nor_a_list_fail_before_anything_is_sent() {
+    let (reports, requests) = sent(jsonrpc("users.get", Some(number(7))), 1, ADA).await;
+    assert!(requests.is_empty(), "nothing sent");
+    assert_eq!(failed_code(&reports[0]), Some(Code::V5111.to_string()));
+    assert_eq!(failure(&reports[0]).as_deref(), Some("`jsonrpc.params` is neither a map nor a list"));
+}
+
+#[tokio::test]
 async fn each_request_of_a_run_gets_the_next_id_and_a_new_run_starts_again() {
     let (reports, requests) = sent(jsonrpc("users.get", None), 3, ADA).await;
     let ids: Vec<_> = requests.iter().map(|request| sent_json(request)["id"].clone()).collect();
@@ -173,6 +181,19 @@ async fn an_error_check_that_does_not_hold_is_the_one_failure() {
     let failed: Vec<_> = report.checks.iter().filter(|check| !check.passed).map(|check| check.kind).collect();
     assert_eq!(failed, [CheckKind::Error], "no default check joins it");
     assert_eq!(failure(&report).as_deref(), Some("expect.error.code: expected -32601, got -32001"));
+}
+
+#[tokio::test]
+async fn an_error_null_beside_a_result_is_no_error() {
+    const NULL_ERROR: &str = r#"{"jsonrpc": "2.0", "result": {"id": "u-7", "name": "Ada"}, "error": null, "id": 1}"#;
+    let (fixture, call, delete) = jsonrpc("users.get", None);
+    let report = run((fixture, call), answer(200, NULL_ERROR)).await;
+    assert_eq!(report.outcome.failure(), None);
+    assert_eq!(report.cleanups, vec![PendingCleanup::new(delete)]);
+    let (mut fixture, call, _) = jsonrpc("users.get", None);
+    fixture.action_mut(call).expect.checks = vec![error_is(call, &["code"], number(-32001))];
+    let report = run((fixture, call), answer(200, NULL_ERROR)).await;
+    assert_eq!(failure(&report).as_deref(), Some("expect.error.code: the answer has a `result`, not an `error`"));
 }
 
 #[tokio::test]

@@ -36,7 +36,7 @@ In the `jsonrpc` block of an api (the file-level `jsonrpc` above is a different 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `method` | text | — | yes | The method's name, sent as written, never a template; left out, it is V1005 |
-| `params` | map or list of templates | none | no | Sent as `params`, only when set; this is where `${…}` values go |
+| `params` | map or list of templates | none | no | Sent as `params`, only when set; this is where `${…}` values go. A value that renders to neither a map nor a list fails the call (V5111) |
 
 A `jsonrpc` api always sends a `POST`, so `method` and `body` on the api are V2213, and so is `body` on a test or step that calls it; a test changes the call through `vars`. An api's own `path` wins over the file's `jsonrpc.path`. A `jsonrpc` block on an api or a file of another type is V2213. `content-type: application/json` and `accept: application/json` are added unless a header you set names them.
 

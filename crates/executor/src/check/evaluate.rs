@@ -105,7 +105,7 @@ fn errors_check(judge: &Judge<'_>, check: &Check, body: Option<&Value>) -> Outco
 /// An `expect.error` check on a JSON-RPC answer's `error`, read as `body.match` reads the body
 /// (D1144); an answer without one fails with what it has instead.
 fn error_check(judge: &Judge<'_>, check: &Check, body: Option<&Value>) -> Outcome {
-    let Some(error) = body.and_then(|body| body.get("error")) else {
+    let Some(error) = body.and_then(|body| body.get("error")).filter(|error| !error.is_null()) else {
         let result = body.and_then(|body| body.get("result"));
         let what =
             if result.is_some() { "the answer has a `result`, not an `error`" } else { "the answer has no `error`" };
