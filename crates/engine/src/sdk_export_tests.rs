@@ -88,11 +88,16 @@ fn a_callback_in_a_files_lifecycle_cuts_every_test_and_leaves_the_file_out() {
 
 #[test]
 fn a_test_file_whose_every_test_is_cut_is_left_out_whole() {
-    let only = "tests:\n  - id: countsStock\n    call: stock#count\n";
+    let only = "tests:\n  - id: countsStock\n    call: stock#count\n  - id: seedsFirst\n    before:\n      - function: callback:cb1\n    call: stock#count\n";
     let export = exported(&[(STOCK, STOCK_APIS), (PICK, only)]);
     assert!(export.files.is_empty(), "{:?}", export.files);
-    let tests: Vec<_> = export.runner_only.iter().map(|found| (found.path.as_str(), found.test.as_str())).collect();
-    assert_eq!(tests, [(PICK, "stock.pick#countsStock"), (PICK, ""), (STOCK, "")]);
+    let expected = [
+        runner_only(PICK, "stock.pick#countsStock", &["signsRequest"]),
+        runner_only(PICK, "stock.pick#seedsFirst", &["cb1", "signsRequest"]),
+        runner_only(PICK, "", &["signsRequest", "cb1"]),
+        runner_only(STOCK, "", &["signsRequest"]),
+    ];
+    assert_eq!(export.runner_only, expected, "the file left out lists what its cut tests reach");
 }
 
 #[test]

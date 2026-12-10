@@ -100,22 +100,24 @@ fn kept_unless(export: &mut Export, file: &Formatted<'_>, found: Vec<String>) {
 }
 
 /// `file` with each test that reaches a callback cut and listed; left out whole when its
-/// lifecycle reaches one or no test is left.
+/// lifecycle reaches one (listing those) or no test is left (listing what its tests reach).
 fn cut_tests(export: &mut Export, file: &Formatted<'_>, reach: &Reach) -> Result<(), EngineError> {
     let id = file_id(file.path);
     let lifecycle = reach.files.get(&id).cloned().unwrap_or_default();
     let items = file.document.root().get("tests").map(Node::items).unwrap_or_default();
-    let mut cut = Vec::new();
+    let (mut cut, mut reached) = (Vec::new(), Vec::new());
     for item in items {
         let test = format!("{id}#{}", item.get("id").and_then(Node::as_str).unwrap_or_default());
         let found = reach.tests.get(&test).cloned().unwrap_or_default();
         if !found.is_empty() {
             cut.push(file.document.remove(item).map_err(internal)?);
+            add_new(&mut reached, found.clone());
             export.runner_only.push(RunnerOnly { path: file.path.to_owned(), test, callbacks: found });
         }
     }
     if !lifecycle.is_empty() || (!items.is_empty() && cut.len() == items.len()) {
-        export.runner_only.push(RunnerOnly { path: file.path.to_owned(), test: String::new(), callbacks: lifecycle });
+        let callbacks = if lifecycle.is_empty() { reached } else { lifecycle };
+        export.runner_only.push(RunnerOnly { path: file.path.to_owned(), test: String::new(), callbacks });
     } else {
         let text = file.document.apply(&cut).map_err(internal)?.text().to_owned();
         export.files.insert(file.path.to_owned(), text);
