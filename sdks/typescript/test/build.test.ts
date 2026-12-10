@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -136,6 +137,25 @@ export const orders = apiFile('Orders').beforeRequest(({ request }) => request).
     expect(existsSync(join(root, '.vibranium/build/ts/services/gone'))).toBe(false);
     expect(read(root, '.vibranium/build/py/services/kept/kept.test.yaml')).toBe('name: Kept\n');
     expect(read(root, '.vibranium/runs/index.json')).toBe('{}');
+  });
+
+  it('refuses to clear a build folder that leads outside the project, and exits 2', async () => {
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'vc-outside-')));
+    mkdirSync(join(outside, 'ts'));
+    writeFileSync(join(outside, 'ts/keep.txt'), 'mine');
+    const links = [
+      ['.vibranium/build/ts', join(outside, 'ts')],
+      ['.vibranium/build', outside],
+    ] as const;
+    for (const [link, target] of links) {
+      const root = projectWith({ 'services/orders/orders.vc.ts': ORDERS });
+      mkdirSync(dirname(join(root, link)), { recursive: true });
+      symlinkSync(target, join(root, link), 'dir');
+      const result = await built(root);
+      expect(result.exit).toBe(2);
+      expect(result.out).toContain('leads outside the project; remove it by hand');
+      expect(read(outside, 'ts/keep.txt')).toBe('mine');
+    }
   });
 
   it('warns about random and time-based values the load freezes, and puts the globals back', async () => {

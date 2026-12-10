@@ -1,4 +1,4 @@
-import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { type FileBuilder } from '../builders/files.js';
 import { BUILD_ROOT } from '../builders/paths.js';
@@ -59,6 +59,17 @@ async function loadAll(root: string, modules: readonly string[]): Promise<Loaded
 /** The diagnostics in the code files, which are this build's to report. */
 const inCode = (diagnostics: readonly Diagnostic[]): Diagnostic[] =>
   diagnostics.filter((item) => item.site !== undefined || item.at?.file.startsWith(BUILD_ROOT));
+
+/** Removes the TypeScript build folder, and nothing outside the project. */
+function clear(root: string): void {
+  const folder = join(root, BUILD_ROOT);
+  const stat = lstatSync(folder, { throwIfNoEntry: false });
+  if (!stat) return;
+  if (stat.isSymbolicLink() || !realpathSync(folder).startsWith(`${root}${sep}`)) {
+    throw new Error(`${BUILD_ROOT} leads outside the project; remove it by hand`);
+  }
+  rmSync(folder, { recursive: true, force: true });
+}
 
 /** A path the export gave, checked to lie in the build folder. */
 function buildPath(path: string): string {
@@ -127,7 +138,11 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
     print(`error: ${message}`);
     return { exit: FAILED, written: [], runnerOnly: [], frozen };
   };
-  rmSync(join(root, BUILD_ROOT), { recursive: true, force: true });
+  try {
+    clear(root);
+  } catch (error) {
+    return failed(`could not clear ${BUILD_ROOT}: ${(error as Error).message}`);
+  }
   let loaded: Loaded;
   try {
     loaded = await loadAll(root, findModules(root));
