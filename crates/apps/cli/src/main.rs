@@ -9,6 +9,8 @@ use clap::{Parser, Subcommand};
 
 mod alerts;
 mod approvals;
+mod build;
+mod build_detect;
 mod cache;
 mod call;
 mod changes;
@@ -39,6 +41,7 @@ mod run;
 mod save_call;
 mod schema;
 mod sdk;
+mod sdk_generate;
 mod select;
 mod skip;
 mod stdout;
@@ -120,9 +123,12 @@ enum Command {
     Plugin(plugin::PluginArgs),
     /// Starts the MCP server for AI agents, over stdio.
     Mcp(mcp::McpArgs),
-    /// Serves the engine to the TypeScript and Python SDKs over stdio.
+    /// Serves the engine to the TypeScript and Python SDKs over stdio, and writes their typed
+    /// helpers.
     #[command(subcommand)]
     Sdk(sdk::SdkCommand),
+    /// Runs the project's SDK build, which writes its code tests as YAML under `.vibranium/build/`.
+    Build(build::BuildArgs),
     /// Opens the terminal UI.
     Tui(tui::TuiArgs),
     /// Starts the local web UI, and MCP at `/mcp`, on 127.0.0.1 and opens it in a browser.
@@ -189,6 +195,7 @@ fn run(cli: Cli) -> anyhow::Result<Outcome> {
         Command::Plugin(args) => plugin::run(&args, project),
         Command::Mcp(args) => mcp::run(&args, project),
         Command::Sdk(command) => sdk::run(&command, project),
+        Command::Build(args) => build::run(&args, project),
         Command::Tui(args) => tui::run(&args, project),
         Command::Ui(args) => ui::run(&args, project),
         Command::Mock(args) => mock::run(&args, project),

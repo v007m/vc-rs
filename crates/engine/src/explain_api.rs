@@ -164,7 +164,7 @@ fn named(reference: &Reference, namespace: Namespace) -> Option<String> {
 }
 
 /// Adds the references a body makes to `found`.
-fn body_references<'b>(body: &'b BodySpec, found: &mut Vec<&'b Reference>) {
+pub fn body_references<'b>(body: &'b BodySpec, found: &mut Vec<&'b Reference>) {
     match body {
         BodySpec::None => {}
         BodySpec::Json(value) => value.collect_references(found),

@@ -62,6 +62,17 @@ fn leaves_out_other_files_skipped_folders_and_paths_outside_the_root() {
 }
 
 #[test]
+fn reports_what_vc_build_writes_but_nothing_else_in_vibranium() {
+    let event = modified(&[
+        "/project/.vibranium/build/ts/services/users/crud.test.yaml",
+        "/project/.vibranium/build/ts/services/users/crud.test.yaml.map.json",
+        "/project/.vibranium/build/go/services/users/crud.test.yaml",
+        "/project/.vibranium/cache/x.test.yaml",
+    ]);
+    assert_eq!(texts(&saved().of(&event)), [".vibranium/build/ts/services/users/crud.test.yaml"]);
+}
+
+#[test]
 fn reading_a_file_is_not_a_save() {
     let read = Event::new(EventKind::Access(AccessKind::Any)).add_path("/project/a.test.yaml".into());
     assert_eq!(saved().of(&read), Vec::<SourcePath>::new());
@@ -85,6 +96,27 @@ fn a_burst_of_saves_arrives_as_one_batch_in_path_order() {
     drop(events);
     worker.join().unwrap();
     assert!(batches.recv().is_err(), "no batch after the events stop");
+}
+
+#[test]
+fn reads_during_a_burst_do_not_hold_its_batch_back() {
+    let (events, raw) = mpsc::channel();
+    let (send, batches) = mpsc::channel();
+    let worker = std::thread::spawn(move || debounce(&raw, &send, &saved()));
+    events.send(Ok(modified(&["/project/a.test.yaml"]))).unwrap();
+    let reader = std::thread::spawn(move || {
+        for _ in 0..20 {
+            let read = Event::new(EventKind::Access(AccessKind::Any)).add_path("/project/a.test.yaml".into());
+            if events.send(Ok(read)).is_err() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    });
+    let batch = batches.recv_timeout(Duration::from_millis(800)).expect("the batch goes out while reads go on");
+    assert_eq!(texts(&batch), ["a.test.yaml"]);
+    reader.join().unwrap();
+    worker.join().unwrap();
 }
 
 #[test]
@@ -125,6 +157,23 @@ fn a_new_folder_is_read_for_the_files_saved_before_it_was_watched() {
     drop(events);
     worker.join().unwrap();
     assert!(batches.recv().is_err(), "a skipped folder sends no batch");
+}
+
+#[test]
+fn reports_a_file_saved_in_folders_made_after_the_watch_began() {
+    let dir = tempfile::tempdir().unwrap();
+    let batches = NotifyWatcher::new(dir.path()).watch(&SourceFilter::default()).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    write(dir.path(), "services/billing/refunds/partial.test.yaml", "tests: []\n");
+    let wanted = "services/billing/refunds/partial.test.yaml";
+    let deadline = std::time::Instant::now() + WAIT;
+    let mut seen = Vec::new();
+    while !seen.iter().any(|path: &String| path == wanted) {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        let Ok(batch) = batches.recv_timeout(left) else { break };
+        seen.extend(batch.iter().map(|path| path.as_str().to_owned()));
+    }
+    assert!(seen.iter().any(|path| path == wanted), "the save in the new folders, not only {seen:?}");
 }
 
 #[test]

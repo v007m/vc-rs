@@ -1,0 +1,115 @@
+# SDK packages (D1082, D1133): the npm and PyPI packages of a release, built from the binaries
+# this release's build jobs made and kept as workflow artifacts (`sdk-npm`, `sdk-pypi`). Nothing
+# is published: there is no token and no publish step, and the artifacts are not named
+# `artifacts-*`, so the GitHub Release does not take them. Only release.yml calls it (dist's global
+# artifacts job `./build-sdk-packages`), so it runs for a version tag and never for a pull request
+# or a push. Publishing is a later change that adds the tokens and a publish job.
+name: build-sdk-packages
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+
+jobs:
+  # `@v007m/vibranium-sdk`, with each `@v007m/vibranium-<platform>-<arch>` it lists as an optional
+  # dependency at the same version, holding that platform's `vc` (linux: the static musl build).
+  npm:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          install_args: "node pnpm"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: artifacts-build-local-*
+          path: dist/
+          merge-multiple: true
+      - name: Put each vc in its platform package
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in darwin-arm64:aarch64-apple-darwin darwin-x64:x86_64-apple-darwin \
+            linux-x64:x86_64-unknown-linux-musl linux-arm64:aarch64-unknown-linux-musl \
+            win32-x64:x86_64-pc-windows-msvc; do
+            platform=${pair%%:*} target=${pair#*:}
+            scripts/sdk-unpack-vc.sh dist "$target" "sdks/typescript/npm/vibranium-$platform/bin"
+          done
+      - run: pnpm install --frozen-lockfile --filter @v007m/vibranium-sdk
+      - name: Pack
+        shell: bash
+        working-directory: sdks/typescript
+        run: |
+          set -euo pipefail
+          node scripts/release-prep.mjs "$(../../scripts/sdk-version.sh "$TAG")"
+          pnpm run build
+          mkdir -p "$RUNNER_TEMP/npm"
+          pnpm pack --pack-destination "$RUNNER_TEMP/npm"
+          for dir in npm/*/; do npm pack "./$dir" --pack-destination "$RUNNER_TEMP/npm"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-npm
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+
+  # `vibranium` as a pure wheel and one platform wheel per tag with `vibranium/_bin/vc` (D1117),
+  # and `pytest-vibranium`, which requires that same version.
+  pypi:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: sdks/python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: artifacts-build-local-*
+          path: dist/
+          merge-multiple: true
+      - run: pipx install uv==0.13.6
+      - name: Set the version
+        run: |
+          set -euo pipefail
+          version=$(../../scripts/sdk-version.sh "$TAG")
+          sed -i "s/^version = \"0\.0\.0\"$/version = \"$version\"/" pyproject.toml pytest-vibranium/pyproject.toml
+          sed -i "s/\"vibranium==0\.0\.0\"/\"vibranium==$version\"/" pytest-vibranium/pyproject.toml
+          grep -q "^version = \"$version\"$" pyproject.toml
+          grep -q "\"vibranium==$version\"" pytest-vibranium/pyproject.toml
+      - name: Build the wheels
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pypi"
+          uv build --package vibranium --wheel --out-dir "$RUNNER_TEMP/pure"
+          uv build --package pytest-vibranium --wheel --out-dir "$out"
+          pure=$(find "$RUNNER_TEMP/pure" -name "vibranium-*-py3-none-any.whl")
+          cp "$pure" "$out/"
+          for pair in macosx_11_0_arm64:aarch64-apple-darwin macosx_10_12_x86_64:x86_64-apple-darwin \
+            manylinux_2_17_x86_64:x86_64-unknown-linux-musl musllinux_1_2_x86_64:x86_64-unknown-linux-musl \
+            manylinux_2_17_aarch64:aarch64-unknown-linux-musl musllinux_1_2_aarch64:aarch64-unknown-linux-musl \
+            win_amd64:x86_64-pc-windows-msvc; do
+            tag=${pair%%:*} target=${pair#*:}
+            vc=$(../../scripts/sdk-unpack-vc.sh ../../dist "$target" "$RUNNER_TEMP/bin/$target")
+            uv run --no-project python scripts/platform_wheel.py "$vc" "$tag" "$out" --from "$pure"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-pypi
+          path: ${{ runner.temp }}/pypi/*.whl
+          if-no-files-found: error

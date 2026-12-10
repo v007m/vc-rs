@@ -137,7 +137,8 @@ thresholds:
 | [`vc tui`](/vc-rs/reference/cli/tui/) | Opens the terminal UI |
 | [`vc ui`](/vc-rs/reference/cli/ui/) | Starts the local web UI, with MCP over HTTP at `/mcp` |
 | [`vc mcp`](/vc-rs/reference/cli/mcp/) | Starts the MCP server for AI agents over stdio |
-| [`vc sdk serve`](/vc-rs/reference/cli/sdk/) | The engine sidecar the TypeScript and Python SDKs start, over stdio |
+| [`vc sdk serve`](/vc-rs/reference/cli/sdk/) / [`vc sdk generate`](/vc-rs/reference/cli/sdk/#vc-sdk-generate) | The engine sidecar the TypeScript and Python SDKs start, over stdio, and the typed helpers they import |
+| [`vc build`](/vc-rs/reference/cli/build/) | Runs the project's SDK build, which writes its code tests as YAML under `.vibranium/build/` |
 | [`vc approvals`](/vc-rs/reference/cli/approvals/) / [`vc approve`](/vc-rs/reference/cli/approve/) | Lists agent calls that wait for a person, and approves or denies one |
 | [`vc plugin`](/vc-rs/reference/cli/plugin/) | Adds, lists and removes plugins and their permissions |
 | [`vc alerts`](/vc-rs/reference/cli/alerts/) | Sends a sample notice through the alert channels |

@@ -1,3 +1,4 @@
+import { type InlineFunction, hookRef } from './callback.js';
 import { type Field, type Valueish } from './node.js';
 import { RunnableNode, type ValueMap } from './request.js';
 import { type CallSite, captureSite } from './site.js';
@@ -70,8 +71,11 @@ export const call = (api: string, vars?: ValueMap): CallAction =>
 /** Runs another test as written: `reuse('shared.flows#logsIn')`. */
 export const reuse = (test: string, vars?: ValueMap): OtherAction =>
   start(OtherAction, 'test', test, vars);
-/** Runs a function from a code file: `fn('hooks/seed.ts#seedProducts')`. */
-export const fn = (ref: string, vars?: ValueMap): OtherAction =>
-  start(OtherAction, 'function', ref, vars);
+/**
+ * Runs a function: one from a code file, `fn('hooks/seed.ts#seedProducts')`, or an inline one the
+ * test runner runs in Node, `fn(async ({vars}) => ({orderId: await seed(vars)}))` (D340).
+ */
+export const fn = (ref: string | InlineFunction, vars?: ValueMap): OtherAction =>
+  start(OtherAction, 'function', hookRef(ref), vars);
 /** Runs a shell command in the project root. */
 export const command = (text: string): OtherAction => start(OtherAction, 'command', text);

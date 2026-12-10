@@ -37,6 +37,8 @@ export {
   statusMessage,
   timing,
   bodySize,
+  errors,
+  messages,
   bodyEquals,
   schema,
   cel,
@@ -44,19 +46,44 @@ export {
   replace,
   check,
 } from './builders/checks.js';
-export { type ValueMap, type Auth, type Retry, type Poll } from './builders/request.js';
+export {
+  type ValueMap,
+  type Auth,
+  type Retry,
+  type Poll,
+  send,
+  receive,
+} from './builders/request.js';
 export { Action, CallAction, OtherAction, call, reuse, fn, command } from './builders/actions.js';
 export { type StepDefaults, TestBuilder, test } from './builders/test.js';
-export { type HttpMethod, type ApiType, type HttpRetry, ApiBuilder, api } from './builders/api.js';
+export {
+  type HttpMethod,
+  type ApiType,
+  type HttpRetry,
+  type GraphqlOperation,
+  ApiBuilder,
+  api,
+} from './builders/api.js';
 export {
   type ProfileVars,
   type FileKind,
   type BuiltFile,
+  type OpenApiSource,
+  type GraphqlEndpoint,
+  type GrpcService,
+  type SseOptions,
+  type LoadMetric,
+  type Thresholds,
+  type MixEntry,
+  type Stage,
   FileBuilder,
+  VarsFileBuilder,
   TestFileBuilder,
   ApiFileBuilder,
+  LoadFileBuilder,
   testFile,
   apiFile,
+  loadFile,
 } from './builders/files.js';
 export { fromYaml } from './builders/from-yaml.js';
 export { BUILD_ROOT, overlayPath, fileId } from './builders/paths.js';
@@ -72,16 +99,20 @@ export {
   CompileError,
 } from './engine/diagnostics.js';
 export { type RunEvent } from './engine/events.js';
+export { type SelectOptions, type PlannedInstance, type PlanResult } from './engine/plan.js';
 export { OptionError } from './engine/errors.js';
 export {
   type SetValue,
   type ProjectOptions,
   type Overrides,
   type RunOptions,
+  type PlanOptions,
   type RunStatus,
   type Totals,
   type RunResult,
   type ExportResult,
+  type RunnerOnly,
+  type AddedFile,
   type RunHandle,
   type CallOptions,
   type SavedValue,
@@ -91,5 +122,36 @@ export {
 } from './engine/project.js';
 export { RpcError, EngineError, ConnectionError } from './rpc/client.js';
 export { FramingError } from './rpc/framing.js';
+export {
+  type CallbackContext,
+  type CallbackEntry,
+  type CallbackErrorListener,
+  type Inline,
+  type InlineAfterResponse,
+  type InlineBeforeRequest,
+  type InlineCheck,
+  type InlineFunction,
+} from './builders/callback.js';
+export {
+  type TypedPath,
+  type VarValue,
+  type TypedVars,
+  type SaveValue,
+  type TypedApi,
+  TypedCall,
+  typedApi,
+  hooks,
+} from './builders/typed.js';
 export { CONTRACT_VERSION, SidecarError, VersionMismatchError } from './rpc/sidecar.js';
 export type * from './hooks.js';
+export {
+  type BuildOptions,
+  type BuildResult,
+  BUILT,
+  RUNNER_ONLY,
+  FAILED,
+  build,
+} from './build/build.js';
+export { buildersOf, findModules, loadModule } from './build/collect.js';
+export { type FrozenValue } from './build/frozen.js';
+export { type LineMap } from './build/maps.js';

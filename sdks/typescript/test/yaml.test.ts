@@ -42,6 +42,12 @@ describe('paths', () => {
     );
   });
 
+  it('puts a load file under .vibranium/build/ts/ with the load suffix and its load/ file ID', () => {
+    const path = overlayPath('load/checkout/peak.vc.ts', 'load');
+    expect(path).toBe('.vibranium/build/ts/load/checkout/peak.load.yaml');
+    expect(fileId(path, 'load')).toBe('checkout.peak');
+  });
+
   it('drops a .test or .spec before the code suffix, so the file ID has no extra word', () => {
     for (const source of [
       'services/users/crud.test.ts',

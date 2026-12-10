@@ -331,6 +331,9 @@ message PlanRequest {
   repeated string profiles = 2;
   repeated string sets = 3;
   optional uint32 repeat = 4;
+  // A program handle from `Compile` (`vc sdk serve` only): plan that program in place of the
+  // files on disk, as `RunRequest.program` runs it. Over Connect it is `failed_precondition`.
+  string program = 5;
 }
 
 // The plan, as `vc plan` prints it. Its rows are labelled offline and masked by the config's
@@ -346,6 +349,9 @@ message PlanResponse {
   uint32 instances = 4;
   // Problems that did not stop the plan, one line each.
   repeated string notices = 5;
+  // Each test instance in run order, example rows and repeats unrolled, labelled as
+  // `TestFinished` labels it: what an SDK's native test cases are made from.
+  repeated PlannedInstance planned = 6;
 }
 
 message RunRequest {
@@ -1864,6 +1870,19 @@ message ExportRequest {
 message ExportResponse {
   // Each overlay file's YAML in the house style, by its project-relative path.
   map<string, string> files = 1;
+  // The work left out because only the SDK's test runner can run it: a test whose tree, file
+  // lifecycle or called api holds a callback, and any api file with one.
+  repeated RunnerOnly runner_only = 2;
+}
+
+// Work `Export` left out of the files: it calls functions only the SDK that wrote it holds.
+message RunnerOnly {
+  // The overlay file's project-relative path.
+  string path = 1;
+  // The test's full ID; empty when the whole file was left out.
+  string test = 2;
+  // The ids of the callbacks it holds, without the `callback:` prefix (`cb1`).
+  repeated string callbacks = 3;
 }
 
 message ReleaseRequest {

@@ -82,6 +82,17 @@ pub fn vc_engine::Admission::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_engine::Admission
 pub fn vc_engine::Admission::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::Admission
+#[non_exhaustive] pub enum vc_engine::CallbackError
+pub vc_engine::CallbackError::Refused(alloc::string::String)
+pub vc_engine::CallbackError::Threw(alloc::string::String)
+impl core::clone::Clone for vc_engine::CallbackError
+pub fn vc_engine::CallbackError::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::CallbackError
+impl core::cmp::PartialEq for vc_engine::CallbackError
+pub fn vc_engine::CallbackError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::CallbackError
+pub fn vc_engine::CallbackError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::CallbackError
 #[non_exhaustive] pub enum vc_engine::CompleteKind
 pub vc_engine::CompleteKind::Apis
 pub vc_engine::CompleteKind::Ids
@@ -312,6 +323,20 @@ pub fn vc_engine::ScheduleEdit::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_engine::ScheduleEdit
 pub fn vc_engine::ScheduleEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::ScheduleEdit
+pub enum vc_engine::SdkLang
+pub vc_engine::SdkLang::Py
+pub vc_engine::SdkLang::Ts
+impl core::clone::Clone for vc_engine::SdkLang
+pub fn vc_engine::SdkLang::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::SdkLang
+impl core::cmp::PartialEq for vc_engine::SdkLang
+pub fn vc_engine::SdkLang::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::SdkLang
+pub fn vc_engine::SdkLang::default() -> Self
+impl core::fmt::Debug for vc_engine::SdkLang
+pub fn vc_engine::SdkLang::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_engine::SdkLang
+impl core::marker::StructuralPartialEq for vc_engine::SdkLang
 pub enum vc_engine::SyncMode
 pub vc_engine::SyncMode::Check
 pub vc_engine::SyncMode::DryRun
@@ -593,6 +618,25 @@ pub fn vc_engine::CallRequest::default() -> Self
 impl core::fmt::Debug for vc_engine::CallRequest
 pub fn vc_engine::CallRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::CallRequest
+#[non_exhaustive] pub struct vc_engine::CallbackCall
+pub vc_engine::CallbackCall::id: alloc::string::String
+pub vc_engine::CallbackCall::input: serde_json::value::Value
+pub vc_engine::CallbackCall::reply: tokio::sync::oneshot::Sender<core::result::Result<serde_json::value::Value, vc_engine::CallbackError>>
+impl vc_engine::CallbackCall
+pub fn vc_engine::CallbackCall::new(&str, serde_json::value::Value) -> (Self, vc_engine::CallbackAnswer)
+pub fn vc_engine::CallbackCall::taken(&mut self)
+impl core::fmt::Debug for vc_engine::CallbackCall
+pub fn vc_engine::CallbackCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct vc_engine::Callbacks
+impl vc_engine::Callbacks
+pub fn vc_engine::Callbacks::channel() -> (Self, vc_engine::CallbackInbox)
+impl core::clone::Clone for vc_engine::Callbacks
+pub fn vc_engine::Callbacks::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::Callbacks
+impl core::cmp::PartialEq for vc_engine::Callbacks
+pub fn vc_engine::Callbacks::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::Callbacks
+pub fn vc_engine::Callbacks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub struct vc_engine::Changes
 pub vc_engine::Changes::files: alloc::vec::Vec<vc_engine::FileChange>
 pub vc_engine::Changes::titles: alloc::vec::Vec<alloc::string::String>
@@ -652,6 +696,7 @@ impl core::fmt::Debug for vc_engine::Compilation
 pub fn vc_engine::Compilation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct vc_engine::CompiledProgram
 impl vc_engine::CompiledProgram
+pub fn vc_engine::CompiledProgram::calling(self, vc_engine::Callbacks) -> Self
 pub const fn vc_engine::CompiledProgram::overlay(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
 impl core::clone::Clone for vc_engine::CompiledProgram
 pub fn vc_engine::CompiledProgram::clone(&self) -> Self
@@ -824,7 +869,6 @@ impl vc_engine::Engine
 pub fn vc_engine::Engine::compare_runs(&self, (&str, &str), f64) -> core::result::Result<vc_engine::RunComparison, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::compile(&self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>) -> core::result::Result<vc_engine::Compilation, vc_engine::EngineError>
-pub fn vc_engine::Engine::export(&self, &vc_engine::CompiledProgram) -> core::result::Result<alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::complete(&self, vc_engine::CompleteKind, &str) -> alloc::vec::Vec<alloc::string::String>
 impl vc_engine::Engine
@@ -849,6 +893,8 @@ pub fn vc_engine::Engine::explain(&self, &str, &vc_engine::ExplainRequest) -> co
 pub async fn vc_engine::Engine::explain_masked(&self, &str, &vc_engine::ExplainRequest) -> core::result::Result<vc_engine::ExplainReport, vc_engine::EngineError>
 impl vc_engine::Engine
 pub async fn vc_engine::Engine::explain_api(&self, &vc_engine::CallRequest) -> core::result::Result<vc_engine::ApiExplained, vc_engine::EngineError>
+impl vc_engine::Engine
+pub fn vc_engine::Engine::export(&self, &vc_engine::CompiledProgram) -> core::result::Result<vc_engine::Export, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::file_references(&self, &str) -> core::result::Result<vc_engine::FileReferences, vc_engine::EngineError>
 impl vc_engine::Engine
@@ -887,6 +933,7 @@ pub fn vc_engine::Engine::project_path(&self, &std::path::Path, &std::path::Path
 pub fn vc_engine::Engine::root(&self) -> &std::path::Path
 impl vc_engine::Engine
 pub async fn vc_engine::Engine::plan(&self, &vc_engine::PlanRequest) -> core::result::Result<vc_engine::PlanReport, vc_engine::EngineError>
+pub async fn vc_engine::Engine::plan_compiled(&self, &vc_engine::PlanRequest, &vc_engine::CompiledProgram) -> core::result::Result<vc_engine::PlanReport, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::plugin_approve(&self, &vc_engine::PluginOffer) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
 pub fn vc_engine::Engine::plugin_decline(&self, &vc_engine::PluginOffer)
@@ -916,6 +963,8 @@ pub fn vc_engine::Engine::schedule_export(&self, &str) -> core::result::Result<v
 impl vc_engine::Engine
 pub fn vc_engine::Engine::schema_bundle() -> core::result::Result<alloc::string::String, vc_engine::EngineError>
 pub fn vc_engine::Engine::schema_export() -> core::result::Result<alloc::vec::Vec<vc_engine::SchemaFile>, vc_engine::EngineError>
+impl vc_engine::Engine
+pub fn vc_engine::Engine::sdk_generate(&self, &vc_engine::SdkGenerateRequest) -> core::result::Result<vc_engine::GeneratedCode, vc_engine::EngineError>
 impl vc_engine::Engine
 pub fn vc_engine::Engine::skip(&self, &vc_engine::SkipRequest) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
 pub fn vc_engine::Engine::unskip(&self, &str) -> core::result::Result<vc_engine::Changes, vc_engine::EngineError>
@@ -1018,6 +1067,19 @@ pub fn vc_engine::ExplainRequest::default() -> Self
 impl core::fmt::Debug for vc_engine::ExplainRequest
 pub fn vc_engine::ExplainRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::ExplainRequest
+#[non_exhaustive] pub struct vc_engine::Export
+pub vc_engine::Export::files: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+pub vc_engine::Export::runner_only: alloc::vec::Vec<vc_engine::RunnerOnly>
+impl core::clone::Clone for vc_engine::Export
+pub fn vc_engine::Export::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::Export
+impl core::cmp::PartialEq for vc_engine::Export
+pub fn vc_engine::Export::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::Export
+pub fn vc_engine::Export::default() -> Self
+impl core::fmt::Debug for vc_engine::Export
+pub fn vc_engine::Export::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::Export
 #[non_exhaustive] pub struct vc_engine::FileChange
 pub vc_engine::FileChange::after: alloc::string::String
 pub vc_engine::FileChange::before: core::option::Option<alloc::string::String>
@@ -1075,6 +1137,18 @@ pub fn vc_engine::FixReport::default() -> Self
 impl core::fmt::Debug for vc_engine::FixReport
 pub fn vc_engine::FixReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::FixReport
+#[non_exhaustive] pub struct vc_engine::GeneratedCode
+pub vc_engine::GeneratedCode::files: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+impl core::clone::Clone for vc_engine::GeneratedCode
+pub fn vc_engine::GeneratedCode::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::GeneratedCode
+impl core::cmp::PartialEq for vc_engine::GeneratedCode
+pub fn vc_engine::GeneratedCode::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::GeneratedCode
+pub fn vc_engine::GeneratedCode::default() -> Self
+impl core::fmt::Debug for vc_engine::GeneratedCode
+pub fn vc_engine::GeneratedCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::GeneratedCode
 pub struct vc_engine::HistoryReport
 impl vc_engine::HistoryReport
 pub fn vc_engine::HistoryReport::json(&self) -> serde_json::value::Value
@@ -1472,6 +1546,7 @@ pub fn vc_engine::PlanReport::dot(&self) -> alloc::string::String
 pub fn vc_engine::PlanReport::instance_count(&self) -> usize
 pub fn vc_engine::PlanReport::json(&self) -> serde_json::value::Value
 pub fn vc_engine::PlanReport::line(&self) -> alloc::string::String
+pub fn vc_engine::PlanReport::names(&self) -> vc_model::names::Names
 pub fn vc_engine::PlanReport::notices(&self) -> &[alloc::string::String]
 pub fn vc_engine::PlanReport::tree(&self) -> alloc::string::String
 impl core::clone::Clone for vc_engine::PlanReport
@@ -1701,6 +1776,18 @@ impl core::cmp::PartialEq for vc_engine::RunWatch
 pub fn vc_engine::RunWatch::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_engine::RunWatch
 pub fn vc_engine::RunWatch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct vc_engine::RunnerOnly
+pub vc_engine::RunnerOnly::callbacks: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::RunnerOnly::path: alloc::string::String
+pub vc_engine::RunnerOnly::test: alloc::string::String
+impl core::clone::Clone for vc_engine::RunnerOnly
+pub fn vc_engine::RunnerOnly::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::RunnerOnly
+impl core::cmp::PartialEq for vc_engine::RunnerOnly
+pub fn vc_engine::RunnerOnly::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::RunnerOnly
+pub fn vc_engine::RunnerOnly::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::RunnerOnly
 pub struct vc_engine::SaveFile
 pub vc_engine::SaveFile::expected_digest: core::option::Option<alloc::string::String>
 pub vc_engine::SaveFile::path: alloc::string::String
@@ -1792,6 +1879,19 @@ pub fn vc_engine::SchemaFile::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_engine::SchemaFile
 pub fn vc_engine::SchemaFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::SchemaFile
+pub struct vc_engine::SdkGenerateRequest
+pub vc_engine::SdkGenerateRequest::files: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::SdkGenerateRequest::lang: vc_engine::SdkLang
+impl core::clone::Clone for vc_engine::SdkGenerateRequest
+pub fn vc_engine::SdkGenerateRequest::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::SdkGenerateRequest
+impl core::cmp::PartialEq for vc_engine::SdkGenerateRequest
+pub fn vc_engine::SdkGenerateRequest::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::SdkGenerateRequest
+pub fn vc_engine::SdkGenerateRequest::default() -> Self
+impl core::fmt::Debug for vc_engine::SdkGenerateRequest
+pub fn vc_engine::SdkGenerateRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::SdkGenerateRequest
 #[non_exhaustive] pub struct vc_engine::SecretCheck
 pub vc_engine::SecretCheck::name: alloc::string::String
 pub vc_engine::SecretCheck::resolved: bool
@@ -2091,3 +2191,5 @@ pub fn vc_engine::launch_plugin(impl core::iter::traits::iterator::Iterator<Item
 pub fn vc_engine::setting_keys() -> impl core::iter::traits::iterator::Iterator<Item = &'static str>
 pub fn vc_engine::started(u64) -> alloc::string::String
 pub fn vc_engine::under(&std::path::Path, impl core::convert::AsRef<std::path::Path>) -> std::path::PathBuf
+pub type vc_engine::CallbackAnswer = tokio::sync::oneshot::Receiver<core::result::Result<serde_json::value::Value, vc_engine::CallbackError>>
+pub type vc_engine::CallbackInbox = tokio::sync::mpsc::bounded::Receiver<vc_engine::CallbackCall>

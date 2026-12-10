@@ -10,6 +10,12 @@ import {
   custom,
   fn,
   is,
+  loadFile,
+  errors,
+  messages,
+  send,
+  receive,
+  file,
   reuse,
   status,
   test,
@@ -314,16 +320,14 @@ describe('apis and files', () => {
 
   it('writes the file-level keys of an api file', () => {
     const file = apiFile('Users')
-      .id('users')
       .type('http')
       .baseUrl('https://example.com')
       .auth('admin')
       .headers({ accept: 'application/json' })
       .openapi('specs/users.yaml')
       .vars({ a: 1 })
-      .profiles({ id: 'staging', vars: { a: 2 } });
+      .profiles({ profile: 'staging', vars: { a: 2 } });
     expect(tree(file)).toEqual({
-      id: 'users',
       name: 'Users',
       type: 'http',
       baseUrl: 'https://example.com',
@@ -331,7 +335,7 @@ describe('apis and files', () => {
       headers: { accept: 'application/json' },
       source: { openapi: 'specs/users.yaml' },
       vars: { a: 1 },
-      profiles: [{ id: 'staging', vars: { a: 2 } }],
+      profiles: [{ profile: 'staging', vars: { a: 2 } }],
     });
   });
 
@@ -358,6 +362,179 @@ describe('apis and files', () => {
       empty: '',
     });
     expect(parse(emit(file))).toEqual(tree(file));
+  });
+});
+
+describe('stream and rpc apis', () => {
+  it('writes a graphql api file and operation as the syntax reference does', () => {
+    const orders = apiFile('Orders')
+      .type('graphql')
+      .baseUrl('https://api.example.com')
+      .graphql({ path: '/graphql', schema: file('schema.graphql') })
+      .apis(
+        api('getOrder').graphql(file('queries/order.graphql'), {
+          operationName: 'GetOrder',
+          variables: { id: v('orderId') },
+        }),
+      );
+    expect(emit(orders)).toBe(
+      [
+        'name: Orders',
+        'type: graphql',
+        'baseUrl: https://api.example.com',
+        'graphql:',
+        '  path: /graphql',
+        '  schema:',
+        '    $file: schema.graphql',
+        '',
+        'apis:',
+        '  - id: getOrder',
+        '    graphql:',
+        '      document:',
+        '        $file: queries/order.graphql',
+        '      operationName: GetOrder',
+        '      variables:',
+        '        id: ${var.orderId}',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('writes a grpc service with its proto or reflection, and each api its rpc', () => {
+    const viaProto = apiFile()
+      .type('grpc')
+      .grpc({ service: 'users.Users', proto: 'protos/users.proto' })
+      .apis(api('get').grpc('GetUser'));
+    expect(tree(viaProto)).toEqual({
+      type: 'grpc',
+      grpc: { service: 'users.Users', proto: 'protos/users.proto' },
+      apis: [{ id: 'get', grpc: { rpc: 'GetUser' } }],
+    });
+    const viaReflection = apiFile().grpc({ service: 'users.Users', reflection: true });
+    expect(tree(viaReflection)).toEqual({ grpc: { service: 'users.Users', reflection: true } });
+  });
+
+  it('writes sse options on the file and the api, and an openapi source with its filters', () => {
+    const feed = apiFile()
+      .type('sse')
+      .sse({ reconnect: true })
+      .openapi('specs/feed.yaml', { include: ['/feed/**'], operations: ['streamFeed'] })
+      .apis(api('feed').get('/feed').sse({ reconnect: false }));
+    expect(tree(feed)).toEqual({
+      type: 'sse',
+      sse: { reconnect: true },
+      source: { openapi: 'specs/feed.yaml', include: ['/feed/**'], operations: ['streamFeed'] },
+      apis: [{ id: 'feed', path: '/feed', sse: { reconnect: false } }],
+    });
+  });
+
+  it('writes an exchange of sends and receives, and the errors and messages checks', () => {
+    const chat = test('joinsRoom')
+      .call('chat#room')
+      .exchange([
+        send({ type: 'join', name: 'ada' }),
+        receive({ type: 'text', data: { match: { kind: 'welcome' } } }),
+        receive({ type: 'text' }, { type: 'text' }),
+      ])
+      .expect(messages({ $none: { type: 'close', code: { $ne: 1000 } } }), errors([]));
+    expect(emit(testFile().tests(chat))).toBe(
+      [
+        'tests:',
+        '  - id: joinsRoom',
+        '    call: chat#room',
+        '    exchange:',
+        '      - send:',
+        '          type: join',
+        '          name: ada',
+        '      - receive:',
+        '          type: text',
+        '          data:',
+        '            match:',
+        '              kind: welcome',
+        '      - receive:',
+        '          - type: text',
+        '          - type: text',
+        '    expect:',
+        '      messages:',
+        '        $none:',
+        '          type: close',
+        '          code:',
+        '            $ne: 1000',
+        '      errors: []',
+        '',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('load files', () => {
+  it('writes a load file as the syntax reference does', () => {
+    const peak = loadFile('Checkout at peak')
+      .stages({ duration: '30s', users: 10 }, { duration: '2m', users: 50 })
+      .mix(
+        { test: 'checkout.flow#buysItem', weight: 3 },
+        { test: 'catalog.browse#listsItems', weight: 7, thresholds: { p95: is.lt('200ms') } },
+      )
+      .thinkTime({ min: '1s', max: '3s' })
+      .thresholds({ p95: is.lt('300ms') })
+      .thresholds({ errorRate: is.lt(0.01) })
+      .abortOn('errorRate')
+      .expect('all');
+    expect(emit(peak)).toBe(
+      [
+        'name: Checkout at peak',
+        'stages:',
+        '  - duration: 30s',
+        '    users: 10',
+        '  - duration: 2m',
+        '    users: 50',
+        'mix:',
+        '  - test: checkout.flow#buysItem',
+        '    weight: 3',
+        '  - test: catalog.browse#listsItems',
+        '    weight: 7',
+        '    thresholds:',
+        '      p95:',
+        '        $lt: 200ms',
+        'thinkTime:',
+        '  min: 1s',
+        '  max: 3s',
+        'thresholds:',
+        '  p95:',
+        '    $lt: 300ms',
+        '  errorRate:',
+        '    $lt: 0.01',
+        'abortOn: [errorRate]',
+        'expect: all',
+        '',
+      ].join('\n'),
+    );
+    expect(peak.build().kind).toBe('load');
+  });
+
+  it('adds stages, mix entries and abortOn metrics across calls', () => {
+    const peak = loadFile()
+      .stages({ duration: '1m', users: 5 })
+      .stages({ duration: '1m', users: 0 })
+      .mix({ test: 'a.b#c', weight: 1 })
+      .mix({ test: 'a.b#d', weight: 1 })
+      .abortOn('p99')
+      .abortOn('errorRate');
+    expect(tree(peak)).toMatchObject({
+      stages: [
+        { duration: '1m', users: 5 },
+        { duration: '1m', users: 0 },
+      ],
+      mix: [
+        { test: 'a.b#c', weight: 1 },
+        { test: 'a.b#d', weight: 1 },
+      ],
+      abortOn: ['p99', 'errorRate'],
+    });
+  });
+
+  it('writes a fixed think time as a duration', () => {
+    expect(tree(loadFile().thinkTime('2s'))).toEqual({ thinkTime: '2s' });
   });
 });
 

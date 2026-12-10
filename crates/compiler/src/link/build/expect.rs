@@ -104,7 +104,7 @@ impl Reader<'_, '_> {
         for item in node.map(Node::items).unwrap_or_default() {
             let Some(function) = project::text(item, "function") else { continue };
             let hook = read::hook(self.source, function);
-            let target = Some(Path { segments: vec![key(&format!("{}#{}", hook.file, hook.export))] });
+            let target = Some(Path { segments: vec![key(&hook.to_string())] });
             self.push((CheckKind::Custom, target), Matcher::Equals(TemplateValue::Bool(true)), item.span);
         }
     }

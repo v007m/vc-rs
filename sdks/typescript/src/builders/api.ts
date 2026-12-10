@@ -1,3 +1,4 @@
+import { type InlineAfterResponse, type InlineBeforeRequest, hookRef } from './callback.js';
 import { type Field, type Valueish } from './node.js';
 import { RequestNode, type ValueMap } from './request.js';
 import { captureSite } from './site.js';
@@ -16,7 +17,9 @@ export type HttpRetry =
       readonly backoff?: Valueish;
     };
 
-const fnList = (refs: readonly string[]): Valueish => refs.map((ref) => ({ function: ref }));
+/** `beforeRequest`/`afterResponse` entries: hook references, or inline functions (D340). */
+const fnList = (refs: readonly (string | InlineBeforeRequest | InlineAfterResponse)[]): Valueish =>
+  refs.map((ref) => ({ function: hookRef(ref) }));
 
 /** One api of a `*.api.yaml` file. */
 export class ApiBuilder extends RequestNode {
@@ -84,17 +87,38 @@ export class ApiBuilder extends RequestNode {
   }
 
   /** Request hooks, `path#export`; later calls add more. */
-  beforeRequest(...refs: string[]): this {
+  beforeRequest(...refs: (string | InlineBeforeRequest)[]): this {
     return this.with('beforeRequest', fnList(refs), 'append');
   }
 
-  afterResponse(...refs: string[]): this {
+  afterResponse(...refs: (string | InlineAfterResponse)[]): this {
     return this.with('afterResponse', fnList(refs), 'append');
   }
 
   deprecated(deprecated = true): this {
     return this.with('deprecated', deprecated);
   }
+
+  /** A `graphql` api's operation: its document (text or `file('…')`), name and variables. */
+  graphql(document: Valueish, options: GraphqlOperation = {}): this {
+    return this.with('graphql', { document, ...options });
+  }
+
+  /** A `grpc` api's method on the file's service. */
+  grpc(rpc: string): this {
+    return this.with('grpc', { rpc });
+  }
+
+  /** This api's `sse` options, over the file's. */
+  sse(sse: { readonly reconnect?: boolean }): this {
+    return this.with('sse', sse);
+  }
+}
+
+/** A GraphQL operation's name and variables, beside its document. */
+export interface GraphqlOperation {
+  readonly operationName?: string;
+  readonly variables?: Valueish;
 }
 
 /** An api: `api('create', 'Create a user').post('/users')`. */

@@ -9,13 +9,14 @@ use tokio::runtime::Handle;
 use vc_contracts::engine::v1 as wire;
 use vc_contracts::results::v1::Span;
 use vc_engine::{
-    ApiCall, CheckRequest, ConfigValue, ExplainRequest, ListKind, ListRequest, Listed, PlanRequest, SaveFile,
-    SecretCheck, SelectRequest, TestAuthRequest,
+    ApiCall, CheckRequest, CompiledProgram, ConfigValue, ExplainRequest, ListKind, ListRequest, Listed, PlanRequest,
+    SaveFile, SecretCheck, SelectRequest, TestAuthRequest,
 };
 
-use crate::ConnectError;
 use crate::engine_api::{EngineApi, Rpcs, message};
 use crate::wire_diagnostics::diagnostics;
+use crate::wire_events::planned_instances;
+use crate::{Code, ConnectError};
 
 /// Adds the project's RPCs.
 pub fn register(rpcs: Rpcs) -> Rpcs {
@@ -118,15 +119,38 @@ async fn check(api: Arc<EngineApi>, request: wire::CheckRequest) -> Result<wire:
 /// `vc plan` for the web UI's plan preview: the selection under the request's profiles and
 /// sets over the server's, planned as a run would plan it (D682).
 async fn plan(api: Arc<EngineApi>, request: wire::PlanRequest) -> Result<wire::PlanResponse, ConnectError> {
+    if !request.program.is_empty() {
+        let reason = "`program` names a program `vc sdk serve` compiled; this server plans the project's files";
+        return Err(ConnectError::new(Code::FailedPrecondition, reason));
+    }
+    plan_program(api, (request, None)).await
+}
+
+/// `Plan` of `program`, the files on disk when `None` (D1076).
+pub async fn plan_program(
+    api: Arc<EngineApi>,
+    (request, program): (wire::PlanRequest, Option<CompiledProgram>),
+) -> Result<wire::PlanResponse, ConnectError> {
     let (profiles, sets) = api.layers(request.profiles, request.sets)?;
     let plan = PlanRequest { select: select(request.selection), repeat: request.repeat, profiles, sets };
-    let report = api.blocking(move |engine| Handle::current().block_on(engine.plan(&plan))).await?;
+    let report = api
+        .blocking(move |engine| {
+            let planning = async {
+                match &program {
+                    Some(program) => engine.plan_compiled(&plan, program).await,
+                    None => engine.plan(&plan).await,
+                }
+            };
+            Handle::current().block_on(planning)
+        })
+        .await?;
     Ok(wire::PlanResponse {
         line: report.line(),
         tree: report.tree(),
         plan_json: report.json().to_string(),
         instances: u32::try_from(report.instance_count()).unwrap_or(u32::MAX),
         notices: report.notices().to_vec(),
+        planned: planned_instances(&report.names()),
     })
 }
 

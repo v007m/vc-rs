@@ -5,7 +5,7 @@
 use serde_json::{Map, Value};
 use vc_diagnostics::Code;
 use vc_interfaces::HookError;
-use vc_model::{Check, CheckKind, CheckResult, HookRef, Segment};
+use vc_model::{CALLBACK_PREFIX, Check, CheckKind, CheckResult, HookRef, Segment};
 
 use super::HookBridge;
 
@@ -28,6 +28,9 @@ fn hook_of(check: &Check) -> Result<HookRef, HookError> {
     let Some(Segment::Key(name)) = named else {
         return Err(HookError::NotFound { hook: "a custom check without a function".to_owned() });
     };
+    if let Some(id) = name.strip_prefix(CALLBACK_PREFIX) {
+        return Ok(HookRef::callback(id));
+    }
     let Some((file, export)) = name.rsplit_once('#') else {
         return Err(HookError::NotFound { hook: name.clone() });
     };

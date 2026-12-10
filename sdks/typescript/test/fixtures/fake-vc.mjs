@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // A stand-in for `vc sdk serve`: JSON-RPC 2.0 with Content-Length framing. FAKE_VC_MODE picks a
 // misbehaviour: `major` (contract 2.0.0), `exit` (dies at once), `trickle` (one byte per write),
-// `garbage` (bad framing), `callback` (asks the SDK for a tier-3 callback during a run),
+// `garbage` (bad framing), `callback` (a run invokes each `callback:<id>` its program's overlay
+// holds, or `missing` when there is none, then warns the answers as JSON; selecting `timeout`
+// sends `$/cancelRequest` for each after 50 ms instead of waiting, as D1073 does),
 // `refuse` (refuses `initialize` as vc does another major, and stays up), `badinit` (refuses it
 // for another reason), `nullid` (answers the
 // first engine request with a parse error whose id is null), `norelease` (`engine/release`
@@ -11,8 +13,15 @@
 // and an unknown handle is `not_found`. FAKE_VC_RUN_DELAY_MS holds each run back that long. A run
 // selecting `hang` waits for `engine/cancel` of its handle (after a bad event, with `malformed`).
 // FAKE_VC_LOG_FILE logs each run, cancel, hung run's end and release, one JSON line each; a cancel
-// answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set.
+// answers FAKE_VC_CANCEL_ERROR's Connect code, once it has ended the run, when that is set (`exit`
+// dies instead of answering).
+// With FAKE_VC_EXPORT=echo, `engine/export` gives the program's overlay back, cut as D1075 cuts:
+// a test holding `callback:` goes, an api file holding one goes whole, and so does a test file
+// left with no test; each cut is listed in `runnerOnly`. With FAKE_VC_TESTS=1, `engine/plan` and
+// `engine/run` plan and run the project's tests as fake-tests.mjs says.
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { isSeq, parseDocument } from 'yaml';
+import { instances, planned, result } from './fake-tests.mjs';
 
 const log = (entry) => {
   if (process.env.FAKE_VC_LOG_FILE) appendFileSync(process.env.FAKE_VC_LOG_FILE, `${JSON.stringify(entry)}\n`);
@@ -58,7 +67,9 @@ let running = 0;
 let busyLeft = Number(process.env.FAKE_VC_BUSY ?? 0);
 let refusals = 0;
 const busy = (id, reason) => send({ id, error: { code: -32001, message: `the server is busy: ${reason} (refusal ${++refusals})` } });
-let pendingCallback;
+const awaiting = new Map();
+const overlays = new Map();
+let nextCallback = 0;
 const hanging = new Map();
 
 const diagnosticsFor = (overlay) => {
@@ -99,12 +110,48 @@ const diagnosticsFor = (overlay) => {
   return out;
 };
 
+const callbackIds = (text) => [...text.matchAll(/callback:([A-Za-z0-9_.-]+)/g)].map((m) => m[1]);
+const fileIdOf = (path) =>
+  path.replace(/^\.vibranium\/build\/ts\/(?:services\/)?/, '').replace(/\.test\.yaml$/, '').replaceAll('/', '.');
+
+/** One overlay file as D1075 exports it: its text, or undefined when it is cut whole. */
+function cutFile(path, text, runnerOnly) {
+  if (!text.includes('callback:')) return text;
+  const doc = parseDocument(text);
+  const tests = doc.get('tests');
+  if (!path.endsWith('.test.yaml') || !isSeq(tests)) {
+    runnerOnly.push({ path, test: '', callbacks: callbackIds(text) });
+    return undefined;
+  }
+  tests.items = tests.items.filter((item) => {
+    const callbacks = callbackIds(JSON.stringify(item.toJSON()));
+    if (callbacks.length === 0) return true;
+    runnerOnly.push({ path, test: `${fileIdOf(path)}#${item.get('id')}`, callbacks });
+    return false;
+  });
+  if (tests.items.length > 0) return String(doc);
+  runnerOnly.push({ path, test: '', callbacks: [] });
+  return undefined;
+}
+
+function echoExport(overlay) {
+  const files = {};
+  const runnerOnly = [];
+  for (const [path, text] of Object.entries(overlay)) {
+    const kept = cutFile(path, text, runnerOnly);
+    if (kept !== undefined) files[path] = kept;
+  }
+  return { files, runnerOnly };
+}
+
 const handlers = {
   'engine/compile': ({ overlay, pin }) => {
     const diagnostics = diagnosticsFor(overlay);
     // As fad60391: an error only a check finding gives (V2003 here) still leaves a program.
     const failed = diagnostics.some((d) => d.severity === 'SEVERITY_ERROR' && d.code !== 'V2003');
-    return { program: failed ? '' : keep(pin === true), diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
+    const program = failed ? '' : keep(pin === true);
+    if (program) overlays.set(program, overlay ?? {});
+    return { program, diagnostics, checked: Object.keys(overlay ?? {}).length, notices: [] };
   },
   'engine/release': ({ program }) => {
     log({ released: program });
@@ -115,6 +162,7 @@ const handlers = {
   },
   'engine/export': ({ program }) => {
     known(program);
+    if (process.env.FAKE_VC_EXPORT === 'echo') return echoExport(overlays.get(program) ?? {});
     return { files: { 'services/x.test.yaml': `program ${program}\n` } };
   },
   'engine/call': (params) => ({
@@ -135,8 +183,14 @@ const handlers = {
     hanging.delete(params.run);
     setImmediate(finish);
     const refusal = process.env.FAKE_VC_CANCEL_ERROR;
+    if (refusal === 'exit') process.exit(0);
     if (refusal) throw engineError(refusal, `cancel refused: ${refusal}`);
     return {};
+  },
+  'engine/plan': (params) => {
+    if (params.program) known(params.program);
+    const found = instances(overlays.get(params.program) ?? {}, params);
+    return { line: `${found.length} instances`, instances: found.length, planned: found.map(planned) };
   },
   'engine/listRuns': () => ({ runs: [] }),
   'engine/getRun': ({ id }) => {
@@ -154,6 +208,14 @@ const run = (id, params) => {
     }
   }
   const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { event: { seq: String(seq), ...body } } } });
+  if (process.env.FAKE_VC_TESTS === '1') {
+    log({ ran: params.handle, ids: params.selection?.ids ?? [] });
+    const ran = instances(overlays.get(params.program) ?? {}, params).map((item) => ({ instance: item.instance, test: result(item) }));
+    ran.forEach((finished, n) => event(n + 1, { testFinished: finished }));
+    const failed = ran.some(({ test }) => test.status === 'TEST_STATUS_FAILED');
+    event(ran.length + 1, { runFinished: { status: failed ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: {} } });
+    return send({ id, result: null });
+  }
   if (params.selection?.ids?.includes('empty')) {
     send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id } });
     send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: {} } });
@@ -177,15 +239,38 @@ const run = (id, params) => {
   send({ id, result: null });
 };
 
+// Invokes the program's callbacks one at a time, then warns their answers and ends the run.
+const callbacks = async (id, params) => {
+  const text = Object.values(overlays.get(params.program) ?? {}).join('\n');
+  const named = [...new Set([...text.matchAll(/callback:([A-Za-z0-9_.-]+)/g)].map((m) => m[1]))];
+  const answers = [];
+  for (const [n, name] of (named.length > 0 ? named : ['missing']).entries()) {
+    const request = `vc:${++nextCallback}`;
+    const answer = new Promise((resolve) => awaiting.set(request, resolve));
+    send({ id: request, method: 'callback.invoke', params: { id: name, input: { vars: { n } } } });
+    if (params.selection?.ids?.includes('timeout')) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      awaiting.delete(request);
+      send({ method: '$/cancelRequest', params: { id: request } });
+      answers.push({ cancelled: name });
+    } else {
+      answers.push(await answer);
+    }
+  }
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const event = (seq, body) => send({ method: 'engine/runEvent', params: { handle: params.handle ?? '', id, event: { event: { seq: String(seq), ...body } } } });
+  event(1, { warned: { warning: { message: JSON.stringify(answers) } } });
+  event(2, { runFinished: { status: 'RUN_STATUS_PASSED', totals: {} } });
+  send({ id, result: null });
+};
+
 const handle = (message) => {
   if (message.method === undefined) {
-    if (message.id === 'cb-1' && pendingCallback) {
-      const { id, params } = pendingCallback;
-      pendingCallback = undefined;
-      send({ method: 'engine/runEvent', params: { id, event: { event: { seq: '1', warned: { warning: { message: JSON.stringify(message.error) } } } } } });
-      send({ id, result: null });
-      void params;
-    }
+    const answered = awaiting.get(message.id);
+    awaiting.delete(message.id);
+    // An answer to a request vc gave up on is dropped, as vc drops it; the log shows it came.
+    if (!answered && String(message.id).startsWith('vc:')) log({ late: message.id });
+    answered?.(message.error ? { error: message.error } : { result: message.result });
     return;
   }
   const { id, method, params } = message;
@@ -213,10 +298,7 @@ const handle = (message) => {
     return busy(id, `${MOST_CALLS} calls are running`);
   }
   if (method === 'engine/run') {
-    if (mode === 'callback') {
-      pendingCallback = { id, params };
-      return send({ id: 'cb-1', method: 'callback.invoke', params: { id: 'fn-1', input: {} } });
-    }
+    if (mode === 'callback') return void callbacks(id, params);
     const delay = Number(process.env.FAKE_VC_RUN_DELAY_MS ?? 0);
     if (delay > 0) {
       running += 1;

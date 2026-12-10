@@ -22,6 +22,7 @@
 
 mod authoring_rpcs;
 mod builder;
+mod callbacks;
 mod cancel_rpcs;
 mod client_rpcs;
 mod code;

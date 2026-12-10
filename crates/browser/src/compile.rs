@@ -3,6 +3,7 @@
 //! compile wants, through the compiler's own loop ([`vc_compiler::compile_wanted`]).
 //! There is no compile cache: each run compiles from scratch.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use vc_compiler::{CompileCache, CompileInput, Compiled, SourceGlobs, Wanted, WantedRead};
@@ -40,6 +41,7 @@ pub fn compile(project: &MemorySources, today: Date) -> Result<Project, BrowserE
         today: Some(today),
         assets: Some(found.assets.iter().cloned().collect()),
         secret_schema,
+        callback_files: BTreeSet::new(),
     };
     let (compiled, unread) = compile_wanted(project, input)?;
     let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);

@@ -61,7 +61,7 @@ fn every_status_keeps_its_proto_number() {
 fn the_sdk_messages_round_trip_in_binary() {
     use crate::engine::v1::{
         CompileRequest, CompileResponse, Diagnostic, ExportRequest, ExportResponse, InitializeRequest,
-        InitializeResponse, ReleaseRequest, RunRequest,
+        InitializeResponse, ReleaseRequest, RunRequest, RunnerOnly,
     };
     fn again<M: prost::Message + Default + PartialEq + std::fmt::Debug>(message: &M) {
         assert_eq!(&M::decode(message.encode_to_vec().as_slice()).unwrap(), message);
@@ -74,7 +74,12 @@ fn the_sdk_messages_round_trip_in_binary() {
     let notices = vec!["a notice".to_owned()];
     again(&CompileResponse { program: "p1".to_owned(), diagnostics: vec![diagnostic], checked: 3, notices });
     again(&ExportRequest { program: "p1".to_owned() });
-    again(&ExportResponse { files: file() });
+    let skipped = RunnerOnly {
+        path: "services/users/extra.test.yaml".to_owned(),
+        test: "users.extra#callsBack".to_owned(),
+        callbacks: vec!["cb1".to_owned()],
+    };
+    again(&ExportResponse { files: file(), runner_only: vec![skipped] });
     again(&ReleaseRequest { program: "p1".to_owned() });
     again(&RunRequest { program: "p2".to_owned(), ..RunRequest::default() });
 }

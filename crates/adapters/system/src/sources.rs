@@ -8,6 +8,12 @@ use vc_model::{SourcePath, hidden_part};
 use crate::Bin;
 use crate::bin::SystemTrash;
 
+/// Vibranium's own folder, which the root walk leaves out.
+const VIBRANIUM: &str = ".vibranium";
+
+/// The folder `vc build` writes into, which discovery reads (D335).
+const BUILD: &str = ".vibranium/build";
+
 /// Reads a project's definition files from disk, and lists the other files as assets; reads
 /// any file by path on request.
 ///
@@ -54,11 +60,29 @@ impl FsSources {
         walk
     }
 
-    fn walk(&self, filter: &SourceFilter) -> ignore::Walk {
+    /// The walk discovery makes: the root with the project's ignore files, `.vibranium/` left
+    /// out, then [`Self::build_walk`].
+    fn walk(&self, filter: &SourceFilter) -> impl Iterator<Item = Result<DirEntry, ignore::Error>> {
         let (root, dirs) = (self.root.clone(), filter.clone());
         let mut walk = self.builder();
+        walk.filter_entry(move |entry| {
+            relative(&root, entry.path()).is_none_or(|(text, _)| text != VIBRANIUM && !dirs.skips(&text))
+        });
+        walk.build().chain(self.build_walk(filter))
+    }
+
+    /// The files `vc build` wrote under `.vibranium/build/`, walked on their own and without the
+    /// ignore files, which usually leave `.vibranium/` out (D335). Nothing when `.vibranium` or
+    /// `.vibranium/build` is a link or not a folder.
+    fn build_walk(&self, filter: &SourceFilter) -> impl Iterator<Item = Result<DirEntry, ignore::Error>> {
+        let folder = self.root.join(BUILD);
+        let folders = [self.root.join(VIBRANIUM), folder.clone()];
+        let real = folders.iter().all(|at| at.symlink_metadata().is_ok_and(|found| found.is_dir()));
+        let (root, dirs) = (self.root.clone(), filter.clone());
+        let mut walk = WalkBuilder::new(folder);
+        walk.standard_filters(false).follow_links(false);
         walk.filter_entry(move |entry| relative(&root, entry.path()).is_none_or(|(text, _)| !dirs.skips(&text)));
-        walk.build()
+        real.then(|| walk.build()).into_iter().flatten()
     }
 
     fn visit(&self, entry: &DirEntry, filter: &SourceFilter, found: &mut Discovery) {
@@ -310,3 +334,7 @@ pub mod write;
 #[cfg(test)]
 #[path = "sources_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "sources_build_tests.rs"]
+mod build_tests;

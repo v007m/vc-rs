@@ -140,6 +140,11 @@ fn run_started(files: usize, instances: usize) -> wire::RunStarted {
 
 /// The instances the run will run, in plan order.
 fn run_planned(names: &Names) -> wire::RunPlanned {
+    wire::RunPlanned { instances: planned_instances(names) }
+}
+
+/// The instances a plan runs, in plan order, labelled as the run's events label them.
+pub fn planned_instances(names: &Names) -> Vec<wire::PlannedInstance> {
     let instance = |planned: &Planned| wire::PlannedInstance {
         instance: planned.instance.index(),
         test: names.test(planned.test).to_owned(),
@@ -147,7 +152,7 @@ fn run_planned(names: &Names) -> wire::RunPlanned {
         example_row: planned.example_row,
         repeat_index: planned.repeat_index,
     };
-    wire::RunPlanned { instances: names.planned().iter().map(instance).collect() }
+    names.planned().iter().map(instance).collect()
 }
 
 /// `action` and `owner` as an action event carries them.

@@ -130,6 +130,15 @@ async fn without_a_runner_any_hook_fails_with_v5115() {
 }
 
 #[tokio::test]
+async fn without_a_runner_a_callback_fails_v5115_as_running_only_in_its_sdk() {
+    let mut fixture = Fixture::new();
+    let action = fixture.action(ActionKind::Function(HookRef::callback("cb1")));
+    let (report, _) = run(fixture, action, None).await;
+    assert_eq!(code(&report).as_deref(), Some("V5115"));
+    assert!(message(&report).contains(vc_model::CALLBACK_ELSEWHERE), "{}", message(&report));
+}
+
+#[tokio::test]
 async fn after_response_hooks_see_the_exchange_and_an_overrun_is_v5116() {
     let mut fixture = Fixture::new();
     let call = fixture.call("/users");
@@ -252,6 +261,20 @@ async fn a_function_action_s_own_timeout_is_its_hook_s_time_budget() {
         let seed = fixture.action(ActionKind::Function(hook("seed")));
         let limit = timeout.map(|ms| vc_model::Duration::new(std::time::Duration::from_millis(ms)));
         fixture.action_mut(seed).timeout = limit;
+        let (report, _) = run(fixture, seed, Some(hooks.clone())).await;
+        assert_eq!(Value::Object(report.saved), json!({"ms": ms}));
+    }
+}
+
+#[tokio::test]
+async fn a_callback_waits_30_seconds_for_the_sdk_unless_its_action_has_a_timeout() {
+    let hooks = FakeHooks::new()
+        .on("callback:cb1#", |call: &HookCall| Ok(HookOutput::new(json!({"ms": call.budget.time.as_millis()}))));
+    for (timeout, ms) in [(Some(1500), 1500), (None, 30_000)] {
+        let mut fixture = Fixture::new();
+        let seed = fixture.action(ActionKind::Function(HookRef::callback("cb1")));
+        fixture.action_mut(seed).timeout =
+            timeout.map(|ms| vc_model::Duration::new(std::time::Duration::from_millis(ms)));
         let (report, _) = run(fixture, seed, Some(hooks.clone())).await;
         assert_eq!(Value::Object(report.saved), json!({"ms": ms}));
     }

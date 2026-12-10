@@ -1,6 +1,7 @@
 //! Reads and compiles the project once per command: what `check`, `plan`, `list` and `run`
 //! share.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use vc_compiler::{CompileCache, CompileInput, SourceGlobs};
@@ -8,9 +9,9 @@ use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_interfaces::{Discovery, SourceError, SourceFilter};
 use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
 
-use crate::adhoc;
 use crate::edit::{self, FileChange};
 use crate::{CheckReport, Engine, EngineError};
+use crate::{adhoc, build_map};
 
 /// The project as compiled: the program when nothing stops one, every diagnostic (discovery
 /// problems included), the files they point into and where the config writes a client key or
@@ -40,6 +41,16 @@ impl Compiled {
 /// A program without errors, and the compile's notices.
 pub type Valid = (Arc<Program>, Vec<String>);
 
+/// Whose changes a compile takes in place of the files on disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Overlay {
+    /// An edit's or the editor's: a `callback:` function in them is V2325, as on disk.
+    Edits,
+    /// An SDK's builders' files ([`Engine::compile`]), which may hold `callback:` functions
+    /// (D1071).
+    Sdk,
+}
+
 impl Engine {
     /// Reads the whole project and compiles it, through the compile cache, then again with the
     /// data and hook files the compile wanted ([`Engine::compile_wanted`]).
@@ -56,6 +67,11 @@ impl Engine {
     /// then read but not saved, since the files on disk did not change. A change to
     /// `.env.schema` is the schema the compile reads.
     pub(crate) fn compiled_with(&self, changes: &[FileChange]) -> Result<Compiled, EngineError> {
+        self.compiled_from(changes, Overlay::Edits)
+    }
+
+    /// As [`Engine::compiled_with`], with changes that are `overlay`'s.
+    pub(crate) fn compiled_from(&self, changes: &[FileChange], overlay: Overlay) -> Result<Compiled, EngineError> {
         let mut found = self.discover()?;
         let (schema, definitions) = schema_change(changes)?;
         let secret_schema = schema.or_else(|| vc_interfaces::secret_schema(&*self.sources, &mut found));
@@ -68,6 +84,7 @@ impl Engine {
             today: Some(self.clock.today()),
             assets: Some(found.assets.iter().cloned().collect()),
             secret_schema,
+            callback_files: callback_files(&definitions, overlay),
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         if changes.is_empty() {
@@ -78,6 +95,7 @@ impl Engine {
         vc_interfaces::add_problems(&found.problems, &mut diagnostics, &mut files);
         vc_interfaces::add_problems(&unread, &mut diagnostics, &mut files);
         vc_interfaces::add_yml_warnings(&found.assets, &mut diagnostics, &mut files);
+        notices.extend(build_map::point_back(&*self.sources, (&files, changes), &mut diagnostics));
         diagnostics.stamp(Stage::Unit);
         let (program, secrets, stages) = (compiled.program, compiled.secrets, compiled.stages);
         Ok(Compiled { program, diagnostics, files, notices, secrets, stages, assets: found.assets })
@@ -101,6 +119,7 @@ impl Engine {
             today: Some(self.clock.today()),
             assets: Some(found.assets.into_iter().collect()),
             secret_schema,
+            callback_files: BTreeSet::new(),
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);
@@ -216,6 +235,12 @@ fn schema_change(changes: &[FileChange]) -> Result<SchemaSplit, EngineError> {
     let path = SourcePath::new(&change.path).map_err(edit::internal)?;
     let file = vc_interfaces::source_file(path, change.after.into_bytes()).map_err(edit::internal)?;
     Ok((Some(file), definitions))
+}
+
+/// The files of `changes` that may hold `callback:` functions: all of an SDK's, none of an edit's.
+fn callback_files(changes: &[FileChange], overlay: Overlay) -> BTreeSet<SourcePath> {
+    let paths = changes.iter().filter_map(|change| SourcePath::new(&change.path).ok());
+    if overlay == Overlay::Sdk { paths.collect() } else { BTreeSet::new() }
 }
 
 /// The filter of the `paths` globs the config in `found` writes; none when it writes none.

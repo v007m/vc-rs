@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::Value;
 use vc_executor::RunInputs;
 use vc_interfaces::{ConfigEntry, Environment, TestRow, VcsError};
-use vc_model::{Plan, ProfileId, Program, SourcePath};
+use vc_model::{Names, Plan, ProfileId, Program, SourcePath};
 use vc_planner::{ActiveProfiles, PlanError, PlanOptions, Selection};
 
 use crate::examples::{self, Draw};
@@ -17,6 +17,7 @@ use crate::ports::Layered;
 use crate::project::{Valid, invalid};
 use crate::run;
 use crate::settings::{Named, Settings};
+use crate::{Callbacks, CompiledProgram};
 use crate::{Engine, EngineError, PlanRequest, SelectRequest};
 
 /// What `--changed` compares against when no ref is given: the working tree's changes.
@@ -77,6 +78,12 @@ impl PlanReport {
     pub fn notices(&self) -> &[String] {
         &self.notices
     }
+
+    /// The names of the plan's tests and instances, as a run of it reports them.
+    #[must_use]
+    pub fn names(&self) -> Names {
+        Names::new(Arc::clone(&self.program), &self.plan)
+    }
 }
 
 /// A planned run: the program with the settings applied, the plan, the active profiles, the
@@ -93,6 +100,8 @@ pub struct Prepared {
     pub dot_env: Vec<(String, String)>,
     /// The run's random source and the example rows drawn from it before planning.
     pub draw: Draw,
+    /// Where a compiled program's `callback:` hooks go (D1072); `None` for the files on disk.
+    pub callbacks: Option<Callbacks>,
 }
 
 /// What `vc run` adds to a plan request: its flags that are settings, the results `--failed`
@@ -102,6 +111,8 @@ pub struct Extra {
     /// A program compiled already, from an SDK's overlays (D334), with its compile's notices,
     /// planned in place of the project on disk.
     pub program: Option<Valid>,
+    /// The channel the program's callbacks go through, when it was compiled by an SDK.
+    pub callbacks: Option<Callbacks>,
     pub flags: Vec<ConfigEntry>,
     pub rerun: Vec<TestRow>,
     pub seed: Option<u64>,
@@ -131,14 +142,32 @@ impl Engine {
     /// setting or an unknown profile, and [`EngineError::Selection`] when a selector cannot be
     /// read, matches nothing, or `--changed` or `--changed-since` cannot ask git.
     pub async fn plan(&self, request: &PlanRequest) -> Result<PlanReport, EngineError> {
-        let mut prepared = self.prepare(request, Extra::default())?;
+        self.plan_with(request, Extra::default()).await
+    }
+
+    /// [`Engine::plan`] of `program`, an SDK's compile, in place of the files on disk: its plan
+    /// is what a run of it runs (D1076).
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::plan`].
+    pub async fn plan_compiled(
+        &self,
+        request: &PlanRequest,
+        program: &CompiledProgram,
+    ) -> Result<PlanReport, EngineError> {
+        self.plan_with(request, Extra { program: Some(program.valid()), ..Extra::default() }).await
+    }
+
+    async fn plan_with(&self, request: &PlanRequest, extra: Extra) -> Result<PlanReport, EngineError> {
+        let mut prepared = self.prepare(request, extra)?;
         examples::offline_labels(&prepared.program, Arc::make_mut(&mut prepared.plan)).await;
         Ok(prepared.report())
     }
 
     /// Reads the settings, compiles, applies the settings, picks the profiles and plans.
     pub(crate) fn prepare(&self, request: &PlanRequest, extra: Extra) -> Result<Prepared, EngineError> {
-        let Extra { program, mut flags, rerun, seed, strict } = extra;
+        let Extra { program, callbacks, mut flags, rerun, seed, strict } = extra;
         flags.splice(0..0, profile_flag(&request.profiles));
         let Layered { mut program, notices, mut settings, environment, dot_env, .. } =
             self.layered_for(program, (&request.sets, &flags))?;
@@ -163,7 +192,8 @@ impl Engine {
         let mut notices = notices;
         notices.extend(vc_planner::no_rows_notices(&program, &plan));
         notices.extend(crate::var_shadow::notices(&program, &settings));
-        Ok(Prepared { program, plan: Arc::new(plan), settings, profiles, names, notices, environment, dot_env, draw })
+        let plan = Arc::new(plan);
+        Ok(Prepared { program, plan, settings, profiles, names, notices, environment, dot_env, draw, callbacks })
     }
 
     /// The planner's selection for `select`, with `--changed` or `--changed-since` asked of the

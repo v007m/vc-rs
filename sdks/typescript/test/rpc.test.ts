@@ -275,7 +275,7 @@ describe('JSON-RPC client', () => {
     expect(other).toMatchObject({ code: -32601 });
   });
 
-  it('answers a tier-3 callback and any other server request with method-not-found', async () => {
+  it('answers a server request it has no handler for with method-not-found', async () => {
     const { client, seen, send } = wired(() => undefined);
     send({ id: 'cb', method: 'callback.invoke', params: { id: 'f', input: {} } });
     send({ id: 7, method: 'something/else', params: {} });
@@ -285,7 +285,7 @@ describe('JSON-RPC client', () => {
       {
         jsonrpc: '2.0',
         id: 'cb',
-        error: { code: -32601, message: expect.stringMatching(/test-runner session/) },
+        error: { code: -32601, message: 'the SDK has no method callback.invoke' },
       },
       {
         jsonrpc: '2.0',
@@ -294,6 +294,103 @@ describe('JSON-RPC client', () => {
       },
     ]);
     expect(client.closed).toBe(false);
+  });
+
+  it('answers a served request with its result, null for undefined, while its own call waits', async () => {
+    const { client, seen, send } = wired(() => undefined);
+    client.serve('callback.invoke', async (params) => (params as { x?: number }).x);
+    const own = client.request('engine/run', {});
+    send({ id: 'vc:1', method: 'callback.invoke', params: { x: 3 } });
+    send({ id: 'vc:2', method: 'callback.invoke', params: {} });
+    await vi.waitFor(() => expect(seen).toHaveLength(3));
+    expect(seen.slice(1)).toEqual([
+      { jsonrpc: '2.0', id: 'vc:1', result: 3 },
+      { jsonrpc: '2.0', id: 'vc:2', result: null },
+    ]);
+    send({ id: 1, result: 'done' });
+    await expect(own).resolves.toBe('done');
+  });
+
+  it('answers a throw with -32000, the message and the stack under data', async () => {
+    const { client, seen, send } = wired(() => undefined);
+    client.serve('callback.invoke', async () => {
+      throw new Error('total is wrong');
+    });
+    client.serve('other', () => Promise.reject('a bare string'));
+    send({ id: 'vc:1', method: 'callback.invoke', params: {} });
+    send({ id: 'vc:2', method: 'other', params: {} });
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen[0]).toEqual({
+      jsonrpc: '2.0',
+      id: 'vc:1',
+      error: {
+        code: -32000,
+        message: 'total is wrong',
+        data: { stack: expect.stringMatching(/^Error: total is wrong\n\s+at /) },
+      },
+    });
+    expect(seen[1]).toEqual({
+      jsonrpc: '2.0',
+      id: 'vc:2',
+      error: { code: -32000, message: 'a bare string' },
+    });
+  });
+
+  it('answers -32000 when the answer is over the frame limit or not JSON, and stays up', async () => {
+    const { client, seen, send } = wired(() => undefined);
+    client.serve('big', async () => 'x'.repeat(MAX_MESSAGE));
+    client.serve('cyclic', async () => {
+      const a: { self?: unknown } = {};
+      a.self = a;
+      return a;
+    });
+    send({ id: 'vc:1', method: 'big', params: {} });
+    send({ id: 'vc:2', method: 'cyclic', params: {} });
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen).toEqual([
+      expect.objectContaining({
+        id: 'vc:1',
+        error: expect.objectContaining({ code: -32000, message: expect.stringMatching(/limit/) }),
+      }),
+      expect.objectContaining({
+        id: 'vc:2',
+        error: expect.objectContaining({
+          code: -32000,
+          message: expect.stringMatching(/circular/),
+        }),
+      }),
+    ]);
+    expect(client.closed).toBe(false);
+  });
+
+  it('aborts a served request on $/cancelRequest, never answers it, and never answers the cancel', async () => {
+    const { client, seen, send } = wired(() => undefined);
+    let aborted: unknown;
+    client.serve('slow', (_, signal) => {
+      signal.addEventListener('abort', () => (aborted = true));
+      return new Promise((resolve) => setTimeout(() => resolve('late'), 50));
+    });
+    send({ id: 'vc:9', method: 'slow', params: {} });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    send({ method: '$/cancelRequest', params: { id: 'vc:9' } });
+    send({ method: '$/cancelRequest', params: { id: 'vc:unknown' } });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(aborted).toBe(true);
+    expect(seen).toEqual([]);
+    expect(client.closed).toBe(false);
+  });
+
+  it('aborts every served request when the connection fails', async () => {
+    const { client, send } = wired(() => undefined);
+    let reason: unknown;
+    client.serve('slow', (_, signal) => {
+      signal.addEventListener('abort', () => (reason = signal.reason));
+      return new Promise(() => undefined);
+    });
+    send({ id: 'vc:1', method: 'slow', params: {} });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    client.fail(new ConnectionError('gone'));
+    expect(reason).toBeInstanceOf(ConnectionError);
   });
 
   it('fails every request in flight when the stream breaks the framing or closes', async () => {

@@ -17,6 +17,14 @@ export interface Poll {
   readonly timeout: string;
 }
 
+/** An `exchange` item that sends one message (`websocket` only). */
+export const send = (message: Valueish): Valueish => ({ send: message });
+
+/** An `exchange` item that reads messages: one message check, or several in order. */
+export const receive = (...checks: Valueish[]): Valueish => ({
+  receive: checks.length === 1 ? checks[0] : checks,
+});
+
 /** A skip or allowed failure: the reason, and the date (`YYYY-MM-DD`) it ends. */
 export function reasonUntil(reason: string, until?: string): Valueish {
   return until === undefined ? reason : { reason, until };
@@ -63,7 +71,7 @@ export abstract class RequestNode extends Node {
     return this.with('timeout', duration);
   }
 
-  /** A stream call's `exchange`, as written. */
+  /** A stream call's `exchange`: `exchange([send({type: 'join'}), receive({type: 'text'})])`. */
   exchange(items: readonly Valueish[]): this {
     return this.with('exchange', items);
   }

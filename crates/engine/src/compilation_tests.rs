@@ -131,7 +131,7 @@ fn export_gives_each_overlay_file_in_the_house_style() {
         ("services/users/more.test.yaml", "tests:\n    -   id: getsMore\n        call: users#list\n"),
     ]);
     let program = engine.compile(&files).unwrap().program.unwrap();
-    let exported = engine.export(&program).unwrap();
+    let exported = engine.export(&program).unwrap().files;
     assert_eq!(
         exported.keys().collect::<Vec<_>>(),
         ["services/users/extra.test.yaml", "services/users/more.test.yaml"]
@@ -139,7 +139,7 @@ fn export_gives_each_overlay_file_in_the_house_style() {
     assert_eq!(exported[EXTRA], EXTRA_TEST, "JSON comes out as block YAML");
     assert_eq!(exported["services/users/more.test.yaml"], "tests:\n  - id: getsMore\n    call: users#list\n");
     let built = engine.compile(&overlay(&[(BUILT, json)])).unwrap().program.unwrap();
-    assert_eq!(engine.export(&built).unwrap(), overlay(&[(BUILT, EXTRA_TEST)]), "a built path exports as given");
+    assert_eq!(engine.export(&built).unwrap().files, overlay(&[(BUILT, EXTRA_TEST)]), "a built path exports as given");
 }
 
 #[tokio::test]

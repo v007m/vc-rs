@@ -64,6 +64,19 @@ jobs:
         run: |
           cargo clippy -p vc-cli -p vc-server -p vc-mcp --all-targets --features vc-cli/web-ui --locked -- -D warnings
           cargo nextest run -p vc-cli -p vc-server -p vc-mcp -p vc-demo --features vc-cli/web-ui --locked
+      # #100 (D339, D1131): the contract suite runs each scenario as YAML, as Python code tests and
+      # as TypeScript code tests through the vc the step above built, and compares the CTRF
+      # reports. It runs here, not in the SDK jobs, so vc is built once.
+      - name: sdk-contract
+        working-directory: sdks/python
+        run: |
+          pnpm --filter @v007m/vibranium-sdk run build
+          pipx install uv==0.13.6
+          uv sync --locked
+          VIBRANIUM_NODE=$(command -v node)
+          export VIBRANIUM_BIN="$GITHUB_WORKSPACE/target/debug/vc" VIBRANIUM_NODE
+          test -x "$VIBRANIUM_BIN" && test -x "$VIBRANIUM_NODE"
+          uv run pytest -q -p no:cacheprovider ../contract/test_contract.py
       # The HTML report's committed script and style match a fresh build of `web/report`.
       - name: report-check
         run: mise run report:check
@@ -135,7 +148,8 @@ jobs:
               - 'mise.toml'
               - '.github/workflows/**'
 
-  # #100: the TypeScript SDK's lint, typecheck, tests, build and the src/gen staleness check.
+  # #100: the TypeScript SDK's lint, typecheck, tests, build and the src/gen staleness check, then
+  # the Vitest and Jest plugins' (D338), which pnpm runs after the SDK they build on.
   # Runs only when the SDK, proto/ or the JS toolchain changes.
   sdk-typescript:
     needs: changes
@@ -147,7 +161,30 @@ jobs:
         with:
           install_args: "node pnpm buf"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @v007m/vibranium-sdk run ci
+      - run: pnpm --filter @v007m/vibranium-sdk --filter @v007m/vibranium-vitest --filter @v007m/vibranium-jest run ci
+
+  # #100: the Python SDK's format, lint, strict typecheck, tests, the protobuf staleness check and
+  # a wheel build (D339). uv is pinned by sdks/python's `required-version`; buf and protoc by mise.
+  sdk-python:
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdks/python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          install_args: "buf protoc"
+      - run: pipx install uv==0.13.6
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest -q
+      - run: uv run python scripts/proto.py --check
+      - run: uv build --wheel --out-dir "$RUNNER_TEMP/wheel"
 
   # D121: every gate must still reject its bad-patch fixture. Runs only when a gate changes.
   selftest:

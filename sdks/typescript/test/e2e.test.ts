@@ -10,7 +10,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { api, apiFile, project, status, test, testFile, type RunEvent } from '../src/index.js';
+import {
+  api,
+  apiFile,
+  call,
+  custom,
+  fn,
+  project,
+  status,
+  test,
+  testFile,
+  type RunEvent,
+} from '../src/index.js';
 import { lineOf } from './helpers.js';
 
 const HERE = fileURLToPath(import.meta.url);
@@ -99,6 +110,65 @@ describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
     await p[Symbol.asyncDispose]();
     expect(Date.now() - closing).toBeLessThan(3000);
   }, 20_000);
+
+  it('runs inline functions in this process: a function action and custom checks', async () => {
+    const seen: unknown[] = [];
+    await using p = project({ root: scratch() });
+    p.add(
+      testFile('Inline from code').tests(
+        test('runsInlineFunctions').steps(
+          fn(async ({ vars }) => {
+            seen.push(vars['nope'] ?? 'no var');
+            return { picked: 'users#list' };
+          }),
+          call('users#list').expect(
+            status(200),
+            custom(({ response }) => (seen.push(response.status), response.status === 200)),
+          ),
+        ),
+        test('failsInlineCheck')
+          .call('users#list')
+          .expect(custom(() => 'not today')),
+      ),
+      'services/users/inline.vc.ts',
+    );
+    const result = await p.run({ select: 'users.inline', record: false });
+    expect(result.totals).toMatchObject({ passed: 1, failed: 1 });
+    expect(seen).toEqual(['no var', 200]);
+  });
+
+  it('reports a callback that throws, and V5116 past the wait, with the signal aborted', async () => {
+    let aborted = false;
+    const errors: unknown[] = [];
+    await using p = project({ root: scratch(), onCallbackError: (error) => errors.push(error) });
+    p.add(
+      testFile('Inline failures').tests(
+        test('throwsInline').steps(
+          fn(() => {
+            throw new Error('seeding failed');
+          }),
+        ),
+        test('waitsTooLong').steps(
+          fn(
+            (_, { signal }) =>
+              new Promise((resolve) => {
+                signal.addEventListener('abort', () => ((aborted = true), resolve({})));
+              }),
+          ).timeout('200ms'),
+        ),
+      ),
+      'services/users/inlinefail.vc.ts',
+    );
+    const handle = p.run({ select: 'users.inlinefail', record: false });
+    const events: RunEvent[] = [];
+    for await (const event of handle.events()) events.push(event);
+    expect((await handle).totals).toMatchObject({ failed: 2 });
+    const text = JSON.stringify(events.filter((e) => e.type === 'testFinished'));
+    expect(text).toContain('seeding failed');
+    expect(text).toContain('V5116');
+    expect(aborted).toBe(true);
+    expect(errors).toMatchObject([{ message: 'seeding failed' }]);
+  });
 
   it('runs two at once in one session, each on its own program', async () => {
     await using p = project({ root: scratch() });

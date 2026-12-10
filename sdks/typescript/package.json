@@ -15,6 +15,9 @@
   "files": [
     "dist"
   ],
+  "bin": {
+    "vibranium-sdk": "./dist/cli.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -25,6 +28,10 @@
     "./hooks": {
       "types": "./dist/hooks.d.ts",
       "import": "./dist/hooks.js"
+    },
+    "./runner": {
+      "types": "./dist/runner.d.ts",
+      "import": "./dist/runner.js"
     },
     "./package.json": "./package.json"
   },

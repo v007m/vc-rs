@@ -3,24 +3,31 @@ import { type ApiBuilder, type ApiType, fnList } from './api.js';
 import {
   BUILD,
   BuildContext,
+  type CallbackNamer,
   type Field,
   Node,
   type Plain,
   SiteMap,
   type Valueish,
 } from './node.js';
+import {
+  CallbackRegistry,
+  type InlineAfterResponse,
+  type InlineBeforeRequest,
+} from './callback.js';
+import { type Matcher } from './matchers.js';
 import { type Auth, type ValueMap, reasonUntil } from './request.js';
 import { type CallSite, captureSite } from './site.js';
 import { type TestBuilder } from './test.js';
 
 /** A per-profile override of a file's vars. */
 export interface ProfileVars {
-  readonly id: string;
-  readonly vars: ValueMap;
+  readonly profile: string;
+  readonly vars?: ValueMap;
 }
 
 /** Which kind of definition file a builder writes. */
-export type FileKind = 'test' | 'api';
+export type FileKind = 'test' | 'api' | 'load';
 
 /** What a file builder gives when it is built: its node tree and the call site of each node. */
 export interface BuiltFile {
@@ -29,19 +36,26 @@ export interface BuiltFile {
   readonly sites: SiteMap;
 }
 
-/** The base of the file builders: the keys a test file and an api file share. */
+/** The base of the file builders: the keys every definition file has. A file has no `id`: its path gives it (D921). */
 export abstract class FileBuilder extends Node {
   abstract readonly kind: FileKind;
-
-  /** The file ID, which must match the path (D139); usually left out. */
-  id(id: string): this {
-    return this.with('id', id);
-  }
 
   name(name: string): this {
     return this.with('name', name);
   }
 
+  /**
+   * The node tree, with the call site of each node. Inline functions get their IDs from
+   * `callbacks`; a project passes its own, so IDs are unique across its files.
+   */
+  build(callbacks: CallbackNamer = new CallbackRegistry()): BuiltFile {
+    const sites = new SiteMap();
+    return { kind: this.kind, tree: this[BUILD](new BuildContext([], sites, callbacks)), sites };
+  }
+}
+
+/** The keys a test file and an api file share: vars and their per-profile overrides. */
+export abstract class VarsFileBuilder extends FileBuilder {
   vars(vars: ValueMap): this {
     return this.with('vars', vars, 'merge');
   }
@@ -50,16 +64,10 @@ export abstract class FileBuilder extends Node {
   profiles(...profiles: ProfileVars[]): this {
     return this.with('profiles', profiles as unknown as Valueish, 'append');
   }
-
-  /** The node tree, with the call site of each node. */
-  build(): BuiltFile {
-    const sites = new SiteMap();
-    return { kind: this.kind, tree: this[BUILD](new BuildContext([], sites)), sites };
-  }
 }
 
 /** A `*.test.yaml` file. */
-export class TestFileBuilder extends FileBuilder {
+export class TestFileBuilder extends VarsFileBuilder {
   readonly kind = 'test';
 
   /** Tags added to every test; later calls add more. */
@@ -98,7 +106,7 @@ export class TestFileBuilder extends FileBuilder {
 }
 
 /** An `*.api.yaml` file. */
-export class ApiFileBuilder extends FileBuilder {
+export class ApiFileBuilder extends VarsFileBuilder {
   readonly kind = 'api';
 
   type(type: ApiType): this {
@@ -118,16 +126,31 @@ export class ApiFileBuilder extends FileBuilder {
     return this.with('headers', headers, 'merge');
   }
 
-  /** The OpenAPI spec this file syncs from. */
-  openapi(source: string): this {
-    return this.with('source', { openapi: source });
+  /** The OpenAPI spec this file syncs from, with the operations `vc sync` keeps. */
+  openapi(source: string, options: OpenApiSource = {}): this {
+    return this.with('source', { openapi: source, ...options });
   }
 
-  beforeRequest(...refs: string[]): this {
+  /** A `graphql` file's endpoint path and schema file. */
+  graphql(graphql: GraphqlEndpoint): this {
+    return this.with('graphql', graphql as unknown as Valueish);
+  }
+
+  /** A `grpc` file's service, from a `.proto` file or server reflection. */
+  grpc(grpc: GrpcService): this {
+    return this.with('grpc', grpc as unknown as Valueish);
+  }
+
+  /** An `sse` file's stream options. */
+  sse(sse: SseOptions): this {
+    return this.with('sse', sse as unknown as Valueish);
+  }
+
+  beforeRequest(...refs: (string | InlineBeforeRequest)[]): this {
     return this.with('beforeRequest', fnList(refs), 'append');
   }
 
-  afterResponse(...refs: string[]): this {
+  afterResponse(...refs: (string | InlineAfterResponse)[]): this {
     return this.with('afterResponse', fnList(refs), 'append');
   }
 
@@ -135,6 +158,83 @@ export class ApiFileBuilder extends FileBuilder {
   apis(...apis: ApiBuilder[]): this {
     return this.with('apis', apis, 'append');
   }
+}
+
+/** A `*.load.yaml` file: existing tests as a traffic mix. */
+export class LoadFileBuilder extends FileBuilder {
+  readonly kind = 'load';
+
+  /** The tests and their weights; later calls add more. */
+  mix(...entries: MixEntry[]): this {
+    return this.with('mix', entries as unknown as Valueish, 'append');
+  }
+
+  /** The stages; users ramp from the previous stage's count. Later calls add more. */
+  stages(...stages: Stage[]): this {
+    return this.with('stages', stages as unknown as Valueish, 'append');
+  }
+
+  /** The pause between iterations: a duration, or a random one between `min` and `max`. */
+  thinkTime(time: string | { readonly min: string; readonly max: string }): this {
+    return this.with('thinkTime', time);
+  }
+
+  /** `all` evaluates every test's `expect`; `api` (the default) only the apis'. */
+  expect(scope: 'api' | 'all'): this {
+    return this.with('expect', scope);
+  }
+
+  /** Matchers on the scenario's metrics: `thresholds({p95: is.lt('300ms')})`. */
+  thresholds(thresholds: Thresholds): this {
+    return this.with('thresholds', thresholds as unknown as Valueish, 'merge');
+  }
+
+  /** Stops early when one of these thresholds is breached; later calls add more. */
+  abortOn(...metrics: LoadMetric[]): this {
+    return this.with('abortOn', metrics, 'append');
+  }
+}
+
+/** Where `vc sync` reads an OpenAPI spec from, beyond its path. */
+export interface OpenApiSource {
+  readonly include?: readonly string[];
+  readonly operations?: readonly string[];
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+/** A GraphQL endpoint: its path and its schema file. */
+export interface GraphqlEndpoint {
+  readonly path?: string;
+  readonly schema?: Valueish;
+}
+
+/** A gRPC service, read from a `.proto` file or from server reflection. */
+export type GrpcService =
+  | { readonly service: string; readonly proto: string; readonly reflection?: boolean }
+  | { readonly service: string; readonly reflection: true };
+
+/** How an `sse` stream behaves. */
+export interface SseOptions {
+  readonly reconnect?: boolean;
+}
+
+/** The metrics a load threshold can name. */
+export type LoadMetric = 'p50' | 'p90' | 'p95' | 'p99' | 'max' | 'errorRate' | 'rps' | 'iterations';
+
+/** Matchers on load metrics, such as `{p95: is.lt('300ms'), errorRate: is.lt(0.01)}`. */
+export type Thresholds = { readonly [metric in LoadMetric]?: Matcher };
+
+/** One test of a load mix. */
+export interface MixEntry {
+  readonly test: string;
+  readonly weight: number;
+  readonly thresholds?: Thresholds;
+}
+
+/** One load stage: the users at its end, and how long it lasts. */
+export interface Stage {
+  readonly duration: string;
+  readonly users: number;
 }
 
 function start<T>(Ctor: new (fields: readonly Field[], site: CallSite) => T, name?: string): T {
@@ -146,3 +246,5 @@ function start<T>(Ctor: new (fields: readonly Field[], site: CallSite) => T, nam
 export const testFile = (name?: string): TestFileBuilder => start(TestFileBuilder, name);
 /** An api file. Its source is the module that calls this, such as `services/users/users.vc.ts`. */
 export const apiFile = (name?: string): ApiFileBuilder => start(ApiFileBuilder, name);
+/** A load file. Its source is the module that calls this, such as `load/checkout/peak.vc.ts`. */
+export const loadFile = (name?: string): LoadFileBuilder => start(LoadFileBuilder, name);

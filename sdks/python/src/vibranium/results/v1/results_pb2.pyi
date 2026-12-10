@@ -1,0 +1,268 @@
+from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from collections.abc import Iterable as _Iterable, Mapping as _Mapping
+from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class TestStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    TEST_STATUS_UNSPECIFIED: _ClassVar[TestStatus]
+    TEST_STATUS_PASSED: _ClassVar[TestStatus]
+    TEST_STATUS_FAILED: _ClassVar[TestStatus]
+    TEST_STATUS_BLOCKED: _ClassVar[TestStatus]
+    TEST_STATUS_FLAKY: _ClassVar[TestStatus]
+    TEST_STATUS_SKIPPED: _ClassVar[TestStatus]
+    TEST_STATUS_ALLOWED_FAILURE: _ClassVar[TestStatus]
+
+class RunStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RUN_STATUS_UNSPECIFIED: _ClassVar[RunStatus]
+    RUN_STATUS_PASSED: _ClassVar[RunStatus]
+    RUN_STATUS_FAILED: _ClassVar[RunStatus]
+    RUN_STATUS_CANCELLED: _ClassVar[RunStatus]
+
+class CheckKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CHECK_KIND_UNSPECIFIED: _ClassVar[CheckKind]
+    CHECK_KIND_STATUS: _ClassVar[CheckKind]
+    CHECK_KIND_HEADER: _ClassVar[CheckKind]
+    CHECK_KIND_SCHEMA: _ClassVar[CheckKind]
+    CHECK_KIND_MATCH: _ClassVar[CheckKind]
+    CHECK_KIND_EQUALS: _ClassVar[CheckKind]
+    CHECK_KIND_SIZE: _ClassVar[CheckKind]
+    CHECK_KIND_TIMING: _ClassVar[CheckKind]
+    CHECK_KIND_CEL: _ClassVar[CheckKind]
+    CHECK_KIND_CUSTOM: _ClassVar[CheckKind]
+    CHECK_KIND_ERRORS: _ClassVar[CheckKind]
+    CHECK_KIND_MESSAGES: _ClassVar[CheckKind]
+    CHECK_KIND_STATUS_MESSAGE: _ClassVar[CheckKind]
+    CHECK_KIND_TRAILER: _ClassVar[CheckKind]
+
+class Protocol(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    PROTOCOL_UNSPECIFIED: _ClassVar[Protocol]
+    PROTOCOL_HTTP1: _ClassVar[Protocol]
+    PROTOCOL_HTTP2: _ClassVar[Protocol]
+TEST_STATUS_UNSPECIFIED: TestStatus
+TEST_STATUS_PASSED: TestStatus
+TEST_STATUS_FAILED: TestStatus
+TEST_STATUS_BLOCKED: TestStatus
+TEST_STATUS_FLAKY: TestStatus
+TEST_STATUS_SKIPPED: TestStatus
+TEST_STATUS_ALLOWED_FAILURE: TestStatus
+RUN_STATUS_UNSPECIFIED: RunStatus
+RUN_STATUS_PASSED: RunStatus
+RUN_STATUS_FAILED: RunStatus
+RUN_STATUS_CANCELLED: RunStatus
+CHECK_KIND_UNSPECIFIED: CheckKind
+CHECK_KIND_STATUS: CheckKind
+CHECK_KIND_HEADER: CheckKind
+CHECK_KIND_SCHEMA: CheckKind
+CHECK_KIND_MATCH: CheckKind
+CHECK_KIND_EQUALS: CheckKind
+CHECK_KIND_SIZE: CheckKind
+CHECK_KIND_TIMING: CheckKind
+CHECK_KIND_CEL: CheckKind
+CHECK_KIND_CUSTOM: CheckKind
+CHECK_KIND_ERRORS: CheckKind
+CHECK_KIND_MESSAGES: CheckKind
+CHECK_KIND_STATUS_MESSAGE: CheckKind
+CHECK_KIND_TRAILER: CheckKind
+PROTOCOL_UNSPECIFIED: Protocol
+PROTOCOL_HTTP1: Protocol
+PROTOCOL_HTTP2: Protocol
+
+class Totals(_message.Message):
+    __slots__ = ("passed", "failed", "blocked", "flaky", "skipped", "allowed_failures")
+    PASSED_FIELD_NUMBER: _ClassVar[int]
+    FAILED_FIELD_NUMBER: _ClassVar[int]
+    BLOCKED_FIELD_NUMBER: _ClassVar[int]
+    FLAKY_FIELD_NUMBER: _ClassVar[int]
+    SKIPPED_FIELD_NUMBER: _ClassVar[int]
+    ALLOWED_FAILURES_FIELD_NUMBER: _ClassVar[int]
+    passed: int
+    failed: int
+    blocked: int
+    flaky: int
+    skipped: int
+    allowed_failures: int
+    def __init__(self, passed: _Optional[int] = ..., failed: _Optional[int] = ..., blocked: _Optional[int] = ..., flaky: _Optional[int] = ..., skipped: _Optional[int] = ..., allowed_failures: _Optional[int] = ...) -> None: ...
+
+class Failure(_message.Message):
+    __slots__ = ("action", "code", "message")
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    CODE_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    action: str
+    code: str
+    message: str
+    def __init__(self, action: _Optional[str] = ..., code: _Optional[str] = ..., message: _Optional[str] = ...) -> None: ...
+
+class Span(_message.Message):
+    __slots__ = ("file", "start_line", "start_column", "end_line", "end_column")
+    FILE_FIELD_NUMBER: _ClassVar[int]
+    START_LINE_FIELD_NUMBER: _ClassVar[int]
+    START_COLUMN_FIELD_NUMBER: _ClassVar[int]
+    END_LINE_FIELD_NUMBER: _ClassVar[int]
+    END_COLUMN_FIELD_NUMBER: _ClassVar[int]
+    file: str
+    start_line: int
+    start_column: int
+    end_line: int
+    end_column: int
+    def __init__(self, file: _Optional[str] = ..., start_line: _Optional[int] = ..., start_column: _Optional[int] = ..., end_line: _Optional[int] = ..., end_column: _Optional[int] = ...) -> None: ...
+
+class Header(_message.Message):
+    __slots__ = ("name", "value")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    value: str
+    def __init__(self, name: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+
+class Timing(_message.Message):
+    __slots__ = ("dns_ms", "connect_ms", "tls_ms", "first_byte_ms", "download_ms", "total_ms")
+    DNS_MS_FIELD_NUMBER: _ClassVar[int]
+    CONNECT_MS_FIELD_NUMBER: _ClassVar[int]
+    TLS_MS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_BYTE_MS_FIELD_NUMBER: _ClassVar[int]
+    DOWNLOAD_MS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_MS_FIELD_NUMBER: _ClassVar[int]
+    dns_ms: float
+    connect_ms: float
+    tls_ms: float
+    first_byte_ms: float
+    download_ms: float
+    total_ms: float
+    def __init__(self, dns_ms: _Optional[float] = ..., connect_ms: _Optional[float] = ..., tls_ms: _Optional[float] = ..., first_byte_ms: _Optional[float] = ..., download_ms: _Optional[float] = ..., total_ms: _Optional[float] = ...) -> None: ...
+
+class Exchange(_message.Message):
+    __slots__ = ("action", "api", "method", "url", "status", "timing", "request_headers", "response_headers", "request_body", "response_body", "body_truncated", "wire_size", "connection_reused", "protocol")
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    API_FIELD_NUMBER: _ClassVar[int]
+    METHOD_FIELD_NUMBER: _ClassVar[int]
+    URL_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    TIMING_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_HEADERS_FIELD_NUMBER: _ClassVar[int]
+    RESPONSE_HEADERS_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_BODY_FIELD_NUMBER: _ClassVar[int]
+    RESPONSE_BODY_FIELD_NUMBER: _ClassVar[int]
+    BODY_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    WIRE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    CONNECTION_REUSED_FIELD_NUMBER: _ClassVar[int]
+    PROTOCOL_FIELD_NUMBER: _ClassVar[int]
+    action: str
+    api: str
+    method: str
+    url: str
+    status: int
+    timing: Timing
+    request_headers: _containers.RepeatedCompositeFieldContainer[Header]
+    response_headers: _containers.RepeatedCompositeFieldContainer[Header]
+    request_body: bytes
+    response_body: bytes
+    body_truncated: bool
+    wire_size: int
+    connection_reused: bool
+    protocol: Protocol
+    def __init__(self, action: _Optional[str] = ..., api: _Optional[str] = ..., method: _Optional[str] = ..., url: _Optional[str] = ..., status: _Optional[int] = ..., timing: _Optional[_Union[Timing, _Mapping]] = ..., request_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., response_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., request_body: _Optional[bytes] = ..., response_body: _Optional[bytes] = ..., body_truncated: _Optional[bool] = ..., wire_size: _Optional[int] = ..., connection_reused: _Optional[bool] = ..., protocol: _Optional[_Union[Protocol, str]] = ...) -> None: ...
+
+class Check(_message.Message):
+    __slots__ = ("kind", "target", "origin", "span", "passed", "expected", "actual", "diff", "error", "code")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    ORIGIN_FIELD_NUMBER: _ClassVar[int]
+    SPAN_FIELD_NUMBER: _ClassVar[int]
+    PASSED_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_FIELD_NUMBER: _ClassVar[int]
+    ACTUAL_FIELD_NUMBER: _ClassVar[int]
+    DIFF_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    CODE_FIELD_NUMBER: _ClassVar[int]
+    kind: CheckKind
+    target: str
+    origin: str
+    span: Span
+    passed: bool
+    expected: str
+    actual: str
+    diff: str
+    error: str
+    code: str
+    def __init__(self, kind: _Optional[_Union[CheckKind, str]] = ..., target: _Optional[str] = ..., origin: _Optional[str] = ..., span: _Optional[_Union[Span, _Mapping]] = ..., passed: _Optional[bool] = ..., expected: _Optional[str] = ..., actual: _Optional[str] = ..., diff: _Optional[str] = ..., error: _Optional[str] = ..., code: _Optional[str] = ...) -> None: ...
+
+class Test(_message.Message):
+    __slots__ = ("id", "label", "example_row", "repeat_index", "status", "attempts", "duration_ms", "failure", "blocked_by", "skip_reason", "checks", "exchanges", "reason")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    EXAMPLE_ROW_FIELD_NUMBER: _ClassVar[int]
+    REPEAT_INDEX_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    DURATION_MS_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_FIELD_NUMBER: _ClassVar[int]
+    BLOCKED_BY_FIELD_NUMBER: _ClassVar[int]
+    SKIP_REASON_FIELD_NUMBER: _ClassVar[int]
+    CHECKS_FIELD_NUMBER: _ClassVar[int]
+    EXCHANGES_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    label: str
+    example_row: int
+    repeat_index: int
+    status: TestStatus
+    attempts: int
+    duration_ms: float
+    failure: Failure
+    blocked_by: str
+    skip_reason: str
+    checks: _containers.RepeatedCompositeFieldContainer[Check]
+    exchanges: _containers.RepeatedCompositeFieldContainer[Exchange]
+    reason: str
+    def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., example_row: _Optional[int] = ..., repeat_index: _Optional[int] = ..., status: _Optional[_Union[TestStatus, str]] = ..., attempts: _Optional[int] = ..., duration_ms: _Optional[float] = ..., failure: _Optional[_Union[Failure, _Mapping]] = ..., blocked_by: _Optional[str] = ..., skip_reason: _Optional[str] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., exchanges: _Optional[_Iterable[_Union[Exchange, _Mapping]]] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class Run(_message.Message):
+    __slots__ = ("id", "kind", "started_ms", "finished_ms", "profiles", "selector", "seed", "git_commit", "git_branch", "vc_version", "status", "totals", "call", "schedule")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    STARTED_MS_FIELD_NUMBER: _ClassVar[int]
+    FINISHED_MS_FIELD_NUMBER: _ClassVar[int]
+    PROFILES_FIELD_NUMBER: _ClassVar[int]
+    SELECTOR_FIELD_NUMBER: _ClassVar[int]
+    SEED_FIELD_NUMBER: _ClassVar[int]
+    GIT_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    GIT_BRANCH_FIELD_NUMBER: _ClassVar[int]
+    VC_VERSION_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    TOTALS_FIELD_NUMBER: _ClassVar[int]
+    CALL_FIELD_NUMBER: _ClassVar[int]
+    SCHEDULE_FIELD_NUMBER: _ClassVar[int]
+    id: int
+    kind: str
+    started_ms: int
+    finished_ms: int
+    profiles: _containers.RepeatedScalarFieldContainer[str]
+    selector: str
+    seed: int
+    git_commit: str
+    git_branch: str
+    vc_version: str
+    status: RunStatus
+    totals: Totals
+    call: CallSummary
+    schedule: str
+    def __init__(self, id: _Optional[int] = ..., kind: _Optional[str] = ..., started_ms: _Optional[int] = ..., finished_ms: _Optional[int] = ..., profiles: _Optional[_Iterable[str]] = ..., selector: _Optional[str] = ..., seed: _Optional[int] = ..., git_commit: _Optional[str] = ..., git_branch: _Optional[str] = ..., vc_version: _Optional[str] = ..., status: _Optional[_Union[RunStatus, str]] = ..., totals: _Optional[_Union[Totals, _Mapping]] = ..., call: _Optional[_Union[CallSummary, _Mapping]] = ..., schedule: _Optional[str] = ...) -> None: ...
+
+class CallSummary(_message.Message):
+    __slots__ = ("method", "url", "status")
+    METHOD_FIELD_NUMBER: _ClassVar[int]
+    URL_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    method: str
+    url: str
+    status: int
+    def __init__(self, method: _Optional[str] = ..., url: _Optional[str] = ..., status: _Optional[int] = ...) -> None: ...

@@ -36,7 +36,7 @@ fn source(path: &str, text: &str, byte: u8) -> SourceFile {
 }
 
 fn key(input: &CompileInput) -> LinkKey {
-    LinkKey::of(input.today, input.assets.as_ref(), input.secret_schema.as_ref())
+    LinkKey::of(input)
 }
 
 /// Whether `cache` would give back its output for `compiled`'s files under `input`'s key.
@@ -61,8 +61,14 @@ fn settled(dir: &Path) -> Settled {
         read.into_iter().partition(|file| FileKind::from_path(&file.path).is_some());
     let assets = Some(others.iter().map(|file| file.path.clone()).collect());
     let secret_schema = others.iter().find(|file| file.path.as_str() == ".env.schema").cloned();
-    let mut input =
-        CompileInput { files, previous: CompileCache::new(), today: Date::parse(TODAY), assets, secret_schema };
+    let mut input = CompileInput {
+        files,
+        previous: CompileCache::new(),
+        today: Date::parse(TODAY),
+        assets,
+        secret_schema,
+        ..CompileInput::default()
+    };
     loop {
         let compiled = compile(input.clone());
         let data = compiled.data_wanted.iter().map(|data| &data.path);
@@ -120,6 +126,7 @@ fn base() -> CompileInput {
         today: Date::parse(TODAY),
         assets: Some(assets),
         secret_schema: Some(source(".env.schema", "API_TOKEN=\n", 3)),
+        callback_files: BTreeSet::new(),
     }
 }
 

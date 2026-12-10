@@ -91,6 +91,7 @@ code_table! {
     V2322 = 2322, Error, "A JWT's `headers` set `alg`";
     V2323 = 2323, Error, "A schedule's `id` is not a camelCase word of at most 55 characters";
     V2324 = 2324, Warning, "A recorded response names a file or api the project lacks";
+    V2325 = 2325, Error, "A `callback:` function outside an SDK overlay";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";
@@ -147,6 +148,7 @@ code_table! {
     V5119 = 5119, Error, "A plugin cannot be confined to its permissions";
     V5120 = 5120, Warning, "A run cannot use a plugin in the config";
     V5121 = 5121, Warning, "The project's report folder leads outside the project";
+    V5122 = 5122, Error, "No Vibranium SDK in the project for `vc build`";
     V5123 = 5123, Error, "An `expect.errors` check failed";
     V5124 = 5124, Error, "The response is not a GraphQL or gRPC response";
     V5125 = 5125, Error, "A client certificate or trusted root cannot be read";

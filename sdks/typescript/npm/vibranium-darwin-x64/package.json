@@ -1,0 +1,21 @@
+{
+  "name": "@v007m/vibranium-darwin-x64",
+  "version": "0.0.0",
+  "description": "The vc binary for darwin x64, used by @v007m/vibranium-sdk",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/v007m/vc-rs.git",
+    "directory": "sdks/typescript/npm/vibranium-darwin-x64"
+  },
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin"
+  ],
+  "preferUnplugged": true
+}

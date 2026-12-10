@@ -74,6 +74,23 @@ interface Message {
 
 /** The notification a streamed `engine/run` sends for each event. */
 export const RUN_EVENT = 'engine/runEvent';
+/** The notification vc sends when it gives up on a request it sent (D1073); never answered. */
+export const CANCEL_REQUEST = '$/cancelRequest';
+
+/**
+ * Answers a request the sidecar sends, such as `callback.invoke` (D1072). `signal` aborts when vc
+ * cancels the request. A throw answers -32000 with the message and, under `data`, the stack.
+ */
+export type RequestHandler = (params: unknown, signal: AbortSignal) => Promise<unknown>;
+
+type ServerId = string | number;
+
+/** The error answer for what a handler threw (D1072). */
+function handlerError(error: unknown): NonNullable<Message['error']> {
+  const message = error instanceof Error ? error.message : String(error);
+  const stack = error instanceof Error ? error.stack : undefined;
+  return { code: ENGINE_ERROR, message, ...(stack === undefined ? {} : { data: { stack } }) };
+}
 
 function toError(error: NonNullable<Message['error']>): RpcError {
   const data = error.data as { code?: unknown } | undefined;
@@ -95,6 +112,9 @@ export class JsonRpcClient {
   readonly #decoder = new FrameDecoder();
   readonly #pending = new Map<Id, Pending>();
   readonly #onFail: ((error: Error) => void)[] = [];
+  readonly #handlers = new Map<string, RequestHandler>();
+  /** The sidecar's requests a handler is still answering, each with what aborts it. */
+  readonly #serving = new Map<ServerId, AbortController>();
   #nextId = 1;
   #closed: Error | undefined;
 
@@ -144,6 +164,11 @@ export class JsonRpcClient {
     });
   }
 
+  /** Answers the sidecar's requests for `method` with `handler`; others get -32601. */
+  serve(method: string, handler: RequestHandler): void {
+    this.#handlers.set(method, handler);
+  }
+
   /** Whether the connection has failed or closed. */
   get closed(): boolean {
     return this.#closed !== undefined;
@@ -161,12 +186,25 @@ export class JsonRpcClient {
     this.#closed = error;
     for (const pending of this.#pending.values()) pending.reject(pending.failed ?? error);
     this.#pending.clear();
+    for (const serving of this.#serving.values()) serving.abort(error);
+    this.#serving.clear();
     for (const listener of this.#onFail.splice(0)) listener(error);
   }
 
   #send(message: Message): void {
+    let frame: Buffer;
     try {
-      this.#output.write(encodeFrame(message));
+      frame = encodeFrame(message);
+    } catch (error) {
+      this.fail(error instanceof Error ? error : new ConnectionError(String(error)));
+      return;
+    }
+    this.#write(frame);
+  }
+
+  #write(frame: Buffer): void {
+    try {
+      this.#output.write(frame);
     } catch (error) {
       this.fail(error instanceof Error ? error : new ConnectionError(String(error)));
     }
@@ -227,15 +265,47 @@ export class JsonRpcClient {
       }
       return;
     }
+    if (message.method === CANCEL_REQUEST) {
+      const id = (message.params as { id?: unknown } | undefined)?.id;
+      if (typeof id === 'string' || typeof id === 'number') this.#serving.get(id)?.abort();
+      return;
+    }
     if (message.id === undefined || message.id === null) return;
-    const text =
-      message.method === 'callback.invoke'
-        ? 'inline callbacks run only in a test-runner session (D340), which this SDK does not have yet'
-        : `the SDK has no method ${message.method}`;
+    const handler = this.#handlers.get(message.method ?? '');
+    if (handler) {
+      void this.#answer(message.id, handler, message.params);
+      return;
+    }
     this.#send({
       jsonrpc: '2.0',
       id: message.id,
-      error: { code: METHOD_NOT_FOUND, message: text },
+      error: { code: METHOD_NOT_FOUND, message: `the SDK has no method ${message.method}` },
     });
+  }
+
+  /**
+   * Runs `handler` for the sidecar's request `id` and answers it, unless vc cancelled the request
+   * meanwhile (it drops a late answer) or the connection is gone. An answer over the frame limit
+   * or one that is not JSON is answered -32000 instead (D1074).
+   */
+  async #answer(id: ServerId, handler: RequestHandler, params: unknown): Promise<void> {
+    const controller = new AbortController();
+    this.#serving.set(id, controller);
+    let reply: Message;
+    try {
+      reply = { jsonrpc: '2.0', id, result: (await handler(params, controller.signal)) ?? null };
+    } catch (error) {
+      reply = { jsonrpc: '2.0', id, error: handlerError(error) };
+    } finally {
+      if (this.#serving.get(id) === controller) this.#serving.delete(id);
+    }
+    if (controller.signal.aborted || this.#closed) return;
+    let frame: Buffer;
+    try {
+      frame = encodeFrame(reply);
+    } catch (error) {
+      frame = encodeFrame({ jsonrpc: '2.0', id, error: handlerError(error) });
+    }
+    this.#write(frame);
   }
 }

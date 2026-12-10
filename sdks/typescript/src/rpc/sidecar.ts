@@ -17,19 +17,27 @@ import {
   type ListRunsRequestJson,
   type ListRunsResponseJson,
   ListRunsResponseSchema,
+  type PlanRequestJson,
+  type PlanResponseJson,
+  PlanResponseSchema,
   type RunRequestJson,
   RunResponseSchema,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
 import { type RunEventJson, RunEventSchema } from '../gen/vibranium/engine/v1/events_pb.js';
-import { ConnectionError, EngineError, INVALID_PARAMS, JsonRpcClient, RpcError } from './client.js';
+import { SidecarError, vcBinary } from './binary.js';
+import {
+  ConnectionError,
+  EngineError,
+  INVALID_PARAMS,
+  JsonRpcClient,
+  type RequestHandler,
+  RpcError,
+} from './client.js';
 
 /** The engine.v1 contract version this SDK was generated from. */
 export const CONTRACT_VERSION = '1.0.0';
 
-/** `VIBRANIUM_BIN` is unset, or the sidecar could not start. */
-export class SidecarError extends Error {
-  override readonly name = 'SidecarError';
-}
+export { SidecarError, vcBinary } from './binary.js';
 
 /** The sidecar speaks a different major contract version. */
 export class VersionMismatchError extends SidecarError {}
@@ -152,6 +160,10 @@ export class EngineClient {
     }
   }
 
+  async plan(request: PlanRequestJson): Promise<PlanResponseJson> {
+    return checked(PlanResponseSchema, await this.#rpc.request('engine/plan', request));
+  }
+
   async export(program: string): Promise<ExportResponseJson> {
     return checked(ExportResponseSchema, await this.#rpc.request('engine/export', { program }));
   }
@@ -162,12 +174,14 @@ export class EngineClient {
   }
 
   /**
-   * Cancels the run named `run` without waiting. A run vc no longer knows has ended already; any
-   * other failure is a process warning, as the run may still be going.
+   * Cancels the run named `run` without waiting. A run vc no longer knows has ended already, as
+   * has every run of a sidecar whose connection is gone (D1116); any other failure is a process
+   * warning, as the run may still be going.
    */
   stop(run: string): void {
     this.cancel(run).catch((error: unknown) => {
       if (error instanceof EngineError && error.connectCode === 'not_found') return;
+      if (error instanceof ConnectionError) return;
       const reason = error instanceof Error ? error.message : String(error);
       process.emitWarning(`vc could not cancel run ${run}: ${reason}`, {
         code: 'VIBRANIUM_CANCEL',
@@ -189,6 +203,11 @@ export class EngineClient {
 
   async getRun(request: GetRunRequestJson): Promise<GetRunResponseJson> {
     return checked(GetRunResponseSchema, await this.#rpc.request('engine/getRun', request));
+  }
+
+  /** Answers the sidecar's `method` requests, such as `callback.invoke`, with `handler`. */
+  serve(method: string, handler: RequestHandler): void {
+    this.#rpc.serve(method, handler);
   }
 
   /** Calls `listener` once, when the connection breaks or the session ends. */
@@ -213,17 +232,6 @@ export interface SidecarOptions {
   readonly sets?: readonly string[];
   /** The environment; `process.env` when left out. */
   readonly env?: NodeJS.ProcessEnv;
-}
-
-/** The `vc` binary: `VIBRANIUM_BIN`, never a `PATH` lookup. */
-export function vcBinary(env: NodeJS.ProcessEnv): string {
-  const bin = env['VIBRANIUM_BIN'];
-  if (!bin) {
-    throw new SidecarError(
-      'VIBRANIUM_BIN is not set: set it to the path of the vc binary (the SDK never looks on PATH)',
-    );
-  }
-  return bin;
 }
 
 export function sidecarArgs(options: SidecarOptions): string[] {

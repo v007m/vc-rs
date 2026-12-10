@@ -42,14 +42,30 @@ export class SiteMap {
   }
 }
 
+/** Gives each inline function the ID it is written under, `callback:<id>` (D1070). */
+export interface CallbackNamer {
+  name(fn: object, site: CallSite): string;
+}
+
 export class BuildContext {
+  readonly #callbacks: CallbackNamer | undefined;
+
   constructor(
     readonly path: NodePath,
     readonly sites: SiteMap,
-  ) {}
+    callbacks?: CallbackNamer,
+  ) {
+    this.#callbacks = callbacks;
+  }
+
+  /** Where inline functions get their IDs; a build without one cannot hold them. */
+  get callbacks(): CallbackNamer {
+    if (!this.#callbacks) throw new TypeError('this build has no place for inline functions');
+    return this.#callbacks;
+  }
 
   at(...segments: (string | number)[]): BuildContext {
-    return new BuildContext([...this.path, ...segments], this.sites);
+    return new BuildContext([...this.path, ...segments], this.sites, this.#callbacks);
   }
 
   record(site: CallSite | undefined): void {

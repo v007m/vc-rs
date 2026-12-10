@@ -9,7 +9,7 @@ use crate::check_schedules;
 use crate::edit::FileChange;
 use crate::env_findings;
 use crate::fix_json;
-use crate::project::Compiled;
+use crate::project::{Compiled, Overlay};
 use crate::selection::Selection;
 use crate::{Engine, EngineError};
 
@@ -126,7 +126,7 @@ impl Engine {
     pub fn check(&self, request: &CheckRequest) -> Result<CheckReport, EngineError> {
         let overlay = request.overlay.iter().map(|(path, text)| self.unsaved(path, text));
         let overlay = overlay.collect::<Result<Vec<_>, _>>()?;
-        self.check_compiled(&overlay, request).map(|(_, report)| report)
+        self.check_compiled((&overlay, Overlay::Edits), request).map(|(_, report)| report)
     }
 
     /// [`Engine::check`]'s report on `request.paths`, with `overlay` in place of the files on
@@ -134,10 +134,10 @@ impl Engine {
     /// an error only the check's findings add leaves it in place.
     pub(crate) fn check_compiled(
         &self,
-        overlay: &[FileChange],
+        (overlay, whose): (&[FileChange], Overlay),
         request: &CheckRequest,
     ) -> Result<Checked, EngineError> {
-        let compiled = self.compiled_with(overlay)?;
+        let compiled = self.compiled_from(overlay, whose)?;
         let failed = compiled.diagnostics.has_errors();
         let mut compiled = self.with_check_findings(compiled, &request.paths);
         fix_json::demote_untakable(&mut compiled.diagnostics, &compiled.files);

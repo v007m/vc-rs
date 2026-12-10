@@ -6,27 +6,33 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use vc_diagnostics::Diagnostics;
-use vc_model::{Date, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
+use vc_model::{Date, Program, SourceFiles, SourcePath, SourceSpan};
 
 use super::{encode, read_all};
+use crate::CompileInput;
 use crate::link::DataWanted;
 
-/// What a compile reads besides its files: today's date, the asset paths and the secret
-/// schema. Compared whole, so any difference is a miss.
+/// What a compile reads besides its files: today's date, the asset paths, the secret schema and
+/// the files that may hold callbacks. Compared whole, so any difference is a miss.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkKey {
     today: Option<Date>,
     assets: Option<Vec<String>>,
     schema: Option<(String, [u8; 32])>,
+    #[serde(default)]
+    callback_files: Vec<String>,
 }
 
 impl LinkKey {
-    /// The key of a compile told `today`, `assets` and `schema`.
-    pub fn of(today: Option<Date>, assets: Option<&BTreeSet<SourcePath>>, schema: Option<&SourceFile>) -> Self {
+    /// The key of a compile of `input`.
+    pub fn of(input: &CompileInput) -> Self {
+        let paths = |paths: &BTreeSet<SourcePath>| paths.iter().map(|path| path.as_str().to_owned()).collect();
+        let schema = input.secret_schema.as_ref();
         Self {
-            today,
-            assets: assets.map(|assets| assets.iter().map(|path| path.as_str().to_owned()).collect()),
+            today: input.today,
+            assets: input.assets.as_ref().map(paths),
             schema: schema.map(|schema| (schema.path.as_str().to_owned(), *schema.hash.as_bytes())),
+            callback_files: paths(&input.callback_files),
         }
     }
 }

@@ -1,5 +1,10 @@
 import { resolve } from 'node:path';
-import { type FileBuilder } from '../builders/files.js';
+import {
+  type CallbackEntry,
+  type CallbackErrorListener,
+  CallbackRegistry,
+} from '../builders/callback.js';
+import { type BuiltFile, type FileBuilder } from '../builders/files.js';
 import { fileId, overlayPath, projectPath, siteSource } from '../builders/paths.js';
 import {
   type CallResponseJson,
@@ -7,6 +12,7 @@ import {
   type ListRunsRequestJson,
   type ListRunsResponseJson,
   type RunRequestJson,
+  type RunnerOnlyJson,
 } from '../gen/vibranium/engine/v1/engine_pb.js';
 import { type EngineClient, startSidecar } from '../rpc/sidecar.js';
 import { emitYaml } from '../yaml/emit.js';
@@ -17,6 +23,11 @@ import { EventStream, type RunEvent, toRunEvent } from './events.js';
 import { abortable } from './abort.js';
 import { parseResponse } from './responses.js';
 import { MOST_PINNED, Slots } from '../rpc/slots.js';
+import { type PlanResult, type SelectOptions, plannedInstance, selection } from './plan.js';
+import { type CallSite } from '../builders/site.js';
+
+/** The request vc sends to run an inline function (D1072). */
+const CALLBACK_INVOKE = 'callback.invoke';
 
 /** A `--set` value. */
 export type SetValue = string | number | boolean;
@@ -28,8 +39,13 @@ export interface ProjectOptions {
   readonly profile?: string | readonly string[];
   /** Default `--set` overrides for every run and call. */
   readonly sets?: Readonly<Record<string, SetValue>>;
-  /** The environment the sidecar runs in; `process.env` when left out. It must hold `VIBRANIUM_BIN`. */
+  /** The environment the sidecar runs in; `process.env` when left out. */
   readonly env?: NodeJS.ProcessEnv;
+  /**
+   * Told when an inline function throws or returns what is not JSON. vc reports the message
+   * (V5103 in a check, V5115 elsewhere) but not the stack, which this receives (D1072).
+   */
+  readonly onCallbackError?: CallbackErrorListener;
 }
 
 /** Profiles and overrides for one run or call, on top of the project's. */
@@ -38,13 +54,7 @@ export interface Overrides {
   readonly sets?: Readonly<Record<string, SetValue>>;
 }
 
-export interface RunOptions extends Overrides {
-  /** Test, file or api IDs: `users.crud#getsCreatedUser`, `users.crud`, `users.crud#rejectsBadEmail:2`. */
-  readonly select?: string | readonly string[];
-  readonly tags?: readonly string[];
-  readonly paths?: readonly string[];
-  readonly grep?: string;
-  readonly includeSkipped?: boolean;
+export interface RunOptions extends Overrides, SelectOptions {
   readonly repeat?: number;
   /** Replays a run with its seed. */
   readonly seed?: string | number | bigint;
@@ -93,11 +103,40 @@ export interface RunResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+/** What `plan()` takes: a selection, profiles and overrides, and a repeat count. */
+export interface PlanOptions extends Overrides, SelectOptions {
+  readonly repeat?: number;
+}
+
+/** A test, or a whole file, the export left out because only this process can run it (D1075). */
+export interface RunnerOnly {
+  /** The overlay path of the file it is in. */
+  readonly path: string;
+  /** The test's full ID; empty when the whole file was left out. */
+  readonly test: string;
+  /** The inline functions that keep it here, with the builder call that took each. */
+  readonly callbacks: readonly CallbackEntry[];
+}
+
 /** `export()`'s files, and what the compile found, as `RunResult.diagnostics` holds it. */
 export interface ExportResult {
   /** The files the builders add, as the engine writes them in the house style, by path. */
   readonly files: Readonly<Record<string, string>>;
   readonly diagnostics: readonly Diagnostic[];
+  /** What the files leave out: tests and files with an inline function (D340, D1075). */
+  readonly runnerOnly: readonly RunnerOnly[];
+}
+
+/** What `add()` made of a builder's file. */
+export interface AddedFile {
+  /** The source path it came from, relative to the root. */
+  readonly from: string;
+  /** Its file ID. */
+  readonly id: string;
+  /** The YAML the SDK wrote. */
+  readonly text: string;
+  /** The tree, with the call site of each node. */
+  readonly built: BuiltFile;
 }
 
 /** A run in progress: await it for the result, or iterate `events()` as they arrive. */
@@ -133,11 +172,7 @@ export interface CallResult {
   readonly exchange?: CallResponseJson['exchange'];
 }
 
-interface Emitted {
-  /** The source path it came from, relative to the root. */
-  readonly from: string;
-  readonly id: string;
-  readonly text: string;
+interface Emitted extends AddedFile {
   readonly map: SourceMap;
 }
 
@@ -178,6 +213,7 @@ export class Project implements AsyncDisposable {
   readonly root: string;
   readonly #options: ProjectOptions;
   readonly #files = new Map<string, Emitted>();
+  readonly #callbacks: CallbackRegistry;
   readonly #pins = new Slots(MOST_PINNED);
   #client: Promise<EngineClient> | undefined;
   readonly #retiring = new Set<Promise<void>>();
@@ -187,11 +223,13 @@ export class Project implements AsyncDisposable {
   constructor(options: ProjectOptions) {
     this.root = resolve(options.root);
     this.#options = options;
+    this.#callbacks = new CallbackRegistry(options.onCallbackError);
   }
 
   /**
    * Adds a builder's file. Its path mirrors the module that called `testFile()` or `apiFile()`,
-   * or `source` (a path inside the project) when given.
+   * or `source` (a path inside the project) when given. Inline functions in it run in this
+   * process when the engine reaches them (D340); such a file compiles only here, not on disk.
    */
   add(file: FileBuilder, source?: string): this {
     const from = projectPath(this.root, source ?? siteSource(file.site));
@@ -202,15 +240,21 @@ export class Project implements AsyncDisposable {
         `two ${file.kind} files map to ${path}: ${taken.from} and ${from}; give one a source path with add(file, source)`,
       );
     }
-    const built = file.build();
+    const built = file.build(this.#callbacks);
     const text = emitYaml(built.tree);
     this.#files.set(path, {
       from,
       id: fileId(path, file.kind),
       text,
+      built,
       map: new SourceMap(text, built.sites),
     });
     return this;
+  }
+
+  /** What `add()` made of each file, by the path the engine reads it at. */
+  added(): ReadonlyMap<string, AddedFile> {
+    return this.#files;
   }
 
   /** The YAML text of each file the builders add, by the path the engine reads it at. */
@@ -236,10 +280,47 @@ export class Project implements AsyncDisposable {
 
   /** The files the builders add, as the engine writes them in the house style. */
   async export(): Promise<ExportResult> {
-    return this.#withProgram(true, async ({ handle, diagnostics }, engine) => ({
-      files: handle ? ((await engine.export(handle)).files ?? {}) : {},
-      diagnostics,
-    }));
+    return this.#withProgram(true, async ({ handle, diagnostics }, engine) => {
+      const response = handle ? await engine.export(handle) : {};
+      const cut = (response.runnerOnly ?? []).map((entry: RunnerOnlyJson): RunnerOnly => ({
+        path: entry.path ?? '',
+        test: entry.test ?? '',
+        callbacks: (entry.callbacks ?? []).flatMap((id) => this.#callbacks.get(id) ?? []),
+      }));
+      return { files: response.files ?? {}, diagnostics, runnerOnly: cut };
+    });
+  }
+
+  /**
+   * The test instances a run with `options` would run, in run order, as `vc plan` lists them
+   * (D1076): one per example row and repeat. Nothing runs and no secret is loaded.
+   */
+  async plan(options: PlanOptions = {}): Promise<PlanResult> {
+    const request = (program: string | undefined) => ({
+      selection: selection(options),
+      ...this.#overrides(options),
+      ...(options.repeat === undefined ? {} : { repeat: options.repeat }),
+      ...(program ? { program } : {}),
+    });
+    const planned = async ({ handle, diagnostics }: Program, engine: EngineClient) => {
+      const response = await engine.plan(request(handle));
+      return {
+        line: response.line ?? '',
+        instances: (response.planned ?? []).map(plannedInstance),
+        notices: response.notices ?? [],
+        diagnostics,
+      };
+    };
+    if (this.#files.size > 0) return this.#withProgram(true, planned);
+    return planned({ handle: undefined, diagnostics: [] }, await this.#engine());
+  }
+
+  /**
+   * The builder call behind a place in a file `add()` added, given as the engine gives places:
+   * its project path and 1-based line and column; `undefined` for any other file.
+   */
+  siteOf(path: string, line: number, column: number): CallSite | undefined {
+    return this.#files.get(path)?.map.siteAt(line, column);
   }
 
   /** Runs tests; with no selection, every test in the project. */
@@ -315,6 +396,7 @@ export class Project implements AsyncDisposable {
       ...(this.#options.env ? { env: this.#options.env } : {}),
     }).then(({ client, vcVersion }) => {
       this.#vcVersion = vcVersion;
+      client.serve(CALLBACK_INVOKE, (params, signal) => this.#callbacks.invoke(params, signal));
       client.onBroken(() => this.#retire(started, client));
       return client;
     });
@@ -407,13 +489,7 @@ export class Project implements AsyncDisposable {
   #runRequest(options: RunOptions, program: string | undefined, run: string): RunRequestJson {
     return {
       handle: run,
-      selection: {
-        ids: list(options.select),
-        tags: [...(options.tags ?? [])],
-        paths: [...(options.paths ?? [])],
-        ...(options.grep === undefined ? {} : { grep: options.grep }),
-        includeSkipped: options.includeSkipped ?? false,
-      },
+      selection: selection(options),
       ...this.#overrides(options),
       ...(options.repeat === undefined ? {} : { repeat: options.repeat }),
       ...(options.seed === undefined ? {} : { seed: String(options.seed) }),

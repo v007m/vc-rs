@@ -1,5 +1,6 @@
 //! `vc sdk serve`: the engine for the TypeScript and Python SDKs, over stdio (D334). Stdout
-//! carries the protocol, so nothing else is printed there.
+//! carries the protocol, so nothing else is printed there. `vc sdk generate` is in
+//! [`crate::sdk_generate`].
 
 use std::path::Path;
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use tokio::io::BufReader;
 use vc_server::{CONTRACT_VERSION, EngineApi, SessionEnd, serve_stdio};
 
 use crate::explain::LayerArgs;
+use crate::sdk_generate::{self, GenerateArgs};
 use crate::{Outcome, project};
 
 /// How long the close waits for the session's runs to finish their cleanups: the session's end
@@ -23,6 +25,9 @@ pub enum SdkCommand {
     /// Serves the engine.v1 contract over stdin and stdout (JSON-RPC 2.0, LSP framing) to the
     /// SDK that started it, until it closes stdin.
     Serve(ServeArgs),
+    /// Writes typed helpers for the SDK from the api files: `vc.gen.ts` or the `vc_gen`
+    /// package, with each api's vars and response paths and each hook's name.
+    Generate(GenerateArgs),
 }
 
 /// `vc sdk serve`.
@@ -32,11 +37,18 @@ pub struct ServeArgs {
     layers: LayerArgs,
 }
 
+/// `vc sdk serve` or `vc sdk generate`.
+pub fn run(command: &SdkCommand, project: Option<&Path>) -> anyhow::Result<Outcome> {
+    match command {
+        SdkCommand::Serve(args) => serve(args, project),
+        SdkCommand::Generate(args) => sdk_generate::run(args, project),
+    }
+}
+
 /// `vc sdk serve [--profile] [--set]`: serves until the SDK closes stdin; exit 0, or 2 when the
 /// project cannot be found, a profile or `--set` is bad, the SDK speaks another major version of
 /// the contract, or a message on stdin is not framed.
-pub fn run(command: &SdkCommand, project: Option<&Path>) -> anyhow::Result<Outcome> {
-    let SdkCommand::Serve(args) = command;
+fn serve(args: &ServeArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let located = match project::locate(project)? {
         Ok(located) => located,
         Err(outcome) => return Ok(outcome),

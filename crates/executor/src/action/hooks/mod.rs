@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde_json::Value;
 use vc_diagnostics::Code;
 use vc_interfaces::{Budget, HookCall, HookError, HookRunner, Secrets};
-use vc_model::{Api, Failure, HookModules, HookRef, Program, RequestHooks};
+use vc_model::{Api, CALLBACK_ELSEWHERE, CALLBACK_WAIT, Failure, HookModules, HookRef, Program, RequestHooks};
 
 pub use custom::judge;
 pub use redact::RuleHooks;
@@ -52,13 +52,16 @@ impl HookBridge {
     ///
     /// # Errors
     ///
-    /// The runner's [`HookError`]; [`HookError::Unavailable`] when the run has no runner.
+    /// The runner's [`HookError`]; [`HookError::Unavailable`] when the run has no runner, which
+    /// for a callback means no channel to the SDK that wrote it either.
     pub async fn call(&self, hook: &HookRef, input: Value) -> Result<Value, HookError> {
         let Some(runner) = &self.runner else {
-            return Err(HookError::Unavailable { reason: "this run has no hook runner".to_owned() });
+            let reason = hook.callback_id().map_or("this run has no hook runner", |_| CALLBACK_ELSEWHERE);
+            return Err(HookError::Unavailable { reason: reason.to_owned() });
         };
         let mut call = HookCall::new(self.modules.clone(), hook.clone(), input).with_secrets(self.secrets.clone());
-        if let Some(time) = self.time {
+        let waits = hook.callback_id().map(|_| CALLBACK_WAIT);
+        if let Some(time) = self.time.or(waits) {
             let mut budget = Budget::default();
             budget.time = time;
             call = call.with_budget(budget);
@@ -78,7 +81,7 @@ pub fn returned(hook: &HookRef, what: &str) -> Failure {
 }
 
 fn coded(hook: &HookRef, message: &str, code: Code) -> Failure {
-    Failure::new(format!("`{}#{}`: {message}", hook.file, hook.export)).with_code(code.to_string())
+    Failure::new(format!("`{hook}`: {message}")).with_code(code.to_string())
 }
 
 /// `api`'s request hooks: its api file's, then its own.

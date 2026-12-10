@@ -312,7 +312,18 @@ fn unopened(count: usize) -> Option<String> {
 fn unplanned(layered: Layered) -> Prepared {
     let Layered { program, notices, settings, environment, dot_env, .. } = layered;
     let (plan, profiles, names) = (Arc::new(Plan::default()), Vec::new(), Vec::new());
-    Prepared { program, plan, settings, profiles, names, notices, environment, dot_env, draw: Draw::new(None) }
+    Prepared {
+        program,
+        plan,
+        settings,
+        profiles,
+        names,
+        notices,
+        environment,
+        dot_env,
+        draw: Draw::new(None),
+        callbacks: None,
+    }
 }
 
 /// The cache has no key: V5113.
