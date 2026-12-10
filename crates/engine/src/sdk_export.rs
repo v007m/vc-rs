@@ -1,11 +1,12 @@
 //! What `vc sdk serve`'s `Export` gives (D335, D1075): each overlay file of a compiled program in
 //! the house style, less what only the SDK's test runner can run. A test that reaches a
-//! `callback:` (in its own tree, its file's lifecycle, or the hooks of an api it calls) is cut;
-//! an api or load file holding one, and a test file left with no test, is left out whole.
+//! `callback:` (in its own tree, its file's lifecycle, the hooks of an api it or its lifecycle
+//! calls, or a test it reuses that reaches one) is cut; an api file holding one, a load file
+//! holding or mixing one, and a test file left with no test, is left out whole.
 
 use std::collections::BTreeMap;
 
-use vc_model::{ActionKind, CALLBACK_PREFIX, FileKind, Program, SourceFileId, SourcePath};
+use vc_model::{ActionId, ActionKind, CALLBACK_PREFIX, FileKind, Program, SourceFileId, SourcePath};
 use vc_parser::{Document, Node, Syntax};
 
 use crate::compilation::exported;
@@ -37,6 +38,13 @@ pub struct RunnerOnly {
 /// The callbacks of each api file left out, by file ID.
 type LeftOut = BTreeMap<String, Vec<String>>;
 
+/// The callbacks each test reaches, by full ID, and each test file's lifecycle, by file ID.
+#[derive(Default)]
+struct Reach {
+    tests: BTreeMap<String, Vec<String>>,
+    files: BTreeMap<String, Vec<String>>,
+}
+
 /// One overlay file, formatted and parsed.
 struct Formatted<'a> {
     path: &'a str,
@@ -56,12 +64,13 @@ impl Engine {
     pub fn export(&self, program: &CompiledProgram) -> Result<Export, EngineError> {
         let files = program.overlay().iter().map(|(path, text)| formatted(path, text));
         let files = files.collect::<Result<Vec<_>, _>>()?;
-        let left_out = left_out_apis(&files);
+        let reach = reach(program.program(), &files, &left_out_apis(&files));
         let mut export = Export::default();
         for file in &files {
             match file.kind {
-                Some(FileKind::Test) => cut_tests(&mut export, file, (program.program(), &left_out))?,
-                _ => kept_unless_called_back(&mut export, file),
+                Some(FileKind::Test) => cut_tests(&mut export, file, &reach)?,
+                Some(FileKind::Load) => kept_unless(&mut export, file, mixed(program.program(), file, &reach)),
+                _ => kept_unless(&mut export, file, callbacks(file.document.root())),
             }
         }
         Ok(export)
@@ -81,9 +90,8 @@ fn left_out_apis(files: &[Formatted<'_>]) -> LeftOut {
     called_back.filter(|(_, found)| !found.is_empty()).collect()
 }
 
-/// `file` whole, or listed and left out when it holds a callback.
-fn kept_unless_called_back(export: &mut Export, file: &Formatted<'_>) {
-    let found = callbacks(file.document.root());
+/// `file` whole, or listed and left out when it reaches the callbacks `found`.
+fn kept_unless(export: &mut Export, file: &Formatted<'_>, found: Vec<String>) {
     if found.is_empty() {
         export.files.insert(file.path.to_owned(), file.document.text().to_owned());
     } else {
@@ -91,23 +99,16 @@ fn kept_unless_called_back(export: &mut Export, file: &Formatted<'_>) {
     }
 }
 
-/// `file` with each test that reaches a callback cut and listed; left out whole when no test is
-/// left.
-fn cut_tests(
-    export: &mut Export,
-    file: &Formatted<'_>,
-    (program, left_out): (&Program, &LeftOut),
-) -> Result<(), EngineError> {
-    let root = file.document.root();
-    let lifecycle: Vec<String> =
-        root.entries().iter().filter(|entry| entry.key != "tests").flat_map(|entry| callbacks(&entry.value)).collect();
-    let items = root.get("tests").map(Node::items).unwrap_or_default();
+/// `file` with each test that reaches a callback cut and listed; left out whole when its
+/// lifecycle reaches one or no test is left.
+fn cut_tests(export: &mut Export, file: &Formatted<'_>, reach: &Reach) -> Result<(), EngineError> {
+    let id = file_id(file.path);
+    let lifecycle = reach.files.get(&id).cloned().unwrap_or_default();
+    let items = file.document.root().get("tests").map(Node::items).unwrap_or_default();
     let mut cut = Vec::new();
     for item in items {
-        let test = format!("{}#{}", file_id(file.path), item.get("id").and_then(Node::as_str).unwrap_or_default());
-        let mut found = lifecycle.clone();
-        add_new(&mut found, callbacks(item));
-        add_new(&mut found, called(program, &test, left_out));
+        let test = format!("{id}#{}", item.get("id").and_then(Node::as_str).unwrap_or_default());
+        let found = reach.tests.get(&test).cloned().unwrap_or_default();
         if !found.is_empty() {
             cut.push(file.document.remove(item).map_err(internal)?);
             export.runner_only.push(RunnerOnly { path: file.path.to_owned(), test, callbacks: found });
@@ -122,20 +123,95 @@ fn cut_tests(
     Ok(())
 }
 
-/// The callbacks of the left-out api files whose apis `test` calls.
-fn called(program: &Program, test: &str, left_out: &LeftOut) -> Vec<String> {
-    let found = program.tests.values().find(|found| program.str(found.id.sym()) == Some(test));
-    let actions = found.map(|found| found.before.iter().chain(crate::list_detail::body(found)).chain(&found.after));
-    let kinds =
-        actions.into_iter().flatten().filter_map(|action| program.actions.get(usize::try_from(action.index()).ok()?));
-    let apis =
-        kinds.filter_map(|action| if let ActionKind::Call(api) = &action.kind { program.str(api.sym()) } else { None });
-    let files = apis.filter_map(|api| left_out.get(api.split_once('#').map_or(api, |(file, _)| file)));
-    let mut ids = Vec::new();
-    for found in files {
-        add_new(&mut ids, found.clone());
+/// The callbacks a load file holds, then those its mix's tests reach.
+fn mixed(program: &Program, file: &Formatted<'_>, reach: &Reach) -> Vec<String> {
+    let id = file_id(file.path);
+    let mut found = callbacks(file.document.root());
+    let scenario = program.loads.values().find(|load| program.str(load.id.sym()) == Some(id.as_str()));
+    for entry in scenario.iter().flat_map(|load| &load.mix) {
+        let test = program.str(entry.test.sym()).unwrap_or_default();
+        add_new(&mut found, reach.tests.get(test).cloned().unwrap_or_default());
     }
-    ids
+    found
+}
+
+/// What each test and test file reaches: what its text holds, then, until nothing changes, the
+/// callbacks of the left-out api files and of the tests its file's lifecycle and its own actions
+/// call or reuse.
+fn reach(program: &Program, files: &[Formatted<'_>], left_out: &LeftOut) -> Reach {
+    let mut reach = written(files);
+    loop {
+        let mut grew = false;
+        for file in program.test_files.values() {
+            let blocks = &file.lifecycle;
+            let actions = blocks.before_all.iter().chain(&blocks.after_all).chain(&blocks.before_each);
+            let found = through(program, actions.chain(&blocks.after_each), (left_out, &reach));
+            grew |= add_to(&mut reach.files, program.str(file.id.sym()).unwrap_or_default(), found);
+        }
+        for test in program.tests.values() {
+            let mut found =
+                reach.files.get(program.str(test.file.sym()).unwrap_or_default()).cloned().unwrap_or_default();
+            let actions = test.before.iter().chain(crate::list_detail::body(test)).chain(&test.after);
+            add_new(&mut found, through(program, actions, (left_out, &reach)));
+            grew |= add_to(&mut reach.tests, program.str(test.id.sym()).unwrap_or_default(), found);
+        }
+        if !grew {
+            return reach;
+        }
+    }
+}
+
+/// The callbacks the overlay's test files hold: each file's outside `tests`, and each test's
+/// those plus its own.
+fn written(files: &[Formatted<'_>]) -> Reach {
+    let mut reach = Reach::default();
+    for file in files.iter().filter(|file| file.kind == Some(FileKind::Test)) {
+        let (id, root) = (file_id(file.path), file.document.root());
+        let lifecycle: Vec<String> = root
+            .entries()
+            .iter()
+            .filter(|entry| entry.key != "tests")
+            .flat_map(|entry| callbacks(&entry.value))
+            .collect();
+        for item in root.get("tests").map(Node::items).unwrap_or_default() {
+            let test = format!("{id}#{}", item.get("id").and_then(Node::as_str).unwrap_or_default());
+            let mut found = lifecycle.clone();
+            add_new(&mut found, callbacks(item));
+            reach.tests.insert(test, found);
+        }
+        reach.files.insert(id, lifecycle);
+    }
+    reach
+}
+
+/// The callbacks `actions` reach: those of each left-out api file they call and of each test
+/// they reuse.
+fn through<'a>(
+    program: &Program,
+    actions: impl Iterator<Item = &'a ActionId>,
+    (left_out, reach): (&LeftOut, &Reach),
+) -> Vec<String> {
+    let mut found = Vec::new();
+    for action in actions.filter_map(|action| program.actions.get(usize::try_from(action.index()).ok()?)) {
+        let reached = match &action.kind {
+            ActionKind::Call(api) => {
+                let api = program.str(api.sym()).unwrap_or_default();
+                left_out.get(api.split_once('#').map_or(api, |(file, _)| file))
+            }
+            ActionKind::Test(test) => reach.tests.get(program.str(test.sym()).unwrap_or_default()),
+            _ => None,
+        };
+        add_new(&mut found, reached.cloned().unwrap_or_default());
+    }
+    found
+}
+
+/// Adds `found` to `key`'s entry in `map`; whether that entry grew.
+fn add_to(map: &mut BTreeMap<String, Vec<String>>, key: &str, found: Vec<String>) -> bool {
+    let entry = map.entry(key.to_owned()).or_default();
+    let before = entry.len();
+    add_new(entry, found);
+    entry.len() > before
 }
 
 /// The ID of the file at `path`.

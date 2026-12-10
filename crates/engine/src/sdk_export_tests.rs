@@ -100,3 +100,36 @@ fn an_overlay_without_callbacks_exports_whole() {
     let export = exported(&[(PICK, PICK_LEFT)]);
     assert_eq!((export.files, export.runner_only), (overlay(&[(PICK, PICK_LEFT)]), Vec::new()));
 }
+
+#[test]
+fn a_test_reusing_a_cut_test_a_lifecycle_calling_a_left_out_api_and_a_load_mixing_a_cut_test_are_cut_too() {
+    let reuse = "services/stock/reuse.test.yaml";
+    let reuse_tests = "\
+tests:
+  - id: reusesCount
+    steps:
+      - test: stock.pick#countsStock
+  - id: listsUsers
+    call: users#list
+";
+    let setup = "services/stock/setup.test.yaml";
+    let setup_tests = "beforeAll:\n  - call: stock#reserve\ntests:\n  - id: listsUsers\n    call: users#list\n";
+    let peak = "load/stock/peak.load.yaml";
+    let peak_text = "mix:\n  - {test: stock.pick#countsStock, weight: 1}\nstages:\n  - {duration: 3s, users: 2}\n";
+    let pick = "tests:\n  - id: countsStock\n    call: stock#count\n  - id: listsUsers\n    call: users#list\n";
+    let files = [(STOCK, STOCK_APIS), (PICK, pick), (reuse, reuse_tests), (setup, setup_tests), (peak, peak_text)];
+    let export = exported(&files);
+    let left = "tests:\n  - id: listsUsers\n    call: users#list\n";
+    assert_eq!(export.files, overlay(&[(PICK, PICK_LEFT), (reuse, left)]), "nothing left names a left-out api");
+    assert_eq!(
+        export.runner_only,
+        [
+            runner_only(peak, "", &["signsRequest"]),
+            runner_only(PICK, "stock.pick#countsStock", &["signsRequest"]),
+            runner_only(reuse, "stock.reuse#reusesCount", &["signsRequest"]),
+            runner_only(setup, "stock.setup#listsUsers", &["signsRequest"]),
+            runner_only(setup, "", &["signsRequest"]),
+            runner_only(STOCK, "", &["signsRequest"]),
+        ]
+    );
+}
