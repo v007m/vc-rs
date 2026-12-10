@@ -135,13 +135,13 @@ fn assigned_key(line: &str) -> String {
     key.trim().trim_matches(['"', '\'']).to_owned()
 }
 
+/// The tables whose every array lists requirements (PEP 621 extras, PEP 735 groups).
+const REQUIREMENT_TABLES: &[&str] = &["project.optional-dependencies", "dependency-groups"];
+
 /// Whether the arrays under `key` in `table` list requirements.
 fn lists_requirements(table: &str, key: &str) -> bool {
-    match table {
-        "project" => key == "dependencies" || key.starts_with("optional-dependencies."),
-        "project.optional-dependencies" | "dependency-groups" => true,
-        _ => false,
-    }
+    REQUIREMENT_TABLES.contains(&table)
+        || (table == "project" && (key == "dependencies" || key.starts_with("optional-dependencies.")))
 }
 
 /// Whether `table` is a Poetry dependencies table, whose keys are requirement names.
