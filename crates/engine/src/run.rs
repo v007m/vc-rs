@@ -6,13 +6,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::broadcast;
-use tokio::sync::mpsc::Receiver;
 use vc_executor::{
     ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, ExecutorError, HostLimits,
-    MaskRules, PipelineParts, RuleHooks, RunHandle, RunInputs, RunOptions,
+    MaskRules, PipelineParts, RuleHooks, RunInputs, RunOptions,
 };
 use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow};
-use vc_model::{ActionId, Feed, Part, RunStatus, Template, TemplateValue, Totals};
+use vc_model::{ActionId, Part, RunStatus, Template, TemplateValue, Totals};
 
 use crate::agent_gate::run_call;
 use crate::cache::Sweep;
@@ -22,6 +21,7 @@ use crate::plan::{Extra, Prepared};
 use crate::plugin_hosts::Hosts;
 use crate::reporting::{self, Chosen, Reported, Reporters, Setup};
 use crate::run_feed::Watching;
+use crate::run_pump::{Fanout, pump};
 use crate::secured::Secured;
 use crate::{CompiledProgram, Engine, EngineError, Interrupts, RunRequest, history, notify};
 
@@ -341,42 +341,6 @@ async fn close(
         watching.finish(report.clone());
     }
     Ok(report)
-}
-
-/// The run's event feed and the reporters it fans out to.
-struct Fanout {
-    feed: Receiver<Feed>,
-    reporters: Reporters,
-}
-
-impl Fanout {
-    /// Hands the reporters the events still queued once the run has finished.
-    async fn drain(&mut self) {
-        while let Ok(next) = self.feed.try_recv() {
-            self.reporters.on(next).await;
-        }
-    }
-}
-
-/// Waits for the run `handle` started to finish, handing events to the reporters and interrupts
-/// to the run as they come.
-async fn pump(
-    handle: Result<RunHandle, ExecutorError>,
-    fanout: &mut Fanout,
-    interrupts: &mut Interrupts,
-) -> Result<vc_executor::RunSummary, EngineError> {
-    let handle = handle.map_err(|error| executor_error(&error))?;
-    let interrupter = handle.interrupter();
-    let finish = handle.finish();
-    tokio::pin!(finish);
-    loop {
-        tokio::select! {
-            biased;
-            summary = &mut finish => return summary.map_err(|e| executor_error(&e)),
-            Some(()) = interrupts.next() => interrupter.interrupt(),
-            Some(next) = fanout.feed.recv() => fanout.reporters.on(next).await,
-        }
-    }
 }
 
 /// `--set vars.name=value` as literal config vars.
