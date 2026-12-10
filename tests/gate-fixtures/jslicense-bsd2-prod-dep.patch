@@ -2,18 +2,18 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -169,6 +169,12 @@
-       jscpd:
-         specifier: 5.4.2
-         version: 5.4.2
-
+@@ -182,6 +182,12 @@
+       typescript:
+         specifier: 6.0.3
+         version: 6.0.3
++
 +  sdks/gate-fixture:
 +    dependencies:
 +      espree:
 +        specifier: 11.2.0
 +        version: 11.2.0
-+
-   sdks/typescript:
+ 
+   sdks/jest:
      dependencies:
 diff --git a/sdks/gate-fixture/package.json b/sdks/gate-fixture/package.json
 new file mode 100644
