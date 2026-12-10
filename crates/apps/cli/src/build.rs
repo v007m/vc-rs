@@ -9,7 +9,7 @@ use std::process::Command;
 use clap::Args;
 
 use crate::build_detect::{self, NODE_SDK};
-use crate::{Outcome, project};
+use crate::{Outcome, outcome, project};
 
 /// The exit code of an interrupted build, which stops the next one.
 const CANCELLED: u8 = 130;
@@ -30,20 +30,28 @@ struct Build {
     args: Vec<String>,
 }
 
+/// The builds ready to start, and why each listed SDK that cannot start cannot.
+type Planned = (Vec<Build>, Vec<Outcome>);
+
 /// `vc build`: the SDK build's exit code (0, 1, 2 or 130; any other is 70), the worst when both
-/// SDKs build; 2 with V5122 when the project lists neither.
+/// SDKs build; 2 with V5122 when the project lists neither. An SDK that cannot start counts as 2
+/// and does not stop the other's build.
 pub fn run(args: &BuildArgs, project: Option<&Path>) -> anyhow::Result<Outcome> {
     let located = match project::locate(project)? {
         Ok(located) => located,
         Err(outcome) => return Ok(outcome),
     };
     let root = located.engine.root().to_path_buf();
-    let builds = match builds(&root, args.portable) {
-        Ok(builds) => builds,
+    let (builds, refused) = match builds(&root, args.portable) {
+        Ok(planned) => planned,
         Err(outcome) => return Ok(outcome),
     };
     let vc = std::env::current_exe()?;
     let mut worst = 0;
+    for refusal in refused {
+        _ = outcome::finish(Ok(refusal));
+        worst = worse(worst, 2);
+    }
     for build in &builds {
         let code = start(build, &root, &vc);
         if code == CANCELLED {
@@ -54,22 +62,31 @@ pub fn run(args: &BuildArgs, project: Option<&Path>) -> anyhow::Result<Outcome> 
     Ok(Outcome::Exit(worst))
 }
 
-/// The builds of the SDKs the project lists: Node first, then Python.
-fn builds(root: &Path, portable: bool) -> Result<Vec<Build>, Outcome> {
-    let mut builds = Vec::new();
+/// The builds of the SDKs the project lists, Node first, then Python, and why each listed SDK
+/// that cannot build cannot.
+fn builds(root: &Path, portable: bool) -> Result<Planned, Outcome> {
+    let (mut builds, mut refused) = (Vec::new(), Vec::new());
     let mut tail = vec!["build".to_owned()];
     tail.extend(portable.then(|| "--portable".to_owned()));
     if build_detect::lists_node(root) {
-        let script = build_detect::node_script(root).map_err(|reason| node_refused(&reason))?;
-        let args = std::iter::once(script.to_string_lossy().into_owned()).chain(tail.clone()).collect();
-        builds.push(Build { sdk: "Node", program: PathBuf::from("node"), args });
+        match build_detect::node_script(root) {
+            Ok(script) => {
+                let args = std::iter::once(script.to_string_lossy().into_owned()).chain(tail.clone()).collect();
+                builds.push(Build { sdk: "Node", program: PathBuf::from("node"), args });
+            }
+            Err(reason) => refused.push(node_refused(&reason)),
+        }
     }
     if build_detect::lists_python(root) {
-        let python = build_detect::python(root).ok_or_else(no_python)?;
-        let args = ["-m", "vibranium"].map(str::to_owned).into_iter().chain(tail).collect();
-        builds.push(Build { sdk: "Python", program: python, args });
+        match build_detect::python(root) {
+            Some(python) => {
+                let args = ["-m", "vibranium"].map(str::to_owned).into_iter().chain(tail).collect();
+                builds.push(Build { sdk: "Python", program: python, args });
+            }
+            None => refused.push(no_python()),
+        }
     }
-    if builds.is_empty() {
+    if builds.is_empty() && refused.is_empty() {
         return Err(Outcome::Helped(
             "V5122: no Vibranium SDK in this project, so there is nothing to build".to_owned(),
             Some(format!(
@@ -77,7 +94,7 @@ fn builds(root: &Path, portable: bool) -> Result<Vec<Build>, Outcome> {
             )),
         ));
     }
-    Ok(builds)
+    Ok((builds, refused))
 }
 
 fn node_refused(reason: &str) -> Outcome {

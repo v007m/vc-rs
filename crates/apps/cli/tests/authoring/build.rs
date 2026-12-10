@@ -99,4 +99,18 @@ mod unix {
         assert!(said(&outside).contains("bin leads outside @v007m/vibranium-sdk"), "{}", said(&outside));
         assert!(!log.exists(), "node never started");
     }
+
+    #[test]
+    fn a_node_sdk_that_cannot_start_does_not_stop_the_python_build() {
+        let project = Project::new(&[CONFIG, PACKAGE, PYPROJECT]);
+        let (node, python) = (project.home().join("bin/node"), project.home().join("py/python"));
+        let (node_log, python_log) = (fake(&node), fake(&python));
+        let output = vc(&project, &node, &python, &["build"]);
+        assert_eq!(output.status.code(), Some(2), "the refused Node build counts as 2: {}", said(&output));
+        assert!(said(&output).contains("@v007m/vibranium-sdk is not installed"), "{}", said(&output));
+        assert!(!node_log.exists(), "node never started");
+        assert!(python_log.exists(), "the Python build still ran");
+        std::fs::write(python.with_extension("code"), "9").unwrap();
+        assert_eq!(vc(&project, &node, &python, &["build"]).status.code(), Some(70), "70 is worse than 2");
+    }
 }

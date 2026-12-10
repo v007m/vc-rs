@@ -41,7 +41,7 @@ Next to each file it writes, the SDK writes `<file>.map.json`, which maps YAML l
 | 70 | A build ended with any other code, or could not be started |
 | 130 | Cancelled |
 
-When both SDKs build, the worst code wins: 70, then 2, then 1, then 0.
+When both SDKs are listed, the worst code wins: 70, then 2, then 1, then 0. One that cannot start (not installed, or no Python found) counts as 2, and the other still builds.
 
 ## Related
 
