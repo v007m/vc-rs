@@ -46,12 +46,12 @@ pub fn run(args: &BuildArgs, project: Option<&Path>) -> anyhow::Result<Outcome> 
         Ok(planned) => planned,
         Err(outcome) => return Ok(outcome),
     };
-    let vc = std::env::current_exe()?;
     let mut worst = 0;
     for refusal in refused {
         _ = outcome::finish(Ok(refusal));
         worst = worse(worst, 2);
     }
+    let vc = std::env::current_exe()?;
     for build in &builds {
         let code = start(build, &root, &vc);
         if code == CANCELLED {
