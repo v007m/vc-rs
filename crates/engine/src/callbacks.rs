@@ -10,6 +10,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use vc_interfaces::{HookCall, HookError, HookOutput, HookRunner, Limit};
+use vc_model::{CALLBACK_ELSEWHERE, CALLBACK_WAIT};
 
 /// How many calls may wait in the channel before the server takes them.
 const CHANNEL: usize = 64;
@@ -36,6 +37,8 @@ pub struct CallbackCall {
     pub input: Value,
     /// Where the answer goes; it is closed once the engine stops waiting.
     pub reply: oneshot::Sender<Result<Value, CallbackError>>,
+    /// Told when the request has gone out: the call's wait starts then.
+    gone: Option<oneshot::Sender<()>>,
 }
 
 /// Where a call's answer comes.
@@ -45,8 +48,23 @@ impl CallbackCall {
     /// A call of callback `id` with `input`, and where its answer comes.
     #[must_use]
     pub fn new(id: &str, input: Value) -> (Self, CallbackAnswer) {
+        let (call, answer, _) = Self::tracked(id, input);
+        (call, answer)
+    }
+
+    /// Marks the request as gone out to the SDK: the engine's wait for the answer starts now,
+    /// not while the call queued for one of the calls the SDK may have waiting at once.
+    pub fn sent(&mut self) {
+        if let Some(gone) = self.gone.take() {
+            gone.send(()).ok();
+        }
+    }
+
+    /// [`CallbackCall::new`], and where [`CallbackCall::sent`] is told.
+    fn tracked(id: &str, input: Value) -> (Self, CallbackAnswer, oneshot::Receiver<()>) {
         let (reply, answer) = oneshot::channel();
-        (Self { id: id.to_owned(), input, reply }, answer)
+        let (gone, sent) = oneshot::channel();
+        (Self { id: id.to_owned(), input, reply, gone: Some(gone) }, answer, sent)
     }
 }
 
@@ -68,20 +86,29 @@ impl Callbacks {
         (Self { calls }, inbox)
     }
 
-    /// The answer of callback `id` with `input`, waiting at most `wait`, queueing included.
+    /// The answer of callback `id` with `input`, waiting at most `wait` (30 seconds when zero)
+    /// from when the request goes out; the time it queues before that is not counted.
     async fn invoke(&self, id: &str, input: Value, wait: Duration) -> Result<Value, HookError> {
-        let (call, answer) = CallbackCall::new(id, input);
-        let answered = tokio::time::timeout(wait, async {
-            self.calls.send(call).await.map_err(|_| ended())?;
-            answer.await.map_err(|_| ended())
-        });
-        match answered.await {
-            Err(_) => Err(HookError::Overran { limit: Limit::Time, line: None }),
-            Ok(Err(error)) => Err(error),
-            Ok(Ok(Ok(value))) => Ok(value),
-            Ok(Ok(Err(CallbackError::Threw(message)))) => Err(HookError::Threw { message: cut(message), line: None }),
-            Ok(Ok(Err(CallbackError::Refused(reason)))) => Err(HookError::Unavailable { reason }),
+        let (call, mut answer, sent) = CallbackCall::tracked(id, input);
+        self.calls.send(call).await.map_err(|_| ended())?;
+        tokio::select! {
+            biased;
+            replied = &mut answer => return read(replied),
+            _ = sent => {}
         }
+        let wait = if wait.is_zero() { CALLBACK_WAIT } else { wait };
+        let overran = HookError::Overran { limit: Limit::Time, line: None };
+        tokio::time::timeout(wait, answer).await.map_or(Err(overran), read)
+    }
+}
+
+/// The hook's value, or its error, from what the server `replied`.
+fn read(replied: Result<Result<Value, CallbackError>, oneshot::error::RecvError>) -> Result<Value, HookError> {
+    match replied {
+        Err(_) => Err(ended()),
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(CallbackError::Threw(message))) => Err(HookError::Threw { message: cut(message), line: None }),
+        Ok(Err(CallbackError::Refused(reason))) => Err(HookError::Unavailable { reason }),
     }
 }
 
@@ -130,16 +157,19 @@ impl HookRunner for Routed {
             return runner.call(call).await;
         };
         let Some(callbacks) = &self.callbacks else {
-            let reason = "it runs only in the test runner of the SDK that wrote it".to_owned();
-            return Err(HookError::Unavailable { reason });
+            return Err(HookError::Unavailable { reason: CALLBACK_ELSEWHERE.to_owned() });
         };
         callbacks.invoke(id, call.input.clone(), call.budget.time).await.map(HookOutput::new)
     }
 }
 
-/// `runner`, with each `callback:` hook sent through `callbacks` instead.
-pub fn routed(runner: Option<Arc<dyn HookRunner>>, callbacks: Option<Callbacks>) -> Arc<dyn HookRunner> {
-    Arc::new(Routed { runner, callbacks })
+/// `runner`, with each `callback:` hook sent through `callbacks` instead; `None` when there is
+/// neither, so the run has no hook runner and the executors say so.
+pub fn routed(runner: Option<Arc<dyn HookRunner>>, callbacks: Option<Callbacks>) -> Option<Arc<dyn HookRunner>> {
+    if runner.is_none() && callbacks.is_none() {
+        return None;
+    }
+    Some(Arc::new(Routed { runner, callbacks }))
 }
 
 #[cfg(test)]

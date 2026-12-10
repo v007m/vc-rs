@@ -2,11 +2,17 @@
 //! naming a function the SDK that wrote the overlay keeps in its own runtime.
 
 use std::fmt;
+use std::time::Duration;
 
 use crate::HookRef;
 
 /// What starts a callback in place of a hook file's function.
 pub const CALLBACK_PREFIX: &str = "callback:";
+/// Why a callback fails V5115 in a run with no channel to the SDK that wrote it (D1071).
+pub const CALLBACK_ELSEWHERE: &str = "it runs only in the test runner of the SDK that wrote it";
+/// How long a callback waits for the SDK's answer, from when its request goes out, when no
+/// `timeout:` is written or the one written is zero (D1073, D1137).
+pub const CALLBACK_WAIT: Duration = Duration::from_secs(30);
 /// The most characters a callback id has.
 const MOST_ID: usize = 64;
 

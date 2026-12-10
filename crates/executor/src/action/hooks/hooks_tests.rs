@@ -130,6 +130,15 @@ async fn without_a_runner_any_hook_fails_with_v5115() {
 }
 
 #[tokio::test]
+async fn without_a_runner_a_callback_fails_v5115_as_running_only_in_its_sdk() {
+    let mut fixture = Fixture::new();
+    let action = fixture.action(ActionKind::Function(HookRef::callback("cb1")));
+    let (report, _) = run(fixture, action, None).await;
+    assert_eq!(code(&report).as_deref(), Some("V5115"));
+    assert!(message(&report).contains(vc_model::CALLBACK_ELSEWHERE), "{}", message(&report));
+}
+
+#[tokio::test]
 async fn after_response_hooks_see_the_exchange_and_an_overrun_is_v5116() {
     let mut fixture = Fixture::new();
     let call = fixture.call("/users");

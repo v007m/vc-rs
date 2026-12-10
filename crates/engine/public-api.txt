@@ -624,6 +624,7 @@ pub vc_engine::CallbackCall::input: serde_json::value::Value
 pub vc_engine::CallbackCall::reply: tokio::sync::oneshot::Sender<core::result::Result<serde_json::value::Value, vc_engine::CallbackError>>
 impl vc_engine::CallbackCall
 pub fn vc_engine::CallbackCall::new(&str, serde_json::value::Value) -> (Self, vc_engine::CallbackAnswer)
+pub fn vc_engine::CallbackCall::sent(&mut self)
 impl core::fmt::Debug for vc_engine::CallbackCall
 pub fn vc_engine::CallbackCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct vc_engine::Callbacks

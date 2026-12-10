@@ -12,14 +12,11 @@ use std::time::Duration;
 use serde_json::Value;
 use vc_diagnostics::Code;
 use vc_interfaces::{Budget, HookCall, HookError, HookRunner, Secrets};
-use vc_model::{Api, Failure, HookModules, HookRef, Program, RequestHooks};
+use vc_model::{Api, CALLBACK_ELSEWHERE, CALLBACK_WAIT, Failure, HookModules, HookRef, Program, RequestHooks};
 
 pub use custom::judge;
 pub use redact::RuleHooks;
 pub use stage::HookStage;
-
-/// How long a `callback:` hook waits for the SDK when no `timeout:` is written (D1073).
-const CALLBACK_WAIT: Duration = Duration::from_secs(30);
 
 /// Calls hooks with the program's hook files through the run's runner, when it has one.
 #[derive(Clone)]
@@ -55,10 +52,12 @@ impl HookBridge {
     ///
     /// # Errors
     ///
-    /// The runner's [`HookError`]; [`HookError::Unavailable`] when the run has no runner.
+    /// The runner's [`HookError`]; [`HookError::Unavailable`] when the run has no runner, which
+    /// for a callback means no channel to the SDK that wrote it either.
     pub async fn call(&self, hook: &HookRef, input: Value) -> Result<Value, HookError> {
         let Some(runner) = &self.runner else {
-            return Err(HookError::Unavailable { reason: "this run has no hook runner".to_owned() });
+            let reason = hook.callback_id().map_or("this run has no hook runner", |_| CALLBACK_ELSEWHERE);
+            return Err(HookError::Unavailable { reason: reason.to_owned() });
         };
         let mut call = HookCall::new(self.modules.clone(), hook.clone(), input).with_secrets(self.secrets.clone());
         let waits = hook.callback_id().map(|_| CALLBACK_WAIT);

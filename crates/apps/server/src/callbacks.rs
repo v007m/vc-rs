@@ -83,8 +83,9 @@ impl Caller {
     }
 }
 
-/// Sends `call` as request `key` once fewer than [`MOST_WAITING`] calls wait, then gives the run
-/// the SDK's answer, or cancels the request once the run stops waiting.
+/// Sends `call` as request `key` once fewer than [`MOST_WAITING`] calls wait, tells the run it
+/// went out (its wait starts then), then gives the run the SDK's answer, or cancels the request
+/// once the run stops waiting.
 async fn invoke(
     mut call: CallbackCall,
     (key, answered): (String, oneshot::Receiver<Answer>),
@@ -93,6 +94,7 @@ async fn invoke(
     let Some(permit) = until_closed(&mut call, permits.acquire_owned()).await.and_then(Result::ok) else { return };
     let params = json!({"id": call.id, "input": call.input});
     if out.send(json!({"jsonrpc": "2.0", "id": key, "method": "callback.invoke", "params": params})).await.is_ok() {
+        call.sent();
         match until_closed(&mut call, answered).await.and_then(Result::ok) {
             Some(answer) => drop(call.reply.send(answer.map_err(CallbackError::Threw))),
             None => drop(out.send(json!({"jsonrpc": "2.0", "method": "$/cancelRequest", "params": {"id": key}})).await),

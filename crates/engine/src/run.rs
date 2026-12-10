@@ -193,7 +193,7 @@ impl Engine {
         prepared: &Prepared,
         (inputs, plugins, secured): (RunInputs, &Hosts, &Secured),
     ) -> ActionCx {
-        let hooks = Some(crate::callbacks::routed(self.hook_runner(&prepared.program), prepared.callbacks.clone()));
+        let hooks = crate::callbacks::routed(self.hook_runner(&prepared.program), prepared.callbacks.clone());
         let rules =
             MaskRules::standard().with_hooks(RuleHooks::new(hooks.clone(), inputs.secrets.clone()), &prepared.program);
         let auth = self.auth(Arc::clone(&secured.transport), plugins);

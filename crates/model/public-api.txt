@@ -3026,7 +3026,9 @@ pub fn vc_model::VarName::deserialize<__D>(__D) -> core::result::Result<Self, <_
 pub const vc_model::AUTH_NEEDS: [(&str, &[&str]); 13]
 pub const vc_model::AUTH_OWN_NEEDS: [(&str, &[&str]); 1]
 pub const vc_model::BUILD_ROOTS: [&str; 2]
+pub const vc_model::CALLBACK_ELSEWHERE: &str
 pub const vc_model::CALLBACK_PREFIX: &str
+pub const vc_model::CALLBACK_WAIT: core::time::Duration
 pub const vc_model::CONFIG_FILES: [&str; 2]
 pub const vc_model::DEFAULT_KEEP: u32
 pub const vc_model::DEFAULT_MAX_BODY: vc_model::Size
