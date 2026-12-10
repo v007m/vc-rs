@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
@@ -159,6 +160,8 @@ pub struct RunValues {
     pipes: PipeRegistry,
     secrets: Arc<Value>,
     inputs: RunInputs,
+    /// The last `id` a `jsonrpc` request of the run sent (D1143).
+    request_ids: AtomicU64,
 }
 
 impl fmt::Debug for RunValues {
@@ -200,6 +203,7 @@ impl RunValues {
             secrets: Arc::new(inputs.secrets.iter().map(|(name, secret)| (name, secret.expose())).collect()),
             active,
             inputs,
+            request_ids: AtomicU64::new(0),
         }
     }
 
@@ -286,6 +290,12 @@ impl RunValues {
     #[must_use]
     pub const fn inputs(&self) -> &RunInputs {
         &self.inputs
+    }
+
+    /// The `id` of the run's next `jsonrpc` request: 1, then 2 and on, each sent once in the run
+    /// whichever task sends it (D1143).
+    pub fn request_id(&self) -> u64 {
+        self.request_ids.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
     }
 }
 

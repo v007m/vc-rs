@@ -227,6 +227,7 @@ Top level of an `*.api.yaml` file:
 | `type` | What the file's apis speak, default `http` | [type](/vc-rs/reference/syntax/type/) |
 | `graphql` | Defaults for a `type: graphql` file's apis: `path` and `schema` | [graphql](/vc-rs/reference/syntax/graphql/) |
 | `grpc` | The `service`, and the `proto` or `reflection`, of a `type: grpc` file's apis | [grpc](/vc-rs/reference/syntax/grpc/) |
+| `jsonrpc` | Defaults for a `type: jsonrpc` file's apis: `path` | [jsonrpc](/vc-rs/reference/syntax/jsonrpc/) |
 | `sse` | Defaults for a `type: sse` file's apis: `reconnect` | [type](/vc-rs/reference/syntax/type/) |
 | `source` | The OpenAPI document the file was imported from | [source](/vc-rs/reference/syntax/source/) |
 | `baseUrl` | Prefix for every path | [baseUrl](/vc-rs/reference/syntax/base-url/) |
@@ -253,6 +254,7 @@ Each entry in `apis`:
 | `timeout` | Request timeout | [timeout](/vc-rs/reference/syntax/timeout/) |
 | `graphql` | The query, variables and operation of a `graphql` api | [graphql](/vc-rs/reference/syntax/graphql/) |
 | `grpc` | The `rpc` of a `grpc` api | [grpc](/vc-rs/reference/syntax/grpc/) |
+| `jsonrpc` | The `method` and `params` of a `jsonrpc` api | [jsonrpc](/vc-rs/reference/syntax/jsonrpc/) |
 | `http` | Transport settings: `http.retry` | [http.retry](/vc-rs/reference/syntax/http-retry/) |
 | `sse` | Stream settings of an `sse` api: `reconnect` | [type](/vc-rs/reference/syntax/type/) |
 | `exchange` | What a stream call sends and waits for, on an `sse`, `websocket` or streaming `grpc` api | [type](/vc-rs/reference/syntax/type/) |
@@ -334,6 +336,7 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 | `body` | `match`, `equals`, `schema` and `size` on the body | [expect.body](/vc-rs/reference/syntax/expect-body/), [body.size](/vc-rs/reference/syntax/body-size/) |
 | `statusMessage`, `trailers` | A `grpc` response's message and trailers | [grpc](/vc-rs/reference/syntax/grpc/) |
 | `errors`, `messages` | GraphQL errors, and the messages of a stream call | [graphql](/vc-rs/reference/syntax/graphql/), [type](/vc-rs/reference/syntax/type/) |
+| `error` | A JSON-RPC answer's `error` | [jsonrpc](/vc-rs/reference/syntax/jsonrpc/) |
 | `timing` | Time per phase | [expect.timing](/vc-rs/reference/syntax/timing/) |
 | `cel` | Named CEL expressions | [expect.cel](/vc-rs/reference/syntax/cel/) |
 | `custom` | Your own functions | [expect.custom](/vc-rs/reference/syntax/custom/) |

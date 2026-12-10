@@ -209,6 +209,9 @@ export const custom = (fn: string | InlineCheck): Check =>
 /** A `graphql` api's `errors`: `errors([])` (none), a list of expected errors, or a matcher. */
 export const errors = (value: Valueish): Check => new Check(['errors'], value, captureSite());
 
+/** A `jsonrpc` answer's `error`, matched per path as `body.match`: `error({ code: -32001 })`. */
+export const error = (value: Valueish): Check => new Check(['error'], value, captureSite());
+
 /** A matcher on the messages a stream call received: `messages({$none: {type: 'close'}})`. */
 export const messages = (value: Valueish): Check => new Check(['messages'], value, captureSite());
 

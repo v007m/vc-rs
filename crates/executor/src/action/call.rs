@@ -106,7 +106,7 @@ impl CallExecutor {
         let mut checks = trip.judge(&render, (&*expected, subject(&response, &answer.exchange))).await;
         checks.extend(answer.checks.into_iter().map(|check| render.redactor().check(check)));
         let exchange = answer.exchange;
-        let held = Held::new(runtime.errors(&response));
+        let held = Held::new(runtime.errors(&response)).judged_as(runtime.protocol());
         let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
         let warnings = masked(&request.cx.redactor, render.warnings().into_iter().chain(report.warnings)).await;

@@ -5,7 +5,7 @@ import { captureSite } from './site.js';
 import { type Matcher } from './matchers.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
-export type ApiType = 'http' | 'graphql' | 'sse' | 'websocket' | 'grpc';
+export type ApiType = 'http' | 'graphql' | 'sse' | 'websocket' | 'grpc' | 'jsonrpc';
 
 /** Transport retry of one request (`http.retry`). */
 export type HttpRetry =
@@ -102,6 +102,11 @@ export class ApiBuilder extends RequestNode {
   /** A `graphql` api's operation: its document (text or `file('…')`), name and variables. */
   graphql(document: Valueish, options: GraphqlOperation = {}): this {
     return this.with('graphql', { document, ...options });
+  }
+
+  /** A `jsonrpc` api's method, sent as written, and its params (a map or a list). */
+  jsonrpc(method: string, params?: Valueish): this {
+    return this.with('jsonrpc', params === undefined ? { method } : { method, params });
   }
 
   /** A `grpc` api's method on the file's service. */

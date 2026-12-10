@@ -313,9 +313,10 @@ File-level keys:
 | Key | Type | Purpose |
 | --- | --- | --- |
 | `name` | text | Shown in listings |
-| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc` | What the file's apis speak, the default for each api (see Api types); `http` when left out (D342, D376, D780) |
+| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc`, `jsonrpc` | What the file's apis speak, the default for each api (see Api types); `http` when left out (D342, D376, D780, D1142) |
 | `graphql.path` | template | The `path` of each `graphql` api in the file that sets none; `/graphql` when left out. Only on a `type: graphql` file: on a file of another type it is V2213, with a certain fix that removes it (D343) |
 | `graphql.schema` | `$file` | The schema the file's documents are checked against (D347): an SDL file (`.graphql`, `.gql`, `.graphqls`) or an introspection result (`.json`), relative to the api file. See Api types |
+| `jsonrpc.path` | template | The `path` of each `jsonrpc` api in the file that sets none; `/` when left out. Only on a `type: jsonrpc` file: on a file of another type it is V2213, with a certain fix that removes it (D1143) |
 | `grpc.service` | text | The full name of the service the file's `grpc` apis call (`shop.v1.Orders`); required on a file with `grpc` apis (V1005, D782) |
 | `grpc.proto`, `grpc.reflection` | text; boolean | Where the service's descriptors come from, exactly one of them (V2201): a `.proto` under a `grpc.protoRoots` folder (`shop/v1/orders.proto`), or `reflection: true` to ask the server at run time. See Api types. `vc import grpc` drafts the whole file (D840–D843) |
 | `sse.reconnect` | boolean | The `sse.reconnect` of each `sse` api in the file that sets none; `false` when left out (D385). Only on a `type: sse` file: on a file of another type it is V2213, with a certain fix that removes it |
@@ -334,15 +335,16 @@ Each item in `apis`:
 | --- | --- | --- | --- |
 | `id` | camelCase, required | — | Reference, e.g. `create` → `users#create` |
 | `name` | text | — | Shown in listings |
-| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc` | the file's, else `http` | What the api speaks; decides which keys apply to it (see Api types, D342, D376, D780) |
+| `type` | `http`, `graphql`, `sse`, `websocket`, `grpc`, `jsonrpc` | the file's, else `http` | What the api speaks; decides which keys apply to it (see Api types, D342, D376, D780, D1142) |
 | `grpc.rpc` | text | required on `grpc` | The method of the file's `grpc.service` the api calls (`GetOrder`); only on a `grpc` api (D852; `rpc:` is the old spelling, V1019) |
 | `graphql.document`, `graphql.variables`, `graphql.operationName` | text or `$file`; map of templates; text | `document` required on `graphql` | The operation a `graphql` api sends (see Api types); only on a `graphql` api (D852) |
+| `jsonrpc.method`, `jsonrpc.params` | text; map or list of templates | `method` required on `jsonrpc` | The JSON-RPC 2.0 call a `jsonrpc` api sends (see Api types); only on a `jsonrpc` api (D1143) |
 | `method` | `GET` `POST` `PUT` `PATCH` `DELETE` `HEAD` `OPTIONS` | `GET` | HTTP method |
-| `path` | template | required, except on `graphql`: there the file's `graphql.path`, else `/graphql` | Appended to `baseUrl`, e.g. `/users/${var.id}`; starts with `/` unless it is a full URL or starts with a template (V4005); a path parameter is `${var.name}`, never `{name}` (V4006). Literal text is sent as written; each `${…}` value is percent-encoded as one segment, so a `/`, `?`, `#`, `%` or space in it stays data and `.` or `..` names no other path (D278). A value before the first `/` is sent as written only when it is an absolute `http(s)://` URL (`${var.usersUrl}/users`), and one after a literal `?` is encoded as a query value. The `urlEncode` pipe is not needed, and is not applied twice (V4007) |
+| `path` | template | required, except on `graphql` and `jsonrpc`: there the file's `graphql.path`, else `/graphql`, or its `jsonrpc.path`, else `/` | Appended to `baseUrl`, e.g. `/users/${var.id}`; starts with `/` unless it is a full URL or starts with a template (V4005); a path parameter is `${var.name}`, never `{name}` (V4006). Literal text is sent as written; each `${…}` value is percent-encoded as one segment, so a `/`, `?`, `#`, `%` or space in it stays data and `.` or `..` names no other path (D278). A value before the first `/` is sent as written only when it is an absolute `http(s)://` URL (`${var.usersUrl}/users`), and one after a literal `?` is encoded as a query value. The `urlEncode` pipe is not needed, and is not applied twice (V4007) |
 | `vars` | map | — | Defaults for this api; callers override them |
 | `query` | map of templates | — | Query string |
 | `headers` | map of templates | — | Merged over the file's headers |
-| `body` | see Request body | none | Request body; not on a `graphql` api (V2213) |
+| `body` | see Request body | none | Request body; not on a `graphql` or `jsonrpc` api (V2213) |
 | `auth` | auth ID, `none`, or `use` + `vars` | the file's | Overrides the file's auth |
 | `timeout` | duration | `defaults.timeout` | One request attempt: a retried request gets it again each time |
 | `http.retry` | as in config | config's `http.retry` | Transport retry for this api; keys given here replace the config's (D143) |
@@ -361,9 +363,9 @@ Each item in `apis`:
 
 An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.verify` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix.
 
-Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `graphql.document`, a `grpc` api needs `grpc.rpc`. One that leaves its key out is V1005.
+Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `graphql.document`, a `grpc` api needs `grpc.rpc`, a `jsonrpc` api needs `jsonrpc.method`. One that leaves its key out is V1005.
 
-`http` takes every key above but `sse` and `expect.errors`. `jsonrpc` follows in its own issue.
+`http` takes every key above but `sse`, `expect.errors` and `expect.error`.
 
 `graphql` (D343) sends one GraphQL operation as a JSON `POST` and reads the response as HTTP:
 
@@ -402,6 +404,38 @@ apis:
       body:
         match:
           data.user.id: ${var.userId}
+```
+
+`jsonrpc` (D1142) sends one JSON-RPC 2.0 call as a JSON `POST` and reads the answer as HTTP:
+
+- `method` and `body` do not apply on the api, nor `body` on a test or step that calls it (V2213): the request is always `POST`, and a test changes the call through `vars`. `query` keeps its meaning of the URL's query string.
+- `path` is the api's own, else its file's `jsonrpc.path`, else `/`. A `jsonrpc` block on a file of another type is V2213, and an api of another type in a `jsonrpc` file (`type: http`) does not read it, so it needs its own `path` (V1005).
+- `jsonrpc` (D1143) takes `method` (required, V1005; text) and `params` (a map or a list of templates, left out of the request when unset; a scalar is not refused, but sent as written, and a server answers it with -32602). Any other key is V1004, with the close key as its certain fix. `method` is literal text, never a template, as a GraphQL `document` is: a `${…}` in it is sent as written. The request body is `{"jsonrpc": "2.0", "method": …, "params": …, "id": n}`, its keys in that JSON object's sorted order; `n` is a whole number unique within the run, so two calls never share one.
+- `content-type: application/json` and `accept: application/json` are added only when no level sets that header, as on `graphql`.
+- Auth, `headers`, `query`, `http.retry`, `timeout`, `expect`, `save`, `saveOn`, `cleanup`, hooks and `deprecated` keep their meaning. The response is the raw HTTP answer, so `body.match` reads `result.name` or `jsonrpc`. A call changes the service for the agents policy unless its `effect` says otherwise (D849).
+- `expect.error` (D1144) checks the answer's `error` member, matched as `body.match` matches the body: each key is a dotted path into the error, its value a literal or a matcher, and keys left out are not compared, so `{code: -32001, message: {$contains: user}}` passes when the error carries `data` too. It applies only to a `jsonrpc` api (V2213 elsewhere), and `expect.errors` does not apply to one. A JSON-RPC server answers its errors with a `200`, so when `expect.error` is not written, an answer with an `error` fails with V5139, naming its code and message ("the answer is a JSON-RPC error: -32001 No such user"). With it, an answer with a `result` fails, saying so. `error` is one check for D123, so a test's `error` replaces its api's.
+- A 2xx answer that is not JSON-RPC (not a JSON object with `jsonrpc: "2.0"` and a `result` or an object `error`) fails with V5139 even without `expect.error`; another status is left to the status check.
+- An answer with an `error` registers no `cleanup`, and the default `save` does not run, even when `expect.error` judged it (D1145); an explicit `saveOn` is status only, as on `graphql`.
+- A batch (a JSON list of calls) and a notification (a call with no `id`, which gets no answer) are sent as a plain `http` api with a `body`, in a file of their own or with `type: http` (D1146).
+
+```yaml
+# services/rpc/rpc.api.yaml
+type: jsonrpc
+baseUrl: ${var.rpcUrl}
+jsonrpc:
+  path: /rpc
+apis:
+  - id: getUser
+    vars:
+      userId: "1"
+    jsonrpc:
+      method: users.get
+      params:
+        id: ${var.userId}
+    expect:
+      body:
+        match:
+          result.id: ${var.userId}
 ```
 
 `sse` and `websocket` (D376, #92, #93) are checked as below, and their calls run as Streams describes (`docs/design/streams.md`). Both open over the HTTP adapter (D427, D428): an `sse` call as a streamed response, and a `websocket` call as an HTTP/1.1 upgrade, whose `baseUrl` may be `ws://`, `wss://`, `http://` or `https://` (D460). An engine built with no stream transport fails such a call before anything is sent, with "`websocket` calls need a stream transport, and none is set".
@@ -1052,6 +1086,7 @@ beforeEach:
 | `cel.<label>` | CEL expression that must be true; variables are the roots available there (see Templates and references); write `response.body`, not `body` (D125, D150) | `has items: size(response.body.items) > 0` |
 | `custom` | list of functions, `- function: path#export` | `- function: ../../hooks/checks.ts#isSorted` |
 | `errors` | `[]`, `{$empty: false}`, a list of expected errors, or a matcher on them; only on a `graphql` api (else V2213, D345, D360); unwritten, errors fail the call (D855) | `errors: [{code: FORBIDDEN, path: user.secretNote}]` |
+| `error` | a JSON-RPC answer's `error`, matched as `body.match` matches the body; only on a `jsonrpc` api (else V2213, D1144); unwritten, an error fails the call (V5139) | `error: {code: -32001, message: {$contains: user}}` |
 | `messages` | a matcher on the list of messages a stream call received; each message check is a map of its fields (see Streams); only on an `sse`, `websocket` or streaming `grpc` api (else V2213, D380, D389) | `messages: {$none: {type: close}}` |
 | `replace` | `true`: drop every inherited check and keep only the ones written here (D123) | `replace: true` |
 

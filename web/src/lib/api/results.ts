@@ -22,6 +22,7 @@ const kindLabel: Readonly<Record<CheckKind, string>> = {
   [CheckKind.MESSAGES]: 'messages',
   [CheckKind.STATUS_MESSAGE]: 'status message',
   [CheckKind.TRAILER]: 'trailer',
+  [CheckKind.ERROR]: 'error',
 };
 
 const decoder = new TextDecoder();

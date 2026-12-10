@@ -25,9 +25,9 @@ An api file lives at `services/<service>/<name>.api.yaml`. `apis` is a top-level
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | [`id`](/vc-rs/reference/syntax/id/) | camelCase string | — | yes | Unique within the file. Called as `<fileId>#<id>` |
-| [`path`](/vc-rs/reference/syntax/path/) | template string | on `graphql`: the file's `graphql.path`, else `/graphql` | except on `graphql` | Joined to the file's `baseUrl` |
+| [`path`](/vc-rs/reference/syntax/path/) | template string | on `graphql`: the file's `graphql.path`, else `/graphql`; on `jsonrpc`: the file's `jsonrpc.path`, else `/` | except on `graphql` and `jsonrpc` | Joined to the file's `baseUrl` |
 | [`name`](/vc-rs/reference/syntax/name/) | string | — | no | Free text for people |
-| [`type`](/vc-rs/reference/syntax/type/) | `http`, `graphql`, `sse`, `websocket`, `grpc` | the file's, else `http` | no | What the api speaks; decides which keys apply |
+| [`type`](/vc-rs/reference/syntax/type/) | `http`, `graphql`, `sse`, `websocket`, `grpc`, `jsonrpc` | the file's, else `http` | no | What the api speaks; decides which keys apply |
 | [`method`](/vc-rs/reference/syntax/method/) | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` | `GET` | no | |
 | [`vars`](/vc-rs/reference/syntax/vars/) | map | — | no | The api's inputs, with defaults any caller can override |
 | [`query`](/vc-rs/reference/syntax/query/) | map | — | no | Query string |
@@ -37,6 +37,7 @@ An api file lives at `services/<service>/<name>.api.yaml`. `apis` is a top-level
 | [`timeout`](/vc-rs/reference/syntax/timeout/) | duration | `defaults.timeout` | no | Per request attempt |
 | [`graphql`](/vc-rs/reference/syntax/graphql/) | map with `document`, `variables`, `operationName` | — | on `graphql` (`document`) | The operation a `graphql` api sends |
 | [`grpc.rpc`](/vc-rs/reference/syntax/grpc/) | text | — | on `grpc` | The method of the file's `grpc.service` the api calls |
+| [`jsonrpc`](/vc-rs/reference/syntax/jsonrpc/) | map with `method`, `params` | — | on `jsonrpc` (`method`) | The call a `jsonrpc` api sends |
 | [`http.retry`](/vc-rs/reference/syntax/http-retry/) | a count, or `max`, `on`, `methods`, `backoff` | — | no | Transport retries |
 | `exchange` | list of `send` and `receive` items | none: read until the server closes | no | What a stream call sends and waits for; only on an `sse` or `websocket` api, or a streaming `grpc` one |
 | [`sse.reconnect`](/vc-rs/reference/syntax/type/) | boolean | the file's, else `false` | no | Only on an `sse` api: open the stream once more when it ends early |

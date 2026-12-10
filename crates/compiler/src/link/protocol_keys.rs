@@ -47,8 +47,8 @@ impl Inherited {
     }
 }
 
-/// The types with a block of their own on an api file, named after the type (D343).
-const FILE_BLOCKS: [Protocol; 3] = [Protocol::Graphql, Protocol::Sse, Protocol::Grpc];
+/// The types with a block of their own on an api file, named after the type (D343, D1143).
+const FILE_BLOCKS: [Protocol; 4] = [Protocol::Graphql, Protocol::Sse, Protocol::Grpc, Protocol::Jsonrpc];
 
 /// One place keys are written: the keys the shape knows there, and those the type takes.
 struct Place<'k> {

@@ -222,10 +222,14 @@ async fn checked(masking: &Masking<'_>, mut check: CheckResult) -> CheckResult {
     rediffed(CheckResult { expected, actual, error, ..check })
 }
 
-/// The path in the body a `body.match` check reads; empty for every other check.
+/// The path in the body a `body.match` check reads, or an `expect.error` check under the body's
+/// `error` (D1144); empty for every other check.
 fn body_path(check: &CheckResult) -> Vec<Segment> {
     match &check.target {
         Some(path) if check.kind == CheckKind::Match => path.segments.clone(),
+        Some(path) if check.kind == CheckKind::Error => {
+            std::iter::once(Segment::Key("error".to_owned())).chain(path.segments.iter().cloned()).collect()
+        }
         _ => Vec::new(),
     }
 }

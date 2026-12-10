@@ -212,6 +212,11 @@ def errors(value: Valueish) -> Check:
     return Check(("errors",), value, capture_site())
 
 
+def error(value: Valueish) -> Check:
+    """A `jsonrpc` answer's `error`, matched per path as `body.match`: `error({"code": -32001})`."""
+    return Check(("error",), value, capture_site())
+
+
 def messages(value: Valueish) -> Check:
     return Check(("messages",), value, capture_site())
 

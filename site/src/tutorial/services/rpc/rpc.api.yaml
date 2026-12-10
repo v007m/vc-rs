@@ -1,55 +1,40 @@
 # yaml-language-server: $schema=https://v007m.github.io/vc-rs/schema/api.schema.json
 # rpc · api file · keys: https://v007m.github.io/vc-rs/reference/syntax/apis/
 name: Users over JSON-RPC
+type: jsonrpc
 baseUrl: ${var.usersUrl}
+jsonrpc:
+  path: /rpc
 
 apis:
   - id: getUser
     name: Get a user
-    method: POST
-    path: /rpc
     effect: read
     vars:
       userId: "1"
-    body:
-      jsonrpc: "2.0"
+    jsonrpc:
       method: users.get
       params:
         id: ${var.userId}
-      id: 1
-    expect:
-      body:
-        match:
-          error: {$exists: false}
+
+  - id: removeUser
+    name: Remove a user, which the demo has no method for
+    jsonrpc:
+      method: users.remove
+      params:
+        id: "1"
 
   - id: createUser
     name: Create a user
-    method: POST
-    path: /rpc
     vars:
       name: Katherine Johnson
       email: katherine@example.com
-    body:
-      jsonrpc: "2.0"
+    jsonrpc:
       method: users.create
       params:
         name: ${var.name}
         email: ${var.email}
-      id: 1
-    expect:
-      body:
-        match:
-          error: {$exists: false}
     cleanup:
       call: users#deleteUser
       vars:
         id: ${response.body.result.id}
-
-  - id: getTwoUsers
-    name: Get two users in one batch
-    method: POST
-    path: /rpc
-    effect: read
-    body:
-      - {jsonrpc: "2.0", method: users.get, params: {id: "1"}, id: 1}
-      - {jsonrpc: "2.0", method: users.get, params: {id: "0"}, id: 2}

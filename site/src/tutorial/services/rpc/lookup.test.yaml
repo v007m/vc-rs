@@ -14,25 +14,13 @@ tests:
     vars:
       userId: "0"
     expect:
-      status: 200
-      body:
-        match:
-          error: {$exists: true}
-          error.code: -32001
-          error.message: No such user
-          result: {$exists: false}
+      error:
+        code: -32001
+        message: No such user
 
   - id: rejectsUnknownMethod
     name: Rejects a method it does not have
-    call: rpc#getUser
-    body:
-      jsonrpc: "2.0"
-      method: users.remove
-      params:
-        id: "1"
-      id: 1
+    call: rpc#removeUser
     expect:
-      body:
-        match:
-          error: {$exists: true}
-          error.code: -32601
+      error:
+        code: -32601

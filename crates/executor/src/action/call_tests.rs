@@ -503,7 +503,7 @@ async fn its_debug_names_the_matchers_and_the_protocol_runtimes() {
     assert!(shown.starts_with("CallExecutor { matchers: "), "{shown}");
     assert!(
         shown.contains(
-            "runtimes: ProtocolRuntimes { runtimes: [HttpRuntime, GraphqlRuntime, SseRuntime, WebsocketRuntime, GrpcRuntime] }"
+            "runtimes: ProtocolRuntimes { runtimes: [HttpRuntime, GraphqlRuntime, SseRuntime, WebsocketRuntime, GrpcRuntime, JsonrpcRuntime] }"
         ),
         "{shown}"
     );

@@ -10,6 +10,7 @@ use vc_model::{Action, ActionId, Api, Exchange, Failure, Protocol, RenderedReque
 use super::descriptors::Descriptors;
 use super::graphql::GraphqlRuntime;
 use super::grpc::GrpcRuntime;
+use super::jsonrpc::JsonrpcRuntime;
 use super::request;
 use super::sse::SseRuntime;
 use super::stream::StreamRuntime;
@@ -93,6 +94,7 @@ impl ProtocolRuntimes {
             Arc::new(SseRuntime),
             Arc::new(WebsocketRuntime),
             Arc::new(GrpcRuntime::default()),
+            Arc::new(JsonrpcRuntime),
         ];
         Self { runtimes }
     }

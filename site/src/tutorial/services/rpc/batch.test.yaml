@@ -1,7 +1,7 @@
 tests:
   - id: answersBatch
     name: Answers a batch with one response per request
-    call: rpc#getTwoUsers
+    call: rpc.http#getTwoUsers
     expect:
       body:
         match:

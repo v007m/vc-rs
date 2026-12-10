@@ -83,6 +83,7 @@ fn outcome(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> Outcome {
         CheckKind::Schema => schema_check(judge, check, subject.response.get("body")),
         CheckKind::Custom => pending("the custom check's function did not run", Code::V5103),
         CheckKind::Errors => errors_check(judge, check, subject.response.get("body")),
+        CheckKind::Error => error_check(judge, check, subject.response.get("body")),
         CheckKind::Messages => matched(judge, check, at("messages")),
     }
 }
@@ -99,6 +100,24 @@ fn errors_check(judge: &Judge<'_>, check: &Check, body: Option<&Value>) -> Outco
             code: Code::V5123,
         },
     }
+}
+
+/// An `expect.error` check on a JSON-RPC answer's `error`, read as `body.match` reads the body
+/// (D1144); an answer without one fails with what it has instead.
+fn error_check(judge: &Judge<'_>, check: &Check, body: Option<&Value>) -> Outcome {
+    let Some(error) = body.and_then(|body| body.get("error")) else {
+        let result = body.and_then(|body| body.get("result"));
+        let what =
+            if result.is_some() { "the answer has a `result`, not an `error`" } else { "the answer has no `error`" };
+        return Outcome {
+            actual: result.cloned(),
+            expected: judge.expected(&check.matcher),
+            verdict: Err(what.to_owned()),
+            code: Code::V5101,
+        };
+    };
+    let path = check.target.as_ref().map_or(&[][..], |path| path.segments.as_slice());
+    matched(judge, check, vc_template::select("error", error, path).ok())
 }
 
 /// `check` on `actual`; a failure shows what its matcher reports, else `actual`.

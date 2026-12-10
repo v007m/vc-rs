@@ -18,6 +18,7 @@ mod held;
 mod hooks;
 mod http_retry;
 mod inline;
+mod jsonrpc;
 mod live;
 mod looping;
 mod media;

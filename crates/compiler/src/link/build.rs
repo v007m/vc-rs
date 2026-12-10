@@ -17,6 +17,7 @@ mod graphql;
 mod grpc;
 mod http_retry;
 mod items;
+mod jsonrpc;
 mod load;
 #[cfg(test)]
 mod load_tests;

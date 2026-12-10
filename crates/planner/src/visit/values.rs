@@ -20,6 +20,7 @@ impl<V: Visit> Walker<'_, V> {
             BodySpec::None => {}
             BodySpec::Json(value) => self.value(value),
             BodySpec::Graphql(graphql) => self.value(&graphql.variables),
+            BodySpec::Jsonrpc(jsonrpc) => self.values(&jsonrpc.params),
             BodySpec::Text(template) | BodySpec::File(template) | BodySpec::Base64(template) => {
                 self.template(template);
             }

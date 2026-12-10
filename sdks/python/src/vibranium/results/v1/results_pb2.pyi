@@ -40,6 +40,7 @@ class CheckKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CHECK_KIND_MESSAGES: _ClassVar[CheckKind]
     CHECK_KIND_STATUS_MESSAGE: _ClassVar[CheckKind]
     CHECK_KIND_TRAILER: _ClassVar[CheckKind]
+    CHECK_KIND_ERROR: _ClassVar[CheckKind]
 
 class Protocol(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -71,6 +72,7 @@ CHECK_KIND_ERRORS: CheckKind
 CHECK_KIND_MESSAGES: CheckKind
 CHECK_KIND_STATUS_MESSAGE: CheckKind
 CHECK_KIND_TRAILER: CheckKind
+CHECK_KIND_ERROR: CheckKind
 PROTOCOL_UNSPECIFIED: Protocol
 PROTOCOL_HTTP1: Protocol
 PROTOCOL_HTTP2: Protocol

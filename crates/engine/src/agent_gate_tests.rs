@@ -197,8 +197,8 @@ async fn a_denied_call_has_no_approve_help() {
 }
 
 /// One api of each non-HTTP protocol: a socket that only listens and one that sends, a GraphQL
-/// mutation, an SSE stream and a gRPC call.
-const PROTOCOLS: [(&str, &str); 6] = [
+/// mutation, an SSE stream, a gRPC call and a JSON-RPC call.
+const PROTOCOLS: [(&str, &str); 7] = [
     (
         "vibranium.config.yaml",
         "syntaxVersion: 2\nvars: {baseUrl: 'http://x'}\nprofiles:\n  - id: dev\n    default: true\n  - id: staging\n    agents: {run: allow, call: {read: allow, change: ask}}\n",
@@ -214,6 +214,10 @@ const PROTOCOLS: [(&str, &str); 6] = [
     (
         "services/order/order.api.yaml",
         "type: grpc\nbaseUrl: ${var.baseUrl}\ngrpc:\n  service: orders.v1.OrderService\n  proto: orders/v1/orders.proto\napis:\n  - id: getOrder\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n  - id: looksUp\n    effect: read\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n  - id: forgets\n    effect: delete\n    grpc: {rpc: GetOrder}\n    body: {orderId: x}\n",
+    ),
+    (
+        "services/rpc/rpc.api.yaml",
+        "type: jsonrpc\nbaseUrl: ${var.baseUrl}\njsonrpc:\n  path: /rpc\napis:\n  - id: getUser\n    jsonrpc: {method: users.get}\n  - id: readsUser\n    effect: read\n    jsonrpc: {method: users.get}\n",
     ),
     (
         "services/feed/feed.test.yaml",
@@ -241,6 +245,7 @@ fn each_protocol_sends_the_methods_its_rule_names() {
     assert_eq!(reached_by(&program, "feed#events"), [Method::Get]);
     assert_eq!(reached_by(&program, "shop#drops"), [Method::Post], "a GraphQL mutation is a POST");
     assert_eq!(reached_by(&program, "order#getOrder"), [Method::Post], "a gRPC call counts as a POST");
+    assert_eq!(reached_by(&program, "rpc#getUser"), [Method::Post], "a JSON-RPC call is a POST");
 }
 
 #[test]
@@ -298,12 +303,13 @@ fn a_graphql_document_that_is_not_plainly_a_query_changes() {
 }
 
 #[test]
-fn http_methods_sse_and_sockets_have_their_methods_effects_and_a_grpc_call_changes() {
+fn http_methods_sse_and_sockets_have_their_methods_effects_and_a_grpc_or_jsonrpc_call_changes() {
     let program = protocols();
     assert_eq!(effects_of(&program, "feed#listens"), [Effect::Read]);
     assert_eq!(effects_of(&program, "feed#chats"), [Effect::Read, Effect::Change], "a send changes");
     assert_eq!(effects_of(&program, "feed#events"), [Effect::Read]);
     assert_eq!(effects_of(&program, "order#getOrder"), [Effect::Change]);
+    assert_eq!(effects_of(&program, "rpc#getUser"), [Effect::Change], "a JSON-RPC method's effect is not known");
 }
 
 #[test]
@@ -311,6 +317,7 @@ fn an_apis_own_effect_wins_over_what_its_protocol_says() {
     let program = protocols();
     assert_eq!(effects_of(&program, "order#looksUp"), [Effect::Read]);
     assert_eq!(effects_of(&program, "order#forgets"), [Effect::Delete]);
+    assert_eq!(effects_of(&program, "rpc#readsUser"), [Effect::Read]);
     let engine = engine_over(&LOGIN, &MemoryApprovals::new());
     let prepared = engine.prepare(&PlanRequest::default(), Extra::default()).unwrap();
     let reached = call_reach(&prepared.program, calling(&prepared.program, "users#me"), true);

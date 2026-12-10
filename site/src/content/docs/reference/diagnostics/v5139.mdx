@@ -1,0 +1,90 @@
+---
+title: "V5139 — A JSON-RPC answer is an error, or is not a JSON-RPC answer"
+description: "A jsonrpc api's call got an answer with an error member, and no expect.error checks it."
+sidebar:
+  label: "V5139 A JSON-RPC answer is an error, or is not a JSON-RPC answer"
+  order: 5139
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5139` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A `jsonrpc` api's call got an answer with an `error` member, and no `expect.error` checks it. A JSON-RPC server sends
+its errors with a `200`, so a `jsonrpc` call fails on any error by default, naming the error's code and message. When
+the error is what the test expects, check it with `expect.error`: it matches the `error` member as `body.match` matches
+the body, so `code: -32001` passes whatever else the error carries. The call fails with this code too when a 2xx
+answer is not JSON-RPC at all: not a JSON object with `jsonrpc: "2.0"` and a `result` or an `error`, as when `path`
+points at a web page or a REST route. Any other status is left to the status check. Here the test looks up a user the
+service does not have.
+
+## Wrong
+
+```yaml title="services/users/users.api.yaml"
+type: jsonrpc
+jsonrpc:
+  path: /rpc
+apis:
+  - id: getUser
+    jsonrpc:
+      method: users.get
+      params:
+        id: ${var.userId}
+```
+
+```yaml title="services/users/lookup.test.yaml"
+tests:
+  - id: reportsMissingUser
+    call: users#getUser
+    vars:
+      userId: "0"
+```
+
+## Right
+
+```yaml title="services/users/users.api.yaml"
+type: jsonrpc
+jsonrpc:
+  path: /rpc
+apis:
+  - id: getUser
+    jsonrpc:
+      method: users.get
+      params:
+        id: ${var.userId}
+```
+
+```yaml title="services/users/lookup.test.yaml"
+tests:
+  - id: reportsMissingUser
+    call: users#getUser
+    vars:
+      userId: "0"
+    expect:
+      error:
+        code: -32001
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5139
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

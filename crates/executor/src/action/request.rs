@@ -18,9 +18,9 @@ use vc_template::RenderError;
 
 use crate::Render;
 use crate::action::encode::{self, Encoder, Encoding};
-use crate::action::graphql;
 use crate::action::media::{self, OCTETS};
 use crate::action::path;
+use crate::action::{graphql, jsonrpc};
 
 /// RFC 3986 unreserved characters stay as they are in a query.
 const UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
@@ -224,6 +224,11 @@ fn body(render: &Render<'_>, spec: &BodySpec, sending: &Sending<'_>) -> Result<O
         BodySpec::File(path) => file(render, path, sending.action)?,
         BodySpec::Graphql(body) => {
             let payload = graphql::payload(body, render.value(&body.variables).map_err(failed)?);
+            (Bytes::from(payload.to_string()), ContentType::Implied(JSON))
+        }
+        BodySpec::Jsonrpc(body) => {
+            let params = body.params.as_ref().map(|params| render.value(params)).transpose().map_err(failed)?;
+            let payload = jsonrpc::payload(body, params, render.values().request_id());
             (Bytes::from(payload.to_string()), ContentType::Implied(JSON))
         }
         BodySpec::Form(_) | BodySpec::Multipart(_) => {

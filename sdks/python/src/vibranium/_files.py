@@ -141,6 +141,10 @@ class ApiFileBuilder(VarsFileBuilder):
         """A `graphql` file's endpoint path and schema file."""
         return self._with("graphql", {"path": _opt(path), "schema": _opt(schema)})
 
+    def jsonrpc(self, *, path: str | None = None) -> Self:
+        """A `jsonrpc` file's endpoint path, `/` when unset."""
+        return self._with("jsonrpc", {"path": _opt(path)})
+
     def grpc(
         self, *, service: str, proto: str | None = None, reflection: bool | None = None
     ) -> Self:

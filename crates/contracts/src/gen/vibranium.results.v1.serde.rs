@@ -396,6 +396,7 @@ impl serde::Serialize for CheckKind {
             Self::Messages => "CHECK_KIND_MESSAGES",
             Self::StatusMessage => "CHECK_KIND_STATUS_MESSAGE",
             Self::Trailer => "CHECK_KIND_TRAILER",
+            Self::Error => "CHECK_KIND_ERROR",
         };
         serializer.serialize_str(variant)
     }
@@ -421,6 +422,7 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
             "CHECK_KIND_MESSAGES",
             "CHECK_KIND_STATUS_MESSAGE",
             "CHECK_KIND_TRAILER",
+            "CHECK_KIND_ERROR",
         ];
 
         struct GeneratedVisitor;
@@ -475,6 +477,7 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
                     "CHECK_KIND_MESSAGES" => Ok(CheckKind::Messages),
                     "CHECK_KIND_STATUS_MESSAGE" => Ok(CheckKind::StatusMessage),
                     "CHECK_KIND_TRAILER" => Ok(CheckKind::Trailer),
+                    "CHECK_KIND_ERROR" => Ok(CheckKind::Error),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }
