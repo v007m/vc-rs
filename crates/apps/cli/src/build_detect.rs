@@ -97,30 +97,57 @@ fn requirement_line(line: &str) -> bool {
     !line.starts_with(['-', '#']) && names_sdk(line)
 }
 
-/// Whether `pyproject.toml` requires the SDK: a string in an array (PEP 621 `dependencies`,
-/// optional dependencies, dependency groups) or a `vibranium =` key in a Poetry dependencies table.
+/// Whether `pyproject.toml` requires the SDK: a string in `[project]`'s `dependencies`, in
+/// `[project.optional-dependencies]` or `[dependency-groups]`, or a `vibranium =` key in a Poetry
+/// dependencies table. Other tables (`[tool.mypy]`, hatch envs) never count.
 fn pyproject_requires(text: &str) -> bool {
-    let mut table = String::new();
+    let (mut table, mut key) = (String::new(), String::new());
     let mut depth = 0_usize;
     for line in text.lines() {
         let trimmed = line.trim();
         if depth == 0 && trimmed.starts_with('[') {
-            trimmed.trim_matches(['[', ']']).trim().clone_into(&mut table);
+            table = header(trimmed);
             continue;
         }
-        if depth == 0 && table.ends_with("dependencies") && poetry_key(trimmed) {
-            return true;
+        if depth == 0 {
+            key = assigned_key(trimmed);
+            if poetry_table(&table) && normalized(&key) == PYTHON_SDK {
+                return true;
+            }
         }
-        if array_strings(trimmed, &mut depth).iter().any(|text| names_sdk(text)) {
+        let strings = array_strings(trimmed, &mut depth);
+        if lists_requirements(&table, &key) && strings.iter().any(|text| names_sdk(text)) {
             return true;
         }
     }
     false
 }
 
-/// Whether a Poetry table line is the SDK's key: `vibranium = "^1.0"`.
-fn poetry_key(line: &str) -> bool {
-    line.split_once('=').is_some_and(|(key, _)| normalized(key.trim().trim_matches('"')) == PYTHON_SDK)
+/// The table a header line opens, its dotted parts unquoted: `[tool.poetry.dependencies]`.
+fn header(line: &str) -> String {
+    let inner = line.trim_start_matches('[').split(']').next().unwrap_or_default();
+    inner.split('.').map(|part| part.trim().trim_matches(['"', '\''])).collect::<Vec<_>>().join(".")
+}
+
+/// The key a `key = value` line assigns, unquoted; empty for any other line.
+fn assigned_key(line: &str) -> String {
+    let key = line.split_once('=').map_or("", |(key, _)| key);
+    key.trim().trim_matches(['"', '\'']).to_owned()
+}
+
+/// Whether the arrays under `key` in `table` list requirements.
+fn lists_requirements(table: &str, key: &str) -> bool {
+    match table {
+        "project" => key == "dependencies" || key.starts_with("optional-dependencies."),
+        "project.optional-dependencies" | "dependency-groups" => true,
+        _ => false,
+    }
+}
+
+/// Whether `table` is a Poetry dependencies table, whose keys are requirement names.
+fn poetry_table(table: &str) -> bool {
+    matches!(table, "tool.poetry.dependencies" | "tool.poetry.dev-dependencies")
+        || table.strip_prefix("tool.poetry.group.").is_some_and(|rest| rest.ends_with(".dependencies"))
 }
 
 /// The strings `line` holds inside an array, tracking the array depth across lines.
@@ -181,16 +208,22 @@ mod tests {
     }
 
     #[test]
-    fn a_pyproject_requires_it_in_an_array_or_a_poetry_table_but_not_as_its_own_name() {
+    fn a_pyproject_requires_it_only_in_its_dependency_tables_and_not_as_its_own_name() {
         let pep621 = "[project]\nname = \"shop\"\ndependencies = [\n  \"httpx\",\n  \"vibranium>=0.1\",\n]\n";
         let groups = "[dependency-groups]\ntest = ['pytest', 'vibranium']\n";
         let poetry = "[tool.poetry.group.dev.dependencies]\nvibranium = \"^0.1\"\n";
-        for yes in [pep621, groups, poetry] {
+        let optional = "[project.optional-dependencies]  # extras\ntest = [\"vibranium\"]\n";
+        let main_poetry = "[tool.poetry.dependencies]\npython = \"^3.12\"\nVibranium = { version = \"^0.1\" }\n";
+        for yes in [pep621, groups, poetry, optional, main_poetry] {
             assert!(pyproject_requires(yes), "{yes}");
         }
         let own = "[project]\nname = \"vibranium\"\ndependencies = [\"pytest-vibranium\"] # vibranium\n";
         let elsewhere = "[tool.other]\nvibranium = \"x\"\n";
-        for no in [own, elsewhere] {
+        let mypy = "[tool.mypy]\nplugins = [\"vibranium.mypy\", \"vibranium\"]\n";
+        let hatch = "[tool.hatch.envs.test.dependencies]\nvibranium = \"*\"\n";
+        let hatch_list = "[tool.hatch.envs.test]\ndependencies = [\"vibranium\"]\n";
+        let keywords = "[project]\nkeywords = [\"vibranium\"]\ndependencies = [\"httpx\"]\n";
+        for no in [own, elsewhere, mypy, hatch, hatch_list, keywords] {
             assert!(!pyproject_requires(no), "{no}");
         }
     }
