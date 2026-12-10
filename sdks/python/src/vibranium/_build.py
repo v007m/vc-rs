@@ -139,11 +139,21 @@ def _report(root: Path, say: Print, result: BuildResult) -> None:
 
 
 def _clear(root: Path) -> None:
-    """Removes the Python build folder, and nothing outside the project."""
-    folder = root / BUILD_ROOT
-    if not folder.exists() and not folder.is_symlink():
-        return
-    if folder.is_symlink() or not str(folder.resolve()).startswith(os.path.join(str(root), "")):
+    """Removes the Python build folder, and nothing outside the project.
+
+    Refuses when the folder is a link, or it or a folder above it leads outside the project, as
+    the build would write there.
+    """
+    inside = os.path.join(str(root), "")
+    folder = root
+    for part in BUILD_ROOT.strip("/").split("/"):
+        folder = folder / part
+        if not folder.exists() and not folder.is_symlink():
+            return
+        if not str(folder.resolve()).startswith(inside):
+            where = folder.relative_to(root).as_posix()
+            raise ValueError(f"{where} leads outside the project; remove it by hand")
+    if folder.is_symlink():
         raise ValueError(f"{BUILD_ROOT} leads outside the project; remove it by hand")
     shutil.rmtree(folder)
 

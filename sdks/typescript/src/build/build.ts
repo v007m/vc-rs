@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { type FileBuilder } from '../builders/files.js';
 import { BUILD_ROOT } from '../builders/paths.js';
 import { type CallSite, formatSite } from '../builders/site.js';
@@ -60,12 +60,20 @@ async function loadAll(root: string, modules: readonly string[]): Promise<Loaded
 const inCode = (diagnostics: readonly Diagnostic[]): Diagnostic[] =>
   diagnostics.filter((item) => item.site !== undefined || item.at?.file.startsWith(BUILD_ROOT));
 
-/** Removes the TypeScript build folder, and nothing outside the project. */
+/**
+ * Removes the TypeScript build folder, and nothing outside the project. Refuses when the folder
+ * is a link, or it or a folder above it leads outside the project, as the build would write there.
+ */
 function clear(root: string): void {
-  const folder = join(root, BUILD_ROOT);
-  const stat = lstatSync(folder, { throwIfNoEntry: false });
-  if (!stat) return;
-  if (stat.isSymbolicLink() || !realpathSync(folder).startsWith(`${root}${sep}`)) {
+  let folder = root;
+  for (const part of BUILD_ROOT.split('/').filter(Boolean)) {
+    folder = join(folder, part);
+    if (!lstatSync(folder, { throwIfNoEntry: false })) return;
+    if (!realpathSync(folder).startsWith(`${root}${sep}`)) {
+      throw new Error(`${relative(root, folder)} leads outside the project; remove it by hand`);
+    }
+  }
+  if (lstatSync(folder).isSymbolicLink()) {
     throw new Error(`${BUILD_ROOT} leads outside the project; remove it by hand`);
   }
   rmSync(folder, { recursive: true, force: true });

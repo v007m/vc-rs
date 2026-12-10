@@ -193,6 +193,20 @@ orders = api_file("Orders").before_request(lambda ctx: None).apis(api("list").ge
         assert "leads outside the project; remove it by hand" in out
         assert (outside / "keep.txt").read_text() == "mine"
 
+    @pytest.mark.parametrize("link", [".vibranium", ".vibranium/build"])
+    def test_refuses_to_write_through_a_folder_above_the_build_that_leads_outside(
+        self, tmp_path: Path, built: Built, link: str
+    ):
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        root = project_with(tmp_path / "project", {"services/orders/orders.vc.py": ORDERS})
+        (root / link).parent.mkdir(parents=True, exist_ok=True)
+        (root / link).symlink_to(outside, target_is_directory=True)
+        result, out = built(root)
+        assert (result.exit, result.written) == (2, ())
+        assert f"{link} leads outside the project; remove it by hand" in out
+        assert list(outside.iterdir()) == []
+
     def test_warns_about_random_and_time_based_values_the_load_freezes(
         self, tmp_path: Path, built: Built
     ):

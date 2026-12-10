@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   symlinkSync,
   writeFileSync,
@@ -155,6 +156,20 @@ export const orders = apiFile('Orders').beforeRequest(({ request }) => request).
       expect(result.exit).toBe(2);
       expect(result.out).toContain('leads outside the project; remove it by hand');
       expect(read(outside, 'ts/keep.txt')).toBe('mine');
+    }
+  });
+
+  it('refuses to write through a .vibranium or build folder that leads outside the project', async () => {
+    for (const link of ['.vibranium', '.vibranium/build']) {
+      const outside = realpathSync(mkdtempSync(join(tmpdir(), 'vc-outside-')));
+      const root = projectWith({ 'services/orders/orders.vc.ts': ORDERS });
+      mkdirSync(dirname(join(root, link)), { recursive: true });
+      symlinkSync(outside, join(root, link), 'dir');
+      const result = await built(root);
+      expect(result.exit).toBe(2);
+      expect(result.out).toContain(`${link} leads outside the project; remove it by hand`);
+      expect(result.written).toEqual([]);
+      expect(readdirSync(outside)).toEqual([]);
     }
   });
 
