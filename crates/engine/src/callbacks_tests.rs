@@ -147,7 +147,7 @@ async fn a_zero_wait_is_30_seconds() {
 async fn a_request_that_never_goes_out_overruns_at_its_wait_so_a_stalled_sdk_cannot_hang_the_run() {
     let (callbacks, mut inbox) = Callbacks::channel();
     let server = tokio::spawn(async move {
-        let Some(mut call) = inbox.recv().await else { return None };
+        let mut call = inbox.recv().await?;
         let started = tokio::time::Instant::now();
         call.reply.closed().await;
         Some(started.elapsed())

@@ -72,7 +72,7 @@ async fn an_export_leaves_the_runner_only_test_out_and_lists_it() {
     let reply = client.request(3, "engine/export", json!({"program": program})).await;
     let expected = json!({"runnerOnly": [
         {"path": SEEDED, "test": "users.seeded#seedsAUser", "callbacks": ["cb1"]},
-        {"path": SEEDED},
+        {"path": SEEDED, "callbacks": ["cb1"]},
     ]});
     assert_eq!(reply["result"], expected, "the file had no other test, so it is left out whole");
 }
