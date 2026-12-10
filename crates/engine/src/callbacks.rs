@@ -37,8 +37,8 @@ pub struct CallbackCall {
     pub input: Value,
     /// Where the answer goes; it is closed once the engine stops waiting.
     pub reply: oneshot::Sender<Result<Value, CallbackError>>,
-    /// Told when the request has gone out: the call's wait starts then.
-    gone: Option<oneshot::Sender<()>>,
+    /// Told when the server takes the call into one of its slots: the call's wait starts then.
+    took: Option<oneshot::Sender<()>>,
 }
 
 /// Where a call's answer comes.
@@ -52,19 +52,20 @@ impl CallbackCall {
         (call, answer)
     }
 
-    /// Marks the request as gone out to the SDK: the engine's wait for the answer starts now,
-    /// not while the call queued for one of the calls the SDK may have waiting at once.
-    pub fn sent(&mut self) {
-        if let Some(gone) = self.gone.take() {
-            gone.send(()).ok();
+    /// Marks the call as taken into one of the calls the SDK may have waiting at once: the
+    /// engine's wait starts now, covering the request's write and the answer, not the time the
+    /// call queued for the slot.
+    pub fn taken(&mut self) {
+        if let Some(took) = self.took.take() {
+            took.send(()).ok();
         }
     }
 
-    /// [`CallbackCall::new`], and where [`CallbackCall::sent`] is told.
+    /// [`CallbackCall::new`], and where [`CallbackCall::taken`] is told.
     fn tracked(id: &str, input: Value) -> (Self, CallbackAnswer, oneshot::Receiver<()>) {
         let (reply, answer) = oneshot::channel();
-        let (gone, sent) = oneshot::channel();
-        (Self { id: id.to_owned(), input, reply, gone: Some(gone) }, answer, sent)
+        let (took, taken) = oneshot::channel();
+        (Self { id: id.to_owned(), input, reply, took: Some(took) }, answer, taken)
     }
 }
 
@@ -86,25 +87,20 @@ impl Callbacks {
         (Self { calls }, inbox)
     }
 
-    /// The answer of callback `id` with `input`. Its request must go out within `wait` (30
-    /// seconds when zero), and its answer then come within `wait` of that, so the time it queues
-    /// is not taken from the answer's, and an SDK that stops reading still ends the call.
+    /// The answer of callback `id` with `input`, which must come within `wait` (30 seconds when
+    /// zero) of the server taking the call into a slot. Waiting for the slot is not bounded:
+    /// every call holding one is, so slots free up. The wait covers writing the request, so an
+    /// SDK that stops reading still ends the call.
     async fn invoke(&self, id: &str, input: Value, wait: Duration) -> Result<Value, HookError> {
-        let (call, mut answer, sent) = CallbackCall::tracked(id, input);
+        let (call, mut answer, taken) = CallbackCall::tracked(id, input);
         let wait = if wait.is_zero() { CALLBACK_WAIT } else { wait };
-        let going = async {
-            self.calls.send(call).await.map_err(|_| ended())?;
-            tokio::select! {
-                biased;
-                replied = &mut answer => Ok(Some(read(replied))),
-                _ = sent => Ok(None),
-            }
-        };
-        let went = tokio::time::timeout(wait, going).await.map_err(|_| overran())?;
-        match went? {
-            Some(done) => done,
-            None => tokio::time::timeout(wait, answer).await.map_or_else(|_| Err(overran()), read),
+        self.calls.send(call).await.map_err(|_| ended())?;
+        tokio::select! {
+            biased;
+            replied = &mut answer => return read(replied),
+            _ = taken => {}
         }
+        tokio::time::timeout(wait, answer).await.map_or_else(|_| Err(overran()), read)
     }
 }
 

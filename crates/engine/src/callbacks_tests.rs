@@ -90,7 +90,7 @@ async fn past_its_wait_a_callback_overruns_and_the_server_sees_the_reply_closed(
     let (callbacks, mut inbox) = Callbacks::channel();
     let server = tokio::spawn(async move {
         let Some(mut call) = inbox.recv().await else { return false };
-        call.sent();
+        call.taken();
         call.reply.closed().await;
         true
     });
@@ -108,55 +108,61 @@ async fn a_session_that_has_ended_makes_a_callback_unavailable() {
     assert!(matches!(error, Some(HookError::Unavailable { .. })), "{error:?}");
 }
 
-/// A server that takes each call, holds it `queued` before sending it, then answers `{"n": 1}`
-/// `after` it went out.
-fn answering_late(queued: Duration, after: Duration) -> Callbacks {
+/// A server that holds each call `queued` before it takes a slot, then spends `writing` sending
+/// the request and `answering` before it answers `{"n": 1}`.
+fn answering_late(queued: Duration, writing: Duration, answering: Duration) -> Callbacks {
     let (callbacks, mut inbox) = Callbacks::channel();
     tokio::spawn(async move {
         while let Some(mut call) = inbox.recv().await {
             tokio::time::sleep(queued).await;
-            call.sent();
-            tokio::time::sleep(after).await;
+            call.taken();
+            tokio::time::sleep(writing + answering).await;
             call.reply.send(Ok(json!({"n": 1}))).ok();
         }
     });
     callbacks
 }
 
+fn late(queued: u64, writing: u64, answering: u64) -> Arc<dyn HookRunner> {
+    let [queued, writing, answering] = [queued, writing, answering].map(Duration::from_secs);
+    routing(None, Some(answering_late(queued, writing, answering)))
+}
+
+const OVERRAN: Option<HookError> = Some(HookError::Overran { limit: Limit::Time, line: None });
+
 #[tokio::test(start_paused = true)]
-async fn a_callbacks_wait_starts_once_its_request_goes_out_not_while_it_queues() {
-    let runner = routing(None, Some(answering_late(Duration::from_secs(4), Duration::from_secs(4))));
-    let output = runner.call(callback()).await;
-    assert_eq!(output, Ok(HookOutput::new(json!({"n": 1}))), "4 s queued and 4 s answering fits a 5 s wait");
-    let runner = routing(None, Some(answering_late(Duration::ZERO, Duration::from_secs(6))));
-    let error = runner.call(callback()).await.err();
-    assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }), "6 s answering does not");
+async fn a_callbacks_wait_starts_once_it_takes_a_slot_not_while_it_queues() {
+    let output = late(60, 0, 4).call(callback()).await;
+    assert_eq!(output, Ok(HookOutput::new(json!({"n": 1}))), "60 s queued and 4 s answering fits a 5 s wait");
+    assert_eq!(late(0, 0, 6).call(callback()).await.err(), OVERRAN, "6 s answering does not");
+}
+
+#[tokio::test(start_paused = true)]
+async fn writing_the_request_counts_toward_the_wait() {
+    let output = late(0, 2, 2).call(callback()).await;
+    assert_eq!(output, Ok(HookOutput::new(json!({"n": 1}))), "2 s writing and 2 s answering fit a 5 s wait");
+    assert_eq!(late(0, 3, 3).call(callback()).await.err(), OVERRAN, "3 s writing and 3 s answering do not");
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_zero_wait_is_30_seconds() {
-    let runner = routing(None, Some(answering_late(Duration::ZERO, Duration::from_secs(29))));
-    let output = runner.call(call(HookRef::callback("cb1"), Duration::ZERO)).await;
-    assert_eq!(output, Ok(HookOutput::new(json!({"n": 1}))));
-    let runner = routing(None, Some(answering_late(Duration::ZERO, Duration::from_secs(31))));
-    let error = runner.call(call(HookRef::callback("cb1"), Duration::ZERO)).await.err();
-    assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }));
+    let zero = || call(HookRef::callback("cb1"), Duration::ZERO);
+    assert_eq!(late(60, 0, 29).call(zero()).await, Ok(HookOutput::new(json!({"n": 1}))));
+    assert_eq!(late(0, 0, 31).call(zero()).await.err(), OVERRAN);
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_request_that_never_goes_out_overruns_at_its_wait_so_a_stalled_sdk_cannot_hang_the_run() {
+async fn a_call_whose_request_never_goes_out_overruns_at_its_wait_after_it_took_a_slot() {
     let (callbacks, mut inbox) = Callbacks::channel();
     let server = tokio::spawn(async move {
         let mut call = inbox.recv().await?;
-        let started = tokio::time::Instant::now();
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        call.taken();
+        let took = tokio::time::Instant::now();
         call.reply.closed().await;
-        Some(started.elapsed())
+        Some(took.elapsed())
     });
     let runner = routing(None, Some(callbacks));
-    let error = runner.call(callback()).await.err();
-    assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }));
-    assert_eq!(server.await.ok().flatten(), Some(Duration::from_secs(5)), "the call ends at its 5 s wait");
-    let runner = routing(None, Some(answering_late(Duration::from_secs(31), Duration::ZERO)));
-    let error = runner.call(call(HookRef::callback("cb1"), Duration::ZERO)).await.err();
-    assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }), "zero is 30 s to go out too");
+    assert_eq!(runner.call(callback()).await.err(), OVERRAN);
+    assert_eq!(server.await.ok().flatten(), Some(Duration::from_secs(5)), "the call ends 5 s after its slot");
 }
