@@ -97,9 +97,9 @@ fn requirement_line(line: &str) -> bool {
     !line.starts_with(['-', '#']) && names_sdk(line)
 }
 
-/// Whether `pyproject.toml` requires the SDK: a string in `[project]`'s `dependencies`, in
-/// `[project.optional-dependencies]` or `[dependency-groups]`, or a `vibranium =` key in a Poetry
-/// dependencies table. Other tables (`[tool.mypy]`, hatch envs) never count.
+/// Whether `pyproject.toml` requires the SDK: a string in one of the [`REQUIREMENT_ARRAYS`], or a
+/// `vibranium` key in a Poetry dependencies table, inline tables included. Other tables
+/// (`[tool.mypy]`, hatch envs) never count.
 fn pyproject_requires(text: &str) -> bool {
     let (mut table, mut key) = (String::new(), String::new());
     let mut depth = 0_usize;
@@ -111,16 +111,36 @@ fn pyproject_requires(text: &str) -> bool {
         }
         if depth == 0 {
             key = assigned_key(trimmed);
-            if poetry_table(&table) && normalized(&key) == PYTHON_SDK {
+            if poetry_names_sdk(&table, &key, trimmed) {
                 return true;
             }
         }
         let strings = array_strings(trimmed, &mut depth);
-        if lists_requirements(&table, &key) && strings.iter().any(|text| names_sdk(text)) {
+        if lists_requirements(&joined(&table, &key)) && strings.iter().any(|text| names_sdk(text)) {
             return true;
         }
     }
     false
+}
+
+/// Whether `line`, assigning `key` in `table`, names the SDK in a Poetry dependencies table:
+/// `vibranium = "^1"` under `[tool.poetry.dependencies]`, or `dependencies = { vibranium = "^1" }`
+/// under `[tool.poetry]`.
+fn poetry_names_sdk(table: &str, key: &str, line: &str) -> bool {
+    let is_sdk = |name: &str| normalized(name) == PYTHON_SDK;
+    (poetry_table(table) && is_sdk(key)) || (poetry_table(&joined(table, key)) && inline_keys(line).any(is_sdk))
+}
+
+/// The dotted path of `key` in `table`.
+fn joined(table: &str, key: &str) -> String {
+    if table.is_empty() { key.to_owned() } else { format!("{table}.{key}") }
+}
+
+/// The keys of the inline table `line` assigns, unquoted: `a` and `b` in `x = { a = 1, b = 2 }`.
+fn inline_keys(line: &str) -> impl Iterator<Item = &str> {
+    let value = line.split_once('=').map_or("", |(_, value)| value.trim());
+    let inner = value.strip_prefix('{').unwrap_or_default();
+    inner.split(',').filter_map(|part| part.split_once('=')).map(|(key, _)| key.trim().trim_matches(['"', '\'']))
 }
 
 /// The table a header line opens, its dotted parts unquoted: `[tool.poetry.dependencies]`.
@@ -135,13 +155,21 @@ fn assigned_key(line: &str) -> String {
     key.trim().trim_matches(['"', '\'']).to_owned()
 }
 
-/// The tables whose every array lists requirements (PEP 621 extras, PEP 735 groups).
-const REQUIREMENT_TABLES: &[&str] = &["project.optional-dependencies", "dependency-groups"];
+/// The arrays that list requirements, by dotted path; `.*` takes every key below, or an inline
+/// table in its place: PEP 621 dependencies and extras, PEP 735 groups, uv's and PDM's dev
+/// dependencies.
+const REQUIREMENT_ARRAYS: &[&str] = &[
+    "project.dependencies",
+    "project.optional-dependencies.*",
+    "dependency-groups.*",
+    "tool.uv.dev-dependencies",
+    "tool.pdm.dev-dependencies.*",
+];
 
-/// Whether the arrays under `key` in `table` list requirements.
-fn lists_requirements(table: &str, key: &str) -> bool {
-    REQUIREMENT_TABLES.contains(&table)
-        || (table == "project" && (key == "dependencies" || key.starts_with("optional-dependencies.")))
+/// Whether the array at dotted `path` lists requirements.
+fn lists_requirements(path: &str) -> bool {
+    let below = |table: &str| path == table || path.strip_prefix(table).is_some_and(|rest| rest.starts_with('.'));
+    REQUIREMENT_ARRAYS.iter().any(|array| array.strip_suffix(".*").map_or(path == *array, below))
 }
 
 /// Whether `table` is a Poetry dependencies table, whose keys are requirement names.
@@ -214,7 +242,25 @@ mod tests {
         let poetry = "[tool.poetry.group.dev.dependencies]\nvibranium = \"^0.1\"\n";
         let optional = "[project.optional-dependencies]  # extras\ntest = [\"vibranium\"]\n";
         let main_poetry = "[tool.poetry.dependencies]\npython = \"^3.12\"\nVibranium = { version = \"^0.1\" }\n";
-        for yes in [pep621, groups, poetry, optional, main_poetry] {
+        let uv = "[tool.uv]\ndev-dependencies = [\n  \"vibranium>=0.1\",\n]\n";
+        let pdm = "[tool.pdm.dev-dependencies]\ntest = [\"pytest\", \"vibranium\"]\n";
+        let inline_extras = "[project]\noptional-dependencies = { test = [\"pytest\", \"vibranium\"] }\n";
+        let dotted_extras = "[project]\noptional-dependencies.test = [\"vibranium\"]\n";
+        let inline_poetry = "[tool.poetry]\ndependencies = { python = \"^3.12\", vibranium = { version = \"^1\" } }\n";
+        let inline_group = "[tool.poetry.group.dev]\ndependencies = { \"vibranium\" = \"^1\" }\n";
+        for yes in [
+            pep621,
+            groups,
+            poetry,
+            optional,
+            main_poetry,
+            uv,
+            pdm,
+            inline_extras,
+            dotted_extras,
+            inline_poetry,
+            inline_group,
+        ] {
             assert!(pyproject_requires(yes), "{yes}");
         }
         let own = "[project]\nname = \"vibranium\"\ndependencies = [\"pytest-vibranium\"] # vibranium\n";
@@ -223,7 +269,10 @@ mod tests {
         let hatch = "[tool.hatch.envs.test.dependencies]\nvibranium = \"*\"\n";
         let hatch_list = "[tool.hatch.envs.test]\ndependencies = [\"vibranium\"]\n";
         let keywords = "[project]\nkeywords = [\"vibranium\"]\ndependencies = [\"httpx\"]\n";
-        for no in [own, elsewhere, mypy, hatch, hatch_list, keywords] {
+        let uv_sources = "[tool.uv.sources]\nvibranium = { path = \"../sdk\" }\n";
+        let pdm_scripts = "[tool.pdm.scripts]\ntest = [\"vibranium\"]\n";
+        let poetry_scripts = "[tool.poetry]\nscripts = { vibranium = \"x:main\" }\n";
+        for no in [own, elsewhere, mypy, hatch, hatch_list, keywords, uv_sources, pdm_scripts, poetry_scripts] {
             assert!(!pyproject_requires(no), "{no}");
         }
     }
