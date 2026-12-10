@@ -12,10 +12,10 @@ pub const NOT_INITIALIZED: i64 = -32_002;
 pub const BUSY: i64 = -32_001;
 pub const ENGINE_ERROR: i64 = -32_000;
 
-/// The longest method name or version named back in an error.
 /// Why a message that is not a request was refused.
 pub const NOT_A_REQUEST: &str = "a request needs `jsonrpc: \"2.0\"`, a `method` and an `id`";
 
+/// The longest method name or version named back in an error.
 const LONGEST_NAMED: usize = 64;
 
 /// One message read: a request, a notification of the method it names, or the client's answer

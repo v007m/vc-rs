@@ -277,7 +277,6 @@ impl Session {
         }
     }
 
-    /// Forgets the calls that have ended.
     /// Gives the client's answer to the callbacks task; a server that makes no callbacks sent no
     /// request, so it refuses the message as it refuses any other without a method.
     fn take_answer(&self, response: Response) {
@@ -287,6 +286,7 @@ impl Session {
         }
     }
 
+    /// Forgets the calls that have ended.
     fn reap(&mut self) {
         while self.calls.try_join_next().is_some() {}
         while self.enders.try_join_next().is_some() {}
