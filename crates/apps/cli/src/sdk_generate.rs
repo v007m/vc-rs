@@ -51,20 +51,25 @@ pub fn run(args: &GenerateArgs, project: Option<&Path>) -> anyhow::Result<Outcom
     };
     let out = args.out.as_ref().map_or_else(|| root.clone(), |out| vc_engine::under(&located.base, out));
     let request = SdkGenerateRequest { lang, files: args.files.clone() };
-    let written = write(&located.engine, &request, &out);
-    if !args.watch || !matches!(written, Outcome::Done) {
-        return Ok(written);
+    if !args.watch {
+        return Ok(write(&located.engine, &request, &out));
     }
     watch(&located.engine, &request, &out)
 }
 
-/// Writes again after each save that can change what is written, printing what a write
-/// refused, until the watcher stops.
+/// Writes, then again after each save that can change what is written, printing what a write
+/// refused, until the watcher stops. The watch starts before the first write, as `vc watch`'s
+/// does before its first run: the OS reports no save made before it (inotify on Linux), so a
+/// save made as soon as the first write lands would be lost.
 fn watch(engine: &Engine, request: &SdkGenerateRequest, out: &Path) -> anyhow::Result<Outcome> {
     let batches = match engine.watch() {
         Ok(batches) => batches,
         Err(error) => return Ok(Outcome::Engine(error)),
     };
+    let written = write(engine, request, out);
+    if !matches!(written, Outcome::Done) {
+        return Ok(written);
+    }
     eprintln!("watching for saves; press Ctrl-C to stop");
     for batch in batches {
         if batch.iter().any(feeds_generate) {

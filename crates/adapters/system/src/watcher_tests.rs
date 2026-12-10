@@ -139,6 +139,23 @@ fn a_new_folder_is_read_for_the_files_saved_before_it_was_watched() {
 }
 
 #[test]
+fn reports_a_file_saved_in_folders_made_after_the_watch_began() {
+    let dir = tempfile::tempdir().unwrap();
+    let batches = NotifyWatcher::new(dir.path()).watch(&SourceFilter::default()).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    write(dir.path(), "services/billing/refunds/partial.test.yaml", "tests: []\n");
+    let wanted = "services/billing/refunds/partial.test.yaml";
+    let deadline = std::time::Instant::now() + WAIT;
+    let mut seen = Vec::new();
+    while !seen.iter().any(|path: &String| path == wanted) {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        let Ok(batch) = batches.recv_timeout(left) else { break };
+        seen.extend(batch.iter().map(|path| path.as_str().to_owned()));
+    }
+    assert!(seen.iter().any(|path| path == wanted), "the save in the new folders, not only {seen:?}");
+}
+
+#[test]
 fn passes_the_file_watcher_suite() {
     let dir = tempfile::tempdir().unwrap();
     let watcher = NotifyWatcher::new(dir.path());
