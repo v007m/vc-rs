@@ -86,20 +86,31 @@ impl Callbacks {
         (Self { calls }, inbox)
     }
 
-    /// The answer of callback `id` with `input`, waiting at most `wait` (30 seconds when zero)
-    /// from when the request goes out; the time it queues before that is not counted.
+    /// The answer of callback `id` with `input`. Its request must go out within `wait` (30
+    /// seconds when zero), and its answer then come within `wait` of that, so the time it queues
+    /// is not taken from the answer's, and an SDK that stops reading still ends the call.
     async fn invoke(&self, id: &str, input: Value, wait: Duration) -> Result<Value, HookError> {
         let (call, mut answer, sent) = CallbackCall::tracked(id, input);
-        self.calls.send(call).await.map_err(|_| ended())?;
-        tokio::select! {
-            biased;
-            replied = &mut answer => return read(replied),
-            _ = sent => {}
-        }
         let wait = if wait.is_zero() { CALLBACK_WAIT } else { wait };
-        let overran = HookError::Overran { limit: Limit::Time, line: None };
-        tokio::time::timeout(wait, answer).await.map_or(Err(overran), read)
+        let going = async {
+            self.calls.send(call).await.map_err(|_| ended())?;
+            tokio::select! {
+                biased;
+                replied = &mut answer => Ok(Some(read(replied))),
+                _ = sent => Ok(None),
+            }
+        };
+        let went = tokio::time::timeout(wait, going).await.map_err(|_| overran())?;
+        match went? {
+            Some(done) => done,
+            None => tokio::time::timeout(wait, answer).await.map_or_else(|_| Err(overran()), read),
+        }
     }
+}
+
+/// The error of a call that went past its wait.
+const fn overran() -> HookError {
+    HookError::Overran { limit: Limit::Time, line: None }
 }
 
 /// The hook's value, or its error, from what the server `replied`.

@@ -111,3 +111,20 @@ async fn at_most_64_callbacks_wait_for_the_sdk_at_once() {
     let index = first["params"]["input"].as_u64().and_then(|n| usize::try_from(n).ok()).unwrap_or_default();
     assert_eq!(answered(replies.swap_remove(index)).await, Some(Ok(json!("done"))));
 }
+
+#[tokio::test]
+async fn a_call_the_run_stops_waiting_for_while_stdout_is_full_is_never_sent() {
+    let (calls, inbox) = mpsc::channel(8);
+    let ((out, mut sent), (to_notes, _notes)) = (mpsc::channel(1), mpsc::unbounded_channel());
+    let (_answers, _task) = spawn(inbox, (out, to_notes));
+    let (first, _first_reply) = CallbackCall::new("cb1", json!(1));
+    let (second, second_reply) = CallbackCall::new("cb1", json!(2));
+    calls.send(first).await.ok();
+    calls.send(second).await.ok();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    drop(second_reply);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(sent.recv().await.map(|frame| frame["params"]["input"].clone()), Some(json!(1)));
+    let more = tokio::time::timeout(Duration::from_millis(100), sent.recv()).await;
+    assert!(more.is_err(), "the abandoned call went out: {more:?}");
+}

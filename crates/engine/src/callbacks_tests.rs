@@ -125,9 +125,9 @@ fn answering_late(queued: Duration, after: Duration) -> Callbacks {
 
 #[tokio::test(start_paused = true)]
 async fn a_callbacks_wait_starts_once_its_request_goes_out_not_while_it_queues() {
-    let runner = routing(None, Some(answering_late(Duration::from_secs(60), Duration::from_secs(4))));
+    let runner = routing(None, Some(answering_late(Duration::from_secs(4), Duration::from_secs(4))));
     let output = runner.call(callback()).await;
-    assert_eq!(output, Ok(HookOutput::new(json!({"n": 1}))), "60 s queued and 4 s answering fits a 5 s wait");
+    assert_eq!(output, Ok(HookOutput::new(json!({"n": 1}))), "4 s queued and 4 s answering fits a 5 s wait");
     let runner = routing(None, Some(answering_late(Duration::ZERO, Duration::from_secs(6))));
     let error = runner.call(callback()).await.err();
     assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }), "6 s answering does not");
@@ -141,4 +141,22 @@ async fn a_zero_wait_is_30_seconds() {
     let runner = routing(None, Some(answering_late(Duration::ZERO, Duration::from_secs(31))));
     let error = runner.call(call(HookRef::callback("cb1"), Duration::ZERO)).await.err();
     assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_that_never_goes_out_overruns_at_its_wait_so_a_stalled_sdk_cannot_hang_the_run() {
+    let (callbacks, mut inbox) = Callbacks::channel();
+    let server = tokio::spawn(async move {
+        let Some(mut call) = inbox.recv().await else { return None };
+        let started = tokio::time::Instant::now();
+        call.reply.closed().await;
+        Some(started.elapsed())
+    });
+    let runner = routing(None, Some(callbacks));
+    let error = runner.call(callback()).await.err();
+    assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }));
+    assert_eq!(server.await.ok().flatten(), Some(Duration::from_secs(5)), "the call ends at its 5 s wait");
+    let runner = routing(None, Some(answering_late(Duration::from_secs(31), Duration::ZERO)));
+    let error = runner.call(call(HookRef::callback("cb1"), Duration::ZERO)).await.err();
+    assert_eq!(error, Some(HookError::Overran { limit: Limit::Time, line: None }), "zero is 30 s to go out too");
 }
