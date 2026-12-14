@@ -19,7 +19,7 @@ export type HttpRetry =
 
 /** `beforeRequest`/`afterResponse` entries: hook references, or inline functions (D340). */
 const fnList = (refs: readonly (string | InlineBeforeRequest | InlineAfterResponse)[]): Valueish =>
-  refs.map((ref) => ({ function: hookRef(ref) }));
+  refs.map((ref) => ({ script: hookRef(ref) }));
 
 /** One api of a `*.api.yaml` file. */
 export class ApiBuilder extends RequestNode {

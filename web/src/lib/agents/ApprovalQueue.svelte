@@ -44,12 +44,12 @@
               Always allow keeps a rule in <code>.vibranium/history.db</code> on this machine, never
               in the YAML, so later <span class="vc-mono">{approval.tool}</span> calls on
               {approval.profile} that only {approval.effects.join(' or ')} run without asking, whatever protocol they use. A write,
-              or a run that reaches a <code>command:</code> or <code>function:</code> action, still asks.
+              or a run that reaches a <code>command:</code> or <code>script:</code> action, still asks.
             </p>
           {:else}
             <p>
               No rule can cover this: a write, or a run that reaches a <code>command:</code> or
-              <code>function:</code> action, asks every time. Always allow approves it once.
+              <code>script:</code> action, asks every time. Always allow approves it once.
             </p>
           {/if}
           <button

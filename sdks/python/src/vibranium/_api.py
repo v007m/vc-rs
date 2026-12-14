@@ -18,7 +18,7 @@ HookRef: TypeAlias = str | InlineFunction
 
 def fn_list(refs: Sequence[HookRef]) -> Valueish:
     """`beforeRequest`/`afterResponse` entries: hook references, or inline functions (D340)."""
-    return [{"function": hook_ref(ref)} for ref in refs]
+    return [{"script": hook_ref(ref)} for ref in refs]
 
 
 def _opt(value: Valueish | None) -> Valueish:

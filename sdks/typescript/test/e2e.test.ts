@@ -111,7 +111,7 @@ describe.skipIf(!process.env['VC_E2E'])('against vc', () => {
     expect(Date.now() - closing).toBeLessThan(3000);
   }, 20_000);
 
-  it('runs inline functions in this process: a function action and custom checks', async () => {
+  it('runs inline functions in this process: a script action and custom checks', async () => {
     const seen: unknown[] = [];
     await using p = project({ root: scratch() });
     p.add(

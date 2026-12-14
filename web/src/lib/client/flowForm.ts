@@ -1,8 +1,8 @@
 import { MASKED } from '#lib/settings/port.ts';
 import type { PointerEdit } from '#lib/settings/configEdits.ts';
 
-/** What runs a step: an api, a test, a function or a command (`steps`, R43). */
-export const STEP_KINDS = ['call', 'test', 'function', 'command'] as const;
+/** What runs a step: an api, a test, a script or a command (`steps`, R43). */
+export const STEP_KINDS = ['call', 'test', 'script', 'command'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** How often a stage runs: once, `repeat: N`, once per `forEach` item, or `poll` until. */

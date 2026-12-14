@@ -116,9 +116,9 @@ def test_names_inline_functions_once_each_in_order() -> None:
         )
         .build(registry)
     )
-    assert at_tree(built.tree, "tests", 0, "expect", "custom", 0, "function") == "callback:cb1"
-    assert at_tree(built.tree, "tests", 1, "steps", 0, "function") == "callback:cb2"
-    assert at_tree(built.tree, "tests", 1, "steps", 1, "function") == "callback:cb1"
+    assert at_tree(built.tree, "tests", 0, "expect", "custom", 0, "script") == "callback:cb1"
+    assert at_tree(built.tree, "tests", 1, "steps", 0, "script") == "callback:cb2"
+    assert at_tree(built.tree, "tests", 1, "steps", 1, "script") == "callback:cb1"
     assert len(registry) == 2
 
 
@@ -180,7 +180,7 @@ def registry_site() -> object:
 
 def test_a_build_without_a_registry_still_names_callbacks() -> None:
     tree = api_file().apis(api("a").before_request(lambda request: request)).build().tree
-    assert at_tree(tree, "apis", 0, "beforeRequest", 0, "function") == "callback:cb1"
+    assert at_tree(tree, "apis", 0, "beforeRequest", 0, "script") == "callback:cb1"
 
 
 @pytest.mark.parametrize(

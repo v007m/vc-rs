@@ -140,8 +140,8 @@ const shared: Table = {
     timing: () => checks(timing('total').lt('1s')),
     trailers: () => checks(trailer('grpc-status').equals('0')),
   },
-  function: {
-    function: () => at(checks(custom('/hooks/checks.ts#total')), 'custom', 0),
+  script: {
+    script: () => at(checks(custom('/hooks/checks.ts#total')), 'custom', 0),
   },
   profileVars: {
     profile: () => at(fullTest.build().tree, 'profiles', 0),
@@ -186,7 +186,6 @@ const testTables: Table = {
     exchange: () => action(call('a').exchange([send('hi')])),
     expect: () => action(call('a').expect(status(200))),
     forEach: () => action(call('a').forEach([1, 2])),
-    function: () => action(fn('/hooks/seed.ts#seed')),
     headers: () => action(call('a').headers({ a: '1' })),
     id: () => action(call('a').id('made')),
     parallel: () => action(call('a').forEach([1, 2]).parallel(2)),
@@ -196,6 +195,7 @@ const testTables: Table = {
     retry: () => action(call('a').retry(2)),
     save: () => action(call('a').save({ userId: body('$.id') })),
     saves: () => action(fn('/hooks/seed.ts#seed').saves('userId')),
+    script: () => action(fn('/hooks/seed.ts#seed')),
     test: () => action(reuse('shared.flows#logsIn')),
     timeout: () => action(call('a').timeout('5s')),
     vars: () => action(call('a', { a: 1 })),
@@ -210,7 +210,7 @@ const testTables: Table = {
   },
   exchangeItem: shared.exchangeItem as Record<string, Thunk>,
   expect: shared.expect as Record<string, Thunk>,
-  function: shared.function as Record<string, Thunk>,
+  script: shared.script as Record<string, Thunk>,
   poll: Object.fromEntries(
     ['every', 'timeout', 'until'].map((key) => [
       key,
@@ -364,7 +364,7 @@ const apiTables: Table = {
   },
   exchangeItem: shared.exchangeItem as Record<string, Thunk>,
   expect: shared.expect as Record<string, Thunk>,
-  function: shared.function as Record<string, Thunk>,
+  script: shared.script as Record<string, Thunk>,
   graphql: {
     path: () => at(fullApi.build().tree, 'graphql'),
     schema: () => at(fullApi.build().tree, 'graphql'),

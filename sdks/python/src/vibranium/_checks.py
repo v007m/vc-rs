@@ -205,7 +205,7 @@ def cel(label: str, expression: str) -> Check:
 
 def custom(function: str | InlineFunction) -> Check:
     """A check run by a hook, `hooks/checks.ts#isSorted`, or by a Python function (tier 3, D340)."""
-    return Check(("custom",), {"function": hook_ref(function)}, capture_site(), append=True)
+    return Check(("custom",), {"script": hook_ref(function)}, capture_site(), append=True)
 
 
 def errors(value: Valueish) -> Check:

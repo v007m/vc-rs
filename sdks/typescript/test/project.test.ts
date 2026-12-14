@@ -307,8 +307,8 @@ describe('inline callbacks (tier 3)', () => {
       'services/orders/orders.vc.ts',
     );
     const text = [...p.files().values()][0] ?? '';
-    expect(text).toContain('beforeRequest:\n  - function: callback:cb1\n');
-    expect(text).toContain('afterResponse:\n      - function: callback:cb2\n');
+    expect(text).toContain('beforeRequest:\n  - script: callback:cb1\n');
+    expect(text).toContain('afterResponse:\n      - script: callback:cb2\n');
   });
 
   it('answers a throw with its message, and tells onCallbackError the stack and the call site', async () => {

@@ -158,7 +158,7 @@ SHARED: Table = {
         "timing": lambda: checks(timing("total").lt("1s")),
         "trailers": lambda: checks(trailer("grpc-status").equals("0")),
     },
-    "function": {"function": lambda: at(checks(custom("/hooks/checks.ts#total")), "custom", 0)},
+    "script": {"script": lambda: at(checks(custom("/hooks/checks.ts#total")), "custom", 0)},
     "timing": {
         phase: (lambda p=phase: at(checks(timing(p).lt("1s")), "timing"))  # type: ignore[misc]
         for phase in ["connect", "dns", "download", "firstByte", "tls", "total"]
@@ -199,7 +199,6 @@ TEST_TABLES: Table = {
         "exchange": lambda: built(call("a").exchange([send("hi")])),
         "expect": lambda: built(call("a").expect(status(200))),
         "forEach": lambda: built(call("a").for_each([1, 2])),
-        "function": lambda: built(fn("/hooks/seed.ts#seed")),
         "headers": lambda: built(call("a").headers(a="1")),
         "id": lambda: built(call("a").id("made")),
         "parallel": lambda: built(call("a").for_each([1, 2]).parallel(2)),
@@ -209,6 +208,7 @@ TEST_TABLES: Table = {
         "retry": lambda: built(call("a").retry(2)),
         "save": lambda: built(call("a").save(userId=body("$.id"))),
         "saves": lambda: built(fn("/hooks/seed.ts#seed").saves("userId")),
+        "script": lambda: built(fn("/hooks/seed.ts#seed")),
         "test": lambda: built(reuse("shared.flows#logsIn")),
         "timeout": lambda: built(call("a").timeout("5s")),
         "vars": lambda: built(call("a", {"a": 1})),
@@ -220,7 +220,7 @@ TEST_TABLES: Table = {
     "cache": same(["for", "verify"], lambda: at(built(call("a").cache("1h", call("b"))), "cache")),
     "exchangeItem": SHARED["exchangeItem"],
     "expect": SHARED["expect"],
-    "function": SHARED["function"],
+    "script": SHARED["script"],
     "poll": same(["every", "timeout", "until"], lambda: at(built(call("a").poll(**POLL)), "poll")),
     "profileVars": same(["profile", "vars"], lambda: at(tree(full_test), "profiles", 0)),
     "retry": same(["delay", "max"], lambda: at(built(call("a").retry(max=2, delay="1s")), "retry")),
@@ -334,7 +334,7 @@ API_TABLES: Table = {
     },
     "exchangeItem": SHARED["exchangeItem"],
     "expect": SHARED["expect"],
-    "function": SHARED["function"],
+    "script": SHARED["script"],
     "graphql": same(["path", "schema"], lambda: at(tree(full_api), "graphql")),
     "graphqlRequest": same(
         ["document", "operationName", "variables"],

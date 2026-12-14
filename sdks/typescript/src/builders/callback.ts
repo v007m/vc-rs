@@ -25,7 +25,7 @@ export type Inline<H extends HookFunction> = (
   context: CallbackContext,
 ) => Awaitable<ReturnType<H>>;
 
-/** An inline `function:` action. */
+/** An inline `script:` action. */
 export type InlineFunction = Inline<FunctionAction>;
 /** An inline custom check. */
 export type InlineCheck = Inline<CustomCheck>;

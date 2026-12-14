@@ -1,4 +1,4 @@
-"""Actions: the entries of a lifecycle block or of `steps` (`call`, `test`, `function`, `command`)."""
+"""Actions: the entries of a lifecycle block or of `steps` (`call`, `test`, `script`, `command`)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from vibranium._site import capture_site
 class Action(RunnableNode):
     """One entry of a lifecycle block or of `steps`."""
 
-    _LEAD = ("id", "call", "test", "function", "command")
+    _LEAD = ("id", "call", "test", "script", "command")
 
     def id(self, action_id: str) -> Self:
         """The action's ID, to read what it saved (`${var.<id>.…}`) or its response (`${step.<id>.…}`)."""
@@ -32,7 +32,7 @@ class Action(RunnableNode):
         return self._with("parallel", count)
 
     def saves(self, *names: str) -> Self:
-        """The names a `function:` or `test:` action saves, for `vc check`."""
+        """The names a `script:` or `test:` action saves, for `vc check`."""
         return self._with("saves", list(names), "append")
 
     def cleanup(self, enabled: bool) -> Self:
@@ -50,7 +50,7 @@ class CallAction(Action):
 
 
 class OtherAction(Action):
-    """A `test:`, `function:` or `command:` action."""
+    """A `test:`, `script:` or `command:` action."""
 
 
 A = TypeVar("A", bound=Action)
@@ -78,7 +78,7 @@ def fn(
     ref: str | InlineFunction, values: ValueMap | None = None, /, **more: Valueish
 ) -> OtherAction:
     """Runs a hook, `fn('hooks/seed.ts#seedProducts')`, or a Python function (tier 3, D340)."""
-    return _start(OtherAction, "function", hook_ref(ref), merged(values, more))
+    return _start(OtherAction, "script", hook_ref(ref), merged(values, more))
 
 
 def command(text: str) -> OtherAction:

@@ -3,7 +3,7 @@ import { type Field, type Valueish } from './node.js';
 import { RunnableNode, type ValueMap } from './request.js';
 import { type CallSite, captureSite } from './site.js';
 
-const ACTION_LEAD = ['id', 'call', 'test', 'function', 'command'];
+const ACTION_LEAD = ['id', 'call', 'test', 'script', 'command'];
 
 /** One entry of a lifecycle block or of `steps`. */
 export abstract class Action extends RunnableNode {
@@ -31,7 +31,7 @@ export abstract class Action extends RunnableNode {
     return this.with('parallel', count);
   }
 
-  /** The names a `function:` or `test:` action saves, for `vc check`. */
+  /** The names a `script:` or `test:` action saves, for `vc check`. */
   saves(...names: string[]): this {
     return this.with('saves', names, 'append');
   }
@@ -50,7 +50,7 @@ export class CallAction extends Action {
   }
 }
 
-/** A `test:`, `function:` or `command:` action. */
+/** A `test:`, `script:` or `command:` action. */
 export class OtherAction extends Action {}
 
 function start<T>(
@@ -72,10 +72,10 @@ export const call = (api: string, vars?: ValueMap): CallAction =>
 export const reuse = (test: string, vars?: ValueMap): OtherAction =>
   start(OtherAction, 'test', test, vars);
 /**
- * Runs a function: one from a code file, `fn('hooks/seed.ts#seedProducts')`, or an inline one the
+ * Runs a script: an export of a code file, `fn('hooks/seed.ts#seedProducts')`, or an inline one the
  * test runner runs in Node, `fn(async ({vars}) => ({orderId: await seed(vars)}))` (D340).
  */
 export const fn = (ref: string | InlineFunction, vars?: ValueMap): OtherAction =>
-  start(OtherAction, 'function', hookRef(ref), vars);
+  start(OtherAction, 'script', hookRef(ref), vars);
 /** Runs a shell command in the project root. */
 export const command = (text: string): OtherAction => start(OtherAction, 'command', text);

@@ -56,12 +56,12 @@ export type AfterResponseHook = (input: {
   readonly response: HookResponse;
 }) => void;
 
-/** Run info a function action receives. */
+/** Run info a script action receives. */
 export interface RunInfo {
   readonly profiles: readonly string[];
 }
 
-/** A `function:` action: each field of the object it returns is saved as a var. */
+/** A `script:` action: each field of the object it returns is saved as a var. */
 export type FunctionAction = (input: {
   readonly vars: Record<string, Json>;
   readonly run: RunInfo;

@@ -99,8 +99,8 @@ class TestCallbacks:
             "services/orders/orders.py",
         )
         text = next(iter(p.files().values()))
-        assert "beforeRequest:\n  - function: callback:cb1\n" in text
-        assert "afterResponse:\n      - function: callback:cb2\n" in text
+        assert "beforeRequest:\n  - script: callback:cb1\n" in text
+        assert "afterResponse:\n      - script: callback:cb2\n" in text
 
     def test_answers_a_raise_with_its_message_and_tells_on_callback_error(self, fake):
         seen: list[tuple[BaseException, int]] = []

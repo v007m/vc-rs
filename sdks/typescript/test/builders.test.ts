@@ -165,7 +165,7 @@ describe('expect', () => {
     expect(
       (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
     ).toEqual({
-      custom: [{ function: 'checks.ts#one' }, { function: 'checks.ts#two' }],
+      custom: [{ script: 'checks.ts#one' }, { script: 'checks.ts#two' }],
       replace: true,
       errors: [],
     });
@@ -226,7 +226,7 @@ describe('tests and actions', () => {
     expect((tree(testFile().tests(t)) as { tests: { steps: unknown }[] }).tests[0]?.steps).toEqual([
       { id: 'made', call: 'users#create', cleanup: false },
       { test: 'shared.flows#logsIn', vars: { user: 'ada' } },
-      { function: 'hooks/seed.ts#seed', saves: ['productId', 'orderId'] },
+      { script: 'hooks/seed.ts#seed', saves: ['productId', 'orderId'] },
       { command: 'echo hi', forEach: [1, 2], parallel: 2 },
       { call: 'users#get', cache: { for: '1h', verify: { call: 'users#ping' } } },
     ]);
@@ -310,8 +310,8 @@ describe('apis and files', () => {
           saveOn: [200, 201],
           effect: 'change',
           operationId: 'createUser',
-          beforeRequest: [{ function: 'hooks/sign.ts#sign' }, { function: 'hooks/trace.ts#trace' }],
-          afterResponse: [{ function: 'hooks/log.ts#log' }],
+          beforeRequest: [{ script: 'hooks/sign.ts#sign' }, { script: 'hooks/trace.ts#trace' }],
+          afterResponse: [{ script: 'hooks/log.ts#log' }],
           deprecated: true,
         },
       ],

@@ -96,7 +96,7 @@ describe('the generated hook names', () => {
         call('orders#create').expect(custom(hook('checkTotal'))),
       ),
     );
-    expect(emit(file)).toContain('      - function: /hooks/seed.ts#seedProducts\n');
+    expect(emit(file)).toContain('      - script: /hooks/seed.ts#seedProducts\n');
     expect(emit(file)).toContain('/hooks/checks.ts#checkTotal');
   });
 });

@@ -54,7 +54,7 @@ def test_an_api_function_writes_the_call_its_api_id_names() -> None:
         "tests:\n"
         "  - id: createsUser\n"
         "    before:\n"
-        "      - function: /hooks/seed.ts#seedProducts\n"
+        "      - script: /hooks/seed.ts#seedProducts\n"
         "    steps:\n"
         "      - call: users#createUser\n"
         "        vars:\n"
