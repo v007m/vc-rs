@@ -45,7 +45,7 @@ An api file lives at `services/<service>/<name>.api.yaml`. `apis` is a top-level
 | [`save`](/vc-rs/reference/syntax/save/) | map | — | no | Values every caller gets as vars |
 | [`saveOn`](/vc-rs/reference/syntax/save-on/) | status matcher | the success status, with every check holding | no | When `save` runs |
 | [`cleanup`](/vc-rs/reference/syntax/cleanup/) | `call` + `vars` | — | no | Undoes a successful call |
-| [`beforeRequest`, `afterResponse`](/vc-rs/reference/syntax/request-hooks/) | list of `function` | — | no | Request hooks |
+| [`beforeRequest`, `afterResponse`](/vc-rs/reference/syntax/request-hooks/) | list of `script` | — | no | Request hooks |
 | [`operationId`](/vc-rs/reference/syntax/operation-id/) | string | — | no | Links the api to an OpenAPI operation |
 | [`deprecated`](/vc-rs/reference/syntax/deprecated/) | boolean | `false` | no | Calls warn with V3203 |
 | `effect` | `read`, `change` or `delete` | from the method or protocol | no | What the call does to the service, for the [agent policy](/vc-rs/reference/config/agents/). It wins over the method |

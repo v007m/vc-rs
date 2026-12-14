@@ -11,7 +11,7 @@ import Playground from '~/components/Playground.svelte';
 ```yaml
 expect:
   custom:
-    - function: ../../hooks/checks.ts#pricesAscend
+    - script: ../../hooks/checks.ts#pricesAscend
 ```
 
 ## Syntax
@@ -70,8 +70,8 @@ tests:
     call: sample#reflectOrder
     expect:
       custom:
-        - function: ../../hooks/checks.ts#pricesAscend
-        - function: ../../hooks/checks.ts#totalMatchesItems
+        - script: ../../hooks/checks.ts#pricesAscend
+        - script: ../../hooks/checks.ts#totalMatchesItems
 ```
 
 Save `hooks/checks.ts` (below) first, then run:
@@ -123,7 +123,7 @@ tests:
       minItems: 5
     expect:
       custom:
-        - function: ../../hooks/checks.ts#hasMinItems
+        - script: ../../hooks/checks.ts#hasMinItems
 ```
 
 ```console
@@ -134,8 +134,8 @@ plan  1 test in 1 file · profile dev
   error[V5103]: expect.custom
     --> services/sample/custom.test.yaml:16:11
      |
-  16 |         - function: ../../hooks/checks.ts#hasMinItems
-     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 2 items, need 5
+  16 |         - script: ../../hooks/checks.ts#hasMinItems
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 2 items, need 5
 
 0 passed · 1 failed                                          2ms · profile dev
 reports  …/.vibranium/reports/2/{ctrf.json,junit.xml,index.html}
@@ -153,16 +153,16 @@ tests:
     call: sample#reflectOrder
     expect:
       custom:
-        - function: ../../hooks/checks.ts#isSorted
+        - script: ../../hooks/checks.ts#isSorted
 ```
 
 ```console
 $ vc check
 error[V2005]: ../../hooks/checks.ts exports no function `isSorted`
- --> services/sample/customerrors.test.yaml:7:21
+ --> services/sample/customerrors.test.yaml:7:19
   |
-7 |         - function: ../../hooks/checks.ts#isSorted
-  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
+7 |         - script: ../../hooks/checks.ts#isSorted
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
   = help: expected one of `hasMinItems`, `pricesAscend`, `totalMatchesItems`
 
 1 error · 0 warnings · 6 files checked
@@ -179,16 +179,16 @@ tests:
     call: sample#reflectOrder
     expect:
       custom:
-        - function: hooks/checks.ts#pricesAscend
+        - script: hooks/checks.ts#pricesAscend
 ```
 
 ```console
 $ vc check
 error[V2004]: `hooks/checks.ts` is not in the project
- --> services/sample/customerrors.test.yaml:7:21
+ --> services/sample/customerrors.test.yaml:7:19
   |
-7 |         - function: hooks/checks.ts#pricesAscend
-  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no file at services/sample/hooks/checks.ts
+7 |         - script: hooks/checks.ts#pricesAscend
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no file at services/sample/hooks/checks.ts
   = help: a path is read from this file's folder; one that starts with `/` is read from the project root
   = fix: Write `/hooks/checks.ts` (certain)
 
@@ -205,7 +205,7 @@ Edit the test below. The editor checks it against the real schema as you type.
     call: sample#reflectOrder
     expect:
       custom:
-        - function: ../../hooks/checks.ts#pricesAscend
+        - script: ../../hooks/checks.ts#pricesAscend
 `} />
 
 ## How it behaves

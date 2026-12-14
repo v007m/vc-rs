@@ -179,7 +179,7 @@ tests:
   - id: getsCreatedUser
     name: Returns the user that was just created
     before:
-      - function: /hooks/fixtures.ts#seedShop
+      - script: /hooks/fixtures.ts#seedShop
       - call: users#create
         vars:
           email: ada@example.com
@@ -199,7 +199,7 @@ tests:
 
 ## Functions inline
 
-Where a YAML file names a hook function, a builder also takes a plain Python function: `fn(…)` for a `function:` action, `custom(…)` for a custom check, and `before_request(…)` and `after_response(…)` on an api file or an api. The function runs in your Python process when the engine reaches it, so it can use your own modules, fixtures and clients. It takes the input the matching hook in `hooks/` gets, as a `dict`, and, if it has a second parameter, a `CallbackContext` whose `cancelled` event is set when vc gives up on it. It may be `async`, and what it returns must be JSON.
+Where a YAML file names a hook function, a builder also takes a plain Python function: `fn(…)` for a `script:` action, `custom(…)` for a custom check, and `before_request(…)` and `after_response(…)` on an api file or an api. The function runs in your Python process when the engine reaches it, so it can use your own modules, fixtures and clients. It takes the input the matching hook in `hooks/` gets, as a `dict`, and, if it has a second parameter, a `CallbackContext` whose `cancelled` event is set when vc gives up on it. It may be `async`, and what it returns must be JSON.
 
 ```python title="services/orders/totals.vc.py"
 from vibranium import custom, fn, test, test_file
@@ -227,14 +227,14 @@ tests:
   - id: addsUpLines
     name: Adds up the order lines
     before:
-      - function: callback:cb1
+      - script: callback:cb1
     call: orders#create
     expect:
       custom:
-        - function: callback:cb2
+        - script: callback:cb2
 ```
 
-Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `function:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the context's `cancelled` event is set. A function that raises fails the hook with its message; vc does not keep the traceback, so pass `on_callback_error` to `project()` to see it (pytest shows it for you):
+Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `script:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the context's `cancelled` event is set. A function that raises fails the hook with its message; vc does not keep the traceback, so pass `on_callback_error` to `project()` to see it (pytest shows it for you):
 
 ```python
 p = project(".", on_callback_error=lambda error, entry: print(entry.site, repr(error)))

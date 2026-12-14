@@ -12,7 +12,7 @@ import Playground from '~/components/Playground.svelte';
 ```yaml
 expect:
   custom:
-    - function: ../../hooks/checks.ts#tagsSorted
+    - script: ../../hooks/checks.ts#tagsSorted
 ```
 
 ## Syntax
@@ -101,7 +101,7 @@ tests:
     call: echo#json
     expect:
       custom:
-        - function: ../../hooks/checks.ts#tagsSorted
+        - script: ../../hooks/checks.ts#tagsSorted
 ```
 
 **Use the vars.** The second field of the input holds the vars, here the api's `name`.
@@ -119,8 +119,8 @@ export function nameMatches({ response, vars }: { response: any; vars: any }) {
   error[V5103]: expect.custom
     --> services/cu/c.test.yaml:11:11
      |
-  11 |         - function: ../../hooks/probe.ts#objFail
-     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ two users expected
+  11 |         - script: ../../hooks/probe.ts#objFail
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ two users expected
 ```
 
 A function that throws reports the error and the line:
@@ -130,8 +130,8 @@ A function that throws reports the error and the line:
   error[V5103]: expect.custom
    --> services/cu/c.test.yaml:6:11
     |
-  6 |         - function: ../../hooks/probe.ts#throws
-    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the hook threw: Error: boom (line 2)
+  6 |         - script: ../../hooks/probe.ts#throws
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the hook threw: Error: boom (line 2)
 ```
 
 A function that never finishes is stopped:
@@ -141,8 +141,8 @@ A function that never finishes is stopped:
   error[V5116]: expect.custom
     --> services/cu/c.test.yaml:21:11
      |
-  21 |         - function: ../../hooks/probe.ts#spins
-     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the hook ran past its time budget and was stopped (line 10)
+  21 |         - script: ../../hooks/probe.ts#spins
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the hook ran past its time budget and was stopped (line 10)
 ```
 
 ## Try it
@@ -152,7 +152,7 @@ A function that never finishes is stopped:
     call: echo#json
     expect:
       custom:
-        - function: ../../hooks/checks.ts#tagsSorted
+        - script: ../../hooks/checks.ts#tagsSorted
 `} />
 
 ## How it behaves
@@ -179,4 +179,4 @@ A function that never finishes is stopped:
 - [expect](/vc-rs/reference/syntax/expect/)
 - [cel](/vc-rs/reference/syntax/cel/)
 - [request hooks](/vc-rs/reference/syntax/request-hooks/) (`beforeRequest`, `afterResponse`)
-- [function](/vc-rs/reference/syntax/function/) steps
+- [script](/vc-rs/reference/syntax/script/) steps

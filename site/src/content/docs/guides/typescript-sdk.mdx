@@ -148,7 +148,7 @@ tests:
   - id: getsCreatedUser
     name: Returns the user that was just created
     before:
-      - function: /hooks/fixtures.ts#seedShop
+      - script: /hooks/fixtures.ts#seedShop
       - call: users#create
         vars:
           email: ada@example.com
@@ -168,7 +168,7 @@ tests:
 
 ## Functions inline
 
-Where a YAML file names a hook function, a builder also takes a plain function: `fn(…)` for a `function:` action, `custom(…)` for a custom check, and `beforeRequest(…)` and `afterResponse(…)` on an api file or an api. The function runs in your Node process when the engine reaches it, so it can use your own modules, fixtures and clients. Its input is the one the matching hook in `hooks/` gets (the types are `InlineFunction`, `InlineCheck`, `InlineBeforeRequest` and `InlineAfterResponse`), it may be `async`, and what it returns must be JSON.
+Where a YAML file names a hook function, a builder also takes a plain function: `fn(…)` for a `script:` action, `custom(…)` for a custom check, and `beforeRequest(…)` and `afterResponse(…)` on an api file or an api. The function runs in your Node process when the engine reaches it, so it can use your own modules, fixtures and clients. Its input is the one the matching hook in `hooks/` gets (the types are `InlineFunction`, `InlineCheck`, `InlineBeforeRequest` and `InlineAfterResponse`), it may be `async`, and what it returns must be JSON.
 
 ```ts title="services/orders/totals.vc.ts"
 import { custom, fn, test, testFile } from '@v007m/vibranium-sdk';
@@ -195,14 +195,14 @@ tests:
   - id: addsUpLines
     name: Adds up the order lines
     before:
-      - function: callback:cb1
+      - script: callback:cb1
     call: orders#create
     expect:
       custom:
-        - function: callback:cb2
+        - script: callback:cb2
 ```
 
-Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `function:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the function's `signal` (its second argument) aborts. A function that throws fails the hook with its message; vc does not keep the stack, so pass `onCallbackError` to `project()` to see it:
+Such a test runs only from code: `vc check` and `vc run` on the files on disk report `callback:` as [V2325](/vc-rs/reference/diagnostics/v2325/), and `vc build` lists the test as runner-only. A `script:` action waits for the function up to its `timeout:`, anything else up to 30 seconds; past that the hook fails with [V5116](/vc-rs/reference/diagnostics/v5116/) and the function's `signal` (its second argument) aborts. A function that throws fails the hook with its message; vc does not keep the stack, so pass `onCallbackError` to `project()` to see it:
 
 ```ts
 await using p = project({ root: '.', onCallbackError: (error) => console.error(error) });

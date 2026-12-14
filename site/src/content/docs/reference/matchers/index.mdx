@@ -33,7 +33,7 @@ expect:
 | `messages` | A matcher on the messages a stream call received | [expect](/vc-rs/reference/syntax/expect/) |
 | `timing.<phase>` | A matcher on `dns`, `connect`, `tls`, `firstByte`, `download` or `total` | [timing](/vc-rs/reference/matchers/timing/) |
 | `cel.<label>` | A CEL expression that must be `true` | [cel](/vc-rs/reference/matchers/cel/) |
-| `custom` | A list of `- function: path#export` | [custom](/vc-rs/reference/matchers/custom/) |
+| `custom` | A list of `- script: path#export` | [custom](/vc-rs/reference/matchers/custom/) |
 | `replace` | `true` drops every inherited check | [Merging and replace](/vc-rs/reference/matchers/merging/) |
 
 Each check is reported on its own, with its source line, the expected value and the actual value. Objects and lists also get a diff.

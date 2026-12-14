@@ -60,7 +60,7 @@ profiles:
 
 - **No block means read only**: list, search, get, check and history work; `run_tests`, `call_api` and `write_definition` are refused.
 - **What a call needs**: `call_api` needs the effect of the api (read, change or delete; its `effect:` key wins) plus those of its cleanup chain (unless `cleanup: false`). `run_tests` needs `run` plus every effect the plan can send, lifecycle blocks and cleanups included. A run asks once for everything.
-- **Code always asks**: a run or call that reaches a `command:` or `function:` action asks a person every time.
+- **Code always asks**: a run or call that reaches a `command:` or `script:` action asks a person every time.
 - **Writes are compiled first**: a `write_definition` that would add an error is refused before anyone is asked. `vibranium.config.yaml` is never writable by an agent.
 - **Several profiles** (`--profile staging,eu`): each field is judged per profile and the strictest wins.
 

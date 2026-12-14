@@ -13,7 +13,7 @@ Request hooks are small functions that run around a call. `beforeRequest` can ch
 
 ```yaml title="services/hooked/hooked.api.yaml"
 beforeRequest:
-  - function: ../../hooks/sign.ts#addSignature
+  - script: ../../hooks/sign.ts#addSignature
 ```
 
 ## Syntax
@@ -42,9 +42,9 @@ The path is read from the YAML file's folder, or from the project root when it s
 ```yaml title="services/hooked/hooked.api.yaml"
 baseUrl: ${var.sampleUrl}
 beforeRequest:
-  - function: ../../hooks/sign.ts#addSignature
+  - script: ../../hooks/sign.ts#addSignature
 afterResponse:
-  - function: ../../hooks/sign.ts#requireOk
+  - script: ../../hooks/sign.ts#requireOk
 apis:
   - id: echo
     method: POST
@@ -52,7 +52,7 @@ apis:
     body:
       hello: world
     beforeRequest:
-      - function: ../../hooks/sign.ts#addTrace
+      - script: ../../hooks/sign.ts#addTrace
 ```
 
 </TabItem>
@@ -127,7 +127,7 @@ tests:
     expect:
       status: 404
     afterResponse:
-      - function: ../../hooks/sign.ts#rejectNotFound
+      - script: ../../hooks/sign.ts#rejectNotFound
 ```
 
 ```ts title="hooks/sign.ts (excerpt)"
@@ -165,7 +165,7 @@ A hook reads a signing key with the global `secret(name)`, for a name that `.env
 <Playground client:visible kind="api" code={`
 baseUrl: \${var.sampleUrl}
 beforeRequest:
-  - function: ../../hooks/sign.ts#addSignature
+  - script: ../../hooks/sign.ts#addSignature
 apis:
   - id: echo
     method: POST
@@ -180,7 +180,7 @@ apis:
 - **`beforeRequest` returns the new request.** Changes to `headers`, `body`, `url`, `path` and `query` are applied. Returning nothing (or `null`) keeps the request unchanged. Returning anything that is not an object fails the call with V5115.
 - **`afterResponse` cannot change the response.** It can only throw. A throw fails the call, even when `expect` passed.
 - **Budget.** Each hook gets 200 ms and 64 MiB by default. Going over is V5116.
-- **No console yet.** `console.log` throws `ReferenceError: console is not defined`, which fails the call with V5115. Until hooks get a log, return what you want to see from a `function:` step (`saves:`), or throw it from `afterResponse`.
+- **No console yet.** `console.log` throws `ReferenceError: console is not defined`, which fails the call with V5115. Until hooks get a log, return what you want to see from a `script:` step (`saves:`), or throw it from `afterResponse`.
 - Hooks are checked by `vc check`: the file must exist, parse, and export the named function.
 
 ## Common errors
@@ -191,28 +191,28 @@ apis:
   - id: typo
     path: /echo
     beforeRequest:
-      - function: ../../hooks/sign.ts#addSignatur
+      - script: ../../hooks/sign.ts#addSignatur
   - id: noFile
     path: /echo
     afterResponse:
-      - function: ../../hooks/nope.ts#check
+      - script: ../../hooks/nope.ts#check
 ```
 
 ```console
 $ vc check
 error[V2005]: ../../hooks/sign.ts exports no function `addSignatur`
- --> services/errs/errs.api.yaml:6:19
+ --> services/errs/errs.api.yaml:6:17
   |
-6 |       - function: ../../hooks/sign.ts#addSignatur
-  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
+6 |       - script: ../../hooks/sign.ts#addSignatur
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not exported
   = help: did you mean `addSignature`?
   = fix: Write `addSignature`
 
 error[V2004]: `../../hooks/nope.ts` is not in the project
-  --> services/errs/errs.api.yaml:10:19
+  --> services/errs/errs.api.yaml:10:17
    |
-10 |       - function: ../../hooks/nope.ts#check
-   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^ no file at hooks/nope.ts
+10 |       - script: ../../hooks/nope.ts#check
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^ no file at hooks/nope.ts
    = help: a path is read from this file's folder; one that starts with `/` is read from the project root
 
 2 errors · 0 warnings · 5 files checked
@@ -224,7 +224,7 @@ A hook that calls `console.log` fails at run time:
   - id: logged
     path: /echo
     afterResponse:
-      - function: ../../hooks/sign.ts#logStatus
+      - script: ../../hooks/sign.ts#logStatus
 ```
 
 ```ts title="hooks/sign.ts (excerpt)"
@@ -249,6 +249,6 @@ $ vc call hooked#logged
 
 ## Related
 
-- [`function`](/vc-rs/reference/syntax/function/) actions and [`custom`](/vc-rs/reference/syntax/custom/) checks use the same runtime
+- [`script`](/vc-rs/reference/syntax/script/) actions and [`custom`](/vc-rs/reference/syntax/custom/) checks use the same runtime
 - [`auth`](/vc-rs/reference/syntax/auth/), [`headers`](/vc-rs/reference/syntax/headers/)
 - [Plugins](/vc-rs/reference/plugins/)

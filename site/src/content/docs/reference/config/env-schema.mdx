@@ -126,7 +126,7 @@ profiles:
 - A declared secret is reachable only as `${secret.X}`.
 - Values come from the [secrets provider](/vc-rs/reference/config/secrets/): the environment and `.env` by default.
 - Before any request, `vc run`, `vc call` and `vc load` check the declared secrets that what they run reads: the selected tests, their apis, auth and lifecycle blocks, and the run-wide vars and the vars of the active profiles. One without a value (unset, or blank) stops them with V5114. A secret nothing selected reads may be unset.
-- When the selection runs code (a `function:` action, a `beforeRequest` or `afterResponse` hook, a `function` check or a `redact` `function` rule), or the project loads a plugin, every declared secret counts as read, because code can call `secret()` with any name.
+- When the selection runs code (a `script:` action, a `beforeRequest` or `afterResponse` hook, a `script` check or a `redact` `script` rule), or the project loads a plugin, every declared secret counts as read, because code can call `secret()` with any name.
 - An `# @optional` secret is never checked before the run, and `vc check` never asks for its value. A blank value is the same as unset: a test that reads one fails with V5114 when it renders, before it sends; the other tests still run.
 - Commit `.env.schema`. It holds no values.
 

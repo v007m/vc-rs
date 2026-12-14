@@ -37,7 +37,7 @@ tests:
     call: orders#listOrders
     expect:
       custom:
-        - function: /hooks/checks.ts#isSorted
+        - script: /hooks/checks.ts#isSorted
 ```
 
 ```ts title="hooks/checks.ts"
@@ -63,7 +63,7 @@ tests:
     call: orders#listOrders
     expect:
       custom:
-        - function: /hooks/checks.ts#isSorted
+        - script: /hooks/checks.ts#isSorted
 ```
 
 ```ts title="hooks/checks.ts"

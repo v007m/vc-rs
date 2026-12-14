@@ -43,7 +43,7 @@ These changed during the conversation. The older wording may still appear in an 
   - `before`/`after` on a test.
 
   Where a block sits decides how long its data lives.
-- **Lifecycle actions call apis.** `call: <api>` is the normal action. `test: <test>` exists only to reuse a multi-step flow and runs only that flow's calls, never its checks. `function:` and `command:` run code.
+- **Lifecycle actions call apis.** `call: <api>` is the normal action. `test: <test>` exists only to reuse a multi-step flow and runs only that flow's calls, never its checks. `script:` and `command:` run code.
 - **Cleanup is declared once, on the api.** Every call answered with the success status (2xx; 101 for websocket) registers its cleanup, whatever its `expect.status` says (D387). Cleanups run newest first when the owning block ends, including on Ctrl-C. `cleanup: false` opts out (`keep: true` before D866).
 - **Shared saves** from `beforeRun` and `beforeAll` are read-only and live under the action's `id` (`${var.admin.userId}`). `beforeRun` and `beforeAll` actions run eagerly: they are planned when their run or file has a selected instance, and finish before any instance starts (D122). The token cache and cache-store hits are still lazy.
 - **Profiles are mandatory.** `vc init` creates `dev`. "Environment" now means OS environment variables only.

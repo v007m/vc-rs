@@ -16,7 +16,7 @@ This file covers the everyday work. The details live next to it, in `reference/`
 
 | File | Read it when |
 | --- | --- |
-| [`reference/syntax.md`](https://v007m.github.io/vc-rs/skill/reference/syntax.md) | Writing tests beyond the basics: matchers, lifecycle blocks, datasets, `forEach`, `poll`, `retry`, `cache`, `saveOn`, CEL and function checks, `$extend` |
+| [`reference/syntax.md`](https://v007m.github.io/vc-rs/skill/reference/syntax.md) | Writing tests beyond the basics: matchers, lifecycle blocks, datasets, `forEach`, `poll`, `retry`, `cache`, `saveOn`, CEL and script checks, `$extend` |
 | [`reference/protocols.md`](https://v007m.github.io/vc-rs/skill/reference/protocols.md) | The api is GraphQL, gRPC, server-sent events (SSE) or a WebSocket |
 | [`reference/auth.md`](https://v007m.github.io/vc-rs/skill/reference/auth.md) | The api needs credentials: `auth:` types, secrets, `.env.schema`, OAuth 2, flow logins, mTLS, AWS SigV4, redaction |
 | [`reference/cli.md`](https://v007m.github.io/vc-rs/skill/reference/cli.md) | You need a command's flags, selectors, exit codes, `--set`, `VC_*` variables, imports, reports or a CI recipe |
@@ -32,7 +32,7 @@ This file covers the everyday work. The details live next to it, in `reference/`
 | `*.load.yaml` | `load/<service>/<name>.load.yaml` | A `mix` of existing tests, `stages`, `thresholds` |
 | `.env.schema` / `.env` | Project root | Secret names (committed) and their values (never committed) |
 | `datasets/*.csv`, `*.json`, `*.yaml` | `datasets/` | Rows for data-driven tests: `examples: ${dataset.<id>}` |
-| `hooks/*.ts`, `*.js` | Anywhere, often `hooks/` | Functions that `function:` actions, `custom` checks and request hooks run; hook types come from `@v007m/vibranium-sdk` |
+| `hooks/*.ts`, `*.js` | Anywhere, often `hooks/` | Functions that `script:` actions, `custom` checks and request hooks run; hook types come from `@v007m/vibranium-sdk` |
 
 A "collection" from Postman, Insomnia or Bruno maps to one service folder: an api file (the requests) plus the test files that call it. `vc import postman <file>` (also `bruno`, `har`, `curl`, `http`, `openapi`) writes the api file for you.
 
@@ -255,7 +255,7 @@ Codes you will meet most: V1004 (a key in the wrong place), V2003 (an unknown ap
 - **Know where requests go.** Before `vc run`, `vc call` or `vc load`, check the active profile (`vc plan` ends its first line with it, as `profile dev`; `vc config explain profiles` says where it came from). Ask the user before sending anything to a non-local environment, and always before mutating requests (POST, PUT, PATCH, DELETE) or a load test against a shared one. Never load-test production unless the user says so in this conversation.
 - **Respect the `agents` policy.** Under MCP, the profile's `agents` block decides what you may run, call and write. A refusal names the rule; do not work around it with the shell, a wider block or another profile. When a request waits for approval, tell the user to run `vc approvals` and `vc approve <id>`. Never approve your own requests.
 - **Secrets never appear in files or output.** Declare names in `.env.schema`, keep values in `.env` (gitignored) or the CI's secret store, and write `${secret.NAME}`. Do not `cat .env`, echo tokens, or paste them into tests, commits or chat. `vc` redacts secret values in its output and reports; keep it that way.
-- **Code runs only with consent.** `command:` and `function:` actions run local code. Add them only when the user wants that, and expect a run that reaches them through MCP to ask a person every time.
+- **Code runs only with consent.** `command:` and `script:` actions run local code. Add them only when the user wants that, and expect a run that reaches them through MCP to ask a person every time.
 - **Leave generated files alone.** `openapi/<service>.yaml` is the snapshot `vc import` and `vc sync` maintain; source specs live elsewhere (such as `specs/`). `.vibranium/` holds history and caches; do not edit or commit it.
 - **Small, checked edits.** Change one file at a time, run `vc check` after each, and show the user the diff of definitions you wrote.
 

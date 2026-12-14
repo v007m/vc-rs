@@ -85,7 +85,7 @@ tests:
 
 ## Syntax
 
-A test entry has either `call` or `steps`, never both. Each step is an action: exactly one of [`call`](/vc-rs/reference/syntax/call/), [`test`](/vc-rs/reference/syntax/test/), [`function`](/vc-rs/reference/syntax/function/) or [`command`](/vc-rs/reference/syntax/command/), plus that action's keys.
+A test entry has either `call` or `steps`, never both. Each step is an action: exactly one of [`call`](/vc-rs/reference/syntax/call/), [`test`](/vc-rs/reference/syntax/test/), [`script`](/vc-rs/reference/syntax/script/) or [`command`](/vc-rs/reference/syntax/command/), plus that action's keys.
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ A test entry has either `call` or `steps`, never both. Each step is an action: e
 
 ## Step defaults
 
-A test's `defaults` block holds four keys that every `call` step starts from: `auth`, `headers`, `query` and `expect`. `test:`, `function` and `command` steps take none of them: a `test:` step runs the reused test as written. Setting `headers`, `query`, `auth`, `expect`, `body`, `poll`, `exchange` or `save` on one is [V2213](/vc-rs/reference/diagnostics/v2213/): set it in the reused test, or on a step of this test.
+A test's `defaults` block holds four keys that every `call` step starts from: `auth`, `headers`, `query` and `expect`. `test:`, `script` and `command` steps take none of them: a `test:` step runs the reused test as written. Setting `headers`, `query`, `auth`, `expect`, `body`, `poll`, `exchange` or `save` on one is [V2213](/vc-rs/reference/diagnostics/v2213/): set it in the reused test, or on a step of this test.
 
 A step's own value wins:
 
@@ -269,7 +269,7 @@ See [V2211](/vc-rs/reference/diagnostics/v2211/) and [V1019](/vc-rs/reference/di
 
 ## Related
 
-- [call](/vc-rs/reference/syntax/call/), [test](/vc-rs/reference/syntax/test/), [function](/vc-rs/reference/syntax/function/), [command](/vc-rs/reference/syntax/command/): the step kinds
+- [call](/vc-rs/reference/syntax/call/), [test](/vc-rs/reference/syntax/test/), [script](/vc-rs/reference/syntax/script/), [command](/vc-rs/reference/syntax/command/): the step kinds
 - [save](/vc-rs/reference/syntax/save/): keep values between steps
 - [before](/vc-rs/reference/syntax/before/): setup that is not part of the flow
 - [Lifecycle](/vc-rs/reference/lifecycle/)

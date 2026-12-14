@@ -173,7 +173,7 @@ Tests often need data before they start: a user to read, an order to refund. **L
 
 - `beforeAll` and `afterAll` run once per file. `beforeEach` and `afterEach` run around every test in the file. `before` and `after` belong to one test.
 - `beforeRun` and `afterRun` live in the config and run once per run.
-- A block is a list of actions. Most actions are a `call`; an action can also reuse a whole test (`test:`), run a function from a code file (`function:`) or run a shell command (`command:`).
+- A block is a list of actions. Most actions are a `call`; an action can also reuse a whole test (`test:`), run a function from a code file (`script:`) or run a shell command (`command:`).
 
 In this file, `beforeAll` creates one shop owner that both tests could read, and `readsNewCustomer` creates its own customer in `before`:
 
@@ -355,7 +355,7 @@ These IDs are what you pass to `vc run`, `vc call` and `vc explain`. See [Projec
 
 A few common words are kept because everyone knows them. Each has one meaning in its place:
 
-- **`timeout`** limits one request attempt on a config default, an api or a `call`. On a `poll` it limits the whole wait, on a `function` or `command` action the run or process time, and on a test or a `test:` action the whole run of that test. There is no deadline on a test unless you set one. The run output says which limit expired, such as `request timeout 5s (api users#get, attempt 2/3)`, `poll timeout 30s` or `test timeout 60s`.
+- **`timeout`** limits one request attempt on a config default, an api or a `call`. On a `poll` it limits the whole wait, on a `script` or `command` action the run or process time, and on a test or a `test:` action the whole run of that test. There is no deadline on a test unless you set one. The run output says which limit expired, such as `request timeout 5s (api users#get, attempt 2/3)`, `poll timeout 30s` or `test timeout 60s`.
 - **`retry`** re-runs a test or a step, `max` more times after a failure: `retry: 2` is up to three runs in all. [`http.retry`](/vc-rs/reference/syntax/http-retry/) re-sends one request after a transport failure.
 - **`defaults`** appears twice, and the two blocks hold different keys. In the config it holds `timeout`, `retry` and `headers` for the whole project. On a test with `steps` it holds `auth`, `headers`, `query` and `expect` that every `call` step of that test starts from. A key in the wrong one is `unknown key`, and the error lists the keys that block takes.
 - **`exchange`** is the list of messages a streaming call sends and waits for.

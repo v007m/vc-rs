@@ -190,7 +190,7 @@ tests:
 | `body.size` | The body's size: `body: {size: {$lt: 10kb}}` (not a matcher inside `match`) |
 | `body.schema` | A JSON Schema: `{$file: ../../schemas/user.json}` |
 | `cel` | Named CEL expressions over `response`, `request` and `var` |
-| `custom` | `- function: ../../hooks/checks.ts#name`, returning `true` or a message |
+| `custom` | `- script: ../../hooks/checks.ts#name`, returning `true` or a message |
 
 A map of plain keys is a literal object and must equal its field exactly. Do not nest a `$` matcher under a plain key inside it (V2217): under `body.match`, name the field by its path (`payment.amount: {$gt: 0}`). `body.equals` is data, so a `$` key there is a literal key.
 
@@ -277,7 +277,7 @@ An entry is one action:
 | --- | --- |
 | `call: <fileId>#<apiId>` | An api, with optional `vars`, `body`, `expect`, `save` |
 | `test: <fileId>#<testId>` | Another test's calls, with their saves |
-| `function: <path>#<export>` | A TypeScript or JavaScript function, path relative to the file; its returned fields become vars (`saves: [a, b]` declares them) |
+| `script: <path>#<export>` | A TypeScript or JavaScript function, path relative to the file; its returned fields become vars (`saves: [a, b]` declares them) |
 | `command: <shell>` | A shell command, for example `vc demo start --detach`; non-zero exit fails it (V5110) |
 
 `after`, `afterEach` and cleanups run even when something failed; a failed `before` or `beforeEach` marks the test blocked. `cache` belongs on `beforeAll` or `beforeRun` actions only (V3202 elsewhere); `vc cache list` and `vc cache clear` manage it. `vc plan` lists the blocks a selection needs.

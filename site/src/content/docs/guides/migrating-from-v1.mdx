@@ -46,7 +46,7 @@ Vibranium v2 is a rewrite. It reads YAML or JSON project files, not v1's scenari
 
    Each v1 app becomes an api file (`services/<app>/<app>.api.yaml`), and each scenario a test file next to it. The lines after the files are notes about values whose meaning changed.
 
-3. **Settle the TODOs.** v2 does not run v1's JavaScript `scripts`. Each one is left as a `# TODO(vc migrate)` comment in the file, with the script's text. Replace it with a fixed value, a [`function`](/vc-rs/reference/lifecycle/function/) action, or nothing if it only logged.
+3. **Settle the TODOs.** v2 does not run v1's JavaScript `scripts`. Each one is left as a `# TODO(vc migrate)` comment in the file, with the script's text. Replace it with a fixed value, a [`script`](/vc-rs/reference/lifecycle/script/) action, or nothing if it only logged.
 
    ```console
    $ grep -rn 'TODO(vc migrate)' services
@@ -205,7 +205,7 @@ Read the generated test IDs. They are made from the v1 names, and some read oddl
 | `system`, `accounts`, `default_account` | [`auth`](/vc-rs/reference/auth/) entries in the config, with `${secret.…}` credentials |
 | `language: "de"` | `headers: { accept-language: de }` |
 | `payload` | One `body`: JSON, text, `$file` or `$base64` |
-| `scripts` (eight lifecycle points) | Lifecycle blocks with `function` or `command` actions; `beforeRequest` and `afterResponse` on apis |
+| `scripts` (eight lifecycle points) | Lifecycle blocks with `script` or `command` actions; `beforeRequest` and `afterResponse` on apis |
 | `_range_index` | `${iteration.index}` |
 | `repeat-delay`, `before-endpoint`, `max_parallel_executors` | camelCase keys everywhere |
 | `tags: "a,b,c"` | `tags: [a, b, c]` |

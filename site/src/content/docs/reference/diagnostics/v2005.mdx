@@ -1,6 +1,6 @@
 ---
 title: "V2005 — Hook export not found"
-description: "A function: path#export names an export the hook file does not have."
+description: "A script: path#export names an export the hook file does not have."
 sidebar:
   label: "V2005 Hook export not found"
   order: 2005
@@ -17,7 +17,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | the close export (suggested) |
 
-A `function: path#export` names an export the hook file does not have. Only value exports count (`export function`,
+A `script: path#export` names an export the hook file does not have. Only value exports count (`export function`,
 `export const`, `export default`, `export { … }`), not `export type` or `export interface`. When one export has a close
 name, it is suggested as the fix, which rewrites the name after the `#`; `vc check --fix` leaves it for you to confirm. A file with `export * from` may export more than it shows, so its
 names are not checked.
@@ -26,7 +26,7 @@ names are not checked.
 
 ```yaml wrong V2005 title="services/orders/orders.api.yaml"
 beforeRequest:
-  - function: ../../hooks/sign.ts#sing
+  - script: ../../hooks/sign.ts#sing
 apis:
   - id: listOrders
     path: /orders
@@ -40,7 +40,7 @@ export function sign() {}
 
 ```yaml title="services/orders/orders.api.yaml"
 beforeRequest:
-  - function: ../../hooks/sign.ts#sign
+  - script: ../../hooks/sign.ts#sign
 apis:
   - id: listOrders
     path: /orders

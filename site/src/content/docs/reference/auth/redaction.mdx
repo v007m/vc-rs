@@ -32,7 +32,7 @@ Each rule has exactly one of these keys:
 | --- | --- |
 | `regex: <pattern>` | Every match, in any text |
 | `cel: <expression>` | A JSON field whose expression is true. The field is `field` (`field.name`, `field.value`) |
-| `function: <path#export>` | Whatever a hook returns. The hook gets each piece as `{ text }` or `{ json }` and returns it masked |
+| `script: <path#export>` | Whatever a hook returns. The hook gets each piece as `{ text }` or `{ json }` and returns it masked |
 
 Masked with no setup:
 

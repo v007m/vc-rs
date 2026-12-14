@@ -306,13 +306,13 @@ Each entry in `tests`:
 
 ### Actions
 
-Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` hold actions. An action has exactly one of `call`, `test`, `function` or `command`, plus these keys:
+Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` hold actions. An action has exactly one of `call`, `test`, `script` or `command`, plus these keys:
 
 | Key | Purpose | Page |
 | --- | --- | --- |
 | `call` | Call an api | [call](/vc-rs/reference/syntax/call/) |
 | `test` | Run another test's flow | [test](/vc-rs/reference/syntax/test/) |
-| `function` | Run a hook function | [function](/vc-rs/reference/syntax/function/) |
+| `script` | Run a hook function | [script](/vc-rs/reference/syntax/script/) |
 | `command` | Run a shell command | [command](/vc-rs/reference/syntax/command/) |
 | `id` | Name the action so later ones can read its result | [id](/vc-rs/reference/syntax/id/) |
 | `vars`, `query`, `headers`, `body`, `auth`, `timeout`, `exchange` | Request overrides for a `call` | [steps](/vc-rs/reference/syntax/steps/) |
@@ -323,7 +323,7 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 | `poll`, `retry` | Wait for a state, or retry on failure | [poll](/vc-rs/reference/syntax/poll/), [retry](/vc-rs/reference/syntax/retry/) |
 | `cache` | Reuse the result across runs | [cache](/vc-rs/reference/syntax/cache/) |
 | `cleanup: false` | Skip the api's cleanup for this call | [cleanup: false](/vc-rs/reference/syntax/cleanup-false/) |
-| `saves` | Declare the values a `function` or reused test saves | [saves](/vc-rs/reference/syntax/saves/) |
+| `saves` | Declare the values a `script` or reused test saves | [saves](/vc-rs/reference/syntax/saves/) |
 
 ### Checks
 
