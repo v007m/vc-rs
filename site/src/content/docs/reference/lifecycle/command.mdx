@@ -7,7 +7,7 @@ sidebar: { order: 8 }
 import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`command: <shell command>` runs a command through `sh -c` (`cmd /C` on Windows) in the project root. A non-zero exit fails the action.
+`command: <shell command>` runs a command through `sh -c` (`cmd /C` on Windows) in the project root. A non-zero exit fails the action. The map form takes `run` (the same line) or `args` (a program and its arguments, with no shell), plus `dir` and `env`.
 
 ```yaml
 beforeRun:
@@ -20,7 +20,11 @@ afterRun:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `command` | text | — | yes | Runs as written; each `${…}` value is quoted |
+| `command` | text or map | — | yes | Text runs as written; each `${…}` value is quoted |
+| `command.run` | text | — | one of `run`, `args` | The same shell line as the text form |
+| `command.args` | list | — | one of `run`, `args` | The program, then its arguments, run with no shell |
+| `command.dir` | text | the project root | no | The folder to run in; it must stay inside the project (V2212, V5140) |
+| `command.env` | map | — | no | Variables for this step; a value drawn from a secret is masked |
 | `id` | camelCase text | — | no | Names the action in output |
 | `vars` | map | — | no | Values for the templates in the command |
 | `timeout` | duration | `defaults.timeout` (30s when unset) | no | Past it the whole process group is killed |
@@ -81,6 +85,17 @@ before:
      = at: command
 ```
 
+Run a program with its arguments as a list, in a folder of the project, with a variable of its own. No shell reads the arguments, so each `${…}` value is one argument as it is:
+
+```yaml
+beforeRun:
+  - command:
+      args: [docker, compose, up, -d, --wait]
+      dir: services/app
+      env:
+        COMPOSE_PROJECT_NAME: vc-${var.stack}
+```
+
 Read config vars and `.env` values from the environment. Each config var is there as `VC_VAR_<name>`:
 
 ```yaml
@@ -102,7 +117,9 @@ before:
 ## How it behaves
 
 - **Quoting.** On unix every `${…}` value becomes one POSIX word in single quotes (a `'` inside is written `'\''`). On Windows a value is wrapped in double quotes, and a value holding any of `& | < > ^ % ! " ( )` or a newline fails the action with V5111 before anything runs. Pass such a value through an environment variable instead.
-- **Environment.** The child sees the process environment, plus the `.env` lines the process does not set, plus `VC_VAR_<name>` for each config var. The folder of the running `vc` is added to the end of `PATH` when it is not there, so a line calling `vc` finds it; a `vc` already on `PATH` comes first. The environment is never logged.
+- **No shell for `args`.** The first item is the program, found on `PATH`; each later item reaches it as one argument, on every system. Only a Windows batch file (`.bat`, `.cmd`) still refuses the characters above in its arguments (V5111), since Windows runs it through `cmd`.
+- **Folder.** `dir` is joined to the project root. `vc check` rejects a written one that is absolute or climbs above the root (V2212). A rendered one is checked at run time, and so is a folder that leads out through a link; either fails the step with V5140 before anything runs.
+- **Environment.** The child sees the process environment, plus the `.env` lines the process does not set, plus `VC_VAR_<name>` for each config var, plus the step's own `env`, which wins. An `env` value read from a `${secret.…}`, whatever pipes follow, is masked like the secret. The folder of the running `vc` is added to the end of `PATH` when it is not there, so a line calling `vc` finds it; a `vc` already on `PATH` comes first. The environment is never logged.
 - **Output.** vc keeps the last 64 KiB of stdout and of stderr. Both pass through the redactor, so a declared secret prints as `••••`. A V5110 failure shows the exit code and the last 20 lines of stderr, or of stdout when stderr is empty.
 - **Timeout and Ctrl-C.** Past the `timeout`, or on Ctrl-C, the whole process group is killed (unix) and the action fails with V5104.
 - **Background processes.** The action ends when the command exits. A process it leaves running (`./server &`) keeps going while vc runs, but its output after the command exits (plus 200 ms) is discarded. A process that must outlive vc should write its output elsewhere: `./server > server.log 2>&1 &`.
@@ -116,6 +133,8 @@ The text you write runs as written. Only the `${…}` values are quoted, so do n
 - [V5110](/vc-rs/reference/diagnostics/v5110/): the command exited with a non-zero code.
 - [V5104](/vc-rs/reference/diagnostics/v5104/): the command ran past its `timeout`.
 - [V5111](/vc-rs/reference/diagnostics/v5111/): on Windows, a value holds a character `cmd` would act on.
+- [V2212](/vc-rs/reference/diagnostics/v2212/): a written `dir` leaves the project.
+- [V5140](/vc-rs/reference/diagnostics/v5140/): a rendered `dir`, or a link inside the project, leads outside it.
 
 ## Related
 

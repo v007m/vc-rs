@@ -1,6 +1,6 @@
 ---
 title: "`command`"
-description: Run a shell command as an action, with every template value passed as one safely quoted word.
+description: Run a shell command, or a program with an argument list, as an action, with every template value passed as one safely quoted word.
 sidebar: { order: 214, badge: { text: 'step', variant: 'note' } }
 ---
 
@@ -18,12 +18,16 @@ beforeAll:
 
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
-| `command` | string | — | yes | Run through `sh -c` (`cmd /C` on Windows), in the project root. |
+| `command` | string or map | — | yes | A string runs through `sh -c` (`cmd /C` on Windows), in the project root. A map takes the keys below. |
+| `command.run` | string | — | one of `run`, `args` | The same shell line as the string form. |
+| `command.args` | list of strings | — | one of `run`, `args` | The program, then its arguments. No shell runs: each item is one argument, as rendered. |
+| `command.dir` | string | the project root | no | The folder to run in, relative to the project root. It must stay inside the project (V2212, V5140). |
+| `command.env` | map | — | no | Variables added for this step. A value drawn from a `${secret.…}` is masked in the output. |
 | `timeout` | duration | config `defaults.timeout`, else `30s` | no | The process is stopped when it runs out (V5104). |
 | `vars` | map | — | no | Extra vars for the templates in the command. |
 | `id` | camelCase | — | no | Names the action. |
 
-A `command` saves no values and takes no `auth`, `headers`, `query`, `body`, `expect` or `poll`, and no test-level defaults.
+A `command` saves no values and takes no `auth`, `headers`, `query`, `body`, `expect` or `poll`, and no test-level defaults. Writing both `run` and `args`, or neither, is V2201. Any other key in the map is V1004.
 
 ## Examples
 
@@ -124,6 +128,51 @@ next     vc run --failed
 
 A failed command in `before` blocks the test; the call never runs. A V5110 error shows the exit code and the last 20 lines of output.
 
+### Run a program with no shell
+
+`args` runs the first item as the program and passes the rest as its arguments. No shell reads them, so a value with spaces, quotes or `;` is still one argument. `dir` picks the folder, and `env` adds variables for this step only.
+
+```yaml title="services/flow/args.test.yaml"
+vars:
+  label: "it's; touch hacked"
+tests:
+  - id: writesInItsFolder
+    before:
+      - command: {run: mkdir -p build/out}
+      - command:
+          args: [sh, -c, 'echo "$LABEL" > label.txt']
+          dir: build/out
+          env:
+            LABEL: ${var.label}
+    call: sample#listUsers
+```
+
+```console
+$ vc run flow.args
+...
+$ cat build/out/label.txt
+it's; touch hacked
+```
+
+### Keep `dir` inside the project
+
+A `dir` is relative to the project root. `vc check` rejects a literal one that is absolute or climbs above the root:
+
+```yaml wrong V2212 title="services/flow/outside.test.yaml"
+tests:
+  - id: buildsElsewhere
+    before:
+      - command: {run: make, dir: ../shared}
+    call: sample#listUsers
+```
+
+```console
+$ vc check
+error[V2212]: `dir` is `../shared`, which leaves the project
+```
+
+A `dir` built from a template is checked when the run renders it, and so is a folder inside the project that is a link to one outside it. Either fails the step with V5140 before anything runs.
+
 ## Try it
 
 <Playground client:visible kind="test" code={`
@@ -139,8 +188,10 @@ tests:
 
 ## How it behaves
 
-- The command runs through `sh -c` in the project root, whichever folder the test file is in.
-- Its environment is the process environment, plus lines from the project's `.env` that the process does not already set, plus `VC_VAR_<name>` for each config var. A variable set in the shell wins over the same name in `.env`.
+- The command runs through `sh -c` in the project root, whichever folder the test file is in, or in its `dir` there.
+- With `args`, no shell runs. The first item is the program, found on `PATH`, and each later item reaches it as one argument, on every system. Only a Windows batch file (`.bat`, `.cmd`) still refuses the characters below in its arguments, since Windows runs it through `cmd`.
+- Its environment is the process environment, plus lines from the project's `.env` that the process does not already set, plus `VC_VAR_<name>` for each config var, plus the step's own `env`, which wins over all of them. A variable set in the shell wins over the same name in `.env`.
+- An `env` value that reads a `${secret.…}`, with any pipes after it, is masked in the report and the console, like the secret itself.
 - The folder of the running `vc` goes on the end of `PATH` when it is not there yet, so `vc demo start` in a line works even when you started vc as `/path/to/vc run`. A `vc` already on your `PATH` is still the one the line finds.
 - Template values are inserted as single-quoted POSIX words. Write `${var.x}` bare, not inside your own quotes.
 - On Windows, a value with `&`, `|`, `<`, `>`, `^`, `%`, `!`, `"`, `(`, `)` or a newline cannot be quoted safely. The action fails with V5111 instead of running.
@@ -154,6 +205,9 @@ tests:
 | [V5110](/vc-rs/reference/diagnostics/v5110/) | The command exited with a non-zero code. |
 | [V5104](/vc-rs/reference/diagnostics/v5104/) | The command ran past its timeout and was stopped. |
 | [V5111](/vc-rs/reference/diagnostics/v5111/) | A template in the command failed to render, or (on Windows) a value could not be quoted. |
+| [V2201](/vc-rs/reference/diagnostics/v2201/) | The map has both `run` and `args`, or neither. |
+| [V2212](/vc-rs/reference/diagnostics/v2212/) | A written `dir` is absolute or climbs above the project root. |
+| [V5140](/vc-rs/reference/diagnostics/v5140/) | A rendered `dir` is outside the project, or leads out of it through a link. |
 
 ## Related
 
