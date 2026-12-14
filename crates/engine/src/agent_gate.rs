@@ -207,8 +207,9 @@ impl<'p> Reach<'p> {
             ActionKind::Call(api) => self.call(*api, action),
             ActionKind::Test(test) => self.test(*test),
             ActionKind::Command(command) => {
-                let text = Shown { program, vars: &[] }.template(command);
-                self.code(&format!("command `{text}`"));
+                let shown = Shown { program, vars: &[] };
+                let dir = command.dir.as_ref().map(|dir| format!(" in `{}`", shown.template(dir))).unwrap_or_default();
+                self.code(&format!("command `{}`{dir}", shown.command(command)));
             }
             ActionKind::Script(hook) => self.code(&format!("script `{hook}`")),
             ActionKind::Inline(inline) => {

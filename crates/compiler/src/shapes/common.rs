@@ -3,6 +3,7 @@
 use vc_diagnostics::Code;
 use vc_model::Protocol;
 
+use super::command;
 use super::expect_words;
 use super::test_words;
 use super::types;
@@ -211,7 +212,8 @@ shape! {
         types::key("call", Ty::Ref).doc("The api to call").example("users#create"),
         types::key("test", Ty::Ref).doc("A test whose calls to run").example("shared.flows#checksOut"),
         types::key("script", Ty::Ref).doc("`path#export` to run").example("hooks/seed.ts#seedDb"),
-        types::key("command", Ty::Template).doc("A shell command to run").example("docker compose up -d --wait"),
+        types::key("command", command::COMMAND)
+            .doc("A shell line, or `run` or `args` with `dir` and `env`").example("docker compose up -d --wait"),
         types::key("cleanup", Ty::Bool).default("true").doc("`false`: skip the api's cleanup"),
         types::key("cache", CACHE).doc("Reuse the saves across runs: a duration, or `for` and `verify`").example("12h"),
         types::key("repeat", Ty::Int).min(1).doc("Run the action this many times").example("10"),

@@ -19,6 +19,7 @@ mod cache;
 mod call;
 mod changed;
 mod command;
+mod command_windows;
 mod completion;
 mod demo;
 mod examples;

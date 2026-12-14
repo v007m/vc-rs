@@ -69,6 +69,18 @@ fn a_plan_sends_the_methods_of_every_action_it_reaches_once() {
     assert_eq!(reached.code, ["users.seed#seedsUsers: command `echo seeded`"]);
 }
 
+#[test]
+fn a_command_with_args_shows_each_as_one_shell_word_and_its_dir() {
+    let seed: (&str, &[u8]) = (
+        "services/users/seed.test.yaml",
+        b"tests:\n  - id: seedsUsers\n    steps:\n      - command: {args: [sh, -c, 'echo it''s seeded'], dir: tools}\n",
+    );
+    let engine = engine_over(&[CONFIG, USERS, seed], &MemoryApprovals::new());
+    let prepared = engine.prepare(&PlanRequest::default(), Extra::default()).unwrap();
+    let reached = plan_reach(&prepared.program, &prepared.plan);
+    assert_eq!(reached.code, ["users.seed#seedsUsers: command `sh -c 'echo it'\\''s seeded'` in `tools`"]);
+}
+
 /// The first action that calls the api `id`.
 fn calling(program: &Program, id: &str) -> ActionId {
     let calls = |kind: &ActionKind| matches!(kind, ActionKind::Call(api) if program.str(api.sym()) == Some(id));

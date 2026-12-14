@@ -2,8 +2,8 @@
 
 use indexmap::IndexMap;
 use vc_model::{
-    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CALLBACK_PREFIX, CallAccess, Duration, Effect, Examples,
-    FILE_KEY, HookRef, Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
+    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CALLBACK_PREFIX, CallAccess, CommandLine, CommandStep,
+    Duration, Effect, Examples, FILE_KEY, HookRef, Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
 };
 use vc_parser::{Node, ScalarKind};
 
@@ -33,6 +33,22 @@ pub fn template(source: &Source<'_>, node: &Node) -> Option<Template> {
         Piece::Template(template) => Some(template.clone()),
         _ => None,
     }
+}
+
+/// A `command:` step: the string form is `run` alone; the map names `run` or `args`, with `dir`
+/// and `env` (D1149).
+pub fn command(source: &Source<'_>, node: &Node) -> Option<CommandStep> {
+    if node.as_scalar().is_some() {
+        return template(source, node).map(CommandStep::shell);
+    }
+    let line = match node.get("args") {
+        Some(_) => {
+            CommandLine::Argv(project::list(node, "args").iter().filter_map(|arg| template(source, arg)).collect())
+        }
+        None => CommandLine::Shell(template(source, node.get("run")?)?),
+    };
+    let dir = node.get("dir").and_then(|dir| template(source, dir));
+    Some(CommandStep { line, dir, env: templates(source, node, "env") })
 }
 
 /// The duration under `key`.

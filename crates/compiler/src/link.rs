@@ -9,6 +9,7 @@ mod body_schema;
 mod build;
 mod callbacks;
 mod columns;
+mod command_dir;
 mod cycles;
 mod data;
 mod examples;
@@ -190,6 +191,7 @@ fn always(
     diagnostics.extend(protocol_checks::check(project, data.documents()));
     diagnostics.extend(grpc::check(project, &grpc::Given { data, files, assets: world.assets }));
     diagnostics.extend(reports_dir::check(project));
+    diagnostics.extend(command_dir::check(project));
     diagnostics.extend(schedules::check(project));
     diagnostics.extend(shared::profiles(project));
     diagnostics.extend(world.secrets.map(|names| secrets::check(project, &names.declared)).unwrap_or_default());

@@ -68,11 +68,18 @@
           "type": "boolean"
         },
         "command": {
-          "description": "A shell command to run",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/command"
+            }
+          ],
+          "description": "A shell line, or `run` or `args` with `dir` and `env`",
           "examples": [
             "docker compose up -d --wait"
-          ],
-          "type": "string"
+          ]
         },
         "exchange": {
           "description": "Replaces the api's exchange whole; only on a stream type",
@@ -760,6 +767,65 @@
         "alg",
         "key"
       ],
+      "type": "object"
+    },
+    "command": {
+      "additionalProperties": false,
+      "description": "A command: a shell line or an argument list, its folder and environment",
+      "oneOf": [
+        {
+          "required": [
+            "run"
+          ]
+        },
+        {
+          "required": [
+            "args"
+          ]
+        }
+      ],
+      "properties": {
+        "args": {
+          "description": "A program and its arguments, run with no shell",
+          "examples": [
+            [
+              "git",
+              "rev-parse",
+              "HEAD"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "dir": {
+          "description": "The folder it runs in, inside the project",
+          "examples": [
+            "services/app"
+          ],
+          "type": "string"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Variables added to the process's environment",
+          "examples": [
+            {
+              "NODE_ENV": "test"
+            }
+          ],
+          "type": "object"
+        },
+        "run": {
+          "description": "A line for the host's shell, each value quoted as one word",
+          "examples": [
+            "docker compose up -d --wait"
+          ],
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "configGrpc": {

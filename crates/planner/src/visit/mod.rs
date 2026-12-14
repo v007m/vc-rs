@@ -154,7 +154,7 @@ impl<'p, V: Visit> Walker<'p, V> {
         match kind {
             ActionKind::Call(api) => self.api(*api),
             ActionKind::Test(test) => self.reused(*test),
-            ActionKind::Command(template) => self.template(template),
+            ActionKind::Command(command) => self.templates(command.templates()),
             ActionKind::Inline(inline) => {
                 self.template(&inline.url);
                 self.templates(inline.query.values().chain(inline.headers.values()));

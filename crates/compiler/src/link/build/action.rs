@@ -89,8 +89,8 @@ impl<'a> Build<'_, 'a> {
         if let Some(request) = auth::inline(source, node) {
             return Ok(Some(ActionKind::Inline(Box::new(request))));
         }
-        let command = node.get("command").and_then(|command| read::template(source, command));
-        Ok(command.map(ActionKind::Command))
+        let command = node.get("command").and_then(|command| read::command(source, command));
+        Ok(command.map(|step| ActionKind::Command(Box::new(step))))
     }
 
     /// `cache`: how long the action's saves are reused, and its `verify`, built before the

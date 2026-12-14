@@ -7,6 +7,8 @@ mod alerts;
 mod alerts_tests;
 mod auth;
 #[cfg(test)]
+mod command_tests;
+#[cfg(test)]
 mod config_tests;
 mod exchange;
 #[cfg(test)]

@@ -19,6 +19,7 @@ mod agents_moves;
 mod agents_tests;
 mod api;
 mod auth;
+mod command;
 mod common;
 mod config;
 mod config_moves;

@@ -63,6 +63,7 @@ code_table! {
     V2205 = 2205, Error, "Cycle through `test:` reuse";
     V2210 = 2210, Error, "Shared action saves values but has no `id`";
     V2211 = 2211, Error, "A key that works only beside another one that is missing";
+    V2212 = 2212, Error, "A `command:` step's `dir` leaves the project";
     V2213 = 2213, Error, "A key that does not apply where it is written";
     V2214 = 2214, Error, "Two keys that exclude each other";
     V2215 = 2215, Error, "An action `id` equals a var name in scope";
@@ -164,4 +165,5 @@ code_table! {
     V5137 = 5137, Error, "A request to `vc mock` does not fit its api";
     V5138 = 5138, Error, "`vc mock --record` cannot reach the real service";
     V5139 = 5139, Error, "A JSON-RPC answer is an error, or is not a JSON-RPC answer";
+    V5140 = 5140, Error, "A `command:` step's folder is not inside the project";
 }
