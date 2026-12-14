@@ -188,6 +188,12 @@ export const header = (name: string): CheckSubject => new CheckSubject(['headers
 export const trailer = (name: string): CheckSubject => new CheckSubject(['trailers', name]);
 /** A gRPC response's `grpc-message`. */
 export const statusMessage = (): CheckSubject => new CheckSubject(['statusMessage']);
+/** A `command:` step's exit code, `null` when a signal ended it: `exitCode().equals(0)`. */
+export const exitCode = (): CheckSubject => new CheckSubject(['exitCode']);
+/** A `command:` step's standard output, raw: `stdout().contains('migrated')`. */
+export const stdout = (): CheckSubject => new CheckSubject(['stdout']);
+/** A `command:` step's standard error, raw: `stderr().equals('')`. */
+export const stderr = (): CheckSubject => new CheckSubject(['stderr']);
 /** A timing phase: `timing('total').lt('500ms')`. */
 export const timing = (
   phase: 'dns' | 'connect' | 'tls' | 'firstByte' | 'download' | 'total',

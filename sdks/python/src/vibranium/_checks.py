@@ -183,6 +183,21 @@ def status_message() -> CheckSubject:
     return CheckSubject(("statusMessage",))
 
 
+def exit_code() -> CheckSubject:
+    """A `command:` step's exit code, `None` when a signal ended it: `exit_code().equals(0)`."""
+    return CheckSubject(("exitCode",))
+
+
+def stdout() -> CheckSubject:
+    """A `command:` step's standard output, raw: `stdout().contains('migrated')`."""
+    return CheckSubject(("stdout",))
+
+
+def stderr() -> CheckSubject:
+    """A `command:` step's standard error, raw: `stderr().equals('')`."""
+    return CheckSubject(("stderr",))
+
+
 def timing(phase: Phase) -> CheckSubject:
     return CheckSubject(("timing", phase))
 

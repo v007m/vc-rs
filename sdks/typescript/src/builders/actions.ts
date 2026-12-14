@@ -77,5 +77,28 @@ export const reuse = (test: string, vars?: ValueMap): OtherAction =>
  */
 export const fn = (ref: string | InlineFunction, vars?: ValueMap): OtherAction =>
   start(OtherAction, 'script', hookRef(ref), vars);
-/** Runs a shell command in the project root. */
-export const command = (text: string): OtherAction => start(OtherAction, 'command', text);
+/** Where a `command:` runs and what it adds: `{dir: 'db', env: {PGHOST: '${var.dbHost}'}}`. */
+export interface CommandOptions {
+  /** The folder it runs in, relative to the project root. */
+  readonly dir?: Valueish;
+  /** Variables the process gets on top of the run's environment. */
+  readonly env?: ValueMap;
+}
+
+/**
+ * Runs a command: a shell line, `command('make seed')`, or a program and its arguments with no
+ * shell, `command(['printf', '%s', '${var.name}'])`, optionally in another folder with its own
+ * variables (D1149). Its `exitCode`, `stdout` and `stderr` are checked with `exitCode()`,
+ * `stdout()` and `stderr()`.
+ */
+export const command = (
+  line: string | readonly Valueish[],
+  options: CommandOptions = {},
+): OtherAction => {
+  const { dir, env } = options;
+  if (typeof line === 'string' && dir === undefined && env === undefined) {
+    return start(OtherAction, 'command', line);
+  }
+  const run = typeof line === 'string' ? { run: line } : { args: line };
+  return start(OtherAction, 'command', { ...run, dir, env });
+};

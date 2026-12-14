@@ -35,6 +35,9 @@ export {
   header,
   trailer,
   statusMessage,
+  exitCode,
+  stdout,
+  stderr,
   timing,
   bodySize,
   error,
@@ -55,7 +58,16 @@ export {
   send,
   receive,
 } from './builders/request.js';
-export { Action, CallAction, OtherAction, call, reuse, fn, command } from './builders/actions.js';
+export {
+  Action,
+  CallAction,
+  OtherAction,
+  type CommandOptions,
+  call,
+  reuse,
+  fn,
+  command,
+} from './builders/actions.js';
 export { type StepDefaults, TestBuilder, test } from './builders/test.js';
 export {
   type HttpMethod,

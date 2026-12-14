@@ -81,6 +81,18 @@ def fn(
     return _start(OtherAction, "script", hook_ref(ref), merged(values, more))
 
 
-def command(text: str) -> OtherAction:
-    """Runs a shell command in the project root."""
-    return _start(OtherAction, "command", text)
+def command(
+    line: str | list[Valueish],
+    *,
+    dir: Valueish = UNSET,
+    env: ValueMap | None = None,
+) -> OtherAction:
+    """Runs a command: a shell line, `command('make seed')`, or a program and its arguments with
+    no shell, `command(['printf', '%s', '${var.name}'])`, optionally in another folder with its own
+    variables (D1149). Its `exitCode`, `stdout` and `stderr` are checked with `exit_code()`,
+    `stdout()` and `stderr()`."""
+    if isinstance(line, str) and dir is UNSET and env is None:
+        return _start(OtherAction, "command", line)
+    lead: dict[str, Valueish] = {"run": line} if isinstance(line, str) else {"args": line}
+    step = {**lead, "dir": dir, "env": UNSET if env is None else env}
+    return _start(OtherAction, "command", step)
