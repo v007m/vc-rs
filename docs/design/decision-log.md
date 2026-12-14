@@ -1848,7 +1848,7 @@ Round 148 (14 December 2026; details of the `command:` map form and its results,
 | # | Topic | Decision | Supersedes |
 | --- | --- | --- | --- |
 | D1157 | `command:` keys and folders | The map takes `run` or `args`, `dir` and `env`; any other key is V1004 until `background` lands. An empty `args` is V5111. A `dir` may hold `..` that stays inside the project (`a/../b`); only one that climbs above the root is V2212 or V5140. The process starts in the folder the check resolved, links followed, so a link swapped after the check cannot move it. Confinement applies only when `dir` is written. | — |
-| D1158 | `command:` environment and masking | The process environment is the run's, then `.env`, then `VC_VAR_*`, then the step's `env`; later wins. Only `env` values rendered from `${secret…}` are added to the redactor; a secret written straight into `run` or `args` is masked only where the redactor already knows the value. | — |
+| D1158 | `command:` environment and masking | The process environment is the run's, then `.env`, then `VC_VAR_*`, then the step's `env`; later wins. Every secret value is masked from the start of the run wherever it is printed, in `run` and `args` too. An `env` value whose template reads `${secret…}` is also masked as rendered, so a secret changed by a pipe or joined to other text stays hidden. | — |
 | D1159 | Checks on a `command:` step | A command takes `exitCode`, `stdout`, `stderr` and `cel`; any other check is V2213, and `exitCode`, `stdout` and `stderr` on a call are V2213. `${response…}` and `${request…}` in a command's `expect` or `save` are V2105. A `size` matcher reads the stdout length. Each stream keeps its last 64 KiB. A failed check is V5101 and runs no saves. | D937 (for `command`) |
 
 ## Open
