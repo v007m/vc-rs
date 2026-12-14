@@ -1843,6 +1843,14 @@ Round 147 (14 December 2026; step model, commands, plugins and LLM evaluation, a
 | D1155 | Plugins extend registries | Executor plugins are wired: the host calls `executor/send`, and the manifest's `types: [{name, schema}]` adds api `type` values, whose keys `vc check` validates against the plugin's JSON Schema. A new `scorer` plugin kind lists `scorers: [{name, schema}]`, and the host calls `scorer/score`. Response `format`s can also come from plugins. The plugin docs gain a "build and use your own plugin" tutorial with a protocol example and a scorer example. | lld.md Plugins ("executor: named only") |
 | D1156 | Safety and benchmark support | No new keys. Taxonomy tags use namespaces (`owasp-llm01`, `atlas-aml-t0051`), and reports slice by tag. New template pipes: `base64`, `rot13`, `leet`, `shuffleChoices`, and `paraphrase` (through a named api). `vc import dataset` reads JSONL, CSV and Hugging Face formats. vc ships no attack corpus. | — |
 
+Round 148 (14 December 2026; details of the `command:` map form and its results, decided while building E1 under D1149):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1157 | `command:` keys and folders | The map takes `run` or `args`, `dir` and `env`; any other key is V1004 until `background` lands. An empty `args` is V5111. A `dir` may hold `..` that stays inside the project (`a/../b`); only one that climbs above the root is V2212 or V5140. The process starts in the folder the check resolved, links followed, so a link swapped after the check cannot move it. Confinement applies only when `dir` is written. | — |
+| D1158 | `command:` environment and masking | The process environment is the run's, then `.env`, then `VC_VAR_*`, then the step's `env`; later wins. Only `env` values rendered from `${secret…}` are added to the redactor; a secret written straight into `run` or `args` is masked only where the redactor already knows the value. | — |
+| D1159 | Checks on a `command:` step | A command takes `exitCode`, `stdout`, `stderr` and `cel`; any other check is V2213, and `exitCode`, `stdout` and `stderr` on a call are V2213. `${response…}` and `${request…}` in a command's `expect` or `save` are V2105. A `size` matcher reads the stdout length. Each stream keeps its last 64 KiB. A failed check is V5101 and runs no saves. | D937 (for `command`) |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
