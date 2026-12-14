@@ -37,6 +37,7 @@ host! {
     mod command;
     mod compile_cache;
     mod config_sources;
+    mod confine;
     mod environment;
     mod git;
     mod git_pane;

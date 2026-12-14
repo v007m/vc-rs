@@ -6,8 +6,8 @@ use tokio::time;
 use tokio::time::Instant;
 use vc_diagnostics::Code;
 use vc_model::{
-    ActionId, ActionKind, ActionOutcome, Event, Feed, OwnerKey, Plan, PlannedAction, Retry, RunStatus, Template,
-    TestResult, TestStatus, Totals,
+    ActionId, ActionKind, ActionOutcome, Event, Feed, OwnerKey, Plan, PlannedAction, Retry, RunStatus, TestResult,
+    TestStatus, Totals,
 };
 
 use super::{Executor, RunOptions};
@@ -274,7 +274,7 @@ async fn run_lifecycle_actions_run_once_and_their_cleanups_run_last() {
 #[tokio::test]
 async fn a_plan_that_reaches_what_this_build_cannot_run_does_not_start() {
     let mut fixture = Fixture::new();
-    let command = fixture.action(ActionKind::Command(Template { parts: vec![] }));
+    let command = fixture.action(ActionKind::Command(Box::default()));
     let test = fixture.test(vec![command], None);
     let plan = fixture.plan(&[], &[(test, 1)]);
     let mut unknown = plan.clone();

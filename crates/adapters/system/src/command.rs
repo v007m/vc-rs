@@ -26,7 +26,8 @@ const DRAIN: Duration = Duration::from_millis(200);
 /// the run open. That process lives on while vc runs, a detached task reading and discarding
 /// what it writes; once vc exits, it dies of `SIGPIPE` at its next write. On unix the program leads a process group
 /// of its own, and a timeout, or dropping the run, kills the whole group; elsewhere it kills the
-/// program. The folder of the running `vc` goes on the end of the program's `PATH` when it is not
+/// program. A spec [confined](CommandSpec::confined) to a folder runs only when its `cwd`, links
+/// resolved, lies inside it ([`CommandError::Escaped`]). The folder of the running `vc` goes on the end of the program's `PATH` when it is not
 /// there yet, so a line calling `vc` finds it though `vc` was started by its path; a `vc` already
 /// on `PATH` is still the one found.
 #[derive(Clone, Copy, Debug, Default)]
@@ -44,6 +45,7 @@ impl ProcessRunner {
 #[async_trait]
 impl CommandRunner for ProcessRunner {
     async fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, CommandError> {
+        crate::confine::inside(spec)?;
         let mut child = command(spec).spawn().map_err(|error| not_run(spec, &error))?;
         let mut group = Group { leader: child.id(), running: true };
         let collected = tokio::time::timeout(spec.timeout, collect(&mut child, spec.output_cap))

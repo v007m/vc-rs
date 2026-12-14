@@ -4,7 +4,7 @@ use vc_diagnostics::Code;
 use vc_interfaces::{Transport, TransportError};
 use vc_model::{
     ActionId, ActionKind, ActionOutcome, Check, CheckKind, Event, Failure, HookRef, Loop, Matcher, Origin, OwnerKey,
-    RedactRule, StatusPattern, Template,
+    RedactRule, StatusPattern,
 };
 use vc_testkit::FakeTransport;
 
@@ -214,7 +214,7 @@ async fn an_action_without_an_executor_fails() {
 #[tokio::test]
 async fn the_check_follows_cleanups_and_reuse_to_every_reachable_action() {
     let mut fixture = Fixture::new();
-    let command = fixture.action(ActionKind::Command(Template { parts: vec![] }));
+    let command = fixture.action(ActionKind::Command(Box::default()));
     let create = fixture.creating("/users", command);
     let reused = fixture.test(vec![create], None);
     let reuse = fixture.action(ActionKind::Test(reused));

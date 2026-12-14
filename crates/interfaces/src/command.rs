@@ -24,6 +24,9 @@ pub struct CommandSpec {
     pub args: Vec<String>,
     /// The working directory; the runner's own when `None`.
     pub cwd: Option<PathBuf>,
+    /// The folder `cwd` must stay inside once links are resolved; the runner refuses to start
+    /// the program otherwise ([`CommandError::Escaped`]).
+    pub confined: Option<PathBuf>,
     /// Variables added to the inherited environment.
     pub env: Vec<(String, String)>,
     /// How long it may run before it is killed.
@@ -41,6 +44,7 @@ impl CommandSpec {
             program: program.into(),
             args: args.into_iter().map(Into::into).collect(),
             cwd: None,
+            confined: None,
             env: Vec::new(),
             timeout: DEFAULT_TIMEOUT,
             output_cap: DEFAULT_OUTPUT_CAP,
@@ -51,6 +55,12 @@ impl CommandSpec {
     #[must_use]
     pub fn in_dir(self, cwd: impl Into<PathBuf>) -> Self {
         Self { cwd: Some(cwd.into()), ..self }
+    }
+
+    /// This spec, run only when its `cwd`, links resolved, lies inside `root`.
+    #[must_use]
+    pub fn confined(self, root: impl Into<PathBuf>) -> Self {
+        Self { confined: Some(root.into()), ..self }
     }
 
     /// This spec, killed after `timeout`.
@@ -73,6 +83,7 @@ impl fmt::Debug for CommandSpec {
             .field("program", &self.program)
             .field("args", &self.args.len())
             .field("cwd", &self.cwd)
+            .field("confined", &self.confined)
             .field("env", &env)
             .field("timeout", &self.timeout)
             .field("output_cap", &self.output_cap)
@@ -164,6 +175,12 @@ pub enum CommandError {
         /// What went wrong.
         reason: String,
     },
+    /// The working directory, links resolved, is not inside the folder the spec is confined to.
+    #[error("the folder `{}` is not inside the project", dir.display())]
+    Escaped {
+        /// The working directory as given.
+        dir: PathBuf,
+    },
     /// The program ran past its timeout and was killed.
     #[error("command timeout {}: `{program}` did not finish", vc_model::Duration::new(*after))]
     TimedOut {
@@ -208,6 +225,9 @@ mod tests {
         let timed_out = CommandError::TimedOut { program: "x".into(), after: Duration::from_millis(5) };
         assert_eq!(timed_out.to_string(), "command timeout 5ms: `x` did not finish");
         assert_eq!(CommandError::NotFound { program: "x".into() }.to_string(), "cannot find `x`");
+        let escaped = CommandError::Escaped { dir: "/p/../out".into() };
+        assert_eq!(escaped.to_string(), "the folder `/p/../out` is not inside the project");
+        assert_eq!(CommandSpec::new("x", ["y"]).confined("/p").confined, Some("/p".into()));
     }
 
     #[test]

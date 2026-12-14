@@ -118,6 +118,8 @@ pub vc_interfaces::ClientSource::Pkcs12::passphrase: vc_interfaces::Secret
 impl core::fmt::Debug for vc_interfaces::ClientSource
 pub fn vc_interfaces::ClientSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub enum vc_interfaces::CommandError
+pub vc_interfaces::CommandError::Escaped
+pub vc_interfaces::CommandError::Escaped::dir: std::path::PathBuf
 pub vc_interfaces::CommandError::Failed
 pub vc_interfaces::CommandError::Failed::program: alloc::string::String
 pub vc_interfaces::CommandError::Failed::reason: alloc::string::String
@@ -1049,12 +1051,14 @@ pub fn vc_interfaces::CommandOutput::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::StructuralPartialEq for vc_interfaces::CommandOutput
 #[non_exhaustive] pub struct vc_interfaces::CommandSpec
 pub vc_interfaces::CommandSpec::args: alloc::vec::Vec<alloc::string::String>
+pub vc_interfaces::CommandSpec::confined: core::option::Option<std::path::PathBuf>
 pub vc_interfaces::CommandSpec::cwd: core::option::Option<std::path::PathBuf>
 pub vc_interfaces::CommandSpec::env: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub vc_interfaces::CommandSpec::output_cap: usize
 pub vc_interfaces::CommandSpec::program: alloc::string::String
 pub vc_interfaces::CommandSpec::timeout: core::time::Duration
 impl vc_interfaces::CommandSpec
+pub fn vc_interfaces::CommandSpec::confined(self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn vc_interfaces::CommandSpec::in_dir(self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn vc_interfaces::CommandSpec::new(impl core::convert::Into<alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>) -> Self
 pub fn vc_interfaces::CommandSpec::with_output_cap(self, usize) -> Self

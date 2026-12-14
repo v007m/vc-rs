@@ -1,12 +1,17 @@
-//! `command:` actions: a shell line run through the [`CommandRunner`] port (D181).
+//! `command:` actions: a shell line, or an argument list, run through the [`CommandRunner`] port
+//! (D181, D1149).
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use indexmap::IndexMap;
 use vc_diagnostics::Code;
 use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec};
-use vc_model::{Action, ActionId, ActionKind, Failure, Namespace, Part, Path, Program, Reference, Segment, Template};
+use vc_model::{
+    Action, ActionId, ActionKind, CommandLine, CommandStep, Failure, Namespace, Part, Path, Program, Reference,
+    Segment, Template, escapes,
+};
 
 use super::request;
 use super::{ActionExecutor, ActionRequest};
@@ -23,6 +28,9 @@ const VAR_PREFIXES: [&str; 2] = ["VC_VAR_", "VIB_VAR_"];
 
 /// What `cmd` acts on inside a double-quoted word; a value holding one is refused.
 const CMD_SPECIAL: &[char] = &['&', '|', '<', '>', '^', '%', '!', '"', '(', ')', '\n', '\r'];
+
+/// Environment variables as `(name, value)` pairs.
+type Env = Vec<(String, String)>;
 
 /// Turns one rendered value into one shell word.
 type Word = fn(&str) -> Result<String, Failure>;
@@ -43,6 +51,33 @@ impl CommandShell {
     /// The shell of the host the binary is built for: `cmd /C` on Windows, `sh -c` elsewhere.
     pub const HOST: Self = if cfg!(windows) { Self::CMD } else { Self::POSIX };
 
+    /// The program and its arguments: the shell with the line, or the rendered `args` as they
+    /// are, with no shell between.
+    fn argv(self, render: &Render<'_>, line: &CommandLine) -> Result<(String, Vec<String>), Failure> {
+        match line {
+            CommandLine::Shell(template) => {
+                Ok((self.program.to_owned(), vec![self.flag.to_owned(), self.line(render, template)?]))
+            }
+            CommandLine::Argv(args) => {
+                let mut words = args.iter().map(|arg| render.text(arg).map_err(request::failed));
+                let program =
+                    words.next().ok_or_else(|| request::rendering("`args` is empty: name the program first"))??;
+                let args = words.collect::<Result<Vec<_>, _>>()?;
+                if self.batch(&program) {
+                    args.iter().try_for_each(|arg| cmd_safe(arg))?;
+                }
+                Ok((program, args))
+            }
+        }
+    }
+
+    /// Whether `program` is a batch file, which Windows runs through `cmd` though no shell is
+    /// asked for.
+    fn batch(self, program: &str) -> bool {
+        let batch = |extension: &std::ffi::OsStr| ["bat", "cmd"].iter().any(|bat| extension.eq_ignore_ascii_case(bat));
+        self.program == Self::CMD.program && std::path::Path::new(program).extension().is_some_and(batch)
+    }
+
     /// The line: literals as written, each reference rendered and quoted as one word.
     fn line(self, render: &Render<'_>, template: &Template) -> Result<String, Failure> {
         let part = |part: &Part| match part {
@@ -57,11 +92,15 @@ impl CommandShell {
 
 /// Runs `command:` actions through a [`CommandRunner`].
 ///
-/// The line runs in the project root through the host's shell ([`CommandShell::HOST`]) unless
+/// A `run` line runs through the host's shell ([`CommandShell::HOST`]) unless
 /// [`CommandExecutor::with_shell`] names another. Literal text goes to the shell
-/// as written; each `${…}` is rendered and quoted as one word. The child gets `env` (the
-/// `.env` values the process does not set) and the run's config vars as `VC_VAR_<name>` (and `VIB_VAR_<name>`), over
-/// the process environment. A non-zero exit fails the action (V5110) with the exit code and the
+/// as written; each `${…}` is rendered and quoted as one word. `args` run with no shell: the
+/// first is the program, each rendered value one argument. It runs in the project root, or in its
+/// `dir` there; a `dir` that leaves the root, by `..`, an absolute path or a link, runs nothing
+/// (V5140). The child gets `env` (the
+/// `.env` values the process does not set), the run's config vars as `VC_VAR_<name>` (and `VIB_VAR_<name>`)
+/// and the step's own `env`, over the process environment; an `env` value drawn from a secret is
+/// hidden from the run's output. A non-zero exit fails the action (V5110) with the exit code and the
 /// last lines of output; the limit is the action's own `timeout`, else the config's `defaults.timeout` (V5104).
 #[derive(Clone)]
 pub struct CommandExecutor {
@@ -94,11 +133,11 @@ impl CommandExecutor {
     async fn command(&self, request: &ActionRequest) -> Result<ActionReport, Failure> {
         let action =
             request.cx.action(request.action).ok_or_else(|| Failure::new("the action is not in the program"))?;
-        let ActionKind::Command(template) = &action.kind else {
+        let ActionKind::Command(step) = &action.kind else {
             return Err(Failure::new("the action runs no command"));
         };
         let render = Render::new(request).map_err(request::failed)?;
-        let spec = self.spec(&render, template, action)?;
+        let spec = self.spec(&render, step, action)?;
         let output = self.runner.run(&spec).await.map_err(|error| not_run(&error))?;
         if !output.success() {
             return Err(exited(&output));
@@ -107,14 +146,18 @@ impl CommandExecutor {
         Ok(ActionReport { fakes: render.into_memo(), warnings, ..ActionReport::passed() })
     }
 
-    fn spec(&self, render: &Render<'_>, template: &Template, action: &Action) -> Result<CommandSpec, Failure> {
-        let CommandShell { program, flag, .. } = self.shell;
-        let mut spec = CommandSpec::new(program, [flag.to_owned(), self.shell.line(render, template)?])
+    fn spec(&self, render: &Render<'_>, step: &CommandStep, action: &Action) -> Result<CommandSpec, Failure> {
+        let (program, args) = self.shell.argv(render, &step.line)?;
+        let mut spec = CommandSpec::new(program, args)
             .in_dir(self.root.clone())
             .with_timeout(own_limit(render.program(), action))
             .with_output_cap(KEPT);
+        if let Some(dir) = &step.dir {
+            spec = spec.in_dir(self.root.join(folder(render, dir)?)).confined(self.root.clone());
+        }
         spec.env.extend(self.env.iter().cloned());
         spec.env.extend(exported(render, action));
+        spec.env.extend(own_env(render, &step.env)?);
         Ok(spec)
     }
 }
@@ -151,6 +194,32 @@ fn exported(render: &Render<'_>, action: &Action) -> Vec<(String, String)> {
     names.into_iter().filter_map(var).flatten().collect()
 }
 
+/// The rendered `dir`, refused when it leaves the project (V5140).
+fn folder(render: &Render<'_>, dir: &Template) -> Result<String, Failure> {
+    let written = render.text(dir).map_err(request::failed)?;
+    if escapes(&written) {
+        return Err(escaped(&written));
+    }
+    Ok(written)
+}
+
+/// The step's `env`, rendered; each value drawn from a secret is hidden from the run's output.
+fn own_env(render: &Render<'_>, env: &IndexMap<String, Template>) -> Result<Env, Failure> {
+    let rendered = env
+        .iter()
+        .map(|(name, value)| Ok((name.clone(), render.text(value).map_err(request::failed)?)))
+        .collect::<Result<Env, Failure>>()?;
+    let secret = |value: &Template| value.references().any(|reference| reference.ns == Namespace::Secret);
+    let drawn = env.values().zip(&rendered).filter(|(value, _)| secret(value));
+    render.redactor().hide_values(drawn.map(|(_, (_, text))| text));
+    Ok(rendered)
+}
+
+/// The V5140 failure for a folder outside the project.
+fn escaped(dir: &str) -> Failure {
+    Failure::new(format!("the folder `{dir}` is not inside the project")).with_code(Code::V5140.to_string())
+}
+
 /// One POSIX shell word: single quotes, with `'` written as `'\''`.
 #[expect(clippy::unnecessary_wraps, reason = "shares the `Word` signature with `cmd_word`, which can fail")]
 fn posix_word(value: &str) -> Result<String, Failure> {
@@ -159,19 +228,26 @@ fn posix_word(value: &str) -> Result<String, Failure> {
 
 /// One `cmd` word: double quotes, refusing a value `cmd` would still act on (V5111).
 fn cmd_word(value: &str) -> Result<String, Failure> {
-    value.chars().find(|found| CMD_SPECIAL.contains(found)).map_or_else(
-        || Ok(format!("\"{value}\"")),
-        |found| {
-            Err(request::rendering(&format!(
-                "a value in the command holds {found:?}, which `cmd` would act on; pass it through a var instead"
-            )))
-        },
-    )
+    cmd_safe(value).map(|()| format!("\"{value}\""))
 }
 
-/// The failure for a command that could not be run, or ran past its timeout (V5104).
+/// `Ok` unless `value` holds a character `cmd` would act on (V5111).
+fn cmd_safe(value: &str) -> Result<(), Failure> {
+    value.chars().find(|found| CMD_SPECIAL.contains(found)).map_or(Ok(()), |found| {
+        Err(request::rendering(&format!(
+            "a value in the command holds {found:?}, which `cmd` would act on; pass it through a var instead"
+        )))
+    })
+}
+
+/// The failure for a command that could not be run, ran past its timeout (V5104), or whose folder
+/// leads out of the project through a link (V5140).
 fn not_run(error: &CommandError) -> Failure {
-    let code = if matches!(error, CommandError::TimedOut { .. }) { Code::V5104 } else { Code::V5110 };
+    let code = match error {
+        CommandError::TimedOut { .. } => Code::V5104,
+        CommandError::Escaped { .. } => Code::V5140,
+        _ => Code::V5110,
+    };
     Failure::new(error.to_string()).with_code(code.to_string())
 }
 
