@@ -61,21 +61,8 @@ impl Default for CommandLine {
 /// (`C:`), or a `..` that climbs above the root. `/` and `\` both separate parts.
 #[must_use]
 pub fn escapes(dir: &str) -> bool {
-    if dir.starts_with(['/', '\\']) || dir.as_bytes().get(1) == Some(&b':') {
-        return true;
-    }
-    let mut depth = 0_usize;
-    for part in dir.split(['/', '\\']) {
-        match part {
-            "" | "." => {}
-            ".." => match depth.checked_sub(1) {
-                Some(up) => depth = up,
-                None => return true,
-            },
-            _ => depth = depth.saturating_add(1),
-        }
-    }
-    false
+    let absolute = dir.starts_with(['/', '\\']) || dir.as_bytes().get(1) == Some(&b':');
+    absolute || crate::resolve_path(&[], &dir.replace('\\', "/")).is_none()
 }
 
 #[cfg(test)]

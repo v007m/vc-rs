@@ -45,8 +45,8 @@ impl ProcessRunner {
 #[async_trait]
 impl CommandRunner for ProcessRunner {
     async fn run(&self, spec: &CommandSpec) -> Result<CommandOutput, CommandError> {
-        crate::confine::inside(spec)?;
-        let mut child = command(spec).spawn().map_err(|error| not_run(spec, &error))?;
+        let confined = crate::confine::inside(spec)?;
+        let mut child = command(spec, confined.as_deref()).spawn().map_err(|error| not_run(spec, &error))?;
         let mut group = Group { leader: child.id(), running: true };
         let collected = tokio::time::timeout(spec.timeout, collect(&mut child, spec.output_cap))
             .await
@@ -56,14 +56,14 @@ impl CommandRunner for ProcessRunner {
     }
 }
 
-fn command(spec: &CommandSpec) -> Command {
+fn command(spec: &CommandSpec, confined: Option<&Path>) -> Command {
     let mut command = Command::new(&spec.program);
     command.args(&spec.args).envs(spec.env.iter().cloned()).kill_on_drop(true);
     if let Some(path) = running_folder().and_then(|folder| path_ending_in(&folder, spec)) {
         command.env("PATH", path);
     }
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    if let Some(cwd) = &spec.cwd {
+    if let Some(cwd) = confined.or(spec.cwd.as_deref()) {
         command.current_dir(cwd);
     }
     #[cfg(unix)]
