@@ -1,6 +1,6 @@
 //! Keys of a test or an action that cannot go together or do not fit its kind: `repeat` with
-//! `forEach` (V2214, D863), `saves` on an action that is not a `function` or a `test` (V1004, D868),
-//! and the keys that do not apply to a `command:`, `function:` or `test:` action (V2213, D270, D851, D937).
+//! `forEach` (V2214, D863), `saves` on an action that is not a `script` or a `test` (V1004, D868),
+//! and the keys that do not apply to a `command:`, `script:` or `test:` action (V2213, D270, D851, D937).
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_parser::Node;
@@ -35,17 +35,17 @@ fn both(node: &Node) -> Option<Diagnostic> {
     )
 }
 
-/// V1004 at the `saves` of an action that runs neither a function nor a test.
+/// V1004 at the `saves` of an action that runs neither a script nor a test.
 fn misplaced_saves(node: &Node) -> Option<Diagnostic> {
     let saves = node.entry("saves")?;
-    if ["function", "test", "command"].iter().any(|kind| node.get(kind).is_some()) {
+    if ["script", "test", "command"].iter().any(|kind| node.get(kind).is_some()) {
         return None;
     }
     let message = "`saves` is not a key of a `call` or `command` action";
     Some(
         Diagnostic::new(Code::V1004, saves.key_span, message)
             .label("not a known key here")
-            .help("`saves` names what a `function` or `test` action saves; a `call` saves with `save`"),
+            .help("`saves` names what a `script` or `test` action saves; a `call` saves with `save`"),
     )
 }
 
@@ -70,8 +70,8 @@ const REFUSED: [Refused; 3] = [
         keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "saves", "cleanup", "cache"],
     },
     Refused {
-        kind: "function",
-        does: "a `function:` action calls a hook and sends no request",
+        kind: "script",
+        does: "a `script:` action calls a hook and sends no request",
         keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "cleanup", "cache"],
     },
     Refused {

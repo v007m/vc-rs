@@ -25,7 +25,7 @@ pub struct Frame {
     pub instance: Option<Arc<Instance>>,
     /// Values saved earlier in the instance; the latest wins.
     pub saved: Arc<Saved>,
-    /// The saved values a `function:` or `test:` action left without declaring them in
+    /// The saved values a `script:` or `test:` action left without declaring them in
     /// `provides`, by name, with that action; reading one is a V5108 warning (D186).
     pub origins: Arc<BTreeMap<String, ActionId>>,
     /// The last response of each earlier action with an `id`, by that id.
@@ -120,10 +120,10 @@ impl Frame {
     }
 }
 
-/// Whether `saver` is a `function:` or `test:` action that saves `name` without declaring it in
+/// Whether `saver` is a `script:` or `test:` action that saves `name` without declaring it in
 /// `provides`. A `test:` action declares what the compiler sees the reused test save (D282).
 fn undeclared(program: &Program, saver: &Action, name: &str) -> bool {
-    let dynamic = matches!(saver.kind, ActionKind::Function(_) | ActionKind::Test(_));
+    let dynamic = matches!(saver.kind, ActionKind::Script(_) | ActionKind::Test(_));
     let mut declared = saver.provides.iter().chain(&saver.implied);
     dynamic && !declared.any(|declared| program.str(declared.sym()) == Some(name))
 }

@@ -67,8 +67,8 @@ pub enum RedactRule {
     Regex(String),
     /// `cel`: a JSON field whose `name` and `value` make the expression true is masked.
     Cel(CelProgram),
-    /// `function`: a hook function that masks each text and JSON field, within its budget.
-    Function(HookRef),
+    /// `script`: a hook function that masks each text and JSON field, within its budget.
+    Script(HookRef),
 }
 
 /// The names a `.env.schema` declares, required and optional apart (D280).

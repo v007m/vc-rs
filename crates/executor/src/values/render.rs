@@ -154,7 +154,7 @@ impl<'a> Render<'a> {
         self.reads.quietly(|| Value::Object(rendered.collect()))
     }
 
-    /// A V5108 warning for each saved value this render read that a `function:` or `test:`
+    /// A V5108 warning for each saved value this render read that a `script:` or `test:`
     /// action saved without declaring it in `provides` (D186).
     pub fn warnings(&self) -> Vec<Failure> {
         self.reads.warnings(self.program)

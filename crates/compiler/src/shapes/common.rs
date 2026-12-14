@@ -46,8 +46,8 @@ pub const HTTP_RETRY: Ty = Ty::Either(&[Ty::Int, Ty::Obj(http_retry)]);
 pub const CACHE: Ty = Ty::Either(&[Ty::Duration, Ty::Obj(cache)]);
 /// A list of actions.
 pub const ACTIONS: Ty = Ty::List(&Ty::Obj(action));
-/// `beforeRequest` and `afterResponse`: a list of functions.
-pub const HOOKS: Ty = Ty::List(&Ty::Obj(function_ref));
+/// `beforeRequest` and `afterResponse`: a list of scripts.
+pub const HOOKS: Ty = Ty::List(&Ty::Obj(script_ref));
 /// Per-profile overrides of a file's vars.
 pub const PROFILES: Ty = Ty::List(&Ty::Obj(profile_vars));
 /// `exchange`: what a stream call sends and waits for, in order (D377).
@@ -67,7 +67,7 @@ shape! {
         types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {$lt: 500ms}}"),
         types::key("cel", Ty::MapOf(&Ty::Cel)).doc("CEL expressions that must be true, by label")
             .example("{has items: size(response.body.items) > 0}"),
-        types::key("custom", Ty::List(&Ty::Obj(function_ref))).doc("Functions that check the response"),
+        types::key("custom", Ty::List(&Ty::Obj(script_ref))).doc("Scripts that check the response"),
         types::key("errors", Ty::Matcher(Unit::Errors))
             .doc("A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any")
             .example("[{code: FORBIDDEN, path: user.secretNote}]"),
@@ -120,8 +120,8 @@ shape! {
 }
 
 shape! {
-    function_ref = Shape::new("function", "A function in a code file", &[
-        types::key("function", Ty::Ref).required().doc("`path#export`").example("hooks/checks.ts#isSorted"),
+    script_ref = Shape::new("script", "An export of a code file, run in vc's runtime", &[
+        types::key("script", Ty::Ref).required().doc("`path#export`").example("hooks/checks.ts#isSorted"),
     ])
 }
 
@@ -210,17 +210,17 @@ shape! {
         types::key("id", Ty::Id).doc("Names its saved values in shared blocks").example("catalog"),
         types::key("call", Ty::Ref).doc("The api to call").example("users#create"),
         types::key("test", Ty::Ref).doc("A test whose calls to run").example("shared.flows#checksOut"),
-        types::key("function", Ty::Ref).doc("`path#export` to run").example("hooks/seed.ts#seedDb"),
+        types::key("script", Ty::Ref).doc("`path#export` to run").example("hooks/seed.ts#seedDb"),
         types::key("command", Ty::Template).doc("A shell command to run").example("docker compose up -d --wait"),
         types::key("cleanup", Ty::Bool).default("true").doc("`false`: skip the api's cleanup"),
         types::key("cache", CACHE).doc("Reuse the saves across runs: a duration, or `for` and `verify`").example("12h"),
         types::key("repeat", Ty::Int).min(1).doc("Run the action this many times").example("10"),
         types::key("forEach", Ty::Value).doc("Run once per element of a list").example("${dataset.capitals}"),
         types::key("parallel", Ty::Int).default("1").min(1).doc("Iterations at a time, with `repeat` or `forEach`").example("5"),
-        types::key("saves", TEXTS).doc("Names a `function` or `test` action saves"),
+        types::key("saves", TEXTS).doc("Names a `script` or `test` action saves"),
     ])
     .mixins(&[request])
-    .one_of(&["call", "test", "function", "command"], Code::V2201)
+    .one_of(&["call", "test", "script", "command"], Code::V2201)
     .scopes(&[("forEach", Scope::FOR_EACH), ("repeat", Scope::LOOP)])
     .renamed(&[
         renamed("keep", Renamed::Value(test_words::keep), "D866"),

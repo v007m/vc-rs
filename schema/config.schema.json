@@ -16,7 +16,7 @@
         },
         {
           "required": [
-            "function"
+            "script"
           ]
         },
         {
@@ -91,13 +91,6 @@
             "${dataset.capitals}"
           ]
         },
-        "function": {
-          "description": "`path#export` to run",
-          "examples": [
-            "hooks/seed.ts#seedDb"
-          ],
-          "type": "string"
-        },
         "headers": {
           "additionalProperties": {
             "type": "string"
@@ -160,11 +153,18 @@
           "type": "object"
         },
         "saves": {
-          "description": "Names a `function` or `test` action saves",
+          "description": "Names a `script` or `test` action saves",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "script": {
+          "description": "`path#export` to run",
+          "examples": [
+            "hooks/seed.ts#seedDb"
+          ],
+          "type": "string"
         },
         "test": {
           "description": "A test whose calls to run",
@@ -959,9 +959,9 @@
           "type": "object"
         },
         "custom": {
-          "description": "Functions that check the response",
+          "description": "Scripts that check the response",
           "items": {
-            "$ref": "#/$defs/function"
+            "$ref": "#/$defs/script"
           },
           "type": "array"
         },
@@ -1137,23 +1137,6 @@
       },
       "required": [
         "url"
-      ],
-      "type": "object"
-    },
-    "function": {
-      "additionalProperties": false,
-      "description": "A function in a code file",
-      "properties": {
-        "function": {
-          "description": "`path#export`",
-          "examples": [
-            "hooks/checks.ts#isSorted"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "function"
       ],
       "type": "object"
     },
@@ -1493,7 +1476,7 @@
     },
     "redactRule": {
       "additionalProperties": false,
-      "description": "One masking rule; write `regex`, `cel` or `function`",
+      "description": "One masking rule; write `regex`, `cel` or `script`",
       "properties": {
         "cel": {
           "description": "Masks a JSON field when true; `field.name` and `field.value` are the field",
@@ -1502,15 +1485,15 @@
           ],
           "type": "string"
         },
-        "function": {
+        "regex": {
+          "description": "Masks every match in any text",
+          "type": "string"
+        },
+        "script": {
           "description": "`path#export` of a hook that masks texts and fields",
           "examples": [
             "hooks/redact.ts#maskCards"
           ],
-          "type": "string"
-        },
-        "regex": {
-          "description": "Masks every match in any text",
           "type": "string"
         }
       },
@@ -1646,6 +1629,23 @@
       "required": [
         "id",
         "cron"
+      ],
+      "type": "object"
+    },
+    "script": {
+      "additionalProperties": false,
+      "description": "An export of a code file, run in vc's runtime",
+      "properties": {
+        "script": {
+          "description": "`path#export`",
+          "examples": [
+            "hooks/checks.ts#isSorted"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "script"
       ],
       "type": "object"
     },

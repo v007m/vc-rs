@@ -44,7 +44,7 @@ pub struct Program {
     pub datasets: IndexMap<DatasetId, Dataset>,
     /// `generators`.
     pub generators: IndexMap<Sym, GeneratorDef>,
-    /// Every hook file a `function:`, hook or custom check refers to, with its imports (D172).
+    /// Every hook file a `script:`, hook or custom check refers to, with its imports (D172).
     pub hooks: HookModules,
     /// The JSON Schemas `body.schema` checks name (D201): a schema file's whole document by its
     /// project path, or one written inline by `<file>:<line>:<column>`. A check's key may add a

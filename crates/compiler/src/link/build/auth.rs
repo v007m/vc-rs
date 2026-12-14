@@ -87,8 +87,8 @@ fn redact_rule(source: &Source<'_>, rule: &Node) -> Option<RedactRule> {
     if let Some(regex) = read::owned(rule, "regex") {
         return Some(RedactRule::Regex(regex));
     }
-    if let Some(function) = project::text(rule, "function") {
-        return Some(RedactRule::Function(read::hook(source, function)));
+    if let Some(script) = project::text(rule, "script") {
+        return Some(RedactRule::Script(read::hook(source, script)));
     }
     match source.piece(rule.get("cel")?)? {
         Piece::Cel(program) => Some(RedactRule::Cel(program.clone())),

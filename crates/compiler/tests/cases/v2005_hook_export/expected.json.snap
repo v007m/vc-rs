@@ -17,9 +17,9 @@ input_file: crates/compiler/tests/cases/v2005_hook_export/project
         "span": {
           "path": "services/orders/list.test.yaml",
           "line": 6,
-          "column": 21,
+          "column": 19,
           "endLine": 6,
-          "endColumn": 43
+          "endColumn": 41
         },
         "text": "not exported"
       },
@@ -38,9 +38,9 @@ input_file: crates/compiler/tests/cases/v2005_hook_export/project
         "span": {
           "path": "services/orders/list.test.yaml",
           "line": 7,
-          "column": 21,
+          "column": 19,
           "endLine": 7,
-          "endColumn": 47
+          "endColumn": 45
         },
         "text": "not exported"
       },
@@ -59,9 +59,9 @@ input_file: crates/compiler/tests/cases/v2005_hook_export/project
         "span": {
           "path": "services/orders/orders.api.yaml",
           "line": 2,
-          "column": 15,
+          "column": 13,
           "endLine": 2,
-          "endColumn": 39
+          "endColumn": 37
         },
         "text": "not exported"
       },
@@ -78,8 +78,8 @@ input_file: crates/compiler/tests/cases/v2005_hook_export/project
             {
               "path": "services/orders/orders.api.yaml",
               "range": {
-                "start": 49,
-                "end": 53
+                "start": 47,
+                "end": 51
               },
               "newText": "sign"
             }

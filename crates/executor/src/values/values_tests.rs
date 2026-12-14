@@ -376,7 +376,7 @@ type Seeded = (Arc<ActionCx>, (ActionId, ActionId), Frame, TemplateValue);
 /// seed and a call, the frame and `probe` parsed.
 fn seeded(probe: &str) -> Seeded {
     let mut fixture = Fixture::new();
-    let seed = fixture.action(ActionKind::Function(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
+    let seed = fixture.action(ActionKind::Script(HookRef { file: "hooks.ts".into(), export: "seed".into() }));
     fixture.action_mut(seed).provides = vec![fixture.var("userId")];
     let (call, probe) = (fixture.call("/users"), fixture.value(probe));
     let cx = fixture.cx(ActionExecutors::new());
@@ -398,7 +398,7 @@ fn reading_a_value_a_function_saved_undeclared_is_one_v5108_warning() {
     assert_eq!(found, [(Some(Code::V5108.to_string()), Some(seed))], "`n` is not read; `userId` is declared");
     assert_eq!(
         warnings[0].message,
-        "`var.token` was saved by a `function:` step that does not declare it; add `saves: [token]` to that step"
+        "`var.token` was saved by a `script:` step that does not declare it; add `saves: [token]` to that step"
     );
     let hook = Render::new(&request).unwrap();
     assert_eq!((hook.hook_vars()["n"].clone(), hook.warnings()), (json!(2), vec![]), "a hook's vars are not reads");

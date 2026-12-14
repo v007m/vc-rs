@@ -1,4 +1,4 @@
-//! Reads of saved values that a `function:` or `test:` action left undeclared (V5108, D186).
+//! Reads of saved values that a `script:` or `test:` action left undeclared (V5108, D186).
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -51,7 +51,7 @@ impl Reads {
 /// The V5108 warning for reading `name`, which `origin` saved without declaring it.
 fn warning(program: &Program, name: &str, origin: ActionId) -> Failure {
     let saver = program.actions.get(usize::try_from(origin.index()).unwrap_or(usize::MAX));
-    let kind = saver.map_or("function", |saver| ActionKindTag::of(&saver.kind).as_str());
+    let kind = saver.map_or("script", |saver| ActionKindTag::of(&saver.kind).as_str());
     let message = format!(
         "`var.{name}` was saved by a `{kind}:` step that does not declare it; add `saves: [{name}]` to that step"
     );

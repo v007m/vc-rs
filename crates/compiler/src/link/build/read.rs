@@ -181,7 +181,7 @@ pub fn hook(source: &Source<'_>, written: &str) -> HookRef {
 
 /// The functions listed under `key`.
 pub fn hooks(source: &Source<'_>, node: &Node, key: &str) -> Vec<HookRef> {
-    let written = project::list(node, key).iter().filter_map(|item| project::text(item, "function"));
+    let written = project::list(node, key).iter().filter_map(|item| project::text(item, "script"));
     written.map(|written| hook(source, written)).collect()
 }
 

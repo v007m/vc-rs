@@ -203,7 +203,7 @@ fn is_refresh_on(root: &Node, path: &[usize]) -> bool {
 
 /// Whether the leaf at `path` is a request's `timeout:`, which `defaults.timeout` stands in for:
 /// `defaults.timeout` itself, an api's and a `call` action's. A test's `timeout` limits the whole
-/// test, a `poll`'s the polling, and a `test:`, `function:` or `command:` action's its own run,
+/// test, a `poll`'s the polling, and a `test:`, `script:` or `command:` action's its own run,
 /// so those get the plain help.
 fn is_timeout(root: &Node, path: &[usize]) -> bool {
     let Some((&last, parent)) = path.split_last() else { return false };

@@ -1,6 +1,6 @@
 beforeAll:
   - id: seed
-    function: ../../hooks/seed.ts#seedOrders
+    script: ../../hooks/seed.ts#seedOrders
     saves: [orderId]
 tests:
   - id: listsSortedOrders
@@ -8,4 +8,4 @@ tests:
     expect:
       status: 200
       custom:
-        - function: ../../hooks/checks.ts#isSorted
+        - script: ../../hooks/checks.ts#isSorted

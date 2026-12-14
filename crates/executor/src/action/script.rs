@@ -1,4 +1,4 @@
-//! `function:` actions: a hook export called through the [`HookRunner`] port (D172).
+//! `script:` actions: a hook export called through the [`HookRunner`] port (D172).
 
 use std::sync::Arc;
 
@@ -12,7 +12,7 @@ use super::{ActionExecutor, ActionRequest};
 use super::{provides, request};
 use crate::{ActionReport, Render, Saved};
 
-/// Runs `function:` actions through a [`HookRunner`].
+/// Runs `script:` actions through a [`HookRunner`].
 ///
 /// The function gets `{vars, run}`: every var in the action's scope that renders, and the run's
 /// `profiles`. When it returns an object, each of its fields is saved under its name; anything
@@ -20,28 +20,28 @@ use crate::{ActionReport, Render, Saved};
 /// A function that throws or overruns its budget (its own `timeout` sets the time, D192) fails
 /// the action (V5115, V5116), as does any function when the run has no runner.
 #[derive(Clone, Default)]
-pub struct FunctionExecutor {
+pub struct ScriptExecutor {
     runner: Option<Arc<dyn HookRunner>>,
 }
 
-impl std::fmt::Debug for FunctionExecutor {
+impl std::fmt::Debug for ScriptExecutor {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FunctionExecutor").field("runner", &self.runner.is_some()).finish()
+        f.debug_struct("ScriptExecutor").field("runner", &self.runner.is_some()).finish()
     }
 }
 
-impl FunctionExecutor {
+impl ScriptExecutor {
     /// An executor that calls each function with `runner`; with none, each fails with V5115.
     #[must_use]
     pub const fn new(runner: Option<Arc<dyn HookRunner>>) -> Self {
         Self { runner }
     }
 
-    async fn function(&self, request: &ActionRequest) -> Result<ActionReport, Failure> {
+    async fn script(&self, request: &ActionRequest) -> Result<ActionReport, Failure> {
         let action =
             request.cx.action(request.action).ok_or_else(|| Failure::new("the action is not in the program"))?;
-        let ActionKind::Function(hook) = &action.kind else {
-            return Err(Failure::new("the action calls no function"));
+        let ActionKind::Script(hook) = &action.kind else {
+            return Err(Failure::new("the action runs no script"));
         };
         let render = Render::new(request).map_err(request::failed)?;
         let input = json!({ "vars": render.hook_vars(), "run": { "profiles": render.values().profiles() } });
@@ -67,9 +67,9 @@ fn saved(returned: Value) -> Saved {
 }
 
 #[async_trait]
-impl ActionExecutor for FunctionExecutor {
+impl ActionExecutor for ScriptExecutor {
     async fn execute(&self, request: ActionRequest) -> ActionReport {
-        self.function(&request).await.unwrap_or_else(|failure| ActionReport::failed(failure.at(request.action)))
+        self.script(&request).await.unwrap_or_else(|failure| ActionReport::failed(failure.at(request.action)))
     }
 
     fn follows(&self, _program: &Program, _action: &Action) -> Vec<ActionId> {

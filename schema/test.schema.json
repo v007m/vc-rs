@@ -16,7 +16,7 @@
         },
         {
           "required": [
-            "function"
+            "script"
           ]
         },
         {
@@ -91,13 +91,6 @@
             "${dataset.capitals}"
           ]
         },
-        "function": {
-          "description": "`path#export` to run",
-          "examples": [
-            "hooks/seed.ts#seedDb"
-          ],
-          "type": "string"
-        },
         "headers": {
           "additionalProperties": {
             "type": "string"
@@ -160,11 +153,18 @@
           "type": "object"
         },
         "saves": {
-          "description": "Names a `function` or `test` action saves",
+          "description": "Names a `script` or `test` action saves",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "script": {
+          "description": "`path#export` to run",
+          "examples": [
+            "hooks/seed.ts#seedDb"
+          ],
+          "type": "string"
         },
         "test": {
           "description": "A test whose calls to run",
@@ -360,9 +360,9 @@
           "type": "object"
         },
         "custom": {
-          "description": "Functions that check the response",
+          "description": "Scripts that check the response",
           "items": {
-            "$ref": "#/$defs/function"
+            "$ref": "#/$defs/script"
           },
           "type": "array"
         },
@@ -470,23 +470,6 @@
       },
       "type": "object"
     },
-    "function": {
-      "additionalProperties": false,
-      "description": "A function in a code file",
-      "properties": {
-        "function": {
-          "description": "`path#export`",
-          "examples": [
-            "hooks/checks.ts#isSorted"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "function"
-      ],
-      "type": "object"
-    },
     "poll": {
       "additionalProperties": false,
       "description": "Re-send until `until` holds, then check `expect`",
@@ -565,6 +548,23 @@
       },
       "required": [
         "max"
+      ],
+      "type": "object"
+    },
+    "script": {
+      "additionalProperties": false,
+      "description": "An export of a code file, run in vc's runtime",
+      "properties": {
+        "script": {
+          "description": "`path#export`",
+          "examples": [
+            "hooks/checks.ts#isSorted"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "script"
       ],
       "type": "object"
     },

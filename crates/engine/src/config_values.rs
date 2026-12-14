@@ -109,7 +109,7 @@ impl Engine {
     }
 
     /// The redactor a run would mask with, told the declared secrets' values and names (and its
-    /// `function:` rules given them); when they cannot be loaded, one that masks every value
+    /// `script:` rules given them); when they cannot be loaded, one that masks every value
     /// but the built-in ones.
     pub(crate) async fn masker(&self, layered: &mut Layered) -> Masker {
         let profiles = plan::profiles(&layered.program, layered.settings.profiles.as_ref()).map(|(_, names)| names);

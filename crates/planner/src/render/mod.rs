@@ -96,7 +96,7 @@ pub fn action_label(program: &Program, id: ActionId) -> String {
     match &action.kind {
         ActionKind::Call(api) => format!("call {}", name(program, api.sym())),
         ActionKind::Test(test) => format!("test {}", name(program, test.sym())),
-        ActionKind::Function(hook) => format!("function {}#{}", hook.file, hook.export),
+        ActionKind::Script(hook) => format!("script {}#{}", hook.file, hook.export),
         ActionKind::Command(_) => "command".to_owned(),
         ActionKind::Inline(_) => "request".to_owned(),
     }

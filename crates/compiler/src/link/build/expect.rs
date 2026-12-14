@@ -100,11 +100,11 @@ impl Reader<'_, '_> {
         }
     }
 
-    /// A function check, by `path#export`; it holds when the function passes.
+    /// A script check, by `path#export`; it holds when the script passes.
     fn custom(&mut self, node: Option<&Node>) {
         for item in node.map(Node::items).unwrap_or_default() {
-            let Some(function) = project::text(item, "function") else { continue };
-            let hook = read::hook(self.source, function);
+            let Some(script) = project::text(item, "script") else { continue };
+            let hook = read::hook(self.source, script);
             let target = Some(Path { segments: vec![key(&hook.to_string())] });
             self.push((CheckKind::Custom, target), Matcher::Equals(TemplateValue::Bool(true)), item.span);
         }

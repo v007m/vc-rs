@@ -22,8 +22,8 @@ shape! {
         types::key("vars", VARS).doc("Defaults for every api in the file"),
         types::key("profiles", PROFILES).doc("Per-profile overrides of the file's vars"),
         types::key("source", Ty::Obj(source)).doc("The OpenAPI spec this file syncs from"),
-        types::key("beforeRequest", HOOKS).doc("Functions run before every request in the file"),
-        types::key("afterResponse", HOOKS).doc("Functions run after every response in the file"),
+        types::key("beforeRequest", HOOKS).doc("Scripts run before every request in the file"),
+        types::key("afterResponse", HOOKS).doc("Scripts run after every response in the file"),
         types::key("graphql", Ty::Obj(graphql)).doc("Defaults for the file's `graphql` apis; only on a `type: graphql` file"),
         types::key("sse", Ty::Obj(sse)).doc("Defaults for the file's `sse` apis; only on a `type: sse` file"),
         types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
@@ -130,8 +130,8 @@ shape! {
         types::key("effect", Ty::Enum(EFFECTS)).default("from the method or operation").doc("What a call changes on the server: the agents policy asks per effect").example("read"),
         types::key("cleanup", Ty::Obj(common::cleanup)).scope(Scope::CALL).doc("How to undo a successful call"),
         types::key("operationId", Ty::Text).doc("Link to the OpenAPI operation, kept by sync"),
-        types::key("beforeRequest", HOOKS).doc("Functions run before this api's requests, after the file's"),
-        types::key("afterResponse", HOOKS).doc("Functions run after this api's responses, after the file's"),
+        types::key("beforeRequest", HOOKS).doc("Scripts run before this api's requests, after the file's"),
+        types::key("afterResponse", HOOKS).doc("Scripts run after this api's responses, after the file's"),
         types::key("deprecated", Ty::Bool).default("false").doc("Set by sync when the operation leaves the spec"),
     ])
     .renamed(&[renamed("rpc", Renamed::Path(&["grpc", "rpc"]), "D852")])

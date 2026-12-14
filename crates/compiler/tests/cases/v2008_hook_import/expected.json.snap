@@ -101,9 +101,9 @@ input_file: crates/compiler/tests/cases/v2008_hook_import/project
         "span": {
           "path": "services/orders/orders.api.yaml",
           "line": 3,
-          "column": 15,
+          "column": 13,
           "endLine": 3,
-          "endColumn": 40
+          "endColumn": 38
         },
         "text": "not a hook file"
       },
@@ -122,9 +122,9 @@ input_file: crates/compiler/tests/cases/v2008_hook_import/project
         "span": {
           "path": "services/orders/orders.api.yaml",
           "line": 4,
-          "column": 15,
+          "column": 13,
           "endLine": 4,
-          "endColumn": 38
+          "endColumn": 36
         },
         "text": "no file at hook/sign.ts"
       },

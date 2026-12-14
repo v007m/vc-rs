@@ -6,7 +6,7 @@
 //! (read, change, delete) against `call`, and `write` for a call that writes (D849). A profile
 //! without an `agents` block allows reads only. A person's "always allow" for the profiles, tool
 //! and effect turns an effect that asks into one that is allowed. A call that would run a
-//! `command:` or `function:` action always asks, and no always-allow skips that (D202).
+//! `command:` or `script:` action always asks, and no always-allow skips that (D202).
 //!
 //! The approval flow keys its requests and always-allow rules by profile, tool and effect, so a
 //! rule given on a `POST` also covers a gRPC call, which changes too (D849).
@@ -43,7 +43,7 @@ pub struct AgentCall {
     pub runs: bool,
     /// Whether the call writes definition files (`agents.write`).
     pub writes: bool,
-    /// The `command:` and `function:` actions the call would run, each with where it sits and
+    /// The `command:` and `script:` actions the call would run, each with where it sits and
     /// what it runs; any of them makes the call ask (D202).
     pub code: Vec<String>,
     /// One line for a person: what would run, be sent or be written.

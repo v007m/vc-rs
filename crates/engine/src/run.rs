@@ -186,7 +186,7 @@ impl Engine {
     /// What the actions of `prepared` share with `inputs`: the action executors and the auth
     /// types over one transport, the auth plugins among `plugins` (the run's, built once from
     /// `inputs`' secrets), the transport and client certificates `secured` holds, and events
-    /// masked by the config's redact rules (a `function:` rule through the hook runner, with
+    /// masked by the config's redact rules (a `script:` rule through the hook runner, with
     /// `inputs'` secrets) and what `secured` hides. Every run, call and cache cleanup starts from it.
     pub(crate) fn action_cx(
         &self,
@@ -358,7 +358,7 @@ pub fn executor_error(error: &ExecutorError) -> EngineError {
     match error {
         ExecutorError::NoExecutor { .. } => EngineError::Selection {
             reason: error.to_string(),
-            help: Some("leave the `function:` action out of the selected tests and lifecycle blocks".to_owned()),
+            help: Some("leave the `script:` action out of the selected tests and lifecycle blocks".to_owned()),
         },
         _ => EngineError::Internal { reason: error.to_string() },
     }

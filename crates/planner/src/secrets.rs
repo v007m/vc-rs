@@ -2,8 +2,8 @@
 //! run asks a value only of those. The walk follows what the walker follows: the run-wide vars,
 //! headers and the active profiles, then `beforeRun`, each file's lifecycle blocks, the selected
 //! tests and what they call or reuse (apis, api files, auth and its steps, cleanups), and
-//! `afterRun`. Code can read any secret through `secret()`, so a walk that reaches a function
-//! action, a request hook or a function check, or a project with a plugin or a redact function,
+//! `afterRun`. Code can read any secret through `secret()`, so a walk that reaches a script
+//! action, a request hook or a script check, or a project with a plugin or a redact script,
 //! reads every declared secret (D302).
 
 use std::collections::BTreeSet;
@@ -47,8 +47,8 @@ impl Read {
 
 /// Whether `program` runs code on every run: a plugin, or a redact rule's function.
 fn runs_code(program: &Program) -> bool {
-    let function = |rule: &RedactRule| matches!(rule, RedactRule::Function(_));
-    !program.config.plugins.is_empty() || program.config.redact_rules.iter().any(function)
+    let script = |rule: &RedactRule| matches!(rule, RedactRule::Script(_));
+    !program.config.plugins.is_empty() || program.config.redact_rules.iter().any(script)
 }
 
 /// The secrets a run of `plan` under `profiles` reads: the run-wide templates and everything

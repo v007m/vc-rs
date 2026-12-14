@@ -49,7 +49,7 @@ pub struct Compiled {
     /// outside one only while its canonical path stays under its root, else V1012) and compiles
     /// again with them; until then their rows are unchecked and read at run time.
     pub data_wanted: Vec<DataWanted>,
-    /// The hook files the project's `function:` references reach, directly or through relative
+    /// The hook files the project's `script:` references reach, directly or through relative
     /// imports, that were not in [`CompileInput::files`] (D172). The engine reads them and
     /// compiles again with them, until none is wanted; until then their exports are unchecked
     /// and [`Program::hooks`] lacks them.

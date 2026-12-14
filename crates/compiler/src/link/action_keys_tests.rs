@@ -1,4 +1,4 @@
-//! The keys that do not apply to a `test:`, `command:` or `function:` action are V2213 (D270, D851, D937).
+//! The keys that do not apply to a `test:`, `command:` or `script:` action are V2213 (D270, D851, D937).
 
 use vc_diagnostics::Code;
 
@@ -54,7 +54,7 @@ fn a_call_step_keeps_its_request_keys() {
     assert_eq!(codes(tests), []);
 }
 
-/// A test file whose one step is `action`, a `command:` or `function:` action with `keys`.
+/// A test file whose one step is `action`, a `command:` or `script:` action with `keys`.
 fn running(action: &str, keys: &str) -> String {
     format!("tests:\n  - id: runsIt\n    steps:\n      - {action}\n{keys}")
 }
@@ -90,20 +90,20 @@ fn request_keys_on_a_command_are_v2213() {
 #[test]
 fn request_keys_cleanup_and_cache_on_a_function_are_v2213() {
     let keys = "        body: {a: 1}\n        cleanup: false\n        cache: 1h\n";
-    let found = messages(&running("function: ../../hooks/a.ts#run", keys));
+    let found = messages(&running("script: ../../hooks/a.ts#run", keys));
     assert_eq!(found.len(), 3, "{found:?}");
-    assert!(found.iter().all(|found| found.contains("does not apply to a `function:` action")), "{found:?}");
+    assert!(found.iter().all(|found| found.contains("does not apply to a `script:` action")), "{found:?}");
 }
 
 #[test]
 fn retry_on_a_function_is_accepted() {
     let keys = "        id: made\n        retry: 2\n        timeout: 5s\n        vars: {a: 1}\n";
-    assert_eq!(messages(&running("function: ../../hooks/a.ts#run", keys)), Vec::<String>::new());
+    assert_eq!(messages(&running("script: ../../hooks/a.ts#run", keys)), Vec::<String>::new());
     assert_eq!(messages(&running("command: echo hi", "        retry: 2\n")), Vec::<String>::new());
 }
 
 #[test]
 fn saves_on_a_function_is_accepted() {
     let keys = "        id: made\n        saves: [token]\n";
-    assert_eq!(messages(&running("function: ../../hooks/a.ts#run", keys)), Vec::<String>::new());
+    assert_eq!(messages(&running("script: ../../hooks/a.ts#run", keys)), Vec::<String>::new());
 }

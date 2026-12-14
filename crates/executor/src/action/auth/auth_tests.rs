@@ -268,8 +268,7 @@ async fn auth_vars_render_in_the_call_s_render_and_a_use_site_var_in_the_caller_
 async fn a_use_site_var_reading_a_value_a_function_saved_undeclared_is_a_v5108_warning() {
     let mut fixture = Fixture::new();
     let id = define(&mut fixture, "bearer");
-    let seed =
-        fixture.action(ActionKind::Function(vc_model::HookRef { file: "hooks.ts".into(), export: "seed".into() }));
+    let seed = fixture.action(ActionKind::Script(vc_model::HookRef { file: "hooks.ts".into(), export: "seed".into() }));
     let call = fixture.call("/users");
     fixture.api_mut(call).auth = uses(id, fixture.vars(&[("token", "${var.secretish}")]));
     let issuer = Arc::new(Issuer::default());

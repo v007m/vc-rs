@@ -25,8 +25,8 @@ pub fn vc_model::Access::deserialize<__D>(__D) -> core::result::Result<Self, <__
 pub enum vc_model::ActionKind
 pub vc_model::ActionKind::Call(vc_model::ApiId)
 pub vc_model::ActionKind::Command(vc_model::Template)
-pub vc_model::ActionKind::Function(vc_model::HookRef)
 pub vc_model::ActionKind::Inline(alloc::boxed::Box<vc_model::InlineRequest>)
+pub vc_model::ActionKind::Script(vc_model::HookRef)
 pub vc_model::ActionKind::Test(vc_model::TestId)
 impl core::clone::Clone for vc_model::ActionKind
 pub fn vc_model::ActionKind::clone(&self) -> Self
@@ -714,8 +714,8 @@ impl core::marker::Copy for vc_model::ProtocolKeys
 impl core::marker::StructuralPartialEq for vc_model::ProtocolKeys
 pub enum vc_model::RedactRule
 pub vc_model::RedactRule::Cel(vc_model::CelProgram)
-pub vc_model::RedactRule::Function(vc_model::HookRef)
 pub vc_model::RedactRule::Regex(alloc::string::String)
+pub vc_model::RedactRule::Script(vc_model::HookRef)
 impl core::clone::Clone for vc_model::RedactRule
 pub fn vc_model::RedactRule::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::RedactRule

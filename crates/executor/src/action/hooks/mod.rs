@@ -1,5 +1,5 @@
 //! The bridge to the [`HookRunner`] port (D172): an api's `beforeRequest` and `afterResponse`
-//! hooks, custom checks, `function:` actions and `function:` redact rules all call hooks through
+//! hooks, custom checks, `script:` actions and `script:` redact rules all call hooks through
 //! a [`HookBridge`].
 
 mod custom;
@@ -35,7 +35,7 @@ impl HookBridge {
         Self { runner, modules: program.hooks.clone(), time: None, secrets: Secrets::new() }
     }
 
-    /// This bridge, giving each call `time` to run when it is set (a `function:` action's
+    /// This bridge, giving each call `time` to run when it is set (a `script:` action's
     /// `timeout`, D192); the memory budget stays the default.
     #[must_use]
     pub fn within(self, time: Option<Duration>) -> Self {

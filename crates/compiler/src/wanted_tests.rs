@@ -7,7 +7,7 @@ use crate::CompileInput;
 
 const CONFIG: &str = "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\n";
 const APIS: &str = "apis:\n  - id: get\n    path: /users/1\n";
-const TESTS: &str = "tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      custom:\n        - function: ../../hooks/h0.ts#check\n";
+const TESTS: &str = "tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      custom:\n        - script: ../../hooks/h0.ts#check\n";
 
 fn file(path: &str, text: &str) -> SourceFile {
     SourceFile { path: SourcePath::new(path).unwrap(), text: text.to_owned(), hash: ContentHash::new([0; 32]) }

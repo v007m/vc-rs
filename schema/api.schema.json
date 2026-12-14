@@ -5,9 +5,9 @@
       "description": "One api: a request and the checks that always hold for it",
       "properties": {
         "afterResponse": {
-          "description": "Functions run after this api's responses, after the file's",
+          "description": "Scripts run after this api's responses, after the file's",
           "items": {
-            "$ref": "#/$defs/function"
+            "$ref": "#/$defs/script"
           },
           "type": "array"
         },
@@ -23,9 +23,9 @@
           "description": "Overrides the file's auth"
         },
         "beforeRequest": {
-          "description": "Functions run before this api's requests, after the file's",
+          "description": "Scripts run before this api's requests, after the file's",
           "items": {
-            "$ref": "#/$defs/function"
+            "$ref": "#/$defs/script"
           },
           "type": "array"
         },
@@ -363,9 +363,9 @@
           "type": "object"
         },
         "custom": {
-          "description": "Functions that check the response",
+          "description": "Scripts that check the response",
           "items": {
-            "$ref": "#/$defs/function"
+            "$ref": "#/$defs/script"
           },
           "type": "array"
         },
@@ -471,23 +471,6 @@
           "type": "object"
         }
       },
-      "type": "object"
-    },
-    "function": {
-      "additionalProperties": false,
-      "description": "A function in a code file",
-      "properties": {
-        "function": {
-          "description": "`path#export`",
-          "examples": [
-            "hooks/checks.ts#isSorted"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "function"
-      ],
       "type": "object"
     },
     "graphql": {
@@ -770,6 +753,23 @@
       ],
       "type": "object"
     },
+    "script": {
+      "additionalProperties": false,
+      "description": "An export of a code file, run in vc's runtime",
+      "properties": {
+        "script": {
+          "description": "`path#export`",
+          "examples": [
+            "hooks/checks.ts#isSorted"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "script"
+      ],
+      "type": "object"
+    },
     "source": {
       "additionalProperties": false,
       "description": "The OpenAPI spec an api file syncs from",
@@ -861,9 +861,9 @@
       "type": "string"
     },
     "afterResponse": {
-      "description": "Functions run after every response in the file",
+      "description": "Scripts run after every response in the file",
       "items": {
-        "$ref": "#/$defs/function"
+        "$ref": "#/$defs/script"
       },
       "type": "array"
     },
@@ -893,9 +893,9 @@
       "type": "string"
     },
     "beforeRequest": {
-      "description": "Functions run before every request in the file",
+      "description": "Scripts run before every request in the file",
       "items": {
-        "$ref": "#/$defs/function"
+        "$ref": "#/$defs/script"
       },
       "type": "array"
     },

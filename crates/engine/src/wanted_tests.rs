@@ -12,7 +12,7 @@ const CONFIG: (&str, &[u8]) =
 const APIS: (&str, &[u8]) = ("services/users/users.api.yaml", b"apis:\n  - id: get\n    path: /users/1\n");
 const TESTS: (&str, &[u8]) = (
     "services/users/crud.test.yaml",
-    b"tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      custom:\n        - function: ../../hooks/h0.ts#check\n",
+    b"tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      custom:\n        - script: ../../hooks/h0.ts#check\n",
 );
 
 fn engine(files: &[(&str, &[u8])]) -> Engine {

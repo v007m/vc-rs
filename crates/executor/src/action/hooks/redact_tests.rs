@@ -13,14 +13,14 @@ use crate::{ActionExecutors, MASKED, MaskRule, MaskRules, Redactor, RuleHooks};
 const MASK: &str = "hooks/redact.ts#maskCards";
 
 fn rule() -> RedactRule {
-    RedactRule::Function(HookRef { file: "hooks/redact.ts".into(), export: "maskCards".into() })
+    RedactRule::Script(HookRef { file: "hooks/redact.ts".into(), export: "maskCards".into() })
 }
 
 fn program() -> Arc<Program> {
     Arc::clone(&Fixture::new().cx(ActionExecutors::default()).program)
 }
 
-/// The `function:` rule made with `hooks` as the run's runner (none when `None`).
+/// The `script:` rule made with `hooks` as the run's runner (none when `None`).
 fn made(hooks: Option<FakeHooks>) -> Arc<dyn MaskRule> {
     let runner = hooks.map(|hooks| Arc::new(hooks) as Arc<dyn HookRunner>);
     MaskRules::standard().with_hooks(RuleHooks::new(runner, Secrets::new()), &program()).rule(&rule())

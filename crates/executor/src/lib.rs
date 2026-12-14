@@ -9,7 +9,7 @@
 //! So far: the request pipeline (D141), `tower` services around the [`vc_interfaces::Transport`]
 //! built by [`pipeline`]: timing, retry ([`HttpRetryPolicy`], D143), auth (a [`RequestStage`] null
 //! object until M3), each api's `beforeRequest` hooks, the per-host limit ([`HostLimits`]) and the
-//! per-attempt timeout. Hooks, custom checks and `function:` actions ([`FunctionExecutor`]) run
+//! per-attempt timeout. Hooks, custom checks and `script:` actions ([`ScriptExecutor`]) run
 //! through the [`vc_interfaces::HookRunner`] in [`PipelineParts::hook_runner`] (D172). Runtime values: [`RunValues`] holds the var definitions of each level with
 //! the active profiles applied once per run; each action reads its [`Frame`] and renders through
 //! a renderer, so a `call:` sends the real request and saves values for later actions.
@@ -41,9 +41,9 @@ mod values;
 
 pub use action::{
     ActionCx, ActionExecutor, ActionExecutors, ActionKindTag, ActionRequest, AuthKey, CacheEvent, CachedExecutor,
-    CallExecutor, CleanupSink, ClientCerts, CommandExecutor, CommandShell, Descriptors, FunctionExecutor,
-    InlineExecutor, Lease, LiveEnd, LiveRead, LiveStream, NoAuth, ProbedAuth, ProtocolRuntimes, RuleHooks, RunCache,
-    TestExecutor, TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin, reflected_descriptors,
+    CallExecutor, CleanupSink, ClientCerts, CommandExecutor, CommandShell, Descriptors, InlineExecutor, Lease, LiveEnd,
+    LiveRead, LiveStream, NoAuth, ProbedAuth, ProtocolRuntimes, RuleHooks, RunCache, ScriptExecutor, TestExecutor,
+    TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin, reflected_descriptors,
 };
 use action::{CleanupCollector, called, own_limit};
 pub use bus::EventBus;

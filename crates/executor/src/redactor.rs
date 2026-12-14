@@ -5,7 +5,7 @@
 //! `Cookie`, `Set-Cookie` and the config's `redact.headers`; the config's `redact.fields`
 //! wherever they appear in JSON; every secret value and credential it is told, inside any
 //! text. Events then go through the config's `redact.rules` in order, which are async (a
-//! `function:` rule awaits a hook). What cannot wait (Debug output, error text, a call's check
+//! `script:` rule awaits a hook). What cannot wait (Debug output, error text, a call's check
 //! results) gets the built-in masking only. The masks sit behind an `arc-swap`, so readers
 //! never wait when a credential arrives mid-run.
 
@@ -56,7 +56,7 @@ impl Redactor {
     }
 
     /// A redactor with these masks, and every value told so far, applying `rules` after them:
-    /// how a run takes rules made by a registry with more makers (a `function:` rule, M4).
+    /// how a run takes rules made by a registry with more makers (a `script:` rule, M4).
     #[must_use]
     pub fn with_rules(&self, rules: Vec<Arc<dyn MaskRule>>) -> Self {
         Self { masks: ArcSwap::new(self.masks.load_full()), rules }

@@ -120,7 +120,7 @@ pub struct PipelineParts {
     /// Tells the time a request is signed at. With none, an auth that signs fails with V5114,
     /// as an auth type this host cannot run (D455).
     pub clock: Option<Arc<dyn Clock>>,
-    /// Runs hooks (D172): request hooks, custom checks and `function:` actions. With none, any
+    /// Runs hooks (D172): request hooks, custom checks and `script:` actions. With none, any
     /// hook that runs fails with V5115.
     pub hook_runner: Option<Arc<dyn HookRunner>>,
     /// Opens `sse` and `websocket` streams. With none, a stream call fails with a plain message.

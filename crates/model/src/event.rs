@@ -69,7 +69,7 @@ pub enum Event {
         /// The check and how it went.
         check: Box<CheckResult>,
     },
-    /// An action read a value that an earlier `function:` or `test:` action saved without
+    /// An action read a value that an earlier `script:` or `test:` action saved without
     /// declaring it in `provides` (V5108, D186); the run goes on. Published before the action's
     /// `ActionFinished`; the redactor has masked it.
     Warned {

@@ -174,7 +174,7 @@ impl Engine {
     }
 
     /// `arguments` as JSON, masked as a run's events are: the config's built-in masking, then
-    /// its `redact.rules` in order (a `function:` rule through the hook runner).
+    /// its `redact.rules` in order (a `script:` rule through the hook runner).
     async fn redacted(&self, program: &Program, arguments: &Value) -> String {
         let hooks = RuleHooks::new(self.hook_runner(program), Secrets::new());
         let rules = MaskRules::standard().with_hooks(hooks, program).for_config(&program.config);
@@ -213,7 +213,7 @@ pub fn store_error(error: &ApprovalError) -> EngineError {
     }
 }
 
-/// `summary`, then each `command:` and `function:` action the call would run (D202).
+/// `summary`, then each `command:` and `script:` action the call would run (D202).
 fn with_code(summary: &str, code: &[String]) -> String {
     if code.is_empty() { summary.to_owned() } else { format!("{summary}; runs {}", code.join("; ")) }
 }

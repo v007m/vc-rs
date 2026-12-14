@@ -229,11 +229,11 @@ shape! {
 }
 
 shape! {
-    redact_rule = Shape::new("redactRule", "One masking rule; write `regex`, `cel` or `function`", &[
+    redact_rule = Shape::new("redactRule", "One masking rule; write `regex`, `cel` or `script`", &[
         types::key("regex", Ty::Text).doc("Masks every match in any text").example("\"\\d{3}-\\d{2}-\\d{4}\""),
         types::key("cel", Ty::Cel).scope(Scope::FIELD)
             .doc("Masks a JSON field when true; `field.name` and `field.value` are the field").example("field.name == 'ssn'"),
-        types::key("function", Ty::Ref).doc("`path#export` of a hook that masks texts and fields")
+        types::key("script", Ty::Ref).doc("`path#export` of a hook that masks texts and fields")
             .example("hooks/redact.ts#maskCards"),
     ])
 }

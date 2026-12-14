@@ -581,7 +581,7 @@ fn a_wrong_example_that_names_its_code_must_report_it() -> Outcome<()> {
     assert!(problems.is_empty(), "a named code counts though forgiven: {problems:?}");
     assert!(has_no_error(&page("V2201", "tests:\n  - id: callsMissing\n    call: a#missing\n"))?);
     let hook = "```ts wrong title=\"hooks/a.ts\"\nexport function a( {\n```\n";
-    let calls = "tests:\n  - id: callsIt\n    call: a#x\n    before:\n      - function: ../../hooks/a.ts#a\n";
+    let calls = "tests:\n  - id: callsIt\n    call: a#x\n    before:\n      - script: ../../hooks/a.ts#a\n";
     let (_, problems) = read("p", &format!("{}\n{hook}", page("V1013", calls)))?;
     assert!(problems.is_empty(), "a titled ts block is a file of the example: {problems:?}");
     Ok(())

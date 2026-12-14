@@ -75,7 +75,7 @@ impl<'a> Build<'_, 'a> {
         }))
     }
 
-    /// `call`, `test`, `function` or `command`.
+    /// `call`, `test`, `script` or `command`.
     fn kind(&mut self, source: &Source<'a>, node: &Node) -> Built<Option<ActionKind>> {
         if let Some(call) = project::text(node, "call") {
             return Ok(Some(ActionKind::Call(ApiId::new(self.sym(&source.resolve(call))?))));
@@ -83,8 +83,8 @@ impl<'a> Build<'_, 'a> {
         if let Some(test) = project::text(node, "test") {
             return Ok(Some(ActionKind::Test(TestId::new(self.sym(&source.resolve(test))?))));
         }
-        if let Some(function) = project::text(node, "function") {
-            return Ok(Some(ActionKind::Function(read::hook(source, function))));
+        if let Some(script) = project::text(node, "script") {
+            return Ok(Some(ActionKind::Script(read::hook(source, script))));
         }
         if let Some(request) = auth::inline(source, node) {
             return Ok(Some(ActionKind::Inline(Box::new(request))));
@@ -143,7 +143,7 @@ impl<'a> Build<'_, 'a> {
         Ok(Request { auth, headers: merged("headers"), query: merged("query"), body, exchange })
     }
 
-    /// The api's checks, then the test's defaults, then the action's own (D123); a `function`,
+    /// The api's checks, then the test's defaults, then the action's own (D123); a `script`,
     /// `command` or inline step has only its own.
     fn checks(
         &self,
@@ -154,7 +154,7 @@ impl<'a> Build<'_, 'a> {
         let own = expect::read(source, node.get("expect"), origin);
         let api = match kind {
             ActionKind::Call(api) => self.api_expects.get(api),
-            ActionKind::Test(_) | ActionKind::Function(_) | ActionKind::Command(_) | ActionKind::Inline(_) => {
+            ActionKind::Test(_) | ActionKind::Script(_) | ActionKind::Command(_) | ActionKind::Inline(_) => {
                 return own;
             }
         };

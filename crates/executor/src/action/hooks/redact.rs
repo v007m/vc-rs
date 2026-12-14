@@ -1,4 +1,4 @@
-//! A `function:` redact rule (D171): a hook the redactor awaits, within the hook budget, for
+//! A `script:` redact rule (D171): a hook the redactor awaits, within the hook budget, for
 //! each piece of output (D185).
 
 use std::sync::Arc;
@@ -11,7 +11,7 @@ use vc_model::{HookRef, Program, RedactRule};
 use super::HookBridge;
 use crate::{MASKED, MaskRule, MaskRuleMaker, MaskRules, RedactRuleKind};
 
-/// What `function:` redact rules run on: the run's hook runner, if any, and the secrets its
+/// What `script:` redact rules run on: the run's hook runner, if any, and the secrets its
 /// hooks can read through `secret()`.
 pub struct RuleHooks {
     runner: Option<Arc<dyn HookRunner>>,
@@ -19,7 +19,7 @@ pub struct RuleHooks {
 }
 
 impl RuleHooks {
-    /// Hooks run through `runner` (none: every `function:` rule masks everything), reading
+    /// Hooks run through `runner` (none: every `script:` rule masks everything), reading
     /// `secrets`.
     #[must_use]
     pub fn new(runner: Option<Arc<dyn HookRunner>>, secrets: Secrets) -> Self {
@@ -27,7 +27,7 @@ impl RuleHooks {
     }
 }
 
-/// A `function:` redact rule. The hook is given each piece of output whole, a text as
+/// A `script:` redact rule. The hook is given each piece of output whole, a text as
 /// `{text}` and a JSON value as `{json}`, and returns it masked: a string for a text, any JSON
 /// for a JSON value. A hook that throws, overruns its budget or returns a text that is not a
 /// string masks the whole piece (fail closed).
@@ -51,7 +51,7 @@ impl MaskRule for HookMaskRule {
 }
 
 impl MaskRules {
-    /// The registry with a maker for `function:` rules, which call their hooks through
+    /// The registry with a maker for `script:` rules, which call their hooks through
     /// `hooks`' runner with `program`'s hook files, each able to read `hooks`' secrets through
     /// `secret()`. What a hook returns is masked again by the built-in masking, so it cannot
     /// put a secret back. Without a runner such a rule masks everything.
@@ -59,13 +59,13 @@ impl MaskRules {
     pub fn with_hooks(self, hooks: RuleHooks, program: &Program) -> Self {
         let bridge = HookBridge::new(hooks.runner, program).with_secrets(hooks.secrets);
         let maker: MaskRuleMaker = Arc::new(move |rule| match rule {
-            RedactRule::Function(hook) => {
+            RedactRule::Script(hook) => {
                 let rule = HookMaskRule { bridge: bridge.clone(), hook: hook.clone() };
                 Some(Arc::new(rule) as Arc<dyn MaskRule>)
             }
             RedactRule::Regex(_) | RedactRule::Cel(_) => None,
         });
-        self.with(RedactRuleKind::Function, maker)
+        self.with(RedactRuleKind::Script, maker)
     }
 }
 

@@ -1,7 +1,7 @@
 //! The agent policy's gate on what an agent sends (D178, D195): the effects a call or a run
 //! would have, by protocol and method (D849), its cleanups and the requests of the `flow` auths
 //! it uses included, and the
-//! `command:` and `function:` actions it would run (D202), judged and, where the policy asks,
+//! `command:` and `script:` actions it would run (D202), judged and, where the policy asks,
 //! approved before anything goes out; and the log entry once it is done, or once it fails
 //! before the gate (D204).
 
@@ -124,7 +124,7 @@ pub struct Reached {
     pub methods: Vec<Method>,
     /// What the requests do to the service, which the policy judges (D849).
     pub effects: Vec<Effect>,
-    /// Each `command:` and `function:` action, named by the test or block it sits in and what
+    /// Each `command:` and `script:` action, named by the test or block it sits in and what
     /// it runs.
     pub code: Vec<String>,
 }
@@ -210,7 +210,7 @@ impl<'p> Reach<'p> {
                 let text = Shown { program, vars: &[] }.template(command);
                 self.code(&format!("command `{text}`"));
             }
-            ActionKind::Function(hook) => self.code(&format!("function `{hook}`")),
+            ActionKind::Script(hook) => self.code(&format!("script `{hook}`")),
             ActionKind::Inline(inline) => {
                 self.method(inline.method);
                 self.effect(Effect::of_method(inline.method));

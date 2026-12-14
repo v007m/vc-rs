@@ -221,7 +221,7 @@ fn file_id(path: &str) -> String {
     SourcePath::new(path).ok().and_then(|path| path.file_id()).unwrap_or_default()
 }
 
-/// The ids of the callbacks `node` holds as a `function:`, in the order written, each once.
+/// The ids of the callbacks `node` holds as a `script:`, in the order written, each once.
 fn callbacks(node: &Node) -> Vec<String> {
     let mut found = Vec::new();
     walk(node, &mut found);
@@ -231,7 +231,7 @@ fn callbacks(node: &Node) -> Vec<String> {
 fn walk(node: &Node, found: &mut Vec<String>) {
     for entry in node.entries() {
         match entry.value.as_str().and_then(|text| text.strip_prefix(CALLBACK_PREFIX)) {
-            Some(id) if entry.key == "function" => add_new(found, [id.to_owned()]),
+            Some(id) if entry.key == "script" => add_new(found, [id.to_owned()]),
             _ => walk(&entry.value, found),
         }
     }

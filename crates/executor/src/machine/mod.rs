@@ -72,7 +72,7 @@ pub struct ActionReport {
     /// Its calls' exchanges, whole, each reported as an `Exchanged` event before the checks;
     /// the redactor masks them, and only history and reports cut the bodies afterwards.
     pub exchanges: Vec<Exchange>,
-    /// Reads of values a `function:` or `test:` action saved without declaring them in
+    /// Reads of values a `script:` or `test:` action saved without declaring them in
     /// `provides`, each a V5108 warning at the action that saved the value (D186), reported as a
     /// `Warned` event.
     pub warnings: Vec<Failure>,

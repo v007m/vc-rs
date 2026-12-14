@@ -285,7 +285,7 @@ fn a_read_in_the_scope_or_the_called_api_is_a_need() {
 #[test]
 fn a_function_reads_nothing() {
     assert!(!needs_warm(|f, _, c| {
-        f.action_mut(c).kind = ActionKind::Function(HookRef { file: "a.ts".into(), export: "f".into() });
+        f.action_mut(c).kind = ActionKind::Script(HookRef { file: "a.ts".into(), export: "f".into() });
     }));
 }
 

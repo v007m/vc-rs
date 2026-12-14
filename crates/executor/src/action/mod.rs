@@ -10,7 +10,6 @@ mod encode;
 #[cfg_attr(not(test), expect(dead_code, reason = "the stream driver uses it from the next PR (#92, #93)"))]
 mod exchange;
 mod flight;
-mod function;
 mod graphql;
 mod grpc;
 mod grpc_wire;
@@ -31,6 +30,7 @@ mod reflection_list;
 mod request;
 mod retrying;
 mod reuse;
+mod script;
 mod sink;
 mod sse;
 mod stream;
@@ -60,12 +60,12 @@ pub use cached::{CacheEvent, CachedExecutor, RunCache};
 pub use call::{CallExecutor, called};
 pub use command::{CommandExecutor, CommandShell};
 pub use descriptors::Descriptors;
-pub use function::FunctionExecutor;
 pub use inline::InlineExecutor;
 pub use live::{LiveEnd, LiveRead, LiveStream};
 pub use protocol::ProtocolRuntimes;
 pub use reflection_list::reflected_descriptors;
 pub use reuse::{TestExecutor, body_actions};
+pub use script::ScriptExecutor;
 pub use sink::{CleanupCollector, CleanupSink};
 
 pub use hooks::RuleHooks;
@@ -88,8 +88,8 @@ pub enum ActionKindTag {
     Call,
     /// `test:` reuse.
     Test,
-    /// `function:` a hook export.
-    Function,
+    /// `script:` a hook export.
+    Script,
     /// `command:` a shell command.
     Command,
     /// A request written in place (flow auth steps).
@@ -103,7 +103,7 @@ impl ActionKindTag {
         match kind {
             ActionKind::Call(_) => Self::Call,
             ActionKind::Test(_) => Self::Test,
-            ActionKind::Function(_) => Self::Function,
+            ActionKind::Script(_) => Self::Script,
             ActionKind::Command(_) => Self::Command,
             ActionKind::Inline(_) => Self::Inline,
         }
@@ -115,7 +115,7 @@ impl ActionKindTag {
         match self {
             Self::Call => "call",
             Self::Test => "test",
-            Self::Function => "function",
+            Self::Script => "script",
             Self::Command => "command",
             Self::Inline => "inline",
         }
@@ -257,7 +257,7 @@ impl ActionCx {
     }
 
     /// The same context making the config's `redact.rules` through `rules`: how a run adds a
-    /// rule kind beyond `regex` and `cel` (a `function:` rule, M4). The secrets stay hidden.
+    /// rule kind beyond `regex` and `cel` (a `script:` rule, M4). The secrets stay hidden.
     #[must_use]
     pub fn with_mask_rules(self, rules: &MaskRules) -> Self {
         let redactor = Arc::new(self.redactor.with_rules(rules.for_config(&self.program.config)));
@@ -316,16 +316,16 @@ impl ActionExecutors {
     }
 
     /// `call:` and inline requests through the request pipeline built from `parts`, and `test:`
-    /// reuse, both through the cross-run cache ([`CachedExecutor`]), and `function:` through the
+    /// reuse, both through the cross-run cache ([`CachedExecutor`]), and `script:` through the
     /// parts' hook runner. `command:` needs a runner, so the engine adds a [`CommandExecutor`].
     #[must_use]
     pub fn standard(parts: PipelineParts) -> Self {
-        let functions = FunctionExecutor::new(parts.hook_runner.clone());
+        let scripts = ScriptExecutor::new(parts.hook_runner.clone());
         Self::new()
             .with(ActionKindTag::Inline, Arc::new(InlineExecutor::new(parts.clone())))
             .with(ActionKindTag::Call, Arc::new(CachedExecutor::new(Arc::new(CallExecutor::new(parts)))))
             .with(ActionKindTag::Test, Arc::new(CachedExecutor::new(Arc::new(TestExecutor))))
-            .with(ActionKindTag::Function, Arc::new(functions))
+            .with(ActionKindTag::Script, Arc::new(scripts))
     }
 
     /// The registry with `executor` running actions of `kind`.

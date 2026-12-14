@@ -1,4 +1,4 @@
-//! The one rule for every path key: `$file`, `function:`, `source.openapi` and the `http.tls`
+//! The one rule for every path key: `$file`, `script:`, `source.openapi` and the `http.tls`
 //! files (D955). A path is read from the folder of the file that holds it, or from the project root
 //! when it starts with `/`; a path that exists from the root gets one certain fix, and a close
 //! file name in the same folder and extension is only suggested (D952).

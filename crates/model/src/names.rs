@@ -180,7 +180,7 @@ impl Names {
         match &found.kind {
             ActionKind::Call(api) => format!("call {}", self.text(api.sym())),
             ActionKind::Test(test) => format!("test {}", self.test(*test)),
-            ActionKind::Function(hook) => format!("function {}#{}", hook.file, hook.export),
+            ActionKind::Script(hook) => format!("script {}#{}", hook.file, hook.export),
             ActionKind::Command(_) => "command".to_owned(),
             ActionKind::Inline(_) => "request".to_owned(),
         }

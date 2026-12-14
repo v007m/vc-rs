@@ -6,7 +6,8 @@ use vc_model::{ContentHash, SourceFile, SourcePath};
 use crate::{CompileInput, Compiled};
 
 const CONFIG: &str = "syntaxVersion: 2\nproject: shop\nprofiles:\n  - id: dev\n    default: true\n";
-const APIS: &str = "baseUrl: http://x\nbeforeRequest:\n  - function: ../../hooks/sign.ts#sign\napis:\n  - id: get\n    path: /users/1\n";
+const APIS: &str =
+    "baseUrl: http://x\nbeforeRequest:\n  - script: ../../hooks/sign.ts#sign\napis:\n  - id: get\n    path: /users/1\n";
 const SIGN: &str = "import { pick } from \"./util\";\nexport function sign(r) { return pick(r); }\nexport function check() { return true; }\n";
 const UTIL: &str = "export const pick = (r: unknown) => r;\n";
 
@@ -41,9 +42,7 @@ fn only(compiled: &Compiled, code: Code) -> &Diagnostic {
 }
 
 fn tests(function: &str) -> String {
-    format!(
-        "tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      custom:\n        - function: {function}\n"
-    )
+    format!("tests:\n  - id: getsUser\n    call: users#get\n    expect:\n      custom:\n        - script: {function}\n")
 }
 
 #[test]
@@ -135,7 +134,7 @@ fn a_hook_imports_only_relative_files_and_the_standard_module() {
 #[test]
 #[cfg(feature = "hooks")]
 fn every_kind_of_reference_is_linked_and_a_broken_file_only_reports_v1013() {
-    let text = "beforeAll:\n  - function: ../../hooks/bad.ts#seed\ntests:\n  - id: getsUser\n    call: users#get\n    cache:\n      verify:\n        function: ../../hooks/nope.ts#a\n    poll:\n      until:\n        custom:\n          - function: ../../hooks/none.ts#b\n";
+    let text = "beforeAll:\n  - script: ../../hooks/bad.ts#seed\ntests:\n  - id: getsUser\n    call: users#get\n    cache:\n      verify:\n        script: ../../hooks/nope.ts#a\n    poll:\n      until:\n        custom:\n          - script: ../../hooks/none.ts#b\n";
     let compiled = compile(text, &[("hooks/bad.ts", "export function (")], &[]);
     let mut found = hook_codes(&compiled);
     found.sort_unstable();
@@ -148,7 +147,7 @@ fn a_redact_rule_function_is_linked_from_the_project_root() {
     use vc_model::{HookRef, RedactRule};
 
     let config =
-        format!("{CONFIG}redact:\n  rules:\n    - function: hooks/mask.ts#cards\n    - function: hooks/mask.ts#nope\n");
+        format!("{CONFIG}redact:\n  rules:\n    - script: hooks/mask.ts#cards\n    - script: hooks/mask.ts#nope\n");
     let mut files = vec![file("vibranium.config.yaml", &config), file("services/users/users.api.yaml", "apis: []\n")];
     let first = crate::compile(CompileInput { files: files.clone(), ..CompileInput::default() });
     assert_eq!(first.hooks_wanted, [SourcePath::new("hooks/mask.ts").unwrap()]);
@@ -157,7 +156,7 @@ fn a_redact_rule_function_is_linked_from_the_project_root() {
     assert_eq!(hook_codes(&second), [(Code::V2005, 9)]);
     let config = &crate::compile(CompileInput {
         files: vec![
-            file("vibranium.config.yaml", &format!("{CONFIG}redact:\n  rules:\n    - function: hooks/mask.ts#cards\n")),
+            file("vibranium.config.yaml", &format!("{CONFIG}redact:\n  rules:\n    - script: hooks/mask.ts#cards\n")),
             file("hooks/mask.ts", "export const cards = 1;\n"),
         ],
         ..CompileInput::default()
@@ -166,5 +165,5 @@ fn a_redact_rule_function_is_linked_from_the_project_root() {
     .unwrap()
     .config;
     let cards = HookRef { file: "hooks/mask.ts".to_owned(), export: "cards".to_owned() };
-    assert_eq!(config.redact_rules, [RedactRule::Function(cards)]);
+    assert_eq!(config.redact_rules, [RedactRule::Script(cards)]);
 }

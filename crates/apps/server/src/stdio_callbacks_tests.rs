@@ -8,7 +8,7 @@ tests:
   - id: seedsAUser
     name: Seeds a user
     before:
-      - function: callback:cb1
+      - script: callback:cb1
     call: users#list
 ";
 
