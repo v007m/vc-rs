@@ -110,7 +110,7 @@ error[V2105]: `status` is not a root or a step ID
   |
 5 |       payload: ${status}
   |                ^^^^^^^^^ unknown root
-  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, step); `step.<id>` reads the action that ran earlier with that ID
+  = help: start it with a root (var, env, secret, response, request, example, item, iteration, fake, generator, dataset, run, command, step); `step.<id>` reads the action that ran earlier with that ID
 ```
 
 A bare `body` in `save`, where the reply can only be `response`:

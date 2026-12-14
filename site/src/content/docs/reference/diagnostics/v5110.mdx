@@ -20,7 +20,8 @@ import { Badge } from '@astrojs/starlight/components';
 
 A `command:` action exited with a status other than 0, so the action failed. The command's output is attached to the
 report. Commands run in the project root through `sh -c` (`cmd /C` on Windows); make a setup command succeed when the
-state it sets up is already there.
+state it sets up is already there. When a nonzero exit is the result you expect, check it instead: with an
+`exitCode` check in the step's `expect` (`exitCode: 3`), the checks decide, and a nonzero exit alone is not V5110.
 
 ## Wrong
 

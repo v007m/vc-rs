@@ -35,6 +35,7 @@ expect:
 | `cel.<label>` | A CEL expression that must be `true` | [cel](/vc-rs/reference/matchers/cel/) |
 | `custom` | A list of `- script: path#export` | [custom](/vc-rs/reference/matchers/custom/) |
 | `replace` | `true` drops every inherited check | [Merging and replace](/vc-rs/reference/matchers/merging/) |
+| `exitCode`, `stdout`, `stderr` | A literal or matcher on a `command:` step's exit code and raw output | [command](/vc-rs/reference/syntax/command/#check-and-save-its-output) |
 
 Each check is reported on its own, with its source line, the expected value and the actual value. Objects and lists also get a diff.
 

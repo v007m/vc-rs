@@ -29,8 +29,11 @@ instead. A `graphql` or `sse` block is read only on a file or an api of that typ
 An action's kind decides its keys too. A `test:` action runs the reused test as written, so `headers`, `query`,
 `body`, `auth`, `expect`, `poll`, `exchange` and `save` on it would be ignored and are errors: set them in the
 reused test, or on a step of this test; a `test:` action declares what it saves with `saves:`. A `command:` or
-`script:` action sends no request, so those keys, and `cleanup` and `cache`, are errors on it too, and so is
-`save`; a `script:` action names what it saves with `saves:`, a `command:` action saves nothing.
+`script:` action sends no request, so the request keys, and `cleanup` and `cache`, are errors on it too. A `script:`
+action names what it saves with `saves:`, so `expect` and `save` are errors on it. A `command:` action checks and
+saves its result: its `expect` takes `exitCode`, `stdout`, `stderr` and `cel`, and any other check, such as `status`
+or `body`, is an error, since a command has no response. `exitCode`, `stdout` and `stderr` in the `expect` of a call
+are errors the same way.
 `retry`, `timeout`, `vars`, `repeat`, `forEach` and `parallel` are read for every kind.
 
 An auth type whose credentials are never fetched again, `basic`, `apiKey`, `bearer`, `mtls` and `awsSigV4`, has no

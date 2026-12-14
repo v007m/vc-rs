@@ -2,12 +2,16 @@
 //! interpolated value stays one word, the child sees `.env` and the config vars, `repeat` runs
 //! the command once per turn, and a line calling `vc` finds the running one when `PATH` has none.
 //! The map form (D1149) runs `args` with no shell, in a `dir` that must stay inside the project
-//! (V2212, V5140), with its own `env`, whose values drawn from a secret never show.
+//! (V2212, V5140), with its own `env`, whose values drawn from a secret never show. Its
+//! `exitCode`, `stdout` and `stderr` are checked in its `expect` and read by its `save` as
+//! `${command.*}` (D1149); a check that reads a response is V2213 there, and `response` V2105.
 #![cfg(unix)]
 
 use std::fs;
 
-use crate::{CONFIG, Project};
+use vc_mock_server::MockServer;
+
+use crate::{CONFIG, Project, SCRIPTED};
 
 fn steps(lines: &str) -> (&'static str, String) {
     ("services/tools/shell.test.yaml", format!("tests:\n  - id: runsShell\n    steps:\n{lines}"))
@@ -142,4 +146,99 @@ fn a_value_made_from_a_secret_in_env_never_shows() {
     assert_eq!(output.status.code(), Some(1), "{said}");
     assert!(said.contains("V5110") && said.contains("exited with 3"), "{said}");
     assert!(!said.contains(&TOKEN.to_uppercase()) && !said.contains(TOKEN), "{said}");
+}
+
+#[test]
+fn stdout_and_the_exit_code_are_checked() {
+    let (path, test) = steps(
+        "      - command: echo migrated 4 tables\n        expect:\n          exitCode: 0\n          stdout: {$contains: 4 tables}\n          stderr: ''\n",
+    );
+    let project = Project::new(&[CONFIG, (path, &test)]);
+    let output = project.vc(&["run"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+    let (path, test) = steps("      - command: echo migrated\n        expect: {stdout: {$regex: '^seeded'}}\n");
+    let output = Project::new(&[CONFIG, (path, &test)]).vc(&["run"]).output().unwrap();
+    let said = crate::said(&output);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(said.contains("V5101") && said.contains("expect.stdout"), "{said}");
+}
+
+#[test]
+fn an_exit_code_check_passes_on_the_code_it_names() {
+    let (path, test) = steps(
+        "      - command: echo going down >&2; exit 3\n        expect: {exitCode: 3, stderr: {$contains: down}}\n",
+    );
+    let project = Project::new(&[CONFIG, (path, &test)]);
+    let output = project.vc(&["run"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+    let (path, test) = steps("      - command: exit 4\n        expect: {exitCode: 3}\n");
+    let output = Project::new(&[CONFIG, (path, &test)]).vc(&["run"]).output().unwrap();
+    let said = crate::said(&output);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(said.contains("V5101") && said.contains("expected 3, got 4") && !said.contains("V5110"), "{said}");
+}
+
+#[test]
+fn without_an_exit_code_check_a_nonzero_exit_is_still_v5110() {
+    let (path, test) = steps("      - command: echo ok; exit 2\n        expect: {stdout: {$contains: ok}}\n");
+    let output = Project::new(&[CONFIG, (path, &test)]).vc(&["run"]).output().unwrap();
+    let said = crate::said(&output);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(said.contains("V5110") && said.contains("exited with 2"), "{said}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_saved_line_and_a_json_field_reach_a_later_call() {
+    let server = MockServer::start().await.unwrap();
+    let test = r#"tests:
+  - id: sendsWhatItRead
+    steps:
+      - command: "echo '  v-42  '"
+        save: {versionId: '${command.stdout | trim}'}
+      - command: {args: [printf, '{"id": "u-7"}']}
+        save: {user: '${command.stdout | fromJson}'}
+      - call: scripted#echo
+        body: {v: '${var.versionId}', u: '${var.user.id}'}
+        expect: {body: {match: {body.v: v-42, body.u: u-7}}}
+"#;
+    let project = Project::new(&[CONFIG, SCRIPTED, ("services/scripted/read.test.yaml", test)]);
+    let output = project.run(&server.base_url(), &[]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+}
+
+#[test]
+fn a_response_check_on_a_command_and_a_command_check_on_a_call_are_v2213() {
+    let (path, test) = steps("      - command: echo hi\n        expect: {status: 200}\n");
+    let output = Project::new(&[CONFIG, (path, &test)]).vc(&["check"]).output().unwrap();
+    let said = crate::said(&output);
+    assert!(said.contains("V2213") && said.contains("`expect.status` does not apply to a `command:` action"), "{said}");
+    let test = "tests:\n  - id: callsIt\n    call: scripted#echo\n    expect: {exitCode: 0}\n";
+    let output =
+        Project::new(&[CONFIG, SCRIPTED, ("services/scripted/exit.test.yaml", test)]).vc(&["check"]).output().unwrap();
+    let said = crate::said(&output);
+    assert!(said.contains("V2213") && said.contains("`exitCode` does not apply to an `http` api"), "{said}");
+}
+
+#[test]
+fn a_command_save_reading_response_is_v2105() {
+    let (path, test) = steps("      - command: echo hi\n        save: {got: '${response.body}'}\n");
+    let output = Project::new(&[CONFIG, (path, &test)]).vc(&["check"]).output().unwrap();
+    let said = crate::said(&output);
+    assert_ne!(output.status.code(), Some(0), "{said}");
+    assert!(said.contains("V2105") && said.contains("response"), "{said}");
+}
+
+#[test]
+fn a_secret_a_command_prints_is_masked_in_a_failed_check() {
+    const TOKEN: &str = "sx7q-9vlk-tz3w-8prn";
+    let (path, test) = steps(
+        "      - command:\n          run: echo \"token $TOKEN\"\n          env: {TOKEN: '${secret.API_TOKEN}'}\n        expect: {stdout: nope}\n",
+    );
+    let schema = (".env.schema", "# the token\nAPI_TOKEN=\n");
+    let project = Project::new(&[CONFIG, (path, &test), schema]);
+    let output = project.vc(&["run"]).env("API_TOKEN", TOKEN).output().unwrap();
+    let said = crate::said(&output);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(said.contains("V5101") && said.contains("expect.stdout"), "{said}");
+    assert!(!said.contains(TOKEN), "{said}");
 }

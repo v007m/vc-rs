@@ -7,7 +7,7 @@ sidebar: { order: 8 }
 import { CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 import Playground from '~/components/Playground.svelte';
 
-`command: <shell command>` runs a command through `sh -c` (`cmd /C` on Windows) in the project root. A non-zero exit fails the action. The map form takes `run` (the same line) or `args` (a program and its arguments, with no shell), plus `dir` and `env`.
+`command: <shell command>` runs a command through `sh -c` (`cmd /C` on Windows) in the project root. A non-zero exit fails the action, unless its `expect` checks `exitCode`. The map form takes `run` (the same line) or `args` (a program and its arguments, with no shell), plus `dir` and `env`.
 
 ```yaml
 beforeRun:
@@ -29,8 +29,8 @@ afterRun:
 | `vars` | map | — | no | Values for the templates in the command |
 | `timeout` | duration | `defaults.timeout` (30s when unset) | no | Past it the whole process group is killed |
 | `repeat`, `forEach`, `parallel` | number, list, number | — | no | Runs the command several times; see [loops](/vc-rs/reference/lifecycle/loops/) |
-
-A `command` action saves nothing.
+| `expect` | map | — | no | `exitCode`, `stdout`, `stderr` and `cel` on the result; any other check is V2213 |
+| `save` | map | — | no | Values from `${command.exitCode}`, `${command.stdout}` and `${command.stderr}` |
 
 ## Examples
 
@@ -96,6 +96,19 @@ beforeRun:
         COMPOSE_PROJECT_NAME: vc-${var.stack}
 ```
 
+Check the output and save a value for later actions. stdout is the raw text, so `trim` drops its final newline, and `fromJson` reads JSON:
+
+```yaml
+beforeRun:
+  - id: build
+    command: git rev-parse --short HEAD
+    expect: {exitCode: 0, stdout: {$regex: '^[0-9a-f]+'}}
+    save:
+      commitId: ${command.stdout | trim}
+```
+
+Every test reads it as `${var.build.commitId}`. With an `exitCode` check the checks decide, so `exitCode: 1` passes when the command exits with 1.
+
 Read config vars and `.env` values from the environment. Each config var is there as `VC_VAR_<name>`:
 
 ```yaml
@@ -120,7 +133,7 @@ before:
 - **No shell for `args`.** The first item is the program, found on `PATH`; each later item reaches it as one argument, on every system. Only a Windows batch file (`.bat`, `.cmd`) still refuses the characters above in its arguments (V5111), since Windows runs it through `cmd`.
 - **Folder.** `dir` is joined to the project root. `vc check` rejects a written one that is absolute or climbs above the root (V2212). A rendered one is checked at run time, and so is a folder that leads out through a link; either fails the step with V5140 before anything runs.
 - **Environment.** The child sees the process environment, plus the `.env` lines the process does not set, plus `VC_VAR_<name>` for each config var, plus the step's own `env`, which wins. An `env` value read from a `${secret.…}`, whatever pipes follow, is masked like the secret. The folder of the running `vc` is added to the end of `PATH` when it is not there, so a line calling `vc` finds it; a `vc` already on `PATH` comes first. The environment is never logged.
-- **Output.** vc keeps the last 64 KiB of stdout and of stderr. Both pass through the redactor, so a declared secret prints as `••••`. A V5110 failure shows the exit code and the last 20 lines of stderr, or of stdout when stderr is empty.
+- **Output.** vc keeps the last 64 KiB of stdout and of stderr. Both pass through the redactor on their way to the report and to a check's message, so a declared secret prints as `••••`; a value saved from `${command.stdout}` is kept as it is. A V5110 failure shows the exit code and the last 20 lines of stderr, or of stdout when stderr is empty.
 - **Timeout and Ctrl-C.** Past the `timeout`, or on Ctrl-C, the whole process group is killed (unix) and the action fails with V5104.
 - **Background processes.** The action ends when the command exits. A process it leaves running (`./server &`) keeps going while vc runs, but its output after the command exits (plus 200 ms) is discarded. A process that must outlive vc should write its output elsewhere: `./server > server.log 2>&1 &`.
 
@@ -130,7 +143,9 @@ The text you write runs as written. Only the `${…}` values are quoted, so do n
 
 ## Common errors
 
-- [V5110](/vc-rs/reference/diagnostics/v5110/): the command exited with a non-zero code.
+- [V5110](/vc-rs/reference/diagnostics/v5110/): the command exited with a non-zero code, and its `expect` has no `exitCode` check.
+- [V5101](/vc-rs/reference/diagnostics/v5101/): a check on the exit code or output did not hold.
+- [V2213](/vc-rs/reference/diagnostics/v2213/): a check that reads a response, such as `status`, is on the command.
 - [V5104](/vc-rs/reference/diagnostics/v5104/): the command ran past its `timeout`.
 - [V5111](/vc-rs/reference/diagnostics/v5111/): on Windows, a value holds a character `cmd` would act on.
 - [V2212](/vc-rs/reference/diagnostics/v2212/): a written `dir` leaves the project.
