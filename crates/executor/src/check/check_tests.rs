@@ -451,3 +451,26 @@ fn history_label_equals_run_label() {
     assert_eq!(label, "body.match[0].name");
     assert!(message.starts_with(&format!("expect.{label}: expected")), "{message}");
 }
+
+#[test]
+fn a_commands_checks_read_its_exit_code_and_raw_output() {
+    let result = json!({"exitCode": 3, "stdout": "migrated 4 tables\n", "stderr": ""});
+    let judged =
+        |checks: &[Check]| judge(|judge| super::evaluate(judge, checks, Subject { response: &result, size: 18 }));
+    let held = judged(&[
+        check(CheckKind::ExitCode, &[], Matcher::Equals(template(json!(3)))),
+        check(CheckKind::Stdout, &[], one("contains", json!("4 tables"))),
+        check(CheckKind::Stdout, &[], Matcher::Equals(template(json!("migrated 4 tables\n")))),
+        check(CheckKind::Stderr, &[], Matcher::Equals(template(json!("")))),
+    ]);
+    assert!(held.iter().all(|result| result.passed), "{held:#?}");
+    let broken = judged(&[check(CheckKind::ExitCode, &[], Matcher::Equals(template(json!(0))))]);
+    assert_eq!((broken[0].actual.clone(), broken[0].code.as_deref()), (Some(json!(3)), Some("V5101")));
+    assert_eq!(super::verdict(&broken).unwrap().message, "expect.exitCode: expected 0, got 3");
+    let signalled = json!({"exitCode": null, "stdout": "", "stderr": ""});
+    let null = judge(|judge| {
+        let checks = [check(CheckKind::ExitCode, &[], Matcher::Equals(template(Value::Null)))];
+        super::evaluate(judge, &checks, Subject { response: &signalled, size: 0 })
+    });
+    assert!(null[0].passed, "{null:#?}");
+}

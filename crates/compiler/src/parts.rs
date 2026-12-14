@@ -313,10 +313,12 @@ const RUN_START_HELP: &str = "`http.tls` is read once when the run starts, so it
 
 /// The roots a spot's templates read; a row source reads only [`ROW_ROOTS`], since the engine
 /// renders it before the run starts, when nothing else has a value, and `http.tls` only
-/// [`RUN_START_ROOTS`].
+/// [`RUN_START_ROOTS`]. A `command:` step's results read `command` for `response` (D1149).
 fn roots(scope: Scope) -> Roots {
-    let roots =
-        SCOPE_ROOTS.iter().filter(|(added, _)| scope.has(*added)).fold(Roots::new(), |roots, (_, add)| add(roots));
+    let command = scope.has(Scope::CALL.with(Scope::COMMAND));
+    let start = if command { Roots::new().with_command() } else { Roots::new() };
+    let scope = if command { scope.without(Scope::CALL) } else { scope };
+    let roots = SCOPE_ROOTS.iter().filter(|(added, _)| scope.has(*added)).fold(start, |roots, (_, add)| add(roots));
     if scope.has(Scope::ROWS) {
         return roots.only(ROW_ROOTS, ROW_HELP);
     }

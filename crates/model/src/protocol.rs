@@ -175,10 +175,11 @@ impl Protocol {
 
 /// An `http` api takes every key but `expect.errors`, a `graphql` response's (D345), `expect.error`,
 /// a `jsonrpc` answer's (D1144), and `sse`, an `sse` api's settings (D385), and the stream keys
-/// `exchange` and `expect.messages` (D377).
+/// `exchange` and `expect.messages` (D377). No api type takes a `command:` step's checks
+/// (`exitCode`, `stdout`, `stderr`, D1149).
 const HTTP_NOT: AllowedKeys = AllowedKeys {
     api: &["sse", "exchange", "grpc", "graphql", "jsonrpc"],
-    expect: &["errors", "error", "messages", "statusMessage", "trailers"],
+    expect: &["errors", "error", "messages", "statusMessage", "trailers", "exitCode", "stdout", "stderr"],
     call: &["exchange"],
 };
 
@@ -186,14 +187,14 @@ const HTTP_NOT: AllowedKeys = AllowedKeys {
 /// it (D376).
 const SSE_NOT: AllowedKeys = AllowedKeys {
     api: &["grpc", "graphql", "jsonrpc"],
-    expect: &["errors", "error", "statusMessage", "trailers"],
+    expect: &["errors", "error", "statusMessage", "trailers", "exitCode", "stdout", "stderr"],
     call: &["poll"],
 };
 
 /// A `websocket` api opens with a `GET` and no body: its messages are what it sends (D376).
 const WEBSOCKET_NOT: AllowedKeys = AllowedKeys {
     api: &["method", "body", "sse", "grpc", "graphql", "jsonrpc"],
-    expect: &["errors", "error", "statusMessage", "trailers"],
+    expect: &["errors", "error", "statusMessage", "trailers", "exitCode", "stdout", "stderr"],
     call: &["body", "poll"],
 };
 

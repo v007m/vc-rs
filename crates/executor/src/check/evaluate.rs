@@ -12,11 +12,12 @@ use super::{Judge, errors, schema};
 const SHOWN: usize = 5;
 
 /// What a call's checks read: the response as `${response}` binds it, and the body's size in
-/// bytes.
+/// bytes; a `command:` step's, its result as `${command}` binds it (D1149).
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct Subject<'s> {
-    /// `status`, `headers` (lowercase names), `body` and `timing` (milliseconds).
+    /// `status`, `headers` (lowercase names), `body` and `timing` (milliseconds); for a command,
+    /// `exitCode`, `stdout` and `stderr`.
     pub response: &'s Value,
     /// The body's size in bytes.
     pub size: u64,
@@ -85,6 +86,9 @@ fn outcome(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> Outcome {
         CheckKind::Errors => errors_check(judge, check, subject.response.get("body")),
         CheckKind::Error => error_check(judge, check, subject.response.get("body")),
         CheckKind::Messages => matched(judge, check, at("messages")),
+        CheckKind::ExitCode => matched(judge, check, at("exitCode")),
+        CheckKind::Stdout => matched(judge, check, at("stdout")),
+        CheckKind::Stderr => matched(judge, check, at("stderr")),
     }
 }
 

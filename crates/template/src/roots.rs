@@ -20,6 +20,7 @@ const EVERYWHERE: &[Namespace] = &[
 const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Response, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Request, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
+    (Namespace::Command, codes::ROOT_UNAVAILABLE, "once a command runs: in its expect and save"),
     (Namespace::Item, codes::LOOP_ROOT, "only inside forEach"),
     (Namespace::Field, codes::LOOP_ROOT, "only in a redact `cel` rule"),
     (Namespace::Iteration, codes::LOOP_ROOT, "only inside repeat, forEach or a repeated test"),
@@ -105,6 +106,13 @@ impl Roots {
         self.with(&[Namespace::Response, Namespace::Request])
     }
 
+    /// After a `command:` step: `command`, in its `expect` and `save`, and neither `response` nor
+    /// `request` (D1149).
+    #[must_use]
+    pub fn with_command(self) -> Self {
+        self.with(&[Namespace::Command])
+    }
+
     /// Inside `forEach`: `item` and `iteration`.
     #[must_use]
     pub fn in_for_each(self) -> Self {
@@ -178,8 +186,8 @@ impl Roots {
 }
 
 impl Roots {
-    /// V2105 when the first key after `response`, `request`, `run`, `iteration` or `step.<id>` is
-    /// not one of its parts, with the close part as a suggested fix when the reference is written plainly.
+    /// V2105 when the first key after `response`, `request`, `run`, `iteration`, `command` or
+    /// `step.<id>` is not one of its parts, with the close part as a suggested fix when the reference is written plainly.
     #[must_use]
     pub fn unknown_part(reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
         root_parts::unknown(reference, strings)

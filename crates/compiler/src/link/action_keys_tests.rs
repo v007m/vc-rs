@@ -78,13 +78,28 @@ fn save_on_a_test_action_is_v2213_with_saves_help() {
 
 #[test]
 fn request_keys_on_a_command_are_v2213() {
-    let keys = "        headers: {X-A: b}\n        expect: {status: 200}\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        query: {a: b}\n        save: {a: b}\n        cleanup: false\n        cache: 1h\n        saves: [a]\n";
+    let keys = "        headers: {X-A: b}\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        query: {a: b}\n        cleanup: false\n        cache: 1h\n        saves: [a]\n";
     let found = messages(&running("command: echo hi", keys));
-    for key in ["headers", "expect", "poll", "query", "save", "cleanup", "cache", "saves"] {
+    for key in ["headers", "poll", "query", "cleanup", "cache", "saves"] {
         let want = format!("V2213 `{key}` does not apply to a `command:` action");
         assert!(found.contains(&want), "{key}: {found:?}");
     }
-    assert_eq!(found.len(), 8, "{found:?}");
+    assert_eq!(found.len(), 6, "{found:?}");
+}
+
+#[test]
+fn a_command_checks_and_saves_its_result() {
+    let keys = "        expect:\n          exitCode: 0\n          stdout: {$contains: ok}\n          stderr: ''\n          cel: {quiet: command.stderr == ''}\n        save: {out: '${command.stdout | trim}'}\n";
+    assert_eq!(messages(&running("command: echo ok", keys)), Vec::<String>::new());
+}
+
+#[test]
+fn a_response_check_on_a_command_is_v2213() {
+    let keys = "        expect:\n          status: 200\n          body: {match: {a: 1}}\n          custom: [{script: ../../hooks/a.ts#check}]\n          replace: true\n";
+    let found = messages(&running("command: echo hi", keys));
+    let want = ["status", "body", "custom", "replace"]
+        .map(|key| format!("V2213 `expect.{key}` does not apply to a `command:` action"));
+    assert_eq!(found, want, "{found:?}");
 }
 
 #[test]
@@ -106,4 +121,18 @@ fn retry_on_a_function_is_accepted() {
 fn saves_on_a_function_is_accepted() {
     let keys = "        id: made\n        saves: [token]\n";
     assert_eq!(messages(&running("script: ../../hooks/a.ts#run", keys)), Vec::<String>::new());
+}
+
+#[test]
+fn a_command_reads_command_for_response_and_a_call_reads_response_only() {
+    let keys = "        save: {a: '${response.body}'}\n        expect: {cel: {ok: response.status == 200}}\n";
+    let found = codes(&running("command: echo hi", keys));
+    assert_eq!(found.iter().map(|(code, _)| *code).collect::<Vec<_>>(), [Code::V2105, Code::V2105], "{found:?}");
+    let tests = "tests:\n  - id: usesIt\n    steps:\n      - call: feed#get\n        save: {a: '${command.stdout}'}\n";
+    assert_eq!(codes(tests).iter().map(|(code, _)| *code).collect::<Vec<_>>(), [Code::V2105]);
+    let beside = "        vars: {a: '${command.stdout}'}\n";
+    assert_eq!(
+        codes(&running("command: echo hi", beside)).iter().map(|(code, _)| *code).collect::<Vec<_>>(),
+        [Code::V2105]
+    );
 }

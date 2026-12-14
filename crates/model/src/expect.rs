@@ -73,11 +73,17 @@ pub enum CheckKind {
     /// `error.<path>`: a `jsonrpc` answer's `error` member, matched as `body.match` matches the
     /// body (D1144).
     Error,
+    /// `exitCode`: a `command:` step's exit code, or null when a signal ended it (D1149).
+    ExitCode,
+    /// `stdout`: a `command:` step's standard output, as text (D1149).
+    Stdout,
+    /// `stderr`: a `command:` step's standard error, as text (D1149).
+    Stderr,
 }
 
 impl CheckKind {
     /// Every kind, in `expect` key order.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 17] = [
         Self::Status,
         Self::Header,
         Self::Schema,
@@ -92,6 +98,9 @@ impl CheckKind {
         Self::StatusMessage,
         Self::Trailer,
         Self::Error,
+        Self::ExitCode,
+        Self::Stdout,
+        Self::Stderr,
     ];
 
     /// The `expect` key it is written under, which the history stores: `body.match`.
@@ -112,6 +121,9 @@ impl CheckKind {
             Self::StatusMessage => "statusMessage",
             Self::Trailer => "trailers",
             Self::Error => "error",
+            Self::ExitCode => "exitCode",
+            Self::Stdout => "stdout",
+            Self::Stderr => "stderr",
         }
     }
 
@@ -268,7 +280,10 @@ mod tests {
             | CheckKind::Messages
             | CheckKind::StatusMessage
             | CheckKind::Trailer
-            | CheckKind::Error => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
+            | CheckKind::Error
+            | CheckKind::ExitCode
+            | CheckKind::Stdout
+            | CheckKind::Stderr => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
         };
         for kind in CheckKind::ALL {
             assert_eq!((listed(kind), CheckKind::from_key(kind.key())), (1, Some(kind)), "{kind:?}");

@@ -135,6 +135,9 @@ fn labels_checks_by_their_expect_key() {
         (CheckKind::Cel, "cel.items[*].price[2]"),
         (CheckKind::Custom, "custom"),
         (CheckKind::Error, "error.items[*].price[2]"),
+        (CheckKind::ExitCode, "exitCode"),
+        (CheckKind::Stdout, "stdout"),
+        (CheckKind::Stderr, "stderr"),
     ];
     for (kind, label) in labels {
         check.kind = kind;

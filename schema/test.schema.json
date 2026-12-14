@@ -456,6 +456,12 @@
             ]
           ]
         },
+        "exitCode": {
+          "description": "A `command:` step's exit code, or null when a signal ended it; set, a nonzero exit no longer fails on its own",
+          "examples": [
+            0
+          ]
+        },
         "headers": {
           "additionalProperties": {},
           "description": "Matcher per header; names are case-insensitive",
@@ -507,6 +513,20 @@
           "examples": [
             {
               "$contains": "not found"
+            }
+          ]
+        },
+        "stderr": {
+          "description": "A `command:` step's standard error, as raw text",
+          "examples": [
+            ""
+          ]
+        },
+        "stdout": {
+          "description": "A `command:` step's standard output, as raw text",
+          "examples": [
+            {
+              "$contains": "migrated"
             }
           ]
         },

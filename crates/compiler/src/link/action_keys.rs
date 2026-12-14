@@ -1,12 +1,14 @@
 //! Keys of a test or an action that cannot go together or do not fit its kind: `repeat` with
 //! `forEach` (V2214, D863), `saves` on an action that is not a `script` or a `test` (V1004, D868),
-//! and the keys that do not apply to a `command:`, `script:` or `test:` action (V2213, D270, D851, D937).
+//! and the keys that do not apply to a `command:`, `script:` or `test:` action, or to a `command:`
+//! action's `expect` (V2213, D270, D851, D937, D1149).
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
 use vc_parser::Node;
 
 use super::project;
 use super::project::Project;
+use crate::shapes;
 
 /// Reports the keys that exclude each other, and the `saves` that name nothing.
 pub fn check(project: &Project<'_>) -> Diagnostics {
@@ -19,6 +21,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
         for node in project::actions(source) {
             diagnostics.extend(misplaced_saves(node));
             diagnostics.extend(refused(node));
+            diagnostics.extend(command_checks(node));
         }
     }
     diagnostics
@@ -67,7 +70,7 @@ const REFUSED: [Refused; 3] = [
     Refused {
         kind: "command",
         does: "a `command:` action runs a shell line and sends no request",
-        keys: &["headers", "expect", "auth", "query", "body", "poll", "exchange", "save", "saves", "cleanup", "cache"],
+        keys: &["headers", "auth", "query", "body", "poll", "exchange", "saves", "cleanup", "cache"],
     },
     Refused {
         kind: "script",
@@ -93,6 +96,26 @@ fn refused(node: &Node) -> Vec<Diagnostic> {
         .map(|entry| {
             let message = format!("`{}` does not apply to a `{}:` action", entry.key, refused.kind);
             Diagnostic::new(Code::V2213, entry.key_span, message).label(refused.does).help(help(refused, &entry.key))
+        })
+        .collect()
+}
+
+/// The `expect` keys a `command:` action reads: its result's, and `cel` over them (D1149).
+const COMMAND_CHECKS: [&str; 4] = ["exitCode", "stdout", "stderr", "cel"];
+
+/// V2213 at each check in a `command:` action's `expect` that reads a response, which a command
+/// does not have. A key the shape does not know is the shape check's error.
+fn command_checks(node: &Node) -> Vec<Diagnostic> {
+    let Some(expect) = node.get("command").and_then(|_| node.get("expect")) else { return Vec::new() };
+    let known = |key: &str| shapes::expect().all_keys().any(|known| known.name == key);
+    let strays =
+        expect.entries().iter().filter(|entry| known(&entry.key) && !COMMAND_CHECKS.contains(&entry.key.as_str()));
+    strays
+        .map(|entry| {
+            let message = format!("`expect.{}` does not apply to a `command:` action", entry.key);
+            Diagnostic::new(Code::V2213, entry.key_span, message)
+                .label("a command has no response")
+                .help("a `command:` action checks `exitCode`, `stdout`, `stderr` and `cel`")
         })
         .collect()
 }

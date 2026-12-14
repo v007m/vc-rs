@@ -159,6 +159,9 @@ pub enum Namespace {
     Dataset,
     /// `run`: `id`, `startedAt`, `profiles`.
     Run,
+    /// `command`: a `command:` step's `exitCode`, `stdout` and `stderr`, in its `expect` and
+    /// `save` (D1149).
+    Command,
 }
 
 /// A path into a JSON value: `.body.items[-1]["x-id"]`.

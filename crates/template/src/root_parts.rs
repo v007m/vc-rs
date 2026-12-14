@@ -1,5 +1,6 @@
 //! The parts of a root a template or CEL expression can read: `response.<part>` and
-//! `step.<id>.<part>` (D943), and the parts of `request`, `run` and `iteration` (D958).
+//! `step.<id>.<part>` (D943), the parts of `request`, `run` and `iteration` (D958), and of
+//! `command` (D1149).
 
 use vc_diagnostics::{Diagnostic, Fix, TextEdit};
 use vc_model::{Namespace, Pos, Reference, Segment, SourceSpan, StringTable};
@@ -20,6 +21,9 @@ pub const RUN_PARTS: &[&str] = &["id", "profiles", "startedAt"];
 /// What `iteration` exposes.
 pub const ITERATION_PARTS: &[&str] = &["index", "count"];
 
+/// What a `command:` step's result exposes (D1149).
+pub const COMMAND_PARTS: &[&str] = &["exitCode", "stdout", "stderr"];
+
 /// A root with a fixed list of parts.
 struct Parts {
     ns: Namespace,
@@ -31,11 +35,12 @@ struct Parts {
 }
 
 /// The roots with a fixed list of parts. A step is a response, so it reads the first row's.
-const ROOT_PARTS: [Parts; 4] = [
+const ROOT_PARTS: [Parts; 5] = [
     Parts { ns: Namespace::Response, name: "response", phrase: "a response", list: RESPONSE_PARTS },
     Parts { ns: Namespace::Request, name: "request", phrase: "a request", list: REQUEST_PARTS },
     Parts { ns: Namespace::Run, name: "run", phrase: "the run", list: RUN_PARTS },
     Parts { ns: Namespace::Iteration, name: "iteration", phrase: "an iteration", list: ITERATION_PARTS },
+    Parts { ns: Namespace::Command, name: "command", phrase: "a command's result", list: COMMAND_PARTS },
 ];
 
 /// The part of a response that a step already is.
@@ -44,8 +49,8 @@ const RESPONSE: &str = "response";
 /// How long `step.` is.
 const STEP_PREFIX: usize = 5;
 
-/// V2105 when the first key after `response`, `request`, `run`, `iteration` or `step.<id>` is not
-/// one of its parts.
+/// V2105 when the first key after `response`, `request`, `run`, `iteration`, `command` or
+/// `step.<id>` is not one of its parts.
 ///
 /// The fix is certain only when the reference is written in its plain form, so the key's bytes
 /// are known.

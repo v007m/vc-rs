@@ -397,6 +397,9 @@ impl serde::Serialize for CheckKind {
             Self::StatusMessage => "CHECK_KIND_STATUS_MESSAGE",
             Self::Trailer => "CHECK_KIND_TRAILER",
             Self::Error => "CHECK_KIND_ERROR",
+            Self::ExitCode => "CHECK_KIND_EXIT_CODE",
+            Self::Stdout => "CHECK_KIND_STDOUT",
+            Self::Stderr => "CHECK_KIND_STDERR",
         };
         serializer.serialize_str(variant)
     }
@@ -423,6 +426,9 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
             "CHECK_KIND_STATUS_MESSAGE",
             "CHECK_KIND_TRAILER",
             "CHECK_KIND_ERROR",
+            "CHECK_KIND_EXIT_CODE",
+            "CHECK_KIND_STDOUT",
+            "CHECK_KIND_STDERR",
         ];
 
         struct GeneratedVisitor;
@@ -478,6 +484,9 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
                     "CHECK_KIND_STATUS_MESSAGE" => Ok(CheckKind::StatusMessage),
                     "CHECK_KIND_TRAILER" => Ok(CheckKind::Trailer),
                     "CHECK_KIND_ERROR" => Ok(CheckKind::Error),
+                    "CHECK_KIND_EXIT_CODE" => Ok(CheckKind::ExitCode),
+                    "CHECK_KIND_STDOUT" => Ok(CheckKind::Stdout),
+                    "CHECK_KIND_STDERR" => Ok(CheckKind::Stderr),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }

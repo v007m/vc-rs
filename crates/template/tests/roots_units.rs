@@ -314,6 +314,19 @@ fn response_under_a_step_gets_a_drop_fix() {
 }
 
 #[test]
+fn command_reads_its_three_parts_only_after_a_command() {
+    let roots = Roots::new().with_command();
+    for part in ["exitCode", "stdout", "stderr"] {
+        assert!(check(&roots, &format!("${{command.{part}}}")).is_ok(), "{part}");
+    }
+    let unknown = *check(&roots, "${command.stdOut}").unwrap_err();
+    assert_eq!(unknown.message, "`command.stdOut` is not a part of a command's result");
+    let outside = *check(&Roots::new().with_call(), "${command.stdout}").unwrap_err();
+    assert_eq!(outside.help, ["`command` is available once a command runs: in its expect and save"]);
+    assert_eq!(code(&roots, "${response.body}"), Code::V2105);
+}
+
+#[test]
 fn field_is_offered_only_in_a_redact_rule() {
     let mut strings = StringTable::new();
     let read = reference("${nope.x}", &mut strings);

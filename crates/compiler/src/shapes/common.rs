@@ -78,6 +78,13 @@ shape! {
         types::key("messages", Ty::Matcher(Unit::Messages))
             .doc("A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`")
             .example("{none: {data: {match: {type: error}}}}"),
+        types::key("exitCode", Ty::Matcher(Unit::Plain))
+            .doc("A `command:` step's exit code, or null when a signal ended it; set, a nonzero exit no longer fails on its own")
+            .example("0"),
+        types::key("stdout", Ty::Matcher(Unit::Plain)).doc("A `command:` step's standard output, as raw text")
+            .example("{$contains: migrated}"),
+        types::key("stderr", Ty::Matcher(Unit::Plain)).doc("A `command:` step's standard error, as raw text")
+            .example("''"),
         types::key("replace", Ty::Bool).default("false").doc("Drop every inherited check and keep only these"),
     ])
     .renamed(&[
@@ -223,7 +230,7 @@ shape! {
     ])
     .mixins(&[request])
     .one_of(&["call", "test", "script", "command"], Code::V2201)
-    .scopes(&[("forEach", Scope::FOR_EACH), ("repeat", Scope::LOOP)])
+    .scopes(&[("forEach", Scope::FOR_EACH), ("repeat", Scope::LOOP), ("command", Scope::COMMAND)])
     .renamed(&[
         renamed("keep", Renamed::Value(test_words::keep), "D866"),
         renamed("provides", Renamed::Key("saves"), "D868"),

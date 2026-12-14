@@ -29,6 +29,7 @@ const ROOTS: &[(&str, Namespace)] = &[
     ("generator", Namespace::Generator),
     ("dataset", Namespace::Dataset),
     ("run", Namespace::Run),
+    ("command", Namespace::Command),
 ];
 
 /// The roots' names, in order: the fixed ones, then `step`.

@@ -124,3 +124,11 @@ fn jsonrpc_takes_its_block_and_expect_error_and_no_method_nor_body() {
     assert_eq!(PROTOCOL_NEEDS[5], (Protocol::Jsonrpc, &["jsonrpc.method"][..]));
     assert_eq!((Protocol::Jsonrpc.success_status(), Protocol::Jsonrpc.stream_shape()), (StatusPattern::Class(2), None));
 }
+
+#[test]
+fn no_type_takes_a_command_steps_checks() {
+    let expect = |keys: &AllowedKeys| keys.expect;
+    for (protocol, keys) in PROTOCOL_KEYS {
+        assert_eq!(["exitCode", "stdout", "stderr"].map(|key| keys.takes(expect, key)), [false; 3], "{protocol:?}");
+    }
+}

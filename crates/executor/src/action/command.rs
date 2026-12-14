@@ -6,15 +6,17 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use indexmap::IndexMap;
+use serde_json::{Value, json};
 use vc_diagnostics::Code;
 use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec};
 use vc_model::{
-    Action, ActionId, ActionKind, CommandLine, CommandStep, Failure, Namespace, Part, Path, Program, Reference,
-    Segment, Template, escapes,
+    Action, ActionId, ActionKind, ActionOutcome, CheckKind, CommandLine, CommandStep, Failure, Namespace, Part, Path,
+    Program, Reference, Segment, Template, escapes,
 };
 
-use super::request;
 use super::{ActionExecutor, ActionRequest};
+use super::{call, request};
+use crate::check::{self, MatcherRegistry, Subject};
 use crate::{ActionReport, Render, own_limit};
 
 /// How much of each stream a `command:` keeps: its last 64 KiB (D181).
@@ -101,13 +103,17 @@ impl CommandShell {
 /// `.env` values the process does not set), the run's config vars as `VC_VAR_<name>` (and `VIB_VAR_<name>`)
 /// and the step's own `env`, over the process environment; an `env` value drawn from a secret is
 /// hidden from the run's output. A non-zero exit fails the action (V5110) with the exit code and the
-/// last lines of output; the limit is the action's own `timeout`, else the config's `defaults.timeout` (V5104).
+/// last lines of output, unless its `expect` checks `exitCode`; the limit is the action's own
+/// `timeout`, else the config's `defaults.timeout` (V5104). Once it exits, its `exitCode`,
+/// `stdout` and `stderr` bind as `command` (D1149): its checks read them, masked by the run's
+/// redactor, and only when every check holds does it save its `save` values, unmasked.
 #[derive(Clone)]
 pub struct CommandExecutor {
     runner: Arc<dyn CommandRunner>,
     root: PathBuf,
     env: Vec<(String, String)>,
     shell: CommandShell,
+    matchers: Arc<MatcherRegistry>,
 }
 
 impl std::fmt::Debug for CommandExecutor {
@@ -120,7 +126,7 @@ impl CommandExecutor {
     /// An executor that runs each line with `runner` in `root`, adding `env` to the child's.
     #[must_use]
     pub fn new(runner: Arc<dyn CommandRunner>, root: PathBuf, env: Vec<(String, String)>) -> Self {
-        Self { runner, root, env, shell: CommandShell::HOST }
+        Self { runner, root, env, shell: CommandShell::HOST, matchers: Arc::new(MatcherRegistry::standard()) }
     }
 
     /// This executor, running each line through `shell` rather than the host's.
@@ -136,14 +142,32 @@ impl CommandExecutor {
         let ActionKind::Command(step) = &action.kind else {
             return Err(Failure::new("the action runs no command"));
         };
-        let render = Render::new(request).map_err(request::failed)?;
+        let mut render = Render::new(request).map_err(request::failed)?;
         let spec = self.spec(&render, step, action)?;
         let output = self.runner.run(&spec).await.map_err(|error| not_run(&error))?;
-        if !output.success() {
+        let checks_exit = action.expect.checks.iter().any(|check| check.kind == CheckKind::ExitCode);
+        if !checks_exit && !output.success() {
             return Err(exited(&output));
         }
+        let report = self.settle(&mut render, action, &output);
         let warnings = render.warnings();
-        Ok(ActionReport { fakes: render.into_memo(), warnings, ..ActionReport::passed() })
+        Ok(ActionReport { fakes: render.into_memo(), warnings, ..report })
+    }
+
+    /// The command's result bound as `command`, its checks judged against it, then its saves when
+    /// every check holds.
+    fn settle(&self, render: &mut Render<'_>, action: &Action, output: &CommandOutput) -> ActionReport {
+        let result = result(output);
+        render.bind(Namespace::Command, result.clone());
+        let size = u64::try_from(output.stdout.len()).unwrap_or(u64::MAX);
+        let checks = call::judge(&self.matchers, render, (&action.expect.checks, Subject { response: &result, size }));
+        let saved = check::verdict(&checks).map_or_else(|| call::saves(render, &[&action.save]), Err);
+        let mut report = ActionReport { checks, ..ActionReport::passed() };
+        match saved {
+            Ok(saved) => report.saved = saved,
+            Err(failure) => report.outcome = ActionOutcome::Failed(failure),
+        }
+        report
     }
 
     fn spec(&self, render: &Render<'_>, step: &CommandStep, action: &Action) -> Result<CommandSpec, Failure> {
@@ -165,7 +189,11 @@ impl CommandExecutor {
 #[async_trait]
 impl ActionExecutor for CommandExecutor {
     async fn execute(&self, request: ActionRequest) -> ActionReport {
-        self.command(&request).await.unwrap_or_else(|failure| ActionReport::failed(failure.at(request.action)))
+        let mut report = self.command(&request).await.unwrap_or_else(ActionReport::failed);
+        if let ActionOutcome::Failed(failure) = report.outcome {
+            report.outcome = ActionOutcome::Failed(failure.at(request.action));
+        }
+        report
     }
 
     fn follows(&self, _program: &Program, _action: &Action) -> Vec<ActionId> {
@@ -249,6 +277,13 @@ fn not_run(error: &CommandError) -> Failure {
         _ => Code::V5110,
     };
     Failure::new(error.to_string()).with_code(code.to_string())
+}
+
+/// What `${command}` holds once a command exits: its exit code (null when a signal ended it) and
+/// what it wrote, as raw text (D1149).
+fn result(output: &CommandOutput) -> Value {
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    json!({"exitCode": output.status, "stdout": text(&output.stdout), "stderr": text(&output.stderr)})
 }
 
 /// The V5110 failure for a command that did not exit with 0.

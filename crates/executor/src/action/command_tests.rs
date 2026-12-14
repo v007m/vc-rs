@@ -3,9 +3,13 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
+use serde_json::json;
 use vc_diagnostics::Code;
 use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec, Secret, Secrets};
-use vc_model::{ActionId, ActionKind, ActionOutcome, CommandLine, CommandStep, Failure, OwnerKey};
+use vc_model::{
+    ActionId, ActionKind, ActionOutcome, Check, CheckKind, CommandLine, CommandStep, Failure, Matcher, MatcherArg,
+    MatcherCall, Origin, OwnerKey, TemplateValue,
+};
 use vc_testkit::FakeCommands;
 
 use super::{CommandExecutor, CommandShell, cmd_word, last_lines, posix_word};
@@ -287,4 +291,88 @@ fn the_last_lines_drop_the_final_break() {
     assert_eq!(last_lines("a\nb\n", 5), "a\nb");
     assert_eq!(last_lines("only", 1), "only");
     assert_eq!(last_lines("", 3), "");
+}
+
+/// A check of `kind` written on `action`, holding `matcher`.
+fn checking(action: ActionId, kind: CheckKind, matcher: Matcher) -> Check {
+    Check { kind, target: None, matcher, origin: Origin::Action(action), span: fixture::span() }
+}
+
+/// `$contains: text`.
+fn contains(fixture: &Fixture, text: &str) -> Matcher {
+    let arg = MatcherArg::Value(fixture.value(text));
+    Matcher::All(vec![MatcherCall { name: "contains".into(), arg, span: fixture::span() }])
+}
+
+/// A command answering `output` whose action has `checks` and saves `token` from its stdout.
+async fn judged(output: CommandOutput, checks: impl FnOnce(&Fixture, ActionId) -> Vec<Check>) -> ActionReport {
+    let mut fixture = Fixture::new();
+    let action = fixture.action(ActionKind::Command(Box::new(CommandStep::shell(fixture.template("migrate")))));
+    fixture.action_mut(action).expect.checks = checks(&fixture, action);
+    fixture.action_mut(action).save.values = fixture.vars(&[("token", "${command.stdout | trim}")]);
+    let (commands, _) = runner(Ok(output));
+    execute(fixture, action, commands).await
+}
+
+#[tokio::test]
+async fn its_checks_read_the_result_and_it_saves_from_stdout_once_they_hold() {
+    let report = judged(exiting(0, "warn\n"), |fixture, action| {
+        vec![
+            checking(action, CheckKind::ExitCode, Matcher::Equals(TemplateValue::Number(0.into()))),
+            checking(action, CheckKind::Stdout, contains(fixture, "out")),
+            checking(action, CheckKind::Stderr, Matcher::Equals(fixture.value("warn\n"))),
+        ]
+    })
+    .await;
+    assert_eq!(report.outcome, ActionOutcome::Passed);
+    assert!(report.checks.iter().all(|check| check.passed) && report.checks.len() == 3, "{:#?}", report.checks);
+    assert_eq!(report.saved.get("token"), Some(&json!("out")));
+}
+
+#[tokio::test]
+async fn an_exit_code_check_decides_a_nonzero_exit_and_a_failed_check_saves_nothing() {
+    let three = |_: &Fixture, action| {
+        vec![checking(action, CheckKind::ExitCode, Matcher::Equals(TemplateValue::Number(3.into())))]
+    };
+    let report = judged(exiting(3, "going down"), three).await;
+    assert_eq!((report.outcome.clone(), report.saved.get("token")), (ActionOutcome::Passed, Some(&json!("out"))));
+    let report = judged(exiting(4, ""), three).await;
+    assert_eq!(failure(&report), Some(("V5101", "expect.exitCode: expected 3, got 4")));
+    assert!(report.saved.is_empty(), "{:?}", report.saved);
+    let unchecked = judged(exiting(3, "going down"), |fixture, action| {
+        vec![checking(action, CheckKind::Stdout, contains(fixture, "out"))]
+    })
+    .await;
+    assert_eq!(failure(&unchecked).map(|(code, _)| code), Some("V5110"));
+    assert!(unchecked.checks.is_empty(), "a nonzero exit with no exit code check judges nothing");
+}
+
+#[tokio::test]
+async fn a_signal_reads_as_a_null_exit_code() {
+    let null = |_: &Fixture, action| vec![checking(action, CheckKind::ExitCode, Matcher::Equals(TemplateValue::Null))];
+    let report = judged(CommandOutput::new(None, "out\n"), null).await;
+    assert_eq!(report.outcome, ActionOutcome::Passed, "{:#?}", report.checks);
+}
+
+#[tokio::test]
+async fn a_secret_in_stdout_is_masked_in_a_failed_check_but_saved_as_is() {
+    let mut fixture = Fixture::new();
+    let mut step = CommandStep::shell(fixture.template("echo"));
+    step.env = fixture.templates(&[("TOKEN", "${secret.API_KEY}")]);
+    let action = fixture.action(ActionKind::Command(Box::new(step)));
+    let equals = Matcher::Equals(fixture.value("nope"));
+    fixture.action_mut(action).expect.checks = vec![checking(action, CheckKind::Stdout, equals)];
+    let mut secrets = Secrets::new();
+    secrets.insert("API_KEY", Secret::new("sx7q-9vlk"));
+    let (commands, _) = runner(Ok(CommandOutput::new(Some(0), "key sx7q-9vlk\n")));
+    let executor = CommandExecutor::new(commands, PathBuf::from("/project"), Vec::new());
+    let cx = fixture.cx_with(
+        ActionExecutors::new().with(ActionKindTag::Command, Arc::new(executor)),
+        fixture::inputs(&[]).with_secrets(secrets),
+    );
+    let request = ActionRequest { action, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+    let report = cx.executors.execute(request).await;
+    let (code, message) = failure(&report).unwrap();
+    assert_eq!(code, "V5101");
+    assert!(!message.contains("sx7q-9vlk") && !format!("{:?}", report.checks).contains("sx7q-9vlk"), "{message}");
 }
