@@ -2,8 +2,9 @@
 
 use indexmap::IndexMap;
 use vc_model::{
-    Access, AgentPolicy, AllowFailure, ApiSource, BodySpec, CALLBACK_PREFIX, CallAccess, CommandLine, CommandStep,
-    Duration, Effect, Examples, FILE_KEY, HookRef, Loop, Method, Retry, Size, Skip, Tag, Template, TemplateValue,
+    Access, AgentPolicy, AllowFailure, ApiSource, Background, BodySpec, CALLBACK_PREFIX, CallAccess, CommandLine,
+    CommandStep, Duration, Effect, Examples, FILE_KEY, HookRef, Loop, Method, Ready, Retry, Size, Skip, Tag, Template,
+    TemplateValue,
 };
 use vc_parser::{Node, ScalarKind};
 
@@ -35,8 +36,8 @@ pub fn template(source: &Source<'_>, node: &Node) -> Option<Template> {
     }
 }
 
-/// A `command:` step: the string form is `run` alone; the map names `run` or `args`, with `dir`
-/// and `env` (D1149).
+/// A `command:` step: the string form is `run` alone; the map names `run` or `args`, with `dir`,
+/// `env` and `background` (D1149).
 pub fn command(source: &Source<'_>, node: &Node) -> Option<CommandStep> {
     if node.as_scalar().is_some() {
         return template(source, node).map(CommandStep::shell);
@@ -48,7 +49,20 @@ pub fn command(source: &Source<'_>, node: &Node) -> Option<CommandStep> {
         None => CommandLine::Shell(template(source, node.get("run")?)?),
     };
     let dir = node.get("dir").and_then(|dir| template(source, dir));
-    Some(CommandStep { line, dir, env: templates(source, node, "env") })
+    let background = node.get("background").and_then(|background| self::background(source, background));
+    Some(CommandStep { line, dir, env: templates(source, node, "env"), background })
+}
+
+/// How a `ready` value becomes its kind.
+type ReadyKind = fn(Template) -> Ready;
+
+/// `background:`: the one `ready` kind written and `within`, 60s when not written.
+fn background(source: &Source<'_>, node: &Node) -> Option<Background> {
+    let ready = node.get("ready")?;
+    let kinds: [(&str, ReadyKind); 3] = [("port", Ready::Port), ("url", Ready::Url), ("log", Ready::Log)];
+    let ready = kinds.iter().find_map(|(key, kind)| Some(kind(template(source, ready.get(key)?)?)))?;
+    let within = duration(source, node, "within").unwrap_or(Duration::new(std::time::Duration::from_mins(1)));
+    Some(Background { ready, within })
 }
 
 /// The duration under `key`.

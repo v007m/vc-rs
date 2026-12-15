@@ -56,7 +56,7 @@ pub use iterations::{IterationCall, IterationFailure, IterationReport, Iteration
 pub use machine::{
     ActionReport, CANCELLED, FailedActions, FileCommand, FileEnd, FileInput, FileOrchestrator, FilePhase,
     InstanceCommand, InstanceInput, InstancePhase, InstanceScript, InstanceWorkflow, Launch, PendingCleanup,
-    RunCommand, RunInput, RunOrchestrator, RunPhase, RunSummary, Saved, Verdict,
+    RunCommand, RunInput, RunOrchestrator, RunPhase, RunSummary, Saved, Stopper, Verdict,
 };
 pub use mask::{CelRule, MaskRule, MaskRuleMaker, MaskRules, RedactRuleKind, RegexRule};
 pub use pipeline::{

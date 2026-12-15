@@ -2,6 +2,7 @@
 //! registry.
 
 mod auth;
+mod background;
 mod cached;
 mod call;
 mod command;

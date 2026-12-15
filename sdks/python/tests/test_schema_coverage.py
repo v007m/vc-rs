@@ -133,6 +133,11 @@ def same(keys: list[str], thunk: Thunk) -> dict[str, Thunk]:
     return dict.fromkeys(keys, thunk)
 
 
+def serving(ready: dict[str, Any], within: str = "1m") -> Any:
+    """The `command` map of a background `serve` that waits for `ready`."""
+    return at(built(command("serve", background={"ready": ready, "within": within})), "command")
+
+
 SHARED: Table = {
     "authUse": same(
         ["use", "vars"], lambda: at(built(call("a").auth("login", {"user": "g"})), "auth")
@@ -225,9 +230,20 @@ TEST_TABLES: Table = {
     "bodyExpect": SHARED["bodyExpect"],
     "command": {
         "args": lambda: at(built(command(["printf", "hi"])), "command"),
+        "background": lambda: at(
+            built(command("serve", background={"ready": {"log": "up"}})), "command"
+        ),
         "dir": lambda: at(built(command("make seed", dir="db")), "command"),
         "env": lambda: at(built(command("make seed", env={"A": "1"})), "command"),
         "run": lambda: at(built(command("make seed", dir="db")), "command"),
+    },
+    "background": same(
+        ["ready", "within"], lambda: at(serving({"port": 8080}, "30s"), "background")
+    ),
+    "ready": {
+        "log": lambda: at(serving({"log": "up"}), "background", "ready"),
+        "port": lambda: at(serving({"port": 8080}), "background", "ready"),
+        "url": lambda: at(serving({"url": "http://localhost:8080/health"}), "background", "ready"),
     },
     "cache": same(["for", "verify"], lambda: at(built(call("a").cache("1h", call("b"))), "cache")),
     "exchangeItem": SHARED["exchangeItem"],

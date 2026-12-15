@@ -142,7 +142,7 @@ impl InstanceShell {
         match command {
             InstanceCommand::RunAction(action) => inputs.extend(self.act(action).await),
             InstanceCommand::RunCleanup(cleanup) => {
-                inputs.push_back(self.clean(self.job(cleanup.action).cleaning(&cleanup.vars)).await);
+                inputs.push_back(self.clean(self.job(cleanup.action).cleaning(&cleanup)).await);
             }
             InstanceCommand::Wait(delay) => {
                 self.frame.restart();

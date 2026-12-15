@@ -77,28 +77,48 @@ export const reuse = (test: string, vars?: ValueMap): OtherAction =>
  */
 export const fn = (ref: string | InlineFunction, vars?: ValueMap): OtherAction =>
   start(OtherAction, 'script', hookRef(ref), vars);
+/** What a background `command:` waits for: one of a localhost port, a url that answers 2xx, or a log text. */
+export type Ready =
+  { readonly port: Valueish } | { readonly url: Valueish } | { readonly log: Valueish };
+
+/** A `command:` that keeps running after its step: `{ready: {port: 8080}, within: '30s'}`. */
+export type Background = {
+  /** What tells it is ready. */
+  readonly ready: Ready;
+  /** How long it may take to be ready; 60s when left out. */
+  readonly within?: string;
+};
+
 /** Where a `command:` runs and what it adds: `{dir: 'db', env: {PGHOST: '${var.dbHost}'}}`. */
 export interface CommandOptions {
   /** The folder it runs in, relative to the project root. */
   readonly dir?: Valueish;
   /** Variables the process gets on top of the run's environment. */
   readonly env?: ValueMap;
+  /** Keep it running after the step, which waits until it is ready; the owner's cleanup stops it. */
+  readonly background?: Background;
 }
 
 /**
  * Runs a command: a shell line, `command('make seed')`, or a program and its arguments with no
  * shell, `command(['printf', '%s', '${var.name}'])`, optionally in another folder with its own
  * variables (D1149). Its `exitCode`, `stdout` and `stderr` are checked with `exitCode()`,
- * `stdout()` and `stderr()`.
+ * `stdout()` and `stderr()`. With `{background: {ready: {port: 8080}}}` it keeps running after
+ * the step, which waits until it is ready; the owner's cleanup stops it.
  */
 export const command = (
   line: string | readonly Valueish[],
   options: CommandOptions = {},
 ): OtherAction => {
-  const { dir, env } = options;
-  if (typeof line === 'string' && dir === undefined && env === undefined) {
+  const { dir, env, background } = options;
+  if (
+    typeof line === 'string' &&
+    dir === undefined &&
+    env === undefined &&
+    background === undefined
+  ) {
     return start(OtherAction, 'command', line);
   }
   const run = typeof line === 'string' ? { run: line } : { args: line };
-  return start(OtherAction, 'command', { ...run, dir, env });
+  return start(OtherAction, 'command', { ...run, dir, env, background });
 };

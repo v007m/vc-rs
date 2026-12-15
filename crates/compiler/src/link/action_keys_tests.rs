@@ -136,3 +136,32 @@ fn a_command_reads_command_for_response_and_a_call_reads_response_only() {
         [Code::V2105]
     );
 }
+
+/// A background command that waits for `log: up`.
+const SERVING: &str = "command: {run: ./serve, background: {ready: {log: up}}}";
+
+#[test]
+fn a_background_command_refuses_checks_saves_and_loops() {
+    let keys = "        expect: {exitCode: 0}\n        save: {out: '${command.stdout}'}\n        repeat: 2\n        retry: 1\n        poll: {until: {status: 200}, every: 1s, timeout: 5s}\n        cache: 1h\n";
+    let found = messages(&running(SERVING, keys));
+    let want = ["expect", "poll", "save", "cache", "repeat", "retry"]
+        .map(|key| format!("V2213 `{key}` does not apply to a background `command:` action"));
+    assert_eq!(found, want, "{found:?}");
+    let each = messages(&running(SERVING, "        forEach: [1, 2]\n"));
+    assert_eq!(each, ["V2213 `forEach` does not apply to a background `command:` action"]);
+}
+
+#[test]
+fn a_refused_key_on_a_background_command_says_where_it_belongs() {
+    let compiled = feed(APIS, &running(SERVING, "        retry: 2\n"));
+    let found = compiled.diagnostics.iter().find(|found| found.code == Code::V2213).unwrap();
+    assert_eq!(found.primary.text, "a background command keeps running; it has no result to check, save or repeat");
+    assert_eq!(found.help[0], "check what it serves in a later step; remove it here");
+    assert_eq!(found.fixes.len(), 0);
+}
+
+#[test]
+fn a_background_command_takes_id_timeout_and_vars() {
+    let keys = "        id: server\n        timeout: 5s\n        vars: {a: 1}\n";
+    assert_eq!(messages(&running(SERVING, keys)), Vec::<String>::new());
+}

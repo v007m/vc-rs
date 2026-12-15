@@ -217,7 +217,7 @@ impl Engine {
         let per_host = settings.per_host.or(defaults.per_host).unwrap_or(PER_HOST);
         let limits = HostLimits::spawn(widen(per_host));
         let transport = Arc::clone(&secured.transport);
-        let mut parts = PipelineParts::new(transport, limits).with_clock(Arc::clone(&self.clock));
+        let mut parts = PipelineParts::new(Arc::clone(&transport), limits).with_clock(Arc::clone(&self.clock));
         if let Some(streams) = self.streams.as_ref().or(secured.streams.as_ref()) {
             parts = parts.with_streams(Arc::clone(streams));
         }
@@ -225,7 +225,8 @@ impl Engine {
             parts = parts.with_hook_runner(hooks);
         }
         let root = self.root().to_path_buf();
-        let commands = CommandExecutor::new(Arc::clone(&self.commands), root, prepared.dot_env.clone());
+        let commands =
+            CommandExecutor::new(Arc::clone(&self.commands), root, prepared.dot_env.clone()).with_transport(transport);
         Arc::new(ActionExecutors::standard(parts).with(ActionKindTag::Command, Arc::new(commands)))
     }
 }

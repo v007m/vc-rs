@@ -243,6 +243,29 @@
       ],
       "type": "object"
     },
+    "background": {
+      "additionalProperties": false,
+      "description": "A command that keeps running until the test's cleanup stops it",
+      "properties": {
+        "ready": {
+          "$ref": "#/$defs/ready",
+          "description": "What it waits for before the next step"
+        },
+        "within": {
+          "default": "60s",
+          "description": "How long it may take to be ready; it stands in for `timeout`",
+          "examples": [
+            "30s"
+          ],
+          "pattern": "^([0-9]+(ms|s|m|h|d))+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ready"
+      ],
+      "type": "object"
+    },
     "bodyExpect": {
       "additionalProperties": false,
       "description": "Checks on the response body",
@@ -326,6 +349,17 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "background": {
+          "$ref": "#/$defs/background",
+          "description": "Keep it running after the step, ready once `ready` holds; the test's cleanup stops it",
+          "examples": [
+            {
+              "ready": {
+                "port": 8080
+              }
+            }
+          ]
         },
         "dir": {
           "description": "The folder it runs in, inside the project",
@@ -608,6 +642,58 @@
       "required": [
         "profile"
       ],
+      "type": "object"
+    },
+    "ready": {
+      "additionalProperties": false,
+      "description": "What a background command waits for: one of `port`, `url` or `log`",
+      "oneOf": [
+        {
+          "required": [
+            "port"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "log"
+          ]
+        }
+      ],
+      "properties": {
+        "log": {
+          "description": "This text shows up in its stdout or stderr",
+          "examples": [
+            "listening on"
+          ],
+          "type": "string"
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "description": "Something listens on this localhost port",
+          "examples": [
+            8080
+          ]
+        },
+        "url": {
+          "description": "A GET of this url answers 2xx",
+          "examples": [
+            "http://localhost:8080/health"
+          ],
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "retry": {

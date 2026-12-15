@@ -85,7 +85,7 @@ impl RunShell {
         match command {
             RunCommand::RunAction(action) => self.tasks.act(&self.crew, self.job(action), &self.cancel),
             RunCommand::RunCleanup(cleanup) => {
-                self.tasks.clean(&self.crew, self.job(cleanup.action).cleaning(&cleanup.vars), &self.cancel);
+                self.tasks.clean(&self.crew, self.job(cleanup.action).cleaning(&cleanup), &self.cancel);
             }
             RunCommand::StartFiles(failed) => self.start_files(&failed),
             RunCommand::Emit(event) => self.crew.bus.publish(event).await,

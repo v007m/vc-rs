@@ -8,12 +8,13 @@ use async_trait::async_trait;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use vc_diagnostics::Code;
-use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec};
+use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec, Transport};
 use vc_model::{
-    Action, ActionId, ActionKind, ActionOutcome, CheckKind, CommandLine, CommandStep, Failure, Namespace, Part, Path,
-    Program, Reference, Segment, Template, escapes,
+    Action, ActionId, ActionKind, ActionOutcome, Background, CheckKind, CommandLine, CommandStep, Failure, Namespace,
+    Part, Path, Program, Reference, Segment, Template, escapes,
 };
 
+use super::background::{self, Wait, readiness};
 use super::{ActionExecutor, ActionRequest};
 use super::{call, request};
 use crate::check::{self, MatcherRegistry, Subject};
@@ -106,7 +107,9 @@ impl CommandShell {
 /// last lines of output, unless its `expect` checks `exitCode`; the limit is the action's own
 /// `timeout`, else the config's `defaults.timeout` (V5104). Once it exits, its `exitCode`,
 /// `stdout` and `stderr` bind as `command` (D1149): its checks read them, masked by the run's
-/// redactor, and only when every check holds does it save its `save` values, unmasked.
+/// redactor, and only when every check holds does it save its `save` values, unmasked. A
+/// `background` command keeps running: the step waits until it is `ready` (a `ready.url` asks
+/// through [`CommandExecutor::with_transport`]'s transport), and the owner's cleanup stops it.
 #[derive(Clone)]
 pub struct CommandExecutor {
     runner: Arc<dyn CommandRunner>,
@@ -114,6 +117,7 @@ pub struct CommandExecutor {
     env: Vec<(String, String)>,
     shell: CommandShell,
     matchers: Arc<MatcherRegistry>,
+    transport: Option<Arc<dyn Transport>>,
 }
 
 impl std::fmt::Debug for CommandExecutor {
@@ -126,7 +130,15 @@ impl CommandExecutor {
     /// An executor that runs each line with `runner` in `root`, adding `env` to the child's.
     #[must_use]
     pub fn new(runner: Arc<dyn CommandRunner>, root: PathBuf, env: Vec<(String, String)>) -> Self {
-        Self { runner, root, env, shell: CommandShell::HOST, matchers: Arc::new(MatcherRegistry::standard()) }
+        let matchers = Arc::new(MatcherRegistry::standard());
+        Self { runner, root, env, shell: CommandShell::HOST, matchers, transport: None }
+    }
+
+    /// This executor, asking a background command's `ready.url` through `transport`.
+    #[must_use]
+    pub fn with_transport(mut self, transport: Arc<dyn Transport>) -> Self {
+        self.transport = Some(transport);
+        self
     }
 
     /// This executor, running each line through `shell` rather than the host's.
@@ -144,14 +156,45 @@ impl CommandExecutor {
         };
         let mut render = Render::new(request).map_err(request::failed)?;
         let spec = self.spec(&render, step, action)?;
-        let output = self.runner.run(&spec).await.map_err(|error| not_run(&error))?;
+        let report = match &step.background {
+            Some(background) => {
+                let wait = self.waiting(&render, &spec, (step, background))?;
+                background::start(&*self.runner, (&spec, request.action), wait).await
+            }
+            None => self.foreground(&mut render, action, &spec).await?,
+        };
+        let warnings = render.warnings();
+        Ok(ActionReport { fakes: render.into_memo(), warnings, ..report })
+    }
+
+    /// Runs `spec` until it exits, then judges and saves from its result.
+    async fn foreground(
+        &self,
+        render: &mut Render<'_>,
+        action: &Action,
+        spec: &CommandSpec,
+    ) -> Result<ActionReport, Failure> {
+        let output = self.runner.run(spec).await.map_err(|error| not_run(&error))?;
         let checks_exit = action.expect.checks.iter().any(|check| check.kind == CheckKind::ExitCode);
         if !checks_exit && !output.success() {
             return Err(exited(&output));
         }
-        let report = self.settle(&mut render, action, &output);
-        let warnings = render.warnings();
-        Ok(ActionReport { fakes: render.into_memo(), warnings, ..report })
+        Ok(self.settle(render, action, &output))
+    }
+
+    /// What a background `spec` waits for before the next step (D1149).
+    fn waiting<'a>(
+        &self,
+        render: &Render<'a>,
+        spec: &CommandSpec,
+        (step, background): (&CommandStep, &Background),
+    ) -> Result<Wait<'a>, Failure> {
+        let written = render.text(background.ready.template()).map_err(request::failed)?;
+        let ready = readiness(&background.ready, written, self.transport.as_ref())
+            .map_err(|message| request::rendering(&message))?;
+        let shell = matches!(step.line, CommandLine::Shell(_));
+        let shown = background::shown(spec, shell, render.redactor());
+        Ok(Wait { ready, within: background.within.get(), shown, redactor: render.redactor() })
     }
 
     /// The command's result bound as `command`, its checks judged against it, then its saves when
@@ -189,6 +232,9 @@ impl CommandExecutor {
 #[async_trait]
 impl ActionExecutor for CommandExecutor {
     async fn execute(&self, request: ActionRequest) -> ActionReport {
+        if let Some(stopper) = &request.frame.stopping {
+            return background::stop(stopper, request.action).await;
+        }
         let mut report = self.command(&request).await.unwrap_or_else(ActionReport::failed);
         if let ActionOutcome::Failed(failure) = report.outcome {
             report.outcome = ActionOutcome::Failed(failure.at(request.action));
@@ -270,7 +316,7 @@ fn cmd_safe(value: &str) -> Result<(), Failure> {
 
 /// The failure for a command that could not be run, ran past its timeout (V5104), or whose folder
 /// leads out of the project through a link (V5140).
-fn not_run(error: &CommandError) -> Failure {
+pub fn not_run(error: &CommandError) -> Failure {
     let code = match error {
         CommandError::TimedOut { .. } => Code::V5104,
         CommandError::Escaped { .. } => Code::V5140,
@@ -288,13 +334,23 @@ fn result(output: &CommandOutput) -> Value {
 
 /// The V5110 failure for a command that did not exit with 0.
 fn exited(output: &CommandOutput) -> Failure {
-    let ended = output.status.map_or_else(|| "was ended by a signal".to_owned(), |code| format!("exited with {code}"));
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let shown = if stderr.trim().is_empty() { String::from_utf8_lossy(&output.stdout) } else { stderr };
-    let tail = last_lines(&shown, SHOWN_LINES);
+    let ended = ended(output);
+    let tail = tail(output);
     let message =
         if tail.is_empty() { format!("the command {ended}") } else { format!("the command {ended}:\n{tail}") };
     Failure::new(message).with_code(Code::V5110.to_string())
+}
+
+/// How the command ended: `exited with <code>`, or `was ended by a signal`.
+pub fn ended(output: &CommandOutput) -> String {
+    output.status.map_or_else(|| "was ended by a signal".to_owned(), |code| format!("exited with {code}"))
+}
+
+/// The last lines a failure shows: of stderr, or of stdout when stderr is empty.
+pub fn tail(output: &CommandOutput) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let shown = if stderr.trim().is_empty() { String::from_utf8_lossy(&output.stdout) } else { stderr };
+    last_lines(&shown, SHOWN_LINES).to_owned()
 }
 
 /// The last `count` lines of `text`, without the final line break.

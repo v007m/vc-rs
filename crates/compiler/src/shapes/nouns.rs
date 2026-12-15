@@ -93,6 +93,8 @@ const NOUNS: &[Noun] = &[
     plain("poll", "`poll`"),
     plain("cache", "`cache`"),
     plain("command", "`command`"),
+    plain("background", "`background`"),
+    plain("ready", "`ready`"),
     plain("cleanup", "`cleanup`"),
     plain("profileVars", "a file's profile override"),
     plain("request", "a request"),

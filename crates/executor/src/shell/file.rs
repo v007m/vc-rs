@@ -70,7 +70,7 @@ impl FileShell {
         match command {
             FileCommand::RunAction(action) => self.tasks.act(&self.crew, self.job(action), &self.cancel),
             FileCommand::RunCleanup(cleanup) => {
-                self.tasks.clean(&self.crew, self.job(cleanup.action).cleaning(&cleanup.vars), &self.cancel);
+                self.tasks.clean(&self.crew, self.job(cleanup.action).cleaning(&cleanup), &self.cancel);
             }
             FileCommand::Launch(launch) => self.launch(launch),
             FileCommand::Emit(event) => self.crew.bus.publish(event).await,

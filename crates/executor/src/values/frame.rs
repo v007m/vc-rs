@@ -7,7 +7,7 @@ use serde_json::Value;
 use vc_model::{Action, ActionId, ActionKind, FileId, Instance, Program, Sym};
 
 use super::run::Defined;
-use crate::{ActionReport, CleanupSink, Saved, SharedSlots};
+use crate::{ActionReport, CleanupSink, PendingCleanup, Saved, SharedSlots, Stopper};
 
 /// What an action can read from its frame.
 ///
@@ -52,6 +52,8 @@ pub struct Frame {
     pub api_checks_only: bool,
     /// Inside a `test:` action written `cleanup: false`: its calls register no cleanup (D866).
     pub keep: bool,
+    /// While running a background `command:`'s cleanup, the program it stops (D1149).
+    pub stopping: Option<Stopper>,
 }
 
 /// One turn of a `repeat` or `forEach` loop.
@@ -117,6 +119,12 @@ impl Frame {
     #[must_use]
     pub fn cleaning(&self, vars: &Arc<Saved>) -> Self {
         Self { given: Some(Arc::clone(vars)), ..self.clone() }
+    }
+
+    /// The frame `cleanup` runs in: its vars, and the background program it stops.
+    #[must_use]
+    pub fn undoing(&self, cleanup: &PendingCleanup) -> Self {
+        Self { stopping: cleanup.stop.clone(), ..self.cleaning(&cleanup.vars) }
     }
 }
 

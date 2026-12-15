@@ -1,9 +1,9 @@
 use indexmap::IndexMap;
 use vc_model::{
-    ActionId, ActionKind, AgentPolicy, AuthDef, AuthId, AuthRef, BodySpec, CacheSpec, CelProgram, CelSource, Check,
-    CheckKind, CommandLine, CommandStep, Duration, Examples, ExchangeItem, ExchangeKind, Expect, HookRef,
-    InlineRequest, Loop, Matcher, MatcherArg, MatcherCall, Method, Namespace, Origin, Part, PartSpec, Poll, Profile,
-    ProfileId, ScalarStyle, Segment, Size, Template, TemplateValue, TestId, VarDefs, VarName,
+    ActionId, ActionKind, AgentPolicy, AuthDef, AuthId, AuthRef, Background, BodySpec, CacheSpec, CelProgram,
+    CelSource, Check, CheckKind, CommandLine, CommandStep, Duration, Examples, ExchangeItem, ExchangeKind, Expect,
+    HookRef, InlineRequest, Loop, Matcher, MatcherArg, MatcherCall, Method, Namespace, Origin, Part, PartSpec, Poll,
+    Profile, ProfileId, Ready, ScalarStyle, Segment, Size, Template, TemplateValue, TestId, VarDefs, VarName,
 };
 
 use crate::needs::Shared;
@@ -169,6 +169,11 @@ const KINDS: &[(&str, Place)] = &[
     ("command env", |f, _, c| {
         let env = IndexMap::from([("WARM".to_owned(), testing::read("warm"))]);
         f.action_mut(c).kind = command(CommandStep { env, ..CommandStep::default() });
+    }),
+    ("command background ready", |f, _, c| {
+        let ready = Ready::Url(testing::read("warm"));
+        let background = Some(Background { ready, within: Duration::new(std::time::Duration::from_secs(1)) });
+        f.action_mut(c).kind = command(CommandStep { background, ..CommandStep::default() });
     }),
     ("inline url", |f, _, c| f.action_mut(c).kind = ActionKind::Inline(inline(testing::read("warm"), IndexMap::new()))),
     ("inline header", |f, _, c| {

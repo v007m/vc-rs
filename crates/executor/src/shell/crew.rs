@@ -14,7 +14,7 @@ use super::run::Inbound;
 use super::script::Scripts;
 use crate::cancel::{CancelTree, Ran};
 use crate::{
-    ActionCx, ActionReport, ActionRequest, CANCELLED, CleanupCollector, Frame, PendingCleanup, RedactingSink, Saved,
+    ActionCx, ActionReport, ActionRequest, CANCELLED, CleanupCollector, Frame, PendingCleanup, RedactingSink,
     SharedSlots,
 };
 
@@ -73,9 +73,9 @@ impl Job {
         }
     }
 
-    /// The same job running as a cleanup with `vars`.
-    pub fn cleaning(self, vars: &Arc<Saved>) -> Self {
-        Self { frame: self.frame.cleaning(vars), ..self }
+    /// The same job running as `cleanup`.
+    pub fn cleaning(self, cleanup: &PendingCleanup) -> Self {
+        Self { frame: self.frame.undoing(cleanup), ..self }
     }
 
     fn request(self, cx: &Arc<ActionCx>) -> ActionRequest {

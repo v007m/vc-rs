@@ -169,7 +169,7 @@ impl ProgramIterations {
     async fn clean(&self, owner: OwnerKey) {
         let cleanups = self.cleanups.get(&owner).map_or(&[][..], Vec::as_slice);
         for (index, cleanup) in cleanups.iter().enumerate().rev() {
-            let job = self.job(owner, cleanup.action).cleaning(&cleanup.vars);
+            let job = self.job(owner, cleanup.action).cleaning(cleanup);
             if self.crew.clean(job, &self.cancel).await == Ran::Aborted {
                 let cleanups = cleanups[..=index].iter().rev().map(|cleanup| cleanup.action).collect();
                 return self.crew.bus.publish(Event::CleanupsAbandoned { owner, cleanups }).await;

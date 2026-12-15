@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
+use vc_interfaces::RunningProcess;
 use vc_model::{ActionId, ActionOutcome, CheckResult, Event, Exchange, Failure, Needs, OwnerKey, PlannedAction};
 
 pub use file::{FileCommand, FileEnd, FileInput, FileOrchestrator, FilePhase, Launch};
@@ -28,8 +29,8 @@ pub type Saved = serde_json::Map<String, serde_json::Value>;
 /// actions that need one of them are blocked with that failure (D122, D126).
 pub type FailedActions = BTreeMap<ActionId, Failure>;
 
-/// A compensating action registered by a successful call (the api's `cleanup`), run when the
-/// owning frame closes, newest first.
+/// A compensating action registered by a successful call (the api's `cleanup`), or by a
+/// background `command:` that is ready (D1149), run when the owning frame closes, newest first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PendingCleanup {
@@ -37,19 +38,47 @@ pub struct PendingCleanup {
     pub action: ActionId,
     /// Its vars, rendered against the registering call's response; they stand in for its own.
     pub vars: Arc<Saved>,
+    /// The background program it stops, for a background `command:`'s cleanup.
+    pub stop: Option<Stopper>,
 }
 
 impl PendingCleanup {
     /// A cleanup of `action` with no vars.
     #[must_use]
     pub fn new(action: ActionId) -> Self {
-        Self { action, vars: Arc::default() }
+        Self { action, vars: Arc::default(), stop: None }
+    }
+
+    /// The cleanup of the background `command:` `action`: it stops `process`.
+    #[must_use]
+    pub fn stopping(action: ActionId, process: Arc<dyn RunningProcess>) -> Self {
+        Self { stop: Some(Stopper(process)), ..Self::new(action) }
     }
 
     /// The same cleanup with `vars`.
     #[must_use]
     pub fn with_vars(self, vars: Saved) -> Self {
         Self { vars: Arc::new(vars), ..self }
+    }
+}
+
+/// A background program, held until its owner's cleanup stops it; dropped first, it is killed.
+/// Two are equal when they are the same program.
+#[derive(Clone)]
+#[non_exhaustive]
+pub struct Stopper(pub Arc<dyn RunningProcess>);
+
+impl PartialEq for Stopper {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::addr_eq(Arc::as_ptr(&self.0), Arc::as_ptr(&other.0))
+    }
+}
+
+impl Eq for Stopper {}
+
+impl std::fmt::Debug for Stopper {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Stopper").finish_non_exhaustive()
     }
 }
 

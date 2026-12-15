@@ -62,7 +62,7 @@ pub use api::{
 pub use body_file::{FILE_KEY, MULTIPART, basename, file_parts, file_path, is_multipart, part_pointer};
 pub use builder::ProgramBuilder;
 pub use callback::{CALLBACK_ELSEWHERE, CALLBACK_PREFIX, CALLBACK_WAIT, is_callback_id};
-pub use command::{CommandLine, CommandStep, escapes};
+pub use command::{Background, CommandLine, CommandStep, Ready, escapes};
 pub use config::{
     AUTH_NEEDS, AUTH_OWN_NEEDS, AuthDef, Config, Dataset, Defaults, GeneratorDef, HooksConfig, HttpRetry, LoadScenario,
     LoadStage, MixEntry, PluginRef, Profile, auth_needs, auth_own_needs,

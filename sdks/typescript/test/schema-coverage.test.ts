@@ -212,9 +212,50 @@ const testTables: Table = {
   bodyExpect: shared.bodyExpect as Record<string, Thunk>,
   command: {
     args: () => at(action(command(['printf', 'hi'])), 'command'),
+    background: () =>
+      at(action(command('serve', { background: { ready: { log: 'up' } } })), 'command'),
     dir: () => at(action(command('make seed', { dir: 'db' })), 'command'),
     env: () => at(action(command('make seed', { env: { A: '1' } })), 'command'),
     run: () => at(action(command('make seed', { dir: 'db' })), 'command'),
+  },
+  background: {
+    ready: () =>
+      at(
+        action(command('serve', { background: { ready: { port: 8080 } } })),
+        'command',
+        'background',
+      ),
+    within: () =>
+      at(
+        action(command('serve', { background: { ready: { log: 'up' }, within: '30s' } })),
+        'command',
+        'background',
+      ),
+  },
+  ready: {
+    log: () =>
+      at(
+        action(command('serve', { background: { ready: { log: 'up' } } })),
+        'command',
+        'background',
+        'ready',
+      ),
+    port: () =>
+      at(
+        action(command('serve', { background: { ready: { port: 8080 } } })),
+        'command',
+        'background',
+        'ready',
+      ),
+    url: () =>
+      at(
+        action(
+          command('serve', { background: { ready: { url: 'http://localhost:8080/health' } } }),
+        ),
+        'command',
+        'background',
+        'ready',
+      ),
   },
   cache: {
     for: () => at(action(call('a').cache('1h', call('b'))), 'cache'),

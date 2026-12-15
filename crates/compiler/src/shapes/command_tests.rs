@@ -32,7 +32,23 @@ fn run_and_args_together_or_neither_is_v2201() {
 
 #[test]
 fn an_unknown_key_in_the_map_is_v1004() {
-    assert_eq!(codes("command: {run: ls, background: true}"), [Code::V1004]);
+    assert_eq!(codes("command: {run: ls, detach: true}"), [Code::V1004]);
+}
+
+#[test]
+fn background_takes_one_ready_kind_and_within() {
+    assert_eq!(codes("command: {run: ./serve, background: {ready: {port: 8080}}}"), []);
+    assert_eq!(codes("command: {run: ./serve, background: {ready: {url: '${var.baseUrl}/health'}, within: 5s}}"), []);
+    assert_eq!(codes("command: {args: [./serve], background: {ready: {log: listening}}}"), []);
+}
+
+#[test]
+fn background_needs_exactly_one_known_ready_kind() {
+    assert_eq!(codes("command: {run: ./serve, background: {ready: {port: 1, log: up}}}"), [Code::V2201]);
+    assert_eq!(codes("command: {run: ./serve, background: {ready: {}}}"), [Code::V2201]);
+    assert!(codes("command: {run: ./serve, background: {ready: {socket: x}}}").contains(&Code::V1004));
+    assert!(codes("command: {run: ./serve, background: {within: 5s}}").contains(&Code::V1005));
+    assert_eq!(codes("command: {run: ./serve, background: true}"), [Code::V2302]);
 }
 
 #[test]

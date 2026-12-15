@@ -86,13 +86,21 @@ def command(
     *,
     dir: Valueish = UNSET,
     env: ValueMap | None = None,
+    background: ValueMap | None = None,
 ) -> OtherAction:
     """Runs a command: a shell line, `command('make seed')`, or a program and its arguments with
     no shell, `command(['printf', '%s', '${var.name}'])`, optionally in another folder with its own
     variables (D1149). Its `exitCode`, `stdout` and `stderr` are checked with `exit_code()`,
-    `stdout()` and `stderr()`."""
-    if isinstance(line, str) and dir is UNSET and env is None:
+    `stdout()` and `stderr()`. With `background={'ready': {'port': 8080}, 'within': '30s'}` it
+    keeps running after the step, which waits until one `ready` of `port`, `url` or `log` holds;
+    the owner's cleanup stops it."""
+    if isinstance(line, str) and dir is UNSET and env is None and background is None:
         return _start(OtherAction, "command", line)
     lead: dict[str, Valueish] = {"run": line} if isinstance(line, str) else {"args": line}
-    step = {**lead, "dir": dir, "env": UNSET if env is None else env}
+    step = {
+        **lead,
+        "dir": dir,
+        "env": UNSET if env is None else env,
+        "background": UNSET if background is None else background,
+    }
     return _start(OtherAction, "command", step)

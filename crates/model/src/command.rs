@@ -1,10 +1,10 @@
-//! A `command:` step (D181, D1149): a shell line or an argument list, the folder it runs in and
-//! the environment it adds.
+//! A `command:` step (D181, D1149): a shell line or an argument list, the folder it runs in, the
+//! environment it adds, and whether it keeps running in the background.
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::Template;
+use crate::{Duration, Template};
 
 /// A `command:` step. The string form is a [`CommandStep`] with `run` alone.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +19,8 @@ pub struct CommandStep {
     pub dir: Option<Template>,
     /// `env`: variables the process gets on top of the run's environment.
     pub env: IndexMap<String, Template>,
+    /// `background`: it keeps running after the step, until the owner's cleanup stops it.
+    pub background: Option<Background>,
 }
 
 impl CommandStep {
@@ -28,13 +30,53 @@ impl CommandStep {
         Self { line: CommandLine::Shell(line), ..Self::default() }
     }
 
-    /// Every template it holds: the line or the arguments, `dir`, then the `env` values.
+    /// Every template it holds: the line or the arguments, `dir`, the `env` values, then what
+    /// `background.ready` waits for.
     pub fn templates(&self) -> impl Iterator<Item = &Template> {
         let line: &[Template] = match &self.line {
             CommandLine::Shell(run) => std::slice::from_ref(run),
             CommandLine::Argv(args) => args,
         };
-        line.iter().chain(&self.dir).chain(self.env.values())
+        let ready = self.background.as_ref().map(|background| background.ready.template());
+        line.iter().chain(&self.dir).chain(self.env.values()).chain(ready)
+    }
+}
+
+/// `background:` on a command: it is ready once `ready` holds, and must be within `within`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct Background {
+    /// What it waits for before the next step.
+    pub ready: Ready,
+    /// How long it may take to be ready; 60s when not written.
+    pub within: Duration,
+}
+
+/// What a background command waits for (`background.ready`), exactly one of them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub enum Ready {
+    /// `port`: something listens on this localhost port.
+    Port(Template),
+    /// `url`: a GET of this url answers 2xx.
+    Url(Template),
+    /// `log`: this text shows up in its stdout or stderr.
+    Log(Template),
+}
+
+impl Ready {
+    /// The port, url or text it waits for.
+    #[must_use]
+    pub const fn template(&self) -> &Template {
+        match self {
+            Self::Port(template) | Self::Url(template) | Self::Log(template) => template,
+        }
     }
 }
 
@@ -67,8 +109,8 @@ pub fn escapes(dir: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{CommandLine, CommandStep, escapes};
-    use crate::Template;
+    use super::{Background, CommandLine, CommandStep, Ready, escapes};
+    use crate::{Duration, Template};
 
     #[test]
     fn a_folder_inside_the_root_stays() {
@@ -88,7 +130,7 @@ mod tests {
     fn the_string_form_is_run_alone() {
         let step = CommandStep::shell(Template::default());
         assert_eq!(step.line, CommandLine::Shell(Template::default()));
-        assert!(step.dir.is_none() && step.env.is_empty());
+        assert!(step.dir.is_none() && step.env.is_empty() && step.background.is_none());
     }
 
     #[test]
@@ -98,8 +140,12 @@ mod tests {
             line: CommandLine::Argv(vec![text("ls"), text("-l")]),
             dir: Some(text("sub")),
             env: indexmap::IndexMap::from([("A".to_owned(), text("a"))]),
+            background: Some(Background {
+                ready: Ready::Log(text("up")),
+                within: Duration::new(std::time::Duration::from_secs(1)),
+            }),
         };
         let all: Vec<_> = step.templates().filter_map(Template::as_literal).collect();
-        assert_eq!(all, ["ls", "-l", "sub", "a"]);
+        assert_eq!(all, ["ls", "-l", "sub", "a", "up"]);
     }
 }
