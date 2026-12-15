@@ -5,6 +5,8 @@
 //! (V2212, V5140), with its own `env`, whose values drawn from a secret never show. Its
 //! `exitCode`, `stdout` and `stderr` are checked in its `expect` and read by its `save` as
 //! `${command.*}` (D1149); a check that reads a response is V2213 there, and `response` V2105.
+//! A `background` program waits for its `ready` port, url or log line, fails with V5104 or V5110
+//! when it is not ready, and is stopped by the test's cleanup, on Ctrl-C too.
 #![cfg(unix)]
 
 use std::fs;
@@ -241,4 +243,157 @@ fn a_secret_a_command_prints_is_masked_in_a_failed_check() {
     assert_eq!(output.status.code(), Some(1), "{said}");
     assert!(said.contains("V5101") && said.contains("expect.stdout"), "{said}");
     assert!(!said.contains(TOKEN), "{said}");
+}
+
+/// Background `command:` steps (D1149): the program keeps running after its step, which waits
+/// until it is ready, and the test's cleanup stops it. No process outlives the run.
+mod background {
+    use std::fs;
+    use std::net::TcpListener;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    use super::steps;
+    use crate::{CONFIG, Project, USERS};
+
+    /// The pid the background program wrote to `pid.txt`.
+    fn pid(project: &Project) -> String {
+        fs::read_to_string(project.path().join("pid.txt")).unwrap().trim().to_owned()
+    }
+
+    /// Whether a process `pid` is still alive.
+    fn alive(pid: &str) -> bool {
+        Command::new("kill").args(["-0", pid]).stderr(Stdio::null()).status().unwrap().success()
+    }
+
+    fn free_port() -> u16 {
+        TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    }
+
+    #[test]
+    fn a_log_ready_program_runs_through_the_test_and_its_cleanup_stops_it() {
+        let (path, test) = steps(concat!(
+            "      - command:\n          run: echo $$ > pid.txt; echo up and running; exec sleep 30\n",
+            "          background: {ready: {log: up and running}}\n",
+            "      - command: kill -0 $(cat pid.txt)\n",
+        ));
+        let project = Project::new(&[CONFIG, (path, &test)]);
+        let started = Instant::now();
+        let output = project.vc(&["run"]).output().unwrap();
+        assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+        assert!(started.elapsed() < Duration::from_secs(15), "the stop waited for the program");
+        assert!(!alive(&pid(&project)), "the background program outlived the run");
+    }
+
+    #[test]
+    fn a_port_ready_server_answers_the_next_step() {
+        let port = free_port();
+        let (path, test) = steps(&format!(
+            "      - command:\n          run: echo $$ > pid.txt; exec vc mock users --port {port}\n          background: {{ready: {{port: {port}}}}}\n      - call: users#list\n        expect: {{status: 200}}\n"
+        ));
+        let project = Project::new(&[CONFIG, USERS, (path, &test)]);
+        let base = format!("vars.baseUrl=http://127.0.0.1:{port}");
+        let output = project.vc(&["run", "--set", &base]).env("PATH", "/usr/bin:/bin").output().unwrap();
+        assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+        assert!(!alive(&pid(&project)), "the background program outlived the run");
+    }
+
+    #[test]
+    fn a_url_ready_server_is_ready_once_a_get_answers_2xx() {
+        let port = free_port();
+        let (path, test) = steps(&format!(
+            "      - command:\n          args: [sh, -c, 'echo $$ > pid.txt; exec vc mock users --port {port}']\n          background: {{ready: {{url: 'http://127.0.0.1:{port}/users'}}, within: 20s}}\n      - call: users#list\n"
+        ));
+        let project = Project::new(&[CONFIG, USERS, (path, &test)]);
+        let base = format!("vars.baseUrl=http://127.0.0.1:{port}");
+        let output = project.vc(&["run", "--set", &base]).env("PATH", "/usr/bin:/bin").output().unwrap();
+        assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+        assert!(!alive(&pid(&project)), "the background program outlived the run");
+    }
+
+    #[test]
+    fn a_program_not_ready_in_time_is_v5104_and_is_stopped() {
+        let (path, test) = steps(concat!(
+            "      - command:\n          run: echo $$ > pid.txt; echo booting; exec sleep 30\n",
+            "          background: {ready: {log: never says this}, within: 1s}\n",
+        ));
+        let project = Project::new(&[CONFIG, (path, &test)]);
+        let started = Instant::now();
+        let output = project.vc(&["run"]).output().unwrap();
+        let said = crate::said(&output);
+        assert_eq!(output.status.code(), Some(1), "{said}");
+        assert!(started.elapsed() < Duration::from_secs(15), "{said}");
+        assert!(said.contains("V5104") && said.contains("not ready within 1s") && said.contains("booting"), "{said}");
+        assert!(!alive(&pid(&project)), "the background program outlived the run");
+    }
+
+    #[test]
+    fn a_program_that_exits_before_it_is_ready_is_v5110_with_its_output_masked() {
+        const TOKEN: &str = "sx7q-9vlk-tz3w-8prn";
+        let (path, test) = steps(concat!(
+            "      - command:\n          run: echo \"bad config $TOKEN\" >&2; exit 4\n",
+            "          env: {TOKEN: '${secret.API_TOKEN}'}\n          background: {ready: {port: 9}}\n",
+        ));
+        let schema = (".env.schema", "# the token\nAPI_TOKEN=\n");
+        let project = Project::new(&[CONFIG, (path, &test), schema]);
+        let output = project.vc(&["run"]).env("API_TOKEN", TOKEN).output().unwrap();
+        let said = crate::said(&output);
+        assert_eq!(output.status.code(), Some(1), "{said}");
+        assert!(said.contains("V5110") && said.contains("exited with 4 before it was ready"), "{said}");
+        assert!(said.contains("bad config") && !said.contains(TOKEN), "{said}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ctrl_c_exits_130_and_still_stops_the_program() {
+        let (path, test) = steps(concat!(
+            "      - command:\n          run: echo $$ > pid.txt; echo up; exec sleep 30\n",
+            "          background: {ready: {log: up}}\n",
+            "      - command: touch waiting.txt; sleep 20\n",
+        ));
+        let project = Project::new(&[CONFIG, (path, &test)]);
+        let mut vc = Command::new(env!("CARGO_BIN_EXE_vc"));
+        vc.current_dir(project.path()).args(["run"]);
+        vc.env("NO_COLOR", "1").env("HOME", project.home()).env("XDG_CONFIG_HOME", project.home());
+        let child = vc.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let started = Instant::now();
+        while !project.path().join("waiting.txt").exists() {
+            assert!(started.elapsed() < Duration::from_secs(20), "the second step never started");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let background = pid(&project);
+        assert!(alive(&background));
+        assert!(Command::new("kill").args(["-INT", &child.id().to_string()]).status().unwrap().success());
+        let output = tokio::task::spawn_blocking(move || child.wait_with_output()).await.unwrap().unwrap();
+        assert_eq!(output.status.code(), Some(130), "{}", crate::said(&output));
+        assert!(started.elapsed() < Duration::from_secs(15), "{}", crate::said(&output));
+        assert!(!alive(&background), "the background program outlived the run");
+    }
+
+    #[test]
+    fn a_background_step_with_retry_or_expect_is_v2213() {
+        for (key, lines) in [
+            ("retry", "        retry: 2\n"),
+            ("expect", "        expect: {exitCode: 0}\n"),
+            ("save", "        save: {out: '${command.stdout}'}\n"),
+        ] {
+            let (path, test) =
+                steps(&format!("      - command: {{run: sleep 30, background: {{ready: {{port: 8080}}}}}}\n{lines}"));
+            let output = Project::new(&[CONFIG, (path, &test)]).vc(&["check"]).output().unwrap();
+            let said = crate::said(&output);
+            assert_ne!(output.status.code(), Some(0), "{said}");
+            let refused = format!("`{key}` does not apply to a background `command:` action");
+            assert!(said.contains("V2213") && said.contains(&refused), "{said}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_ready_kind_or_two_of_them_is_v2201() {
+        for ready in ["{tcp: 8080}", "{port: 8080, log: up}", "{}"] {
+            let (path, test) = steps(&format!("      - command: {{run: sleep 30, background: {{ready: {ready}}}}}\n"));
+            let output = Project::new(&[CONFIG, (path, &test)]).vc(&["check"]).output().unwrap();
+            let said = crate::said(&output);
+            assert_ne!(output.status.code(), Some(0), "{said}");
+            assert!(said.contains("V2201"), "{ready}: {said}");
+        }
+    }
 }
