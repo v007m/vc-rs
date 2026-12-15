@@ -23,13 +23,16 @@ beforeAll:
 | `command.args` | list of strings | — | one of `run`, `args` | The program, then its arguments. No shell runs: each item is one argument, as rendered. |
 | `command.dir` | string | the project root | no | The folder to run in, relative to the project root. It must stay inside the project (V2212, V5140). |
 | `command.env` | map | — | no | Variables added for this step. A value drawn from a `${secret.…}` is masked in the output. |
+| `command.background` | map | — | no | Leave the program running once it is ready; the cleanup of the block or test that holds the step stops it. |
+| `command.background.ready` | map | — | yes, with `background` | Exactly one of `port` (a localhost port something listens on), `url` (an http or https url a `GET` answers with 2xx) or `log` (a text the program writes to stdout or stderr). |
+| `command.background.within` | duration | `60s` | no | How long to wait until it is ready (V5104). |
 | `expect` | map | — | no | `exitCode`, `stdout`, `stderr` and `cel`. Any other check is V2213. |
 | `save` | map | — | no | Values read from `${command.exitCode}`, `${command.stdout}` and `${command.stderr}`. |
 | `timeout` | duration | config `defaults.timeout`, else `30s` | no | The process is stopped when it runs out (V5104). |
 | `vars` | map | — | no | Extra vars for the templates in the command. |
 | `id` | camelCase | — | no | Names the action. |
 
-A `command` takes no `auth`, `headers`, `query`, `body` or `poll`, and no test-level defaults (V2213). Writing both `run` and `args`, or neither, is V2201. Any other key in the map is V1004.
+A `command` takes no `auth`, `headers`, `query`, `body` or `poll`, and no test-level defaults (V2213). A background one takes no `expect`, `save`, `retry`, `repeat` or `forEach` either. Writing both `run` and `args`, or neither, is V2201, and so is a `ready` with no kind or two. Any other key in the map is V1004.
 
 ## Examples
 
@@ -206,6 +209,54 @@ $ cat build/out/label.txt
 it's; touch hacked
 ```
 
+### Start a server for the tests
+
+`background` starts a program and leaves it running. The step waits until the program is ready, then the tests run against it, and the cleanup at the end of the file stops it.
+
+```yaml title="services/flow/server.test.yaml"
+beforeAll:
+  - command:
+      args: [node, server.js]
+      env:
+        PORT: '8080'
+      background:
+        ready: {url: 'http://localhost:8080/health'}
+        within: 20s
+tests:
+  - id: listsUsers
+    call: sample#listUsers
+```
+
+`ready.url` is checked with a `GET` every 100 ms until it answers 2xx. Use `ready: {port: 8080}` to wait until something listens on the port, or `ready: {log: listening on}` to wait for a line in the output.
+
+A program that is not ready within `within` is stopped at once, and one that exits first fails the step. Either way the message shows the last lines it wrote:
+
+```console
+$ vc run flow.server
+⊘ flow.server#listsUsers blocked
+  error[V5106]: blocked by command
+  error[V5110]: background `node server.js` exited with 1 before it was ready:
+  Error: Cannot find module 'express'
+     = at: command
+```
+
+The stop sends `SIGTERM` to the program and everything it started, and kills them 5 s later if they are still running. It runs even when the run is cancelled with Ctrl-C, so no program outlives the run.
+
+A background step runs once and has no result to check, so `expect` and `save` on it are errors. Check the server through a call instead:
+
+```yaml wrong V2213 title="services/flow/serve-expect.test.yaml"
+beforeAll:
+  - command:
+      run: ./serve
+      background: {ready: {port: 8080}}
+    expect: {exitCode: 0}
+```
+
+```console
+$ vc check
+error[V2213]: `expect` does not apply to a background `command:` action
+```
+
 ### Keep `dir` inside the project
 
 A `dir` is relative to the project root. `vc check` rejects a literal one that is absolute or climbs above the root:
@@ -250,17 +301,19 @@ tests:
 - The last 64 KiB of stdout and of stderr are kept for the report. A failure prints the last 20 lines.
 - The timeout is the command's own `timeout`, else the config's `defaults.timeout`, else 30s. A timeout runs no check and saves nothing.
 - Without an `exitCode` check, a non-zero exit is V5110 and the other checks are not run. With one, the checks decide, and a check that fails is V5101.
+- With `background`, the step passes once the program is ready and leaves it running. It is checked every 100 ms, for up to `within` (60s by default). The block's or test's cleanup stops it, newest first, even under `cleanup: false`. A stop that fails is a V5107 warning.
 - `${command.exitCode}` is a number, or `null` when a signal ended the process. `${command.stdout}` and `${command.stderr}` are the raw text of the last 64 KiB, not trimmed.
 
 ## Common errors
 
 | Code | When |
 | --- | --- |
-| [V5110](/vc-rs/reference/diagnostics/v5110/) | The command exited with a non-zero code, and the step has no `exitCode` check. |
+| [V5110](/vc-rs/reference/diagnostics/v5110/) | The command exited with a non-zero code, and the step has no `exitCode` check, or a background one exited before it was ready. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A check in the step's `expect` did not hold. |
 | [V2213](/vc-rs/reference/diagnostics/v2213/) | A check other than `exitCode`, `stdout`, `stderr` and `cel`, or a request key, is on the command. |
 | [V2105](/vc-rs/reference/diagnostics/v2105/) | `${response…}` or `${request…}` in the command's `save`, or `${command…}` outside one. |
-| [V5104](/vc-rs/reference/diagnostics/v5104/) | The command ran past its timeout and was stopped. |
+| [V5104](/vc-rs/reference/diagnostics/v5104/) | The command ran past its timeout, or a background one was not ready within `within`, and was stopped. |
+| [V5107](/vc-rs/reference/diagnostics/v5107/) | A background program could not be stopped (a warning). |
 | [V5111](/vc-rs/reference/diagnostics/v5111/) | A template in the command failed to render, or (on Windows) a value could not be quoted. |
 | [V2201](/vc-rs/reference/diagnostics/v2201/) | The map has both `run` and `args`, or neither. |
 | [V2212](/vc-rs/reference/diagnostics/v2212/) | A written `dir` is absolute or climbs above the project root. |

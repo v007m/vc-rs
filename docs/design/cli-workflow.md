@@ -798,7 +798,7 @@ Console formats: `spec` (above, the default in a terminal), `json` (one event pe
 | 3 | A load threshold was breached |
 | 4 | `vc sync --check` found drift or a conflict left unsettled; a plain `vc sync` that leaves conflicts exits 0 |
 | 70 | Internal error in Vibranium: prints a "please report" hint and the path of a redacted debug bundle to attach (D127) |
-| 130 | Cancelled by a signal (Ctrl-C); cleanups have run (D127). A read still on a blocking thread (a `http.tls` file on a FIFO) does not hold up the exit (D398); nor does one when `vc ui` stops on Ctrl-C or `vc tui` quits during a run, while every other end waits for it (D406) |
+| 130 | Cancelled by a signal (Ctrl-C); cleanups have run (D127), and every background `command:` has been stopped (D1149). A read still on a blocking thread (a `http.tls` file on a FIFO) does not hold up the exit (D398); nor does one when `vc ui` stops on Ctrl-C or `vc tui` quits during a run, while every other end waits for it (D406) |
 
 A typical CI job:
 
