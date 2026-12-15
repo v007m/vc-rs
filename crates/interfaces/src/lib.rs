@@ -109,7 +109,7 @@ pub use auth::{ActionRunner, AuthError, AuthProvider, AuthRequest, Credentials, 
 pub use browser::{Browser, BrowserError};
 pub use cache::{CompileCacheError, CompileCacheStore};
 pub use clock::{Clock, unix_millis, utc_date};
-pub use command::{CommandError, CommandOutput, CommandRunner, CommandSpec};
+pub use command::{CommandError, CommandOutput, CommandRunner, CommandSpec, RunningProcess};
 pub use config::{ConfigEntry, ConfigSource, ConfigSourceError};
 pub use environment::Environment;
 pub use fetch::{FetchError, SpecFetcher, resolve_reference};

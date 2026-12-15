@@ -5,12 +5,13 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::process::{ExitStatus, Stdio};
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use tokio::io::{AsyncRead, AsyncReadExt as _};
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
-use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec};
+use vc_interfaces::{CommandError, CommandOutput, CommandRunner, CommandSpec, RunningProcess};
 
 /// How much is read from a stream at a time.
 const CHUNK: usize = 8 * 1024;
@@ -54,9 +55,13 @@ impl CommandRunner for ProcessRunner {
         group.running = false;
         collected.map_err(|error| not_run(spec, &error))
     }
+
+    async fn spawn(&self, spec: &CommandSpec) -> Result<Arc<dyn RunningProcess>, CommandError> {
+        crate::background::spawn(spec)
+    }
 }
 
-fn command(spec: &CommandSpec, confined: Option<&Path>) -> Command {
+pub fn command(spec: &CommandSpec, confined: Option<&Path>) -> Command {
     let mut command = Command::new(&spec.program);
     command.args(&spec.args).envs(spec.env.iter().cloned()).kill_on_drop(true);
     if let Some(path) = running_folder().and_then(|folder| path_ending_in(&folder, spec)) {
@@ -92,7 +97,7 @@ fn path_ending_in(folder: &Path, spec: &CommandSpec) -> Option<OsString> {
     std::env::join_paths(folders).ok()
 }
 
-fn not_run(spec: &CommandSpec, error: &std::io::Error) -> CommandError {
+pub fn not_run(spec: &CommandSpec, error: &std::io::Error) -> CommandError {
     match error.kind() {
         ErrorKind::NotFound => CommandError::NotFound { program: spec.program.clone() },
         _ => CommandError::Failed { program: spec.program.clone(), reason: error.to_string() },

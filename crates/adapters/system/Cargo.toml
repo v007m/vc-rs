@@ -19,7 +19,7 @@ ignore = { workspace = true, optional = true }
 memory-stats = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
 saphyr-parser = { workspace = true, optional = true }
-tokio = { workspace = true, features = ["io-util", "process", "time"], optional = true }
+tokio = { workspace = true, features = ["io-util", "net", "process", "time"], optional = true }
 trash = { workspace = true, optional = true }
 vc-interfaces.workspace = true
 vc-model.workspace = true

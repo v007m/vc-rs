@@ -2034,6 +2034,7 @@ pub fn vc_interfaces::Clock::now_ms(&self) -> u64
 pub fn vc_interfaces::Clock::today(&self) -> vc_model::date::Date
 pub trait vc_interfaces::CommandRunner: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::CommandRunner::run<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 vc_interfaces::CommandSpec) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::CommandOutput, vc_interfaces::CommandError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn vc_interfaces::CommandRunner::spawn<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 vc_interfaces::CommandSpec) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::rcs::arc::Arc<dyn vc_interfaces::RunningProcess>, vc_interfaces::CommandError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait vc_interfaces::CompileCacheStore: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::CompileCacheStore::load(&self) -> core::result::Result<core::option::Option<alloc::vec::Vec<u8>>, vc_interfaces::CompileCacheError>
 pub fn vc_interfaces::CompileCacheStore::save(&self, &[u8]) -> core::result::Result<(), vc_interfaces::CompileCacheError>
@@ -2110,6 +2111,11 @@ pub trait vc_interfaces::RequestHandler: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::RequestHandler::handle<'life0, 'async_trait>(&'life0 self, http::request::Request<bytes::bytes::Bytes>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = http::response::Response<bytes::bytes::Bytes>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::RequestSigner: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::RequestSigner::sign(&self, vc_model::exchange::RenderedRequest, u64) -> core::result::Result<vc_model::exchange::RenderedRequest, vc_interfaces::AuthError>
+pub trait vc_interfaces::RunningProcess: core::marker::Send + core::marker::Sync + core::fmt::Debug
+pub fn vc_interfaces::RunningProcess::listening<'life0, 'async_trait>(&'life0 self, u16) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = bool> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn vc_interfaces::RunningProcess::running(&self) -> bool
+pub fn vc_interfaces::RunningProcess::so_far(&self) -> vc_interfaces::CommandOutput
+pub fn vc_interfaces::RunningProcess::stop<'life0, 'async_trait>(&'life0 self, core::time::Duration) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::CommandOutput, vc_interfaces::CommandError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait vc_interfaces::SecretProvider: core::marker::Send + core::marker::Sync
 pub fn vc_interfaces::SecretProvider::load<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 vc_interfaces::SecretQuery) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<vc_interfaces::Secrets, vc_interfaces::SecretError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait vc_interfaces::SourceProvider: core::marker::Send + core::marker::Sync

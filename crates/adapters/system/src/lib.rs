@@ -32,6 +32,7 @@ mod clock;
 pub use clock::SystemClock;
 
 host! {
+    mod background;
     mod bin;
     mod browser;
     mod command;
