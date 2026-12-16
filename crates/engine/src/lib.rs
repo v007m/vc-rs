@@ -133,6 +133,7 @@ mod plugin_lock;
 mod plugin_manifest;
 mod plugin_manifest_types;
 mod plugin_state;
+mod plugin_types;
 mod plugins;
 mod policy;
 mod ports;

@@ -53,6 +53,7 @@ mod paths;
 mod piped;
 mod playground;
 mod plugin;
+mod plugin_types;
 mod redaction;
 mod report_dir;
 mod reports;

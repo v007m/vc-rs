@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use vc_compiler::{CompileCache, CompileInput, PluginTypes, SourceGlobs};
+use vc_compiler::{CompileCache, CompileInput, SourceGlobs};
 use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_interfaces::{Discovery, SourceError, SourceFilter};
 use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
@@ -78,6 +78,7 @@ impl Engine {
         let mut notices = Vec::new();
         let previous = self.previous_cache(&mut notices);
         edit::overlay(&mut found.files, &definitions)?;
+        let plugin_types = self.plugin_types(&found.files);
         let input = CompileInput {
             files: found.files,
             previous: previous.clone(),
@@ -85,7 +86,7 @@ impl Engine {
             assets: Some(found.assets.iter().cloned().collect()),
             secret_schema,
             callback_files: callback_files(&definitions, overlay),
-            plugin_types: PluginTypes::new(),
+            plugin_types,
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         if changes.is_empty() {
@@ -114,6 +115,7 @@ impl Engine {
             Some(FileKind::Api) => file_ids.iter().any(|id| *id == FileKind::Api.file_id(file.path.as_str())),
             _ => false,
         });
+        let plugin_types = self.plugin_types(&found.files);
         let input = CompileInput {
             files: found.files,
             previous: CompileCache::new(),
@@ -121,7 +123,7 @@ impl Engine {
             assets: Some(found.assets.into_iter().collect()),
             secret_schema,
             callback_files: BTreeSet::new(),
-            plugin_types: PluginTypes::new(),
+            plugin_types,
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);
