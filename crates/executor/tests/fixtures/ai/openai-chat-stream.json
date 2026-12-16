@@ -1,0 +1,11 @@
+[
+  { "event": "message", "data": { "id": "chatcmpl-mock", "object": "chat.completion.chunk", "model": "o3-mini", "choices": [{ "index": 0, "delta": { "role": "assistant", "content": "" }, "finish_reason": null }] } },
+  { "event": "message", "data": { "id": "chatcmpl-mock", "object": "chat.completion.chunk", "model": "o3-mini", "choices": [{ "index": 0, "delta": { "reasoning_content": "Thinking" }, "finish_reason": null }] } },
+  { "event": "message", "data": { "id": "chatcmpl-mock", "object": "chat.completion.chunk", "model": "o3-mini", "choices": [{ "index": 0, "delta": { "reasoning": " it over." }, "finish_reason": null }] } },
+  { "event": "message", "data": { "id": "chatcmpl-mock", "object": "chat.completion.chunk", "model": "o3-mini", "choices": [{ "index": 0, "delta": { "content": "echo:" }, "finish_reason": null }] } },
+  { "event": "message", "data": { "id": "chatcmpl-mock", "object": "chat.completion.chunk", "model": "o3-mini", "choices": [{ "index": 0, "delta": { "content": " hello" }, "finish_reason": null }] } },
+  { "event": "message", "data": "not json" },
+  { "event": "message", "data": { "id": "chatcmpl-mock", "object": "chat.completion.chunk", "model": "o3-mini", "choices": [{ "index": 0, "delta": {}, "finish_reason": "stop" }] } },
+  { "event": "message", "data": { "id": "chatcmpl-mock", "object": "chat.completion.chunk", "model": "o3-mini-2025-01-31", "choices": [], "usage": { "prompt_tokens": 5, "completion_tokens": 4, "total_tokens": 9, "prompt_tokens_details": { "cached_tokens": 2 }, "completion_tokens_details": { "reasoning_tokens": 2 } } } },
+  { "event": "message", "data": "[DONE]" }
+]

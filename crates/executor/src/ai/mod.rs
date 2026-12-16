@@ -1,0 +1,131 @@
+//! How an `ai` api's answer is read (D1173, D1174): one [`AiFormat`] per provider, each a pure
+//! parse of a whole body or a stream's messages into one normalised [`AiAnswer`], found by name
+//! in the [`AiFormats`] registry.
+
+mod anthropic;
+#[cfg(test)]
+mod fixtures;
+mod normalise;
+mod openai_chat;
+mod registry;
+
+use std::fmt;
+
+use serde_json::{Map, Value};
+
+pub use registry::{AiFormatFactory, AiFormats};
+
+/// Reads one provider's answer. Pure: it never sees time, I/O or the network.
+pub trait AiFormat: fmt::Debug + Send + Sync {
+    /// The `ai.format` this reads: `openai-chat`.
+    fn name(&self) -> &'static str;
+    /// The answer in a whole (not streamed) JSON body.
+    ///
+    /// # Errors
+    ///
+    /// A mismatch when `body` is not one this format answers with.
+    fn whole(&self, body: &Value) -> Result<AiAnswer, AiMismatch>;
+    /// The answer rebuilt from a stream's messages, in order, each its `fields` as on
+    /// `response.messages`.
+    ///
+    /// # Errors
+    ///
+    /// A mismatch when the messages are not a stream this format answers with, or one reports an
+    /// error.
+    fn stream(&self, messages: &[&Map<String, Value>]) -> Result<AiStreamed, AiMismatch>;
+}
+
+/// The normalised answer, as `response.ai` reads it (D1174).
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AiAnswer {
+    /// Every piece of answer text in order; reasoning is left out.
+    pub text: String,
+    /// The tools the model called, in order.
+    pub tool_calls: Vec<AiToolCall>,
+    /// The retrieved contexts; empty for the built-in formats.
+    pub contexts: Vec<Value>,
+    /// `stop`, `length`, `tool_calls` or `content_filter`; any other value as the provider sent it.
+    pub finish_reason: Option<String>,
+    /// The token counts.
+    pub usage: AiUsage,
+    /// The model that answered.
+    pub model: Option<String>,
+}
+
+/// One tool the model called.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct AiToolCall {
+    /// The provider's id for the call, which a tool result names.
+    pub id: Option<String>,
+    /// The tool's name.
+    pub name: String,
+    /// Its arguments: an object, or the text sent when it is not JSON.
+    pub args: Value,
+}
+
+/// The token counts; `None` where the provider sent none (D1174).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct AiUsage {
+    /// Every token the model read, cached and cache-written ones included.
+    pub input_tokens: Option<u64>,
+    /// Every token it wrote, reasoning included.
+    pub output_tokens: Option<u64>,
+    /// The input tokens read from the cache.
+    pub cached_tokens: Option<u64>,
+    /// The input tokens written to the cache.
+    pub cache_write_tokens: Option<u64>,
+    /// The output tokens spent reasoning.
+    pub reasoning_tokens: Option<u64>,
+}
+
+/// A stream's answer, and what each of its messages carried, in the order they came.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct AiStreamed {
+    /// The answer rebuilt from the messages.
+    pub answer: AiAnswer,
+    /// One mark per message.
+    pub marks: Vec<AiMark>,
+}
+
+/// What one streamed message carried, which the token timings read (D1175).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AiMark {
+    /// No token: a role, the usage, a ping or `[DONE]`.
+    Nothing,
+    /// Reasoning or thinking text.
+    Reasoning,
+    /// Answer text or a piece of a tool call.
+    Answer,
+}
+
+/// Where a response stops fitting its format.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct AiMismatch {
+    /// The place in the `response` root: `body.choices` or `messages[2].data`.
+    pub path: String,
+    /// What the format expected there.
+    pub expected: &'static str,
+    /// The provider's own error message, when it sent one.
+    pub message: Option<String>,
+}
+
+impl AiMismatch {
+    /// `expected` was not found at `path`.
+    #[must_use]
+    pub fn new(path: impl Into<String>, expected: &'static str) -> Self {
+        Self { path: path.into(), expected, message: None }
+    }
+
+    /// The error the provider sent at `path`, in `error.message` of `error`'s value.
+    #[must_use]
+    pub fn reported(path: impl Into<String>, error: &Value) -> Self {
+        let message = error["message"].as_str().map_or_else(|| error.to_string(), str::to_owned);
+        Self { path: path.into(), expected: "an answer, not an error", message: Some(message) }
+    }
+}

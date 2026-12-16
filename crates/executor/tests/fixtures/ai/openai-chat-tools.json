@@ -1,0 +1,22 @@
+{
+  "id": "chatcmpl-abc123",
+  "object": "chat.completion",
+  "created": 1699896916,
+  "model": "gpt-4o-mini",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          { "id": "call_weather", "type": "function", "function": { "name": "weather", "arguments": "{\"city\":\"Paris\"}" } },
+          { "id": "call_clock", "type": "function", "function": { "name": "clock", "arguments": "" } },
+          { "id": "call_shell", "type": "function", "function": { "name": "shell", "arguments": "ls -la" } }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": { "prompt_tokens": 82, "completion_tokens": 17, "total_tokens": 99 }
+}

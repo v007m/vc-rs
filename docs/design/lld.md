@@ -43,7 +43,7 @@ vibranium/
     compiler/                parse → validate → link → Program (pure; the engine supplies the sources, D132); hook stripping (oxc) is its default `hooks` feature
     planner/                 selection → Plan (pure)
     interfaces/              traits the core depends on (transport, auth, store, …)
-    executor/                runs a Plan through the interfaces; frames, lifecycle, events, redactor (D106)
+    executor/                runs a Plan through the interfaces; frames, lifecycle, events, redactor (D106), ai formats (D1173)
     loadtest/                load engine on top of the executor
     engine/                  facade: compile, plan, run, call, sync, query; the only crate apps import
     testkit/                 fakes, fixture builders, one contract suite per interface trait, and `TestPki` (an in-memory CA, server and
@@ -242,7 +242,7 @@ A pattern is used where it removes a real coupling or a real `match`/`if` chain:
 | **Saga (compensation)** | Api `cleanup` as compensating actions, run in reverse | Undo without tests describing it |
 | **Ports and adapters** (hexagonal) | Every outside dependency is a trait in `vc-interfaces`: `Transport`, `AuthProvider`, `SecretProvider`, `HookRunner`, `HistoryWriter`, `HistoryReader`, `CacheStore`, `Reporter`, `Notifier`, `PluginHost`, `Importer`, `Clock`, `Random`, `Environment`, `FileSystem`, `SourceProvider`, `SourceWriter`, `CompileCacheStore`, `CommandRunner`, `Vcs`, `ConfigSource`, `ActionRunner`, `FileWatcher` | The core never knows which library sits behind it |
 | **Strategy** | Action executors (call, test reuse, function, command); api types (`ProtocolRules` to compile, `ProtocolRuntime` to build a request and read its response, D342); matchers; pipes; body encoders (JSON, form, multipart, file); retry and loop policies (sequential, parallel); the load mix selector; sync merge rules | Swap behaviour by kind without branching in the caller |
-| **Factory and registry** | One registry per kind of strategy or adapter, filled at start-up: `ActionExecutors` (by action kind), `AuthProviderFactory` (by auth `type`), `ReporterFactory`, `NotifierFactory`, `ImporterFactory` (by source), `TransportFactory` (by URL scheme, ready for gRPC and WebSocket), `MatcherRegistry`, `PipeRegistry`, `LintRegistry`, `ProtocolRulesRegistry` and `ProtocolRuntimes` (by api `type`) | Adding a kind is one new file plus one registration line; nothing else changes |
+| **Factory and registry** | One registry per kind of strategy or adapter, filled at start-up: `ActionExecutors` (by action kind), `AuthProviderFactory` (by auth `type`), `ReporterFactory`, `NotifierFactory`, `ImporterFactory` (by source), `TransportFactory` (by URL scheme, ready for gRPC and WebSocket), `MatcherRegistry`, `PipeRegistry`, `LintRegistry`, `ProtocolRulesRegistry` and `ProtocolRuntimes` (by api `type`), `AiFormats` (by `ai.format`, D1173) | Adding a kind is one new file plus one registration line; nothing else changes |
 | **Builder** | `EngineBuilder` (the composition root that wires adapters into the engine); `ProgramBuilder` (the compiler accumulates, then `freeze()` gives the immutable `Program`); `RequestBuilder` (renders a request from an api, scope and auth); `PlanBuilder`; `Diagnostic::new(…)` with chained `label`, `help`, `fix`; test fixtures (`ProjectBuilder`, `ProgramBuilder::for_tests`); the SDKs' fluent builders | Objects with many optional parts are assembled step by step and checked once; required parts are enforced by typed builder states |
 | **Facade** | The `engine` crate: `compile`, `plan`, `run`, `call`, `sync`, `query` | Apps depend on one small surface |
 | **Observer (publish/subscribe)** | The event bus and its subscribers: history writer, reporters, console, TUI, web UI, MCP | Producers never know who listens |
@@ -398,6 +398,31 @@ pub struct UsagePaths {                   // each None reads as null
 // type takes none and `paths` beside a provider format are V2213 with a removing fix; `custom` on
 // an `sse` api is V2213; no `format` on either level is V1005; `custom` without `paths` is V2211;
 // `ai: true` is V2302. `WEBSOCKET_NOT` lists `ai`, and the other types' `Only` lists leave it out.
+
+// The executor reads the answer (`src/ai/`, D1173, D1174). Each format is a pure parse; the
+// `AiFormats` registry makes one per `AiSpec` by `format.key()` (`standard()`: openai-chat and
+// anthropic; `with(name, factory)` adds or replaces one). `normalise.rs` holds what they share:
+// the finish-reason table, the tool-call `args` rule and the token sums.
+pub trait AiFormat: Debug + Send + Sync {
+    fn name(&self) -> &'static str;
+    fn whole(&self, body: &Value) -> Result<AiAnswer, AiMismatch>;
+    fn stream(&self, messages: &[&Map<String, Value>]) -> Result<AiStreamed, AiMismatch>;  // each message's `fields`
+}
+pub type AiFormatFactory = fn(&AiSpec) -> Arc<dyn AiFormat>;
+pub struct AiAnswer {                     // what `response.ai` reads
+    pub text: String, pub tool_calls: Vec<AiToolCall>, pub contexts: Vec<Value>,
+    pub finish_reason: Option<String>, pub usage: AiUsage, pub model: Option<String>,
+}
+pub struct AiToolCall { pub id: Option<String>, pub name: String, pub args: Value }   // args: parsed, {} when empty, else the text
+pub struct AiUsage {                      // input counts cached and cache-written tokens (Anthropic's are summed)
+    pub input_tokens: Option<u64>, pub output_tokens: Option<u64>, pub cached_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>, pub reasoning_tokens: Option<u64>,
+}
+pub struct AiStreamed { pub answer: AiAnswer, pub marks: Vec<AiMark> }   // one mark per message (D1175)
+pub enum AiMark { Nothing, Reasoning, Answer }
+pub struct AiMismatch {                   // a path in the `response` root: `body.choices[0].message`, `messages[2].data.error`
+    pub path: String, pub expected: &'static str, pub message: Option<String>,   // message: the provider's error text
+}
 
 /// One `exchange` item (D377, D418), its span reported when a `receive` is unmet.
 pub struct ExchangeItem { pub kind: ExchangeKind, pub span: SourceSpan }

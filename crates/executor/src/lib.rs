@@ -18,6 +18,7 @@
 //! [`ProgramIterations`] runs the program's tests through it, the shared lifecycle once.
 
 mod action;
+mod ai;
 mod bus;
 mod cancel;
 mod check;
@@ -46,6 +47,7 @@ pub use action::{
     TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin, reflected_descriptors,
 };
 use action::{CleanupCollector, called, own_limit};
+pub use ai::{AiAnswer, AiFormat, AiFormatFactory, AiFormats, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage};
 pub use bus::EventBus;
 pub use cancel::CancelTree;
 pub use error::ExecutorError;
