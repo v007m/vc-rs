@@ -236,10 +236,17 @@ fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {
-    let uri = &exchange.request.uri;
-    let target = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
+    let request = &exchange.request;
+    let target = request.plugin_target().map_or_else(
+        || {
+            let uri = &request.uri;
+            let target = uri.path_and_query().map_or_else(|| uri.path().to_owned(), ToString::to_string);
+            format!("{} {target}", request.method)
+        },
+        |(plugin, type_name)| format!("{plugin}/{type_name}"),
+    );
     RequestLine {
-        request: clean(&format!("{} {target}", exchange.request.method)),
+        request: clean(&target),
         status: exchange.response.status.as_u16(),
         millis: exchange.timing.total.as_millis(),
         by: clean(by),

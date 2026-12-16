@@ -19,11 +19,12 @@ pub fn exchange(names: &Names, action: ActionId, exchange: &Exchange) -> results
     let max = (history.bodies == Bodies::All).then(|| history.max_body());
     let (request_body, request_cut) = max.map_or((None, false), |max| cut_body(&request.body, max));
     let (response_body, response_cut) = max.map_or((None, false), |max| cut_body(&response.body, max));
+    let (method, url) = request.shown();
     results::Exchange {
         action: names.action(action),
         api: names.api_of(action),
-        method: request.method.as_str().to_owned(),
-        url: request.uri.to_string(),
+        method: method.to_owned(),
+        url,
         status: Some(u32::from(response.status.as_u16())),
         timing: Some(exchange.timing.into()),
         request_headers: headers(request.headers.iter()),

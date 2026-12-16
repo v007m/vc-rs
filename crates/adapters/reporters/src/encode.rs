@@ -82,9 +82,10 @@ pub fn cleanup(names: &Names, cleanup: &CleanupRecord) -> CleanupView {
 /// received when it received any (D429); headers, bodies and messages stay in the history and
 /// the HTML and CTRF reports.
 pub fn exchange(exchange: &Exchange) -> Value {
+    let (method, url) = exchange.request.shown();
     let mut encoded = json!({
-        "method": exchange.request.method.as_str(),
-        "url": exchange.request.uri.to_string(),
+        "method": method,
+        "url": url,
         "status": exchange.response.status.as_u16(),
         "ms": u64::try_from(exchange.timing.total.as_millis()).unwrap_or(u64::MAX),
     });
