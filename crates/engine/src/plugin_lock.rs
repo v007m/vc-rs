@@ -1,5 +1,5 @@
 //! `vibranium.lock`: each approved plugin, where it came from, what that resolved to, its
-//! integrity and the permissions approved for it. `vc plugin add` and `vc plugin remove` write
+//! integrity, the api types it adds (D1165) and the permissions approved for it. `vc plugin add` and `vc plugin remove` write
 //! it; a run refuses a plugin whose manifest asks for more than it grants.
 
 use std::fmt::Write as _;
@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use vc_interfaces::PluginPermissions;
 use vc_parser::{Node, write_text};
 
-use crate::plugin_manifest::{permissions, required, yaml};
+use crate::plugin_manifest::{permissions, required, texts, yaml};
 
 /// The lock format this engine reads and writes.
 const LOCK_VERSION: &str = "1";
@@ -25,6 +25,9 @@ pub struct Locked {
     pub source: String,
     pub resolved: String,
     pub integrity: String,
+    /// The api types it adds, so `vc check` knows them on a clone where it is not installed;
+    /// written only when it adds some, and read as none from a lock written before (D1165).
+    pub types: Vec<String>,
     pub permissions: PluginPermissions,
 }
 
@@ -49,6 +52,7 @@ fn locked(item: &Node) -> Result<Locked, String> {
         source: required(item, "source").map_err(named)?,
         resolved: required(item, "resolved").map_err(named)?,
         integrity: required(item, "integrity").map_err(named)?,
+        types: texts(Some(item), "types").map_err(named)?,
         permissions: permissions(item.get("permissions")).map_err(named)?,
         id,
     })
@@ -77,14 +81,21 @@ pub fn render(plugins: &[Locked]) -> String {
         {
             let _ = writeln!(out, "    {key}: {}", write_text(value, false));
         }
+        if !plugin.types.is_empty() {
+            let _ = writeln!(out, "    types: [{}]", listed(&plugin.types));
+        }
         out.push_str("    permissions:\n");
         let granted = &plugin.permissions;
         for (key, values) in [("hosts", &granted.network), ("secrets", &granted.secrets), ("files", &granted.files)] {
-            let listed = values.iter().map(|value| write_text(value, true)).collect::<Vec<_>>().join(", ");
-            let _ = writeln!(out, "      {key}: [{listed}]");
+            let _ = writeln!(out, "      {key}: [{}]", listed(values));
         }
     }
     out
+}
+
+/// `values` written as the items of a flow list: `a, "b c"`.
+fn listed(values: &[String]) -> String {
+    values.iter().map(|value| write_text(value, true)).collect::<Vec<_>>().join(", ")
 }
 
 #[cfg(test)]
@@ -99,6 +110,7 @@ mod tests {
             source: format!("npm:@acme/{id}@^2"),
             resolved: format!("@acme/{id}@2.1.0"),
             integrity: "sha512-abc==".to_owned(),
+            types: Vec::new(),
             permissions: PluginPermissions {
                 network: vec!["api.acme.dev".to_owned()],
                 secrets: secrets.iter().map(|&secret| secret.to_owned()).collect(),
@@ -126,6 +138,18 @@ mod tests {
         let replaced = with(plugins, plugin("report", &[]));
         assert_eq!(replaced.len(), 2);
         assert_eq!(replaced[1].permissions.secrets, Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_executor_s_types_are_written_and_read_back_and_an_older_entry_has_none() {
+        let kv = Locked { types: vec!["kv".to_owned(), "kvadmin".to_owned()], ..plugin("kv", &[]) };
+        let text = render(std::slice::from_ref(&kv));
+        assert!(text.contains("    integrity: sha512-abc==\n    types: [kv, kvadmin]\n    permissions:\n"), "{text}");
+        assert!(text.contains("lockVersion: 1\n"), "the version stays 1: {text}");
+        assert_eq!(read(&text).unwrap(), [kv]);
+        let older = render(&[plugin("report", &[])]);
+        assert!(!older.contains("types:"), "{older}");
+        assert_eq!(read(&older).unwrap()[0].types, Vec::<String>::new());
     }
 
     #[test]

@@ -57,6 +57,7 @@ mod tests {
             command: command.into(),
             args: Vec::new(),
             permissions: PluginPermissions::default(),
+            types: Vec::new(),
         }
     }
 

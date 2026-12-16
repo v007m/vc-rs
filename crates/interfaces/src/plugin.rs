@@ -67,7 +67,7 @@ pub enum PluginKind {
     Auth,
     /// `importer/read`: an import source. Named only; no host calls it yet.
     Importer,
-    /// `executor/send`: a protocol. Named only; no host calls it yet.
+    /// `executor/send`: the api types its manifest's `types` list (D1165). No host calls it yet.
     Executor,
 }
 
@@ -112,6 +112,22 @@ pub struct PluginManifest {
     pub args: Vec<String>,
     /// What it may use.
     pub permissions: PluginPermissions,
+    /// The api types it adds; only an executor plugin lists any (D1165).
+    pub types: Vec<PluginType>,
+}
+
+/// An api `type` an executor plugin adds (D1165): its name, and the inline JSON Schema the api's
+/// block of the same name must fit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "manifest data read by the plugins adapter and the engine; every user is in this repo (D160)"
+)]
+pub struct PluginType {
+    /// The `type` value an api writes, a lowercase word: `kv`.
+    pub name: String,
+    /// The JSON Schema its block must fit.
+    pub schema: Value,
 }
 
 /// What a plugin may use: the hosts it may reach, the secrets it may read and the paths it may

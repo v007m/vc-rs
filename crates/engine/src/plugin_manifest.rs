@@ -8,6 +8,9 @@
 //! entry: {command: python3, args: [report.py]}
 //! permissions: {hosts: [], secrets: [reportToken], files: [.vibranium/reports]}
 //! ```
+//!
+//! An executor plugin also lists the api types it adds (`types`, [`crate::plugin_manifest_types`]).
+//! Keys this vc does not know, such as a later version's `scorers`, are left alone.
 
 use vc_interfaces::{PluginKind, PluginManifest, PluginPermissions};
 use vc_model::SourceFileId;
@@ -18,7 +21,7 @@ use vc_parser::{Node, Syntax, Value};
 /// # Errors
 ///
 /// What is wrong with it, for a refusal: not YAML, a field missing, an ID that is not
-/// camelCase or a type no host runs; or an old key name (D880, D885), with the new one.
+/// camelCase, a type no host runs or wrong `types`; or an old key name (D880, D885), with the new one.
 pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let root = yaml(text)?;
     renamed(&root)?;
@@ -36,7 +39,8 @@ pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let command = required(entry, "command").map_err(|_| "it has no `entry.command`".to_owned())?;
     let args = texts(Some(entry), "args")?;
     let permissions = permissions(root.get("permissions"))?;
-    Ok(PluginManifest { id, version, kind, command, args, permissions })
+    let types = crate::plugin_manifest_types::types(root.get("types"), kind)?;
+    Ok(PluginManifest { id, version, kind, command, args, permissions, types })
 }
 
 /// Refuses `kind` and `permissions.network`, the old names of `type` and `permissions.hosts`.
@@ -86,7 +90,11 @@ fn hosts(node: Option<&Node>) -> Result<Vec<String>, String> {
 }
 
 /// The list of scalars under `key`; empty when it is left out.
-fn texts(node: Option<&Node>, key: &str) -> Result<Vec<String>, String> {
+///
+/// # Errors
+///
+/// When it is not a list of scalars.
+pub fn texts(node: Option<&Node>, key: &str) -> Result<Vec<String>, String> {
     let Some(list) = node.and_then(|node| node.get(key)) else { return Ok(Vec::new()) };
     if !matches!(list.value, Value::Seq(_)) {
         return Err(format!("`{key}` is {}, not a list", list.kind_name()));

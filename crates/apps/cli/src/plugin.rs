@@ -5,7 +5,7 @@ use std::io::{IsTerminal, Write};
 use std::path::Path;
 
 use clap::{Args, Subcommand};
-use vc_engine::{Engine, PluginListing, PluginOffer, PluginPermissions};
+use vc_engine::{Engine, PluginListing, PluginManifest, PluginOffer, PluginPermissions};
 
 use crate::stdout;
 use crate::{Outcome, changes, project};
@@ -77,8 +77,8 @@ fn add(engine: &Engine, source: &str, yes: bool) -> anyhow::Result<Outcome> {
     Ok(changes::write(engine, engine.plugin_approve(&offer), &format!("✓ added plugin {id} from {source}")))
 }
 
-/// `report 1.0.0 · reporter plugin from path:plugin`, then what it asks to reach and a
-/// `warning:` line for each thing a run will trip over.
+/// `report 1.0.0 · reporter plugin from path:plugin`, then the api types it adds, if any, what
+/// it asks to reach and a `warning:` line for each thing a run will trip over.
 fn offered(offer: &PluginOffer) -> String {
     let manifest = &offer.manifest;
     let args = manifest.args.iter().map(String::as_str);
@@ -90,15 +90,22 @@ fn offered(offer: &PluginOffer) -> String {
         out
     });
     format!(
-        "{} {} · {} plugin from {} ({})\n  runs: {}\n  asks to reach: {}\n{warnings}",
+        "{} {} · {} plugin from {} ({})\n  runs: {}\n{}  asks to reach: {}\n{warnings}",
         manifest.id,
         manifest.version,
         manifest.kind.name(),
         offer.source,
         offer.resolved,
         runs.join(" "),
+        types(manifest).map(|types| format!("  adds api types: {types}\n")).unwrap_or_default(),
         reach(&manifest.permissions)
     )
+}
+
+/// The api types `manifest` adds, as `kv, kvadmin`; none when it adds none (D1165).
+fn types(manifest: &PluginManifest) -> Option<String> {
+    let names: Vec<&str> = manifest.types.iter().map(|plugin_type| plugin_type.name.as_str()).collect();
+    (!names.is_empty()).then(|| names.join(", "))
 }
 
 /// `vc plugin list`: one line for each plugin.
@@ -116,14 +123,22 @@ fn list(engine: &Engine) -> anyhow::Result<Outcome> {
     Ok(Outcome::Done)
 }
 
-/// `report  reporter 1.0.0  path:plugin  ready  may reach: secret reportToken`.
+/// `report  reporter 1.0.0  path:plugin  ready  may reach: secret reportToken`, and for an
+/// executor plugin the api types it adds: `  api types: kv`.
 fn row(plugin: &PluginListing) -> String {
     let kind = plugin
         .manifest
         .as_ref()
         .map_or_else(|| "-".to_owned(), |manifest| format!("{} {}", manifest.kind.name(), manifest.version));
     let granted = reach(&plugin.granted);
-    format!("{}  {kind}  {}  {}  may reach: {granted}", plugin.id, plugin.source, plugin.state)
+    let types = plugin.manifest.as_ref().and_then(types).map(|types| format!("  api types: {types}"));
+    format!(
+        "{}  {kind}  {}  {}  may reach: {granted}{}",
+        plugin.id,
+        plugin.source,
+        plugin.state,
+        types.unwrap_or_default()
+    )
 }
 
 /// `network api.acme.io, secret reportToken`, or `nothing`.

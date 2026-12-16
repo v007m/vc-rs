@@ -131,7 +131,7 @@ pub use listen::{HttpListen, ListenError, Listening, RequestHandler, StopSignal}
 pub use notifier::{Notice, NoticeFailure, Notifier, NotifierFactory, NotifyError};
 pub use plugin::{
     CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, PERMISSION_DENIED, PluginError, PluginHost, PluginKind,
-    PluginManifest, PluginPermissions, PluginStderr,
+    PluginManifest, PluginPermissions, PluginStderr, PluginType,
 };
 pub use plugin_store::{
     Fetched, LOCK_FILE, MANIFEST_FILE, OLD_MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError,

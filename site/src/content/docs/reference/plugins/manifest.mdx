@@ -1,6 +1,6 @@
 ---
 title: "`vibranium.plugin.yaml`"
-description: "The manifest at the top of every plugin folder, which gives the plugin's ID, version, type, the program to start and what it asks to reach."
+description: "The manifest at the top of every plugin folder, which gives the plugin's ID, version, type, the program to start, what it asks to reach and, for an executor, the api types it adds."
 sidebar: { order: 3 }
 ---
 
@@ -31,6 +31,9 @@ permissions:
 | `permissions.hosts` | list of hosts | `[]` | no | Hosts it reaches. None means no network. Enforced by the OS on macOS and Linux |
 | `permissions.secrets` | list of names | `[]` | no | Secrets it may ask for with `secrets/get`. Enforced by `vc` |
 | `permissions.files` | list of project paths | `[]` | no | Paths it reads and writes. Enforced by the OS on macOS and Linux |
+| `types` | list | `[]` | no | Executor plugins only. The api `type`s it adds |
+| `types[].name` | lowercase word | — | yes | The `type` an api writes, such as `kv`. It may be the plugin's own ID. Not a built-in type (`http`, `graphql`, …) and not a key an api file takes (`expect`, `body`, …) |
+| `types[].schema` | JSON Schema | — | yes | The schema the api's block of the same name must fit. Must compile |
 
 ## Examples
 
@@ -75,6 +78,28 @@ permissions:
   files: [reports/]
 ```
 
+**An executor plugin that adds the api type `kv`.** Its schema says what an api's `kv:` block may hold.
+
+```yaml
+id: kv
+version: 0.1.0
+type: executor
+entry:
+  command: python3
+  args: [kv.py]
+permissions:
+  hosts: ["127.0.0.1:7400"]
+types:
+  - name: kv
+    schema:
+      type: object
+      required: [op, key]
+      properties:
+        op: {enum: [get, put, delete]}
+        key: {type: string}
+        value: {type: string}
+```
+
 **What `vc plugin add` shows for it.** The `asks to reach` line comes from `permissions`. `--yes` approves it; without a terminal to ask in, `vc plugin add` stops there and exits 2.
 
 ```console
@@ -83,6 +108,17 @@ summary 1.0.0 · reporter plugin from path:plugins/summary (plugins/summary)
   runs: python3 report.py
   asks to reach: secret REPORT_TOKEN
 ✓ added plugin summary from path:plugins/summary
+```
+
+For an executor plugin, an `adds api types` line comes before `asks to reach`:
+
+```console
+$ vc plugin add path:plugins/kv --yes
+kv 0.1.0 · executor plugin from path:plugins/kv (plugins/kv)
+  runs: python3 kv.py
+  adds api types: kv
+  asks to reach: network 127.0.0.1:7400
+✓ added plugin kv from path:plugins/kv
 ```
 
 ## Try it
@@ -109,6 +145,7 @@ reports:
   ```console
   warning[V5118]: cannot write the `ghost` report: plugin `ghost` could not start: cannot run `ghost-program`: it cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml
   ```
+- `types` is read only from an executor plugin. `vc plugin add` records the type names in `vibranium.lock`, and refuses a type another added plugin already adds. Keys the manifest does not know, such as a later `scorers` list, are left alone.
 - When you change `permissions`, run `vc plugin add` again. Until then the run refuses the plugin, because it asks for more than `vibranium.lock` grants.
 
 ## Common errors
@@ -123,6 +160,15 @@ error: the vibranium.plugin.yaml of `path:plugins/bad`: its type `notifier` is n
 
 ```console
 error: the vibranium.plugin.yaml of `path:plugins/bad`: its id `Bad-Name` is not a camelCase word, such as `badName`
+```
+
+A `types` entry is refused when its name is taken or its schema does not compile:
+
+```console
+error: the vibranium.plugin.yaml of `path:plugins/kv`: its type `graphql` is a built-in api type
+error: the vibranium.plugin.yaml of `path:plugins/kv`: its type `expect` is a key an api file takes, so its block could not be told apart
+error: the vibranium.plugin.yaml of `path:plugins/report`: it is a reporter plugin and lists `types`; only an executor plugin adds api types
+error: the vibranium.plugin.yaml of `path:plugins/cache`: its type `kv` is added by the plugin `kv` already: rename the type, or `vc plugin remove kv` first
 ```
 
 At run time, plugin failures are [V5118](/vc-rs/reference/diagnostics/v5118/).

@@ -75,6 +75,47 @@ fn listed_then_removed(project: &Project) {
     assert!(!project.path().join(".vibranium/plugins/report").exists());
 }
 
+/// An executor plugin's manifest adding the api type `kv` (D1165).
+const KV_MANIFEST: &str = concat!(
+    "id: kv\nversion: 0.1.0\ntype: executor\n",
+    "entry: {command: python3, args: [kv.py]}\n",
+    "permissions: {hosts: [\"127.0.0.1:7400\"]}\n",
+    "types:\n  - name: kv\n    schema:\n      type: object\n      required: [op, key]\n",
+    "      properties: {op: {enum: [get, put, delete]}, key: {type: string}, value: {type: string}}\n",
+);
+
+/// `vc plugin add` shows the api types an executor plugin adds and locks their names; `vc plugin
+/// list` shows them; a second plugin adding the same type is refused before anything is written.
+#[test]
+fn an_executor_plugin_s_api_types_are_shown_and_locked_and_a_clash_is_refused() {
+    let clashing = KV_MANIFEST.replace("id: kv", "id: cache");
+    let project = Project::new(&[
+        CONFIG,
+        ("plugins/kv/vibranium.plugin.yaml", KV_MANIFEST),
+        ("plugins/kv/kv.py", "print()\n"),
+        ("plugins/cache/vibranium.plugin.yaml", &clashing),
+        ("plugins/cache/kv.py", "print()\n"),
+    ]);
+    let added = project.vc(&["plugin", "add", "path:plugins/kv", "--yes"]).output().unwrap();
+    assert_eq!(added.status.code(), Some(0), "{}", said(&added));
+    assert!(
+        said(&added).contains("  adds api types: kv\n  asks to reach: network 127.0.0.1:7400\n"),
+        "{}",
+        said(&added)
+    );
+    let lock = fs::read_to_string(project.path().join("vibranium.lock")).unwrap();
+    assert!(lock.contains("    types: [kv]\n    permissions:\n"), "{lock}");
+    let listed = project.vc(&["plugin", "list"]).output().unwrap();
+    let row = "kv  executor 0.1.0  path:plugins/kv  ready  may reach: network 127.0.0.1:7400  api types: kv\n";
+    assert_eq!(String::from_utf8_lossy(&listed.stdout), row);
+    let refused = project.vc(&["plugin", "add", "path:plugins/cache", "--yes"]).output().unwrap();
+    assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
+    let why = "its type `kv` is added by the plugin `kv` already: rename the type, or `vc plugin remove kv` first";
+    assert!(said(&refused).contains(why), "{}", said(&refused));
+    assert!(!project.path().join(".vibranium/plugins/cache").exists());
+    assert_eq!(fs::read_to_string(project.path().join("vibranium.lock")).unwrap(), lock);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reporter_plugin_reads_its_granted_secret_only_and_writes_its_report() {
     if !has_python() {

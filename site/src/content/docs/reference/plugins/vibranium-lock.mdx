@@ -33,6 +33,7 @@ plugins:
 | `plugins[].source` | text | As written in the config: `npm:…` or `path:…` |
 | `plugins[].resolved` | text | The folder for a `path:` source, or the exact package version for `npm:` |
 | `plugins[].integrity` | text | `blake3-…` over the folder's files for `path:`, npm's own hash for `npm:` |
+| `plugins[].types` | list of names | Only for an executor plugin that adds api types: their names, such as `[kv]`. Absent when it adds none |
 | `plugins[].permissions` | `hosts`, `secrets`, `files` lists | What you approved |
 
 You never edit this file by hand.
@@ -59,6 +60,22 @@ plugins:
     permissions:
       hosts: []
       secrets: [REPORT_TOKEN]
+      files: []
+```
+
+**An executor plugin that adds an api type.** `types` comes before `permissions`; `lockVersion` stays `1`.
+
+```yaml
+lockVersion: 1
+plugins:
+  - id: kv
+    source: path:plugins/kv
+    resolved: plugins/kv
+    integrity: blake3-…
+    types: [kv]
+    permissions:
+      hosts: [127.0.0.1:7400]
+      secrets: []
       files: []
 ```
 
