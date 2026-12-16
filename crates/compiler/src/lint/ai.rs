@@ -1,14 +1,20 @@
 //! The `ai` block's conventions (D1176). V4022: a literal `ai.price` that neither the built-in
 //! price table nor the config's `ai.prices` has, so the api's `response.ai.cost` stays null; a
 //! close model name is offered as a fix. A `price` with `${…}` is priced at run time (V5144).
+//! V4023: an `http` api with an `ai` block that asks for a stream (`stream: true` in its body,
+//! or a path ending in `:streamGenerateContent`), whose answer its format cannot read whole; the
+//! fix makes it `type: sse` (D1173).
 
-use vc_diagnostics::{Code, Diagnostic, TextEdit};
-use vc_model::{FileKind, PriceTable};
-use vc_parser::Node;
+use vc_diagnostics::{Code, Diagnostic, Fix, TextEdit};
+use vc_model::{FileKind, PriceTable, Protocol};
+use vc_parser::{Node, ScalarKind};
 
 use super::{Lint, LintCx};
-use crate::link;
+use crate::link::{self, Source};
 use crate::suggest;
+
+/// Where Gemini's streaming method sits at the end of a path.
+const GEMINI_STREAM: &str = ":streamGenerateContent";
 
 /// Reports each literal `ai.price` that names no known model.
 pub struct UnknownPrices;
@@ -67,6 +73,65 @@ fn nearest<'a>(price: &str, known: &[&'a str]) -> Vec<&'a str> {
     let close = suggest::close(price, known.iter().copied());
     let best = close.first().map(|model| distance(model));
     close.into_iter().filter(|model| Some(distance(model)) == best).collect()
+}
+
+/// Reports each `http` api with an `ai` block that asks for a streamed answer.
+pub struct StreamsOverHttp;
+
+impl Lint for StreamsOverHttp {
+    fn code(&self) -> Code {
+        Code::V4023
+    }
+
+    fn check(&self, cx: &LintCx<'_, '_>) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        for source in cx.project.sources.iter().filter(|source| source.kind == FileKind::Api) {
+            for api in link::list(source.root, "apis") {
+                let http = cx.project.protocol(source.root, api) == Protocol::Http;
+                let blocks = link::ai_blocks(cx.project, source, api);
+                let ai = blocks.is_some_and(|blocks| blocks.iter().any(Option::is_some));
+                found.extend(streamed(api).filter(|_| http && ai).map(|asked| over_http(source, api, asked)));
+            }
+        }
+        found
+    }
+}
+
+/// Where `api` asks for a stream: `stream: true` in its body, or a path ending in
+/// `:streamGenerateContent`, before any query.
+fn streamed(api: &Node) -> Option<&Node> {
+    let on = |node: &&Node| node.as_scalar().is_some_and(|flag| flag.kind == ScalarKind::Bool && flag.text == "true");
+    let flag = api.get("body").and_then(|body| body.get("stream")).filter(on);
+    let gemini = |node: &&Node| {
+        node.as_str().and_then(|path| path.split('?').next()).is_some_and(|path| path.ends_with(GEMINI_STREAM))
+    };
+    flag.or_else(|| api.get("path").filter(gemini))
+}
+
+/// V4023 at `asked`, with the fix that makes `api` an `sse` one.
+fn over_http(source: &Source<'_>, api: &Node, asked: &Node) -> Diagnostic {
+    let message = "an `http` api with an `ai` block asks for a streamed answer".to_owned();
+    let diagnostic = Diagnostic::new(Code::V4023, asked.span, message)
+        .label("asks for a stream")
+        .help("an `http` api reads the body whole, so its `ai.format` cannot read the stream; make the api `type: sse`, or stop asking for a stream");
+    match to_sse(source, api) {
+        Some(edit) => diagnostic.fix(Fix::certain("Make the api `type: sse`", vec![edit])),
+        None => diagnostic,
+    }
+}
+
+/// The edit that writes `type: sse` on `api`: over its own `type`, else as its first key. An api
+/// written as a flow map gets none.
+fn to_sse(source: &Source<'_>, api: &Node) -> Option<TextEdit> {
+    if let Some(typed) = api.entry("type") {
+        return Some(TextEdit::replace(typed.value.span, "sse"));
+    }
+    let start = api.entries().first()?.key_span.start.offset;
+    let line = source.text.get(..start)?.rfind('\n').map_or(0, |at| at + 1);
+    let before = source.text.get(line..start)?;
+    let indent: String = before.chars().map(|_| ' ').collect();
+    let block = !before.contains('{');
+    block.then(|| TextEdit { file: source.file, range: start..start, new_text: format!("type: sse\n{indent}") })
 }
 
 #[cfg(test)]

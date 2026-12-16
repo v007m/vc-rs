@@ -398,6 +398,13 @@ pub struct UsagePaths {                   // each None reads as null
 // type takes none and `paths` beside a provider format are V2213 with a removing fix; `custom` on
 // an `sse` api is V2213; no `format` on either level is V1005; `custom` without `paths` is V2211;
 // `ai: true` is V2302. `WEBSOCKET_NOT` lists `ai`, and the other types' `Only` lists leave it out.
+// `link/ai_reads.rs` checks what reads the answer (D1175), on each api and each call (through
+// `saves::called`): `expect.ai`/`expect.rate` (also in `poll.until`) without an `ai` block on an
+// `http`/`sse` api, and the token timings on anything but an `sse` api with one, are V2213; a
+// `response.ai`, `response.rate` or token-timing reference in `expect`, `poll.until` or `save`
+// (templates, through `uses::piece_refs`; CEL may probe with `has`, so it is skipped, D1186) is V2105. `lint/ai.rs` (V4023) warns on an
+// `http` `ai` api whose body has `stream: true` or whose path ends in `:streamGenerateContent`,
+// with the certain fix `type: sse`.
 
 // The executor reads the answer (`src/ai/`, D1173, D1174). Each format is a pure parse; the
 // `AiFormats` registry makes one per `AiSpec` by `format.key()` (`standard()`: all five, `custom`
@@ -1679,7 +1686,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2101 | error | Var used but never set for some profile; the help names a shared action that saves it (`${var.seed.userId}`) | the close var name (suggested) |
 | V2102 | error | `${item}` outside `forEach`, `${example}` without `examples`, `${iteration}` outside a loop, `${field}` outside a redact `cel` rule (D137) | — |
 | V2103 | error | Unknown example or dataset column | the close column (suggested) |
-| V2105 | error | Unknown root, step or part, or one not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375) | ``Drop `.response` `` and ``Write `step` `` are certain; a close part or root is suggested |
+| V2105 | error | Unknown root, step or part, or one not available at that spot (D125, D137); an unknown part of `request`, `run` or `iteration` (D958), as for `response` (D943); a first word that is no root in an api no test calls (D957); `http.tls` reads only `var`, `secret` and `env`, directly or through the vars it reads, under every profile (`Scope::RUN_START`, D350, D375); `response.ai`/`response.rate` without an `ai` block, and a token timing off an `sse` `ai` api (D1175) | ``Drop `.response` `` and ``Write `step` `` are certain; a close part or root is suggested |
 | V2106 | error | `${secret.X}` names a secret `.env.schema` does not declare | the closest declared name, when one is close (suggested) |
 | V2107 | error | `${env.X}` reads a secret declared in `.env.schema`, around the redactor | `${secret.X}` |
 | V2108 | error | A `graphql` operation's non-null variable with no default is missing from `graphql.variables` (D358) | — |
@@ -1689,7 +1696,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2210 | error | Shared action saves values but has no `id` | add an id derived from the api |
 | V2211 | error | A key that works only beside another one that is missing (`parallel` without a loop, an `abortOn` metric with no threshold, `$remove` without `$extend`, an `http.tls.clients` entry's `cert` without `key` or `key` without `cert` when it has no `pkcs12`, `passphrase` without `pkcs12`; on a test, `defaults` without `steps`, and `body`, `poll`, `exchange` or `save` beside `steps`, D851) | — (help: add the partner, or remove the key) |
 | V2212 | error | A `command:` step's literal `dir` is absolute, names a drive or climbs above the project root with `..`, so it leaves the project (D1149) | — (help: write a folder relative to the root) |
-| V2213 | error | A key that does not apply where it is written (D342): `body` on a `graphql` api, a `grpc` block left on an `http` one, a request key on a `test:`, `command` or `script` action (D270, D851, D852, D937) | remove the key |
+| V2213 | error | A key that does not apply where it is written (D342): `body` on a `graphql` api, a `grpc` block left on an `http` one, a request key on a `test:`, `command` or `script` action (D270, D851, D852, D937); `expect.ai`/`expect.rate` without an `ai` block and token timings off an `sse` `ai` api (D1175, `link/ai_reads.rs`) | remove the key |
 | V2214 | error | Two keys that exclude each other: `repeat` with `forEach` on a step or action (D863, D915; a test with `repeat` and `examples` runs rows × repeat) | — |
 | V2215 | error | An action `id` equals a var name in scope, so `${var.<id>.…}` is ambiguous (D869) | — |
 | V2216 | error | A map mixes `$` matcher keys with plain keys (D846) | — |
@@ -1753,6 +1760,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4020 | warning | A `VC_*` environment variable is set that vc does not read (`VC_PROFILE` is vc's output to Varlock), or a `VC_VAR_<name>` that matches a declared var only in case (D965); counted by `vc check` as V4018 is | — (help: write the name it reads) |
 | V4021 | warning | A schedule's `selectors` word (a tag, `--grep` text or glob) or an `alerts[].tags` entry matches no test (D975); an ID that names no test or file is V2003; the engine checks them once the program is built (`check_schedules.rs`, the planner's selection on each word) | — |
 | V4022 | warning | A literal `ai.price` names a model that neither the built-in price table nor the config's `ai.prices` has, so the api's `response.ai.cost` is null; a `price` with `${…}` is left to the run (V5144) (D1176, `lint/ai.rs`) | Suggested: the nearest model, when one is nearest |
+| V4023 | warning | An `http` api with an `ai` block asks for a streamed answer (`stream: true` in its body, or a path ending in `:streamGenerateContent`), which its format cannot read whole (D1175, `lint/ai.rs`) | ``Make the api `type: sse` `` is certain (none on a flow-map api) |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |

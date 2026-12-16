@@ -125,6 +125,7 @@ impl LintRegistry {
             Box::new(jwt_keys::JwtKeys),
             Box::new(graphql_names::GraphqlNames),
             Box::new(ai::UnknownPrices),
+            Box::new(ai::StreamsOverHttp),
         ];
         Self { lints }
     }

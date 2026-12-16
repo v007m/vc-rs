@@ -210,6 +210,7 @@ When no level writes `status`, `vc explain` lists the default as `status: 2xx  (
 | Code | When |
 | --- | --- |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | An unknown key under `expect`, or an unknown matcher name. |
+| [V2213](/vc-rs/reference/diagnostics/v2213/) | `ai` or `rate` on an api without an `ai` block, or a token timing on an api that is not an `sse` api with one. |
 | [V2303](/vc-rs/reference/diagnostics/v2303/) | `status` is not a code, a class or a matcher. |
 | [V2301](/vc-rs/reference/diagnostics/v2301/) | A `size` or `timing` value is not a valid size or duration. |
 | [V2305](/vc-rs/reference/diagnostics/v2305/) | A CEL expression does not parse. |
@@ -217,6 +218,18 @@ When no level writes `status`, `vc explain` lists the default as `status: 2xx  (
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A check failed at run time. |
 | [V5102](/vc-rs/reference/diagnostics/v5102/) | A CEL check was false or could not be evaluated. |
 | [V5103](/vc-rs/reference/diagnostics/v5103/) | A custom check failed. |
+
+An answer is read only on an api with an `ai` block, and token timings only on an `sse` one:
+
+```yaml wrong V2213 title="services/search/search.api.yaml"
+baseUrl: https://search.example.com
+apis:
+  - id: find
+    method: GET
+    path: /find
+    expect:
+      ai: {text: {$contains: shoes}}
+```
 
 ## Related
 

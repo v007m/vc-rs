@@ -5,6 +5,7 @@
 mod action_keys;
 mod ai_keys;
 mod ai_prices;
+mod ai_reads;
 mod assets;
 mod auth_keys;
 mod body_schema;
@@ -60,7 +61,7 @@ use vc_model::{Date, FileKind, PROTOCOL_KEYS, Program, SchemaNames, SourceFiles,
 
 pub use assets::folder;
 pub use body_schema::{is_inline as schema_is_inline, key as schema_key, nodes as schema_nodes};
-pub use build::{ProtocolRulesRegistry, body_path, duration, flag, root_free};
+pub use build::{ProtocolRulesRegistry, ai_blocks, body_path, duration, flag, root_free};
 pub use data::DataWanted;
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
 pub use path_rule::{PATH_RULE, close_names};
@@ -195,6 +196,7 @@ fn always(
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
     diagnostics.extend(ai_keys::check(project));
     diagnostics.extend(ai_prices::check(project));
+    diagnostics.extend(ai_reads::check(project));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));
     diagnostics.extend(protocol_needs::check(project));

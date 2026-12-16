@@ -28,7 +28,9 @@ instead. A `graphql` or `sse` block is read only on a file or an api of that typ
 
 An `ai` block, which reads a model's answer, applies only to an `http` or `sse` api, or as a default on a file of those types;
 elsewhere the fix removes it. Its `paths` are read only with `format: custom`, so beside another format the fix removes
-them; and `custom` reads whole bodies, so on an `sse` api, which streams, it is an error with no fix: pick a provider's format.
+them; and `custom` reads whole bodies, so on an `sse` api, which streams, it is an error with no fix: pick a provider's format. What reads the answer needs the block too: `expect.ai` and
+`expect.rate`, on the api or a call that reaches it, need an `ai` block on an `http` or `sse` api, and the token timings
+`timing.firstToken`, `firstAnswerToken` and `perToken` need an `sse` api with one, since a whole body has no token times.
 
 An api of a type a plugin adds, such as `kv`, sends its plugin the `kv:` block and nothing of HTTP: `path`, `method`,
 `headers`, `query`, `body` and `auth` are errors on it, and it keeps `vars`, `timeout`, `expect`, `save` and the

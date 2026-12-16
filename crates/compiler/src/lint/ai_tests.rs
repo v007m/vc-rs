@@ -46,3 +46,52 @@ fn a_file_block_price_far_from_every_model_is_v4022_without_a_fix() {
     assert_eq!(warning.primary.span.start.line, 2);
     assert!(warning.fixes.is_empty(), "{warning:?}");
 }
+
+/// The V4023 warnings of an api file `apis`.
+fn streams(apis: &str) -> Vec<Diagnostic> {
+    let compiled = feed_config("", apis);
+    assert!(compiled.program.is_some(), "{:?}", compiled.diagnostics);
+    compiled.diagnostics.iter().filter(|found| found.code == Code::V4023).cloned().collect()
+}
+
+/// `apis` once `warning`'s one fix is applied.
+fn fixed(apis: &str, warning: &Diagnostic) -> String {
+    let [fix] = warning.fixes.as_slice() else { panic!("{warning:?}") };
+    let [edit] = fix.edits.as_slice() else { panic!("{fix:?}") };
+    let mut text = apis.to_owned();
+    text.replace_range(edit.range.clone(), &edit.new_text);
+    text
+}
+
+#[test]
+fn an_http_ai_api_asking_for_a_stream_is_v4023_and_the_fix_makes_it_sse() {
+    let apis = "baseUrl: ${var.apiUrl}\nai: {format: openai-chat}\napis:\n  - id: chat\n    method: POST\n    path: /chat\n    body: {model: gpt-4o-mini, stream: true}\n";
+    let found = streams(apis);
+    let [warning] = found.as_slice() else { panic!("{found:?}") };
+    assert_eq!(warning.message, "an `http` api with an `ai` block asks for a streamed answer");
+    assert_eq!((warning.primary.span.start.line, warning.primary.span.start.column), (7, 40));
+    let sse = fixed(apis, warning);
+    assert!(sse.contains("  - type: sse\n    id: chat\n"), "{sse}");
+    assert_eq!(streams(&sse), [], "fixed");
+}
+
+#[test]
+fn a_gemini_stream_path_is_v4023_and_a_written_type_is_replaced() {
+    let apis = "baseUrl: ${var.apiUrl}\napis:\n  - id: chat\n    type: http\n    method: POST\n    path: /v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse\n    ai: {format: gemini}\n";
+    let found = streams(apis);
+    let [warning] = found.as_slice() else { panic!("{found:?}") };
+    assert_eq!(warning.primary.span.start.line, 6);
+    assert!(fixed(apis, warning).contains("    type: sse\n"), "{warning:?}");
+}
+
+#[test]
+fn a_stream_on_an_sse_api_or_without_ai_or_turned_off_is_not_v4023() {
+    let api = |extra: &str| {
+        format!(
+            "baseUrl: ${{var.apiUrl}}\napis:\n  - id: chat\n{extra}    method: POST\n    path: /chat\n    body: {{stream: true}}\n"
+        )
+    };
+    assert_eq!(streams(&api("    type: sse\n    ai: {format: openai-chat}\n")), []);
+    assert_eq!(streams(&api("")), [], "no `ai` block");
+    assert_eq!(streams(&api("    ai: {format: openai-chat}\n").replace("stream: true", "stream: false")), []);
+}

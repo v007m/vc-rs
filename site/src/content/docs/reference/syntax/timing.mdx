@@ -115,7 +115,7 @@ expect:
 
 - **Merging.** Each phase is its own check. A more specific level replaces the check for that phase only.
 - **Phases that did not happen** read `0`. A `tls` check on an `http` URL sees 0, so `tls: {$lt: 1s}` passes there.
-- **Token timings** are read from when each streamed message arrived, and keep counting across a reconnect. They are null when they cannot be told: no token, an answer the format cannot read, or, for `perToken`, a single token or no `usage.outputTokens`. A whole (unstreamed) answer has none of them; check its `total`, or its output rate with [`expect.rate`](/vc-rs/reference/syntax/expect/).
+- **Token timings** are read from when each streamed message arrived, and keep counting across a reconnect. They are null when they cannot be told: no token, an answer the format cannot read, or, for `perToken`, a single token or no `usage.outputTokens`. A whole (unstreamed) answer has none of them; check its `total`, or its output rate with [`expect.rate`](/vc-rs/reference/syntax/expect/). A token timing on any other api is V2213, and a `${response.timing.firstToken}` read there is V2105.
 - **Timing is noisy.** Keep functional budgets generous. For latency targets under load, use thresholds in a load file instead.
 
 <Aside type="caution">
@@ -127,6 +127,7 @@ expect:
 | Code | When |
 | --- | --- |
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | A phase name that is not one of the nine. |
+| [V2213](/vc-rs/reference/diagnostics/v2213/) | `firstToken`, `firstAnswerToken` or `perToken` on an api that is not an `sse` api with an `ai` block. |
 | [V2301](/vc-rs/reference/diagnostics/v2301/) | Not a valid duration, such as `soon`. The help reads: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A phase took longer (or shorter) than allowed. |
 
