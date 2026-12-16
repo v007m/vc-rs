@@ -10,6 +10,9 @@ mod grpc_reflection;
 mod grpc_stream;
 mod jwt;
 mod jwt_token;
+mod llm;
+mod llm_anthropic;
+mod llm_openai;
 mod oauth;
 mod openapi;
 mod owned;
@@ -47,6 +50,8 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(grpc_stream::routes())
         .merge(jwt::routes())
         .merge(jwt_token::routes())
+        .merge(llm_anthropic::routes())
+        .merge(llm_openai::routes())
         .merge(oauth::routes(store))
         .merge(openapi::routes(store))
         .merge(scripted::routes(store))
