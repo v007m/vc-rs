@@ -139,6 +139,7 @@ fn labels_checks_by_their_expect_key() {
         (CheckKind::Stdout, "stdout"),
         (CheckKind::Stderr, "stderr"),
         (CheckKind::Ai, "ai.items[*].price[2]"),
+        (CheckKind::Rate, "rate.items[*].price[2]"),
     ];
     for (kind, label) in labels {
         check.kind = kind;

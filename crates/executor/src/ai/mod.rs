@@ -11,12 +11,14 @@ mod normalise;
 mod openai_chat;
 mod openai_responses;
 mod registry;
+mod speed;
 
 use std::fmt;
 
 use serde_json::{Map, Value, json};
 
 pub use registry::{AiFormatFactory, AiFormats};
+pub use speed::add_speed;
 
 /// Reads one provider's answer. Pure: it never sees time, I/O or the network.
 pub trait AiFormat: fmt::Debug + Send + Sync {

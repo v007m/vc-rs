@@ -27,6 +27,7 @@ const kindLabel: Readonly<Record<CheckKind, string>> = {
   [CheckKind.STDOUT]: 'stdout',
   [CheckKind.STDERR]: 'stderr',
   [CheckKind.AI]: 'ai',
+  [CheckKind.RATE]: 'rate',
 };
 
 const decoder = new TextDecoder();

@@ -82,11 +82,13 @@ pub enum CheckKind {
     /// `ai.<path>`: an `ai` api's normalised answer, `response.ai`, matched as `body.match`
     /// matches the body (D1173).
     Ai,
+    /// `rate.<metric>`: an `ai` api's output rate, `rate.outputTokens` tokens a second (D1175).
+    Rate,
 }
 
 impl CheckKind {
     /// Every kind, in `expect` key order.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Status,
         Self::Header,
         Self::Schema,
@@ -105,6 +107,7 @@ impl CheckKind {
         Self::Stdout,
         Self::Stderr,
         Self::Ai,
+        Self::Rate,
     ];
 
     /// The `expect` key it is written under, which the history stores: `body.match`.
@@ -129,6 +132,7 @@ impl CheckKind {
             Self::Stdout => "stdout",
             Self::Stderr => "stderr",
             Self::Ai => "ai",
+            Self::Rate => "rate",
         }
     }
 
@@ -289,7 +293,8 @@ mod tests {
             | CheckKind::ExitCode
             | CheckKind::Stdout
             | CheckKind::Stderr
-            | CheckKind::Ai => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
+            | CheckKind::Ai
+            | CheckKind::Rate => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
         };
         for kind in CheckKind::ALL {
             assert_eq!((listed(kind), CheckKind::from_key(kind.key())), (1, Some(kind)), "{kind:?}");

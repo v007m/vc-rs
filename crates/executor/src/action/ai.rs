@@ -12,7 +12,7 @@ use super::descriptors::Descriptors;
 use super::protocol::{Bound, ProtocolRuntime};
 use super::stream::StreamRuntime;
 use crate::Render;
-use crate::ai::{AiAnswer, AiFormat, AiFormats, AiMismatch};
+use crate::ai::{AiFormat, AiFormats, AiMismatch, AiStreamed, add_speed};
 
 /// A runtime whose responses are read as an `ai` api's answers too.
 #[derive(Debug)]
@@ -30,13 +30,16 @@ impl AiRuntime {
         }
     }
 
-    /// The answer in `root`: its stream's messages when it has them, else its body.
-    fn read(&self, root: &Value) -> Result<AiAnswer, AiMismatch> {
+    /// The answer in `root`: its stream's messages, marked, when it has them, else its body.
+    fn read(&self, root: &Value) -> Result<AiStreamed, AiMismatch> {
         root.get("messages").and_then(Value::as_array).map_or_else(
-            || self.format.whole(root.get("body").unwrap_or(&Value::Null)),
+            || {
+                let answer = self.format.whole(root.get("body").unwrap_or(&Value::Null))?;
+                Ok(AiStreamed { answer, marks: Vec::new() })
+            },
             |messages| {
                 let fields: Vec<_> = messages.iter().filter_map(Value::as_object).collect();
-                self.format.stream(&fields).map(|streamed| streamed.answer)
+                self.format.stream(&fields)
             },
         )
     }
@@ -51,10 +54,13 @@ impl ProtocolRuntime for AiRuntime {
         self.inner.request(render, api, call)
     }
 
-    /// The inner runtime's root with `ai`: the answer, or null when the response does not fit.
+    /// The inner runtime's root with `ai`, the answer or null when the response does not fit,
+    /// and `rate` and a stream's token timings (D1175).
     fn response(&self, exchange: &Exchange) -> Value {
         let mut root = self.inner.response(exchange);
-        let ai = self.read(&root).map_or(Value::Null, |answer| answer.to_json());
+        let read = self.read(&root).ok();
+        add_speed(&mut root, exchange, read.as_ref());
+        let ai = read.map_or(Value::Null, |read| read.answer.to_json());
         if let Some(object) = root.as_object_mut() {
             drop(object.insert("ai".to_owned(), ai));
         }

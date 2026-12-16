@@ -401,6 +401,7 @@ impl serde::Serialize for CheckKind {
             Self::Stdout => "CHECK_KIND_STDOUT",
             Self::Stderr => "CHECK_KIND_STDERR",
             Self::Ai => "CHECK_KIND_AI",
+            Self::Rate => "CHECK_KIND_RATE",
         };
         serializer.serialize_str(variant)
     }
@@ -431,6 +432,7 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
             "CHECK_KIND_STDOUT",
             "CHECK_KIND_STDERR",
             "CHECK_KIND_AI",
+            "CHECK_KIND_RATE",
         ];
 
         struct GeneratedVisitor;
@@ -490,6 +492,7 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
                     "CHECK_KIND_STDOUT" => Ok(CheckKind::Stdout),
                     "CHECK_KIND_STDERR" => Ok(CheckKind::Stderr),
                     "CHECK_KIND_AI" => Ok(CheckKind::Ai),
+                    "CHECK_KIND_RATE" => Ok(CheckKind::Rate),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }

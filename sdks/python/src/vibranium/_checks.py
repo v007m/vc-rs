@@ -13,7 +13,18 @@ from vibranium._site import CallSite, capture_site
 from vibranium._values import Literal as TemplateLiteral
 from vibranium._values import Template
 
-Phase: TypeAlias = Literal["dns", "connect", "tls", "firstByte", "download", "total"]
+Phase: TypeAlias = Literal[
+    "dns",
+    "connect",
+    "tls",
+    "firstByte",
+    "download",
+    "total",
+    "firstToken",
+    "firstAnswerToken",
+    "perToken",
+]
+Rate: TypeAlias = Literal["outputTokens"]
 
 
 @dataclass(frozen=True)
@@ -199,7 +210,13 @@ def stderr() -> CheckSubject:
 
 
 def timing(phase: Phase) -> CheckSubject:
+    """A timing phase: `timing('total').lt('500ms')`; the token phases are an `ai` stream's."""
     return CheckSubject(("timing", phase))
+
+
+def rate(metric: Rate) -> CheckSubject:
+    """An `ai` api's output rate in tokens a second: `rate('outputTokens').gte(20)`."""
+    return CheckSubject(("rate", metric))
 
 
 def body_size() -> CheckSubject:

@@ -194,10 +194,21 @@ export const exitCode = (): CheckSubject => new CheckSubject(['exitCode']);
 export const stdout = (): CheckSubject => new CheckSubject(['stdout']);
 /** A `command:` step's standard error, raw: `stderr().equals('')`. */
 export const stderr = (): CheckSubject => new CheckSubject(['stderr']);
-/** A timing phase: `timing('total').lt('500ms')`. */
+/** A timing phase: `timing('total').lt('500ms')`; the token phases are an `ai` stream's. */
 export const timing = (
-  phase: 'dns' | 'connect' | 'tls' | 'firstByte' | 'download' | 'total',
+  phase:
+    | 'dns'
+    | 'connect'
+    | 'tls'
+    | 'firstByte'
+    | 'download'
+    | 'total'
+    | 'firstToken'
+    | 'firstAnswerToken'
+    | 'perToken',
 ): CheckSubject => new CheckSubject(['timing', phase]);
+/** An `ai` api's output rate in tokens a second: `rate('outputTokens').gte(20)`. */
+export const rate = (metric: 'outputTokens'): CheckSubject => new CheckSubject(['rate', metric]);
 /** The body size: `bodySize().lt('1kb')`. */
 export const bodySize = (): CheckSubject => new CheckSubject(['body', 'size']);
 /** The whole body, compared deeply. */

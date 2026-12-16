@@ -1134,6 +1134,17 @@
             }
           ]
         },
+        "rate": {
+          "$ref": "#/$defs/rate",
+          "description": "An `ai` api's output rate, `response.rate`",
+          "examples": [
+            {
+              "outputTokens": {
+                "$gte": 20
+              }
+            }
+          ]
+        },
         "replace": {
           "default": false,
           "description": "Drop every inherited check and keep only these",
@@ -1579,6 +1590,21 @@
       ],
       "type": "object"
     },
+    "rate": {
+      "additionalProperties": false,
+      "description": "Matchers on an `ai` api's output rate",
+      "properties": {
+        "outputTokens": {
+          "description": "Output tokens a second after the first token; over the whole request for a body that is not streamed",
+          "examples": [
+            {
+              "$gte": 20
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ready": {
       "additionalProperties": false,
       "description": "What a background command waits for: one of `port`, `url` or `log`",
@@ -1866,8 +1892,27 @@
         "download": {
           "description": "Reading the body"
         },
+        "firstAnswerToken": {
+          "description": "An `ai` stream: until the first answer token, after any reasoning"
+        },
         "firstByte": {
           "description": "Until the first response byte"
+        },
+        "firstToken": {
+          "description": "An `ai` stream: until the first reasoning or answer token",
+          "examples": [
+            {
+              "$lt": "800ms"
+            }
+          ]
+        },
+        "perToken": {
+          "description": "An `ai` stream: the mean gap between output tokens after the first",
+          "examples": [
+            {
+              "$lt": "50ms"
+            }
+          ]
         },
         "tls": {
           "description": "TLS handshake"

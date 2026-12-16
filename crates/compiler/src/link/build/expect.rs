@@ -30,6 +30,7 @@ pub fn read(source: &Source<'_>, node: Option<&Node>, origin: Origin) -> Expect 
     reader.keyed(CheckKind::Error, node.get("error"), path);
     reader.matcher(CheckKind::Messages, node.get("messages"), None);
     reader.keyed(CheckKind::Ai, node.get("ai"), path);
+    reader.keyed(CheckKind::Rate, node.get("rate"), |metric| Path { segments: vec![key(metric)] });
     for (kind, key) in [(CheckKind::ExitCode, "exitCode"), (CheckKind::Stdout, "stdout"), (CheckKind::Stderr, "stderr")]
     {
         reader.matcher(kind, node.get(key), None);

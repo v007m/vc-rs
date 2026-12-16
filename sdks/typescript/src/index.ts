@@ -39,6 +39,7 @@ export {
   stdout,
   stderr,
   timing,
+  rate,
   bodySize,
   error,
   errors,

@@ -90,6 +90,7 @@ fn outcome(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> Outcome {
         CheckKind::Stdout => matched(judge, check, at("stdout")),
         CheckKind::Stderr => matched(judge, check, at("stderr")),
         CheckKind::Ai => matched(judge, check, at("ai")),
+        CheckKind::Rate => matched(judge, check, at("rate")),
     }
 }
 

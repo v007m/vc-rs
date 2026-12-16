@@ -26,6 +26,9 @@ expect:
 | `timing.firstByte` | matcher | none | no | From sending the request to the first byte of the response. |
 | `timing.download` | matcher | none | no | Reading the response body. |
 | `timing.total` | matcher | none | no | The whole request. |
+| `timing.firstToken` | matcher | none | no | An api with an `ai` block, streamed over `sse`: from sending the request to the first message carrying answer or reasoning text. |
+| `timing.firstAnswerToken` | matcher | none | no | The same, to the first message carrying answer text; later than `firstToken` when the model reasons first. |
+| `timing.perToken` | matcher | none | no | The mean gap between the answer's output tokens after the first (`usage.outputTokens` of them). |
 
 Durations are a whole number and a unit, with no space: `250ms`, `2s`, `1m`, `12h`, `2d`, or several from the largest to the smallest, `1m30s`. Use them in `$gt`, `$gte`, `$lt`, `$lte` and `$between`. Times are compared in milliseconds.
 
@@ -112,6 +115,7 @@ expect:
 
 - **Merging.** Each phase is its own check. A more specific level replaces the check for that phase only.
 - **Phases that did not happen** read `0`. A `tls` check on an `http` URL sees 0, so `tls: {$lt: 1s}` passes there.
+- **Token timings** are read from when each streamed message arrived, and keep counting across a reconnect. They are null when they cannot be told: no token, an answer the format cannot read, or, for `perToken`, a single token or no `usage.outputTokens`. A whole (unstreamed) answer has none of them; check its `total`, or its output rate with [`expect.rate`](/vc-rs/reference/syntax/expect/).
 - **Timing is noisy.** Keep functional budgets generous. For latency targets under load, use thresholds in a load file instead.
 
 <Aside type="caution">
@@ -122,7 +126,7 @@ expect:
 
 | Code | When |
 | --- | --- |
-| [V1004](/vc-rs/reference/diagnostics/v1004/) | A phase name that is not one of the six. |
+| [V1004](/vc-rs/reference/diagnostics/v1004/) | A phase name that is not one of the nine. |
 | [V2301](/vc-rs/reference/diagnostics/v2301/) | Not a valid duration, such as `soon`. The help reads: write a whole number and a unit: `250ms`, `2s`, `1m`, `12h` or `2d`, or several: `1m30s`. |
 | [V5101](/vc-rs/reference/diagnostics/v5101/) | A phase took longer (or shorter) than allowed. |
 

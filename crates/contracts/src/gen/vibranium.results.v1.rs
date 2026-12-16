@@ -331,6 +331,7 @@ pub enum CheckKind {
     Stdout = 16,
     Stderr = 17,
     Ai = 18,
+    Rate = 19,
 }
 impl CheckKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -358,6 +359,7 @@ impl CheckKind {
             Self::Stdout => "CHECK_KIND_STDOUT",
             Self::Stderr => "CHECK_KIND_STDERR",
             Self::Ai => "CHECK_KIND_AI",
+            Self::Rate => "CHECK_KIND_RATE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -382,6 +384,7 @@ impl CheckKind {
             "CHECK_KIND_STDOUT" => Some(Self::Stdout),
             "CHECK_KIND_STDERR" => Some(Self::Stderr),
             "CHECK_KIND_AI" => Some(Self::Ai),
+            "CHECK_KIND_RATE" => Some(Self::Rate),
             _ => None,
         }
     }

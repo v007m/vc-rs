@@ -22,6 +22,7 @@ import {
   is,
   loadFile,
   messages,
+  rate,
   receive,
   replace,
   reuse,
@@ -166,6 +167,7 @@ const shared: Table = {
     exitCode: () => checks(exitCode().equals(0)),
     headers: () => checks(header('content-type').contains('json')),
     messages: () => checks(messages({ $none: { type: 'close' } })),
+    rate: () => checks(rate('outputTokens').gte(20)),
     replace: () => checks(replace(), status(200)),
     status: () => checks(status(200)),
     statusMessage: () => checks(statusMessage().equals('OK')),
@@ -173,6 +175,9 @@ const shared: Table = {
     stdout: () => checks(stdout().contains('migrated')),
     timing: () => checks(timing('total').lt('1s')),
     trailers: () => checks(trailer('grpc-status').equals('0')),
+  },
+  rate: {
+    outputTokens: () => at(checks(rate('outputTokens').gte(20)), 'rate'),
   },
   script: {
     script: () => at(checks(custom('/hooks/checks.ts#total')), 'custom', 0),
@@ -182,10 +187,19 @@ const shared: Table = {
     vars: () => at(fullTest.build().tree, 'profiles', 0),
   },
   timing: Object.fromEntries(
-    (['connect', 'dns', 'download', 'firstByte', 'tls', 'total'] as const).map((phase) => [
-      phase,
-      () => at(checks(timing(phase).lt('1s')), 'timing'),
-    ]),
+    (
+      [
+        'connect',
+        'dns',
+        'download',
+        'firstAnswerToken',
+        'firstByte',
+        'firstToken',
+        'perToken',
+        'tls',
+        'total',
+      ] as const
+    ).map((phase) => [phase, () => at(checks(timing(phase).lt('1s')), 'timing')]),
   ),
 };
 
@@ -369,6 +383,7 @@ const testTables: Table = {
     timeout: () => testEntry(test('t').call('a').timeout('5s')),
     vars: () => testEntry(test('t').call('a', { a: 1 })),
   },
+  rate: shared.rate as Record<string, Thunk>,
   timing: shared.timing as Record<string, Thunk>,
 };
 
@@ -516,6 +531,7 @@ const apiTables: Table = {
     ]),
   ),
   sse: { reconnect: () => at(fullApi.build().tree, 'sse') },
+  rate: shared.rate as Record<string, Thunk>,
   timing: shared.timing as Record<string, Thunk>,
 };
 

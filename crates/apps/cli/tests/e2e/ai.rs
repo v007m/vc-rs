@@ -1,8 +1,9 @@
 //! `ai` apis (D1171–D1180) against the mock's model routes: `expect.ai` judges the answer's text,
 //! tool calls, finish reason and usage, whole or streamed, `save` reads `response.ai`, a 2xx
 //! answer the format cannot read fails with V5143 while any other status is left to the status
-//! check, and a secret the model repeats is masked in the output and the reports and kept from
-//! the history with the bodies.
+//! check, a stream's token timings and the output rate are read and checked (D1175), and a
+//! secret the model repeats is masked in the output and the reports and kept from the history
+//! with the bodies.
 
 use std::process::Output;
 
@@ -12,7 +13,9 @@ use crate::redaction::{assert_hidden, files, history_text};
 use crate::{CONFIG, Project, said};
 
 /// `assistant#chat` (`openai-chat`, whole), `assistant#claude` (Anthropic, streamed),
-/// `assistant#broken` (`openai-chat`, `?break=shape`) and `assistant#lost` (a route the mock lacks).
+/// `assistant#thinker` and `assistant#counter` (Anthropic, streamed 20ms apart; the first
+/// reasons first, the second answers in 6 tokens), `assistant#broken` (`openai-chat`,
+/// `?break=shape`) and `assistant#lost` (a route the mock lacks).
 const APIS: &str = "\
 baseUrl: ${var.baseUrl}
 ai: {format: openai-chat}
@@ -27,6 +30,20 @@ apis:
     path: /v1/messages
     ai: {format: anthropic}
     body: {model: claude-haiku-4-5, max_tokens: 64, stream: true, messages: [{role: user, content: hello there}]}
+  - id: thinker
+    type: sse
+    method: POST
+    path: /v1/messages
+    query: {delay: '20'}
+    ai: {format: anthropic}
+    body: {model: claude-sonnet-4-5-thinking, max_tokens: 64, stream: true, messages: [{role: user, content: hello there}]}
+  - id: counter
+    type: sse
+    method: POST
+    path: /v1/messages
+    query: {delay: '20'}
+    ai: {format: anthropic}
+    body: {model: claude-haiku-4-5, max_tokens: 64, stream: true, messages: [{role: user, content: count one two three four}]}
   - id: broken
     method: POST
     path: /v1/chat/completions
@@ -97,6 +114,52 @@ async fn a_2xx_answer_that_does_not_fit_fails_with_v5143_and_another_status_is_l
     let (output, _) = run(CONFIG, &unexpected, &[]).await;
     let shown = said(&output);
     assert!(shown.contains("V5101") && !shown.contains("V5143"), "the status check fails it: {shown}");
+}
+
+/// The token timings and rates of each api, checked; the thinker's first token is its
+/// reasoning, the counter's 6 tokens come 20ms apart, and the whole answer's rate is its 3
+/// tokens over `timing.total`.
+const SPEEDS: &str = "\
+tests:
+  - id: reasonsBeforeAnswering
+    call: assistant#thinker
+    expect:
+      timing: {firstToken: {$gt: 0ms}, firstAnswerToken: {$gte: 40ms}}
+      cel: {reasonsFirst: 'response.timing.firstToken < response.timing.firstAnswerToken'}
+      ai: {usage.outputTokens: 5}
+  - id: streamsEachToken
+    call: assistant#counter
+    expect:
+      timing: {firstToken: {$gt: 0ms}, perToken: {$between: [15ms, 60ms]}}
+      rate: {outputTokens: {$gt: 0}}
+      cel: {ratesTheGaps: 'response.rate.outputTokens * response.timing.perToken > 999.0 && response.rate.outputTokens * response.timing.perToken < 1001.0'}
+  - id: answersInOneToken
+    call: assistant#claude
+    body: {model: claude-haiku-4-5, max_tokens: 64, stream: true, messages: [{role: user, content: ' '}]}
+    expect:
+      ai: {text: 'echo:', usage.outputTokens: 1}
+      cel: {noGaps: 'response.timing.perToken == null && response.rate.outputTokens == null'}
+  - id: ratesTheWholeAnswer
+    call: assistant#chat
+    expect:
+      rate: {outputTokens: {$gt: 0}}
+      cel:
+        overTheTotal: 'response.rate.outputTokens * response.timing.total > 2999.0 && response.rate.outputTokens * response.timing.total < 3001.0'
+        noTokenTimings: '!has(response.timing.firstToken)'
+";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stream_s_token_timings_and_the_output_rate_are_read_and_checked() {
+    let (output, _) = run(CONFIG, SPEEDS, &[]).await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let slow = SPEEDS.replace(
+        "rate: {outputTokens: {$gt: 0}}\n      cel: {ratesTheGaps",
+        "rate: {outputTokens: {$gt: 100000}}\n      cel: {ratesTheGaps",
+    );
+    let (output, _) = run(CONFIG, &slow, &[]).await;
+    let shown = said(&output);
+    assert_eq!(output.status.code(), Some(1), "{shown}");
+    assert!(shown.contains("expect.rate.outputTokens"), "{shown}");
 }
 
 const SECRET: &str = "Sx7Q-9vLk-Tz3W-8pRn-Mq2D";

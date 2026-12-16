@@ -48,7 +48,8 @@ fn ai_is(call: ActionId, key: &str, value: &str) -> Check {
 
 fn exchange(code: u16, body: &Value) -> Exchange {
     let request = RenderedRequest::new(http::Method::POST, "http://x/v1/chat/completions".parse().unwrap());
-    let (timing, connection) = (Timing::default(), ConnectionInfo::default());
+    let timing = Timing { total: std::time::Duration::from_secs(2), ..Timing::default() };
+    let connection = ConnectionInfo::default();
     Exchange { request, response: json_response(code, body), timing, connection, messages: Vec::new() }
 }
 
@@ -65,7 +66,7 @@ fn failed_code(report: &ActionReport) -> Option<String> {
 }
 
 #[test]
-fn an_ai_api_s_response_gains_its_answer_or_null_and_any_other_api_s_none() {
+fn an_ai_api_s_response_gains_its_answer_and_rate_or_null_and_any_other_api_s_neither() {
     let (runtimes, descriptors) = (ProtocolRuntimes::standard(), Descriptors::default());
     let (mut fixture, call) = chat(true);
     let api = fixture.api_mut(call).clone();
@@ -78,11 +79,12 @@ fn an_ai_api_s_response_gains_its_answer_or_null_and_any_other_api_s_none() {
     assert_eq!(ai["toolCalls"], json!([]));
     let usage = json!({"inputTokens": 1117, "outputTokens": 46, "cachedTokens": 1024, "cacheWriteTokens": null, "reasoningTokens": 32});
     assert_eq!(ai["usage"], usage);
+    assert_eq!(read["rate"], json!({"outputTokens": 23.0}), "46 output tokens over the 2s whole");
     let unfit = runtimes.response((&api, &descriptors), &exchange(200, &json!({}))).unwrap();
-    assert_eq!(unfit["ai"], Value::Null, "a body the format cannot read");
+    assert_eq!((&unfit["ai"], &unfit["rate"]), (&Value::Null, &json!({"outputTokens": null})), "an unread body");
     let plain = chat(false).0.api_mut(call).clone();
     let read = runtimes.response((&plain, &descriptors), &exchange(200, &whole())).unwrap();
-    assert_eq!(read.get("ai"), None, "no ai block, no ai");
+    assert_eq!((read.get("ai"), read.get("rate")), (None, None), "no ai block, no ai or rate");
 }
 
 #[test]
@@ -109,7 +111,7 @@ fn a_stream_s_answer_is_rebuilt_from_its_messages() {
         inner: ProtocolRuntimes::standard().get(Protocol::Sse).unwrap(),
         format: formats.format(&spec).unwrap(),
     };
-    let answer = runtime.read(&json!({"status": 200, "messages": streamed()})).unwrap();
+    let answer = runtime.read(&json!({"status": 200, "messages": streamed()})).unwrap().answer;
     assert_eq!((answer.text.as_str(), answer.finish_reason.as_deref()), ("echo: hello", Some("stop")));
     let broken = json!({"status": 200, "messages": [{"event": "message", "data": {"object": "nope"}}]});
     assert_eq!(runtime.errors(&broken).map_err(|failure| failure.code), Err(Some(Code::V5143.to_string())));

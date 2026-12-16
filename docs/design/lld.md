@@ -435,7 +435,13 @@ pub struct AiMismatch {                   // a path in the `response` root: `bod
 // `AiRuntime` (`action/ai.rs`) decorates the api's bound runtime when it has an `ai` block whose
 // format the registry has: `ProtocolRuntimes` (which holds `AiFormats::standard()`) wraps in
 // `bound` and `response`, so a call, the call report and `vc call` see the same root. `response`
-// adds `ai` (the answer, or null), read from `messages` when the root has them, else from `body`;
+// adds `ai` (the answer, or null), read from `messages` when the root has them, else from `body`,
+// and `ai::add_speed` (`ai/speed.rs`) adds `rate` and, on a stream, the token timings (D1175):
+// `TokenTimes::of` pairs each `AiMark` with its message's `at`; `timing.firstToken`,
+// `firstAnswerToken` and `perToken` ((last − first) / (outputTokens − 1)) go in as ms or null, and
+// `rate.outputTokens` is (outputTokens − 1) / (last − first) a second, or outputTokens / total on
+// a whole body; null without a count, with one token, or when no time passed. `CheckKind::Rate`
+// reads `rate` as `Timing` reads `timing`;
 // `errors` is V5143 for a 2xx root whose `ai` is null, with the mismatch as its message; any other
 // status is left to the status check. `Held` judges an `ai` api with kind `Ai` (readable "an answer
 // in the api's `ai.format`"), so the V5143 result stands in place of its `expect.ai` checks and
@@ -562,7 +568,7 @@ The HTTP version of an exchange (`Http1`, `Http2`, in `ConnectionInfo`) is a dif
 pub struct Expect { pub checks: Vec<Check> }
 
 pub struct Check {
-    pub kind: CheckKind,                  // Status, Header, Schema, Match, Equals, Size, Timing, Cel, Custom, Errors, Error, Messages, ExitCode, Stdout, Stderr, Ai
+    pub kind: CheckKind,                  // Status, Header, Schema, Match, Equals, Size, Timing, Cel, Custom, Errors, Error, Messages, ExitCode, Stdout, Stderr, Ai, Rate
     pub target: Option<Path>,             // e.g. body.items[*].price
     pub matcher: Matcher,                 // a registered matcher with its compiled argument
     pub origin: Origin,                   // Api(ApiId) | Test(TestId) | Action(ActionId)
@@ -999,7 +1005,7 @@ pub struct StreamMessage {
 }
 ```
 
-`at` is stamped by the stream driver (`Session::take` in `action/stream_call.rs`) as the opening's `first_byte` plus the time since the opening arrived, and a reconnect keeps counting from the first request, so the times of one call never go back. It is not a field, so `response.messages` and the message matchers do not see it.
+`at` is stamped by the stream driver (`Session::take` in `action/stream_call.rs`) as the opening's `first_byte` plus the time since the opening arrived, and a reconnect keeps counting from the first request, so the times of one call never go back; an `ai` api's token timings read it. It is not a field, so `response.messages` and the message matchers do not see it.
 
 The wire types live in `vc-model` (`exchange.rs`) and use `http` and `bytes` types (D111); their `Debug` output shows header names but never values. `TransportError` (in `vc-interfaces`) is `InvalidRequest`, `Dns`, `Connect`, `Tls`, `Timeout` (V5104), `Protocol`, `BodyTooLarge`, `Decode` or `ClientCertRejected` (V5127); all but `Timeout` and `ClientCertRejected` are V5105. A plugin call (D1166) adds `Plugin` (the `PluginError`'s own code, V5118 or V5119), `NotAResponse` (V5141) and `Ungranted` (V5142). A status code is never an error. `RenderedRequest::plugin_target` reads a `vc-plugin://<plugin>/<type>` address, and `RenderedRequest::shown` gives what events and reports show for a request: its method and URL, or, for a plugin call, no method and `<plugin>/<type>`.
 

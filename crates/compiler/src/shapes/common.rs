@@ -79,6 +79,8 @@ shape! {
         types::key("ai", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
             .doc("An `ai` api's answer, `response.ai`: a matcher at a path in it (`text`, `toolCalls`, `finishReason`, `usage.outputTokens`), as `body.match`")
             .example("{text: {$contains: Paris}, finishReason: stop}"),
+        types::key("rate", Ty::Obj(rate)).doc("An `ai` api's output rate, `response.rate`")
+            .example("{outputTokens: {$gte: 20}}"),
         types::key("messages", Ty::Matcher(Unit::Messages))
             .doc("A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`")
             .example("{none: {data: {match: {type: error}}}}"),
@@ -128,6 +130,21 @@ shape! {
         types::key("firstByte", Ty::Matcher(Unit::Duration)).doc("Until the first response byte"),
         types::key("download", Ty::Matcher(Unit::Duration)).doc("Reading the body"),
         types::key("total", Ty::Matcher(Unit::Duration)).doc("The whole request").example("{$lt: 500ms}"),
+        types::key("firstToken", Ty::Matcher(Unit::Duration))
+            .doc("An `ai` stream: until the first reasoning or answer token").example("{$lt: 800ms}"),
+        types::key("firstAnswerToken", Ty::Matcher(Unit::Duration))
+            .doc("An `ai` stream: until the first answer token, after any reasoning"),
+        types::key("perToken", Ty::Matcher(Unit::Duration))
+            .doc("An `ai` stream: the mean gap between output tokens after the first").example("{$lt: 50ms}"),
+    ])
+}
+
+shape! {
+    /// `expect.rate`: an `ai` api's output rate (D1175).
+    rate = Shape::new("rate", "Matchers on an `ai` api's output rate", &[
+        types::key("outputTokens", Ty::Matcher(Unit::Plain))
+            .doc("Output tokens a second after the first token; over the whole request for a body that is not streamed")
+            .example("{$gte: 20}"),
     ])
 }
 

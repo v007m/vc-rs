@@ -34,12 +34,13 @@ apis:
 | `headers` | map of header name to literal or matcher | none | no | Names are case-insensitive. See [headers](/vc-rs/reference/syntax/expect-headers/). |
 | `trailers` | map of trailer name to literal or matcher | none | no | A `grpc` response's trailers. Names are case-insensitive. See [grpc](/vc-rs/reference/syntax/grpc/). |
 | `body` | map with `match`, `equals`, `schema`, `size` | none | no | See [body](/vc-rs/reference/syntax/expect-body/). `body.size` is a matcher on the body size, such as `$lt: 2kb`; see [size](/vc-rs/reference/syntax/body-size/). |
-| `timing` | map of phase to matcher | none | no | `dns`, `connect`, `tls`, `firstByte`, `download`, `total`. See [timing](/vc-rs/reference/syntax/timing/). |
+| `timing` | map of phase to matcher | none | no | `dns`, `connect`, `tls`, `firstByte`, `download`, `total`, and on an `ai` api streamed over `sse`, `firstToken`, `firstAnswerToken`, `perToken`. See [timing](/vc-rs/reference/syntax/timing/). |
 | `cel` | map of label to CEL expression | none | no | Each must be true. See [cel](/vc-rs/reference/syntax/cel/). |
 | `custom` | list of `script: path#export` | none | no | A hook function decides. See [custom](/vc-rs/reference/syntax/custom/). |
 | `errors` | `[]`, `{$empty: false}`, list or matcher | any error fails the call | no | A `graphql` api's GraphQL errors; V2213 on an `http` one. See [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors). |
 | `error` | map of paths to values or matchers | an `error` fails the call | no | A `jsonrpc` answer's `error`, matched as `body.match` matches the body; V2213 on any other api. See [jsonrpc](/vc-rs/reference/syntax/jsonrpc/#checking-the-error). |
 | `ai` | map of paths to values or matchers | none | no | The answer of an api with an `ai` block, `response.ai` (`text`, `toolCalls`, `finishReason`, `model`, `usage`), matched as `body.match` matches the body; only on an `http` or `sse` api (else V2213). A 2xx response its format cannot read fails with [V5143](/vc-rs/reference/diagnostics/v5143/). |
+| `rate` | map of metric to matcher | none | no | How fast an api with an `ai` block answered, `response.rate`: `outputTokens`, the output tokens a second after the first token (on a whole body, over the total time); null when it cannot be told. Only on an `http` or `sse` api (else V2213). Example: `rate: {outputTokens: {$gte: 20}}`. |
 | `messages` | matcher on the list of messages | none | no | The messages a stream call received; only on an `sse`, `websocket` or streaming `grpc` api (else V2213). |
 | `replace` | boolean | `false` | no | Drop every inherited check. See [replace](/vc-rs/reference/syntax/replace/). |
 | `exitCode` | number or matcher | a nonzero exit fails the step (V5110) | no | A `command:` step's exit code, `null` when a signal ended it; only on a `command:` step (else V2213). See [command](/vc-rs/reference/syntax/command/#check-and-save-its-output). |

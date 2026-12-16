@@ -44,6 +44,8 @@ class CheckKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CHECK_KIND_EXIT_CODE: _ClassVar[CheckKind]
     CHECK_KIND_STDOUT: _ClassVar[CheckKind]
     CHECK_KIND_STDERR: _ClassVar[CheckKind]
+    CHECK_KIND_AI: _ClassVar[CheckKind]
+    CHECK_KIND_RATE: _ClassVar[CheckKind]
 
 class Protocol(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -79,6 +81,8 @@ CHECK_KIND_ERROR: CheckKind
 CHECK_KIND_EXIT_CODE: CheckKind
 CHECK_KIND_STDOUT: CheckKind
 CHECK_KIND_STDERR: CheckKind
+CHECK_KIND_AI: CheckKind
+CHECK_KIND_RATE: CheckKind
 PROTOCOL_UNSPECIFIED: Protocol
 PROTOCOL_HTTP1: Protocol
 PROTOCOL_HTTP2: Protocol

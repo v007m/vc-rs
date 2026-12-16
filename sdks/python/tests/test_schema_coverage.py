@@ -34,6 +34,7 @@ from vibranium import (
     is_,
     load_file,
     messages,
+    rate,
     receive,
     replace,
     reuse,
@@ -164,6 +165,7 @@ SHARED: Table = {
         "exitCode": lambda: checks(exit_code().equals(0)),
         "headers": lambda: checks(header("content-type").contains("json")),
         "messages": lambda: checks(messages({"$none": {"type": "close"}})),
+        "rate": lambda: checks(rate("outputTokens").gte(20)),
         "replace": lambda: checks(replace(), status(200)),
         "status": lambda: checks(status(200)),
         "statusMessage": lambda: checks(status_message().equals("OK")),
@@ -172,10 +174,21 @@ SHARED: Table = {
         "timing": lambda: checks(timing("total").lt("1s")),
         "trailers": lambda: checks(trailer("grpc-status").equals("0")),
     },
+    "rate": {"outputTokens": lambda: at(checks(rate("outputTokens").gte(20)), "rate")},
     "script": {"script": lambda: at(checks(custom("/hooks/checks.ts#total")), "custom", 0)},
     "timing": {
         phase: (lambda p=phase: at(checks(timing(p).lt("1s")), "timing"))  # type: ignore[misc]
-        for phase in ["connect", "dns", "download", "firstByte", "tls", "total"]
+        for phase in [
+            "connect",
+            "dns",
+            "download",
+            "firstAnswerToken",
+            "firstByte",
+            "firstToken",
+            "perToken",
+            "tls",
+            "total",
+        ]
     },
 }
 
@@ -292,6 +305,7 @@ TEST_TABLES: Table = {
         "timeout": lambda: built(test("t").call("a").timeout("5s")),
         "vars": lambda: built(test("t").call("a", {"a": 1})),
     },
+    "rate": SHARED["rate"],
     "timing": SHARED["timing"],
 }
 
@@ -434,6 +448,7 @@ API_TABLES: Table = {
         ["headers", "include", "openapi", "operations"], lambda: at(tree(full_api), "source")
     ),
     "sse": {"reconnect": lambda: at(tree(full_api), "sse")},
+    "rate": SHARED["rate"],
     "timing": SHARED["timing"],
 }
 

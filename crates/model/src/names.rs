@@ -271,6 +271,7 @@ fn parts_of(kind: CheckKind, target: Option<&Path>) -> (&'static str, Option<Str
             | CheckKind::Match
             | CheckKind::Error
             | CheckKind::Ai
+            | CheckKind::Rate
             | CheckKind::Timing
             | CheckKind::Cel
     );

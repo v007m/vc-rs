@@ -159,10 +159,11 @@ fn no_type_takes_a_command_steps_checks() {
 }
 
 #[test]
-fn only_http_and_sse_apis_take_ai_and_expect_ai() {
+fn only_http_and_sse_apis_take_ai_and_expect_ai_and_rate() {
     let (api, expect) = (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect);
     for (protocol, keys) in PROTOCOL_KEYS {
-        let takes = matches!(protocol, Protocol::Http | Protocol::Sse);
-        assert_eq!([keys.takes(api, "ai"), keys.takes(expect, "ai")], [takes; 2], "{protocol:?}");
+        let ai_type = matches!(protocol, Protocol::Http | Protocol::Sse);
+        let allowed = [keys.takes(api, "ai"), keys.takes(expect, "ai"), keys.takes(expect, "rate")];
+        assert_eq!(allowed, [ai_type; 3], "{protocol:?}");
     }
 }

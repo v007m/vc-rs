@@ -48,6 +48,7 @@ enum CheckKind {
   CHECK_KIND_STDOUT = 16;
   CHECK_KIND_STDERR = 17;
   CHECK_KIND_AI = 18;
+  CHECK_KIND_RATE = 19;
 }
 
 // The HTTP version a call used.
