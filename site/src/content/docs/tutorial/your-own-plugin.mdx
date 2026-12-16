@@ -1,0 +1,395 @@
+---
+title: "Build and use your own plugin"
+description: Write an executor plugin in Python that adds the api type kv, install it with vc plugin add, call it from an api file and a test, and fix the errors a plugin type can raise.
+sidebar: { order: 22, label: "22. Build and use your own plugin" }
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+The shop keeps each shopper's cart in a key-value store, and the store does not speak HTTP. No built-in api type can reach it. An **executor plugin** fills that gap: a small program you write adds a new api `type`, and from then on its apis are called, checked and chained like any other.
+
+You will:
+
+- write a plugin manifest that adds the api type `kv`, with a schema for its block
+- write the program that answers each call, in plain Python
+- install it with `vc plugin add` and grant it a secret
+- write an api file of `type: kv` and a test that expects and saves
+- break it four ways and read each error
+
+This takes about ten minutes.
+
+<Aside type="note" title="Local only">
+A plugin is a program on your machine, so the browser runner cannot start one. Run this chapter with `vc` and `python3`.
+</Aside>
+
+## How an executor plugin works
+
+`vc` starts the plugin once per run and talks to it over stdin and stdout with JSON-RPC (see [the protocol](/vc-rs/reference/plugins/protocol/)). For each attempt of a call to an api of its type, `vc` renders the api's block, the `kv:` block here, and sends it as `executor/send`. The plugin answers with a `status`, `headers` and a `body`, and from there the response is read as an HTTP response is: `expect`, `save`, `retry`, hooks and redaction all work as before.
+
+The plugin's store lives in memory, so a value put in one call is there for the next only while the run lasts. That is enough to test a put, a get and a delete in one test.
+
+## Build it
+
+<Steps>
+
+1. **Write the manifest.** It says how to start the program, what the program may reach, and which api types it adds. Each type has a JSON Schema for its block, so `vc check` can check a block before anything runs.
+
+   ```yaml title="plugins/kv/vibranium.plugin.yaml"
+   id: kv
+   version: 0.1.0
+   type: executor
+   entry:
+     command: python3
+     args: [kv.py]
+   permissions:
+     secrets: [KV_TOKEN]
+   types:
+     - name: kv
+       schema:
+         type: object
+         required: [op, key, token]
+         additionalProperties: false
+         properties:
+           op: {enum: [get, put, delete]}
+           key: {type: string}
+           value: {type: string}
+           token: {type: string}
+   ```
+
+   The store wants a token on each call, so the plugin asks for the secret `KV_TOKEN`. A plugin is sent only the secrets its manifest asks for and you approve.
+
+2. **Write the program.** It reads framed JSON-RPC from stdin and answers on stdout. `executor/send` brings the rendered block as `request`; the answer's `status` is `200` when left out.
+
+   ```python title="plugins/kv/kv.py"
+   """An executor plugin: the api type `kv`, a key-value store kept in memory for one run."""
+   import json
+   import sys
+
+   store = {}
+
+
+   def read():
+       length = None
+       while True:
+           line = sys.stdin.buffer.readline()
+           if not line:
+               return None
+           line = line.strip()
+           if not line:
+               break
+           name, _, value = line.decode().partition(":")
+           if name.strip().lower() == "content-length":
+               length = int(value)
+       return json.loads(sys.stdin.buffer.read(length))
+
+
+   def send(message):
+       body = json.dumps(dict(message, jsonrpc="2.0")).encode()
+       sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n%s" % (len(body), body))
+       sys.stdout.buffer.flush()
+
+
+   def execute(request):
+       if not request["token"]:
+           return {"status": 401, "body": {"error": "no token"}}
+       op, key = request["op"], request["key"]
+       if op == "put":
+           store[key] = request.get("value", "")
+           return {"status": 201, "body": {"stored": True}}
+       if op == "delete":
+           return {"status": 204 if store.pop(key, None) is not None else 404}
+       if key not in store:
+           return {"status": 404, "body": {"error": f"no value for {key}"}}
+       return {"headers": {"x-kv-size": str(len(store))}, "body": {"key": key, "value": store[key]}}
+
+
+   def answer(method, params):
+       if method == "executor/send":
+           return execute(params["request"])
+       return {}
+
+
+   while True:
+       message = read()
+       if message is None:
+           break
+       if "id" in message and "method" in message:
+           send({"id": message["id"], "result": answer(message["method"], message.get("params") or {})})
+   ```
+
+   The schema already promised `op`, `key` and `token`, so the program does not check them again.
+
+3. **Write the api file.** `type: kv` at the top makes every api in the file a `kv` api. A `kv:` block at the file level is merged into each api's block, so the token is written once. Each api fills in the rest from its vars.
+
+   ```yaml skip title="services/cache/cache.api.yaml"
+   type: kv
+   kv: {token: "${secret.KV_TOKEN}"}
+   apis:
+     - id: putValue
+       name: Put a value
+       kv: {op: put, key: "${var.key}", value: "${var.value}"}
+       expect:
+         status: 201
+     - id: getValue
+       name: Get a value
+       kv: {op: get, key: "${var.key}"}
+     - id: deleteValue
+       name: Delete a value
+       kv: {op: delete, key: "${var.key}"}
+   ```
+
+   Declare the secret next to the shop's other one, and put its value in `.env`, as in [chapter 11](/vc-rs/tutorial/secrets-and-oauth/):
+
+   ```dotenv title=".env.schema (excerpt)"
+   DEMO_CLIENT_SECRET=
+   KV_TOKEN=
+   ```
+
+4. **Write a test.** It puts a cart, reads it back with a check on the status, a header and the body, saves the value, and then deletes the cart and makes sure it is gone.
+
+   ```yaml skip title="services/cache/values.test.yaml"
+   tests:
+     - id: readsBackWhatItStored
+       name: Reads back what it stored
+       steps:
+         - call: cache#putValue
+           vars: {key: cart, value: three-items}
+         - call: cache#getValue
+           vars: {key: cart}
+           expect:
+             status: 200
+             headers: {x-kv-size: "1"}
+             body: {match: {key: cart, value: three-items}}
+           save: {cartValue: "${response.body.value}"}
+         - call: cache#putValue
+           vars: {key: backup, value: "${var.cartValue}"}
+         - call: cache#deleteValue
+           vars: {key: cart}
+           expect:
+             status: 204
+         - call: cache#getValue
+           vars: {key: cart}
+           expect:
+             status: 404
+   ```
+
+5. **Check it.** `vc` does not know the type yet, because nothing installed the plugin:
+
+   ```console
+   $ vc check
+   error[V2302]: expected one of `http`, `graphql`, `sse`, `websocket`, `grpc`, `jsonrpc`, found `kv`
+    --> services/cache/cache.api.yaml:1:7
+     |
+   1 | type: kv
+     |       ^^ not a known value
+     = help: expected one of `http`, `graphql`, `sse`, `websocket`, `grpc`, `jsonrpc`
+     = help: a plugin type needs `vc plugin add <source>`
+
+   error[V1005]: an api needs `path`
+    --> services/cache/cache.api.yaml:4:5
+     |
+   4 |   - id: putValue
+     |     ^^ `path` is missing
+     = help: add `path: /users/${var.userId}`: appended to `baseUrl`
+
+   error[V1005]: an api needs `path`
+    --> services/cache/cache.api.yaml:9:5
+     |
+   9 |   - id: getValue
+     |     ^^ `path` is missing
+     = help: add `path: /users/${var.userId}`: appended to `baseUrl`
+
+   error[V1005]: an api needs `path`
+     --> services/cache/cache.api.yaml:12:5
+      |
+   12 |   - id: deleteValue
+      |     ^^ `path` is missing
+      = help: add `path: /users/${var.userId}`: appended to `baseUrl`
+
+   4 errors · 0 warnings · 30 files checked
+   more checks run once these are fixed
+   ```
+
+   [V2302](/vc-rs/reference/diagnostics/v2302/) lists the types `vc` knows. Not knowing `kv`, it reads the apis as HTTP ones, which need a `path`; those errors go away with the first.
+
+6. **Install the plugin.** `vc plugin add` shows what the plugin runs, the types it adds and what it asks to reach. `--yes` approves it here; leave it out to be asked.
+
+   ```console
+   $ vc plugin add path:plugins/kv --yes
+   kv 0.1.0 · executor plugin from path:plugins/kv (plugins/kv)
+     runs: python3 kv.py
+     adds api types: kv
+     asks to reach: secret KV_TOKEN
+   ✓ added plugin kv from path:plugins/kv
+   ```
+
+   It did three things. It installed a copy in `.vibranium/plugins/kv/`, added the plugin to the config's `plugins:` list, and recorded your approval in `vibranium.lock`, which you commit:
+
+   ```yaml title="vibranium.config.yaml (excerpt)"
+   plugins:
+     # kv · executor plugin · keys: https://v007m.github.io/vc-rs/reference/config/plugins/
+     - id: kv
+       source: path:plugins/kv
+   ```
+
+   ```yaml title="vibranium.lock"
+   # The plugins `vc plugin add` approved, with what each may reach. Written by vc; commit it and
+   # review changes to it like code. A run refuses a plugin that asks for more than this grants.
+   lockVersion: 1
+   plugins:
+     - id: kv
+       source: path:plugins/kv
+       resolved: plugins/kv
+       integrity: blake3-d9b61382f336b26ffb3937594607512f9e135a2e47b5965c0da3dfc4ee90097b
+       types: [kv]
+       permissions:
+         hosts: []
+         secrets: [KV_TOKEN]
+         files: []
+   ```
+
+   The lock names the types and the grants. If the plugin later asks for more, or its files change, a run refuses it until you `vc plugin add` it again and look at what changed.
+
+7. **Check and run.** Now `vc check` knows the type, and checks each `kv:` block against the schema in the manifest:
+
+   ```console
+   $ vc check
+   0 errors · 0 warnings · 30 files checked
+   $ vc run cache.values
+   plan  1 test in 1 file · profile dev
+
+   ✓ cache.values#readsBackWhatItStored — Reads back what it stored   64ms
+
+   1 passed                                                     66ms · profile dev
+   reports  ~/shop/.vibranium/reports/74/{ctrf.json,junit.xml,index.html}
+   ```
+
+   `vc call` sends one api, as it does an HTTP one:
+
+   ```console
+   $ vc call cache#putValue --var key=cart --var value=three-items
+   201 Created · 29 ms · api expect passed
+   {
+     "stored": true
+   }
+   ```
+
+</Steps>
+
+<Aside type="note" title="What just happened">
+The plugin added a type, and the type became an api like the others. The api file says how to call it, in the plugin's own words, and the test says what to expect. `vc check` read the type's schema from the installed plugin, so a wrong block is caught before anything runs. At run time `vc` started `python3 kv.py` once, sent it one `executor/send` per attempt, and read each answer as a response. The plugin was sent each rendered block and the api's ID, and of the project's secrets only the one you granted it.
+</Aside>
+
+## Break it
+
+Each of these is a mistake a plugin type makes easy. Make it, read the error, and put the file back.
+
+<Steps>
+
+1. **A block that does not fit the schema.** Change `getValue`'s `op: get` to `op: fetch`:
+
+   ```console
+   $ vc check
+   error[V2326]: the `kv` block does not fit plugin `kv`'s schema at `/op`: value is not one of "get", "put" or "delete"
+     --> services/cache/cache.api.yaml:11:14
+      |
+   11 |     kv: {op: fetch, key: "${var.key}"}
+      |              ^^^^^ does not fit the schema
+      = help: write the block as the `kv` schema in plugin `kv`'s manifest asks
+
+   1 error · 0 warnings · 30 files checked
+   more checks run once these are fixed
+   ```
+
+   [V2326](/vc-rs/reference/diagnostics/v2326/) points at the value and quotes the schema's rule. Fix the block, or, if the plugin should accept it, change the schema and `vc plugin add` the plugin again.
+
+2. **A secret the plugin was not granted.** Declare a second secret, `ADMIN_TOKEN=` in `.env.schema`, and write it in the file-level block in place of `KV_TOKEN`:
+
+   ```console
+   $ vc check
+   error[V2327]: `${secret.ADMIN_TOKEN}` is not granted to plugin `kv`, so the plugin cannot be sent it
+    --> services/cache/cache.api.yaml:2:14
+     |
+   2 | kv: {token: "${secret.ADMIN_TOKEN}"}
+     |              ^^^^^^^^^^^^^^^^^^^^^ not granted in vibranium.lock
+     = help: list `ADMIN_TOKEN` under `permissions.secrets` in the plugin's manifest and `vc plugin add` it again, or leave the secret out
+
+   1 error · 0 warnings · 30 files checked
+   more checks run once these are fixed
+   ```
+
+   [V2327](/vc-rs/reference/diagnostics/v2327/) keeps a secret from reaching a program you did not approve for it. To grant it, add it to the manifest's `permissions.secrets` and run `vc plugin add path:plugins/kv` again, which shows the new grant before it records it.
+
+3. **A secret passed through a var.** `vc check` sees `${secret.X}` written in a block, but not a secret that arrives through a var. Put the shop's other secret in a var and use the var:
+
+   ```yaml skip title="services/cache/cache.api.yaml (excerpt)"
+   type: kv
+   vars: {kvToken: "${secret.DEMO_CLIENT_SECRET}"}
+   kv: {token: "${var.kvToken}"}
+   ```
+
+   The check passes, and the run stops the call before it is sent:
+
+   ```console
+   $ vc run cache.values
+   plan  1 test in 1 file · profile dev
+
+   ✕ cache.values#readsBackWhatItStored — Reads back what it stored    0ms
+     error[V5142]: the request to plugin `kv` holds the value of secret `DEMO_CLIENT_SECRET`, which `vibranium.lock` does not grant it; nothing was sent: list `DEMO_CLIENT_SECRET` under the plugin's `permissions.secrets` and run `vc plugin add` again, or leave it out of the request
+        = at: call cache#putValue
+
+   0 passed · 1 failed                                          0ms · profile dev
+   reports  ~/shop/.vibranium/reports/75/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   [V5142](/vc-rs/reference/diagnostics/v5142/) is a safety net: before each send, `vc` looks for the value of every secret the lock does not grant. It finds the value as written, not one a pipe changed, so write `${secret.X}` in the block itself, where `vc check` can see it.
+
+4. **A plugin the run does not load.** Delete the `plugins:` entry from `vibranium.config.yaml`. The lock still knows the type, so the files still parse, but no run starts the plugin:
+
+   ```console
+   $ vc check
+   warning[V5120]: a run cannot use plugin `kv`, which adds type `kv`: not listed in `plugins:` in vibranium.config.yaml
+    --> services/cache/cache.api.yaml:1:7
+     |
+   1 | type: kv
+     |       ^^ its block is not checked
+     = note: the run goes on; each call to an api of this type fails (V5118)
+     = help: list it in `plugins:` in vibranium.config.yaml: `- id: kv`
+
+   0 errors · 1 warning · 30 files checked
+   $ vc run cache.values
+   plan  1 test in 1 file · profile dev
+
+   ✕ cache.values#readsBackWhatItStored — Reads back what it stored    0ms
+     error[V5118]: plugin `kv` could not start: no executor plugin of that ID is ready in this run
+        = at: call cache#putValue
+
+   0 passed · 1 failed                                          0ms · profile dev
+   reports  ~/shop/.vibranium/reports/76/{ctrf.json,junit.xml,index.html}
+   next     vc run --failed
+   ```
+
+   [V5120](/vc-rs/reference/diagnostics/v5120/) is a warning, not an error, so a project still checks on a machine that lacks one plugin. A teammate who clones the repo gets V5120 too, saying the plugin is not installed, until they run `vc plugin add path:plugins/kv`. Put the entry back.
+
+</Steps>
+
+## Tips
+
+- **Your editor flags the `kv:` block.** The [JSON Schemas](/vc-rs/reference/schemas/) an editor uses know only the built-in types, and they stay closed so that a typo in a key is caught. `vc check` is what checks a plugin type's block, against the plugin's own schema.
+- **`vc plugin list` shows what is installed**, with the types each plugin adds: `kv  executor 0.1.0  path:plugins/kv  ready  may reach: secret KV_TOKEN  api types: kv`.
+- **A plugin that fails** fails the call that used it, with [V5118](/vc-rs/reference/diagnostics/v5118/) for an error or a crash, [V5104](/vc-rs/reference/diagnostics/v5104/) for a timeout, and [V5141](/vc-rs/reference/diagnostics/v5141/) for an answer that is not a response. The call's `retry` applies as it does to HTTP.
+- **`vc mock` does not serve plugin types.** `vc run`, `vc call` and `vc load` all do.
+- **Ship it** the way you ship code: commit the plugin folder, the config and `vibranium.lock`. Not `.vibranium/`, which `vc plugin add` fills on each machine.
+
+<Aside type="note" title="Coming later">
+Executor plugins add api types. Scorer plugins, which add ways to judge a response, arrive with milestone E9.
+</Aside>
+
+## Go deeper
+
+- [Write a plugin](/vc-rs/reference/plugins/writing-a-plugin/) builds a reporter and an auth plugin the same way.
+- [`vibranium.plugin.yaml`](/vc-rs/reference/plugins/manifest/) covers every manifest key, `types` included.
+- [Protocol](/vc-rs/reference/plugins/protocol/#executorsend) gives `executor/send`'s request and answer in full.
+- [Permissions](/vc-rs/reference/plugins/permissions/) and [`vibranium.lock`](/vc-rs/reference/plugins/vibranium-lock/) explain what a plugin may reach and how the lock records it.
+- [`vc plugin`](/vc-rs/reference/plugins/commands/) lists `add`, `list` and `remove`.

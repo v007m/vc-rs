@@ -34,6 +34,7 @@ On macOS a plugin runs under `sandbox-exec`, and on Linux under Landlock (best e
 - **No more than approved.** A run refuses a plugin whose manifest asks for anything beyond its lock entry, in any of the three lists.
 - **Unchanged files.** For a `path:` plugin, a run refuses it (V5118) when its installed files no longer match the lock's `blake3-…` hash.
 - **Secrets.** `secrets/get` answers only for a secret the manifest declares, the lock grants and the run has. Anything else gets JSON-RPC error `-32001`.
+- **Secrets in an executor plugin's request.** A `${secret.X}` in an api's plugin block (`kv:`) reaches the plugin only when the lock grants `X`; `vc check` reports one it does not as [V2327](/vc-rs/reference/diagnostics/v2327/). Before each `executor/send`, `vc` also looks in the rendered request for the value of every secret the lock does not grant, such as one that came through a var, and sends nothing when it finds one ([V5142](/vc-rs/reference/diagnostics/v5142/)).
 - **Network and files.** The OS refuses the plugin any project path outside `files` and its own folders, and the network when `hosts` is empty. A plugin that runs unconfined (Linux without Landlock, or the user's `plugins.allowUnconfined` opt-out) prints one warning per run.
 - **A small environment.** The process gets only `PATH`, `HOME`, `USER`, `LANG`, `TMPDIR`, `TEMP`, `TMP`, `SYSTEMROOT` and `USERPROFILE` (those that are set), plus `VC_PLUGIN_DATA`. It never gets the run's secrets through the environment.
 
@@ -128,9 +129,12 @@ auth:
 | --- | --- |
 | [V5118](/vc-rs/reference/diagnostics/v5118/) | A plugin asked for a secret it was not granted, or its files changed since approval |
 | [V5119](/vc-rs/reference/diagnostics/v5119/) | A plugin cannot be confined on macOS, so it is not started |
+| [V2327](/vc-rs/reference/diagnostics/v2327/) | An api's plugin block writes a `${secret.X}` the lock does not grant that plugin |
+| [V5142](/vc-rs/reference/diagnostics/v5142/) | A request to an executor plugin holds the value of a secret the lock does not grant it, so it is not sent |
 
 ## Related
 
+- [Build and use your own plugin](/vc-rs/tutorial/your-own-plugin/): granting an executor plugin a secret
 - [vibranium.lock](/vc-rs/reference/plugins/vibranium-lock/)
 - [vibranium.plugin.yaml](/vc-rs/reference/plugins/manifest/)
 - [Protocol](/vc-rs/reference/plugins/protocol/)

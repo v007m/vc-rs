@@ -372,10 +372,12 @@ type: kv                       # added by plugin kv: vc plugin add path:plugins/
 kv: {namespace: sessions}      # defaults for every api in the file
 apis:
   - id: getSession
-    kv: {op: get, key: "${vars.sessionId}", token: "${secret.KV_TOKEN}"}
+    kv: {op: get, key: "${var.sessionId}", token: "${secret.KV_TOKEN}"}
     expect:
-      body: {active: true}
+      body: {match: {active: true}}
 ```
+
+At run time each attempt of a call to a plugin api sends its rendered block to the plugin as `executor/send` (`{api, type, request, timeoutMs}`), and the plugin answers `{status, headers, body}` (`status` is 200 when left out), read as `response.*` as an HTTP response is: a text `body` is a text body, any other JSON a JSON body (D1166). The call goes through the run's transport, so `retry`, hooks, timing, the body size limit, per-host limits and redaction apply unchanged. A plugin error or crash is V5118, an answer that is not a response V5141, and a call past its `timeout` V5104 (a late answer is dropped and the plugin keeps running). Before the call is sent, the request is searched for the value of every run secret the lock does not grant the plugin, such as one reached through a var; a match is V5142, names the secret but never its value, and nothing is sent. It is a safety net: a value a pipe changed (`base64`, `sha256`) is not found (D1169). Plugin apis work under `vc run`, `vc call` and `vc load`, not `vc mock`; events and reports name the call `<plugin>/<type>` (`kv/kv`) with no method. A plugin api has no response `format` yet: that waits for scorer plugins (E9). The tutorial chapter "Build and use your own plugin" (`site/src/content/docs/tutorial/your-own-plugin.mdx`) builds one end to end.
 
 Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `graphql.document`, a `grpc` api needs `grpc.rpc`, a `jsonrpc` api needs `jsonrpc.method`. One that leaves its key out is V1005.
 
@@ -1585,7 +1587,7 @@ An alert may have an `id` (it names the alert in messages) and `enabled: false` 
 
 `vc plugin add` shows the permissions a plugin asks for (network hosts, secrets, files); the approved list is recorded in `vibranium.lock`. A source is `npm:<package>[@<range>]` or `path:<folder>` (relative to the project root); the plugin is installed to `.vibranium/plugins/<id>/`.
 
-Every plugin has a `vibranium.plugin.yaml` at the top of its folder (D885). `id` is a camelCase word, `type` is one of `reporter`, `auth`, `importer`, `executor`, and `entry` is the program the host starts, never through a shell:
+Every plugin has a `vibranium.plugin.yaml` at the top of its folder (D885). `id` is a camelCase word, `type` is one of `reporter`, `auth`, `importer`, `executor`, and `entry` is the program the host starts, never through a shell. An executor plugin also lists the api types it adds, as `types: [{name, schema}]`: each `name` is a lowercase word that is no built-in type, api key or other plugin's type, and its `schema` is the JSON Schema, inline, that an api's block of that name must fit (D1165, see Api types):
 
 ```yaml
 id: htmlReport
@@ -1598,6 +1600,25 @@ permissions:
   hosts: [reports.acme.io]
   secrets: [REPORT_TOKEN]
   files: [reports/]
+```
+
+```yaml
+id: kv
+version: 0.1.0
+type: executor
+entry:
+  command: python3
+  args: [kv.py]
+permissions:
+  secrets: [KV_TOKEN]
+types:
+  - name: kv
+    schema:
+      type: object
+      required: [op, key]
+      properties:
+        op: {enum: [get, put, delete]}
+        key: {type: string}
 ```
 
 `kind` and `permissions.network` are the old names; a manifest that uses them is refused with a message naming the new one (D880, D885). `vibranium.lock` is written by `vc plugin add` and `vc plugin remove` and committed with the project. A run refuses a plugin whose installed manifest asks for more than its entry grants:
@@ -1617,9 +1638,9 @@ plugins:
       files: [reports/]
 ```
 
-`integrity` is npm's hash for an `npm:` source and a `blake3-…` hash over the folder's files for a `path:` one. A run checks a `blake3-…` hash against the installed files and refuses the plugin (V5118) when they changed.
+An executor plugin's entry also records the names of the types it adds, `types: [kv]`, before `permissions` (`lockVersion` stays 1), so `vc check` tells a type that is not installed from a typo (D1165). `vc plugin add` shows them (`adds api types: kv`) and refuses a name another added plugin already adds. `integrity` is npm's hash for an `npm:` source and a `blake3-…` hash over the folder's files for a `path:` one. A run checks a `blake3-…` hash against the installed files and refuses the plugin (V5118) when they changed.
 
-A plugin's `config` holds literal values only: a `${…}` in it makes the plugin unusable for the run, with a notice. `vc check` gives a V5120 warning for it, and for an entry the lock does not approve, that is not installed or that asks for more than the lock grants; a `reports.formats` name that is an installed plugin other than a reporter is V2302. An auth definition of `type: plugin` whose `plugin:` is not listed in `plugins` is V2002 (D975). A plugin reads a secret with `secrets/get`, and gets only those its lock entry grants. The one other way a secret reaches a plugin is a `${secret.x}` in the `config` of a `type: plugin` auth definition, which the author writes on purpose. A reporter plugin runs when its ID is in `reports.formats`, and an auth plugin when an auth definition of `type: plugin` names it:
+A plugin's `config` holds literal values only: a `${…}` in it makes the plugin unusable for the run, with a notice. `vc check` gives a V5120 warning for it, and for an entry the lock does not approve, that is not installed or that asks for more than the lock grants; a `reports.formats` name that is an installed plugin other than a reporter is V2302. An auth definition of `type: plugin` whose `plugin:` is not listed in `plugins` is V2002 (D975). A plugin reads a secret with `secrets/get`, and gets only those its lock entry grants. Two other ways a secret reaches a plugin are written on purpose: a `${secret.x}` in the `config` of a `type: plugin` auth definition, and a `${secret.x}` in an api's executor plugin block, which must be one the lock grants that plugin (V2327, D1164; V5142 at run time for a value that arrives another way). A reporter plugin runs when its ID is in `reports.formats`, and an auth plugin when an auth definition of `type: plugin` names it:
 
 ```yaml
 reports:

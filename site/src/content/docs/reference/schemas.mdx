@@ -96,6 +96,10 @@ To cover every file without a schema line, map each URL to a glob in your editor
 
 [Editor setup](/vc-rs/start/editor-setup/) covers Neovim and offline setups that use local copies.
 
+## Plugin api types
+
+The schemas describe the built-in api types only. An api file may name a type an [executor plugin](/vc-rs/reference/plugins/manifest/) adds, such as `type: kv`, and the schema accepts that name, but your editor flags the type's own block (`kv:`) as an unknown key. The schemas stay closed on purpose, so that a misspelled key is still flagged everywhere else. `vc check` checks a plugin type's block against the schema in the plugin's manifest (V2326). [Build and use your own plugin](/vc-rs/tutorial/your-own-plugin/) shows one end to end.
+
 ## For agents
 
 An agent that writes Vibranium YAML can catch most mistakes before it saves a file:

@@ -1,6 +1,6 @@
 ---
 title: "Plugins and alerts"
-description: "Extend vc with reporter and auth plugins in any language, and send alerts to webhooks, Slack, Teams or PagerDuty when a run fails, recovers or breaches a threshold."
+description: "Extend vc with reporter, auth and executor plugins in any language, and send alerts to webhooks, Slack, Teams or PagerDuty when a run fails, recovers or breaches a threshold."
 sidebar: { order: 1, label: "Overview" }
 ---
 
@@ -47,6 +47,7 @@ You install a plugin with `vc plugin add`. It shows what the plugin asks to reac
   <LinkCard title="Permissions" href="/vc-rs/reference/plugins/permissions/" description="What a plugin may reach, and what vc checks." />
   <LinkCard title="Protocol" href="/vc-rs/reference/plugins/protocol/" description="JSON-RPC over stdio: framing, methods, errors." />
   <LinkCard title="Write a plugin" href="/vc-rs/reference/plugins/writing-a-plugin/" description="A reporter and an auth plugin in Python, step by step." />
+  <LinkCard title="Build and use your own plugin" href="/vc-rs/tutorial/your-own-plugin/" description="An executor plugin that adds an api type, from manifest to test." />
   <LinkCard title="Reporter plugins" href="/vc-rs/reference/plugins/reporter-plugins/" description="Turn run events into your own report files." />
   <LinkCard title="Auth plugins" href="/vc-rs/reference/plugins/auth-plugins/" description="Sign requests with your own code." />
 </CardGrid>
