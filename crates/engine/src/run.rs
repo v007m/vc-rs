@@ -10,7 +10,7 @@ use vc_executor::{
     ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, ExecutorError, HostLimits,
     MaskRules, PipelineParts, RuleHooks, RunInputs, RunOptions,
 };
-use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow};
+use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
 use vc_model::{ActionId, Part, RunStatus, Template, TemplateValue, Totals};
 
 use crate::agent_gate::run_call;
@@ -197,26 +197,27 @@ impl Engine {
         let rules =
             MaskRules::standard().with_hooks(RuleHooks::new(hooks.clone(), inputs.secrets.clone()), &prepared.program);
         let auth = self.auth(Arc::clone(&secured.transport), plugins);
-        let executors = self.executors(prepared, secured, hooks);
+        let transport = Self::plugin_transport(Arc::clone(&secured.transport), plugins, &inputs.secrets);
+        let executors = self.executors(prepared, (secured, transport), hooks);
         let cx = ActionCx::new(Arc::clone(&prepared.program), executors, inputs).with_mask_rules(&rules);
         let cx = cx.with_auth(auth).with_client_certs(secured.certs.clone());
         cx.redactor.hide_values(secured.hidden.iter().map(Secret::expose));
         cx
     }
 
-    /// The action executors for `prepared`: HTTP through `secured`'s transport and the per-host
-    /// limits, streams through the builder's stream transport, else `secured`'s (D428), hooks
-    /// through `hooks`, `command:` through the command runner.
+    /// The action executors for `prepared`: HTTP and the executor plugins' types through
+    /// `transport` (`secured`'s, with the plugins in front) and the per-host limits, streams
+    /// through the builder's stream transport, else `secured`'s (D428), hooks through `hooks`,
+    /// `command:` through the command runner.
     fn executors(
         &self,
         prepared: &Prepared,
-        secured: &Secured,
+        (secured, transport): (&Secured, Arc<dyn Transport>),
         hooks: Option<Arc<dyn HookRunner>>,
     ) -> Arc<ActionExecutors> {
         let (settings, defaults) = (&prepared.settings, &prepared.program.config.defaults);
         let per_host = settings.per_host.or(defaults.per_host).unwrap_or(PER_HOST);
         let limits = HostLimits::spawn(widen(per_host));
-        let transport = Arc::clone(&secured.transport);
         let mut parts = PipelineParts::new(Arc::clone(&transport), limits).with_clock(Arc::clone(&self.clock));
         if let Some(streams) = self.streams.as_ref().or(secured.streams.as_ref()) {
             parts = parts.with_streams(Arc::clone(streams));

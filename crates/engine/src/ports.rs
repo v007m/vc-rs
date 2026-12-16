@@ -11,6 +11,7 @@ use std::sync::Arc;
 use vc_adapter_auth::{AuthPorts, AuthTypes, PluginAuth};
 use vc_adapter_hooks::QuickJsHooks;
 use vc_adapter_notifiers::NotifierRegistry;
+use vc_adapter_plugins::PluginTransport;
 use vc_adapter_secrets::{SecretProviders, VarlockSecrets};
 use vc_adapter_system::{DotEnv, EnvVars, SetFlags, SystemBrowser, SystemEnvironment, UserConfig};
 use vc_diagnostics::Code;
@@ -156,6 +157,19 @@ impl Engine {
 
     /// The alert channels (D106): the builder's, else the standard ones, posting through
     /// `transport`.
+    /// `transport` with the run's executor plugins in front of it (D1166): a call to a type one
+    /// adds goes to its `executor/send`, refused when it holds one of `secrets` the plugin is
+    /// not granted; a plugin the run cannot use fails each call to it, naming why.
+    pub(crate) fn plugin_transport(
+        transport: Arc<dyn Transport>,
+        plugins: &Hosts,
+        secrets: &Secrets,
+    ) -> Arc<dyn Transport> {
+        let executors = PluginTransport::new(transport, secrets.clone());
+        let executors = plugins.of(PluginKind::Executor).fold(executors, PluginTransport::with);
+        Arc::new(plugins.unusable().fold(executors, PluginTransport::unusable))
+    }
+
     pub(crate) fn notifiers(&self, transport: Arc<dyn Transport>) -> Arc<dyn NotifierFactory> {
         self.notifiers.clone().unwrap_or_else(|| Arc::new(NotifierRegistry::standard(transport)))
     }
