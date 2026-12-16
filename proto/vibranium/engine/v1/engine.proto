@@ -502,7 +502,7 @@ message LoadBreach {
   optional string test = 2;
   // The value measured, in `unit`, not rounded.
   double actual = 3;
-  // `ms`, `share` (0 to 1) or `perSecond`.
+  // `ms`, `share` (0 to 1), `perSecond` or `usd`.
   string unit = 4;
   // The threshold as JSON, in `unit`: `{"$lt":30.0}`.
   string limit_json = 5;

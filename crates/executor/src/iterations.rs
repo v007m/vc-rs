@@ -6,6 +6,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use vc_model::{ActionId, ApiId, Exchange, TestId};
 
+use crate::AiStats;
+
 /// Runs single instances of a program's tests for a load run.
 ///
 /// The run's `beforeRun` and each mixed file's `beforeAll` have run once already, so an
@@ -25,7 +27,7 @@ use vc_model::{ActionId, ApiId, Exchange, TestId};
 /// #[async_trait::async_trait]
 /// impl Iterations for AlwaysPasses {
 ///     async fn iterate(&self, _test: TestId, _user: u32) -> IterationReport {
-///         let call = IterationCall { api: None, status: Some(200), elapsed: Duration::from_millis(3) };
+///         let call = IterationCall { status: Some(200), elapsed: Duration::from_millis(3), ..IterationCall::default() };
 ///         IterationReport { passed: true, calls: vec![call], failure: None }
 ///     }
 /// }
@@ -91,4 +93,7 @@ pub struct IterationCall {
     pub status: Option<u16>,
     /// From sending the request to the end of the response body.
     pub elapsed: Duration,
+    /// Its first token, output tokens and cost, when it called an `ai` api (D1177). Only an
+    /// action's last call has them: earlier tries and polls keep no answer.
+    pub ai: Option<AiStats>,
 }

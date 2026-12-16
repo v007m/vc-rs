@@ -1,6 +1,6 @@
 ---
 title: "Metrics"
-description: "What p50, p90, p95, p99, max, errorRate, rps and iterations measure in a load run, and where each one is shown."
+description: "What p50, p90, p95, p99, max, errorRate, rps, iterations and the token and cost metrics measure in a load run, and where each one is shown."
 sidebar: { order: 9 }
 ---
 
@@ -24,8 +24,12 @@ latency p50 3.7 ms · p90 8.4 ms · p95 9.9 ms · p99 22.9 ms · max 50.9 ms
 | `errorRate` | Failed iterations ÷ iterations | rate (`$lt: 1%`) | as an `errors` count | as an `errors` count | `errors`, with `iterations` |
 | `rps` | Requests per second, cleanups included | number (`$gte: 100`) | yes | yes | `rps` |
 | `iterations` | Iterations per second | number (`$gte: 20`) | no | yes, as `(20.1/s)` | `iterationsPerSecond` |
+| `firstTokenP50`, `firstTokenP95`, `firstTokenP99` | Time to a model's first token, over streamed `ai` calls | duration (`$lt: 500ms`) | no | on the `ai` line | `ai.firstTokenP50Ms`, … |
+| `perTokenP95` | Mean gap between output tokens, 95th percentile | duration (`$lt: 50ms`) | no | on the `ai` line | `ai.perTokenP95Ms` |
+| `outputTokens` | Output tokens per second, over every `ai` call | number (`$gte: 20`) | no | on the `ai` line, as `(42.0/s)` | `ai.outputTokensPerSecond`, with `ai.outputTokens` |
+| `cost` | Total cost in USD | number (`$lt: 0.5`) | no | on the `ai` line | `ai.cost` |
 
-The live line leaves `p90` out; the summary and the JSON have it.
+The live line leaves `p90` out; the summary and the JSON have it. The token and cost metrics exist only when the mix calls an api with an `ai` block: see [Answers from a model](#answers-from-a-model).
 
 ## Examples
 
@@ -102,6 +106,33 @@ $ vc load sample.smoke --json
 }
 ```
 
+### Answers from a model
+
+When a mix test calls an api with an `ai` block, each call's answer is measured too. The summary adds an `ai` line for the run and one under each test, and the JSON an `ai` object in both places:
+
+```console
+ai 35 calls · first token p50 65.7 ms · p95 66.9 ms · p99 67.3 ms (35 of them) · per token p95 22.1 ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
+```
+
+```json
+"ai": {
+  "calls": 35,
+  "cost": 0.001225,
+  "firstTokenCalls": 35,
+  "firstTokenP50Ms": 65.855,
+  "firstTokenP95Ms": 67.711,
+  "firstTokenP99Ms": 67.839,
+  "outputTokenCalls": 35,
+  "outputTokens": 210,
+  "outputTokensPerSecond": 42.0,
+  "perTokenCalls": 35,
+  "perTokenP95Ms": 22.207,
+  "pricedCalls": 35
+}
+```
+
+A call with no value for a number is left out of it rather than counted as 0: a whole (not streamed) answer has no token times, an answer without usage has no output tokens, and one without usage or a known price has no cost. `(35 of them)` and the `…Calls` fields say how many calls had each number; a number no call had is left off the line and is `null` in the JSON. Each call counts once, by the last response its action got.
+
 ## Try it
 
 <Playground client:visible kind="load" code={`mix:
@@ -127,6 +158,7 @@ thresholds:
 - **Errors.** An iteration fails when a check fails (which checks count depends on [`expect`](/vc-rs/reference/load/expect/)) or a request fails. An iteration that passes only on a [`retry`](/vc-rs/reference/syntax/retry/) counts as an error too, blamed on the call that failed its last failed attempt. The summary's `errors` lines group failures under the test that failed, by the api of the call that failed, the status it got and the failure's code, as `  errors sample#listUsers 200 V5101 × 10`; a `before` call or cleanup around it is never blamed. The JSON has the same groups in `errorKinds`, as `{api, test, status, code, count}`.
 - **Per test.** The summary gives each test of the mix a `test` line with its own iterations, `rps`, errors and latency; the JSON has them in `tests`. A mix entry's thresholds are measured on the same numbers.
 - **Scope.** Scenario thresholds use every mix test together; a mix entry's thresholds use that test's samples only.
+- **Token and cost metrics are per call, not per iteration.** An iteration that calls a model twice adds two first-token times and both answers' tokens and cost. `cost` adds up every answer's `response.ai.cost` exactly, so many small costs do not drift.
 
 ## Related
 

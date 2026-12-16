@@ -1312,6 +1312,26 @@ impl vc_engine::LiveIo
 pub const fn vc_engine::LiveIo::new(tokio::sync::mpsc::bounded::Sender<vc_engine::LiveEvent>, tokio::sync::mpsc::bounded::Receiver<vc_engine::LiveSend>) -> Self
 impl core::fmt::Debug for vc_engine::LiveIo
 pub fn vc_engine::LiveIo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct vc_engine::LoadAi
+pub vc_engine::LoadAi::calls: u64
+pub vc_engine::LoadAi::cost_pico: u64
+pub vc_engine::LoadAi::first_token_calls: u64
+pub vc_engine::LoadAi::first_token_ms: core::option::Option<[f64; 3]>
+pub vc_engine::LoadAi::output_token_calls: u64
+pub vc_engine::LoadAi::output_tokens: u64
+pub vc_engine::LoadAi::output_tokens_per_second: f64
+pub vc_engine::LoadAi::per_token_calls: u64
+pub vc_engine::LoadAi::per_token_p95_ms: core::option::Option<f64>
+pub vc_engine::LoadAi::priced_calls: u64
+impl core::clone::Clone for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::eq(&self, &Self) -> bool
+impl core::default::Default for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::default() -> Self
+impl core::fmt::Debug for vc_engine::LoadAi
+pub fn vc_engine::LoadAi::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::LoadAi
 #[non_exhaustive] pub struct vc_engine::LoadBreach
 pub vc_engine::LoadBreach::actual: f64
 pub vc_engine::LoadBreach::limit: serde_json::value::Value
@@ -1330,6 +1350,7 @@ impl core::fmt::Debug for vc_engine::LoadBreach
 pub fn vc_engine::LoadBreach::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::LoadBreach
 #[non_exhaustive] pub struct vc_engine::LoadReport
+pub vc_engine::LoadReport::ai: core::option::Option<vc_engine::LoadAi>
 pub vc_engine::LoadReport::blocked: core::option::Option<alloc::string::String>
 pub vc_engine::LoadReport::breaches: alloc::vec::Vec<vc_engine::LoadBreach>
 pub vc_engine::LoadReport::ending: vc_engine::LoadEnding
@@ -1379,6 +1400,7 @@ impl core::fmt::Debug for vc_engine::LoadRequest
 pub fn vc_engine::LoadRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::LoadRequest
 #[non_exhaustive] pub struct vc_engine::LoadTestReport
+pub vc_engine::LoadTestReport::ai: core::option::Option<vc_engine::LoadAi>
 pub vc_engine::LoadTestReport::errors: u64
 pub vc_engine::LoadTestReport::iterations: u64
 pub vc_engine::LoadTestReport::iterations_per_second: f64

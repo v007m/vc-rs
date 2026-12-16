@@ -13,14 +13,16 @@ mod openai_responses;
 mod price;
 mod registry;
 mod speed;
+mod stats;
 
 use std::fmt;
 
 use serde_json::{Map, Value, json};
 
-pub use price::{Pricing, usd};
+pub use price::{Pricing, usd, usd_text};
 pub use registry::{AiFormatFactory, AiFormats};
 pub use speed::add_speed;
+pub use stats::AiStats;
 
 /// Reads one provider's answer. Pure: it never sees time, I/O or the network.
 pub trait AiFormat: fmt::Debug + Send + Sync {

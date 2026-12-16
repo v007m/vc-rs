@@ -715,7 +715,7 @@ pub struct LoadBreach {
     /// The value measured, in `unit`, not rounded.
     #[prost(double, tag="3")]
     pub actual: f64,
-    /// `ms`, `share` (0 to 1) or `perSecond`.
+    /// `ms`, `share` (0 to 1), `perSecond` or `usd`.
     #[prost(string, tag="4")]
     pub unit: ::prost::alloc::string::String,
     /// The threshold as JSON, in `unit`: `{"$lt":30.0}`.

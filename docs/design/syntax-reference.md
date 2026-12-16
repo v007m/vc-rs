@@ -1288,8 +1288,8 @@ A load file turns existing tests into a traffic mix; it adds no request or check
 | `stages` | list, at least one | required | Each: `duration`, `users` (at least 0); users ramp from the previous stage's count |
 | `thinkTime` | duration, or `min` and `max` (`min` no longer than `max`) | `0s` | Pause between iterations |
 | `expect` | `api` \| `all` | `api` | The one `expect` that is not a map of checks (rule 8): a mode word. `all` evaluates every test's `expect`; `api` evaluates only the apis' own `expect`, to keep the tool fast (`checks: api\|full` is the old spelling, V1019; D882) |
-| `thresholds` | map of metric → ordering matcher | — | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations` (per second); each is `$lt`, `$lte`, `$gt` or `$gte`, so a bare value, an empty map or another matcher is V2306 ("a threshold needs `$lt`, `$lte`, `$gt` or `$gte`"), and the JSON Schema types each as a map of those, and `rps` and `iterations` take a number without a unit (V2301, D959); rolling thresholds use the last 10 s; the final verdict uses the whole run |
-| `abortOn` | list of metrics, each with a scenario threshold (V2211) | `[]` | Stop early when one of these thresholds is breached on the rolling window; exit code 3 comes from the final verdict |
+| `thresholds` | map of metric → ordering matcher | — | `p50`, `p90`, `p95`, `p99`, `max`, `errorRate`, `rps`, `iterations` (per second), and for `ai` apis `firstTokenP50`, `firstTokenP95`, `firstTokenP99`, `perTokenP95`, `outputTokens` (per second) and `cost` (USD; D1177); each is `$lt`, `$lte`, `$gt` or `$gte`, so a bare value, an empty map or another matcher is V2306 ("a threshold needs `$lt`, `$lte`, `$gt` or `$gte`"), and the JSON Schema types each as a map of those, and `rps`, `iterations`, `outputTokens` and `cost` take a number without a unit (V2301, D959, D1188); rolling thresholds use the last 10 s; the final verdict uses the whole run |
+| `abortOn` | list of metrics, each with a scenario threshold (V2211); any metric but `cost` (D1189) | `[]` | Stop early when one of these thresholds is breached on the rolling window; exit code 3 comes from the final verdict |
 
 The metrics count one sample per iteration of a mix test, timed from its scheduled start, so a tool that falls behind cannot hide a slow server. Scenario `thresholds` cover every mix test together; a mix entry's `thresholds` cover only that test. Requests made by `beforeEach` and `before` are not samples.
 
@@ -1300,6 +1300,12 @@ The metrics count one sample per iteration of a mix test, timed from its schedul
 | `errorRate` | Failed iterations ÷ iterations, written as a percentage: `1%` |
 | `rps` | Requests per second: every request an iteration sent, cleanups included (D882). Before D882 it counted iterations; a stored load run keeps that meaning |
 | `iterations` | Iterations per second, not a count (D882, D959); the summary prints the count with the rate, `4139 iterations (827.8/s)` (D928), and V2302's help says "per second" |
+| `firstTokenP50`, `firstTokenP95`, `firstTokenP99` | Percentile of `response.timing.firstToken`, in ms, over the calls of streamed (`sse`) apis with an `ai` block (D1175, D1177) |
+| `perTokenP95` | 95th percentile of `response.timing.perToken`, in ms, over the same calls |
+| `outputTokens` | Output tokens per second over the run: the sum of `response.ai.usage.outputTokens` over every call of an api with an `ai` block, divided by the seconds (D1188) |
+| `cost` | Total cost in USD: the sum of `response.ai.cost` (D1176), added up exactly in picodollars; the summary prints it as `0.000318 USD` |
+
+The `ai` metrics skip a call that has no value for them (an unreadable answer, a whole body for the token timings, an answer without usage or price): a null never counts as 0 in a percentile or a sum (D1187). Each call of an `ai` api counts once, by its action's last exchange. The summary adds a line for the whole run and one under each test, each number with how many calls had it: `ai 40 calls · first token p50 120.3 ms · p95 180.1 ms · p99 201.0 ms (40 of them) · per token p95 21.0 ms (40 of them) · 240 output tokens (120.0/s, 40 of them) · cost 0.0012 USD (40 of them)`; `--json` gives it as `ai` (D1191). A threshold on an `ai` metric that no mix test can reach is V2213 at compile time: a token timing needs a test that calls an `sse` api with an `ai` block, and `outputTokens` and `cost` an api with an `ai` block (D1190). When no call had a value, the threshold judges 0.
 
 `vc load --seed <n>` repeats the mix picks and the generated data (D882). `thinkTime` and `stages` take the compound durations of the units rule (`1m30s`).
 

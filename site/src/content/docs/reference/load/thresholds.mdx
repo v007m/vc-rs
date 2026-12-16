@@ -26,8 +26,12 @@ thresholds:
 | `errorRate` | matcher on a rate: `$lt: 1%` | Failed iterations ÷ iterations, as a percentage from 0% to 100%. A share such as `0.01` is [V2301](/vc-rs/reference/diagnostics/v2301/), and `vc check --fix` writes it as `1%`. |
 | `rps` | matcher on a number: `$gte: 10` | Requests per second: every request an iteration sent, cleanups included. A test that sends two requests counts two. |
 | `iterations` | matcher on a number: `$gte: 5` | Iterations per second. |
+| `firstTokenP50`, `firstTokenP95`, `firstTokenP99` | matcher on a duration: `$lt: 500ms` | Time to a model's first token, over the calls of `sse` apis with an `ai` block. |
+| `perTokenP95` | matcher on a duration: `$lt: 50ms` | Mean gap between output tokens, 95th percentile, over the same calls. |
+| `outputTokens` | matcher on a number: `$gte: 20` | Output tokens per second, over the calls of any api with an `ai` block. |
+| `cost` | matcher on a number: `$lt: 0.5` | Total cost of the run in USD. |
 
-Each metric takes an ordering [matcher](/vc-rs/reference/matchers/): `$lt`, `$lte`, `$gt` or `$gte`, because a threshold is a limit. A bare value (`p99: 200ms`) or another matcher (`$eq`, `$between`) is [V2306](/vc-rs/reference/diagnostics/v2306/). `rps` and `iterations` take a number without a unit; `rps: {$gte: 10%}` is [V2301](/vc-rs/reference/diagnostics/v2301/). Thresholds are optional; a scenario without them passes whenever it isn't blocked. A mix entry can have its own `thresholds`, measured on that test only (see [`mix`](/vc-rs/reference/load/mix/)).
+Each metric takes an ordering [matcher](/vc-rs/reference/matchers/): `$lt`, `$lte`, `$gt` or `$gte`, because a threshold is a limit. A bare value (`p99: 200ms`) or another matcher (`$eq`, `$between`) is [V2306](/vc-rs/reference/diagnostics/v2306/). `rps`, `iterations`, `outputTokens` and `cost` take a number without a unit; `rps: {$gte: 10%}` is [V2301](/vc-rs/reference/diagnostics/v2301/). Thresholds are optional; a scenario without them passes whenever it isn't blocked. A mix entry can have its own `thresholds`, measured on that test only (see [`mix`](/vc-rs/reference/load/mix/)).
 
 ## Examples
 
@@ -114,6 +118,68 @@ test sample.wrong#expectsWrongStatus · 10 iterations (5.0/s) · 5.0 rps · 10 e
 Each failure kind is listed under the test that made it, with the api it called, the status and the code.
 
 The value after `at` is in the metric's unit, with the threshold's limit in brackets, as written (`$lt 1ms`): milliseconds for latency metrics, a percentage for `errorRate` (`100%` means every iteration failed) and requests per second for `rps`.
+
+### Thresholds on a model's answers
+
+When the mix calls an api with an `ai` block, the run also measures each answer: when its first token came, the gap between tokens, its output tokens and its cost. These files stream from an Anthropic-style chat endpoint:
+
+```yaml title="services/chat/chat.api.yaml"
+baseUrl: http://localhost:4010
+ai:
+  format: anthropic
+apis:
+  - id: ask
+    type: sse
+    method: POST
+    path: /v1/messages
+    body:
+      model: claude-haiku-4-5
+      max_tokens: 64
+      stream: true
+      messages:
+        - role: user
+          content: count one two three four
+```
+
+```yaml title="services/chat/answers.test.yaml"
+tests:
+  - id: countsToFour
+    call: chat#ask
+```
+
+```yaml title="load/chat/steady.load.yaml"
+name: Steady chat
+mix:
+  - test: chat.answers#countsToFour
+    weight: 1
+stages:
+  - duration: 5s
+    users: 4
+thresholds:
+  firstTokenP95:
+    $lt: 500ms
+  perTokenP95:
+    $lt: 50ms
+  outputTokens:
+    $gte: 20
+  cost:
+    $lt: 0.001
+```
+
+Here `baseUrl` is a local stand-in for the model that streams a token every 20 ms. Every number holds but the cost:
+
+```console
+$ vc load chat.steady; echo "exit $?"
+chat.steady — Steady chat · finished after 5 s · 35 iterations (7.0/s) · 7.0 rps · 0 errors
+latency p50 243.7 ms · p90 246.8 ms · p95 248.2 ms · p99 249.5 ms · max 249.5 ms
+ai 35 calls · first token p50 66.2 ms · p95 68.0 ms · p99 68.9 ms (35 of them) · per token p95 22.4 ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
+breached cost at 0.0012 USD ($lt 0.001 USD)
+test chat.answers#countsToFour · 35 iterations (7.0/s) · 7.0 rps · 0 errors · p50 243.7 ms · p90 246.8 ms · p95 248.2 ms · p99 249.5 ms · max 249.5 ms
+  ai 35 calls · first token p50 66.2 ms · p95 68.0 ms · p99 68.9 ms (35 of them) · per token p95 22.4 ms (35 of them) · 210 output tokens (42.0/s, 35 of them) · cost 0.001225 USD (35 of them)
+exit 3
+```
+
+A call with no value for a number is left out of it, never counted as 0: a whole (not streamed) answer has no token times, and an answer with no usage or no known price has no cost. `(35 of them)` says how many calls had the number.
 
 ### Limits that cannot work
 
@@ -216,7 +282,7 @@ thresholds:
 - **Live:** each second, the live line's `breaching:` list shows the thresholds breached on the last 10 seconds.
 - **Final:** the verdict and the exit code use the whole run. Only the final breaches are printed as `breached …`.
 - A mix entry's breach names its test: `breached sample.basics#getsCreatedUser: p95 at 19.903ms ($lt 2ms)`.
-- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.01}, "limitValue": {"$lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1) or `perSecond`, `actual` is not rounded, `limit` is the matcher as written (`{"$lt": "1ms"}`), and `limitValue` is the same matcher in the unit of `actual` (`{"$lt": 1.0}`, in milliseconds).
+- In `vc load --json`, breaches are listed as `{"metric": "errorRate", "test": null, "actual": 1.0, "unit": "share", "limit": {"$lt": 0.01}, "limitValue": {"$lt": 0.01}}`: `unit` is `ms`, `share` (0 to 1), `perSecond` or `usd`, `actual` is not rounded, `limit` is the matcher as written (`{"$lt": "1ms"}`), and `limitValue` is the same matcher in the unit of `actual` (`{"$lt": 1.0}`, in milliseconds).
 - A breach and its limit are printed with the same decimals: three, or up to six where fewer would round the limit or show the breach as the limit (or as 0), and past six both exactly, so a breach never reads as a pass: `breached p95 at 30.0004ms ($lte 30ms)`, `breached errorRate at 0.0001% ($lte 0%)`.
 
 ## Common errors
@@ -258,6 +324,7 @@ error[V2301]: invalid rate `200%`
 | [V1004](/vc-rs/reference/diagnostics/v1004/) | A metric that doesn't exist |
 | [V2301](/vc-rs/reference/diagnostics/v2301/) | A duration or rate that can't be read, or a unit on `rps` or `iterations`, which take a plain number |
 | [V2306](/vc-rs/reference/diagnostics/v2306/) | A threshold that is a bare value, or a matcher that is not an ordering one (`$eq`, `$between`, `$contains`) |
+| [V2213](/vc-rs/reference/diagnostics/v2213/) | A threshold on a token timing with no mix test that calls an `sse` api with an `ai` block, or on `outputTokens` or `cost` with none that calls an api with an `ai` block: it would always read 0 |
 
 ## Related
 

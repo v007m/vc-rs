@@ -11,6 +11,7 @@
 //! and the recording of their [`Sample`]s. It sends each closed [`Second`] to a channel and does
 //! no other I/O.
 
+mod ai_tally;
 mod error;
 mod latency;
 mod mix;
@@ -24,6 +25,7 @@ mod unit;
 mod user;
 mod window;
 
+pub use ai_tally::{AiTally, Counted};
 pub use error::LoadError;
 pub use latency::Latencies;
 pub use mix::Mix;

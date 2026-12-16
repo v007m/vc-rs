@@ -94,6 +94,7 @@ export {
   type GrpcService,
   type SseOptions,
   type LoadMetric,
+  type AbortMetric,
   type Thresholds,
   type MixEntry,
   type Stage,

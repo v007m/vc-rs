@@ -123,6 +123,12 @@ full_load = (
         errorRate=is_.lt(0.01),
         rps=is_.gt(50),
         iterations=is_.gt(100),
+        firstTokenP50=is_.lt("400ms"),
+        firstTokenP95=is_.lt("800ms"),
+        firstTokenP99=is_.lt("1s"),
+        perTokenP95=is_.lt("40ms"),
+        outputTokens=is_.gt(500),
+        cost=is_.lt(0.5),
     )
     .abort_on("errorRate")
 )
@@ -461,7 +467,22 @@ LOAD_TABLES: Table = {
     "stage": same(["duration", "users"], lambda: at(tree(full_load), "stages", 0)),
     "thinkTime": same(["max", "min"], lambda: at(tree(full_load), "thinkTime")),
     "thresholds": same(
-        ["errorRate", "iterations", "max", "p50", "p90", "p95", "p99", "rps"],
+        [
+            "cost",
+            "errorRate",
+            "firstTokenP50",
+            "firstTokenP95",
+            "firstTokenP99",
+            "iterations",
+            "max",
+            "outputTokens",
+            "p50",
+            "p90",
+            "p95",
+            "p99",
+            "perTokenP95",
+            "rps",
+        ],
         lambda: at(tree(full_load), "thresholds"),
     ),
 }

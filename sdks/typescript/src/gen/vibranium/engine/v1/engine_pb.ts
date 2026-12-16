@@ -1906,7 +1906,7 @@ export type LoadBreach = Message<"vibranium.engine.v1.LoadBreach"> & {
   actual: number;
 
   /**
-   * `ms`, `share` (0 to 1) or `perSecond`.
+   * `ms`, `share` (0 to 1), `perSecond` or `usd`.
    *
    * @generated from field: string unit = 4;
    */
@@ -1955,7 +1955,7 @@ export type LoadBreachJson = {
   actual?: number | "NaN" | "Infinity" | "-Infinity";
 
   /**
-   * `ms`, `share` (0 to 1) or `perSecond`.
+   * `ms`, `share` (0 to 1), `perSecond` or `usd`.
    *
    * @generated from field: string unit = 4;
    */

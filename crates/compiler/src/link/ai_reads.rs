@@ -27,20 +27,20 @@ const TOKEN_TIMINGS: [&str; 3] = ["firstToken", "firstAnswerToken", "perToken"];
 /// What the api a node checks or saves from answers with: its type, and whether it has an `ai`
 /// block of its own or its file's.
 #[derive(Clone, Copy)]
-struct Answers {
+pub struct Answers {
     protocol: Protocol,
-    ai: bool,
+    pub ai: bool,
 }
 
 impl Answers {
-    fn of(project: &Project<'_>, source: &Source<'_>, api: &Node) -> Self {
+    pub fn of(project: &Project<'_>, source: &Source<'_>, api: &Node) -> Self {
         let blocks = build::ai_blocks(project, source, api);
         let ai = blocks.is_some_and(|blocks| blocks.iter().any(Option::is_some));
         Self { protocol: project.protocol(source.root, api), ai }
     }
 
     /// Whether the api has token timings: an `ai` api that streams.
-    fn timed(self) -> bool {
+    pub fn timed(self) -> bool {
         self.ai && self.protocol == Protocol::Sse
     }
 }

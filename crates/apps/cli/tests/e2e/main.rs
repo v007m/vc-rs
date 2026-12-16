@@ -45,6 +45,7 @@ mod labels;
 mod layers;
 mod lifecycle;
 mod load;
+mod load_ai;
 mod load_warnings;
 mod mcp;
 mod migrate;

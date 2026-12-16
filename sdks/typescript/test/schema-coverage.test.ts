@@ -139,6 +139,12 @@ const fullLoad = loadFile('Peak')
     errorRate: is.lt(0.01),
     rps: is.gt(50),
     iterations: is.gt(100),
+    firstTokenP50: is.lt('400ms'),
+    firstTokenP95: is.lt('800ms'),
+    firstTokenP99: is.lt('1s'),
+    perTokenP95: is.lt('40ms'),
+    outputTokens: is.gt(500),
+    cost: is.lt(0.5),
   })
   .abortOn('errorRate');
 
@@ -554,10 +560,22 @@ const loadTables: Table = {
     min: () => at(fullLoad.build().tree, 'thinkTime'),
   },
   thresholds: Object.fromEntries(
-    ['errorRate', 'iterations', 'max', 'p50', 'p90', 'p95', 'p99', 'rps'].map((key) => [
-      key,
-      () => at(fullLoad.build().tree, 'thresholds'),
-    ]),
+    [
+      'cost',
+      'errorRate',
+      'firstTokenP50',
+      'firstTokenP95',
+      'firstTokenP99',
+      'iterations',
+      'max',
+      'outputTokens',
+      'p50',
+      'p90',
+      'p95',
+      'p99',
+      'perTokenP95',
+      'rps',
+    ].map((key) => [key, () => at(fullLoad.build().tree, 'thresholds')]),
   ),
 };
 

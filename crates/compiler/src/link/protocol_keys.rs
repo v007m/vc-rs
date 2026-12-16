@@ -159,7 +159,7 @@ pub fn calls<'n>(project: &Project<'n>, source: &Source<'n>) -> Vec<(&'n Node, P
 }
 
 /// `action`, then each `cache.check` action nested in it, the innermost last.
-fn nested(action: &Node) -> impl Iterator<Item = &Node> {
+pub fn nested(action: &Node) -> impl Iterator<Item = &Node> {
     std::iter::successors(Some(action), |node| node.get("cache")?.get("verify"))
 }
 

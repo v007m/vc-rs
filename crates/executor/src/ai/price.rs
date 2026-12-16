@@ -12,7 +12,7 @@ use vc_model::{Failure, Price, PriceTable, Program};
 use super::{AiAnswer, AiUsage};
 
 /// Picodollars in a USD.
-const PER_USD: u64 = 1_000_000_000_000;
+pub const PER_USD: u64 = 1_000_000_000_000;
 
 /// How one call's answers are priced: the tables, and the key its api's `ai.price` rendered to.
 #[derive(Clone, Debug)]
@@ -82,8 +82,15 @@ pub fn picodollars(price: &Price, usage: &AiUsage) -> Option<u64> {
 /// `picodollars` in USD, as a JSON number: `1.5e-5` for `15_000_000`.
 #[must_use]
 pub fn usd(picodollars: u64) -> Value {
+    usd_text(picodollars).parse::<f64>().ok().and_then(Number::from_f64).map_or(Value::Null, Value::Number)
+}
+
+/// `picodollars` in USD as an exact decimal, with no trailing zeros: `0.000015` for
+/// `15_000_000`, `2` for `2_000_000_000_000`.
+#[must_use]
+pub fn usd_text(picodollars: u64) -> String {
     let text = format!("{}.{:012}", picodollars / PER_USD, picodollars % PER_USD);
-    text.parse::<f64>().ok().and_then(Number::from_f64).map_or(Value::Null, Value::Number)
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@
 
 mod action_keys;
 mod ai_keys;
+mod ai_load;
 mod ai_prices;
 mod ai_reads;
 mod assets;
@@ -197,6 +198,7 @@ fn always(
     diagnostics.extend(ai_keys::check(project));
     diagnostics.extend(ai_prices::check(project));
     diagnostics.extend(ai_reads::check(project));
+    diagnostics.extend(ai_load::check(project));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));
     diagnostics.extend(protocol_needs::check(project));

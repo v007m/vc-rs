@@ -27,7 +27,22 @@ from vibranium._site import capture_site
 from vibranium._testcase import TestBuilder
 
 FileKind: TypeAlias = Literal["test", "api", "load"]
-LoadMetric: TypeAlias = Literal["p50", "p90", "p95", "p99", "max", "errorRate", "rps", "iterations"]
+AbortMetric: TypeAlias = Literal[
+    "p50",
+    "p90",
+    "p95",
+    "p99",
+    "max",
+    "errorRate",
+    "rps",
+    "iterations",
+    "firstTokenP50",
+    "firstTokenP95",
+    "firstTokenP99",
+    "perTokenP95",
+    "outputTokens",
+]
+LoadMetric: TypeAlias = AbortMetric | Literal["cost"]
 
 
 @dataclass(frozen=True)
@@ -202,7 +217,7 @@ class LoadFileBuilder(FileBuilder):
         """Matchers on the scenario's metrics: `thresholds(p95=is_.lt('300ms'))`; merged."""
         return self._with("thresholds", merged(values, more), "merge")  # type: ignore[arg-type]
 
-    def abort_on(self, *metrics: LoadMetric) -> Self:
+    def abort_on(self, *metrics: AbortMetric) -> Self:
         """Stops early when one of these thresholds is breached; later calls add more."""
         return self._with("abortOn", list(metrics), "append")
 

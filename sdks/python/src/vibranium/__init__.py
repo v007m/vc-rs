@@ -45,6 +45,7 @@ from vibranium._errors import (
 )
 from vibranium._events import RunEvent
 from vibranium._files import (
+    AbortMetric,
     ApiFileBuilder,
     BuiltFile,
     FileBuilder,
@@ -107,6 +108,7 @@ __all__ = [
     "CONTRACT_VERSION",
     "UNSET",
     "Abort",
+    "AbortMetric",
     "Action",
     "AddedFile",
     "AiFormat",

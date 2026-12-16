@@ -2,7 +2,7 @@ use std::time::Duration as StdDuration;
 
 use indexmap::IndexMap;
 use serde_json::json;
-use vc_executor::{Judge, MatcherRegistry};
+use vc_executor::{AiStats, Judge, MatcherRegistry};
 use vc_model::{Duration, FileId, LoadScenario, Matcher, MatcherArg, MixEntry, StringTable, TemplateValue, TestId};
 
 use super::{Breach, aborts, breaches};
@@ -44,13 +44,14 @@ fn totals(fixture: &Fixture) -> Totals {
     for i in 0..40_u64 {
         let (test, millis, failed) = if i % 4 == 3 { (fixture.slow, 400, i < 8) } else { (fixture.fast, 10, false) };
         recorder
-            .record(Sample {
+            .record(&Sample {
                 test,
                 second: i % 2,
                 latency: StdDuration::from_millis(millis),
                 failed,
                 requests: 1,
                 late: false,
+                ai: Vec::new(),
             })
             .unwrap();
     }
@@ -116,6 +117,57 @@ fn scenario_thresholds_cover_the_whole_mix_and_entry_thresholds_their_test() {
     assert!(!aborts(&fixture.scenario, &found[..1]));
 }
 
+/// Over 2 seconds, `fast` 4 iterations each making one `ai` call: first tokens of 100 to 400 ms,
+/// 30 output tokens and 0.25 USD each, but the last call's answer could not be read.
+fn ai_totals(fixture: &Fixture) -> Totals {
+    let mut recorder = Recorder::new();
+    for i in 0..4_u64 {
+        let read = AiStats {
+            first_token: Some(StdDuration::from_millis(100 * (i + 1))),
+            per_token: Some(StdDuration::from_millis(5)),
+            output_tokens: Some(30),
+            cost_pico: Some(250_000_000_000),
+        };
+        let ai = vec![if i < 3 { read } else { AiStats::default() }];
+        let sample = Sample {
+            test: fixture.fast,
+            second: i % 2,
+            latency: StdDuration::ZERO,
+            failed: false,
+            requests: 1,
+            late: false,
+            ai,
+        };
+        recorder.record(&sample).unwrap();
+    }
+    closed_over_two_seconds(recorder)
+}
+
+#[test]
+fn token_and_cost_metrics_skip_calls_with_no_value() {
+    let scenario = thresholds(&[
+        ("firstTokenP50", under_ms(150)),
+        ("firstTokenP99", under_ms(1000)),
+        ("perTokenP95", under_ms(4)),
+        ("outputTokens", number("gte", 50.0)),
+        ("cost", number("lt", 0.5)),
+    ]);
+    let fixture = fixture(scenario, thresholds(&[("cost", number("lt", 1.0))]));
+    let found = judged(&fixture, &ai_totals(&fixture)).unwrap();
+    assert_eq!(
+        summary(&found),
+        [
+            (None, "firstTokenP50", 200_063),
+            (None, "perTokenP95", 5_003),
+            (None, "outputTokens", 45_000),
+            (None, "cost", 750)
+        ],
+        "the unread call is no 0 ms first token, and its tokens and cost are no zeros either"
+    );
+    assert_eq!(found.last().map(|breach| breach.unit), Some(Unit::USD));
+    assert_eq!(Unit::USD.breach(0.75, &json!({"$lt": 0.5})), "0.75 USD ($lt 0.5 USD)");
+}
+
 #[test]
 fn a_test_that_did_not_run_is_judged_on_no_iterations() {
     let fixture = fixture(IndexMap::new(), thresholds(&[("rps", number("gte", 1.0)), ("p99", under_ms(1))]));
@@ -148,13 +200,14 @@ fn the_window_keeps_the_last_ten_seconds() {
     let mut window = Window::new();
     for second in 0..15 {
         recorder
-            .record(Sample {
+            .record(&Sample {
                 test: fixture.fast,
                 second,
                 latency: StdDuration::from_millis(second + 1),
                 failed: false,
                 requests: 1,
                 late: false,
+                ai: Vec::new(),
             })
             .unwrap();
         let rows: Vec<Interval> = recorder.close(second + 1);
@@ -169,6 +222,19 @@ fn the_window_keeps_the_last_ten_seconds() {
     assert!(totals.test(fixture.slow).is_none());
 }
 
+/// A passing iteration of `test` in `second`: one request, 1 ms.
+fn one_ms(test: TestId, second: u64) -> Sample {
+    Sample {
+        test,
+        second,
+        latency: StdDuration::from_millis(1),
+        failed: false,
+        requests: 1,
+        late: false,
+        ai: Vec::new(),
+    }
+}
+
 #[test]
 fn the_live_rate_follows_the_last_three_seconds() {
     let fixture = fixture(IndexMap::new(), IndexMap::new());
@@ -177,10 +243,7 @@ fn the_live_rate_follows_the_last_three_seconds() {
     let mut rates = Vec::new();
     for second in 0..6 {
         for _ in 0..=second {
-            let latency = StdDuration::from_millis(1);
-            recorder
-                .record(Sample { test: fixture.fast, second, latency, failed: false, requests: 1, late: false })
-                .unwrap();
+            recorder.record(&one_ms(fixture.fast, second)).unwrap();
         }
         window.advance(second + 1, recorder.close(second + 1));
         rates.push(window.rps());
@@ -194,10 +257,7 @@ fn the_window_takes_in_no_row_for_a_second_still_open() {
     let fixture = fixture(IndexMap::new(), IndexMap::new());
     let mut recorder = Recorder::new();
     for second in 0..3 {
-        let latency = StdDuration::from_millis(1);
-        recorder
-            .record(Sample { test: fixture.fast, second, latency, failed: false, requests: 1, late: false })
-            .unwrap();
+        recorder.record(&one_ms(fixture.fast, second)).unwrap();
     }
     let mut window = Window::new();
     window.advance(2, recorder.close(3));
@@ -217,8 +277,9 @@ fn two_requests_each(fixture: &Fixture) -> Totals {
             failed: false,
             requests: 2,
             late: false,
+            ai: Vec::new(),
         };
-        recorder.record(sample).unwrap();
+        recorder.record(&sample).unwrap();
     }
     closed_over_two_seconds(recorder)
 }
@@ -249,8 +310,9 @@ fn the_live_rate_counts_requests() {
             failed: false,
             requests: 4,
             late: false,
+            ai: Vec::new(),
         };
-        recorder.record(sample).unwrap();
+        recorder.record(&sample).unwrap();
     }
     window.advance(2, recorder.close(2));
     assert_eq!(window.rps(), 4, "8 requests over 2 seconds");

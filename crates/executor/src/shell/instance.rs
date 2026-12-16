@@ -11,7 +11,7 @@ use super::crew::{Crew, Deadline, Job};
 use super::run::Inbound;
 use crate::cancel::{CancelTree, Ran};
 use crate::{
-    ActionReport, Frame, InstanceCommand, InstanceInput, InstanceScript, InstanceWorkflow, IterationCall,
+    ActionReport, AiStats, Frame, InstanceCommand, InstanceInput, InstanceScript, InstanceWorkflow, IterationCall,
     IterationFailure, IterationReport, Launch, RunInput, Verdict, called,
 };
 
@@ -188,13 +188,17 @@ impl InstanceShell {
         }
     }
 
-    /// Notes each request `action` sent, with the api it called.
+    /// Notes each request `action` sent, with the api it called; the last one carries the `ai`
+    /// numbers of the response it reports.
     fn record(&mut self, action: ActionId, report: &ActionReport) {
         let api = self.api(action);
-        let calls = report.exchanges.iter().map(|exchange| IterationCall {
+        let last = report.exchanges.len().checked_sub(1);
+        let ai = report.response.as_deref().and_then(AiStats::of);
+        let calls = report.exchanges.iter().enumerate().map(|(at, exchange)| IterationCall {
             api,
             status: Some(exchange.response.status.as_u16()),
             elapsed: exchange.timing.total,
+            ai: ai.filter(|_| Some(at) == last),
         });
         self.calls.extend(calls);
     }

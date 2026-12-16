@@ -47,7 +47,10 @@ pub use action::{
     TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin, reflected_descriptors,
 };
 use action::{CleanupCollector, called, own_limit};
-pub use ai::{AiAnswer, AiFormat, AiFormatFactory, AiFormats, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage};
+pub use ai::{
+    AiAnswer, AiFormat, AiFormatFactory, AiFormats, AiMark, AiMismatch, AiStats, AiStreamed, AiToolCall, AiUsage, usd,
+    usd_text,
+};
 pub use bus::EventBus;
 pub use cancel::CancelTree;
 pub use error::ExecutorError;

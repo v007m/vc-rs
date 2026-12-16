@@ -82,6 +82,23 @@
       "additionalProperties": false,
       "description": "Matchers on load metrics",
       "properties": {
+        "cost": {
+          "description": "What the run's `ai` calls cost, in USD",
+          "examples": [
+            {
+              "$lt": 5
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
         "errorRate": {
           "description": "Share of failed iterations",
           "examples": [
@@ -89,6 +106,47 @@
               "$lt": "1%"
             }
           ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "firstTokenP50": {
+          "description": "Median time to the first token of a streamed `ai` call",
+          "examples": [
+            {
+              "$lt": "500ms"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "firstTokenP95": {
+          "description": "95th percentile time to the first token",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "firstTokenP99": {
+          "description": "99th percentile time to the first token",
           "propertyNames": {
             "enum": [
               "$lt",
@@ -118,6 +176,23 @@
         },
         "max": {
           "description": "Slowest iteration",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "outputTokens": {
+          "description": "Output tokens of `ai` calls per second over the run",
+          "examples": [
+            {
+              "$gte": 100
+            }
+          ],
           "propertyNames": {
             "enum": [
               "$lt",
@@ -181,6 +256,23 @@
           },
           "type": "object"
         },
+        "perTokenP95": {
+          "description": "95th percentile of each streamed call's mean gap between output tokens",
+          "examples": [
+            {
+              "$lt": "50ms"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
         "rps": {
           "description": "Requests per second",
           "examples": [
@@ -223,7 +315,12 @@
           "max",
           "errorRate",
           "rps",
-          "iterations"
+          "iterations",
+          "firstTokenP50",
+          "firstTokenP95",
+          "firstTokenP99",
+          "perTokenP95",
+          "outputTokens"
         ]
       },
       "type": "array"

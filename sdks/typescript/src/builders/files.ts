@@ -200,7 +200,7 @@ export class LoadFileBuilder extends FileBuilder {
   }
 
   /** Stops early when one of these thresholds is breached; later calls add more. */
-  abortOn(...metrics: LoadMetric[]): this {
+  abortOn(...metrics: AbortMetric[]): this {
     return this.with('abortOn', metrics, 'append');
   }
 }
@@ -234,7 +234,23 @@ export interface SseOptions {
 }
 
 /** The metrics a load threshold can name. */
-export type LoadMetric = 'p50' | 'p90' | 'p95' | 'p99' | 'max' | 'errorRate' | 'rps' | 'iterations';
+export type LoadMetric = AbortMetric | 'cost';
+
+/** The metrics `abortOn` can name: every load metric but `cost`, a total the rolling window cannot judge. */
+export type AbortMetric =
+  | 'p50'
+  | 'p90'
+  | 'p95'
+  | 'p99'
+  | 'max'
+  | 'errorRate'
+  | 'rps'
+  | 'iterations'
+  | 'firstTokenP50'
+  | 'firstTokenP95'
+  | 'firstTokenP99'
+  | 'perTokenP95'
+  | 'outputTokens';
 
 /** Matchers on load metrics, such as `{p95: is.lt('300ms'), errorRate: is.lt(0.01)}`. */
 export type Thresholds = { readonly [metric in LoadMetric]?: Matcher };

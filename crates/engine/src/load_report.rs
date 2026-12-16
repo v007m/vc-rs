@@ -7,6 +7,7 @@ use vc_model::{Event, Program, RunStatus};
 
 use crate::Interrupts;
 use crate::load::exit;
+use crate::load_ai::LoadAi;
 
 /// What `vc load <scenario>` runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -76,8 +77,8 @@ pub struct LoadBreach {
     pub test: Option<String>,
     /// The value the run measured, in `unit`, not rounded.
     pub actual: f64,
-    /// The metric's unit: `ms` for latencies, `share` (0 to 1) for `errorRate`, `perSecond`
-    /// for `rps`.
+    /// The metric's unit: `ms` for latencies and token timings, `share` (0 to 1) for
+    /// `errorRate`, `perSecond` for `rps`, `iterations` and `outputTokens`, `usd` for `cost`.
     pub unit: String,
     /// The threshold, as its matcher renders it in `unit`: `{"$lt": 30.0}` for `lt: 30ms`.
     pub limit: Value,
@@ -159,14 +160,16 @@ pub struct LoadTestReport {
     pub p99_ms: f64,
     /// Its slowest iteration, in ms.
     pub max_ms: f64,
+    /// Its calls to `ai` apis, when it made any.
+    pub ai: Option<LoadAi>,
 }
 
 impl LoadTestReport {
     fn new(test: String, tally: &Tally, seconds: u64) -> Self {
         let [p50_ms, p90_ms, p95_ms, p99_ms, max_ms] = quantiles(tally.latencies());
         let (iterations, errors, rps) = (tally.count(), tally.errors(), rate(tally.requests(), seconds));
-        let iterations_per_second = rate(tally.count(), seconds);
-        Self { test, iterations, errors, rps, iterations_per_second, p50_ms, p90_ms, p95_ms, p99_ms, max_ms }
+        let (iterations_per_second, ai) = (rate(tally.count(), seconds), LoadAi::of(tally.ai(), seconds));
+        Self { test, iterations, errors, rps, iterations_per_second, p50_ms, p90_ms, p95_ms, p99_ms, max_ms, ai }
     }
 
     /// `test users.crud#getsUser · 120 iterations · 40.0 rps · 2 errors · p50 … · max 9.1 ms`.
@@ -187,7 +190,8 @@ impl LoadTestReport {
         json!({"test": self.test, "iterations": self.iterations, "errors": self.errors,
                "rps": Unit::PER_SECOND.round(self.rps),
                "iterationsPerSecond": Unit::PER_SECOND.round(self.iterations_per_second), "p50Ms": ms(self.p50_ms), "p90Ms": ms(self.p90_ms),
-               "p95Ms": ms(self.p95_ms), "p99Ms": ms(self.p99_ms), "maxMs": ms(self.max_ms)})
+               "p95Ms": ms(self.p95_ms), "p99Ms": ms(self.p99_ms), "maxMs": ms(self.max_ms),
+               "ai": self.ai.as_ref().map(LoadAi::json)})
     }
 }
 
@@ -224,6 +228,8 @@ pub struct LoadReport {
     pub p99_ms: f64,
     /// The slowest iteration, in ms.
     pub max_ms: f64,
+    /// The run's calls to `ai` apis, when it made any.
+    pub ai: Option<LoadAi>,
     /// The thresholds the whole run breached.
     pub breaches: Vec<LoadBreach>,
     /// Each mix test that ran, in test order.
@@ -270,6 +276,7 @@ impl LoadReport {
                 self.max_ms
             ),
         ];
+        lines.extend(self.ai.iter().map(LoadAi::line));
         lines.extend(self.breaches.iter().map(LoadBreach::line));
         lines.extend(self.test_lines());
         lines.extend(self.blocked.iter().map(|blocked| vc_diagnostics::coded_line("error", blocked)));
@@ -290,6 +297,7 @@ impl LoadReport {
         for name in names {
             let numbers = self.tests.iter().find(|test| test.test == name);
             lines.push(numbers.map_or_else(|| format!("test {name}"), LoadTestReport::line));
+            lines.extend(numbers.and_then(|test| test.ai.as_ref()).map(|ai| format!("  {}", ai.line())));
             let kinds = self.error_kinds.iter().filter(|kind| kind.test.as_deref().unwrap_or_default() == name);
             lines.extend(kinds.map(ErrorKind::line));
         }
@@ -323,6 +331,7 @@ impl LoadReport {
             "p95Ms": ms(self.p95_ms),
             "p99Ms": ms(self.p99_ms),
             "maxMs": ms(self.max_ms),
+            "ai": self.ai.as_ref().map(LoadAi::json),
             "breaches": self.breaches.iter().map(breach).collect::<Vec<_>>(),
             "tests": self.tests.iter().map(LoadTestReport::json).collect::<Vec<_>>(),
             "errorKinds": self.error_kinds.iter().map(kind).collect::<Vec<_>>(),
@@ -342,6 +351,7 @@ pub fn fill(report: &mut LoadReport, program: &Program, outcome: &LoadOutcome) -
     report.rps = rate(all.requests(), seconds);
     report.iterations_per_second = rate(all.count(), seconds);
     [report.p50_ms, report.p90_ms, report.p95_ms, report.p99_ms, report.max_ms] = quantiles(all.latencies());
+    report.ai = LoadAi::of(all.ai(), seconds);
     let name = |test: vc_model::TestId| program.str(test.sym()).unwrap_or_default().to_owned();
     report.tests =
         outcome.totals.tests().map(|(test, tally)| LoadTestReport::new(name(test), tally, seconds)).collect();
