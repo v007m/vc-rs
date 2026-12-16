@@ -1,5 +1,5 @@
 import { type Action } from './actions.js';
-import { type ApiBuilder, type ApiType, fnList } from './api.js';
+import { type AiBlock, type AiFormat, type ApiBuilder, type ApiType, fnList } from './api.js';
 import {
   BUILD,
   BuildContext,
@@ -149,6 +149,11 @@ export class ApiFileBuilder extends VarsFileBuilder {
   /** An `sse` file's stream options. */
   sse(sse: SseOptions): this {
     return this.with('sse', sse as unknown as Valueish);
+  }
+
+  /** How every `http` and `sse` api reads a model's answer, unless it writes its own. */
+  ai(ai: AiBlock & { readonly format: AiFormat }): this {
+    return this.with('ai', ai as unknown as Valueish);
   }
 
   beforeRequest(...refs: (string | InlineBeforeRequest)[]): this {

@@ -17,6 +17,7 @@ mod agents;
 mod agents_moves;
 #[cfg(test)]
 mod agents_tests;
+mod ai;
 mod api;
 mod auth;
 mod command;
@@ -48,6 +49,7 @@ pub use types::{Key, Scope, Shape, ShapeFn, Ty, Unit};
 pub use renamed::{Folded, HandFn, Rename, Renamed, Written};
 pub use renamed::{renamed, renamed_value};
 
+pub use ai::ai;
 pub use api::{api, sse};
 pub use common::{PROTOCOLS, action, expect, request};
 pub use config::profile;

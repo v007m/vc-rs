@@ -199,9 +199,10 @@ const SSE_NOT: AllowedKeys = AllowedKeys {
     call: &["poll"],
 };
 
-/// A `websocket` api opens with a `GET` and no body: its messages are what it sends (D376).
+/// A `websocket` api opens with a `GET` and no body: its messages are what it sends (D376). It
+/// reads no model's answer, so `ai` does not apply (D1173).
 const WEBSOCKET_NOT: AllowedKeys = AllowedKeys {
-    api: &["method", "body", "sse", "grpc", "graphql", "jsonrpc"],
+    api: &["method", "body", "sse", "grpc", "graphql", "jsonrpc", "ai"],
     expect: &["errors", "error", "statusMessage", "trailers", "exitCode", "stdout", "stderr"],
     call: &["body", "poll"],
 };

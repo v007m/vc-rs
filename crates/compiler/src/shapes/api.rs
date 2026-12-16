@@ -3,6 +3,7 @@
 use vc_diagnostics::Code;
 use vc_model::Effect;
 
+use super::ai;
 use super::common;
 use super::common::{AUTH, EXCHANGE, HOOKS, METHODS, PROFILES, PROTOCOLS, TEMPLATES, TEXTS, VARS};
 use super::types;
@@ -28,6 +29,7 @@ shape! {
         types::key("sse", Ty::Obj(sse)).doc("Defaults for the file's `sse` apis; only on a `type: sse` file"),
         types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
         types::key("jsonrpc", Ty::Obj(jsonrpc)).doc("Defaults for the file's `jsonrpc` apis; only on a `type: jsonrpc` file"),
+        types::key("ai", Ty::Obj(ai::ai)).doc("How the file's `http` and `sse` apis read a model's answer; each api's own `ai` keys win"),
         types::key("apis", Ty::List(&Ty::Obj(api))).doc("The apis"),
     ])
     .renamed(&[common::FILE_ID])
@@ -124,6 +126,7 @@ shape! {
         types::key("http", Ty::Obj(common::http)).doc("Transport retry for this api; keys replace the config's"),
         types::key("sse", Ty::Obj(sse)).default("the file's").doc("Stream settings; only on an `sse` api"),
         types::key("exchange", EXCHANGE).doc("What the stream sends and waits for, in order; only on `sse`, `websocket` and a streaming `grpc` rpc"),
+        types::key("ai", ai::API_AI).default("the file's").doc("How a model's answer is read, over the file's keys; `false` reads none. Only on `http` and `sse`"),
         types::key("expect", Ty::Obj(common::expect)).default("a status check of 2xx, 101 on `websocket`, `OK` on `grpc`").scope(Scope::CALL).doc("Checks that hold on every call"),
         types::key("save", VARS).scope(Scope::CALL).doc("Values every caller gets as vars"),
         types::key("saveOn", Ty::Status).default("2xx, 101 on `websocket`, `OK` on `grpc`").scope(Scope::CALL).doc("The statuses on which `save` runs, once every check holds").example("201"),

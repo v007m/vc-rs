@@ -74,6 +74,9 @@ export { type StepDefaults, TestBuilder, test } from './builders/test.js';
 export {
   type HttpMethod,
   type ApiType,
+  type AiFormat,
+  type AiPaths,
+  type AiBlock,
   type HttpRetry,
   type GraphqlOperation,
   ApiBuilder,

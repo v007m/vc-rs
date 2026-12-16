@@ -91,11 +91,37 @@ const fullApi = apiFile('Users')
   .grpc({ service: 'users.Users', proto: 'users.proto', reflection: false })
   .jsonrpc({ path: '/rpc' })
   .sse({ reconnect: true })
+  .ai({ format: 'openai-chat', price: 'gpt-4o-mini' })
   .beforeRequest('/hooks/sign.ts#sign')
   .afterResponse('/hooks/log.ts#log')
   .apis(api('get').get('/users/{userId}'));
 
 const apiEntry = (node: Buildable): Plain => built(node);
+
+const customAi = (): Plain =>
+  apiEntry(
+    api('ask').ai({
+      format: 'custom',
+      price: 'rag-v3',
+      paths: {
+        text: 'answer',
+        finishReason: 'status',
+        contexts: 'sources[*].text',
+        model: 'meta.model',
+        toolCalls: { each: 'steps[*]', name: 'tool', args: 'input', id: 'callId' },
+        usage: {
+          inputTokens: 'meta.in',
+          outputTokens: 'meta.out',
+          cachedTokens: 'meta.cached',
+          cacheWriteTokens: 'meta.cacheWrite',
+          reasoningTokens: 'meta.reasoning',
+        },
+      },
+    }),
+  );
+
+const each = (keys: string[], thunk: Thunk): Record<string, Thunk> =>
+  Object.fromEntries(keys.map((key) => [key, thunk]));
 
 const fullLoad = loadFile('Peak')
   .mix({ test: 'users.crud#getsUser', weight: 3, thresholds: { p95: is.lt('300ms') } })
@@ -348,6 +374,7 @@ const apiTables: Table = {
   $root: Object.fromEntries(
     [
       'afterResponse',
+      'ai',
       'apis',
       'auth',
       'baseUrl',
@@ -366,6 +393,7 @@ const apiTables: Table = {
   ),
   apiEntry: {
     afterResponse: () => apiEntry(api('a').afterResponse('/hooks/log.ts#log')),
+    ai: () => apiEntry(api('a').ai({ format: 'anthropic' })),
     auth: () => apiEntry(api('a').auth('admin')),
     beforeRequest: () => apiEntry(api('a').beforeRequest('/hooks/sign.ts#sign')),
     body: () => apiEntry(api('a').body({ a: 1 })),
@@ -392,6 +420,17 @@ const apiTables: Table = {
     type: () => apiEntry(api('a').type('sse')),
     vars: () => apiEntry(api('a').vars({ a: 1 })),
   },
+  aiBlock: each(['format', 'paths', 'price'], () => at(customAi(), 'ai')),
+  aiPaths: each(['contexts', 'finishReason', 'model', 'text', 'toolCalls', 'usage'], () =>
+    at(customAi(), 'ai', 'paths'),
+  ),
+  aiToolCalls: each(['args', 'each', 'id', 'name'], () =>
+    at(customAi(), 'ai', 'paths', 'toolCalls'),
+  ),
+  aiUsage: each(
+    ['cacheWriteTokens', 'cachedTokens', 'inputTokens', 'outputTokens', 'reasoningTokens'],
+    () => at(customAi(), 'ai', 'paths', 'usage'),
+  ),
   authUse: shared.authUse as Record<string, Thunk>,
   backoff: Object.fromEntries(
     ['delay', 'jitter', 'max'].map((key) => [

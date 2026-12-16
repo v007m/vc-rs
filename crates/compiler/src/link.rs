@@ -3,6 +3,7 @@
 //! turns the units into the program, and the lint stage checks the lifecycle rules over both.
 
 mod action_keys;
+mod ai_keys;
 mod assets;
 mod auth_keys;
 mod body_schema;
@@ -191,6 +192,7 @@ fn always(
     diagnostics.extend(tls::check(project));
     diagnostics.extend(plugin_types::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
+    diagnostics.extend(ai_keys::check(project));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));
     diagnostics.extend(protocol_needs::check(project));

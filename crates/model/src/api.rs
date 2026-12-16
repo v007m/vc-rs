@@ -2,8 +2,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ActionId, ApiId, AuthRef, Duration, Effect, Expect, FileId, GrpcCall, HttpRetry, Matcher, Method, Path, Protocol,
-    RequestHooks, SaveSpec, SourceSpan, StatusPattern, Template, TemplateValue, VarDefs,
+    ActionId, AiSpec, ApiId, AuthRef, Duration, Effect, Expect, FileId, GrpcCall, HttpRetry, Matcher, Method, Path,
+    Protocol, RequestHooks, SaveSpec, SourceSpan, StatusPattern, Template, TemplateValue, VarDefs,
 };
 
 /// One api file: what its apis share.
@@ -114,6 +114,10 @@ pub struct Api {
     pub deprecated: bool,
     /// `operationId`: the spec operation the api was imported from, kept by sync.
     pub operation_id: Option<String>,
+    /// `ai`: how a model's answer is read from the response, the api's keys over its file's;
+    /// `None` when neither writes one, on `ai: false` and on a type other than `http` and `sse`
+    /// (D1173).
+    pub ai: Option<AiSpec>,
     /// The whole item.
     pub span: SourceSpan,
 }

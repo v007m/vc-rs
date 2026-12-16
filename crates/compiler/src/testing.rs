@@ -1,7 +1,9 @@
 //! Helpers the compiler's unit tests share.
 
+use std::sync::Arc;
+
 use vc_diagnostics::{Code, Diagnostic};
-use vc_model::{ContentHash, SourceFile, SourcePath};
+use vc_model::{Api, ContentHash, Program, SourceFile, SourcePath};
 
 use crate::{CompileInput, Compiled};
 
@@ -32,4 +34,16 @@ pub fn feed(apis: &str, tests: &str) -> Compiled {
         file("services/feed/live.test.yaml", tests),
     ];
     crate::compile(CompileInput { files, ..CompileInput::default() })
+}
+
+/// [`feed`] with no tests, which must compile without a diagnostic.
+pub fn feed_program(apis: &str) -> Arc<Program> {
+    let compiled = feed(apis, "tests: []\n");
+    assert_eq!(compiled.diagnostics.iter().count(), 0, "{:?}", compiled.diagnostics);
+    compiled.program.unwrap()
+}
+
+/// The `feed` api `id` of `program`.
+pub fn feed_api<'p>(program: &'p Program, id: &str) -> &'p Api {
+    program.apis.values().find(|api| program.str(api.id.sym()) == Some(&format!("feed#{id}"))).unwrap()
 }

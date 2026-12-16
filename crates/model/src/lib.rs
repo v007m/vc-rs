@@ -12,6 +12,7 @@
 //! ```
 
 mod agents;
+mod ai;
 mod alerts;
 mod api;
 mod body_file;
@@ -55,6 +56,7 @@ mod units;
 mod verbs;
 
 pub use agents::{Access, AgentPolicy, CallAccess};
+pub use ai::{AiFormatName, AiPaths, AiSpec, ToolCallPaths, UsagePaths};
 pub use alerts::{Alert, AlertChannel, AlertTrigger};
 pub use api::{
     Api, ApiGroup, ApiSource, BodySpec, ExchangeItem, ExchangeKind, GraphqlBody, JsonrpcBody, PartSpec, PluginBody,

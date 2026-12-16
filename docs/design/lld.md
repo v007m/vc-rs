@@ -377,8 +377,27 @@ pub struct Api {
     pub hooks: RequestHooks,
     pub deprecated: bool,
     pub operation_id: Option<String>,     // the OpenAPI operation it came from, kept by sync
+    pub ai: Option<AiSpec>,               // the api's `ai` keys over its file's; None without one, on `ai: false`, off http/sse (D1173, D1178)
     pub span: SourceSpan,
 }
+
+/// How a model's answer is read (`vc_model::ai`, D1173). `build/ai.rs` merges the api's block
+/// over its file's key by key; `paths` is read only while `format` is `custom`.
+pub struct AiSpec { pub format: AiFormatName, pub price: Option<Template>, pub paths: Option<AiPaths> }
+pub enum AiFormatName { OpenaiChat, OpenaiResponses, Anthropic, Gemini, Custom }   // key()/from_key(): the YAML names
+pub struct AiPaths {                      // `custom` only: `body.match` paths without `$` (D860)
+    pub text: Path, pub finish_reason: Option<Path>, pub contexts: Option<Path>, pub model: Option<Path>,
+    pub tool_calls: Option<ToolCallPaths>, pub usage: UsagePaths,
+}
+pub struct ToolCallPaths { pub each: Path, pub name: Path, pub args: Path, pub id: Option<Path> }
+pub struct UsagePaths {                   // each None reads as null
+    pub input_tokens: Option<Path>, pub output_tokens: Option<Path>, pub cached_tokens: Option<Path>,
+    pub cache_write_tokens: Option<Path>, pub reasoning_tokens: Option<Path>,
+}
+// `link/ai_keys.rs` checks the blocks where they are written (D1178): a file block on a file whose
+// type takes none and `paths` beside a provider format are V2213 with a removing fix; `custom` on
+// an `sse` api is V2213; no `format` on either level is V1005; `custom` without `paths` is V2211;
+// `ai: true` is V2302. `WEBSOCKET_NOT` lists `ai`, and the other types' `Only` lists leave it out.
 
 /// One `exchange` item (D377, D418), its span reported when a `receive` is unmet.
 pub struct ExchangeItem { pub kind: ExchangeKind, pub span: SourceSpan }

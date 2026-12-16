@@ -143,6 +143,7 @@ impl Fixture {
             hooks,
             deprecated: false,
             operation_id: None,
+            ai: None,
             span: span(),
         };
         self.program.apis.insert(id, api);

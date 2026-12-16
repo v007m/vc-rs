@@ -2,6 +2,7 @@
 //! each action merged with what it inherits (D123, D124).
 
 mod action;
+mod ai;
 mod alerts;
 #[cfg(test)]
 mod alerts_tests;
@@ -54,6 +55,7 @@ use super::project;
 use super::project::{Project, Source};
 use super::saves::Saves;
 use action::Place;
+pub use ai::{blocks as ai_blocks, takes_ai};
 pub use expect::{path as body_path, root_free};
 pub use plugin::block as plugin_block;
 pub use protocol::ProtocolRulesRegistry;

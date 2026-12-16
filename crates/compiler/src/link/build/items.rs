@@ -11,7 +11,7 @@ use vc_parser::Node;
 use vc_template::FakeRegistry;
 
 use super::action::Place;
-use super::{Build, Built, auth, exchange, expect, expect_status, grpc, http_retry, read};
+use super::{Build, Built, ai, auth, exchange, expect, expect_status, grpc, http_retry, read};
 use crate::link::fakes;
 use crate::link::project;
 use crate::link::project::Source;
@@ -163,6 +163,7 @@ impl<'a> Build<'_, 'a> {
             hooks: hooks(source, node),
             deprecated: read::flag(shapes::api(), node, "deprecated"),
             operation_id: read::owned(node, "operationId"),
+            ai: ai::spec(self.project, source, node),
             span: node.span,
         }))
     }

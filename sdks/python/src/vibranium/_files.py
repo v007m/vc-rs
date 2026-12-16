@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal, Self, TypeAlias, TypeVar
 
 from vibranium._actions import Action
-from vibranium._api import ApiBuilder, ApiType, HookRef, fn_list
+from vibranium._api import AiFormat, ApiBuilder, ApiType, HookRef, ai_block, fn_list
 from vibranium._callback import CallbackRegistry
 from vibranium._matchers import Matcher
 from vibranium._node import (
@@ -157,6 +157,12 @@ class ApiFileBuilder(VarsFileBuilder):
     def sse(self, *, reconnect: bool | None = None) -> Self:
         """An `sse` file's stream options."""
         return self._with("sse", {"reconnect": _opt(reconnect)})
+
+    def ai(
+        self, format: AiFormat, *, price: str | None = None, paths: ValueMap | None = None
+    ) -> Self:
+        """How every `http` and `sse` api reads a model's answer, unless it writes its own."""
+        return self._with("ai", ai_block(format, price, paths))
 
     def before_request(self, *refs: HookRef) -> Self:
         return self._with("beforeRequest", fn_list(refs), "append")

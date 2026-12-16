@@ -197,6 +197,7 @@ fn list(group: FileId, id: ApiId) -> Api {
         cleanup: None,
         deprecated: false,
         operation_id: None,
+        ai: None,
         span: span(),
     }
 }

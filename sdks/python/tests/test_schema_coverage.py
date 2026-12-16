@@ -100,6 +100,7 @@ full_api = (
     .grpc(service="users.Users", proto="users.proto", reflection=False)
     .jsonrpc(path="/rpc")
     .sse(reconnect=True)
+    .ai("openai-chat", price="gpt-4o-mini")
     .before_request("/hooks/sign.ts#sign")
     .after_response("/hooks/log.ts#log")
     .apis(api("get").get("/users/{userId}"))
@@ -292,10 +293,30 @@ TEST_TABLES: Table = {
     "timing": SHARED["timing"],
 }
 
+custom_ai = api("ask").ai(
+    "custom",
+    price="rag-v3",
+    paths={
+        "text": "answer",
+        "finishReason": "status",
+        "contexts": "sources[*].text",
+        "model": "meta.model",
+        "toolCalls": {"each": "steps[*]", "name": "tool", "args": "input", "id": "callId"},
+        "usage": {
+            "inputTokens": "meta.in",
+            "outputTokens": "meta.out",
+            "cachedTokens": "meta.cached",
+            "cacheWriteTokens": "meta.cacheWrite",
+            "reasoningTokens": "meta.reasoning",
+        },
+    },
+)
+
 API_TABLES: Table = {
     "$root": same(
         [
             "afterResponse",
+            "ai",
             "apis",
             "auth",
             "baseUrl",
@@ -315,6 +336,7 @@ API_TABLES: Table = {
     ),
     "apiEntry": {
         "afterResponse": lambda: built(api("a").after_response("/hooks/log.ts#log")),
+        "ai": lambda: built(api("a").ai("anthropic")),
         "auth": lambda: built(api("a").auth("admin")),
         "beforeRequest": lambda: built(api("a").before_request("/hooks/sign.ts#sign")),
         "body": lambda: built(api("a").body({"a": 1})),
@@ -341,6 +363,18 @@ API_TABLES: Table = {
         "type": lambda: built(api("a").type("sse")),
         "vars": lambda: built(api("a").vars(a=1)),
     },
+    "aiBlock": same(["format", "paths", "price"], lambda: at(built(custom_ai), "ai")),
+    "aiPaths": same(
+        ["contexts", "finishReason", "model", "text", "toolCalls", "usage"],
+        lambda: at(built(custom_ai), "ai", "paths"),
+    ),
+    "aiToolCalls": same(
+        ["args", "each", "id", "name"], lambda: at(built(custom_ai), "ai", "paths", "toolCalls")
+    ),
+    "aiUsage": same(
+        ["cacheWriteTokens", "cachedTokens", "inputTokens", "outputTokens", "reasoningTokens"],
+        lambda: at(built(custom_ai), "ai", "paths", "usage"),
+    ),
     "authUse": SHARED["authUse"],
     "backoff": same(
         ["delay", "jitter", "max"],

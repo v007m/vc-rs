@@ -3,7 +3,7 @@ hand-written files, and a project that compiles and runs them through `vc sdk se
 
 from vibranium._abort import Abort, Cancelled
 from vibranium._actions import Action, CallAction, OtherAction, call, command, fn, reuse
-from vibranium._api import ApiBuilder, ApiType, HttpMethod, api
+from vibranium._api import AiFormat, ApiBuilder, ApiType, HttpMethod, api
 from vibranium._callback import Callback, CallbackContext, CallbackEntry
 from vibranium._checks import (
     BodyPath,
@@ -107,6 +107,7 @@ __all__ = [
     "Abort",
     "Action",
     "AddedFile",
+    "AiFormat",
     "ApiBuilder",
     "ApiFileBuilder",
     "ApiType",

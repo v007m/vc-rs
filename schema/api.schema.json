@@ -1,5 +1,164 @@
 {
   "$defs": {
+    "aiBlock": {
+      "additionalProperties": false,
+      "description": "How a model's answer is read from the response, into `response.ai`",
+      "properties": {
+        "format": {
+          "description": "The provider's answer shape: a whole body, or an `sse` api's stream; `custom` reads whole bodies by `paths`",
+          "enum": [
+            "openai-chat",
+            "openai-responses",
+            "anthropic",
+            "gemini",
+            "custom"
+          ],
+          "examples": [
+            "openai-chat"
+          ]
+        },
+        "paths": {
+          "$ref": "#/$defs/aiPaths",
+          "description": "Where a `custom` body holds each part; only with `format: custom`"
+        },
+        "price": {
+          "description": "The price table's key the call's cost is worked out with",
+          "examples": [
+            "gpt-4o-mini"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "aiPaths": {
+      "additionalProperties": false,
+      "description": "Where a `custom` answer's parts sit in the body, as `body.match` paths",
+      "properties": {
+        "contexts": {
+          "description": "The documents the answer drew on",
+          "examples": [
+            "sources[*].text"
+          ],
+          "type": "string"
+        },
+        "finishReason": {
+          "description": "Why the model stopped",
+          "examples": [
+            "status"
+          ],
+          "type": "string"
+        },
+        "model": {
+          "description": "The model that answered: the default price key",
+          "examples": [
+            "meta.model"
+          ],
+          "type": "string"
+        },
+        "text": {
+          "description": "The answer's text",
+          "examples": [
+            "answer"
+          ],
+          "type": "string"
+        },
+        "toolCalls": {
+          "$ref": "#/$defs/aiToolCalls",
+          "description": "The tool calls the answer asks for"
+        },
+        "usage": {
+          "$ref": "#/$defs/aiUsage",
+          "description": "Where each token count sits"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "aiToolCalls": {
+      "additionalProperties": false,
+      "description": "Where a `custom` answer's tool calls sit: `each` finds them, the rest is read in each",
+      "properties": {
+        "args": {
+          "description": "Its arguments, in one call; JSON text is parsed",
+          "examples": [
+            "input"
+          ],
+          "type": "string"
+        },
+        "each": {
+          "description": "The calls, usually ending in `[*]`",
+          "examples": [
+            "steps[*]"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "The call's ID, in one call, that a tool result answers",
+          "examples": [
+            "callId"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "The tool's name, in one call",
+          "examples": [
+            "tool"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "each",
+        "name",
+        "args"
+      ],
+      "type": "object"
+    },
+    "aiUsage": {
+      "additionalProperties": false,
+      "description": "Where a `custom` answer's token counts sit; a count with no path is null",
+      "properties": {
+        "cacheWriteTokens": {
+          "description": "Input tokens written to the cache",
+          "examples": [
+            "meta.cacheWrite"
+          ],
+          "type": "string"
+        },
+        "cachedTokens": {
+          "description": "Input tokens read from the cache",
+          "examples": [
+            "meta.cached"
+          ],
+          "type": "string"
+        },
+        "inputTokens": {
+          "description": "Input tokens, cached and cache-write ones included",
+          "examples": [
+            "meta.in"
+          ],
+          "type": "string"
+        },
+        "outputTokens": {
+          "description": "Output tokens, reasoning ones included",
+          "examples": [
+            "meta.out"
+          ],
+          "type": "string"
+        },
+        "reasoningTokens": {
+          "description": "Reasoning tokens",
+          "examples": [
+            "meta.reasoning"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "apiEntry": {
       "additionalProperties": false,
       "description": "One api: a request and the checks that always hold for it",
@@ -10,6 +169,17 @@
             "$ref": "#/$defs/script"
           },
           "type": "array"
+        },
+        "ai": {
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "$ref": "#/$defs/aiBlock"
+            }
+          ],
+          "description": "How a model's answer is read, over the file's keys; `false` reads none. Only on `http` and `sse`"
         },
         "auth": {
           "anyOf": [
@@ -894,6 +1064,10 @@
         "$ref": "#/$defs/script"
       },
       "type": "array"
+    },
+    "ai": {
+      "$ref": "#/$defs/aiBlock",
+      "description": "How the file's `http` and `sse` apis read a model's answer; each api's own `ai` keys win"
     },
     "apis": {
       "description": "The apis",

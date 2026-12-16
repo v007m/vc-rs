@@ -321,6 +321,7 @@ File-level keys:
 | `grpc.service` | text | The full name of the service the file's `grpc` apis call (`shop.v1.Orders`); required on a file with `grpc` apis (V1005, D782) |
 | `grpc.proto`, `grpc.reflection` | text; boolean | Where the service's descriptors come from, exactly one of them (V2201): a `.proto` under a `grpc.protoRoots` folder (`shop/v1/orders.proto`), or `reflection: true` to ask the server at run time. See Api types. `vc import grpc` drafts the whole file (D840–D843) |
 | `sse.reconnect` | boolean | The `sse.reconnect` of each `sse` api in the file that sets none; `false` when left out (D385). Only on a `type: sse` file: on a file of another type it is V2213, with a certain fix that removes it |
+| `ai` | block | The default `ai` block of the file's `http` and `sse` apis: each api's own keys win, key by key (see Reading a model's answer, D1173). Only on an `http` or `sse` file: on a file of another type it is V2213, with a certain fix that removes it (D1178) |
 | `baseUrl` | template | Prefixed to every `path`; written without a trailing `/` (V4005) |
 | `auth` | auth ID, or `none` | Default auth for the file |
 | `headers` | map | Default headers |
@@ -351,6 +352,7 @@ Each item in `apis`:
 | `http.retry` | as in config | config's `http.retry` | Transport retry for this api; keys given here replace the config's (D143) |
 | `exchange` | list of `send` and `receive` items | none: read until the server closes | What a stream call sends and waits for, in order; only on an `sse` or `websocket` api, or a streaming `grpc` one (see Streams, D377, D785) |
 | `sse.reconnect` | boolean | the file's, else `false` | Open the stream once more when it ends early; only on an `sse` api (see Api types, D385) |
+| `ai` | `format`, `price`, `paths`; or `false` | the file's | How a model's answer is read from the response (see Reading a model's answer, D1173); `false` reads none where the file's block would apply. Only on an `http` or `sse` api (V2213) |
 | `expect` | checks | `status: 2xx` (`101` on `websocket`) | Checks that hold on every call; a test's `expect` adds to them and replaces matching keys |
 | `save` | map of templates over `response` | — | Values every caller gets as vars, when the status matches `saveOn` |
 | `saveOn` | status: code, list of codes, class (`2xx`) or matcher | the type's success status: `2xx`, `101` on `websocket`, `OK` on `grpc` | The statuses on which `save` runs (D191, D386, D856) |
@@ -530,6 +532,52 @@ apis:
           - {type: text, data: {match: {kind: history, 'items[*].id': {$every: {$gt: 0}}}}}
     expect:
       messages: {$none: {type: close, code: {$ne: 1000}}}
+```
+
+#### Reading a model's answer
+
+An `ai` block (D1150, D1171–D1178) says how a model's answer is read from an api's response. It sits on an `http` or `sse` api, or on its api file as the default of those apis; an api's own keys win, key by key, as `sse` merges. On an api of another type it is V2213, with a certain fix that removes it.
+
+| Key | Type | Purpose |
+| --- | --- | --- |
+| `format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom` | The provider's answer shape: a whole body, or an `sse` api's message stream. Required on the api or its file (V1005); an unknown name is V2302, with the known ones in its help |
+| `price` | template | The price-table key the call's cost is worked out with (`gpt-4o-mini`); the answer's model when left out (D1176) |
+| `paths` | map | Only with `format: custom`, which reads whole bodies only: where the body holds each part, written as `body.match` paths without `$` (D860) |
+| `paths.text` | path | The answer's text; required (V2211) |
+| `paths.finishReason`, `paths.contexts`, `paths.model` | path | Why the model stopped, the documents the answer drew on, and the model that answered |
+| `paths.toolCalls` | `each`, `name`, `args`, `id` | `each` finds the calls (usually ending in `[*]`); `name`, `args` and `id` are read inside each one. `id` is optional |
+| `paths.usage` | `inputTokens`, `outputTokens`, `cachedTokens`, `cacheWriteTokens`, `reasoningTokens` | Where each token count sits; a count with no path is null |
+
+- `ai: false` on an api reads no answer where its file's block would apply; `ai: true` is V2302 (D1178).
+- `paths` beside a format other than `custom` is V2213, with a certain fix that removes it. The file's `paths` reach only the apis whose format stays `custom`.
+- `format: custom` with no `paths` on either level is V2211, and `custom` read by an `sse` api is V2213: it reads whole bodies only.
+
+```yaml
+# services/assistant/assistant.api.yaml
+baseUrl: ${var.llmUrl}
+ai: {format: openai-chat}
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4o-mini, messages: [{role: user, content: hi}]}
+  - id: claude
+    type: sse
+    method: POST
+    path: /v1/messages
+    ai: {format: anthropic, price: claude-sonnet-4-5}
+  - id: ask
+    method: POST
+    path: /rag/ask
+    ai:
+      format: custom
+      paths:
+        text: answer
+        contexts: sources[*].text
+        usage: {inputTokens: meta.in, outputTokens: meta.out}
+  - id: models
+    path: /v1/models
+    ai: false
 ```
 
 ### Request body

@@ -14,6 +14,7 @@ from vibranium._site import capture_site
 HttpMethod: TypeAlias = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 ApiType: TypeAlias = Literal["http", "graphql", "sse", "websocket", "grpc", "jsonrpc"]
 HookRef: TypeAlias = str | InlineFunction
+AiFormat: TypeAlias = Literal["openai-chat", "openai-responses", "anthropic", "gemini", "custom"]
 
 
 def fn_list(refs: Sequence[HookRef]) -> Valueish:
@@ -23,6 +24,11 @@ def fn_list(refs: Sequence[HookRef]) -> Valueish:
 
 def _opt(value: Valueish | None) -> Valueish:
     return UNSET if value is None else value
+
+
+def ai_block(format: AiFormat | None, price: str | None, paths: ValueMap | None) -> Valueish:
+    """An `ai` block: the answer's format, its price key, and a `custom` body's `paths`."""
+    return {"format": _opt(format), "price": _opt(price), "paths": _opt(paths)}
 
 
 class ApiBuilder(RequestNode):
@@ -111,6 +117,18 @@ class ApiBuilder(RequestNode):
     def sse(self, *, reconnect: bool | None = None) -> Self:
         """This api's `sse` options, over the file's."""
         return self._with("sse", {"reconnect": _opt(reconnect)})
+
+    def ai(
+        self,
+        format: AiFormat | Literal[False] | None = None,
+        *,
+        price: str | None = None,
+        paths: ValueMap | None = None,
+    ) -> Self:
+        """How a model's answer is read, key by key over the file's; `ai(False)` reads none."""
+        if format is False:
+            return self._with("ai", False)
+        return self._with("ai", ai_block(format, price, paths))
 
 
 def api(api_id: str, name: str | None = None) -> ApiBuilder:
