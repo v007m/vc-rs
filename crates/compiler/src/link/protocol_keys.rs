@@ -62,9 +62,9 @@ struct Place<'k> {
 pub fn check(project: &Project<'_>, table: &Table) -> Diagnostics {
     let mut diagnostics = Diagnostics::new();
     for source in &project.sources {
-        diagnostics.extend(file_blocks(source));
+        diagnostics.extend(file_blocks(project, source));
         for api in project::list(source.root, "apis").iter().filter(|_| source.kind == FileKind::Api) {
-            let protocol = project::protocol(source.root, api);
+            let protocol = project.protocol(source.root, api);
             let Some(keys) = allowed(table, protocol) else { continue };
             let api_keys = Place { shape: shapes::api(), keys, at: |keys| keys.api };
             let strays = stray(source, (api, protocol), &api_keys);
@@ -106,7 +106,7 @@ fn allowed(table: &Table, protocol: Protocol) -> Option<&ProtocolKeys> {
 /// The type of the api the `call` at `node`, written in `source`, reaches.
 pub fn reached(project: &Project<'_>, source: &Source<'_>, node: &Node) -> Option<Protocol> {
     let item = project.apis.get(&source.resolve(project::text(node, "call")?))?;
-    Some(project::protocol(project.source(*item).root, item.node))
+    Some(project.protocol(project.source(*item).root, item.node))
 }
 
 /// V2213 at each key of a test's `defaults.expect`, which merges into its `call` steps' `expect`
@@ -201,8 +201,8 @@ fn removed(source: &Source<'_>, entry: &Entry, protocol: Protocol) -> Diagnostic
 
 /// V2213 at each type's own block on an api file whose `type` is another: a `graphql` block on
 /// an `http` file is read by none of its apis, a `graphql` api's included.
-fn file_blocks(source: &Source<'_>) -> Vec<Diagnostic> {
-    let file = project::protocol(source.root, source.root);
+fn file_blocks(project: &Project<'_>, source: &Source<'_>) -> Vec<Diagnostic> {
+    let file = project.protocol(source.root, source.root);
     let blocks = FILE_BLOCKS.iter().filter(|block| source.kind == FileKind::Api && **block != file);
     let entries = blocks.filter_map(|block| Some((source.root.entry(block.key())?, *block)));
     entries.map(|block| stray_block(source, block, file)).collect()

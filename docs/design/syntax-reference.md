@@ -362,7 +362,20 @@ Each item in `apis`:
 
 ### Api types
 
-An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.verify` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix. A lowercase word that is no built-in type names a type an executor plugin adds (D1165), and its block is the key of the same name, on the file (defaults for the file's apis of that type) or on the api, whose keys go over the file's (D1163). An executor plugin lists the types it adds in its manifest (`types`, see Plugins). A type that no installed plugin adds is V2302, as a misspelt one is.
+An api's `type` says what it speaks: its own `type`, else its file's, else `http`, so a file that sets none keeps its meaning (D342). A value that is not a known type counts as unset, so it falls back the same way. The type decides which keys apply: on the api, in its `expect`, and on a test or step that calls it (in its `expect` and `poll.until` too, and on a `cache.verify` call inside it). A key that does not apply is an error with a certain fix that removes it (V2213); a `poll` its type does not take is that one error, and its `until` is not checked as well; a type that is not known is V2302, with the close value as its fix. A lowercase word that is no built-in type names a type an executor plugin adds (D1165), and its block is the key of the same name, on the file (defaults for the file's apis of that type) or on the api, whose keys go over the file's (D1163). An executor plugin lists the types it adds in its manifest (`types`, see Plugins). A type that no plugin in `vibranium.lock` adds is V2302, as a misspelt one is, with the help to `vc plugin add` the plugin that brings it when no type is close.
+
+An api of a plugin's type takes `id`, `name`, `type`, `vars`, `timeout`, `http`, `expect`, `save`, `saveOn`, `effect`, `cleanup`, `beforeRequest`, `afterResponse` and `deprecated`; `path`, `method`, `headers`, `query`, `body` and `auth` are V2213. Its block, the file's with the api's keys over it, or `{}` when neither writes one, must fit the JSON Schema the plugin's installed manifest gives the type (V2326); a `${…}` or `$cel` value is left to the run. A `${secret.X}` in the block hands the plugin that secret, so it must be one `vibranium.lock` grants the plugin (V2327). A type whose plugin a run cannot use, as it is not installed or not approved, and that `plugins:` does not list, is V5120 at the `type`: its block goes unchecked and its calls fail.
+
+```yaml
+# file: services/sessions/sessions.api.yaml
+type: kv                       # added by plugin kv: vc plugin add path:plugins/kv
+kv: {namespace: sessions}      # defaults for every api in the file
+apis:
+  - id: getSession
+    kv: {op: get, key: "${vars.sessionId}", token: "${secret.KV_TOKEN}"}
+    expect:
+      body: {active: true}
+```
 
 Each type needs some keys: an `http`, `sse` or `websocket` api needs `path`, a `graphql` api needs `graphql.document`, a `grpc` api needs `grpc.rpc`, a `jsonrpc` api needs `jsonrpc.method`. One that leaves its key out is V1005.
 

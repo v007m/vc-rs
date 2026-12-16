@@ -7,7 +7,7 @@ use vc_model::{Date, Program, SourceFile, SourceFileId, SourceFiles, SourcePath,
 use crate::cache::{CacheEntry, Kept, LinkKey, Memo, Recall, Replay};
 use crate::link::DataWanted;
 use crate::parts::Tools;
-use crate::{CompileCache, link, stage};
+use crate::{CompileCache, PluginTypes, link, stage};
 
 /// What one compile needs: the project's files, the cache the previous compile returned, and
 /// what the files cannot say themselves (today's date, the project's other files).
@@ -29,6 +29,8 @@ pub struct CompileInput {
     /// The files that may hold `callback:<id>` functions: an SDK's overlay files (D1071). A
     /// callback anywhere else is V2325.
     pub callback_files: BTreeSet<SourcePath>,
+    /// The api types the project's plugins add (D1165); a `type` none adds is V2302.
+    pub plugin_types: PluginTypes,
 }
 
 /// What one compile produced.
@@ -92,6 +94,7 @@ pub fn compile(input: CompileInput) -> Compiled {
         assets: input.assets.as_ref(),
         secrets: declared.as_ref(),
         callback_files: &input.callback_files,
+        plugin_types: &input.plugin_types,
     };
     let linked = link::link(&entries, &files, &world);
     let stages = linked.stages;

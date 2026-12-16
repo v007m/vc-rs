@@ -8,6 +8,7 @@ use vc_parser::Node;
 
 use super::protocol::ProtocolRules;
 use super::read;
+use crate::PluginTypes;
 use crate::link::data::Data;
 use crate::link::project::{self, Source};
 
@@ -16,6 +17,13 @@ use crate::link::project::{self, Source};
 pub struct PluginRules {
     /// Each type a plugin adds, and that plugin's ID.
     owners: IndexMap<String, String>,
+}
+
+impl PluginRules {
+    /// The rules of the types `plugin_types` adds.
+    pub fn owning(plugin_types: &PluginTypes) -> Self {
+        Self { owners: plugin_types.iter().map(|(name, added)| (name.clone(), added.plugin.clone())).collect() }
+    }
 }
 
 impl ProtocolRules for PluginRules {
@@ -33,8 +41,9 @@ impl ProtocolRules for PluginRules {
         BodySpec::Plugin(PluginBody { plugin: plugin.clone(), type_name: type_name.to_owned(), block })
     }
 
+    /// None of its own: the plugin is told the api and its type instead.
     fn path(&self, _: &Source<'_>, _: &Node) -> Option<Template> {
-        None
+        Some(Template { parts: Vec::new() })
     }
 }
 

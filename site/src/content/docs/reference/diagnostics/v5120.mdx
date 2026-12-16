@@ -25,6 +25,9 @@ reads a granted secret with `secrets/get`. The run warns the same way and goes o
 and a reporter's report is not written. `vc plugin list` shows each plugin's state; `vc plugin add <source>` installs
 one and approves what it asks for.
 
+An api whose `type` a plugin adds is warned about at its `type` when a run cannot use that plugin and `plugins` does
+not list it; one it lists is warned about at its item. The api's block goes unchecked, and each call to it fails.
+
 ## Wrong
 
 ```yaml title="vibranium.config.yaml"

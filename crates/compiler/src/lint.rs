@@ -149,7 +149,7 @@ impl<'a> LintCx<'_, 'a> {
     fn method(&self, source: &Source<'_>, node: &Node) -> Option<Method> {
         let call = link::text(node, "call")?;
         let item = *self.project.apis.get(&source.resolve(call))?;
-        let protocol = link::protocol(self.project.source(item).root, item.node);
+        let protocol = self.project.protocol(self.project.source(item).root, item.node);
         Some(self.rules.get(protocol).ok()?.method(item.node))
     }
 }

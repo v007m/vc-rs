@@ -55,6 +55,7 @@ use super::project::{Project, Source};
 use super::saves::Saves;
 use action::Place;
 pub use expect::{path as body_path, root_free};
+pub use plugin::block as plugin_block;
 pub use protocol::ProtocolRulesRegistry;
 pub use read::{duration, flag};
 pub use tls::NO_CLIENT_CERT;
@@ -71,7 +72,7 @@ pub fn program(
     let mut builder = ProgramBuilder::new(project.strings.clone(), files);
     builder.hooks(hooks);
     let (api_expects, http_retry) = (HashMap::new(), HttpRetry::default());
-    let (saves, rules) = (Saves::new(project), ProtocolRulesRegistry::builtin());
+    let (saves, rules) = (Saves::new(project), ProtocolRulesRegistry::with_plugins(&project.plugin_types));
     let mut build = Build { project, data, builder, api_expects, http_retry, secrets, saves, rules: &rules };
     build.all().ok()?;
     Some(build.builder.freeze())

@@ -93,6 +93,8 @@ code_table! {
     V2323 = 2323, Error, "A schedule's `id` is not a camelCase word of at most 55 characters";
     V2324 = 2324, Warning, "A recorded response names a file or api the project lacks";
     V2325 = 2325, Error, "A `callback:` function outside an SDK overlay";
+    V2326 = 2326, Error, "A plugin type's block does not fit its plugin's schema";
+    V2327 = 2327, Error, "A plugin type's block names a secret its plugin is not granted";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";

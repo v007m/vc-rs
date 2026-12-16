@@ -1,0 +1,61 @@
+---
+title: "V2327 — A plugin type's block names a secret its plugin is not granted"
+description: "An api whose type a plugin adds sends the plugin its block, so a ${secret.X} in it hands the plugin that secret."
+sidebar:
+  label: "V2327 A plugin type's block names a secret its plugin is not granted"
+  order: 2327
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2327` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An api whose `type` a plugin adds sends the plugin its block, so a `${secret.X}` in it hands the plugin that secret.
+A plugin is sent only the secrets `vibranium.lock` grants it, which are those its manifest lists under
+`permissions.secrets` when `vc plugin add` approved it. A secret the lock does not grant is an error at the
+`${secret.X}`, whether or not the plugin is installed: list it in the plugin's manifest and run `vc plugin add`
+again to approve it, or leave it out of the block.
+
+## Wrong
+
+`vc plugin add path:plugins/kv` has approved plugin `kv`, whose manifest asks for secret `KV_TOKEN` only. That
+approval is `vibranium.lock`, which this page's project cannot hold.
+
+```yaml skip title="services/sessions/sessions.api.yaml"
+type: kv
+apis:
+  - id: getSession
+    kv: {op: get, token: "${secret.DB_PASSWORD}"}
+```
+
+## Right
+
+```yaml skip title="services/sessions/sessions.api.yaml"
+type: kv
+apis:
+  - id: getSession
+    kv: {op: get, token: "${secret.KV_TOKEN}"}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2327
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

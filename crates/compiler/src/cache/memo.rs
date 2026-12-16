@@ -9,11 +9,12 @@ use vc_diagnostics::Diagnostics;
 use vc_model::{Date, Program, SourceFiles, SourcePath, SourceSpan};
 
 use super::{encode, read_all};
-use crate::CompileInput;
 use crate::link::DataWanted;
+use crate::{CompileInput, PluginTypeInput};
 
-/// What a compile reads besides its files: today's date, the asset paths, the secret schema and
-/// the files that may hold callbacks. Compared whole, so any difference is a miss.
+/// What a compile reads besides its files: today's date, the asset paths, the secret schema, the
+/// files that may hold callbacks and the api types plugins add. Compared whole, so any
+/// difference is a miss.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkKey {
     today: Option<Date>,
@@ -21,7 +22,13 @@ pub struct LinkKey {
     schema: Option<(String, [u8; 32])>,
     #[serde(default)]
     callback_files: Vec<String>,
+    #[serde(default)]
+    plugin_types: Vec<AddedType>,
 }
+
+/// An api type a plugin adds, as the memo tells one from another: its name, its plugin, its
+/// state, the hash of its schema and the secrets its plugin is granted.
+type AddedType = (String, String, String, Option<[u8; 32]>, Vec<String>);
 
 impl LinkKey {
     /// The key of a compile of `input`.
@@ -33,8 +40,16 @@ impl LinkKey {
             assets: input.assets.as_ref().map(paths),
             schema: schema.map(|schema| (schema.path.as_str().to_owned(), *schema.hash.as_bytes())),
             callback_files: paths(&input.callback_files),
+            plugin_types: input.plugin_types.iter().map(added).collect(),
         }
     }
+}
+
+/// The memo's view of the type `name` adds.
+fn added((name, added): (&String, &PluginTypeInput)) -> AddedType {
+    let schema = added.schema.as_ref().map(|schema| *blake3::hash(schema.to_string().as_bytes()).as_bytes());
+    let state = added.state.reason().to_owned();
+    (name.clone(), added.plugin.clone(), state, schema, added.secrets.clone())
 }
 
 /// What a clean compile gives back besides its files and cache.

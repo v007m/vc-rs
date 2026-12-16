@@ -129,7 +129,7 @@ impl<'a> Build<'_, 'a> {
     }
 
     fn api(&mut self, source: &Source<'a>, node: &Node, group: FileId) -> Built<Option<Api>> {
-        let rules = self.rules.get(project::protocol(source.root, node))?;
+        let rules = self.rules.get(self.project.protocol(source.root, node))?;
         let (Some(id), Some(path)) = (project::text(node, "id"), rules.path(source, node)) else { return Ok(None) };
         let id = ApiId::new(self.sym(&source.full(id))?);
         let cleanup = self.cleanup(source, node)?;

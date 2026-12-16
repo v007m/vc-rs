@@ -28,6 +28,15 @@ impl SchemaValidator {
     pub fn breaks(&self, body: &Value) -> Vec<String> {
         self.0.iter_errors(body).map(|error| broken(&error)).collect()
     }
+
+    /// As [`SchemaValidator::breaks`], each as the JSON pointer to the value that breaks it
+    /// (empty for the whole body) and the reason, so a caller can leave some places out.
+    #[must_use]
+    pub fn faults(&self, body: &Value) -> Vec<(String, String)> {
+        let fault =
+            |error: ValidationError<'_>| (error.instance_path().as_str().to_owned(), error.masked().to_string());
+        self.0.iter_errors(body).map(fault).collect()
+    }
 }
 
 /// Why the schema a key names cannot judge a body.

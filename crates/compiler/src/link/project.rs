@@ -1,11 +1,13 @@
 //! Every file the linker sees, with its file ID, its tree and its pieces in source order.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use vc_model::{FileKind, Protocol, SourceFile, SourceFileId, SourceSpan, StringTable};
 use vc_parser::{Entry, Node};
 
+use crate::PluginTypes;
 use crate::parts::Piece;
 use crate::stage::FileUnit;
 
@@ -111,12 +113,15 @@ pub struct Project<'a> {
     /// The IDs of files the per-file stages could not read cleanly: references into them are
     /// not reported, since their items may be missing from the tables.
     pub unreadable: HashSet<String>,
+    /// The api types the project's plugins add (D1165).
+    pub plugin_types: Cow<'a, PluginTypes>,
 }
 
 impl<'a> Project<'a> {
     /// Indexes `sources`; the first of two items with one full ID wins (the second is V2001).
     pub fn new(sources: Vec<Source<'a>>, strings: &'a StringTable, unreadable: HashSet<String>) -> Self {
-        let mut project = Self { sources, strings, apis: HashMap::new(), tests: HashMap::new(), unreadable };
+        let (apis, tests, plugin_types) = (HashMap::new(), HashMap::new(), Cow::Owned(PluginTypes::new()));
+        let mut project = Self { sources, strings, apis, tests, unreadable, plugin_types };
         for (index, source) in project.sources.iter().enumerate() {
             let table = match source.kind {
                 FileKind::Api => (&mut project.apis, "apis"),
@@ -129,6 +134,20 @@ impl<'a> Project<'a> {
             }
         }
         project
+    }
+
+    /// The project with the api types its plugins add.
+    #[must_use]
+    pub fn adding(self, plugin_types: &'a PluginTypes) -> Self {
+        Self { plugin_types: Cow::Borrowed(plugin_types), ..self }
+    }
+
+    /// An api's `type` as [`protocol`] reads it, where a type a plugin adds is
+    /// [`Protocol::Plugin`] (D1165).
+    pub fn protocol(&self, root: &Node, api: &Node) -> Protocol {
+        let added = |name: &str| self.plugin_types.contains_key(name).then_some(Protocol::Plugin);
+        let typed = |node: &Node| text(node, "type").and_then(|name| Protocol::from_key(name).or_else(|| added(name)));
+        typed(api).or_else(|| typed(root)).unwrap_or_default()
     }
 
     /// The config, if the project has one.

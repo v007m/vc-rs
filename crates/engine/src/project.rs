@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use vc_compiler::{CompileCache, CompileInput, SourceGlobs};
+use vc_compiler::{CompileCache, CompileInput, PluginTypes, SourceGlobs};
 use vc_diagnostics::{Diagnostics, Stage, Stages};
 use vc_interfaces::{Discovery, SourceError, SourceFilter};
 use vc_model::{DEFAULT_SECRETS_SCHEMA, FileKind, Program, SourceFile, SourceFiles, SourcePath, SourceSpan};
@@ -85,6 +85,7 @@ impl Engine {
             assets: Some(found.assets.iter().cloned().collect()),
             secret_schema,
             callback_files: callback_files(&definitions, overlay),
+            plugin_types: PluginTypes::new(),
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         if changes.is_empty() {
@@ -120,6 +121,7 @@ impl Engine {
             assets: Some(found.assets.into_iter().collect()),
             secret_schema,
             callback_files: BTreeSet::new(),
+            plugin_types: PluginTypes::new(),
         };
         let (compiled, unread) = self.compile_wanted(input)?;
         let (mut diagnostics, mut files) = (compiled.diagnostics, compiled.files);

@@ -79,3 +79,14 @@ fn a_body_break_names_its_path_and_never_the_bodys_value() {
     assert!(breaks[0].starts_with("/: ") && breaks[1].starts_with("/name: "), "{breaks:?}");
     assert!(!breaks.join(" ").contains("4711"), "{breaks:?}");
 }
+
+#[test]
+fn faults_name_the_value_that_breaks_by_its_pointer_and_mask_it() {
+    let schemas =
+        holding(&[("kv", json!({"type": "object", "required": ["op"], "properties": {"key": {"type": "string"}}}))]);
+    let mut faults = compile_schema(&schemas, "kv").unwrap().faults(&json!({"key": 4711}));
+    faults.sort();
+    let at: Vec<&str> = faults.iter().map(|(at, _)| at.as_str()).collect();
+    assert_eq!(at, ["", "/key"], "{faults:?}");
+    assert!(faults.iter().all(|(_, reason)| !reason.contains("4711")), "{faults:?}");
+}

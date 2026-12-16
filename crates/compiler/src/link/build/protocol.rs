@@ -10,6 +10,7 @@ use super::jsonrpc::JsonrpcRules;
 use super::plugin::PluginRules;
 use super::read;
 use super::stream::{SseRules, WebsocketRules};
+use crate::PluginTypes;
 use crate::link::data::Data;
 use crate::link::project::Source;
 
@@ -73,6 +74,15 @@ impl ProtocolRulesRegistry {
             Box::new(PluginRules::default()),
         ];
         Self { rules }
+    }
+
+    /// The rules of every built-in type, and of the types `plugin_types` adds, each sent to the
+    /// plugin that adds it (D1165).
+    pub(crate) fn with_plugins(plugin_types: &PluginTypes) -> Self {
+        let mut registry = Self::builtin();
+        registry.rules.retain(|rules| rules.protocol() != Protocol::Plugin);
+        registry.rules.push(Box::new(PluginRules::owning(plugin_types)));
+        registry
     }
 
     /// The rules for `protocol`; a type without them fails the build (`NoProtocolRules`).
