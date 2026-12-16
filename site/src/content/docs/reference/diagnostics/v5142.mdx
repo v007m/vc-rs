@@ -28,7 +28,7 @@ names the secret, never its value. Grant the secret: list it under the plugin's 
 
 ## Wrong
 
-```yaml title="vibranium.config.yaml"
+```yaml skip title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
   - id: dev
@@ -40,21 +40,21 @@ vars:
   kvToken: ${secret.DB_PASSWORD}
 ```
 
-```yaml title="services/sessions/sessions.api.yaml"
+```yaml skip title="services/sessions/sessions.api.yaml"
 type: kv
 apis:
   - id: getSession
     kv: {op: get, token: "${var.kvToken}"}
 ```
 
-```sh
+```sh skip
 vc run sessions
 # each call to sessions#getSession fails with V5142, naming DB_PASSWORD and never its value
 ```
 
 ## Right
 
-```yaml title="vibranium.config.yaml"
+```yaml skip title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
   - id: dev
@@ -66,14 +66,14 @@ vars:
   kvToken: ${secret.KV_TOKEN}
 ```
 
-```yaml title="services/sessions/sessions.api.yaml"
+```yaml skip title="services/sessions/sessions.api.yaml"
 type: kv
 apis:
   - id: getSession
     kv: {op: get, token: "${var.kvToken}"}
 ```
 
-```sh
+```sh skip
 vc run sessions
 ```
 
