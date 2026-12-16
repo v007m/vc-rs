@@ -991,8 +991,15 @@ pub struct Exchange {
     pub response: HttpResponse,            // status, headers, decoded body (capped), wire_size
     pub timing: Timing,                    // dns, connect, tls (None on a reused connection), first_byte, download, total
     pub connection: ConnectionInfo,        // reused or new, HTTP version (`HttpVersion`: Http1, Http2), remote address, client identity `id` (D351)
+    pub messages: Vec<StreamMessage>,      // what a stream call received after the opening response (D380)
+}
+pub struct StreamMessage {
+    pub fields: Map<String, Value>,        // what checks and `response.messages` read (D379)
+    pub at: Duration,                      // when it arrived, from the request's start (D1175)
 }
 ```
+
+`at` is stamped by the stream driver (`Session::take` in `action/stream_call.rs`) as the opening's `first_byte` plus the time since the opening arrived, and a reconnect keeps counting from the first request, so the times of one call never go back. It is not a field, so `response.messages` and the message matchers do not see it.
 
 The wire types live in `vc-model` (`exchange.rs`) and use `http` and `bytes` types (D111); their `Debug` output shows header names but never values. `TransportError` (in `vc-interfaces`) is `InvalidRequest`, `Dns`, `Connect`, `Tls`, `Timeout` (V5104), `Protocol`, `BodyTooLarge`, `Decode` or `ClientCertRejected` (V5127); all but `Timeout` and `ClientCertRejected` are V5105. A plugin call (D1166) adds `Plugin` (the `PluginError`'s own code, V5118 or V5119), `NotAResponse` (V5141) and `Ungranted` (V5142). A status code is never an error. `RenderedRequest::plugin_target` reads a `vc-plugin://<plugin>/<type>` address, and `RenderedRequest::shown` gives what events and reports show for a request: its method and URL, or, for a plugin call, no method and `<plugin>/<type>`.
 

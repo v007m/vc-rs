@@ -2850,6 +2850,7 @@ pub fn vc_model::SourceSpan::serialize<__S>(&self, __S) -> core::result::Result<
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::SourceSpan
 pub fn vc_model::SourceSpan::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::StreamMessage
+pub vc_model::StreamMessage::at: core::time::Duration
 pub vc_model::StreamMessage::fields: serde_json::map::Map<alloc::string::String, serde_json::value::Value>
 impl core::clone::Clone for vc_model::StreamMessage
 pub fn vc_model::StreamMessage::clone(&self) -> Self

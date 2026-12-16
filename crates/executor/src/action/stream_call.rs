@@ -118,6 +118,8 @@ struct Session<'a> {
     limit: u64,
     timeout: Duration,
     deadline: Instant,
+    /// When the first request went out: each message's `at` counts from it (D1175).
+    started: Instant,
 }
 
 impl<'a> Session<'a> {
@@ -149,6 +151,7 @@ impl<'a> Session<'a> {
             limit: call.ctx.body_limit.bytes(),
             timeout: call.timeout,
             deadline: Instant::now() + call.timeout,
+            started: Instant::now(),
         })
     }
 
@@ -164,6 +167,7 @@ impl<'a> Session<'a> {
         }
         let mut opening = flight.open(call.clone()).await?;
         self.deadline = Instant::now() + call.timeout;
+        self.started = Instant::now().checked_sub(opening.head.timing.first_byte).unwrap_or_else(Instant::now);
         let head = opening.head.clone();
         let ended = self.read((flight, render), &mut opening).await.unwrap_or_else(Ended::Failed);
         if !self.resumes(&ended) {
@@ -255,8 +259,9 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    /// Keeps `message`, and fills the item it completes.
-    fn take(&mut self, judge: &Judge<'_>, message: StreamMessage) {
+    /// Keeps `message`, stamped with when it arrived, and fills the item it completes.
+    fn take(&mut self, judge: &Judge<'_>, mut message: StreamMessage) {
+        message.at = self.started.elapsed();
         let fits = self.fits(judge, &message);
         self.messages.push(message);
         let Fed::Met { item, pairs } = self.cursor.feed(&fits) else { return };

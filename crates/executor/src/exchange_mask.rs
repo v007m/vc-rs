@@ -33,7 +33,7 @@ async fn messages(masking: &Masking<'_>, messages: Vec<StreamMessage>) -> Vec<St
             Value::Object(fields) => fields,
             _ => Map::new(),
         };
-        masked.push(StreamMessage { fields });
+        masked.push(StreamMessage { fields, at: message.at });
     }
     masked
 }

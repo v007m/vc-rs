@@ -239,11 +239,15 @@ pub struct StreamMessage {
     /// Its fields by name: `event`, `data`, `id`, `retry` and `text` on `sse`; `type`, `data`,
     /// `text`, `code` and `reason` on `websocket`. A field the message lacks is absent.
     pub fields: serde_json::Map<String, serde_json::Value>,
+    /// When it arrived: its offset from the request's start, which keeps counting across a
+    /// reconnect (D1175). Zero on a message no stream call read.
+    pub at: std::time::Duration,
 }
 
 impl fmt::Debug for StreamMessage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("StreamMessage").field("fields", &self.fields.keys().collect::<Vec<_>>()).finish()
+        let names = self.fields.keys().collect::<Vec<_>>();
+        f.debug_struct("StreamMessage").field("fields", &names).field("at", &self.at).finish()
     }
 }
 
@@ -327,9 +331,10 @@ mod tests {
     #[test]
     fn message_debug_shows_field_names_but_never_values() {
         let fields = serde_json::json!({ "event": "token", "data": "s3cret" });
-        let message = StreamMessage { fields: fields.as_object().cloned().unwrap_or_default() };
+        let fields = fields.as_object().cloned().unwrap_or_default();
+        let message = StreamMessage { fields, at: std::time::Duration::from_millis(12) };
         let text = format!("{message:?}");
-        assert!(text.contains("\"data\"") && text.contains("\"event\""), "{text}");
+        assert!(text.contains("\"data\"") && text.contains("\"event\"") && text.contains("12ms"), "{text}");
         assert!(!text.contains("s3cret") && !text.contains("token"), "{text}");
     }
 

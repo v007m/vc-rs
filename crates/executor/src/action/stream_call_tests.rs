@@ -227,6 +227,28 @@ async fn a_reconnecting_sse_call_resumes_from_the_last_id_within_its_time_limit(
     }
 }
 
+/// Each message keeps when it arrived, counted from the request's start; a reconnect keeps
+/// counting, so the messages after the server's 2s `retry` come 2s later (D1175). The time is
+/// not one of the message's fields.
+#[tokio::test(start_paused = true)]
+async fn each_message_keeps_when_it_arrived_counting_on_across_a_reconnect() {
+    let mut fixture = Fixture::new();
+    let call = streaming(&mut fixture, (Protocol::Sse, "/feed"), vec![receive(&[("text", "3")])]);
+    fixture.api_mut(call).stream = Some(StreamSettings { reconnect: true });
+    let streams = FakeStreamTransport::new(|_, _, open| {
+        let dropped = Err(TransportError::Protocol { reason: "reset".to_owned() });
+        let first = vec![Ok(chunk("retry: 2000\nid: 1\ndata: 1\n\nid: 2\ndata: 2\n\n")), dropped];
+        Ok(if open == 0 { StreamAnswer::stream(events_head(), first) } else { events(&["id: 3\ndata: 3\n\n"]) })
+    });
+    let report = run(fixture, call, parts(streams)).await;
+    assert_eq!(report.outcome.failure(), None, "{:?}", report.checks);
+    let at: Vec<_> =
+        report.exchanges.iter().flat_map(|exchange| &exchange.messages).map(|message| message.at).collect();
+    assert_eq!(at, [Duration::ZERO, Duration::ZERO, Duration::from_secs(2)]);
+    let messages = root(&report, "messages");
+    assert!(messages.as_array().into_iter().flatten().all(|message| message.get("at").is_none()), "{messages}");
+}
+
 /// A stream whose frames pass the body limit fails the call with V5105, a failed `messages`
 /// check that keeps the messages read before it; one that reaches it exactly does not (D425).
 #[tokio::test]

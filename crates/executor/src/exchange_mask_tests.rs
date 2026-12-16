@@ -146,13 +146,14 @@ async fn bytes_that_are_not_text_are_replaced_only_when_they_hold_a_secret() {
 }
 
 #[tokio::test]
-async fn a_secret_in_a_stream_message_is_masked_in_its_text_and_its_data() {
+async fn a_secret_in_a_stream_message_is_masked_in_its_text_and_its_data_and_its_time_kept() {
     let mut exchange_in = sent("https://api.test/events", HeaderMap::new(), b"");
     let text = format!(r#"{{"token":"{SECRET}"}}"#);
     let fields = json!({ "event": "token", "data": { "token": SECRET }, "text": text });
-    exchange_in.messages = vec![StreamMessage { fields: fields.as_object().cloned().unwrap() }];
+    let at = std::time::Duration::from_millis(42);
+    exchange_in.messages = vec![StreamMessage { fields: fields.as_object().cloned().unwrap(), at }];
     let shown = masked(exchange_in).await.messages;
     let expected =
         json!({ "event": "token", "data": { "token": MASKED }, "text": format!(r#"{{"token":"{MASKED}"}}"#) });
-    assert_eq!(shown, vec![StreamMessage { fields: expected.as_object().cloned().unwrap() }]);
+    assert_eq!(shown, vec![StreamMessage { fields: expected.as_object().cloned().unwrap(), at }]);
 }
