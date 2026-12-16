@@ -168,4 +168,6 @@ code_table! {
     V5138 = 5138, Error, "`vc mock --record` cannot reach the real service";
     V5139 = 5139, Error, "A JSON-RPC answer is an error, or is not a JSON-RPC answer";
     V5140 = 5140, Error, "A `command:` step's folder is not inside the project";
+    V5141 = 5141, Error, "A plugin's `executor/send` answer is not a response";
+    V5142 = 5142, Error, "A plugin call's request holds a secret its plugin is not granted";
 }

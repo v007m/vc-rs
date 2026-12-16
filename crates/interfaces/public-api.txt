@@ -696,6 +696,10 @@ pub vc_interfaces::TransportError::InvalidRequest
 pub vc_interfaces::TransportError::InvalidRequest::reason: alloc::string::String
 pub vc_interfaces::TransportError::NoHttp2
 pub vc_interfaces::TransportError::NoHttp2::host: alloc::string::String
+pub vc_interfaces::TransportError::NotAResponse
+pub vc_interfaces::TransportError::NotAResponse::plugin: alloc::string::String
+pub vc_interfaces::TransportError::NotAResponse::reason: alloc::string::String
+pub vc_interfaces::TransportError::Plugin(vc_interfaces::PluginError)
 pub vc_interfaces::TransportError::Protocol
 pub vc_interfaces::TransportError::Protocol::reason: alloc::string::String
 pub vc_interfaces::TransportError::Timeout
@@ -703,6 +707,9 @@ pub vc_interfaces::TransportError::Timeout::after: core::time::Duration
 pub vc_interfaces::TransportError::Tls
 pub vc_interfaces::TransportError::Tls::host: alloc::string::String
 pub vc_interfaces::TransportError::Tls::reason: alloc::string::String
+pub vc_interfaces::TransportError::Ungranted
+pub vc_interfaces::TransportError::Ungranted::plugin: alloc::string::String
+pub vc_interfaces::TransportError::Ungranted::secret: alloc::string::String
 impl vc_interfaces::TransportError
 pub const fn vc_interfaces::TransportError::code(&self) -> vc_diagnostics::code::Code
 impl core::clone::Clone for vc_interfaces::TransportError
