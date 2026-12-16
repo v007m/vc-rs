@@ -3,7 +3,8 @@
 //! answer the format cannot read fails with V5143 while any other status is left to the status
 //! check, a stream's token timings and the output rate are read and checked (D1175), and a
 //! secret the model repeats is masked in the output and the reports and kept from the history
-//! with the bodies.
+//! with the bodies. An answer's `cost` is its usage at the built-in or the config's prices, and
+//! one without a price warns V5144 (D1176).
 
 use std::process::Output;
 
@@ -202,4 +203,48 @@ async fn a_secret_in_the_answer_is_masked_in_the_output_and_reports_and_gone_wit
     let history = history_text(&project.path().join(".vibranium/history.db"));
     assert!(!history.contains("echo: key"), "no body, no answer: {history}");
     assert_hidden(&[("history.db rows".to_owned(), history)], &[SECRET]);
+}
+
+/// Each answer's `cost`: `gpt-4o-mini`'s 2 input and 3 output tokens, and `claude-haiku-4-5`'s
+/// 10 input tokens (3 fresh, 4 cached, 3 cache-written) and 11 output tokens, each at its rate.
+const COSTS: &str = "\
+tests:
+  - id: pricesTheAnswer
+    call: assistant#chat
+    expect:
+      ai: {cost: 0.0000021, usage.inputTokens: 2, usage.outputTokens: 3}
+  - id: pricesTheCacheAtItsRates
+    call: assistant#claude
+    query: {cached: '4', cacheWrite: '3'}
+    body: {model: claude-haiku-4-5, max_tokens: 64, stream: true, messages: [{role: user, content: one two three four five six seven eight nine ten}]}
+    expect:
+      ai: {cost: 0.00006215, usage.cachedTokens: 4, usage.cacheWriteTokens: 3, usage.outputTokens: 11}
+";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_s_cost_is_its_usage_at_its_model_s_prices_and_the_config_s_win() {
+    let (output, _) = run(CONFIG, COSTS, &[]).await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let config = format!("{}ai:\n  prices:\n    gpt-4o-mini: {{input: 1, output: 2}}\n", CONFIG.1);
+    let (output, _) = run(("vibranium.config.yaml", &config), COSTS, &[]).await;
+    let shown = said(&output);
+    assert_eq!(output.status.code(), Some(1), "{shown}");
+    assert!(shown.contains("expected 2.1e-6, got 8e-6"), "2 at $1 and 3 at $2 per 1M: {shown}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_without_a_price_has_a_null_cost_and_warns_v5144() {
+    let tests = "\
+tests:
+  - id: answersFromAnUnpricedModel
+    call: assistant#chat
+    body: {model: acme-large, messages: [{role: user, content: hello}]}
+    expect:
+      ai: {text: 'echo: hello'}
+      cel: {unpriced: 'response.ai.cost == null'}
+";
+    let (output, _) = run(CONFIG, tests, &[]).await;
+    let shown = said(&output);
+    assert_eq!(output.status.code(), Some(0), "a warning does not fail the call: {shown}");
+    assert!(shown.contains("V5144") && shown.contains("no price for `acme-large`"), "{shown}");
 }

@@ -37,7 +37,7 @@ A project is one `vibranium.config.yaml` (or `.json`) at the root plus api, test
 
 | File | Holds | Top-level keys | Item IDs |
 | --- | --- | --- | --- |
-| `vibranium.config.yaml` | Project settings, vars, profiles (at least one), auth, secrets, generators, datasets, reports, history, alerts, schedules, plugins, run-level lifecycle blocks | `syntaxVersion`, `project`, `paths`, `defaults`, `limits`, `http`, `grpc`, `vars`, `profiles`, `auth`, `secrets`, `generators`, `datasets`, `reports`, `history`, `alerts`, `schedules`, `plugins`, `redact`, `beforeRun`, `afterRun` | auth: `partnerLogin` |
+| `vibranium.config.yaml` | Project settings, vars, profiles (at least one), auth, secrets, generators, datasets, reports, history, alerts, schedules, plugins, run-level lifecycle blocks | `syntaxVersion`, `project`, `paths`, `defaults`, `limits`, `http`, `grpc`, `vars`, `profiles`, `auth`, `secrets`, `generators`, `datasets`, `reports`, `history`, `alerts`, `schedules`, `ai`, `plugins`, `redact`, `beforeRun`, `afterRun` | auth: `partnerLogin` |
 | `*.api.yaml` | How to call endpoints, and how to undo them | `name`, `type`, `baseUrl`, `auth`, `headers`, `vars`, `profiles`, `source`, `graphql`, `grpc`, `sse`, `beforeRequest`, `afterResponse`, `apis` | `users#create` |
 | `*.test.yaml` | Tests and the lifecycle blocks around them | `name`, `tags`, `vars`, `profiles`, `skip`, `allowFailure`, `beforeAll`, `afterAll`, `beforeEach`, `afterEach`, `tests` | `users.crud#getsCreatedUser` |
 | `*.load.yaml` | A load scenario built from tests | `name`, `mix`, `stages`, `thinkTime`, `expect`, `thresholds`, `abortOn` | `checkout.peak` |
@@ -152,6 +152,7 @@ Settings are layered, lowest to highest: built-in defaults < user config (`~/.co
 | `history` | `bodies` (`none`, `failed`, `all`), `maxBodySize`, `keepRuns` (a number of runs or `all`) | bodies of failed tests only, `64kb`, `50` (D170, D881) | Run history and retention: bodies are cut at `maxBodySize` before they are stored, and the oldest runs past `keepRuns` are deleted when a run ends, each with its report folder `<reports.dir>/<run>/`, which `vc` marks with an empty `.vc-run` file; anything else under `reports.dir` stays, a folder named by a number among it, and the run that just ended keeps its own folder even with `keepRuns: 0` |
 | `alerts` | list | none | Notifications; each may have an `id` and `enabled: false` (D880); `on` and `profiles` take one text or a list, as a schedule's do (D939); an unknown profile is V2002 (D957) |
 | `schedules` | list | none | Runs `vc ui` starts on a cron (see Schedules) |
+| `ai` | `prices` | the built-in price table | `prices`: each model's prices, by the key an `ai` api prices with, over the built-in table's (see Reading a model's answer, D1176) |
 | `plugins` | list | none | Third-party plugins |
 | `redact` | `headers`, `fields`, `rules` | auth headers and secrets | Extra values to mask; `rules` are your own `regex`, `cel` or `script` masks (see Secrets) |
 | `beforeRun`, `afterRun` | lists of actions | none | Run-level lifecycle blocks (see Lifecycle blocks) |
@@ -541,7 +542,7 @@ An `ai` block (D1150, D1171–D1178) says how a model's answer is read from an a
 | Key | Type | Purpose |
 | --- | --- | --- |
 | `format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom` | The provider's answer shape: a whole body, or an `sse` api's message stream. Required on the api or its file (V1005); an unknown name is V2302, with the known ones in its help |
-| `price` | template | The price-table key the call's cost is worked out with (`gpt-4o-mini`); the answer's model when left out (D1176) |
+| `price` | template | The price-table key the call's cost is worked out with (`gpt-4o-mini`); the answer's model when left out (D1176). A literal key that neither the built-in table nor the config's `ai.prices` has is V4022, with the nearest model as a suggested fix |
 | `paths` | map | Only with `format: custom`, which reads whole bodies only: where the body holds each part, written as `body.match` paths without `$` (D860) |
 | `paths.text` | path | The answer's text; required (V2211) |
 | `paths.finishReason`, `paths.contexts`, `paths.model` | path | Why the model stopped, the documents the answer drew on, and the model that answered |
@@ -590,9 +591,11 @@ A call of an api with an `ai` block reads its answer into `response.ai`, in one 
 | `finishReason` | string or null | `stop`, `length`, `tool_calls` or `content_filter`; any other reason as the provider sent it |
 | `model` | string or null | The model that answered |
 | `usage` | map | `inputTokens` (every token read, cached and cache-written ones included), `outputTokens` (every token written, reasoning included), `cachedTokens`, `cacheWriteTokens` and `reasoningTokens`; each null where the provider sent none |
+| `cost` | number or null | What the answer cost in USD, from `usage` at the model's prices (D1176); null without a price or without `inputTokens` and `outputTokens` |
 
 - A 2xx response the format cannot read, or one carrying the provider's `error`, fails the call with V5143, naming the format, the first path that does not fit and the provider's message; `response.ai` is then null and no `expect.ai` check is judged. Any other status is left to the status check (D1180).
 - How fast it answered (D1175): an `sse` api's `response.timing` gains `firstToken` (the first message carrying answer or reasoning text), `firstAnswerToken` (the first carrying answer text) and `perToken` (the mean gap between output tokens after the first, `usage.outputTokens` of them), each in milliseconds from the request's start, as the other phases are. `response.rate.outputTokens` is the output tokens a second after the first token; on a whole body it is `usage.outputTokens` over `timing.total`. Each is null where it cannot be told: no token, a single one, no `usage.outputTokens`, or an answer the format cannot read. Times keep counting across an `sse` reconnect.
+- What it cost (D1176): the price is found by the api's `ai.price`, rendered for the call, else by `response.ai.model`, first in the config's `ai.prices` and then in the built-in table (taken from LiteLLM's, MIT, on the date `vc` names). Prices are USD per 1M tokens. The fresh input tokens (`inputTokens` less `cachedTokens` and `cacheWriteTokens`) cost `input`, the cached ones `cachedInput` and the cache-written ones `cacheWrite` (each `input` when unset), and `outputTokens` cost `output`, so no token is counted twice. The sum is exact to the picodollar. An answer with token counts but no price has a null `cost` and warns V5144, naming the key and `ai.prices`.
 - The answer is masked as the body is (D1172): a `redact.fields` field in a tool call's `args`, a `redact.rules` match or a known secret in the text shows as `••••` in events, reports and the history. The history keeps the answer only where it keeps bodies (`history.bodies`); a check's expected and actual values are kept as a `body.match` check's are.
 
 ```yaml
@@ -606,8 +609,26 @@ tests:
         text: {$contains: Paris}
         finishReason: stop
         usage.outputTokens: {$lte: 50}
+        cost: {$lt: 0.001}
     save: {answer: '${response.ai.text}'}
 ```
+
+```yaml
+# vibranium.config.yaml
+ai:
+  prices:
+    acme-large: {input: 2, output: 8}                    # a model the built-in table lacks
+    gpt-4o-mini: {input: 0.15, output: 0.6, cachedInput: 0.075}   # your own rates win
+```
+
+| `ai.prices.<model>` | Type | Price, USD per 1M tokens |
+| --- | --- | --- |
+| `input` | number | A fresh input token; required (V1005) |
+| `output` | number | An output token, reasoning included; required (V1005) |
+| `cachedInput` | number | An input token read from the cache; `input` when unset |
+| `cacheWrite` | number | An input token written to the cache; `input` when unset |
+
+A price that is not a number of at least 0 is V2302.
 
 ### Request body
 

@@ -129,6 +129,7 @@ code_table! {
     V4019 = 4019, Warning, "An example column is hidden by a test var";
     V4020 = 4020, Warning, "A `VC_*` environment variable is set that vc does not read";
     V4021 = 4021, Warning, "A config tag or selector matches no test";
+    V4022 = 4022, Warning, "An `ai.price` names a model with no price";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";
@@ -171,4 +172,5 @@ code_table! {
     V5141 = 5141, Error, "A plugin's `executor/send` answer is not a response";
     V5142 = 5142, Error, "A plugin call's request holds a secret its plugin is not granted";
     V5143 = 5143, Error, "An `ai` api's response does not fit its format";
+    V5144 = 5144, Warning, "An `ai` api's answer has no price, so its cost is null";
 }

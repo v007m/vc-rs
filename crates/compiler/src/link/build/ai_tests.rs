@@ -38,7 +38,7 @@ apis:
     path: /ask
     ai:
       format: custom
-      price: rag-v3
+      price: o3-mini
       paths:
         text: answer
         finishReason: status
@@ -110,7 +110,7 @@ fn custom_paths_are_read_as_body_match_paths() {
     let program = compiled(CUSTOM);
     let ask = api(&program, "ask").ai.as_ref().unwrap();
     assert_eq!(ask.format, AiFormatName::Custom);
-    assert_eq!(literal(ask.price.as_ref()), "rag-v3");
+    assert_eq!(literal(ask.price.as_ref()), "o3-mini");
     let paths = ask.paths.as_ref().unwrap();
     assert_eq!(paths.text, keys(&["answer"]));
     assert_eq!(paths.finish_reason, Some(keys(&["status"])));

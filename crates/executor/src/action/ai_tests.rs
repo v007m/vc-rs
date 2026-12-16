@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use vc_diagnostics::Code;
 use vc_model::{
     ActionId, AiFormatName, AiSpec, Check, CheckKind, ConnectionInfo, Exchange, Matcher, Method, Origin, OwnerKey,
-    Path, Protocol, RenderedRequest, Segment, TemplateValue, Timing,
+    Path, Price, Protocol, RenderedRequest, Segment, TemplateValue, Timing,
 };
 use vc_testkit::FakeTransport;
 
@@ -79,6 +79,7 @@ fn an_ai_api_s_response_gains_its_answer_and_rate_or_null_and_any_other_api_s_ne
     assert_eq!(ai["toolCalls"], json!([]));
     let usage = json!({"inputTokens": 1117, "outputTokens": 46, "cachedTokens": 1024, "cacheWriteTokens": null, "reasoningTokens": 32});
     assert_eq!(ai["usage"], usage);
+    assert_eq!(ai["cost"], Value::Null, "only the call prices its answer");
     assert_eq!(read["rate"], json!({"outputTokens": 23.0}), "46 output tokens over the 2s whole");
     let unfit = runtimes.response((&api, &descriptors), &exchange(200, &json!({}))).unwrap();
     assert_eq!((&unfit["ai"], &unfit["rate"]), (&Value::Null, &json!({"outputTokens": null})), "an unread body");
@@ -91,7 +92,7 @@ fn an_ai_api_s_response_gains_its_answer_and_rate_or_null_and_any_other_api_s_ne
 fn a_2xx_that_does_not_fit_is_v5143_naming_the_format_and_path_and_any_other_status_is_left_alone() {
     let (runtimes, descriptors) = (ProtocolRuntimes::standard(), Descriptors::default());
     let (mut fixture, call) = chat(true);
-    let runtime = runtimes.bound(&descriptors, fixture.api_mut(call)).unwrap();
+    let runtime = runtimes.bound(&descriptors, (&*fixture.api_mut(call), None)).unwrap();
     let read = |code, body: &Value| runtime.errors(&runtime.response(&exchange(code, body)));
     assert_eq!(read(200, &whole()), Ok(Vec::new()));
     let failure = read(200, &json!({})).unwrap_err();
@@ -110,6 +111,7 @@ fn a_stream_s_answer_is_rebuilt_from_its_messages() {
     let runtime = AiRuntime {
         inner: ProtocolRuntimes::standard().get(Protocol::Sse).unwrap(),
         format: formats.format(&spec).unwrap(),
+        pricing: None,
     };
     let answer = runtime.read(&json!({"status": 200, "messages": streamed()})).unwrap().answer;
     assert_eq!((answer.text.as_str(), answer.finish_reason.as_deref()), ("echo: hello", Some("stop")));
@@ -145,4 +147,26 @@ async fn an_answer_that_does_not_fit_fails_with_v5143_in_place_of_expect_ai_and_
     assert_eq!(report.saved.len(), 0);
     let report = run(chat(true), 500, &json!({"error": {"message": "overloaded"}})).await;
     assert_ne!(failed_code(&report), Some(Code::V5143.to_string()), "a 500 fails its status check");
+}
+
+#[tokio::test]
+async fn a_call_prices_its_answer_by_its_model_or_ai_price_and_warns_v5144_without_a_price() {
+    let cost = |report: &ActionReport| report.response.as_ref().map(|response| response["ai"]["cost"].clone());
+    let warned =
+        |report: &ActionReport| report.warnings.iter().filter_map(|warning| warning.code.clone()).collect::<Vec<_>>();
+    let report = run(chat(true), 200, &whole()).await;
+    assert_eq!(cost(&report), Some(json!(0.000_867_9)), "o3-mini: 93 fresh, 1024 cached, 46 out");
+    assert_eq!(warned(&report), Vec::<String>::new());
+    let (mut fixture, call) = chat(true);
+    let price = Price { input: 2_000_000, output: 8_000_000, cached_input: None, cache_write: None };
+    let _: Option<Price> = fixture.program.config.ai_prices.insert("o3-mini-2025-01-31".to_owned(), price);
+    let report = run((fixture, call), 200, &whole()).await;
+    assert_eq!(cost(&report), Some(json!(0.002_602)), "the config's price wins, cached at `input`");
+    let (mut fixture, call) = chat(true);
+    fixture.api_mut(call).ai.as_mut().unwrap().price = Some(fixture::literal("in-house"));
+    let report = run((fixture, call), 200, &whole()).await;
+    assert_eq!(cost(&report), Some(Value::Null));
+    assert_eq!(warned(&report), [Code::V5144.to_string()]);
+    let warning = &report.warnings[0].message;
+    assert!(warning.contains("no price for `in-house`") && warning.contains("`ai.prices`"), "{warning}");
 }

@@ -578,6 +578,7 @@ impl<'de> serde_core::de::Deserialize<'de> for vc_model::Method
 pub fn vc_model::Method::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 #[non_exhaustive] pub enum vc_model::ModelError
 pub vc_model::ModelError::ActionTableFull(usize)
+pub vc_model::ModelError::BadPriceTable(alloc::string::String)
 pub vc_model::ModelError::FileTableFull(usize)
 pub vc_model::ModelError::InvalidSourcePath(alloc::string::String)
 pub vc_model::ModelError::NoProtocolRules(vc_model::Protocol)
@@ -1490,6 +1491,7 @@ pub fn vc_model::CommandStep::serialize<__S>(&self, __S) -> core::result::Result
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::CommandStep
 pub fn vc_model::CommandStep::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::Config
+pub vc_model::Config::ai_prices: alloc::collections::btree::map::BTreeMap<alloc::string::String, vc_model::Price>
 pub vc_model::Config::alerts: alloc::vec::Vec<vc_model::Alert>
 pub vc_model::Config::defaults: vc_model::Defaults
 pub vc_model::Config::history: vc_model::HistoryConfig
@@ -2403,6 +2405,46 @@ impl serde_core::ser::Serialize for vc_model::Pos
 pub fn vc_model::Pos::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::Pos
 pub fn vc_model::Pos::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct vc_model::Price
+pub vc_model::Price::cache_write: core::option::Option<u64>
+pub vc_model::Price::cached_input: core::option::Option<u64>
+pub vc_model::Price::input: u64
+pub vc_model::Price::output: u64
+impl vc_model::Price
+pub const vc_model::Price::KEYS: [&'static str; 4]
+impl core::clone::Clone for vc_model::Price
+pub fn vc_model::Price::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::Price
+impl core::cmp::PartialEq for vc_model::Price
+pub fn vc_model::Price::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::Price
+pub fn vc_model::Price::default() -> Self
+impl core::fmt::Debug for vc_model::Price
+pub fn vc_model::Price::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for vc_model::Price
+impl core::marker::StructuralPartialEq for vc_model::Price
+impl serde_core::ser::Serialize for vc_model::Price
+pub fn vc_model::Price::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::Price
+pub fn vc_model::Price::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+#[non_exhaustive] pub struct vc_model::PriceTable
+pub vc_model::PriceTable::models: alloc::collections::btree::map::BTreeMap<alloc::string::String, vc_model::Price>
+pub vc_model::PriceTable::snapshot: alloc::string::String
+pub vc_model::PriceTable::source: alloc::string::String
+impl vc_model::PriceTable
+pub fn vc_model::PriceTable::get(&self, &str) -> core::option::Option<&vc_model::Price>
+pub fn vc_model::PriceTable::parse(&str) -> core::result::Result<Self, vc_model::ModelError>
+pub fn vc_model::PriceTable::vendored() -> core::result::Result<Self, vc_model::ModelError>
+impl core::clone::Clone for vc_model::PriceTable
+pub fn vc_model::PriceTable::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PriceTable
+impl core::cmp::PartialEq for vc_model::PriceTable
+pub fn vc_model::PriceTable::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::PriceTable
+pub fn vc_model::PriceTable::default() -> Self
+impl core::fmt::Debug for vc_model::PriceTable
+pub fn vc_model::PriceTable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::PriceTable
 pub struct vc_model::Profile
 pub vc_model::Profile::agents: vc_model::AgentPolicy
 pub vc_model::Profile::default: bool
@@ -3285,6 +3327,7 @@ pub fn vc_model::instance_marks(core::option::Option<u32>, core::option::Option<
 pub fn vc_model::is_callback_id(&str) -> bool
 pub fn vc_model::is_multipart(&str) -> bool
 pub fn vc_model::is_third_person(&str) -> bool
+pub fn vc_model::micros(&str) -> core::option::Option<u64>
 pub fn vc_model::one_line(&str) -> alloc::borrow::Cow<'_, str>
 pub fn vc_model::part_pointer(&str, core::option::Option<usize>) -> alloc::string::String
 pub fn vc_model::printable(&str) -> alloc::borrow::Cow<'_, str>

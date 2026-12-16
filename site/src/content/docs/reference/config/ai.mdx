@@ -1,0 +1,57 @@
+---
+title: "`ai`"
+description: "The prices an ai api's answer is costed at, over the built-in table."
+sidebar: { order: 77 }
+---
+
+An api with an `ai` block reads a model's answer into `response.ai`, and `response.ai.cost` is what that answer cost in USD. `vc` has a built-in price table for the common models. `ai.prices` adds a model the table lacks, or replaces a model's rates with your own.
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+ai:
+  prices:
+    acme-large: {input: 2, output: 8}
+    gpt-4o-mini: {input: 0.15, output: 0.6, cachedInput: 0.075}
+```
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `ai.prices.<model>` | map | The model's prices, by the key an api prices with: its `ai.price`, else the model its answer names. |
+| `ai.prices.<model>.input` | number | Required. USD per 1M fresh input tokens. |
+| `ai.prices.<model>.output` | number | Required. USD per 1M output tokens, reasoning included. |
+| `ai.prices.<model>.cachedInput` | number | USD per 1M input tokens read from the cache. Defaults to `input`. |
+| `ai.prices.<model>.cacheWrite` | number | USD per 1M input tokens written to the cache. Defaults to `input`. |
+
+## How the cost is worked out
+
+The price is found by the api's `ai.price` (a template, rendered for each call), else by `response.ai.model`: first in `ai.prices`, then in the built-in table. The cost is
+
+- the fresh input tokens (`inputTokens` less `cachedTokens` and `cacheWriteTokens`) at `input`,
+- plus `cachedTokens` at `cachedInput` and `cacheWriteTokens` at `cacheWrite`,
+- plus `outputTokens` at `output`.
+
+Each token is counted once, and the sum is exact. `cost` is null when no price fits, or when the answer has no input or output count. An answer with counts but no price warns [V5144](/vc-rs/reference/diagnostics/v5144/). A literal `ai.price` that neither `ai.prices` nor the table has warns [V4022](/vc-rs/reference/diagnostics/v4022/) when you run `vc check`.
+
+Check it like any other part of the answer:
+
+```yaml title="services/assistant/ask.test.yaml"
+tests:
+  - id: answersCheaply
+    call: assistant#chat
+    expect:
+      ai:
+        cost: {$lt: 0.001}
+```
+
+The built-in table is taken from [LiteLLM's](https://github.com/BerriAI/litellm) model prices (MIT licence) on the date each `vc` release names. Prices change: put the rates you are billed in `ai.prices` when they matter.
+
+A price must be a number of at least 0:
+
+```yaml wrong V2302 title="vibranium.config.yaml"
+ai:
+  prices:
+    acme-large: {input: cheap, output: 8}
+```

@@ -36,6 +36,16 @@ pub fn feed(apis: &str, tests: &str) -> Compiled {
     crate::compile(CompileInput { files, ..CompileInput::default() })
 }
 
+/// [`feed`] with `config` written after the config's own keys, and no tests.
+pub fn feed_config(config: &str, apis: &str) -> Compiled {
+    let files = vec![
+        file("vibranium.config.yaml", &format!("{CONFIG}{config}")),
+        file("services/feed/feed.api.yaml", apis),
+        file("services/feed/live.test.yaml", "tests: []\n"),
+    ];
+    crate::compile(CompileInput { files, ..CompileInput::default() })
+}
+
 /// [`feed`] with no tests, which must compile without a diagnostic.
 pub fn feed_program(apis: &str) -> Arc<Program> {
     let compiled = feed(apis, "tests: []\n");

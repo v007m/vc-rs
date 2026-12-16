@@ -10,6 +10,7 @@ mod gemini;
 mod normalise;
 mod openai_chat;
 mod openai_responses;
+mod price;
 mod registry;
 mod speed;
 
@@ -17,6 +18,7 @@ use std::fmt;
 
 use serde_json::{Map, Value, json};
 
+pub use price::{Pricing, usd};
 pub use registry::{AiFormatFactory, AiFormats};
 pub use speed::add_speed;
 

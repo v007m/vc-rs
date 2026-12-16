@@ -48,7 +48,7 @@ fn the_response_is_the_http_runtime_s_view_of_the_exchange_and_a_stream_s_adds_i
         assert_eq!(read, Some(streamed.clone()), "{stream:?}");
     }
     assert_eq!(
-        ProtocolRuntimes { runtimes: Vec::new(), formats: crate::AiFormats::standard() }
+        ProtocolRuntimes { runtimes: Vec::new(), ..ProtocolRuntimes::standard() }
             .response((&api, &descriptors), &exchange),
         None
     );

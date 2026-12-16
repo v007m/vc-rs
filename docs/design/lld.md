@@ -448,6 +448,25 @@ pub struct AiMismatch {                   // a path in the `response` root: `bod
 // holds back the save and cleanup. `CheckKind::Ai` matches `response.ai` as `body.match` matches
 // the body, and the redactor places its target as a body path (D1172).
 
+// Prices and cost (D1176). `vc_model::ai_price` holds the vendored table, `data/ai-prices.json`
+// (LiteLLM's rows, MIT, credited in NOTICE; `scripts/ai-prices.py` refreshes it by hand, never in
+// the gates), read with `include_str!`. A price is micro-USD per 1M tokens, so micro-USD × tokens is
+// an exact count of picodollars; `micros(text)` reads a written decimal exactly, half up.
+pub struct Price { pub input: u64, pub output: u64, pub cached_input: Option<u64>, pub cache_write: Option<u64> }
+pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BTreeMap<String, Price> }  // vendored(), parse(), get()
+// `Config::ai_prices: BTreeMap<String, Price>` is the config's `ai.prices` (`link/ai_prices.rs`
+// reads it; a price that is not a number of at least 0 is V2302). `lint/ai.rs` (V4022) warns on a
+// literal `ai.price` in neither, with the nearest model as a suggested fix.
+// In the executor, `ai/price.rs`: `ProtocolRuntimes` holds `Arc<PriceTable>`; `pricing(render,
+// (api, program))` renders the api's `ai.price` (V5111 when it does not) into a per-call
+// `Pricing { table, program, key }`, which `bound` hands `AiRuntime`. Its `response` adds
+// `ai.cost` = `usd(picodollars(price, usage))`, the price by the key, else `ai.model`, in
+// `ai_prices` and then the table: fresh = input − cached − cacheWrite (saturating), each part at
+// its rate (`cachedInput`/`cacheWrite` default to `input`), checked arithmetic; null without a
+// price, input or output count. `Pricing::unpriced` is the call's V5144 warning. The public
+// `ProtocolRuntimes::response` prices nothing; the engine's call report copies `ai.cost` from the
+// call's own response.
+
 /// One `exchange` item (D377, D418), its span reported when a `receive` is unmet.
 pub struct ExchangeItem { pub kind: ExchangeKind, pub span: SourceSpan }
 pub enum ExchangeKind {
@@ -1733,6 +1752,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4019 | warning | An `examples` column is hidden by a test var of the same name (D850) | delete the test var when it only repeats `${example.<same>}` (suggested) |
 | V4020 | warning | A `VC_*` environment variable is set that vc does not read (`VC_PROFILE` is vc's output to Varlock), or a `VC_VAR_<name>` that matches a declared var only in case (D965); counted by `vc check` as V4018 is | — (help: write the name it reads) |
 | V4021 | warning | A schedule's `selectors` word (a tag, `--grep` text or glob) or an `alerts[].tags` entry matches no test (D975); an ID that names no test or file is V2003; the engine checks them once the program is built (`check_schedules.rs`, the planner's selection on each word) | — |
+| V4022 | warning | A literal `ai.price` names a model that neither the built-in price table nor the config's `ai.prices` has, so the api's `response.ai.cost` is null; a `price` with `${…}` is left to the run (V5144) (D1176, `lint/ai.rs`) | Suggested: the nearest model, when one is nearest |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |
@@ -1774,6 +1794,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V5141 | failure | An executor plugin's `executor/send` answer is not a response: not a JSON object, a `status` that is not a whole number from 100 to 999, or `headers` that is not an object of text values; the message names the plugin and what is wrong (D1166) | — |
 | V5142 | failure | A plugin call's rendered request holds the value of a run secret that `vibranium.lock` does not grant its plugin, for example one reached through a var, which V2327 cannot see; nothing is sent, and the message names the secret, never its value (D1164, D1166) | — |
 | V5143 | failure | A 2xx response of an api with an `ai` block does not fit its `ai.format`: a part the format reads is missing or has the wrong type, or the provider sent an `error` body or stream event; the message names the format, the first path that does not fit and the provider's message; `response.ai` is null and no `expect.ai` check is judged. Any other status is left to the status check (D1173, D1180) | — |
+| V5144 | warning | An `ai` api's answer has token counts but no price: neither the config's `ai.prices` nor the built-in table has its rendered `ai.price` or, without one, its `response.ai.model`, so `response.ai.cost` is null; the message names the key and the table's date (D1176) | — (help: add the model to `ai.prices`) |
 V2007, V3205, V3206, V3207, V3208, V5128 and V5129 are retired (D851, D846, D855, D921); their numbers are not reused.
 
 V3204 is new: the skip-reason example that silently lost `see #212` showed that an unquoted `  # ` inside a value is an easy mistake, and the parser can see it (a comment that starts mid-value on a line whose value looks cut). The parser flags a one-line plain value that resolves to text, followed by `  #` when the `#` is directly followed by a non-space (`#212`) or the value ends with a comma; typed values (`retries: 3 #max`, `enabled: true #flag`) are never flagged. The fix double-quotes the value and the comment together; it is a suggestion, not a certain fix, because the `#` may really start a comment.

@@ -237,6 +237,41 @@
       },
       "type": "object"
     },
+    "aiPrice": {
+      "additionalProperties": false,
+      "description": "A model's prices, each in USD per 1M tokens",
+      "properties": {
+        "cacheWrite": {
+          "description": "An input token written to the cache",
+          "examples": [
+            3.125
+          ]
+        },
+        "cachedInput": {
+          "description": "An input token read from the cache",
+          "examples": [
+            1.25
+          ]
+        },
+        "input": {
+          "description": "A fresh input token",
+          "examples": [
+            2.5
+          ]
+        },
+        "output": {
+          "description": "An output token, reasoning tokens included",
+          "examples": [
+            10
+          ]
+        }
+      },
+      "required": [
+        "input",
+        "output"
+      ],
+      "type": "object"
+    },
     "alert": {
       "additionalProperties": false,
       "description": "A notification rule",
@@ -858,6 +893,28 @@
             "docker compose up -d --wait"
           ],
           "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "configAi": {
+      "additionalProperties": false,
+      "description": "How `ai` apis' answers are priced",
+      "properties": {
+        "prices": {
+          "additionalProperties": {
+            "$ref": "#/$defs/aiPrice"
+          },
+          "description": "Prices by model, over the built-in table's: a model's own, or a new one",
+          "examples": [
+            {
+              "acme-large": {
+                "input": 2,
+                "output": 8
+              }
+            }
+          ],
+          "type": "object"
         }
       },
       "type": "object"
@@ -2038,6 +2095,10 @@
         "$ref": "#/$defs/action"
       },
       "type": "array"
+    },
+    "ai": {
+      "$ref": "#/$defs/configAi",
+      "description": "How `ai` apis' answers are priced"
     },
     "alerts": {
       "description": "Notifications",

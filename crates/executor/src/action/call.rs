@@ -19,6 +19,7 @@ use super::request;
 use super::stream_call::{self, Asked};
 use super::{ActionExecutor, ActionRequest, LiveStream};
 use super::{auth, http_retry};
+use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
 use crate::{ActionReport, Call, PendingCleanup, Pipeline, PipelineParts, Redactor, Render, Saved};
 
@@ -37,7 +38,8 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// (D191), and then the action's. A `graphql` call fails on a response with errors unless an
 /// `expect.errors` check judges them (V5123, D855); such a response registers no cleanup and,
 /// under the default `saveOn`, runs no api `save` (D345), and a 2xx one its runtime cannot read
-/// fails (V5124). Every warning is masked by the run's redactor.
+/// fails (V5124). An `ai` answer with token counts but no price warns (V5144, D1176). Every
+/// warning is masked by the run's redactor.
 #[derive(Clone)]
 pub struct CallExecutor {
     pub(super) parts: PipelineParts,
@@ -81,7 +83,8 @@ impl CallExecutor {
             .ok_or_else(|| Failure::new("the action calls no api in the program"))?;
         let mut render = Render::new(request).map_err(request::failed)?;
         let timeout = timeout(render.program(), api, action);
-        let runtime = self.runtimes.bound(request.cx.descriptors(), api)?;
+        let pricing = self.runtimes.pricing(&render, (api, &request.cx.program))?;
+        let runtime = self.runtimes.bound(request.cx.descriptors(), (api, pricing.clone()))?;
         let client_cert = auth::cert_choice(&request.cx.program, request.cx.client_certs(), (api, action))?;
         let call = Call {
             request: runtime.request(&render, api, (request.action, action))?,
@@ -89,12 +92,12 @@ impl CallExecutor {
             ctx: SendContext { client_cert, ..SendContext::default() },
         };
         let trip = self.flight(request, &mut render, (api, action, Arc::clone(&runtime)))?;
-        Ok(Begun { action, api, render, runtime, call, trip })
+        Ok(Begun { action, api, render, runtime, call, trip, pricing })
     }
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
         self.reflected(request).await?;
-        let Begun { action, api, mut render, runtime, call, trip } = self.begin(request)?;
+        let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request)?;
         let asked = Asked { action: (request.action, action), api };
         let answer = match (runtime.stream(), &action.poll) {
             (Some(_), _) => stream_call::run(&trip, &mut render, (call, asked)).await?,
@@ -109,7 +112,9 @@ impl CallExecutor {
         let held = Held::new(runtime.errors(&response)).judged_as(api);
         let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
-        let warnings = masked(&request.cx.redactor, render.warnings().into_iter().chain(report.warnings)).await;
+        let unpriced = pricing.and_then(|pricing| pricing.unpriced(&response));
+        let warnings = render.warnings().into_iter().chain(unpriced).chain(report.warnings);
+        let warnings = masked(&request.cx.redactor, warnings).await;
         Ok(ActionReport {
             response: Some(response),
             fakes: render.into_memo(),
@@ -184,6 +189,8 @@ pub(super) struct Begun<'r> {
     pub runtime: Arc<dyn ProtocolRuntime>,
     pub call: Call,
     pub trip: Flight,
+    /// How its `ai` answer is priced; `None` for an api without `ai` (D1176).
+    pub pricing: Option<Pricing>,
 }
 
 /// A call that got its answer: what it ran, as run.

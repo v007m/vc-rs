@@ -1,6 +1,7 @@
 //! The `ai` decorator (D1173): an api with an `ai` block is served by its type's runtime, and its
 //! `response` root gains `ai`, the answer its format reads from the body or the stream's
-//! messages. A 2xx response that does not fit the format fails the call (V5143).
+//! messages, with what it cost (D1176). A 2xx response that does not fit the format fails the
+//! call (V5143).
 
 use std::sync::Arc;
 
@@ -12,20 +13,22 @@ use super::descriptors::Descriptors;
 use super::protocol::{Bound, ProtocolRuntime};
 use super::stream::StreamRuntime;
 use crate::Render;
-use crate::ai::{AiFormat, AiFormats, AiMismatch, AiStreamed, add_speed};
+use crate::ai::{AiFormat, AiFormats, AiMismatch, AiStreamed, Pricing, add_speed, usd};
 
 /// A runtime whose responses are read as an `ai` api's answers too.
 #[derive(Debug)]
 pub struct AiRuntime {
     inner: Bound,
     format: Arc<dyn AiFormat>,
+    pricing: Option<Pricing>,
 }
 
 impl AiRuntime {
-    /// `inner`, wrapped when `api` has an `ai` block whose format `formats` has.
-    pub fn wrapped(inner: Bound, api: &Api, formats: &AiFormats) -> Bound {
+    /// `inner`, wrapped when `api` has an `ai` block whose format `formats` has; its answers
+    /// are priced by `pricing`, and their `cost` is null without it.
+    pub fn wrapped(inner: Bound, api: &Api, (formats, pricing): (&AiFormats, Option<Pricing>)) -> Bound {
         match api.ai.as_ref().and_then(|spec| formats.format(spec)) {
-            Some(format) => Arc::new(Self { inner, format }),
+            Some(format) => Arc::new(Self { inner, format, pricing }),
             None => inner,
         }
     }
@@ -54,13 +57,20 @@ impl ProtocolRuntime for AiRuntime {
         self.inner.request(render, api, call)
     }
 
-    /// The inner runtime's root with `ai`, the answer or null when the response does not fit,
-    /// and `rate` and a stream's token timings (D1175).
+    /// The inner runtime's root with `ai`, the answer and its `cost` or null when the response
+    /// does not fit, and `rate` and a stream's token timings (D1175).
     fn response(&self, exchange: &Exchange) -> Value {
         let mut root = self.inner.response(exchange);
         let read = self.read(&root).ok();
         add_speed(&mut root, exchange, read.as_ref());
-        let ai = read.map_or(Value::Null, |read| read.answer.to_json());
+        let ai = read.map_or(Value::Null, |read| {
+            let cost = self.pricing.as_ref().and_then(|pricing| pricing.cost(&read.answer));
+            let mut ai = read.answer.to_json();
+            if let Some(object) = ai.as_object_mut() {
+                drop(object.insert("cost".to_owned(), cost.map_or(Value::Null, usd)));
+            }
+            ai
+        });
         if let Some(object) = root.as_object_mut() {
             drop(object.insert("ai".to_owned(), ai));
         }
@@ -95,7 +105,9 @@ impl ProtocolRuntime for AiRuntime {
     /// The inner runtime bound to `api`, still read as an `ai` api's.
     fn bind(&self, descriptors: &Descriptors, api: &Api) -> Result<Option<Bound>, Failure> {
         let bound = self.inner.bind(descriptors, api)?;
-        Ok(bound.map(|inner| Arc::new(Self { inner, format: Arc::clone(&self.format) }) as Bound))
+        let rewrapped =
+            |inner| Arc::new(Self { inner, format: Arc::clone(&self.format), pricing: self.pricing.clone() });
+        Ok(bound.map(|inner| rewrapped(inner) as Bound))
     }
 }
 

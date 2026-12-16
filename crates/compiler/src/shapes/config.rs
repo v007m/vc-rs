@@ -33,6 +33,7 @@ shape! {
         types::key("alerts", Ty::List(&Ty::Obj(alert))).doc("Notifications"),
         types::key("plugins", Ty::List(&Ty::Obj(plugin))).doc("Third-party plugins"),
         types::key("schedules", Ty::List(&Ty::Obj(schedule))).doc("Runs started on a cron"),
+        types::key("ai", Ty::Obj(config_ai)).doc("How `ai` apis' answers are priced"),
         types::key("redact", Ty::Obj(redact)).default("auth headers and secrets").doc("Extra values to mask"),
         types::key("beforeRun", ACTIONS).doc("Actions run once before any test starts"),
         types::key("afterRun", ACTIONS).doc("Actions run once after the last test"),
@@ -203,6 +204,24 @@ shape! {
         renamed("notify", Renamed::ValueAt(config_moves::notify_urls, config_moves::webhook_span), "D879"),
         renamed("selector", Renamed::Key("selectors"), "D878"),
         renamed("profile", Renamed::Key("profiles"), "D878"),
+    ])
+}
+
+shape! {
+    config_ai = Shape::new("configAi", "How `ai` apis' answers are priced", &[
+        types::key("prices", Ty::MapOf(&Ty::Obj(ai_price)))
+            .default("the built-in table")
+            .doc("Prices by model, over the built-in table's: a model's own, or a new one")
+            .example("{acme-large: {input: 2, output: 8}}"),
+    ])
+}
+
+shape! {
+    ai_price = Shape::new("aiPrice", "A model's prices, each in USD per 1M tokens", &[
+        types::key("input", Ty::Value).required().doc("A fresh input token").example("2.5"),
+        types::key("output", Ty::Value).required().doc("An output token, reasoning tokens included").example("10"),
+        types::key("cachedInput", Ty::Value).default("`input`").doc("An input token read from the cache").example("1.25"),
+        types::key("cacheWrite", Ty::Value).default("`input`").doc("An input token written to the cache").example("3.125"),
     ])
 }
 

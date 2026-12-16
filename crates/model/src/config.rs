@@ -1,11 +1,13 @@
+use std::collections::BTreeMap;
+
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    ActionId, AgentPolicy, Alert, AuthId, ClientCert, Duration, FileId, HistoryConfig, Matcher, Method, ProfileId,
-    RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue, TestId, TlsConfig,
-    VarDefs,
+    ActionId, AgentPolicy, Alert, AuthId, ClientCert, Duration, FileId, HistoryConfig, Matcher, Method, Price,
+    ProfileId, RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue, TestId,
+    TlsConfig, VarDefs,
 };
 
 /// How long before expiry credentials are fetched again when `refreshBefore` is not written.
@@ -53,6 +55,8 @@ pub struct Config {
     /// `plugins`.
     pub plugins: Vec<PluginRef>,
     pub schedules: Vec<Schedule>,
+    /// `ai.prices`: the prices that replace or add to the vendored table's, by model (D1176).
+    pub ai_prices: BTreeMap<String, Price>,
 }
 
 /// `defaults`.

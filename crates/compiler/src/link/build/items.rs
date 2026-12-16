@@ -12,9 +12,9 @@ use vc_template::FakeRegistry;
 
 use super::action::Place;
 use super::{Build, Built, ai, auth, exchange, expect, expect_status, grpc, http_retry, read};
-use crate::link::fakes;
 use crate::link::project;
 use crate::link::project::Source;
+use crate::link::{ai_prices, fakes};
 use crate::shapes;
 
 impl<'a> Build<'_, 'a> {
@@ -40,6 +40,7 @@ impl<'a> Build<'_, 'a> {
             redact_fields: redact.map(|redact| read::texts(redact, "fields")).unwrap_or_default(),
             history: root.get("history").map(|history| Self::history(source, history)).unwrap_or_default(),
             hooks: root.get("limits").map(Self::hooks).unwrap_or_default(),
+            ai_prices: ai_prices::read(root),
             ..Config::default()
         };
         let config = self.alerts_and_plugins(source, config)?;

@@ -123,8 +123,12 @@ async fn response(redactor: &Redactor, viewed: Option<Value>, answered: Option<&
 }
 
 /// `viewed` with the `exchange` items of the call's own `response`, masked, when it is a
-/// stream call's (D380, D429).
-async fn with_items(redactor: &Redactor, viewed: Value, answered: Option<&Value>) -> Value {
+/// stream call's (D380, D429), and the `ai.cost` only the call prices (D1176).
+async fn with_items(redactor: &Redactor, mut viewed: Value, answered: Option<&Value>) -> Value {
+    let cost = answered.and_then(|answered| answered.get("ai")?.get("cost")).cloned();
+    if let Some((ai, cost)) = viewed.get_mut("ai").and_then(Value::as_object_mut).zip(cost) {
+        drop(ai.insert("cost".to_owned(), cost));
+    }
     let items = answered.and_then(|answered| answered.get("exchange"));
     match (viewed, items) {
         (Value::Object(mut root), Some(items)) => {

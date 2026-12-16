@@ -1,6 +1,7 @@
 //! The lint stage: lifecycle rules (V3xxx) over a linked project whose program was built. Each
 //! rule is a [`Lint`] in a file of its own, listed once in [`LintRegistry::builtin`].
 
+mod ai;
 mod allow_reasons;
 mod body_paths;
 mod body_schemas;
@@ -123,6 +124,7 @@ impl LintRegistry {
             Box::new(sigv4_secrets::Sigv4Secrets),
             Box::new(jwt_keys::JwtKeys),
             Box::new(graphql_names::GraphqlNames),
+            Box::new(ai::UnknownPrices),
         ];
         Self { lints }
     }
