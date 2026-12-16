@@ -24,13 +24,30 @@ def send(message):
     sys.stdout.buffer.flush()
 
 
+class Failed(Exception):
+    """Raised by an `answer` to answer with a JSON-RPC error instead of a result."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def reply(message, answer):
+    try:
+        return {"id": message["id"], "result": answer(message["method"], message.get("params") or {})}
+    except Failed as failed:
+        return {"id": message["id"], "error": {"code": failed.code, "message": failed.message}}
+
+
 def serve(answer):
-    """Answers each request with `answer(method, params)` until `shutdown` or the host leaves."""
+    """Answers each request with `answer(method, params)` until `shutdown` or the host leaves; an
+    `answer` that raises `Failed` answers with that error."""
     while True:
         message = read()
         if message is None:
             return
         if "method" in message and "id" in message:
-            send({"id": message["id"], "result": answer(message["method"], message.get("params") or {})})
+            send(reply(message, answer))
         if message.get("method") == "shutdown":
             return

@@ -14,14 +14,14 @@ use crate::{CONFIG, Project, USERS, said};
 /// A reporter plugin in Python's standard library.
 const REPORT_PY: &str = include_str!("../fixtures/plugin/report.py");
 
-/// The JSON-RPC framing both Python plugins import.
-const RPC: (&str, &str) = ("plugin/rpc.py", include_str!("../fixtures/plugin/rpc.py"));
+/// The JSON-RPC framing the Python plugins import.
+pub const RPC: (&str, &str) = ("plugin/rpc.py", include_str!("../fixtures/plugin/rpc.py"));
 
 /// Whether `python3` runs. Starting the interpreter once (site-packages and all) also warms it,
 /// so a plugin's own cold start on a loaded runner stays inside the initialize deadline (D217).
 /// A non-zero exit, such as the Windows Store alias's, counts as no Python. Under `CI` a missing or
 /// broken `python3` fails the test instead of skipping it.
-fn has_python() -> bool {
+pub fn has_python() -> bool {
     let ran = Command::new("python3").args(["-c", "pass"]).output();
     if ran.as_ref().is_ok_and(|output| output.status.success()) {
         return true;
@@ -33,7 +33,7 @@ fn has_python() -> bool {
 
 /// The time to answer `initialize` these tests give a plugin, in whole seconds: Python starting
 /// on a loaded CI runner, Windows above all, can take longer than the default 5 (#151, D1014).
-const PATIENT: (&str, &str) = ("VC_PLUGINS_INITIALIZE_TIMEOUT", "30");
+pub const PATIENT: (&str, &str) = ("VC_PLUGINS_INITIALIZE_TIMEOUT", "30");
 
 /// A test that lists the users.
 const LISTS: (&str, &str) = ("services/users/list.test.yaml", "tests:\n  - id: listsUsers\n    call: users#list\n");
