@@ -2459,6 +2459,8 @@ pub vc_model::RenderedRequest::method: http::method::Method
 pub vc_model::RenderedRequest::uri: http::uri::Uri
 impl vc_model::RenderedRequest
 pub fn vc_model::RenderedRequest::new(http::method::Method, http::uri::Uri) -> Self
+pub fn vc_model::RenderedRequest::plugin_target(&self) -> core::option::Option<(&str, &str)>
+pub fn vc_model::RenderedRequest::shown(&self) -> (&str, alloc::string::String)
 impl core::clone::Clone for vc_model::RenderedRequest
 pub fn vc_model::RenderedRequest::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::RenderedRequest
@@ -3148,6 +3150,7 @@ pub const vc_model::DEFAULT_SECRETS_PROVIDER: &str
 pub const vc_model::DEFAULT_SECRETS_SCHEMA: &str
 pub const vc_model::FILE_KEY: &str
 pub const vc_model::MULTIPART: &str
+pub const vc_model::PLUGIN_SCHEME: &str
 pub const vc_model::PROFILE_VARIABLE: &str
 pub const vc_model::PROTOCOL_KEYS: [(vc_model::Protocol, vc_model::ProtocolKeys); 7]
 pub const vc_model::PROTOCOL_NEEDS: [(vc_model::Protocol, &[&str]); 7]

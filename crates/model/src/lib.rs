@@ -79,7 +79,8 @@ pub use effect::Effect;
 pub use error::ModelError;
 pub use event::{Event, Feed, HostStats, Sequenced};
 pub use exchange::{
-    ConnectionInfo, Exchange, HttpResponse, HttpVersion, RenderedRequest, StreamMessage, Timing, wire_host,
+    ConnectionInfo, Exchange, HttpResponse, HttpVersion, PLUGIN_SCHEME, RenderedRequest, StreamMessage, Timing,
+    wire_host,
 };
 pub use expect::{Check, CheckKind, CheckResult, Expect, Matcher, MatcherArg, MatcherCall, Origin};
 pub use files::SourceFiles;

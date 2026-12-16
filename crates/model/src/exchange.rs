@@ -26,11 +26,35 @@ pub struct RenderedRequest {
     pub body: Bytes,
 }
 
+/// The scheme of the address a call to an executor plugin's api type goes to,
+/// `vc-plugin://<plugin>/<type>` (D1166).
+pub const PLUGIN_SCHEME: &str = "vc-plugin";
+
 impl RenderedRequest {
     /// A request with no headers and no body.
     #[must_use]
     pub fn new(method: Method, uri: Uri) -> Self {
         Self { method, uri, headers: HeaderMap::new(), body: Bytes::new() }
+    }
+
+    /// The plugin and the type a call to an executor plugin's api type goes to (D1166):
+    /// `("kv", "kv")` for `vc-plugin://kv/kv`; `None` for any other address.
+    #[must_use]
+    pub fn plugin_target(&self) -> Option<(&str, &str)> {
+        if self.uri.scheme_str() != Some(PLUGIN_SCHEME) {
+            return None;
+        }
+        Some((self.uri.host()?, self.uri.path().strip_prefix('/')?))
+    }
+
+    /// How events and reports name the request (D1166): its method and URL, or, for a call to
+    /// a plugin's api type, no method and `<plugin>/<type>`.
+    #[must_use]
+    pub fn shown(&self) -> (&str, String) {
+        match self.plugin_target() {
+            Some((plugin, type_name)) => ("", format!("{plugin}/{type_name}")),
+            None => (self.method.as_str(), self.uri.to_string()),
+        }
     }
 }
 
@@ -230,6 +254,16 @@ mod tests {
     use http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 
     use super::{HttpResponse, RenderedRequest, StreamMessage, wire_host};
+
+    #[test]
+    fn a_plugin_call_is_shown_as_its_plugin_and_type() {
+        let call = RenderedRequest::new(Method::POST, Uri::from_static("vc-plugin://kv/cache"));
+        assert_eq!(call.plugin_target(), Some(("kv", "cache")));
+        assert_eq!(call.shown(), ("", "kv/cache".to_owned()));
+        let http = RenderedRequest::new(Method::GET, Uri::from_static("http://h/p?q=1"));
+        assert_eq!(http.plugin_target(), None);
+        assert_eq!(http.shown(), ("GET", "http://h/p?q=1".to_owned()));
+    }
 
     fn secret_headers() -> HeaderMap {
         let mut headers = HeaderMap::new();
