@@ -6003,6 +6003,8 @@ version = "0.2.0"
 dependencies = [
  "async-trait",
  "blake3",
+ "bytes",
+ "http",
  "landlock",
  "serde",
  "serde_json",
@@ -6010,6 +6012,7 @@ dependencies = [
  "tokio",
  "vc-contracts",
  "vc-interfaces",
+ "vc-model",
  "vc-testkit",
 ]
 
