@@ -26,7 +26,10 @@ another one must declare it, and `vc plugin add` asks you to approve it again. A
 changed since `vibranium.lock` approved them is refused the same way on its first call, until `vc plugin add` approves
 them again. A plugin must not write into its install folder (`.vibranium/plugins/<id>/`): it keeps its own files in the
 folder that `$VC_PLUGIN_DATA` names (`.vibranium/plugin-data/<id>/`, made on first use). Write state to
-`$VC_PLUGIN_DATA`; re-approve with `vc plugin add` if the change was intended.
+`$VC_PLUGIN_DATA`; re-approve with `vc plugin add` if the change was intended. A call to an api whose `type` an
+executor plugin adds fails with this code when the plugin answers its `executor/send` with a JSON-RPC error (the
+message is the plugin's, secrets masked), stops, or cannot be used by the run; a call it does not answer within the
+call's `timeout` is V5104 instead, and an answer that is not a response is V5141.
 
 ## Wrong
 

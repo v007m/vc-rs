@@ -25,7 +25,7 @@ permissions:
 | --- | --- | --- | --- | --- |
 | `id` | camelCase word | — | yes | The name the config uses for it. `Bad-Name` is refused |
 | `version` | text | — | yes | Shown by `vc plugin add` and `vc plugin list` |
-| `type` | `reporter` \| `auth` \| `importer` \| `executor` | — | yes | `importer` and `executor` are accepted but have no host methods yet |
+| `type` | `reporter` \| `auth` \| `importer` \| `executor` | — | yes | `importer` is accepted but has no host methods yet |
 | `entry.command` | text | — | yes | A file in the plugin folder or a program on `PATH`. Started directly, never through a shell |
 | `entry.args` | list of text | `[]` | no | Arguments passed to the command |
 | `permissions.hosts` | list of hosts | `[]` | no | Hosts it reaches. None means no network. Enforced by the OS on macOS and Linux |

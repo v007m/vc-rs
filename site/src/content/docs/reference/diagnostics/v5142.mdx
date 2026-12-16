@@ -1,0 +1,94 @@
+---
+title: "V5142 — A plugin call's request holds a secret its plugin is not granted"
+description: "An api whose type an executor plugin adds sends that plugin its rendered block."
+sidebar:
+  label: "V5142 A plugin call's request holds a secret its plugin is not granted"
+  order: 5142
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5142` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An api whose `type` an executor plugin adds sends that plugin its rendered block. A plugin gets only the secrets
+`vibranium.lock` grants it, which are those its manifest lists under `permissions.secrets` when `vc plugin add`
+approved it. `vc check` reports a `${secret.X}` written in the block as V2327, but a secret can also reach it through a
+var, a saved value or a hook. So before each call the run looks for the value of every secret the plugin is not
+granted in the rendered request, and when it finds one it sends nothing and fails the call with this code. The message
+names the secret, never its value. Grant the secret: list it under the plugin's `permissions.secrets` and run
+`vc plugin add` again to approve it; or leave it out of the block. Here plugin `kv` is granted `KV_TOKEN` only.
+
+## Wrong
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+plugins:
+  - id: kv
+    source: path:plugins/kv
+vars:
+  kvToken: ${secret.DB_PASSWORD}
+```
+
+```yaml title="services/sessions/sessions.api.yaml"
+type: kv
+apis:
+  - id: getSession
+    kv: {op: get, token: "${var.kvToken}"}
+```
+
+```sh
+vc run sessions
+# each call to sessions#getSession fails with V5142, naming DB_PASSWORD and never its value
+```
+
+## Right
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+plugins:
+  - id: kv
+    source: path:plugins/kv
+vars:
+  kvToken: ${secret.KV_TOKEN}
+```
+
+```yaml title="services/sessions/sessions.api.yaml"
+type: kv
+apis:
+  - id: getSession
+    kv: {op: get, token: "${var.kvToken}"}
+```
+
+```sh
+vc run sessions
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5142
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

@@ -50,8 +50,25 @@ Once `vc run` or `vc load` has written its reports and sent its alerts, and once
 | reporter | `reporter/onEvent` | `{"event": <event>}` | ignored |
 | reporter | `reporter/finish` | `{"summary": <run summary>}` | `{"files": [{"name": "<relative path>", "content": "<text>"}]}` |
 | auth | `auth/credentials` | `{"auth": "<auth id>", "config": <the auth's config or null>}` | `{"headers": {…}, "query": {…}, "cookies": {…}, "expiresIn": <seconds>}` |
+| executor | `executor/send` | `{"api": "<api full ID>", "type": "<type>", "request": <the api's rendered block>, "timeoutMs": <attempt timeout>}` | `{"status": <100–999, default 200>, "headers": {"<name>": "<text>"}, "body": <any JSON>}` |
 
 Events have the same shape as the `json` console format prints. See [reporter plugins](/vc-rs/reference/plugins/reporter-plugins/) for a full run and [auth plugins](/vc-rs/reference/plugins/auth-plugins/) for the credential rules.
+
+### `executor/send`
+
+An executor plugin gets one `executor/send` for each attempt of a call to an api whose `type` it adds. The call goes through the same steps as an HTTP call, so `retry`, hooks, timing, the body size limit and redaction all apply. It works under `vc run`, `vc call` and `vc load`, but `vc mock` does not serve plugin types.
+
+- `request` is the api's block (its file's, with the api's own keys over it), with every `${…}` rendered.
+- The answer becomes the response that `expect` and `save` read as `response.status`, `response.headers` and `response.body`. A `body` string is a text body, and any other JSON is a JSON body.
+- The call fails at its `timeout` with [V5104](/vc-rs/reference/diagnostics/v5104/). An answer that comes later is dropped, and the plugin keeps running for the next call.
+- An answer that is not a response fails the call with [V5141](/vc-rs/reference/diagnostics/v5141/).
+- Before sending, `vc` refuses a request that holds the value of a secret the lock does not grant the plugin, such as one reached through a var. The call fails with [V5142](/vc-rs/reference/diagnostics/v5142/), naming the secret but never its value, and nothing is sent.
+- Events and reports name the call `<plugin>/<type>`, for example `kv/kv`.
+
+```json
+{"id": 2, "jsonrpc": "2.0", "method": "executor/send", "params": {"api": "sessions#getSession", "type": "kv", "request": {"op": "get", "key": "u-7"}, "timeoutMs": 30000}}
+{"id": 2, "jsonrpc": "2.0", "result": {"status": 200, "headers": {"x-kv-hit": "true"}, "body": {"value": "v-1"}}}
+```
 
 ## Methods the plugin calls
 
@@ -70,7 +87,7 @@ The host answers only for a secret the manifest declares, the lock grants and th
 | `-32601` | Method not found |
 | `-32603` | Internal error (also used for an error object without a code) |
 
-Every plugin failure is [V5118](/vc-rs/reference/diagnostics/v5118/), naming the plugin, the method and the code. A reporter's failure becomes a run warning, `warning[V5118]: …`, and its report is not written. An auth plugin's failure fails the requests that use it, as [V5114](/vc-rs/reference/diagnostics/v5114/).
+Every plugin failure is [V5118](/vc-rs/reference/diagnostics/v5118/), naming the plugin, the method and the code. A reporter's failure becomes a run warning, `warning[V5118]: …`, and its report is not written. An auth plugin's failure fails the requests that use it, as [V5114](/vc-rs/reference/diagnostics/v5114/). An executor plugin's failure fails the call that used it.
 
 ## Examples
 
