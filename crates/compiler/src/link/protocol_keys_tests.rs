@@ -248,11 +248,12 @@ fn a_poll_until_and_a_nested_cache_check_call_are_checked_too_unless_the_poll_it
 }
 
 #[test]
-fn the_type_key_offers_every_protocol() {
-    let keys: Vec<_> = Protocol::ALL.into_iter().map(Protocol::key).collect();
+fn the_type_key_offers_every_built_in_protocol_and_takes_a_plugin_s_type() {
+    let built_in = Protocol::ALL.into_iter().filter(|protocol| *protocol != Protocol::Plugin);
+    let keys: Vec<_> = built_in.map(Protocol::key).collect();
     for shape in [shapes::root(FileKind::Api), shapes::api()] {
         let ty = shape.all_keys().find(|key| key.name == "type").map(|key| &key.ty);
-        assert!(matches!(ty, Some(shapes::Ty::Enum(words)) if *words == keys.as_slice()), "{}", shape.title);
+        assert!(matches!(ty, Some(shapes::Ty::TypeName(words)) if *words == keys.as_slice()), "{}", shape.title);
     }
 }
 

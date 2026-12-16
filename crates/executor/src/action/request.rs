@@ -48,7 +48,7 @@ pub fn inline(render: &Render<'_>, (id, inline): (ActionId, &InlineRequest)) -> 
 
 /// `request` with the body `spec` that action `id` sends, in the encoding its `content-type`
 /// names, and the `content-type` the body implies unless one is set.
-fn with_body(
+pub fn with_body(
     render: &Render<'_>,
     mut request: RenderedRequest,
     (action, spec): (ActionId, &BodySpec),
@@ -231,6 +231,9 @@ fn body(render: &Render<'_>, spec: &BodySpec, sending: &Sending<'_>) -> Result<O
             let params = rendered.map(|params| params.and_then(jsonrpc::params)).transpose()?;
             let payload = jsonrpc::payload(body, params, render.values().request_id());
             (Bytes::from(payload.to_string()), ContentType::Implied(JSON))
+        }
+        BodySpec::Plugin(body) => {
+            (Bytes::from(render.value(&body.block).map_err(failed)?.to_string()), ContentType::Implied(JSON))
         }
         BodySpec::Form(_) | BodySpec::Multipart(_) => {
             return Err(rendering("form and multipart bodies are written as a map with a `content-type`"));

@@ -199,7 +199,8 @@ pub fn holes(node: &Node, keys: &[&str]) -> Vec<SourceSpan> {
 }
 
 /// An api's `type`: its own, else its file's (`root`), else `http` (D342). A value that names no
-/// type counts as unset, so it falls back the same way; the shape check reports it (V2302).
+/// type counts as unset, so it falls back the same way; the shape check reports one that is no
+/// lowercase word, and the link one that no plugin adds (V2302).
 pub fn protocol(root: &Node, api: &Node) -> Protocol {
     let typed = |node: &Node| text(node, "type").and_then(Protocol::from_key);
     typed(api).or_else(|| typed(root)).unwrap_or_default()

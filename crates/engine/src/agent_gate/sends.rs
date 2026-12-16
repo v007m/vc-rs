@@ -6,16 +6,17 @@ use vc_model::{Api, ExchangeKind, Method, Protocol};
 /// The methods one api of a protocol sends.
 pub(super) type Sends = fn(&Api) -> Vec<Method>;
 
-/// Each protocol's rule. A GraphQL operation, a gRPC and a JSON-RPC call are `POST`s whatever the
-/// api says; a WebSocket is opened with its method and sends with `POST`s; HTTP and SSE send their
-/// method.
-pub(super) const SENDS: [(Protocol, Sends); 6] = [
+/// Each protocol's rule. A GraphQL operation, a gRPC, a JSON-RPC and a plugin call are `POST`s
+/// whatever the api says; a WebSocket is opened with its method and sends with `POST`s; HTTP and
+/// SSE send their method.
+pub(super) const SENDS: [(Protocol, Sends); 7] = [
     (Protocol::Http, declared),
     (Protocol::Sse, declared),
     (Protocol::Graphql, post),
     (Protocol::Grpc, post),
     (Protocol::Websocket, websocket),
     (Protocol::Jsonrpc, post),
+    (Protocol::Plugin, post),
 ];
 
 /// The methods `api` sends; `None` for a protocol with no rule, which the gate makes ask.

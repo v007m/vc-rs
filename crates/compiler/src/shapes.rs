@@ -49,7 +49,7 @@ pub use renamed::{Folded, HandFn, Rename, Renamed, Written};
 pub use renamed::{renamed, renamed_value};
 
 pub use api::{api, sse};
-pub use common::{action, expect, request};
+pub use common::{PROTOCOLS, action, expect, request};
 pub use config::profile;
 pub use nouns::{noun, unknown_key_help};
 pub use phrases::{article, mismatch, takes};

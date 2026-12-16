@@ -278,3 +278,39 @@ fn v2302_says_what_to_write_for_a_map_or_a_list() {
     let notify = walk_config("syntaxVersion: 2\nalerts: [{notify: {slack: {url: x}}}]\n");
     assert_eq!(only(&notify).message, "`notify` takes a list: write `notify: [{slack: …}]`");
 }
+
+/// An api file of a type a plugin adds (D1163): the file's block and an api's own, each named
+/// after the type.
+const PLUGIN_FILE: &str = "\
+type: kv
+kv: {namespace: users}
+apis:
+  - id: getUser
+    kv: {op: get, key: '${var.userId}'}
+  - id: health
+    type: http
+    path: /health
+";
+
+#[test]
+fn a_type_a_plugin_may_add_passes_with_its_block_on_the_file_and_on_an_api() {
+    let found = walk(FileKind::Api, PLUGIN_FILE);
+    assert_eq!(found.diagnostics.len(), 0, "{:?}", found.diagnostics);
+    let blocks: Vec<_> = found.leaves.iter().filter(|leaf| leaf.ty == LeafTy::Value).map(|leaf| &leaf.path).collect();
+    assert_eq!(blocks, [&vec![1], &vec![2, 0, 1]], "each block is a value the next stage compiles");
+    let own = walk(FileKind::Api, "apis:\n  - id: put\n    type: kvstore\n    kvstore: {op: put}\n");
+    assert_eq!(own.diagnostics.len(), 0, "{:?}", own.diagnostics);
+}
+
+#[test]
+fn only_the_block_of_the_type_in_force_passes_and_a_type_that_is_no_word_does_not() {
+    let other = walk(FileKind::Api, &PLUGIN_FILE.replace("kv: {namespace", "cache: {namespace"));
+    assert_eq!((only(&other).code, only(&other).message.as_str()), (Code::V1004, "unknown key `cache` in an api file"));
+    let http = walk(FileKind::Api, &PLUGIN_FILE.replace("    path: /health\n", "    path: /health\n    kv: {}\n"));
+    assert_eq!(only(&http).code, Code::V1004, "an `http` api in a `kv` file has no `kv` block");
+    let built_in = walk(FileKind::Api, "type: grpc\nhttp: {}\napis: []\n");
+    assert_eq!(only(&built_in).code, Code::V1004, "a built-in type's block is no plugin's");
+    let wrong = walk(FileKind::Api, "type: KeyValue\napis: []\n");
+    assert_eq!(only(&wrong).code, Code::V2302);
+    assert!(only(&wrong).message.starts_with("expected one of `http`, `graphql`"), "{}", only(&wrong).message);
+}

@@ -23,6 +23,7 @@ mod ids;
 mod jwt;
 mod layer;
 mod path_rule;
+mod plugin_types;
 mod project;
 mod protocol_checks;
 mod protocol_keys;
@@ -184,6 +185,7 @@ fn always(
     diagnostics.extend(auth_keys::check(project));
     diagnostics.extend(jwt::check(project));
     diagnostics.extend(tls::check(project));
+    diagnostics.extend(plugin_types::check(project));
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));

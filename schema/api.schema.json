@@ -155,15 +155,23 @@
           "type": "string"
         },
         "type": {
-          "description": "What the api speaks; decides which keys apply",
-          "enum": [
-            "http",
-            "graphql",
-            "sse",
-            "websocket",
-            "grpc",
-            "jsonrpc"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "http",
+                "graphql",
+                "sse",
+                "websocket",
+                "grpc",
+                "jsonrpc"
+              ]
+            },
+            {
+              "pattern": "^[a-z][a-z0-9]*$",
+              "type": "string"
+            }
+          ],
+          "description": "What the api speaks, or a plugin's type; decides which keys apply"
         },
         "vars": {
           "additionalProperties": {},
@@ -958,16 +966,24 @@
       "description": "Defaults for the file's `sse` apis; only on a `type: sse` file"
     },
     "type": {
+      "anyOf": [
+        {
+          "enum": [
+            "http",
+            "graphql",
+            "sse",
+            "websocket",
+            "grpc",
+            "jsonrpc"
+          ]
+        },
+        {
+          "pattern": "^[a-z][a-z0-9]*$",
+          "type": "string"
+        }
+      ],
       "default": "http",
-      "description": "What the file's apis speak; an api may set its own",
-      "enum": [
-        "http",
-        "graphql",
-        "sse",
-        "websocket",
-        "grpc",
-        "jsonrpc"
-      ]
+      "description": "What the file's apis speak, or a plugin's type; an api may set its own"
     },
     "vars": {
       "additionalProperties": {},

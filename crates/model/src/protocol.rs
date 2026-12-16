@@ -28,11 +28,15 @@ pub enum Protocol {
     /// `jsonrpc`: one JSON-RPC 2.0 method call sent as a JSON `POST`, whose answer's `error`
     /// member fails the call unless `expect.error` checks it (D1142).
     Jsonrpc,
+    /// An api type an executor plugin adds (D1165): its block, named after the type, is sent to
+    /// the plugin. No `type` is written as `plugin`; the type's own name is.
+    Plugin,
 }
 
 impl Protocol {
     /// Every type, in the order the docs list them.
-    pub const ALL: [Self; 6] = [Self::Http, Self::Graphql, Self::Sse, Self::Websocket, Self::Grpc, Self::Jsonrpc];
+    pub const ALL: [Self; 7] =
+        [Self::Http, Self::Graphql, Self::Sse, Self::Websocket, Self::Grpc, Self::Jsonrpc, Self::Plugin];
 
     /// The `type` value it is written as: `http`.
     #[must_use]
@@ -44,6 +48,7 @@ impl Protocol {
             Self::Websocket => "websocket",
             Self::Grpc => "grpc",
             Self::Jsonrpc => "jsonrpc",
+            Self::Plugin => "plugin",
         }
     }
 
@@ -58,6 +63,7 @@ impl Protocol {
             Self::Websocket => "a `websocket`",
             Self::Grpc => "a `grpc`",
             Self::Jsonrpc => "a `jsonrpc`",
+            Self::Plugin => "a plugin",
         }
     }
 
@@ -70,14 +76,14 @@ impl Protocol {
         match self {
             Self::Websocket => StatusPattern::Code(101),
             Self::Grpc => StatusPattern::Grpc(0),
-            Self::Http | Self::Graphql | Self::Sse | Self::Jsonrpc => StatusPattern::Class(2),
+            Self::Http | Self::Graphql | Self::Sse | Self::Jsonrpc | Self::Plugin => StatusPattern::Class(2),
         }
     }
 
     /// The type written as `key`, as [`Protocol::key`] gives it.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|protocol| protocol.key() == key)
+        Self::ALL.into_iter().filter(|protocol| *protocol != Self::Plugin).find(|protocol| protocol.key() == key)
     }
 }
 
@@ -122,23 +128,25 @@ pub struct AllowedKeys {
 
 /// Each type with the keys it allows (see the syntax reference, "Api types"). The compiler's
 /// V2213 comes from this one table.
-pub const PROTOCOL_KEYS: [(Protocol, ProtocolKeys); 6] = [
+pub const PROTOCOL_KEYS: [(Protocol, ProtocolKeys); 7] = [
     (Protocol::Http, ProtocolKeys::Except(HTTP_NOT)),
     (Protocol::Graphql, ProtocolKeys::Only(GRAPHQL_KEYS)),
     (Protocol::Sse, ProtocolKeys::Except(SSE_NOT)),
     (Protocol::Websocket, ProtocolKeys::Except(WEBSOCKET_NOT)),
     (Protocol::Grpc, ProtocolKeys::Only(GRPC_KEYS)),
     (Protocol::Jsonrpc, ProtocolKeys::Only(JSONRPC_KEYS)),
+    (Protocol::Plugin, ProtocolKeys::Only(PLUGIN_KEYS)),
 ];
 
 /// The keys an api of each type cannot do without, as dotted paths; a missing one is V1005.
-pub const PROTOCOL_NEEDS: [(Protocol, &[&str]); 6] = [
+pub const PROTOCOL_NEEDS: [(Protocol, &[&str]); 7] = [
     (Protocol::Http, &["path"]),
     (Protocol::Graphql, &["graphql.document"]),
     (Protocol::Sse, &["path"]),
     (Protocol::Websocket, &["path"]),
     (Protocol::Grpc, &["grpc.rpc"]),
     (Protocol::Jsonrpc, &["jsonrpc.method"]),
+    (Protocol::Plugin, &[]),
 ];
 
 /// What a stream type's `exchange` holds (D377, D379): whether it sends, and the fields of the
@@ -294,6 +302,30 @@ const GRPC_KEYS: AllowedKeys = AllowedKeys {
         "replace",
     ],
     call: &["vars", "auth", "headers", "body", "exchange", "expect", "save", "retry", "timeout"],
+};
+
+/// A plugin type's api sends its block, named after the type, to the plugin (D1163): no
+/// `method`, `path`, `query`, `headers`, `auth` or `body`, as the plugin makes the request. The
+/// block is not listed here; its key is the type's name.
+const PLUGIN_KEYS: AllowedKeys = AllowedKeys {
+    api: &[
+        "id",
+        "name",
+        "type",
+        "vars",
+        "timeout",
+        "http",
+        "expect",
+        "save",
+        "saveOn",
+        "effect",
+        "cleanup",
+        "beforeRequest",
+        "afterResponse",
+        "deprecated",
+    ],
+    expect: &["status", "headers", "body", "timing", "cel", "custom", "replace"],
+    call: &["vars", "expect", "save", "retry", "timeout"],
 };
 
 #[cfg(test)]

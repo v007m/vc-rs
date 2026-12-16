@@ -14,7 +14,8 @@ use super::{Rename, Renamed, renamed};
 const RETRY_ON: &[&str] = &["connect", "timeout", "1xx", "2xx", "3xx", "4xx", "5xx"];
 /// The HTTP methods.
 pub const METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
-/// The api types (D342), in [`Protocol::ALL`] order.
+/// The built-in api types (D342), in [`Protocol::ALL`] order. A plugin's type is any other
+/// lowercase word (D1165); `plugin` itself is never written.
 pub const PROTOCOLS: &[&str] = &[
     Protocol::Http.key(),
     Protocol::Graphql.key(),

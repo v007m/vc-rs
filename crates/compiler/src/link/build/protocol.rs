@@ -7,6 +7,7 @@ use vc_parser::Node;
 use super::graphql::GraphqlRules;
 use super::grpc::GrpcRules;
 use super::jsonrpc::JsonrpcRules;
+use super::plugin::PluginRules;
 use super::read;
 use super::stream::{SseRules, WebsocketRules};
 use crate::link::data::Data;
@@ -69,6 +70,7 @@ impl ProtocolRulesRegistry {
             Box::new(WebsocketRules),
             Box::new(GrpcRules),
             Box::new(JsonrpcRules),
+            Box::new(PluginRules::default()),
         ];
         Self { rules }
     }

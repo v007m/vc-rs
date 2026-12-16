@@ -11,6 +11,7 @@ use super::descriptors::Descriptors;
 use super::graphql::GraphqlRuntime;
 use super::grpc::GrpcRuntime;
 use super::jsonrpc::JsonrpcRuntime;
+use super::plugin::PluginRuntime;
 use super::request;
 use super::sse::SseRuntime;
 use super::stream::StreamRuntime;
@@ -95,6 +96,7 @@ impl ProtocolRuntimes {
             Arc::new(WebsocketRuntime),
             Arc::new(GrpcRuntime::default()),
             Arc::new(JsonrpcRuntime),
+            Arc::new(PluginRuntime),
         ];
         Self { runtimes }
     }

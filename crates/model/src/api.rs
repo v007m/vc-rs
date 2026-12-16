@@ -203,6 +203,8 @@ pub enum BodySpec {
     /// A `jsonrpc` api's request: sent as the JSON-RPC 2.0 envelope `{jsonrpc, method, params,
     /// id}`, its `id` counted per run (D1143).
     Jsonrpc(JsonrpcBody),
+    /// A plugin type's request: its block, sent to the plugin that adds the type (D1163, D1166).
+    Plugin(PluginBody),
 }
 
 /// A `graphql` api's request, from its `graphql` block (D343, D852).
@@ -231,6 +233,21 @@ pub struct JsonrpcBody {
     pub method: String,
     /// `params`: an object or a list of templates; left out of the request when unset.
     pub params: Option<TemplateValue>,
+}
+
+/// A plugin type's request, from the block named after the type (D1163).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct PluginBody {
+    /// The ID of the plugin that adds the type, as its lock entry names it.
+    pub plugin: String,
+    /// The type, as the api's or its file's `type` writes it: `kv`.
+    pub type_name: String,
+    /// The block: the file's block with the api's keys over it, as templates.
+    pub block: TemplateValue,
 }
 
 /// One part of a multipart body.

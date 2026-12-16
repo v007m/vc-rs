@@ -22,6 +22,9 @@ const DURATION: &str = "^([0-9]+(ms|s|m|h|d))+$";
 /// What a size is written as: a whole number and `b`, `kb`, `mb` or `gb`.
 const SIZE: &str = "^[0-9]+(b|kb|mb|gb|kib|mib|gib)$";
 
+/// An api type a plugin adds: a lowercase word (D1165).
+const TYPE_NAME: &str = "^[a-z][a-z0-9]*$";
+
 /// Where the docs site publishes the schemas (D258); `<kind>.schema.json` is appended.
 const BASE_URL: &str = "https://v007m.github.io/vc-rs/schema/";
 
@@ -113,6 +116,7 @@ fn of_type(ty: Ty) -> Value {
         Ty::Bool => json!({ "type": "boolean" }),
         Ty::False => json!({ "const": false }),
         Ty::Enum(words) => json!({ "enum": words }),
+        Ty::TypeName(words) => json!({ "anyOf": [{ "enum": words }, { "type": "string", "pattern": TYPE_NAME }] }),
         Ty::Schema => json!({ "type": "object" }),
         Ty::Status => json!({ "type": ["integer", "string", "array", "object"] }),
         Ty::Date => json!({ "type": "string", "format": "date" }),
@@ -141,7 +145,7 @@ fn fits(ty: Ty, node: &Node) -> bool {
     match ty {
         Ty::Int => kind == Some(ScalarKind::Int),
         Ty::Bool => kind == Some(ScalarKind::Bool),
-        Ty::Enum(words) => node.as_str().is_some_and(|text| words.contains(&text)),
+        Ty::Enum(words) | Ty::TypeName(words) => node.as_str().is_some_and(|text| words.contains(&text)),
         Ty::Duration => node.as_str().is_some_and(|text| vc_template::parse_duration(text, span).is_ok()),
         Ty::Size => node.as_str().is_some_and(|text| vc_template::parse_size(text, span).is_ok()),
         Ty::List(item) => node.as_scalar().is_none() && node.items().iter().all(|node| fits(*item, node)),

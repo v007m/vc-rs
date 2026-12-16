@@ -23,6 +23,7 @@ mod jsonrpc;
 mod load;
 #[cfg(test)]
 mod load_tests;
+mod plugin;
 mod protocol;
 mod read;
 mod rows;

@@ -141,6 +141,7 @@ pub vc_model::BodySpec::Json(vc_model::TemplateValue)
 pub vc_model::BodySpec::Jsonrpc(vc_model::JsonrpcBody)
 pub vc_model::BodySpec::Multipart(indexmap::map::IndexMap<alloc::string::String, vc_model::PartSpec>)
 pub vc_model::BodySpec::None
+pub vc_model::BodySpec::Plugin(vc_model::PluginBody)
 pub vc_model::BodySpec::Text(vc_model::Template)
 impl core::clone::Clone for vc_model::BodySpec
 pub fn vc_model::BodySpec::clone(&self) -> Self
@@ -688,10 +689,11 @@ pub vc_model::Protocol::Graphql
 pub vc_model::Protocol::Grpc
 pub vc_model::Protocol::Http
 pub vc_model::Protocol::Jsonrpc
+pub vc_model::Protocol::Plugin
 pub vc_model::Protocol::Sse
 pub vc_model::Protocol::Websocket
 impl vc_model::Protocol
-pub const vc_model::Protocol::ALL: [Self; 6]
+pub const vc_model::Protocol::ALL: [Self; 7]
 pub fn vc_model::Protocol::from_key(&str) -> core::option::Option<Self>
 pub const fn vc_model::Protocol::key(self) -> &'static str
 pub const fn vc_model::Protocol::named(self) -> &'static str
@@ -2260,6 +2262,22 @@ pub fn vc_model::PlannedFile::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_model::PlannedFile
 pub fn vc_model::PlannedFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_model::PlannedFile
+pub struct vc_model::PluginBody
+pub vc_model::PluginBody::block: vc_model::TemplateValue
+pub vc_model::PluginBody::plugin: alloc::string::String
+pub vc_model::PluginBody::type_name: alloc::string::String
+impl core::clone::Clone for vc_model::PluginBody
+pub fn vc_model::PluginBody::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::PluginBody
+impl core::cmp::PartialEq for vc_model::PluginBody
+pub fn vc_model::PluginBody::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_model::PluginBody
+pub fn vc_model::PluginBody::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::PluginBody
+impl serde_core::ser::Serialize for vc_model::PluginBody
+pub fn vc_model::PluginBody::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for vc_model::PluginBody
+pub fn vc_model::PluginBody::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct vc_model::PluginRef
 pub vc_model::PluginRef::config: core::option::Option<vc_model::TemplateValue>
 pub vc_model::PluginRef::id: vc_model::Sym
@@ -3131,8 +3149,8 @@ pub const vc_model::DEFAULT_SECRETS_SCHEMA: &str
 pub const vc_model::FILE_KEY: &str
 pub const vc_model::MULTIPART: &str
 pub const vc_model::PROFILE_VARIABLE: &str
-pub const vc_model::PROTOCOL_KEYS: [(vc_model::Protocol, vc_model::ProtocolKeys); 6]
-pub const vc_model::PROTOCOL_NEEDS: [(vc_model::Protocol, &[&str]); 6]
+pub const vc_model::PROTOCOL_KEYS: [(vc_model::Protocol, vc_model::ProtocolKeys); 7]
+pub const vc_model::PROTOCOL_NEEDS: [(vc_model::Protocol, &[&str]); 7]
 pub const vc_model::STREAM_SHAPES: [(vc_model::Protocol, vc_model::StreamShape); 3]
 pub const vc_model::YML_NOT_READ: &str
 pub fn vc_model::auth_needs(&str) -> core::option::Option<&'static [&'static str]>

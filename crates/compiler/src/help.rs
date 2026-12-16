@@ -73,7 +73,7 @@ fn help(key: &Key) -> KeyHelp {
 
 fn words(ty: Ty) -> Vec<&'static str> {
     match ty {
-        Ty::Enum(words) => words.to_vec(),
+        Ty::Enum(words) | Ty::TypeName(words) => words.to_vec(),
         Ty::Bool => vec!["true", "false"],
         Ty::False => vec!["false"],
         Ty::Either(alternatives) => alternatives.iter().flat_map(|ty| words(*ty)).collect(),

@@ -60,7 +60,8 @@ const STEP_SHAPE: &str = "action";
 
 /// Walks `root` against `shape`.
 pub fn check(root: &Node, shape: &'static Shape) -> Walk {
-    let mut walker = Walker { walk: Walk::default(), path: Vec::new() };
+    let file_type = root.get("type").and_then(Node::as_str).map(str::to_owned);
+    let mut walker = Walker { walk: Walk::default(), path: Vec::new(), file_type };
     walker.map(root, shape, Scope::NONE);
     walker.walk
 }
@@ -77,6 +78,8 @@ pub fn at<'n>(root: &'n Node, path: &[usize]) -> Option<&'n Node> {
 struct Walker {
     walk: Walk,
     path: Vec<usize>,
+    /// The file's `type`, which its items speak unless they set their own.
+    file_type: Option<String>,
 }
 
 impl Walker {
@@ -93,7 +96,8 @@ impl Walker {
             Ty::Obj(shape) => self.map(node, shape(), scope),
             Ty::List(item) | Ty::MapOf(item) => self.children(node, *item, scope),
             Ty::Either(alternatives) => self.either(node, alternatives, scope),
-            Ty::Enum(words) => self.word(node, words),
+            Ty::TypeName(_) if node.as_str().is_some_and(|text| crate::is_lower_word(text, false)) => {}
+            Ty::Enum(words) | Ty::TypeName(words) => self.word(node, words),
             other => self.leaf(other, row_source(node, scope)),
         }
     }
@@ -121,9 +125,7 @@ impl Walker {
 
     fn word(&mut self, node: &Node, words: &'static [&'static str]) {
         let Some(text) = node.as_str().filter(|text| !words.contains(text)) else { return };
-        let message = format!("expected one of {}, found `{text}`", suggest::quoted(words));
-        let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label("not a known value");
-        self.push(suggest::hint(diagnostic, &Misspelling { word: text, span: node.span, known: words }));
+        self.push(unknown_word(node, text, words));
     }
 
     fn leaf(&mut self, ty: Ty, scope: Scope) {
@@ -142,7 +144,7 @@ impl Walker {
                 continue;
             }
             let Some(key) = shape.find(&entry.key) else {
-                self.push(unknown_key(entry, (entries, shape)));
+                self.unknown((node, shape), index, scope);
                 continue;
             };
             self.path.push(index);
@@ -159,6 +161,27 @@ impl Walker {
         self.required(node, shape);
         self.one_of(node, shape);
         self.step(node, shape);
+    }
+
+    /// A key `shape` does not take: V1004, unless it is a plugin type's block (D1163), the key
+    /// named after the type in force; any value is taken here, and the plugin's schema checks it.
+    fn unknown(&mut self, (node, shape): (&Node, &'static Shape), index: usize, scope: Scope) {
+        let entries = node.entries();
+        let Some(entry) = entries.get(index) else { return };
+        if !self.is_plugin_block(node, shape, &entry.key) {
+            return self.push(unknown_key(entry, (entries, shape)));
+        }
+        self.path.push(index);
+        self.leaf(Ty::Value, scope);
+        self.path.pop();
+    }
+
+    /// Whether `key` is the block of the type `node` speaks (its own, else its file's), when
+    /// `shape` takes a plugin's type and that type is none of the built-in ones.
+    fn is_plugin_block(&self, node: &Node, shape: &Shape, key: &str) -> bool {
+        let Some(Ty::TypeName(built_in)) = shape.find("type").map(|found| found.ty) else { return false };
+        let in_force = node.get("type").and_then(Node::as_str).or(self.file_type.as_deref());
+        in_force.is_some_and(|name| name == key && !built_in.contains(&name) && crate::is_lower_word(name, false))
     }
 
     /// V2302 for a whole number below the least `key` takes: `repeat: 0`.
@@ -215,6 +238,13 @@ impl Walker {
     }
 }
 
+/// V2302 for `text`, the value of `node`, which is none of `words`, with the close word as its fix.
+pub fn unknown_word(node: &Node, text: &str, words: &[&str]) -> Diagnostic {
+    let message = format!("expected one of {}, found `{text}`", suggest::quoted(words));
+    let diagnostic = Diagnostic::new(Code::V2302, node.span, message).label("not a known value");
+    suggest::hint(diagnostic, &Misspelling { word: text, span: node.span, known: words })
+}
+
 /// The roots that sibling keys such as `examples` and `forEach` add for `key`.
 /// Inline rows are rendered per instance, so they read every root a test may; only a row source
 /// read before the run (one template, a `$file` map) keeps [`Scope::ROWS`].
@@ -248,7 +278,7 @@ fn scalar_accepts(ty: Ty, kind: ScalarKind) -> bool {
     match ty {
         Ty::Int => kind == ScalarKind::Int,
         Ty::Bool | Ty::False => kind == ScalarKind::Bool,
-        Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) => kind == ScalarKind::String,
+        Ty::Id | Ty::Ref | Ty::Cel | Ty::Enum(_) | Ty::TypeName(_) => kind == ScalarKind::String,
         _ => kind != ScalarKind::Null,
     }
 }

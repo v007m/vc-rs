@@ -27,6 +27,9 @@ pub enum Ty {
     Status,
     /// One of a fixed list of words.
     Enum(&'static [&'static str]),
+    /// An api `type`: one of the built-in words, or any lowercase word, which names a type a
+    /// plugin adds (D1165); the linker tells a plugin's type from a typo.
+    TypeName(&'static [&'static str]),
     /// Any value; text inside it may hold templates, `{$cel: …}` computes one.
     Value,
     /// A literal (equals) or a map of matchers, comparing in this unit.
@@ -299,6 +302,7 @@ impl Ty {
             Self::MapOf(value) => format!("map of {}", value.describe()),
             Self::Obj(shape) => shape().title.to_owned(),
             Self::Enum(words) => format!("one of {}", words.join(", ")),
+            Self::TypeName(words) => format!("one of {}, or a plugin's type", words.join(", ")),
             Self::Either(alternatives) => alternatives.iter().map(|ty| ty.describe()).collect::<Vec<_>>().join(" or "),
             Self::Matcher(_) => "value or matcher".to_owned(),
             Self::Ordering(_) => "ordering matcher".to_owned(),

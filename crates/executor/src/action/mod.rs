@@ -24,6 +24,7 @@ mod looping;
 mod media;
 mod multipart;
 mod path;
+mod plugin;
 mod protocol;
 mod provides;
 mod reflection;
