@@ -1854,6 +1854,15 @@ Round 148 (14 December 2026; details of the `command:` map form and its results,
 | D1161 | Keys a background step refuses | V2213 for `expect`, `save`, `retry`, `repeat` and `forEach`, on top of what every command refuses (request keys, `poll`, `cache`, `cleanup`, `saves`). `timeout` is accepted; `parallel` is not refused, as it does nothing without a loop. This replaces the V1004 that D1157 gave `background` until it landed. | D1157 (`background` key) |
 | D1162 | Stopping a background program | The stop is registered even under `cleanup: false`, so nothing outlives the run. Unix: SIGTERM to the process group, 5s, SIGKILL, and anything left in the group is killed once the leader exits. Windows: `taskkill /T /F`, with no grace. Only a failed stop is a V5107 warning. A dropped handle (abort, Ctrl-C) kills the tree at once. `RunningProcess` also has `running()`. | — |
 
+Round 149 (16 December 2026; executor plugin types for E3 under D1155):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1163 | Plugin api type keys | A plugin `type` takes its keys in one block named after the type (`type: kv` with `kv: {op, key, value}`), as `graphql` and `jsonrpc` do, with file-level defaults. The plugin's JSON Schema covers only that block. `headers`, `auth`, `body`, `path` and `method` on a plugin type are V2213. (Sarath, 2026-12-16) | — |
+| D1164 | Secrets in a plugin block | A rendered `${secret.x}` reaches the plugin only when `vibranium.lock` grants that plugin the secret, the same gate as `secrets/get`; otherwise `vc check` reports it. (Sarath, 2026-12-16) | — |
+| D1165 | Plugin types: manifest, lock and checking | The manifest lists `types: [{name, schema}]` with the schema inline; only executor plugins may. `vc plugin add` refuses a name that clashes with a built-in type, an api key or another plugin's type, and a schema that does not compile. A type may share its plugin's ID. Each lock entry gains `types: [names]` (lockVersion stays 1), so `vc check` tells a type that is not installed from a typo: an unknown type is V2302; a type whose plugin is not installed or allowed goes unchecked, with the V5120 warning, and fails at run time with V5118; a block that breaks the schema is V2326 (a `${…}` leaf is not schema-checked). | — |
+| D1166 | Plugin types at run time | The block is rendered and sent through the run's transport to the plugin host's `executor/send` (`{api, type, request, timeoutMs}`), so retry, hooks, timing, size limits, per-host limits and redaction apply unchanged. The plugin answers `{status (default 200), headers, body}`, read as `response.*`. A plugin error or crash is V5118; a malformed answer is V5141; a timeout is V5104, and a late answer is dropped without killing the plugin. Plugin types work under `vc load`, not under `vc mock`. Events and reports name the call as `<plugin>/<type>`. Response `format`s from plugins wait for E4's `ai` block and land with scorer plugins (E9). | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).
