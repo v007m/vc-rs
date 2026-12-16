@@ -105,7 +105,7 @@ profiles:
 
 ## How it behaves
 
-- Secrets, `authorization`, `cookie` and `set-cookie` are always masked. `redact` adds to that list.
+- Secrets, `authorization`, `cookie`, `set-cookie`, `x-api-key` and `x-goog-api-key` are always masked. `redact` adds to that list.
 - Rules run after the built-in masks.
 - Reports and `history.db` are masked before they are written. Bodies are cut at [`history.maxBodySize`](/vc-rs/reference/config/history/) only after masking.
 - A `script` rule gets each piece of output whole, as `{ text }` or `{ json }`, and returns it masked.

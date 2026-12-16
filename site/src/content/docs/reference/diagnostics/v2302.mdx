@@ -28,6 +28,9 @@ A `graphql` api's `graphql.document` is its document as text, or `{$file: getUse
 a literal path, with no other key in that map.
 Its `operationName` names an operation in that document as written, so a `${…}` in it is an error too.
 
+An `ai` block's `format` is `openai-chat`, `openai-responses`, `anthropic`, `gemini` or `custom`. On an api, `ai` is a
+block, or `false` to read no answer where the file's block would apply; `ai: true` is an error.
+
 An api's `type` is a built-in type, `http`, `graphql`, `sse`, `websocket`, `grpc` or `jsonrpc`, or one an installed
 executor plugin adds, such as `kv`: `vc check` reads the types `vibranium.lock` records for each plugin. A word that
 is neither is an error, with the close type as its fix, or, when none is close, the help to add the plugin that

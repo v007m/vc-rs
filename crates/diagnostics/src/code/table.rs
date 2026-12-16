@@ -170,4 +170,5 @@ code_table! {
     V5140 = 5140, Error, "A `command:` step's folder is not inside the project";
     V5141 = 5141, Error, "A plugin's `executor/send` answer is not a response";
     V5142 = 5142, Error, "A plugin call's request holds a secret its plugin is not granted";
+    V5143 = 5143, Error, "An `ai` api's response does not fit its format";
 }

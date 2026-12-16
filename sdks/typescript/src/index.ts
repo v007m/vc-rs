@@ -43,6 +43,7 @@ export {
   error,
   errors,
   messages,
+  ai,
   bodyEquals,
   schema,
   cel,

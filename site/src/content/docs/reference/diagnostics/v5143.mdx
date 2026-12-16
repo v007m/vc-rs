@@ -1,0 +1,70 @@
+---
+title: "V5143 — An ai api's response does not fit its format"
+description: "A call to an api with an ai block got a 2xx response that its ai.format cannot read: a part the format reads is missing or has the wrong type, or the provider answered with an error body or stream event."
+sidebar:
+  label: "V5143 An ai api's response does not fit its format"
+  order: 5143
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5143` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A call to an api with an `ai` block got a 2xx response that its `ai.format` cannot read: a part the format reads is
+missing or has the wrong type, or the provider answered with an `error` body or stream event. The message names the
+format and the first place that does not fit, such as `body.choices` for `openai-chat`, and quotes the provider's own
+message when it sent one. `response.ai` is then null, so the step fails before any `expect.ai` check is judged. A
+response with a status other than 2xx is left to the status check, since an error body is not meant to fit. This
+usually means the wrong `ai.format` for the endpoint, or a streamed answer read from an api that is not `type: sse`.
+When the service answers in a shape of its own, read it with `format: custom` and its `paths`. Here an Anthropic
+endpoint is read as an OpenAI one.
+
+## Wrong
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://api.anthropic.com
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/messages
+    body: {model: claude-haiku-4-5, max_tokens: 64, messages: [{role: user, content: Hello}]}
+```
+
+## Right
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://api.anthropic.com
+ai:
+  format: anthropic
+apis:
+  - id: ask
+    method: POST
+    path: /v1/messages
+    body: {model: claude-haiku-4-5, max_tokens: 64, messages: [{role: user, content: Hello}]}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5143
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

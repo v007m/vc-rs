@@ -1,0 +1,98 @@
+//! The `ai` decorator (D1173): an api with an `ai` block is served by its type's runtime, and its
+//! `response` root gains `ai`, the answer its format reads from the body or the stream's
+//! messages. A 2xx response that does not fit the format fails the call (V5143).
+
+use std::sync::Arc;
+
+use serde_json::Value;
+use vc_diagnostics::Code;
+use vc_model::{Action, ActionId, Api, Exchange, Failure, Protocol, RenderedRequest};
+
+use super::descriptors::Descriptors;
+use super::protocol::{Bound, ProtocolRuntime};
+use super::stream::StreamRuntime;
+use crate::Render;
+use crate::ai::{AiAnswer, AiFormat, AiFormats, AiMismatch};
+
+/// A runtime whose responses are read as an `ai` api's answers too.
+#[derive(Debug)]
+pub struct AiRuntime {
+    inner: Bound,
+    format: Arc<dyn AiFormat>,
+}
+
+impl AiRuntime {
+    /// `inner`, wrapped when `api` has an `ai` block whose format `formats` has.
+    pub fn wrapped(inner: Bound, api: &Api, formats: &AiFormats) -> Bound {
+        match api.ai.as_ref().and_then(|spec| formats.format(spec)) {
+            Some(format) => Arc::new(Self { inner, format }),
+            None => inner,
+        }
+    }
+
+    /// The answer in `root`: its stream's messages when it has them, else its body.
+    fn read(&self, root: &Value) -> Result<AiAnswer, AiMismatch> {
+        root.get("messages").and_then(Value::as_array).map_or_else(
+            || self.format.whole(root.get("body").unwrap_or(&Value::Null)),
+            |messages| {
+                let fields: Vec<_> = messages.iter().filter_map(Value::as_object).collect();
+                self.format.stream(&fields).map(|streamed| streamed.answer)
+            },
+        )
+    }
+}
+
+impl ProtocolRuntime for AiRuntime {
+    fn protocol(&self) -> Protocol {
+        self.inner.protocol()
+    }
+
+    fn request(&self, render: &Render<'_>, api: &Api, call: (ActionId, &Action)) -> Result<RenderedRequest, Failure> {
+        self.inner.request(render, api, call)
+    }
+
+    /// The inner runtime's root with `ai`: the answer, or null when the response does not fit.
+    fn response(&self, exchange: &Exchange) -> Value {
+        let mut root = self.inner.response(exchange);
+        let ai = self.read(&root).map_or(Value::Null, |answer| answer.to_json());
+        if let Some(object) = root.as_object_mut() {
+            drop(object.insert("ai".to_owned(), ai));
+        }
+        root
+    }
+
+    /// The inner runtime's errors; a 2xx response that does not fit the format is V5143. Any
+    /// other status is left to the status check: an error body is not meant to fit.
+    fn errors(&self, response: &Value) -> Result<Vec<Value>, Failure> {
+        let errors = self.inner.errors(response)?;
+        let status = response.get("status").and_then(Value::as_u64).unwrap_or_default();
+        if !(200..300).contains(&status) || response.get("ai").is_some_and(|ai| !ai.is_null()) {
+            return Ok(errors);
+        }
+        match self.read(response) {
+            Ok(_) => Ok(errors),
+            Err(mismatch) => {
+                Err(Failure::new(format!("The response does not fit `ai.format: {}`: {mismatch}", self.format.name()))
+                    .with_code(Code::V5143.to_string()))
+            }
+        }
+    }
+
+    fn stream(&self) -> Option<&dyn StreamRuntime> {
+        self.inner.stream()
+    }
+
+    fn status(&self, exchange: &Exchange) -> u16 {
+        self.inner.status(exchange)
+    }
+
+    /// The inner runtime bound to `api`, still read as an `ai` api's.
+    fn bind(&self, descriptors: &Descriptors, api: &Api) -> Result<Option<Bound>, Failure> {
+        let bound = self.inner.bind(descriptors, api)?;
+        Ok(bound.map(|inner| Arc::new(Self { inner, format: Arc::clone(&self.format) }) as Bound))
+    }
+}
+
+#[cfg(test)]
+#[path = "ai_tests.rs"]
+mod tests;

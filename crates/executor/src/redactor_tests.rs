@@ -37,8 +37,8 @@ fn masked(redactor: &Redactor, kind: CheckKind, header: &str) -> bool {
 
 #[test]
 fn masks_the_always_masked_and_configured_headers_in_any_case() {
-    let redactor = Redactor::new(&["X-Api-Key".to_owned()]);
-    for header in ["Authorization", "cookie", "SET-COOKIE", "x-api-key"] {
+    let redactor = Redactor::new(&["X-Session".to_owned()]);
+    for header in ["Authorization", "cookie", "SET-COOKIE", "x-api-key", "X-Goog-Api-Key", "x-session"] {
         assert!(masked(&redactor, CheckKind::Header, header), "{header}");
     }
     assert!(!masked(&redactor, CheckKind::Header, "content-type"));
@@ -317,6 +317,17 @@ async fn an_error_check_on_a_hidden_field_of_the_answers_error_is_masked_as_it_i
     let masked = configured().checked(check).await;
     assert_eq!((&masked.expected, &masked.actual), (&json!(MASKED), &Some(json!(MASKED))), "D1144");
     let shown = CheckResult { kind: CheckKind::Error, ..matched(vec![key("message")], json!("hunter22")) };
+    assert_eq!(configured().checked(shown).await.actual, Some(json!("hunter22")));
+}
+
+#[tokio::test]
+async fn an_ai_check_on_a_hidden_field_of_the_answer_is_masked_as_body_match_is() {
+    let key = |name: &str| Segment::Key(name.to_owned());
+    let args = vec![key("toolCalls"), Segment::Index(0), key("args"), key("password")];
+    let check = CheckResult { kind: CheckKind::Ai, ..matched(args, json!("hunter22")) };
+    let masked = configured().checked(check).await;
+    assert_eq!((&masked.expected, &masked.actual), (&json!(MASKED), &Some(json!(MASKED))), "D1172");
+    let shown = CheckResult { kind: CheckKind::Ai, ..matched(vec![key("text")], json!("hunter22")) };
     assert_eq!(configured().checked(shown).await.actual, Some(json!("hunter22")));
 }
 

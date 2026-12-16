@@ -223,6 +223,9 @@ export const messages = (value: Valueish): Check => new Check(['messages'], valu
 
 /** Drops every inherited check and keeps only the ones written here. */
 export const replace = (): Check => new Check(['replace'], true, captureSite());
+/** An `ai` api's answer, matched per path as `body.match`: `ai({text: {$contains: 'Paris'}})`. */
+export const ai = (value: Valueish): Check => new Check(['ai'], value, captureSite());
+
 /** Any other check, at a path of the `expect` map: `check(['errors'], [])`. */
 export const check = (path: readonly string[], value: Valueish): Check =>
   new Check(path, value, captureSite());

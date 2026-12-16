@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   type Plain,
+  ai,
   api,
   apiFile,
   bodyEquals,
@@ -156,6 +157,7 @@ const shared: Table = {
     receive: () => receive({ type: 'text' }),
   },
   expect: {
+    ai: () => checks(ai({ text: { $contains: 'Paris' } })),
     body: () => checks(body('$.id').exists()),
     cel: () => checks(cel('sorted', 'true')),
     custom: () => checks(custom('/hooks/checks.ts#total')),

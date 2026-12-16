@@ -1,6 +1,6 @@
 //! What a response's errors hold back (D345, D361): an api's default `save` and its `cleanup` wait
 //! for a response without errors, and a response its runtime cannot read fails the call (V5124,
-//! V5139). The errors themselves fail the call through the default check (D855): a `graphql`
+//! V5139, V5143). The errors themselves fail the call through the default check (D855): a `graphql`
 //! response's `errors`, a `jsonrpc` answer's `error` (D1144).
 
 use serde_json::Value;
@@ -34,6 +34,11 @@ const JUDGING: [(Protocol, Judging); 1] = [(
     Judging { kind: CheckKind::Error, readable: "a JSON-RPC answer", code: Code::V5139, failed: answered },
 )];
 
+/// An `ai` api's answer (D1173): a response that does not fit its format gives way to no
+/// `expect.ai` check. Its type, `http` or `sse`, reads no errors.
+const ANSWERED: Judging =
+    Judging { kind: CheckKind::Ai, readable: "an answer in the api's `ai.format`", code: Code::V5143, failed: listed };
+
 /// A response's errors as its runtime read them.
 #[derive(Debug)]
 pub struct Held {
@@ -52,9 +57,12 @@ impl Held {
         }
     }
 
-    /// The same errors, judged as `protocol` judges them.
-    pub fn judged_as(self, protocol: Protocol) -> Self {
-        let judging = JUDGING.iter().find(|(judged, _)| *judged == protocol).map_or(&LISTED, |(_, judging)| judging);
+    /// The same errors, judged as `api`'s type judges them, or as an answer when it has an `ai`
+    /// block.
+    pub fn judged_as(self, api: &Api) -> Self {
+        let typed =
+            || JUDGING.iter().find(|(judged, _)| *judged == api.protocol).map_or(&LISTED, |(_, judging)| judging);
+        let judging = if api.ai.is_some() { &ANSWERED } else { typed() };
         Self { judging, ..self }
     }
 

@@ -26,6 +26,10 @@ onto the steps that send it. A `graphql` api writes its request under `graphql`,
 `variables` and `operationName`, so `body` does not apply to it; an old `body: {query: …}` is moved there by V1019
 instead. A `graphql` or `sse` block is read only on a file or an api of that type; elsewhere the fix removes it. A `grpc` api writes its rpc under `grpc: {rpc: …}`, which is the api's own block, apart from the file's `grpc` block that names the service; either one is read only on a `grpc` file or api.
 
+An `ai` block, which reads a model's answer, applies only to an `http` or `sse` api, or as a default on a file of those types;
+elsewhere the fix removes it. Its `paths` are read only with `format: custom`, so beside another format the fix removes
+them; and `custom` reads whole bodies, so on an `sse` api, which streams, it is an error with no fix: pick a provider's format.
+
 An api of a type a plugin adds, such as `kv`, sends its plugin the `kv:` block and nothing of HTTP: `path`, `method`,
 `headers`, `query`, `body` and `auth` are errors on it, and it keeps `vars`, `timeout`, `expect`, `save` and the
 lifecycle keys.

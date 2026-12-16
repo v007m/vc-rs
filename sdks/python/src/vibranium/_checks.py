@@ -236,6 +236,11 @@ def messages(value: Valueish) -> Check:
     return Check(("messages",), value, capture_site())
 
 
+def ai(value: Valueish) -> Check:
+    """An `ai` api's answer, matched per path as `body.match`: `ai({"text": {"$contains": "Paris"}})`."""
+    return Check(("ai",), value, capture_site())
+
+
 def replace() -> Check:
     """Replaces the api's checks instead of adding to them."""
     return Check(("replace",), True, capture_site())

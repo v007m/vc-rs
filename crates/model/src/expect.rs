@@ -79,11 +79,14 @@ pub enum CheckKind {
     Stdout,
     /// `stderr`: a `command:` step's standard error, as text (D1149).
     Stderr,
+    /// `ai.<path>`: an `ai` api's normalised answer, `response.ai`, matched as `body.match`
+    /// matches the body (D1173).
+    Ai,
 }
 
 impl CheckKind {
     /// Every kind, in `expect` key order.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Status,
         Self::Header,
         Self::Schema,
@@ -101,6 +104,7 @@ impl CheckKind {
         Self::ExitCode,
         Self::Stdout,
         Self::Stderr,
+        Self::Ai,
     ];
 
     /// The `expect` key it is written under, which the history stores: `body.match`.
@@ -124,6 +128,7 @@ impl CheckKind {
             Self::ExitCode => "exitCode",
             Self::Stdout => "stdout",
             Self::Stderr => "stderr",
+            Self::Ai => "ai",
         }
     }
 
@@ -283,7 +288,8 @@ mod tests {
             | CheckKind::Error
             | CheckKind::ExitCode
             | CheckKind::Stdout
-            | CheckKind::Stderr => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
+            | CheckKind::Stderr
+            | CheckKind::Ai => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
         };
         for kind in CheckKind::ALL {
             assert_eq!((listed(kind), CheckKind::from_key(kind.key())), (1, Some(kind)), "{kind:?}");

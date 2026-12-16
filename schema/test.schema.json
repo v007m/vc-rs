@@ -443,6 +443,19 @@
       "additionalProperties": false,
       "description": "Checks on a response; each value is a literal (equals) or a matcher",
       "properties": {
+        "ai": {
+          "additionalProperties": {},
+          "description": "An `ai` api's answer, `response.ai`: a matcher at a path in it (`text`, `toolCalls`, `finishReason`, `usage.outputTokens`), as `body.match`",
+          "examples": [
+            {
+              "finishReason": "stop",
+              "text": {
+                "$contains": "Paris"
+              }
+            }
+          ],
+          "type": "object"
+        },
         "body": {
           "$ref": "#/$defs/bodyExpect",
           "description": "Checks on the body: schema, match, equals, size"

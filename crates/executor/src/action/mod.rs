@@ -1,6 +1,7 @@
 //! Action executors (strategies), one per kind of action, chosen by the [`ActionExecutors`]
 //! registry.
 
+mod ai;
 mod auth;
 mod background;
 mod cached;
@@ -62,16 +63,15 @@ pub use cached::{CacheEvent, CachedExecutor, RunCache};
 pub use call::{CallExecutor, called};
 pub use command::{CommandExecutor, CommandShell};
 pub use descriptors::Descriptors;
+pub use hooks::RuleHooks;
 pub use inline::InlineExecutor;
 pub use live::{LiveEnd, LiveRead, LiveStream};
 pub use protocol::ProtocolRuntimes;
 pub use reflection_list::reflected_descriptors;
+pub use request::encode;
 pub use reuse::{TestExecutor, body_actions};
 pub use script::ScriptExecutor;
 pub use sink::{CleanupCollector, CleanupSink};
-
-pub use hooks::RuleHooks;
-pub use request::encode;
 
 /// How long an action may run when neither it nor the config's `defaults` sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);

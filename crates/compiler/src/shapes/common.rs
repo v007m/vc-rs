@@ -76,6 +76,9 @@ shape! {
         types::key("error", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
             .doc("A `jsonrpc` answer's `error`: a matcher at a path in it, as `body.match`; unset, a `jsonrpc` call fails on any")
             .example("{code: -32001, message: {$contains: user}}"),
+        types::key("ai", Ty::MapOf(&Ty::Matcher(Unit::Plain)))
+            .doc("An `ai` api's answer, `response.ai`: a matcher at a path in it (`text`, `toolCalls`, `finishReason`, `usage.outputTokens`), as `body.match`")
+            .example("{text: {$contains: Paris}, finishReason: stop}"),
         types::key("messages", Ty::Matcher(Unit::Messages))
             .doc("A stream call's messages, in order: `$every`, `$some`, `$none` or `$length`")
             .example("{none: {data: {match: {type: error}}}}"),

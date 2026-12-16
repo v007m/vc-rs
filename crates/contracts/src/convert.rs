@@ -48,6 +48,7 @@ impl From<vc_model::CheckKind> for wire::CheckKind {
             vc_model::CheckKind::ExitCode => Self::ExitCode,
             vc_model::CheckKind::Stdout => Self::Stdout,
             vc_model::CheckKind::Stderr => Self::Stderr,
+            vc_model::CheckKind::Ai => Self::Ai,
         }
     }
 }

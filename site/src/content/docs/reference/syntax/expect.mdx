@@ -39,6 +39,7 @@ apis:
 | `custom` | list of `script: path#export` | none | no | A hook function decides. See [custom](/vc-rs/reference/syntax/custom/). |
 | `errors` | `[]`, `{$empty: false}`, list or matcher | any error fails the call | no | A `graphql` api's GraphQL errors; V2213 on an `http` one. See [graphql](/vc-rs/reference/syntax/graphql/#checking-the-errors). |
 | `error` | map of paths to values or matchers | an `error` fails the call | no | A `jsonrpc` answer's `error`, matched as `body.match` matches the body; V2213 on any other api. See [jsonrpc](/vc-rs/reference/syntax/jsonrpc/#checking-the-error). |
+| `ai` | map of paths to values or matchers | none | no | The answer of an api with an `ai` block, `response.ai` (`text`, `toolCalls`, `finishReason`, `model`, `usage`), matched as `body.match` matches the body; only on an `http` or `sse` api (else V2213). A 2xx response its format cannot read fails with [V5143](/vc-rs/reference/diagnostics/v5143/). |
 | `messages` | matcher on the list of messages | none | no | The messages a stream call received; only on an `sse`, `websocket` or streaming `grpc` api (else V2213). |
 | `replace` | boolean | `false` | no | Drop every inherited check. See [replace](/vc-rs/reference/syntax/replace/). |
 | `exitCode` | number or matcher | a nonzero exit fails the step (V5110) | no | A `command:` step's exit code, `null` when a signal ended it; only on a `command:` step (else V2213). See [command](/vc-rs/reference/syntax/command/#check-and-save-its-output). |

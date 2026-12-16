@@ -1,0 +1,142 @@
+//! `ai` apis (D1171–D1180) against the mock's model routes: `expect.ai` judges the answer's text,
+//! tool calls, finish reason and usage, whole or streamed, `save` reads `response.ai`, a 2xx
+//! answer the format cannot read fails with V5143 while any other status is left to the status
+//! check, and a secret the model repeats is masked in the output and the reports and kept from
+//! the history with the bodies.
+
+use std::process::Output;
+
+use vc_mock_server::MockServer;
+
+use crate::redaction::{assert_hidden, files, history_text};
+use crate::{CONFIG, Project, said};
+
+/// `assistant#chat` (`openai-chat`, whole), `assistant#claude` (Anthropic, streamed),
+/// `assistant#broken` (`openai-chat`, `?break=shape`) and `assistant#lost` (a route the mock lacks).
+const APIS: &str = "\
+baseUrl: ${var.baseUrl}
+ai: {format: openai-chat}
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4o-mini, messages: [{role: user, content: hello world}]}
+  - id: claude
+    type: sse
+    method: POST
+    path: /v1/messages
+    ai: {format: anthropic}
+    body: {model: claude-haiku-4-5, max_tokens: 64, stream: true, messages: [{role: user, content: hello there}]}
+  - id: broken
+    method: POST
+    path: /v1/chat/completions
+    query: {break: shape}
+    body: {model: gpt-4o-mini, messages: [{role: user, content: hello}]}
+  - id: lost
+    method: POST
+    path: /v1/missing
+    body: {model: gpt-4o-mini, messages: [{role: user, content: hello}]}
+";
+
+/// Runs `tests` over [`APIS`] with `config` against a mock of its own; gives the output and the
+/// project.
+async fn run(config: (&str, &str), tests: &str, args: &[&str]) -> (Output, Project) {
+    let server = MockServer::start().await.unwrap();
+    let files = [config, ("services/assistant/assistant.api.yaml", APIS), ("services/assistant/ask.test.yaml", tests)];
+    let project = Project::new(&files);
+    let output = project.run(&server.base_url(), args).output().unwrap();
+    (output, project)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn expect_ai_judges_the_text_tool_calls_finish_and_usage_and_save_reads_the_answer() {
+    let tests = "\
+tests:
+  - id: echoesTheAnswerBack
+    steps:
+      - call: assistant#chat
+        expect:
+          ai: {text: 'echo: hello world', finishReason: stop, usage.outputTokens: 3, usage.inputTokens: 2}
+        save: {reply: '${response.ai.text}'}
+      - call: assistant#chat
+        body: {model: gpt-4o-mini, messages: [{role: user, content: '${var.reply}'}]}
+        expect:
+          ai: {text: 'echo: echo: hello world'}
+  - id: callsTheTool
+    call: assistant#chat
+    body: {model: gpt-4o-mini, tools: [{type: function, function: {name: lookup}}], messages: [{role: user, content: weather}]}
+    expect:
+      ai: {'toolCalls[0].name': lookup, 'toolCalls[0].args.q': weather, text: '', finishReason: tool_calls}
+  - id: streamsTheAnswer
+    call: assistant#claude
+    expect:
+      ai: {text: 'echo: hello there', finishReason: stop, usage.outputTokens: 3}
+";
+    let (output, _) = run(CONFIG, tests, &[]).await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let wrong = tests.replace("usage.outputTokens: 3, usage.inputTokens: 2", "usage.outputTokens: 4");
+    let (output, _) = run(CONFIG, &wrong, &[]).await;
+    let shown = said(&output);
+    assert_eq!(output.status.code(), Some(1), "{shown}");
+    assert!(shown.contains("expect.ai.usage.outputTokens"), "{shown}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_2xx_answer_that_does_not_fit_fails_with_v5143_and_another_status_is_left_to_the_status_check() {
+    let tests =
+        "tests:\n  - id: readsTheAnswer\n    call: assistant#broken\n    expect:\n      ai: {text: 'echo: hello'}\n";
+    let (output, _) = run(CONFIG, tests, &[]).await;
+    let shown = said(&output);
+    assert_eq!(output.status.code(), Some(1), "{shown}");
+    assert!(shown.contains("V5143"), "{shown}");
+    assert!(shown.contains("does not fit `ai.format: openai-chat`: `body.choices[0].message`"), "{shown}");
+    let missing = "tests:\n  - id: readsNoAnswer\n    call: assistant#lost\n    expect:\n      status: 404\n";
+    let (output, _) = run(CONFIG, missing, &[]).await;
+    assert_eq!(output.status.code(), Some(0), "a 404 is not read as an answer: {}", said(&output));
+    let unexpected = missing.replace("    expect:\n      status: 404\n", "");
+    let (output, _) = run(CONFIG, &unexpected, &[]).await;
+    let shown = said(&output);
+    assert!(shown.contains("V5101") && !shown.contains("V5143"), "the status check fails it: {shown}");
+}
+
+const SECRET: &str = "Sx7Q-9vLk-Tz3W-8pRn-Mq2D";
+
+/// A `redact.rules` regex that masks [`SECRET`], and the history keeping `bodies`.
+fn masking(bodies: &str) -> String {
+    format!(
+        "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{baseUrl: 'http://x'}}\n\
+         redact: {{rules: [{{regex: 'Sx7Q-[0-9A-Za-z-]{{19}}'}}]}}\nhistory: {{bodies: {bodies}}}\n"
+    )
+}
+
+/// The model repeats the secret; a failed `expect.ai.text` check quotes it.
+const REPEATED: &str = "\
+tests:
+  - id: repeatsTheKey
+    call: assistant#chat
+    body: {model: gpt-4o-mini, messages: [{role: user, content: key Sx7Q-9vLk-Tz3W-8pRn-Mq2D}]}
+    expect:
+      ai: {text: nothing, finishReason: stop}
+";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_secret_in_the_answer_is_masked_in_the_output_and_reports_and_gone_with_the_bodies() {
+    let config = masking("all");
+    let (output, project) = run(("vibranium.config.yaml", &config), REPEATED, &["--report", "ctrf,html"]).await;
+    let shown = said(&output);
+    assert_eq!(output.status.code(), Some(1), "{shown}");
+    assert!(shown.contains("echo: key ••••"), "the answer is masked: {shown}");
+    let history = history_text(&project.path().join(".vibranium/history.db"));
+    assert!(history.contains("echo: key ••••"), "the body is kept, masked");
+    let mut seen = vec![("history.db rows".to_owned(), history), ("vc output".to_owned(), shown)];
+    files(project.path().join(".vibranium").as_path(), &mut seen);
+    assert_hidden(&seen, &[SECRET]);
+
+    let config = masking("none");
+    let passing = REPEATED.replace("text: nothing, ", "");
+    let (output, project) = run(("vibranium.config.yaml", &config), &passing, &[]).await;
+    assert_eq!(output.status.code(), Some(0), "{}", said(&output));
+    let history = history_text(&project.path().join(".vibranium/history.db"));
+    assert!(!history.contains("echo: key"), "no body, no answer: {history}");
+    assert_hidden(&[("history.db rows".to_owned(), history)], &[SECRET]);
+}

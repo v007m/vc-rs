@@ -270,6 +270,7 @@ fn parts_of(kind: CheckKind, target: Option<&Path>) -> (&'static str, Option<Str
             | CheckKind::Trailer
             | CheckKind::Match
             | CheckKind::Error
+            | CheckKind::Ai
             | CheckKind::Timing
             | CheckKind::Cel
     );

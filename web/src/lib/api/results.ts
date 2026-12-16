@@ -26,6 +26,7 @@ const kindLabel: Readonly<Record<CheckKind, string>> = {
   [CheckKind.EXIT_CODE]: 'exit code',
   [CheckKind.STDOUT]: 'stdout',
   [CheckKind.STDERR]: 'stderr',
+  [CheckKind.AI]: 'ai',
 };
 
 const decoder = new TextDecoder();

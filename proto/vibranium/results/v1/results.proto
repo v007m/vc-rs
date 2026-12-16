@@ -47,6 +47,7 @@ enum CheckKind {
   CHECK_KIND_EXIT_CODE = 15;
   CHECK_KIND_STDOUT = 16;
   CHECK_KIND_STDERR = 17;
+  CHECK_KIND_AI = 18;
 }
 
 // The HTTP version a call used.

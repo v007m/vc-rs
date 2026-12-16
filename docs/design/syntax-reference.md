@@ -61,7 +61,7 @@ Every dynamic value is written `${root.path}`; `vc check` resolves each referenc
 | `var` | A var: defaults, call values, profile values and saved values (see Vars and profiles) | `${var.usersUrl}`, `${var.admin.userId}` |
 | `env` | Operating-system environment variables | `${env.CI_COMMIT_SHA}` |
 | `secret` | Secrets from the secrets provider; always redacted | `${secret.SHOP_CLIENT_SECRET}` |
-| `response` | The current call's `status`, `headers`, `body`, `timing` (and the `statusMessage`, `trailers`, `messages` and `exchange` of a gRPC or stream call); used in `expect`, `save`, `poll` and an api's `cleanup` | `${response.headers.location}` |
+| `response` | The current call's `status`, `headers`, `body`, `timing` (and the `statusMessage`, `trailers`, `messages` and `exchange` of a gRPC or stream call, and `ai`, the answer of an api with an `ai` block); used in `expect`, `save`, `poll` and an api's `cleanup` | `${response.headers.location}` |
 | `request` | The current call's request as sent: `method`, `url`, `headers`, `body`; available where `response` is (D125) | `${request.headers["x-request-id"]}` |
 | `command` | A `command:` step's result: `exitCode` (a number, `null` when a signal ended the process), `stdout` and `stderr` (its raw text, untrimmed, the last 64 KiB of each); used in that step's `expect` and `save` (D1149) | `${command.stdout \| trim}` |
 | `step` | The last response (`status`, `headers`, `body`, `timing`) of the action or step with the `id` after it, within the same test or block (D847) | `${step.place.body.total}` |
@@ -578,6 +578,34 @@ apis:
   - id: models
     path: /v1/models
     ai: false
+```
+
+A call of an api with an `ai` block reads its answer into `response.ai`, in one shape whatever the format: from the whole body, or, on an `sse` api, from the messages streamed (D1174). `expect.ai` matches it as `body.match` matches the body, and `save` reads it as any other part of `response`.
+
+| `response.ai` | Type | Value |
+| --- | --- | --- |
+| `text` | string | Every piece of answer text, in order; reasoning is left out. Empty for an answer that only calls tools |
+| `toolCalls` | list | The tools the model called, in order, each `{id, name, args}`: `args` is an object, or the text sent when it is not JSON; `id` is null when the provider sends none |
+| `contexts` | list | The documents the answer drew on, from a `custom` format's `paths.contexts`; empty for the built-in formats |
+| `finishReason` | string or null | `stop`, `length`, `tool_calls` or `content_filter`; any other reason as the provider sent it |
+| `model` | string or null | The model that answered |
+| `usage` | map | `inputTokens` (every token read, cached and cache-written ones included), `outputTokens` (every token written, reasoning included), `cachedTokens`, `cacheWriteTokens` and `reasoningTokens`; each null where the provider sent none |
+
+- A 2xx response the format cannot read, or one carrying the provider's `error`, fails the call with V5143, naming the format, the first path that does not fit and the provider's message; `response.ai` is then null and no `expect.ai` check is judged. Any other status is left to the status check (D1180).
+- The answer is masked as the body is (D1172): a `redact.fields` field in a tool call's `args`, a `redact.rules` match or a known secret in the text shows as `••••` in events, reports and the history. The history keeps the answer only where it keeps bodies (`history.bodies`); a check's expected and actual values are kept as a `body.match` check's are.
+
+```yaml
+# services/assistant/ask.test.yaml
+tests:
+  - id: answersWithTheCapital
+    call: assistant#chat
+    body: {model: gpt-4o-mini, messages: [{role: user, content: What is the capital of France?}]}
+    expect:
+      ai:
+        text: {$contains: Paris}
+        finishReason: stop
+        usage.outputTokens: {$lte: 50}
+    save: {answer: '${response.ai.text}'}
 ```
 
 ### Request body
@@ -1164,6 +1192,7 @@ beforeEach:
 | `custom` | list of functions, `- script: path#export` | `- script: ../../hooks/checks.ts#isSorted` |
 | `errors` | `[]`, `{$empty: false}`, a list of expected errors, or a matcher on them; only on a `graphql` api (else V2213, D345, D360); unwritten, errors fail the call (D855) | `errors: [{code: FORBIDDEN, path: user.secretNote}]` |
 | `error` | a JSON-RPC answer's `error`, matched as `body.match` matches the body; only on a `jsonrpc` api (else V2213, D1144); unwritten, an error fails the call (V5139) | `error: {code: -32001, message: {$contains: user}}` |
+| `ai` | an `ai` api's answer, `response.ai`, matched as `body.match` matches the body: a matcher at a path in it (`text`, `toolCalls[0].name`, `finishReason`, `usage.outputTokens`); only on an `http` or `sse` api (else V2213, D1173). A 2xx response that does not fit the format fails the call before it is judged (V5143) | `ai: {text: {$contains: Paris}, finishReason: stop}` |
 | `messages` | a matcher on the list of messages a stream call received; each message check is a map of its fields (see Streams); only on an `sse`, `websocket` or streaming `grpc` api (else V2213, D380, D389) | `messages: {$none: {type: close}}` |
 | `replace` | `true`: drop every inherited check and keep only the ones written here (D123) | `replace: true` |
 | `exitCode` | a number or a matcher on a `command:` step's exit code, `null` when a signal ended the process; written, it decides a nonzero exit instead of V5110; only on a `command:` step (else V2213, D1149) | `exitCode: 3` |

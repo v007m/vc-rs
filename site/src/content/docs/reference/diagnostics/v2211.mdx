@@ -30,6 +30,8 @@ A key is written, but it does something only when another key is there too, and 
   inside `defaults`.
 - `$remove` in a map without `$extend`. It drops paths from the object `$extend` starts from; without one, it would be
   sent as a key named `$remove`.
+- An `ai` block with `format: custom` and no `paths.text`, on the api or its file. A `custom` answer is read only where
+  `paths` says, so `text` is what it needs at least.
 
 ## Wrong
 

@@ -1,0 +1,146 @@
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use vc_diagnostics::Code;
+use vc_model::{
+    ActionId, AiFormatName, AiSpec, Check, CheckKind, ConnectionInfo, Exchange, Matcher, Method, Origin, OwnerKey,
+    Path, Protocol, RenderedRequest, Segment, TemplateValue, Timing,
+};
+use vc_testkit::FakeTransport;
+
+use super::AiRuntime;
+use crate::action::protocol::ProtocolRuntime;
+use crate::fixture::{self, Fixture, json_response};
+use crate::{
+    ActionExecutors, ActionReport, ActionRequest, AiFormats, Descriptors, Frame, HostLimits, PipelineParts,
+    ProtocolRuntimes,
+};
+
+/// A recorded `openai-chat` answer: `Paris.`, stopped, from `o3-mini`.
+fn whole() -> Value {
+    serde_json::from_str(include_str!("../../tests/fixtures/ai/openai-chat-whole.json")).unwrap()
+}
+
+/// A recorded `openai-chat` stream whose answer is `echo: hello`, as `response.messages` holds it.
+fn streamed() -> Value {
+    serde_json::from_str(include_str!("../../tests/fixtures/ai/openai-chat-stream.json")).unwrap()
+}
+
+/// A `POST /v1/chat/completions` call of an api read as `openai-chat` when `ai` is set, saving
+/// `name` from `response.ai.text`.
+fn chat(ai: bool) -> (Fixture, ActionId) {
+    let mut fixture = Fixture::new();
+    let call = fixture.call("/v1/chat/completions");
+    let saves = fixture.vars(&[("name", "${response.ai.text}")]);
+    let api = fixture.api_mut(call);
+    api.method = Method::Post;
+    api.ai = ai.then_some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None });
+    api.save.values = saves;
+    (fixture, call)
+}
+
+/// `expect.ai.<key>: value`, written on the step.
+fn ai_is(call: ActionId, key: &str, value: &str) -> Check {
+    let target = Some(Path { segments: vec![Segment::Key(key.to_owned())] });
+    let matcher = Matcher::Equals(TemplateValue::String(fixture::literal(value)));
+    Check { kind: CheckKind::Ai, target, matcher, origin: Origin::Action(call), span: fixture::span() }
+}
+
+fn exchange(code: u16, body: &Value) -> Exchange {
+    let request = RenderedRequest::new(http::Method::POST, "http://x/v1/chat/completions".parse().unwrap());
+    let (timing, connection) = (Timing::default(), ConnectionInfo::default());
+    Exchange { request, response: json_response(code, body), timing, connection, messages: Vec::new() }
+}
+
+async fn run((fixture, call): (Fixture, ActionId), code: u16, body: &Value) -> ActionReport {
+    let fake = FakeTransport::scripted(vec![Ok(json_response(code, body))]);
+    let executors = ActionExecutors::standard(PipelineParts::new(Arc::new(fake), HostLimits::spawn(8)));
+    let cx = fixture.cx(executors);
+    let request = ActionRequest { action: call, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+    cx.executors.execute(request).await
+}
+
+fn failed_code(report: &ActionReport) -> Option<String> {
+    report.outcome.failure().and_then(|failure| failure.code.clone())
+}
+
+#[test]
+fn an_ai_api_s_response_gains_its_answer_or_null_and_any_other_api_s_none() {
+    let (runtimes, descriptors) = (ProtocolRuntimes::standard(), Descriptors::default());
+    let (mut fixture, call) = chat(true);
+    let api = fixture.api_mut(call).clone();
+    let read = runtimes.response((&api, &descriptors), &exchange(200, &whole())).unwrap();
+    let ai = &read["ai"];
+    assert_eq!(
+        (&ai["text"], &ai["finishReason"], &ai["model"]),
+        (&json!("Paris."), &json!("stop"), &json!("o3-mini-2025-01-31"))
+    );
+    assert_eq!(ai["toolCalls"], json!([]));
+    let usage = json!({"inputTokens": 1117, "outputTokens": 46, "cachedTokens": 1024, "cacheWriteTokens": null, "reasoningTokens": 32});
+    assert_eq!(ai["usage"], usage);
+    let unfit = runtimes.response((&api, &descriptors), &exchange(200, &json!({}))).unwrap();
+    assert_eq!(unfit["ai"], Value::Null, "a body the format cannot read");
+    let plain = chat(false).0.api_mut(call).clone();
+    let read = runtimes.response((&plain, &descriptors), &exchange(200, &whole())).unwrap();
+    assert_eq!(read.get("ai"), None, "no ai block, no ai");
+}
+
+#[test]
+fn a_2xx_that_does_not_fit_is_v5143_naming_the_format_and_path_and_any_other_status_is_left_alone() {
+    let (runtimes, descriptors) = (ProtocolRuntimes::standard(), Descriptors::default());
+    let (mut fixture, call) = chat(true);
+    let runtime = runtimes.bound(&descriptors, fixture.api_mut(call)).unwrap();
+    let read = |code, body: &Value| runtime.errors(&runtime.response(&exchange(code, body)));
+    assert_eq!(read(200, &whole()), Ok(Vec::new()));
+    let failure = read(200, &json!({})).unwrap_err();
+    assert_eq!(failure.code, Some(Code::V5143.to_string()));
+    let message = "The response does not fit `ai.format: openai-chat`: `body.choices[0].message`: expected a message";
+    assert_eq!(failure.message, message);
+    let provider = json!({"error": {"message": "Invalid API key", "type": "invalid_request_error"}});
+    assert!(read(200, &provider).unwrap_err().message.contains("the provider said: Invalid API key"));
+    assert_eq!(read(401, &provider), Ok(Vec::new()), "the status check judges a 401");
+}
+
+#[test]
+fn a_stream_s_answer_is_rebuilt_from_its_messages() {
+    let formats = AiFormats::standard();
+    let spec = AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None };
+    let runtime = AiRuntime {
+        inner: ProtocolRuntimes::standard().get(Protocol::Sse).unwrap(),
+        format: formats.format(&spec).unwrap(),
+    };
+    let answer = runtime.read(&json!({"status": 200, "messages": streamed()})).unwrap();
+    assert_eq!((answer.text.as_str(), answer.finish_reason.as_deref()), ("echo: hello", Some("stop")));
+    let broken = json!({"status": 200, "messages": [{"event": "message", "data": {"object": "nope"}}]});
+    assert_eq!(runtime.errors(&broken).map_err(|failure| failure.code), Err(Some(Code::V5143.to_string())));
+}
+
+#[tokio::test]
+async fn expect_ai_judges_the_answer_and_save_reads_response_ai() {
+    let (mut fixture, call) = chat(true);
+    fixture.action_mut(call).expect.checks = vec![ai_is(call, "text", "Paris."), ai_is(call, "finishReason", "stop")];
+    let report = run((fixture, call), 200, &whole()).await;
+    assert_eq!(report.outcome.failure(), None);
+    let judged: Vec<_> = report.checks.iter().filter(|check| check.kind == CheckKind::Ai).collect();
+    assert_eq!(judged.iter().map(|check| check.passed).collect::<Vec<_>>(), [true, true]);
+    assert_eq!(report.saved.get("name"), Some(&json!("Paris.")));
+    let (mut fixture, call) = chat(true);
+    fixture.action_mut(call).expect.checks = vec![ai_is(call, "text", "Rome.")];
+    let report = run((fixture, call), 200, &whole()).await;
+    let failed = report.checks.iter().find(|check| !check.passed).unwrap();
+    assert_eq!((failed.kind, &failed.actual), (CheckKind::Ai, &Some(json!("Paris."))));
+}
+
+#[tokio::test]
+async fn an_answer_that_does_not_fit_fails_with_v5143_in_place_of_expect_ai_and_saves_nothing() {
+    let (mut fixture, call) = chat(true);
+    fixture.action_mut(call).expect.checks = vec![ai_is(call, "text", "Paris.")];
+    let report = run((fixture, call), 200, &json!({})).await;
+    assert_eq!(failed_code(&report), Some(Code::V5143.to_string()));
+    let ai: Vec<_> = report.checks.iter().filter(|check| check.kind == CheckKind::Ai).collect();
+    assert_eq!(ai.len(), 1, "one failed check in place of the written ones");
+    assert_eq!(ai[0].expected, json!("an answer in the api's `ai.format`"));
+    assert_eq!(report.saved.len(), 0);
+    let report = run(chat(true), 500, &json!({"error": {"message": "overloaded"}})).await;
+    assert_ne!(failed_code(&report), Some(Code::V5143.to_string()), "a 500 fails its status check");
+}

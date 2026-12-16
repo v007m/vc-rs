@@ -7,6 +7,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use vc_model::{Action, ActionId, Api, Exchange, Failure, Protocol, RenderedRequest};
 
+use super::ai::AiRuntime;
 use super::descriptors::Descriptors;
 use super::graphql::GraphqlRuntime;
 use super::grpc::GrpcRuntime;
@@ -16,7 +17,7 @@ use super::request;
 use super::sse::SseRuntime;
 use super::stream::StreamRuntime;
 use super::websocket::WebsocketRuntime;
-use crate::Render;
+use crate::{AiFormats, Render};
 
 /// How a call to an api of one type is built and read back.
 pub trait ProtocolRuntime: fmt::Debug + Send + Sync {
@@ -79,10 +80,12 @@ impl ProtocolRuntime for HttpRuntime {
     }
 }
 
-/// The runtime of every api type, one entry per [`Protocol`].
+/// The runtime of every api type, one entry per [`Protocol`], and the formats an `ai` api's
+/// answer is read in (D1173).
 #[derive(Clone, Debug)]
 pub struct ProtocolRuntimes {
     runtimes: Vec<Arc<dyn ProtocolRuntime>>,
+    formats: AiFormats,
 }
 
 impl ProtocolRuntimes {
@@ -98,10 +101,11 @@ impl ProtocolRuntimes {
             Arc::new(JsonrpcRuntime),
             Arc::new(PluginRuntime),
         ];
-        Self { runtimes }
+        Self { runtimes, formats: AiFormats::standard() }
     }
 
-    /// The runtime for calls to `api`, bound to it (D825).
+    /// The runtime for calls to `api`, bound to it (D825), reading its answer when it has an `ai`
+    /// block (D1173).
     ///
     /// # Errors
     ///
@@ -109,7 +113,8 @@ impl ProtocolRuntimes {
     pub(crate) fn bound(&self, descriptors: &Descriptors, api: &Api) -> Result<Arc<dyn ProtocolRuntime>, Failure> {
         let missing = || Failure::new(format!("no runtime for {} api", api.protocol.named()));
         let runtime = self.get(api.protocol).ok_or_else(missing)?;
-        Ok(runtime.bind(descriptors, api)?.unwrap_or(runtime))
+        let bound = runtime.bind(descriptors, api)?.unwrap_or(runtime);
+        Ok(AiRuntime::wrapped(bound, api, &self.formats))
     }
 
     /// The runtime for `protocol`, if it has one.
@@ -122,8 +127,8 @@ impl ProtocolRuntimes {
     #[must_use]
     pub fn response(&self, (api, descriptors): (&Api, &Descriptors), exchange: &Exchange) -> Option<Value> {
         let runtime = self.get(api.protocol)?;
-        let bound = runtime.bind(descriptors, api).ok().flatten();
-        Some(bound.unwrap_or(runtime).response(exchange))
+        let bound = runtime.bind(descriptors, api).ok().flatten().unwrap_or(runtime);
+        Some(AiRuntime::wrapped(bound, api, &self.formats).response(exchange))
     }
 
     /// The registry with `runtime` serving its type in place of the one there.

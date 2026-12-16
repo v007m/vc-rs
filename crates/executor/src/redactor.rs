@@ -20,7 +20,7 @@ use crate::EventBus;
 use crate::mask::{MaskRule, MaskRules, Masking, Masks};
 
 /// The headers every run masks, lowercase.
-const ALWAYS: [&str; 3] = ["authorization", "cookie", "set-cookie"];
+const ALWAYS: [&str; 5] = ["authorization", "cookie", "set-cookie", "x-api-key", "x-goog-api-key"];
 
 /// What a masked value reads as.
 pub const MASKED: &str = "••••";
@@ -222,11 +222,12 @@ async fn checked(masking: &Masking<'_>, mut check: CheckResult) -> CheckResult {
     rediffed(CheckResult { expected, actual, error, ..check })
 }
 
-/// The path in the body a `body.match` check reads, or an `expect.error` check under the body's
-/// `error` (D1144); empty for every other check.
+/// The path in the body a `body.match` check reads, or in the answer an `expect.ai` check reads
+/// (D1172), or an `expect.error` check under the body's `error` (D1144); empty for every other
+/// check.
 fn body_path(check: &CheckResult) -> Vec<Segment> {
     match &check.target {
-        Some(path) if check.kind == CheckKind::Match => path.segments.clone(),
+        Some(path) if matches!(check.kind, CheckKind::Match | CheckKind::Ai) => path.segments.clone(),
         Some(path) if check.kind == CheckKind::Error => {
             std::iter::once(Segment::Key("error".to_owned())).chain(path.segments.iter().cloned()).collect()
         }

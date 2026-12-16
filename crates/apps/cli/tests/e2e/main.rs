@@ -10,6 +10,7 @@
 
 #![cfg(test)]
 
+mod ai;
 mod alerts;
 mod allowed;
 mod approvals;

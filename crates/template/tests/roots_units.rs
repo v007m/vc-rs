@@ -260,7 +260,7 @@ fn the_step_root_needs_an_id() {
 #[test]
 fn every_response_part_reads_cleanly() {
     let roots = Roots::new().with_call();
-    for part in ["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange"] {
+    for part in ["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange", "ai"] {
         assert!(check(&roots, &format!("${{response.{part}.x}}")).is_ok(), "{part}");
     }
     assert!(check(&roots, "${response}").is_ok());

@@ -14,7 +14,7 @@ mod registry;
 
 use std::fmt;
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 pub use registry::{AiFormatFactory, AiFormats};
 
@@ -54,6 +54,31 @@ pub struct AiAnswer {
     pub usage: AiUsage,
     /// The model that answered.
     pub model: Option<String>,
+}
+
+impl AiAnswer {
+    /// The answer as `response.ai` reads it (D1171): `text`, `toolCalls`, `contexts`,
+    /// `finishReason`, `model` and `usage`, each count null where the provider sent none.
+    #[must_use]
+    pub fn to_json(&self) -> Value {
+        let calls: Vec<_> =
+            self.tool_calls.iter().map(|call| json!({"id": call.id, "name": call.name, "args": call.args})).collect();
+        let usage = &self.usage;
+        json!({
+            "text": self.text,
+            "toolCalls": calls,
+            "contexts": self.contexts,
+            "finishReason": self.finish_reason,
+            "model": self.model,
+            "usage": {
+                "inputTokens": usage.input_tokens,
+                "outputTokens": usage.output_tokens,
+                "cachedTokens": usage.cached_tokens,
+                "cacheWriteTokens": usage.cache_write_tokens,
+                "reasoningTokens": usage.reasoning_tokens,
+            },
+        })
+    }
 }
 
 /// One tool the model called.
@@ -130,5 +155,13 @@ impl AiMismatch {
     pub fn reported(path: impl Into<String>, error: &Value) -> Self {
         let message = error["message"].as_str().map_or_else(|| error.to_string(), str::to_owned);
         Self { path: path.into(), expected: "an answer, not an error", message: Some(message) }
+    }
+}
+
+impl fmt::Display for AiMismatch {
+    /// `` `body.choices`: expected a list of choices ``, and the provider's message after it.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "`{}`: expected {}", self.path, self.expected)?;
+        self.message.as_ref().map_or(Ok(()), |message| write!(f, "; the provider said: {message}"))
     }
 }

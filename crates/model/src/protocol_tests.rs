@@ -157,3 +157,12 @@ fn no_type_takes_a_command_steps_checks() {
         assert_eq!(["exitCode", "stdout", "stderr"].map(|key| keys.takes(expect, key)), [false; 3], "{protocol:?}");
     }
 }
+
+#[test]
+fn only_http_and_sse_apis_take_ai_and_expect_ai() {
+    let (api, expect) = (|keys: &AllowedKeys| keys.api, |keys: &AllowedKeys| keys.expect);
+    for (protocol, keys) in PROTOCOL_KEYS {
+        let takes = matches!(protocol, Protocol::Http | Protocol::Sse);
+        assert_eq!([keys.takes(api, "ai"), keys.takes(expect, "ai")], [takes; 2], "{protocol:?}");
+    }
+}

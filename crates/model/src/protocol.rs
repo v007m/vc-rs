@@ -203,7 +203,7 @@ const SSE_NOT: AllowedKeys = AllowedKeys {
 /// reads no model's answer, so `ai` does not apply (D1173).
 const WEBSOCKET_NOT: AllowedKeys = AllowedKeys {
     api: &["method", "body", "sse", "grpc", "graphql", "jsonrpc", "ai"],
-    expect: &["errors", "error", "statusMessage", "trailers", "exitCode", "stdout", "stderr"],
+    expect: &["errors", "error", "statusMessage", "trailers", "exitCode", "stdout", "stderr", "ai"],
     call: &["body", "poll"],
 };
 

@@ -8,9 +8,9 @@ use vc_model::{Namespace, Pos, Reference, Segment, SourceSpan, StringTable};
 use crate::{codes, select};
 
 /// What a response exposes, whatever the api type: `statusMessage` and `trailers` come from
-/// gRPC, `messages` and `exchange` from streams.
+/// gRPC, `messages` and `exchange` from streams, `ai` from an `ai` api (D1173).
 pub const RESPONSE_PARTS: &[&str] =
-    &["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange"];
+    &["status", "statusMessage", "headers", "trailers", "body", "timing", "messages", "exchange", "ai"];
 
 /// What a request exposes: the request as sent. Below `headers` and `body` is free.
 pub const REQUEST_PARTS: &[&str] = &["method", "url", "headers", "body"];

@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from vibranium import (
+    ai,
     api,
     api_file,
     body,
@@ -154,6 +155,7 @@ SHARED: Table = {
         "receive": lambda: receive({"type": "text"}),
     },
     "expect": {
+        "ai": lambda: checks(ai({"text": {"$contains": "Paris"}})),
         "body": lambda: checks(body("$.id").exists()),
         "cel": lambda: checks(cel("sorted", "true")),
         "custom": lambda: checks(custom("/hooks/checks.ts#total")),
