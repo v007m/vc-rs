@@ -104,6 +104,7 @@ export default defineConfig({
         dir('Plugins & alerts', 'reference/plugins'),
         dir('CLI', 'reference/cli'),
         dir('Guides', 'guides'),
+        dir('Evaluating AI', 'ai'),
         dir('For AI agents', 'agents'),
         { label: 'Contributing', link: '/contributing/' },
         dir('Diagnostics', 'reference/diagnostics', true),

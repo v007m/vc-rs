@@ -229,6 +229,7 @@ Top level of an `*.api.yaml` file:
 | `grpc` | The `service`, and the `proto` or `reflection`, of a `type: grpc` file's apis | [grpc](/vc-rs/reference/syntax/grpc/) |
 | `jsonrpc` | Defaults for a `type: jsonrpc` file's apis: `path` | [jsonrpc](/vc-rs/reference/syntax/jsonrpc/) |
 | `sse` | Defaults for a `type: sse` file's apis: `reconnect` | [type](/vc-rs/reference/syntax/type/) |
+| `ai` | How every api in the file reads a model's answer | [ai](/vc-rs/reference/syntax/ai/) |
 | `source` | The OpenAPI document the file was imported from | [source](/vc-rs/reference/syntax/source/) |
 | `baseUrl` | Prefix for every path | [baseUrl](/vc-rs/reference/syntax/base-url/) |
 | `headers` | Headers for every request in the file | [headers](/vc-rs/reference/syntax/headers/) |
@@ -258,6 +259,7 @@ Each entry in `apis`:
 | `http` | Transport settings: `http.retry` | [http.retry](/vc-rs/reference/syntax/http-retry/) |
 | `sse` | Stream settings of an `sse` api: `reconnect` | [type](/vc-rs/reference/syntax/type/) |
 | `exchange` | What a stream call sends and waits for, on an `sse`, `websocket` or streaming `grpc` api | [type](/vc-rs/reference/syntax/type/) |
+| `ai` | Read the response as a model's answer, into `response.ai` | [ai](/vc-rs/reference/syntax/ai/) |
 | `expect` | Checks every caller inherits | [expect](/vc-rs/reference/syntax/expect/) |
 | `save` | Values to keep from the response | [save](/vc-rs/reference/syntax/save/) |
 | `saveOn` | Save only on some statuses | [saveOn](/vc-rs/reference/syntax/save-on/) |
@@ -337,7 +339,8 @@ Steps, `before`, `after`, `beforeAll`, `afterAll`, `beforeEach` and `afterEach` 
 | `statusMessage`, `trailers` | A `grpc` response's message and trailers | [grpc](/vc-rs/reference/syntax/grpc/) |
 | `errors`, `messages` | GraphQL errors, and the messages of a stream call | [graphql](/vc-rs/reference/syntax/graphql/), [type](/vc-rs/reference/syntax/type/) |
 | `error` | A JSON-RPC answer's `error` | [jsonrpc](/vc-rs/reference/syntax/jsonrpc/) |
-| `timing` | Time per phase | [expect.timing](/vc-rs/reference/syntax/timing/) |
+| `timing` | Time per phase, and token timings on a streamed answer | [expect.timing](/vc-rs/reference/syntax/timing/) |
+| `ai`, `rate` | A model's answer, and how fast it came | [expect](/vc-rs/reference/syntax/expect/), [ai](/vc-rs/reference/syntax/ai/) |
 | `cel` | Named CEL expressions | [expect.cel](/vc-rs/reference/syntax/cel/) |
 | `custom` | Your own functions | [expect.custom](/vc-rs/reference/syntax/custom/) |
 | `replace` | Drop inherited checks | [expect.replace](/vc-rs/reference/syntax/replace/) |

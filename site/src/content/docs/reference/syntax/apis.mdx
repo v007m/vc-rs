@@ -40,6 +40,7 @@ An api file lives at `services/<service>/<name>.api.yaml`. `apis` is a top-level
 | [`jsonrpc`](/vc-rs/reference/syntax/jsonrpc/) | map with `method`, `params` | — | on `jsonrpc` (`method`) | The call a `jsonrpc` api sends |
 | [`http.retry`](/vc-rs/reference/syntax/http-retry/) | a count, or `max`, `on`, `methods`, `backoff` | — | no | Transport retries |
 | `exchange` | list of `send` and `receive` items | none: read until the server closes | no | What a stream call sends and waits for; only on an `sse` or `websocket` api, or a streaming `grpc` one |
+| [`ai`](/vc-rs/reference/syntax/ai/) | map with `format`, `price`, `paths`; or `false` | the file's `ai` | no | Reads the response as a model's answer, into `response.ai`; only on an `http` or `sse` api |
 | [`sse.reconnect`](/vc-rs/reference/syntax/type/) | boolean | the file's, else `false` | no | Only on an `sse` api: open the stream once more when it ends early |
 | [`expect`](/vc-rs/reference/syntax/expect/) | expect block | `status: 2xx` (`101` on `websocket`) | no | Checks that hold on every call |
 | [`save`](/vc-rs/reference/syntax/save/) | map | — | no | Values every caller gets as vars |

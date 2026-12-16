@@ -1,0 +1,242 @@
+---
+title: "LLM apis"
+description: "Testing a chat endpoint with vc: the ai block and its formats, response.ai, token timings and output rate, usage and cost, each provider's shape, and images in the request."
+sidebar: { order: 2 }
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A model's chat endpoint is REST. You `POST` JSON to a URL with a key in a header, and get back JSON, or, when you ask for a stream, server-sent events. So a chat endpoint is written as any other api, with `method`, `path`, `headers` and `body`. vc adds one thing: an [`ai` block](/vc-rs/reference/syntax/ai/) that says the response is a model's answer, so vc can read it.
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://api.openai.com
+headers:
+  authorization: Bearer ${secret.OPENAI_API_KEY}
+apis:
+  - id: chat
+    method: POST
+    path: /v1/chat/completions
+    ai:
+      format: openai-chat
+    body:
+      model: gpt-4o-mini
+      messages:
+        - role: user
+          content: ${var.question}
+    vars:
+      question: What is the capital of France?
+```
+
+```yaml title="services/assistant/answers.test.yaml"
+tests:
+  - id: namesTheCapital
+    call: assistant#chat
+    expect:
+      ai:
+        text: {$contains: Paris}
+        finishReason: stop
+        cost: {$lt: 0.001}
+```
+
+The request body is the provider's own: vc does not wrap it or translate it. Whatever the provider takes (a system prompt, tools, a temperature, images) goes in the body as the provider documents it.
+
+## The `ai` block
+
+`format` names the shape the answer comes in. vc reads five:
+
+| `format` | Answer | Endpoint |
+| --- | --- | --- |
+| `openai-chat` | OpenAI's Chat Completions, also served by Ollama, vLLM, LiteLLM, OpenRouter and most gateways | `POST /v1/chat/completions` |
+| `openai-responses` | OpenAI's Responses | `POST /v1/responses` |
+| `anthropic` | Anthropic's Messages | `POST /v1/messages` |
+| `gemini` | Gemini's `generateContent` | `POST /v1beta/models/<model>:generateContent`, or `:streamGenerateContent?alt=sse` |
+| `custom` | Your own JSON, through `paths` | any |
+
+`price` names the price the cost is worked out at, when the model in the answer is not the key you want. `paths` tells `custom` where each part of a body sits. A block at the top of an api file is the default of all its apis, and `ai: false` turns it off for one. See the [`ai` reference](/vc-rs/reference/syntax/ai/).
+
+## What `response.ai` holds
+
+Every call of an api with an `ai` block fills `response.ai`, in one shape for every format:
+
+| Field | Holds |
+| --- | --- |
+| `text` | The answer's text, every piece in order. Reasoning is left out. Empty when the model only called tools. |
+| `toolCalls` | The tools the model called, each `{id, name, args}`. `args` is an object, or the text the model sent when it is not JSON. |
+| `contexts` | The documents the answer drew on: from a `custom` format's `paths.contexts`, else empty. |
+| `finishReason` | `stop`, `length`, `tool_calls` or `content_filter`; another reason as the provider sent it. |
+| `model` | The model that answered. |
+| `usage` | `inputTokens`, `outputTokens`, `cachedTokens`, `cacheWriteTokens` and `reasoningTokens`; each null when the provider sent none. |
+| `cost` | What the answer cost in USD, or null. |
+
+`finishReason` is the same word for every provider: Anthropic's `end_turn` and Gemini's `STOP` both read `stop`, and `max_tokens` and `MAX_TOKENS` read `length`. `inputTokens` counts every token read, cached ones included, and `outputTokens` every token written, reasoning included, whichever way the provider splits them.
+
+[`expect.ai`](/vc-rs/reference/syntax/expect/) checks any part of it with the usual matchers, and [`save`](/vc-rs/reference/syntax/save/) keeps any part for a later step:
+
+```yaml title="services/assistant/tools.test.yaml"
+tests:
+  - id: looksUpTheWeather
+    call: assistant#chat
+    body:
+      model: gpt-4o-mini
+      messages:
+        - role: user
+          content: Is it raining in Paris?
+      tools:
+        - type: function
+          function:
+            name: getWeather
+            parameters:
+              type: object
+              properties:
+                city: {type: string}
+    expect:
+      ai:
+        finishReason: tool_calls
+        toolCalls[0].name: getWeather
+        toolCalls[0].args.city: Paris
+    save:
+      callId: ${response.ai.toolCalls[0].id}
+```
+
+A 2xx answer that does not fit the format, or that carries the provider's error, fails the call with [V5143](/vc-rs/reference/diagnostics/v5143/), which names the format and the first part that did not fit. Any other status is checked as usual by the call's `status`.
+
+## Streaming
+
+Ask for a stream in the body, as the provider documents it, and make the api `type: sse`. vc reads the answer from the events as they arrive, and `response.ai` has the same fields as for a whole body:
+
+```yaml title="services/claude/claude.api.yaml"
+baseUrl: https://api.anthropic.com
+headers:
+  x-api-key: ${secret.ANTHROPIC_API_KEY}
+  anthropic-version: '2023-06-01'
+apis:
+  - id: ask
+    type: sse
+    method: POST
+    path: /v1/messages
+    ai:
+      format: anthropic
+    body:
+      model: claude-haiku-4-5
+      max_tokens: 512
+      stream: true
+      messages:
+        - role: user
+          content: ${var.question}
+    vars:
+      question: Name three primes.
+```
+
+An `http` api reads the body whole, so one that asks for a stream warns [V4023](/vc-rs/reference/diagnostics/v4023/), and its fix makes the api `type: sse`.
+
+<Aside>
+OpenAI's Chat Completions sends the token counts of a stream only when asked: add `stream_options: {include_usage: true}` to the body. Without it `usage` is null, and so are `cost`, `perToken` and the rate.
+</Aside>
+
+## Speed
+
+A streamed answer tells vc when each piece arrived, so the call gets three token timings in [`response.timing`](/vc-rs/reference/syntax/timing/), each in milliseconds:
+
+| Timing | From the request's start to | Often called |
+| --- | --- | --- |
+| `firstToken` | The first event carrying answer or reasoning text | time to first token (TTFT) |
+| `firstAnswerToken` | The first event carrying answer text; later than `firstToken` when the model reasons first | time to first answer token |
+| `perToken` | (not a point in time) the mean gap between output tokens after the first | time per output token (TPOT), inter-token latency |
+
+`perToken` is the time from the first token to the last, divided by the output tokens after the first (`usage.outputTokens` less one). Providers send several tokens in one event, so vc divides by the count the provider reports rather than counting events.
+
+`response.rate.outputTokens` is the speed of the answer once it started, in output tokens a second: the same tokens over the same time, so `1000 / perToken`. On a whole body, which has no token times, it is `usage.outputTokens` over the whole call (`timing.total`).
+
+```yaml title="services/claude/speed.test.yaml"
+tests:
+  - id: answersQuickly
+    call: claude#ask
+    expect:
+      timing:
+        firstToken: {$lt: 1500ms}
+        perToken: {$lt: 40ms}
+      rate:
+        outputTokens: {$gte: 25}
+```
+
+Each is null when it cannot be told: a whole body has no token timings, a single token has no gap, and an answer without `usage.outputTokens` has no `perToken` or rate. A null fails a check that compares it with a number, so a check on speed says when an answer came too slowly to tell, too. Times keep counting across an `sse` reconnect.
+
+<Aside>
+Some benchmarks report output speed over the whole call, first token included, so a slow start lowers it. vc's rate starts at the first token, so the time to first token and the speed after it are two separate numbers, and each can have its own check.
+</Aside>
+
+## Usage and cost
+
+`usage` holds the token counts the provider reports; vc never counts tokens itself. `cost` is those counts at the model's price, in USD:
+
+- the input tokens that were neither cached nor written to the cache, at the input price;
+- the cached ones at the cached-input price, and the cache-written ones at the cache-write price;
+- the output tokens, reasoning included, at the output price.
+
+The price is found by the api's `ai.price`, else by the model the answer names: first in the config's [`ai.prices`](/vc-rs/reference/config/ai/), then in vc's built-in table, taken from LiteLLM's price map. An answer with token counts but no price has a null `cost` and warns [V5144](/vc-rs/reference/diagnostics/v5144/). The sum is exact, so adding up many small answers does not drift.
+
+A [load run](/vc-rs/reference/load/thresholds/#thresholds-on-a-models-answers) adds the costs of all its calls, and can fail when the total, or the token timings across calls, miss a limit.
+
+## Provider shapes
+
+The formats differ in where each part sits. vc reads these places:
+
+| Part | `openai-chat` | `openai-responses` | `anthropic` | `gemini` |
+| --- | --- | --- | --- | --- |
+| Text | `choices[0].message.content` | the `output_text` parts of `output` | the `text` blocks of `content` | the text `parts` of `candidates[0].content` |
+| Tool calls | `choices[0].message.tool_calls` | the `function_call` items of `output` | the `tool_use` blocks of `content` | the `functionCall` parts |
+| Finish reason | `finish_reason` | `status`, and `incomplete_details.reason` | `stop_reason` | `finishReason` |
+| Input tokens | `usage.prompt_tokens` | `usage.input_tokens` | `usage.input_tokens` plus the cache counts | `usageMetadata.promptTokenCount` |
+| Output tokens | `usage.completion_tokens` | `usage.output_tokens` | `usage.output_tokens` | `usageMetadata.candidatesTokenCount` plus `thoughtsTokenCount` |
+| Stream | `chat.completion.chunk` events, usage in a last chunk with `include_usage` | typed events ending in `response.completed` or `response.incomplete` | typed events, usage in `message_start` and `message_delta` | each event a whole response chunk |
+
+Anthropic counts cached input apart from `input_tokens`, and Gemini counts reasoning apart from output; vc adds them in, so `inputTokens` and `outputTokens` mean the same for every format.
+
+A server that copies one of these shapes, as Ollama, vLLM and most gateways copy Chat Completions, is read with that format. Anything else is read with `format: custom` and its `paths`.
+
+## Images and other input
+
+Images, audio and documents go in the request body as the provider takes them: a URL, or base64 data inside the JSON. vc sends the body as written, so there is no special key for them:
+
+```yaml title="services/vision/vision.api.yaml"
+baseUrl: https://api.anthropic.com
+headers:
+  x-api-key: ${secret.ANTHROPIC_API_KEY}
+  anthropic-version: '2023-06-01'
+apis:
+  - id: describe
+    method: POST
+    path: /v1/messages
+    ai:
+      format: anthropic
+    body:
+      model: claude-haiku-4-5
+      max_tokens: 256
+      messages:
+        - role: user
+          content:
+            - type: image
+              source:
+                type: url
+                url: ${var.imageUrl}
+            - type: text
+              text: What is in this picture?
+    vars:
+      imageUrl: https://example.com/photos/harbour.jpg
+```
+
+Base64 data goes in the same place (`type: base64`, with `media_type` and `data`), from a var, a [dataset](/vc-rs/reference/data/datasets/) column or a saved value. Each provider has its own shape: OpenAI takes `image_url` parts, Gemini `inlineData` or `fileData` parts. Some servers that copy OpenAI's shape take base64 only, not URLs.
+
+The answer is read as text, whatever went in. The image's tokens are counted in `usage.inputTokens` and priced with the rest.
+
+## Sources
+
+- [vLLM: benchmark metrics](https://docs.vllm.ai/en/latest/benchmarking/cli/), defining time to first token, inter-token latency and time per output token
+- [Artificial Analysis: performance methodology](https://artificialanalysis.ai/methodology/performance-benchmarking), on output speed and the first answer token of reasoning models
+- [OpenAI: Chat Completions reference](https://developers.openai.com/api/reference/resources/chat), with usage, `include_usage` and tool calls
+- [OpenAI: conversation state](https://developers.openai.com/api/docs/guides/conversation-state), on the Responses api
+- [Anthropic: streaming messages](https://platform.claude.com/docs/en/build-with-claude/streaming) and [vision](https://platform.claude.com/docs/en/build-with-claude/vision)
+- [Gemini: generateContent reference](https://aistudio.google.com/api-reference/generate-content), with `usageMetadata`, `inlineData` and `fileData`
+- [Ollama: OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility)
+- [LiteLLM: model cost map](https://docs.litellm.ai/docs/proxy/model_cost_map), the source of vc's built-in prices
+- [OpenTelemetry: GenAI span conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md), the emerging standard names for token usage

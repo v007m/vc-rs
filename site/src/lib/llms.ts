@@ -22,6 +22,7 @@ const SECTIONS: Array<[prefix: string, label: string]> = [
   ['reference/plugins', 'Plugins and alerts'],
   ['reference/cli', 'CLI'],
   ['guides', 'Guides'],
+  ['ai', 'Evaluating AI'],
   ['agents', 'For AI agents'],
   ['reference/diagnostics', 'Diagnostics'],
   ['reference', 'Reference'],
