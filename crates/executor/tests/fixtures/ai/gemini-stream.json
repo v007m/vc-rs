@@ -1,0 +1,6 @@
+[
+  { "event": "message", "data": { "candidates": [{ "content": { "parts": [{ "text": "Thinking it over.", "thought": true }], "role": "model" }, "index": 0 }], "usageMetadata": { "promptTokenCount": 5, "totalTokenCount": 5, "thoughtsTokenCount": 2 }, "modelVersion": "gemini-2.5-flash" } },
+  { "event": "message", "data": { "candidates": [{ "content": { "parts": [{ "text": "echo:" }], "role": "model" }, "index": 0 }], "usageMetadata": { "promptTokenCount": 5, "totalTokenCount": 8, "thoughtsTokenCount": 2, "candidatesTokenCount": 1 }, "modelVersion": "gemini-2.5-flash" } },
+  { "event": "message", "data": { "candidates": [{ "content": { "parts": [{ "text": " hello" }], "role": "model" }, "index": 0 }], "modelVersion": "gemini-2.5-flash" } },
+  { "event": "message", "data": { "candidates": [{ "content": { "parts": [{ "text": "" }], "role": "model" }, "finishReason": "MAX_TOKENS", "index": 0 }], "usageMetadata": { "promptTokenCount": 5, "candidatesTokenCount": 2, "totalTokenCount": 9, "cachedContentTokenCount": 3, "thoughtsTokenCount": 2 }, "modelVersion": "gemini-2.5-flash" } }
+]

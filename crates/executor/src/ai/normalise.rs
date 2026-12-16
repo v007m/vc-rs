@@ -8,8 +8,17 @@ use serde_json::{Map, Value};
 use super::{AiAnswer, AiMark, AiMismatch, AiStreamed, AiToolCall};
 
 /// Each provider's finish reason that has a normalised name, and that name.
-const FINISHES: [(&str, &str); 4] =
-    [("end_turn", "stop"), ("stop_sequence", "stop"), ("max_tokens", "length"), ("tool_use", "tool_calls")];
+const FINISHES: [(&str, &str); 9] = [
+    ("end_turn", "stop"),
+    ("stop_sequence", "stop"),
+    ("max_tokens", "length"),
+    ("tool_use", "tool_calls"),
+    ("max_output_tokens", "length"),
+    ("STOP", "stop"),
+    ("MAX_TOKENS", "length"),
+    ("SAFETY", "content_filter"),
+    ("RECITATION", "content_filter"),
+];
 
 /// `raw` as one of `stop`, `length`, `tool_calls` or `content_filter`, or as sent when it has no
 /// normalised name.
@@ -49,6 +58,34 @@ pub fn text(value: &Value, key: &str) -> Option<String> {
 pub fn data(message: &Map<String, Value>) -> Option<&Value> {
     message.get("data").filter(|data| data.is_object())
 }
+
+/// Hands a message's [`data`] to the handler its `type` names in `events`; other data, or none,
+/// carries nothing.
+///
+/// # Errors
+///
+/// The handler's mismatch.
+pub fn typed<R>(
+    read: &mut R,
+    message: &Map<String, Value>,
+    events: &[(&str, Handler<R>)],
+) -> Result<AiMark, AiMismatch> {
+    let Some(data) = data(message) else { return Ok(AiMark::Nothing) };
+    let kind = data["type"].as_str().unwrap_or_default();
+    events.iter().find(|(name, _)| *name == kind).map_or(Ok(AiMark::Nothing), |(_, handle)| handle(read, data))
+}
+
+/// The index at `key` of event `at`'s data, which names the part it adds to.
+///
+/// # Errors
+///
+/// A mismatch at that key when it is not a whole number.
+pub fn index(data: &Value, (at, key): (usize, &str)) -> Result<u64, AiMismatch> {
+    data[key].as_u64().ok_or_else(|| AiMismatch::new(format!("messages[{at}].data.{key}"), "the index of the part"))
+}
+
+/// What reads one kind of streamed event into `R`.
+pub type Handler<R> = fn(&mut R, &Value) -> Result<AiMark, AiMismatch>;
 
 /// A stream's answer so far, a message at a time.
 pub trait StreamRead: Default {

@@ -76,7 +76,7 @@ vibranium/
   sdks/                      typescript/ (pnpm, tsup, vitest; its core is built) and python/ (uv, hatch, pytest), then go/ and java/: planned (#100, D336; see SDKs)
   bench/
     mock/                    vc-mock-server: axum mock server; a library tests start in-process on port 0, plus a bin (D100);
-                             CRUD (`/users`, `/orders`, and a user's orders at `/users/{id}/orders`), echo, scripted, `/events` (D426), the WebSocket `/ws` (D465), the LLM apis `/v1/chat/completions`, `/v1/responses` and `/v1/messages` (D1179, `src/routes/llm*.rs`), `/graphql` with its SDL at `/graphql/schema.graphql` (D349; `vc-demo`: `src/graphql.rs`, `src/graphql_parse.rs`, over the users store; the playground serves it too; `vc-demo` also serves JSON-RPC 2.0 at `/rpc` (D1140, `src/jsonrpc.rs`) and tRPC at `/trpc/{procedure}` (D1141, `src/trpc.rs`) over that store, their calls in `src/calls.rs`), `/auth/*`, an OAuth 2.0 server (`/oauth/token`, `/oauth/authorize`) and
+                             CRUD (`/users`, `/orders`, and a user's orders at `/users/{id}/orders`), echo, scripted, `/events` (D426), the WebSocket `/ws` (D465), the LLM apis `/v1/chat/completions`, `/v1/responses`, `/v1/messages` (D1179) and Gemini's `/v1beta/models/{model}:generateContent` and `:streamGenerateContent` (D1181) (`src/routes/llm*.rs`), `/graphql` with its SDL at `/graphql/schema.graphql` (D349; `vc-demo`: `src/graphql.rs`, `src/graphql_parse.rs`, over the users store; the playground serves it too; `vc-demo` also serves JSON-RPC 2.0 at `/rpc` (D1140, `src/jsonrpc.rs`) and tRPC at `/trpc/{procedure}` (D1141, `src/trpc.rs`) over that store, their calls in `src/calls.rs`), `/auth/*`, an OAuth 2.0 server (`/oauth/token`, `/oauth/authorize`) and
                              a users OpenAPI spec in two versions (`/openapi/users-v1.yaml`, `-v2`, and `/openapi/users.yaml`,
                              switched by `POST /__openapi/users/v2`, and `/openapi/private/users.yaml`, served only
                              with `authorization: Bearer spec-reader`; files in `bench/mock/specs/`)
@@ -400,9 +400,15 @@ pub struct UsagePaths {                   // each None reads as null
 // `ai: true` is V2302. `WEBSOCKET_NOT` lists `ai`, and the other types' `Only` lists leave it out.
 
 // The executor reads the answer (`src/ai/`, D1173, D1174). Each format is a pure parse; the
-// `AiFormats` registry makes one per `AiSpec` by `format.key()` (`standard()`: openai-chat and
-// anthropic; `with(name, factory)` adds or replaces one). `normalise.rs` holds what they share:
-// the finish-reason table, the tool-call `args` rule and the token sums.
+// `AiFormats` registry makes one per `AiSpec` by `format.key()` (`standard()`: all five, `custom`
+// made with the spec's `paths`; `with(name, factory)` adds or replaces one). `normalise.rs` holds
+// what they share: the finish-reason table (Anthropic, Responses and Gemini names), the tool-call
+// `args` rule, the token sums and `streamed`, which feeds each format's own `StreamRead` a message
+// at a time. `openai-responses` reads `output` (`message` text, `function_call`s) and its events by
+// `type`; `gemini` reads `candidates[0].content.parts` (thought parts are reasoning), a stream
+// being whole chunks of that shape, and finishes `STOP` with calls as `tool_calls`; `custom`
+// reads each `paths` entry with `vc_template::select` (text a string or a `[*]` list of strings
+// joined) and no stream (a mismatch at `messages`).
 pub trait AiFormat: Debug + Send + Sync {
     fn name(&self) -> &'static str;
     fn whole(&self, body: &Value) -> Result<AiAnswer, AiMismatch>;

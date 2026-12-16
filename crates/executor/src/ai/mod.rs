@@ -3,10 +3,13 @@
 //! in the [`AiFormats`] registry.
 
 mod anthropic;
+mod custom;
 #[cfg(test)]
 mod fixtures;
+mod gemini;
 mod normalise;
 mod openai_chat;
+mod openai_responses;
 mod registry;
 
 use std::fmt;

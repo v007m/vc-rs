@@ -1,0 +1,14 @@
+{
+  "answer": "Refunds take 5 days.",
+  "status": "max_tokens",
+  "engine": "rag-v3",
+  "sources": [
+    { "id": "doc-1", "text": "Refunds are paid within 5 working days." },
+    { "id": "doc-2", "text": "Card refunds may take longer." }
+  ],
+  "steps": [
+    { "tool": "search", "input": "{\"q\": \"refund time\"}", "ref": "s1" },
+    { "tool": "rerank", "input": { "top": 2 } }
+  ],
+  "meta": { "in": 120, "out": 9, "cached": 100 }
+}

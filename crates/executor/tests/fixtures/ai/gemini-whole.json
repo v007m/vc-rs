@@ -1,0 +1,26 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          { "text": "The user wants a capital.", "thought": true },
+          { "text": "The capital of France" },
+          { "text": " is Paris." }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1210,
+    "candidatesTokenCount": 7,
+    "totalTokenCount": 1257,
+    "cachedContentTokenCount": 1024,
+    "thoughtsTokenCount": 40,
+    "promptTokensDetails": [{ "modality": "TEXT", "tokenCount": 1210 }]
+  },
+  "modelVersion": "gemini-2.5-flash",
+  "responseId": "mjrNaKmHOvDNz7IP3v-4uQo"
+}

@@ -9,7 +9,7 @@ use super::normalise::{self, Pieces, StreamRead};
 use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage};
 
 /// How one stream event is read.
-type Handler = fn(&mut Read, &Value) -> Result<AiMark, AiMismatch>;
+type Handler = normalise::Handler<Read>;
 
 /// How one block delta is read.
 type Delta = fn(&mut Read, &Value) -> AiMark;
@@ -137,7 +137,7 @@ impl Read {
         if block["type"] != "tool_use" {
             return Ok(AiMark::Nothing);
         }
-        let index = self.index(data)?;
+        let index = normalise::index(data, (self.at, "index"))?;
         self.calls.entry(index).or_default().add((&block["id"], &block["name"]), &Value::Null);
         Ok(AiMark::Answer)
     }
@@ -148,7 +148,7 @@ impl Read {
         let kind = delta["type"].as_str().unwrap_or_default();
         let mark = DELTAS.iter().find(|(name, _)| *name == kind).map_or(AiMark::Nothing, |(_, read)| read(self, delta));
         if let Some(piece) = delta.get("partial_json") {
-            let index = self.index(data)?;
+            let index = normalise::index(data, (self.at, "index"))?;
             self.calls.entry(index).or_default().add((&Value::Null, &Value::Null), piece);
         }
         Ok(mark)
@@ -169,21 +169,13 @@ impl Read {
     fn error(&mut self, data: &Value) -> Result<AiMark, AiMismatch> {
         Err(AiMismatch::reported(format!("messages[{}].data.error", self.at), &data["error"]))
     }
-
-    fn index(&self, data: &Value) -> Result<u64, AiMismatch> {
-        data["index"]
-            .as_u64()
-            .ok_or_else(|| AiMismatch::new(format!("messages[{}].data.index", self.at), "a block index"))
-    }
 }
 
 impl StreamRead for Read {
     /// Takes in event `at`, by its data's `type`.
     fn message(&mut self, at: usize, message: &Map<String, Value>) -> Result<AiMark, AiMismatch> {
-        let Some(data) = normalise::data(message) else { return Ok(AiMark::Nothing) };
         self.at = at;
-        let kind = data["type"].as_str().unwrap_or_default();
-        EVENTS.iter().find(|(name, _)| *name == kind).map_or(Ok(AiMark::Nothing), |(_, read)| read(self, data))
+        normalise::typed(self, message, &EVENTS)
     }
 
     fn answer(self) -> Result<AiAnswer, AiMismatch> {

@@ -7,7 +7,10 @@ use vc_model::{AiFormatName, AiSpec};
 
 use super::AiFormat;
 use super::anthropic::Anthropic;
+use super::custom::Custom;
+use super::gemini::Gemini;
 use super::openai_chat::OpenaiChat;
+use super::openai_responses::OpenaiResponses;
 
 /// Makes the format an api's block names; it takes the block because `custom` reads its `paths`.
 pub type AiFormatFactory = fn(&AiSpec) -> Arc<dyn AiFormat>;
@@ -24,7 +27,10 @@ impl AiFormats {
     pub fn standard() -> Self {
         Self::default()
             .with(AiFormatName::OpenaiChat.key(), |_| Arc::new(OpenaiChat))
+            .with(AiFormatName::OpenaiResponses.key(), |_| Arc::new(OpenaiResponses))
             .with(AiFormatName::Anthropic.key(), |_| Arc::new(Anthropic))
+            .with(AiFormatName::Gemini.key(), |_| Arc::new(Gemini))
+            .with(AiFormatName::Custom.key(), |spec| Arc::new(Custom::new(spec)))
     }
 
     /// These formats and `name`, made by `factory`, in place of any format of that name.

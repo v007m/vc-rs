@@ -12,6 +12,7 @@ mod jwt;
 mod jwt_token;
 mod llm;
 mod llm_anthropic;
+mod llm_gemini;
 mod llm_openai;
 mod oauth;
 mod openapi;
@@ -51,6 +52,7 @@ pub fn router(store: &Store, extra: Router) -> Router {
         .merge(jwt::routes())
         .merge(jwt_token::routes())
         .merge(llm_anthropic::routes())
+        .merge(llm_gemini::routes())
         .merge(llm_openai::routes())
         .merge(oauth::routes(store))
         .merge(openapi::routes(store))

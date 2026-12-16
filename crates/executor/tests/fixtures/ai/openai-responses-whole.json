@@ -1,0 +1,29 @@
+{
+  "id": "resp_67ccd3a9da748190baa7f1570fe91ac604becb25c45c1d41",
+  "object": "response",
+  "created_at": 1741476777,
+  "status": "completed",
+  "error": null,
+  "incomplete_details": null,
+  "model": "o4-mini-2025-04-16",
+  "output": [
+    { "id": "rs_67ccd3b6", "type": "reasoning", "summary": [{ "type": "summary_text", "text": "The user asks for a capital." }] },
+    {
+      "type": "message",
+      "id": "msg_67ccd3acc8d48190a77525dc6de64b4104becb25c45c1d41",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        { "type": "output_text", "text": "The capital of France", "annotations": [] },
+        { "type": "output_text", "text": " is Paris.", "annotations": [] }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 328,
+    "input_tokens_details": { "cached_tokens": 256 },
+    "output_tokens": 52,
+    "output_tokens_details": { "reasoning_tokens": 40 },
+    "total_tokens": 380
+  }
+}
