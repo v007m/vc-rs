@@ -54,7 +54,9 @@ impl PluginTransport {
 
     /// The plugin `plugin`; otherwise why there is none (V5118).
     fn host(&self, plugin: &str) -> Result<&Arc<dyn PluginHost>, TransportError> {
-        let why = |reason: &str| TransportError::Plugin(PluginError::Start { plugin: plugin.to_owned(), reason: reason.to_owned() });
+        let why = |reason: &str| {
+            TransportError::Plugin(PluginError::Start { plugin: plugin.to_owned(), reason: reason.to_owned() })
+        };
         if let Some(reason) = self.unusable.get(plugin) {
             return Err(why(reason));
         }
@@ -68,7 +70,8 @@ impl PluginTransport {
         answer::granted(&envelope, (&plugin, &host.manifest().permissions.secrets), &self.secrets)?;
         let attempt = attempt(&envelope);
         let started = Instant::now();
-        let answered = host.call(SEND_METHOD, envelope, attempt + GRACE).await.map_err(|error| failed(error, attempt))?;
+        let answered =
+            host.call(SEND_METHOD, envelope, attempt + GRACE).await.map_err(|error| failed(error, attempt))?;
         let response = answer::response(&plugin, answered, ctx.body_limit)?;
         let total = started.elapsed();
         let timing = Timing { first_byte: total, total, ..Timing::default() };

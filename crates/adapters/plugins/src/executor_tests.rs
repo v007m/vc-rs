@@ -115,7 +115,11 @@ impl PluginHost for StallsWhenAsked {
     async fn call(&self, method: &str, params: Value, deadline: Duration) -> Result<Value, PluginError> {
         if params["request"]["stall"] == true {
             tokio::time::sleep(deadline).await;
-            return Err(PluginError::Deadline { plugin: self.0.id.clone(), method: method.to_owned(), after: deadline });
+            return Err(PluginError::Deadline {
+                plugin: self.0.id.clone(),
+                method: method.to_owned(),
+                after: deadline,
+            });
         }
         Ok(json!({"body": "ok"}))
     }

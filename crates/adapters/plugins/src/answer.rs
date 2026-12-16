@@ -43,9 +43,11 @@ fn holds(json: &Value, value: &str) -> bool {
 /// `answer` as a response: `status` a whole number from 100 to 999 (200 when absent), `headers`
 /// an object of text, `body` any JSON (a string is a text body). Anything else is V5141.
 pub fn response(plugin: &str, answer: Value, limit: Size) -> Result<HttpResponse, TransportError> {
-    let shapeless = |reason: &str| TransportError::NotAResponse { plugin: plugin.to_owned(), reason: reason.to_owned() };
+    let shapeless =
+        |reason: &str| TransportError::NotAResponse { plugin: plugin.to_owned(), reason: reason.to_owned() };
     let Value::Object(mut answer) = answer else { return Err(shapeless("it is not an object")) };
-    let status = status(answer.get("status")).ok_or_else(|| shapeless("`status` is not a whole number from 100 to 999"))?;
+    let status =
+        status(answer.get("status")).ok_or_else(|| shapeless("`status` is not a whole number from 100 to 999"))?;
     let headers = headers(answer.get("headers")).map_err(|reason| shapeless(&reason))?;
     let body = body(answer.remove("body"));
     let wire_size = u64::try_from(body.len()).unwrap_or(u64::MAX);
