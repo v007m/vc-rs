@@ -27,7 +27,7 @@ for `logprobs: true` on a format without them, the fix asks for `samples: 20` in
 
 ## Wrong
 
-```yaml skip title="services/judges/judges.api.yaml"
+```yaml wrong V2219 title="services/judges/judges.api.yaml"
 baseUrl: https://api.openai.com
 apis:
   - id: strict
@@ -36,7 +36,7 @@ apis:
     body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml wrong V2219 title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -47,7 +47,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/answers.test.yaml"
+```yaml wrong V2219 title="services/assistant/answers.test.yaml"
 tests:
   - id: answersOnTopic
     call: assistant#ask
@@ -65,7 +65,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/judges/judges.api.yaml"
+```yaml title="services/judges/judges.api.yaml"
 baseUrl: https://api.openai.com
 ai:
   format: openai-chat
@@ -76,7 +76,7 @@ apis:
     body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -87,7 +87,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/answers.test.yaml"
+```yaml title="services/assistant/answers.test.yaml"
 tests:
   - id: answersOnTopic
     call: assistant#ask

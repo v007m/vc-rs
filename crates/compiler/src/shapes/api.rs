@@ -30,7 +30,7 @@ shape! {
         types::key("grpc", Ty::Obj(grpc)).doc("The service the file's `grpc` apis call; only on a `type: grpc` file"),
         types::key("jsonrpc", Ty::Obj(jsonrpc)).doc("Defaults for the file's `jsonrpc` apis; only on a `type: jsonrpc` file"),
         types::key("ai", Ty::Obj(ai::ai)).doc("How the file's `http` and `sse` apis read a model's answer; each api's own `ai` keys win"),
-        types::key("apis", Ty::List(&Ty::Obj(api))).doc("The apis"),
+        types::key("apis", Ty::List(&Ty::Obj(api))).scope(Scope::PROMPT).doc("The apis"),
     ])
     .renamed(&[common::FILE_ID])
 }

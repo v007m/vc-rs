@@ -4,7 +4,8 @@ use serde_json::Value;
 
 use crate::{
     Action, Api, ApiGroup, ApiId, AuthDef, AuthId, Config, Dataset, DatasetId, FileId, GeneratorDef, HookModules,
-    LoadScenario, Profile, ProfileId, RunBlocks, SourceFiles, StringTable, Sym, Test, TestFile, TestId,
+    LoadScenario, Profile, ProfileId, Rubric, RubricId, RunBlocks, SourceFiles, StringTable, Sym, Test, TestFile,
+    TestId,
 };
 
 /// Everything `vc check` produced, frozen and shared read-only as `Arc<Program>`.
@@ -55,6 +56,9 @@ pub struct Program {
     /// `FileDescriptorSet`, imports included, by the file's project path.
     #[serde(default)]
     pub descriptors: IndexMap<String, Vec<u8>>,
+    /// The rubrics the program's `judge` scores grade against, presets included, by ID (D1236).
+    #[serde(default)]
+    pub rubrics: IndexMap<RubricId, Rubric>,
 }
 
 impl Program {

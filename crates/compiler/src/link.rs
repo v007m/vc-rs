@@ -26,15 +26,18 @@ mod hooks;
 mod ids;
 mod jwt;
 mod layer;
+mod model_scores;
 mod path_rule;
 mod plugin_blocks;
 mod plugin_types;
 mod project;
+mod prompt_root;
 mod protocol_checks;
 mod protocol_keys;
 mod protocol_needs;
 mod refs;
 mod reports_dir;
+mod rubrics;
 mod saves;
 mod schedules;
 mod score_values;
@@ -69,11 +72,12 @@ pub use data::DataWanted;
 pub use jwt::{ShortSecret, literal_keys as jwt_keys, short_secrets as hmac_short_secrets};
 pub use path_rule::{PATH_RULE, close_names};
 pub use project::{
-    Project, Source, TEST_BLOCKS, actions, list, one_or_more, protocol, schedules, text, tls_clients, whole_lines,
+    Item, Project, Source, TEST_BLOCKS, actions, first_key, list, one_or_more, protocol, schedules, text, tls_clients,
+    whole_lines,
 };
-pub use scores::entries as score_entries;
+pub use scores::{entries as score_entries, subjects as score_subjects};
 pub use sigv4::{scopes as sigv4_scopes, secrets as sigv4_secrets};
-pub use tls::{literals as tls_literals, masked};
+pub use tls::{host_of, literals as tls_literals, masked};
 pub use uses::piece_refs;
 
 use crate::PluginTypes;
@@ -202,6 +206,8 @@ fn always(
     diagnostics.extend(ai_prices::check(project));
     diagnostics.extend(ai_reads::check(project));
     diagnostics.extend(scores::check(project));
+    diagnostics.extend(model_scores::check(project, data));
+    diagnostics.extend(prompt_root::check(project));
     diagnostics.extend(ai_load::check(project));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));

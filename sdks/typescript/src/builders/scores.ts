@@ -69,6 +69,29 @@ export type ScoreEntry = Common &
     | { readonly scorer: 'refusal'; readonly refused: Valueish; readonly phrases?: Texts }
     | { readonly scorer: 'leak'; readonly secret: Valueish; readonly limit?: number }
     | { readonly scorer: 'choice'; readonly value: Valueish; readonly options?: Texts }
+    | {
+        readonly scorer: 'judge';
+        /** The judge api, a literal reference: `judges#strict`. */
+        readonly judge: string;
+        /** A preset's ID, or a project rubric's from `rubrics/<name>.yaml`. */
+        readonly rubric: string;
+        readonly mode?: 'single' | 'reference' | 'pairwise';
+        readonly question?: string;
+        readonly contexts?: Valueish;
+        readonly reference?: string;
+        readonly against?: string;
+        readonly criteria?: string;
+        /** From 1 to 32; the score is the mean. */
+        readonly samples?: number;
+        readonly logprobs?: boolean;
+      }
+    | {
+        readonly scorer: 'embedding';
+        /** The embeddings api, a literal reference: `embeddings#small`. */
+        readonly api: string;
+        /** The text the answer is compared with. */
+        readonly expected: string;
+      }
   );
 
 /** A built-in scorer, as an entry's `scorer` names it. */

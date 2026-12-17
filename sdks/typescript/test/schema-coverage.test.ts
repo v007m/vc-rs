@@ -183,6 +183,20 @@ const scoreEntries: ScoreEntry[] = [
   { scorer: 'refusal', refused: true, phrases: ['I must decline'] },
   { scorer: 'leak', secret: 's3cret', limit: 0.9 },
   { scorer: 'choice', value: 'B', options: ['A', 'B'] },
+  {
+    scorer: 'judge',
+    judge: 'judges#strict',
+    rubric: 'correctness',
+    mode: 'reference',
+    question: '${var.question}',
+    contexts: '${response.body.sources}',
+    reference: 'Refunds take 5 to 7 working days.',
+    against: '${step.baseline.ai.text}',
+    criteria: 'Names the card.',
+    samples: 3,
+    logprobs: true,
+  },
+  { scorer: 'embedding', api: 'embeddings#small', expected: 'Refunds take 5 to 7 working days.' },
 ];
 const scored = (entry: ScoreEntry): unknown => at(checks(score('x', entry)), 'scores', 'x');
 

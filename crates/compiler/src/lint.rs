@@ -128,6 +128,7 @@ impl LintRegistry {
             Box::new(ai::UnknownPrices),
             Box::new(ai::StreamsOverHttp),
             Box::new(scores::IdleThresholds),
+            Box::new(scores::SelfJudges),
         ];
         Self { lints }
     }

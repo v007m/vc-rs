@@ -126,12 +126,7 @@ fn to_sse(source: &Source<'_>, api: &Node) -> Option<TextEdit> {
     if let Some(typed) = api.entry("type") {
         return Some(TextEdit::replace(typed.value.span, "sse"));
     }
-    let start = api.entries().first()?.key_span.start.offset;
-    let line = source.text.get(..start)?.rfind('\n').map_or(0, |at| at + 1);
-    let before = source.text.get(line..start)?;
-    let indent: String = before.chars().map(|_| ' ').collect();
-    let block = !before.contains('{');
-    block.then(|| TextEdit { file: source.file, range: start..start, new_text: format!("type: sse\n{indent}") })
+    link::first_key(source, api, "type: sse")
 }
 
 #[cfg(test)]

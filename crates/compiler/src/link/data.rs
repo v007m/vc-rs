@@ -20,6 +20,7 @@ use super::body_schema;
 use super::path_rule::PATH_RULE;
 use super::project;
 use super::project::{Project, Source};
+use super::rubrics::Rubrics;
 use super::uses;
 use crate::cache::CacheEntry;
 use crate::graphql::{self, Documents};
@@ -56,6 +57,7 @@ pub struct Data<'a> {
     files: &'a SourceFiles,
     documents: Documents<'a>,
     protos: Protos,
+    rubrics: Rubrics,
     /// Whether the project's other files were listed, so every dataset is known.
     pub complete: bool,
 }
@@ -85,8 +87,9 @@ impl<'a> Data<'a> {
                 Err(diagnostic) => diagnostics.push(*diagnostic),
             }
         }
-        let protos = Protos::new(project, files);
-        let data = Self { given, sets, files, documents, protos, complete: assets.is_some() };
+        let (protos, rubrics) = (Protos::new(project, files), Rubrics::new(&given, assets));
+        diagnostics.extend(rubrics.problems().iter().cloned());
+        let data = Self { given, sets, files, documents, protos, rubrics, complete: assets.is_some() };
         diagnostics.extend(data.sets.values().filter_map(|set| data.not_rows(set)));
         (data, diagnostics)
     }
@@ -129,6 +132,11 @@ impl<'a> Data<'a> {
         &self.protos
     }
 
+    /// The project's rubrics (D1236).
+    pub const fn rubrics(&self) -> &Rubrics {
+        &self.rubrics
+    }
+
     /// The data files the project names and the compile was not given.
     pub fn wanted(&self, project: &Project<'_>, assets: Option<&BTreeSet<SourcePath>>) -> Vec<DataWanted> {
         let mut wanted: BTreeMap<String, Option<SourcePath>> = BTreeMap::new();
@@ -146,6 +154,7 @@ impl<'a> Data<'a> {
         }
         let protos = assets.map(|assets| grpc::wanted(project, assets)).unwrap_or_default();
         wanted.extend(protos.into_iter().map(|path| (path, None)));
+        wanted.extend(self.rubrics.paths().map(|path| (path.to_owned(), None)));
         let given =
             |path: &str| self.given.contains_key(path) || self.document(path).is_some() || self.protos.has(path);
         let missing = wanted.into_iter().filter(|(path, _)| !given(path));

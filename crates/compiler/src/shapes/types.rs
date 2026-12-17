@@ -79,7 +79,7 @@ pub enum Unit {
 
 /// Roots a key makes available to the templates under it (D125).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Scope(u8);
+pub struct Scope(u16);
 
 impl Scope {
     /// Nothing beyond the roots available everywhere.
@@ -102,6 +102,8 @@ impl Scope {
     /// Beside `command`: with [`Scope::CALL`], `command` takes the place of `response` and
     /// `request` (D1149).
     pub const COMMAND: Self = Self(1 << 7);
+    /// `prompt`: an api, whose request reads it when a model score names the api (D1234).
+    pub const PROMPT: Self = Self(1 << 8);
 
     /// Both scopes.
     #[must_use]

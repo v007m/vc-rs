@@ -6,7 +6,8 @@ import { type Matcher } from './matchers.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 export type ApiType = 'http' | 'graphql' | 'sse' | 'websocket' | 'grpc' | 'jsonrpc';
-export type AiFormat = 'openai-chat' | 'openai-responses' | 'anthropic' | 'gemini' | 'custom';
+export type AiFormat =
+  'openai-chat' | 'openai-responses' | 'anthropic' | 'gemini' | 'custom' | 'openai-embeddings';
 
 /** Where a `custom` answer's parts sit in the body, as `body.match` paths. */
 export interface AiPaths {

@@ -14,7 +14,9 @@ from vibranium._site import capture_site
 HttpMethod: TypeAlias = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 ApiType: TypeAlias = Literal["http", "graphql", "sse", "websocket", "grpc", "jsonrpc"]
 HookRef: TypeAlias = str | InlineFunction
-AiFormat: TypeAlias = Literal["openai-chat", "openai-responses", "anthropic", "gemini", "custom"]
+AiFormat: TypeAlias = Literal[
+    "openai-chat", "openai-responses", "anthropic", "gemini", "custom", "openai-embeddings"
+]
 
 
 def fn_list(refs: Sequence[HookRef]) -> Valueish:

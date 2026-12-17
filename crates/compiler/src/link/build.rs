@@ -24,6 +24,7 @@ mod jsonrpc;
 mod load;
 #[cfg(test)]
 mod load_tests;
+mod models;
 mod plugin;
 mod protocol;
 mod read;
@@ -126,7 +127,8 @@ impl<'a> Build<'_, 'a> {
         for node in project::list(source.root, "apis") {
             let Some(id) = project::text(node, "id") else { continue };
             let id = ApiId::new(self.sym(&source.full(id))?);
-            self.api_expects.insert(id, expect::read(source, node.get("expect"), Origin::Api(id)));
+            let expect = self.expect(source, node.get("expect"), Origin::Api(id))?;
+            self.api_expects.insert(id, expect);
         }
         Ok(())
     }

@@ -35,6 +35,8 @@ Scorer: TypeAlias = Literal[
     "refusal",
     "leak",
     "choice",
+    "judge",
+    "embedding",
 ]
 
 

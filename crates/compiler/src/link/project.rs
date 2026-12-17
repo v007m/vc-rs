@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
+use vc_diagnostics::TextEdit;
 use vc_model::{FileKind, Protocol, SourceFile, SourceFileId, SourceSpan, StringTable};
 use vc_parser::{Entry, Node};
 
@@ -235,4 +236,15 @@ pub fn whole_lines(text: &str, entry: &Entry) -> Option<Range<usize>> {
     let end = entry.value.span.end.offset;
     let after = text.get(end..)?.find('\n').map_or(text.len(), |at| end + at + 1);
     Some(line..after)
+}
+
+/// The edit that writes `entry` (`type: sse`) as the first key of `node`, a block map in
+/// `source`; a flow map gets none.
+pub fn first_key(source: &Source<'_>, node: &Node, entry: &str) -> Option<TextEdit> {
+    let start = node.entries().first()?.key_span.start.offset;
+    let line = source.text.get(..start)?.rfind('\n').map_or(0, |at| at + 1);
+    let before = source.text.get(line..start)?;
+    let indent: String = before.chars().map(|_| ' ').collect();
+    let block = !before.contains('{');
+    block.then(|| TextEdit { file: source.file, range: start..start, new_text: format!("{entry}\n{indent}") })
 }

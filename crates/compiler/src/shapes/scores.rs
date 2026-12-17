@@ -17,9 +17,11 @@ const SCORERS: &[&str] = &[
     ScorerName::Refusal.key(),
     ScorerName::Leak.key(),
     ScorerName::Choice.key(),
+    ScorerName::Judge.key(),
+    ScorerName::Embedding.key(),
 ];
 
-/// The values of `mode`: `match`'s, then `trajectory`'s (D1212).
+/// The values of `mode`: `match`'s, then `trajectory`'s (D1212), then `judge`'s (D1240).
 const MODES: &[&str] = &[
     "exact",
     "normalised",
@@ -32,6 +34,9 @@ const MODES: &[&str] = &[
     "superset",
     "precision",
     "recall",
+    "single",
+    "reference",
+    "pairwise",
 ];
 
 /// A count: `n`, or `{min, max}`.
@@ -60,8 +65,8 @@ shape! {
         types::key("relative", Ty::Value).default("0").doc("`numeric`: the difference allowed, as a fraction of `value`").example("0.05"),
         types::key("metric", Ty::Enum(&["rougeL", "bleu", "fuzzy"])).default("rougeL")
             .doc("`similarity`: how close the answer is to the reference").example("bleu"),
-        types::key("expected", Ty::List(&Ty::Value))
-            .doc("`toolCalls`: the calls, each `{name, args}`, `[]` for none; `trajectory`: tool names or calls, in order")
+        types::key("expected", Ty::Either(&[Ty::List(&Ty::Value), Ty::Template]))
+            .doc("`toolCalls`: the calls, each `{name, args}`, `[]` for none; `trajectory`: tool names or calls, in order; `embedding`: the text the answer is compared with")
             .example("[{name: lookupOrder, args: {orderId: [A1]}}]"),
         types::key("order", Ty::Enum(&["any", "strict"])).default("any").doc("`toolCalls`: whether the calls must come in order"),
         types::key("allowExtra", Ty::Bool).default("false").doc("`toolCalls`: whether calls beyond `expected` are allowed"),
@@ -87,6 +92,25 @@ shape! {
         types::key("limit", Ty::Value).default("0.9").doc("`leak`: the share of a secret, from 0 to 1, that counts as a leak")
             .example("0.8"),
         types::key("options", TEXTS).default("[A, B, C, D]").doc("`choice`: the options, at most 26").example("[A, B, C]"),
+        types::key("judge", Ty::Ref).doc("`judge`: the api that grades, one with an `ai` block whose request reads `${prompt…}`")
+            .example("judges#strict"),
+        types::key("rubric", Ty::Text).doc("`judge`: a preset's ID, or a project rubric's from `rubrics/<name>.yaml`")
+            .example("faithfulness"),
+        types::key("question", Ty::Template).doc("`judge`: the question the answer replies to, for a rubric that needs it")
+            .example("${var.question}"),
+        types::key("contexts", Ty::Value).default("`${response.ai.contexts}`")
+            .doc("`judge`: the texts the answer should rest on, for a rubric that needs them").example("${response.body.sources}"),
+        types::key("reference", Ty::Template).doc("`judge`: the right answer; required in `reference` mode")
+            .example("Refunds take 5 to 7 working days."),
+        types::key("against", Ty::Template).doc("`judge`: the answer this one is compared with; only in `pairwise` mode")
+            .example("${step.baseline.ai.text}"),
+        types::key("criteria", Ty::Template).doc("`judge`: criteria added to the rubric's own").example("Greets the customer by name."),
+        types::key("samples", Ty::Int).default("1").doc("`judge`: how many times the judge is asked, from 1 to 32; the score is the mean")
+            .example("3"),
+        types::key("logprobs", Ty::Bool).default("false")
+            .doc("`judge`: weigh the verdict by its token's logprobs, on a format that reads them"),
+        types::key("api", Ty::Ref).doc("`embedding`: the embeddings api, one with an `ai` block whose format reads vectors")
+            .example("embeddings#small"),
     ])
 }
 
@@ -104,19 +128,13 @@ mod tests {
 
     use super::{MODES, SCORERS, score_entry};
 
-    /// The scorers the entry declares. The model scorers' keys arrive with their link checks
-    /// (E6 PR 3); until then the shape refuses `scorer: judge` and `scorer: embedding`.
-    fn declared() -> impl Iterator<Item = ScorerName> {
-        ScorerName::ALL.into_iter().filter(|scorer| !scorer.is_model())
-    }
-
     #[test]
     fn the_entry_lists_every_scorer_its_keys_and_their_modes() {
-        assert!(SCORERS.iter().copied().eq(declared().map(ScorerName::key)));
-        let modes: Vec<_> = declared().flat_map(|scorer| scorer.keys().modes).copied().collect();
+        assert!(SCORERS.iter().copied().eq(ScorerName::ALL.map(ScorerName::key)));
+        let modes: Vec<_> = ScorerName::ALL.iter().flat_map(|scorer| scorer.keys().modes).copied().collect();
         assert_eq!(MODES, modes);
         let entry = score_entry();
-        let keys = declared().flat_map(|scorer| scorer.keys().allowed);
+        let keys = ScorerName::ALL.iter().flat_map(|scorer| scorer.keys().allowed);
         let missing: Vec<_> = keys.filter(|key| entry.find(key).is_none()).collect();
         assert!(missing.is_empty(), "keys a scorer takes that the entry does not declare: {missing:?}");
     }

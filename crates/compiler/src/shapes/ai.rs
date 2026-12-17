@@ -13,6 +13,7 @@ const FORMATS: &[&str] = &[
     AiFormatName::Anthropic.key(),
     AiFormatName::Gemini.key(),
     AiFormatName::Custom.key(),
+    AiFormatName::OpenaiEmbeddings.key(),
 ];
 
 /// An api's `ai`: a block, or `false` to read no answer where its file's block would apply.
@@ -22,7 +23,7 @@ shape! {
     /// `ai`: on an api, or on its file as every api's default (D1173).
     ai = Shape::new("aiBlock", "How a model's answer is read from the response, into `response.ai`", &[
         types::key("format", Ty::Enum(FORMATS)).default("the file's; required on one of the two")
-            .doc("The provider's answer shape: a whole body, or an `sse` api's stream; `custom` reads whole bodies by `paths`").example("openai-chat"),
+            .doc("The provider's answer shape: a whole body, or an `sse` api's stream; `custom` reads whole bodies by `paths`; `openai-embeddings` reads an embeddings api's vectors").example("openai-chat"),
         types::key("price", Ty::Template).default("the answer's model")
             .doc("The price table's key the call's cost is worked out with").example("gpt-4o-mini"),
         types::key("paths", Ty::Obj(paths)).doc("Where a `custom` body holds each part; only with `format: custom`"),

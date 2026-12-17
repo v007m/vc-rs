@@ -11,7 +11,7 @@ use vc_model::{FileKind, ScorerName};
 use vc_parser::{Entry, Node};
 
 use super::ai_reads::Answers;
-use super::project::{self, Project, Source};
+use super::project::{self, Item, Project, Source};
 use super::protocol_keys::{self, remove_fix};
 use super::{saves, score_values};
 use crate::{shape_check, shapes, suggest};
@@ -36,6 +36,23 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 /// Every `expect.scores` entry of `source`, for the lints.
 pub fn entries<'n>(source: &Source<'n>) -> Vec<&'n Entry> {
     holders(source).into_iter().filter_map(|(holder, _)| holder.get("expect")).flat_map(scored).collect()
+}
+
+/// Every `expect.scores` entry of `source`, each with the api whose answer it scores: the api it
+/// is written on, or the one its call reaches; `None` on a test's `defaults`.
+pub fn subjects<'a>(project: &Project<'a>, source: &Source<'a>) -> Vec<(&'a Entry, Option<Item<'a>>)> {
+    let mut found = Vec::new();
+    for (holder, is_api) in holders(source) {
+        let subject = if is_api { own(project, source, holder) } else { saves::called(project, (source, holder)) };
+        let entries = holder.get("expect").map(scored).unwrap_or_default();
+        found.extend(entries.iter().map(|entry| (entry, subject)));
+    }
+    found
+}
+
+/// The api `node` itself, by its ID.
+fn own<'a>(project: &Project<'a>, source: &Source<'_>, node: &Node) -> Option<Item<'a>> {
+    project.apis.get(&source.full(project::text(node, "id")?)).copied()
 }
 
 /// The maps of `source` that hold an `expect`, each with whether it is an api.

@@ -303,6 +303,7 @@ const SCOPE_ROOTS: &[(Scope, AddRoots)] = &[
     (Scope::LOOP, Roots::in_loop),
     (Scope::FOR_EACH, Roots::in_for_each),
     (Scope::FIELD, Roots::in_redact_rule),
+    (Scope::PROMPT, Roots::with_prompt),
 ];
 
 /// The roots a setting rendered once when the run starts reads (D350).

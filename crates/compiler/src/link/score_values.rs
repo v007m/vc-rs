@@ -2,7 +2,7 @@
 //! numbers, so whether an entry gates is known at `vc check`; a scorer's own numbers may be a
 //! `${…}` instead. A literal that is not a number, or a `refused` that is not `true` or `false`,
 //! is V2302; a number out of its range, a count range that runs backwards, a `choice` value none
-//! of its options, and more than 26 options are V2218; a literal `match` pattern that does not
+//! of its options, more than 26 options, and a judge's `samples` outside 1 to 32 are V2218; a literal `match` pattern that does not
 //! compile is V2306. A value rendered at run time is the scorer's to judge.
 
 use vc_diagnostics::{Code, Diagnostic};
@@ -31,15 +31,19 @@ const BOUNDS: [Bound; 5] = [
 type OwnCheck = fn(&Node) -> Vec<Diagnostic>;
 
 /// The checks only one scorer's keys need.
-const OWN_CHECKS: [(ScorerName, OwnCheck); 4] = [
+const OWN_CHECKS: [(ScorerName, OwnCheck); 5] = [
     (ScorerName::Match, patterns),
     (ScorerName::Constraints, counts),
     (ScorerName::Refusal, refused),
     (ScorerName::Choice, choice),
+    (ScorerName::Judge, samples),
 ];
 
 /// The most options a `choice` score takes, one per letter (D1206).
 const MOST_OPTIONS: usize = 26;
+
+/// The most times a judge is asked for one score (D1241).
+const MOST_SAMPLES: i64 = 32;
 
 /// The options of a `choice` score that writes none.
 const LETTERS: [&str; 4] = ["A", "B", "C", "D"];
@@ -140,6 +144,18 @@ fn choice(node: &Node) -> Vec<Diagnostic> {
     };
     let diagnostic = Diagnostic::new(Code::V2218, value.span, format!("`{picked}` is none of the options"));
     vec![diagnostic.label("not an option").help(format!("the options are {}", suggest::quoted(&texts)))]
+}
+
+/// V2218 at a `samples` outside 1 to 32.
+fn samples(node: &Node) -> Vec<Diagnostic> {
+    let Some(value) = node.get("samples") else { return Vec::new() };
+    let Some(count) = literal(value).and_then(|text| text.parse::<i64>().ok()) else { return Vec::new() };
+    if (1..=MOST_SAMPLES).contains(&count) {
+        return Vec::new();
+    }
+    let message = format!("`samples` is from 1 to {MOST_SAMPLES}, found `{count}`");
+    let diagnostic = Diagnostic::new(Code::V2218, value.span, message).label("out of range");
+    vec![diagnostic.help(format!("ask the judge from 1 to {MOST_SAMPLES} times; each sample is one call"))]
 }
 
 /// V2306 at each literal pattern of a `match` score in `regex` mode that does not compile.

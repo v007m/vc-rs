@@ -5,13 +5,14 @@
       "description": "How a model's answer is read from the response, into `response.ai`",
       "properties": {
         "format": {
-          "description": "The provider's answer shape: a whole body, or an `sse` api's stream; `custom` reads whole bodies by `paths`",
+          "description": "The provider's answer shape: a whole body, or an `sse` api's stream; `custom` reads whole bodies by `paths`; `openai-embeddings` reads an embeddings api's vectors",
           "enum": [
             "openai-chat",
             "openai-responses",
             "anthropic",
             "gemini",
-            "custom"
+            "custom",
+            "openai-embeddings"
           ],
           "examples": [
             "openai-chat"
@@ -1034,10 +1035,24 @@
       "additionalProperties": false,
       "description": "A score for a model's answer: a scorer, what it scores, and whether it gates",
       "properties": {
+        "against": {
+          "description": "`judge`: the answer this one is compared with; only in `pairwise` mode",
+          "examples": [
+            "${step.baseline.ai.text}"
+          ],
+          "type": "string"
+        },
         "allowExtra": {
           "default": false,
           "description": "`toolCalls`: whether calls beyond `expected` are allowed",
           "type": "boolean"
+        },
+        "api": {
+          "description": "`embedding`: the embeddings api, one with an `ai` block whose format reads vectors",
+          "examples": [
+            "embeddings#small"
+          ],
+          "type": "string"
         },
         "bullets": {
           "description": "`constraints`: lines starting `*` or `-`",
@@ -1059,6 +1074,19 @@
           "description": "`match`: whether case counts; ignored under `normalised`",
           "type": "boolean"
         },
+        "contexts": {
+          "description": "`judge`: the texts the answer should rest on, for a rubric that needs them",
+          "examples": [
+            "${response.body.sources}"
+          ]
+        },
+        "criteria": {
+          "description": "`judge`: criteria added to the rubric's own",
+          "examples": [
+            "Greets the customer by name."
+          ],
+          "type": "string"
+        },
         "endsWith": {
           "description": "`constraints`: the answer's end",
           "examples": [
@@ -1079,7 +1107,16 @@
           "type": "array"
         },
         "expected": {
-          "description": "`toolCalls`: the calls, each `{name, args}`, `[]` for none; `trajectory`: tool names or calls, in order",
+          "anyOf": [
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "`toolCalls`: the calls, each `{name, args}`, `[]` for none; `trajectory`: tool names or calls, in order; `embedding`: the text the answer is compared with",
           "examples": [
             [
               {
@@ -1091,9 +1128,7 @@
                 "name": "lookupOrder"
               }
             ]
-          ],
-          "items": {},
-          "type": "array"
+          ]
         },
         "includes": {
           "description": "`constraints`: texts the answer holds, in any case",
@@ -1112,11 +1147,23 @@
           "description": "`constraints`: the answer, code fence stripped, is JSON",
           "type": "boolean"
         },
+        "judge": {
+          "description": "`judge`: the api that grades, one with an `ai` block whose request reads `${prompt…}`",
+          "examples": [
+            "judges#strict"
+          ],
+          "type": "string"
+        },
         "limit": {
           "description": "`leak`: the share of a secret, from 0 to 1, that counts as a leak",
           "examples": [
             0.8
           ]
+        },
+        "logprobs": {
+          "default": false,
+          "description": "`judge`: weigh the verdict by its token's logprobs, on a format that reads them",
+          "type": "boolean"
         },
         "loose": {
           "default": false,
@@ -1148,7 +1195,10 @@
             "subset",
             "superset",
             "precision",
-            "recall"
+            "recall",
+            "single",
+            "reference",
+            "pairwise"
           ],
           "examples": [
             "contains"
@@ -1214,6 +1264,20 @@
           },
           "type": "array"
         },
+        "question": {
+          "description": "`judge`: the question the answer replies to, for a rubric that needs it",
+          "examples": [
+            "${var.question}"
+          ],
+          "type": "string"
+        },
+        "reference": {
+          "description": "`judge`: the right answer; required in `reference` mode",
+          "examples": [
+            "Refunds take 5 to 7 working days."
+          ],
+          "type": "string"
+        },
         "refused": {
           "description": "`refusal`: `true` when the answer must refuse, `false` when it must not",
           "examples": [
@@ -1226,6 +1290,21 @@
             0.05
           ]
         },
+        "rubric": {
+          "description": "`judge`: a preset's ID, or a project rubric's from `rubrics/<name>.yaml`",
+          "examples": [
+            "faithfulness"
+          ],
+          "type": "string"
+        },
+        "samples": {
+          "default": 1,
+          "description": "`judge`: how many times the judge is asked, from 1 to 32; the score is the mean",
+          "examples": [
+            3
+          ],
+          "type": "integer"
+        },
         "scorer": {
           "description": "The scorer that judges the answer",
           "enum": [
@@ -1237,7 +1316,9 @@
             "constraints",
             "refusal",
             "leak",
-            "choice"
+            "choice",
+            "judge",
+            "embedding"
           ],
           "examples": [
             "match"

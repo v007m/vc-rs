@@ -123,7 +123,7 @@ impl<'a> Build<'_, 'a> {
             return Ok((Request::default(), Expect::default(), None));
         }
         let request = self.request(source, node, defaults.map(|(_, test)| test))?;
-        let expect = self.checks(source, (node, kind), (origin, defaults));
+        let expect = self.checks(source, (node, kind), (origin, defaults))?;
         Ok((request, expect, node.get("poll").and_then(|poll| poll_of(source, poll, origin))))
     }
 
@@ -146,21 +146,17 @@ impl<'a> Build<'_, 'a> {
     /// The api's checks, then the test's defaults, then the action's own (D123); a `script`,
     /// `command` or inline step has only its own.
     fn checks(
-        &self,
-        source: &Source<'_>,
+        &mut self,
+        source: &Source<'a>,
         (node, kind): (&Node, &ActionKind),
         (origin, defaults): (Origin, Defaults<'_>),
-    ) -> Expect {
-        let own = expect::read(source, node.get("expect"), origin);
-        let api = match kind {
-            ActionKind::Call(api) => self.api_expects.get(api),
-            ActionKind::Test(_) | ActionKind::Script(_) | ActionKind::Command(_) | ActionKind::Inline(_) => {
-                return own;
-            }
-        };
-        let test = defaults.map(|(id, defaults)| expect::read(source, defaults.get("expect"), Origin::Test(id)));
-        let empty = Expect::default();
-        expect::merge(&[api.unwrap_or(&empty), test.as_ref().unwrap_or(&empty), &own])
+    ) -> Built<Expect> {
+        let own = self.expect(source, node.get("expect"), origin)?;
+        let ActionKind::Call(api) = kind else { return Ok(own) };
+        let test = defaults.map(|(id, defaults)| self.expect(source, defaults.get("expect"), Origin::Test(id)));
+        let test = test.transpose()?;
+        let (empty, api) = (Expect::default(), self.api_expects.get(api));
+        Ok(expect::merge(&[api.unwrap_or(&empty), test.as_ref().unwrap_or(&empty), &own]))
     }
 
     /// `provides`: the names the action says it saves (D128).

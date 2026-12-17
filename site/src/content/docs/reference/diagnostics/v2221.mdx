@@ -24,7 +24,7 @@ judge api directly is the same mistake: the call would go out with its prompt un
 
 ## Wrong
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml wrong V2221 title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -37,7 +37,7 @@ apis:
 
 ## Right
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
