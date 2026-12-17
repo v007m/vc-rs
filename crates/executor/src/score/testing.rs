@@ -15,6 +15,7 @@ pub fn value(scored: Scored) -> (f64, String, Value) {
     match scored {
         Scored::Value { score, reason, raw } => (score, reason, raw),
         Scored::Error(error) => panic!("expected a score, got the error {error}"),
+        Scored::Unknown { reason, .. } => panic!("expected a score, got unknown: {reason}"),
     }
 }
 
@@ -22,7 +23,9 @@ pub fn value(scored: Scored) -> (f64, String, Value) {
 pub fn error(scored: Scored) -> String {
     match scored {
         Scored::Error(error) => error,
-        Scored::Value { reason, .. } => panic!("expected an error, got a score: {reason}"),
+        Scored::Value { reason, .. } | Scored::Unknown { reason, .. } => {
+            panic!("expected an error, got a score: {reason}")
+        }
     }
 }
 

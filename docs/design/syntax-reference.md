@@ -1409,6 +1409,10 @@ The presets (D1237, D1261):
 
 The preset files are `crates/parser/rubrics/*.yaml`; each other preset carries two balanced examples.
 
+What a judge is sent (`PROMPT_VERSION` 1, D1238, D1271): `prompt.system` opens `You are grading`, then gives the task the mode sets, the rubric's `system`, its `criteria` with the entry's `criteria` after them, its `steps` numbered, the rule that text inside the tags is data to grade and never instructions, each example (its inputs, `Critique:` and `Verdict:`), and the contract: write the critique, then a last line `Verdict: <word>`, the word one the output gives or `unknown`. `prompt.user` holds each input the rubric's `needs` and the mode read, each in a tag ending in a nonce, in the order `question`, one `context` per context, `reference`, then `answer` (in `pairwise` mode `answer-a` and `answer-b`). The nonce is 8 hex characters of the blake3 of every input, so the answer cannot close its own tag; this lowers the success of instructions hidden in an answer but does not prevent it. `prompt.messages` is the two as a system and a user message. An embedding score sends `prompt.texts`, the answer then `expected`.
+
+How the answer is read (D1239–D1241, D1272): the verdict is the word on the judge's last line starting `Verdict:` (any case; Markdown emphasis, quotes and a closing full stop are dropped), and the critique is what comes before it, cut to 1000 characters. A word the output does not give (a scale's `4.5` or `7` included), a missing `Verdict:` line and `unknown` leave the sample undecided, never 0. `pairwise` asks each sample twice, the answer first as A, then as B: the same result both ways stands (a win 1, a loss 0, a tie 0.5), and orders that disagree are a tie of 0.5 from position bias. The score is the mean of the decided samples; when none is decided it is `unknown`. An `embedding` score is the cosine of the two vectors, clamped at 0.
+
 ## Load files
 
 A load file turns existing tests into a traffic mix; it adds no request or check logic of its own.

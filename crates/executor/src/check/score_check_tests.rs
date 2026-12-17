@@ -153,3 +153,30 @@ fn a_registered_scorer_is_clamped_to_0_to_1_and_judged_against_the_threshold_in_
     let error = scored(f64::NAN, Some(0.5));
     assert_eq!((error.code.as_deref(), error.error.as_deref()), (Some("V5146"), Some("the scorer gave no number")));
 }
+
+/// Never decides, as a model judge that could not tell.
+#[derive(Debug)]
+struct Undecided;
+
+impl Scorer for Undecided {
+    fn default_threshold(&self, _: &Map<String, Value>) -> f64 {
+        0.75
+    }
+
+    fn score(&self, _: &ScoreInput<'_>) -> Scored {
+        Scored::Unknown { reason: "the judge answered `unknown`".to_owned(), raw: json!({"judge": {"calls": 1}}) }
+    }
+}
+
+#[test]
+fn an_unknown_score_keeps_its_reason_and_detail_with_no_value_and_the_threshold_in_force() {
+    let registry = MatcherRegistry::standard().with_scorer("match", Arc::new(Undecided));
+    let result = judged(&registry, &[entry("namesParis", paris(answer("x"), None, 1))]).remove(0);
+    assert_eq!((verdict_of(&result), result.actual.clone()), (vc_model::Verdict::Unknown, Some(Value::Null)));
+    assert_eq!(result.expected, json!({"$gte": 0.75}));
+    let score = result.score.unwrap();
+    assert_eq!(
+        (score.reason.as_str(), score.raw, score.value),
+        ("the judge answered `unknown`", json!({"judge": {"calls": 1}}), None)
+    );
+}

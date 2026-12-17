@@ -49,6 +49,14 @@ pub enum Scored {
         /// The scorer's detail.
         raw: Value,
     },
+    /// A model judge could not tell (D1232, D1247): it answered `unknown`, or no sample was
+    /// decided; the verdict is `unknown`. The built-in scorers never give it (D1207).
+    Unknown {
+        /// Why, in a line.
+        reason: String,
+        /// The scorer's detail.
+        raw: Value,
+    },
     /// The scorer could not score, such as on a value of the wrong kind; the verdict is `error`.
     Error(String),
 }

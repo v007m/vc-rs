@@ -455,6 +455,7 @@ pub type AiFormatFactory = fn(&AiSpec) -> Arc<dyn AiFormat>;
 pub struct AiAnswer {                     // what `response.ai` reads
     pub text: String, pub tool_calls: Vec<AiToolCall>, pub contexts: Vec<Value>,
     pub finish_reason: Option<String>, pub usage: AiUsage, pub model: Option<String>,
+    pub vectors: Vec<Vec<f64>>,           // an embeddings format's, one per text; not in `response.ai` (D1274)
 }
 pub struct AiToolCall { pub id: Option<String>, pub name: String, pub args: Value }   // args: parsed, {} when empty, else the text
 pub struct AiUsage {                      // input counts cached and cache-written tokens (Anthropic's are summed)
@@ -522,6 +523,22 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // IFEval's instructions by key, each a check giving whether the answer follows it and what it
 // measured; `constraints` runs the ones an entry sets, over IFEval's loose readings under `loose`.
 // `leak` gives only a recall and a secret's index, never its text (D1226).
+// Model scorers (E6, D1232, `src/score/model/`) are a second registry, `ModelScorers`
+// (`standard()`: `judge`, `embedding`; `with(name, scorer)`), of `ModelScorer`s, each split into
+// a pure `ask` (the `prompt` root's value per call, and `samples`) and a pure `read` (the
+// answers, sample by sample, into a `Scored`); the async driver between them is E6 PR 7.
+// `judge/` (`RubricJudge`) reads the entry's `mode` as a `Mode` strategy (`Single`, `Reference`,
+// `Pairwise`: what each call shows, and how a sample's calls combine) and the rubric's output
+// as a `Reading` (`PassFail`, `Labels`, `Scale`: a table of words and scores, the contract text
+// and the default threshold). `judge/prompt.rs` fills `PROMPT_VERSION` 1's template: the system
+// text opens `You are grading`, holds the rubric, the entry's `criteria`, the tag rule and the
+// examples, and ends with the `Verdict: <word>` contract; the user text tags each input
+// `<name-NONCE>`, the nonce 8 hex of the blake3 of every input (D1238, D1271). `judge/output.rs`
+// reads an answer's last `Verdict:` line; a missing line, a foreign word or `unknown` is an
+// undecided sample, and no decided sample is `Scored::Unknown` (D1239, D1241, D1272).
+// `raw.judge` holds the rubric, `rubricHash`, `promptVersion`, mode, output and each sample; the
+// driver adds the api, model, calls, cost and tokens (D1270, D1273). `embedding.rs` asks
+// `{texts: [of, expected]}` and scores the cosine of `AiAnswer.vectors`, clamped at 0 (D1243, D1274).
 // `score_mask.rs` masks a score's reason as text and its raw as a value, in both
 // the sync and the async redactor paths. `Held` judging an `ai` answer drops `scores` checks
 // beside its `expect.ai` ones, so an unread answer is one V5143 (D1215).
@@ -529,7 +546,14 @@ pub trait Scorer: Debug + Send + Sync {
     fn default_threshold(&self, config: &Map<String, Value>) -> f64;
     fn score(&self, input: &ScoreInput<'_>) -> Scored;   // input: the rendered `of` and config
 }
-pub enum Scored { Value { score: f64, reason: String, raw: Value }, Error(String) }
+pub enum Scored { Value { score: f64, reason: String, raw: Value }, Unknown { reason: String, raw: Value }, Error(String) }
+pub trait ModelScorer: Debug + Send + Sync {          // E6 (D1232); Unknown only from these
+    fn default_threshold(&self, input: &ModelInput<'_>) -> f64;
+    fn ask(&self, input: &ModelInput<'_>) -> Result<Asks, String>;            // pure
+    fn read(&self, input: &ModelInput<'_>, answers: &[AiAnswer]) -> Scored;   // pure
+}
+pub struct ModelInput<'a> { pub of: &'a Value, pub config: &'a Map<String, Value>, pub rubric: Option<&'a Rubric> }
+pub struct Asks { pub prompts: Vec<Value>, pub samples: u32 }   // answers: every prompt of sample 1, then of sample 2…
 
 /// One `exchange` item (D377, D418), its span reported when a `receive` is unmet.
 pub struct ExchangeItem { pub kind: ExchangeKind, pub span: SourceSpan }

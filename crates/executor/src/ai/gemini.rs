@@ -121,6 +121,7 @@ impl Read {
             text: self.text,
             tool_calls: self.calls,
             contexts: Vec::new(),
+            vectors: Vec::new(),
             finish_reason,
             usage: self.usage,
             model: self.model,

@@ -125,6 +125,7 @@ impl StreamRead for Read {
             text: self.text,
             tool_calls,
             contexts: Vec::new(),
+            vectors: Vec::new(),
             finish_reason,
             usage: usage(&self.response["usage"]),
             model: normalise::text(&self.response, "model"),

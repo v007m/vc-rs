@@ -54,6 +54,9 @@ pub struct AiAnswer {
     pub tool_calls: Vec<AiToolCall>,
     /// The retrieved contexts; empty for the built-in formats.
     pub contexts: Vec<Value>,
+    /// The embeddings, one per text sent, in order (D1243); empty but for an embeddings format.
+    /// An `embedding` score reads them; `response.ai` does not show them.
+    pub vectors: Vec<Vec<f64>>,
     /// `stop`, `length`, `tool_calls` or `content_filter`; any other value as the provider sent it.
     pub finish_reason: Option<String>,
     /// The token counts.

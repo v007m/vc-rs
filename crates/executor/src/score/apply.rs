@@ -7,19 +7,20 @@ use vc_model::{Score, ScoreSpec, Verdict};
 use super::{ScoreInput, Scored};
 use crate::check::Judge;
 
-/// A score in range, the threshold in force, and the scorer's reason and detail.
-struct Ran {
-    score: Number,
-    threshold: f64,
-    reason: String,
-    raw: Value,
-}
-
 /// What `spec`'s scorer makes of the call, and the threshold in force: the entry's, else the
 /// scorer's default. A value that does not render, a scorer this build lacks, or a scorer that
 /// cannot score gives the verdict `error`, with the entry's threshold only.
 #[must_use]
 pub fn scored(judge: &Judge<'_>, spec: &ScoreSpec) -> (Score, Option<Number>) {
+    match ran(judge, spec) {
+        Ok((scored, threshold)) => settled(spec, scored, threshold),
+        Err(reason) => settled(spec, Scored::Error(reason), f64::NAN),
+    }
+}
+
+/// `scored` as a [`Score`] against `threshold`: `pass` at or over it, `fail` under it, and
+/// `unknown` or `error` as the scorer says; an error keeps the entry's threshold only.
+fn settled(spec: &ScoreSpec, scored: Scored, threshold: f64) -> (Score, Option<Number>) {
     let base = |verdict, reason| Score {
         scorer: spec.scorer.key().to_owned(),
         value: None,
@@ -30,18 +31,22 @@ pub fn scored(judge: &Judge<'_>, spec: &ScoreSpec) -> (Score, Option<Number>) {
         weight: spec.weight.clone(),
         gates: spec.gates(),
     };
-    match ran(judge, spec) {
-        Ok(Ran { score, threshold, reason, raw }) => {
-            let verdict =
-                if score.as_f64().is_some_and(|score| score >= threshold) { Verdict::Pass } else { Verdict::Fail };
-            let threshold = spec.threshold.clone().or_else(|| shortest(threshold));
-            (Score { value: Some(score), raw, ..base(verdict, reason) }, threshold)
-        }
-        Err(reason) => (base(Verdict::Error, reason), spec.threshold.clone()),
+    let in_force = || spec.threshold.clone().or_else(|| shortest(threshold));
+    match scored {
+        Scored::Value { score, reason, raw } => match in_range(score) {
+            Ok(score) => {
+                let passed = score.as_f64().is_some_and(|score| score >= threshold);
+                let verdict = if passed { Verdict::Pass } else { Verdict::Fail };
+                (Score { value: Some(score), raw, ..base(verdict, reason) }, in_force())
+            }
+            Err(reason) => (base(Verdict::Error, reason), spec.threshold.clone()),
+        },
+        Scored::Unknown { reason, raw } => (Score { raw, ..base(Verdict::Unknown, reason) }, in_force()),
+        Scored::Error(reason) => (base(Verdict::Error, reason), spec.threshold.clone()),
     }
 }
 
-fn ran(judge: &Judge<'_>, spec: &ScoreSpec) -> Result<Ran, String> {
+fn ran(judge: &Judge<'_>, spec: &ScoreSpec) -> Result<(Scored, f64), String> {
     let of = judge.render(&spec.of)?;
     let config = spec
         .config
@@ -52,10 +57,7 @@ fn ran(judge: &Judge<'_>, spec: &ScoreSpec) -> Result<Ran, String> {
     let scorer = judge.scorers().get(name).ok_or_else(|| format!("no scorer is registered as `{name}`"))?;
     let written = spec.threshold.as_ref().and_then(Number::as_f64);
     let threshold = written.unwrap_or_else(|| scorer.default_threshold(&config));
-    match scorer.score(&ScoreInput::new(&of, &config)) {
-        Scored::Value { score, reason, raw } => Ok(Ran { score: in_range(score)?, threshold, reason, raw }),
-        Scored::Error(reason) => Err(reason),
-    }
+    Ok((scorer.score(&ScoreInput::new(&of, &config)), threshold))
 }
 
 /// A scorer's default threshold as a reader writes it: `1`, not `1.0`, and `0.75` (D1227).

@@ -33,6 +33,7 @@ impl AiFormat for Custom {
             text: text(body, &paths.text)?,
             tool_calls: paths.tool_calls.as_ref().map_or_else(|| Ok(Vec::new()), |each| calls(body, each))?,
             contexts: found(body, paths.contexts.as_ref()).map_or_else(Vec::new, listed),
+            vectors: Vec::new(),
             finish_reason: found(body, paths.finish_reason.as_ref()).as_ref().and_then(normalise::finish),
             usage: usage(body, &paths.usage),
             model: found(body, paths.model.as_ref()).and_then(|model| model.as_str().map(str::to_owned)),

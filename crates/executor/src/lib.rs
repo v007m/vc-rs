@@ -72,7 +72,7 @@ pub use pipeline::{
     StreamPipeline, Timeout, Timing, Transmit, Unchanged, pipeline, stream_pipeline,
 };
 pub use redactor::{MASKED, RedactingSink, Redactor};
-pub use score::{ScoreInput, Scored, Scorer, Scorers};
+pub use score::{Asks, ModelInput, ModelScorer, ModelScorers, ScoreInput, Scored, Scorer, Scorers};
 pub use seeded::{MAX_FRESH_SEED, SeededRandom};
 pub use shell::{Executor, IterationSetup, ProgramIterations, RunHandle, RunInterrupter, RunOptions};
 pub use slots::{SharedResult, SharedSlots};

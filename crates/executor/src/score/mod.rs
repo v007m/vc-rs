@@ -11,6 +11,7 @@ mod constraints;
 mod instructions;
 mod leak;
 mod matching;
+mod model;
 mod numeric;
 mod read;
 mod refusal;
@@ -24,5 +25,6 @@ mod tool_calls;
 mod trajectory;
 
 pub use apply::scored;
+pub use model::{Asks, ModelInput, ModelScorer, ModelScorers};
 pub use registry::Scorers;
 pub use scorer::{ScoreInput, Scored, Scorer};
