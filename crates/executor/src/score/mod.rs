@@ -1,0 +1,18 @@
+//! `expect.scores` (D1151, D1192): each scorer is a [`Scorer`] in the [`Scorers`] registry, which
+//! the [`crate::MatcherRegistry`] carries; [`scored`] renders an entry and turns what its scorer
+//! gives into a [`vc_model::Score`].
+
+mod apply;
+mod choice;
+mod matching;
+mod numeric;
+mod read;
+mod registry;
+mod scorer;
+#[cfg(test)]
+mod testing;
+mod text;
+
+pub use apply::scored;
+pub use registry::Scorers;
+pub use scorer::{ScoreInput, Scored, Scorer};

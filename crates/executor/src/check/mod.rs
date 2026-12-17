@@ -17,6 +17,9 @@ pub use registry::{Arguments, Judge, MatcherFn, MatcherRegistry};
 pub use schema::Schemas;
 
 #[cfg(test)]
+#[path = "score_check_tests.rs"]
+mod score_tests;
+#[cfg(test)]
 mod testing;
 #[cfg(test)]
 #[path = "check_tests.rs"]

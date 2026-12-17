@@ -145,7 +145,8 @@ impl Redactor {
         let (expected, actual) = (mask(check.expected.clone()), check.actual.clone().map(mask));
         let touched = expected != check.expected || actual != check.actual;
         let error = check.error.take().map(|error| hidden_error(touched, masks.without_values(&error)));
-        rediffed(CheckResult { expected, actual, error, ..check })
+        let score = check.score.take().map(|score| crate::score_mask::masked(&masks, score));
+        rediffed(CheckResult { expected, actual, error, score, ..check })
     }
 
     /// `event` with what it must not show masked: the built-in masking, then the rules in
@@ -219,7 +220,11 @@ async fn checked(masking: &Masking<'_>, mut check: CheckResult) -> CheckResult {
     };
     let touched = expected != check.expected || actual != check.actual;
     let error = text_of(masking, check.error.take()).await.map(|error| hidden_error(touched, error));
-    rediffed(CheckResult { expected, actual, error, ..check })
+    let score = match check.score.take() {
+        Some(score) => Some(crate::score_mask::masked_whole(masking, score).await),
+        None => None,
+    };
+    rediffed(CheckResult { expected, actual, error, score, ..check })
 }
 
 /// The path in the body a `body.match` check reads, or in the answer an `expect.ai` check reads

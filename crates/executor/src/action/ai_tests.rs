@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use vc_diagnostics::Code;
 use vc_model::{
     ActionId, AiFormatName, AiSpec, Check, CheckKind, ConnectionInfo, Exchange, Matcher, Method, Origin, OwnerKey,
-    Path, Price, Protocol, RenderedRequest, Segment, TemplateValue, Timing,
+    Path, Price, Protocol, RenderedRequest, ScoreSpec, ScorerName, Segment, TemplateValue, Timing, Verdict,
 };
 use vc_testkit::FakeTransport;
 
@@ -44,6 +44,21 @@ fn ai_is(call: ActionId, key: &str, value: &str) -> Check {
     let target = Some(Path { segments: vec![Segment::Key(key.to_owned())] });
     let matcher = Matcher::Equals(TemplateValue::String(fixture::literal(value)));
     Check { kind: CheckKind::Ai, target, matcher, origin: Origin::Action(call), span: fixture::span() }
+}
+
+/// `expect.scores.<label>`: a `match` of `response.ai.text` against `value`, gating at 1.
+fn exact(fixture: &Fixture, call: ActionId, value: &str) -> Check {
+    let target = Some(Path { segments: vec![Segment::Key("exact".to_owned())] });
+    let config = std::iter::once(("value".to_owned(), TemplateValue::String(fixture::literal(value)))).collect();
+    let of = fixture.value("${response.ai.text}");
+    let spec = ScoreSpec { scorer: ScorerName::Match, of, config, threshold: Some(1.into()), weight: 1.into() };
+    Check {
+        kind: CheckKind::Score,
+        target,
+        matcher: Matcher::Score(Box::new(spec)),
+        origin: Origin::Action(call),
+        span: fixture::span(),
+    }
 }
 
 fn exchange(code: u16, body: &Value) -> Exchange {
@@ -169,4 +184,23 @@ async fn a_call_prices_its_answer_by_its_model_or_ai_price_and_warns_v5144_witho
     assert_eq!(warned(&report), [Code::V5144.to_string()]);
     let warning = &report.warnings[0].message;
     assert!(warning.contains("no price for `in-house`") && warning.contains("`ai.prices`"), "{warning}");
+}
+
+#[tokio::test]
+async fn a_score_reads_the_answer_and_gives_way_to_v5143_when_there_is_none() {
+    let (mut fixture, call) = chat(true);
+    fixture.action_mut(call).expect.checks = vec![exact(&fixture, call, "Paris.")];
+    let report = run((fixture, call), 200, &whole()).await;
+    assert_eq!(report.outcome.failure(), None);
+    let score = report.checks.iter().find_map(|check| check.score.clone()).unwrap();
+    assert_eq!((score.verdict, score.value), (Verdict::Pass, serde_json::Number::from_f64(1.0)));
+    let (mut fixture, call) = chat(true);
+    fixture.action_mut(call).expect.checks = vec![exact(&fixture, call, "Rome.")];
+    let report = run((fixture, call), 200, &whole()).await;
+    assert_eq!(failed_code(&report), Some(Code::V5145.to_string()));
+    let (mut fixture, call) = chat(true);
+    fixture.action_mut(call).expect.checks = vec![exact(&fixture, call, "Paris.")];
+    let report = run((fixture, call), 200, &json!({})).await;
+    assert_eq!(failed_code(&report), Some(Code::V5143.to_string()));
+    assert!(report.checks.iter().all(|check| check.kind != CheckKind::Score), "no score of an unread answer");
 }

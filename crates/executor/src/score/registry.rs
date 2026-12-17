@@ -1,0 +1,45 @@
+//! Every scorer by its `scorer` name (D1197): a plugin scorer is one more entry (E9).
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use vc_model::ScorerName;
+
+use super::Scorer;
+use super::choice::Choice;
+use super::matching::Matching;
+use super::numeric::Numeric;
+
+/// The scorers by name.
+#[derive(Clone, Debug, Default)]
+pub struct Scorers {
+    by_name: BTreeMap<&'static str, Arc<dyn Scorer>>,
+}
+
+impl Scorers {
+    /// The built-in scorers built so far.
+    #[must_use]
+    pub fn standard() -> Self {
+        Self::default()
+            .with(ScorerName::Match.key(), Arc::new(Matching))
+            .with(ScorerName::Numeric.key(), Arc::new(Numeric))
+            .with(ScorerName::Choice.key(), Arc::new(Choice))
+    }
+
+    /// These scorers and `scorer` under `name`, in place of any scorer of that name.
+    #[must_use]
+    pub fn with(mut self, name: &'static str, scorer: Arc<dyn Scorer>) -> Self {
+        let _: Option<Arc<dyn Scorer>> = self.by_name.insert(name, scorer);
+        self
+    }
+
+    /// The scorer named `name`; `None` when none is registered under it.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&dyn Scorer> {
+        self.by_name.get(name).map(AsRef::as_ref)
+    }
+}
+
+#[cfg(test)]
+#[path = "registry_tests.rs"]
+mod tests;

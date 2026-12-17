@@ -462,7 +462,7 @@ pub struct AiMismatch {                   // a path in the `response` root: `bod
 // reads `rate` as `Timing` reads `timing`;
 // `errors` is V5143 for a 2xx root whose `ai` is null, with the mismatch as its message; any other
 // status is left to the status check. `Held` judges an `ai` api with kind `Ai` (readable "an answer
-// in the api's `ai.format`"), so the V5143 result stands in place of its `expect.ai` checks and
+// in the api's `ai.format`"), so the V5143 result stands in place of its `expect.ai` (and `expect.scores`) checks and
 // holds back the save and cleanup. `CheckKind::Ai` matches `response.ai` as `body.match` matches
 // the body, and the redactor places its target as a body path (D1172).
 
@@ -484,6 +484,26 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // price, input or output count. `Pricing::unpriced` is the call's V5144 warning. The public
 // `ProtocolRuntimes::response` prices nothing; the engine's call report copies `ai.cost` from the
 // call's own response.
+
+// Scores (D1192–D1207, `src/score/`). A scorer is a registry entry: `Scorers` maps each
+// `ScorerName::key()` to an `Arc<dyn Scorer>` (`standard()`: `match`, `numeric`, `choice`;
+// `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
+// (`with_scorer`, `scorers()`), so every place that judges checks has it. `CheckKind::Score`
+// (`check/evaluate.rs`) calls `score::scored`: it renders `of` and the config through the
+// `Judge` (a value that does not render is `error`), runs the scorer, clamps its score to 0..1
+// (a non-finite one is `error`) and judges it against the threshold in force. The check's
+// `expected` is `{"$gte": t}` and `actual` the score (null on `error`); only a gating entry
+// (`ScoreSpec::gates`) can fail: below its threshold with V5145, `error` with V5146; the score
+// rides on `CheckResult.score`, and the failure message adds its reason. `score/read.rs` reads the
+// rendered values (text, texts, number, flag, word), `score/text.rs` holds the SQuAD
+// normalisation. `score_mask.rs` masks a score's reason as text and its raw as a value, in both
+// the sync and the async redactor paths. `Held` judging an `ai` answer drops `scores` checks
+// beside its `expect.ai` ones, so an unread answer is one V5143 (D1215).
+pub trait Scorer: Debug + Send + Sync {
+    fn default_threshold(&self, config: &Map<String, Value>) -> f64;
+    fn score(&self, input: &ScoreInput<'_>) -> Scored;   // input: the rendered `of` and config
+}
+pub enum Scored { Value { score: f64, reason: String, raw: Value }, Error(String) }
 
 /// One `exchange` item (D377, D418), its span reported when a `receive` is unmet.
 pub struct ExchangeItem { pub kind: ExchangeKind, pub span: SourceSpan }
@@ -1825,6 +1845,8 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V5142 | failure | A plugin call's rendered request holds the value of a run secret that `vibranium.lock` does not grant its plugin, for example one reached through a var, which V2327 cannot see; nothing is sent, and the message names the secret, never its value (D1164, D1166) | — |
 | V5143 | failure | A 2xx response of an api with an `ai` block does not fit its `ai.format`: a part the format reads is missing or has the wrong type, or the provider sent an `error` body or stream event; the message names the format, the first path that does not fit and the provider's message; `response.ai` is null and no `expect.ai` check is judged. Any other status is left to the status check (D1173, D1180) | — |
 | V5144 | warning | An `ai` api's answer has token counts but no price: neither the config's `ai.prices` nor the built-in table has its rendered `ai.price` or, without one, its `response.ai.model`, so `response.ai.cost` is null; the message names the key and the table's date (D1176) | — (help: add the model to `ai.prices`) |
+| V5145 | failure | A gating `expect.scores` entry (a `threshold` and a `weight` that is not 0) scored below its threshold in force; it reads `expected {"$gte": t}, got s` and the scorer's reason, which quotes the expected value, never the answer (D1193, D1209) | — (help: loosen the scorer or `mode`, lower `threshold`, or leave it out to measure only) |
+| V5146 | failure | A gating `expect.scores` entry could not be scored: `of` or a key rendered to the wrong kind, a rendered regex does not compile, a rendered `choice` value is none of the options, or no scorer is registered under its name; the message is the scorer's reason (D1194, D1209) | — |
 V2007, V3205, V3206, V3207, V3208, V5128 and V5129 are retired (D851, D846, D855, D921); their numbers are not reused.
 
 V3204 is new: the skip-reason example that silently lost `see #212` showed that an unquoted `  # ` inside a value is an easy mistake, and the parser can see it (a comment that starts mid-value on a line whose value looks cut). The parser flags a one-line plain value that resolves to text, followed by `  #` when the `#` is directly followed by a non-space (`#212`) or the value ends with a comma; typed values (`retries: 3 #max`, `enabled: true #flag`) are never flagged. The fix double-quotes the value and the comment together; it is a suggestion, not a certain fix, because the `#` may really start a comment.

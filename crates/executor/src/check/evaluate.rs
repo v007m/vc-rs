@@ -1,9 +1,9 @@
 //! A call's checks evaluated against its response, each reported on its own.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use similar::TextDiff;
 use vc_diagnostics::Code;
-use vc_model::{Check, CheckKind, CheckResult, Failure, Matcher};
+use vc_model::{Check, CheckKind, CheckResult, Failure, Matcher, Score, Verdict};
 
 use super::registry::Judged;
 use super::{Judge, errors, schema};
@@ -44,10 +44,11 @@ struct Outcome {
     expected: Result<Value, String>,
     verdict: Result<bool, String>,
     code: Code,
+    score: Option<Score>,
 }
 
 fn evaluated(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> CheckResult {
-    let Outcome { actual, expected, verdict, code } = outcome(judge, check, subject);
+    let Outcome { actual, expected, verdict, code, score } = outcome(judge, check, subject);
     let passed = verdict == Ok(true);
     let error = verdict.err().or_else(|| expected.as_ref().err().cloned());
     let expected = expected.unwrap_or(Value::Null);
@@ -63,7 +64,7 @@ fn evaluated(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> CheckRes
         actual,
         error,
         code: (!passed).then(|| code.to_string()),
-        score: None,
+        score,
     }
 }
 
@@ -92,7 +93,7 @@ fn outcome(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> Outcome {
         CheckKind::Stderr => matched(judge, check, at("stderr")),
         CheckKind::Ai => matched(judge, check, at("ai")),
         CheckKind::Rate => matched(judge, check, at("rate")),
-        CheckKind::Score => pending("a score's scorer did not run", Code::V5101),
+        CheckKind::Score => score_check(judge, &check.matcher),
     }
 }
 
@@ -106,6 +107,7 @@ fn errors_check(judge: &Judge<'_>, check: &Check, body: Option<&Value>) -> Outco
             expected: judge.expected(&check.matcher),
             verdict: Ok(false),
             code: Code::V5123,
+            score: None,
         },
     }
 }
@@ -122,6 +124,7 @@ fn error_check(judge: &Judge<'_>, check: &Check, body: Option<&Value>) -> Outcom
             expected: judge.expected(&check.matcher),
             verdict: Err(what.to_owned()),
             code: Code::V5101,
+            score: None,
         };
     };
     let path = check.target.as_ref().map_or(&[][..], |path| path.segments.as_slice());
@@ -134,7 +137,8 @@ fn matched(judge: &Judge<'_>, check: &Check, actual: Option<Value>) -> Outcome {
         Ok(Judged { holds, detail }) => (Ok(holds), detail),
         Err(error) => (Err(error), None),
     };
-    Outcome { actual: detail.or(actual), expected: judge.expected(&check.matcher), verdict, code: Code::V5101 }
+    let expected = judge.expected(&check.matcher);
+    Outcome { actual: detail.or(actual), expected, verdict, code: Code::V5101, score: None }
 }
 
 /// A CEL check: the expression must evaluate to `true`.
@@ -142,7 +146,7 @@ fn cel(judge: &Judge<'_>, matcher: &Matcher) -> Outcome {
     let Matcher::Equals(expression) = matcher else { return pending("a CEL check holds one expression", Code::V5102) };
     let actual = judge.render(expression);
     let verdict = actual.as_ref().map(|value| *value == Value::Bool(true)).map_err(Clone::clone);
-    Outcome { actual: actual.ok(), expected: Ok(Value::Bool(true)), verdict, code: Code::V5102 }
+    Outcome { actual: actual.ok(), expected: Ok(Value::Bool(true)), verdict, code: Code::V5102, score: None }
 }
 
 /// A `body.schema` check: the body must match the JSON Schema the check names (D201). Up to
@@ -150,7 +154,13 @@ fn cel(judge: &Judge<'_>, matcher: &Matcher) -> Outcome {
 fn schema_check(judge: &Judge<'_>, check: &Check, body: Option<&Value>) -> Outcome {
     let Some(key) = schema::key(check) else { return pending("a schema check names one schema", Code::V5101) };
     let verdict = judge.schema(key, body.unwrap_or(&Value::Null)).and_then(|broken| reported(&broken));
-    Outcome { actual: body.cloned(), expected: Ok(Value::String(key.to_owned())), verdict, code: Code::V5101 }
+    Outcome {
+        actual: body.cloned(),
+        expected: Ok(Value::String(key.to_owned())),
+        verdict,
+        code: Code::V5101,
+        score: None,
+    }
 }
 
 /// Holds when nothing is `broken`; otherwise fails with the first [`SHOWN`] reasons.
@@ -164,7 +174,27 @@ fn reported(broken: &[String]) -> Result<bool, String> {
 }
 
 fn pending(message: &str, code: Code) -> Outcome {
-    Outcome { actual: None, expected: Ok(Value::Null), verdict: Err(message.to_owned()), code }
+    Outcome { actual: None, expected: Ok(Value::Null), verdict: Err(message.to_owned()), code, score: None }
+}
+
+/// An `expect.scores` entry (D1193, D1194): it reads `expected {"$gte":t}, got s`. Only an entry
+/// with a threshold and a weight that is not 0 can fail its call: below the threshold with
+/// V5145, or with V5146 when its scorer could not score.
+fn score_check(judge: &Judge<'_>, matcher: &Matcher) -> Outcome {
+    let Matcher::Score(spec) = matcher else { return pending("a score check holds one scorer", Code::V5146) };
+    let (score, threshold) = crate::score::scored(judge, spec);
+    let verdict = match score.verdict {
+        _ if !score.gates => Ok(true),
+        Verdict::Error => Err(score.reason.clone()),
+        other => Ok(other == Verdict::Pass),
+    };
+    Outcome {
+        actual: Some(score.value.clone().map_or(Value::Null, Value::Number)),
+        expected: Ok(threshold.map_or(Value::Null, |threshold| json!({"$gte": threshold}))),
+        verdict,
+        code: if score.verdict == Verdict::Error { Code::V5146 } else { Code::V5145 },
+        score: Some(score),
+    }
 }
 
 /// A unified diff of two objects or lists as pretty JSON; `None` for anything else.
@@ -201,6 +231,10 @@ fn message(result: &CheckResult) -> String {
     }
     let got = result.actual.as_ref().map_or_else(|| "nothing".to_owned(), |actual| shown(result.kind, actual));
     let message = format!("{label}: expected {}, got {got}", vc_template::preview(&result.expected));
+    let message = match &result.score {
+        Some(score) => format!("{message} ({})", score.reason),
+        None => message,
+    };
     match &result.diff {
         Some(diff) => format!("{message}\n{diff}"),
         None => message,

@@ -1,0 +1,27 @@
+//! What the scorer tests share: an entry's keys, and a score read back.
+
+use serde_json::{Map, Value};
+
+use super::{ScoreInput, Scored, Scorer};
+
+/// `scorer`'s answer for `of` with `keys`, a map of the entry's own keys as they render.
+pub fn run(scorer: &dyn Scorer, of: &Value, keys: &Value) -> Scored {
+    let config: Map<String, Value> = keys.as_object().cloned().expect("the keys are a map");
+    scorer.score(&ScoreInput::new(of, &config))
+}
+
+/// The score, the reason and the detail of a scored value; it panics on an error.
+pub fn value(scored: Scored) -> (f64, String, Value) {
+    match scored {
+        Scored::Value { score, reason, raw } => (score, reason, raw),
+        Scored::Error(error) => panic!("expected a score, got the error {error}"),
+    }
+}
+
+/// The error a scorer gave; it panics on a score.
+pub fn error(scored: Scored) -> String {
+    match scored {
+        Scored::Error(error) => error,
+        Scored::Value { reason, .. } => panic!("expected an error, got a score: {reason}"),
+    }
+}

@@ -176,4 +176,6 @@ code_table! {
     V5142 = 5142, Error, "A plugin call's request holds a secret its plugin is not granted";
     V5143 = 5143, Error, "An `ai` api's response does not fit its format";
     V5144 = 5144, Warning, "An `ai` api's answer has no price, so its cost is null";
+    V5145 = 5145, Error, "A gating score is below its threshold";
+    V5146 = 5146, Error, "A gating score could not be computed";
 }

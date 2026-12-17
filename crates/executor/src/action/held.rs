@@ -13,6 +13,8 @@ use vc_model::{Api, CheckKind, CheckResult, Failure, Origin, Protocol, SourceSpa
 struct Judging {
     /// The `expect` key that judges the errors.
     kind: CheckKind,
+    /// Another key that reads what the runtime could not, which gives way with it.
+    also: Option<CheckKind>,
     /// What its runtime reads, for a response it could not.
     readable: &'static str,
     /// The default check's code.
@@ -26,18 +28,24 @@ type DefaultCheck = (Value, Value, Option<String>);
 
 /// The `graphql` errors (D855), which the other types that read errors share.
 const LISTED: Judging =
-    Judging { kind: CheckKind::Errors, readable: "a GraphQL response", code: Code::V5123, failed: listed };
+    Judging { kind: CheckKind::Errors, also: None, readable: "a GraphQL response", code: Code::V5123, failed: listed };
 
 /// The types whose errors are judged in their own way; any other is judged as [`LISTED`].
 const JUDGING: [(Protocol, Judging); 1] = [(
     Protocol::Jsonrpc,
-    Judging { kind: CheckKind::Error, readable: "a JSON-RPC answer", code: Code::V5139, failed: answered },
+    Judging { kind: CheckKind::Error, also: None, readable: "a JSON-RPC answer", code: Code::V5139, failed: answered },
 )];
 
 /// An `ai` api's answer (D1173): a response that does not fit its format gives way to no
-/// `expect.ai` check. Its type, `http` or `sse`, reads no errors.
-const ANSWERED: Judging =
-    Judging { kind: CheckKind::Ai, readable: "an answer in the api's `ai.format`", code: Code::V5143, failed: listed };
+/// `expect.ai` check, nor to any `expect.scores` entry (D1215). Its type, `http` or `sse`, reads
+/// no errors.
+const ANSWERED: Judging = Judging {
+    kind: CheckKind::Ai,
+    also: Some(CheckKind::Score),
+    readable: "an answer in the api's `ai.format`",
+    code: Code::V5143,
+    failed: listed,
+};
 
 /// A response's errors as its runtime read them.
 #[derive(Debug)]
@@ -97,7 +105,8 @@ impl Held {
             code: failure.code.clone(),
             score: None,
         };
-        let rest = checks.into_iter().filter(|check| check.kind != kind);
+        let also = self.judging.also;
+        let rest = checks.into_iter().filter(|check| check.kind != kind && Some(check.kind) != also);
         std::iter::once(unread).chain(rest).collect()
     }
 

@@ -62,6 +62,7 @@ mod redaction;
 mod report_dir;
 mod reports;
 mod scheduling;
+mod scores;
 mod sdk;
 mod setup;
 mod sigv4;
