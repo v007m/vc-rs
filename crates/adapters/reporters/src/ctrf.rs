@@ -2,16 +2,18 @@
 //! failed teardown blocks, blocked-by, checks with their source lines) under its `extra`
 //! objects. A failed teardown block changes no count (D304). An `unknown` score holds, so its
 //! test keeps its status; the score says `unknown` under the test's checks, and the run's
-//! `judges` totals count it (D1295).
+//! `judges` totals count it (D1295). Each summarised test adds a case, `<id> › summary`, so a
+//! dashboard shows the summary that failed the run (D1326).
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 use serde_json::Value;
 use vc_interfaces::{Artifact, ReportError};
-use vc_model::TestStatus;
+use vc_model::{SummaryStatus, TestStatus};
 
 use crate::judges::JudgeTally;
+use crate::summary_view::{self, SummaryView};
 use crate::teardown::TeardownView;
 use crate::view::TestView;
 use crate::view::{AbandonedView, CheckView, CleanupView, ExchangeView, FailureView, RunFacts, StepView};
@@ -98,6 +100,9 @@ struct RunExtra<'a> {
     /// The run's model score totals (D1294), when it had a model score.
     #[serde(skip_serializing_if = "Option::is_none")]
     judges: Option<JudgeTally>,
+    /// The summaries by status (D1326), when the run had one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summaries: Option<Value>,
 }
 
 #[derive(Serialize)]
@@ -116,7 +121,15 @@ struct Test<'a> {
     line: Option<u32>,
     retries: u32,
     flaky: bool,
-    extra: TestExtra<'a>,
+    extra: CaseExtra<'a>,
+}
+
+/// A case's `extra`: an instance's record, or a summary's (D1326).
+#[derive(Serialize)]
+#[serde(untagged)]
+enum CaseExtra<'a> {
+    Test(TestExtra<'a>),
+    Summary { summary: &'a SummaryView },
 }
 
 #[derive(Serialize)]
@@ -150,8 +163,13 @@ fn document(snapshot: &RunSnapshot) -> Document<'_> {
     let run = &snapshot.run;
     let results = Results {
         tool: Tool { name: "vibranium", version: env!("CARGO_PKG_VERSION") },
-        summary: summary(run),
-        tests: snapshot.tests.iter().map(|view| test(view, run.started_ms)).collect(),
+        summary: summary(run, &snapshot.summaries),
+        tests: snapshot
+            .tests
+            .iter()
+            .map(|view| test(view, run.started_ms))
+            .chain(snapshot.summaries.iter().map(|view| summarised(view, run.started_ms)))
+            .collect(),
         environment: Environment { app_name: snapshot.project() },
         extra: extra(snapshot),
     };
@@ -172,6 +190,8 @@ fn extra(snapshot: &RunSnapshot) -> RunExtra<'_> {
         teardown_failures: &snapshot.teardown_failures,
         setup_failures: &snapshot.setup_failures,
         judges: Some(JudgeTally::of_snapshot(snapshot)).filter(JudgeTally::ran),
+        summaries: (!snapshot.summaries.is_empty())
+            .then(|| summary_view::counts(snapshot.summaries.iter().map(|view| &view.status))),
     }
 }
 
@@ -191,8 +211,39 @@ fn test(view: &TestView, started_ms: u64) -> Test<'_> {
         line: view.location.as_ref().map(|at| at.line),
         retries: view.attempts.saturating_sub(1),
         flaky: view.status == TestStatus::Flaky,
-        extra: test_extra(view),
+        extra: CaseExtra::Test(test_extra(view)),
     }
+}
+
+/// A summarised test's own case, `<id> › summary` (D1326), its stats under `extra.summary`.
+fn summarised(view: &SummaryView, started_ms: u64) -> Test<'_> {
+    let (status, raw_status) = summary_status(view.status);
+    Test {
+        name: &view.label,
+        status,
+        duration: 0,
+        start: started_ms,
+        stop: started_ms,
+        message: view.message(),
+        raw_status,
+        tags: &view.tags,
+        file_path: view.location.as_ref().map(|at| at.path.as_str()),
+        line: view.location.as_ref().map(|at| at.line),
+        retries: 0,
+        flaky: false,
+        extra: CaseExtra::Summary { summary: view },
+    }
+}
+
+/// CTRF's status of a summary, and its own word: partial is `skipped`, an allowed failure `other`.
+const fn summary_status(status: SummaryStatus) -> (&'static str, &'static str) {
+    let ctrf = match status {
+        SummaryStatus::Passed => "passed",
+        SummaryStatus::Failed => "failed",
+        SummaryStatus::Partial => "skipped",
+        SummaryStatus::AllowedFailure => "other",
+    };
+    (ctrf, status.key())
 }
 
 fn test_extra(view: &TestView) -> TestExtra<'_> {
@@ -217,15 +268,17 @@ fn stream(exchange: &ExchangeView) -> Stream<'_> {
     Stream { action: &exchange.action, url: &exchange.url, messages: &exchange.messages, truncated: exchange.truncated }
 }
 
-const fn summary(run: &RunFacts) -> Summary {
+/// The counts, each summary a case beside the instances; a failed summary is in `failures()`.
+fn summary(run: &RunFacts, summaries: &[SummaryView]) -> Summary {
     let totals = run.totals;
+    let count = |wanted: SummaryStatus| summaries.iter().filter(|view| view.status == wanted).count();
     Summary {
-        tests: totals.total(),
-        passed: totals.passed + totals.flaky,
+        tests: totals.total() + summaries.len(),
+        passed: totals.passed + totals.flaky + count(SummaryStatus::Passed),
         failed: totals.failures(),
         pending: 0,
-        skipped: totals.skipped,
-        other: totals.allowed_failures,
+        skipped: totals.skipped + count(SummaryStatus::Partial),
+        other: totals.allowed_failures + count(SummaryStatus::AllowedFailure),
         start: run.started_ms,
         stop: run.started_ms.saturating_add(run.duration_ms),
     }

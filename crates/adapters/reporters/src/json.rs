@@ -3,11 +3,12 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
 use vc_interfaces::{Artifact, ReportError, Reporter, RunSummary};
-use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, TestResult, TestStatus};
+use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, SummaryStatus, TestResult, TestStatus};
 
 use crate::collect::Collector;
 use crate::failure::BLOCKED;
 use crate::judges::JudgeTally;
+use crate::summary_view::{self, SummaryView};
 use crate::teardown::Teardown;
 use crate::{Destination, ReporterContext, encode, text};
 
@@ -20,6 +21,7 @@ pub struct JsonReporter {
     teardown: Teardown,
     destination: Arc<dyn Destination>,
     collector: Collector,
+    summaries: Vec<SummaryStatus>,
 }
 
 impl JsonReporter {
@@ -27,7 +29,8 @@ impl JsonReporter {
     pub fn new(context: &ReporterContext) -> Self {
         let names = Names::new(context.program(), context.plan());
         let teardown = Teardown::new(context.plan(), &names);
-        Self { names, teardown, destination: context.destination(), collector: Collector::new(context.clock()) }
+        let (destination, collector) = (context.destination(), Collector::new(context.clock()));
+        Self { names, teardown, destination, collector, summaries: Vec::new() }
     }
 
     fn line(&self, value: &Value) -> Result<(), ReportError> {
@@ -40,7 +43,8 @@ impl JsonReporter {
     pub fn summary(&self, run: &RunSummary) -> Value {
         let failures = self.teardown.failures(&self.collector.lifecycle);
         let setup = self.teardown.setup_failures(&self.collector.lifecycle);
-        let mut more = json!({"teardownFailures": failures, "setupFailures": setup});
+        let summaries = summary_view::counts(&self.summaries);
+        let mut more = json!({"teardownFailures": failures, "setupFailures": setup, "summaries": summaries});
         if let (Some(judges), Some(more)) = (JudgeTally::of_collected(&self.collector).to_json(), more.as_object_mut())
         {
             more.insert("judges".to_owned(), judges);
@@ -52,6 +56,9 @@ impl JsonReporter {
     /// test it collected).
     pub fn event(&mut self, event: &Event) -> Value {
         self.collector.take(event);
+        if let Event::SummaryFinished { summary } = event {
+            self.summaries.push(summary.status);
+        }
         self.encode(event)
     }
 
@@ -88,7 +95,7 @@ impl JsonReporter {
             }
             Event::TestFinished { .. } => ("testFinished", self.test()),
             Event::SummaryFinished { summary } => {
-                ("summaryFinished", json!({"test": names.test(summary.test), "status": summary.status.key()}))
+                ("summaryFinished", serde_json::to_value(SummaryView::of(names, summary)).unwrap_or_default())
             }
             Event::RunFinished { status, totals } => {
                 ("runFinished", json!({"status": encode::run_status(*status), "totals": encode::totals(*totals)}))

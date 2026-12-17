@@ -1,14 +1,16 @@
 //! `JUnit` XML for CI dashboards: one `<testsuites>` named for the project, one `<testsuite>` per
 //! test file, one `<testcase>` per instance. Each suite's `<properties>` hold the run's `seed`
 //! (D131) and the file's `name`; a case's hold its test's `name` and its scores (D1208). Each failed teardown block is
-//! one `<system-err>` on `<testsuites>`, and changes no count (D304).
+//! one `<system-err>` on `<testsuites>`, and changes no count (D304). A summarised test adds a case
+//! `<id> › summary`, its statistics as `summary.<cell>.<label>.<reducer>` properties (D1326).
 
 use std::fmt::Write as _;
 
 use vc_interfaces::{Artifact, ReportError};
-use vc_model::{TestStatus, Totals};
+use vc_model::{SummaryStatus, TestStatus, Totals, stat_value};
 
 use crate::score_view;
+use crate::summary_view::SummaryView;
 use crate::teardown::TeardownView;
 use crate::view::TestView;
 use crate::{Destination, Format, RunSnapshot, text, xml};
@@ -27,10 +29,24 @@ impl Format for JunitFormat {
     }
 }
 
+/// One file's suite: its instances and its tests' summaries.
+struct Suite<'a> {
+    file: &'a str,
+    tests: Vec<&'a TestView>,
+    summaries: Vec<&'a SummaryView>,
+}
+
+impl<'a> Suite<'a> {
+    const fn empty(file: &'a str) -> Self {
+        Self { file, tests: Vec::new(), summaries: Vec::new() }
+    }
+}
+
 fn document(snapshot: &RunSnapshot) -> String {
     let run = &snapshot.run;
-    let suites: String = suites(snapshot).iter().map(|(file, tests)| suite(file, tests, run.seed)).collect();
-    let head = xml::open("testsuites", &counts(snapshot.project(), run.totals, run.duration_ms));
+    let suites: String = suites(snapshot).iter().map(|found| suite(found, run.seed)).collect();
+    let totals = with_summaries(run.totals, snapshot.summaries.iter());
+    let head = xml::open("testsuites", &counts(snapshot.project(), totals, run.duration_ms));
     let lifecycle = snapshot.setup_failures.iter().chain(&snapshot.teardown_failures);
     let teardown: String = lifecycle.map(teardown_failure).collect();
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{head}\n{suites}{teardown}</testsuites>\n")
@@ -42,31 +58,101 @@ fn teardown_failure(failed: &TeardownView) -> String {
     format!("  {}\n", xml::element("system-err", &[], Some(&text)))
 }
 
-/// The tests by file: files in the order they started, then any file only a test names.
-fn suites(snapshot: &RunSnapshot) -> Vec<(&str, Vec<&TestView>)> {
-    let mut suites: Vec<(&str, Vec<&TestView>)> =
-        snapshot.files.iter().map(|file| (file.as_str(), Vec::new())).collect();
+/// The tests by file: files in the order they started, then any file only a test names; each
+/// summary in its test's file.
+fn suites(snapshot: &RunSnapshot) -> Vec<Suite<'_>> {
+    let mut suites: Vec<Suite<'_>> = snapshot.files.iter().map(|file| Suite::empty(file)).collect();
     for view in &snapshot.tests {
-        match suites.iter_mut().find(|(name, _)| *name == view.file) {
-            Some((_, tests)) => tests.push(view),
-            None => suites.push((&view.file, vec![view])),
-        }
+        let at = place(&mut suites, &view.file);
+        suites.get_mut(at).into_iter().for_each(|found| found.tests.push(view));
+    }
+    for view in &snapshot.summaries {
+        let at = place(&mut suites, &view.file);
+        suites.get_mut(at).into_iter().for_each(|found| found.summaries.push(view));
     }
     suites
 }
 
-fn suite(file: &str, tests: &[&TestView], seed: Option<u64>) -> String {
+/// Where `file`'s suite is, adding it when no test of it ran.
+fn place<'a>(suites: &mut Vec<Suite<'a>>, file: &'a str) -> usize {
+    suites.iter().position(|found| found.file == file).unwrap_or_else(|| {
+        suites.push(Suite::empty(file));
+        suites.len() - 1
+    })
+}
+
+fn suite(found: &Suite<'_>, seed: Option<u64>) -> String {
     let mut totals = Totals::default();
     let mut time = 0_u64;
-    for view in tests {
+    for view in &found.tests {
         totals.add(view.status);
         time = time.saturating_add(view.duration_ms());
     }
-    let name = tests.iter().find_map(|view| view.file_name.clone());
+    let totals = with_summaries(totals, found.summaries.iter().copied());
+    let name = found.tests.iter().find_map(|view| view.file_name.clone());
     let shown = [seed.map(|seed| ("seed".to_owned(), seed.to_string())), name.map(|name| ("name".to_owned(), name))];
     let mut body = properties(&shown, "    ");
-    body.extend(tests.iter().map(|view| case(file, view)));
-    format!("  {}\n{body}  </testsuite>\n", xml::open("testsuite", &counts(file, totals, time)))
+    body.extend(found.tests.iter().map(|view| case(found.file, view)));
+    body.extend(found.summaries.iter().map(|view| summary_case(found.file, view)));
+    format!("  {}\n{body}  </testsuite>\n", xml::open("testsuite", &counts(found.file, totals, time)))
+}
+
+/// `totals` with each of `summaries` counted as a case: failed, passed, or skipped when partial
+/// or allowed to fail.
+fn with_summaries<'a>(mut totals: Totals, summaries: impl Iterator<Item = &'a SummaryView>) -> Totals {
+    for view in summaries {
+        totals.add(match view.status {
+            SummaryStatus::Passed => TestStatus::Passed,
+            SummaryStatus::Failed => TestStatus::Failed,
+            SummaryStatus::Partial => TestStatus::Skipped,
+            SummaryStatus::AllowedFailure => TestStatus::AllowedFailure,
+        });
+    }
+    totals
+}
+
+/// A summary's case (D1326): its statistics as properties, its failure as the first failing
+/// gate's.
+fn summary_case(file: &str, view: &SummaryView) -> String {
+    let mut attrs = vec![("name", view.label.clone()), ("classname", file.to_owned()), ("time", xml::seconds(0))];
+    if let Some(at) = &view.location {
+        attrs.extend([("file", at.path.clone()), ("line", at.line.to_string())]);
+    }
+    let mut body = properties(&summary_properties(view), "      ");
+    body.push_str(&summary_outcome(view));
+    format!("    {}\n{body}    </testcase>\n", xml::open("testcase", &attrs))
+}
+
+/// `summary.<cell>.<label>.<reducer>` = `0.93 [0.85, 0.97]` for each statistic, the cell left
+/// out without a matrix.
+fn summary_properties(view: &SummaryView) -> Vec<Option<(String, String)>> {
+    let mut pairs = Vec::new();
+    for cell in &view.cells {
+        let cell_key = if cell.label.is_empty() { String::new() } else { format!("{}.", cell.label) };
+        for entry in &cell.entries {
+            let stats = entry.stats.iter();
+            pairs.extend(stats.map(|stat| {
+                Some((format!("summary.{cell_key}{}.{}", entry.label, stat.reducer.key()), stat_value(stat)))
+            }));
+        }
+    }
+    pairs
+}
+
+fn summary_outcome(view: &SummaryView) -> String {
+    let message = view.message().unwrap_or_default().to_owned();
+    let code = view.failure.as_ref().and_then(|failed| failed.code.clone()).unwrap_or_default();
+    let element = match view.status {
+        SummaryStatus::Passed => return String::new(),
+        SummaryStatus::Failed => {
+            xml::element("failure", &[("message", message.clone()), ("type", code)], Some(&message))
+        }
+        SummaryStatus::Partial => xml::element("skipped", &[("message", format!("partial: {message}"))], None),
+        SummaryStatus::AllowedFailure => {
+            xml::element("skipped", &[("message", format!("allowed to fail: {message}"))], None)
+        }
+    };
+    format!("      {element}\n")
 }
 
 /// A `<properties>` block of the pairs given, at `indent`; empty when none is.

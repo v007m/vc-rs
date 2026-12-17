@@ -122,3 +122,24 @@ fn merges_objects_and_keeps_anything_else() {
     assert_eq!(with(json!([1]), json!({"b": 2})), json!([1]));
     assert_eq!(with(json!({"a": 1}), json!(2)), json!({"a": 1}));
 }
+
+#[tokio::test]
+async fn a_summary_is_a_line_of_its_own_and_the_run_counts_summaries_by_status() {
+    let (capture, captured) = Capture::new();
+    let context = testing::context(capture);
+    let mut reporter = JsonReporter::new(&context);
+    let program = context.program();
+    let failed = crate::summary_testing::finished(&program, vc_model::SummaryStatus::Failed);
+    let partial = crate::summary_testing::finished(&program, vc_model::SummaryStatus::Partial);
+    testing::run(&mut reporter, &[failed, partial], &testing::summary()).await;
+    let lines: Vec<Value> = captured.take().0.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let line = &lines[0];
+    assert_eq!(
+        (&line["event"], &line["test"], &line["status"]),
+        (&json!("summaryFinished"), &json!("users.crud#listsUsers"), &json!("failed"))
+    );
+    assert_eq!(line["failure"]["code"], "V5150");
+    insta::assert_snapshot!(serde_json::to_string_pretty(line).unwrap());
+    let counts = &lines.last().unwrap()["summaries"];
+    assert_eq!(counts, &json!({"passed": 0, "failed": 1, "partial": 1, "allowedFailure": 0}));
+}

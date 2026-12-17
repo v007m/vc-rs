@@ -1,5 +1,6 @@
 //! The HTML report's data (D169): the keys `report.js` loads with `VIB.get` — `summary`, `index`,
-//! `tests/<shard>` and `bodies/<hash>`, each body stored once under its BLAKE3 hash.
+//! `tests/<shard>` and `bodies/<hash>`, each body stored once under its BLAKE3 hash. The
+//! `summary` key carries each test's summary as the console's grid (D1326).
 
 use std::collections::BTreeMap;
 
@@ -8,6 +9,7 @@ use vc_model::Location;
 
 use crate::judges::JudgeTally;
 use crate::score_view::ScoreView;
+use crate::summary_view::SummaryView;
 use crate::view::{CheckView, ExchangeView, RunSnapshot, TestView};
 use crate::{encode, text};
 
@@ -71,6 +73,23 @@ fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
         "files": files,
         "shardSize": SHARD,
         "judges": JudgeTally::of_snapshot(snapshot).to_json(),
+        "summaries": snapshot.summaries.iter().map(summary_grid).collect::<Vec<_>>(),
+    })
+}
+
+/// A summarised test's summary (D1326) as the console's grid: `{label, test, status, head,
+/// columns, rows: [{label, measure, values}], message}`.
+fn summary_grid(view: &SummaryView) -> Value {
+    let grid = vc_model::summary_grid(&view.cells, view.status, (view.ran, view.planned));
+    let rows = grid.rows.iter().map(|row| json!({"label": row.label, "measure": row.measure, "values": row.values}));
+    json!({
+        "label": view.label,
+        "test": view.test,
+        "status": view.status.key(),
+        "head": grid.head,
+        "columns": grid.columns,
+        "rows": rows.collect::<Vec<_>>(),
+        "message": view.message(),
     })
 }
 

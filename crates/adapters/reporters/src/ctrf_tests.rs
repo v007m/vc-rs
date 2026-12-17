@@ -151,3 +151,27 @@ fn lists_a_test_s_stream_messages_under_its_extra() {
     assert_eq!(tests[1]["extra"]["streams"], want);
     assert_eq!(tests[0]["extra"].get("streams"), None, "a test with no stream has no key");
 }
+
+#[test]
+fn a_summarised_test_adds_a_summary_case_counted_with_the_rest() {
+    use vc_model::SummaryStatus;
+    let statuses =
+        [SummaryStatus::Failed, SummaryStatus::Partial, SummaryStatus::AllowedFailure, SummaryStatus::Passed];
+    let document = rendered(&crate::summary_testing::snapshot(&statuses));
+    let (summary, tests) = (&document["results"]["summary"], document["results"]["tests"].as_array().unwrap());
+    let cases: Vec<&Value> = tests.iter().filter(|test| test["name"] == "users.crud#listsUsers › summary").collect();
+    let word = |case: &Value, key: &str| case[key].as_str().unwrap_or_default().to_owned();
+    let statuses: Vec<String> =
+        cases.iter().map(|case| format!("{}/{}", word(case, "status"), word(case, "rawStatus"))).collect();
+    assert_eq!(statuses, ["failed/failed", "skipped/partial", "other/allowedFailure", "passed/passed"]);
+    let failed = cases[0];
+    assert_eq!(failed["extra"]["summary"]["cells"][1]["gates"][0]["code"], "V5150");
+    assert!(failed["message"].as_str().is_some_and(|message| message.contains("at the 95% lower bound")));
+    let counted = |status: &str| tests.iter().filter(|t| t["status"] == status).count();
+    for status in ["passed", "failed", "skipped", "other"] {
+        assert_eq!(summary[status].as_u64(), Some(u64::try_from(counted(status)).unwrap()), "{status}");
+    }
+    assert_eq!(summary["tests"].as_u64(), Some(u64::try_from(tests.len()).unwrap()));
+    let counts = &document["results"]["extra"]["summaries"];
+    assert_eq!(counts, &serde_json::json!({"passed": 1, "failed": 1, "partial": 1, "allowedFailure": 1}));
+}

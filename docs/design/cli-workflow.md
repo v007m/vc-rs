@@ -794,6 +794,18 @@ A test with `expect.scores` (D1151) adds a line under its result naming each sco
 
 A `judge` or `embedding` score that could not tell reads `grounded unknown ?`, the `?` in the warning colour, and one whose verdict came from the verdict cache ends ` cached` (`friendly 1.00 ✓ cached`). A run with a model score adds a line under the totals: `judges: 48 calls · 12 cached · $0.0213 · 2 unknown · 1 refused`, the calls and cost being this run's (a cached verdict counts only as cached), the cost only when a call was priced, and `unknown` and `refused` (by `ai.budget`) only when not zero (D1294). The json summary, CTRF's `results.extra` and the HTML report carry the same totals as `judges: {calls, cached, cost, unknown, refused, budgetSpent}`; CTRF keeps an unknown score's test `passed`, its check's score saying `unknown` (D1295). `JUnit` adds `score.<label>.model`, `.rubricHash` and `.cached` for a model score. The TUI and web UI mark an unknown score `?` in the warning colour, a cached one `cached`, and show a judge's critique under its check, cut to 1000 characters; the web UI also shows the judge api, model, rubric and rubric hash, and each sample's verdict and critique (D1296).
 
+A test with a `summary` (every `matrix` test has one) prints its summary block once the run ends, above the totals line, whatever order the summaries came in (D1339): a row per statistic, a column per matrix cell (at most four side by side), each gate's mark, and why it failed. A failed summary adds `· 1 summary failed` to the totals and fails the run (D1319). `--reporter json` prints a `summaryFinished` line per summary, `totals` add `summariesFailed` and the `summary` line adds `summaries` by status; CTRF and JUnit add a case `<id> › summary` per summarised test, and the HTML report a Summaries card (D1326, D1340):
+
+```
+✕ summary  support.answers#answersRefunds  2 cells · 240 instances
+                             model=gpt-6                        model=claude-sonnet-5-5
+  grounded  n                40 rows · 119 samples · 1 unknown  40 rows · 119 samples · 1 unknown
+            passRate         0.93 [0.85, 0.97] ✓ ≥0.9           0.88 [0.79, 0.97] ✕ ≥0.9 at lower 0.79
+            mean · billing   0.96 [0.80, 0.99]                  0.91 [0.80, 0.99]
+  p95                        812 ms                             812 ms
+  ✕ summary failed: summary.scores.grounded.passRate (model=claude-sonnet-5-5): expected {"$gte":0.9} at the 95% lower bound, got 0.79 (V5150)
+```
+
 Console formats: `spec` (above, the default in a terminal), `json` (one event per line, for tools). A `vc run --reporter json` (or `--json`) that the project's errors refuse prints one line on stdout, `{"event":"runRefused","check":<the `vc check --json` report>}`, with the diagnostics as text on stderr, and exits 2 (D965). In CI, where there is no terminal, colour and progress bars switch off and output stays line-based. When the reader of stdout goes away (`vc run | head -1`), the rest of the output is dropped quietly and the command ends with the exit code it would have had.
 
 | Exit code | Means |

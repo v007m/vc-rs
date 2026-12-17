@@ -1,4 +1,5 @@
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
+import { summaryStatus, type SummaryGrid } from '#lib/results/summary.ts';
 import {
   modelOf,
   verdict,
@@ -20,7 +21,7 @@ export type Summary = Readonly<{
     profiles: readonly string[];
     seed: number | null;
   }>;
-  totals: Partial<Counts>;
+  totals: Partial<Counts> & { summariesFailed?: number };
   lifecycle: readonly Readonly<{ label: string; status: string; message: string | null }>[];
   /** The teardown blocks that failed (D304): `afterAll` with its file, or `afterRun`. */
   teardownFailures: readonly Readonly<{ block: string; file: string | null; message: string }>[];
@@ -29,7 +30,14 @@ export type Summary = Readonly<{
   shardSize: number;
   /** What the run's model scores asked and cost (D1294); null or absent when it had none. */
   judges?: Judges | null;
+  /** Each summarised test's summary as the console's grid (D1326); absent before summaries. */
+  summaries?: readonly SummaryGrid[];
 }>;
+
+/** The run's summaries, each status read as a known one. */
+export function summariesOf(summary: Summary): SummaryGrid[] {
+  return (summary.summaries ?? []).map((grid) => ({ ...grid, status: summaryStatus(grid.status) }));
+}
 
 /** The run's model score totals, as the JSON summary gives them. */
 export type Judges = Readonly<{

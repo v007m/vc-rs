@@ -2,9 +2,11 @@
   import CheckList from '#lib/results/CheckList.svelte';
   import ExchangeView from '#lib/results/ExchangeView.svelte';
   import RunProgress from '#lib/results/RunProgress.svelte';
+  import { summariesFailedLine } from '#lib/results/summary.ts';
+  import SummaryTable from '#lib/results/SummaryTable.svelte';
   import { ms, statusClass, statuses } from '#lib/results/status.ts';
   import TestList from '#lib/results/TestList.svelte';
-  import { counts, judgesLine, teardownLine } from './data.ts';
+  import { counts, judgesLine, summariesOf, teardownLine } from './data.ts';
   import type { Report } from './report.svelte.ts';
 
   let { report }: { report: Report } = $props();
@@ -12,6 +14,8 @@
   const totals = $derived(counts(report.summary?.totals ?? {}));
   const teardown = $derived(teardownLine(report.summary?.teardownFailures ?? []));
   const judges = $derived(report.summary?.judges ? judgesLine(report.summary.judges) : '');
+  const summaries = $derived(report.summary ? summariesOf(report.summary) : []);
+  const summariesFailed = $derived(summariesFailedLine(report.summary?.totals.summariesFailed));
   const meta = $derived.by(() => {
     const run = report.summary?.run;
     if (!run) return '';
@@ -38,6 +42,7 @@
     <span class="pill {statusClass[run.status as keyof typeof statusClass] ?? ''}">{run.status}</span>
     <p class="muted">{meta}</p>
     {#if judges}<p class="muted">{judges}</p>{/if}
+    {#if summariesFailed}<p class="failed-line">{summariesFailed}</p>{/if}
   </header>
   <section class="card" aria-label="Totals">
     <RunProgress counts={totals} planned={0} />
@@ -51,6 +56,12 @@
           <li><b>{line.status}</b> {line.label}{line.message ? `: ${line.message}` : ''}</li>
         {/each}
       </ul>
+    </section>
+  {/if}
+  {#if summaries.length}
+    <section class="card summaries" aria-labelledby="{uid}-sums">
+      <h2 class="h2" id="{uid}-sums">Summaries</h2>
+      {#each summaries as summary, i (i)}<SummaryTable {summary} />{/each}
     </section>
   {/if}
   <main class="layout">

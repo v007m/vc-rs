@@ -12,6 +12,7 @@ use vc_interfaces::{ExchangeRow, ReportError, RunSummary};
 use vc_model::{Location, RunStatus, TestStatus, Totals};
 
 use crate::score_view::ScoreView;
+use crate::summary_view::SummaryView;
 use crate::teardown::TeardownView;
 
 /// The snapshot layout; a snapshot of another version is refused, not misread.
@@ -223,6 +224,10 @@ pub struct RunSnapshot {
     /// The setup blocks (`beforeAll`, `beforeRun`) that failed (D971); older snapshots have none.
     #[serde(default)]
     pub(crate) setup_failures: Vec<TeardownView>,
+    /// Each summarised test's summary, in the order they were reduced (D1326); older snapshots
+    /// have none.
+    #[serde(default)]
+    pub(crate) summaries: Vec<SummaryView>,
 }
 
 /// The parts of a snapshot the recorder gathers, before the run facts are known.
@@ -237,6 +242,7 @@ pub struct Gathered {
     pub abandoned: Vec<AbandonedView>,
     pub teardown_failures: Vec<TeardownView>,
     pub setup_failures: Vec<TeardownView>,
+    pub summaries: Vec<SummaryView>,
 }
 
 impl RunSnapshot {
@@ -251,6 +257,7 @@ impl RunSnapshot {
             abandoned,
             teardown_failures,
             setup_failures,
+            summaries,
         } = gathered;
         let version = VERSION;
         Self {
@@ -265,6 +272,7 @@ impl RunSnapshot {
             abandoned,
             teardown_failures,
             setup_failures,
+            summaries,
         }
     }
 

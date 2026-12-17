@@ -55,6 +55,7 @@ mod source;
 mod span;
 mod strings;
 mod summary;
+mod summary_grid;
 mod summary_result;
 mod template;
 mod test;
@@ -123,6 +124,7 @@ pub use source::{
 pub use span::{Pos, SourceSpan};
 pub use strings::{StringTable, Sym};
 pub use summary::{Baseline, CiLevel, Distribution, GateUnit, Reducer, Summary, SummaryEntry, SummaryMetric};
+pub use summary_grid::{GridRow, SummaryGrid, stat_value, summary_grid};
 pub use summary_result::{
     CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, SampleCounts, Stat, SummaryPart,
     SummaryResult, SummaryStatus,

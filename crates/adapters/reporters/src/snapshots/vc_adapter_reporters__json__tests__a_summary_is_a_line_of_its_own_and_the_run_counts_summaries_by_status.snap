@@ -1,0 +1,223 @@
+---
+source: crates/adapters/reporters/src/json_tests.rs
+expression: "serde_json::to_string_pretty(line).unwrap()"
+---
+{
+  "cells": [
+    {
+      "cell": 0,
+      "entries": [
+        {
+          "counts": {
+            "error": 0,
+            "missing": 0,
+            "rows": 40,
+            "samples": 119,
+            "short": 0,
+            "unknown": 1,
+            "unlabelled": 0
+          },
+          "groups": [
+            {
+              "name": "billing",
+              "stat": {
+                "df": null,
+                "hi": 0.99,
+                "k": null,
+                "lo": 0.8,
+                "nEff": null,
+                "pairs": null,
+                "r": null,
+                "reducer": "mean",
+                "se": 0.03,
+                "value": 0.9600000000000001
+              }
+            },
+            {
+              "name": "shipping",
+              "stat": {
+                "df": null,
+                "hi": 0.95,
+                "k": null,
+                "lo": 0.7,
+                "nEff": null,
+                "pairs": null,
+                "r": null,
+                "reducer": "mean",
+                "se": 0.03,
+                "value": 0.9
+              }
+            }
+          ],
+          "label": "grounded",
+          "shares": [],
+          "stats": [
+            {
+              "df": null,
+              "hi": 0.97,
+              "k": null,
+              "lo": 0.85,
+              "nEff": null,
+              "pairs": null,
+              "r": null,
+              "reducer": "passRate",
+              "se": 0.03,
+              "value": 0.93
+            },
+            {
+              "df": null,
+              "hi": 0.97,
+              "k": null,
+              "lo": 0.85,
+              "nEff": null,
+              "pairs": null,
+              "r": null,
+              "reducer": "mean",
+              "se": 0.03,
+              "value": 0.93
+            }
+          ]
+        }
+      ],
+      "gates": [
+        {
+          "actual": 0.85,
+          "code": null,
+          "expected": {
+            "$gte": 0.9
+          },
+          "judged": "lower",
+          "target": "scores.grounded.passRate",
+          "verdict": "pass"
+        }
+      ],
+      "label": "model=gpt-6",
+      "metrics": [
+        {
+          "calls": 80,
+          "metric": "p95",
+          "of": 80,
+          "value": 812.0
+        }
+      ]
+    },
+    {
+      "cell": 1,
+      "entries": [
+        {
+          "counts": {
+            "error": 0,
+            "missing": 0,
+            "rows": 40,
+            "samples": 119,
+            "short": 0,
+            "unknown": 1,
+            "unlabelled": 0
+          },
+          "groups": [
+            {
+              "name": "billing",
+              "stat": {
+                "df": null,
+                "hi": 0.99,
+                "k": null,
+                "lo": 0.8,
+                "nEff": null,
+                "pairs": null,
+                "r": null,
+                "reducer": "mean",
+                "se": 0.03,
+                "value": 0.91
+              }
+            },
+            {
+              "name": "shipping",
+              "stat": {
+                "df": null,
+                "hi": 0.95,
+                "k": null,
+                "lo": 0.7,
+                "nEff": null,
+                "pairs": null,
+                "r": null,
+                "reducer": "mean",
+                "se": 0.03,
+                "value": 0.85
+              }
+            }
+          ],
+          "label": "grounded",
+          "shares": [],
+          "stats": [
+            {
+              "df": null,
+              "hi": 0.97,
+              "k": null,
+              "lo": 0.79,
+              "nEff": null,
+              "pairs": null,
+              "r": null,
+              "reducer": "passRate",
+              "se": 0.03,
+              "value": 0.88
+            },
+            {
+              "df": null,
+              "hi": 0.97,
+              "k": null,
+              "lo": 0.79,
+              "nEff": null,
+              "pairs": null,
+              "r": null,
+              "reducer": "mean",
+              "se": 0.03,
+              "value": 0.88
+            }
+          ]
+        }
+      ],
+      "gates": [
+        {
+          "actual": 0.79,
+          "code": "V5150",
+          "expected": {
+            "$gte": 0.9
+          },
+          "judged": "lower",
+          "target": "scores.grounded.passRate",
+          "verdict": "fail"
+        }
+      ],
+      "label": "model=claude-sonnet-5-5",
+      "metrics": [
+        {
+          "calls": 80,
+          "metric": "p95",
+          "of": 80,
+          "value": 812.0
+        }
+      ]
+    }
+  ],
+  "event": "summaryFinished",
+  "failure": {
+    "action": null,
+    "code": "V5150",
+    "message": "summary.scores.grounded.passRate (model=claude-sonnet-5-5): expected {\"$gte\":0.9} at the 95% lower bound, got 0.79 (V5150)"
+  },
+  "file": "users.crud",
+  "label": "users.crud#listsUsers › summary",
+  "location": {
+    "column": 5,
+    "line": 22,
+    "path": "services/users/crud.test.yaml"
+  },
+  "name": "Lists every user",
+  "planned": 240,
+  "ran": 240,
+  "status": "failed",
+  "tags": [
+    "smoke"
+  ],
+  "test": "users.crud#listsUsers"
+}

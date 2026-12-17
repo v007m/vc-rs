@@ -74,9 +74,9 @@ beforeAll(() => {
   );
 });
 
-async function rendered() {
+async function rendered(head: Summary = summary) {
   const data: Record<string, unknown> = {
-    summary,
+    summary: head,
     index,
     'tests/0': tests,
     'bodies/m1': '[{"id":"1","text":"1"}]',
@@ -127,5 +127,52 @@ describe('Report', () => {
     expect(await within(detail).findByText(/"text": "1"/)).toBeTruthy();
     expect(within(detail).getByText('Messages')).toBeTruthy();
     expect(within(detail).getByText(/Bodies and messages were cut/)).toBeTruthy();
+  });
+
+  it('shows each summary as a table of its cells, its gate marks and why it failed', async () => {
+    await rendered({
+      ...summary,
+      totals: { passed: 1, failed: 1, summariesFailed: 1 },
+      summaries: [
+        {
+          label: 'users.crud#listsUsers › summary',
+          test: 'users.crud#listsUsers',
+          status: 'failed',
+          head: '2 cells · 240 instances',
+          columns: ['model=gpt-6', 'model=<b>x</b>'],
+          rows: [
+            { label: 'grounded', measure: 'n', values: ['40 rows · 119 samples', '40 rows · 119 samples'] },
+            { label: '', measure: 'passRate', values: ['0.93 ✓ ≥0.9', '0.88 ✕ ≥0.9 at lower 0.79'] },
+          ],
+          message: 'summary.scores.grounded.passRate: expected ≥0.9 (V5150)',
+        },
+        {
+          label: 'b › summary',
+          test: 'b',
+          // an unknown word from the data reads as partial
+          status: 'odd' as 'partial',
+          head: '',
+          columns: [''],
+          rows: [],
+          message: null,
+        },
+      ],
+    });
+    expect(screen.getByText('1 summary failed')).toBeTruthy();
+    const section = screen.getByRole('region', { name: 'Summaries' });
+    const table = within(section).getAllByRole('table')[0];
+    if (table === undefined) throw new Error('no table');
+    expect(within(table).getByRole('columnheader', { name: 'model=<b>x</b>' })).toBeTruthy();
+    expect(table.querySelector('b')).toBeNull();
+    const failed = within(table).getByText('0.88 ✕ ≥0.9 at lower 0.79');
+    expect(failed.getAttribute('data-verdict')).toBe('fail');
+    expect(within(table).getByText('0.93 ✓ ≥0.9').getAttribute('data-verdict')).toBe('pass');
+    expect(within(section).getByRole('note').textContent).toContain('V5150');
+    expect(within(section).getByText('not judged')).toBeTruthy();
+  });
+
+  it('shows no summaries when the run had none', async () => {
+    await rendered();
+    expect(screen.queryByRole('region', { name: 'Summaries' })).toBeNull();
   });
 });

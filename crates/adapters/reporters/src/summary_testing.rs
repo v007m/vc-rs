@@ -2,6 +2,9 @@
 //! two matrix cells, as the run sends it.
 
 use serde_json::{Number, json};
+
+use crate::RunSnapshot;
+use crate::testing::{self, Capture};
 use vc_model::{
     CellSummary, EntrySummary, Event, Failure, Gate, GateVerdict, Judged, MetricSummary, Program, Reducer,
     SampleCounts, Stat, SummaryMetric, SummaryPart, SummaryResult, SummaryStatus, TestId,
@@ -79,4 +82,19 @@ pub fn failed(test: TestId) -> SummaryResult {
         planned: 240,
         ran: 240,
     }
+}
+
+/// The scripted run's snapshot with `listsUsers`' summary ended each of `statuses`, the failed
+/// ones counted in its totals.
+pub fn snapshot(statuses: &[SummaryStatus]) -> RunSnapshot {
+    let context = testing::context(Capture::new().0);
+    let program = context.program();
+    let mut events = testing::script(&program, context.plan());
+    let last = events.len().saturating_sub(1);
+    for status in statuses.iter().rev() {
+        events.insert(last, finished(&program, *status));
+    }
+    let mut snapshot = testing::record(&context, &events).1;
+    snapshot.run.totals.summaries_failed = statuses.iter().filter(|status| **status == SummaryStatus::Failed).count();
+    snapshot
 }

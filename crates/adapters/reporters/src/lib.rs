@@ -39,8 +39,10 @@ mod rows;
 mod sample;
 mod score_view;
 mod spec;
+mod summary_block;
 #[cfg(test)]
 mod summary_testing;
+mod summary_view;
 mod teardown;
 #[cfg(test)]
 mod testing;

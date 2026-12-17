@@ -106,6 +106,7 @@ pub fn totals(totals: Totals) -> Value {
         "flaky": totals.flaky,
         "skipped": totals.skipped,
         "allowedFailures": totals.allowed_failures,
+        "summariesFailed": totals.summaries_failed,
     })
 }
 

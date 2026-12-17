@@ -19,3 +19,13 @@ fn shares_plain_numbers_and_latencies_take_their_own_units() {
     assert_eq!(SummaryMetric::Cost.unit(), GateUnit::Plain);
     assert_eq!(SummaryMetric::FirstTokenP95.unit(), GateUnit::Duration);
 }
+
+#[test]
+fn reducers_and_metrics_serialize_as_their_keys() {
+    for reducer in Reducer::ALL {
+        assert_eq!(serde_json::to_value(reducer).unwrap(), reducer.key());
+    }
+    for metric in SummaryMetric::ALL {
+        assert_eq!(serde_json::to_value(metric).unwrap(), metric.key());
+    }
+}

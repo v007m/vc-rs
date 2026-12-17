@@ -9,6 +9,7 @@ use vc_model::{ActionId, ActionOutcome, Event, Exchange, InstanceId, Names, Owne
 
 use crate::collect::{Collector, TestRecord};
 use crate::exchange::{self, Keeping};
+use crate::summary_view::SummaryView;
 use crate::teardown::Teardown;
 use crate::view::{AbandonedView, ExchangeView, Gathered, RunFacts, TestView};
 use crate::{Color, ReporterContext, RunSnapshot, encode, failure, rows, text};
@@ -28,6 +29,7 @@ pub struct Recorder {
     pending: HashMap<(OwnerKey, ActionId), Vec<ExchangeView>>,
     open: HashMap<InstanceId, Vec<ExchangeView>>,
     tests: Vec<TestView>,
+    summaries: Vec<SummaryView>,
 }
 
 impl Recorder {
@@ -47,6 +49,7 @@ impl Recorder {
             pending: HashMap::new(),
             open: HashMap::new(),
             tests: Vec::new(),
+            summaries: Vec::new(),
         }
     }
 
@@ -63,7 +66,10 @@ impl Recorder {
         match event {
             Event::ActionFinished { action, owner, outcome } => self.settle(*action, *owner, outcome),
             Event::TestFinished { result } => self.finish_test(result),
-            Event::SummaryFinished { summary } => vec![Row::Test(rows::summary(&self.names, summary))],
+            Event::SummaryFinished { summary } => {
+                self.summaries.push(SummaryView::of(&self.names, summary));
+                vec![Row::Test(rows::summary(&self.names, summary))]
+            }
             _ => Vec::new(),
         }
     }
@@ -87,6 +93,7 @@ impl Recorder {
             teardown_failures: self.teardown.failures(&collector.lifecycle),
             setup_failures: self.teardown.setup_failures(&collector.lifecycle),
             tests: self.tests,
+            summaries: self.summaries,
         };
         RunSnapshot::new(run, gathered)
     }

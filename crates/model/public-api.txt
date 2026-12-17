@@ -2240,6 +2240,20 @@ impl serde_core::ser::Serialize for vc_model::GraphqlBody
 pub fn vc_model::GraphqlBody::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::GraphqlBody
 pub fn vc_model::GraphqlBody::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+#[non_exhaustive] pub struct vc_model::GridRow
+pub vc_model::GridRow::label: alloc::string::String
+pub vc_model::GridRow::measure: alloc::string::String
+pub vc_model::GridRow::values: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for vc_model::GridRow
+pub fn vc_model::GridRow::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::GridRow
+impl core::cmp::PartialEq for vc_model::GridRow
+pub fn vc_model::GridRow::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::GridRow
+pub fn vc_model::GridRow::default() -> Self
+impl core::fmt::Debug for vc_model::GridRow
+pub fn vc_model::GridRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::GridRow
 pub struct vc_model::GrpcCall
 pub vc_model::GrpcCall::kind: core::option::Option<vc_model::RpcKind>
 pub vc_model::GrpcCall::proto: core::option::Option<alloc::string::String>
@@ -3677,6 +3691,20 @@ impl serde_core::ser::Serialize for vc_model::SummaryEntry
 pub fn vc_model::SummaryEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for vc_model::SummaryEntry
 pub fn vc_model::SummaryEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+#[non_exhaustive] pub struct vc_model::SummaryGrid
+pub vc_model::SummaryGrid::columns: alloc::vec::Vec<alloc::string::String>
+pub vc_model::SummaryGrid::head: alloc::string::String
+pub vc_model::SummaryGrid::rows: alloc::vec::Vec<vc_model::GridRow>
+impl core::clone::Clone for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::clone(&self) -> Self
+impl core::cmp::Eq for vc_model::SummaryGrid
+impl core::cmp::PartialEq for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::eq(&self, &Self) -> bool
+impl core::default::Default for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::default() -> Self
+impl core::fmt::Debug for vc_model::SummaryGrid
+pub fn vc_model::SummaryGrid::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_model::SummaryGrid
 pub struct vc_model::SummaryPart
 pub vc_model::SummaryPart::name: alloc::string::String
 pub vc_model::SummaryPart::stat: vc_model::Stat
@@ -4100,6 +4128,8 @@ pub fn vc_model::resolve_path(&[&str], &str) -> core::option::Option<alloc::stri
 pub fn vc_model::scalar_text(&serde_json::value::Value) -> alloc::string::String
 pub fn vc_model::schema_names(&str) -> vc_model::SchemaNames
 pub fn vc_model::secret_name(&str) -> alloc::string::String
+pub fn vc_model::stat_value(&vc_model::Stat) -> alloc::string::String
+pub fn vc_model::summary_grid(&[vc_model::CellSummary], vc_model::SummaryStatus, (u32, u32)) -> vc_model::SummaryGrid
 pub fn vc_model::third_person(&str) -> alloc::string::String
 pub fn vc_model::wire_host(&http::uri::Uri) -> core::option::Option<alloc::string::String>
 pub fn vc_model::yml_renamed(&str) -> core::option::Option<alloc::string::String>

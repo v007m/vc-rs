@@ -162,9 +162,9 @@ $ vc run sample.extra#echoesBody --reporter json --report ctrf --out build/vc
 {"action":"call sample#listUsers","check":{"actual":200,"code":null,"diff":null,"error":null,"expected":[200],"key":"status","location":{"column":15,"line":11,"path":"services/sample/extra.test.yaml"},"origin":"test sample.extra#echoesBody","passed":true},"event":"checkEvaluated","owner":{"instance":0,"kind":"instance"}}
 {"action":"call sample#listUsers","event":"actionFinished","failure":null,"owner":{"instance":0,"kind":"instance"},"status":"passed"}
 {"attempts":1,"durationMs":3,"event":"testFinished","failure":null,"instance":0,"label":"sample.extra#echoesBody","name":"Echoes the body back","reason":null,"status":"passed","test":"sample.extra#echoesBody"}
-{"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
-{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"setupFailures":[],"startedMs":1796303822115,"status":"passed","teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0}}
+{"event":"fileFinished","file":"sample.extra","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0,"summariesFailed":0}}
+{"event":"runFinished","status":"passed","totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0,"summariesFailed":0}}
+{"artifacts":[{"path":"/home/ada/shop/build/vc/ctrf.json","reporter":"ctrf"}],"durationMs":4,"event":"summary","profileNames":{},"profiles":["dev"],"setupFailures":[],"startedMs":1796303822115,"status":"passed","summaries":{"allowedFailure":0,"failed":0,"partial":0,"passed":0},"teardownFailures":[],"totals":{"allowedFailures":0,"blocked":0,"failed":0,"flaky":0,"passed":1,"skipped":0,"summariesFailed":0}}
 ```
 
 ## Exit codes
@@ -217,9 +217,10 @@ $ vc run --changed --reporter json
 | `runRefused` | `check` (the check report: `diagnostics` and `summary`). Printed alone when the project has errors, so nothing ran; the human text goes to stderr and the exit code is 2 |
 | `testFinished` | `test`, `instance`, `label`, `name` (the test's `name`, or `null`), `status`, `attempts`, `durationMs`, `failure` `{action, code, message}`, `reason` |
 | `cleanupFinished` | A cleanup action finished |
-| `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures}` |
+| `summaryFinished` | A summarised test's summary (D1326), after its last `testFinished` and in no fixed order among other tests: `test`, `label` (`<id> › summary`), `name`, `file`, `location`, `tags`, `status` (`passed`, `failed`, `allowedFailure`, `partial`), `cells` `[{cell, label, entries, metrics, gates}]`, `failure`, `planned`, `ran` |
+| `runFinished` | `status`, `totals` `{passed, failed, blocked, skipped, flaky, allowedFailures, summariesFailed}` |
 | `nothingSelected` | `reason`. Printed alone when the selection is empty, so nothing ran |
-| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `setupFailures` `[{block, file, message}]` (each `beforeAll` or `beforeRun` block that failed), `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed) |
+| `summary` | `status`, `totals`, `durationMs`, `startedMs`, `profiles`, `profileNames`, `artifacts` `[{reporter, path}]`, `setupFailures` `[{block, file, message}]` (each `beforeAll` or `beforeRun` block that failed), `teardownFailures` `[{block, file, message}]` (each `afterAll` or `afterRun` block that failed), `summaries` `{passed, failed, partial, allowedFailure}` |
 
 `status` on a test is `passed`, `failed`, `blocked`, `skipped`, `flaky` or `allowedFailure`. For an allowed failure, `reason` holds the `allowFailure` reason.
 
@@ -232,6 +233,7 @@ $ vc run --changed --reporter json
 - **Allowed failures.** A test with [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) that fails prints `⚠ <id> — <name> allowed to fail: <reason>` and does not fail the run, unless you pass `--strict`.
 - **Blocked tests.** When a `before` action or a lifecycle action a test needs fails, the test is blocked rather than failed.
 - **Setup failures.** A failed `beforeAll` or `beforeRun` action fails the run even when no test was blocked: the summary prints `setup failed: beforeAll in <file>` (or `setup failed: beforeRun`) and the exit code is 1. Reports and alerts name it too.
+- **Summaries.** A test with a `summary` (every `matrix` test has one) prints its summary block once the run ends, above the totals: a row per statistic, a column per matrix cell, each gate's mark (`✓ ≥0.9`, `✕ ≥0.9 at lower 0.79`) and why it failed. A failed summary adds `· 1 summary failed` to the totals and fails the run. CTRF and JUnit list it as its own case, `<id> › summary`.
 - **Counting.** The JSON events count test instances from 0 (`"instance": 0`), where the console counts rows and repeats from 1 (`[row 1]`).
 - **Seed.** Generated data (`${fake.…}`) comes from a seed. Pass `--seed` with the printed value to get the same data again.
 

@@ -23,6 +23,7 @@ pub enum GateUnit {
 
 /// A reducer of one score label's samples (D1301–D1312).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[expect(clippy::exhaustive_enums, reason = "closed set (D160)")]
 pub enum Reducer {
     /// `passRate`: the share of passing samples, rows weighted equally.
@@ -105,6 +106,7 @@ impl Reducer {
 
 /// A run-level metric over a test's calls (D1313).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[expect(clippy::exhaustive_enums, reason = "closed set (D160)")]
 pub enum SummaryMetric {
     /// `cost`: the total `response.ai.cost`, in USD.

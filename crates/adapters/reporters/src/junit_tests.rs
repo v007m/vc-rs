@@ -107,3 +107,16 @@ fn gives_each_suite_the_seed_and_files_name_and_each_case_its_tests_name() {
                    file=\"services/users/crud.test.yaml\" line=\"7\"/>";
     assert!(xml.contains(unnamed), "a test with no `name` has no properties: {xml}");
 }
+
+#[test]
+fn a_summarised_test_adds_a_summary_case_with_its_statistics() {
+    use vc_model::SummaryStatus;
+    let xml = rendered(&crate::summary_testing::snapshot(&[SummaryStatus::Failed, SummaryStatus::Partial]));
+    assert!(xml.contains(r#"<testsuites name="vibranium" tests="8" failures="2" errors="1" skipped="2""#), "{xml}");
+    assert!(xml.contains(r#"<testcase name="users.crud#listsUsers › summary" classname="users.crud""#), "{xml}");
+    let stat = r#"<property name="summary.model=gpt-6.grounded.passRate" value="0.93 [0.85, 0.97]"/>"#;
+    assert!(xml.contains(stat), "{xml}");
+    assert!(xml.contains(r#"<failure message="summary.scores.grounded.passRate"#), "{xml}");
+    assert!(xml.contains(r#"type="V5150""#), "{xml}");
+    assert!(xml.contains(r#"<skipped message="partial: "#), "{xml}");
+}

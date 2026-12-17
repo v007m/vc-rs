@@ -1,0 +1,13 @@
+---
+source: crates/adapters/reporters/src/summary_block_tests.rs
+expression: printed
+---
+✕ summary  users.crud#listsUsers  2 cells · 240 instances
+                             model=gpt-6                        model=claude-sonnet-5-5
+  grounded  n                40 rows · 119 samples · 1 unknown  40 rows · 119 samples · 1 unknown
+            passRate         0.93 [0.85, 0.97] ✓ ≥0.9           0.88 [0.79, 0.97] ✕ ≥0.9 at lower 0.79
+            mean             0.93 [0.85, 0.97]                  0.88 [0.79, 0.97]
+            mean · billing   0.96 [0.80, 0.99]                  0.91 [0.80, 0.99]
+            mean · shipping  0.90 [0.70, 0.95]                  0.85 [0.70, 0.95]
+  p95                        812 ms                             812 ms
+  ✕ summary failed: summary.scores.grounded.passRate (model=claude-sonnet-5-5): expected {"$gte":0.9} at the 95% lower bound, got 0.79 (V5150)

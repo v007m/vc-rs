@@ -418,3 +418,22 @@ async fn the_summary_is_the_totals_summary() {
     testing::run(&mut reporter, &events, &summary).await;
     assert!(captured.take().0.contains(&summary.totals.summary()));
 }
+
+/// D1339: a summary that arrives among other tests' lines prints once the run ends, above the
+/// totals, with the summary count in them.
+#[tokio::test]
+async fn prints_each_summary_above_the_totals_whenever_it_came() {
+    let (mut reporter, captured, mut events) = spec(Color::Plain);
+    let program = testing::context(Capture::new().0).program();
+    events.insert(3, crate::summary_testing::finished(&program, vc_model::SummaryStatus::Failed));
+    let totals = Totals { summaries_failed: 1, ..testing::summary().totals };
+    let summary = RunSummary::new(RunStatus::Failed, totals);
+    testing::run(&mut reporter, &events, &summary).await;
+    let printed = captured.take().0;
+    let (block, totals) =
+        (printed.find("✕ summary  users.crud#listsUsers").unwrap(), printed.find("summary failed ").unwrap_or(0));
+    assert!(block > printed.find("users.crud#parksLegacy").unwrap(), "after every test: {printed}");
+    assert!(printed.contains("· 1 summary failed"), "{printed}");
+    assert!(totals == 0 || block < totals, "{printed}");
+    assert!(printed.contains("  ✕ summary failed: summary.scores.grounded.passRate"), "{printed}");
+}
