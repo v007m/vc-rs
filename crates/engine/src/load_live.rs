@@ -6,13 +6,11 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{Map, Value};
 use tokio::sync::mpsc;
-use vc_executor::{Arguments, CancelTree, IterationReport, MatcherRegistry, ProgramIterations};
+use vc_executor::{CancelTree, IterationReport, LiteralArgs, MatcherRegistry, ProgramIterations};
 use vc_interfaces::{IntervalRow, Random, Row};
 use vc_loadtest::{Breach, Failed, LoadError, LoadOutcome, LoadParts, Second, run_load};
-use vc_model::{ActionId, ApiId, Event, Exchange, HostStats, LoadScenario, Part, Program, TemplateValue, TestId};
-use vc_template::RenderError;
+use vc_model::{ActionId, ApiId, Event, Exchange, HostStats, LoadScenario, Program, TestId};
 
 use crate::history::Recording;
 use crate::load_gauges::Gauges;
@@ -166,34 +164,10 @@ fn kind(test: TestId, report: &IterationReport) -> Kind {
     (failure.api, Some(test), failure.status, failure.code.clone())
 }
 
-/// Renders a threshold's literal value; a load run has no call for a reference to read.
-struct Literal;
-
-impl Arguments for Literal {
-    fn render(&self, value: &TemplateValue) -> Result<Value, RenderError> {
-        literal(value).ok_or_else(|| RenderError::invalid("a load threshold takes a literal value, not a reference"))
-    }
-}
-
-fn literal(value: &TemplateValue) -> Option<Value> {
-    match value {
-        TemplateValue::Null => Some(Value::Null),
-        TemplateValue::Bool(flag) => Some(Value::Bool(*flag)),
-        TemplateValue::Number(number) => Some(Value::Number(number.clone())),
-        TemplateValue::String(template) => template
-            .parts
-            .iter()
-            .map(|part| if let Part::Literal(text) = part { Some(text.as_str()) } else { None })
-            .collect::<Option<String>>()
-            .map(Value::String),
-        TemplateValue::List(items) => items.iter().map(literal).collect::<Option<Vec<_>>>().map(Value::Array),
-        TemplateValue::Map(fields) => fields
-            .iter()
-            .map(|(name, field)| literal(field).map(|field| (name.clone(), field)))
-            .collect::<Option<Map<_, _>>>()
-            .map(Value::Object),
-        _ => None,
-    }
+/// A threshold's literal value as JSON, as [`LiteralArgs`] renders it.
+#[cfg(test)]
+fn literal(value: &vc_model::TemplateValue) -> Option<serde_json::Value> {
+    vc_executor::Arguments::render(&LiteralArgs::default(), value).ok()
 }
 
 /// Runs `scenario`'s stages over `iterations` while `live` follows its seconds, then runs
@@ -207,8 +181,8 @@ pub async fn measure(
     let (failed, kept) = mpsc::unbounded_channel();
     let (shared, cancel) = (Arc::clone(&iterations), iterations.users());
     let parts = LoadParts { iterations: shared, random: Arc::clone(random), cancel, seconds, failed };
-    let registry = MatcherRegistry::standard();
-    let (outcome, live) = tokio::join!(run_load(scenario, parts, (&registry, &Literal)), live.follow(closed, kept));
+    let (registry, literal) = (MatcherRegistry::standard(), LiteralArgs::default());
+    let (outcome, live) = tokio::join!(run_load(scenario, parts, (&registry, &literal)), live.follow(closed, kept));
     iterations.finish().await;
     (outcome, live)
 }

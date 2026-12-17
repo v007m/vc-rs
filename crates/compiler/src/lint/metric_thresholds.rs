@@ -12,51 +12,57 @@ use crate::link;
 /// The matchers a threshold may use.
 const ORDERING: [&str; 4] = ["$lt", "$lte", "$gt", "$gte"];
 
-/// The metrics with an example threshold: the ones a threshold may name.
-const EXAMPLES: [(&str, &str); 14] = [
-    ("p50", "{$lt: 200ms}"),
-    ("p90", "{$lt: 200ms}"),
-    ("p95", "{$lt: 200ms}"),
-    ("p99", "{$lt: 200ms}"),
-    ("max", "{$lt: 200ms}"),
-    ("errorRate", "{$lt: 1%}"),
-    ("rps", "{$gte: 10}"),
-    ("iterations", "{$gte: 10}"),
-    ("firstTokenP50", "{$lt: 500ms}"),
-    ("firstTokenP95", "{$lt: 500ms}"),
-    ("firstTokenP99", "{$lt: 500ms}"),
-    ("perTokenP95", "{$lt: 50ms}"),
-    ("outputTokens", "{$gte: 10}"),
-    ("cost", "{$lt: 1}"),
+/// A metric a threshold may name: its example threshold, and what it measures when it takes a
+/// number without a unit.
+pub(super) struct Metric {
+    pub name: &'static str,
+    pub example: &'static str,
+    pub plain: Option<&'static str>,
+}
+
+const fn metric(name: &'static str, example: &'static str, plain: Option<&'static str>) -> Metric {
+    Metric { name, example, plain }
+}
+
+/// The count per second a rate metric measures.
+const RATE: Option<&str> = Some("a count per second");
+
+/// Every metric a threshold may name.
+pub(super) const METRICS: [Metric; 14] = [
+    metric("p50", "{$lt: 200ms}", None),
+    metric("p90", "{$lt: 200ms}", None),
+    metric("p95", "{$lt: 200ms}", None),
+    metric("p99", "{$lt: 200ms}", None),
+    metric("max", "{$lt: 200ms}", None),
+    metric("errorRate", "{$lt: 1%}", None),
+    metric("rps", "{$gte: 10}", RATE),
+    metric("iterations", "{$gte: 10}", RATE),
+    metric("firstTokenP50", "{$lt: 500ms}", None),
+    metric("firstTokenP95", "{$lt: 500ms}", None),
+    metric("firstTokenP99", "{$lt: 500ms}", None),
+    metric("perTokenP95", "{$lt: 50ms}", None),
+    metric("outputTokens", "{$gte: 10}", RATE),
+    metric("cost", "{$lt: 1}", Some("an amount in USD")),
 ];
 
-/// The metrics that take a number without a unit, with what they measure.
-const PLAIN: [(&str, &str); 4] = [
-    ("rps", "a count per second"),
-    ("iterations", "a count per second"),
-    ("outputTokens", "a count per second"),
-    ("cost", "an amount in USD"),
-];
-
-/// Every threshold of a load file, with its metric: the scenario's and each mix entry's.
-fn thresholds<'a>(cx: &LintCx<'_, 'a>) -> Vec<(&'static str, &'a Entry)> {
+/// The threshold maps of the load files: each scenario's and each mix entry's.
+fn load_maps<'a>(cx: &LintCx<'_, 'a>) -> impl Iterator<Item = &'a Node> {
     let loads = cx.project.sources.iter().filter(|source| source.kind == FileKind::Load);
-    let maps = loads.flat_map(|source| {
+    loads.flat_map(|source| {
         let entries = link::list(source.root, "mix").iter().filter_map(|entry| entry.get("thresholds"));
         source.root.get("thresholds").into_iter().chain(entries)
-    });
-    let known = |entry: &'a Entry| EXAMPLES.iter().find(|(name, _)| *name == entry.key).map(|(name, _)| (*name, entry));
-    maps.flat_map(Node::entries).filter_map(known).collect()
+    })
+}
+
+/// Every threshold, with its metric.
+fn thresholds<'a>(cx: &LintCx<'_, 'a>) -> Vec<(&'static Metric, &'a Entry)> {
+    let known = |entry: &'a Entry| METRICS.iter().find(|metric| metric.name == entry.key).map(|metric| (metric, entry));
+    load_maps(cx).flat_map(Node::entries).filter_map(known).collect()
 }
 
 /// A threshold on a metric that takes a plain number, with what the metric measures.
-fn plain<'a>((metric, entry): (&'static str, &'a Entry)) -> Option<(&'static str, &'static str, &'a Entry)> {
-    PLAIN.iter().find(|(name, _)| *name == metric).map(|(_, measures)| (metric, *measures, entry))
-}
-
-/// The example that fits `metric`.
-fn example(metric: &str) -> &'static str {
-    EXAMPLES.iter().find(|(name, _)| *name == metric).map_or("{$lt: 200ms}", |(_, example)| example)
+fn plain<'a>((metric, entry): (&'static Metric, &'a Entry)) -> Option<(&'static str, &'static str, &'a Entry)> {
+    metric.plain.map(|measures| (metric.name, measures, entry))
 }
 
 /// Reports a threshold that is not an ordering matcher.
@@ -73,8 +79,9 @@ impl Lint for ThresholdMatchers {
 }
 
 impl ThresholdMatchers {
-    fn entry(&self, metric: &str, entry: &Entry) -> Vec<Diagnostic> {
-        let help = format!("write an ordering matcher: `{metric}: {}`", example(metric));
+    fn entry(&self, metric: &Metric, entry: &Entry) -> Vec<Diagnostic> {
+        let (example, metric) = (metric.example, metric.name);
+        let help = format!("write an ordering matcher: `{metric}: {example}`");
         if entry.value.as_scalar().is_some() {
             let message = format!("`{metric}` is a bare value: a threshold is a matcher");
             return vec![Diagnostic::new(self.code(), entry.value.span, message).label("not a matcher").help(help)];
