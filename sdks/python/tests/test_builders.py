@@ -16,11 +16,13 @@ from vibranium import (
     body,
     call,
     custom,
+    embedding,
     emit_yaml,
     file_id,
     fn,
     from_yaml,
     is_,
+    judge,
     overlay_path,
     response,
     score,
@@ -115,6 +117,73 @@ def test_writes_scores_by_label_and_a_later_label_replaces_the_earlier_one() -> 
                 "scorer": "toolCalls",
                 "expected": [{"name": "lookupOrder"}],
                 "allowExtra": True,
+            },
+        }
+    }
+
+
+def test_writes_judge_and_embedding_scores_with_every_key_and_only_the_keys_given() -> None:
+    checks = (
+        test("t")
+        .call("a")
+        .expect(
+            judge(
+                "onPolicy",
+                judge="judges#claude",
+                rubric="correctness",
+                mode="reference",
+                reference="Refunds take 5 to 7 working days.",
+                question="${var.question}",
+                contexts="${response.body.sources[*].text}",
+                criteria="Names the card.",
+                samples=3,
+                logprobs=False,
+                threshold=0.66,
+            ),
+            judge(
+                "beatsBaseline",
+                judge="judges#strict",
+                rubric="preference",
+                mode="pairwise",
+                against="${step.baseline.ai.text}",
+                weight=0,
+            ),
+            embedding(
+                "closeToGolden",
+                api="embeddings#small",
+                expected="Refunds take 5 to 7 working days.",
+                threshold=0.85,
+            ),
+        )
+    )
+    assert load_yaml(emit_yaml(test_file().tests(checks).build().tree))["tests"][0]["expect"] == {
+        "scores": {
+            "onPolicy": {
+                "scorer": "judge",
+                "judge": "judges#claude",
+                "rubric": "correctness",
+                "mode": "reference",
+                "question": "${var.question}",
+                "contexts": "${response.body.sources[*].text}",
+                "reference": "Refunds take 5 to 7 working days.",
+                "criteria": "Names the card.",
+                "samples": 3,
+                "logprobs": False,
+                "threshold": 0.66,
+            },
+            "beatsBaseline": {
+                "scorer": "judge",
+                "judge": "judges#strict",
+                "rubric": "preference",
+                "mode": "pairwise",
+                "against": "${step.baseline.ai.text}",
+                "weight": 0,
+            },
+            "closeToGolden": {
+                "scorer": "embedding",
+                "api": "embeddings#small",
+                "expected": "Refunds take 5 to 7 working days.",
+                "threshold": 0.85,
             },
         }
     }

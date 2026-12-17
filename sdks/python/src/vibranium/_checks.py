@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, TypedDict, Unpack, cast
 
 from vibranium._callback import InlineFunction, hook_ref
 from vibranium._matchers import Matchable, Matcher
@@ -255,6 +255,61 @@ def score(label: str, scorer: Scorer, **entry: Valueish) -> Check:
     (`allowExtra=True`); without a `threshold`, or with `weight=0`, the entry is measured only.
     """
     return Check(("scores", label), {"scorer": scorer, **entry}, capture_site())
+
+
+JudgeMode: TypeAlias = Literal["single", "reference", "pairwise"]
+
+
+class ScoreKeys(TypedDict, total=False):
+    """The keys every score entry takes."""
+
+    threshold: float
+    """From 0 to 1; without one the entry is measured only."""
+    weight: float
+    """1 unless written; 0 makes the entry measured only."""
+    of: Valueish
+    """What is scored; the answer's text when left out."""
+
+
+class JudgeKeys(ScoreKeys, total=False):
+    """A `judge` entry's optional keys, as YAML writes them."""
+
+    mode: JudgeMode
+    """`single` (the default), `reference` (with `reference`) or `pairwise` (with `against`)."""
+    question: Valueish
+    contexts: Valueish
+    """The answer's `response.ai.contexts` when left out."""
+    reference: Valueish
+    against: Valueish
+    criteria: Valueish
+    """Criteria added to the rubric's own; a template."""
+    samples: int
+    """From 1 to 32; the score is the mean of the decided samples."""
+    logprobs: bool
+    """Weighs the verdict by the judge's token probabilities (G-Eval)."""
+
+
+def _written(keys: Mapping[str, object]) -> dict[str, Valueish]:
+    """`keys` as an entry's values: each is one of the TypedDict's `Valueish` fields."""
+    return cast("dict[str, Valueish]", dict(keys))
+
+
+def judge(label: str, judge: str, rubric: str, **keys: Unpack[JudgeKeys]) -> Check:
+    """A model's grade of the answer, by label: `judge("grounded", "judges#strict", "faithfulness")`.
+
+    `judge` names the judge api (`judges#strict`) and `rubric` a preset or a project rubric from
+    `rubrics/<name>.yaml`; `keys` are the entry's other keys, as YAML writes them.
+    """
+    entry = {"scorer": "judge", "judge": judge, "rubric": rubric, **_written(keys)}
+    return Check(("scores", label), entry, capture_site())
+
+
+def embedding(label: str, api: str, expected: Valueish, **keys: Unpack[ScoreKeys]) -> Check:
+    """The answer's cosine similarity to `expected` through an embeddings api, by label:
+    `embedding("close", "embeddings#small", "Refunds take 5 days.", threshold=0.85)`.
+    """
+    entry = {"scorer": "embedding", "api": api, "expected": expected, **_written(keys)}
+    return Check(("scores", label), entry, capture_site())
 
 
 def custom(function: str | InlineFunction) -> Check:

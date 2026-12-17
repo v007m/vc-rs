@@ -25,6 +25,8 @@ import {
   replace,
   header,
   score,
+  judge,
+  embedding,
 } from '../src/index.js';
 import { parseFrame } from '../src/builders/site.js';
 import { abortable } from '../src/engine/abort.js';
@@ -190,6 +192,74 @@ describe('expect', () => {
     score('cites', { scorer: 'match', value: 'refund', metric: 'bleu' });
     // @ts-expect-error `toolCalls` needs `expected`
     score('calls', { scorer: 'toolCalls' });
+  });
+
+  it('writes judge and embedding scores with every key, and only the keys given', () => {
+    const t = test('a').expect(
+      judge('onPolicy', {
+        judge: 'judges#claude',
+        rubric: 'correctness',
+        mode: 'reference',
+        reference: 'Refunds take 5 to 7 working days.',
+        question: '${var.question}',
+        contexts: '${response.body.sources[*].text}',
+        criteria: 'Names the card.',
+        samples: 3,
+        logprobs: false,
+        threshold: 0.66,
+      }),
+      judge('beatsBaseline', {
+        judge: 'judges#strict',
+        rubric: 'preference',
+        mode: 'pairwise',
+        against: '${step.baseline.ai.text}',
+        weight: 0,
+      }),
+      embedding('closeToGolden', {
+        api: 'embeddings#small',
+        expected: 'Refunds take 5 to 7 working days.',
+        threshold: 0.85,
+      }),
+    );
+    expect(
+      (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
+    ).toEqual({
+      scores: {
+        onPolicy: {
+          scorer: 'judge',
+          judge: 'judges#claude',
+          rubric: 'correctness',
+          mode: 'reference',
+          reference: 'Refunds take 5 to 7 working days.',
+          question: '${var.question}',
+          contexts: '${response.body.sources[*].text}',
+          criteria: 'Names the card.',
+          samples: 3,
+          logprobs: false,
+          threshold: 0.66,
+        },
+        beatsBaseline: {
+          scorer: 'judge',
+          judge: 'judges#strict',
+          rubric: 'preference',
+          mode: 'pairwise',
+          against: '${step.baseline.ai.text}',
+          weight: 0,
+        },
+        closeToGolden: {
+          scorer: 'embedding',
+          api: 'embeddings#small',
+          expected: 'Refunds take 5 to 7 working days.',
+          threshold: 0.85,
+        },
+      },
+    });
+    // @ts-expect-error a judge needs its `rubric`
+    judge('x', { judge: 'judges#strict' });
+    // @ts-expect-error `mode` is one of three words
+    judge('x', { judge: 'judges#strict', rubric: 'coherence', mode: 'both' });
+    // @ts-expect-error an embedding score names its api with `api`
+    embedding('x', { judge: 'embeddings#small', expected: 'a' });
   });
 
   it('refuses a check subject with no matcher', () => {

@@ -100,3 +100,18 @@ export type Scorer = ScoreEntry['scorer'];
 /** A score for a model's answer, by label: `score('cites', {scorer: 'match', value: 'refund', threshold: 1})`. */
 export const score = (label: string, entry: ScoreEntry): Check =>
   new Check(['scores', label], entry, captureSite());
+
+/** A `judge` entry's keys, without its `scorer`. */
+export type JudgeEntry = Omit<Extract<ScoreEntry, { readonly scorer: 'judge' }>, 'scorer'>;
+/** An `embedding` entry's keys, without its `scorer`. */
+export type EmbeddingEntry = Omit<Extract<ScoreEntry, { readonly scorer: 'embedding' }>, 'scorer'>;
+
+/** A model's grade of the answer, by label:
+ * `judge('grounded', {judge: 'judges#strict', rubric: 'faithfulness', threshold: 1})`. */
+export const judge = (label: string, entry: JudgeEntry): Check =>
+  new Check(['scores', label], { scorer: 'judge', ...entry }, captureSite());
+
+/** The answer's cosine similarity to `expected` through an embeddings api, by label:
+ * `embedding('close', {api: 'embeddings#small', expected: 'Refunds take 5 days.', threshold: 0.85})`. */
+export const embedding = (label: string, entry: EmbeddingEntry): Check =>
+  new Check(['scores', label], { scorer: 'embedding', ...entry }, captureSite());
