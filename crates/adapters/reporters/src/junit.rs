@@ -1,6 +1,6 @@
 //! `JUnit` XML for CI dashboards: one `<testsuites>` named for the project, one `<testsuite>` per
 //! test file, one `<testcase>` per instance. Each suite's `<properties>` hold the run's `seed`
-//! (D131) and the file's `name`; a case's hold its test's `name`. Each failed teardown block is
+//! (D131) and the file's `name`; a case's hold its test's `name` and its scores (D1208). Each failed teardown block is
 //! one `<system-err>` on `<testsuites>`, and changes no count (D304).
 
 use std::fmt::Write as _;
@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::{TestStatus, Totals};
 
+use crate::score_view;
 use crate::teardown::TeardownView;
 use crate::view::TestView;
 use crate::{Destination, Format, RunSnapshot, text, xml};
@@ -62,16 +63,16 @@ fn suite(file: &str, tests: &[&TestView], seed: Option<u64>) -> String {
         time = time.saturating_add(view.duration_ms());
     }
     let name = tests.iter().find_map(|view| view.file_name.clone());
-    let shown = [seed.map(|seed| ("seed", seed.to_string())), name.map(|name| ("name", name))];
+    let shown = [seed.map(|seed| ("seed".to_owned(), seed.to_string())), name.map(|name| ("name".to_owned(), name))];
     let mut body = properties(&shown, "    ");
     body.extend(tests.iter().map(|view| case(file, view)));
     format!("  {}\n{body}  </testsuite>\n", xml::open("testsuite", &counts(file, totals, time)))
 }
 
 /// A `<properties>` block of the pairs given, at `indent`; empty when none is.
-fn properties(pairs: &[Option<(&str, String)>], indent: &str) -> String {
+fn properties(pairs: &[Option<(String, String)>], indent: &str) -> String {
     let lines = pairs.iter().flatten().fold(String::new(), |mut lines, (name, value)| {
-        let property = xml::element("property", &[("name", (*name).to_owned()), ("value", value.clone())], None);
+        let property = xml::element("property", &[("name", name.clone()), ("value", value.clone())], None);
         let _ = writeln!(lines, "{indent}  {property}");
         lines
     });
@@ -84,12 +85,22 @@ fn case(file: &str, view: &TestView) -> String {
     if let Some(at) = &view.location {
         attrs.extend([("file", at.path.clone()), ("line", at.line.to_string())]);
     }
-    let mut body = properties(&[view.name.clone().map(|name| ("name", name))], "      ");
+    let mut body = properties(&case_properties(view), "      ");
     body.push_str(&outcome(view));
     if body.is_empty() {
         return format!("    {}\n", xml::element("testcase", &attrs, None));
     }
     format!("    {}\n{body}    </testcase>\n", xml::open("testcase", &attrs))
+}
+
+/// The test's `name`, then each score's value, verdict, scorer and reason under
+/// `score.<label>` (D1208), the last attempt's.
+fn case_properties(view: &TestView) -> Vec<Option<(String, String)>> {
+    let scored =
+        view.checks().filter_map(|check| Some((score_view::label(&check.key).to_owned(), check.score.clone()?)));
+    let latest = score_view::latest(scored);
+    let name = view.name.clone().map(|name| ("name".to_owned(), name));
+    std::iter::once(name).chain(latest.iter().flat_map(|(label, score)| score.properties(label)).map(Some)).collect()
 }
 
 fn outcome(view: &TestView) -> String {

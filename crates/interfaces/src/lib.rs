@@ -118,7 +118,7 @@ pub use held_sources::{MemorySources, secret_schema};
 pub use history::{
     HistoryError, HistoryReader, HistoryWriter, IntervalRow, Row, RunEnd, RunId, RunRef, RunRow, RunStart,
 };
-pub use history_rows::{CallSummary, CheckRow, ExchangeRow, FindingKind, FindingRow, TestRow, TimingRow};
+pub use history_rows::{CallSummary, CheckRow, ExchangeRow, FindingKind, FindingRow, ScoreRow, TestRow, TimingRow};
 pub use hooks::{Budget, HookCall, HookError, HookOutput, HookRunner, Limit};
 pub use host::{HostProbe, HostSample};
 pub use import::{

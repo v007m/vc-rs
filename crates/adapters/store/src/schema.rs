@@ -119,6 +119,11 @@ WHERE upper(method) IN ('GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELET
 ORDER BY created_at;
 DROP TABLE approval_rules_by_method;
 ",
+    r"
+ALTER TABLE checks ADD COLUMN score REAL;
+ALTER TABLE checks ADD COLUMN verdict TEXT;
+ALTER TABLE checks ADD COLUMN gates INTEGER;
+",
 ];
 
 /// What a file without `load_findings` (D322) reads in its place: the same columns, no rows.
@@ -188,7 +193,8 @@ pub fn open_for_reading(path: &Path) -> Result<Option<Connection>, HistoryError>
 
 /// Shadows each table that lacks a column a later step added (`runs.allowed_failures`, D248;
 /// `test_results.label`, D316; `exchanges.load_finding_id`, D326; `runs.schedule`, D704;
-/// `agent_actions.took_ms` and `ran`, D710; `approvals.effects` and `approval_rules.effect`, D849) with a temporary view that adds each such column as
+/// `agent_actions.took_ms` and `ran`, D710; `approvals.effects` and `approval_rules.effect`, D849;
+/// `checks.score`, `verdict` and `gates`, D1208) with a temporary view that adds each such column as
 /// `NULL`, and a missing `load_findings` table with an empty view, so the reader's queries hold
 /// for a file not brought up to date.
 fn older_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -200,13 +206,14 @@ fn older_columns(connection: &Connection) -> rusqlite::Result<()> {
     if !has_findings {
         connection.execute_batch(NO_FINDINGS)?;
     }
-    let added: [(&str, &[&str]); 6] = [
+    let added: [(&str, &[&str]); 7] = [
         ("runs", &["allowed_failures", "schedule"]),
         ("test_results", &["label"]),
         ("exchanges", &["load_finding_id"]),
         ("agent_actions", &["took_ms", "ran"]),
         ("approvals", &["effects"]),
         ("approval_rules", &["effect"]),
+        ("checks", &["score", "verdict", "gates"]),
     ];
     for (table, columns) in added {
         let mut missing = Vec::new();

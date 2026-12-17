@@ -68,7 +68,7 @@ fn verdict_of(result: &CheckResult) -> vc_model::Verdict {
 fn a_measured_only_miss_holds_and_keeps_its_fail_verdict_against_the_default_threshold() {
     let result = one(paris(answer("Rome"), None, 1));
     assert_eq!((result.passed, result.code.as_deref(), verdict_of(&result)), (true, None, vc_model::Verdict::Fail));
-    assert_eq!(result.expected, json!({"$gte": 1.0}), "the default threshold is in force");
+    assert_eq!(result.expected, json!({"$gte": 1}), "the default threshold is in force");
     assert_eq!(result.actual, Some(json!(0.0)));
     let score = result.score.unwrap();
     assert_eq!((score.threshold, score.gates, score.scorer.as_str()), (None, false, "match"));
@@ -80,7 +80,7 @@ fn a_gating_miss_fails_with_v5145_and_reads_gte_with_the_reason() {
     assert_eq!((results[0].passed, results[0].code.clone()), (false, Some(Code::V5145.to_string())));
     let failure = verdict(&results).unwrap();
     assert_eq!(failure.code, Some(Code::V5145.to_string()));
-    let message = r#"expect.scores.namesParis: expected {"$gte":1.0}, got 0.0 (the answer does not match "Paris""#;
+    let message = r#"expect.scores.namesParis: expected {"$gte":1.0}, got 0 (the answer does not match "Paris""#;
     assert!(failure.message.starts_with(message), "{}", failure.message);
     assert!(!failure.message.contains("Rome"), "the reason never quotes the answer");
 }

@@ -38,7 +38,7 @@ pub struct TestRow {
 }
 
 /// One check of a test.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 #[expect(
     clippy::exhaustive_structs,
     reason = "history row built and read across crates; every user is in this repo (D160)"
@@ -60,6 +60,25 @@ pub struct CheckRow {
     pub file: String,
     /// The line it is written on.
     pub line: u32,
+    /// A `scores` check's score (D1208); `None` for every other check, and for a check stored
+    /// before scores were kept.
+    pub score: Option<ScoreRow>,
+}
+
+/// The parts of a score the history keeps as columns (D1208); its reason and detail are in the
+/// run's snapshot only (D1172).
+#[derive(Clone, Debug, Default, PartialEq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "history row built and read across crates; every user is in this repo (D160)"
+)]
+pub struct ScoreRow {
+    /// The score from 0 to 1; `None` when the verdict is `error`.
+    pub value: Option<f64>,
+    /// `pass`, `fail`, `unknown` or `error`.
+    pub verdict: String,
+    /// Whether the score could fail its call.
+    pub gates: bool,
 }
 
 /// A request and its response, redacted, bodies cut.

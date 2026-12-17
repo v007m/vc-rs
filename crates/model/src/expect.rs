@@ -143,11 +143,13 @@ impl CheckKind {
     }
 
     /// What a check of this kind read, as it prints: a timing as milliseconds with two decimals
-    /// (`3.87ms`, D945); `None` for every other value, which prints as JSON.
+    /// (`3.87ms`, D945), a score in its shortest form (`0`, `0.82`, D1227); `None` for every
+    /// other value, which prints as JSON.
     #[must_use]
     pub fn readout(self, actual: &Value) -> Option<String> {
         match (self, actual.as_f64()) {
             (Self::Timing, Some(millis)) => Some(format!("{millis:.2}ms")),
+            (Self::Score, Some(score)) => Some(score.to_string()),
             _ => None,
         }
     }

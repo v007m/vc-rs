@@ -243,6 +243,15 @@ pub struct Score {
     pub gates: bool,
 }
 
+impl Score {
+    /// A score's `value` as a summary line shows it: two decimals (`0.82`), or `error` when the
+    /// scorer gave none (D1227).
+    #[must_use]
+    pub fn rounded(value: Option<&Number>) -> String {
+        value.and_then(Number::as_f64).map_or_else(|| "error".to_owned(), |value| format!("{value:.2}"))
+    }
+}
+
 #[cfg(test)]
 #[path = "score_tests.rs"]
 mod tests;

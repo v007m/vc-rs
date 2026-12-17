@@ -185,13 +185,15 @@ fn detail_pane(test: Option<&Finished>) -> Paragraph<'static> {
     Paragraph::new(lines).block(theme::pane(&clean(&test.label))).wrap(Wrap { trim: false })
 }
 
-/// `✕ status :5`, then why it failed.
+/// `✕ status :5`, or `✓ scores.citesPolicy 0.82 :9` with a score's value, then why it failed.
 fn check_lines(check: &CheckLine) -> Vec<Line<'static>> {
     let (mark, style) = if check.passed { ("✓", theme::PASS) } else { ("✕", theme::FAIL) };
     let line = check.line.map(|line| format!(" :{line}")).unwrap_or_default();
+    let score = check.score.as_ref().map(|score| format!(" {score}")).unwrap_or_default();
     let head = Line::from(vec![
         Span::styled(format!("{mark} "), style),
         Span::raw(check.label.clone()),
+        Span::styled(score, theme::DIM),
         Span::styled(line, theme::DIM),
     ]);
     let why = check.detail.clone().map(|detail| Line::styled(format!("    {detail}"), theme::FAIL));

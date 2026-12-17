@@ -45,6 +45,8 @@ pub use vc_engine::RunRow
 pub use vc_engine::RunStart
 pub use vc_engine::RunStatus
 pub use vc_engine::ScheduleRunner
+pub use vc_engine::Score
+pub use vc_engine::ScoreRow
 pub use vc_engine::Sequenced
 pub use vc_engine::Severity
 pub use vc_engine::SourceFileId

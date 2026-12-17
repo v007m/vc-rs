@@ -63,6 +63,7 @@ mod report_dir;
 mod reports;
 mod scheduling;
 mod scores;
+mod scores_reports;
 mod scores_safety;
 mod scores_text;
 mod scores_tools;

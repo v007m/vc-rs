@@ -2764,6 +2764,8 @@ pub vc_model::Score::threshold: core::option::Option<serde_json::number::Number>
 pub vc_model::Score::value: core::option::Option<serde_json::number::Number>
 pub vc_model::Score::verdict: vc_model::Verdict
 pub vc_model::Score::weight: serde_json::number::Number
+impl vc_model::Score
+pub fn vc_model::Score::rounded(core::option::Option<&serde_json::number::Number>) -> alloc::string::String
 impl core::clone::Clone for vc_model::Score
 pub fn vc_model::Score::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::Score

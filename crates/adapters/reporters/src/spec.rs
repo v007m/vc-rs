@@ -11,7 +11,7 @@ use vc_model::{
 use crate::blocks::FileBlocks;
 use crate::collect::{Collector, TestRecord};
 use crate::teardown::Teardown;
-use crate::{Color, Destination, ReporterContext, failure, text};
+use crate::{Color, Destination, ReporterContext, failure, score_view, text};
 
 /// The width test names are padded to, so durations line up.
 const NAME_WIDTH: usize = 60;
@@ -83,7 +83,8 @@ impl SpecReporter {
         }
     }
 
-    /// The test's line, and its failure block when it failed (allowed or not) or was blocked.
+    /// The test's line, its scores' line when it has any (D1208), and its failure block when it
+    /// failed (allowed or not) or was blocked.
     fn test(&self, record: &TestRecord) -> String {
         let result = &record.result;
         let (glyph, tone) = mark(result.status);
@@ -92,6 +93,10 @@ impl SpecReporter {
         let subject = text::sanitize(&subject);
         let mut out = format!("{} {subject:<NAME_WIDTH$} {time:>6}", self.paint(glyph, tone)).trim_end().to_owned();
         out.push('\n');
+        let scores = score_view::of_checks(record.steps.iter().flat_map(|step| &step.checks));
+        if let Some(line) = score_view::line(&scores) {
+            let _ = writeln!(out, "  {}", self.paint(&text::sanitize(&line), Tone::Quiet));
+        }
         if matches!(result.status, TestStatus::Failed | TestStatus::Blocked | TestStatus::AllowedFailure) {
             out.push_str(&failure::block(&self.names, record, self.color));
         }

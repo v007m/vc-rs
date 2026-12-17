@@ -261,11 +261,11 @@ pub use vc_diagnostics::{
 pub use vc_interfaces::{
     AgentAction, ApiTrend, Approval, ApprovalId, ApprovalRequest, ApprovalStatus, CheckRow, Decided, ExchangeRow,
     LoggedAction, PluginKind, PluginManifest, PluginPermissions, PluginStderr, RunFilter, RunId, RunRow, RunStart,
-    TestRow, TestTrend, VcsChange, VcsCommit, VcsFile, VcsStatus, Verdict,
+    ScoreRow, TestRow, TestTrend, VcsChange, VcsCommit, VcsFile, VcsStatus, Verdict,
 };
 pub use vc_model::{
     ActionId, Bodies, CheckKind, CheckResult, CleanupRecord, Effect, Event, Exchange, Failure, FileKind, HostStats,
-    InstanceId, Location, Method, Names, Origin, OwnerKey, Planned, RunStatus, ScheduleRunner, Sequenced, SourceFileId,
-    SourceFiles, SourcePath, SourceSpan, TestResult, TestStatus, Totals, check_detail, check_label, check_parts,
-    cut_body,
+    InstanceId, Location, Method, Names, Origin, OwnerKey, Planned, RunStatus, ScheduleRunner, Score, Sequenced,
+    SourceFileId, SourceFiles, SourcePath, SourceSpan, TestResult, TestStatus, Totals, check_detail, check_label,
+    check_parts, cut_body,
 };

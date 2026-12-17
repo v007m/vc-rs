@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 use vc_model::Location;
 
+use crate::score_view::ScoreView;
 use crate::view::{CheckView, ExchangeView, RunSnapshot, TestView};
 use crate::{encode, text};
 
@@ -116,12 +117,29 @@ fn test(view: &TestView, bodies: &mut BTreeMap<String, String>) -> Value {
 }
 
 fn check(check: &CheckView) -> Value {
-    json!({
+    let mut data = json!({
         "label": check.key,
         "passed": check.passed,
         "expected": text::value(&check.expected),
         "actual": check.actual.as_ref().map(text::value),
         "location": check.location.as_ref().map(place),
+    });
+    if let (Some(score), Some(fields)) = (&check.score, data.as_object_mut()) {
+        fields.insert("score".to_owned(), self::score(score));
+    }
+    data
+}
+
+/// A `scores` check's score (D1208): its numbers and words, and its detail as JSON text.
+fn score(score: &ScoreView) -> Value {
+    json!({
+        "scorer": score.scorer,
+        "value": score.value,
+        "verdict": score.verdict,
+        "threshold": score.threshold,
+        "gates": score.gates,
+        "reason": score.reason,
+        "raw": (!score.raw.is_null()).then(|| text::value(&score.raw)),
     })
 }
 

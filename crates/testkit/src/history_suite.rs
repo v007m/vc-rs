@@ -1,6 +1,6 @@
 use vc_interfaces::{
     ApiTrend, CallSummary, CheckRow, ExchangeRow, FindingKind, FindingRow, HistoryReader, HistoryWriter, Row, RunEnd,
-    RunFilter, RunId, RunRef, RunStart, TestRow, TestTrend, TimingRow,
+    RunFilter, RunId, RunRef, RunStart, ScoreRow, TestRow, TestTrend, TimingRow,
 };
 use vc_model::{Keep, RunStatus, TestStatus, Totals};
 
@@ -43,7 +43,23 @@ fn start(profiles: &[&str]) -> RunStart {
     }
 }
 
-/// A failed test with one check and one exchange, labelled as an example row's repeat is.
+/// A gating score that missed and a measured one its scorer could not give (D1208).
+fn scores() -> [CheckRow; 2] {
+    let score = |value, verdict: &str, gates| ScoreRow { value, verdict: verdict.to_owned(), gates };
+    let missed = CheckRow {
+        kind: "scores".into(),
+        path: Some("citesPolicy".into()),
+        expected: r#"{"$gte":0.75}"#.into(),
+        actual: Some("0.5".into()),
+        score: Some(score(Some(0.5), "fail", true)),
+        ..CheckRow::default()
+    };
+    let measured = CheckRow { passed: true, actual: None, score: Some(score(None, "error", false)), ..missed.clone() };
+    [missed, measured]
+}
+
+/// A failed test with three checks (a status and two scores) and one exchange, labelled as an
+/// example row's repeat is.
 fn failed(test_id: &str) -> TestRow {
     let check = CheckRow {
         kind: "status".into(),
@@ -68,7 +84,7 @@ fn failed(test_id: &str) -> TestRow {
         duration_ms: 12.5,
         attempts: 1,
         message: Some("expected status 200, got 500".into()),
-        checks: vec![check],
+        checks: std::iter::once(check).chain(scores()).collect(),
         exchanges: vec![exchange],
         label: Some(format!("{test_id} › Oslo [repeat 2]")),
         ..TestRow::default()
@@ -228,7 +244,7 @@ fn leaves_exchanges_out_of_tests(make: &mut MakeHistory<'_>) {
     let tests = reader.tests(open).unwrap_or_default();
     let ids: Vec<&str> = tests.iter().map(|test| test.test_id.as_str()).collect();
     assert_eq!(ids, ["users.crud#a", "users.crud#b"], "in the order they were recorded");
-    assert!(tests.iter().all(|test| test.exchanges.is_empty() && test.checks.len() == 1));
+    assert!(tests.iter().all(|test| test.exchanges.is_empty() && test.checks.len() == 3));
 }
 
 /// A result of `test_id` that ended `status` after `duration_ms`.

@@ -80,6 +80,7 @@ fn step(id: &str, failed: bool) -> StepView {
         code: None,
         origin: format!("test {id}"),
         location: None,
+        score: None,
     };
     let status = if failed { "failed" } else { "passed" };
     StepView {

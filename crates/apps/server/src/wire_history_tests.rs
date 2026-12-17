@@ -1,5 +1,5 @@
 use vc_contracts::results::v1 as wire;
-use vc_engine::{CheckRow, TestRow};
+use vc_engine::{CheckRow, ScoreRow, TestRow};
 
 use super::test;
 
@@ -34,4 +34,28 @@ fn a_stored_check_keeps_its_kind_target_and_line() {
     assert_eq!((matched.kind(), matched.target.as_deref()), (wire::CheckKind::Match, Some("items[*].price")));
     assert_eq!(matched.span.as_ref().map(|span| span.start_line), Some(9));
     assert_eq!(unknown.kind(), wire::CheckKind::Unspecified);
+}
+
+#[test]
+fn a_stored_score_keeps_its_value_verdict_and_gating_threshold() {
+    let check = |verdict: &str, gates| CheckRow {
+        kind: "scores".into(),
+        path: Some("citesPolicy".into()),
+        expected: r#"{"$gte":0.75}"#.into(),
+        score: Some(ScoreRow { value: Some(0.5), verdict: verdict.into(), gates }),
+        ..CheckRow::default()
+    };
+    let found = test(&TestRow { checks: vec![check("fail", true), check("pass", false)], ..row(None, 0) });
+    let kept: Vec<_> = found.checks.iter().filter_map(|check| check.score.clone()).collect();
+    let [gated, measured] = kept.as_slice() else { panic!("{found:?}") };
+    assert_eq!(
+        (gated.value, gated.verdict(), gated.threshold, gated.gates),
+        (Some(0.5), wire::ScoreVerdict::Fail, Some(0.75), true)
+    );
+    assert_eq!(
+        (measured.verdict(), measured.threshold),
+        (wire::ScoreVerdict::Pass, None),
+        "a measured entry has no threshold"
+    );
+    assert!(gated.scorer.is_empty() && gated.reason.is_empty(), "the history keeps neither (D1208)");
 }

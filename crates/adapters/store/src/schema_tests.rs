@@ -138,6 +138,10 @@ fn a_reader_that_cannot_write_reads_an_older_file_as_it_is() {
     assert_eq!(passed, 3);
     let schedule: Option<String> = connection.query_row("SELECT schedule FROM runs", [], |row| row.get(0)).unwrap();
     assert_eq!(schedule, None, "two columns added to one table read as `NULL` side by side");
+    let checks: i64 = connection
+        .query_row("SELECT COUNT(score) + COUNT(verdict) + COUNT(gates) FROM checks", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(checks, 0, "a check's score columns read as `NULL` (D1208)");
 }
 
 #[test]
@@ -181,7 +185,7 @@ fn rules(connection: &rusqlite::Connection) -> Vec<(String, String, String)> {
 fn the_effect_step_migrates_method_rules_and_requests_and_is_idempotent() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("history.db");
-    let before = super::open_migrated(&path, &MIGRATIONS[..MIGRATIONS.len() - 1]).ok().unwrap();
+    let before = super::open_migrated(&path, &MIGRATIONS[..9]).ok().unwrap();
     before
         .execute_batch(
             "INSERT INTO approval_rules VALUES
@@ -209,4 +213,31 @@ fn the_effect_step_migrates_method_rules_and_requests_and_is_idempotent() {
             .collect();
         assert_eq!(stored, [r#"["change","delete"]"#, "[]"]);
     }
+}
+
+/// Step eleven adds a check's score, verdict and gates (D1208): a check an older `vc` stored
+/// keeps its values and reads none of them.
+#[test]
+fn step_eleven_adds_empty_score_columns_to_the_checks_of_an_older_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("history.db");
+    let before = super::open_migrated(&path, &MIGRATIONS[..10]).ok().unwrap();
+    before
+        .execute_batch(
+            "INSERT INTO runs (started_at, profiles, selector, vc_version, config_hash, kind, passed)
+             VALUES (1, '[]', '', '2.0.0', 'x', 'functional', 1);
+             INSERT INTO test_results (run_id, test_id, example_row, status, duration_ms)
+             VALUES (1, 'users.crud#getsUser', NULL, 'passed', 2.0);
+             INSERT INTO checks (test_result_id, kind, path, expected, actual, passed, origin, file, line)
+             VALUES (1, 'status', NULL, '200', '200', 1, 'test', 'crud.test.yaml', 4);",
+        )
+        .unwrap();
+    drop(before);
+    let connection = open_for_writing(&path).unwrap();
+    assert_eq!(applied(&connection).unwrap(), 11);
+    let row: (String, Option<f64>, Option<String>) = connection
+        .query_row("SELECT kind, score, verdict FROM checks", [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap();
+    let gates: Option<bool> = connection.query_row("SELECT gates FROM checks", [], |row| row.get(0)).unwrap();
+    assert_eq!((row, gates), (("status".to_owned(), None, None), None));
 }

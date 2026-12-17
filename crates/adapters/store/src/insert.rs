@@ -147,8 +147,9 @@ fn finding(transaction: &Transaction<'_>, run: RunId, finding: &FindingRow) -> r
 fn check(transaction: &Transaction<'_>, test: i64, check: &CheckRow) -> rusqlite::Result<()> {
     transaction
         .prepare_cached(
-            "INSERT INTO checks (test_result_id, kind, path, expected, actual, passed, origin, file, line)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO checks (test_result_id, kind, path, expected, actual, passed, origin, file, line, score,
+                verdict, gates)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?
         .execute((
             test,
@@ -160,6 +161,9 @@ fn check(transaction: &Transaction<'_>, test: i64, check: &CheckRow) -> rusqlite
             &check.origin,
             &check.file,
             check.line,
+            check.score.as_ref().and_then(|score| score.value),
+            check.score.as_ref().map(|score| &score.verdict),
+            check.score.as_ref().map(|score| score.gates),
         ))
         .map(drop)
 }

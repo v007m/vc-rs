@@ -121,7 +121,7 @@ async fn the_json_report_shows_each_score_against_the_threshold_in_force() {
     let measured = named("scores.namesParis");
     assert_eq!(
         (&measured["passed"], &measured["expected"], &measured["actual"]),
-        (&json!(true), &json!({"$gte": 1.0}), &json!(0.0))
+        (&json!(true), &json!({"$gte": 1}), &json!(0.0))
     );
     let gating = named("scores.exact");
     assert_eq!(

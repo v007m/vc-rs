@@ -1,9 +1,9 @@
 //! Stored runs in their wire form, as `vc history --json` reads them. A stored check keeps its
-//! file and line only, and a stored exchange no wire size, reuse or protocol, so those are left
-//! at their defaults.
+//! file and line only, a stored score no scorer, reason or detail, and a stored exchange no wire
+//! size, reuse or protocol, so those are left at their defaults.
 
 use vc_contracts::results::v1 as wire;
-use vc_engine::{CheckKind, CheckRow, ExchangeRow, RunRow, TestRow, instance_label};
+use vc_engine::{CheckKind, CheckRow, ExchangeRow, RunRow, ScoreRow, TestRow, instance_label};
 
 /// A stored run.
 pub fn run(row: &RunRow) -> wire::Run {
@@ -61,8 +61,19 @@ fn check(row: &CheckRow) -> wire::Check {
         passed: row.passed,
         expected: row.expected.clone(),
         actual: row.actual.clone(),
+        score: row.score.as_ref().map(|score| self::score(score, &row.expected)),
         ..wire::Check::default()
     }
+}
+
+/// A stored score (D1208): its value, verdict and whether it gated; a gating entry's threshold
+/// is the one its `expected` names. Its scorer, reason and detail are in the snapshot only.
+fn score(row: &ScoreRow, expected: &str) -> wire::Score {
+    let name = format!("SCORE_VERDICT_{}", row.verdict.to_uppercase());
+    let verdict = wire::ScoreVerdict::from_str_name(&name).unwrap_or_default();
+    let written = serde_json::from_str::<serde_json::Value>(expected).ok();
+    let threshold = written.as_ref().and_then(|expected| expected.get("$gte")?.as_f64()).filter(|_| row.gates);
+    wire::Score { value: row.value, verdict: verdict.into(), threshold, gates: row.gates, ..wire::Score::default() }
 }
 
 fn exchange(row: &ExchangeRow) -> wire::Exchange {

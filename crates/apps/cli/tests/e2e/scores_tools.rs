@@ -89,7 +89,7 @@ async fn the_json_report_shows_each_score_and_a_measured_miss_never_fails() {
     let missed = named("scores.bothCalls");
     assert_eq!(
         (&missed["passed"], &missed["expected"], &missed["actual"]),
-        (&json!(true), &json!({"$gte": 1.0}), &json!(0.0))
+        (&json!(true), &json!({"$gte": 1}), &json!(0.0))
     );
     let recall = named("scores.halfExpected");
     assert_eq!(

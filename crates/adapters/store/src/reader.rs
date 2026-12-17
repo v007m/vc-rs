@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OptionalExtension, Row as SqlRow, params};
 use vc_interfaces::{
     ApiTrend, CallSummary, CheckRow, ExchangeRow, FindingKind, FindingRow, HistoryError, HistoryReader, RunFilter,
-    RunId, RunRef, RunRow, RunStart, TestRow, TestTrend, TimingRow, api_trends,
+    RunId, RunRef, RunRow, RunStart, ScoreRow, TestRow, TestTrend, TimingRow, api_trends,
 };
 use vc_model::{TestStatus, Totals};
 
@@ -242,7 +242,8 @@ fn test_row(row: &SqlRow<'_>) -> rusqlite::Result<TestRow> {
 /// Every check of `run`'s tests, by test result, in the order they were stored.
 fn checks(connection: &Connection, run: RunId) -> rusqlite::Result<BTreeMap<i64, Vec<CheckRow>>> {
     let mut statement = connection.prepare(
-        "SELECT c.test_result_id, c.kind, c.path, c.expected, c.actual, c.passed, c.origin, c.file, c.line
+        "SELECT c.test_result_id, c.kind, c.path, c.expected, c.actual, c.passed, c.origin, c.file, c.line, c.score,
+           c.verdict, c.gates
          FROM checks c JOIN test_results t ON t.id = c.test_result_id
          WHERE t.run_id = ?1 ORDER BY c.rowid",
     )?;
@@ -256,6 +257,7 @@ fn checks(connection: &Connection, run: RunId) -> rusqlite::Result<BTreeMap<i64,
             origin: row.get(6)?,
             file: row.get(7)?,
             line: row.get(8)?,
+            score: score(row)?,
         };
         Ok((row.get::<_, i64>(0)?, check))
     })?;
@@ -265,6 +267,14 @@ fn checks(connection: &Connection, run: RunId) -> rusqlite::Result<BTreeMap<i64,
         checks.entry(test).or_default().push(check);
     }
     Ok(checks)
+}
+
+/// A `scores` check's columns (D1208): its verdict is set exactly when it is one.
+fn score(row: &SqlRow<'_>) -> rusqlite::Result<Option<ScoreRow>> {
+    let verdict: Option<String> = row.get(10)?;
+    let value: Option<f64> = row.get(9)?;
+    let gates: Option<bool> = row.get(11)?;
+    Ok(verdict.map(|verdict| ScoreRow { value, verdict, gates: gates.unwrap_or_default() }))
 }
 
 #[cfg(test)]

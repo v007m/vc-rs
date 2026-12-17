@@ -34,7 +34,7 @@ pub fn scored(judge: &Judge<'_>, spec: &ScoreSpec) -> (Score, Option<Number>) {
         Ok(Ran { score, threshold, reason, raw }) => {
             let verdict =
                 if score.as_f64().is_some_and(|score| score >= threshold) { Verdict::Pass } else { Verdict::Fail };
-            let threshold = spec.threshold.clone().or_else(|| Number::from_f64(threshold));
+            let threshold = spec.threshold.clone().or_else(|| shortest(threshold));
             (Score { value: Some(score), raw, ..base(verdict, reason) }, threshold)
         }
         Err(reason) => (base(Verdict::Error, reason), spec.threshold.clone()),
@@ -56,6 +56,11 @@ fn ran(judge: &Judge<'_>, spec: &ScoreSpec) -> Result<Ran, String> {
         Scored::Value { score, reason, raw } => Ok(Ran { score: in_range(score)?, threshold, reason, raw }),
         Scored::Error(reason) => Err(reason),
     }
+}
+
+/// A scorer's default threshold as a reader writes it: `1`, not `1.0`, and `0.75` (D1227).
+fn shortest(threshold: f64) -> Option<Number> {
+    threshold.to_string().parse().ok().or_else(|| Number::from_f64(threshold))
 }
 
 /// `score` clamped to 0..1; one that is not a number is a scorer's bug, reported, never a panic.

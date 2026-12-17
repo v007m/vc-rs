@@ -37,6 +37,9 @@ pub struct CheckLine {
     pub line: Option<u32>,
     /// Why it failed: the expected and actual values, or the error it hit.
     pub detail: Option<String>,
+    /// A `scores` check's value: `0.82`, `0.82 measured` for an entry that does not gate, or
+    /// `error` (D1208).
+    pub score: Option<String>,
 }
 
 /// One finished test instance.
@@ -232,7 +235,11 @@ fn finished(names: &Names, result: &TestResult, checks: Vec<CheckLine>) -> Finis
 fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
     let line = names.location(check.span).map(|at| at.line);
     let detail = (!check.passed).then(|| clean(&vc_engine::check_detail(check)));
-    CheckLine { passed: check.passed, label: clean(&vc_engine::check_label(check)), line, detail }
+    let score = check.score.as_ref().map(|score| {
+        let value = vc_engine::Score::rounded(score.value.as_ref());
+        if score.gates { value } else { format!("{value} measured") }
+    });
+    CheckLine { passed: check.passed, label: clean(&vc_engine::check_label(check)), line, detail, score }
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {

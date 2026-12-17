@@ -241,8 +241,10 @@ pub fn check_label_of(kind: CheckKind, target: Option<&Path>) -> String {
     }
 }
 
-/// What a failed check says, the same on every surface (D945): `expected 201, got 200`, a timing
-/// as `expected {"$lt":"1ms"}, got 3.87ms`, or the error the check hit.
+/// What a failed check says, the same on every surface (D945): `expected 201, got 200`.
+///
+/// A timing reads `expected {"$lt":"1ms"}, got 3.87ms`, a score adds its scorer's reason as
+/// `expected {"$gte":1}, got 0 (<reason>)` (D1227), and a check that hit an error says that.
 #[must_use]
 pub fn check_detail(check: &CheckResult) -> String {
     if let Some(error) = &check.error {
@@ -252,7 +254,11 @@ pub fn check_detail(check: &CheckResult) -> String {
         || "nothing".to_owned(),
         |actual| check.kind.readout(actual).unwrap_or_else(|| actual.to_string()),
     );
-    format!("expected {}, got {got}", check.expected)
+    let detail = format!("expected {}, got {got}", check.expected);
+    match check.score.as_ref().filter(|score| !score.reason.is_empty()) {
+        Some(score) => format!("{detail} ({})", score.reason),
+        None => detail,
+    }
 }
 
 /// The `expect` key of a check and the path it targets, when the key takes one:

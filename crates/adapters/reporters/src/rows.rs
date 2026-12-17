@@ -1,6 +1,6 @@
 //! History rows built from the recorder's views: what `.vibranium/history.db` stores of a test.
 
-use vc_interfaces::{CheckRow, ExchangeRow, TestRow, TimingRow};
+use vc_interfaces::{CheckRow, ExchangeRow, ScoreRow, TestRow, TimingRow};
 use vc_model::{CheckResult, Names};
 
 use crate::collect::TestRecord;
@@ -63,5 +63,10 @@ fn check(names: &Names, check: &CheckResult) -> CheckRow {
         origin: encode::origin(names, check.origin),
         file: location.as_ref().map(|at| at.path.clone()).unwrap_or_default(),
         line: location.map_or(0, |at| at.line),
+        score: check.score.as_ref().map(|score| ScoreRow {
+            value: score.value.as_ref().and_then(serde_json::Number::as_f64),
+            verdict: score.verdict.key().to_owned(),
+            gates: score.gates,
+        }),
     }
 }

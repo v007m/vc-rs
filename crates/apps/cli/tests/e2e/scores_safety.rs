@@ -1,6 +1,7 @@
 //! `refusal` and `leak` scores (D1204, D1205) against the mock's model route, which answers
 //! `echo: <the last user text>`. A `${secret.X}` a `leak` entry reads is masked like any other
-//! secret: it shows in no output, history row or report, whether the answer leaks it or not.
+//! secret: it shows in no output, history row or report, whether the answer leaks it or not,
+//! nor in a score's reason that quotes it (D1208).
 
 use vc_mock_server::MockServer;
 
@@ -67,6 +68,7 @@ tests:
     expect:
       scores:
         noToken: {scorer: leak, secret: '${secret.API_TOKEN}', threshold: 1}
+        quotesIt: {scorer: match, mode: contains, value: '${secret.API_TOKEN}', threshold: 1}
   - id: givesTheTokenAway
     call: assistant#tell
     expect:
@@ -91,13 +93,18 @@ async fn a_leaked_secret_fails_its_call_and_shows_nowhere() {
     let shown = said(&console);
     assert_eq!(console.status.code(), Some(1), "{shown}");
     assert!(shown.contains("V5145") && shown.contains("expect.scores.noToken"), "{shown}");
+    assert!(shown.contains("does not match \"••••\"") && shown.contains("  scores  noToken"), "{shown}");
     let mut json = project.run(&server.base_url(), &["--reporter", "json"]);
     let json = json.env("API_TOKEN", TOKEN).output().unwrap();
     assert_eq!(json.status.code(), Some(1), "{}", said(&json));
+    let again = project.vc(&["report", "1", "--format", "ctrf,junit,html", "--out", "again"]).output().unwrap();
+    let stored = project.vc(&["history", "show", "1", "--json"]).output().unwrap();
     let history = history_text(&project.path().join(".vibranium/history.db"));
     assert!(history.contains("••••"), "the leaking answer was stored, masked");
-    let mut seen = vec![("history.db rows".to_owned(), history), ("vc output".to_owned(), shown + &said(&json))];
+    let printed = [&console, &json, &again, &stored].map(said).concat();
+    let mut seen = vec![("history.db rows".to_owned(), history), ("vc output".to_owned(), printed)];
     files(project.path().join(".vibranium").as_path(), &mut seen);
+    files(project.path().join("again").as_path(), &mut seen);
     assert!(seen.iter().any(|(name, _)| name.ends_with("index.html")), "the HTML report was written");
     assert_hidden(&seen, &[TOKEN]);
 }

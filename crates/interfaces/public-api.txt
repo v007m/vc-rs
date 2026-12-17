@@ -1021,9 +1021,9 @@ pub vc_interfaces::CheckRow::line: u32
 pub vc_interfaces::CheckRow::origin: alloc::string::String
 pub vc_interfaces::CheckRow::passed: bool
 pub vc_interfaces::CheckRow::path: core::option::Option<alloc::string::String>
+pub vc_interfaces::CheckRow::score: core::option::Option<vc_interfaces::ScoreRow>
 impl core::clone::Clone for vc_interfaces::CheckRow
 pub fn vc_interfaces::CheckRow::clone(&self) -> Self
-impl core::cmp::Eq for vc_interfaces::CheckRow
 impl core::cmp::PartialEq for vc_interfaces::CheckRow
 pub fn vc_interfaces::CheckRow::eq(&self, &Self) -> bool
 impl core::default::Default for vc_interfaces::CheckRow
@@ -1760,6 +1760,19 @@ pub fn vc_interfaces::RunSummary::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_interfaces::RunSummary
 pub fn vc_interfaces::RunSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_interfaces::RunSummary
+pub struct vc_interfaces::ScoreRow
+pub vc_interfaces::ScoreRow::gates: bool
+pub vc_interfaces::ScoreRow::value: core::option::Option<f64>
+pub vc_interfaces::ScoreRow::verdict: alloc::string::String
+impl core::clone::Clone for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::clone(&self) -> Self
+impl core::cmp::PartialEq for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::eq(&self, &Self) -> bool
+impl core::default::Default for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::default() -> Self
+impl core::fmt::Debug for vc_interfaces::ScoreRow
+pub fn vc_interfaces::ScoreRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::ScoreRow
 pub struct vc_interfaces::Secret(_)
 impl vc_interfaces::Secret
 pub fn vc_interfaces::Secret::expose(&self) -> &str

@@ -68,3 +68,40 @@ fn a_spec_reads_back_from_json_and_verdicts_have_their_words() {
     let words = [Verdict::Pass, Verdict::Fail, Verdict::Unknown, Verdict::Error].map(Verdict::key);
     assert_eq!(words, ["pass", "fail", "unknown", "error"]);
 }
+
+/// A score's failure reads as the syntax reference shows it: the value in its shortest form and
+/// the scorer's reason after it (D1227).
+#[test]
+fn a_score_check_reads_its_value_shortest_with_its_reason() {
+    use crate::{ActionId, CheckKind, CheckResult, Origin, Pos, SourceFileId, SourceSpan, check_detail};
+    let score = super::Score {
+        scorer: "match".to_owned(),
+        value: Number::from_f64(0.0),
+        verdict: Verdict::Fail,
+        reason: "the answer does not match \"Paris\"".to_owned(),
+        raw: serde_json::Value::Null,
+        threshold: None,
+        weight: Number::from(1),
+        gates: true,
+    };
+    let check = CheckResult {
+        kind: CheckKind::Score,
+        target: None,
+        origin: Origin::Action(ActionId::new(0)),
+        span: SourceSpan::new(SourceFileId::new(0), Pos::new(1, 1, 0), Pos::new(1, 1, 0)),
+        passed: false,
+        expected: serde_json::json!({"$gte": 1}),
+        actual: Some(serde_json::json!(0.0)),
+        diff: None,
+        error: None,
+        code: Some("V5145".to_owned()),
+        score: Some(score),
+    };
+    assert_eq!(check_detail(&check), r#"expected {"$gte":1}, got 0 (the answer does not match "Paris")"#);
+    assert_eq!(super::Score::rounded(check.score.as_ref().and_then(|score| score.value.as_ref())), "0.00");
+    assert_eq!(super::Score::rounded(Number::from_f64(0.825).as_ref()), "0.82");
+    assert_eq!(super::Score::rounded(None), "error");
+    assert_eq!(CheckKind::Score.readout(&serde_json::json!(0.82)).as_deref(), Some("0.82"));
+    let other = CheckResult { kind: CheckKind::Status, score: None, ..check };
+    assert_eq!(check_detail(&other), r#"expected {"$gte":1}, got 0.0"#, "only a score drops the `.0`");
+}

@@ -6,6 +6,7 @@ use vc_model::{
 };
 
 use crate::collect::StepRecord;
+use crate::score_view::ScoreView;
 use crate::view::{CheckView, CleanupView, FailureView, OwnerView, StepView};
 
 /// `{"kind": "file", "file": "users.crud"}`.
@@ -29,6 +30,7 @@ pub fn check(names: &Names, check: &CheckResult) -> CheckView {
         code: check.code.clone(),
         origin: origin(names, check.origin),
         location: names.location(check.span),
+        score: check.score.as_ref().map(ScoreView::of),
     }
 }
 

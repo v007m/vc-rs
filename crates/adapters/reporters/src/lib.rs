@@ -36,6 +36,7 @@ mod record;
 mod registry;
 mod rows;
 mod sample;
+mod score_view;
 mod spec;
 mod teardown;
 #[cfg(test)]
