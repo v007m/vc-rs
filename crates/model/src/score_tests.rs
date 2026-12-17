@@ -15,7 +15,9 @@ fn every_scorer_is_listed_once_and_read_back_from_its_key() {
         | ScorerName::Constraints
         | ScorerName::Refusal
         | ScorerName::Leak
-        | ScorerName::Choice => ScorerName::ALL.iter().filter(|other| **other == scorer).count(),
+        | ScorerName::Choice
+        | ScorerName::Judge
+        | ScorerName::Embedding => ScorerName::ALL.iter().filter(|other| **other == scorer).count(),
     };
     for scorer in ScorerName::ALL {
         assert_eq!((listed(scorer), ScorerName::from_key(scorer.key())), (1, Some(scorer)), "{scorer:?}");
@@ -39,6 +41,15 @@ fn every_required_key_and_mode_belongs_to_its_scorer_and_each_reads_a_default_of
     assert!(ScorerName::Constraints.keys().required.is_empty(), "one instruction is required, checked in link");
 }
 
+#[test]
+fn only_judge_and_embedding_ask_a_model_and_each_names_its_api() {
+    let models: Vec<_> = ScorerName::ALL.into_iter().filter(|scorer| scorer.is_model()).collect();
+    assert_eq!(models, [ScorerName::Judge, ScorerName::Embedding]);
+    assert_eq!(ScorerName::Judge.keys().required, ["judge", "rubric"]);
+    assert_eq!(ScorerName::Judge.keys().modes, ["single", "reference", "pairwise"]);
+    assert_eq!(ScorerName::Embedding.keys().required, ["api", "expected"]);
+}
+
 fn spec(threshold: Option<f64>, weight: f64) -> ScoreSpec {
     let number = |n: f64| Number::from_f64(n).unwrap_or_else(|| Number::from(0));
     ScoreSpec {
@@ -47,6 +58,7 @@ fn spec(threshold: Option<f64>, weight: f64) -> ScoreSpec {
         config: IndexMap::from([("value".to_owned(), TemplateValue::Bool(true))]),
         threshold: threshold.map(number),
         weight: number(weight),
+        model: None,
     }
 }
 

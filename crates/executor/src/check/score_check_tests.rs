@@ -38,6 +38,7 @@ fn paris(of: TemplateValue, threshold: Option<f64>, weight: u8) -> ScoreSpec {
         config,
         threshold: threshold.and_then(Number::from_f64),
         weight: weight.into(),
+        model: None,
     }
 }
 

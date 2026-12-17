@@ -104,13 +104,19 @@ mod tests {
 
     use super::{MODES, SCORERS, score_entry};
 
+    /// The scorers the entry declares. The model scorers' keys arrive with their link checks
+    /// (E6 PR 3); until then the shape refuses `scorer: judge` and `scorer: embedding`.
+    fn declared() -> impl Iterator<Item = ScorerName> {
+        ScorerName::ALL.into_iter().filter(|scorer| !scorer.is_model())
+    }
+
     #[test]
     fn the_entry_lists_every_scorer_its_keys_and_their_modes() {
-        assert_eq!(SCORERS, ScorerName::ALL.map(ScorerName::key));
-        let modes: Vec<_> = ScorerName::ALL.iter().flat_map(|scorer| scorer.keys().modes).copied().collect();
+        assert!(SCORERS.iter().copied().eq(declared().map(ScorerName::key)));
+        let modes: Vec<_> = declared().flat_map(|scorer| scorer.keys().modes).copied().collect();
         assert_eq!(MODES, modes);
         let entry = score_entry();
-        let keys = ScorerName::ALL.iter().flat_map(|scorer| scorer.keys().allowed);
+        let keys = declared().flat_map(|scorer| scorer.keys().allowed);
         let missing: Vec<_> = keys.filter(|key| entry.find(key).is_none()).collect();
         assert!(missing.is_empty(), "keys a scorer takes that the entry does not declare: {missing:?}");
     }

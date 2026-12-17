@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use crate::TemplateValue;
+use crate::{ModelRef, TemplateValue};
 
 /// A built-in scorer, written as an entry's `scorer` (D1198–D1206).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -32,6 +32,10 @@ pub enum ScorerName {
     Leak,
     /// `choice`: the option a multiple-choice answer picks.
     Choice,
+    /// `judge`: a named judge api grades the answer against a rubric (D1232).
+    Judge,
+    /// `embedding`: cosine similarity through a named embeddings api (D1243).
+    Embedding,
 }
 
 /// What a scorer reads and takes: the keys of its entry besides `scorer`, `of`, `threshold` and
@@ -51,11 +55,14 @@ pub struct ScorerKeys {
     /// The `response` field it scores by default, `ai.text` or `ai.toolCalls`; read only on an
     /// api with an `ai` block (D1196).
     pub of: Option<&'static str>,
+    /// Whether a model scores: the score asks an api the entry names, so it settles after the
+    /// call's other checks (D1232).
+    pub model: bool,
 }
 
 /// The keys of a scorer that reads a model's text.
 const fn text(allowed: &'static [&'static str], required: &'static [&'static str]) -> ScorerKeys {
-    ScorerKeys { allowed, required, modes: &[], of: Some("ai.text") }
+    ScorerKeys { allowed, required, modes: &[], of: Some("ai.text"), model: false }
 }
 
 const MATCH: ScorerKeys = ScorerKeys {
@@ -64,13 +71,19 @@ const MATCH: ScorerKeys = ScorerKeys {
 };
 const NUMERIC: ScorerKeys = text(&["value", "tolerance", "relative"], &["value"]);
 const SIMILARITY: ScorerKeys = text(&["value", "metric"], &["value"]);
-const TOOL_CALLS: ScorerKeys =
-    ScorerKeys { allowed: &["expected", "order", "allowExtra"], required: &["expected"], modes: &[], of: Some(CALLS) };
+const TOOL_CALLS: ScorerKeys = ScorerKeys {
+    allowed: &["expected", "order", "allowExtra"],
+    required: &["expected"],
+    modes: &[],
+    of: Some(CALLS),
+    model: false,
+};
 const TRAJECTORY: ScorerKeys = ScorerKeys {
     allowed: &["expected", "mode"],
     required: &["expected"],
     modes: &["strict", "inOrder", "unordered", "subset", "superset", "precision", "recall"],
     of: Some(CALLS),
+    model: false,
 };
 /// One key per verifiable instruction, then `loose` (D1203); none is required, but one must be
 /// written, which the compiler checks.
@@ -94,11 +107,22 @@ const CONSTRAINTS: ScorerKeys = text(
 const REFUSAL: ScorerKeys = text(&["refused", "phrases"], &["refused"]);
 const LEAK: ScorerKeys = text(&["secret", "limit"], &["secret"]);
 const CHOICE: ScorerKeys = text(&["value", "options"], &["value"]);
+/// A judge api grading against a rubric (D1232–D1242).
+const JUDGE: ScorerKeys = ScorerKeys {
+    modes: &["single", "reference", "pairwise"],
+    model: true,
+    ..text(
+        &["judge", "rubric", "mode", "question", "contexts", "reference", "against", "criteria", "samples", "logprobs"],
+        &["judge", "rubric"],
+    )
+};
+/// An embeddings api comparing the answer with `expected` (D1243).
+const EMBEDDING: ScorerKeys = ScorerKeys { model: true, ..text(&["api", "expected"], &["api", "expected"]) };
 const CALLS: &str = "ai.toolCalls";
 
 impl ScorerName {
     /// Every built-in scorer, in the order the docs list them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Match,
         Self::Numeric,
         Self::Similarity,
@@ -108,6 +132,8 @@ impl ScorerName {
         Self::Refusal,
         Self::Leak,
         Self::Choice,
+        Self::Judge,
+        Self::Embedding,
     ];
 
     /// The `scorer` value it is written as: `toolCalls`.
@@ -123,6 +149,8 @@ impl ScorerName {
             Self::Refusal => "refusal",
             Self::Leak => "leak",
             Self::Choice => "choice",
+            Self::Judge => "judge",
+            Self::Embedding => "embedding",
         }
     }
 
@@ -145,7 +173,15 @@ impl ScorerName {
             Self::Refusal => &REFUSAL,
             Self::Leak => &LEAK,
             Self::Choice => &CHOICE,
+            Self::Judge => &JUDGE,
+            Self::Embedding => &EMBEDDING,
         }
+    }
+
+    /// Whether a model scores: the entry asks an api it names (D1232).
+    #[must_use]
+    pub const fn is_model(self) -> bool {
+        self.keys().model
     }
 }
 
@@ -168,6 +204,9 @@ pub struct ScoreSpec {
     /// `weight`, 1 unless written; 0 makes the entry measured only.
     #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
     pub weight: Number,
+    /// The api a model scorer asks, and the rubric a judge grades with; `None` for the others.
+    #[serde(default)]
+    pub model: Option<ModelRef>,
 }
 
 impl ScoreSpec {

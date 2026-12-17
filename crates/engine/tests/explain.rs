@@ -53,8 +53,9 @@ const PENDING: [Code; 0] = [];
 
 /// The codes reserved before the check that reports them lands (spec review P0): their pages show
 /// the planned wrong and right spelling and are not held to `check`. A code leaves the list when
-/// its package makes its wrong example report it.
-const RESERVED: [Code; 0] = [];
+/// its package makes its wrong example report it. The model scores' codes (E6, #177) wait for
+/// their link checks; V5148 also waits for `ai.budget` in the config.
+const RESERVED: [Code; 7] = [Code::V2219, Code::V2220, Code::V2221, Code::V4025, Code::V5147, Code::V5148, Code::V5149];
 
 /// The codes about what an `http.tls` file holds, which a page's project cannot write out.
 const ON_DISK: [Code; 4] = [Code::V2011, Code::V2012, Code::V3107, Code::V3108];
@@ -219,7 +220,7 @@ fn reports_on(code: Code, section: &str) -> Outcome<Option<Vec<String>>> {
 #[test]
 fn a_v5_pages_projects_check_clean() -> Outcome<()> {
     let (mut found, mut checked) = (Vec::new(), 0);
-    for code in paged().filter(|code| code.number() >= 5000) {
+    for code in paged().filter(|code| code.number() >= 5000 && !RESERVED.contains(code)) {
         for section in ["Wrong", "Right"] {
             let Some(said) = reports_on(code, section)? else { continue };
             checked += 1;

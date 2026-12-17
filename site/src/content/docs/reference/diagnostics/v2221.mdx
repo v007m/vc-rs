@@ -1,0 +1,65 @@
+---
+title: "V2221 — prompt is read outside a model score's api"
+description: "The prompt root holds what a judge or embedding score sends, so only the api such a score names reads it, and only while the score asks it."
+sidebar:
+  label: "V2221 prompt is read outside a model score's api"
+  order: 2221
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2221` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | — (help: a judge api is called by a `judge` score, not a step) |
+
+The `prompt` root holds what a `judge` or `embedding` score sends, so only the api such a score names reads it, and only
+while the score asks it. Anywhere else, `${prompt.user}` and its siblings have no value. A step or test that calls a
+judge api directly is the same mistake: the call would go out with its prompt unbound. A judge api is called by a
+`judge` score, not a step; write the subject's own request with its own vars.
+
+## Wrong
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${prompt.user}"}]}
+```
+
+## Right
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2221
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

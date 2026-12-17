@@ -21,6 +21,7 @@ const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Response, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Request, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Command, codes::ROOT_UNAVAILABLE, "once a command runs: in its expect and save"),
+    (Namespace::Prompt, codes::ROOT_UNAVAILABLE, "only in the request of an api a `judge` or `embedding` score names"),
     (Namespace::Item, codes::LOOP_ROOT, "only inside forEach"),
     (Namespace::Field, codes::LOOP_ROOT, "only in a redact `cel` rule"),
     (Namespace::Iteration, codes::LOOP_ROOT, "only inside repeat, forEach or a repeated test"),
@@ -113,6 +114,12 @@ impl Roots {
         self.with(&[Namespace::Command])
     }
 
+    /// In the request of an api a model score names: `prompt` (D1234).
+    #[must_use]
+    pub fn with_prompt(self) -> Self {
+        self.with(&[Namespace::Prompt])
+    }
+
     /// Inside `forEach`: `item` and `iteration`.
     #[must_use]
     pub fn in_for_each(self) -> Self {
@@ -186,7 +193,7 @@ impl Roots {
 }
 
 impl Roots {
-    /// V2105 when the first key after `response`, `request`, `run`, `iteration`, `command` or
+    /// V2105 when the first key after `response`, `request`, `run`, `iteration`, `command`, `prompt` or
     /// `step.<id>` is not one of its parts, with the close part as a suggested fix when the reference is written plainly.
     #[must_use]
     pub fn unknown_part(reference: &Reference, strings: &StringTable) -> Option<Diagnostic> {
@@ -259,10 +266,11 @@ impl Roots {
     }
 }
 
-/// The roots a template starts with. `field` is left out: it is read only in a redact rule.
+/// The roots a template starts with. `field` and `prompt` are left out: they are read only in a
+/// redact rule and a model score's api.
 fn roots_help() -> String {
-    let field = parse::root_name(Namespace::Field);
-    let roots = parse::root_names().filter(|root| Some(*root) != field).collect::<Vec<_>>().join(", ");
+    let rare = [Namespace::Field, Namespace::Prompt].map(parse::root_name);
+    let roots = parse::root_names().filter(|root| !rare.contains(&Some(*root))).collect::<Vec<_>>().join(", ");
     format!("start it with a root ({roots}); `step.<id>` reads the action that ran earlier with that ID")
 }
 

@@ -22,11 +22,25 @@ pub enum AiFormatName {
     Gemini,
     /// `custom`: a whole JSON body read through the block's `paths`; never a stream.
     Custom,
+    /// `openai-embeddings`: the Embeddings api, read for its vectors (D1243).
+    OpenaiEmbeddings,
 }
+
+/// What each format reads besides an answer's text: `(format, logprobs, vectors)` (D1242,
+/// D1243). `custom` reads vectors only where its `paths` say.
+const READS: [(AiFormatName, bool, bool); 6] = [
+    (AiFormatName::OpenaiChat, true, false),
+    (AiFormatName::OpenaiResponses, true, false),
+    (AiFormatName::Anthropic, false, false),
+    (AiFormatName::Gemini, true, false),
+    (AiFormatName::Custom, false, false),
+    (AiFormatName::OpenaiEmbeddings, false, true),
+];
 
 impl AiFormatName {
     /// Every format, in the order the docs list them.
-    pub const ALL: [Self; 5] = [Self::OpenaiChat, Self::OpenaiResponses, Self::Anthropic, Self::Gemini, Self::Custom];
+    pub const ALL: [Self; 6] =
+        [Self::OpenaiChat, Self::OpenaiResponses, Self::Anthropic, Self::Gemini, Self::Custom, Self::OpenaiEmbeddings];
 
     /// The `ai.format` value it is written as: `openai-chat`.
     #[must_use]
@@ -37,6 +51,7 @@ impl AiFormatName {
             Self::Anthropic => "anthropic",
             Self::Gemini => "gemini",
             Self::Custom => "custom",
+            Self::OpenaiEmbeddings => "openai-embeddings",
         }
     }
 
@@ -44,6 +59,18 @@ impl AiFormatName {
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|format| format.key() == key)
+    }
+
+    /// Whether its answers carry the verdict token's top logprobs, which `logprobs: true` weighs.
+    #[must_use]
+    pub fn reads_logprobs(self) -> bool {
+        READS.iter().any(|(format, logprobs, _)| *format == self && *logprobs)
+    }
+
+    /// Whether its answers carry embedding vectors, which an `embedding` score compares.
+    #[must_use]
+    pub fn reads_vectors(self) -> bool {
+        READS.iter().any(|(format, _, vectors)| *format == self && *vectors)
     }
 }
 
@@ -129,5 +156,16 @@ mod tests {
             assert_eq!(AiFormatName::from_key(format.key()), Some(format));
         }
         assert_eq!(AiFormatName::from_key("openai"), None);
+    }
+
+    #[test]
+    fn only_the_chat_formats_read_logprobs_and_only_embeddings_read_vectors() {
+        let reading = |reads: fn(AiFormatName) -> bool| {
+            AiFormatName::ALL.into_iter().filter(|format| reads(*format)).collect::<Vec<_>>()
+        };
+        let logprobs = [AiFormatName::OpenaiChat, AiFormatName::OpenaiResponses, AiFormatName::Gemini];
+        assert_eq!(reading(AiFormatName::reads_logprobs), logprobs);
+        assert_eq!(reading(AiFormatName::reads_vectors), [AiFormatName::OpenaiEmbeddings]);
+        assert!(super::READS.iter().map(|(format, ..)| *format).eq(AiFormatName::ALL), "one row per format, in order");
     }
 }

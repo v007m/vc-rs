@@ -15,6 +15,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5146` |
 | Category | V5xxx: Run time |
 | Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
 
 An `expect.scores` entry that gates its call (it has a `threshold` and a `weight` that is not 0) could not score
 the answer, so the call fails: a score that cannot be told is not taken as a pass. The message gives the scorer's

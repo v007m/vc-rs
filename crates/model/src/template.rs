@@ -162,6 +162,8 @@ pub enum Namespace {
     /// `command`: a `command:` step's `exitCode`, `stdout` and `stderr`, in its `expect` and
     /// `save` (D1149).
     Command,
+    /// `prompt`: what a model score sends, read only by the api it names (D1234).
+    Prompt,
 }
 
 /// A path into a JSON value: `.body.items[-1]["x-id"]`.

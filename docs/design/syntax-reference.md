@@ -64,6 +64,7 @@ Every dynamic value is written `${root.path}`; `vc check` resolves each referenc
 | `response` | The current call's `status`, `headers`, `body`, `timing` (and the `statusMessage`, `trailers`, `messages` and `exchange` of a gRPC or stream call, and `ai`, the answer of an api with an `ai` block); used in `expect`, `save`, `poll` and an api's `cleanup` | `${response.headers.location}` |
 | `request` | The current call's request as sent: `method`, `url`, `headers`, `body`; available where `response` is (D125) | `${request.headers["x-request-id"]}` |
 | `command` | A `command:` step's result: `exitCode` (a number, `null` when a signal ended the process), `stdout` and `stderr` (its raw text, untrimmed, the last 64 KiB of each); used in that step's `expect` and `save` (D1149) | `${command.stdout \| trim}` |
+| `prompt` | What a `judge` or `embedding` score sends: `system`, `user` and `messages` for a judge, `texts` for an embedding. Read only in the request of an api such a score names, which renders in an isolated scope; anywhere else it is V2221 (D1234; the scores arrive with E6) | `${prompt.messages}` |
 | `step` | The last response (`status`, `headers`, `body`, `timing`) of the action or step with the `id` after it, within the same test or block (D847) | `${step.place.body.total}` |
 | `example` | The current row of `examples` | `${example.email}` |
 | `item` | The current element of a `forEach` loop | `${item.sku}` |

@@ -13,6 +13,7 @@
 
 mod agents;
 mod ai;
+mod ai_budget;
 mod ai_price;
 mod alerts;
 mod api;
@@ -45,6 +46,7 @@ mod plan;
 mod printable;
 mod program;
 mod protocol;
+mod rubric;
 mod schedule;
 mod score;
 mod secrets;
@@ -59,6 +61,7 @@ mod verbs;
 
 pub use agents::{Access, AgentPolicy, CallAccess};
 pub use ai::{AiFormatName, AiPaths, AiSpec, ToolCallPaths, UsagePaths};
+pub use ai_budget::AiBudget;
 pub use ai_price::{Price, PriceTable, micros};
 pub use alerts::{Alert, AlertChannel, AlertTrigger};
 pub use api::{
@@ -102,6 +105,7 @@ pub use plan::{Instance, InstanceId, Needs, Plan, PlannedAction, PlannedFile, Sk
 pub use printable::{one_line, printable};
 pub use program::Program;
 pub use protocol::{AllowedKeys, PROTOCOL_KEYS, PROTOCOL_NEEDS, Protocol, ProtocolKeys, STREAM_SHAPES, StreamShape};
+pub use rubric::{JudgeMode, ModelRef, Rubric, RubricExample, RubricId, RubricInput, RubricLabel, RubricOutput};
 pub use schedule::{Schedule, ScheduleRunner};
 pub use score::{Score, ScoreSpec, ScorerKeys, ScorerName, Verdict};
 pub use secrets::{

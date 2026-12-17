@@ -29,6 +29,7 @@ fn spec(source: &Source<'_>, node: &Node) -> Option<Matcher> {
         config: config.map(|entry| (entry.key.clone(), read::setting(source, &entry.value))).collect(),
         threshold: number(source, node.get("threshold")),
         weight: number(source, node.get("weight")).unwrap_or_else(|| Number::from(1)),
+        model: None,
     })))
 }
 

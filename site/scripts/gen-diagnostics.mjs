@@ -56,7 +56,7 @@ const ON_DISK = new Set(['V2011', 'V2012', 'V3107', 'V3108']);
  * `crates/engine/tests/explain.rs`): their examples show the planned spelling and are left out of
  * the docs check.
  */
-const RESERVED = new Set([]);
+const RESERVED = new Set(['V2219', 'V2220', 'V2221', 'V4025', 'V5147', 'V5148', 'V5149']);
 
 /**
  * The codes about what an installed plugin's manifest asks for and `vibranium.lock` grants, as

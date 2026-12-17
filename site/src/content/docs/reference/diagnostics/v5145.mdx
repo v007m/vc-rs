@@ -15,6 +15,8 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5145` |
 | Category | V5xxx: Run time |
 | Severity | error |
+| Test outcome | failure |
+| Certain fix | — (help: loosen the scorer or `mode`, lower `threshold`, or leave it out to measure only) |
 
 An `expect.scores` entry with a `threshold` and a `weight` that is not 0 gates its call, and its scorer gave the
 answer a score below that threshold. The message reads like any check's, `expected {"$gte":1}, got 0`, followed by
