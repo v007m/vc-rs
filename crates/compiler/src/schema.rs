@@ -7,12 +7,13 @@ use vc_parser::{Node, ScalarKind, Syntax};
 
 use crate::shapes::{self, Key, Shape, Ty};
 
-/// The JSON Schema of one kind of definition file, for editors (`vc schema export`).
+/// The JSON Schema of one kind of file, for editors (`vc schema export`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FileSchema {
-    /// The kind of file the schema describes.
-    pub kind: FileKind,
+    /// The kind of file the schema describes, as its file is named: `api`, or `rubric` for a
+    /// rubric file, which is not a definition file (D1262).
+    pub name: &'static str,
     /// The schema itself (JSON Schema 2020-12).
     pub schema: Value,
 }
@@ -34,22 +35,28 @@ pub fn schema_line(kind: FileKind) -> String {
     format!("# yaml-language-server: $schema={BASE_URL}{}.schema.json", kind.name())
 }
 
-/// One schema per [`FileKind`], in [`FileKind::ALL`] order.
+/// The name of a rubric file's schema (D1262).
+const RUBRIC: &str = "rubric";
+
+/// One schema per [`FileKind`], in [`FileKind::ALL`] order, then the rubric file's.
 #[must_use]
 pub fn schemas() -> Vec<FileSchema> {
-    FileKind::ALL.into_iter().map(|kind| FileSchema { kind, schema: schema_of(kind) }).collect()
+    let kinds = FileKind::ALL.into_iter().map(|kind| (kind.name(), shapes::root(kind)));
+    kinds
+        .chain([(RUBRIC, shapes::rubric_file())])
+        .map(|(name, root)| FileSchema { name, schema: schema_of(name, root) })
+        .collect()
 }
 
-fn schema_of(kind: FileKind) -> Value {
-    let root = shapes::root(kind);
+fn schema_of(name: &str, root: &'static Shape) -> Value {
     let mut defs = Map::new();
     for shape in reachable_defs(root) {
         defs.insert(shape.title.to_owned(), object(shape));
     }
     let mut schema = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": format!("{BASE_URL}{}.schema.json", kind.name()),
-        "title": format!("Vibranium {} file", kind.name()),
+        "$id": format!("{BASE_URL}{name}.schema.json"),
+        "title": format!("Vibranium {name} file"),
     });
     merge(&mut schema, object(root));
     if let Some(Value::Object(properties)) = schema.get_mut("properties") {

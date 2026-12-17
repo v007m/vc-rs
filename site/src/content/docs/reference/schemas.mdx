@@ -1,6 +1,6 @@
 ---
 title: "JSON Schemas"
-description: "The hosted JSON Schemas for config, api, test and load files: their URLs, a catalog, editor setup and how agents validate YAML with them."
+description: "The hosted JSON Schemas for config, api, test, load and rubric files: their URLs, a catalog, editor setup and how agents validate YAML with them."
 ---
 
 import { Tabs, TabItem, Aside, Steps } from '@astrojs/starlight/components';
@@ -15,8 +15,9 @@ Every kind of Vibranium file has a JSON Schema (draft 2020-12). Editors use it f
 | api | [`https://v007m.github.io/vc-rs/schema/api.schema.json`](/vc-rs/schema/api.schema.json) | `*.api.yaml`, `*.api.json` |
 | test | [`https://v007m.github.io/vc-rs/schema/test.schema.json`](/vc-rs/schema/test.schema.json) | `*.test.yaml`, `*.test.json` |
 | load | [`https://v007m.github.io/vc-rs/schema/load.schema.json`](/vc-rs/schema/load.schema.json) | `*.load.yaml`, `*.load.json` |
+| rubric | [`https://v007m.github.io/vc-rs/schema/rubric.schema.json`](/vc-rs/schema/rubric.schema.json) | `rubrics/*.yaml` |
 
-A catalog in the [SchemaStore](https://www.schemastore.org/) format lists all four with their file patterns:
+A catalog in the [SchemaStore](https://www.schemastore.org/) format lists all five with their file patterns:
 
 ```text
 https://v007m.github.io/vc-rs/schema/index.json
@@ -70,7 +71,8 @@ To cover every file without a schema line, map each URL to a glob in your editor
            "https://v007m.github.io/vc-rs/schema/config.schema.json": "vibranium.config.yaml",
            "https://v007m.github.io/vc-rs/schema/api.schema.json": "*.api.yaml",
            "https://v007m.github.io/vc-rs/schema/test.schema.json": "*.test.yaml",
-           "https://v007m.github.io/vc-rs/schema/load.schema.json": "*.load.yaml"
+           "https://v007m.github.io/vc-rs/schema/load.schema.json": "*.load.yaml",
+           "https://v007m.github.io/vc-rs/schema/rubric.schema.json": "rubrics/*.yaml"
          }
        }
        ```
@@ -88,6 +90,7 @@ To cover every file without a schema line, map each URL to a glob in your editor
        | `https://v007m.github.io/vc-rs/schema/api.schema.json` | `*.api.yaml` |
        | `https://v007m.github.io/vc-rs/schema/test.schema.json` | `*.test.yaml` |
        | `https://v007m.github.io/vc-rs/schema/load.schema.json` | `*.load.yaml` |
+       | `https://v007m.github.io/vc-rs/schema/rubric.schema.json` | `rubrics/*.yaml` |
 
     3. Leave **JSON Schema version** on automatic and apply.
     </Steps>
@@ -108,7 +111,7 @@ An agent that writes Vibranium YAML can catch most mistakes before it saves a fi
 2. Parse the YAML and validate it with any draft 2020-12 validator. Fix every error before writing the file.
 3. Run `vc check` on the project. The schema checks keys, types and allowed values in one file. `vc check` also resolves references across files, such as `users#create` and `${var.userId}`, checks conventions such as test and var names, and parses durations.
 
-Without network access, `vc schema export` prints the same four schemas as one JSON object keyed by kind (`api`, `config`, `load`, `test`), for the version of `vc` that is installed:
+Without network access, `vc schema export` prints the same five schemas as one JSON object keyed by kind (`api`, `config`, `load`, `rubric`, `test`), for the version of `vc` that is installed:
 
 ```console
 $ vc schema export | jq 'keys'
@@ -116,6 +119,7 @@ $ vc schema export | jq 'keys'
   "api",
   "config",
   "load",
+  "rubric",
   "test"
 ]
 ```
@@ -128,7 +132,7 @@ The schemas are generated from the engine. After a change to the file formats, r
 
 ```console
 $ vc schema export --out schema
-wrote 4 schemas to schema
+wrote 5 schemas to schema
 ```
 
 <Aside>

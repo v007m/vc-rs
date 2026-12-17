@@ -3,7 +3,7 @@ use std::fs;
 use assert_cmd::cargo::cargo_bin_cmd;
 use predicates::str;
 
-const KINDS: [&str; 4] = ["config", "api", "test", "load"];
+const KINDS: [&str; 5] = ["config", "api", "test", "load", "rubric"];
 
 #[test]
 fn prints_every_schema_as_one_object() {
@@ -27,7 +27,7 @@ fn writes_one_file_per_kind_with_out() {
         .assert()
         .success()
         .stdout("")
-        .stderr(str::contains("wrote 4 schemas"));
+        .stderr(str::contains("wrote 5 schemas"));
     for kind in KINDS {
         let text = fs::read_to_string(out.join(format!("{kind}.schema.json"))).unwrap();
         assert!(text.contains("\"$schema\"") && text.ends_with("}\n"), "{text}");

@@ -1893,7 +1893,7 @@ pub fn vc_engine::ScheduleSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::StructuralPartialEq for vc_engine::ScheduleSpec
 #[non_exhaustive] pub struct vc_engine::SchemaFile
 pub vc_engine::SchemaFile::file_name: alloc::string::String
-pub vc_engine::SchemaFile::kind: vc_model::source::FileKind
+pub vc_engine::SchemaFile::name: &'static str
 pub vc_engine::SchemaFile::text: alloc::string::String
 impl core::clone::Clone for vc_engine::SchemaFile
 pub fn vc_engine::SchemaFile::clone(&self) -> Self

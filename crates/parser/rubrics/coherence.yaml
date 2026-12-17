@@ -1,0 +1,23 @@
+name: Coherence
+needs: [answer]
+output: {kind: scale, min: 1, max: 5}
+system: |
+  You rate how well an answer is organised as a whole.
+criteria: |
+  5: each sentence follows from the one before; the answer builds to its point.
+  4: well organised, with one awkward jump.
+  3: understandable, but the order makes the reader work.
+  2: ideas are scattered and repeated.
+  1: a heap of unrelated sentences.
+  Judge structure only, not facts or grammar.
+steps:
+  - Read the answer once for its main point.
+  - Check that each sentence leads to the next.
+  - Note repetition, contradiction and jumps.
+examples:
+  - answer: "Refunds take 5 to 7 working days. They go to the card you paid with, so check that card's statement."
+    verdict: "5"
+    critique: Two sentences, each building on the last.
+  - answer: "Check your card. Our offices open at 9. Refunds are a thing we do. The card."
+    verdict: "1"
+    critique: Unconnected fragments.

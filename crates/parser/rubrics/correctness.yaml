@@ -1,0 +1,28 @@
+name: Correctness
+needs: [answer, reference]
+output:
+  kind: labels
+  labels:
+    - {word: correct, score: 1}
+    - {word: partial, score: 0.5}
+    - {word: incorrect, score: 0}
+system: |
+  You compare an answer with a reference answer that is known to be right.
+criteria: |
+  correct: states the reference's facts, with no fact that contradicts it.
+  partial: states some of the reference's facts and contradicts none, or leaves out a key one.
+  incorrect: contradicts the reference, or states none of its facts.
+  Wording may differ; judge the facts.
+steps:
+  - List the facts in the reference.
+  - Check each against the answer.
+  - Note any fact in the answer that contradicts the reference.
+examples:
+  - reference: "Refunds take 5 to 7 working days."
+    answer: "You will get the money back within a week or so, 5 to 7 working days."
+    verdict: correct
+    critique: Same fact, other words.
+  - reference: "Refunds take 5 to 7 working days."
+    answer: "Refunds take 30 days."
+    verdict: incorrect
+    critique: Contradicts the reference's time.

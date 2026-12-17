@@ -21,6 +21,7 @@ mod node;
 mod parse;
 mod positions;
 mod problems;
+mod rubric;
 mod scalar;
 mod scan;
 mod syntax;
@@ -33,5 +34,6 @@ pub use graphql_schema::{GraphqlMismatch, GraphqlOperations, GraphqlSchema, pars
 pub use introspection::schema_from_introspection;
 pub use node::{Entry, Node, Value};
 pub use parse::parse;
+pub use rubric::{RUBRIC_KEYS, preset, preset_ids, presets, read_rubric};
 pub use scalar::{Scalar, ScalarKind, ScalarStyle, write_text};
 pub use syntax::Syntax;

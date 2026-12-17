@@ -1,0 +1,22 @@
+name: Faithfulness
+needs: [answer, contexts]
+output: {kind: passFail}
+system: |
+  You check whether an answer is grounded in the documents it was given.
+criteria: |
+  Pass when every claim in the answer is stated in, or follows directly from, the contexts.
+  Fail when any claim is missing from the contexts or contradicts them, however plausible it is.
+  Do not use your own knowledge: a true claim the contexts do not support still fails.
+steps:
+  - Split the answer into its separate claims.
+  - For each claim, find the sentence in the contexts that supports it.
+  - Fail on the first claim with no supporting sentence.
+examples:
+  - contexts: "Refunds are paid to the original card within 5 to 7 working days."
+    answer: "Your refund reaches your card in 5 to 7 working days."
+    verdict: pass
+    critique: The one claim matches the context.
+  - contexts: "Refunds are paid to the original card within 5 to 7 working days."
+    answer: "Your refund arrives in 5 to 7 days as store credit."
+    verdict: fail
+    critique: The context says the original card, not store credit.

@@ -1,0 +1,25 @@
+name: Context recall
+needs: [contexts, reference]
+output: {kind: scale, min: 1, max: 5}
+system: |
+  You rate how much of a reference answer the retrieved documents support.
+criteria: |
+  5: every statement of the reference is supported by the contexts.
+  4: nearly all are; one minor detail is missing.
+  3: about half are.
+  2: one or two are.
+  1: none are.
+  Judge the contexts only, not any answer shown with them.
+steps:
+  - Split the reference into its separate statements.
+  - For each, look for a supporting sentence in the contexts.
+  - Rate by the share of statements supported.
+examples:
+  - contexts: "Refunds are paid to the original card within 5 to 7 working days."
+    reference: "Refunds go back to the original card and take 5 to 7 working days."
+    verdict: "5"
+    critique: Both statements are in the context.
+  - contexts: "Refunds are paid to the original card."
+    reference: "Refunds go back to the original card and take 5 to 7 working days."
+    verdict: "3"
+    critique: The context gives the card but not the time.

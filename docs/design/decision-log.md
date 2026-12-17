@@ -1968,6 +1968,12 @@ Round 152 (17 December 2026; E6 judge and embedding scorers under D1152; E6 desi
 | D1255 | Docs | `ai/llm-as-judge.mdx` per the outline. The `refusal` caution points to the `refusal` and `compliance` presets | — |
 | D1256 | `RubricId` is text | A rubric's ID is a plain `String` newtype, not a `Sym` or `SmolStr`: presets are parsed outside any program's string table, and vc-model has no `smol_str` (no new dependency). `ModelRef.rubric` holds it | refines D1236 |
 | D1257 | `prompt` in root help | The help that lists the roots a template may start with leaves out `prompt`, as it leaves out `field`: each is read in one place only. A near spelling (`promt`) still suggests it | refines D1234 |
+| D1258 | Rubric problems are V2220 | The parser reads a rubric file with `read_rubric` and reports every problem in it as V2220 at the part that is wrong, structural ones (an unknown key, a list where text goes) included, rather than V1004/V2302: one code covers a rubric, whether it is a project file or a preset | refines D1236, D1254 |
+| D1259 | `answer` is always needed | A rubric's `needs` always holds `answer`, whether written or not, and lists the inputs in the order question, answer, contexts, reference; a duplicate is dropped | refines D1236 |
+| D1260 | Label words | A label word is lower-case ASCII letters, digits and `-`, starting with a letter, and not `unknown`; a scale has whole-number `min` < `max`, at most 11 steps; an example's verdict must be one the output gives, or `unknown` | refines D1239 |
+| D1261 | Presets without examples | `preference` and `roleAdherence` ship with no examples: a pairwise preset has no input for the second answer, and a role preset's role comes from the entry's `criteria` | refines D1237 |
+| D1262 | Rubric schema | `vc schema export` writes `rubric.schema.json` beside the four file kinds, generated from a compiler shape (`shapes/rubric.rs`) that a test keeps in step with the parser's `RUBRIC_KEYS`. `FileSchema` and `SchemaFile` name their schema by a word (`name`) instead of a `FileKind`, since a rubric is not a definition file | refines D258 |
+| D1263 | Rubrics are assets | Discovery needs no change for `rubrics/*.yaml`: a file with no `FileKind` is already an asset. The compiler asks for the rubric files it needs through the compile loop, as it does data and hook files (E6 PR 3) | refines D1236 |
 
 ## Open
 

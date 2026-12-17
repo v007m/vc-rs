@@ -35,6 +35,7 @@ mod paths;
 mod phrases;
 mod plural_fix;
 mod renamed;
+mod rubric;
 mod scores;
 mod test;
 mod test_defaults;
@@ -57,6 +58,7 @@ pub use config::profile;
 pub use nouns::{noun, unknown_key_help};
 pub use phrases::{article, mismatch, takes};
 pub use plural_fix::{one_for_list, plural_fix};
+pub use rubric::rubric_file;
 pub use scores::score_entry;
 pub use test::test;
 

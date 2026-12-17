@@ -1,14 +1,14 @@
 use serde_json::{Map, Value};
-use vc_model::FileKind;
 
 use crate::{Engine, EngineError};
 
-/// One kind's JSON Schema, ready to write to a file.
+/// One kind of file's JSON Schema, ready to write to a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SchemaFile {
-    /// The kind of definition file the schema describes.
-    pub kind: FileKind,
+    /// The kind of file the schema describes: a [`crate::FileKind`]'s name, or `rubric` for a
+    /// rubric file (D1262).
+    pub name: &'static str,
     /// `<kind>.schema.json`.
     pub file_name: String,
     /// The schema as pretty-printed JSON, ending in a newline.
@@ -16,8 +16,8 @@ pub struct SchemaFile {
 }
 
 impl Engine {
-    /// The JSON Schema of each kind of definition file, in [`FileKind::ALL`] order, for
-    /// editors. Needs no project.
+    /// The JSON Schema of each kind of definition file, in [`crate::FileKind::ALL`] order, then
+    /// a rubric file's, for editors. Needs no project.
     ///
     /// # Errors
     ///
@@ -26,20 +26,21 @@ impl Engine {
         vc_compiler::schemas()
             .into_iter()
             .map(|schema| {
-                let file_name = format!("{}.schema.json", schema.kind.name());
-                Ok(SchemaFile { kind: schema.kind, file_name, text: pretty(&schema.schema)? })
+                let file_name = format!("{}.schema.json", schema.name);
+                Ok(SchemaFile { name: schema.name, file_name, text: pretty(&schema.schema)? })
             })
             .collect()
     }
 
-    /// Every schema in one JSON object keyed by kind name (`config`, `api`, `test`, `load`).
+    /// Every schema in one JSON object keyed by kind name (`config`, `api`, `test`, `load`,
+    /// `rubric`).
     ///
     /// # Errors
     ///
     /// [`EngineError::Schema`] when the schemas cannot be written as JSON.
     pub fn schema_bundle() -> Result<String, EngineError> {
         let bundle: Map<String, Value> =
-            vc_compiler::schemas().into_iter().map(|schema| (schema.kind.name().to_owned(), schema.schema)).collect();
+            vc_compiler::schemas().into_iter().map(|schema| (schema.name.to_owned(), schema.schema)).collect();
         pretty(&Value::Object(bundle))
     }
 }
@@ -52,14 +53,15 @@ fn pretty(value: &Value) -> Result<String, EngineError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{Engine, FileKind};
+    use crate::Engine;
 
     #[test]
     fn exports_one_schema_file_per_kind() {
         let files = Engine::schema_export().unwrap();
         let names: Vec<_> = files.iter().map(|file| file.file_name.as_str()).collect();
-        assert_eq!(names, ["config.schema.json", "api.schema.json", "test.schema.json", "load.schema.json"]);
-        assert_eq!(files[1].kind, FileKind::Api);
+        let expected = ["config", "api", "test", "load", "rubric"].map(|name| format!("{name}.schema.json"));
+        assert_eq!(names, expected);
+        assert_eq!(files[1].name, "api");
         assert!(files[1].text.contains("\"$id\"") && files[1].text.ends_with("}\n"));
     }
 
@@ -67,7 +69,7 @@ mod tests {
     fn bundles_every_schema_by_kind_name() {
         let bundle: serde_json::Value = serde_json::from_str(&Engine::schema_bundle().unwrap()).unwrap();
         let kinds: Vec<_> = bundle.as_object().unwrap().keys().map(String::as_str).collect();
-        assert_eq!(kinds.len(), 4);
-        assert!(["config", "api", "test", "load"].iter().all(|kind| kinds.contains(kind)));
+        assert_eq!(kinds.len(), 5);
+        assert!(["config", "api", "test", "load", "rubric"].iter().all(|kind| kinds.contains(kind)));
     }
 }
