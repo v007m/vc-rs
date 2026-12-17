@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    ActionId, AgentPolicy, Alert, AuthId, ClientCert, Duration, FileId, HistoryConfig, Matcher, Method, Price,
-    ProfileId, RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue, TestId,
+    ActionId, AgentPolicy, AiBudget, Alert, AuthId, ClientCert, Duration, FileId, HistoryConfig, Matcher, Method,
+    Price, ProfileId, RedactRule, Retry, Schedule, SecretsConfig, StatusPattern, Sym, Template, TemplateValue, TestId,
     TlsConfig, VarDefs,
 };
 
@@ -57,6 +57,8 @@ pub struct Config {
     pub schedules: Vec<Schedule>,
     /// `ai.prices`: the prices that replace or add to the vendored table's, by model (D1176).
     pub ai_prices: BTreeMap<String, Price>,
+    /// `ai.budget`: how much judging a run may do (D1246).
+    pub ai_budget: AiBudget,
 }
 
 /// `defaults`.

@@ -14,7 +14,7 @@ use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, Tes
 use vc_model::{ActionId, Part, RunStatus, Template, TemplateValue, Totals};
 
 use crate::agent_gate::run_call;
-use crate::cache::Sweep;
+use crate::cache::{Sweep, budgeted};
 use crate::load::RUN_KIND;
 use crate::notify::Alerting;
 use crate::plan::{Extra, Prepared};
@@ -264,7 +264,7 @@ impl Engine {
         let reached = vc_planner::bodies_from(&prepared.program, actions);
         let inputs = self.inputs(prepared, (Arc::clone(&prepared.draw.random), run_id, reached)).await;
         let inputs = inputs.with_secrets(secured.take_secrets()).with_started_at(self.clock.now_ms());
-        let cx = self.action_cx(prepared, ((inputs, &plugins, &secured), ModelScoring::standard()));
+        let cx = self.action_cx(prepared, ((inputs, &plugins, &secured), budgeted(&prepared.program)));
         (Arc::new(cx), plugins)
     }
 }

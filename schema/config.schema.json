@@ -237,6 +237,28 @@
       },
       "type": "object"
     },
+    "aiBudget": {
+      "additionalProperties": false,
+      "description": "How much a run's model scores may ask",
+      "properties": {
+        "calls": {
+          "default": 1000,
+          "description": "The most judge and embedding calls a run makes",
+          "examples": [
+            200
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "description": "The most they may cost, in USD",
+          "examples": [
+            5
+          ]
+        }
+      },
+      "type": "object"
+    },
     "aiPrice": {
       "additionalProperties": false,
       "description": "A model's prices, each in USD per 1M tokens",
@@ -899,8 +921,21 @@
     },
     "configAi": {
       "additionalProperties": false,
-      "description": "How `ai` apis' answers are priced",
+      "description": "How `ai` apis' answers are priced, and how much judging a run may do",
       "properties": {
+        "budget": {
+          "$ref": "#/$defs/aiBudget",
+          "default": {
+            "calls": 1000
+          },
+          "description": "How much a run's `judge` and `embedding` scores may ask; past it they are `unknown` (V5148)",
+          "examples": [
+            {
+              "calls": 200,
+              "cost": 5
+            }
+          ]
+        },
         "prices": {
           "additionalProperties": {
             "$ref": "#/$defs/aiPrice"
@@ -2505,7 +2540,7 @@
     },
     "ai": {
       "$ref": "#/$defs/configAi",
-      "description": "How `ai` apis' answers are priced"
+      "description": "How `ai` apis' answers are priced, and how much judging a run may do"
     },
     "alerts": {
       "description": "Notifications",

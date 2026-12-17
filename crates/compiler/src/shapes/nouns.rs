@@ -60,6 +60,7 @@ const NOUNS: &[Noun] = &[
     plain("schedule", "a schedule"),
     plain("configAi", "`ai`"),
     plain("aiPrice", "a model's price in `ai.prices`"),
+    plain("aiBudget", "`ai.budget`"),
     plain("plugin", "a plugin"),
     plain("redact", "`redact`"),
     plain("redactRule", "a redact rule"),

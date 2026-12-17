@@ -33,7 +33,7 @@ shape! {
         types::key("alerts", Ty::List(&Ty::Obj(alert))).doc("Notifications"),
         types::key("plugins", Ty::List(&Ty::Obj(plugin))).doc("Third-party plugins"),
         types::key("schedules", Ty::List(&Ty::Obj(schedule))).doc("Runs started on a cron"),
-        types::key("ai", Ty::Obj(config_ai)).doc("How `ai` apis' answers are priced"),
+        types::key("ai", Ty::Obj(config_ai)).doc("How `ai` apis' answers are priced, and how much judging a run may do"),
         types::key("redact", Ty::Obj(redact)).default("auth headers and secrets").doc("Extra values to mask"),
         types::key("beforeRun", ACTIONS).doc("Actions run once before any test starts"),
         types::key("afterRun", ACTIONS).doc("Actions run once after the last test"),
@@ -208,11 +208,22 @@ shape! {
 }
 
 shape! {
-    config_ai = Shape::new("configAi", "How `ai` apis' answers are priced", &[
+    config_ai = Shape::new("configAi", "How `ai` apis' answers are priced, and how much judging a run may do", &[
         types::key("prices", Ty::MapOf(&Ty::Obj(ai_price)))
             .default("the built-in table")
             .doc("Prices by model, over the built-in table's: a model's own, or a new one")
             .example("{acme-large: {input: 2, output: 8}}"),
+        types::key("budget", Ty::Obj(ai_budget))
+            .default("{calls: 1000}")
+            .doc("How much a run's `judge` and `embedding` scores may ask; past it they are `unknown` (V5148)")
+            .example("{calls: 200, cost: 5}"),
+    ])
+}
+
+shape! {
+    ai_budget = Shape::new("aiBudget", "How much a run's model scores may ask", &[
+        types::key("calls", Ty::Int).default("1000").min(0).doc("The most judge and embedding calls a run makes").example("200"),
+        types::key("cost", Ty::Value).default("no limit").doc("The most they may cost, in USD").example("5"),
     ])
 }
 

@@ -15,16 +15,17 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V5148` |
 | Category | V5xxx: Run time |
 | Severity | warning |
-| Certain fix | — (help: raise `ai.budget` in the config, or lower `samples`) |
+| Certain fix | — (help: raise `ai.budget` in the config, or for one run with `--set ai.budget.calls=…`, or lower `samples`) |
 
 Every call a `judge` or `embedding` score makes counts against `ai.budget`: at most 1000 calls a run unless the config
 says otherwise, and no more than `ai.budget.cost` when that is set. A score books all its calls at once, one per sample,
 so once the budget cannot cover them the score and every later model score is `unknown` (V5147) and no call is sent. The
-notice is given once per run. Raise `ai.budget` in the config, or lower `samples`.
+notice is given once per run. Raise `ai.budget` in the config, or for one run with `--set ai.budget.calls=…`, or lower
+`samples`.
 
 ## Wrong
 
-```yaml skip title="vibranium.config.yaml"
+```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
   - id: dev
@@ -33,7 +34,7 @@ ai:
   budget: {calls: 2}
 ```
 
-```yaml skip title="services/judges/judges.api.yaml"
+```yaml title="services/judges/judges.api.yaml"
 baseUrl: https://api.openai.com
 ai:
   format: openai-chat
@@ -44,7 +45,7 @@ apis:
     body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -55,7 +56,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/answers.test.yaml"
+```yaml title="services/assistant/answers.test.yaml"
 tests:
   - id: answersOnTopic
     call: assistant#ask
@@ -74,7 +75,7 @@ tests:
 
 ## Right
 
-```yaml skip title="vibranium.config.yaml"
+```yaml title="vibranium.config.yaml"
 syntaxVersion: 2
 profiles:
   - id: dev
@@ -83,7 +84,7 @@ ai:
   budget: {calls: 20}
 ```
 
-```yaml skip title="services/judges/judges.api.yaml"
+```yaml title="services/judges/judges.api.yaml"
 baseUrl: https://api.openai.com
 ai:
   format: openai-chat
@@ -94,7 +95,7 @@ apis:
     body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
 ```
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -105,7 +106,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/answers.test.yaml"
+```yaml title="services/assistant/answers.test.yaml"
 tests:
   - id: answersOnTopic
     call: assistant#ask

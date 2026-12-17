@@ -86,7 +86,8 @@ impl Engine {
         let reached = crate::body_files::reached(&session.prepared.program, &session.prepared.plan);
         let inputs = self.inputs(&session.prepared, (Arc::clone(&session.random), run_id, reached)).await;
         let inputs = inputs.with_secrets(secured.take_secrets()).with_started_at(session.started_ms);
-        let cx = Arc::new(self.action_cx(&session.prepared, ((inputs, plugins, &secured), ModelScoring::standard())));
+        let models = ModelScoring::standard().for_load();
+        let cx = Arc::new(self.action_cx(&session.prepared, ((inputs, plugins, &secured), models)));
         session.redactor = Some(Arc::clone(&cx.redactor));
         let full_checks = session.scenario.full_checks;
         let bus = EventBus::spawn();

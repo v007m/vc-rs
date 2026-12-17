@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use vc_interfaces::{ConfigEntry, ConfigSource, ConfigSourceError};
-use vc_model::{Program, Retry};
+use vc_model::{AiBudget, Program, Retry};
 
 use super::{Named, Settings};
 use crate::EngineError;
@@ -113,6 +113,26 @@ fn applied_settings_replace_the_configs_defaults_field_by_field() {
     let mut untouched = Arc::new(Program::default());
     Settings::default().apply(&mut untouched);
     assert_eq!((untouched.config.defaults.retry, untouched.config.defaults.timeout), (None, None));
+}
+
+#[test]
+fn set_ai_budget_calls_and_cost_replace_the_configs_budget() {
+    let set = layer("--set", &[("ai.budget.calls", "20"), ("ai.budget.cost", "0.5")]);
+    let settings = Settings::resolve(&[&set], &[]).unwrap();
+    assert_eq!((settings.budget_calls, settings.budget_cost), (Some(20), Some(500_000_000_000)));
+    let mut program = Arc::new(Program::default());
+    settings.apply(&mut program);
+    assert_eq!(program.config.ai_budget, AiBudget { cost: Some(500_000_000_000), calls: 20 });
+    let calls_only = Settings { budget_calls: Some(3), ..Settings::default() };
+    let mut written = Program::default();
+    written.config.ai_budget.cost = Some(7);
+    let mut written = Arc::new(written);
+    calls_only.apply(&mut written);
+    assert_eq!(written.config.ai_budget, AiBudget { cost: Some(7), calls: 3 });
+    for (key, value) in [("ai.budget.calls", "-1"), ("ai.budget.cost", "lots")] {
+        let error = Settings::resolve(&[&layer("--set", &[(key, value)])], &[]).unwrap_err();
+        assert!(error.to_string().contains(key), "{error}");
+    }
 }
 
 #[test]

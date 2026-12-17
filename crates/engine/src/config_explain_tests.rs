@@ -36,6 +36,28 @@ async fn a_setting_shows_its_value_over_the_ones_it_replaced() {
 }
 
 #[tokio::test]
+async fn the_judge_budget_shows_the_configs_value_under_the_layers() {
+    let config: (&str, &[u8]) = (
+        "vibranium.config.yaml",
+        b"syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nai: {budget: {calls: 50, cost: 2.5}}\n",
+    );
+    let budgeted = builder(FakeVcs::default())
+        .sources(Arc::new(MemorySources::new(&[config])))
+        .environment(Arc::new(MemoryEnvironment::new(&[("VC_AI_BUDGET_CALLS", "20")])))
+        .build()
+        .unwrap();
+    let calls = explained(&budgeted, "ai.budget.calls", &ExplainRequest::default()).await;
+    assert_eq!(
+        calls,
+        "ai.budget.calls = 20  (VC_AI_BUDGET_CALLS)\n  over 50  (vibranium.config.yaml)\n  over 1000  (built-in)\n"
+    );
+    let cost = explained(&budgeted, "ai.budget.cost", &ExplainRequest::default()).await;
+    assert_eq!(cost, "ai.budget.cost = 2.5  (vibranium.config.yaml)\n");
+    let plain = explained(&engine(FakeVcs::default()), "ai.budget.calls", &ExplainRequest::default()).await;
+    assert_eq!(plain, "ai.budget.calls = 1000  (built-in)\n");
+}
+
+#[tokio::test]
 async fn each_setting_reads_the_config() {
     let engine = project(&[]);
     let expected = [

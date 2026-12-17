@@ -2,12 +2,12 @@
 //! `.vibranium/cache.db`, under the cache's key. A run whose program has a `judge` or
 //! `embedding` score keeps verdicts unless it says `--no-cache`; with no key, the scores are
 //! judged afresh and the run says so in a V5113 notice. A host that brings its own cache store
-//! keeps no verdicts.
+//! keeps no verdicts. Every run, and every call outside one, draws on its own judge budget.
 
 use std::sync::Arc;
 
 use vc_adapter_store::SqliteCache;
-use vc_executor::ModelScoring;
+use vc_executor::{Budget, ModelScoring};
 use vc_interfaces::{Environment, VerdictStore};
 use vc_model::{Check, Matcher, Program};
 
@@ -19,10 +19,11 @@ use crate::{Engine, EngineError};
 type Verdicts = Arc<dyn VerdictStore>;
 
 impl Engine {
-    /// The model scoring of a run of `prepared`, with the verdict cache unless `no_cache` says
-    /// otherwise or no score asks a model, and the notice of a cache that is off.
+    /// The model scoring of a run of `prepared`, drawing on the run's judge budget (D1246), with
+    /// the verdict cache unless `no_cache` says otherwise or no score asks a model, and the
+    /// notice of a cache that is off.
     pub(crate) fn model_scoring(&self, prepared: &Prepared, no_cache: bool) -> (ModelScoring, Vec<String>) {
-        let scoring = ModelScoring::standard();
+        let scoring = budgeted(&prepared.program);
         if no_cache || !asks_models(&prepared.program) {
             return (scoring, Vec::new());
         }
@@ -54,6 +55,12 @@ impl Engine {
             .map_err(|error| store_error(&error))?;
         Ok(Some(Arc::new(store)))
     }
+}
+
+/// The standard model scoring, drawing on `program`'s `ai.budget`. Call it within a Tokio
+/// runtime: the budget is an actor task.
+pub fn budgeted(program: &Program) -> ModelScoring {
+    ModelScoring::standard().with_budget(Budget::spawn(program.config.ai_budget))
 }
 
 /// Whether any check of `program` is a `judge` or `embedding` score.

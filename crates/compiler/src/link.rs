@@ -3,6 +3,7 @@
 //! turns the units into the program, and the lint stage checks the lifecycle rules over both.
 
 mod action_keys;
+mod ai_budget;
 mod ai_keys;
 mod ai_load;
 mod ai_prices;
@@ -204,6 +205,7 @@ fn always(
     diagnostics.extend(protocol_keys::check(project, &PROTOCOL_KEYS));
     diagnostics.extend(ai_keys::check(project));
     diagnostics.extend(ai_prices::check(project));
+    diagnostics.extend(ai_budget::check(project));
     diagnostics.extend(ai_reads::check(project));
     diagnostics.extend(scores::check(project));
     diagnostics.extend(model_scores::check(project, data));

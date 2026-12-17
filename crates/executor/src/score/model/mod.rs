@@ -3,6 +3,7 @@
 //! [`ModelScorer::read`], which turns the answers into a [`super::Scored`]. The async driver
 //! between them, [`Pending::drive`], sends the calls through the pipeline.
 
+mod budget;
 mod drive;
 mod embedding;
 mod judge;
@@ -13,6 +14,7 @@ mod scorer;
 mod scoring;
 mod settle;
 
+pub use budget::{Booking, Budget};
 pub use pending::Pending;
 pub use registry::ModelScorers;
 pub use scorer::{Asks, ModelInput, ModelScorer};

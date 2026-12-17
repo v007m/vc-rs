@@ -541,8 +541,12 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // `Flight::judge`, after the custom hooks and before the redactor, builds a `model::Pending`
 // (each entry's `of` and keys rendered and masked while the render is at hand; a judge whose
 // rubric needs `contexts` and writes none reads `response.ai.contexts`) and `Pending::drive`s it:
-// per entry `ask`, then each call prepared (`Nested::prepare`), then the verdict cache
-// (`recall.rs`, D1245: a hit is settled marked `cached`, with no call), then every call at once (`JoinSet`, sample-major), each prompt masked with the
+// per entry `ask` (a load run's model scores are `unknown` here, D1250: `ModelScoring::for_load`),
+// then each call prepared (`Nested::prepare`), then the verdict cache (`recall.rs`, D1245: a
+// hit is settled marked `cached`, with no call), then every call booked on the run's judge
+// budget (`budget.rs`, D1246: one tokio actor per run, as `HostLimits`, counting calls and the
+// cost spent as each call answers; a refusal is `unknown` with no call, and the run's first is
+// V5148, an action warning), then every call at once (`JoinSet`, sample-major), each prompt masked with the
 // rules, sent by `action::Nested` (a child of `call.rs`: the api rendered by `Render::isolated`
 // over `Scope::of_api`, its api, api file and config vars under `--var`, with `run`, `secret` and
 // `prompt` bound, then `CallExecutor::ready` on a synthetic action of the api, so it has its own
@@ -550,7 +554,9 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // with its logprobs and vectors), then `read`, then `drive.rs` adds the api to the reason and the
 // api, model, calls, cached, cost and tokens to the scorer's `raw` block, and `settle.rs` writes
 // the check through `apply::settled` and `check::score_verdict` (`unknown` holds with V5147).
-// `PipelineParts.models: Option<ModelScoring>` (the scorers and the run's `VerdictStore`)
+// `PipelineParts.models: Option<ModelScoring>` (the scorers, the run's `VerdictStore` and
+// `Budget`, and the load flag; the engine's `budgeted(program)` spawns the budget from
+// `Config::ai_budget`, which `--set ai.budget.calls|cost` replace in `Settings::apply`)
 // carries it; with none, a model score is `error`. V5149 is an action warning (`Checked`).
 // `judge/` (`RubricJudge`) reads the entry's `mode` as a `Mode` strategy (`Single`, `Reference`,
 // `Pairwise`: what each call shows, and how a sample's calls combine) and the rubric's output
@@ -1949,7 +1955,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V5145 | failure | A gating `expect.scores` entry (a `threshold` and a `weight` that is not 0) scored below its threshold in force; it reads `expected {"$gte": t}, got s` and the scorer's reason, which quotes the expected value, never the answer (D1193, D1209) | — (help: loosen the scorer or `mode`, lower `threshold`, or leave it out to measure only) |
 | V5146 | failure | A gating `expect.scores` entry could not be scored: `of` or a key rendered to the wrong kind, a rendered regex does not compile, a rendered `choice` value is none of the options, or no scorer is registered under its name; the message is the scorer's reason (D1194, D1209) | — |
 | V5147 | warning | A model score is `unknown`: the judge answered `unknown`, no sample was decided, the run's judge budget is spent, or the run is a load run. It never fails its call, even when it gates; the run summary counts it (D1247) | — |
-| V5148 | warning | The run's judge budget (`ai.budget`) is spent; later model scores are `unknown`. Given once per run (D1246) | — (help: raise `ai.budget` in the config, or lower `samples`) |
+| V5148 | warning | The run's judge budget (`ai.budget`) is spent; later model scores are `unknown`. Given once per run (D1246) | — (help: raise `ai.budget` in the config, or for one run with `--set ai.budget.calls=…`, or lower `samples`) |
 | V5149 | warning | A judge asked for logprobs (`logprobs: true`) answered without them; the score is read from the verdict in its text (D1242) | — (help: add `logprobs: true` and `top_logprobs` to the judge api's body) |
 V2007, V3205, V3206, V3207, V3208, V5128 and V5129 are retired (D851, D846, D855, D921); their numbers are not reused.
 

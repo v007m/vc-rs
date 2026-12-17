@@ -11,7 +11,7 @@ use super::super::Scored;
 use vc_interfaces::VerdictStore;
 
 use super::pending::{Entry, Pending};
-use super::{Asks, ModelInput, ModelScorer, ModelScoring, recall, settle};
+use super::{Asks, Booking, ModelInput, ModelScorer, ModelScoring, recall, settle};
 use crate::action::{Prepared, Reply};
 use crate::ai::usd;
 use crate::{AiAnswer, AiUsage};
@@ -28,30 +28,33 @@ struct Asking<'a> {
 
 impl Pending {
     /// Asks each model score's api and settles its check in `results`, which
-    /// [`crate::check::evaluate`] gave for the same checks; gives the warnings raised (V5149).
+    /// [`crate::check::evaluate`] gave for the same checks; gives the warnings raised (V5148,
+    /// V5149).
     pub async fn drive(self, results: &mut [CheckResult]) -> Vec<Failure> {
         let mut warnings = Vec::new();
         for entry in &self.entries {
-            let (scored, threshold) = self.scored(entry).await;
+            let (judged, threshold) = self.scored(entry).await;
             let Some(result) = results.get_mut(entry.at) else { continue };
-            warnings.extend(unweighed(&vc_model::check_label(result), &scored));
-            settle::settle(result, &entry.spec, (scored, threshold));
+            let label = vc_model::check_label(result);
+            warnings.extend(judged.refused.as_deref().map(|reason| spent(&label, reason)));
+            warnings.extend(unweighed(&label, &judged.scored));
+            settle::settle(result, &entry.spec, (judged.scored, threshold));
         }
         warnings
     }
 
     /// What `entry`'s scorer makes of its answers, and the threshold in force; `error` when it
     /// cannot be asked or a call fails.
-    async fn scored(&self, entry: &Entry) -> (Scored, f64) {
+    async fn scored(&self, entry: &Entry) -> (Judged, f64) {
         let asking = match self.asking(entry) {
             Ok(asking) => asking,
-            Err(why) => return (Scored::Error(why), f64::NAN),
+            Err(why) => return (Judged::from(Scored::Error(why)), f64::NAN),
         };
-        let scored = match asking.scorer.ask(&asking.input) {
+        let judged = match asking.scorer.ask(&asking.input) {
             Ok(asks) => self.answered(&asking, &asks).await,
-            Err(why) => Scored::Error(why),
+            Err(why) => Judged::from(Scored::Error(why)),
         };
-        (scored, asking.threshold)
+        (judged, asking.threshold)
     }
 
     fn asking<'a>(&'a self, entry: &'a Entry) -> Result<Asking<'a>, String> {
@@ -67,31 +70,58 @@ impl Pending {
         Ok(Asking { scorer, name, input, api: model.api, threshold })
     }
 
-    /// The scorer's reading of the answers to `asks`, with what the calls tell (D1270); the
-    /// verdict kept for the same requests when there is one, else kept for the next run (D1245).
-    async fn answered(&self, asking: &Asking<'_>, asks: &Asks) -> Scored {
+    /// The scorer's reading of the answers to `asks`, with what the calls tell (D1270): the
+    /// verdict kept for the same requests when there is one (D1245), else the calls booked on
+    /// the run's budget (D1246) and sent, and the verdict kept for the next run. A load run's
+    /// scores are `unknown`, with no call (D1250).
+    async fn answered(&self, asking: &Asking<'_>, asks: &Asks) -> Judged {
+        let label = self.nested.label(asking.api);
+        if self.scoring().is_some_and(ModelScoring::load) {
+            return Judged::from(unjudged(asking.name, "model scores are not judged in a load run", &label));
+        }
         let prepared = match self.prepared(asking.api, asks).await {
             Ok(prepared) => prepared,
-            Err(why) => return Scored::Error(why),
+            Err(why) => return Judged::from(Scored::Error(why)),
         };
-        let label = self.nested.label(asking.api);
-        let (key, verdicts) = (recall::key((asking.name, &label), &prepared), self.verdicts());
-        if let Some(kept) = recall::recalled(verdicts, &key) {
-            return kept;
+        let key = recall::key((asking.name, &label), &prepared);
+        if let Some(kept) = recall::recalled(self.verdicts(), &key) {
+            return Judged::from(kept);
         }
+        if let Booking::Spent { reason, first } = self.booked(prepared.len()).await {
+            let refused = first.then(|| reason.clone());
+            return Judged { scored: unjudged(asking.name, &reason, &label), refused };
+        }
+        let scored = self.judged(asking, prepared, &label).await;
+        recall::remember(self.verdicts(), &key, (&scored, self.nested.redactor())).await;
+        Judged::from(scored)
+    }
+
+    /// The scorer's reading of the answers to `prepared`, with what the calls tell.
+    async fn judged(&self, asking: &Asking<'_>, prepared: Vec<Prepared>, label: &str) -> Scored {
         let replies = match self.sent(prepared).await {
             Ok(replies) => replies,
             Err(why) => return Scored::Error(why),
         };
         let answers: Vec<AiAnswer> = replies.iter().map(|reply| reply.answer.clone()).collect();
-        let scored = detailed(asking.scorer.read(&asking.input, &answers), &label, &replies);
-        recall::remember(verdicts, &key, (&scored, self.nested.redactor())).await;
-        scored
+        detailed(asking.scorer.read(&asking.input, &answers), label, &replies)
+    }
+
+    /// `calls` booked on the run's budget; booked when calls are not counted.
+    async fn booked(&self, calls: usize) -> Booking {
+        match self.scoring().and_then(ModelScoring::budget) {
+            Some(budget) => budget.book(calls).await,
+            None => Booking::Booked,
+        }
+    }
+
+    /// The run's model scoring; `None` when the host set none up.
+    const fn scoring(&self) -> Option<&ModelScoring> {
+        self.nested.scoring()
     }
 
     /// The run's verdict cache; `None` when it keeps none.
     fn verdicts(&self) -> Option<&dyn VerdictStore> {
-        self.nested.scoring().and_then(ModelScoring::verdicts)
+        self.scoring().and_then(ModelScoring::verdicts)
     }
 
     /// Every call `asks` makes, sample by sample (D1241), each prompt masked again, by the rules
@@ -122,12 +152,42 @@ impl Pending {
             drop(calls.spawn(async move { (at, nested.send(call).await) }));
         }
         let mut replies = Vec::with_capacity(count);
+        let budget = self.scoring().and_then(ModelScoring::budget);
         while let Some(joined) = calls.join_next().await {
-            replies.push(joined.map_err(|error| format!("a model call stopped: {error}"))?);
+            let (at, reply) = joined.map_err(|error| format!("a model call stopped: {error}"))?;
+            if let (Some(budget), Ok(reply)) = (budget, &reply) {
+                budget.spend(reply.cost.unwrap_or(0));
+            }
+            replies.push((at, reply));
         }
         replies.sort_by_key(|(at, _)| *at);
         replies.into_iter().map(|(_, reply)| reply).collect()
     }
+}
+
+/// What an entry's scorer made of it, and the reason the run's budget first refused a score,
+/// when it refused this one first (V5148).
+struct Judged {
+    scored: Scored,
+    refused: Option<String>,
+}
+
+impl From<Scored> for Judged {
+    fn from(scored: Scored) -> Self {
+        Self { scored, refused: None }
+    }
+}
+
+/// An `unknown` that asked no model, for `reason`, with the api and no calls (D1247).
+fn unjudged(scorer: &str, reason: &str, api: &str) -> Scored {
+    let raw = json!({ scorer: {} });
+    detailed(Scored::Unknown { reason: format!("unknown: {reason}"), raw }, api, &[])
+}
+
+/// V5148, once a run: the budget is spent, so this and every later model score is `unknown`.
+fn spent(label: &str, reason: &str) -> Failure {
+    let message = format!("expect.{label}: {reason}, so this and every later model score is unknown");
+    Failure::new(message).with_code(Code::V5148.to_string())
 }
 
 /// `scored` with the api after its reason, and in its block of `raw` the api, the model, the

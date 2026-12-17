@@ -1,6 +1,6 @@
 ---
 title: "`ai`"
-description: "The prices an ai api's answer is costed at, over the built-in table."
+description: "The prices an ai api's answer is costed at, over the built-in table, and the budget a run's judge and embedding scores draw on."
 sidebar: { order: 77 }
 ---
 
@@ -54,4 +54,31 @@ A price must be a number of at least 0:
 ai:
   prices:
     acme-large: {input: cheap, output: 8}
+```
+
+## The judge budget
+
+`judge` and `embedding` scores ask a model of their own, and each call counts against `ai.budget`. A run makes at most 1000 such calls unless the config says otherwise, and, when `cost` is set, stops asking once its calls have cost that much:
+
+```yaml title="vibranium.config.yaml"
+syntaxVersion: 2
+profiles:
+  - id: dev
+    default: true
+ai:
+  budget: {calls: 200, cost: 5}
+```
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `ai.budget.calls` | whole number | The most judge and embedding calls a run makes. Defaults to `1000`. |
+| `ai.budget.cost` | number | The most they may cost, in USD, at the prices above. No limit when left out. |
+
+A score books all its calls at once, one per sample, so it is asked whole or not at all; a verdict read back from the cache costs nothing. Once the budget is spent, that score and every later one is `unknown` and asks nothing, and the run warns [V5148](/vc-rs/reference/diagnostics/v5148/) once; an `unknown` score never fails its test. The cost is counted as each call answers, so calls already in flight may pass it. For one run, `--set ai.budget.calls=50` or `VC_AI_BUDGET_CALLS=50` replaces the config's.
+
+A cost must be a number of at least 0:
+
+```yaml wrong V2302 title="vibranium.config.yaml"
+ai:
+  budget: {cost: lots}
 ```

@@ -51,6 +51,10 @@ pub struct Settings {
     pub overrides: Vec<(String, String)>,
     /// `--repeat`, which `${iteration.count}` reads; set by the plan, not by a layer.
     pub repeat: Option<u32>,
+    /// `ai.budget.calls`: the most judge and embedding calls a run makes (D1246).
+    pub budget_calls: Option<u32>,
+    /// `ai.budget.cost`: the most they may cost, in picodollars.
+    pub budget_cost: Option<u64>,
 }
 
 /// How one key changes the settings, or why its value does not fit.
@@ -67,6 +71,8 @@ pub const KEYS: &[(&str, Apply)] = &[
     ("reports.dir", reports_dir),
     ("reports.formats", formats),
     ("reports.html.layout", html_layout),
+    ("ai.budget.calls", budget_calls),
+    ("ai.budget.cost", budget_cost),
 ];
 
 /// Every key a layer may set, but the `vars.` ones, as `--set` takes them.
@@ -138,8 +144,18 @@ impl Settings {
     }
 
     /// `program` with the `defaults` these settings set in place of its config's: the timeout,
-    /// and the retry's attempts and delay, each over the config's own.
+    /// and the retry's attempts and delay, each over the config's own; and the judge budget's
+    /// calls and cost, each over `ai.budget`'s.
     pub fn apply(&self, program: &mut Arc<Program>) {
+        self.apply_defaults(program);
+        if self.budget_calls.is_some() || self.budget_cost.is_some() {
+            let budget = &mut Arc::make_mut(program).config.ai_budget;
+            budget.calls = self.budget_calls.unwrap_or(budget.calls);
+            budget.cost = self.budget_cost.or(budget.cost);
+        }
+    }
+
+    fn apply_defaults(&self, program: &mut Arc<Program>) {
         if self.timeout.is_none() && self.retry_max.is_none() && self.retry_delay.is_none() {
             return;
         }
@@ -258,8 +274,19 @@ fn timeout(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
 }
 
 fn retry_max(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
-    let attempts = entry.value.trim().parse::<u32>().map_err(|_| format!("`{}` is not a whole number", entry.value))?;
-    settings.retry_max = Some(attempts);
+    settings.retry_max = Some(whole(&entry.value)?);
+    Ok(())
+}
+
+fn budget_calls(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
+    settings.budget_calls = Some(whole(&entry.value)?);
+    Ok(())
+}
+
+/// A number of USD, read exactly into picodollars.
+fn budget_cost(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
+    let picodollars = vc_model::micros(entry.value.trim()).and_then(|micros| micros.checked_mul(1_000_000));
+    settings.budget_cost = Some(picodollars.ok_or_else(|| format!("`{}` is not a number of USD", entry.value))?);
     Ok(())
 }
 
@@ -302,6 +329,10 @@ fn duration(value: &str) -> Result<Duration, String> {
     let nowhere = SourceSpan::new(SourceFileId::new(0), Pos::START, Pos::START);
     vc_template::parse_duration(value.trim(), nowhere)
         .map_err(|_| format!("`{value}` is not a duration such as `250ms`, `2s` or `1m`"))
+}
+
+fn whole(value: &str) -> Result<u32, String> {
+    value.trim().parse::<u32>().map_err(|_| format!("`{value}` is not a whole number"))
 }
 
 fn count(value: &str) -> Result<u32, String> {

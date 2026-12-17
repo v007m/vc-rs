@@ -5,21 +5,25 @@ use std::sync::Arc;
 
 use vc_interfaces::VerdictStore;
 
-use super::ModelScorers;
+use super::{Budget, ModelScorers};
 
-/// A run's model scoring: the scorers by name, and the verdict cache when the run keeps one
-/// (D1245). The engine sets it in the pipeline's parts.
+/// A run's model scoring, which the engine sets in the pipeline's parts.
+///
+/// It holds the scorers by name, the verdict cache when the run keeps one (D1245), the run's
+/// judge budget (D1246), and whether it is a load run, which judges none (D1250).
 #[derive(Clone)]
 pub struct ModelScoring {
     scorers: Arc<ModelScorers>,
     verdicts: Option<Arc<dyn VerdictStore>>,
+    budget: Option<Budget>,
+    load: bool,
 }
 
 impl ModelScoring {
     /// Scoring with `scorers` and no verdict cache.
     #[must_use]
     pub fn new(scorers: ModelScorers) -> Self {
-        Self { scorers: Arc::new(scorers), verdicts: None }
+        Self { scorers: Arc::new(scorers), verdicts: None, budget: None, load: false }
     }
 
     /// Scoring with `judge` and `embedding`.
@@ -32,6 +36,30 @@ impl ModelScoring {
     #[must_use]
     pub fn with_verdicts(self, verdicts: Arc<dyn VerdictStore>) -> Self {
         Self { verdicts: Some(verdicts), ..self }
+    }
+
+    /// The same scoring drawing every call on `budget`; with none, calls are not counted.
+    #[must_use]
+    pub fn with_budget(self, budget: Budget) -> Self {
+        Self { budget: Some(budget), ..self }
+    }
+
+    /// The same scoring for a load run, whose model scores are `unknown` with no call.
+    #[must_use]
+    pub fn for_load(self) -> Self {
+        Self { load: true, ..self }
+    }
+
+    /// The run's judge budget; `None` when calls are not counted.
+    #[must_use]
+    pub const fn budget(&self) -> Option<&Budget> {
+        self.budget.as_ref()
+    }
+
+    /// Whether this is a load run's.
+    #[must_use]
+    pub const fn load(&self) -> bool {
+        self.load
     }
 
     /// The scorers by name.
@@ -52,6 +80,8 @@ impl fmt::Debug for ModelScoring {
         f.debug_struct("ModelScoring")
             .field("scorers", &self.scorers)
             .field("verdicts", &self.verdicts.is_some())
+            .field("budget", &self.budget)
+            .field("load", &self.load)
             .finish()
     }
 }
