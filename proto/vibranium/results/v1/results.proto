@@ -173,7 +173,8 @@ message Score {
   // From 0 to 1; absent when the verdict is an error.
   optional double value = 2;
   ScoreVerdict verdict = 3;
-  // Why, in a line; it never quotes the answer.
+  // Why, in a line. A judge's is its critique, which may quote the answer: masked, and cut to
+  // 1000 characters (D1249).
   string reason = 4;
   // The scorer's detail, as JSON text.
   string raw = 5;

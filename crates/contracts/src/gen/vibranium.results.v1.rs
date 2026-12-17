@@ -157,7 +157,8 @@ pub struct Score {
     pub value: ::core::option::Option<f64>,
     #[prost(enumeration="ScoreVerdict", tag="3")]
     pub verdict: i32,
-    /// Why, in a line; it never quotes the answer.
+    /// Why, in a line. A judge's is its critique, which may quote the answer: masked, and cut to
+    /// 1000 characters (D1249).
     #[prost(string, tag="4")]
     pub reason: ::prost::alloc::string::String,
     /// The scorer's detail, as JSON text.

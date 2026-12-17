@@ -737,7 +737,8 @@ export type Score = Message<"vibranium.results.v1.Score"> & {
   verdict: ScoreVerdict;
 
   /**
-   * Why, in a line; it never quotes the answer.
+   * Why, in a line. A judge's is its critique, which may quote the answer: masked, and cut to
+   * 1000 characters (D1249).
    *
    * @generated from field: string reason = 4;
    */
@@ -796,7 +797,8 @@ export type ScoreJson = {
   verdict?: ScoreVerdictJson;
 
   /**
-   * Why, in a line; it never quotes the answer.
+   * Why, in a line. A judge's is its critique, which may quote the answer: masked, and cut to
+   * 1000 characters (D1249).
    *
    * @generated from field: string reason = 4;
    */
