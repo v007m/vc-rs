@@ -7,14 +7,17 @@ use vc_template::RenderError;
 
 use super::Arguments;
 
-/// Renders a matcher's literal value; a load threshold has no call for a reference to read.
+/// Renders a matcher's literal value; a load threshold or a summary gate has no call for a
+/// reference to read.
 #[derive(Clone, Copy, Debug, Default)]
 #[non_exhaustive]
 pub struct LiteralArgs;
 
 impl Arguments for LiteralArgs {
     fn render(&self, value: &TemplateValue) -> Result<Value, RenderError> {
-        literal(value).ok_or_else(|| RenderError::invalid("a load threshold takes a literal value, not a reference"))
+        literal(value).ok_or_else(|| {
+            RenderError::invalid("a load threshold or summary gate takes a literal value, not a reference")
+        })
     }
 }
 
@@ -37,5 +40,20 @@ fn literal(value: &TemplateValue) -> Option<Value> {
             .collect::<Option<Map<_, _>>>()
             .map(Value::Object),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LiteralArgs;
+    use crate::Arguments;
+    use crate::fixture::Fixture;
+
+    #[test]
+    fn a_reference_names_both_places_that_take_literals_only() {
+        let fixture = Fixture::new();
+        assert_eq!(LiteralArgs.render(&fixture.value("90%")).ok(), Some(serde_json::json!("90%")));
+        let error = LiteralArgs.render(&fixture.value("${var.floor}")).unwrap_err();
+        assert!(error.to_string().contains("load threshold or summary gate takes a literal value"), "{error}");
     }
 }

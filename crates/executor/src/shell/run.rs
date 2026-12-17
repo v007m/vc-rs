@@ -3,14 +3,25 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::oneshot;
-use vc_model::{ActionId, OwnerKey, Plan};
+use vc_model::{ActionId, Event, OwnerKey, Plan, SummaryResult, SummaryStatus};
 
 use super::crew::{Crew, Job};
 use super::file;
 use super::file::FileJob;
 use super::tasks::Tasks;
 use crate::cancel::CancelTree;
-use crate::{FailedActions, FileEnd, Frame, RunCommand, RunInput, RunOrchestrator, RunSummary, SharedSlots};
+use crate::summary::{ReduceCx, SummaryJob};
+use crate::{
+    ActionCx, FailedActions, FileEnd, Frame, LiteralArgs, MatcherRegistry, RunCommand, RunInput, RunOrchestrator,
+    RunSummary, SharedSlots,
+};
+
+/// `job` reduced (D1318): its gates judged by the standard matchers on literal values, as load
+/// thresholds are.
+fn summarised(cx: &ActionCx, job: &SummaryJob) -> SummaryResult {
+    let (matchers, rows) = (MatcherRegistry::standard(), &cx.values.inputs().examples);
+    crate::summary::reduce(ReduceCx { program: &cx.program, rows }, job, &crate::Judge::new(&matchers, &LiteralArgs))
+}
 
 /// What the run's inbox takes: an interrupt, or a test's status with the sender the run tells
 /// once it has carried out what the status led to. The instance keeps its turn until then, so
@@ -89,6 +100,7 @@ impl RunShell {
             }
             RunCommand::StartFiles(failed) => self.start_files(&failed),
             RunCommand::Emit(event) => self.crew.bus.publish(event).await,
+            RunCommand::Reduce(job) => self.reduce(*job),
             RunCommand::Cancel => self.cancel.cancel(),
             RunCommand::SkipGrace => self.cancel.skip_grace(),
             RunCommand::Abort => {
@@ -111,6 +123,19 @@ impl RunShell {
                 RunInput::FileDone(FileEnd::default()),
             );
         }
+    }
+
+    /// Reduces a summary and publishes it, masked (D1318). Its gates are judged by the standard
+    /// matchers on literal values, as load thresholds are; a reduction that panics fails.
+    fn reduce(&mut self, job: SummaryJob) {
+        let (cx, bus) = (Arc::clone(&self.crew.cx), self.crew.bus.clone());
+        let work = async move {
+            let summary = Box::new(summarised(&cx, &job));
+            let status = summary.status;
+            bus.publish(Event::SummaryFinished { summary }).await;
+            RunInput::Summarised(status)
+        };
+        self.tasks.spawn(work, RunInput::Summarised(SummaryStatus::Failed));
     }
 
     /// Lets every subscriber catch up before the run reports it finished.

@@ -26,7 +26,7 @@ bound of 0.57. Add rows, or gate the point estimate and read the interval in the
 
 ## Wrong
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -37,7 +37,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/capitals.test.yaml"
+```yaml title="services/assistant/capitals.test.yaml"
 tests:
   - id: namesTheCapital
     call: assistant#ask
@@ -60,7 +60,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -71,7 +71,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/capitals.test.yaml"
+```yaml title="services/assistant/capitals.test.yaml"
 tests:
   - id: namesTheCapital
     call: assistant#ask

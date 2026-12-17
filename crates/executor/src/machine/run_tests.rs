@@ -221,14 +221,14 @@ fn a_cut_lifecycle_action_moves_on() {
 fn bail_cancels_on_the_first_failed_or_blocked_instance() {
     for status in [TestStatus::Failed, TestStatus::Blocked] {
         let (run, _) = RunOrchestrator::new(plan(&[], 1, &[]), true).transition(RunInput::Start);
-        let (run, commands) = run.transition(RunInput::Tested(status));
+        let (run, commands) = run.transition(sim::tested(status));
         assert_eq!(commands, [RunCommand::Cancel]);
-        assert_eq!(run.transition(RunInput::Tested(status)).1.len(), 0, "cancels once");
+        assert_eq!(run.transition(sim::tested(status)).1.len(), 0, "cancels once");
     }
     let (run, _) = RunOrchestrator::new(plan(&[], 1, &[]), false).transition(RunInput::Start);
-    assert_eq!(run.transition(RunInput::Tested(TestStatus::Failed)).1.len(), 0);
+    assert_eq!(run.transition(sim::tested(TestStatus::Failed)).1.len(), 0);
     let (run, _) = RunOrchestrator::new(plan(&[], 1, &[]), true).transition(RunInput::Start);
-    assert_eq!(run.transition(RunInput::Tested(TestStatus::Flaky)).1.len(), 0);
+    assert_eq!(run.transition(sim::tested(TestStatus::Flaky)).1.len(), 0);
 }
 
 #[test]

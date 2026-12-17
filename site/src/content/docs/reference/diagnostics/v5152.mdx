@@ -27,7 +27,7 @@ Gate `excluded` to fail when too many samples are left out. Here one row's expec
 
 ## Wrong
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -38,7 +38,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/sums.test.yaml"
+```yaml title="services/assistant/sums.test.yaml"
 tests:
   - id: addsNumbers
     call: assistant#ask
@@ -58,7 +58,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -69,7 +69,7 @@ apis:
     body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/sums.test.yaml"
+```yaml title="services/assistant/sums.test.yaml"
 tests:
   - id: addsNumbers
     call: assistant#ask

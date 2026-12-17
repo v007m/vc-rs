@@ -211,3 +211,5 @@ mod abort_props;
 mod props;
 #[cfg(test)]
 mod sim;
+#[cfg(test)]
+mod summary_props;

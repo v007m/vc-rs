@@ -60,6 +60,12 @@ pub fn instance(index: u32, needs: &[u32]) -> Instance {
     }
 }
 
+/// The input of an instance of [`file_and_test`]'s test that ended with `status`, keeping nothing.
+pub fn tested(status: TestStatus) -> RunInput {
+    let end = crate::summary::InstanceEnd::new(&instance(0, &[]), status, crate::summary::InstanceSamples::default());
+    RunInput::Tested(Box::new(end))
+}
+
 pub fn planned_file(before_all: Vec<PlannedAction>, instances: Vec<Instance>, after_all: &[u32]) -> Arc<PlannedFile> {
     Arc::new(PlannedFile {
         id: file_and_test().0,

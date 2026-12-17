@@ -40,7 +40,6 @@ mod score_mask;
 mod seeded;
 mod shell;
 mod slots;
-#[cfg_attr(not(test), expect(dead_code, reason = "the run reduces summaries from #178 PR 7"))]
 mod summary;
 mod summary_mask;
 mod values;
@@ -81,6 +80,7 @@ pub use score::{
 pub use seeded::{MAX_FRESH_SEED, SeededRandom};
 pub use shell::{Executor, IterationSetup, ProgramIterations, RunHandle, RunInterrupter, RunOptions};
 pub use slots::{SharedResult, SharedSlots};
+pub use summary::{CallSample, InstanceEnd, InstanceSamples, LabelSample, Sampled, Slot, SummaryJob, TestRuns};
 use values::{Around, Render};
 pub use values::{
     BodyFiles, Defined, ExampleRows, Frame, Iteration, RandomFor, RunInputs, RunValues, Unread, UnreadVar, config_text,

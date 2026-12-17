@@ -154,3 +154,7 @@ mod bail_tests;
 #[cfg(test)]
 #[path = "redaction_tests.rs"]
 mod redaction;
+
+#[cfg(test)]
+#[path = "summary_tests.rs"]
+mod summary_tests;

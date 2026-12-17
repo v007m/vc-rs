@@ -23,3 +23,7 @@ async fn mask_cell(masking: &Masking<'_>, cell: &mut CellSummary) {
         part.name = masking.text(&part.name).await;
     }
 }
+
+#[cfg(test)]
+#[path = "summary_mask_tests.rs"]
+mod tests;

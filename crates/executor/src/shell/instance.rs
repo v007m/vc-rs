@@ -10,6 +10,7 @@ use vc_model::{ActionId, ApiId, Event, Exchange, Failure, OwnerKey, TestResult, 
 use super::crew::{Crew, Deadline, Job};
 use super::run::Inbound;
 use crate::cancel::{CancelTree, Ran};
+use crate::summary::{Collector, InstanceEnd};
 use crate::{
     ActionReport, AiStats, Frame, InstanceCommand, InstanceInput, InstanceScript, InstanceWorkflow, IterationCall,
     IterationFailure, IterationReport, Launch, RunInput, Verdict, called,
@@ -70,12 +71,15 @@ struct InstanceShell {
     earlier_failing: Option<Failing>,
     /// When the instance got its turn, which its result's duration runs from.
     started: Instant,
+    /// The attempt's score and call samples, when its test is summarised (D1318).
+    collector: Option<Collector>,
 }
 
 impl InstanceShell {
     fn new(crew: Crew, ticket: Ticket) -> Self {
         let script = crew.scripts.get(&ticket.launch.instance.test).cloned().unwrap_or_default();
         let frame = Frame { instance: Some(Arc::new(ticket.launch.instance.clone())), ..ticket.frame.clone() };
+        let collector = script.sampled.then(Collector::default);
         let mut shell = Self {
             crew,
             ticket,
@@ -86,6 +90,7 @@ impl InstanceShell {
             failing: None,
             earlier_failing: None,
             started: Instant::now(),
+            collector,
         };
         shell.start_attempt();
         shell
@@ -111,6 +116,9 @@ impl InstanceShell {
     /// attempt is retried, so the calls its failure sent move to `earlier_failing`.
     fn start_attempt(&mut self) {
         self.earlier_failing = self.failing.take();
+        if let Some(collector) = &mut self.collector {
+            collector.clear();
+        }
         let test = self.crew.cx.program.tests.get(&self.ticket.launch.instance.test);
         self.deadline = test.and_then(|test| test.timeout).map(|timeout| Deadline::attempt(timeout.get()));
     }
@@ -166,7 +174,9 @@ impl InstanceShell {
         let result = match ran {
             Ran::Done(report) => {
                 self.note_failing(&report);
+                let sent = self.calls.len();
                 self.record(action, &report);
+                self.sample(action, &report, sent);
                 self.frame.absorb(&self.crew.cx.program, action, &report);
                 InstanceInput::ActionDone(report)
             }
@@ -201,6 +211,14 @@ impl InstanceShell {
             ai: ai.filter(|_| Some(at) == last),
         });
         self.calls.extend(calls);
+    }
+
+    /// Keeps a body action's scores, and the calls from `sent` on, for its test's summary.
+    fn sample(&mut self, action: ActionId, report: &ActionReport, sent: usize) {
+        let body = self.script.body.contains(&action);
+        if let Some(collector) = self.collector.as_mut().filter(|_| body) {
+            collector.hear(&report.checks, self.calls.get(sent..).unwrap_or_default());
+        }
     }
 
     /// Keeps which calls a failed `report` sent and its last exchange, if it is the attempt's
@@ -251,8 +269,10 @@ impl InstanceShell {
         let (test, duration) = (instance.test, self.started.elapsed());
         let result = TestResult { test, instance: Some(instance.id), status, attempts, failure, reason, duration };
         self.crew.bus.publish(Event::TestFinished { result }).await;
+        let samples = self.collector.as_ref().map(Collector::samples).unwrap_or_default();
+        let end = Box::new(InstanceEnd::new(instance, status, samples));
         let (carried_out, done) = oneshot::channel();
-        self.crew.run.send(Inbound { input: RunInput::Tested(status), carried_out: Some(carried_out) }).ok();
+        self.crew.run.send(Inbound { input: RunInput::Tested(end), carried_out: Some(carried_out) }).ok();
         done.await.ok();
         status
     }

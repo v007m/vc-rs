@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde_json::Number;
-use vc_model::{TestId, Verdict};
+use vc_model::{Instance, InstanceId, TestId, TestStatus, Verdict};
 
 use crate::AiStats;
 
@@ -78,6 +78,39 @@ impl Slot {
     #[must_use]
     pub const fn new(row: Option<u32>, cell: Option<u32>, repeat: u32) -> Self {
         Self { row, cell, repeat }
+    }
+}
+
+impl Slot {
+    /// Where `instance` sits.
+    #[must_use]
+    pub const fn of(instance: &Instance) -> Self {
+        Self::new(instance.example_row, instance.cell, instance.repeat_index)
+    }
+}
+
+/// How an instance ended, as its shell tells the run: its status (for `--bail`) and, for a test
+/// with a summary or one a summary's `baseline` names, what it kept (D1318).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct InstanceEnd {
+    /// The instance.
+    pub instance: InstanceId,
+    /// Its test.
+    pub test: TestId,
+    /// Where it sits in its test.
+    pub slot: Slot,
+    /// How it ended.
+    pub status: TestStatus,
+    /// What its last attempt kept; empty when its test is not summarised.
+    pub samples: InstanceSamples,
+}
+
+impl InstanceEnd {
+    /// `instance` ended with `status`, keeping `samples`.
+    #[must_use]
+    pub const fn new(instance: &Instance, status: TestStatus, samples: InstanceSamples) -> Self {
+        Self { instance: instance.id, test: instance.test, slot: Slot::of(instance), status, samples }
     }
 }
 

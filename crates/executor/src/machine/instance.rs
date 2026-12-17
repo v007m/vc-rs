@@ -23,6 +23,9 @@ pub struct InstanceScript {
     /// The `allowFailure` that holds in this run: a failure finishes as an allowed failure, with
     /// its reason (D248).
     pub allow_failure: Option<AllowFailure>,
+    /// Whether the instance keeps its last attempt's scores and calls: its test has a `summary`,
+    /// or a summary's `baseline` names it (D1318).
+    pub sampled: bool,
 }
 
 /// Where an [`InstanceWorkflow`] is; the index is the action in flight.

@@ -15,6 +15,7 @@ use super::run::{self, Inbound, RunFrame};
 use super::script;
 use crate::cancel::CancelTree;
 use crate::fixture::{Fixture, Sent, Server};
+use crate::summary::{InstanceEnd, InstanceSamples};
 use crate::{ActionExecutors, EventBus, Frame, HostLimits, Launch, PipelineParts, RedactingSink, RunInput};
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -60,13 +61,16 @@ async fn the_instance_after_a_failure_waits_for_the_run_and_never_sends_once_it_
     let cancel = CancelTree::new(SECOND);
     let running = start(&crew, &plan, &cancel);
     let first = inbox.recv().await.unwrap();
-    assert!(matches!(first.input, RunInput::Tested(TestStatus::Failed)) && first.carried_out.is_some());
+    assert!(
+        matches!(&first.input, RunInput::Tested(end) if end.status == TestStatus::Failed)
+            && first.carried_out.is_some()
+    );
     time::sleep(SECOND).await;
     assert_eq!(sent.counts().into_iter().collect::<Vec<_>>(), [("/fail".to_owned(), 1)], "the next one waits");
     cancel.cancel();
     first.carried_out.unwrap().send(()).unwrap();
     let second = inbox.recv().await.unwrap();
-    assert!(matches!(second.input, RunInput::Tested(TestStatus::Skipped)));
+    assert!(matches!(&second.input, RunInput::Tested(end) if end.status == TestStatus::Skipped));
     second.carried_out.unwrap().send(()).unwrap();
     assert_eq!(statuses(running).await, [TestStatus::Failed, TestStatus::Skipped]);
     assert!(sent.counts().is_empty(), "the instance after the failure sent nothing");
@@ -93,9 +97,11 @@ async fn the_run_tells_an_instance_only_once_its_bail_cancel_is_carried_out() {
     let (crew, _sent, inbox) = crew(fixture, &plan);
     let (root, sender) = (CancelTree::new(SECOND), crew.run.clone());
     let watch = root.child();
+    let plan_instance = plan.files[0].instances[0].clone();
     let running = tokio::spawn(run::run(crew, Arc::new(plan), RunFrame { inbox, cancel: root, bail: true }));
     let (carried_out, done) = oneshot::channel();
-    sender.send(Inbound { input: RunInput::Tested(TestStatus::Failed), carried_out: Some(carried_out) }).unwrap();
+    let failed = InstanceEnd::new(&plan_instance, TestStatus::Failed, InstanceSamples::default());
+    sender.send(Inbound { input: RunInput::Tested(Box::new(failed)), carried_out: Some(carried_out) }).unwrap();
     done.await.expect("the run tells, not drops");
     assert!(watch.is_cancelled(), "the cancel is carried out before the run tells");
     time::timeout(10 * SECOND, running).await.expect("the cancelled run finishes").unwrap();

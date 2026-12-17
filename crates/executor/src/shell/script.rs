@@ -29,8 +29,8 @@ fn script(program: &Program, plan: &Plan, id: TestId) -> Result<InstanceScript, 
     let before = each(|blocks| &blocks.before_each).into_iter().chain(test.before.iter().copied()).collect();
     let after = test.after.iter().copied().chain(each(|blocks| &blocks.after_each)).collect();
     let retry = test.retry.or(program.config.defaults.retry);
-    let allow_failure = plan.allowed_failures.get(&id).cloned();
-    Ok(InstanceScript { before, body: crate::body_actions(&test.body), after, retry, allow_failure })
+    let (allow_failure, sampled) = (plan.allowed_failures.get(&id).cloned(), crate::summary::sampled(plan, id));
+    Ok(InstanceScript { before, body: crate::body_actions(&test.body), after, retry, allow_failure, sampled })
 }
 
 /// Every action the run starts directly: the shared lifecycle and each script.

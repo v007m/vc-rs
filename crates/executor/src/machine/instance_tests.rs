@@ -15,6 +15,7 @@ fn script(retry: Option<Retry>) -> Arc<InstanceScript> {
         after: sim::acts(&[20, 21]),
         retry,
         allow_failure: None,
+        sampled: false,
     })
 }
 
