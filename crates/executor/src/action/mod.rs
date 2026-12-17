@@ -60,7 +60,7 @@ pub use auth::{
     steps as auth_steps,
 };
 pub use cached::{CacheEvent, CachedExecutor, RunCache};
-pub use call::{CallExecutor, called};
+pub use call::{CallExecutor, Nested, Reply, called};
 pub use command::{CommandExecutor, CommandShell};
 pub use descriptors::Descriptors;
 pub use hooks::RuleHooks;

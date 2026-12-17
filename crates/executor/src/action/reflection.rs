@@ -107,7 +107,7 @@ impl CallExecutor {
         drop(rendered.headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/grpc")));
         drop(rendered.headers.insert(TE, HeaderValue::from_static("trailers")));
         let client_cert = auth::cert_choice(&request.cx.program, request.cx.client_certs(), (api, action))?;
-        let prepared = auth::prepare(request, &mut render, (api, action))?;
+        let prepared = auth::prepare(&request.cx, &mut render, (api, action))?;
         let parts = auth::added(self.parts.clone(), &request.cx, prepared);
         let ctx = SendContext { client_cert, ..SendContext::default() };
         let call = Call { request: rendered, timeout: timeout(render.program(), api, action), ctx };

@@ -18,7 +18,7 @@ use super::sse::SseRuntime;
 use super::stream::StreamRuntime;
 use super::websocket::WebsocketRuntime;
 use crate::ai::Pricing;
-use crate::{AiFormats, Render};
+use crate::{AiAnswer, AiFormats, AiMismatch, Render};
 
 /// How a call to an api of one type is built and read back.
 pub trait ProtocolRuntime: fmt::Debug + Send + Sync {
@@ -138,6 +138,13 @@ impl ProtocolRuntimes {
         let Some(spec) = &api.ai else { return Ok(None) };
         let key = spec.price.as_ref().map(|price| render.text(price)).transpose().map_err(request::failed)?;
         Ok(Some(Pricing::new(Arc::clone(&self.prices), Arc::clone(program), key)))
+    }
+
+    /// The answer `api`'s `ai` format reads in `response`, a whole answer's root, with the
+    /// logprobs and vectors `response.ai` leaves out (D1274); `None` for an api without `ai`.
+    pub(crate) fn answer(&self, api: &Api, response: &Value) -> Option<Result<AiAnswer, AiMismatch>> {
+        let format = api.ai.as_ref().and_then(|spec| self.formats.format(spec))?;
+        Some(format.whole(response.get("body").unwrap_or(&Value::Null)))
     }
 
     /// The runtime for `protocol`, if it has one.

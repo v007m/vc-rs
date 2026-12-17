@@ -13,6 +13,7 @@ mod text;
 
 pub use errors::normalised;
 pub use evaluate::{Subject, diff, evaluate, verdict};
+pub use evaluate::{reported_code, score_verdict};
 pub use registry::{Arguments, Judge, MatcherFn, MatcherRegistry};
 pub use schema::Schemas;
 

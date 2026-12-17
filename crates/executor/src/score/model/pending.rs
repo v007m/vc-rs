@@ -1,0 +1,73 @@
+//! A call's model scores, read while its render is at hand (D1232, D1244): each entry's `of` and
+//! keys rendered and masked, so the driver that sends their calls holds owned values only.
+
+use serde_json::{Map, Value};
+use vc_model::{Check, Matcher, Program, RubricInput, ScoreSpec, TemplateValue};
+
+use crate::{Nested, Render};
+
+/// The key a judge reads its contexts from, and the answer's field it defaults to.
+const CONTEXTS: &str = "contexts";
+
+/// The model scores of one call, ready for [`Pending::drive`].
+pub struct Pending {
+    pub(super) nested: Nested,
+    pub(super) entries: Vec<Entry>,
+}
+
+/// One model score: where its check is among the call's, its entry, and its `of` and keys
+/// rendered and masked, or why they did not render.
+pub(super) struct Entry {
+    pub at: usize,
+    pub spec: ScoreSpec,
+    pub read: Result<Read, String>,
+}
+
+/// An entry's `of` and keys, rendered and masked.
+pub(super) struct Read {
+    pub of: Value,
+    pub config: Map<String, Value>,
+}
+
+impl Pending {
+    /// The model scores among `checks`, rendered by `render` against `response`, the call's
+    /// `response` root, and sent through `nested`; `None` when there are none.
+    pub fn new(render: &Render<'_>, checks: &[Check], (response, nested): (&Value, &Nested)) -> Option<Self> {
+        let model = |(at, check): (usize, &Check)| {
+            let Matcher::Score(spec) = &check.matcher else { return None };
+            spec.scorer.is_model().then(|| Entry {
+                at,
+                spec: ScoreSpec::clone(spec),
+                read: read(render, spec, response),
+            })
+        };
+        let entries: Vec<Entry> = checks.iter().enumerate().filter_map(model).collect();
+        (!entries.is_empty()).then(|| Self { nested: nested.clone(), entries })
+    }
+}
+
+/// `spec`'s `of` and keys, rendered and masked (D1244). A judge whose rubric needs `contexts`
+/// and that does not write it reads the answer's `response.ai.contexts` (D1269).
+fn read(render: &Render<'_>, spec: &ScoreSpec, response: &Value) -> Result<Read, String> {
+    let masked = |value: Value| render.redactor().value(value);
+    let rendered = |value: &TemplateValue| render.value(value).map(masked).map_err(|error| error.message);
+    let of = rendered(&spec.of)?;
+    let mut config = spec
+        .config
+        .iter()
+        .map(|(key, value)| Ok((key.clone(), rendered(value)?)))
+        .collect::<Result<Map<_, _>, String>>()?;
+    let answered = response.pointer("/ai/contexts").filter(|contexts| !contexts.is_null());
+    if let Some(contexts) =
+        answered.filter(|_| needs_contexts(render.program(), spec) && !config.contains_key(CONTEXTS))
+    {
+        config.insert(CONTEXTS.to_owned(), masked(contexts.clone()));
+    }
+    Ok(Read { of, config })
+}
+
+/// Whether `spec` is a judge whose rubric reads `contexts`.
+fn needs_contexts(program: &Program, spec: &ScoreSpec) -> bool {
+    let rubric = spec.model.as_ref().and_then(|model| model.rubric.as_ref()).and_then(|id| program.rubrics.get(id));
+    rubric.is_some_and(|rubric| rubric.needs.contains(&RubricInput::Contexts))
+}

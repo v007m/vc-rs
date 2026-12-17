@@ -12,11 +12,13 @@ use vc_diagnostics::Code;
 use vc_interfaces::TransportError;
 use vc_model::{Check, CheckKind, CheckResult, Exchange, Failure, HookRef, Poll, RequestHooks};
 
+use super::call::Nested;
 use super::call::{bind, bound, subject};
 use super::hooks::{self, HookBridge, HookStage};
 use super::protocol::ProtocolRuntime;
 use super::request;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
+use crate::score::Pending;
 use crate::{ActionReport, Call, Opening, Pipeline, PipelineParts, Render, StreamPipeline};
 
 /// A call's pipeline, with its api's hooks set, the matchers that judge it, and its api type's
@@ -30,6 +32,15 @@ pub struct Flight {
     matchers: Arc<MatcherRegistry>,
     runtime: Arc<dyn ProtocolRuntime>,
     named: Option<Named>,
+    nested: Option<Nested>,
+}
+
+/// A call's checks once judged, and the warnings its model scores raised (V5149).
+pub struct Checked {
+    /// The checks, masked.
+    pub checks: Vec<CheckResult>,
+    /// The warnings, not yet masked.
+    pub warnings: Vec<Failure>,
 }
 
 /// What a request timeout names (D848): the api, and how many attempts `http.retry` allows.
@@ -110,13 +121,20 @@ impl Flight {
         let opens = parts.streams.clone().zip(mode);
         let streams = opens.map(|opens| crate::stream_pipeline(parts.clone(), opens));
         let pipeline = crate::pipeline(parts);
-        Self { pipeline, streams, bridge, after: hooks.after_response, refused, matchers, runtime, named: None }
+        let after = hooks.after_response;
+        Self { pipeline, streams, bridge, after, refused, matchers, runtime, named: None, nested: None }
     }
 
     /// The same flight whose request timeouts name `api` and the `tries` an attempt may be one of.
     #[must_use]
     pub fn naming(self, api: String, tries: u32) -> Self {
         Self { named: Some(Named { api, tries }), ..self }
+    }
+
+    /// The same flight sending its model scores' calls through `nested` (D1233).
+    #[must_use]
+    pub fn nesting(self, nested: Nested) -> Self {
+        Self { nested: Some(nested), ..self }
     }
 
     /// The runtime of the api type called.
@@ -190,7 +208,8 @@ impl Flight {
         loop {
             let exchange = self.send(call.clone()).await?;
             let response = self.bind(render, &exchange);
-            let results = self.judge(render, (poll.until.checks.as_slice(), subject(&response, &exchange))).await;
+            let until = (poll.until.checks.as_slice(), subject(&response, &exchange));
+            let results = self.judge(render, until).await.checks;
             let Some(failure) = check::verdict(&results) else { return Ok(exchange) };
             if Instant::now() + poll.every.get() > deadline {
                 let message = format!("poll timeout {}: `poll.until` did not hold: {}", poll.timeout, failure.message);
@@ -212,23 +231,28 @@ impl Flight {
     }
 
     /// Evaluates `checks` against `subject`, running the custom ones with `{response, vars}`,
-    /// masked by the run's redactor so neither the results nor a failure built from them shows
-    /// a masked header.
-    /// The render is read before the hooks run, so the future does not hold it.
+    /// then asking the model scores' apis (D1233), masked by the run's redactor so neither the
+    /// results nor a failure built from them shows a masked header.
+    /// The render is read before the hooks and the model calls run, so the future does not hold it.
     pub fn judge<'f>(
         &'f self,
         render: &Render<'f>,
         (checks, subject): (&'f [Check], Subject<'_>),
-    ) -> impl Future<Output = Vec<CheckResult>> + Send + use<'f> {
+    ) -> impl Future<Output = Checked> + Send + use<'f> {
         let mut results = check::evaluate(&Judge::new(&self.matchers, render), checks, subject);
         let custom = checks.iter().any(|check| check.kind == CheckKind::Custom);
         let input = custom.then(|| json!({ "response": subject.response, "vars": render.hook_vars() }));
+        let models = self.nested.as_ref().and_then(|nested| Pending::new(render, checks, (subject.response, nested)));
         let (bridge, redactor) = (&self.bridge, render.redactor());
         async move {
             if let Some(input) = input {
                 hooks::judge(bridge, checks, (results.as_mut_slice(), &input)).await;
             }
-            results.into_iter().map(|result| redactor.check(result)).collect()
+            let warnings = match models {
+                Some(pending) => pending.drive(&mut results).await,
+                None => Vec::new(),
+            };
+            Checked { checks: results.into_iter().map(|result| redactor.check(result)).collect(), warnings }
         }
     }
 

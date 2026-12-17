@@ -7,14 +7,14 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use vc_interfaces::Random;
-use vc_model::{Failure, Namespace, Program, Template, TemplateValue};
+use vc_model::{Api, Failure, Namespace, Program, Template, TemplateValue};
 use vc_template::{Chance, RenderError, Renderer};
 
 use super::lookup::Lookup;
 use super::reads::Reads;
 use super::run::{Defined, RunValues};
 use super::scope::{Found, Scope};
-use crate::{ActionRequest, Frame, Redactor, Saved, Schemas};
+use crate::{ActionCx, ActionRequest, Frame, Redactor, Saved, Schemas};
 
 /// How many vars a definition may pass through before the lookup gives up on a loop.
 const MAX_DEPTH: usize = 16;
@@ -52,10 +52,7 @@ impl<'a> Render<'a> {
         let mut render = Self::over(shared, Scope::of(request), values.inputs().random.as_ref());
         render.memo.clone_from(&request.frame.fakes);
         render.reads = Reads::of(&request.frame);
-        let (id, started) = (render.values.inputs().run_id, vc_template::rfc3339(render.values.inputs().started_ms));
-        let run = json!({ "id": id, "profiles": render.values.profiles(), "startedAt": started });
-        render.bind(Namespace::Run, run);
-        render.roots.insert(Namespace::Secret, render.values.secrets());
+        render.bind_run();
         for (id, response) in request.frame.steps.iter() {
             render.roots.insert(Namespace::Step(*id), Arc::clone(response));
         }
@@ -63,6 +60,26 @@ impl<'a> Render<'a> {
         render.bind_instance(&request.frame)?;
         render.bind_iteration(&request.frame);
         Ok(render)
+    }
+
+    /// The renderer of `api` when a model score calls it (D1234): the api's isolated scope, with
+    /// `run`, `secret` and `prompt` bound; nothing of the call scored, so neither its vars nor its
+    /// response reach the judge, and the same prompt renders the same request in every test.
+    pub fn isolated(cx: &'a ActionCx, api: &Api, prompt: Value) -> Self {
+        let (values, program, redactor) = (&cx.values, &cx.program, &cx.redactor);
+        let shared = Shared { values, program, redactor, schemas: cx.schemas() };
+        let mut render = Self::over(shared, Scope::of_api(values, api), values.inputs().random.as_ref());
+        render.bind_run();
+        render.bind(Namespace::Prompt, prompt);
+        render
+    }
+
+    /// Binds `run` and `secret`.
+    fn bind_run(&mut self) {
+        let (id, started) = (self.values.inputs().run_id, vc_template::rfc3339(self.values.inputs().started_ms));
+        let run = json!({ "id": id, "profiles": self.values.profiles(), "startedAt": started });
+        self.bind(Namespace::Run, run);
+        self.roots.insert(Namespace::Secret, self.values.secrets());
     }
 
     /// A renderer over `scope` that reads `dataset` and no other root, and draws from `random`:

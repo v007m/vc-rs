@@ -18,7 +18,7 @@ use vc_interfaces::{AuthError, AuthProvider, AuthRequest, Credentials};
 use vc_model::{Action, ActionId, Api, AuthDef, AuthId, AuthRef, Failure, Program, StatusPattern, VarDefs};
 
 use super::request;
-use crate::{ActionCx, ActionRequest, Around, PipelineParts, Render, RequestStage, Saved};
+use crate::{ActionCx, Around, PipelineParts, Render, RequestStage, Saved};
 
 pub use cert::{ClientCerts, cert_choice};
 use flow::FlowRunner;
@@ -56,13 +56,13 @@ pub struct Prepared {
     refresh_on: Vec<StatusPattern>,
 }
 
-/// The auth the call `request` makes uses, if any, with its vars and settings rendered.
+/// The auth `call` uses in a run sharing `cx`, if any, with its vars and settings rendered.
 ///
 /// # Errors
 ///
 /// A V5111 [`Failure`] when the definition's vars or settings do not render.
 pub fn prepare(
-    request: &ActionRequest,
+    cx: &Arc<ActionCx>,
     render: &mut Render<'_>,
     call: (&Api, &Action),
 ) -> Result<Option<Prepared>, Failure> {
@@ -71,11 +71,11 @@ pub fn prepare(
     let given = Arc::new(given(render, def, vars)?);
     let settings = settings(render, def, &given)?;
     let name = program.str(def.id.sym()).unwrap_or_default();
-    let key = request.cx.tokens.key(name, &Value::Object(Saved::clone(&given)), &Value::Object(settings.clone()));
-    let client_cert = cert_choice(program, request.cx.client_certs(), call)?;
+    let key = cx.tokens.key(name, &Value::Object(Saved::clone(&given)), &Value::Object(settings.clone()));
+    let client_cert = cert_choice(program, cx.client_certs(), call)?;
     let mut auth = AuthRequest::new(name, def.kind.clone(), settings).with_client_cert(client_cert);
     if !def.requests.is_empty() {
-        auth = auth.with_flow(Arc::new(FlowRunner::new(Arc::clone(&request.cx), def, given)));
+        auth = auth.with_flow(Arc::new(FlowRunner::new(Arc::clone(cx), def, given)));
     }
     let (refresh_before, refresh_on) = (def.refresh_before.get(), def.refresh_on.clone());
     Ok(Some(Prepared { key, request: auth, refresh_before, refresh_on }))

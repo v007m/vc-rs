@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use similar::TextDiff;
-use vc_diagnostics::Code;
+use vc_diagnostics::{Code, Severity};
 use vc_model::{Check, CheckKind, CheckResult, Failure, Matcher, Score, Verdict};
 
 use super::registry::Judged;
@@ -63,7 +63,7 @@ fn evaluated(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> CheckRes
         expected,
         actual,
         error,
-        code: (!passed).then(|| code.to_string()),
+        code: reported_code(passed, code),
         score,
     }
 }
@@ -177,24 +177,39 @@ fn pending(message: &str, code: Code) -> Outcome {
     Outcome { actual: None, expected: Ok(Value::Null), verdict: Err(message.to_owned()), code, score: None }
 }
 
-/// An `expect.scores` entry (D1193, D1194): it reads `expected {"$gte":t}, got s`. Only an entry
-/// with a threshold and a weight that is not 0 can fail its call: below the threshold with
-/// V5145, or with V5146 when its scorer could not score.
+/// An `expect.scores` entry (D1193, D1194): it reads `expected {"$gte":t}, got s`. A model
+/// scorer's is left pending until its api answers (D1233).
 fn score_check(judge: &Judge<'_>, matcher: &Matcher) -> Outcome {
     let Matcher::Score(spec) = matcher else { return pending("a score check holds one scorer", Code::V5146) };
+    if spec.scorer.is_model() {
+        return pending("the model scorer did not run", Code::V5146);
+    }
     let (score, threshold) = crate::score::scored(judge, spec);
-    let verdict = match score.verdict {
-        _ if !score.gates => Ok(true),
-        Verdict::Error => Err(score.reason.clone()),
-        other => Ok(other == Verdict::Pass),
-    };
+    let (verdict, code) = score_verdict(&score);
     Outcome {
         actual: Some(score.value.clone().map_or(Value::Null, Value::Number)),
         expected: Ok(threshold.map_or(Value::Null, |threshold| json!({"$gte": threshold}))),
         verdict,
-        code: if score.verdict == Verdict::Error { Code::V5146 } else { Code::V5145 },
+        code,
         score: Some(score),
     }
+}
+
+/// Whether a score's check holds, and its code. Only an entry with a threshold and a weight that
+/// is not 0 can fail its call: below the threshold with V5145, or with V5146 when its scorer
+/// could not score (D1194). An `unknown` score never fails it, and warns with V5147 (D1247).
+pub fn score_verdict(score: &Score) -> (Result<bool, String>, Code) {
+    match score.verdict {
+        Verdict::Unknown => (Ok(true), Code::V5147),
+        _ if !score.gates => (Ok(true), Code::V5145),
+        Verdict::Error => (Err(score.reason.clone()), Code::V5146),
+        other => (Ok(other == Verdict::Pass), Code::V5145),
+    }
+}
+
+/// The code a check reports: its own when it did not hold, and a warning's even when it did.
+pub fn reported_code(passed: bool, code: Code) -> Option<String> {
+    (!passed || code.default_severity() == Severity::Warning).then(|| code.to_string())
 }
 
 /// A unified diff of two objects or lists as pretty JSON; `None` for anything else.

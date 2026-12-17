@@ -536,7 +536,21 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // Model scorers (E6, D1232, `src/score/model/`) are a second registry, `ModelScorers`
 // (`standard()`: `judge`, `embedding`; `with(name, scorer)`), of `ModelScorer`s, each split into
 // a pure `ask` (the `prompt` root's value per call, and `samples`) and a pure `read` (the
-// answers, sample by sample, into a `Scored`); the async driver between them is E6 PR 7.
+// answers, sample by sample, into a `Scored`). The async driver between them (D1233, D1281–D1285):
+// `check::evaluate` leaves a model score pending (V5146, "the model scorer did not run");
+// `Flight::judge`, after the custom hooks and before the redactor, builds a `model::Pending`
+// (each entry's `of` and keys rendered and masked while the render is at hand; a judge whose
+// rubric needs `contexts` and writes none reads `response.ai.contexts`) and `Pending::drive`s it:
+// per entry `ask`, then every call at once (`JoinSet`, sample-major), each prompt masked with the
+// rules, sent by `action::Nested` (a child of `call.rs`: the api rendered by `Render::isolated`
+// over `Scope::of_api`, its api, api file and config vars under `--var`, with `run`, `secret` and
+// `prompt` bound, then `CallExecutor::ready` on a synthetic action of the api, so it has its own
+// auth, retry, timeout, hooks and pricing, and `ProtocolRuntimes::answer` reads the whole answer
+// with its logprobs and vectors), then `read`, then `drive.rs` adds the api to the reason and the
+// api, model, calls, cached, cost and tokens to the scorer's `raw` block, and `settle.rs` writes
+// the check through `apply::settled` and `check::score_verdict` (`unknown` holds with V5147).
+// `PipelineParts.models: Option<ModelScoring>` (the scorers; the engine sets `standard()`)
+// carries it; with none, a model score is `error`. V5149 is an action warning (`Checked`).
 // `judge/` (`RubricJudge`) reads the entry's `mode` as a `Mode` strategy (`Single`, `Reference`,
 // `Pairwise`: what each call shows, and how a sample's calls combine) and the rubric's output
 // as a `Reading` (`PassFail`, `Labels`, `Scale`: a table of words and scores, the contract text
@@ -550,7 +564,7 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // `raw.judge.logprobs` gives the worst `Weighing` of the answers: `weighted`, `text` or
 // `missing`, the driver's V5149 (D1242, D1276).
 // `raw.judge` holds the rubric, `rubricHash`, `promptVersion`, mode, output and each sample; the
-// driver adds the api, model, calls, cost and tokens (D1270, D1273). `embedding.rs` asks
+// driver adds the api, model, calls, cached, cost and tokens (D1270, D1273). `embedding.rs` asks
 // `{texts: [of, expected]}` and scores the cosine of `AiAnswer.vectors`, clamped at 0 (D1243, D1274).
 // `score_mask.rs` masks a score's reason as text and its raw as a value, in both
 // the sync and the async redactor paths. `Held` judging an `ai` answer drops `scores` checks

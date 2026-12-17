@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::sync::broadcast;
 use vc_executor::{
     ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, ExecutorError, HostLimits,
-    MaskRules, PipelineParts, RuleHooks, RunInputs, RunOptions,
+    MaskRules, ModelScoring, PipelineParts, RuleHooks, RunInputs, RunOptions,
 };
 use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
 use vc_model::{ActionId, Part, RunStatus, Template, TemplateValue, Totals};
@@ -206,7 +206,8 @@ impl Engine {
     }
 
     /// The action executors for `prepared`: HTTP and the executor plugins' types through
-    /// `transport` (`secured`'s, with the plugins in front) and the per-host limits, streams
+    /// `transport` (`secured`'s, with the plugins in front) and the per-host limits, model
+    /// scores through the standard model scorers (D1232), streams
     /// through the builder's stream transport, else `secured`'s (D428), hooks through `hooks`,
     /// `command:` through the command runner.
     fn executors(
@@ -218,7 +219,9 @@ impl Engine {
         let (settings, defaults) = (&prepared.settings, &prepared.program.config.defaults);
         let per_host = settings.per_host.or(defaults.per_host).unwrap_or(PER_HOST);
         let limits = HostLimits::spawn(widen(per_host));
-        let mut parts = PipelineParts::new(Arc::clone(&transport), limits).with_clock(Arc::clone(&self.clock));
+        let mut parts = PipelineParts::new(Arc::clone(&transport), limits)
+            .with_clock(Arc::clone(&self.clock))
+            .with_models(ModelScoring::standard());
         if let Some(streams) = self.streams.as_ref().or(secured.streams.as_ref()) {
             parts = parts.with_streams(Arc::clone(streams));
         }

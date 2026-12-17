@@ -40,6 +40,8 @@ mod hooks;
 mod import;
 mod json_files;
 mod jsonrpc;
+mod judge;
+mod judge_modes;
 mod jwt;
 mod labels;
 mod layers;

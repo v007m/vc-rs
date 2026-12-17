@@ -11,13 +11,13 @@ use vc_model::{
     Namespace, Origin, Program, Protocol, SaveSpec, SourceSpan, StatusPattern,
 };
 
-use super::flight::{Flight, Halted};
+use super::flight::{Checked, Flight, Halted};
 use super::held::Held;
 use super::hooks::{self, HookBridge};
 use super::protocol::{ProtocolRuntime, ProtocolRuntimes};
 use super::request;
 use super::stream_call::{self, Asked};
-use super::{ActionExecutor, ActionRequest, LiveStream};
+use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
 use super::{auth, http_retry};
 use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
@@ -44,7 +44,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct CallExecutor {
     pub(super) parts: PipelineParts,
     matchers: Arc<MatcherRegistry>,
-    runtimes: Arc<ProtocolRuntimes>,
+    pub(super) runtimes: Arc<ProtocolRuntimes>,
 }
 
 impl std::fmt::Debug for CallExecutor {
@@ -75,24 +75,39 @@ impl CallExecutor {
     }
 
     /// What sending `request` needs: its action and api, the render of its scope, the call
-    /// rendered for the api's runtime, and its flight, with the api's auth and hooks.
+    /// rendered for the api's runtime, and its flight, with the api's auth and hooks, which
+    /// sends any model score's calls through [`Nested`] (D1233).
     pub(super) fn begin<'r>(&self, request: &'r ActionRequest) -> Result<Begun<'r>, Failure> {
         let action =
             request.cx.action(request.action).ok_or_else(|| Failure::new("the action is not in the program"))?;
         let api = called(&request.cx.program, action)
             .ok_or_else(|| Failure::new("the action calls no api in the program"))?;
         let mut render = Render::new(request).map_err(request::failed)?;
-        let timeout = timeout(render.program(), api, action);
-        let pricing = self.runtimes.pricing(&render, (api, &request.cx.program))?;
-        let runtime = self.runtimes.bound(request.cx.descriptors(), (api, pricing.clone()))?;
-        let client_cert = auth::cert_choice(&request.cx.program, request.cx.client_certs(), (api, action))?;
+        let Ready { call, trip, runtime, pricing } =
+            self.ready(&request.cx, &mut render, (request.action, action, api))?;
+        let trip = trip.nesting(Nested::new(Arc::clone(&request.cx), self.clone(), request.action));
+        Ok(Begun { action, api, render, runtime, call, trip, pricing })
+    }
+
+    /// The call action `id` makes to `api`, rendered by `render`, and the flight it goes
+    /// through, with the api's runtime and pricing.
+    pub(super) fn ready(
+        &self,
+        cx: &Arc<ActionCx>,
+        render: &mut Render<'_>,
+        (id, action, api): (ActionId, &Action, &Api),
+    ) -> Result<Ready, Failure> {
+        let program = &cx.program;
+        let pricing = self.runtimes.pricing(render, (api, program))?;
+        let runtime = self.runtimes.bound(cx.descriptors(), (api, pricing.clone()))?;
+        let client_cert = auth::cert_choice(program, cx.client_certs(), (api, action))?;
         let call = Call {
-            request: runtime.request(&render, api, (request.action, action))?,
-            timeout,
+            request: runtime.request(render, api, (id, action))?,
+            timeout: timeout(program, api, action),
             ctx: SendContext { client_cert, ..SendContext::default() },
         };
-        let trip = self.flight(request, &mut render, (api, action, Arc::clone(&runtime)))?;
-        Ok(Begun { action, api, render, runtime, call, trip, pricing })
+        let trip = self.flight(cx, render, (api, action, Arc::clone(&runtime)))?;
+        Ok(Ready { call, trip, runtime, pricing })
     }
 
     async fn call(&self, request: &ActionRequest) -> Result<ActionReport, Halted> {
@@ -106,14 +121,15 @@ impl CallExecutor {
         };
         let response = trip.answered(&mut render, &answer);
         let expected = judged(request, action, api);
-        let mut checks = trip.judge(&render, (&*expected, subject(&response, &answer.exchange))).await;
+        let Checked { mut checks, warnings: scored } =
+            trip.judge(&render, (&*expected, subject(&response, &answer.exchange))).await;
         checks.extend(answer.checks.into_iter().map(|check| render.redactor().check(check)));
         let exchange = answer.exchange;
         let held = Held::new(runtime.errors(&response)).judged_as(api);
         let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
         let unpriced = pricing.and_then(|pricing| pricing.unpriced(&response));
-        let warnings = render.warnings().into_iter().chain(unpriced).chain(report.warnings);
+        let warnings = render.warnings().into_iter().chain(unpriced).chain(scored).chain(report.warnings);
         let warnings = masked(&request.cx.redactor, warnings).await;
         Ok(ActionReport {
             response: Some(response),
@@ -164,16 +180,16 @@ impl CallExecutor {
     /// request hooks, judged with these matchers and read back through the api's `runtime`.
     fn flight(
         &self,
-        request: &ActionRequest,
+        cx: &Arc<ActionCx>,
         render: &mut Render<'_>,
         (api, action, runtime): (&Api, &Action, Arc<dyn ProtocolRuntime>),
     ) -> Result<Flight, Failure> {
         let program = render.program();
-        let retry = http_retry::policy(program, api, &request.cx.values.inputs().random);
-        let prepared = auth::prepare(request, render, (api, action))?;
-        let parts = auth::added(PipelineParts { retry, ..self.parts.clone() }, &request.cx, prepared);
-        let bridge = HookBridge::new(self.parts.hook_runner.clone(), program)
-            .with_secrets(request.cx.values.inputs().secrets.clone());
+        let retry = http_retry::policy(program, api, &cx.values.inputs().random);
+        let prepared = auth::prepare(cx, render, (api, action))?;
+        let parts = auth::added(PipelineParts { retry, ..self.parts.clone() }, cx, prepared);
+        let bridge =
+            HookBridge::new(self.parts.hook_runner.clone(), program).with_secrets(cx.values.inputs().secrets.clone());
         let read = (Arc::clone(&self.matchers), runtime);
         let spec = api.http_retry.as_ref().unwrap_or(&program.config.http_retry);
         let named = program.str(api.id.sym()).unwrap_or_default().to_owned();
@@ -190,6 +206,14 @@ pub(super) struct Begun<'r> {
     pub call: Call,
     pub trip: Flight,
     /// How its `ai` answer is priced; `None` for an api without `ai` (D1176).
+    pub pricing: Option<Pricing>,
+}
+
+/// A call ready to send: what [`CallExecutor::ready`] gives.
+pub(super) struct Ready {
+    pub call: Call,
+    pub trip: Flight,
+    pub runtime: Arc<dyn ProtocolRuntime>,
     pub pricing: Option<Pricing>,
 }
 
@@ -341,6 +365,11 @@ fn cleanup(render: &Render<'_>, api: &Api) -> Result<Option<PendingCleanup>, Fai
     }
     Ok(Some(PendingCleanup::new(action).with_vars(vars)))
 }
+
+#[path = "nested.rs"]
+mod nested;
+
+pub use nested::{Nested, Reply};
 
 #[cfg(test)]
 #[path = "call_tests.rs"]

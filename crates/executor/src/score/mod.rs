@@ -25,6 +25,7 @@ mod tool_calls;
 mod trajectory;
 
 pub use apply::scored;
-pub use model::{Asks, ModelInput, ModelScorer, ModelScorers};
+use apply::settled;
+pub use model::{Asks, ModelInput, ModelScorer, ModelScorers, ModelScoring, Pending};
 pub use registry::Scorers;
 pub use scorer::{ScoreInput, Scored, Scorer};

@@ -180,3 +180,24 @@ fn an_unknown_score_keeps_its_reason_and_detail_with_no_value_and_the_threshold_
         ("the judge answered `unknown`", json!({"judge": {"calls": 1}}), None)
     );
 }
+
+#[test]
+fn a_gating_unknown_score_holds_its_call_and_warns_with_v5147() {
+    let registry = MatcherRegistry::standard().with_scorer("match", Arc::new(Undecided));
+    let result = judged(&registry, &[entry("namesParis", paris(answer("x"), Some(1.0), 1))]).remove(0);
+    assert_eq!(
+        (result.passed, result.code.as_deref(), verdict_of(&result)),
+        (true, Some("V5147"), vc_model::Verdict::Unknown)
+    );
+    assert_eq!((verdict(std::slice::from_ref(&result)), result.error), (None, None));
+}
+
+#[test]
+fn a_model_score_is_left_pending_until_its_api_answers() {
+    let spec = ScoreSpec { scorer: ScorerName::Judge, ..paris(answer("x"), Some(1.0), 1) };
+    let result = one(spec);
+    assert_eq!(
+        (result.passed, result.code.as_deref(), result.error.as_deref(), result.score),
+        (false, Some("V5146"), Some("the model scorer did not run"), None)
+    );
+}

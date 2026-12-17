@@ -44,6 +44,8 @@ use tower::Service;
 use vc_interfaces::{Clock, HookRunner, SendContext, StreamMode, StreamTransport, Transport, TransportError};
 use vc_model::{Exchange, RenderedRequest};
 
+use crate::score::ModelScoring;
+
 pub use host_limit::{HostLimit, HostLimits};
 pub use open_stream::{OpenStream, Opening};
 pub use retry::{Attempted, HttpRetryPolicy, Jittered, NoRetry, Retried, Retry, RetryOn, RetryPolicy};
@@ -125,6 +127,8 @@ pub struct PipelineParts {
     pub hook_runner: Option<Arc<dyn HookRunner>>,
     /// Opens `sse` and `websocket` streams. With none, a stream call fails with a plain message.
     pub streams: Option<Arc<dyn StreamTransport>>,
+    /// What a call's model scores ask their apis with (D1232). With none, each is `error`.
+    pub models: Option<ModelScoring>,
 }
 
 impl PipelineParts {
@@ -133,7 +137,8 @@ impl PipelineParts {
     pub fn new(transport: Arc<dyn Transport>, limits: HostLimits) -> Self {
         let (retry, auth, hooks, sign) =
             (Arc::new(NoRetry), Arc::new(Unchanged), Arc::new(Unchanged), Arc::new(Unchanged));
-        Self { transport, limits, retry, auth, hooks, sign, clock: None, hook_runner: None, streams: None }
+        let (clock, hook_runner, streams, models) = (None, None, None, None);
+        Self { transport, limits, retry, auth, hooks, sign, clock, hook_runner, streams, models }
     }
 
     /// These parts, signing requests at the time `clock` tells.
@@ -146,6 +151,12 @@ impl PipelineParts {
     #[must_use]
     pub fn with_streams(self, streams: Arc<dyn StreamTransport>) -> Self {
         Self { streams: Some(streams), ..self }
+    }
+
+    /// These parts, scoring with a model through `models` (D1232).
+    #[must_use]
+    pub fn with_models(self, models: ModelScoring) -> Self {
+        Self { models: Some(models), ..self }
     }
 
     /// These parts, running hooks with `runner`.

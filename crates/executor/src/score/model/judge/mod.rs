@@ -6,7 +6,7 @@ mod mode;
 mod output;
 mod prompt;
 #[cfg(test)]
-mod testing;
+pub(super) mod testing;
 
 use serde_json::{Map, Value, json};
 use vc_model::{JudgeMode, Rubric, RubricInput};

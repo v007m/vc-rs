@@ -20,7 +20,7 @@ pub fn scored(judge: &Judge<'_>, spec: &ScoreSpec) -> (Score, Option<Number>) {
 
 /// `scored` as a [`Score`] against `threshold`: `pass` at or over it, `fail` under it, and
 /// `unknown` or `error` as the scorer says; an error keeps the entry's threshold only.
-fn settled(spec: &ScoreSpec, scored: Scored, threshold: f64) -> (Score, Option<Number>) {
+pub fn settled(spec: &ScoreSpec, scored: Scored, threshold: f64) -> (Score, Option<Number>) {
     let base = |verdict, reason| Score {
         scorer: spec.scorer.key().to_owned(),
         value: None,

@@ -48,7 +48,7 @@ pub use action::{
     LiveRead, LiveStream, NoAuth, ProbedAuth, ProtocolRuntimes, RuleHooks, RunCache, ScriptExecutor, TestExecutor,
     TokenCache, auth_steps, body_actions, chosen_auth, probe_auth, probe_origin, reflected_descriptors,
 };
-use action::{CleanupCollector, called, own_limit};
+use action::{CleanupCollector, Nested, called, own_limit};
 pub use ai::{
     AiAnswer, AiFormat, AiFormatFactory, AiFormats, AiMark, AiMismatch, AiStats, AiStreamed, AiToolCall, AiUsage,
     TokenLogprob, usd, usd_text,
@@ -72,7 +72,7 @@ pub use pipeline::{
     StreamPipeline, Timeout, Timing, Transmit, Unchanged, pipeline, stream_pipeline,
 };
 pub use redactor::{MASKED, RedactingSink, Redactor};
-pub use score::{Asks, ModelInput, ModelScorer, ModelScorers, ScoreInput, Scored, Scorer, Scorers};
+pub use score::{Asks, ModelInput, ModelScorer, ModelScorers, ModelScoring, ScoreInput, Scored, Scorer, Scorers};
 pub use seeded::{MAX_FRESH_SEED, SeededRandom};
 pub use shell::{Executor, IterationSetup, ProgramIterations, RunHandle, RunInterrupter, RunOptions};
 pub use slots::{SharedResult, SharedSlots};

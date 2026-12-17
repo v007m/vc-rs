@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use smallvec::SmallVec;
-use vc_model::{Action, ActionKind, FileId, OwnerKey, Program, TemplateValue, Test};
+use vc_model::{Action, ActionKind, Api, FileId, OwnerKey, Program, TemplateValue, Test};
 
 use super::run::{Defined, RunValues};
 use crate::{ActionRequest, Frame, Saved, SharedSlots};
@@ -130,6 +130,17 @@ impl Scope {
         let mut scope = Self::default();
         scope.push(values.test(test.id).map(Level::Call));
         scope.push(values.test_file(test.file).map(Level::TestFile));
+        scope.levels.push(Level::Config(values.config()));
+        scope.over(values)
+    }
+
+    /// The isolated scope a model score's judge or embeddings api renders in (D1234): the api's
+    /// own vars, its file's and the config's, under the `--var` values. No level of the call it
+    /// scores is in it: not a test's vars, an example row or a saved value.
+    pub fn of_api(values: &RunValues, api: &Api) -> Self {
+        let mut scope = Self::default();
+        scope.push(values.api(api.id).map(Level::Api));
+        scope.push(values.api_file(api.group).map(Level::ApiFile));
         scope.levels.push(Level::Config(values.config()));
         scope.over(values)
     }
