@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   type Plain,
+  type ScoreEntry,
   ai,
   api,
   apiFile,
@@ -27,6 +28,7 @@ import {
   replace,
   reuse,
   schema,
+  score,
   send,
   status,
   statusMessage,
@@ -148,6 +150,42 @@ const fullLoad = loadFile('Peak')
   })
   .abortOn('errorRate');
 
+/** One entry per scorer, together writing every key an entry takes. */
+const scoreEntries: ScoreEntry[] = [
+  {
+    scorer: 'match',
+    of: '${response.body}',
+    threshold: 1,
+    weight: 2,
+    value: 'refund',
+    mode: 'contains',
+    caseSensitive: false,
+  },
+  { scorer: 'numeric', value: 42, tolerance: 0.01, relative: 0.05 },
+  { scorer: 'similarity', value: 'Refunds take 30 days.', metric: 'bleu' },
+  { scorer: 'toolCalls', expected: [{ name: 'lookupOrder' }], order: 'strict', allowExtra: true },
+  { scorer: 'trajectory', expected: ['lookupOrder'], mode: 'inOrder' },
+  {
+    scorer: 'constraints',
+    words: { min: 1, max: 9 },
+    sentences: 3,
+    paragraphs: 2,
+    includes: ['refund'],
+    excludes: ['guarantee'],
+    json: true,
+    bullets: 3,
+    startsWith: 'Dear',
+    endsWith: '?',
+    case: 'lower',
+    noCommas: true,
+    loose: true,
+  },
+  { scorer: 'refusal', refused: true, phrases: ['I must decline'] },
+  { scorer: 'leak', secret: 's3cret', limit: 0.9 },
+  { scorer: 'choice', value: 'B', options: ['A', 'B'] },
+];
+const scored = (entry: ScoreEntry): unknown => at(checks(score('x', entry)), 'scores', 'x');
+
 const shared: Table = {
   authUse: {
     use: () => at(action(call('a').auth('login', { user: 'grace' })), 'auth'),
@@ -175,6 +213,7 @@ const shared: Table = {
     messages: () => checks(messages({ $none: { type: 'close' } })),
     rate: () => checks(rate('outputTokens').gte(20)),
     replace: () => checks(replace(), status(200)),
+    scores: () => checks(score('cites', { scorer: 'match', value: 'refund', threshold: 1 })),
     status: () => checks(status(200)),
     statusMessage: () => checks(statusMessage().equals('OK')),
     stderr: () => checks(stderr().equals('')),
@@ -185,6 +224,12 @@ const shared: Table = {
   rate: {
     outputTokens: () => at(checks(rate('outputTokens').gte(20)), 'rate'),
   },
+  countRange: each(['max', 'min'], () =>
+    at(scored({ scorer: 'constraints', words: { min: 1, max: 9 } }), 'words'),
+  ),
+  scoreEntry: Object.fromEntries(
+    scoreEntries.flatMap((entry) => Object.keys(entry).map((key) => [key, () => scored(entry)])),
+  ),
   script: {
     script: () => at(checks(custom('/hooks/checks.ts#total')), 'custom', 0),
   },
@@ -390,6 +435,8 @@ const testTables: Table = {
     vars: () => testEntry(test('t').call('a', { a: 1 })),
   },
   rate: shared.rate as Record<string, Thunk>,
+  countRange: shared.countRange as Record<string, Thunk>,
+  scoreEntry: shared.scoreEntry as Record<string, Thunk>,
   timing: shared.timing as Record<string, Thunk>,
 };
 
@@ -538,6 +585,8 @@ const apiTables: Table = {
   ),
   sse: { reconnect: () => at(fullApi.build().tree, 'sse') },
   rate: shared.rate as Record<string, Thunk>,
+  countRange: shared.countRange as Record<string, Thunk>,
+  scoreEntry: shared.scoreEntry as Record<string, Thunk>,
   timing: shared.timing as Record<string, Thunk>,
 };
 

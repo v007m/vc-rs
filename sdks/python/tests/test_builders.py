@@ -23,6 +23,7 @@ from vibranium import (
     is_,
     overlay_path,
     response,
+    score,
     status,
     test,
     test_file,
@@ -92,6 +93,30 @@ def test_combines_matchers_on_one_subject() -> None:
         "tests": [
             {"id": "t", "call": "a", "expect": {"body": {"match": {"n": {"$gt": 1, "$lt": 5}}}}}
         ]
+    }
+
+
+def test_writes_scores_by_label_and_a_later_label_replaces_the_earlier_one() -> None:
+    checks = (
+        test("t")
+        .call("a")
+        .expect(
+            score("cites", "match", value="refund"),
+            score(
+                "usesOrderTool", "toolCalls", expected=[{"name": "lookupOrder"}], allowExtra=True
+            ),
+            score("cites", "match", mode="contains", value="refund", threshold=1),
+        )
+    )
+    assert load_yaml(emit_yaml(test_file().tests(checks).build().tree))["tests"][0]["expect"] == {
+        "scores": {
+            "cites": {"scorer": "match", "mode": "contains", "value": "refund", "threshold": 1},
+            "usesOrderTool": {
+                "scorer": "toolCalls",
+                "expected": [{"name": "lookupOrder"}],
+                "allowExtra": True,
+            },
+        }
     }
 
 

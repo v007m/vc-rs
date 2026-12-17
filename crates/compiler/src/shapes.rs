@@ -35,6 +35,7 @@ mod paths;
 mod phrases;
 mod plural_fix;
 mod renamed;
+mod scores;
 mod test;
 mod test_defaults;
 mod test_words;

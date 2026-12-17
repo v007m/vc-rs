@@ -39,6 +39,7 @@ from vibranium import (
     replace,
     reuse,
     schema,
+    score,
     send,
     status,
     status_message,
@@ -147,6 +148,37 @@ def serving(ready: dict[str, Any], within: str = "1m") -> Any:
     return at(built(command("serve", background={"ready": ready, "within": within})), "command")
 
 
+SCORE_CONFIG: dict[str, Any] = {
+    "allowExtra": True,
+    "bullets": 3,
+    "case": "lower",
+    "caseSensitive": False,
+    "endsWith": "?",
+    "excludes": ["guarantee"],
+    "expected": [{"name": "lookupOrder"}],
+    "includes": ["refund"],
+    "json": True,
+    "limit": 0.9,
+    "loose": True,
+    "metric": "bleu",
+    "mode": "contains",
+    "noCommas": True,
+    "options": ["A", "B"],
+    "order": "strict",
+    "paragraphs": 2,
+    "phrases": ["I must decline"],
+    "refused": True,
+    "relative": 0.05,
+    "secret": "s3cret",
+    "sentences": 3,
+    "startsWith": "Dear",
+    "tolerance": 0.01,
+    "value": "refund",
+    "words": {"min": 1, "max": 9},
+}
+SCORE_KEYS = list(SCORE_CONFIG)
+
+
 SHARED: Table = {
     "authUse": same(
         ["use", "vars"], lambda: at(built(call("a").auth("login", {"user": "g"})), "auth")
@@ -173,6 +205,7 @@ SHARED: Table = {
         "messages": lambda: checks(messages({"$none": {"type": "close"}})),
         "rate": lambda: checks(rate("outputTokens").gte(20)),
         "replace": lambda: checks(replace(), status(200)),
+        "scores": lambda: checks(score("cites", "match", value="refund", threshold=1)),
         "status": lambda: checks(status(200)),
         "statusMessage": lambda: checks(status_message().equals("OK")),
         "stderr": lambda: checks(stderr().equals("")),
@@ -181,6 +214,22 @@ SHARED: Table = {
         "trailers": lambda: checks(trailer("grpc-status").equals("0")),
     },
     "rate": {"outputTokens": lambda: at(checks(rate("outputTokens").gte(20)), "rate")},
+    "countRange": same(
+        ["max", "min"],
+        lambda: at(
+            checks(score("x", "constraints", words={"min": 1, "max": 9})), "scores", "x", "words"
+        ),
+    ),
+    "scoreEntry": same(
+        [*SCORE_KEYS, "of", "scorer", "threshold", "weight"],
+        lambda: at(
+            checks(
+                score("x", "match", of="${response.body}", threshold=1, weight=2, **SCORE_CONFIG)
+            ),
+            "scores",
+            "x",
+        ),
+    ),
     "script": {"script": lambda: at(checks(custom("/hooks/checks.ts#total")), "custom", 0)},
     "timing": {
         phase: (lambda p=phase: at(checks(timing(p).lt("1s")), "timing"))  # type: ignore[misc]
@@ -312,6 +361,8 @@ TEST_TABLES: Table = {
         "vars": lambda: built(test("t").call("a", {"a": 1})),
     },
     "rate": SHARED["rate"],
+    "countRange": SHARED["countRange"],
+    "scoreEntry": SHARED["scoreEntry"],
     "timing": SHARED["timing"],
 }
 
@@ -455,6 +506,8 @@ API_TABLES: Table = {
     ),
     "sse": {"reconnect": lambda: at(tree(full_api), "sse")},
     "rate": SHARED["rate"],
+    "countRange": SHARED["countRange"],
+    "scoreEntry": SHARED["scoreEntry"],
     "timing": SHARED["timing"],
 }
 

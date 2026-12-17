@@ -92,6 +92,8 @@ const NOUNS: &[Noun] = &[
     },
     plain("timing", "`expect.timing`"),
     plain("rate", "`expect.rate`"),
+    plain("scoreEntry", "an `expect.scores` entry"),
+    plain("countRange", "a count range"),
     plain("script", "a script"),
     plain("authUse", "an auth override"),
     plain("skip", "`skip`"),

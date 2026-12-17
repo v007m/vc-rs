@@ -1918,6 +1918,7 @@ Round 151 (17 December 2026; `expect.scores` and the deterministic scorers for E
 | D1210 | Scores under load | `vc load` evaluates only the score entries that gate, until E8's AI load view gives measured-only entries a reader. | — |
 | D1211 | Order and the docs area | The scorers land in two groups: `match`, `numeric`, `choice`, `similarity`, `toolCalls` and `trajectory` first, then `constraints`, `refusal` and `leak`; both groups ship in E5. The site gains an "Evaluating AI" area. | — |
 | D1212 | A scorer's `mode` words | Each scorer's key table also lists the words its `mode` takes (`match`: `exact`, `normalised`, `contains`, `regex`; `trajectory`: its seven modes), so the compiler checks a `mode` against the entry's own scorer (V2302) rather than the union of every scorer's modes. | — |
+| D1213 | How an entry's keys are typed | The shape types each scorer word key as an enum, so a wrong `scorer`, `mode`, `metric`, `order` or `case` is V2302 at shape check, with the close word as its fix; `mode` there is the union, and link narrows it per scorer (D1212). Numbers that need a range (`threshold`, `weight`, `tolerance`, `relative`, `limit`) and `refused` are any value in the shape and are checked in link. The Python `score(label, scorer, **entry)` takes `of`, `threshold` and `weight` as keywords like the rest, since the linter caps a function at four parameters. The TypeScript `score(label, entry)` types `entry` as a union on `scorer`. | — |
 
 ## Open
 

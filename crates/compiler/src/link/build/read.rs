@@ -1,12 +1,13 @@
 //! Reads compiled pieces and plain scalars off a file's tree for the program build.
 
 use indexmap::IndexMap;
+use serde_json::Number;
 use vc_model::{
     Access, AgentPolicy, AllowFailure, ApiSource, Background, BodySpec, CALLBACK_PREFIX, CallAccess, CommandLine,
-    CommandStep, Duration, Effect, Examples, FILE_KEY, HookRef, Loop, Method, Ready, Retry, Size, Skip, Tag, Template,
-    TemplateValue,
+    CommandStep, Duration, Effect, Examples, FILE_KEY, HookRef, Loop, Method, Part, Ready, Retry, Size, Skip, Tag,
+    Template, TemplateValue,
 };
-use vc_parser::{Node, ScalarKind};
+use vc_parser::{Node, ScalarKind, Value};
 
 use crate::link::assets;
 use crate::link::project;
@@ -26,6 +27,39 @@ pub fn value(source: &Source<'_>, node: &Node) -> Option<TemplateValue> {
         Piece::Value(value) => Some(value.clone()),
         _ => None,
     }
+}
+
+/// The value the compiler lowered at `node`, or the value as written where it lowered nothing.
+pub fn setting(source: &Source<'_>, node: &Node) -> TemplateValue {
+    match source.piece(node) {
+        Some(Piece::Value(value)) => return value.clone(),
+        Some(Piece::Template(template)) => return TemplateValue::String(template.clone()),
+        _ => {}
+    }
+    match &node.value {
+        Value::Scalar(scalar) => match scalar.kind {
+            ScalarKind::Bool => TemplateValue::Bool(scalar.text.eq_ignore_ascii_case("true")),
+            ScalarKind::Int => scalar.text.parse::<i64>().map_or_else(|_| text_value(&scalar.text), whole),
+            ScalarKind::Null | ScalarKind::Float | ScalarKind::String => text_value(&scalar.text),
+        },
+        Value::Seq(items) => TemplateValue::List(items.iter().map(|item| setting(source, item)).collect()),
+        Value::Map(entries) => {
+            TemplateValue::Map(entries.iter().map(|entry| (entry.key.clone(), setting(source, &entry.value))).collect())
+        }
+    }
+}
+
+fn whole(value: i64) -> TemplateValue {
+    TemplateValue::Number(Number::from(value))
+}
+
+fn text_value(written: &str) -> TemplateValue {
+    TemplateValue::String(literal(written))
+}
+
+/// `written` as a template with no references.
+pub fn literal(written: &str) -> Template {
+    Template { parts: vec![Part::Literal(written.to_owned())] }
 }
 
 /// The template the compiler parsed at `node`.

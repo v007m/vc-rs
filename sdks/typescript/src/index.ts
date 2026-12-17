@@ -52,6 +52,7 @@ export {
   replace,
   check,
 } from './builders/checks.js';
+export { type Count, type ScoreEntry, type Scorer, score } from './builders/scores.js';
 export {
   type ValueMap,
   type Auth,

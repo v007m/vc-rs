@@ -1213,6 +1213,7 @@ beforeEach:
 | `body.size` | matcher on body size; a bare size and `$eq`/`$ne` are read in bytes, as `$lt` is (`size: 32b`); `expect.size` is the old place, V1019 | `size: {$lt: 100kb}` |
 | `timing.<phase>` | matcher on `dns`, `connect`, `tls`, `firstByte`, `download`, `total`; a phase that did not happen (a reused connection, an IP literal, plain HTTP) reads 0 ms (D275); an `ai` api streamed over `sse` adds `firstToken`, `firstAnswerToken` and `perToken`, null when they cannot be told (D1175) | `total: {$lt: 500ms}`, `firstToken: {$lt: 800ms}` |
 | `cel.<label>` | CEL expression that must be true; variables are the roots available there (see Templates and references); write `response.body`, not `body` (D125, D150) | `has items: size(response.body.items) > 0` |
+| `scores.<label>` | a score for a model's answer: `scorer`, `of` (what is scored), `threshold` and `weight`, plus the scorer's own keys; an entry with a `threshold` and a nonzero `weight` gates its call, any other is measured only (see Scores, D1151, D1192) | `citesPolicy: {scorer: match, mode: contains, value: refund, threshold: 1}` |
 | `custom` | list of functions, `- script: path#export` | `- script: ../../hooks/checks.ts#isSorted` |
 | `errors` | `[]`, `{$empty: false}`, a list of expected errors, or a matcher on them; only on a `graphql` api (else V2213, D345, D360); unwritten, errors fail the call (D855) | `errors: [{code: FORBIDDEN, path: user.secretNote}]` |
 | `error` | a JSON-RPC answer's `error`, matched as `body.match` matches the body; only on a `jsonrpc` api (else V2213, D1144); unwritten, an error fails the call (V5139) | `error: {code: -32001, message: {$contains: user}}` |
@@ -1223,7 +1224,7 @@ beforeEach:
 | `exitCode` | a number or a matcher on a `command:` step's exit code, `null` when a signal ended the process; written, it decides a nonzero exit instead of V5110; only on a `command:` step (else V2213, D1149) | `exitCode: 3` |
 | `stdout`, `stderr` | a text or a matcher on a `command:` step's raw output (untrimmed; the last 64 KiB); only on a `command:` step (else V2213, D1149) | `stdout: {$contains: migrated}` |
 
-Merging (D123): checks are inherited from the api, then the test, then the step, and the more specific level wins. Each check is keyed by its kind and leaf path, such as `status`, `headers.content-type` or `body.id`; a check with the same key replaces the inherited one, and every other inherited check still applies. A `cel` check with the same label replaces the inherited one of that label, and a different label is added (D858); `custom` checks are only added. `replace: true` drops everything inherited. That is how a negative test expects 400 from an api whose normal result is 201.
+Merging (D123): checks are inherited from the api, then the test, then the step, and the more specific level wins. Each check is keyed by its kind and leaf path, such as `status`, `headers.content-type` or `body.id`; a check with the same key replaces the inherited one, and every other inherited check still applies. A `cel` check or a score with the same label replaces the inherited one of that label, whole, and a different label is added (D858, D1192); `custom` checks are only added. `replace: true` drops everything inherited. That is how a negative test expects 400 from an api whose normal result is 201.
 
 ```yaml
   - id: rejectsDuplicateEmail
@@ -1276,6 +1277,61 @@ Matchers (D846). Every matcher name starts with `$`: plain keys in a map are you
 Several matchers in one object must all pass: `{ $type: string, $length: 32 }`. A map with only plain keys is a literal object, compared for equality, so `payment: {type: card, last4: "4242"}` just works. A map with only `$` keys is a matcher. A map that mixes the two (`{ $gt: 1, name: x }`) is V2216. A `$` matcher below a plain map or list (`payment: {amount: {$gt: 0}}`, `{$every: {price: {$gt: 0}}}`) is V2217, with no fix: under `body.match`, name the field by its path (`payment.amount: {$gt: 0}`, `items[*].price: {$every: {$gt: 0}}`) or write the object under `$eq:`; the arguments of `$eq`, `expect.body.equals` (data, so a `$` key there is a literal key, D940) and the fields of `expect.errors` and `messages`, which are matched field by field, are exempt. An unknown `$` key is V1004, with the close matcher as a suggested fix when there is exactly one (`$containss` is `$contains`; `--fix` applies only a case-only difference, `$Contains`, D952); two close names (`$gtt`: `$gt`, `$gte`) are only a help. To compare against a literal object whose keys are all matcher names, write it under `$eq:` (`$eq: {type: string}`). The old spelling, a map whose keys are all bare matcher names (`{ gt: 1 }`), still reads as that matcher and is V1019 with a certain fix that adds the `$`; D276's near-miss lint (V3208) is retired. The keys of `expect.body` (`match`, `equals`, `schema`, `size`) are Vibranium's own shape and stay plain. A map at a status (`expect.status`, `saveOn`) takes only matchers, so any other key there is V1004, and it needs at least one (`status: {}` is V2303). A path with `[*]` yields a list, so it takes a list matcher (`$every`, `$some`, `$none`, `$length`, `$contains`); a scalar matcher there (all 12: `$gt`, `$gte`, `$lt`, `$lte`, `$between`, `$in`, `$notIn`, `$type`, `$startsWith`, `$endsWith`, `$regex`, `$format`), even inside `$not`, `$allOf` or `$anyOf`, is V2306 with a help to put it under `$every:`. A matcher that fails names itself and the measured value (`expected {"$length":3}, got …`).
 
 Every evaluated check is reported on its own, with its source line, expected value, actual value and a diff for objects.
+
+### Scores
+
+`expect.scores` judges a model's answer with a built-in scorer (D1151, D1192). Each entry is keyed by a free-text label, as a `cel` check is, and merges by that label.
+
+```yaml
+# services/support/answers.test.yaml (excerpt)
+  - id: citesRefundPolicy
+    call: support#ask
+    vars: {question: How long do refunds take?}
+    expect:
+      status: 200
+      scores:
+        citesPolicy:
+          scorer: match
+          mode: contains
+          value: refund
+          threshold: 1
+        closeToReference:
+          scorer: similarity
+          value: Refunds take 30 days.     # measured only: no threshold
+        usesOrderTool:
+          scorer: toolCalls
+          expected:
+            - name: lookupOrder
+              args: {orderId: [A1]}
+          allowExtra: true
+          threshold: 1
+```
+
+| Key | Value | Default |
+| --- | --- | --- |
+| `scorer` | `match`, `numeric`, `similarity`, `toolCalls`, `trajectory`, `constraints`, `refusal`, `leak` or `choice`; any other is V2302 | required (V1005) |
+| `of` | what is scored: a template or a value; a whole `${…}` keeps its type, so `${response.ai.toolCalls}` stays a list | `${response.ai.toolCalls}` for `toolCalls` and `trajectory`, else `${response.ai.text}`; required on an api without `ai` |
+| `threshold` | a literal number from 0 to 1; the entry passes when its score is at least this | none: the entry is measured only |
+| `weight` | a literal number, 0 or more | `1`; `0` makes the entry measured only |
+| others | the scorer's own keys, written as YAML values; templates in them render when the call is judged | per scorer |
+
+An entry gates only when it has a `threshold` and a `weight` that is not 0; a gating score below its threshold fails the call. Any other entry is measured only: it is scored and reported, and never fails the call (D1193). `of` and the scorer's keys render in the call's scope after the response, as `body.match` does, so they can read `response`, `var`, `example`, `item`, `iteration`, `run`, `env` and `secret`; a dataset column read only by a score is never sent to the target (D1151).
+
+Each scorer's own keys:
+
+| Scorer | Keys |
+| --- | --- |
+| `match` | `value` (required), `mode` (`exact`, `normalised`, `contains` or `regex`; default `exact`), `caseSensitive` (default `true`) |
+| `numeric` | `value` (required), `tolerance`, `relative` |
+| `similarity` | `value` (required), `metric` (`rougeL`, `bleu` or `fuzzy`; default `rougeL`) |
+| `toolCalls` | `expected` (required; `[]` for none), `order` (`any` or `strict`; default `any`), `allowExtra` (default `false`) |
+| `trajectory` | `expected` (required), `mode` (`strict`, `inOrder`, `unordered`, `subset`, `superset`, `precision` or `recall`; default `strict`) |
+| `constraints` | `words`, `sentences`, `paragraphs` (each a count or `{min, max}`), `includes`, `excludes`, `json`, `bullets`, `startsWith`, `endsWith`, `case` (`lower` or `upper`), `noCommas`, `loose` |
+| `refusal` | `refused` (required), `phrases` |
+| `leak` | `secret` (required), `limit` (default `0.9`) |
+| `choice` | `value` (required), `options` (default `[A, B, C, D]`) |
+
+`vc check` reads every key above and checks each against the shape (an unknown key is V1004 with the close key as its fix). The scorers themselves run from E5's scorer PRs on; until then a run reports a score as not run (V5101).
 
 ## Load files
 

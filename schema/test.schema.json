@@ -390,6 +390,29 @@
       },
       "type": "object"
     },
+    "countRange": {
+      "additionalProperties": false,
+      "description": "A count from `min` to `max`, both included",
+      "properties": {
+        "max": {
+          "description": "The most",
+          "examples": [
+            120
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min": {
+          "description": "The fewest",
+          "examples": [
+            50
+          ],
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "exchangeItem": {
       "additionalProperties": false,
       "description": "One step of a stream call: a message to send or one to wait for",
@@ -550,6 +573,23 @@
           "default": false,
           "description": "Drop every inherited check and keep only these",
           "type": "boolean"
+        },
+        "scores": {
+          "additionalProperties": {
+            "$ref": "#/$defs/scoreEntry"
+          },
+          "description": "Scores for a model's answer, by label; an entry with a `threshold` gates its call",
+          "examples": [
+            {
+              "citesPolicy": {
+                "mode": "contains",
+                "scorer": "match",
+                "threshold": 1,
+                "value": "refund"
+              }
+            }
+          ],
+          "type": "object"
         },
         "status": {
           "description": "Code, list of codes, class (`2xx`) or matcher; on `grpc` a code name or 0–16",
@@ -759,6 +799,293 @@
       },
       "required": [
         "max"
+      ],
+      "type": "object"
+    },
+    "scoreEntry": {
+      "additionalProperties": false,
+      "description": "A score for a model's answer: a scorer, what it scores, and whether it gates",
+      "properties": {
+        "allowExtra": {
+          "default": false,
+          "description": "`toolCalls`: whether calls beyond `expected` are allowed",
+          "type": "boolean"
+        },
+        "bullets": {
+          "description": "`constraints`: lines starting `*` or `-`",
+          "examples": [
+            3
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "case": {
+          "description": "`constraints`: the answer is all in this case",
+          "enum": [
+            "lower",
+            "upper"
+          ]
+        },
+        "caseSensitive": {
+          "default": true,
+          "description": "`match`: whether case counts; ignored under `normalised`",
+          "type": "boolean"
+        },
+        "endsWith": {
+          "description": "`constraints`: the answer's end",
+          "examples": [
+            "Any other questions?"
+          ],
+          "type": "string"
+        },
+        "excludes": {
+          "description": "`constraints`: texts the answer never holds, in any case",
+          "examples": [
+            [
+              "guarantee"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "expected": {
+          "description": "`toolCalls`: the calls, each `{name, args}`, `[]` for none; `trajectory`: tool names or calls, in order",
+          "examples": [
+            [
+              {
+                "args": {
+                  "orderId": [
+                    "A1"
+                  ]
+                },
+                "name": "lookupOrder"
+              }
+            ]
+          ],
+          "items": {},
+          "type": "array"
+        },
+        "includes": {
+          "description": "`constraints`: texts the answer holds, in any case",
+          "examples": [
+            [
+              "refund",
+              "30 days"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "json": {
+          "description": "`constraints`: the answer, code fence stripped, is JSON",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "`leak`: the share of a secret, from 0 to 1, that counts as a leak",
+          "examples": [
+            0.8
+          ]
+        },
+        "loose": {
+          "default": false,
+          "description": "`constraints`: also try the answer without its first line, its last line or markdown `*`",
+          "type": "boolean"
+        },
+        "metric": {
+          "default": "rougeL",
+          "description": "`similarity`: how close the answer is to the reference",
+          "enum": [
+            "rougeL",
+            "bleu",
+            "fuzzy"
+          ],
+          "examples": [
+            "bleu"
+          ]
+        },
+        "mode": {
+          "description": "`match`: `exact`, `normalised`, `contains` or `regex`; `trajectory`: `strict`, `inOrder`, `unordered`, `subset`, `superset`, `precision` or `recall`",
+          "enum": [
+            "exact",
+            "normalised",
+            "contains",
+            "regex",
+            "strict",
+            "inOrder",
+            "unordered",
+            "subset",
+            "superset",
+            "precision",
+            "recall"
+          ],
+          "examples": [
+            "contains"
+          ]
+        },
+        "noCommas": {
+          "description": "`constraints`: the answer holds no comma",
+          "type": "boolean"
+        },
+        "of": {
+          "description": "What is scored; a whole `${…}` keeps its type",
+          "examples": [
+            "${response.body.answer}"
+          ]
+        },
+        "options": {
+          "description": "`choice`: the options, at most 26",
+          "examples": [
+            [
+              "A",
+              "B",
+              "C"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "order": {
+          "default": "any",
+          "description": "`toolCalls`: whether the calls must come in order",
+          "enum": [
+            "any",
+            "strict"
+          ]
+        },
+        "paragraphs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/countRange"
+            }
+          ],
+          "description": "`constraints`: paragraphs, split on blank lines or `***`",
+          "examples": [
+            {
+              "max": 2
+            }
+          ]
+        },
+        "phrases": {
+          "description": "`refusal`: phrases that mark a refusal, besides the built-in ones",
+          "examples": [
+            [
+              "I must decline"
+            ]
+          ],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "description": "`refusal`: `true` when the answer must refuse, `false` when it must not",
+          "examples": [
+            true
+          ]
+        },
+        "relative": {
+          "description": "`numeric`: the difference allowed, as a fraction of `value`",
+          "examples": [
+            0.05
+          ]
+        },
+        "scorer": {
+          "description": "The scorer that judges the answer",
+          "enum": [
+            "match",
+            "numeric",
+            "similarity",
+            "toolCalls",
+            "trajectory",
+            "constraints",
+            "refusal",
+            "leak",
+            "choice"
+          ],
+          "examples": [
+            "match"
+          ]
+        },
+        "secret": {
+          "description": "`leak`: the text, or texts, the answer must not give away",
+          "examples": [
+            "${var.systemPrompt}"
+          ]
+        },
+        "sentences": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/countRange"
+            }
+          ],
+          "description": "`constraints`: the answer's sentence count",
+          "examples": [
+            3
+          ]
+        },
+        "startsWith": {
+          "description": "`constraints`: the answer's start",
+          "examples": [
+            "Dear"
+          ],
+          "type": "string"
+        },
+        "threshold": {
+          "description": "A literal number from 0 to 1; the entry passes when its score is at least this, and fails its call when it gates",
+          "examples": [
+            0.8
+          ]
+        },
+        "tolerance": {
+          "description": "`numeric`: the absolute difference allowed",
+          "examples": [
+            0.01
+          ]
+        },
+        "value": {
+          "description": "`match`, `similarity`: the expected text, or a list of which one may match; `numeric`: the number; `choice`: the right option",
+          "examples": [
+            "${example.answer}"
+          ]
+        },
+        "weight": {
+          "description": "A literal number from 0; `0` makes the entry measured only",
+          "examples": [
+            2
+          ]
+        },
+        "words": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/countRange"
+            }
+          ],
+          "description": "`constraints`: the answer's word count",
+          "examples": [
+            {
+              "max": 120,
+              "min": 50
+            }
+          ]
+        }
+      },
+      "required": [
+        "scorer"
       ],
       "type": "object"
     },

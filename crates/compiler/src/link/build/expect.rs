@@ -4,6 +4,7 @@ use vc_model::{Check, CheckKind, Expect, Matcher, Origin, Part, Path, Segment, S
 use vc_parser::Node;
 
 use super::read;
+use super::scores;
 use crate::link::body_schema;
 use crate::link::project;
 use crate::link::project::Source;
@@ -25,6 +26,7 @@ pub fn read(source: &Source<'_>, node: Option<&Node>, origin: Origin) -> Expect 
     reader.matcher(CheckKind::Size, body.and_then(|body| body.get("size")), None);
     reader.keyed(CheckKind::Timing, node.get("timing"), |phase| Path { segments: vec![key(phase)] });
     reader.cel(node.get("cel"));
+    reader.scores(node.get("scores"));
     reader.custom(node.get("custom"));
     reader.matcher(CheckKind::Errors, node.get("errors"), None);
     reader.keyed(CheckKind::Error, node.get("error"), path);
@@ -39,7 +41,7 @@ pub fn read(source: &Source<'_>, node: Option<&Node>, origin: Origin) -> Expect 
 }
 
 /// Merges `levels`, least specific first: a check replaces an earlier one with the same kind and
-/// target (a CEL check's target is its label, D858); custom checks append; a level with `replace: true` drops what came before.
+/// target (a CEL check's or a score's target is its label, D858, D1192); custom checks append; a level with `replace: true` drops what came before.
 pub fn merge(levels: &[&Expect]) -> Expect {
     let mut checks: Vec<Check> = Vec::new();
     for level in levels {
@@ -103,6 +105,13 @@ impl Reader<'_, '_> {
                 let target = Some(Path { segments: vec![key(&entry.key)] });
                 self.push((CheckKind::Cel, target), Matcher::Equals(TemplateValue::Cel(cel.clone())), entry.value.span);
             }
+        }
+    }
+
+    /// A score by label (D1192).
+    fn scores(&mut self, node: Option<&Node>) {
+        for (label, matcher, span) in scores::read(self.source, node) {
+            self.push((CheckKind::Score, Some(Path { segments: vec![key(&label)] })), matcher, span);
         }
     }
 

@@ -24,6 +24,7 @@ import {
   check,
   replace,
   header,
+  score,
 } from '../src/index.js';
 import { parseFrame } from '../src/builders/site.js';
 import { abortable } from '../src/engine/abort.js';
@@ -169,6 +170,26 @@ describe('expect', () => {
       replace: true,
       errors: [],
     });
+  });
+
+  it('writes scores by label, and a later label replaces the earlier one', () => {
+    const t = test('a').expect(
+      score('cites', { scorer: 'match', value: 'refund' }),
+      score('usesOrderTool', { scorer: 'toolCalls', expected: [{ name: 'lookupOrder' }] }),
+      score('cites', { scorer: 'match', mode: 'contains', value: 'refund', threshold: 1 }),
+    );
+    expect(
+      (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
+    ).toEqual({
+      scores: {
+        cites: { scorer: 'match', mode: 'contains', value: 'refund', threshold: 1 },
+        usesOrderTool: { scorer: 'toolCalls', expected: [{ name: 'lookupOrder' }] },
+      },
+    });
+    // @ts-expect-error `metric` is a key of `similarity`, not of `match`
+    score('cites', { scorer: 'match', value: 'refund', metric: 'bleu' });
+    // @ts-expect-error `toolCalls` needs `expected`
+    score('calls', { scorer: 'toolCalls' });
   });
 
   it('refuses a check subject with no matcher', () => {

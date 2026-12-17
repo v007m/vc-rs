@@ -25,6 +25,17 @@ Phase: TypeAlias = Literal[
     "perToken",
 ]
 Rate: TypeAlias = Literal["outputTokens"]
+Scorer: TypeAlias = Literal[
+    "match",
+    "numeric",
+    "similarity",
+    "toolCalls",
+    "trajectory",
+    "constraints",
+    "refusal",
+    "leak",
+    "choice",
+]
 
 
 @dataclass(frozen=True)
@@ -233,6 +244,15 @@ def schema(value: Valueish) -> Check:
 
 def cel(label: str, expression: str) -> Check:
     return Check(("cel", label), expression, capture_site())
+
+
+def score(label: str, scorer: Scorer, **entry: Valueish) -> Check:
+    """A score for a model's answer, by label: `score("cites", "match", value="refund", threshold=1)`.
+
+    `entry` takes `of`, `threshold`, `weight` and the scorer's own keys, as YAML writes them
+    (`allowExtra=True`); without a `threshold`, or with `weight=0`, the entry is measured only.
+    """
+    return Check(("scores", label), {"scorer": scorer, **entry}, capture_site())
 
 
 def custom(function: str | InlineFunction) -> Check:

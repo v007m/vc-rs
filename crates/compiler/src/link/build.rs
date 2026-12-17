@@ -33,6 +33,7 @@ mod saves_tests;
 #[cfg(test)]
 mod schema_tests;
 mod schemas;
+mod scores;
 mod stream;
 #[cfg(test)]
 mod tests;

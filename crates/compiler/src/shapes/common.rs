@@ -5,6 +5,7 @@ use vc_model::Protocol;
 
 use super::command;
 use super::expect_words;
+use super::scores;
 use super::test_words;
 use super::types;
 use super::types::{Scope, Shape, Ty, Unit};
@@ -69,6 +70,9 @@ shape! {
         types::key("timing", Ty::Obj(timing)).doc("Matchers on the request phases").example("{total: {$lt: 500ms}}"),
         types::key("cel", Ty::MapOf(&Ty::Cel)).doc("CEL expressions that must be true, by label")
             .example("{has items: size(response.body.items) > 0}"),
+        types::key("scores", Ty::MapOf(&Ty::Obj(scores::score_entry)))
+            .doc("Scores for a model's answer, by label; an entry with a `threshold` gates its call")
+            .example("{citesPolicy: {scorer: match, mode: contains, value: refund, threshold: 1}}"),
         types::key("custom", Ty::List(&Ty::Obj(script_ref))).doc("Scripts that check the response"),
         types::key("errors", Ty::Matcher(Unit::Errors))
             .doc("A `graphql` response's errors: `[]` for none, the errors expected, or a matcher; unset, a `graphql` call fails on any")
