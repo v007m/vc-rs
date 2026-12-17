@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CheckLine } from './types.ts';
+  import { scoreText, type CheckLine } from './types.ts';
 
   let { checks }: { checks: readonly CheckLine[] } = $props();
 </script>
@@ -11,6 +11,13 @@
       <div class="what">
         <code class="vc-mono">{check.label}</code>
         <span class="vc-sr">{check.passed ? ' held' : ' failed'}</span>
+        {#if check.score}
+          <span class="score vc-mono" data-verdict={check.score.verdict}>
+            <span class="vc-sr">score</span>
+            {scoreText(check.score)}<span class="vc-sr">, {check.score.verdict}</span>
+          </span>
+          {#if check.score.reason}<div class="value">{check.score.reason}</div>{/if}
+        {/if}
         {#if !check.passed}
           <div class="value">expected <code class="vc-mono">{check.expected}</code></div>
           {#if check.actual !== undefined}
@@ -59,5 +66,20 @@
   }
   .value code {
     color: var(--st-text-primary);
+  }
+  .score {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--st-text-secondary);
+    border: 1px solid var(--st-chrome-separator);
+  }
+  .score[data-verdict='pass'] {
+    color: var(--vc-pass);
+  }
+  .score[data-verdict='fail'],
+  .score[data-verdict='error'] {
+    color: var(--vc-fail);
   }
 </style>

@@ -34,6 +34,39 @@ describe('CheckList', () => {
     expect(text(held)).toContain('body.id held');
     expect(text(held)).not.toContain('expected');
   });
+
+  it('shows a score beside its label, marks a measured one and gives the reason', () => {
+    render(CheckList, {
+      checks: [
+        {
+          label: 'citesPolicy',
+          passed: false,
+          expected: '{"$gte":1}',
+          actual: '0',
+          score: { value: 0, verdict: 'fail', gates: true, reason: 'no "refund"' },
+        },
+        {
+          label: 'closeToReference',
+          passed: true,
+          expected: '{"$gte":0.75}',
+          score: { value: 0.8237, verdict: 'pass', gates: false },
+        },
+        {
+          label: 'brokenRef',
+          passed: false,
+          expected: '{"$gte":1}',
+          score: { verdict: 'error', gates: true },
+        },
+      ],
+    });
+    const [gate, measured, broken] = within(
+      screen.getByRole('list', { name: 'Checks' }),
+    ).getAllByRole('listitem');
+    expect(text(gate)).toContain('citesPolicy failed score 0.00, fail');
+    expect(text(gate)).toContain('no "refund"');
+    expect(text(measured)).toContain('score 0.82 measured, pass');
+    expect(text(broken)).toContain('score error, error');
+  });
 });
 
 describe('ExchangeView', () => {

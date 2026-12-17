@@ -1956,7 +1956,7 @@ Milestones are sized for a coding agent to take one at a time, each ending in so
 
 **How an agent works on a milestone.** It starts from this document, the Syntax Reference and the CLI doc, writes the acceptance tests first, implements in small PRs (each under about 400 changed lines) that pass `gates.sh`, and updates the docs it touched in the same PR. Anything that would change a decision in the Decision Log is raised as a question instead of decided in code.
 
-**After M9.** Feature work follows the post-v0.1 roadmap (#102), one issue at a time, rather than new milestones. Its last item, the SDKs (#100), is planned in seven phases, listed under Interfaces → SDKs; phase 6 waits for release and distribution (#97).
+**After M9.** Feature work follows the post-v0.1 roadmap (#102), one issue at a time, rather than new milestones. Its last item, the SDKs (#100), is planned in seven phases, listed under Interfaces → SDKs; phase 6 waits for release and distribution (#97). AI evaluation (#176, Round 147) is built in milestones E1 to E8: E5, `expect.scores` with the nine scorers that need no model (Round 151, D1192–D1231), is done; E6, the `judge` scorer, is next.
 
 ## Open questions
 

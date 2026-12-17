@@ -1,5 +1,11 @@
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
-import type { CheckLine, ExchangeLine, LazyBody, TestRow } from '#lib/results/types.ts';
+import {
+  verdict,
+  type CheckLine,
+  type ExchangeLine,
+  type LazyBody,
+  type TestRow,
+} from '#lib/results/types.ts';
 
 // The report's data files, as `vc-adapter-reporters` writes them (html_data.rs). They are
 // untrusted text: the report renders every value as text, never as markup.
@@ -38,6 +44,19 @@ type CheckData = Readonly<{
   expected: string;
   actual: string | null;
   location: string | null;
+  /** An `expect.scores` entry's score (D1208); absent on any other check. */
+  score?: ScoreData;
+}>;
+
+type ScoreData = Readonly<{
+  scorer: string;
+  value: number | null;
+  verdict: string;
+  threshold: number | null;
+  gates: boolean;
+  reason: string;
+  /** The scorer's detail as JSON text; null when it gave none. */
+  raw: string | null;
 }>;
 
 type ExchangeData = Readonly<{
@@ -96,6 +115,12 @@ export function checkLine(check: CheckData): CheckLine {
     expected: check.expected,
     actual: check.actual ?? undefined,
     location: check.location ?? undefined,
+    score: check.score && {
+      value: check.score.value ?? undefined,
+      verdict: verdict(check.score.verdict),
+      gates: check.score.gates,
+      reason: check.score.reason || undefined,
+    },
   };
 }
 

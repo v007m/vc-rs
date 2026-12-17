@@ -19,7 +19,36 @@ export type CheckLine = Readonly<{
   actual?: string;
   /** `path:line` of the check in the source. */
   location?: string;
+  /** An `expect.scores` entry's score (D1208); absent on any other check. */
+  score?: ScoreChip;
 }>;
+
+/** A score's verdict: `unknown` comes only from a judge, `error` when it could not be scored. */
+export type Verdict = 'pass' | 'fail' | 'unknown' | 'error';
+
+/** What a check's score chip shows. */
+export type ScoreChip = Readonly<{
+  /** From 0 to 1; absent when the verdict is an error. */
+  value?: number;
+  verdict: Verdict;
+  /** Whether the score could fail its call; a measured entry only reports. */
+  gates: boolean;
+  /** Why, in a line; absent when the history kept none. */
+  reason?: string;
+}>;
+
+/** `0.82`, `0.82 measured` or `error`, as the console and the TUI show a score (D1227). */
+export function scoreText(score: ScoreChip): string {
+  const value = score.value === undefined ? 'error' : score.value.toFixed(2);
+  return score.gates ? value : `${value} measured`;
+}
+
+const verdicts = new Set<string>(['pass', 'fail', 'unknown', 'error']);
+
+/** A verdict as written; anything else reads as an error. */
+export function verdict(text: string): Verdict {
+  return verdicts.has(text) ? (text as Verdict) : 'error';
+}
 
 /** A body that is fetched only when someone looks at it. */
 export type LazyBody = () => Promise<string>;

@@ -27,6 +27,7 @@ export const DOCS_AREAS: DocsArea[] = [
   area('Reference', 'reference/', 'reference/'),
   area('CLI', 'reference/cli/', 'reference/cli/'),
   area('Guides', 'guides/', 'guides/'),
+  area('Evaluating AI', 'ai/', 'ai/'),
   area('AI agents', 'agents/', 'agents/'),
   area('Playground', 'playground/', 'playground/'),
 ];

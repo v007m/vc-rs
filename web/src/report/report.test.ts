@@ -26,7 +26,25 @@ const tests = {
     blockedBy: null,
     reason: null,
     message: 'expected 400, got 200',
-    checks: [{ label: 'status', passed: false, expected: '400', actual: '200', location: null }],
+    checks: [
+      { label: 'status', passed: false, expected: '400', actual: '200', location: null },
+      {
+        label: 'expect.scores.namesRome',
+        passed: false,
+        expected: '{"$gte":1}',
+        actual: '0',
+        location: null,
+        score: {
+          scorer: 'match',
+          value: 0,
+          verdict: 'fail',
+          threshold: 1,
+          gates: true,
+          reason: 'the answer does not match "Rome"',
+          raw: null,
+        },
+      },
+    ],
     exchanges: [
       {
         method: 'GET',
@@ -91,7 +109,10 @@ describe('Report', () => {
     await user.click(screen.getByRole('option'));
     const detail = await screen.findByRole('region', { name: /^Rejects <img/ });
     expect(detail.querySelector('img')).toBeNull();
-    expect(within(detail).getByRole('list', { name: 'Checks' }).textContent).toContain('400');
+    const checks = within(detail).getByRole('list', { name: 'Checks' }).textContent ?? '';
+    expect(checks).toContain('400');
+    expect(checks).toMatch(/score\s*0\.00/);
+    expect(checks).toContain('the answer does not match "Rome"');
   });
 
   it('shows a stream call\'s messages when its exchange is opened', async () => {
