@@ -40,6 +40,8 @@ mod score_mask;
 mod seeded;
 mod shell;
 mod slots;
+#[cfg_attr(not(test), expect(dead_code, reason = "the run reduces summaries from #178 PR 7"))]
+mod summary;
 mod summary_mask;
 mod values;
 
