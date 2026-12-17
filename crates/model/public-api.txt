@@ -3553,6 +3553,8 @@ pub vc_model::Stat::hi: core::option::Option<serde_json::number::Number>
 pub vc_model::Stat::k: core::option::Option<u32>
 pub vc_model::Stat::lo: core::option::Option<serde_json::number::Number>
 pub vc_model::Stat::n_eff: core::option::Option<serde_json::number::Number>
+pub vc_model::Stat::pairs: core::option::Option<u32>
+pub vc_model::Stat::r: core::option::Option<serde_json::number::Number>
 pub vc_model::Stat::reducer: vc_model::Reducer
 pub vc_model::Stat::se: core::option::Option<serde_json::number::Number>
 pub vc_model::Stat::value: core::option::Option<serde_json::number::Number>

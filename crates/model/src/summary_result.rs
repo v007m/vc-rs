@@ -113,6 +113,10 @@ pub struct Stat {
     pub k: Option<u32>,
     /// The degrees of freedom of a t interval.
     pub df: Option<u32>,
+    /// The pairs `diff` rests on, P (D1310).
+    pub pairs: Option<u32>,
+    /// Pearson's r between the target's and the baseline's row means, for `diff` (D1310).
+    pub r: Option<Number>,
 }
 
 /// A reducer's value within one `groupBy` group, or one category's share.
