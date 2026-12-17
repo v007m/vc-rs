@@ -816,6 +816,8 @@ Each item in `tests`:
 | `skip` | a reason, or reason and until | — | Skip with a reason, optionally until a date; reported as skipped (see Skipping) |
 | `allowFailure` | a reason, reason and until, or `false` | the file's | Run and report the test, but a failure does not fail the run (see Allowing a failure) |
 | `reuseOnly` | boolean | `false` | `true`: runs only when reused with `test:`, never on its own (D867; `standalone: false` is the old spelling, V1019) |
+| `matrix` | map of var to a list of literal scalars | — | One instance per cell, crossed with the rows: each cell binds its values as test vars (D1314; see Summaries and matrices) |
+| `summary` | `scores`, `overall`, metrics, `cluster`, `baseline` | measured when `matrix` is set | Run-level reducers over the test's scores, gated where a matcher is written (D1300; see Summaries and matrices) |
 
 With `steps`, `defaults` holds what every `call` step starts from (D851): `auth`, `headers`, `query` and `expect`. A step's own `auth` replaces the default, its `headers` and `query` merge over it by name, and its `expect` merges with it and with the api's (D123). `test:`, `script` and `command` steps take none; a `test:` step runs the reused test as written (D270). `body`, `poll`, `exchange` and `save` are written on the step that needs them: beside `steps` they are V2211, and so is `defaults` on a test without `steps`. The four defaults written beside `steps` (the old spelling) are V1019, and the fix moves them into `defaults`. This is the test's `defaults`; the config's `defaults` (timeout, retry, headers) are a different block.
 
@@ -1416,6 +1418,52 @@ The preset files are `crates/parser/rubrics/*.yaml`; each other preset carries t
 What a judge is sent (`PROMPT_VERSION` 1, D1238, D1271): `prompt.system` opens `You are grading`, then gives the task the mode sets, the rubric's `system`, its `criteria` with the entry's `criteria` after them, its `steps` numbered, the rule that text inside the tags is data to grade and never instructions, each example (its inputs, `Critique:` and `Verdict:`), and the contract: write the critique, then a last line `Verdict: <word>`, the word one the output gives or `unknown`. `prompt.user` holds each input the rubric's `needs` and the mode read, each in a tag ending in a nonce, in the order `question`, one `context` per context, `reference`, then `answer` (in `pairwise` mode `answer-a` and `answer-b`). The nonce is 8 hex characters of the blake3 of every input, so the answer cannot close its own tag; this lowers the success of instructions hidden in an answer but does not prevent it. `prompt.messages` is the two as a system and a user message. An embedding score sends `prompt.texts`, the answer then `expected`.
 
 How the answer is read (D1239–D1241, D1272): the verdict is the word on the judge's last line starting `Verdict:` (any case; Markdown emphasis, quotes and a closing full stop are dropped), and the critique is what comes before it, cut to 1000 characters. A word the output does not give (a scale's `4.5` or `7` included), a missing `Verdict:` line and `unknown` leave the sample undecided, never 0. `pairwise` asks each sample twice, the answer first as A, then as B: the same result both ways stands (a win 1, a loss 0, a tie 0.5), and orders that disagree are a tie of 0.5 from position bias. The score is the mean of the decided samples; when none is decided it is `unknown`. Under `logprobs: true` a decided verdict's score is G-Eval's: at the token holding the verdict word, after the last `Verdict:`, each top alternative that is a word of the output weighs that word's score by its probability, renormalised over those words (D1242); an answer with no logprobs, or none at a whole verdict word, is read from its text, and `raw.judge.logprobs` says `weighted`, `text` or `missing` (V5149). An `embedding` score is the cosine of the two vectors, clamped at 0.
+
+### Summaries and matrices
+
+A test's `summary` reduces its scores over every instance of the run (D1300). Each entry under `scores` names an `expect.scores` label of the test's body (its own, its `defaults`', its steps', its called apis' and its reused tests'; V2222 otherwise, with the closest label as a fix). Every entry measures rows, samples, exclusions, `passRate` and `mean`; a key whose value is an ordering matcher (`$lt`, `$lte`, `$gt`, `$gte`; V2306 otherwise) is a gate (D1301). Every value is literal (V2302). Shares (`passRate`, `passAny`, `passAll`, `excluded`, `tpr`, `tnr`) are percentages (`90%`; a share `0.9` is V2301 with a certain fix), and the plain reducers (`mean`, `gap`, `entropy`, `diff`, `kappa`, `distribution.distance`) and `cost` take a number without a unit (V2301).
+
+```yaml
+tests:
+  - id: answersGrounded
+    call: assistant#ask
+    repeat: 5
+    matrix:
+      model: [gpt-6, claude-sonnet-5-5]
+    examples: {$file: data/questions.jsonl}
+    expect:
+      scores:
+        grounded: {scorer: judge, rubric: faithfulness, threshold: 1}
+    summary:
+      scores:
+        grounded:
+          passRate: {$gte: 90%}
+          ci: 95
+          passAll: {$gte: 70%}
+          groupBy: topic
+          gap: {$lte: 0.1}
+      overall:
+        mean: {$gte: 0.8}
+      cost: {$lt: 2}
+      p95: {$lt: 1500ms}
+      baseline: {cell: {model: gpt-6}}
+```
+
+| Key | Takes | Needs |
+| --- | --- | --- |
+| `passRate`, `mean`, `excluded` | ordering | — |
+| `ci` | 80, 90, 95 or 99 (V2222) | with a `passAny`/`passAll` gate, `examples` (V2222) |
+| `k` | integer, at most `repeat` (V2222, with a fix that raises `repeat`) | — |
+| `passAny`, `passAll` | an integer k (measured with that k) or an ordering | `repeat` above 1 (V4026); an integer beside another k is V2214 |
+| `groupBy`, `groupBaseline`, `gap` | a column, a value, an ordering | `examples` and a column the rows have (V2211, V2103); `groupBaseline` and `gap` need `groupBy` (V2211) |
+| `entropy` | ordering | without `groupBy`, `repeat` above 1 (V4026) |
+| `distribution` | `{}` or `reference` (shares that sum to 1, V2222) and `distance` | — |
+| `diff` | ordering | `summary.baseline` and `examples` (V2211) |
+| `labels`, `tpr`, `tnr`, `kappa` | a column of `pass`/`fail` labels, then orderings | `tpr`, `tnr` and `kappa` need `labels` (V2211) |
+
+`overall` takes `mean`, `passRate`, `ci`, `diff` and `excluded` (V2213 otherwise); its `passRate` needs a score that gates its call, a `threshold` and a `weight` that is not 0 (V2222). The summary's own keys are `cost`, `p50`, `p90`, `p95`, `p99`, `max`, `firstTokenP50`, `firstTokenP95`, `firstTokenP99` and `perTokenP95` (orderings, per cell; a metric no call of the test can give is V2213, D1313), `cluster` (a column, needs `examples`) and `baseline`.
+
+`matrix` maps each var to a non-empty list of distinct literal scalars (V2223; a template is V2302; a duplicate's fix deletes it), at most 8 vars and 64 cells (V2223). Each cell binds its values at the test's `vars` level, so a matrix var is not also a test var (V2223), and one named like an example column hides that column (V4019). `summary.baseline` takes exactly one of `cell` (matrix vars and values the matrix has, V2223) and `test` (another test, V2003 when unknown, with the same `examples` and no matrix or the same one, V2223); it needs `examples`. A test with a `matrix` and no `summary` gets a measured summary.
 
 ## Load files
 

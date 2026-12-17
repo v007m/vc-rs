@@ -1,6 +1,8 @@
-//! Load thresholds that cannot work (D959): a threshold is an ordering matcher (V2306), and the
-//! rate metrics `rps`, `iterations` and `outputTokens` count per second and `cost` is in USD, so
-//! they take a plain number (V2301).
+//! Load thresholds and summary gates that cannot work (D959, D1301): each is an ordering matcher
+//! (V2306), and the rate metrics `rps`, `iterations` and `outputTokens` count per second, `cost`
+//! is in USD and the plain reducers (`mean`, `gap`, `entropy`, `diff`, `kappa`, `distance`) are
+//! plain numbers, so they take a number without a unit (V2301). A summary's metrics share the
+//! load metrics' table; its reducers have their own.
 
 use vc_diagnostics::{Code, Diagnostic};
 use vc_model::FileKind;
@@ -45,6 +47,25 @@ pub(super) const METRICS: [Metric; 14] = [
     metric("cost", "{$lt: 1}", Some("an amount in USD")),
 ];
 
+/// A plain reducer's measure.
+const PLAIN: Option<&str> = Some("a plain number");
+
+/// Every reducer of a summary entry that a matcher gates (D1301).
+const REDUCERS: [Metric; 12] = [
+    metric("passRate", "{$gte: 90%}", None),
+    metric("mean", "{$gte: 0.8}", PLAIN),
+    metric("passAny", "{$gte: 90%}", None),
+    metric("passAll", "{$gte: 70%}", None),
+    metric("gap", "{$lte: 0.1}", PLAIN),
+    metric("entropy", "{$gte: 0.5}", PLAIN),
+    metric("distance", "{$lte: 0.2}", PLAIN),
+    metric("diff", "{$gte: -0.05}", PLAIN),
+    metric("excluded", "{$lte: 10%}", None),
+    metric("tpr", "{$gte: 80%}", None),
+    metric("tnr", "{$gte: 80%}", None),
+    metric("kappa", "{$gte: 0.6}", PLAIN),
+];
+
 /// The threshold maps of the load files: each scenario's and each mix entry's.
 fn load_maps<'a>(cx: &LintCx<'_, 'a>) -> impl Iterator<Item = &'a Node> {
     let loads = cx.project.sources.iter().filter(|source| source.kind == FileKind::Load);
@@ -54,10 +75,33 @@ fn load_maps<'a>(cx: &LintCx<'_, 'a>) -> impl Iterator<Item = &'a Node> {
     })
 }
 
-/// Every threshold, with its metric.
+/// Every test's summary.
+fn summaries<'a>(cx: &LintCx<'_, 'a>) -> impl Iterator<Item = &'a Node> {
+    let tests = cx.project.sources.iter().filter(|source| source.kind == FileKind::Test);
+    tests.flat_map(|source| link::list(source.root, "tests")).filter_map(|test| test.get("summary"))
+}
+
+/// The maps of a summary whose keys are reducers: each entry under `scores`, `overall`, and
+/// their `distribution`.
+fn reducer_maps(summary: &Node) -> impl Iterator<Item = &Node> {
+    let scores = summary.get("scores").map(Node::entries).unwrap_or_default().iter().map(|entry| &entry.value);
+    let entries = scores.chain(summary.get("overall"));
+    entries.flat_map(|entry| std::iter::once(entry).chain(entry.get("distribution")))
+}
+
+/// The entries of `map` named in `table`, with their metric; a whole-number `passAny` or
+/// `passAll` measures with that k, so it is no gate.
+fn named<'a>(table: &'static [Metric], map: &'a Node) -> impl Iterator<Item = (&'static Metric, &'a Entry)> {
+    let gate = |entry: &&Entry| !(entry.key.starts_with("pass") && entry.value.as_scalar().is_some());
+    let known = |entry: &'a Entry| table.iter().find(|metric| metric.name == entry.key).map(|metric| (metric, entry));
+    map.entries().iter().filter(gate).filter_map(known)
+}
+
+/// Every threshold and summary gate, with its metric.
 fn thresholds<'a>(cx: &LintCx<'_, 'a>) -> Vec<(&'static Metric, &'a Entry)> {
-    let known = |entry: &'a Entry| METRICS.iter().find(|metric| metric.name == entry.key).map(|metric| (metric, entry));
-    load_maps(cx).flat_map(Node::entries).filter_map(known).collect()
+    let loads = load_maps(cx).chain(summaries(cx)).flat_map(|map| named(&METRICS, map));
+    let reducers = summaries(cx).flat_map(reducer_maps).flat_map(|map| named(&REDUCERS, map));
+    loads.chain(reducers).collect()
 }
 
 /// A threshold on a metric that takes a plain number, with what the metric measures.

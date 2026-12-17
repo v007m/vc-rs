@@ -24,13 +24,13 @@ const ANSWERED: [&str; 2] = ["outputTokens", "cost"];
 
 /// What a set of tests reaches.
 #[derive(Clone, Copy, Default)]
-struct Reached {
+pub struct Reached {
     /// An api with an `ai` block.
-    ai: bool,
+    pub ai: bool,
     /// An `sse` api with one.
-    timed: bool,
+    pub timed: bool,
     /// A test or api that cannot be found, so nothing can be told.
-    unknown: bool,
+    pub unknown: bool,
 }
 
 impl Reached {
@@ -53,6 +53,20 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
         }
     }
     diagnostics
+}
+
+/// What the test `full` reaches, for a summary's metrics (D1313).
+pub fn reached(project: &Project<'_>, full: &str) -> Reached {
+    Reach { project, open: HashSet::new() }.test(full)
+}
+
+/// What `metric` needs a call to reach: `Some(true)` an `sse` api with an `ai` block, `Some(false)`
+/// any api with one; `None` for a metric every call gives.
+pub fn needs(metric: &str) -> Option<bool> {
+    if TIMED.contains(&metric) {
+        return Some(true);
+    }
+    ANSWERED.contains(&metric).then_some(false)
 }
 
 /// What the mix `entry`'s test reaches.

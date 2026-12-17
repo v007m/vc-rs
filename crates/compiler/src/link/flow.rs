@@ -138,7 +138,7 @@ impl<'p, 'a> Flow<'p, 'a> {
     fn test(&mut self, source: &'p Source<'a>, test: &'a Node, scope: &Scope<'a>) {
         let columns = columns::known(source, test, self.data);
         let mut run = columns.map_or_else(|| scope.clone(), |columns| scope.with(Layer::columns(columns)));
-        run.push(Layer::vars(source, test));
+        run.push(Layer::test(source, test));
         self.checker.examples(source, test, &run);
         self.block(source, project::list(test, "before"), (&mut run, Saved::Plain));
         if test.get("call").is_some() {

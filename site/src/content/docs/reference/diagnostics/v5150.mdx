@@ -34,7 +34,7 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
 ```yaml skip title="services/assistant/capitals.test.yaml"
@@ -54,7 +54,7 @@ tests:
     summary:
       scores:
         namesCity:
-          passRate: {$gte: 0.9}
+          passRate: {$gte: 90%}
           ci: 95
 ```
 
@@ -68,7 +68,7 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
 ```yaml skip title="services/assistant/capitals.test.yaml"
@@ -88,7 +88,7 @@ tests:
     summary:
       scores:
         namesCity:
-          passRate: {$gte: 0.9}
+          passRate: {$gte: 90%}
 ```
 
 

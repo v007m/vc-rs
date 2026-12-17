@@ -36,6 +36,7 @@ mod schema_tests;
 mod schemas;
 mod scores;
 mod stream;
+mod summary;
 #[cfg(test)]
 mod tests;
 mod tls;

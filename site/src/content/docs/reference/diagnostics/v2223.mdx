@@ -25,7 +25,7 @@ either no matrix or the same one. Here `model` is both a test var and a matrix v
 
 ## Wrong
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml wrong V2223 title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -33,10 +33,10 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: "${var.model}", messages: [{role: user, content: "${example.question}"}]}
+    body: {model: "${var.model}", messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/capitals.test.yaml"
+```yaml wrong V2223 title="services/assistant/capitals.test.yaml"
 tests:
   - id: namesTheCapital
     call: assistant#ask
@@ -53,7 +53,7 @@ tests:
 
 ## Right
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -61,10 +61,10 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: "${var.model}", messages: [{role: user, content: "${example.question}"}]}
+    body: {model: "${var.model}", messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/capitals.test.yaml"
+```yaml title="services/assistant/capitals.test.yaml"
 tests:
   - id: namesTheCapital
     call: assistant#ask

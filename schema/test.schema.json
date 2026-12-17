@@ -1211,6 +1211,519 @@
       ],
       "type": "object"
     },
+    "summary": {
+      "additionalProperties": false,
+      "description": "Run-level reducers over a test's scores, with cost and latency gates",
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/summaryBaseline",
+          "description": "What `diff` compares against: a matrix cell or another test",
+          "examples": [
+            {
+              "cell": {
+                "model": "gpt-6"
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "description": "The example column whose equal values make one cluster, for clustered intervals",
+          "examples": [
+            "source"
+          ],
+          "type": "string"
+        },
+        "cost": {
+          "description": "The calls' total `response.ai.cost` per cell, in USD",
+          "examples": [
+            {
+              "$lt": 2
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "firstTokenP50": {
+          "description": "Median time to the first token of a streamed `ai` call",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "firstTokenP95": {
+          "description": "95th percentile time to the first token",
+          "examples": [
+            {
+              "$lt": "800ms"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "firstTokenP99": {
+          "description": "99th percentile time to the first token",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "max": {
+          "description": "Slowest call per cell",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "overall": {
+          "$ref": "#/$defs/summaryEntry",
+          "description": "Per instance, the weighted mean of the score entries: `mean`, `passRate`, `ci`, `diff` and `excluded`",
+          "examples": [
+            {
+              "mean": {
+                "$gte": 0.8
+              }
+            }
+          ]
+        },
+        "p50": {
+          "description": "Median call latency per cell",
+          "examples": [
+            {
+              "$lt": "800ms"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "p90": {
+          "description": "90th percentile call latency per cell",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "p95": {
+          "description": "95th percentile call latency per cell",
+          "examples": [
+            {
+              "$lt": "1500ms"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "p99": {
+          "description": "99th percentile call latency per cell",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "perTokenP95": {
+          "description": "95th percentile of each streamed call's mean gap between output tokens",
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "scores": {
+          "additionalProperties": {
+            "$ref": "#/$defs/summaryEntry"
+          },
+          "description": "Reducers per `expect.scores` label of the test",
+          "examples": [
+            {
+              "grounded": {
+                "passRate": {
+                  "$gte": "90%"
+                }
+              }
+            }
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "summaryBaseline": {
+      "additionalProperties": false,
+      "description": "What `diff` compares against",
+      "oneOf": [
+        {
+          "required": [
+            "cell"
+          ]
+        },
+        {
+          "required": [
+            "test"
+          ]
+        }
+      ],
+      "properties": {
+        "cell": {
+          "additionalProperties": {},
+          "description": "The target cell with these matrix vars set to these values",
+          "examples": [
+            {
+              "model": "gpt-6"
+            }
+          ],
+          "type": "object"
+        },
+        "test": {
+          "description": "Another test with the same `examples`, paired by row",
+          "examples": [
+            "support.refunds#answersWithClaude"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "summaryDistribution": {
+      "additionalProperties": false,
+      "description": "Category shares, and their total-variation distance to a reference",
+      "properties": {
+        "distance": {
+          "description": "Total-variation distance to `reference`, from 0 to 1",
+          "examples": [
+            {
+              "$lte": 0.2
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "reference": {
+          "additionalProperties": {},
+          "description": "Each category's expected share; they sum to 1",
+          "examples": [
+            {
+              "no": 0.5,
+              "yes": 0.5
+            }
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "summaryEntry": {
+      "additionalProperties": false,
+      "description": "Reducers over one score label's samples: measured, and gated where a matcher is written",
+      "properties": {
+        "ci": {
+          "description": "80, 90, 95 or 99: `$gte` and `$gt` judge the interval's lower end, `$lte` and `$lt` its upper end",
+          "examples": [
+            95
+          ],
+          "type": "integer"
+        },
+        "diff": {
+          "description": "Paired difference of means against the baseline; needs `examples`",
+          "examples": [
+            {
+              "$gte": -0.05
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "distribution": {
+          "$ref": "#/$defs/summaryDistribution",
+          "description": "Category shares, and their distance to a reference",
+          "examples": [
+            {}
+          ]
+        },
+        "entropy": {
+          "description": "Mean within-unit entropy of the categories, in bits",
+          "examples": [
+            {
+              "$gte": 0.5
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "excluded": {
+          "description": "Share of samples that were unknown, error or missing",
+          "examples": [
+            {
+              "$lte": "10%"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "gap": {
+          "description": "The largest difference between group means",
+          "examples": [
+            {
+              "$lte": 0.1
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "groupBaseline": {
+          "description": "The group `gap` is measured against; needs `groupBy`",
+          "examples": [
+            "billing"
+          ]
+        },
+        "groupBy": {
+          "description": "The example column whose values group the rows; needs `examples`",
+          "examples": [
+            "topic"
+          ],
+          "type": "string"
+        },
+        "k": {
+          "description": "The k of `passAny` and `passAll`, at most `repeat`",
+          "examples": [
+            3
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "kappa": {
+          "description": "Cohen's κ against the human labels",
+          "examples": [
+            {
+              "$gte": 0.6
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "labels": {
+          "description": "The example column of human `pass`/`fail` labels, for judge agreement",
+          "examples": [
+            "humanVerdict"
+          ],
+          "type": "string"
+        },
+        "mean": {
+          "description": "Mean score value",
+          "examples": [
+            {
+              "$gte": 0.8
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "passAll": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "propertyNames": {
+                "enum": [
+                  "$lt",
+                  "$lte",
+                  "$gt",
+                  "$gte"
+                ]
+              },
+              "type": "object"
+            }
+          ],
+          "description": "pass^k: a whole number measures it with that k; a matcher gates it",
+          "examples": [
+            {
+              "$gte": "70%"
+            }
+          ]
+        },
+        "passAny": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "propertyNames": {
+                "enum": [
+                  "$lt",
+                  "$lte",
+                  "$gt",
+                  "$gte"
+                ]
+              },
+              "type": "object"
+            }
+          ],
+          "description": "pass@k: a whole number measures it with that k; a matcher gates it",
+          "examples": [
+            {
+              "$gte": "95%"
+            }
+          ]
+        },
+        "passRate": {
+          "description": "Share of passing samples, rows weighted equally",
+          "examples": [
+            {
+              "$gte": "90%"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "tnr": {
+          "description": "Agreement on human-fail rows",
+          "examples": [
+            {
+              "$gte": "80%"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        },
+        "tpr": {
+          "description": "Agreement on human-pass rows",
+          "examples": [
+            {
+              "$gte": "80%"
+            }
+          ],
+          "propertyNames": {
+            "enum": [
+              "$lt",
+              "$lte",
+              "$gt",
+              "$gte"
+            ]
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "testDefaults": {
       "additionalProperties": false,
       "description": "What every `call` step of a test starts from",
@@ -1344,6 +1857,22 @@
           ],
           "type": "string"
         },
+        "matrix": {
+          "additionalProperties": {
+            "items": {},
+            "type": "array"
+          },
+          "description": "One instance per cell: each var's literal values, crossed with the rows",
+          "examples": [
+            {
+              "model": [
+                "gpt-6",
+                "claude-sonnet-5-5"
+              ]
+            }
+          ],
+          "type": "object"
+        },
         "name": {
           "description": "Shown in reports",
           "type": "string"
@@ -1406,6 +1935,21 @@
             "$ref": "#/$defs/action"
           },
           "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary",
+          "description": "Run-level reducers over the test's scores, gated where a matcher is written",
+          "examples": [
+            {
+              "scores": {
+                "grounded": {
+                  "passRate": {
+                    "$gte": "90%"
+                  }
+                }
+              }
+            }
+          ]
         },
         "tags": {
           "description": "Added to the file's tags",

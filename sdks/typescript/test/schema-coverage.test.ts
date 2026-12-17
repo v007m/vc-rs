@@ -274,6 +274,46 @@ const reasonUntil = (key: 'skip' | 'allowFailure'): Record<string, Thunk> => ({
   until: () => at(fullTest.build().tree, key),
 });
 
+const entryKeys = [
+  'ci',
+  'diff',
+  'distribution',
+  'entropy',
+  'excluded',
+  'gap',
+  'groupBaseline',
+  'groupBy',
+  'k',
+  'kappa',
+  'labels',
+  'mean',
+  'passAll',
+  'passAny',
+  'passRate',
+  'tnr',
+  'tpr',
+];
+const metricKeys = ['cost', 'firstTokenP50', 'firstTokenP95', 'firstTokenP99', 'max'];
+metricKeys.push('p50', 'p90', 'p95', 'p99', 'perTokenP95');
+const fullSummary = {
+  scores: {
+    grounded: {
+      ...Object.fromEntries(entryKeys.map((key) => [key, is.gte(1)])),
+      distribution: { reference: { yes: 1 }, distance: is.lte(0.2) },
+    },
+  },
+  overall: { mean: is.gte(0.8) },
+  cluster: 'source',
+  baseline: { cell: { model: 'o3' }, test: 'support.answers#answersWithO3' },
+  ...Object.fromEntries(metricKeys.map((key) => [key, is.lt(1)])),
+};
+const summaryPart =
+  (...path: string[]): Thunk =>
+  () =>
+    at(built(test('t').call('a').summary(fullSummary)), 'summary', ...path);
+const keyed = (keys: string[], thunk: Thunk): Record<string, Thunk> =>
+  Object.fromEntries(keys.map((key) => [key, thunk]));
+
 const testTables: Table = {
   $root: Object.fromEntries(
     [
@@ -316,6 +356,13 @@ const testTables: Table = {
   },
   allowFailure: reasonUntil('allowFailure'),
   skip: reasonUntil('skip'),
+  summary: keyed(['baseline', 'cluster', 'overall', 'scores', ...metricKeys], summaryPart()),
+  summaryEntry: keyed(entryKeys, summaryPart('scores', 'grounded')),
+  summaryDistribution: keyed(
+    ['distance', 'reference'],
+    summaryPart('scores', 'grounded', 'distribution'),
+  ),
+  summaryBaseline: keyed(['cell', 'test'], summaryPart('baseline')),
   authUse: shared.authUse as Record<string, Thunk>,
   bodyExpect: shared.bodyExpect as Record<string, Thunk>,
   command: {
@@ -437,6 +484,13 @@ const testTables: Table = {
     repeat: () => testEntry(test('t').call('a').repeat(3)),
     retry: () => testEntry(test('t').call('a').retry(2)),
     reuseOnly: () => testEntry(test('t').call('a').reuseOnly()),
+    matrix: () =>
+      testEntry(
+        test('t')
+          .call('a')
+          .matrix({ model: ['o3', 'gpt-6'] }),
+      ),
+    summary: () => testEntry(test('t').call('a').summary(fullSummary)),
     save: () =>
       testEntry(
         test('t')

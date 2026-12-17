@@ -416,6 +416,20 @@ pub struct UsagePaths {                   // each None reads as null
 // `refused` that is no flag is V2302; out of range, a backwards count range, a `choice` value no
 // option is, and over 26 options are V2218; a literal `match` regex that does not compile is
 // V2306. `lint/scores.rs` (V4024) warns on a `threshold` beside a literal `weight: 0`.
+// `summary` and `matrix` (E7, D1300–D1317): `shapes/summary.rs` declares them (shares are
+// `Unit::Rate`, plain reducers and `cost` `Unit::Plain`, latencies `Unit::Duration`; `passAny` and
+// `passAll` take an integer k or an ordering). `link/summary.rs` checks each test's summary against
+// its body: labels come from `link/summary_labels.rs` (the test's, its `defaults`', its steps', its
+// called apis' and its reused tests' `expect.scores`, through `saves::called`/`reused`); V2222,
+// V2214, V2213 (`overall` keys) and V4026 there; `link/summary_needs.rs` gives V2211 (a missing
+// sibling or `examples`), V2103 (a column through `columns::known`) and V2213 (a metric no call
+// reaches, through `ai_load::reached`). Every summary and matrix value is literal (V2302).
+// `link/matrix.rs` gives V2223 and V4019 (a matrix var hiding a column) and checks `baseline`
+// (V2003, V2223). `Layer::test` binds the matrix vars at the test's own level, so a call reading
+// `${var.model}` is set. `lint/metric_thresholds.rs` walks the summary's metrics with the load
+// metric table and its reducers with their own (V2306, V2301). `link/build/summary.rs` builds
+// `Summary` (a whole-number `passAny`/`passAll` goes to `measured` with that `k`; a matrix without
+// a summary gets `Summary::measured`) and `Matrix`.
 // `link/model_scores.rs` checks the model scores (E6, D1232–D1243): `judge:` and `api:` are
 // literal references (a template is V2302, an unknown api V2003 through `refs::api`), and each api
 // a model score names (`model_apis`) must serve it (V2219): an `ai` block (the suggested fix

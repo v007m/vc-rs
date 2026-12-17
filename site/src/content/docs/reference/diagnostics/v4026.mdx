@@ -24,7 +24,7 @@ row spread, which one sample cannot show. Set `repeat` so each row is asked seve
 
 ## Wrong
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -32,10 +32,10 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: "${var.model}", messages: [{role: user, content: "${example.question}"}]}
+    body: {model: "${var.model}", messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/capitals.test.yaml"
+```yaml title="services/assistant/capitals.test.yaml"
 tests:
   - id: namesTheCapital
     call: assistant#ask
@@ -49,12 +49,12 @@ tests:
     summary:
       scores:
         namesCity:
-          passAll: {$gte: 0.7}
+          passAll: {$gte: 70%}
 ```
 
 ## Right
 
-```yaml skip title="services/assistant/assistant.api.yaml"
+```yaml title="services/assistant/assistant.api.yaml"
 baseUrl: https://llm.acme.test
 ai:
   format: openai-chat
@@ -62,10 +62,10 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: "${var.model}", messages: [{role: user, content: "${example.question}"}]}
+    body: {model: "${var.model}", messages: [{role: user, content: "${var.question}"}]}
 ```
 
-```yaml skip title="services/assistant/capitals.test.yaml"
+```yaml title="services/assistant/capitals.test.yaml"
 tests:
   - id: namesTheCapital
     call: assistant#ask
@@ -80,7 +80,7 @@ tests:
     summary:
       scores:
         namesCity:
-          passAll: {$gte: 0.7}
+          passAll: {$gte: 70%}
 ```
 
 

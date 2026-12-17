@@ -66,6 +66,16 @@ impl Layer {
         }
     }
 
+    /// A test's own level: its `matrix` vars, each a literal value of one cell (D1314), then its
+    /// `vars`, which V2223 keeps apart from them.
+    pub fn test(source: &Source<'_>, test: &Node) -> Self {
+        let vars = test.get("matrix").map(Node::entries).unwrap_or_default();
+        let cell = |entry: &vc_parser::Entry| (entry.key.clone(), Def { ty: None, written: Some(entry.value.span) });
+        let mut layer = Self { all: vars.iter().map(cell).collect(), ..Self::default() };
+        layer.absorb(&Self::vars(source, test));
+        layer
+    }
+
     /// The `vars` of `node`, and the `vars` of each entry in its `profiles` list.
     pub fn vars(source: &Source<'_>, node: &Node) -> Self {
         let base = defs(source, node.get("vars")).map(|(name, ty, at)| (name, Def { ty, written: Some(at) }));

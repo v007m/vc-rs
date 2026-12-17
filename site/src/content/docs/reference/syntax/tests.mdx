@@ -89,6 +89,8 @@ A test file lives at `services/<service>/<area>.test.yaml`. Its file ID is `<ser
 | [`skip`](/vc-rs/reference/syntax/skip/) | reason, or reason + `until` | — | no | Skip with a reason |
 | [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) | reason, or reason + `until` | the file's | no | Run it, but a failure does not fail the run |
 | [`reuseOnly`](/vc-rs/reference/syntax/reuse-only/) | boolean | `false` | no | `true`: runs only when reused with `test:` |
+| `matrix` | map of lists | — | no | One instance per cell: each var's literal values, crossed with the rows |
+| `summary` | object | measured with `matrix` | no | Run-level reducers over the test's scores, gated where a matcher is written |
 
 Around `tests`, the file can set `name`, `tags`, `vars`, [`profiles`](/vc-rs/reference/syntax/profiles/), [`skip`](/vc-rs/reference/syntax/skip/), [`allowFailure`](/vc-rs/reference/syntax/allow-failure/) and the lifecycle blocks [`beforeAll`](/vc-rs/reference/syntax/before-all/), `afterAll`, [`beforeEach`](/vc-rs/reference/syntax/before-each/) and `afterEach`.
 

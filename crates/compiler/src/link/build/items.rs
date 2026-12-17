@@ -11,7 +11,7 @@ use vc_parser::Node;
 use vc_template::FakeRegistry;
 
 use super::action::Place;
-use super::{Build, Built, ai, auth, exchange, expect_status, grpc, http_retry, read};
+use super::{Build, Built, ai, auth, exchange, expect_status, grpc, http_retry, read, summary};
 use crate::link::project;
 use crate::link::project::Source;
 use crate::link::{ai_budget, ai_prices, fakes};
@@ -225,8 +225,8 @@ impl<'a> Build<'_, 'a> {
             skip: read::skip(node),
             allow_failure: read::allow_failure(node),
             standalone: !read::flag(shapes::test(), node, "reuseOnly"),
-            matrix: None,
-            summary: None,
+            matrix: summary::matrix(node),
+            summary: self.summary(source, node)?,
             span: node.span,
         }))
     }

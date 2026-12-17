@@ -37,6 +37,7 @@ mod plural_fix;
 mod renamed;
 mod rubric;
 mod scores;
+mod summary;
 mod test;
 mod test_defaults;
 mod test_words;

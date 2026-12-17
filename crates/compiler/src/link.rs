@@ -27,6 +27,7 @@ mod hooks;
 mod ids;
 mod jwt;
 mod layer;
+mod matrix;
 mod model_scores;
 mod path_rule;
 mod plugin_blocks;
@@ -48,6 +49,9 @@ mod shadow;
 mod shared;
 mod sigv4;
 mod spec_files;
+mod summary;
+mod summary_labels;
+mod summary_needs;
 mod tls;
 mod uses;
 
@@ -209,6 +213,8 @@ fn always(
     diagnostics.extend(ai_reads::check(project));
     diagnostics.extend(scores::check(project));
     diagnostics.extend(model_scores::check(project, data));
+    diagnostics.extend(summary::check(project, data));
+    diagnostics.extend(matrix::check(project, data));
     diagnostics.extend(prompt_root::check(project));
     diagnostics.extend(ai_load::check(project));
     diagnostics.extend(exchange_keys::check(project));

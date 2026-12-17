@@ -81,6 +81,14 @@ class TestBuilder(RunnableNode):
         """Runs only when another test reuses it with `reuse(…)`."""
         return self._with("reuseOnly", only)
 
+    def matrix(self, **values: Sequence[str | int | float | bool]) -> Self:
+        """One instance per cell: `matrix(model=['gpt-6', 'o3'])`, crossed with the rows."""
+        return self._with("matrix", {name: list(cell) for name, cell in values.items()}, "merge")
+
+    def summary(self, summary: ValueMap) -> Self:
+        """Run-level reducers over the test's scores: `summary({'scores': {'grounded': {…}}})`."""
+        return self._with("summary", summary)
+
 
 def test(test_id: str, name: str | None = None) -> TestBuilder:
     """A test: `test('getsCreatedUser', 'Gets a created user').call('users#get')`."""

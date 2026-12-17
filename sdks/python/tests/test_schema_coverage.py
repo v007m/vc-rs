@@ -264,6 +264,44 @@ def reason_until(key: str) -> dict[str, Thunk]:
 
 POLL = {"until": [status(200)], "every": "1s", "timeout": "30s"}
 
+ENTRY_KEYS = [
+    "ci",
+    "diff",
+    "distribution",
+    "entropy",
+    "excluded",
+    "gap",
+    "groupBaseline",
+    "groupBy",
+    "k",
+    "kappa",
+    "labels",
+    "mean",
+    "passAll",
+    "passAny",
+    "passRate",
+    "tnr",
+    "tpr",
+]
+METRIC_KEYS = ["cost", "firstTokenP50", "firstTokenP95", "firstTokenP99", "max"]
+METRIC_KEYS += ["p50", "p90", "p95", "p99", "perTokenP95"]
+FULL_SUMMARY: dict[str, Any] = {
+    "scores": {"grounded": {key: is_.gte(1) for key in ENTRY_KEYS}},
+    "overall": {"mean": is_.gte(0.8)},
+    "cluster": "source",
+    "baseline": {"cell": {"model": "o3"}, "test": "support.answers#answersWithO3"},
+    **{key: is_.lt(1) for key in METRIC_KEYS},
+}
+FULL_SUMMARY["scores"]["grounded"]["distribution"] = {
+    "reference": {"yes": 1},
+    "distance": is_.lte(0.2),
+}
+
+
+def summary_part(*path: str) -> Any:
+    return at(built(test("t").call("a").summary(FULL_SUMMARY)), "summary", *path)
+
+
 TEST_TABLES: Table = {
     "$root": same(
         [
@@ -307,6 +345,12 @@ TEST_TABLES: Table = {
     },
     "allowFailure": reason_until("allowFailure"),
     "skip": reason_until("skip"),
+    "summary": same(["baseline", "cluster", "overall", "scores", *METRIC_KEYS], summary_part),
+    "summaryEntry": same(ENTRY_KEYS, lambda: summary_part("scores", "grounded")),
+    "summaryDistribution": same(
+        ["distance", "reference"], lambda: summary_part("scores", "grounded", "distribution")
+    ),
+    "summaryBaseline": same(["cell", "test"], lambda: summary_part("baseline")),
     "authUse": SHARED["authUse"],
     "bodyExpect": SHARED["bodyExpect"],
     "command": {
@@ -363,6 +407,8 @@ TEST_TABLES: Table = {
         "repeat": lambda: built(test("t").call("a").repeat(3)),
         "retry": lambda: built(test("t").call("a").retry(2)),
         "reuseOnly": lambda: built(test("t").call("a").reuse_only()),
+        "matrix": lambda: built(test("t").call("a").matrix(model=["o3", "gpt-6"])),
+        "summary": lambda: built(test("t").call("a").summary(FULL_SUMMARY)),
         "save": lambda: built(test("t").call("a").save(id=body("$.id"))),
         "skip": lambda: built(test("t").call("a").skip("later")),
         "steps": lambda: built(test("t").steps(call("a"))),

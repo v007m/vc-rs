@@ -35,7 +35,7 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
 ```yaml skip title="services/assistant/sums.test.yaml"
@@ -66,7 +66,7 @@ apis:
   - id: ask
     method: POST
     path: /v1/chat/completions
-    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+    body: {model: o3-mini, messages: [{role: user, content: "${var.question}"}]}
 ```
 
 ```yaml skip title="services/assistant/sums.test.yaml"

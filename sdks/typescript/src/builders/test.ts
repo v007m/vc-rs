@@ -81,6 +81,16 @@ export class TestBuilder extends RunnableNode {
   reuseOnly(only = true): this {
     return this.with('reuseOnly', only);
   }
+
+  /** One instance per cell: `matrix({ model: ['gpt-6', 'o3'] })`, crossed with the rows. */
+  matrix(values: Readonly<Record<string, readonly (string | number | boolean)[]>>): this {
+    return this.with('matrix', values as Valueish, 'merge');
+  }
+
+  /** Run-level reducers over the test's scores: `summary({ scores: { grounded: {…} } })`. */
+  summary(summary: ValueMap): this {
+    return this.with('summary', summary);
+  }
 }
 
 /** A test: `test('getsCreatedUser', 'Gets a created user').call('users#get')`. */

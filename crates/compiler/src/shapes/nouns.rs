@@ -112,6 +112,10 @@ const NOUNS: &[Noun] = &[
     plain("http", "`http`"),
     plain("httpRetry", "`http.retry`"),
     plain("backoff", "`backoff`"),
+    plain("summary", "a test's `summary`"),
+    plain("summaryEntry", "a `summary` entry"),
+    plain("summaryDistribution", "`distribution`"),
+    plain("summaryBaseline", "`summary.baseline`"),
 ];
 
 fn find(title: &str) -> Option<&'static Noun> {
