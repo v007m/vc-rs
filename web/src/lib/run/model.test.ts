@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TestStatus } from '#lib/gen/vibranium/results/v1/results_pb.ts';
+import { SummaryStatus, TestStatus } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import { events } from '#lib/testing/engine.ts';
 import { apply, eventCap, startingRun, type RunView } from './model.ts';
 
@@ -68,5 +68,26 @@ describe('run model', () => {
     expect(view.dropped).toBe(eventCap * 4);
     expect(view.events.at(-1)?.who).toBe(`f${eventCap * 5 - 1}`);
     expect(view.events[0]?.who).toBe(`f${eventCap * 4}`);
+  });
+
+  it('keeps each summary as its grid in the order it came, and counts the failed ones', () => {
+    const summary = (test: string, status: SummaryStatus) => ({
+      case: 'summaryFinished' as const,
+      value: { summary: { test, status, cells: [{ label: '' }], planned: 2, ran: 2 } },
+    });
+    const view = play(
+      startingRun(),
+      summary('orders.flow#placesOrder', SummaryStatus.PASSED),
+      finished('users.crud#lists', undefined),
+      summary('users.crud#lists', SummaryStatus.FAILED),
+    );
+    expect(view.summaries.map((grid) => [grid.test, grid.status, grid.head])).toEqual([
+      ['orders.flow#placesOrder', 'passed', '2 instances'],
+      ['users.crud#lists', 'failed', '2 instances'],
+    ]);
+    expect(view.summariesFailed).toBe(1);
+    expect(view.events.at(-1)).toMatchObject({ level: 'error', who: 'users.crud#lists' });
+    expect(view.events.at(-1)?.message).toBe('summary failed');
+    expect(startingRun().summaries).toEqual([]);
   });
 });

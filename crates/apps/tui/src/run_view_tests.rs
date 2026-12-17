@@ -31,7 +31,7 @@ fn a_test_or_file_named_with_control_characters_cannot_drive_the_terminal() {
     assert_eq!(text(&file_row(&group)), "▾ users·]0;x  ✕ 1 ");
     assert_eq!(text(&test_row(&test)), "  ✕ a·]0;owned·");
     let mut buffer = Buffer::empty(Rect::new(0, 0, 80, 6));
-    detail_pane(Some(&test)).render(buffer.area, &mut buffer);
+    detail_pane(Some(&test), None).render(buffer.area, &mut buffer);
     let shown: String = buffer.content().iter().map(ratatui::buffer::Cell::symbol).collect();
     assert!(!shown.contains(['\u{1b}', '\u{7}']), "{shown}");
     for cleaned in ["a·]0;owned·", "users.crud#a·]0;owned·", "crud.test.yaml·[2J:4"] {

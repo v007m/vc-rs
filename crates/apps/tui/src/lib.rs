@@ -50,6 +50,7 @@ mod run_model;
 mod run_screen;
 mod run_view;
 mod screen;
+mod summary_view;
 mod tabs;
 mod terminal;
 mod text_area;

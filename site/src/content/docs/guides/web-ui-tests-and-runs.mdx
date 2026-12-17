@@ -81,7 +81,7 @@ Click **Run…** in the top bar, press ⌘R anywhere in Runs, or search for **Ru
 - **Profile**, **Concurrency** and **Stop at the first failure**.
 - **More options**: **Layer profiles** on top, run only tests **Changed since** a commit, set a **Seed**, **Repeat** the run, **Strict** (allowed failures fail the run), **Report files**, and **Copy** the same run as a `vc` command.
 
-The live run opens when the run starts. It shows the running tests, the counts so far, and a log of run events, newest first. **Stop** lets the cleanups run; then **Stop now** ends the work in flight.
+The live run opens when the run starts. It shows the running tests, the counts so far, and a log of run events, newest first. **Stop** lets the cleanups run; then **Stop now** ends the work in flight. A test with a `summary` (every `matrix` test has one) adds a table under **Summaries** once all its instances have run: a column per matrix cell, a row per statistic with its gate's mark, and why it failed; a failed summary shows `1 summary failed` beside the run's outcome. The HTML report shows the same tables.
 
 <Screenshot
   src="web/live"

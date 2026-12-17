@@ -4,7 +4,8 @@
 use std::collections::{HashMap, VecDeque};
 
 use vc_engine::{
-    CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, Score, TestResult, TestStatus, Totals,
+    CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, Score, SummaryGrid, SummaryResult,
+    SummaryStatus, TestResult, TestStatus, Totals, summary_grid,
 };
 
 use crate::theme::{clean, first_line};
@@ -81,6 +82,19 @@ pub struct FileGroup {
     pub tests: Vec<Finished>,
 }
 
+/// A summarised test's summary, as its grid (D1325).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SummaryLine {
+    /// The test's full ID: `support.answers#answersRefunds`.
+    pub test: String,
+    /// How it ended.
+    pub status: SummaryStatus,
+    /// Its statistics by cell, worded as the console prints them.
+    pub grid: SummaryGrid,
+    /// Why it failed or was not judged.
+    pub message: Option<String>,
+}
+
 /// One request a run sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RequestLine {
@@ -106,6 +120,8 @@ pub struct RunModel {
     pub totals: Totals,
     /// The finished tests by file, the files in the order they first finished a test.
     pub files: Vec<FileGroup>,
+    /// Each summarised test's summary, in the order they came (after the test's last instance).
+    pub summaries: Vec<SummaryLine>,
     /// The latest requests, newest last.
     pub requests: VecDeque<RequestLine>,
     /// Every request the run has sent, those [`Self::requests`] no longer keeps included.
@@ -212,8 +228,25 @@ impl RunModel {
                 }
             }
             Event::TestFinished { result } => self.finish(result),
+            Event::SummaryFinished { summary } => self.summarise(summary),
             _ => {}
         }
+    }
+
+    /// The summary of `test`, when it has one.
+    pub fn summary(&self, test: &str) -> Option<&SummaryLine> {
+        self.summaries.iter().find(|summary| summary.test == test)
+    }
+
+    fn summarise(&mut self, summary: &SummaryResult) {
+        let Some(names) = self.names.as_ref() else { return };
+        let test = names.test(summary.test).to_owned();
+        if summary.status == SummaryStatus::Failed {
+            self.totals.summaries_failed += 1;
+        }
+        let grid = summary_grid(&summary.cells, summary.status, (summary.ran, summary.planned));
+        let message = summary.failure.as_ref().map(|failure| clean(&failure.message));
+        self.summaries.push(SummaryLine { test, status: summary.status, grid, message });
     }
 
     fn finish(&mut self, result: &TestResult) {

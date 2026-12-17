@@ -1,6 +1,8 @@
 import type { RunEvent } from '#lib/gen/vibranium/engine/v1/events_pb.ts';
 import { RunStatus, type Test, type Totals } from '#lib/gen/vibranium/results/v1/results_pb.ts';
+import { summaryGrid } from '#lib/api/summary.ts';
 import { doneCount, noCounts, type Counts } from '#lib/results/status.ts';
+import type { SummaryGrid } from '#lib/results/summary.ts';
 import { describe, type EventLine } from './events.ts';
 import {
   indexPlan,
@@ -32,6 +34,10 @@ export type RunView = Readonly<{
   counts: Counts;
   /** Each finished test with its checks and exchanges, in the order they finished (D634). */
   finished: readonly Test[];
+  /** Each summarised test's summary, in the order they came (D1341). */
+  summaries: readonly SummaryGrid[];
+  /** How many summaries failed; each fails the run (D1319). */
+  summariesFailed: number;
   /** The last `eventCap` event lines, oldest first. */
   events: readonly EventLine[];
   /** How many older lines were let go to keep `events` at `eventCap`. */
@@ -58,6 +64,8 @@ export const idleRun: RunView = {
   planIndex: noPlanIndex,
   counts: zero,
   finished: [],
+  summaries: [],
+  summariesFailed: 0,
   events: [],
   dropped: 0,
 };
@@ -111,11 +119,23 @@ const steps: Partial<Record<NonNullable<RunEvent['kind']['case']>, Step>> = {
     const finished = [...view.finished, test];
     return { ...view, counts, finished, plan: markFinished(view.plan, view.planIndex, kind.value) };
   },
+  summaryFinished: (view, { kind }) => {
+    const summary = kind.case === 'summaryFinished' ? kind.value.summary : undefined;
+    if (!summary) return view;
+    const grid = summaryGrid(summary);
+    const failed = grid.status === 'failed' ? 1 : 0;
+    return {
+      ...view,
+      summaries: [...view.summaries, grid],
+      summariesFailed: view.summariesFailed + failed,
+    };
+  },
   runFinished: (view, { kind }) =>
     kind.case === 'runFinished'
       ? {
           ...view,
           counts: countsOf(kind.value.totals),
+          summariesFailed: kind.value.totals?.summariesFailed ?? view.summariesFailed,
           phase: finalPhase[kind.value.status] ?? view.phase,
         }
       : view,

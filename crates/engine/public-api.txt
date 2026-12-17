@@ -27,6 +27,7 @@ pub use vc_engine::FileKind
 pub use vc_engine::Fix
 pub use vc_engine::Gate
 pub use vc_engine::GateVerdict
+pub use vc_engine::GridRow
 pub use vc_engine::HostStats
 pub use vc_engine::InstanceId
 pub use vc_engine::JsonRenderer
@@ -63,6 +64,7 @@ pub use vc_engine::SourcePath
 pub use vc_engine::SourceSpan
 pub use vc_engine::Stat
 pub use vc_engine::Summary
+pub use vc_engine::SummaryGrid
 pub use vc_engine::SummaryMetric
 pub use vc_engine::SummaryPart
 pub use vc_engine::SummaryResult
@@ -83,6 +85,7 @@ pub use vc_engine::check_label
 pub use vc_engine::check_parts
 pub use vc_engine::coded_line
 pub use vc_engine::cut_body
+pub use vc_engine::summary_grid
 pub enum vc_engine::Admission
 pub vc_engine::Admission::Allowed
 pub vc_engine::Admission::Allowed::approved_by: core::option::Option<alloc::string::String>

@@ -7,8 +7,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
 use vc_engine::{RunReport, TestStatus, Totals};
 
-use crate::run_model::{CheckLine, FileGroup, Finished, Phase, RequestLine, RunModel};
+use crate::run_model::{CheckLine, FileGroup, Finished, Phase, RequestLine, RunModel, SummaryLine};
 use crate::run_screen::RunScreen;
+use crate::summary_view::summary_lines;
 use crate::theme::{self, clean};
 
 /// The height of the Requests pane, borders included.
@@ -21,7 +22,9 @@ pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     let [detail, requests] = Layout::vertical([Constraint::Fill(1), Constraint::Length(REQUESTS_HEIGHT)]).areas(right);
     frame.render_widget(Paragraph::new(status_line(screen.model())), status);
     draw_tests(screen, frame, tests);
-    frame.render_widget(detail_pane(screen.selected()), detail);
+    let selected = screen.selected();
+    let summary = selected.and_then(|test| screen.model().summary(&test.test));
+    frame.render_widget(detail_pane(selected, summary), detail);
     frame.render_widget(requests_pane(screen.model(), requests.height), requests);
 }
 
@@ -62,6 +65,11 @@ fn phase_spans(model: &RunModel) -> Vec<Span<'static>> {
 fn progress(word: &'static str, style: Style, model: &RunModel) -> Vec<Span<'static>> {
     let mut spans = vec![Span::styled(word, style), Span::raw(format!(" {}/{} ", model.finished(), model.planned))];
     spans.extend(counts(&model.totals, true));
+    let failed = model.totals.summaries_failed;
+    if failed > 0 {
+        let word = if failed == 1 { "summary" } else { "summaries" };
+        spans.push(Span::styled(format!("  {failed} {word} failed"), theme::FAIL));
+    }
     spans.push(Span::styled(format!("  {} requests", model.sent), theme::DIM));
     spans
 }
@@ -168,8 +176,9 @@ fn test_row(test: &Finished) -> Line<'static> {
     Line::from(spans)
 }
 
-/// The chosen test: its ID, where it is written, why it ended so, and its checks.
-fn detail_pane(test: Option<&Finished>) -> Paragraph<'static> {
+/// The chosen test: its ID, where it is written, why it ended so, its checks, and its test's
+/// summary once it has one.
+fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>) -> Paragraph<'static> {
     let Some(test) = test else {
         return Paragraph::new(Span::styled("Choose a test with ↑↓.", theme::DIM)).block(theme::pane("Test"));
     };
@@ -182,6 +191,10 @@ fn detail_pane(test: Option<&Finished>) -> Paragraph<'static> {
         lines.push(Line::default());
     }
     lines.extend(test.checks.iter().flat_map(check_lines));
+    if let Some(summary) = summary {
+        lines.push(Line::default());
+        lines.extend(summary_lines(summary));
+    }
     Paragraph::new(lines).block(theme::pane(&clean(&test.label))).wrap(Wrap { trim: false })
 }
 
