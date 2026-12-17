@@ -7,8 +7,15 @@ use crate::results::v1 as wire;
 
 #[test]
 fn totals_and_statuses_take_their_wire_form() {
-    let totals =
-        vc_model::Totals { passed: 3, failed: 1, blocked: 0, flaky: 2, skipped: usize::MAX, allowed_failures: 4 };
+    let totals = vc_model::Totals {
+        passed: 3,
+        failed: 1,
+        blocked: 0,
+        flaky: 2,
+        skipped: usize::MAX,
+        allowed_failures: 4,
+        summaries_failed: 0,
+    };
     let sent = wire::Totals::from(totals);
     assert_eq!((sent.passed, sent.failed, sent.flaky, sent.skipped), (3, 1, 2, u32::MAX));
     assert_eq!(sent.allowed_failures, 4);

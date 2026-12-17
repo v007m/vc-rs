@@ -50,7 +50,14 @@ pub fn file_and_test() -> (FileId, TestId) {
 
 pub fn instance(index: u32, needs: &[u32]) -> Instance {
     let needs: Needs = acts(needs).into_iter().collect();
-    Instance { id: InstanceId::new(index), test: file_and_test().1, example_row: None, repeat_index: 0, needs }
+    Instance {
+        id: InstanceId::new(index),
+        test: file_and_test().1,
+        example_row: None,
+        repeat_index: 0,
+        cell: None,
+        needs,
+    }
 }
 
 pub fn planned_file(before_all: Vec<PlannedAction>, instances: Vec<Instance>, after_all: &[u32]) -> Arc<PlannedFile> {

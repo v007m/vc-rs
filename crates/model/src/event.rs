@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use crate::{
-    ActionId, ActionOutcome, CheckResult, CleanupRecord, Exchange, Failure, FileId, OwnerKey, RunStatus, TestResult,
-    Totals,
+    ActionId, ActionOutcome, CheckResult, CleanupRecord, Exchange, Failure, FileId, OwnerKey, RunStatus, SummaryResult,
+    TestResult, Totals,
 };
 
 /// Everything observable about a run, in the order it happened (D103).
@@ -97,6 +97,12 @@ pub enum Event {
     TestFinished {
         /// The result.
         result: TestResult,
+    },
+    /// A test's summary was reduced, after the test's last `TestFinished` (and its baseline
+    /// test's); the redactor has masked its labels and names (D1318, D1323).
+    SummaryFinished {
+        /// The result.
+        summary: Box<SummaryResult>,
     },
     /// The run ended.
     RunFinished {

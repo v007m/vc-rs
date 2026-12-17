@@ -85,7 +85,7 @@ pub(super) async fn run(fixture: Fixture, plan: Plan, options: RunOptions, inter
 }
 
 pub(super) fn totals([passed, failed, blocked, flaky, skipped]: [usize; 5]) -> Totals {
-    Totals { passed, failed, blocked, flaky, skipped, allowed_failures: 0 }
+    Totals { passed, failed, blocked, flaky, skipped, allowed_failures: 0, summaries_failed: 0 }
 }
 
 #[tokio::test(start_paused = true)]

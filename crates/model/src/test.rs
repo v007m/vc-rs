@@ -6,6 +6,7 @@ use crate::{
     HookRef, Lifecycle, Loop, Method, Owner, Poll, Retry, SaveSpec, Skip, SourceSpan, Sym, Tag, Template, TestId,
     VarDefs, VarName,
 };
+use crate::{Matrix, Summary};
 
 /// One test file: what its tests share.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +72,10 @@ pub struct Test {
     pub allow_failure: Option<AllowFailure>,
     /// Not `reuseOnly`; true when not written.
     pub standalone: bool,
+    /// `matrix` (D1314).
+    pub matrix: Option<Matrix>,
+    /// `summary` (D1300), or the measured-only summary a `matrix` implies (D1317).
+    pub summary: Option<Box<Summary>>,
     /// The whole item.
     pub span: SourceSpan,
 }

@@ -70,8 +70,14 @@ fn a_row_a_template_gave_binds_as_data_and_is_never_rendered_again() {
     let inputs = fixture::inputs(&[("TOKEN", "t-1")]).with_examples(rows);
     let cx = fixture.cx_with(ActionExecutors::new(), inputs);
     for (row, expected) in [(1, json!("${env.TOKEN}")), (2, json!(null))] {
-        let instance =
-            Instance { id: InstanceId::new(0), test, example_row: Some(row), repeat_index: 0, needs: Needs::default() };
+        let instance = Instance {
+            id: InstanceId::new(0),
+            test,
+            example_row: Some(row),
+            repeat_index: 0,
+            cell: None,
+            needs: Needs::default(),
+        };
         let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
         let owner = OwnerKey::Instance(InstanceId::new(0));
         let request = ActionRequest { action, owner, cx: Arc::clone(&cx), frame };
@@ -97,8 +103,14 @@ fn a_column_is_a_var_below_the_tests_own_vars() {
     let probe = fixture.value("${var.term}:${var.page}:${example.term}");
     let cx = fixture.cx(ActionExecutors::new());
     for (at, expected) in [(0, "ana:own:ana"), (1, "bo:own:bo")] {
-        let instance =
-            Instance { id: InstanceId::new(0), test, example_row: Some(at), repeat_index: 0, needs: Needs::default() };
+        let instance = Instance {
+            id: InstanceId::new(0),
+            test,
+            example_row: Some(at),
+            repeat_index: 0,
+            cell: None,
+            needs: Needs::default(),
+        };
         let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
         let request =
             ActionRequest { action, owner: OwnerKey::Instance(InstanceId::new(0)), cx: Arc::clone(&cx), frame };

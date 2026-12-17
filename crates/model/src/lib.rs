@@ -40,6 +40,7 @@ mod host_pattern;
 mod ids;
 mod json_text;
 mod labels;
+mod matrix;
 mod names;
 mod outcome;
 mod plan;
@@ -53,6 +54,8 @@ mod secrets;
 mod source;
 mod span;
 mod strings;
+mod summary;
+mod summary_result;
 mod template;
 mod test;
 mod tls;
@@ -99,9 +102,10 @@ pub use hooks::{HookModule, HookModules, import_paths};
 pub use host_pattern::{HostPattern, HostPatternError};
 pub use ids::{ActionId, ApiId, AuthId, DatasetId, FileId, ProfileId, SourceFileId, TestId, TlsClientId, VarName};
 pub use labels::{InstanceLabels, instance_marks};
+pub use matrix::{MATRIX_CELLS, MATRIX_VARS, Matrix, scalar_text};
 pub use names::{Location, Names, Planned, check_detail, check_label, check_label_of, check_parts};
 pub use outcome::{ActionOutcome, CleanupRecord, Failure, OwnerKey, RunStatus, TestResult, TestStatus, Totals};
-pub use plan::{Instance, InstanceId, Needs, Plan, PlannedAction, PlannedFile, SkippedTest};
+pub use plan::{Instance, InstanceId, Needs, Plan, PlannedAction, PlannedFile, PlannedSummary, SkippedTest};
 pub use printable::{one_line, printable};
 pub use program::Program;
 pub use protocol::{AllowedKeys, PROTOCOL_KEYS, PROTOCOL_NEEDS, Protocol, ProtocolKeys, STREAM_SHAPES, StreamShape};
@@ -118,6 +122,11 @@ pub use source::{
 };
 pub use span::{Pos, SourceSpan};
 pub use strings::{StringTable, Sym};
+pub use summary::{Baseline, CiLevel, Distribution, GateUnit, Reducer, Summary, SummaryEntry, SummaryMetric};
+pub use summary_result::{
+    CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, SampleCounts, Stat, SummaryPart,
+    SummaryResult, SummaryStatus,
+};
 pub use template::{
     CelProgram, CelSource, Namespace, Part, Path, PipeCall, Reference, ScalarSource, ScalarStyle, Segment,
     StatusPattern, Template, TemplateValue,

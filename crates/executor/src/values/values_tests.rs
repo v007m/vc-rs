@@ -273,8 +273,14 @@ fn an_instance_binds_its_iteration_and_example_row() {
     fixture.test_mut(test).repeat = 3;
     let probe = fixture.value("${example.name}:${iteration.index}/${iteration.count}");
     let cx = fixture.cx(ActionExecutors::new());
-    let instance =
-        Instance { id: InstanceId::new(0), test, example_row: Some(1), repeat_index: 1, needs: Needs::default() };
+    let instance = Instance {
+        id: InstanceId::new(0),
+        test,
+        example_row: Some(1),
+        repeat_index: 1,
+        cell: None,
+        needs: Needs::default(),
+    };
     let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
     let owner = OwnerKey::Instance(InstanceId::new(0));
     assert_eq!(render(&cx, (action, owner), frame, &probe), Ok(json!("b:2/3")));
@@ -288,8 +294,14 @@ fn examples_from_a_file_do_not_render_yet() {
     fixture.test_mut(test).examples = Some(Examples::File(fixture::literal("rows.csv")));
     let probe = fixture.value("x");
     let cx = fixture.cx(ActionExecutors::new());
-    let instance =
-        Instance { id: InstanceId::new(0), test, example_row: Some(0), repeat_index: 0, needs: Needs::default() };
+    let instance = Instance {
+        id: InstanceId::new(0),
+        test,
+        example_row: Some(0),
+        repeat_index: 0,
+        cell: None,
+        needs: Needs::default(),
+    };
     let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
     let error = render(&cx, (action, OwnerKey::Instance(InstanceId::new(0))), frame, &probe).unwrap_err();
     assert!(error.message.contains("later milestone"), "{}", error.message);
@@ -463,8 +475,14 @@ fn iteration_count_follows_repeat_from_the_command_line() {
         let test = fixture.test(vec![action], None);
         fixture.test_mut(test).repeat = 2;
         let probe = fixture.value("${iteration.index}/${iteration.count}");
-        let instance =
-            Instance { id: InstanceId::new(0), test, example_row: None, repeat_index: 2, needs: Needs::default() };
+        let instance = Instance {
+            id: InstanceId::new(0),
+            test,
+            example_row: None,
+            repeat_index: 2,
+            cell: None,
+            needs: Needs::default(),
+        };
         let owner = OwnerKey::Instance(InstanceId::new(0));
         let frame = Frame { instance: Some(Arc::new(instance)), ..Frame::default() };
         let cx = fixture.cx_with(ActionExecutors::new(), fixture::inputs(&[]).with_repeat(repeat));

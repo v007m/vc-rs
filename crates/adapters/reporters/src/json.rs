@@ -87,6 +87,9 @@ impl JsonReporter {
                 ("cleanupsAbandoned", json!({"owner": encode::owner(names, *owner), "cleanups": cleanups}))
             }
             Event::TestFinished { .. } => ("testFinished", self.test()),
+            Event::SummaryFinished { summary } => {
+                ("summaryFinished", json!({"test": names.test(summary.test), "status": summary.status.key()}))
+            }
             Event::RunFinished { status, totals } => {
                 ("runFinished", json!({"status": encode::run_status(*status), "totals": encode::totals(*totals)}))
             }

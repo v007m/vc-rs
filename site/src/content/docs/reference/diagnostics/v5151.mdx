@@ -1,0 +1,105 @@
+---
+title: "V5151 — A summary gate could not be computed"
+description: "A gate in a test's summary had no number to judge, so it fails: a gate that cannot be checked never passes silently."
+sidebar:
+  label: "V5151 A summary gate could not be computed"
+  order: 5151
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5151` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+A gate in a test's `summary` had no number to judge, so it fails: a gate that cannot be checked never passes
+silently. The message names the cause. Every sample was an error, or the instances ran without scoring the label (an
+earlier step failed). A `ci` gate had fewer than 2 units (rows, clusters, or samples without `examples`), so there is
+no interval. Every row had fewer samples than `k`, as when `--repeat 2` runs a test with `k: 3`. Or no call measured a
+metric. Here the test asks one question once, so a `ci` gate has one sample and no interval.
+
+## Wrong
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+```
+
+```yaml skip title="services/assistant/capitals.test.yaml"
+tests:
+  - id: namesTheCapital
+    call: assistant#ask
+    examples:
+      - {question: What is the capital of France?, city: Paris}
+    expect:
+      status: 200
+      scores:
+        namesCity: {scorer: match, mode: contains, value: "${example.city}", threshold: 1}
+    summary:
+      scores:
+        namesCity:
+          passRate: {$gte: 0.8}
+          ci: 90
+```
+
+## Right
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+```
+
+```yaml skip title="services/assistant/capitals.test.yaml"
+tests:
+  - id: namesTheCapital
+    call: assistant#ask
+    examples:
+      - {question: What is the capital of France?, city: Paris}
+      - {question: What is the capital of Norway?, city: Oslo}
+      - {question: What is the capital of Peru?, city: Lima}
+      - {question: What is the capital of Kenya?, city: Nairobi}
+      - {question: What is the capital of Chile?, city: Santiago}
+    expect:
+      status: 200
+      scores:
+        namesCity: {scorer: match, mode: contains, value: "${example.city}", threshold: 1}
+    summary:
+      scores:
+        namesCity:
+          passRate: {$gte: 0.8}
+          ci: 90
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5151
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

@@ -173,6 +173,9 @@ impl Redactor {
                 cleanup.outcome = outcome_masked(&masking, cleanup.outcome).await;
                 Event::CleanupFinished { cleanup }
             }
+            Event::SummaryFinished { summary } => {
+                Event::SummaryFinished { summary: Box::new(crate::summary_mask::masked(&masking, *summary).await) }
+            }
             unmasked @ (Event::RunStarted { .. }
             | Event::FileStarted { .. }
             | Event::FileFinished { .. }

@@ -199,6 +199,7 @@ fn run_row(row: &SqlRow<'_>) -> rusqlite::Result<RunRow> {
         skipped: count(15)?,
         flaky: count(16)?,
         allowed_failures: count(17)?,
+        summaries_failed: 0,
     };
     let call = call_summary(row)?;
     Ok(RunRow { id: RunId::new(row.get(0)?), start, finished_ms: row.get(2)?, status, totals, call })

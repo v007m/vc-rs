@@ -159,7 +159,7 @@ impl<'p> Expander<'p> {
     fn instance(&mut self, test: TestId, example_row: Option<u32>, repeat_index: u32) -> Instance {
         let id = InstanceId::new(self.next);
         self.next += 1;
-        Instance { id, test, example_row, repeat_index, needs: Needs::default() }
+        Instance { id, test, example_row, repeat_index, cell: None, needs: Needs::default() }
     }
 
     /// Every (example row, repeat) of `test`, rows outermost.

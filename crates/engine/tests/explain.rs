@@ -53,8 +53,9 @@ const PENDING: [Code; 0] = [];
 
 /// The codes reserved before the check that reports them lands (spec review P0): their pages show
 /// the planned wrong and right spelling and are not held to `check`. A code leaves the list when
-/// its package makes its wrong example report it.
-const RESERVED: [Code; 0] = [];
+/// its package makes its wrong example report it. The summary and matrix codes (E7, #178) wait
+/// for the compiler to read `summary` and `matrix`.
+const RESERVED: [Code; 6] = [Code::V2222, Code::V2223, Code::V4026, Code::V5150, Code::V5151, Code::V5152];
 
 /// The codes about what an `http.tls` file holds, which a page's project cannot write out.
 const ON_DISK: [Code; 4] = [Code::V2011, Code::V2012, Code::V3107, Code::V3108];

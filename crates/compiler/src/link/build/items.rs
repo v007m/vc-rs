@@ -225,6 +225,8 @@ impl<'a> Build<'_, 'a> {
             skip: read::skip(node),
             allow_failure: read::allow_failure(node),
             standalone: !read::flag(shapes::test(), node, "reuseOnly"),
+            matrix: None,
+            summary: None,
             span: node.span,
         }))
     }

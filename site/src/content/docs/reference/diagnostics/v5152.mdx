@@ -1,0 +1,105 @@
+---
+title: "V5152 — A summary left samples out or was not judged"
+description: "A test's summary is reported, but not all of it counted."
+sidebar:
+  label: "V5152 A summary left samples out or was not judged"
+  order: 5152
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5152` |
+| Category | V5xxx: Run time |
+| Severity | warning |
+| Certain fix | — (help: gate `excluded`) |
+
+A test's summary is reported, but not all of it counted. Samples whose scorer could not tell (`unknown`) or could not
+score (`error`), and instances that did not score the label, are left out of every reducer and counted beside it; a
+gate left with only unknown samples holds. A summary is partial, its gates not judged, when the run did not take every
+planned instance: `:n` picked some, `--var` narrowed the matrix cells, the run was cancelled, or instances were
+blocked or skipped. A `diff` is not judged when its baseline test did not run in full. The warning gives the counts.
+Gate `excluded` to fail when too many samples are left out. Here one row's expected value is not a number, so its
+`numeric` score is an error and the row is left out.
+
+## Wrong
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+```
+
+```yaml skip title="services/assistant/sums.test.yaml"
+tests:
+  - id: addsNumbers
+    call: assistant#ask
+    examples:
+      - {question: What is 2 + 2?, sum: 4}
+      - {question: What is 3 + 5?, sum: eight}
+    repeat: 3
+    expect:
+      status: 200
+      scores:
+        sum: {scorer: numeric, value: "${example.sum}", threshold: 1}
+    summary:
+      scores:
+        sum:
+          mean: {$gte: 0.9}
+```
+
+## Right
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: o3-mini, messages: [{role: user, content: "${example.question}"}]}
+```
+
+```yaml skip title="services/assistant/sums.test.yaml"
+tests:
+  - id: addsNumbers
+    call: assistant#ask
+    examples:
+      - {question: What is 2 + 2?, sum: 4}
+      - {question: What is 3 + 5?, sum: 8}
+    repeat: 3
+    expect:
+      status: 200
+      scores:
+        sum: {scorer: numeric, value: "${example.sum}", threshold: 1}
+    summary:
+      scores:
+        sum:
+          mean: {$gte: 0.9}
+          excluded: {$lte: 10%}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5152
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

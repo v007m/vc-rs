@@ -2011,6 +2011,19 @@ Round 152 (17 December 2026; E6 judge and embedding scorers under D1152; E6 desi
 | D1298 | Judge docs | One guide page, `ai/llm-as-judge`, after Scorers in "Evaluating AI": methods, judge apis and the `prompt` root, rubrics (the 13 presets rendered at build time from `crates/parser/rubrics/*.yaml` by `RubricPresets.astro`, so the page and the binary never drift), modes, samples and logprobs, unknown and errors, embeddings, biases and their mitigations, calibrating by hand (D1252), budget, verdict cache, load runs, reproducibility, security and sources. `scorers` gains a short section that points to it, with the caution that a judge can refuse or answer off-format | — |
 | D1299 | Rubric files in docs examples | The docs example check reads a block titled `rubrics/<name>.yaml` as a whole file of the page's project, as it does a definition file, so a page's test that names a project rubric is checked against it (V2220 when the rubric is missing) | — |
 
+Round 153 (18 December 2026; E7 `summary` reducers and `matrix` under D1153; E7 design §15):
+
+| # | Topic | Decision | Supersedes |
+| --- | --- | --- | --- |
+| D1300 | `summary` shape | A test's `summary` holds `scores` (by `expect.scores` label), `overall`, the metrics `cost`, `p50`, `p90`, `p95`, `p99`, `max`, `firstTokenP50`, `firstTokenP95`, `firstTokenP99`, `perTokenP95`, and the settings `cluster` and `baseline`. A label must be a score on the test's body after merging (V2222) | refines D1153 |
+| D1301 | Measured and gated | Every entry measures rows, samples, exclusions, `passRate` and `mean`. A key whose value is an ordering matcher (`$lt`, `$lte`, `$gt`, `$gte`; V2306 otherwise) gates. Every value is literal (V2302), so `vc check` knows each gate. Shares take `90%` | — |
+| D1314 | `matrix` | `matrix: {var: [literal scalars]}`, at most 8 vars and 64 cells; the cartesian product, first var outermost. A cell's values are vars at the test's `vars` level; the same name in `vars` is V2223; hiding an example column is V4019 | refines D850 |
+| D1319 | Failing the test | `SummaryStatus` is passed, failed, allowedFailure or partial. A failed one adds to `Totals.summaries_failed`, which `failures()` counts, so the run exits 1 with no new code. `allowFailure`, `--strict` and `--bail` apply. Instance statuses do not change | implements D1153 |
+| D1323 | Event and wire | `Event::SummaryFinished { summary: Box<SummaryResult> }`, numbers as `Number`. Proto: `results.v1.Summary` and friends, `Totals.summaries_failed = 7`, `Test.cell`; `engine.v1.RunEvent.summary_finished = 18`, `RunReport.summaries`, `PlannedInstance.cell` | — |
+| D1328 | Codes | V2222, V2223, V4026, V5150, V5151 and V5152 as in the E7 design §9; V2211, V2103, V2213, V2214, V2301, V2302, V2306, V2003 and V4019 are extended | — |
+| D1331 | Category pointers | `ScorerKeys.category` is a JSON pointer into a score's `raw` whose `*` segment takes every item of a list: `/extracted` for `choice`, `/judge/samples/*/verdict` for `judge` (one category per judge sample), empty for the verdict word. One generic reader serves every scorer | refines D1309 |
+| D1332 | Model refinements | `passAny: 3` (a whole number) is kept as `SummaryEntry.measured` with `k: 3`; a matcher goes in `gates`. `Test.summary` is boxed. A matrix's implied summary (D1317) is `Summary::measured(span)` with no entries. The cell label is folded into `InstanceLabels`' per-instance slot, so `Names` keeps its size. Until the wire types land (PR 8), the server leaves `SummaryFinished` off the wire and the json reporter writes only its test and status | — |
+
 ## Open
 
 All decisions needed for the PRD and technical design are settled. The language is decided by the spike (D6, D36, D37, D41).

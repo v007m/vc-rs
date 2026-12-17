@@ -765,6 +765,22 @@ pub struct Score { pub scorer: String, pub value: Option<Number>, pub verdict: V
 /// model score's block (cached ones count only as cached) into the summary's `judges: N calls · M cached · $cost · K unknown · R refused`
 /// line, the json summary's, CTRF's `results.extra` and the HTML summary's `judges` object; JUnit adds `.model`, `.rubricHash`, `.cached`.
 
+/// `summary` and `matrix` on a test (E7, D1300–D1330; `model/src/summary.rs`, `matrix.rs`, `summary_result.rs`): `Test.summary:
+/// Option<Box<Summary>>` and `Test.matrix: Option<Matrix>`. `Reducer` (12 words) and `SummaryMetric` (10) are word tables with
+/// `ALL`, `key`, `from_key` and `unit() -> GateUnit { Share, Plain, Duration }`; `CiLevel` is 80, 90, 95 or 99. `ScorerKeys.category`
+/// is a pointer into a score's `raw` for its categories (`/extracted` for `choice`, `/judge/samples/*/verdict` for `judge`, a `*`
+/// taking every item; empty for the verdict word, D1309). `Matrix::cell(i)`, `label(i)` (`model=gpt-6 · temperature=0`),
+/// `find`, `replaced` (a baseline cell) and `narrowed` (`--var`, compared as text) number cells with the first var outermost.
+pub struct Summary { pub scores: IndexMap<String, SummaryEntry>, pub overall: Option<SummaryEntry>, pub metrics: IndexMap<SummaryMetric, Matcher>, pub cluster: Option<String>, pub baseline: Option<Baseline>, pub span: SourceSpan }
+pub struct SummaryEntry { pub gates: IndexMap<Reducer, Matcher>, pub measured: Vec<Reducer>, pub ci: Option<CiLevel>, pub k: Option<u32>, pub group_by: Option<String>, pub group_baseline: Option<Value>, pub distribution: Option<Distribution>, pub labels: Option<String>, pub span: SourceSpan } // measured: passAny/passAll written as k
+pub enum Baseline { Cell(IndexMap<String, Value>), Test(TestId) }
+pub struct Matrix { pub vars: IndexMap<String, Vec<Value>> }
+/// `Event::SummaryFinished { summary: Box<SummaryResult> }` (D1323): `SummaryResult { test, status: SummaryStatus, cells: Vec<CellSummary>,
+/// failure, planned, ran }`, each cell's `EntrySummary { label, counts: SampleCounts, stats: Vec<Stat>, groups, shares }`, `MetricSummary`
+/// and `Gate { target, expected, judged: Judged, actual, verdict: GateVerdict, code }`; numbers are `Number`, so events stay `Eq`. The
+/// redactor masks cell labels, group and category names and the failure (`executor/src/summary_mask.rs`). `Totals.summaries_failed`
+/// (`summariesFailed`) counts in `failures()`, not in `total()`, and `summary()` ends `· 1 summary failed` (D1319).
+
 /// Vars set at one level; the executor stacks levels at run time (see Vars, templates and CEL).
 pub struct VarDefs { pub values: IndexMap<VarName, TemplateValue>, pub by_profile: IndexMap<ProfileId, IndexMap<VarName, TemplateValue>> }
 ```
@@ -949,6 +965,8 @@ pub struct Plan {
     pub skipped: Vec<SkippedTest>,       // test and reason; reported with the `Skipped` state, never run (D126); also in its `PlannedFile::skipped`, reported as that file starts and counted in its totals
     pub allowed_failures: BTreeMap<TestId, AllowFailure>,  // tests that run whose `allowFailure` holds: own, else the file's (D248)
     pub repeated: BTreeSet<TestId>,      // tests that run more than once a row (`repeat` or `--repeat`), so a `:n` that picks only the first still labels its repeat (D316)
+    pub cell_names: BTreeMap<(TestId, u32), String>,  // each matrix cell's label, `model=gpt-6 · temperature=0` (D1315)
+    pub summaries: BTreeMap<TestId, PlannedSummary>,  // tests with a `summary`: `{ baseline: Option<TestId>, partial: bool }` (D1318, D1320)
 }
 
 pub struct PlannedAction { pub action: ActionId, pub needs: Needs }  // a shared action, and the earlier ones it reads
@@ -965,6 +983,7 @@ pub struct Instance {
     pub test: TestId,
     pub example_row: Option<u32>,    // 0-based
     pub repeat_index: u32,           // 0-based
+    pub cell: Option<u32>,           // the matrix cell, 0-based; labels read `[model=gpt-6, row 2, repeat 3]` (D1315)
     pub needs: Needs,                // shared actions this instance reads: decides which are blocked by a failure
 }
 ```
@@ -1852,6 +1871,8 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2219 | error | A model score's api cannot serve it (D1234, D1235, D1242, D1243): no `ai` block; `logprobs: true` on a format that reads no logprobs, or an `embedding` api whose format reads no vectors; a judge api that reads no `prompt.*`; a judge api with `expect`, `save`, `cleanup`, `poll`, `stream` or `cache` (`link/model_scores.rs`) | `ai: {format: openai-chat}` when the block is missing; `samples: 20` for logprobs |
 | V2220 | error | A rubric is unknown, malformed or ambiguous (D1236–D1239): an unknown ID, a bad key or `output`, a label score outside [0, 1], a project rubric named like a preset, or a rubric that `needs` an input the entry does not give (`parser/src/rubric/`, `link/rubrics.rs`, `link/model_scores.rs`) | the nearest preset or project rubric (suggested); a missing input's key (suggested) |
 | V2221 | error | `${prompt.*}` outside an api a model score names, or a step, test, mix entry or `cleanup` that calls such an api (D1234; the template roots' `LIMITED` table, `link/prompt_root.rs`) | — (help: a judge api is called by a `judge` score, not a step) |
+| V2222 | error | A `summary` value does not fit its test (D1300, D1305, D1307, D1311): a `summary.scores` label that is no `expect.scores` label of the test's body after merging, `ci` not 80, 90, 95 or 99, `k` below 1 or above the literal `repeat`, `ci` beside a `passAny`/`passAll` gate without `examples`, `distribution.reference` shares not summing to 1, `overall.passRate` with no gating entry (`link/summary.rs`) | the closest label (suggested); `repeat: <k>` (suggested) |
+| V2223 | error | A `matrix` or `baseline` does not fit (D1310, D1314): an empty or duplicate value list, a value that is not a scalar, more than 8 vars or 64 cells, a matrix var also in the test's `vars`, a baseline cell not in the matrix, both or neither of `cell` and `test`, a baseline test that is this test or has other `examples` or another matrix (`link/matrix.rs`) | a duplicate value is deleted |
 | V2301 | error | Invalid duration, size or rate (`500` instead of `500ms`; `0.01` instead of `1%`); a unit on a load threshold of `rps` or `iterations`, which count per second (D959) | a size gets its unit; a duration offers `ms` and `s` to choose from; a share written as a rate becomes a percentage (D887) |
 | V2302 | error | Wrong value type (`"3"` for an integer; one text where a list of text goes, with a certain wrap fix, D954; a map or a list where the other goes says what to write, "`notify` takes a list: write `notify: [{slack: …}]`", D962); also wrong generator arguments or settings, a named generator given arguments (D174), an `$extend` base that is no template, and a `reports.formats` name that is an installed plugin other than a reporter (from `vc check`, which reads the manifest); a load file with `mix: []` (D959) | convert |
 | V2303 | error | Invalid status code or class, or an empty status map or list; or a status of the wrong kind for the api's type: a gRPC code (`NOT_FOUND`) on another type, or an HTTP code or class on a `grpc` api (D824, lint `StatusKinds`) | an upper-case class (`2XX`) is written `2xx` (D861) |
@@ -1914,6 +1935,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4023 | warning | An `http` api with an `ai` block asks for a streamed answer (`stream: true` in its body, or a path ending in `:streamGenerateContent`), which its format cannot read whole (D1175, `lint/ai.rs`) | ``Make the api `type: sse` `` is certain (none on a flow-map api) |
 | V4024 | warning | A score entry's `threshold` beside a literal `weight: 0`: the entry is measured only, so the threshold gates nothing (D1195, D1209, `lint/scores.rs`) | — (help: remove `weight: 0` to gate, or `threshold` to measure only) |
 | V4025 | warning | A `judge` score's judge api sends the same literal `body.model` to the same host as the api it scores (D1251, D1266; `lint/scores.rs`); a judge that is the api it scores is already V2219 or V2221 | — (help: judges prefer their own answers; use another model family) |
+| V4026 | warning | A reducer needs repeated samples the test does not take (D1307, D1309): `passAny` or `passAll` on a test whose literal `repeat` is 1, or `entropy` without `groupBy` and with one sample per row | — (help: set `repeat: 5` or more) |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |
@@ -1961,6 +1983,9 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V5147 | warning | A model score is `unknown`: the judge answered `unknown`, no sample was decided, the run's judge budget is spent, or the run is a load run. It never fails its call, even when it gates; the run summary counts it (D1247) | — |
 | V5148 | warning | The run's judge budget (`ai.budget`) is spent; later model scores are `unknown`. Given once per run (D1246) | — (help: raise `ai.budget` in the config, or for one run with `--set ai.budget.calls=…`, or lower `samples`) |
 | V5149 | warning | A judge asked for logprobs (`logprobs: true`) answered without them; the score is read from the verdict in its text (D1242) | — (help: add `logprobs: true` and `top_logprobs` to the judge api's body) |
+| V5150 | failure | A summary gate failed (D1305, D1319): the gate, its cell, the number judged (the point, or with `ci` the interval's bound) and the bound; the summary fails and the run exits 1, its instances keep their statuses | — |
+| V5151 | failure | A summary gate could not be computed (D1303, D1313): no data left with errors or missing samples, fewer than 2 units for a `ci` gate, every row shorter than `k`, or a metric no call measured; it fails (D1194) | — |
+| V5152 | warning | A summary left samples out or was not judged (D1303, D1320): unknown-only gates (they hold, D1247), excluded samples, a partial summary (`:n`, `--var` cell narrowing, cancellation, blocked or skipped instances), a baseline that did not run in full | — (help: gate `excluded`) |
 V2007, V3205, V3206, V3207, V3208, V5128 and V5129 are retired (D851, D846, D855, D921); their numbers are not reused.
 
 V3204 is new: the skip-reason example that silently lost `see #212` showed that an unquoted `  # ` inside a value is an easy mistake, and the parser can see it (a comment that starts mid-value on a line whose value looks cut). The parser flags a one-line plain value that resolves to text, followed by `  #` when the `#` is directly followed by a non-space (`#212`) or the value ends with a comma; typed values (`retries: 3 #max`, `enabled: true #flag`) are never flagged. The fix double-quotes the value and the comment together; it is a suggestion, not a certain fix, because the `#` may really start a comment.

@@ -40,6 +40,7 @@ mod score_mask;
 mod seeded;
 mod shell;
 mod slots;
+mod summary_mask;
 mod values;
 
 pub use action::{

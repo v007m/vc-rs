@@ -54,15 +54,35 @@ fn totals_count_each_status_in_its_own_field() {
             totals.add(status);
         }
     }
-    assert_eq!(totals, Totals { passed: 1, failed: 2, blocked: 3, flaky: 4, skipped: 5, allowed_failures: 6 });
+    let counted =
+        Totals { passed: 1, failed: 2, blocked: 3, flaky: 4, skipped: 5, allowed_failures: 6, summaries_failed: 0 };
+    assert_eq!(totals, counted);
     assert_eq!((totals.total(), totals.failures()), (21, 5), "an allowed failure does not fail the run (D248)");
 }
 
 #[test]
 fn merged_totals_add_field_by_field() {
-    let mut totals = Totals { passed: 1, failed: 2, blocked: 3, flaky: 4, skipped: 5, allowed_failures: 6 };
-    totals.merge(Totals { passed: 10, failed: 20, blocked: 30, flaky: 40, skipped: 50, allowed_failures: 60 });
-    assert_eq!(totals, Totals { passed: 11, failed: 22, blocked: 33, flaky: 44, skipped: 55, allowed_failures: 66 });
+    let totals = |n: usize| Totals {
+        passed: n,
+        failed: 2 * n,
+        blocked: 3 * n,
+        flaky: 4 * n,
+        skipped: 5 * n,
+        allowed_failures: 6 * n,
+        summaries_failed: 7 * n,
+    };
+    let mut merged = totals(1);
+    merged.merge(totals(10));
+    assert_eq!(merged, totals(11));
+}
+
+#[test]
+fn a_failed_summary_fails_the_run_but_counts_no_instance() {
+    let totals = Totals { passed: 3, failed: 1, summaries_failed: 1, ..Totals::default() };
+    assert_eq!((totals.total(), totals.failures()), (4, 2), "D1319");
+    assert_eq!(totals.summary(), "3 passed · 1 failed · 1 summary failed");
+    let two = Totals { passed: 3, summaries_failed: 2, ..Totals::default() };
+    assert_eq!(two.summary(), "3 passed · 2 summaries failed");
 }
 
 #[test]

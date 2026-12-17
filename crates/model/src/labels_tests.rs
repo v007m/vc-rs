@@ -11,6 +11,7 @@ fn plan(slots: &[(Option<u32>, u32)], names: &[(u32, &str)]) -> (Plan, TestId) {
         test,
         example_row,
         repeat_index,
+        cell: None,
         needs: Needs::default(),
     };
     let instances = slots.iter().enumerate().map(instance).collect();
@@ -73,4 +74,17 @@ fn the_first_repeat_picked_alone_still_names_its_repeat() {
 fn a_row_name_cannot_drive_the_terminal() {
     let shown = suffixes(&[(Some(0), 0)], &[(0, "\u{1b}]0;pwned\u{7}\u{1b}[2J \u{202e}evil\nnext")]);
     assert_eq!(shown, [" › \u{fffd}]0;pwned\u{fffd}\u{fffd}[2J \u{fffd}evil\u{fffd}next"]);
+}
+
+#[test]
+fn a_matrix_cell_comes_first_in_the_marks() {
+    let (mut plan, test) = plan(&[(Some(1), 0), (Some(1), 1)], &[(1, "Oslo")]);
+    for (n, instance) in plan.files[0].instances.iter_mut().enumerate() {
+        instance.cell = Some(u32::try_from(n).unwrap());
+    }
+    plan.cell_names.insert((test, 0), "model=gpt-6".to_owned());
+    plan.cell_names.insert((test, 1), "model=\u{1b}[2Jo3".to_owned());
+    let labels = InstanceLabels::new(&plan);
+    assert_eq!(labels.suffix(test, Some(InstanceId::new(0))), " › Oslo [model=gpt-6, repeat 1]");
+    assert_eq!(labels.suffix(test, Some(InstanceId::new(1))), " › Oslo [model=\u{fffd}[2Jo3, repeat 2]");
 }

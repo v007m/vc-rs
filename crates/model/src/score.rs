@@ -58,11 +58,14 @@ pub struct ScorerKeys {
     /// Whether a model scores: the score asks an api the entry names, so it settles after the
     /// call's other checks (D1232).
     pub model: bool,
+    /// Where a score's categories are, for `entropy` and `distribution` (D1309): a JSON pointer
+    /// into its `raw`, whose `*` segment takes every item of a list; empty for the verdict word.
+    pub category: &'static str,
 }
 
 /// The keys of a scorer that reads a model's text.
 const fn text(allowed: &'static [&'static str], required: &'static [&'static str]) -> ScorerKeys {
-    ScorerKeys { allowed, required, modes: &[], of: Some("ai.text"), model: false }
+    ScorerKeys { allowed, required, modes: &[], of: Some("ai.text"), model: false, category: "" }
 }
 
 const MATCH: ScorerKeys = ScorerKeys {
@@ -77,6 +80,7 @@ const TOOL_CALLS: ScorerKeys = ScorerKeys {
     modes: &[],
     of: Some(CALLS),
     model: false,
+    category: "",
 };
 const TRAJECTORY: ScorerKeys = ScorerKeys {
     allowed: &["expected", "mode"],
@@ -84,6 +88,7 @@ const TRAJECTORY: ScorerKeys = ScorerKeys {
     modes: &["strict", "inOrder", "unordered", "subset", "superset", "precision", "recall"],
     of: Some(CALLS),
     model: false,
+    category: "",
 };
 /// One key per verifiable instruction, then `loose` (D1203); none is required, but one must be
 /// written, which the compiler checks.
@@ -106,11 +111,13 @@ const CONSTRAINTS: ScorerKeys = text(
 );
 const REFUSAL: ScorerKeys = text(&["refused", "phrases"], &["refused"]);
 const LEAK: ScorerKeys = text(&["secret", "limit"], &["secret"]);
-const CHOICE: ScorerKeys = text(&["value", "options"], &["value"]);
+/// The option a `choice` answer picks is its category; `none` when it picks none.
+const CHOICE: ScorerKeys = ScorerKeys { category: "/extracted", ..text(&["value", "options"], &["value"]) };
 /// A judge api grading against a rubric (D1232–D1242).
 const JUDGE: ScorerKeys = ScorerKeys {
     modes: &["single", "reference", "pairwise"],
     model: true,
+    category: "/judge/samples/*/verdict",
     ..text(
         &["judge", "rubric", "mode", "question", "contexts", "reference", "against", "criteria", "samples", "logprobs"],
         &["judge", "rubric"],
