@@ -69,6 +69,7 @@ code_table! {
     V2215 = 2215, Error, "An action `id` equals a var name in scope";
     V2216 = 2216, Error, "Matcher and literal keys in one map";
     V2217 = 2217, Error, "A matcher inside a literal object";
+    V2218 = 2218, Error, "A score entry's value is out of range";
     V2301 = 2301, Error, "Invalid duration, size or rate";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
@@ -131,6 +132,7 @@ code_table! {
     V4021 = 4021, Warning, "A config tag or selector matches no test";
     V4022 = 4022, Warning, "An `ai.price` names a model with no price";
     V4023 = 4023, Warning, "An `http` api with an `ai` block asks for a streamed answer";
+    V4024 = 4024, Warning, "A score's `threshold` beside `weight: 0` gates nothing";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";

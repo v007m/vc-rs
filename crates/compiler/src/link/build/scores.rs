@@ -9,9 +9,7 @@ use super::expect::path;
 use super::read;
 use crate::link::project;
 use crate::link::project::Source;
-
-/// The keys every entry takes; the others are its scorer's own.
-const OWN_KEYS: [&str; 4] = ["scorer", "of", "threshold", "weight"];
+use crate::link::scores::OWN_KEYS;
 
 /// Each entry under `node`, an `expect.scores`, as its label, its matcher and where it was written.
 /// An entry with no scorer the compiler knows is left out: link reports it.

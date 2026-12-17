@@ -405,6 +405,17 @@ pub struct UsagePaths {                   // each None reads as null
 // (templates, through `uses::piece_refs`; CEL may probe with `has`, so it is skipped, D1186) is V2105. `lint/ai.rs` (V4023) warns on an
 // `http` `ai` api whose body has `stream: true` or whose path ends in `:streamGenerateContent`,
 // with the certain fix `type: sse`.
+// `link/scores.rs` checks each `expect.scores` entry where it is written (D1192, D1214): on an
+// api, a test, an action or step, a `cache.verify` call and a test's `defaults`. A key another
+// scorer takes but this one does not is V2213 (a key none takes is the shape's V1004); a scorer's
+// required key, a `constraints` score with no constraint, and `of` on an api without `ai` (or a
+// call to one, through `saves::called`) are V1005; a `mode` of another scorer is V2302 with this
+// one's modes. `scores` in a `poll.until` is V2213 with a removing fix. `link/score_values.rs`
+// checks the values from a `BOUNDS` table and a per-scorer table: `threshold` and `weight` are
+// literal numbers, `tolerance`, `relative` and `limit` may be a `${…}`; a non-number or a
+// `refused` that is no flag is V2302; out of range, a backwards count range, a `choice` value no
+// option is, and over 26 options are V2218; a literal `match` regex that does not compile is
+// V2306. `lint/scores.rs` (V4024) warns on a `threshold` beside a literal `weight: 0`.
 
 // The executor reads the answer (`src/ai/`, D1173, D1174). Each format is a pure parse; the
 // `AiFormats` registry makes one per `AiSpec` by `format.key()` (`standard()`: all five, `custom`
@@ -1705,17 +1716,18 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2210 | error | Shared action saves values but has no `id` | add an id derived from the api |
 | V2211 | error | A key that works only beside another one that is missing (`parallel` without a loop, an `abortOn` metric with no threshold, `$remove` without `$extend`, an `http.tls.clients` entry's `cert` without `key` or `key` without `cert` when it has no `pkcs12`, `passphrase` without `pkcs12`; on a test, `defaults` without `steps`, and `body`, `poll`, `exchange` or `save` beside `steps`, D851) | — (help: add the partner, or remove the key) |
 | V2212 | error | A `command:` step's literal `dir` is absolute, names a drive or climbs above the project root with `..`, so it leaves the project (D1149) | — (help: write a folder relative to the root) |
-| V2213 | error | A key that does not apply where it is written (D342): `body` on a `graphql` api, a `grpc` block left on an `http` one, a request key on a `test:`, `command` or `script` action (D270, D851, D852, D937); `expect.ai`/`expect.rate` without an `ai` block and token timings off an `sse` `ai` api (D1175, `link/ai_reads.rs`); a load threshold on an `ai` metric no mix test can reach (D1190, `link/ai_load.rs`) | remove the key |
+| V2213 | error | A key that does not apply where it is written (D342): `body` on a `graphql` api, a `grpc` block left on an `http` one, a request key on a `test:`, `command` or `script` action (D270, D851, D852, D937); `expect.ai`/`expect.rate` without an `ai` block and token timings off an `sse` `ai` api (D1175, `link/ai_reads.rs`); a load threshold on an `ai` metric no mix test can reach (D1190, `link/ai_load.rs`); a score entry's key its scorer does not take, and `scores` in a `poll.until` (D1214, `link/scores.rs`) | remove the key (`scores` in `poll.until`: certain) |
 | V2214 | error | Two keys that exclude each other: `repeat` with `forEach` on a step or action (D863, D915; a test with `repeat` and `examples` runs rows × repeat) | — |
 | V2215 | error | An action `id` equals a var name in scope, so `${var.<id>.…}` is ambiguous (D869) | — |
 | V2216 | error | A map mixes `$` matcher keys with plain keys (D846) | — |
 | V2217 | error | A `$` matcher key below a plain map or list in a matcher position; `$eq` arguments and field-wise positions (`expect.errors`, `messages`) are exempt (D896) | — |
+| V2218 | error | A score entry's value is out of range (D1195, D1209, D1214): `threshold` outside 0 to 1, a negative `weight`, `tolerance` or `relative`, a `limit` outside 0 to 1, a `constraints` count whose `min` is above its `max`, a literal `choice` `value` none of its options is, or more than 26 options (`link/score_values.rs`) | — |
 | V2301 | error | Invalid duration, size or rate (`500` instead of `500ms`; `0.01` instead of `1%`); a unit on a load threshold of `rps` or `iterations`, which count per second (D959) | a size gets its unit; a duration offers `ms` and `s` to choose from; a share written as a rate becomes a percentage (D887) |
 | V2302 | error | Wrong value type (`"3"` for an integer; one text where a list of text goes, with a certain wrap fix, D954; a map or a list where the other goes says what to write, "`notify` takes a list: write `notify: [{slack: …}]`", D962); also wrong generator arguments or settings, a named generator given arguments (D174), an `$extend` base that is no template, and a `reports.formats` name that is an installed plugin other than a reporter (from `vc check`, which reads the manifest); a load file with `mix: []` (D959) | convert |
 | V2303 | error | Invalid status code or class, or an empty status map or list; or a status of the wrong kind for the api's type: a gRPC code (`NOT_FOUND`) on another type, or an HTTP code or class on a `grpc` api (D824, lint `StatusKinds`) | an upper-case class (`2XX`) is written `2xx` (D861) |
 | V2304 | error | Pipe or path cannot apply to that value's type | — |
 | V2305 | error | Template or CEL does not parse (unclosed `${`, empty `${}`, bad path segment, malformed pipe arguments; D144); a dash in a header name says to write `headers["content-length"]` | — |
-| V2306 | error | Matcher argument invalid (bad regex, `$between` with one value, `$type: int`); also a literal regex given to CEL `matches()`; a load threshold that is a bare value or not `$lt`, `$lte`, `$gt` or `$gte` (D959) | a difference in case alone (`Integer`) is certain, and so is quoting a bare `null` (`$type: "null"`); `int` and `bool` for `integer` and `boolean`, and a close name, are suggested |
+| V2306 | error | Matcher argument invalid (bad regex, `$between` with one value, `$type: int`); also a literal regex given to CEL `matches()`, and a literal `value` of a `match` score in `mode: regex` (D1214); a load threshold that is a bare value or not `$lt`, `$lte`, `$gt` or `$gte` (D959) | a difference in case alone (`Integer`) is certain, and so is quoting a bare `null` (`$type: "null"`); `int` and `bool` for `integer` and `boolean`, and a close name, are suggested |
 | V2308 | error | Unknown pipe or wrong pipe arguments (arity, argument type; D145) | the closest pipe name, when one is close (suggested) |
 | V2309 | error | A `fromRegExp` pattern the generator cannot make text for: lookarounds, backreferences, `\b`, named groups, Unicode classes, `^`/`$` inside the pattern, a count over 256 or text over 10,000 characters (D174) | — |
 | V2310 | error | A `headers` key that is not an HTTP header name (RFC 9110 token): a space, a colon, another character outside the token, or a `${…}` template, since a name is never rendered | — |
@@ -1770,6 +1782,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V4021 | warning | A schedule's `selectors` word (a tag, `--grep` text or glob) or an `alerts[].tags` entry matches no test (D975); an ID that names no test or file is V2003; the engine checks them once the program is built (`check_schedules.rs`, the planner's selection on each word) | — |
 | V4022 | warning | A literal `ai.price` names a model that neither the built-in price table nor the config's `ai.prices` has, so the api's `response.ai.cost` is null; a `price` with `${…}` is left to the run (V5144) (D1176, `lint/ai.rs`) | Suggested: the nearest model, when one is nearest |
 | V4023 | warning | An `http` api with an `ai` block asks for a streamed answer (`stream: true` in its body, or a path ending in `:streamGenerateContent`), which its format cannot read whole (D1175, `lint/ai.rs`) | ``Make the api `type: sse` `` is certain (none on a flow-map api) |
+| V4024 | warning | A score entry's `threshold` beside a literal `weight: 0`: the entry is measured only, so the threshold gates nothing (D1195, D1209, `lint/scores.rs`) | — (help: remove `weight: 0` to gate, or `threshold` to measure only) |
 | V5101 | failure | Expectation failed | — |
 | V5102 | failure | CEL check false | — |
 | V5103 | failure | Custom check failed or threw | — |

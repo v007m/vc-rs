@@ -37,6 +37,8 @@ mod refs;
 mod reports_dir;
 mod saves;
 mod schedules;
+mod score_values;
+mod scores;
 mod secrets;
 mod shadow;
 mod shared;
@@ -69,6 +71,7 @@ pub use path_rule::{PATH_RULE, close_names};
 pub use project::{
     Project, Source, TEST_BLOCKS, actions, list, one_or_more, protocol, schedules, text, tls_clients, whole_lines,
 };
+pub use scores::entries as score_entries;
 pub use sigv4::{scopes as sigv4_scopes, secrets as sigv4_secrets};
 pub use tls::{literals as tls_literals, masked};
 pub use uses::piece_refs;
@@ -198,6 +201,7 @@ fn always(
     diagnostics.extend(ai_keys::check(project));
     diagnostics.extend(ai_prices::check(project));
     diagnostics.extend(ai_reads::check(project));
+    diagnostics.extend(scores::check(project));
     diagnostics.extend(ai_load::check(project));
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));

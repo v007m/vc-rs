@@ -57,6 +57,7 @@ pub use config::profile;
 pub use nouns::{noun, unknown_key_help};
 pub use phrases::{article, mismatch, takes};
 pub use plural_fix::{one_for_list, plural_fix};
+pub use scores::score_entry;
 pub use test::test;
 
 /// The root shape of each file kind, in [`FileKind::ALL`] order.

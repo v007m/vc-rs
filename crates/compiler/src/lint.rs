@@ -28,6 +28,7 @@ mod names;
 mod path_encode;
 mod placeholders;
 mod redact_rules;
+mod scores;
 mod shared_writes;
 mod sigv4_scopes;
 mod sigv4_secrets;
@@ -126,6 +127,7 @@ impl LintRegistry {
             Box::new(graphql_names::GraphqlNames),
             Box::new(ai::UnknownPrices),
             Box::new(ai::StreamsOverHttp),
+            Box::new(scores::IdleThresholds),
         ];
         Self { lints }
     }

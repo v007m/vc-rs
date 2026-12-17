@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2213` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | remove the key |
+| Certain fix | remove the key (`scores` in `poll.until`: certain) |
 
 An api's `type` decides which keys it takes: on the api item, in an `expect`, and on a test or step that calls it.
 A key that the type does not use is an error, since it would be ignored. The fix removes it.
@@ -31,10 +31,6 @@ elsewhere the fix removes it. Its `paths` are read only with `format: custom`, s
 them; and `custom` reads whole bodies, so on an `sse` api, which streams, it is an error with no fix: pick a provider's format. What reads the answer needs the block too: `expect.ai` and
 `expect.rate`, on the api or a call that reaches it, need an `ai` block on an `http` or `sse` api, and the token timings
 `timing.firstToken`, `firstAnswerToken` and `perToken` need an `sse` api with one, since a whole body has no token times.
-A load threshold on those numbers needs the same: `firstTokenP50`, `firstTokenP95`, `firstTokenP99` and `perTokenP95`
-need a mix test that calls an `sse` api with an `ai` block, and `outputTokens` and `cost` one that calls any api with
-an `ai` block; otherwise the threshold would always read 0. The scenario's `thresholds` look at every mix test, a mix
-entry's at its own test.
 
 An api of a type a plugin adds, such as `kv`, sends its plugin the `kv:` block and nothing of HTTP: `path`, `method`,
 `headers`, `query`, `body` and `auth` are errors on it, and it keeps `vars`, `timeout`, `expect`, `save` and the

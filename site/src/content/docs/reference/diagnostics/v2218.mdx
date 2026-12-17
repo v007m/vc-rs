@@ -1,0 +1,72 @@
+---
+title: "V2218 — A score entry's value is out of range"
+description: "An expect.scores entry's numbers each have a range."
+sidebar:
+  label: "V2218 A score entry's value is out of range"
+  order: 2218
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2218` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | none; `vc check --fix` leaves this one to you |
+
+An `expect.scores` entry's numbers each have a range. `threshold` is from 0 to 1, as every score is; `weight` is 0 or
+more. A `numeric` score's `tolerance` and `relative`, and a `leak` score's `limit`, are 0 or more, and `limit` is at most
+1. A `constraints` count range runs from `min` up to `max`, so a `min` above its `max` holds no count. A `choice` score
+picks one of at most 26 options, one per letter, and its `value` must be one of them; with no `options` they are `A`,
+`B`, `C` and `D`, compared in any case. `vc` offers no fix: only you know which number was meant.
+
+## Wrong
+
+```yaml wrong V2218 title="services/assistant/assistant.api.yaml"
+baseUrl: https://api.openai.com
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4o-mini, messages: [{role: user, content: How long do refunds take?}]}
+    expect:
+      scores:
+        citesPolicy: {scorer: match, mode: contains, value: 30 days, threshold: 80}
+```
+
+## Right
+
+```yaml title="services/assistant/assistant.api.yaml"
+baseUrl: https://api.openai.com
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4o-mini, messages: [{role: user, content: How long do refunds take?}]}
+    expect:
+      scores:
+        citesPolicy: {scorer: match, mode: contains, value: 30 days, threshold: 0.8}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2218
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

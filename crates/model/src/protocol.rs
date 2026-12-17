@@ -232,7 +232,7 @@ const GRAPHQL_KEYS: AllowedKeys = AllowedKeys {
         "afterResponse",
         "deprecated",
     ],
-    expect: &["status", "headers", "body", "timing", "cel", "custom", "errors", "replace"],
+    expect: &["status", "headers", "body", "timing", "cel", "scores", "custom", "errors", "replace"],
     call: &["vars", "auth", "headers", "query", "expect", "save", "poll", "retry", "timeout"],
 };
 
@@ -262,7 +262,7 @@ const JSONRPC_KEYS: AllowedKeys = AllowedKeys {
         "afterResponse",
         "deprecated",
     ],
-    expect: &["status", "headers", "body", "timing", "cel", "custom", "error", "replace"],
+    expect: &["status", "headers", "body", "timing", "cel", "scores", "custom", "error", "replace"],
     call: &["vars", "auth", "headers", "query", "expect", "save", "poll", "retry", "timeout"],
 };
 
@@ -298,6 +298,7 @@ const GRPC_KEYS: AllowedKeys = AllowedKeys {
         "body",
         "timing",
         "cel",
+        "scores",
         "custom",
         "messages",
         "replace",
@@ -325,7 +326,7 @@ const PLUGIN_KEYS: AllowedKeys = AllowedKeys {
         "afterResponse",
         "deprecated",
     ],
-    expect: &["status", "headers", "body", "timing", "cel", "custom", "replace"],
+    expect: &["status", "headers", "body", "timing", "cel", "scores", "custom", "replace"],
     call: &["vars", "expect", "save", "retry", "timeout"],
 };
 

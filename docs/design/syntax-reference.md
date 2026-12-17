@@ -1331,7 +1331,7 @@ Each scorer's own keys:
 | `leak` | `secret` (required), `limit` (default `0.9`) |
 | `choice` | `value` (required), `options` (default `[A, B, C, D]`) |
 
-`vc check` reads every key above and checks each against the shape (an unknown key is V1004 with the close key as its fix). The scorers themselves run from E5's scorer PRs on; until then a run reports a score as not run (V5101).
+`vc check` reads every key above and checks each against the shape (an unknown key is V1004 with the close key as its fix). It also checks each entry against its scorer (D1214): a key another scorer takes is V2213; a required key, at least one `constraints` key besides `loose`, and `of` on an api without `ai` (or a test calling one) are V1005; a `mode` of another scorer is V2302. `threshold` and `weight` must be literal numbers (V2302), while `tolerance`, `relative` and `limit` may be a `${…}`; a number out of its range, a `{min, max}` count whose `min` is larger, a literal `choice` `value` none of the options is (compared in any case), and more than 26 options are V2218. `refused` is `true`, `false` or a `${…}`. A literal `match` pattern in `mode: regex` that does not compile is V2306. A `threshold` beside `weight: 0` is warned about (V4024), since the entry then never gates. `scores` in a `poll.until` is V2213: a score judges the answer the call ends with. The scorers themselves run from E5's scorer PRs on; until then a run reports a score as not run (V5101).
 
 ## Load files
 
