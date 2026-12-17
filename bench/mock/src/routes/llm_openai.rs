@@ -5,7 +5,7 @@ use axum::routing;
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use super::llm::{self, Break, LlmQuery, Reply, ToolCall, Usage};
+use super::llm::{self, Break, LlmQuery, Reply, TokenLogprob, ToolCall, Usage};
 
 const CHAT_ID: &str = "chatcmpl-mock";
 const RESPONSE_ID: &str = "resp_mock";
@@ -38,10 +38,24 @@ fn chat_whole(reply: &Reply) -> Value {
     let calls = (!reply.tools.is_empty()).then(|| reply.tools.iter().map(chat_call).collect());
     let message = llm::set(message, "tool_calls", calls);
     let choice = json!({ "index": 0, "message": message, "finish_reason": chat_finish(reply) });
+    let logprobs =
+        reply.logprobs.as_ref().map(|logprobs| json!({ "content": chat_logprobs(logprobs), "refusal": null }));
+    let choice = llm::set(choice, "logprobs", logprobs);
     let whole = json!({
         "id": CHAT_ID, "object": "chat.completion", "created": 0, "model": reply.model, "choices": [choice],
     });
     llm::set(whole, "usage", reply.usage.as_ref().map(chat_usage))
+}
+
+/// Chat's `logprobs.content`: each token with its logprob and `top_logprobs`.
+fn chat_logprobs(logprobs: &[TokenLogprob]) -> Vec<Value> {
+    let pair =
+        |(token, logprob): &(String, f64)| json!({ "token": token, "logprob": logprob, "bytes": token.as_bytes() });
+    let item = |logprob: &TokenLogprob| {
+        let top: Vec<Value> = logprob.top.iter().map(pair).collect();
+        json!({ "token": logprob.token, "logprob": logprob.logprob, "bytes": logprob.token.as_bytes(), "top_logprobs": top })
+    };
+    logprobs.iter().map(item).collect()
 }
 
 fn chat_call(call: &ToolCall) -> Value {

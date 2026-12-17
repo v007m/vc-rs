@@ -6,7 +6,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::llm::{self, Break, LlmQuery, Reply, Usage};
+use super::llm::{self, Break, LlmQuery, Reply, TokenLogprob, Usage};
 
 /// `?alt=sse`: stream server-sent events instead of a JSON array of chunks.
 #[derive(Deserialize)]
@@ -64,7 +64,23 @@ fn whole(reply: &Reply) -> Value {
     let thought = (!reply.reasoning.is_empty()).then(|| json!({ "text": reply.reasoning.concat(), "thought": true }));
     let answers = if reply.tools.is_empty() { vec![json!({ "text": reply.text() })] } else { calls(reply) };
     let parts: Vec<Value> = thought.into_iter().chain(answers).collect();
-    finished(reply, chunk(reply, &parts))
+    let mut whole = finished(reply, chunk(reply, &parts));
+    if let (Some(candidate), Some(logprobs)) = (whole.pointer_mut("/candidates/0"), &reply.logprobs) {
+        *candidate = llm::set(candidate.take(), "logprobsResult", Some(logprobs_result(logprobs)));
+    }
+    whole
+}
+
+/// Gemini's `logprobsResult`: each chosen token, and the top candidates at its place.
+fn logprobs_result(logprobs: &[TokenLogprob]) -> Value {
+    let candidate = |(token, logprob): &(String, f64)| json!({ "token": token, "logProbability": logprob });
+    let chosen: Vec<Value> =
+        logprobs.iter().map(|logprob| candidate(&(logprob.token.clone(), logprob.logprob))).collect();
+    let top: Vec<Value> = logprobs
+        .iter()
+        .map(|logprob| json!({ "candidates": logprob.top.iter().map(candidate).collect::<Vec<_>>() }))
+        .collect();
+    json!({ "topCandidates": top, "chosenCandidates": chosen })
 }
 
 /// A chunk per thought, per token or per call; the last also finishes and counts.

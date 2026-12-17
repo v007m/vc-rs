@@ -1,10 +1,12 @@
 mod collections;
 mod counters;
+mod recordings;
 mod sessions;
 mod traffic;
 
 pub use collections::Collections;
 pub use counters::Counters;
+pub use recordings::Recordings;
 pub use sessions::Sessions;
 pub use traffic::Traffic;
 
@@ -18,6 +20,8 @@ pub struct State {
     pub traffic: Traffic,
     pub flaky: Counters,
     pub polls: Counters,
+    /// The LLM routes' last requests, for `GET /__requests`.
+    pub recorded: Recordings,
     /// Which users spec `/openapi/users.yaml` serves: 0 for v1, 1 for v2.
     pub spec_version: usize,
 }

@@ -13,6 +13,9 @@ use futures_util::stream::{self, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::llm_judge::Judged;
+pub use super::llm_judge::TokenLogprob;
+
 /// The two reasoning deltas a thinking model sends before its answer.
 pub const REASONING: [&str; 2] = ["Thinking", " it over."];
 
@@ -26,7 +29,7 @@ const fn five() -> u64 {
 /// `?cached=n` and `?cacheWrite=n` set the cached and cache-written input tokens (clamped to
 /// the input), `?delay=ms` the pause between streamed events (5 when unset), `?tools=all` calls
 /// every declared tool rather than the first, and `?break=usage` or `?break=shape` break the
-/// answer.
+/// answer. A judge prompt reads `?judge=` and `?logprobs=spread` ([`Judged`]).
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LlmQuery {
@@ -40,6 +43,10 @@ pub struct LlmQuery {
     tools: Tools,
     #[serde(rename = "break")]
     pub broken: Option<Break>,
+    /// The fake judge's verdict: `pass` when unset.
+    pub judge: Option<String>,
+    /// `spread` adds a judge answer's logprobs.
+    pub logprobs: Option<String>,
 }
 
 /// Which declared tools `?tools=` calls: the first (the default) or `all`, in order.
@@ -71,6 +78,8 @@ pub struct Reply {
     pub tools: Vec<ToolCall>,
     /// `None` under `?break=usage`.
     pub usage: Option<Usage>,
+    /// A judge answer's logprobs under `?logprobs=spread`, a token each.
+    pub logprobs: Option<Vec<TokenLogprob>>,
 }
 
 /// A call a request with `tools` gets: to a declared tool, with `{"q": <the last user text>}`.
@@ -105,7 +114,12 @@ impl Reply {
         let called = if query.tools == Tools::All { names.len() } else { names.len().min(1) };
         let tools: Vec<ToolCall> =
             names.into_iter().take(called).enumerate().map(|(at, name)| ToolCall::new(at, name, &last)).collect();
-        let tokens = if tools.is_empty() { tokens(&last) } else { Vec::new() };
+        let judged = Judged::of(messages, query);
+        let (tokens, logprobs) = match judged {
+            Some(judged) if tools.is_empty() => (judged.tokens, judged.logprobs),
+            _ if tools.is_empty() => (tokens(&last), None),
+            _ => (Vec::new(), None),
+        };
         let answered =
             if tools.is_empty() { count(tokens.len()) } else { tools.iter().map(|call| words(&call.q)).sum() };
         let input = messages.iter().map(|message| words(&text(&message["content"]))).sum::<u64>();
@@ -119,7 +133,7 @@ impl Reply {
             reasoning: reasoned,
         };
         let usage = (query.broken != Some(Break::Usage)).then_some(usage);
-        Self { model, stream: body["stream"].as_bool().unwrap_or(false), tokens, reasoning, tools, usage }
+        Self { model, stream: body["stream"].as_bool().unwrap_or(false), tokens, reasoning, tools, usage, logprobs }
     }
 
     /// The answer's text.
@@ -187,7 +201,7 @@ pub fn streamed(events: Vec<Bytes>, delay: u64) -> Response {
 }
 
 /// A message's text: a string, or its parts' texts (`OpenAI` parts, `Anthropic` blocks) joined.
-fn text(content: &Value) -> String {
+pub fn text(content: &Value) -> String {
     match content {
         Value::String(text) => text.clone(),
         Value::Array(parts) => {
