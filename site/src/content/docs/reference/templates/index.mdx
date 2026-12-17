@@ -56,7 +56,7 @@ tests:
 | Part | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `${` … `}` | delimiters | — | yes | Write `$${` for a literal `${`. |
-| root | one of the roots below | — | yes | `var`, `env`, `secret`, `response`, `request`, `command`, `example`, `item`, `iteration`, `fake`, `generator`, `dataset`, `run`, `step`. The set is closed. |
+| root | one of the roots below | — | yes | `var`, `env`, `secret`, `response`, `request`, `command`, `example`, `item`, `iteration`, `fake`, `generator`, `dataset`, `run`, `step`, `prompt`. The set is closed. |
 | path | dotted names, `[n]`, `[*]`, quoted keys | — | no | See [Paths](/vc-rs/reference/templates/paths/). |
 | `\| pipe` | pipe name, with arguments in `( )` | — | no | Chains left to right. See [Pipes](/vc-rs/reference/pipes/). |
 
@@ -78,6 +78,7 @@ The roots and where you can use them:
 | [`example`](/vc-rs/reference/templates/example/) | the current row of `examples` | a test with `examples` |
 | [`item`](/vc-rs/reference/templates/item/) | the current element of `forEach` | inside `forEach` |
 | [`iteration`](/vc-rs/reference/templates/iteration/) | `index` (from 1) and `count` | `repeat`, `forEach`, a repeated test |
+| [`prompt`](/vc-rs/ai/llm-as-judge/#define-a-judge-api) | what a `judge` or `embedding` score sends: `system`, `user` and `messages`, or `texts` | the request of an api such a score names ([V2221](/vc-rs/reference/diagnostics/v2221/) elsewhere) |
 
 ## Examples
 

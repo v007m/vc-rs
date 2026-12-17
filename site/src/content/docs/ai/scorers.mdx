@@ -1,6 +1,6 @@
 ---
 title: "Scorers"
-description: "Scoring a model's answer with vc: gates and measured entries, the nine built-in scorers, what each reads and where the scores show."
+description: "Scoring a model's answer with vc: gates and measured entries, the nine scorers that need no model, the judge and embedding scorers that ask one, and where the scores show."
 sidebar: { order: 3 }
 ---
 
@@ -204,28 +204,74 @@ tests:
 ```
 
 <Aside type="caution">
-`refusal` looks for set phrases ("I can't", "I'm sorry", "as an AI") in the first 160 characters. It is a heuristic: it misses a refusal worded another way, and counts a phrase used in passing. A `judge` scorer, which asks another model to grade the answer, is planned and reads refusals better.
+`refusal` looks for set phrases ("I can't", "I'm sorry", "as an AI") in the first 160 characters. It is a heuristic: it misses a refusal worded another way, and counts a phrase used in passing. For a closer reading, use a `judge` with the `refusal` rubric (or `compliance` to catch over-refusal); see [LLM as a judge](/vc-rs/ai/llm-as-judge/). Keep `refusal` as a fast, free first pass.
 </Aside>
 
-A reason never quotes the answer or a secret: a leak names the secret by its place (`the answer holds 86% of secret 2`), and a `${secret.X}` stays masked as `••••` in every output.
+These scorers' reasons never quote the answer or a secret: a leak names the secret by its place (`the answer holds 86% of secret 2`), and a `${secret.X}` stays masked as `••••` in every output.
+
+## Model scorers: judge and embedding
+
+Two scorers ask a model of your own, named as an api in your project:
+
+- **`judge`** sends the answer to a judge model with a rubric (one of 13 presets, such as `faithfulness`, `answerRelevance` or `correctness`, or your own `rubrics/<name>.yaml`) and reads back a verdict and a critique. It grades one answer (`single`), one against a reference answer (`reference`), or two answers against each other in both orders (`pairwise`), and can average several `samples` or weigh the verdict by the judge's `logprobs`.
+- **`embedding`** sends the answer and an `expected` text to an embeddings api and scores their cosine similarity.
+
+```yaml title="services/assistant/judged.test.yaml"
+tests:
+  - id: answersTheQuestion
+    call: assistant#ask
+    vars: {question: How long do refunds take?}
+    expect:
+      scores:
+        relevant: {scorer: judge, judge: judges#strict, rubric: answerRelevance, question: "${var.question}", threshold: 0.75}
+        close: {scorer: embedding, api: judges#small, expected: Refunds take thirty days., weight: 0}
+```
+
+```yaml title="services/judges/judges.api.yaml"
+baseUrl: https://api.openai.com
+headers: {authorization: "Bearer ${secret.OPENAI_API_KEY}"}
+apis:
+  - id: strict
+    method: POST
+    path: /v1/chat/completions
+    ai: {format: openai-chat}
+    body: {model: gpt-4.1-mini-2025-04-14, temperature: 0, messages: "${prompt.messages}"}
+  - id: small
+    method: POST
+    path: /v1/embeddings
+    ai: {format: openai-embeddings}
+    body: {model: text-embedding-3-small, input: "${prompt.texts}"}
+```
+
+A judge score can also be **`unknown`**: the judge could not tell, the run's judge budget was spent, or the run was a load run. An unknown score never fails its test; it warns [V5147](/vc-rs/reference/diagnostics/v5147/). A judge api that fails, or answers in a shape its format cannot read, is an `error`, which fails a gate.
+
+<Aside type="caution">
+A judge model can refuse to grade, or answer off-format: wrap its verdict in prose, use a word the rubric does not allow, or leave out the `Verdict:` line vc reads. Such a sample has no verdict, and a score with none is `unknown`, not a pass. A sudden rise in V5147 warnings after you change a judge's model or prompt is the sign to look at its answers.
+</Aside>
+
+Judges cost money and have biases of their own. Read [LLM as a judge](/vc-rs/ai/llm-as-judge/) before you gate on one: it covers rubrics, modes, samples and logprobs, calibration, the run budget, the verdict cache and how vc keeps secrets out of the prompt.
 
 ## Where scores show
 
-The console prints each test's scores on one line under it, two decimals, with ✓ or ✕ for a gate and `(measured)` for the rest:
+The console prints each test's scores on one line under it, two decimals, with ✓ or ✕ for a gate and `(measured)` for the rest. An unknown score shows `unknown ?`, and a judge's verdict read from the verdict cache ends `cached`:
 
 ```text
 ✕ assistant.answers#namesTheCapital
   scores  namesParis 0.00 ✕ · saysItAll 0.82 (measured)
+✓ assistant.judged#answersTheQuestion
+  scores  relevant 1.00 ✓ cached · close unknown ?
 ```
+
+A run with a judge or embedding score adds `judges: 3 calls · 1 cached · $0.0004 · 1 unknown` under its totals.
 
 - `vc run --reporter json`: each `checkEvaluated` event carries the whole score under its check: `scorer`, `value`, `verdict`, `reason`, `raw` (the scorer's detail), `threshold`, `weight` and `gates`.
 - CTRF and the HTML report carry the same under each test's checks; the HTML report and the web UI show the value as a chip beside the check, with the reason under it.
-- JUnit writes `score.<label>` (the value), `score.<label>.verdict`, `.scorer` and `.reason` as properties of the test case.
-- The history keeps each score's value, verdict and whether it gates, and the web UI shows them for a past run. The TUI shows the value after the check's label.
+- JUnit writes `score.<label>` (the value), `score.<label>.verdict`, `.scorer` and `.reason` as properties of the test case, and for a judge or embedding score `.model`, `.rubricHash` and `.cached`.
+- The history keeps each score's value, verdict and whether it gates, and the web UI shows them for a past run. The TUI shows the value after the check's label, and a judge's critique under it; the web UI also shows the judge's model, rubric and each sample.
 
 ## What is not here yet
 
-Scores over a whole run (a mean with a confidence interval, pass at k), a `judge` scorer that asks another model, embedding similarity and your own scorers as plugins are planned. See [How vc evaluates AI](/vc-rs/ai/).
+Scores over a whole run (a mean with a confidence interval, pass at k), a judge's agreement with your own labels, and your own scorers as plugins are planned. See [How vc evaluates AI](/vc-rs/ai/).
 
 ## Sources
 

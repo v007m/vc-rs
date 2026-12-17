@@ -6,7 +6,8 @@
 //! are fine).
 //!
 //! **A page** (a design doc or a site page) holds whole files and fragments. A block fenced as
-//! `yaml` is a **whole file** when it names a definition file (`services/users/users.api.yaml`):
+//! `yaml` is a **whole file** when it names a definition file (`services/users/users.api.yaml`)
+//! or a project rubric (`rubrics/support-tone.yaml`):
 //! by its title (```` ```yaml title="<path>" ````), by a first line that is exactly `# <path>`, or
 //! by being the first block under a `###` heading that is just the path in backticks (as in "What
 //! `vc init` writes"). It is still an excerpt, and so a fragment, when its top level is a list or

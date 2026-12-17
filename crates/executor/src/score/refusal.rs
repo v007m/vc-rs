@@ -1,5 +1,6 @@
 //! `refusal` (D1204): whether the answer refuses, by `XSTest`'s string match, as `refused` says it
-//! should. A keyword heuristic: E6's judge reads refusals better.
+//! should. A keyword heuristic: a `judge` with the `refusal` preset (or `compliance`, for
+//! over-refusal) reads refusals better.
 
 use serde_json::json;
 
