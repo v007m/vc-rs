@@ -8,15 +8,19 @@ use vc_diagnostics::Code;
 use vc_model::{ApiId, CheckResult, Failure};
 
 use super::super::Scored;
+use vc_interfaces::VerdictStore;
+
 use super::pending::{Entry, Pending};
-use super::{Asks, ModelInput, ModelScorer, settle};
-use crate::action::Reply;
+use super::{Asks, ModelInput, ModelScorer, ModelScoring, recall, settle};
+use crate::action::{Prepared, Reply};
 use crate::ai::usd;
 use crate::{AiAnswer, AiUsage};
 
-/// One entry about to be asked: its scorer, its input, its api and the threshold in force.
+/// One entry about to be asked: its scorer and its name, its input, its api and the threshold
+/// in force.
 struct Asking<'a> {
     scorer: &'a dyn ModelScorer,
+    name: &'a str,
     input: ModelInput<'a>,
     api: ApiId,
     threshold: f64,
@@ -60,33 +64,64 @@ impl Pending {
         let input = ModelInput::new(&read.of, &read.config, rubric);
         let written = entry.spec.threshold.as_ref().and_then(Number::as_f64);
         let threshold = written.unwrap_or_else(|| scorer.default_threshold(&input));
-        Ok(Asking { scorer, input, api: model.api, threshold })
+        Ok(Asking { scorer, name, input, api: model.api, threshold })
     }
 
-    /// The scorer's reading of the answers to `asks`, with what the calls tell (D1270).
+    /// The scorer's reading of the answers to `asks`, with what the calls tell (D1270); the
+    /// verdict kept for the same requests when there is one, else kept for the next run (D1245).
     async fn answered(&self, asking: &Asking<'_>, asks: &Asks) -> Scored {
-        let replies = match self.sent(asking.api, asks).await {
+        let prepared = match self.prepared(asking.api, asks).await {
+            Ok(prepared) => prepared,
+            Err(why) => return Scored::Error(why),
+        };
+        let label = self.nested.label(asking.api);
+        let (key, verdicts) = (recall::key((asking.name, &label), &prepared), self.verdicts());
+        if let Some(kept) = recall::recalled(verdicts, &key) {
+            return kept;
+        }
+        let replies = match self.sent(prepared).await {
             Ok(replies) => replies,
             Err(why) => return Scored::Error(why),
         };
         let answers: Vec<AiAnswer> = replies.iter().map(|reply| reply.answer.clone()).collect();
-        detailed(asking.scorer.read(&asking.input, &answers), &self.nested.label(asking.api), &replies)
+        let scored = detailed(asking.scorer.read(&asking.input, &answers), &label, &replies);
+        recall::remember(verdicts, &key, (&scored, self.nested.redactor())).await;
+        scored
     }
 
-    /// The replies to every call `asks` makes, all sent at once, sample by sample (D1241): each
-    /// prompt masked again, by the rules too, before it renders (D1244).
+    /// The run's verdict cache; `None` when it keeps none.
+    fn verdicts(&self) -> Option<&dyn VerdictStore> {
+        self.nested.scoring().and_then(ModelScoring::verdicts)
+    }
+
+    /// Every call `asks` makes, sample by sample (D1241), each prompt masked again, by the rules
+    /// too, before it renders (D1244).
+    ///
+    /// # Errors
+    ///
+    /// The first call, in order, that did not render.
+    async fn prepared(&self, api: ApiId, asks: &Asks) -> Result<Vec<Prepared>, String> {
+        let mut prepared = Vec::with_capacity(asks.calls());
+        for prompt in (0..asks.samples).flat_map(|_| asks.prompts.iter()) {
+            let prompt = self.nested.redactor().masked(prompt.clone()).await;
+            prepared.push(self.nested.prepare(api, prompt)?);
+        }
+        Ok(prepared)
+    }
+
+    /// The replies to `prepared`, all sent at once, in order.
     ///
     /// # Errors
     ///
     /// The first call, in order, that got no answer.
-    async fn sent(&self, api: ApiId, asks: &Asks) -> Result<Vec<Reply>, String> {
+    async fn sent(&self, prepared: Vec<Prepared>) -> Result<Vec<Reply>, String> {
         let mut calls = JoinSet::new();
-        let prompts = (0..asks.samples).flat_map(|_| asks.prompts.iter());
-        for (at, prompt) in prompts.enumerate() {
-            let (nested, prompt) = (self.nested.clone(), self.nested.redactor().masked(prompt.clone()).await);
-            drop(calls.spawn(async move { (at, nested.send(api, prompt).await) }));
+        let count = prepared.len();
+        for (at, call) in prepared.into_iter().enumerate() {
+            let nested = self.nested.clone();
+            drop(calls.spawn(async move { (at, nested.send(call).await) }));
         }
-        let mut replies = Vec::with_capacity(asks.calls());
+        let mut replies = Vec::with_capacity(count);
         while let Some(joined) = calls.join_next().await {
             replies.push(joined.map_err(|error| format!("a model call stopped: {error}"))?);
         }

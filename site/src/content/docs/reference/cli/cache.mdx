@@ -6,7 +6,7 @@ sidebar: { order: 9 }
 
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-A `call` or `test` action with [`cache:`](/vc-rs/reference/lifecycle/cache/) keeps what it saved across runs, so a slow setup step runs once and later runs reuse it. `vc cache` lists those entries and clears them.
+A `call` or `test` action with [`cache:`](/vc-rs/reference/lifecycle/cache/) keeps what it saved across runs, so a slow setup step runs once and later runs reuse it. `vc cache` lists those entries and clears them. The same file keeps the verdicts of `judge` and `embedding` scores, so a rerun asks no model about requests it has judged before; `vc cache clear` with no ID clears those too.
 
 ```console
 $ vc cache list [OPTIONS]
@@ -18,7 +18,7 @@ $ vc cache clear [OPTIONS] [ID]
 | Command | Flag | Description |
 | --- | --- | --- |
 | `vc cache list` | `--json` | Prints the entries as JSON on stdout |
-| `vc cache clear` | `[ID]` | The action whose entries go, as `users#createUser`. Every entry when left out |
+| `vc cache clear` | `[ID]` | The action whose entries go, as `users#createUser`. Every entry and every model score's verdict when left out |
 | both | `--project <DIR>` | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
@@ -70,7 +70,7 @@ $ vc cache clear
 cleared 0 entries
 ```
 
-Clearing runs each entry's cleanup, so what the cached action created is removed too. An ID with no entries clears nothing and still exits 0. An entry sealed under another `VC_CACHE_KEY` cannot open, so it is removed and counted without its cleanups, with one warning: `warning: cache: 1 entry sealed under another key was removed; its cleanups did not run`. A cleanup that fails is a warning too; neither changes the exit code.
+Clearing runs each entry's cleanup, so what the cached action created is removed too. A clear with no ID also removes the verdicts that `judge` and `embedding` scores keep, and counts them when there were any: `cleared 0 entries and 12 verdicts`. An ID with no entries clears nothing and still exits 0. An entry sealed under another `VC_CACHE_KEY` cannot open, so it is removed and counted without its cleanups, with one warning: `warning: cache: 1 entry sealed under another key was removed; its cleanups did not run`. A cleanup that fails is a warning too; neither changes the exit code.
 
 ## Exit codes
 

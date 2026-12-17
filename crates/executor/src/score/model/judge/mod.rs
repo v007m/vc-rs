@@ -13,7 +13,8 @@ use vc_model::{JudgeMode, Rubric, RubricInput};
 
 use self::mode::{Mode, Sample};
 use self::output::{Graded, Reading, Weighing};
-use self::prompt::{Inputs, PROMPT_VERSION, Parts};
+pub use self::prompt::PROMPT_VERSION;
+use self::prompt::{Inputs, Parts};
 use super::super::{Scored, read};
 use super::{Asks, ModelInput, ModelScorer};
 use crate::AiAnswer;

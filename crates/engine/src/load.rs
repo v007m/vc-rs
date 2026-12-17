@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use vc_diagnostics::Code;
-use vc_executor::{CancelTree, EventBus, ExecutorError, IterationSetup, ProgramIterations, Redactor, RunOptions};
+use vc_executor::{
+    CancelTree, EventBus, ExecutorError, IterationSetup, ModelScoring, ProgramIterations, Redactor, RunOptions,
+};
 use vc_interfaces::{Random, RunEnd, RunStart, RunSummary};
 use vc_loadtest::{Ending, LoadError, LoadOutcome};
 use vc_model::{ActionId, ActionKind, FileKind, LoadScenario, Names, Program, RunStatus, SourcePath, Totals};
@@ -84,7 +86,7 @@ impl Engine {
         let reached = crate::body_files::reached(&session.prepared.program, &session.prepared.plan);
         let inputs = self.inputs(&session.prepared, (Arc::clone(&session.random), run_id, reached)).await;
         let inputs = inputs.with_secrets(secured.take_secrets()).with_started_at(session.started_ms);
-        let cx = Arc::new(self.action_cx(&session.prepared, (inputs, plugins, &secured)));
+        let cx = Arc::new(self.action_cx(&session.prepared, ((inputs, plugins, &secured), ModelScoring::standard())));
         session.redactor = Some(Arc::clone(&cx.redactor));
         let full_checks = session.scenario.full_checks;
         let bus = EventBus::spawn();

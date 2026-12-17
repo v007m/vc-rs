@@ -167,8 +167,8 @@ impl Engine {
     }
 
     /// The executor for `prepared` with the inputs, plugins and what it is secured with `given`,
-    /// keeping `cache:`d results in the cross-run cache unless `request` says `--no-cache`, and
-    /// what the cache leaves for the run's end.
+    /// keeping `cache:`d results and model scores' verdicts in the cross-run cache unless
+    /// `request` says `--no-cache`, and what the cache leaves for the run's end.
     async fn executor(
         &self,
         prepared: &Prepared,
@@ -177,8 +177,10 @@ impl Engine {
     ) -> (Executor, Sweep) {
         let (settings, defaults) = (&prepared.settings, &prepared.program.config.defaults);
         let concurrency = settings.concurrency.or(defaults.concurrency).unwrap_or(CONCURRENCY);
-        let cx = self.action_cx(prepared, given);
+        let (models, noted) = self.model_scoring(prepared, request.no_cache);
+        let cx = self.action_cx(prepared, (given, models));
         let sweep = if request.no_cache { Sweep::off(cx, Vec::new()) } else { self.cached(cx, prepared).await };
+        let sweep = sweep.noted(noted);
         let options = RunOptions { concurrency: widen(concurrency), bail: request.bail, ..RunOptions::default() };
         (Executor::new(sweep.cx(), options), sweep)
     }
@@ -187,18 +189,19 @@ impl Engine {
     /// types over one transport, the auth plugins among `plugins` (the run's, built once from
     /// `inputs`' secrets), the transport and client certificates `secured` holds, and events
     /// masked by the config's redact rules (a `script:` rule through the hook runner, with
-    /// `inputs'` secrets) and what `secured` hides. Every run, call and cache cleanup starts from it.
+    /// `inputs'` secrets) and what `secured` hides, model scores through `models`. Every run, call
+    /// and cache cleanup starts from it.
     pub(crate) fn action_cx(
         &self,
         prepared: &Prepared,
-        (inputs, plugins, secured): (RunInputs, &Hosts, &Secured),
+        ((inputs, plugins, secured), models): ((RunInputs, &Hosts, &Secured), ModelScoring),
     ) -> ActionCx {
         let hooks = crate::callbacks::routed(self.hook_runner(&prepared.program), prepared.callbacks.clone());
         let rules =
             MaskRules::standard().with_hooks(RuleHooks::new(hooks.clone(), inputs.secrets.clone()), &prepared.program);
         let auth = self.auth(Arc::clone(&secured.transport), plugins);
         let transport = Self::plugin_transport(Arc::clone(&secured.transport), plugins, &inputs.secrets);
-        let executors = self.executors(prepared, (secured, transport), hooks);
+        let executors = self.executors(prepared, (secured, transport, models), hooks);
         let cx = ActionCx::new(Arc::clone(&prepared.program), executors, inputs).with_mask_rules(&rules);
         let cx = cx.with_auth(auth).with_client_certs(secured.certs.clone());
         cx.redactor.hide_values(secured.hidden.iter().map(Secret::expose));
@@ -207,21 +210,20 @@ impl Engine {
 
     /// The action executors for `prepared`: HTTP and the executor plugins' types through
     /// `transport` (`secured`'s, with the plugins in front) and the per-host limits, model
-    /// scores through the standard model scorers (D1232), streams
+    /// scores through `models` (D1232), streams
     /// through the builder's stream transport, else `secured`'s (D428), hooks through `hooks`,
     /// `command:` through the command runner.
     fn executors(
         &self,
         prepared: &Prepared,
-        (secured, transport): (&Secured, Arc<dyn Transport>),
+        (secured, transport, models): (&Secured, Arc<dyn Transport>, ModelScoring),
         hooks: Option<Arc<dyn HookRunner>>,
     ) -> Arc<ActionExecutors> {
         let (settings, defaults) = (&prepared.settings, &prepared.program.config.defaults);
         let per_host = settings.per_host.or(defaults.per_host).unwrap_or(PER_HOST);
         let limits = HostLimits::spawn(widen(per_host));
-        let mut parts = PipelineParts::new(Arc::clone(&transport), limits)
-            .with_clock(Arc::clone(&self.clock))
-            .with_models(ModelScoring::standard());
+        let mut parts =
+            PipelineParts::new(Arc::clone(&transport), limits).with_clock(Arc::clone(&self.clock)).with_models(models);
         if let Some(streams) = self.streams.as_ref().or(secured.streams.as_ref()) {
             parts = parts.with_streams(Arc::clone(streams));
         }
@@ -262,7 +264,8 @@ impl Engine {
         let reached = vc_planner::bodies_from(&prepared.program, actions);
         let inputs = self.inputs(prepared, (Arc::clone(&prepared.draw.random), run_id, reached)).await;
         let inputs = inputs.with_secrets(secured.take_secrets()).with_started_at(self.clock.now_ms());
-        (Arc::new(self.action_cx(prepared, (inputs, &plugins, &secured))), plugins)
+        let cx = self.action_cx(prepared, ((inputs, &plugins, &secured), ModelScoring::standard()));
+        (Arc::new(cx), plugins)
     }
 }
 

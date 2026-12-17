@@ -29,7 +29,8 @@
 //!   writer stores redacted rows and the report snapshot, the reader answers `vc history`,
 //!   `vc report` and `vc run --failed` (D167, D170).
 //! - [`CacheStore`]: the cross-run cache in `.vibranium/cache.db`, what a `cache:`d action
-//!   saved and the cleanups that undo it, encrypted at rest by the store.
+//!   saved and the cleanups that undo it, encrypted at rest by the store; [`VerdictStore`]: the
+//!   verdicts of model scores in the same file, sealed and keyed by the store's secret (D1245).
 //! - [`FileWatcher`]: the batches of saved project files `vc watch` re-runs on (D180).
 //! - [`HookRunner`]: runs a hook function in a sandbox within a time and memory [`Budget`] (D172).
 //! - [`Importer`]: reads a foreign file (an `OpenAPI` spec, a HAR file) into an [`ImportDraft`];
@@ -94,6 +95,7 @@ mod transport;
 mod trend;
 mod vcs;
 mod vcs_pane;
+mod verdict_store;
 mod watch;
 mod yml_names;
 
@@ -151,5 +153,6 @@ pub use transport::{CertChoice, CertId, SendContext, SentCert, Transport, Transp
 pub use trend::{ApiTrend, TestTrend, api_trends};
 pub use vcs::{Vcs, VcsError, checked_ref};
 pub use vcs_pane::{VcsChange, VcsCommit, VcsFile, VcsStatus, without_credentials};
+pub use verdict_store::{VerdictKey, VerdictStore};
 pub use watch::{FileWatcher, WatchError};
 pub use yml_names::add_warnings as add_yml_warnings;

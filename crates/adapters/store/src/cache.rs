@@ -9,14 +9,20 @@ use crate::crypt::{CacheSecret, Sealer};
 use crate::schema;
 
 /// The schema of `cache.db`, one numbered step per entry; a step never changes once released.
-const MIGRATIONS: &[&str] = &[r"
+const MIGRATIONS: &[&str] = &[
+    r"
 CREATE TABLE entries (
   key BLOB PRIMARY KEY, label TEXT NOT NULL, profiles TEXT NOT NULL,
   created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
   saved BLOB NOT NULL, cleanups BLOB NOT NULL
 );
 CREATE INDEX entries_by_expiry ON entries(expires_at);
-"];
+",
+    r"
+CREATE TABLE verdicts (key BLOB PRIMARY KEY, used INTEGER NOT NULL, verdict BLOB NOT NULL);
+CREATE INDEX verdicts_by_use ON verdicts(used);
+",
+];
 
 /// Every column of an entry, in the order [`Shelf::entry`] reads them.
 const COLUMNS: &str = "key, label, profiles, created_at, expires_at, saved, cleanups";
@@ -47,7 +53,7 @@ impl SqliteCache {
             reason: error.reason(),
         };
         let connection = schema::open_migrated(path, MIGRATIONS).map_err(open_error)?;
-        let mut shelf = Shelf { connection, sealer: Sealer::new(secret) };
+        let mut shelf = Shelf { connection, sealer: Sealer::new(secret), verdict_cap: VERDICT_CAP };
         let (jobs, inbox) = mpsc::channel::<Job>();
         std::thread::spawn(move || {
             for job in inbox {
@@ -98,10 +104,11 @@ impl CacheStore for SqliteCache {
     }
 }
 
-/// The thread's connection and sealer.
+/// The thread's connection and sealer, and how many verdicts it keeps.
 struct Shelf {
     connection: Connection,
     sealer: Sealer,
+    verdict_cap: u64,
 }
 
 impl Shelf {
@@ -119,7 +126,7 @@ impl Shelf {
     /// expired, as a tombstone when it still opens; gives back the tombstone. It reads under the
     /// write lock, so a writer in another process makes it wait on the busy timeout, not fail.
     fn put(&mut self, fresh: &CacheEntry) -> rusqlite::Result<Option<CacheEntry>> {
-        let Self { connection, sealer } = self;
+        let Self { connection, sealer, .. } = self;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let read = format!("SELECT {COLUMNS} FROM entries WHERE key = ?1");
         let replaced = transaction.query_row(&read, [fresh.key.bytes()], |row| entry(sealer, row)).optional()?;
@@ -135,7 +142,7 @@ impl Shelf {
     /// Removes the rows `filter` picks and gives back the ones that still open, oldest first,
     /// with the count of those that do not. Under the write lock, as [`Shelf::put`].
     fn take(&mut self, filter: &str, value: impl rusqlite::ToSql) -> rusqlite::Result<TakenEntries> {
-        let Self { connection, sealer } = self;
+        let Self { connection, sealer, .. } = self;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let sql = format!("SELECT {COLUMNS} FROM entries WHERE {filter} ORDER BY created_at, key");
         let rows = {
@@ -214,6 +221,10 @@ fn listing(row: &Row<'_>, first: usize) -> rusqlite::Result<CacheListing> {
         expires_ms: row.get(first + 3)?,
     })
 }
+
+#[path = "verdicts.rs"]
+mod verdicts;
+use verdicts::VERDICT_CAP;
 
 #[cfg(test)]
 #[path = "cache_tests.rs"]

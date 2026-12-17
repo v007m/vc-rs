@@ -195,7 +195,7 @@ pub use alert_samples::AlertSent;
 pub use approvals::{APPROVAL_WAIT, Admission, AgentOutcome};
 pub use body_shape::{Retyped, ShapeChange};
 pub use builder::EngineBuilder;
-pub use cache::CacheReport;
+pub use cache::{CacheCleared, CacheReport};
 pub use call_draft::{CallDraft, WrittenNode};
 pub use call_report::{CallReport, SavedValue};
 pub use callbacks::{CallbackAnswer, CallbackCall, CallbackError, CallbackInbox, Callbacks};

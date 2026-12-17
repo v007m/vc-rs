@@ -369,7 +369,7 @@ fn cleanup(render: &Render<'_>, api: &Api) -> Result<Option<PendingCleanup>, Fai
 #[path = "nested.rs"]
 mod nested;
 
-pub use nested::{Nested, Reply};
+pub use nested::{Nested, Prepared, Reply};
 
 #[cfg(test)]
 #[path = "call_tests.rs"]

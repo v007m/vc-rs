@@ -6,8 +6,10 @@
 
 use std::process::Output;
 
+use assert_cmd::Command;
+
 use serde_json::{Value, json};
-use vc_mock_server::{MockServer, Recorded};
+use vc_mock_server::{MockHandle, MockServer, Recorded};
 
 use crate::{Project, events, of_kind, said};
 
@@ -81,8 +83,7 @@ impl Ran {
 
     /// The bodies of the judge prompts sent.
     pub fn judged(&self) -> Vec<&Value> {
-        let judges = |body: &&Value| body["messages"][0]["content"].as_str().is_some_and(|s| s.starts_with("You are"));
-        self.requests.iter().map(|recorded| &recorded.body).filter(judges).collect()
+        self.requests.iter().map(|recorded| &recorded.body).filter(|body| is_judged(body)).collect()
     }
 
     /// The JSON report's check of the score `label`.
@@ -95,17 +96,37 @@ impl Ran {
     }
 }
 
-/// Runs `tests` (the file `services/assistant/answers.test.yaml`) with the judges and `extra`,
-/// against a mock of its own, with the JSON reporter and `args`.
-pub async fn run(tests: &str, extra: &[(&str, &str)], args: &[&str]) -> Ran {
-    let server = MockServer::start().await.unwrap();
+/// The cache key each run here is given, so no model score reaches for the OS keychain.
+pub const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
+/// A project of `tests` (the file `services/assistant/answers.test.yaml`) with the judges it
+/// names, then `extra`, which may write over the config.
+pub fn project(tests: &str, extra: &[(&str, &str)]) -> Project {
     let judges = judges(tests);
     let mut files = vec![CONFIG, ASSISTANT, (JUDGES_FILE, &judges), ("services/assistant/answers.test.yaml", tests)];
     files.extend_from_slice(extra);
+    Project::new(&files)
+}
+
+/// `vc run --reporter json <args>` in `project` against `server`, under [`KEY`].
+pub fn judging(project: &Project, server: &MockHandle, args: &[&str]) -> Command {
     let mut all = vec!["--reporter", "json"];
     all.extend_from_slice(args);
-    let output = Project::new(&files).run(&server.base_url(), &all).output().unwrap();
+    let mut vc = project.run(&server.base_url(), &all);
+    vc.env("VC_CACHE_KEY", KEY);
+    vc
+}
+
+/// Runs `tests` with the judges and `extra` against a mock of its own, with `args`.
+pub async fn run(tests: &str, extra: &[(&str, &str)], args: &[&str]) -> Ran {
+    let server = MockServer::start().await.unwrap();
+    let output = judging(&project(tests, extra), &server, args).output().unwrap();
     Ran { output, requests: server.requests().await.unwrap() }
+}
+
+/// Whether `body` is a judge's prompt.
+pub fn is_judged(body: &Value) -> bool {
+    body["messages"][0]["content"].as_str().is_some_and(|text| text.starts_with("You are"))
 }
 
 /// A test asking `question` whose one score is `entry`, a flow map.
@@ -185,18 +206,10 @@ const RULED: &str = "Sx7Q-9vLk-Tz3W-8pRn-Mq2D";
 #[tokio::test(flavor = "multi_thread")]
 async fn a_secret_in_the_answer_reaches_the_judge_masked() {
     let server = MockServer::start().await.unwrap();
-    let config = (CONFIG.0, format!("{}redact: {{rules: [{{regex: 'Sx7Q-[0-9A-Za-z-]{{19}}'}}]}}\n", CONFIG.1));
+    let config = format!("{}redact: {{rules: [{{regex: 'Sx7Q-[0-9A-Za-z-]{{19}}'}}]}}\n", CONFIG.1);
     let tests = scored(&format!("Use ${{secret.API_TOKEN}} or {RULED}."), SAFE);
-    let files = [
-        (config.0, config.1.as_str()),
-        ASSISTANT,
-        (JUDGES_FILE, &judges(&tests)),
-        ("services/assistant/answers.test.yaml", tests.as_str()),
-        (".env.schema", "# the token\nAPI_TOKEN=\n"),
-    ];
-    let project = Project::new(&files);
-    let mut vc = project.run(&server.base_url(), &[]);
-    let output = vc.env("API_TOKEN", TOKEN).output().unwrap();
+    let project = project(&tests, &[(CONFIG.0, &config), (".env.schema", "# the token\nAPI_TOKEN=\n")]);
+    let output = judging(&project, &server, &[]).env("API_TOKEN", TOKEN).output().unwrap();
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
     let requests = server.requests().await.unwrap();
     let sent: Vec<String> = requests.iter().map(|recorded| recorded.body.to_string()).collect();

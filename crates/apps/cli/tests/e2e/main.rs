@@ -41,6 +41,7 @@ mod import;
 mod json_files;
 mod jsonrpc;
 mod judge;
+mod judge_cache;
 mod judge_modes;
 mod jwt;
 mod labels;

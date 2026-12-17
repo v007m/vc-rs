@@ -240,7 +240,7 @@ A pattern is used where it removes a real coupling or a real `match`/`if` chain:
 | --- | --- | --- |
 | **Orchestrator + state machine** | `RunOrchestrator`, `FileOrchestrator`, `InstanceWorkflow`; also the load stage controller and the HAR import wizard | One place decides and holds state; workers stay simple and testable |
 | **Saga (compensation)** | Api `cleanup` as compensating actions, run in reverse | Undo without tests describing it |
-| **Ports and adapters** (hexagonal) | Every outside dependency is a trait in `vc-interfaces`: `Transport`, `AuthProvider`, `SecretProvider`, `HookRunner`, `HistoryWriter`, `HistoryReader`, `CacheStore`, `Reporter`, `Notifier`, `PluginHost`, `Importer`, `Clock`, `Random`, `Environment`, `FileSystem`, `SourceProvider`, `SourceWriter`, `CompileCacheStore`, `CommandRunner`, `Vcs`, `ConfigSource`, `ActionRunner`, `FileWatcher` | The core never knows which library sits behind it |
+| **Ports and adapters** (hexagonal) | Every outside dependency is a trait in `vc-interfaces`: `Transport`, `AuthProvider`, `SecretProvider`, `HookRunner`, `HistoryWriter`, `HistoryReader`, `CacheStore`, `VerdictStore`, `Reporter`, `Notifier`, `PluginHost`, `Importer`, `Clock`, `Random`, `Environment`, `FileSystem`, `SourceProvider`, `SourceWriter`, `CompileCacheStore`, `CommandRunner`, `Vcs`, `ConfigSource`, `ActionRunner`, `FileWatcher` | The core never knows which library sits behind it |
 | **Strategy** | Action executors (call, test reuse, function, command); api types (`ProtocolRules` to compile, `ProtocolRuntime` to build a request and read its response, D342); matchers; pipes; body encoders (JSON, form, multipart, file); retry and loop policies (sequential, parallel); the load mix selector; sync merge rules | Swap behaviour by kind without branching in the caller |
 | **Factory and registry** | One registry per kind of strategy or adapter, filled at start-up: `ActionExecutors` (by action kind), `AuthProviderFactory` (by auth `type`), `ReporterFactory`, `NotifierFactory`, `ImporterFactory` (by source), `TransportFactory` (by URL scheme, ready for gRPC and WebSocket), `MatcherRegistry`, `PipeRegistry`, `LintRegistry`, `ProtocolRulesRegistry` and `ProtocolRuntimes` (by api `type`), `AiFormats` (by `ai.format`, D1173) | Adding a kind is one new file plus one registration line; nothing else changes |
 | **Builder** | `EngineBuilder` (the composition root that wires adapters into the engine); `ProgramBuilder` (the compiler accumulates, then `freeze()` gives the immutable `Program`); `RequestBuilder` (renders a request from an api, scope and auth); `PlanBuilder`; `Diagnostic::new(…)` with chained `label`, `help`, `fix`; test fixtures (`ProjectBuilder`, `ProgramBuilder::for_tests`); the SDKs' fluent builders | Objects with many optional parts are assembled step by step and checked once; required parts are enforced by typed builder states |
@@ -252,7 +252,7 @@ A pattern is used where it removes a real coupling or a real `match`/`if` chain:
 | **Interpreter and composite** | Templates and pipes; CEL behind `Expr`; matchers composed with `$allOf`, `$anyOf`, `$not`, `$every` | Small languages evaluated without running user code |
 | **Visitor** | Walks over the `Program` for linking, lints and the planner's needs analysis (`Visit` trait with default no-op methods) | New analyses without editing the IR types |
 | **Specification** | Run selection: IDs, globs, paths, tags, grep, changed and failed as composable predicates | Selectors combine freely ("or" for positional, "and" for flags) |
-| **Repository** | `HistoryReader`/`HistoryWriter`, `CacheStore` with SQLite implementations (another store stays possible behind the same traits) | Storage swappable; queries named by intent |
+| **Repository** | `HistoryReader`/`HistoryWriter`, `CacheStore` and `VerdictStore` with SQLite implementations (another store stays possible behind the same traits) | Storage swappable; queries named by intent |
 | **Null object** | `NoAuth`, `NoopReporter`, `NoHooks` | No `Option` checks scattered through callers |
 | **Singleflight (memoization)** | Shared lifecycle slots and the token cache | Concurrent callers share one execution |
 | **Flyweight** | Interned strings (`Sym`) for every ID and name | Small, cheap-to-copy IDs across a large program |
@@ -541,7 +541,8 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // `Flight::judge`, after the custom hooks and before the redactor, builds a `model::Pending`
 // (each entry's `of` and keys rendered and masked while the render is at hand; a judge whose
 // rubric needs `contexts` and writes none reads `response.ai.contexts`) and `Pending::drive`s it:
-// per entry `ask`, then every call at once (`JoinSet`, sample-major), each prompt masked with the
+// per entry `ask`, then each call prepared (`Nested::prepare`), then the verdict cache
+// (`recall.rs`, D1245: a hit is settled marked `cached`, with no call), then every call at once (`JoinSet`, sample-major), each prompt masked with the
 // rules, sent by `action::Nested` (a child of `call.rs`: the api rendered by `Render::isolated`
 // over `Scope::of_api`, its api, api file and config vars under `--var`, with `run`, `secret` and
 // `prompt` bound, then `CallExecutor::ready` on a synthetic action of the api, so it has its own
@@ -549,7 +550,7 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // with its logprobs and vectors), then `read`, then `drive.rs` adds the api to the reason and the
 // api, model, calls, cached, cost and tokens to the scorer's `raw` block, and `settle.rs` writes
 // the check through `apply::settled` and `check::score_verdict` (`unknown` holds with V5147).
-// `PipelineParts.models: Option<ModelScoring>` (the scorers; the engine sets `standard()`)
+// `PipelineParts.models: Option<ModelScoring>` (the scorers and the run's `VerdictStore`)
 // carries it; with none, a model score is `error`. V5149 is an action warning (`Checked`).
 // `judge/` (`RubricJudge`) reads the entry's `mode` as a `Mode` strategy (`Single`, `Reference`,
 // `Pairwise`: what each call shows, and how a sample's calls combine) and the rubric's output
@@ -1367,9 +1368,18 @@ CREATE TABLE entries (
   cleanups BLOB NOT NULL           -- pending cleanups (api ID and vars), encrypted
 );
 CREATE INDEX entries_by_expiry ON entries(expires_at);
+-- migration 2 (E6, D1245): the verdicts of model scores
+CREATE TABLE verdicts (
+  key BLOB PRIMARY KEY,            -- keyed blake3 tag of the executor's VerdictKey
+  used INTEGER NOT NULL,           -- counts up on each read and write: least recently used first
+  verdict BLOB NOT NULL            -- score, masked reason and masked raw, encrypted
+);
+CREATE INDEX verdicts_by_use ON verdicts(used);
 ```
 
 `SqliteCache` implements the `CacheStore` port (`get`, `put`, which keeps the entry it replaced as an expired tombstone and gives that back, `remove`, `take_expired`, `list`, `clear`; `MemoryCacheStore`, `FaultyCacheStore` (fails reads or writes, or counts unopened rows, on request) and a contract suite in `vc-testkit`). The engine (`cache.rs`) opens it only when the program has a `cache` action and `--no-cache` is not given. The key (`CacheSecret`, zeroed on drop) is `VC_CACHE_KEY` (64 hex digits) when it is set; else the one the `Keychain` port holds (`OsKeychain::platform()`, D187; `EngineBuilder::keychain` swaps it in tests), generated and stored there on first use. On Linux that is the kernel keyutils session keyring, so the key lasts only for the login session. With neither, the cache is off for the run: `cache` actions run every time and the run prints V5113 as a warning (D166). A lost or different key, or an entry changed on disk, fails to open and reads as a silent miss, never a failure; `take_expired` and `clear` still remove such rows and count them (`TakenEntries::unopened`), since they can never open, and the engine prints one warning: "cache: N entries sealed under another key were removed; their cleanups did not run" (D323); a cache that cannot be opened is a warning. Values from `${fake.*}` are left out of the key so a cached admin user is found again. At run start the engine takes the entries expired at `started_ms` and runs their cleanups, oldest entry first and each entry's newest cleanup first, under the profiles the entry was made with; a failed cleanup, or an api that no longer has one, is a warning. The tombstones of the entries fresh results replace during the run are cleaned up the same way at its end, after `afterRun` and the run's own cleanups, and then removed. A tombstone's key is a keyed blake3 tag of the replaced entry's key, time and contents, so it reveals nothing without the cache key. `vc cache clear [id]` removes every entry (or one label's) and runs their cleanups the same way; `vc cache list` reads only the labels, profiles and times, never the sealed values.
+
+`SqliteCache` also implements the `VerdictStore` port (`get`, which marks the verdict used, `put`, which drops the least recently used past 20 000, `clear`; `MemoryVerdictStore` and `verdict_store_suite` in `vc-testkit`; `store/src/verdicts.rs`). The executor's `VerdictKey` is a blake3 of `PROMPT_VERSION`, the scorer, the api's full ID and each rendered request's method, URL and body, never its headers (`score/model/recall.rs`); the store keys it again with `Sealer::tag`, so the file cannot confirm a guessed request, and seals the verdict bound to its row. The engine (`engine/src/verdicts.rs`, `Engine::model_scoring`) opens it for a run whose program has a `judge` or `embedding` score, unless `--no-cache`, and hands it to `ModelScoring::with_verdicts`; with no key, the scores are judged afresh and the run prints V5113. A host that set its own `CacheStore` keeps no verdicts. `vc cache clear` with no ID clears the verdicts too (`CacheCleared { entries, verdicts, notices }`).
 
 ### Results and reports
 

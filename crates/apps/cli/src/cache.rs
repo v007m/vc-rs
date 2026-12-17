@@ -56,13 +56,20 @@ pub fn run(args: &CacheArgs, project: Option<&Path>) -> anyhow::Result<Outcome> 
 }
 
 /// Clears on a Tokio runtime, since the cleanups make requests; prints a warning for each
-/// cleanup that failed, and one counting the entries that no longer open.
+/// cleanup that failed, and one counting the entries that no longer open. A full clear also
+/// removes the model scores' verdicts, and counts them when there were any.
 fn clear(engine: &Engine, id: Option<&str>) -> anyhow::Result<Result<String, vc_engine::EngineError>> {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
-    let (count, notices) = match runtime.block_on(engine.cache_clear(id)) {
+    let cleared = match runtime.block_on(engine.cache_clear(id)) {
         Ok(cleared) => cleared,
         Err(error) => return Ok(Err(error)),
     };
-    crate::notice::print(&notices);
-    Ok(Ok(format!("cleared {count} {}\n", if count == 1 { "entry" } else { "entries" })))
+    crate::notice::print(&cleared.notices);
+    let entries = if cleared.entries == 1 { "entry" } else { "entries" };
+    let verdicts = match cleared.verdicts {
+        0 => String::new(),
+        1 => " and 1 verdict".to_owned(),
+        count => format!(" and {count} verdicts"),
+    };
+    Ok(Ok(format!("cleared {} {entries}{verdicts}\n", cleared.entries)))
 }

@@ -545,6 +545,18 @@ pub fn vc_engine::AuthTested::default() -> Self
 impl core::fmt::Debug for vc_engine::AuthTested
 pub fn vc_engine::AuthTested::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::AuthTested
+#[non_exhaustive] pub struct vc_engine::CacheCleared
+pub vc_engine::CacheCleared::entries: usize
+pub vc_engine::CacheCleared::notices: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::CacheCleared::verdicts: usize
+impl core::clone::Clone for vc_engine::CacheCleared
+pub fn vc_engine::CacheCleared::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::CacheCleared
+impl core::cmp::PartialEq for vc_engine::CacheCleared
+pub fn vc_engine::CacheCleared::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::CacheCleared
+pub fn vc_engine::CacheCleared::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::CacheCleared
 pub struct vc_engine::CacheReport
 impl vc_engine::CacheReport
 pub fn vc_engine::CacheReport::json(&self) -> serde_json::value::Value
@@ -842,7 +854,7 @@ pub fn vc_engine::Engine::report(&self, &vc_engine::ReportRequest) -> core::resu
 pub fn vc_engine::Engine::stored(&self, &str) -> core::result::Result<vc_engine::StoredRun, vc_engine::EngineError>
 pub fn vc_engine::Engine::trends(&self, usize, &vc_interfaces::run_filter::RunFilter) -> core::result::Result<alloc::vec::Vec<vc_interfaces::trend::TestTrend>, vc_engine::EngineError>
 impl vc_engine::Engine
-pub async fn vc_engine::Engine::cache_clear(&self, core::option::Option<&str>) -> core::result::Result<(usize, alloc::vec::Vec<alloc::string::String>), vc_engine::EngineError>
+pub async fn vc_engine::Engine::cache_clear(&self, core::option::Option<&str>) -> core::result::Result<vc_engine::CacheCleared, vc_engine::EngineError>
 pub fn vc_engine::Engine::cache_list(&self) -> core::result::Result<vc_engine::CacheReport, vc_engine::EngineError>
 impl vc_engine::Engine
 pub async fn vc_engine::Engine::call(&self, &vc_engine::CallRequest) -> core::result::Result<vc_engine::CallReport, vc_engine::EngineError>

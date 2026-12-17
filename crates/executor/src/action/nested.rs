@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use vc_diagnostics::Code;
-use vc_model::{Action, ActionId, ActionKind, Api, ApiId, Failure, Program};
+use vc_model::{Action, ActionId, ActionKind, Api, ApiId, Failure, Program, RenderedRequest};
 
 use super::{CallExecutor, Ready};
 use crate::score::ModelScoring;
@@ -31,6 +31,21 @@ pub struct Reply {
     pub cost: Option<u64>,
     /// The request body's `model`, for an answer that names none.
     pub sent_model: Option<String>,
+}
+
+/// A call to a model score's api, rendered and ready to send.
+pub struct Prepared {
+    api: ApiId,
+    ready: Ready,
+    sent_model: Option<String>,
+}
+
+impl Prepared {
+    /// The request as rendered, before auth and hooks: what keys its verdict (D1245).
+    #[must_use]
+    pub const fn request(&self) -> &RenderedRequest {
+        &self.ready.call.request
+    }
 }
 
 impl Nested {
@@ -59,25 +74,37 @@ impl Nested {
         self.cx.program.str(api.sym()).unwrap_or("?").to_owned()
     }
 
-    /// What `api` answers to `prompt`.
+    /// The call to `api` asking `prompt`, rendered in the api's own scope and ready to send.
     ///
     /// # Errors
     ///
-    /// Why there is no answer, naming the api: the request did not render or send, the api
-    /// answered other than 2xx, or its answer does not fit its format (V5143).
-    pub async fn send(&self, api: ApiId, prompt: Value) -> Result<Reply, String> {
-        let label = self.label(api);
-        let named = |why: &str| format!("`{label}`: {why}");
-        let (ready, sent_model) = self.ready(api, prompt).map_err(|failure| named(&failure.message))?;
-        let Ready { call, trip, runtime, pricing } = ready;
-        let exchange = trip.send(call).await.map_err(|failure| named(&failure.message))?;
+    /// Why it cannot be sent, naming the api: the request did not render.
+    pub fn prepare(&self, api: ApiId, prompt: Value) -> Result<Prepared, String> {
+        let (ready, sent_model) = self.ready(api, prompt).map_err(|failure| self.named(api, &failure.message))?;
+        Ok(Prepared { api, ready, sent_model })
+    }
+
+    /// What the api of `prepared` answers.
+    ///
+    /// # Errors
+    ///
+    /// Why there is no answer, naming the api: the request did not send, the api answered
+    /// other than 2xx, or its answer does not fit its format (V5143).
+    pub async fn send(&self, prepared: Prepared) -> Result<Reply, String> {
+        let Prepared { api, ready: Ready { call, trip, runtime, pricing }, sent_model } = prepared;
+        let exchange = trip.send(call).await.map_err(|failure| self.named(api, &failure.message))?;
         let status = runtime.status(&exchange);
         if !(200..300).contains(&status) {
-            return Err(named(&format!("it answered {status}")));
+            return Err(self.named(api, &format!("it answered {status}")));
         }
-        let answer = self.answer(api, &runtime.response(&exchange)).map_err(|why| named(&why))?;
+        let answer = self.answer(api, &runtime.response(&exchange)).map_err(|why| self.named(api, &why))?;
         let cost = pricing.and_then(|pricing| pricing.cost(&answer));
         Ok(Reply { answer, cost, sent_model })
+    }
+
+    /// `why`, after the full ID of `api`.
+    fn named(&self, api: ApiId, why: &str) -> String {
+        format!("`{}`: {why}", self.label(api))
     }
 
     /// The call to `id` ready to send, and the `model` its body names.

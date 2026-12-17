@@ -51,7 +51,8 @@ pub struct RunArgs {
     /// Runs the tests that failed or were blocked in the last run, under its profiles.
     #[arg(long)]
     failed: bool,
-    /// Runs `cache:` actions every time, neither reading nor writing the cross-run cache.
+    /// Runs `cache:` actions every time and asks model scores afresh, neither reading nor writing
+    /// the cross-run cache.
     #[arg(long)]
     no_cache: bool,
     /// Fails the run on every failure, including those under `allowFailure`.

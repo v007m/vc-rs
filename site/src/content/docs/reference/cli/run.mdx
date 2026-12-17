@@ -37,7 +37,7 @@ With no selector, every test in the project runs. Selectors are test IDs (`users
 | `--report` | `<FORMATS>` | `reports.formats`, else `ctrf` | The report files to write, as a comma list or repeated: `ctrf`, `junit`, `html` |
 | `--out` | `<DIR>` | `<reports.dir>/<run>/` | The folder the report files go in, as they are |
 | `--single-file` | | | Writes the HTML report as one self-contained `report.html` |
-| `--no-cache` | | | Runs `cache:` actions every time, without reading or writing the cross-run cache |
+| `--no-cache` | | | Runs `cache:` actions every time and asks `judge` and `embedding` scores afresh, without reading or writing the cross-run cache |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples

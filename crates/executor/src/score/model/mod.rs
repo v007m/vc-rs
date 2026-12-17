@@ -7,6 +7,7 @@ mod drive;
 mod embedding;
 mod judge;
 mod pending;
+mod recall;
 mod registry;
 mod scorer;
 mod scoring;
