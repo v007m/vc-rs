@@ -99,6 +99,7 @@ impl From<vc_model::Totals> for wire::Totals {
             flaky: count(totals.flaky),
             skipped: count(totals.skipped),
             allowed_failures: count(totals.allowed_failures),
+            summaries_failed: count(totals.summaries_failed),
         }
     }
 }

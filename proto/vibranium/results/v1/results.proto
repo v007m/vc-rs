@@ -68,6 +68,8 @@ message Totals {
   uint32 skipped = 5;
   // Failed under `allowFailure` (D248).
   uint32 allowed_failures = 6;
+  // Summaries that failed (D1319): they count no instance, but fail the run.
+  uint32 summaries_failed = 7;
 }
 
 // Why an action, a test or a run did not pass.
@@ -210,6 +212,8 @@ message Test {
   repeated Exchange exchanges = 12;
   // Why a skipped test did not run, or the reason an allowed failure was allowed (D865).
   optional string reason = 13;
+  // The `matrix` cell, from 0, when the test has a matrix (D1315); the label names it.
+  optional uint32 cell = 14;
 }
 
 // A run as the history keeps it.
@@ -240,4 +244,146 @@ message CallSummary {
   string url = 2;
   // Absent when no response came back.
   optional uint32 status = 3;
+}
+
+// How a test's summary ended (D1319).
+enum SummaryStatus {
+  SUMMARY_STATUS_UNSPECIFIED = 0;
+  SUMMARY_STATUS_PASSED = 1;
+  // A gate failed or could not be computed: the run fails.
+  SUMMARY_STATUS_FAILED = 2;
+  // It failed under `allowFailure` (D248): the run does not.
+  SUMMARY_STATUS_ALLOWED_FAILURE = 3;
+  // Not every planned instance ran, so no gate was judged (D1320).
+  SUMMARY_STATUS_PARTIAL = 4;
+}
+
+// How one summary gate went (D1303, D1305).
+enum GateVerdict {
+  GATE_VERDICT_UNSPECIFIED = 0;
+  GATE_VERDICT_PASS = 1;
+  // It did not hold (V5150).
+  GATE_VERDICT_FAIL = 2;
+  // Only unknown samples were left: it holds (V5152).
+  GATE_VERDICT_UNKNOWN = 3;
+  // It could not be computed (V5151): it fails.
+  GATE_VERDICT_ERROR = 4;
+  // The summary or its baseline is partial: not judged (D1320).
+  GATE_VERDICT_NOT_JUDGED = 5;
+}
+
+// Which number a summary gate judged (D1305).
+enum GateJudged {
+  GATE_JUDGED_UNSPECIFIED = 0;
+  // The point estimate: no `ci`.
+  GATE_JUDGED_POINT = 1;
+  // The interval's lower end: `$gt` or `$gte` with `ci`.
+  GATE_JUDGED_LOWER = 2;
+  // The interval's upper end: `$lt` or `$lte` with `ci`.
+  GATE_JUDGED_UPPER = 3;
+}
+
+// A test's summary (D1318, D1323): per matrix cell, each entry's statistics, each metric and
+// each gate. Group and category names are masked, as row names are.
+message Summary {
+  // The test's full ID.
+  string test = 1;
+  SummaryStatus status = 2;
+  // Each cell, in matrix order; one without a matrix.
+  repeated CellSummary cells = 3;
+  // The first failing gate's failure, or why the summary is partial.
+  Failure failure = 4;
+  // The instances the test has, and those that ran and sent samples.
+  uint32 planned = 5;
+  uint32 ran = 6;
+}
+
+// One matrix cell's results.
+message CellSummary {
+  // The cell's index, from 0; absent without a matrix.
+  optional uint32 cell = 1;
+  // `model=gpt-6 · temperature=0`; empty without a matrix.
+  string label = 2;
+  // Each entry, in written order, then `overall`.
+  repeated EntrySummary entries = 3;
+  repeated MetricSummary metrics = 4;
+  repeated SummaryGate gates = 5;
+}
+
+// One `summary.scores` entry, or `overall`, in one cell.
+message EntrySummary {
+  // The score label, or `overall`.
+  string label = 1;
+  SampleCounts counts = 2;
+  // Each reducer measured.
+  repeated Stat stats = 3;
+  // Each `groupBy` group's mean.
+  repeated SummaryPart groups = 4;
+  // Each category's share, for `distribution`.
+  repeated SummaryPart shares = 5;
+}
+
+// How many of an entry's samples counted, and why the others did not (D1303).
+message SampleCounts {
+  uint32 rows = 1;
+  uint32 samples = 2;
+  uint32 unknown = 3;
+  uint32 error = 4;
+  uint32 missing = 5;
+  // Rows dropped as shorter than k.
+  uint32 short = 6;
+  // Rows whose human label is not `pass` or `fail`.
+  uint32 unlabelled = 7;
+}
+
+// One reducer's value, with its interval when it has one (D1304).
+message Stat {
+  // The reducer as written: `passRate`, `mean`, `passAll`, `diff` and so on.
+  string reducer = 1;
+  // Absent when no data was left.
+  optional double value = 2;
+  optional double lo = 3;
+  optional double hi = 4;
+  optional double se = 5;
+  // The effective sample size of a share's interval.
+  optional double n_eff = 6;
+  // The k of pass@k and pass^k.
+  optional uint32 k = 7;
+  // The degrees of freedom of a t interval.
+  optional uint32 df = 8;
+  // The pairs `diff` rests on (D1310).
+  optional uint32 pairs = 9;
+  // Pearson's r between the target's and the baseline's row means, for `diff`.
+  optional double r = 10;
+}
+
+// A group's mean, or a category's share.
+message SummaryPart {
+  string name = 1;
+  Stat stat = 2;
+}
+
+// One summary metric in one cell (D1313).
+message MetricSummary {
+  // `cost`, `p95`, `firstTokenP95` and so on.
+  string metric = 1;
+  // USD for `cost`, milliseconds for a latency; absent when no call had a value.
+  optional double value = 2;
+  // The calls with a value, of every call counted.
+  uint32 calls = 3;
+  uint32 of = 4;
+}
+
+// One summary gate and how it went.
+message SummaryGate {
+  // Where it is written: `scores.grounded.passRate`, `overall.mean` or `p95`.
+  string target = 1;
+  // The matcher as written, as JSON text: `{"$gte":0.9}`.
+  string expected = 2;
+  GateJudged judged = 3;
+  // The number judged; absent when it could not be computed.
+  optional double actual = 4;
+  GateVerdict verdict = 5;
+  // V5150, V5151 or V5152, when it did not simply pass.
+  optional string code = 6;
 }

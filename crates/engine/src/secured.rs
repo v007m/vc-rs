@@ -90,7 +90,15 @@ impl Secured {
 /// The report of a run interrupted before it started: nothing ran, nothing was recorded.
 pub fn cancelled(prepared: Prepared) -> RunReport {
     let seed = prepared.draw.seed;
-    RunReport { exit: EXIT_CANCELLED, seed, generated: false, notices: prepared.notices, run: None, html_report: None }
+    RunReport {
+        exit: EXIT_CANCELLED,
+        seed,
+        generated: false,
+        notices: prepared.notices,
+        run: None,
+        html_report: None,
+        summaries: Vec::new(),
+    }
 }
 
 #[cfg(test)]

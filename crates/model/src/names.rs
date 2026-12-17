@@ -42,6 +42,8 @@ pub struct Planned {
     pub example_row: Option<u32>,
     /// Its repeat, from 0.
     pub repeat_index: u32,
+    /// Its `matrix` cell, from 0, when the test has a matrix (D1315).
+    pub cell: Option<u32>,
 }
 
 /// Turns the IDs in events into the text reports show, from the program and the plan.
@@ -64,7 +66,13 @@ impl Names {
             .files
             .iter()
             .flat_map(|file| &file.instances)
-            .map(|i| Planned { instance: i.id, test: i.test, example_row: i.example_row, repeat_index: i.repeat_index })
+            .map(|i| Planned {
+                instance: i.id,
+                test: i.test,
+                example_row: i.example_row,
+                repeat_index: i.repeat_index,
+                cell: i.cell,
+            })
             .collect();
         Self { program, planned, labels: InstanceLabels::new(plan) }
     }
@@ -160,6 +168,15 @@ impl Names {
     #[must_use]
     pub fn slot(&self, result: &TestResult) -> (Option<u32>, u32) {
         result.instance.and_then(|id| self.labels.slot(id)).unwrap_or((None, 0))
+    }
+
+    /// The `matrix` cell of a result's instance, from 0; `None` without a matrix or an instance.
+    #[must_use]
+    pub fn cell(&self, result: &TestResult) -> Option<u32> {
+        let instance = result.instance?;
+        let at = usize::try_from(instance.index()).ok();
+        let planned = at.and_then(|at| self.planned.get(at)).filter(|planned| planned.instance == instance);
+        planned.or_else(|| self.planned.iter().find(|planned| planned.instance == instance))?.cell
     }
 
     /// The api a `call` action calls.

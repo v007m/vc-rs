@@ -35,6 +35,7 @@ const CRUD: (&str, &[u8]) = (
         "  - id: checksSecond\n    before:\n      - call: users#list\n    steps:\n      - call: users#list\n",
         "      - call: users#get\n        expect: {status: 201}\n    after:\n      - call: users#list\n",
         "  - id: reachesDown\n    call: users#down\n",
+        "  - id: comparesMoods\n    call: users#list\n    matrix: {mood: [calm, terse]}\n",
     )
     .as_bytes(),
 );
@@ -537,4 +538,14 @@ fn load_summary_prints_rate_beside_count() {
     let text = report.text();
     assert!(text.contains("4139 iterations (827.8/s) ·"), "{text}");
     assert!(text.contains("test a.b#c · 120 iterations (12.0/s) ·"), "{text}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_summarised_mix_test_runs_without_its_summary_and_says_so() {
+    let (engine, _seen) = engine(CONFIG, &scenario("comparesMoods", "{duration: 2s, users: 1}"));
+    let (_interrupter, interrupts) = interrupts();
+    let report = load(&engine, interrupts, None).await;
+    assert_eq!(report.exit, 0, "{report:?}");
+    let note = "users.crud#comparesMoods's summary is not judged in a load run";
+    assert_eq!(report.notices.iter().filter(|notice| *notice == note).count(), 1, "{:?}", report.notices);
 }

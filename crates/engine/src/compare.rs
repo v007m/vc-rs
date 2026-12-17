@@ -15,8 +15,9 @@ use crate::{Engine, EngineError};
 /// 20%.
 pub const SLOWER: f64 = 1.2;
 
-/// One test instance across runs: its ID, `examples` row and repeat.
-type Key<'a> = (&'a str, Option<u32>, u32);
+/// One test instance across runs: its ID, `examples` row, `matrix` cell and repeat, and whether
+/// it is the test's summary row (D1324).
+type Key<'a> = (&'a str, Option<u32>, Option<u32>, u32, bool);
 
 /// One test instance of the later run, with how it did in the earlier.
 #[derive(Clone, Debug, PartialEq)]
@@ -157,7 +158,7 @@ fn tested(run: StoredRun) -> Result<StoredRun, EngineError> {
 }
 
 const fn key(test: &TestRow) -> Key<'_> {
-    (test.test_id.as_str(), test.example_row, test.repeat_index)
+    (test.test_id.as_str(), test.example_row, test.cell, test.repeat_index, test.summary)
 }
 
 /// Whether `status` is a failure that fails the run: failed or blocked.

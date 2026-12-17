@@ -152,3 +152,14 @@ fn refuses_a_load_run_a_missing_run_and_a_threshold_below_one() {
         RunComparison { before: 1, after: 2, ..RunComparison::default() }
     );
 }
+
+#[test]
+fn a_cell_and_a_summary_are_compared_with_their_own_kind() {
+    let cell = |cell: u32, status| TestRow { cell: Some(cell), ..row("a#perModel", status, 10.0) };
+    let summary = |status| TestRow { summary: true, ..row("a#perModel", status, 0.0) };
+    let before = [cell(0, TestStatus::Passed), cell(1, TestStatus::Failed), summary(TestStatus::Passed)];
+    let after = [cell(0, TestStatus::Failed), cell(1, TestStatus::Passed), summary(TestStatus::Failed)];
+    let comparison = compare_tests((3, 4), (&before, &after), SLOWER);
+    assert_eq!(comparison.newly_failing.len(), 2, "the cell that broke and the summary (D1324)");
+    assert_eq!(comparison.fixed.len(), 1, "the cell that mended");
+}

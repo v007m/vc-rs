@@ -142,6 +142,28 @@ fn a_reader_that_cannot_write_reads_an_older_file_as_it_is() {
         .query_row("SELECT COUNT(score) + COUNT(verdict) + COUNT(gates) FROM checks", [], |row| row.get(0))
         .unwrap();
     assert_eq!(checks, 0, "a check's score columns read as `NULL` (D1208)");
+    assert_no_summaries(&connection);
+}
+
+/// A test's cell and summary and a run's failed summaries read as `NULL` (D1324).
+#[cfg(unix)]
+fn assert_no_summaries(connection: &rusqlite::Connection) {
+    let sql = "SELECT COUNT(cell) + COUNT(summary) + (SELECT COUNT(summaries_failed) FROM runs) FROM test_results";
+    let summaries: i64 = connection.query_row(sql, [], |row| row.get(0)).unwrap();
+    assert_eq!(summaries, 0);
+}
+
+#[test]
+fn step_twelve_adds_cells_and_summaries_to_an_older_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("history.db");
+    older_file(&path);
+    let connection = open_for_writing(&path).unwrap();
+    let read = |sql: &str| -> Option<i64> { connection.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!((read("SELECT cell FROM test_results"), read("SELECT summary FROM test_results")), (None, None));
+    connection.execute("UPDATE test_results SET cell = 1, summary = 1", []).unwrap();
+    connection.execute("UPDATE runs SET summaries_failed = 2", []).unwrap();
+    assert_eq!(read("SELECT cell + summary + (SELECT summaries_failed FROM runs) FROM test_results"), Some(4));
 }
 
 #[test]
@@ -234,7 +256,7 @@ fn step_eleven_adds_empty_score_columns_to_the_checks_of_an_older_file() {
         .unwrap();
     drop(before);
     let connection = open_for_writing(&path).unwrap();
-    assert_eq!(applied(&connection).unwrap(), 11);
+    assert_eq!(applied(&connection).unwrap(), MIGRATIONS.len());
     let row: (String, Option<f64>, Option<String>) = connection
         .query_row("SELECT kind, score, verdict FROM checks", [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
         .unwrap();

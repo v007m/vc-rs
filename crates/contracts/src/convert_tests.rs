@@ -14,11 +14,11 @@ fn totals_and_statuses_take_their_wire_form() {
         flaky: 2,
         skipped: usize::MAX,
         allowed_failures: 4,
-        summaries_failed: 0,
+        summaries_failed: 2,
     };
     let sent = wire::Totals::from(totals);
     assert_eq!((sent.passed, sent.failed, sent.flaky, sent.skipped), (3, 1, 2, u32::MAX));
-    assert_eq!(sent.allowed_failures, 4);
+    assert_eq!((sent.allowed_failures, sent.summaries_failed), (4, 2));
     assert_eq!(wire::TestStatus::from(vc_model::TestStatus::Flaky), wire::TestStatus::Flaky);
     let allowed = wire::TestStatus::from(vc_model::TestStatus::AllowedFailure);
     assert_eq!(allowed, wire::TestStatus::AllowedFailure);

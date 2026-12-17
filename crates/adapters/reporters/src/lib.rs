@@ -39,6 +39,8 @@ mod rows;
 mod sample;
 mod score_view;
 mod spec;
+#[cfg(test)]
+mod summary_testing;
 mod teardown;
 #[cfg(test)]
 mod testing;

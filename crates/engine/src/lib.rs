@@ -264,8 +264,9 @@ pub use vc_interfaces::{
     ScoreRow, TestRow, TestTrend, VcsChange, VcsCommit, VcsFile, VcsStatus, Verdict,
 };
 pub use vc_model::{
-    ActionId, Bodies, CheckKind, CheckResult, CleanupRecord, Effect, Event, Exchange, Failure, FileKind, HostStats,
-    InstanceId, Location, Method, Names, Origin, OwnerKey, Planned, RunStatus, ScheduleRunner, Score, Sequenced,
-    SourceFileId, SourceFiles, SourcePath, SourceSpan, TestResult, TestStatus, Totals, check_detail, check_label,
-    check_parts, cut_body,
+    ActionId, Bodies, CellSummary, CheckKind, CheckResult, CleanupRecord, Effect, EntrySummary, Event, Exchange,
+    Failure, FileKind, Gate, GateVerdict, HostStats, InstanceId, Judged, Location, Method, MetricSummary, Names,
+    Origin, OwnerKey, Planned, Reducer, RunStatus, SampleCounts, ScheduleRunner, Score, Sequenced, SourceFileId,
+    SourceFiles, SourcePath, SourceSpan, Stat, SummaryMetric, SummaryPart, SummaryResult, SummaryStatus, TestResult,
+    TestStatus, Totals, check_detail, check_label, check_parts, cut_body,
 };

@@ -7,7 +7,7 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Check, Exchange, Failure, RunStatus, Test, Totals } from "../../results/v1/results_pb";
+import type { Check, Exchange, Failure, RunStatus, Summary, Test, Totals } from "../../results/v1/results_pb";
 import { file_vibranium_results_v1_results } from "../../results/v1/results_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vibranium/engine/v1/events.proto.
  */
 export const file_vibranium_engine_v1_events: GenFile = /*@__PURE__*/
-  fileDesc("CiB2aWJyYW5pdW0vZW5naW5lL3YxL2V2ZW50cy5wcm90bxITdmlicmFuaXVtLmVuZ2luZS52MSK6BwoIUnVuRXZlbnQSCwoDc2VxGAEgASgEEjYKC3J1bl9zdGFydGVkGAIgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5TdGFydGVkSAASOAoMZmlsZV9zdGFydGVkGAMgASgLMiAudmlicmFuaXVtLmVuZ2luZS52MS5GaWxlU3RhcnRlZEgAEjoKDWZpbGVfZmluaXNoZWQYBCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLkZpbGVGaW5pc2hlZEgAEjwKDmFjdGlvbl9zdGFydGVkGAUgASgLMiIudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25TdGFydGVkSAASPgoPYWN0aW9uX2ZpbmlzaGVkGAYgASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25GaW5pc2hlZEgAEjMKCWV4Y2hhbmdlZBgHIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuRXhjaGFuZ2VkSAASPgoPY2hlY2tfZXZhbHVhdGVkGAggASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5DaGVja0V2YWx1YXRlZEgAEi0KBndhcm5lZBgJIAEoCzIbLnZpYnJhbml1bS5lbmdpbmUudjEuV2FybmVkSAASQAoQY2xlYW51cF9maW5pc2hlZBgKIAEoCzIkLnZpYnJhbml1bS5lbmdpbmUudjEuQ2xlYW51cEZpbmlzaGVkSAASRAoSY2xlYW51cHNfYWJhbmRvbmVkGAsgASgLMiYudmlicmFuaXVtLmVuZ2luZS52MS5DbGVhbnVwc0FiYW5kb25lZEgAEjoKDXRlc3RfZmluaXNoZWQYDCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLlRlc3RGaW5pc2hlZEgAEjgKDHJ1bl9maW5pc2hlZBgNIAEoCzIgLnZpYnJhbml1bS5lbmdpbmUudjEuUnVuRmluaXNoZWRIABIyCglsb2FkX3RpY2sYDiABKAsyHS52aWJyYW5pdW0uZW5naW5lLnYxLkxvYWRUaWNrSAASLQoGbWlzc2VkGA8gASgLMhsudmlicmFuaXVtLmVuZ2luZS52MS5NaXNzZWRIABIwCgZyZXBvcnQYECABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLlJ1blJlcG9ydEgAEjYKC3J1bl9wbGFubmVkGBEgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5QbGFubmVkSABCBgoEa2luZCJ/CglBY3Rpb25SZWYSDQoFaW5kZXgYASABKA0SDQoFbGFiZWwYAiABKAkSEAoDYXBpGAMgASgJSACIAQESEwoGbWV0aG9kGAQgASgJSAGIAQESEQoEcGF0aBgFIAEoCUgCiAEBQgYKBF9hcGlCCQoHX21ldGhvZEIHCgVfcGF0aCJwCgVPd25lchINCgVsYWJlbBgBIAEoCRIsCgNydW4YAiABKAsyHS52aWJyYW5pdW0uZW5naW5lLnYxLlJ1blNjb3BlSAASDgoEZmlsZRgDIAEoCUgAEhIKCGluc3RhbmNlGAQgASgNSABCBgoEa2luZCIKCghSdW5TY29wZSJcCgpSdW5TdGFydGVkEg0KBWZpbGVzGAEgASgNEhEKCWluc3RhbmNlcxgCIAEoDRIQCgNydW4YAyABKARIAIgBARISCgpzdGFydGVkX21zGAQgASgEQgYKBF9ydW4iRQoKUnVuUGxhbm5lZBI3CglpbnN0YW5jZXMYASADKAsyJC52aWJyYW5pdW0uZW5naW5lLnYxLlBsYW5uZWRJbnN0YW5jZSKAAQoPUGxhbm5lZEluc3RhbmNlEhAKCGluc3RhbmNlGAEgASgNEgwKBHRlc3QYAiABKAkSDQoFbGFiZWwYAyABKAkSGAoLZXhhbXBsZV9yb3cYBCABKA1IAIgBARIUCgxyZXBlYXRfaW5kZXgYBSABKA1CDgoMX2V4YW1wbGVfcm93IhsKC0ZpbGVTdGFydGVkEgwKBGZpbGUYASABKAkiSgoMRmlsZUZpbmlzaGVkEgwKBGZpbGUYASABKAkSLAoGdG90YWxzGAIgASgLMhwudmlicmFuaXVtLnJlc3VsdHMudjEuVG90YWxzImoKDUFjdGlvblN0YXJ0ZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyIpsBCg5BY3Rpb25GaW5pc2hlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHZmFpbHVyZRgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUimAEKCUV4Y2hhbmdlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISMAoIZXhjaGFuZ2UYAyABKAsyHi52aWJyYW5pdW0ucmVzdWx0cy52MS5FeGNoYW5nZSKXAQoOQ2hlY2tFdmFsdWF0ZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEioKBWNoZWNrGAMgASgLMhsudmlicmFuaXVtLnJlc3VsdHMudjEuQ2hlY2sikwEKBldhcm5lZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHd2FybmluZxgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUinAEKD0NsZWFudXBGaW5pc2hlZBIuCgZhY3Rpb24YASABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLkFjdGlvblJlZhIpCgVvd25lchgCIAEoCzIaLnZpYnJhbml1bS5lbmdpbmUudjEuT3duZXISLgoHZmFpbHVyZRgDIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUicAoRQ2xlYW51cHNBYmFuZG9uZWQSKQoFb3duZXIYASABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEjAKCGNsZWFudXBzGAIgAygLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYiXAoMVGVzdEZpbmlzaGVkEigKBHRlc3QYASABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5UZXN0EhUKCGluc3RhbmNlGAIgASgNSACIAQFCCwoJX2luc3RhbmNlImwKC1J1bkZpbmlzaGVkEi8KBnN0YXR1cxgBIAEoDjIfLnZpYnJhbml1bS5yZXN1bHRzLnYxLlJ1blN0YXR1cxIsCgZ0b3RhbHMYAiABKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5Ub3RhbHMixwEKCExvYWRUaWNrEg4KBnNlY29uZBgBIAEoBBINCgV1c2VycxgCIAEoDRILCgNycHMYAyABKAQSDgoGcDUwX21zGAQgASgBEg4KBnA5MF9tcxgJIAEoARIOCgZwOTVfbXMYBSABKAESDgoGcDk5X21zGAYgASgBEg4KBmVycm9ycxgHIAEoBBIRCglicmVhY2hpbmcYCCADKAkSLAoEaG9zdBgKIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuSG9zdFN0YXRzIqQBCglIb3N0U3RhdHMSGAoLY3B1X3BlcmNlbnQYASABKA1IAIgBARIZCgxtZW1vcnlfYnl0ZXMYAiABKARIAYgBARIYCgtjb25uZWN0aW9ucxgDIAEoBEgCiAEBEhcKD2xhdGVfaXRlcmF0aW9ucxgEIAEoBEIOCgxfY3B1X3BlcmNlbnRCDwoNX21lbW9yeV9ieXRlc0IOCgxfY29ubmVjdGlvbnMiFwoGTWlzc2VkEg0KBWNvdW50GAEgASgEInwKCVJ1blJlcG9ydBIMCgRleGl0GAEgASgNEgwKBHNlZWQYAiABKAQSDwoHbm90aWNlcxgDIAMoCRIQCgNydW4YBCABKARIAIgBARIYCgtodG1sX3JlcG9ydBgFIAEoCUgBiAEBQgYKBF9ydW5CDgoMX2h0bWxfcmVwb3J0YgZwcm90bzM", [file_vibranium_results_v1_results]);
+  fileDesc("CiB2aWJyYW5pdW0vZW5naW5lL3YxL2V2ZW50cy5wcm90bxITdmlicmFuaXVtLmVuZ2luZS52MSL8BwoIUnVuRXZlbnQSCwoDc2VxGAEgASgEEjYKC3J1bl9zdGFydGVkGAIgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5TdGFydGVkSAASOAoMZmlsZV9zdGFydGVkGAMgASgLMiAudmlicmFuaXVtLmVuZ2luZS52MS5GaWxlU3RhcnRlZEgAEjoKDWZpbGVfZmluaXNoZWQYBCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLkZpbGVGaW5pc2hlZEgAEjwKDmFjdGlvbl9zdGFydGVkGAUgASgLMiIudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25TdGFydGVkSAASPgoPYWN0aW9uX2ZpbmlzaGVkGAYgASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25GaW5pc2hlZEgAEjMKCWV4Y2hhbmdlZBgHIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuRXhjaGFuZ2VkSAASPgoPY2hlY2tfZXZhbHVhdGVkGAggASgLMiMudmlicmFuaXVtLmVuZ2luZS52MS5DaGVja0V2YWx1YXRlZEgAEi0KBndhcm5lZBgJIAEoCzIbLnZpYnJhbml1bS5lbmdpbmUudjEuV2FybmVkSAASQAoQY2xlYW51cF9maW5pc2hlZBgKIAEoCzIkLnZpYnJhbml1bS5lbmdpbmUudjEuQ2xlYW51cEZpbmlzaGVkSAASRAoSY2xlYW51cHNfYWJhbmRvbmVkGAsgASgLMiYudmlicmFuaXVtLmVuZ2luZS52MS5DbGVhbnVwc0FiYW5kb25lZEgAEjoKDXRlc3RfZmluaXNoZWQYDCABKAsyIS52aWJyYW5pdW0uZW5naW5lLnYxLlRlc3RGaW5pc2hlZEgAEjgKDHJ1bl9maW5pc2hlZBgNIAEoCzIgLnZpYnJhbml1bS5lbmdpbmUudjEuUnVuRmluaXNoZWRIABIyCglsb2FkX3RpY2sYDiABKAsyHS52aWJyYW5pdW0uZW5naW5lLnYxLkxvYWRUaWNrSAASLQoGbWlzc2VkGA8gASgLMhsudmlicmFuaXVtLmVuZ2luZS52MS5NaXNzZWRIABIwCgZyZXBvcnQYECABKAsyHi52aWJyYW5pdW0uZW5naW5lLnYxLlJ1blJlcG9ydEgAEjYKC3J1bl9wbGFubmVkGBEgASgLMh8udmlicmFuaXVtLmVuZ2luZS52MS5SdW5QbGFubmVkSAASQAoQc3VtbWFyeV9maW5pc2hlZBgSIAEoCzIkLnZpYnJhbml1bS5lbmdpbmUudjEuU3VtbWFyeUZpbmlzaGVkSABCBgoEa2luZCJ/CglBY3Rpb25SZWYSDQoFaW5kZXgYASABKA0SDQoFbGFiZWwYAiABKAkSEAoDYXBpGAMgASgJSACIAQESEwoGbWV0aG9kGAQgASgJSAGIAQESEQoEcGF0aBgFIAEoCUgCiAEBQgYKBF9hcGlCCQoHX21ldGhvZEIHCgVfcGF0aCJwCgVPd25lchINCgVsYWJlbBgBIAEoCRIsCgNydW4YAiABKAsyHS52aWJyYW5pdW0uZW5naW5lLnYxLlJ1blNjb3BlSAASDgoEZmlsZRgDIAEoCUgAEhIKCGluc3RhbmNlGAQgASgNSABCBgoEa2luZCIKCghSdW5TY29wZSJcCgpSdW5TdGFydGVkEg0KBWZpbGVzGAEgASgNEhEKCWluc3RhbmNlcxgCIAEoDRIQCgNydW4YAyABKARIAIgBARISCgpzdGFydGVkX21zGAQgASgEQgYKBF9ydW4iRQoKUnVuUGxhbm5lZBI3CglpbnN0YW5jZXMYASADKAsyJC52aWJyYW5pdW0uZW5naW5lLnYxLlBsYW5uZWRJbnN0YW5jZSKcAQoPUGxhbm5lZEluc3RhbmNlEhAKCGluc3RhbmNlGAEgASgNEgwKBHRlc3QYAiABKAkSDQoFbGFiZWwYAyABKAkSGAoLZXhhbXBsZV9yb3cYBCABKA1IAIgBARIUCgxyZXBlYXRfaW5kZXgYBSABKA0SEQoEY2VsbBgGIAEoDUgBiAEBQg4KDF9leGFtcGxlX3Jvd0IHCgVfY2VsbCIbCgtGaWxlU3RhcnRlZBIMCgRmaWxlGAEgASgJIkoKDEZpbGVGaW5pc2hlZBIMCgRmaWxlGAEgASgJEiwKBnRvdGFscxgCIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRvdGFscyJqCg1BY3Rpb25TdGFydGVkEi4KBmFjdGlvbhgBIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuQWN0aW9uUmVmEikKBW93bmVyGAIgASgLMhoudmlicmFuaXVtLmVuZ2luZS52MS5Pd25lciKbAQoOQWN0aW9uRmluaXNoZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEi4KB2ZhaWx1cmUYAyABKAsyHS52aWJyYW5pdW0ucmVzdWx0cy52MS5GYWlsdXJlIpgBCglFeGNoYW5nZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEjAKCGV4Y2hhbmdlGAMgASgLMh4udmlicmFuaXVtLnJlc3VsdHMudjEuRXhjaGFuZ2UilwEKDkNoZWNrRXZhbHVhdGVkEi4KBmFjdGlvbhgBIAEoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuQWN0aW9uUmVmEikKBW93bmVyGAIgASgLMhoudmlicmFuaXVtLmVuZ2luZS52MS5Pd25lchIqCgVjaGVjaxgDIAEoCzIbLnZpYnJhbml1bS5yZXN1bHRzLnYxLkNoZWNrIpMBCgZXYXJuZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEi4KB3dhcm5pbmcYAyABKAsyHS52aWJyYW5pdW0ucmVzdWx0cy52MS5GYWlsdXJlIpwBCg9DbGVhbnVwRmluaXNoZWQSLgoGYWN0aW9uGAEgASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5BY3Rpb25SZWYSKQoFb3duZXIYAiABKAsyGi52aWJyYW5pdW0uZW5naW5lLnYxLk93bmVyEi4KB2ZhaWx1cmUYAyABKAsyHS52aWJyYW5pdW0ucmVzdWx0cy52MS5GYWlsdXJlInAKEUNsZWFudXBzQWJhbmRvbmVkEikKBW93bmVyGAEgASgLMhoudmlicmFuaXVtLmVuZ2luZS52MS5Pd25lchIwCghjbGVhbnVwcxgCIAMoCzIeLnZpYnJhbml1bS5lbmdpbmUudjEuQWN0aW9uUmVmIlwKDFRlc3RGaW5pc2hlZBIoCgR0ZXN0GAEgASgLMhoudmlicmFuaXVtLnJlc3VsdHMudjEuVGVzdBIVCghpbnN0YW5jZRgCIAEoDUgAiAEBQgsKCV9pbnN0YW5jZSJBCg9TdW1tYXJ5RmluaXNoZWQSLgoHc3VtbWFyeRgBIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLlN1bW1hcnkibAoLUnVuRmluaXNoZWQSLwoGc3RhdHVzGAEgASgOMh8udmlicmFuaXVtLnJlc3VsdHMudjEuUnVuU3RhdHVzEiwKBnRvdGFscxgCIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRvdGFscyLHAQoITG9hZFRpY2sSDgoGc2Vjb25kGAEgASgEEg0KBXVzZXJzGAIgASgNEgsKA3JwcxgDIAEoBBIOCgZwNTBfbXMYBCABKAESDgoGcDkwX21zGAkgASgBEg4KBnA5NV9tcxgFIAEoARIOCgZwOTlfbXMYBiABKAESDgoGZXJyb3JzGAcgASgEEhEKCWJyZWFjaGluZxgIIAMoCRIsCgRob3N0GAogASgLMh4udmlicmFuaXVtLmVuZ2luZS52MS5Ib3N0U3RhdHMipAEKCUhvc3RTdGF0cxIYCgtjcHVfcGVyY2VudBgBIAEoDUgAiAEBEhkKDG1lbW9yeV9ieXRlcxgCIAEoBEgBiAEBEhgKC2Nvbm5lY3Rpb25zGAMgASgESAKIAQESFwoPbGF0ZV9pdGVyYXRpb25zGAQgASgEQg4KDF9jcHVfcGVyY2VudEIPCg1fbWVtb3J5X2J5dGVzQg4KDF9jb25uZWN0aW9ucyIXCgZNaXNzZWQSDQoFY291bnQYASABKAQirgEKCVJ1blJlcG9ydBIMCgRleGl0GAEgASgNEgwKBHNlZWQYAiABKAQSDwoHbm90aWNlcxgDIAMoCRIQCgNydW4YBCABKARIAIgBARIYCgtodG1sX3JlcG9ydBgFIAEoCUgBiAEBEjAKCXN1bW1hcmllcxgGIAMoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLlN1bW1hcnlCBgoEX3J1bkIOCgxfaHRtbF9yZXBvcnRiBnByb3RvMw", [file_vibranium_results_v1_results]);
 
 /**
  * One event of a run, or the report that ends the stream.
@@ -131,6 +131,12 @@ export type RunEvent = Message<"vibranium.engine.v1.RunEvent"> & {
      */
     value: RunPlanned;
     case: "runPlanned";
+  } | {
+    /**
+     * @generated from field: vibranium.engine.v1.SummaryFinished summary_finished = 18;
+     */
+    value: SummaryFinished;
+    case: "summaryFinished";
   } | { case: undefined; value?: undefined };
 };
 
@@ -343,6 +349,13 @@ export type PlannedInstance = Message<"vibranium.engine.v1.PlannedInstance"> & {
    * @generated from field: uint32 repeat_index = 5;
    */
   repeatIndex: number;
+
+  /**
+   * The `matrix` cell, from 0, when the test has a matrix (D1315).
+   *
+   * @generated from field: optional uint32 cell = 6;
+   */
+  cell?: number | undefined;
 };
 
 /**
@@ -621,6 +634,26 @@ export const TestFinishedSchema: GenMessage<TestFinished> = /*@__PURE__*/
   messageDesc(file_vibranium_engine_v1_events, 16);
 
 /**
+ * A test's summary was reduced (D1318): after the test's last TestFinished, and its baseline
+ * test's; its place among other tests' events is not fixed.
+ *
+ * @generated from message vibranium.engine.v1.SummaryFinished
+ */
+export type SummaryFinished = Message<"vibranium.engine.v1.SummaryFinished"> & {
+  /**
+   * @generated from field: vibranium.results.v1.Summary summary = 1;
+   */
+  summary?: Summary | undefined;
+};
+
+/**
+ * Describes the message vibranium.engine.v1.SummaryFinished.
+ * Use `create(SummaryFinishedSchema)` to create a new message.
+ */
+export const SummaryFinishedSchema: GenMessage<SummaryFinished> = /*@__PURE__*/
+  messageDesc(file_vibranium_engine_v1_events, 17);
+
+/**
  * The run ended.
  *
  * @generated from message vibranium.engine.v1.RunFinished
@@ -642,7 +675,7 @@ export type RunFinished = Message<"vibranium.engine.v1.RunFinished"> & {
  * Use `create(RunFinishedSchema)` to create a new message.
  */
 export const RunFinishedSchema: GenMessage<RunFinished> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 17);
+  messageDesc(file_vibranium_engine_v1_events, 18);
 
 /**
  * One second of a load run closed; its numbers are over the last 10 s.
@@ -714,7 +747,7 @@ export type LoadTick = Message<"vibranium.engine.v1.LoadTick"> & {
  * Use `create(LoadTickSchema)` to create a new message.
  */
 export const LoadTickSchema: GenMessage<LoadTick> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 18);
+  messageDesc(file_vibranium_engine_v1_events, 19);
 
 /**
  * The `vc` process generating the load: a slow p99 from a busy generator is the generator's.
@@ -757,7 +790,7 @@ export type HostStats = Message<"vibranium.engine.v1.HostStats"> & {
  * Use `create(HostStatsSchema)` to create a new message.
  */
 export const HostStatsSchema: GenMessage<HostStats> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 19);
+  messageDesc(file_vibranium_engine_v1_events, 20);
 
 /**
  * The stream fell behind and dropped `count` events; the run's history has them.
@@ -776,7 +809,7 @@ export type Missed = Message<"vibranium.engine.v1.Missed"> & {
  * Use `create(MissedSchema)` to create a new message.
  */
 export const MissedSchema: GenMessage<Missed> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 20);
+  messageDesc(file_vibranium_engine_v1_events, 21);
 
 /**
  * How the run ended, as `vc run` reports it; always the last message.
@@ -818,6 +851,13 @@ export type RunReport = Message<"vibranium.engine.v1.RunReport"> & {
    * @generated from field: optional string html_report = 5;
    */
   htmlReport?: string | undefined;
+
+  /**
+   * Each summarised test's summary, in the order they were reduced (D1323).
+   *
+   * @generated from field: repeated vibranium.results.v1.Summary summaries = 6;
+   */
+  summaries: Summary[];
 };
 
 /**
@@ -825,5 +865,5 @@ export type RunReport = Message<"vibranium.engine.v1.RunReport"> & {
  * Use `create(RunReportSchema)` to create a new message.
  */
 export const RunReportSchema: GenMessage<RunReport> = /*@__PURE__*/
-  messageDesc(file_vibranium_engine_v1_events, 21);
+  messageDesc(file_vibranium_engine_v1_events, 22);
 

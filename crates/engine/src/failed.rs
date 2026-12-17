@@ -66,7 +66,9 @@ pub fn none_left(plan: &Plan) -> Result<(), EngineError> {
 
 /// The selectors of `failed` in `program`: a test's ID, or for an `examples` row each of its
 /// instances (`users.crud#rejectsBadEmail:3`), numbered as the planner numbers them with
-/// `repeat` or the test's own. Tests no longer in the project are left out.
+/// `repeat` or the test's own. A test with a `summary` (every test with a `matrix` has one,
+/// D1317) reruns whole: a summary over some of its rows is another statistic (D1322). Tests no
+/// longer in the project are left out.
 ///
 /// # Errors
 ///
@@ -77,7 +79,7 @@ pub fn selectors(program: &Program, failed: &[TestRow], repeat: Option<u32>) -> 
     let mut selectors = BTreeSet::new();
     for row in failed {
         let Some(test) = tests.get(row.test_id.as_str()) else { continue };
-        let Some(example) = row.example_row else {
+        let Some(example) = row.example_row.filter(|_| test.summary.is_none()) else {
             selectors.insert(row.test_id.clone());
             continue;
         };
@@ -99,7 +101,7 @@ mod tests {
     use std::sync::Arc;
 
     use vc_interfaces::{HistoryWriter as _, Row, RunStart, TestRow};
-    use vc_model::TestStatus;
+    use vc_model::{Summary, TestStatus};
     use vc_testkit::{FakeVcs, MemoryHistory};
 
     use super::selectors;
@@ -168,6 +170,19 @@ mod tests {
         assert_eq!(selectors(&program, &failed[1..2], Some(1)).unwrap(), ["users.crud#listsUsers:2"]);
         let error = selectors(&program, &failed[3..], None).unwrap_err();
         assert!(error.to_string().contains("any more"), "{error}");
+    }
+
+    #[test]
+    fn a_test_with_a_summary_reruns_whole() {
+        let (program, _) = engine(Vec::new()).program().unwrap();
+        let mut program = Arc::unwrap_or_clone(program);
+        for test in program.tests.values_mut() {
+            test.summary = Some(Box::new(Summary::measured(test.span)));
+        }
+        let summary = TestRow { summary: true, ..row("orders.flow#listsOrders", None, TestStatus::Failed) };
+        let failed = [row("users.crud#listsUsers", Some(1), TestStatus::Failed), summary];
+        let picked = selectors(&program, &failed, None).unwrap();
+        assert_eq!(picked, ["orders.flow#listsOrders", "users.crud#listsUsers"]);
     }
 
     /// What `--failed` plans after a run that failed `rows`: how many instances it runs and

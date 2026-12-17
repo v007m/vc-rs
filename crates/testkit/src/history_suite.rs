@@ -86,13 +86,14 @@ fn failed(test_id: &str) -> TestRow {
         message: Some("expected status 200, got 500".into()),
         checks: std::iter::once(check).chain(scores()).collect(),
         exchanges: vec![exchange],
-        label: Some(format!("{test_id} › Oslo [repeat 2]")),
+        label: Some(format!("{test_id} › Oslo [model=gpt-6, repeat 2]")),
+        cell: Some(1),
         ..TestRow::default()
     }
 }
 
 fn end(snapshot: &[u8]) -> RunEnd {
-    let totals = Totals { failed: 1, ..Totals::default() };
+    let totals = Totals { failed: 1, summaries_failed: 2, ..Totals::default() };
     RunEnd { status: RunStatus::Failed, totals, finished_ms: 1_700_000_001_000, snapshot: snapshot.to_vec() }
 }
 
@@ -121,6 +122,7 @@ fn stores_what_it_is_given(make: &mut MakeHistory<'_>) {
     assert_eq!(row.map(|row| &row.start), Some(&start(&["dev", "ci"])), "the start is kept as given");
     assert_eq!(row.and_then(|row| row.status), Some(RunStatus::Failed));
     assert_eq!(row.map(|row| (row.finished_ms, row.totals.failed)), Some((Some(1_700_000_001_000), 1)));
+    assert_eq!(row.map(|row| row.totals.summaries_failed), Some(2), "failed summaries are counted (D1324)");
     assert_eq!(reader.snapshot(run), Ok(Some(b"snapshot".to_vec())));
     let tests = reader.tests(run).unwrap_or_default();
     let expected = TestRow { exchanges: Vec::new(), ..failed("users.crud#getsUser") };
@@ -238,13 +240,16 @@ fn leaves_exchanges_out_of_tests(make: &mut MakeHistory<'_>) {
     let (writer, reader) = make();
     let open = writer.begin(&start(&["dev"])).unwrap_or(RunId::new(0));
     let lifecycle = ExchangeRow { action: "seed".into(), method: "POST".into(), ..ExchangeRow::default() };
-    let rows = vec![Row::Test(failed("users.crud#a")), Row::Exchange(lifecycle), Row::Test(failed("users.crud#b"))];
+    let summary = TestRow { summary: true, cell: None, ..failed("users.crud#b") };
+    let rows = vec![Row::Test(failed("users.crud#a")), Row::Exchange(lifecycle), Row::Test(summary)];
     assert_eq!(writer.record(open, rows), Ok(()));
     assert_eq!(writer.finish(open, end(b"")), Ok(()));
     let tests = reader.tests(open).unwrap_or_default();
     let ids: Vec<&str> = tests.iter().map(|test| test.test_id.as_str()).collect();
     assert_eq!(ids, ["users.crud#a", "users.crud#b"], "in the order they were recorded");
     assert!(tests.iter().all(|test| test.exchanges.is_empty() && test.checks.len() == 3));
+    let kinds: Vec<(bool, Option<u32>)> = tests.iter().map(|test| (test.summary, test.cell)).collect();
+    assert_eq!(kinds, [(false, Some(1)), (true, None)], "a summary row is kept apart from instances (D1322)");
 }
 
 /// A result of `test_id` that ended `status` after `duration_ms`.
@@ -264,8 +269,13 @@ fn sums_up_each_test_over_the_newest_runs(make: &mut MakeHistory<'_>) {
     stored("run", vec![ended(a, TestStatus::Failed, 99.0)]);
     stored("run", vec![ended(a, TestStatus::Passed, 10.0), ended(b, TestStatus::Blocked, 0.0)]);
     stored("load", vec![ended(a, TestStatus::Failed, 500.0)]);
-    let last =
-        vec![ended(a, TestStatus::Flaky, 30.0), ended(a, TestStatus::Failed, 20.0), ended(b, TestStatus::Skipped, 0.0)];
+    let summary = Row::Test(TestRow { summary: true, ..failed(a) });
+    let last = vec![
+        ended(a, TestStatus::Flaky, 30.0),
+        ended(a, TestStatus::Failed, 20.0),
+        ended(b, TestStatus::Skipped, 0.0),
+        summary,
+    ];
     stored("run", last);
     let expected = vec![
         TestTrend { test_id: a.into(), results: 3, failed: 1, flaky: 1, mean_ms: 20.0 },

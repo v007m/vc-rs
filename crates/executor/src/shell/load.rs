@@ -72,7 +72,7 @@ impl ProgramIterations {
     /// [`ExecutorError::SharedFailed`] when a shared action fails or is cut; the cleanups its
     /// earlier actions registered have run then.
     pub async fn prepare(cx: Arc<ActionCx>, plan: Arc<Plan>, setup: IterationSetup) -> Result<Self, ExecutorError> {
-        let scripts = script::scripts(&cx.program, &plan)?;
+        let scripts = script::unsampled(script::scripts(&cx.program, &plan)?);
         cx.executors.check(&cx.program, script::roots(&plan, &scripts))?;
         let crew = Crew {
             bus: RedactingSink::new(setup.bus.clone(), Arc::clone(&cx.redactor)),

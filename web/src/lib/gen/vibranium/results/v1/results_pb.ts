@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vibranium/results/v1/results.proto.
  */
 export const file_vibranium_results_v1_results: GenFile = /*@__PURE__*/
-  fileDesc("CiJ2aWJyYW5pdW0vcmVzdWx0cy92MS9yZXN1bHRzLnByb3RvEhR2aWJyYW5pdW0ucmVzdWx0cy52MSJzCgZUb3RhbHMSDgoGcGFzc2VkGAEgASgNEg4KBmZhaWxlZBgCIAEoDRIPCgdibG9ja2VkGAMgASgNEg0KBWZsYWt5GAQgASgNEg8KB3NraXBwZWQYBSABKA0SGAoQYWxsb3dlZF9mYWlsdXJlcxgGIAEoDSJWCgdGYWlsdXJlEhMKBmFjdGlvbhgBIAEoCUgAiAEBEhEKBGNvZGUYAiABKAlIAYgBARIPCgdtZXNzYWdlGAMgASgJQgkKB19hY3Rpb25CBwoFX2NvZGUiZAoEU3BhbhIMCgRmaWxlGAEgASgJEhIKCnN0YXJ0X2xpbmUYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhAKCGVuZF9saW5lGAQgASgNEhIKCmVuZF9jb2x1bW4YBSABKA0iJQoGSGVhZGVyEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkirgEKBlRpbWluZxITCgZkbnNfbXMYASABKAFIAIgBARIXCgpjb25uZWN0X21zGAIgASgBSAGIAQESEwoGdGxzX21zGAMgASgBSAKIAQESFQoNZmlyc3RfYnl0ZV9tcxgEIAEoARITCgtkb3dubG9hZF9tcxgFIAEoARIQCgh0b3RhbF9tcxgGIAEoAUIJCgdfZG5zX21zQg0KC19jb25uZWN0X21zQgkKB190bHNfbXMiswMKCEV4Y2hhbmdlEg4KBmFjdGlvbhgBIAEoCRIQCgNhcGkYAiABKAlIAIgBARIOCgZtZXRob2QYAyABKAkSCwoDdXJsGAQgASgJEhMKBnN0YXR1cxgFIAEoDUgBiAEBEiwKBnRpbWluZxgGIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRpbWluZxI1Cg9yZXF1ZXN0X2hlYWRlcnMYByADKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5IZWFkZXISNgoQcmVzcG9uc2VfaGVhZGVycxgIIAMoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLkhlYWRlchIUCgxyZXF1ZXN0X2JvZHkYCSABKAwSFQoNcmVzcG9uc2VfYm9keRgKIAEoDBIWCg5ib2R5X3RydW5jYXRlZBgLIAEoCBIRCgl3aXJlX3NpemUYDCABKAQSGQoRY29ubmVjdGlvbl9yZXVzZWQYDSABKAgSMAoIcHJvdG9jb2wYDiABKA4yHi52aWJyYW5pdW0ucmVzdWx0cy52MS5Qcm90b2NvbEIGCgRfYXBpQgkKB19zdGF0dXMi4wIKBUNoZWNrEi0KBGtpbmQYASABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5DaGVja0tpbmQSEwoGdGFyZ2V0GAIgASgJSACIAQESDgoGb3JpZ2luGAMgASgJEigKBHNwYW4YBCABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5TcGFuEg4KBnBhc3NlZBgFIAEoCBIQCghleHBlY3RlZBgGIAEoCRITCgZhY3R1YWwYByABKAlIAYgBARIRCgRkaWZmGAggASgJSAKIAQESEgoFZXJyb3IYCSABKAlIA4gBARIRCgRjb2RlGAogASgJSASIAQESLwoFc2NvcmUYCyABKAsyGy52aWJyYW5pdW0ucmVzdWx0cy52MS5TY29yZUgFiAEBQgkKB190YXJnZXRCCQoHX2FjdHVhbEIHCgVfZGlmZkIICgZfZXJyb3JCBwoFX2NvZGVCCAoGX3Njb3JlIswBCgVTY29yZRIOCgZzY29yZXIYASABKAkSEgoFdmFsdWUYAiABKAFIAIgBARIzCgd2ZXJkaWN0GAMgASgOMiIudmlicmFuaXVtLnJlc3VsdHMudjEuU2NvcmVWZXJkaWN0Eg4KBnJlYXNvbhgEIAEoCRILCgNyYXcYBSABKAkSFgoJdGhyZXNob2xkGAYgASgBSAGIAQESDgoGd2VpZ2h0GAcgASgBEg0KBWdhdGVzGAggASgIQggKBl92YWx1ZUIMCgpfdGhyZXNob2xkIrwDCgRUZXN0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKC2V4YW1wbGVfcm93GAMgASgNSACIAQESFAoMcmVwZWF0X2luZGV4GAQgASgNEjAKBnN0YXR1cxgFIAEoDjIgLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRlc3RTdGF0dXMSEAoIYXR0ZW1wdHMYBiABKA0SEwoLZHVyYXRpb25fbXMYByABKAESLgoHZmFpbHVyZRgIIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUSFwoKYmxvY2tlZF9ieRgJIAEoCUgBiAEBEhgKC3NraXBfcmVhc29uGAogASgJSAKIAQESKwoGY2hlY2tzGAsgAygLMhsudmlicmFuaXVtLnJlc3VsdHMudjEuQ2hlY2sSMQoJZXhjaGFuZ2VzGAwgAygLMh4udmlicmFuaXVtLnJlc3VsdHMudjEuRXhjaGFuZ2USEwoGcmVhc29uGA0gASgJSAOIAQFCDgoMX2V4YW1wbGVfcm93Qg0KC19ibG9ja2VkX2J5Qg4KDF9za2lwX3JlYXNvbkIJCgdfcmVhc29uIsMDCgNSdW4SCgoCaWQYASABKAQSDAoEa2luZBgCIAEoCRISCgpzdGFydGVkX21zGAMgASgEEhgKC2ZpbmlzaGVkX21zGAQgASgESACIAQESEAoIcHJvZmlsZXMYBSADKAkSEAoIc2VsZWN0b3IYBiABKAkSEQoEc2VlZBgHIAEoBEgBiAEBEhcKCmdpdF9jb21taXQYCCABKAlIAogBARIXCgpnaXRfYnJhbmNoGAkgASgJSAOIAQESEgoKdmNfdmVyc2lvbhgKIAEoCRIvCgZzdGF0dXMYCyABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5SdW5TdGF0dXMSLAoGdG90YWxzGAwgASgLMhwudmlicmFuaXVtLnJlc3VsdHMudjEuVG90YWxzEjQKBGNhbGwYDSABKAsyIS52aWJyYW5pdW0ucmVzdWx0cy52MS5DYWxsU3VtbWFyeUgEiAEBEhUKCHNjaGVkdWxlGA4gASgJSAWIAQFCDgoMX2ZpbmlzaGVkX21zQgcKBV9zZWVkQg0KC19naXRfY29tbWl0Qg0KC19naXRfYnJhbmNoQgcKBV9jYWxsQgsKCV9zY2hlZHVsZSJKCgtDYWxsU3VtbWFyeRIOCgZtZXRob2QYASABKAkSCwoDdXJsGAIgASgJEhMKBnN0YXR1cxgDIAEoDUgAiAEBQgkKB19zdGF0dXMqwwEKClRlc3RTdGF0dXMSGwoXVEVTVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIWChJURVNUX1NUQVRVU19QQVNTRUQQARIWChJURVNUX1NUQVRVU19GQUlMRUQQAhIXChNURVNUX1NUQVRVU19CTE9DS0VEEAMSFQoRVEVTVF9TVEFUVVNfRkxBS1kQBBIXChNURVNUX1NUQVRVU19TS0lQUEVEEAUSHwobVEVTVF9TVEFUVVNfQUxMT1dFRF9GQUlMVVJFEAYqbwoJUnVuU3RhdHVzEhoKFlJVTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIVChFSVU5fU1RBVFVTX1BBU1NFRBABEhUKEVJVTl9TVEFUVVNfRkFJTEVEEAISGAoUUlVOX1NUQVRVU19DQU5DRUxMRUQQAyrzAwoJQ2hlY2tLaW5kEhoKFkNIRUNLX0tJTkRfVU5TUEVDSUZJRUQQABIVChFDSEVDS19LSU5EX1NUQVRVUxABEhUKEUNIRUNLX0tJTkRfSEVBREVSEAISFQoRQ0hFQ0tfS0lORF9TQ0hFTUEQAxIUChBDSEVDS19LSU5EX01BVENIEAQSFQoRQ0hFQ0tfS0lORF9FUVVBTFMQBRITCg9DSEVDS19LSU5EX1NJWkUQBhIVChFDSEVDS19LSU5EX1RJTUlORxAHEhIKDkNIRUNLX0tJTkRfQ0VMEAgSFQoRQ0hFQ0tfS0lORF9DVVNUT00QCRIVChFDSEVDS19LSU5EX0VSUk9SUxAKEhcKE0NIRUNLX0tJTkRfTUVTU0FHRVMQCxIdChlDSEVDS19LSU5EX1NUQVRVU19NRVNTQUdFEAwSFgoSQ0hFQ0tfS0lORF9UUkFJTEVSEA0SFAoQQ0hFQ0tfS0lORF9FUlJPUhAOEhgKFENIRUNLX0tJTkRfRVhJVF9DT0RFEA8SFQoRQ0hFQ0tfS0lORF9TVERPVVQQEBIVChFDSEVDS19LSU5EX1NUREVSUhAREhEKDUNIRUNLX0tJTkRfQUkQEhITCg9DSEVDS19LSU5EX1JBVEUQExIUChBDSEVDS19LSU5EX1NDT1JFEBQqTAoIUHJvdG9jb2wSGAoUUFJPVE9DT0xfVU5TUEVDSUZJRUQQABISCg5QUk9UT0NPTF9IVFRQMRABEhIKDlBST1RPQ09MX0hUVFAyEAIqkQEKDFNjb3JlVmVyZGljdBIdChlTQ09SRV9WRVJESUNUX1VOU1BFQ0lGSUVEEAASFgoSU0NPUkVfVkVSRElDVF9QQVNTEAESFgoSU0NPUkVfVkVSRElDVF9GQUlMEAISGQoVU0NPUkVfVkVSRElDVF9VTktOT1dOEAMSFwoTU0NPUkVfVkVSRElDVF9FUlJPUhAEYgZwcm90bzM");
+  fileDesc("CiJ2aWJyYW5pdW0vcmVzdWx0cy92MS9yZXN1bHRzLnByb3RvEhR2aWJyYW5pdW0ucmVzdWx0cy52MSKNAQoGVG90YWxzEg4KBnBhc3NlZBgBIAEoDRIOCgZmYWlsZWQYAiABKA0SDwoHYmxvY2tlZBgDIAEoDRINCgVmbGFreRgEIAEoDRIPCgdza2lwcGVkGAUgASgNEhgKEGFsbG93ZWRfZmFpbHVyZXMYBiABKA0SGAoQc3VtbWFyaWVzX2ZhaWxlZBgHIAEoDSJWCgdGYWlsdXJlEhMKBmFjdGlvbhgBIAEoCUgAiAEBEhEKBGNvZGUYAiABKAlIAYgBARIPCgdtZXNzYWdlGAMgASgJQgkKB19hY3Rpb25CBwoFX2NvZGUiZAoEU3BhbhIMCgRmaWxlGAEgASgJEhIKCnN0YXJ0X2xpbmUYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhAKCGVuZF9saW5lGAQgASgNEhIKCmVuZF9jb2x1bW4YBSABKA0iJQoGSGVhZGVyEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkirgEKBlRpbWluZxITCgZkbnNfbXMYASABKAFIAIgBARIXCgpjb25uZWN0X21zGAIgASgBSAGIAQESEwoGdGxzX21zGAMgASgBSAKIAQESFQoNZmlyc3RfYnl0ZV9tcxgEIAEoARITCgtkb3dubG9hZF9tcxgFIAEoARIQCgh0b3RhbF9tcxgGIAEoAUIJCgdfZG5zX21zQg0KC19jb25uZWN0X21zQgkKB190bHNfbXMiswMKCEV4Y2hhbmdlEg4KBmFjdGlvbhgBIAEoCRIQCgNhcGkYAiABKAlIAIgBARIOCgZtZXRob2QYAyABKAkSCwoDdXJsGAQgASgJEhMKBnN0YXR1cxgFIAEoDUgBiAEBEiwKBnRpbWluZxgGIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRpbWluZxI1Cg9yZXF1ZXN0X2hlYWRlcnMYByADKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5IZWFkZXISNgoQcmVzcG9uc2VfaGVhZGVycxgIIAMoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLkhlYWRlchIUCgxyZXF1ZXN0X2JvZHkYCSABKAwSFQoNcmVzcG9uc2VfYm9keRgKIAEoDBIWCg5ib2R5X3RydW5jYXRlZBgLIAEoCBIRCgl3aXJlX3NpemUYDCABKAQSGQoRY29ubmVjdGlvbl9yZXVzZWQYDSABKAgSMAoIcHJvdG9jb2wYDiABKA4yHi52aWJyYW5pdW0ucmVzdWx0cy52MS5Qcm90b2NvbEIGCgRfYXBpQgkKB19zdGF0dXMi4wIKBUNoZWNrEi0KBGtpbmQYASABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5DaGVja0tpbmQSEwoGdGFyZ2V0GAIgASgJSACIAQESDgoGb3JpZ2luGAMgASgJEigKBHNwYW4YBCABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5TcGFuEg4KBnBhc3NlZBgFIAEoCBIQCghleHBlY3RlZBgGIAEoCRITCgZhY3R1YWwYByABKAlIAYgBARIRCgRkaWZmGAggASgJSAKIAQESEgoFZXJyb3IYCSABKAlIA4gBARIRCgRjb2RlGAogASgJSASIAQESLwoFc2NvcmUYCyABKAsyGy52aWJyYW5pdW0ucmVzdWx0cy52MS5TY29yZUgFiAEBQgkKB190YXJnZXRCCQoHX2FjdHVhbEIHCgVfZGlmZkIICgZfZXJyb3JCBwoFX2NvZGVCCAoGX3Njb3JlIswBCgVTY29yZRIOCgZzY29yZXIYASABKAkSEgoFdmFsdWUYAiABKAFIAIgBARIzCgd2ZXJkaWN0GAMgASgOMiIudmlicmFuaXVtLnJlc3VsdHMudjEuU2NvcmVWZXJkaWN0Eg4KBnJlYXNvbhgEIAEoCRILCgNyYXcYBSABKAkSFgoJdGhyZXNob2xkGAYgASgBSAGIAQESDgoGd2VpZ2h0GAcgASgBEg0KBWdhdGVzGAggASgIQggKBl92YWx1ZUIMCgpfdGhyZXNob2xkItgDCgRUZXN0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKC2V4YW1wbGVfcm93GAMgASgNSACIAQESFAoMcmVwZWF0X2luZGV4GAQgASgNEjAKBnN0YXR1cxgFIAEoDjIgLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRlc3RTdGF0dXMSEAoIYXR0ZW1wdHMYBiABKA0SEwoLZHVyYXRpb25fbXMYByABKAESLgoHZmFpbHVyZRgIIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUSFwoKYmxvY2tlZF9ieRgJIAEoCUgBiAEBEhgKC3NraXBfcmVhc29uGAogASgJSAKIAQESKwoGY2hlY2tzGAsgAygLMhsudmlicmFuaXVtLnJlc3VsdHMudjEuQ2hlY2sSMQoJZXhjaGFuZ2VzGAwgAygLMh4udmlicmFuaXVtLnJlc3VsdHMudjEuRXhjaGFuZ2USEwoGcmVhc29uGA0gASgJSAOIAQESEQoEY2VsbBgOIAEoDUgEiAEBQg4KDF9leGFtcGxlX3Jvd0INCgtfYmxvY2tlZF9ieUIOCgxfc2tpcF9yZWFzb25CCQoHX3JlYXNvbkIHCgVfY2VsbCLDAwoDUnVuEgoKAmlkGAEgASgEEgwKBGtpbmQYAiABKAkSEgoKc3RhcnRlZF9tcxgDIAEoBBIYCgtmaW5pc2hlZF9tcxgEIAEoBEgAiAEBEhAKCHByb2ZpbGVzGAUgAygJEhAKCHNlbGVjdG9yGAYgASgJEhEKBHNlZWQYByABKARIAYgBARIXCgpnaXRfY29tbWl0GAggASgJSAKIAQESFwoKZ2l0X2JyYW5jaBgJIAEoCUgDiAEBEhIKCnZjX3ZlcnNpb24YCiABKAkSLwoGc3RhdHVzGAsgASgOMh8udmlicmFuaXVtLnJlc3VsdHMudjEuUnVuU3RhdHVzEiwKBnRvdGFscxgMIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRvdGFscxI0CgRjYWxsGA0gASgLMiEudmlicmFuaXVtLnJlc3VsdHMudjEuQ2FsbFN1bW1hcnlIBIgBARIVCghzY2hlZHVsZRgOIAEoCUgFiAEBQg4KDF9maW5pc2hlZF9tc0IHCgVfc2VlZEINCgtfZ2l0X2NvbW1pdEINCgtfZ2l0X2JyYW5jaEIHCgVfY2FsbEILCglfc2NoZWR1bGUiSgoLQ2FsbFN1bW1hcnkSDgoGbWV0aG9kGAEgASgJEgsKA3VybBgCIAEoCRITCgZzdGF0dXMYAyABKA1IAIgBAUIJCgdfc3RhdHVzIswBCgdTdW1tYXJ5EgwKBHRlc3QYASABKAkSMwoGc3RhdHVzGAIgASgOMiMudmlicmFuaXVtLnJlc3VsdHMudjEuU3VtbWFyeVN0YXR1cxIwCgVjZWxscxgDIAMoCzIhLnZpYnJhbml1bS5yZXN1bHRzLnYxLkNlbGxTdW1tYXJ5Ei4KB2ZhaWx1cmUYBCABKAsyHS52aWJyYW5pdW0ucmVzdWx0cy52MS5GYWlsdXJlEg8KB3BsYW5uZWQYBSABKA0SCwoDcmFuGAYgASgNItUBCgtDZWxsU3VtbWFyeRIRCgRjZWxsGAEgASgNSACIAQESDQoFbGFiZWwYAiABKAkSMwoHZW50cmllcxgDIAMoCzIiLnZpYnJhbml1bS5yZXN1bHRzLnYxLkVudHJ5U3VtbWFyeRI0CgdtZXRyaWNzGAQgAygLMiMudmlicmFuaXVtLnJlc3VsdHMudjEuTWV0cmljU3VtbWFyeRIwCgVnYXRlcxgFIAMoCzIhLnZpYnJhbml1bS5yZXN1bHRzLnYxLlN1bW1hcnlHYXRlQgcKBV9jZWxsIuIBCgxFbnRyeVN1bW1hcnkSDQoFbGFiZWwYASABKAkSMgoGY291bnRzGAIgASgLMiIudmlicmFuaXVtLnJlc3VsdHMudjEuU2FtcGxlQ291bnRzEikKBXN0YXRzGAMgAygLMhoudmlicmFuaXVtLnJlc3VsdHMudjEuU3RhdBIxCgZncm91cHMYBCADKAsyIS52aWJyYW5pdW0ucmVzdWx0cy52MS5TdW1tYXJ5UGFydBIxCgZzaGFyZXMYBSADKAsyIS52aWJyYW5pdW0ucmVzdWx0cy52MS5TdW1tYXJ5UGFydCKBAQoMU2FtcGxlQ291bnRzEgwKBHJvd3MYASABKA0SDwoHc2FtcGxlcxgCIAEoDRIPCgd1bmtub3duGAMgASgNEg0KBWVycm9yGAQgASgNEg8KB21pc3NpbmcYBSABKA0SDQoFc2hvcnQYBiABKA0SEgoKdW5sYWJlbGxlZBgHIAEoDSL9AQoEU3RhdBIPCgdyZWR1Y2VyGAEgASgJEhIKBXZhbHVlGAIgASgBSACIAQESDwoCbG8YAyABKAFIAYgBARIPCgJoaRgEIAEoAUgCiAEBEg8KAnNlGAUgASgBSAOIAQESEgoFbl9lZmYYBiABKAFIBIgBARIOCgFrGAcgASgNSAWIAQESDwoCZGYYCCABKA1IBogBARISCgVwYWlycxgJIAEoDUgHiAEBEg4KAXIYCiABKAFICIgBAUIICgZfdmFsdWVCBQoDX2xvQgUKA19oaUIFCgNfc2VCCAoGX25fZWZmQgQKAl9rQgUKA19kZkIICgZfcGFpcnNCBAoCX3IiRQoLU3VtbWFyeVBhcnQSDAoEbmFtZRgBIAEoCRIoCgRzdGF0GAIgASgLMhoudmlicmFuaXVtLnJlc3VsdHMudjEuU3RhdCJYCg1NZXRyaWNTdW1tYXJ5Eg4KBm1ldHJpYxgBIAEoCRISCgV2YWx1ZRgCIAEoAUgAiAEBEg0KBWNhbGxzGAMgASgNEgoKAm9mGAQgASgNQggKBl92YWx1ZSLRAQoLU3VtbWFyeUdhdGUSDgoGdGFyZ2V0GAEgASgJEhAKCGV4cGVjdGVkGAIgASgJEjAKBmp1ZGdlZBgDIAEoDjIgLnZpYnJhbml1bS5yZXN1bHRzLnYxLkdhdGVKdWRnZWQSEwoGYWN0dWFsGAQgASgBSACIAQESMgoHdmVyZGljdBgFIAEoDjIhLnZpYnJhbml1bS5yZXN1bHRzLnYxLkdhdGVWZXJkaWN0EhEKBGNvZGUYBiABKAlIAYgBAUIJCgdfYWN0dWFsQgcKBV9jb2RlKsMBCgpUZXN0U3RhdHVzEhsKF1RFU1RfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFgoSVEVTVF9TVEFUVVNfUEFTU0VEEAESFgoSVEVTVF9TVEFUVVNfRkFJTEVEEAISFwoTVEVTVF9TVEFUVVNfQkxPQ0tFRBADEhUKEVRFU1RfU1RBVFVTX0ZMQUtZEAQSFwoTVEVTVF9TVEFUVVNfU0tJUFBFRBAFEh8KG1RFU1RfU1RBVFVTX0FMTE9XRURfRkFJTFVSRRAGKm8KCVJ1blN0YXR1cxIaChZSVU5fU1RBVFVTX1VOU1BFQ0lGSUVEEAASFQoRUlVOX1NUQVRVU19QQVNTRUQQARIVChFSVU5fU1RBVFVTX0ZBSUxFRBACEhgKFFJVTl9TVEFUVVNfQ0FOQ0VMTEVEEAMq8wMKCUNoZWNrS2luZBIaChZDSEVDS19LSU5EX1VOU1BFQ0lGSUVEEAASFQoRQ0hFQ0tfS0lORF9TVEFUVVMQARIVChFDSEVDS19LSU5EX0hFQURFUhACEhUKEUNIRUNLX0tJTkRfU0NIRU1BEAMSFAoQQ0hFQ0tfS0lORF9NQVRDSBAEEhUKEUNIRUNLX0tJTkRfRVFVQUxTEAUSEwoPQ0hFQ0tfS0lORF9TSVpFEAYSFQoRQ0hFQ0tfS0lORF9USU1JTkcQBxISCg5DSEVDS19LSU5EX0NFTBAIEhUKEUNIRUNLX0tJTkRfQ1VTVE9NEAkSFQoRQ0hFQ0tfS0lORF9FUlJPUlMQChIXChNDSEVDS19LSU5EX01FU1NBR0VTEAsSHQoZQ0hFQ0tfS0lORF9TVEFUVVNfTUVTU0FHRRAMEhYKEkNIRUNLX0tJTkRfVFJBSUxFUhANEhQKEENIRUNLX0tJTkRfRVJST1IQDhIYChRDSEVDS19LSU5EX0VYSVRfQ09ERRAPEhUKEUNIRUNLX0tJTkRfU1RET1VUEBASFQoRQ0hFQ0tfS0lORF9TVERFUlIQERIRCg1DSEVDS19LSU5EX0FJEBISEwoPQ0hFQ0tfS0lORF9SQVRFEBMSFAoQQ0hFQ0tfS0lORF9TQ09SRRAUKkwKCFByb3RvY29sEhgKFFBST1RPQ09MX1VOU1BFQ0lGSUVEEAASEgoOUFJPVE9DT0xfSFRUUDEQARISCg5QUk9UT0NPTF9IVFRQMhACKpEBCgxTY29yZVZlcmRpY3QSHQoZU0NPUkVfVkVSRElDVF9VTlNQRUNJRklFRBAAEhYKElNDT1JFX1ZFUkRJQ1RfUEFTUxABEhYKElNDT1JFX1ZFUkRJQ1RfRkFJTBACEhkKFVNDT1JFX1ZFUkRJQ1RfVU5LTk9XThADEhcKE1NDT1JFX1ZFUkRJQ1RfRVJST1IQBCqlAQoNU3VtbWFyeVN0YXR1cxIeChpTVU1NQVJZX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFVNVTU1BUllfU1RBVFVTX1BBU1NFRBABEhkKFVNVTU1BUllfU1RBVFVTX0ZBSUxFRBACEiIKHlNVTU1BUllfU1RBVFVTX0FMTE9XRURfRkFJTFVSRRADEhoKFlNVTU1BUllfU1RBVFVTX1BBUlRJQUwQBCqoAQoLR2F0ZVZlcmRpY3QSHAoYR0FURV9WRVJESUNUX1VOU1BFQ0lGSUVEEAASFQoRR0FURV9WRVJESUNUX1BBU1MQARIVChFHQVRFX1ZFUkRJQ1RfRkFJTBACEhgKFEdBVEVfVkVSRElDVF9VTktOT1dOEAMSFgoSR0FURV9WRVJESUNUX0VSUk9SEAQSGwoXR0FURV9WRVJESUNUX05PVF9KVURHRUQQBSpuCgpHYXRlSnVkZ2VkEhsKF0dBVEVfSlVER0VEX1VOU1BFQ0lGSUVEEAASFQoRR0FURV9KVURHRURfUE9JTlQQARIVChFHQVRFX0pVREdFRF9MT1dFUhACEhUKEUdBVEVfSlVER0VEX1VQUEVSEANiBnByb3RvMw");
 
 /**
  * Test instances by status.
@@ -53,6 +53,13 @@ export type Totals = Message<"vibranium.results.v1.Totals"> & {
    * @generated from field: uint32 allowed_failures = 6;
    */
   allowedFailures: number;
+
+  /**
+   * Summaries that failed (D1319): they count no instance, but fail the run.
+   *
+   * @generated from field: uint32 summaries_failed = 7;
+   */
+  summariesFailed: number;
 };
 
 /**
@@ -543,6 +550,13 @@ export type Test = Message<"vibranium.results.v1.Test"> & {
    * @generated from field: optional string reason = 13;
    */
   reason?: string | undefined;
+
+  /**
+   * The `matrix` cell, from 0, when the test has a matrix (D1315); the label names it.
+   *
+   * @generated from field: optional uint32 cell = 14;
+   */
+  cell?: number | undefined;
 };
 
 /**
@@ -674,6 +688,398 @@ export type CallSummary = Message<"vibranium.results.v1.CallSummary"> & {
  */
 export const CallSummarySchema: GenMessage<CallSummary> = /*@__PURE__*/
   messageDesc(file_vibranium_results_v1_results, 10);
+
+/**
+ * A test's summary (D1318, D1323): per matrix cell, each entry's statistics, each metric and
+ * each gate. Group and category names are masked, as row names are.
+ *
+ * @generated from message vibranium.results.v1.Summary
+ */
+export type Summary = Message<"vibranium.results.v1.Summary"> & {
+  /**
+   * The test's full ID.
+   *
+   * @generated from field: string test = 1;
+   */
+  test: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.SummaryStatus status = 2;
+   */
+  status: SummaryStatus;
+
+  /**
+   * Each cell, in matrix order; one without a matrix.
+   *
+   * @generated from field: repeated vibranium.results.v1.CellSummary cells = 3;
+   */
+  cells: CellSummary[];
+
+  /**
+   * The first failing gate's failure, or why the summary is partial.
+   *
+   * @generated from field: vibranium.results.v1.Failure failure = 4;
+   */
+  failure?: Failure | undefined;
+
+  /**
+   * The instances the test has, and those that ran and sent samples.
+   *
+   * @generated from field: uint32 planned = 5;
+   */
+  planned: number;
+
+  /**
+   * @generated from field: uint32 ran = 6;
+   */
+  ran: number;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Summary.
+ * Use `create(SummarySchema)` to create a new message.
+ */
+export const SummarySchema: GenMessage<Summary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 11);
+
+/**
+ * One matrix cell's results.
+ *
+ * @generated from message vibranium.results.v1.CellSummary
+ */
+export type CellSummary = Message<"vibranium.results.v1.CellSummary"> & {
+  /**
+   * The cell's index, from 0; absent without a matrix.
+   *
+   * @generated from field: optional uint32 cell = 1;
+   */
+  cell?: number | undefined;
+
+  /**
+   * `model=gpt-6 · temperature=0`; empty without a matrix.
+   *
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * Each entry, in written order, then `overall`.
+   *
+   * @generated from field: repeated vibranium.results.v1.EntrySummary entries = 3;
+   */
+  entries: EntrySummary[];
+
+  /**
+   * @generated from field: repeated vibranium.results.v1.MetricSummary metrics = 4;
+   */
+  metrics: MetricSummary[];
+
+  /**
+   * @generated from field: repeated vibranium.results.v1.SummaryGate gates = 5;
+   */
+  gates: SummaryGate[];
+};
+
+/**
+ * Describes the message vibranium.results.v1.CellSummary.
+ * Use `create(CellSummarySchema)` to create a new message.
+ */
+export const CellSummarySchema: GenMessage<CellSummary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 12);
+
+/**
+ * One `summary.scores` entry, or `overall`, in one cell.
+ *
+ * @generated from message vibranium.results.v1.EntrySummary
+ */
+export type EntrySummary = Message<"vibranium.results.v1.EntrySummary"> & {
+  /**
+   * The score label, or `overall`.
+   *
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.SampleCounts counts = 2;
+   */
+  counts?: SampleCounts | undefined;
+
+  /**
+   * Each reducer measured.
+   *
+   * @generated from field: repeated vibranium.results.v1.Stat stats = 3;
+   */
+  stats: Stat[];
+
+  /**
+   * Each `groupBy` group's mean.
+   *
+   * @generated from field: repeated vibranium.results.v1.SummaryPart groups = 4;
+   */
+  groups: SummaryPart[];
+
+  /**
+   * Each category's share, for `distribution`.
+   *
+   * @generated from field: repeated vibranium.results.v1.SummaryPart shares = 5;
+   */
+  shares: SummaryPart[];
+};
+
+/**
+ * Describes the message vibranium.results.v1.EntrySummary.
+ * Use `create(EntrySummarySchema)` to create a new message.
+ */
+export const EntrySummarySchema: GenMessage<EntrySummary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 13);
+
+/**
+ * How many of an entry's samples counted, and why the others did not (D1303).
+ *
+ * @generated from message vibranium.results.v1.SampleCounts
+ */
+export type SampleCounts = Message<"vibranium.results.v1.SampleCounts"> & {
+  /**
+   * @generated from field: uint32 rows = 1;
+   */
+  rows: number;
+
+  /**
+   * @generated from field: uint32 samples = 2;
+   */
+  samples: number;
+
+  /**
+   * @generated from field: uint32 unknown = 3;
+   */
+  unknown: number;
+
+  /**
+   * @generated from field: uint32 error = 4;
+   */
+  error: number;
+
+  /**
+   * @generated from field: uint32 missing = 5;
+   */
+  missing: number;
+
+  /**
+   * Rows dropped as shorter than k.
+   *
+   * @generated from field: uint32 short = 6;
+   */
+  short: number;
+
+  /**
+   * Rows whose human label is not `pass` or `fail`.
+   *
+   * @generated from field: uint32 unlabelled = 7;
+   */
+  unlabelled: number;
+};
+
+/**
+ * Describes the message vibranium.results.v1.SampleCounts.
+ * Use `create(SampleCountsSchema)` to create a new message.
+ */
+export const SampleCountsSchema: GenMessage<SampleCounts> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 14);
+
+/**
+ * One reducer's value, with its interval when it has one (D1304).
+ *
+ * @generated from message vibranium.results.v1.Stat
+ */
+export type Stat = Message<"vibranium.results.v1.Stat"> & {
+  /**
+   * The reducer as written: `passRate`, `mean`, `passAll`, `diff` and so on.
+   *
+   * @generated from field: string reducer = 1;
+   */
+  reducer: string;
+
+  /**
+   * Absent when no data was left.
+   *
+   * @generated from field: optional double value = 2;
+   */
+  value?: number | undefined;
+
+  /**
+   * @generated from field: optional double lo = 3;
+   */
+  lo?: number | undefined;
+
+  /**
+   * @generated from field: optional double hi = 4;
+   */
+  hi?: number | undefined;
+
+  /**
+   * @generated from field: optional double se = 5;
+   */
+  se?: number | undefined;
+
+  /**
+   * The effective sample size of a share's interval.
+   *
+   * @generated from field: optional double n_eff = 6;
+   */
+  nEff?: number | undefined;
+
+  /**
+   * The k of pass@k and pass^k.
+   *
+   * @generated from field: optional uint32 k = 7;
+   */
+  k?: number | undefined;
+
+  /**
+   * The degrees of freedom of a t interval.
+   *
+   * @generated from field: optional uint32 df = 8;
+   */
+  df?: number | undefined;
+
+  /**
+   * The pairs `diff` rests on (D1310).
+   *
+   * @generated from field: optional uint32 pairs = 9;
+   */
+  pairs?: number | undefined;
+
+  /**
+   * Pearson's r between the target's and the baseline's row means, for `diff`.
+   *
+   * @generated from field: optional double r = 10;
+   */
+  r?: number | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Stat.
+ * Use `create(StatSchema)` to create a new message.
+ */
+export const StatSchema: GenMessage<Stat> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 15);
+
+/**
+ * A group's mean, or a category's share.
+ *
+ * @generated from message vibranium.results.v1.SummaryPart
+ */
+export type SummaryPart = Message<"vibranium.results.v1.SummaryPart"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.Stat stat = 2;
+   */
+  stat?: Stat | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.SummaryPart.
+ * Use `create(SummaryPartSchema)` to create a new message.
+ */
+export const SummaryPartSchema: GenMessage<SummaryPart> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 16);
+
+/**
+ * One summary metric in one cell (D1313).
+ *
+ * @generated from message vibranium.results.v1.MetricSummary
+ */
+export type MetricSummary = Message<"vibranium.results.v1.MetricSummary"> & {
+  /**
+   * `cost`, `p95`, `firstTokenP95` and so on.
+   *
+   * @generated from field: string metric = 1;
+   */
+  metric: string;
+
+  /**
+   * USD for `cost`, milliseconds for a latency; absent when no call had a value.
+   *
+   * @generated from field: optional double value = 2;
+   */
+  value?: number | undefined;
+
+  /**
+   * The calls with a value, of every call counted.
+   *
+   * @generated from field: uint32 calls = 3;
+   */
+  calls: number;
+
+  /**
+   * @generated from field: uint32 of = 4;
+   */
+  of: number;
+};
+
+/**
+ * Describes the message vibranium.results.v1.MetricSummary.
+ * Use `create(MetricSummarySchema)` to create a new message.
+ */
+export const MetricSummarySchema: GenMessage<MetricSummary> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 17);
+
+/**
+ * One summary gate and how it went.
+ *
+ * @generated from message vibranium.results.v1.SummaryGate
+ */
+export type SummaryGate = Message<"vibranium.results.v1.SummaryGate"> & {
+  /**
+   * Where it is written: `scores.grounded.passRate`, `overall.mean` or `p95`.
+   *
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * The matcher as written, as JSON text: `{"$gte":0.9}`.
+   *
+   * @generated from field: string expected = 2;
+   */
+  expected: string;
+
+  /**
+   * @generated from field: vibranium.results.v1.GateJudged judged = 3;
+   */
+  judged: GateJudged;
+
+  /**
+   * The number judged; absent when it could not be computed.
+   *
+   * @generated from field: optional double actual = 4;
+   */
+  actual?: number | undefined;
+
+  /**
+   * @generated from field: vibranium.results.v1.GateVerdict verdict = 5;
+   */
+  verdict: GateVerdict;
+
+  /**
+   * V5150, V5151 or V5152, when it did not simply pass.
+   *
+   * @generated from field: optional string code = 6;
+   */
+  code?: string | undefined;
+};
+
+/**
+ * Describes the message vibranium.results.v1.SummaryGate.
+ * Use `create(SummaryGateSchema)` to create a new message.
+ */
+export const SummaryGateSchema: GenMessage<SummaryGate> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 18);
 
 /**
  * How a test instance ended.
@@ -949,4 +1355,138 @@ export enum ScoreVerdict {
  */
 export const ScoreVerdictSchema: GenEnum<ScoreVerdict> = /*@__PURE__*/
   enumDesc(file_vibranium_results_v1_results, 4);
+
+/**
+ * How a test's summary ended (D1319).
+ *
+ * @generated from enum vibranium.results.v1.SummaryStatus
+ */
+export enum SummaryStatus {
+  /**
+   * @generated from enum value: SUMMARY_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SUMMARY_STATUS_PASSED = 1;
+   */
+  PASSED = 1,
+
+  /**
+   * A gate failed or could not be computed: the run fails.
+   *
+   * @generated from enum value: SUMMARY_STATUS_FAILED = 2;
+   */
+  FAILED = 2,
+
+  /**
+   * It failed under `allowFailure` (D248): the run does not.
+   *
+   * @generated from enum value: SUMMARY_STATUS_ALLOWED_FAILURE = 3;
+   */
+  ALLOWED_FAILURE = 3,
+
+  /**
+   * Not every planned instance ran, so no gate was judged (D1320).
+   *
+   * @generated from enum value: SUMMARY_STATUS_PARTIAL = 4;
+   */
+  PARTIAL = 4,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.SummaryStatus.
+ */
+export const SummaryStatusSchema: GenEnum<SummaryStatus> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 5);
+
+/**
+ * How one summary gate went (D1303, D1305).
+ *
+ * @generated from enum vibranium.results.v1.GateVerdict
+ */
+export enum GateVerdict {
+  /**
+   * @generated from enum value: GATE_VERDICT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: GATE_VERDICT_PASS = 1;
+   */
+  PASS = 1,
+
+  /**
+   * It did not hold (V5150).
+   *
+   * @generated from enum value: GATE_VERDICT_FAIL = 2;
+   */
+  FAIL = 2,
+
+  /**
+   * Only unknown samples were left: it holds (V5152).
+   *
+   * @generated from enum value: GATE_VERDICT_UNKNOWN = 3;
+   */
+  UNKNOWN = 3,
+
+  /**
+   * It could not be computed (V5151): it fails.
+   *
+   * @generated from enum value: GATE_VERDICT_ERROR = 4;
+   */
+  ERROR = 4,
+
+  /**
+   * The summary or its baseline is partial: not judged (D1320).
+   *
+   * @generated from enum value: GATE_VERDICT_NOT_JUDGED = 5;
+   */
+  NOT_JUDGED = 5,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.GateVerdict.
+ */
+export const GateVerdictSchema: GenEnum<GateVerdict> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 6);
+
+/**
+ * Which number a summary gate judged (D1305).
+ *
+ * @generated from enum vibranium.results.v1.GateJudged
+ */
+export enum GateJudged {
+  /**
+   * @generated from enum value: GATE_JUDGED_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The point estimate: no `ci`.
+   *
+   * @generated from enum value: GATE_JUDGED_POINT = 1;
+   */
+  POINT = 1,
+
+  /**
+   * The interval's lower end: `$gt` or `$gte` with `ci`.
+   *
+   * @generated from enum value: GATE_JUDGED_LOWER = 2;
+   */
+  LOWER = 2,
+
+  /**
+   * The interval's upper end: `$lt` or `$lte` with `ci`.
+   *
+   * @generated from enum value: GATE_JUDGED_UPPER = 3;
+   */
+  UPPER = 3,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.GateJudged.
+ */
+export const GateJudgedSchema: GenEnum<GateJudged> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 7);
 

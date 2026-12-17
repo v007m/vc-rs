@@ -19,6 +19,9 @@ pub struct Totals {
     /// Failed under `allowFailure` (D248).
     #[prost(uint32, tag="6")]
     pub allowed_failures: u32,
+    /// Summaries that failed (D1319): they count no instance, but fail the run.
+    #[prost(uint32, tag="7")]
+    pub summaries_failed: u32,
 }
 /// Why an action, a test or a run did not pass.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -212,6 +215,9 @@ pub struct Test {
     /// Why a skipped test did not run, or the reason an allowed failure was allowed (D865).
     #[prost(string, optional, tag="13")]
     pub reason: ::core::option::Option<::prost::alloc::string::String>,
+    /// The `matrix` cell, from 0, when the test has a matrix (D1315); the label names it.
+    #[prost(uint32, optional, tag="14")]
+    pub cell: ::core::option::Option<u32>,
 }
 /// A run as the history keeps it.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -259,6 +265,156 @@ pub struct CallSummary {
     /// Absent when no response came back.
     #[prost(uint32, optional, tag="3")]
     pub status: ::core::option::Option<u32>,
+}
+/// A test's summary (D1318, D1323): per matrix cell, each entry's statistics, each metric and
+/// each gate. Group and category names are masked, as row names are.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Summary {
+    /// The test's full ID.
+    #[prost(string, tag="1")]
+    pub test: ::prost::alloc::string::String,
+    #[prost(enumeration="SummaryStatus", tag="2")]
+    pub status: i32,
+    /// Each cell, in matrix order; one without a matrix.
+    #[prost(message, repeated, tag="3")]
+    pub cells: ::prost::alloc::vec::Vec<CellSummary>,
+    /// The first failing gate's failure, or why the summary is partial.
+    #[prost(message, optional, tag="4")]
+    pub failure: ::core::option::Option<Failure>,
+    /// The instances the test has, and those that ran and sent samples.
+    #[prost(uint32, tag="5")]
+    pub planned: u32,
+    #[prost(uint32, tag="6")]
+    pub ran: u32,
+}
+/// One matrix cell's results.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CellSummary {
+    /// The cell's index, from 0; absent without a matrix.
+    #[prost(uint32, optional, tag="1")]
+    pub cell: ::core::option::Option<u32>,
+    /// `model=gpt-6 · temperature=0`; empty without a matrix.
+    #[prost(string, tag="2")]
+    pub label: ::prost::alloc::string::String,
+    /// Each entry, in written order, then `overall`.
+    #[prost(message, repeated, tag="3")]
+    pub entries: ::prost::alloc::vec::Vec<EntrySummary>,
+    #[prost(message, repeated, tag="4")]
+    pub metrics: ::prost::alloc::vec::Vec<MetricSummary>,
+    #[prost(message, repeated, tag="5")]
+    pub gates: ::prost::alloc::vec::Vec<SummaryGate>,
+}
+/// One `summary.scores` entry, or `overall`, in one cell.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EntrySummary {
+    /// The score label, or `overall`.
+    #[prost(string, tag="1")]
+    pub label: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub counts: ::core::option::Option<SampleCounts>,
+    /// Each reducer measured.
+    #[prost(message, repeated, tag="3")]
+    pub stats: ::prost::alloc::vec::Vec<Stat>,
+    /// Each `groupBy` group's mean.
+    #[prost(message, repeated, tag="4")]
+    pub groups: ::prost::alloc::vec::Vec<SummaryPart>,
+    /// Each category's share, for `distribution`.
+    #[prost(message, repeated, tag="5")]
+    pub shares: ::prost::alloc::vec::Vec<SummaryPart>,
+}
+/// How many of an entry's samples counted, and why the others did not (D1303).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SampleCounts {
+    #[prost(uint32, tag="1")]
+    pub rows: u32,
+    #[prost(uint32, tag="2")]
+    pub samples: u32,
+    #[prost(uint32, tag="3")]
+    pub unknown: u32,
+    #[prost(uint32, tag="4")]
+    pub error: u32,
+    #[prost(uint32, tag="5")]
+    pub missing: u32,
+    /// Rows dropped as shorter than k.
+    #[prost(uint32, tag="6")]
+    pub short: u32,
+    /// Rows whose human label is not `pass` or `fail`.
+    #[prost(uint32, tag="7")]
+    pub unlabelled: u32,
+}
+/// One reducer's value, with its interval when it has one (D1304).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Stat {
+    /// The reducer as written: `passRate`, `mean`, `passAll`, `diff` and so on.
+    #[prost(string, tag="1")]
+    pub reducer: ::prost::alloc::string::String,
+    /// Absent when no data was left.
+    #[prost(double, optional, tag="2")]
+    pub value: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="3")]
+    pub lo: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="4")]
+    pub hi: ::core::option::Option<f64>,
+    #[prost(double, optional, tag="5")]
+    pub se: ::core::option::Option<f64>,
+    /// The effective sample size of a share's interval.
+    #[prost(double, optional, tag="6")]
+    pub n_eff: ::core::option::Option<f64>,
+    /// The k of pass@k and pass^k.
+    #[prost(uint32, optional, tag="7")]
+    pub k: ::core::option::Option<u32>,
+    /// The degrees of freedom of a t interval.
+    #[prost(uint32, optional, tag="8")]
+    pub df: ::core::option::Option<u32>,
+    /// The pairs `diff` rests on (D1310).
+    #[prost(uint32, optional, tag="9")]
+    pub pairs: ::core::option::Option<u32>,
+    /// Pearson's r between the target's and the baseline's row means, for `diff`.
+    #[prost(double, optional, tag="10")]
+    pub r: ::core::option::Option<f64>,
+}
+/// A group's mean, or a category's share.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SummaryPart {
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="2")]
+    pub stat: ::core::option::Option<Stat>,
+}
+/// One summary metric in one cell (D1313).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct MetricSummary {
+    /// `cost`, `p95`, `firstTokenP95` and so on.
+    #[prost(string, tag="1")]
+    pub metric: ::prost::alloc::string::String,
+    /// USD for `cost`, milliseconds for a latency; absent when no call had a value.
+    #[prost(double, optional, tag="2")]
+    pub value: ::core::option::Option<f64>,
+    /// The calls with a value, of every call counted.
+    #[prost(uint32, tag="3")]
+    pub calls: u32,
+    #[prost(uint32, tag="4")]
+    pub of: u32,
+}
+/// One summary gate and how it went.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SummaryGate {
+    /// Where it is written: `scores.grounded.passRate`, `overall.mean` or `p95`.
+    #[prost(string, tag="1")]
+    pub target: ::prost::alloc::string::String,
+    /// The matcher as written, as JSON text: `{"$gte":0.9}`.
+    #[prost(string, tag="2")]
+    pub expected: ::prost::alloc::string::String,
+    #[prost(enumeration="GateJudged", tag="3")]
+    pub judged: i32,
+    /// The number judged; absent when it could not be computed.
+    #[prost(double, optional, tag="4")]
+    pub actual: ::core::option::Option<f64>,
+    #[prost(enumeration="GateVerdict", tag="5")]
+    pub verdict: i32,
+    /// V5150, V5151 or V5152, when it did not simply pass.
+    #[prost(string, optional, tag="6")]
+    pub code: ::core::option::Option<::prost::alloc::string::String>,
 }
 /// How a test instance ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -486,6 +642,124 @@ impl ScoreVerdict {
             "SCORE_VERDICT_FAIL" => Some(Self::Fail),
             "SCORE_VERDICT_UNKNOWN" => Some(Self::Unknown),
             "SCORE_VERDICT_ERROR" => Some(Self::Error),
+            _ => None,
+        }
+    }
+}
+/// How a test's summary ended (D1319).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SummaryStatus {
+    Unspecified = 0,
+    Passed = 1,
+    /// A gate failed or could not be computed: the run fails.
+    Failed = 2,
+    /// It failed under `allowFailure` (D248): the run does not.
+    AllowedFailure = 3,
+    /// Not every planned instance ran, so no gate was judged (D1320).
+    Partial = 4,
+}
+impl SummaryStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SUMMARY_STATUS_UNSPECIFIED",
+            Self::Passed => "SUMMARY_STATUS_PASSED",
+            Self::Failed => "SUMMARY_STATUS_FAILED",
+            Self::AllowedFailure => "SUMMARY_STATUS_ALLOWED_FAILURE",
+            Self::Partial => "SUMMARY_STATUS_PARTIAL",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SUMMARY_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "SUMMARY_STATUS_PASSED" => Some(Self::Passed),
+            "SUMMARY_STATUS_FAILED" => Some(Self::Failed),
+            "SUMMARY_STATUS_ALLOWED_FAILURE" => Some(Self::AllowedFailure),
+            "SUMMARY_STATUS_PARTIAL" => Some(Self::Partial),
+            _ => None,
+        }
+    }
+}
+/// How one summary gate went (D1303, D1305).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum GateVerdict {
+    Unspecified = 0,
+    Pass = 1,
+    /// It did not hold (V5150).
+    Fail = 2,
+    /// Only unknown samples were left: it holds (V5152).
+    Unknown = 3,
+    /// It could not be computed (V5151): it fails.
+    Error = 4,
+    /// The summary or its baseline is partial: not judged (D1320).
+    NotJudged = 5,
+}
+impl GateVerdict {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GATE_VERDICT_UNSPECIFIED",
+            Self::Pass => "GATE_VERDICT_PASS",
+            Self::Fail => "GATE_VERDICT_FAIL",
+            Self::Unknown => "GATE_VERDICT_UNKNOWN",
+            Self::Error => "GATE_VERDICT_ERROR",
+            Self::NotJudged => "GATE_VERDICT_NOT_JUDGED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GATE_VERDICT_UNSPECIFIED" => Some(Self::Unspecified),
+            "GATE_VERDICT_PASS" => Some(Self::Pass),
+            "GATE_VERDICT_FAIL" => Some(Self::Fail),
+            "GATE_VERDICT_UNKNOWN" => Some(Self::Unknown),
+            "GATE_VERDICT_ERROR" => Some(Self::Error),
+            "GATE_VERDICT_NOT_JUDGED" => Some(Self::NotJudged),
+            _ => None,
+        }
+    }
+}
+/// Which number a summary gate judged (D1305).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum GateJudged {
+    Unspecified = 0,
+    /// The point estimate: no `ci`.
+    Point = 1,
+    /// The interval's lower end: `$gt` or `$gte` with `ci`.
+    Lower = 2,
+    /// The interval's upper end: `$lt` or `$lte` with `ci`.
+    Upper = 3,
+}
+impl GateJudged {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "GATE_JUDGED_UNSPECIFIED",
+            Self::Point => "GATE_JUDGED_POINT",
+            Self::Lower => "GATE_JUDGED_LOWER",
+            Self::Upper => "GATE_JUDGED_UPPER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "GATE_JUDGED_UNSPECIFIED" => Some(Self::Unspecified),
+            "GATE_JUDGED_POINT" => Some(Self::Point),
+            "GATE_JUDGED_LOWER" => Some(Self::Lower),
+            "GATE_JUDGED_UPPER" => Some(Self::Upper),
             _ => None,
         }
     }

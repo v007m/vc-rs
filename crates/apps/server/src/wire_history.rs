@@ -46,6 +46,7 @@ pub fn test(row: &TestRow) -> wire::Test {
         reason: row.reason.clone(),
         checks: row.checks.iter().map(check).collect(),
         exchanges: row.exchanges.iter().map(exchange).collect(),
+        cell: row.cell,
     }
 }
 

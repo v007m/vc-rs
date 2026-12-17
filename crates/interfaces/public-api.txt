@@ -1897,6 +1897,7 @@ impl core::marker::StructuralPartialEq for vc_interfaces::TakenEntries
 pub struct vc_interfaces::TestRow
 pub vc_interfaces::TestRow::attempts: u32
 pub vc_interfaces::TestRow::blocked_by: core::option::Option<alloc::string::String>
+pub vc_interfaces::TestRow::cell: core::option::Option<u32>
 pub vc_interfaces::TestRow::checks: alloc::vec::Vec<vc_interfaces::CheckRow>
 pub vc_interfaces::TestRow::duration_ms: f64
 pub vc_interfaces::TestRow::example_row: core::option::Option<u32>
@@ -1906,6 +1907,7 @@ pub vc_interfaces::TestRow::message: core::option::Option<alloc::string::String>
 pub vc_interfaces::TestRow::reason: core::option::Option<alloc::string::String>
 pub vc_interfaces::TestRow::repeat_index: u32
 pub vc_interfaces::TestRow::status: core::option::Option<vc_model::outcome::TestStatus>
+pub vc_interfaces::TestRow::summary: bool
 pub vc_interfaces::TestRow::test_id: alloc::string::String
 impl core::clone::Clone for vc_interfaces::TestRow
 pub fn vc_interfaces::TestRow::clone(&self) -> Self

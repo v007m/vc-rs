@@ -11,7 +11,7 @@ pub struct RunEvent {
     /// event, so neither shares an event's number.
     #[prost(uint64, tag="1")]
     pub seq: u64,
-    #[prost(oneof="run_event::Kind", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17")]
+    #[prost(oneof="run_event::Kind", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18")]
     pub kind: ::core::option::Option<run_event::Kind>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -50,6 +50,8 @@ pub mod run_event {
         Report(super::RunReport),
         #[prost(message, tag="17")]
         RunPlanned(super::RunPlanned),
+        #[prost(message, tag="18")]
+        SummaryFinished(super::SummaryFinished),
     }
 }
 /// An action of the compiled program.
@@ -133,6 +135,9 @@ pub struct PlannedInstance {
     pub example_row: ::core::option::Option<u32>,
     #[prost(uint32, tag="5")]
     pub repeat_index: u32,
+    /// The `matrix` cell, from 0, when the test has a matrix (D1315).
+    #[prost(uint32, optional, tag="6")]
+    pub cell: ::core::option::Option<u32>,
 }
 /// A file's `beforeAll` is about to run.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -227,6 +232,13 @@ pub struct TestFinished {
     #[prost(uint32, optional, tag="2")]
     pub instance: ::core::option::Option<u32>,
 }
+/// A test's summary was reduced (D1318): after the test's last TestFinished, and its baseline
+/// test's; its place among other tests' events is not fixed.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SummaryFinished {
+    #[prost(message, optional, tag="1")]
+    pub summary: ::core::option::Option<super::super::results::v1::Summary>,
+}
 /// The run ended.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunFinished {
@@ -287,7 +299,7 @@ pub struct Missed {
     pub count: u64,
 }
 /// How the run ended, as `vc run` reports it; always the last message.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RunReport {
     /// The exit code `vc run` would have: 0 pass, 1 fail or blocked, 2 nothing ran, 130 cancelled.
     #[prost(uint32, tag="1")]
@@ -305,6 +317,9 @@ pub struct RunReport {
     /// the file (D320).
     #[prost(string, optional, tag="5")]
     pub html_report: ::core::option::Option<::prost::alloc::string::String>,
+    /// Each summarised test's summary, in the order they were reduced (D1323).
+    #[prost(message, repeated, tag="6")]
+    pub summaries: ::prost::alloc::vec::Vec<super::super::results::v1::Summary>,
 }
 /// Which tests or apis to act on, as `vc run` selects them.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

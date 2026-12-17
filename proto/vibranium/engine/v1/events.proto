@@ -29,6 +29,7 @@ message RunEvent {
     Missed missed = 15;
     RunReport report = 16;
     RunPlanned run_planned = 17;
+    SummaryFinished summary_finished = 18;
   }
 }
 
@@ -86,6 +87,8 @@ message PlannedInstance {
   string label = 3;
   optional uint32 example_row = 4;
   uint32 repeat_index = 5;
+  // The `matrix` cell, from 0, when the test has a matrix (D1315).
+  optional uint32 cell = 6;
 }
 
 // A file's `beforeAll` is about to run.
@@ -157,6 +160,12 @@ message TestFinished {
   optional uint32 instance = 2;
 }
 
+// A test's summary was reduced (D1318): after the test's last TestFinished, and its baseline
+// test's; its place among other tests' events is not fixed.
+message SummaryFinished {
+  vibranium.results.v1.Summary summary = 1;
+}
+
 // The run ended.
 message RunFinished {
   vibranium.results.v1.RunStatus status = 1;
@@ -212,4 +221,6 @@ message RunReport {
   // there (`.vibranium/reports/12/index.html`). Display-only text: the server never serves
   // the file (D320).
   optional string html_report = 5;
+  // Each summarised test's summary, in the order they were reduced (D1323).
+  repeated vibranium.results.v1.Summary summaries = 6;
 }

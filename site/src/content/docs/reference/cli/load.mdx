@@ -63,7 +63,7 @@ test sample.basics#createsUser · 1880 iterations (376.0/s) · 752.0 rps · 0 er
 test sample.extra#echoesBody · 5639 iterations (1127.8/s) · 1127.8 rps · 0 errors · p50 1.6 ms · p90 2.4 ms · p95 2.6 ms · p99 3.2 ms · max 7.0 ms
 ```
 
-The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency.
+The live lines go to stderr; the summary goes to stdout. Each live line shows the elapsed time, active users, requests per second over the last 3 seconds, latency percentiles and errors. The summary ends with a `test` line for each test of the mix, with that test's own iterations, rate, errors and latency. A mix test's `summary` is not reduced in a load run: a warning says `<test>'s summary is not judged in a load run` once for each such test.
 
 ### A breached threshold
 

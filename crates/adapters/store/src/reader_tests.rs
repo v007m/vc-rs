@@ -77,7 +77,8 @@ fn older_load_file(path: &Path, steps: usize) {
 }
 
 /// The tables and indexes of the file at `path`, as each was created, but for the runs table,
-/// which step 7 changes (`schedule`, D704): that it has the column.
+/// which step 7 changes (`schedule`, D704), and the runs and test results tables, which step 12
+/// changes (D1324): that they have the columns.
 fn objects(path: &Path) -> Vec<String> {
     let connection = Connection::open(path).unwrap();
     let mut statement =
@@ -85,6 +86,7 @@ fn objects(path: &Path) -> Vec<String> {
     let objects: Vec<String> = statement.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
     let altered = [
         "CREATE TABLE runs (",
+        "CREATE TABLE test_results (",
         "CREATE TABLE agent_actions (",
         "CREATE TABLE approvals (",
         "CREATE TABLE approval_rules (",

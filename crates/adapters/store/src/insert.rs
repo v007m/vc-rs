@@ -52,7 +52,7 @@ pub fn finish(transaction: &Transaction<'_>, run: RunId, end: &RunEnd) -> rusqli
     let totals = &end.totals;
     transaction.execute(
         "UPDATE runs SET finished_at = ?2, status = ?3, passed = ?4, failed = ?5, blocked = ?6, skipped = ?7, flaky = ?8,
-         allowed_failures = ?9 WHERE id = ?1",
+         allowed_failures = ?9, summaries_failed = ?10 WHERE id = ?1",
         (
             run.get(),
             end.finished_ms,
@@ -63,6 +63,7 @@ pub fn finish(transaction: &Transaction<'_>, run: RunId, end: &RunEnd) -> rusqli
             totals.skipped,
             totals.flaky,
             totals.allowed_failures,
+            totals.summaries_failed,
         ),
     )?;
     transaction.execute(
@@ -82,8 +83,8 @@ fn test(transaction: &Transaction<'_>, run: RunId, test: &TestRow) -> rusqlite::
     transaction
         .prepare_cached(
             "INSERT INTO test_results (run_id, test_id, example_row, repeat_index, status, duration_ms, attempts,
-                                   blocked_by, skip_reason, message, label)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                                   blocked_by, skip_reason, message, label, cell, summary)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         )?
         .execute((
             run.get(),
@@ -97,6 +98,8 @@ fn test(transaction: &Transaction<'_>, run: RunId, test: &TestRow) -> rusqlite::
             &test.reason,
             &test.message,
             &test.label,
+            test.cell,
+            test.summary.then_some(true),
         ))?;
     let id = transaction.last_insert_rowid();
     test.checks.iter().try_for_each(|check| self::check(transaction, id, check))?;

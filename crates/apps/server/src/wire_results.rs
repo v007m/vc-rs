@@ -4,7 +4,9 @@
 
 use vc_contracts::millis;
 use vc_contracts::results::v1 as results;
-use vc_engine::{ActionId, Bodies, CheckResult, Exchange, Failure, Names, Origin, TestResult, check_parts, cut_body};
+use vc_engine::{
+    ActionId, Bodies, CheckResult, Exchange, Failure, Names, Origin, SummaryResult, TestResult, check_parts, cut_body,
+};
 
 use crate::wire_diagnostics;
 
@@ -92,6 +94,19 @@ pub fn test(names: &Names, result: &TestResult) -> results::Test {
         reason: result.reason.clone(),
         checks: Vec::new(),
         exchanges: Vec::new(),
+        cell: names.cell(result),
+    }
+}
+
+/// A test's summary (D1323), its group and category names masked as the run sent them.
+pub fn summary(names: &Names, summary: &SummaryResult) -> results::Summary {
+    results::Summary {
+        test: names.test(summary.test).to_owned(),
+        status: results::SummaryStatus::from(summary.status).into(),
+        cells: summary.cells.iter().map(results::CellSummary::from).collect(),
+        failure: summary.failure.as_ref().map(|found| failure(names, found)),
+        planned: summary.planned,
+        ran: summary.ran,
     }
 }
 

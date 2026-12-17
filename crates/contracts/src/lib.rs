@@ -7,6 +7,7 @@
 //! refers to its sibling packages by path.
 
 mod convert;
+mod convert_summary;
 mod framing;
 
 pub use convert::{count, millis};

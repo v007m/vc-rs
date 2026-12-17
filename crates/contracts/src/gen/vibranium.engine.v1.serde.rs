@@ -15847,6 +15847,9 @@ impl serde::Serialize for PlannedInstance {
         if self.repeat_index != 0 {
             len += 1;
         }
+        if self.cell.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.PlannedInstance", len)?;
         if self.instance != 0 {
             struct_ser.serialize_field("instance", &self.instance)?;
@@ -15862,6 +15865,9 @@ impl serde::Serialize for PlannedInstance {
         }
         if self.repeat_index != 0 {
             struct_ser.serialize_field("repeatIndex", &self.repeat_index)?;
+        }
+        if let Some(v) = self.cell.as_ref() {
+            struct_ser.serialize_field("cell", v)?;
         }
         struct_ser.end()
     }
@@ -15880,6 +15886,7 @@ impl<'de> serde::Deserialize<'de> for PlannedInstance {
             "exampleRow",
             "repeat_index",
             "repeatIndex",
+            "cell",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -15889,6 +15896,7 @@ impl<'de> serde::Deserialize<'de> for PlannedInstance {
             Label,
             ExampleRow,
             RepeatIndex,
+            Cell,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -15915,6 +15923,7 @@ impl<'de> serde::Deserialize<'de> for PlannedInstance {
                             "label" => Ok(GeneratedField::Label),
                             "exampleRow" | "example_row" => Ok(GeneratedField::ExampleRow),
                             "repeatIndex" | "repeat_index" => Ok(GeneratedField::RepeatIndex),
+                            "cell" => Ok(GeneratedField::Cell),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -15939,6 +15948,7 @@ impl<'de> serde::Deserialize<'de> for PlannedInstance {
                 let mut label__ = None;
                 let mut example_row__ = None;
                 let mut repeat_index__ = None;
+                let mut cell__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Instance => {
@@ -15977,6 +15987,14 @@ impl<'de> serde::Deserialize<'de> for PlannedInstance {
                                 Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
                             ;
                         }
+                        GeneratedField::Cell => {
+                            if cell__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cell"));
+                            }
+                            cell__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
                     }
                 }
                 Ok(PlannedInstance {
@@ -15985,6 +16003,7 @@ impl<'de> serde::Deserialize<'de> for PlannedInstance {
                     label: label__.unwrap_or_default(),
                     example_row: example_row__,
                     repeat_index: repeat_index__.unwrap_or_default(),
+                    cell: cell__,
                 })
             }
         }
@@ -18581,6 +18600,9 @@ impl serde::Serialize for RunEvent {
                 run_event::Kind::RunPlanned(v) => {
                     struct_ser.serialize_field("runPlanned", v)?;
                 }
+                run_event::Kind::SummaryFinished(v) => {
+                    struct_ser.serialize_field("summaryFinished", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -18622,6 +18644,8 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             "report",
             "run_planned",
             "runPlanned",
+            "summary_finished",
+            "summaryFinished",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -18643,6 +18667,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             Missed,
             Report,
             RunPlanned,
+            SummaryFinished,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -18681,6 +18706,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                             "missed" => Ok(GeneratedField::Missed),
                             "report" => Ok(GeneratedField::Report),
                             "runPlanned" | "run_planned" => Ok(GeneratedField::RunPlanned),
+                            "summaryFinished" | "summary_finished" => Ok(GeneratedField::SummaryFinished),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -18822,6 +18848,13 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                                 return Err(serde::de::Error::duplicate_field("runPlanned"));
                             }
                             kind__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Kind::RunPlanned)
+;
+                        }
+                        GeneratedField::SummaryFinished => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("summaryFinished"));
+                            }
+                            kind__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Kind::SummaryFinished)
 ;
                         }
                     }
@@ -19331,6 +19364,9 @@ impl serde::Serialize for RunReport {
         if self.html_report.is_some() {
             len += 1;
         }
+        if !self.summaries.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.RunReport", len)?;
         if self.exit != 0 {
             struct_ser.serialize_field("exit", &self.exit)?;
@@ -19351,6 +19387,9 @@ impl serde::Serialize for RunReport {
         if let Some(v) = self.html_report.as_ref() {
             struct_ser.serialize_field("htmlReport", v)?;
         }
+        if !self.summaries.is_empty() {
+            struct_ser.serialize_field("summaries", &self.summaries)?;
+        }
         struct_ser.end()
     }
 }
@@ -19367,6 +19406,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
             "run",
             "html_report",
             "htmlReport",
+            "summaries",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -19376,6 +19416,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
             Notices,
             Run,
             HtmlReport,
+            Summaries,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -19402,6 +19443,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                             "notices" => Ok(GeneratedField::Notices),
                             "run" => Ok(GeneratedField::Run),
                             "htmlReport" | "html_report" => Ok(GeneratedField::HtmlReport),
+                            "summaries" => Ok(GeneratedField::Summaries),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -19426,6 +19468,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                 let mut notices__ = None;
                 let mut run__ = None;
                 let mut html_report__ = None;
+                let mut summaries__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Exit => {
@@ -19464,6 +19507,12 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                             }
                             html_report__ = map_.next_value()?;
                         }
+                        GeneratedField::Summaries => {
+                            if summaries__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("summaries"));
+                            }
+                            summaries__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(RunReport {
@@ -19472,6 +19521,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                     notices: notices__.unwrap_or_default(),
                     run: run__,
                     html_report: html_report__,
+                    summaries: summaries__.unwrap_or_default(),
                 })
             }
         }
@@ -22452,6 +22502,97 @@ impl<'de> serde::Deserialize<'de> for StreamSendResponse {
             }
         }
         deserializer.deserialize_struct("vibranium.engine.v1.StreamSendResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for SummaryFinished {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.summary.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.SummaryFinished", len)?;
+        if let Some(v) = self.summary.as_ref() {
+            struct_ser.serialize_field("summary", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for SummaryFinished {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "summary",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Summary,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "summary" => Ok(GeneratedField::Summary),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = SummaryFinished;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.engine.v1.SummaryFinished")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<SummaryFinished, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut summary__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Summary => {
+                            if summary__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("summary"));
+                            }
+                            summary__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(SummaryFinished {
+                    summary: summary__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.engine.v1.SummaryFinished", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for TestAlertRequest {

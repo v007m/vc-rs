@@ -63,6 +63,7 @@ impl Recorder {
         match event {
             Event::ActionFinished { action, owner, outcome } => self.settle(*action, *owner, outcome),
             Event::TestFinished { result } => self.finish_test(result),
+            Event::SummaryFinished { summary } => vec![Row::Test(rows::summary(&self.names, summary))],
             _ => Vec::new(),
         }
     }

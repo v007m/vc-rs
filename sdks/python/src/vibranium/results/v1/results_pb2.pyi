@@ -61,6 +61,30 @@ class ScoreVerdict(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     SCORE_VERDICT_FAIL: _ClassVar[ScoreVerdict]
     SCORE_VERDICT_UNKNOWN: _ClassVar[ScoreVerdict]
     SCORE_VERDICT_ERROR: _ClassVar[ScoreVerdict]
+
+class SummaryStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SUMMARY_STATUS_UNSPECIFIED: _ClassVar[SummaryStatus]
+    SUMMARY_STATUS_PASSED: _ClassVar[SummaryStatus]
+    SUMMARY_STATUS_FAILED: _ClassVar[SummaryStatus]
+    SUMMARY_STATUS_ALLOWED_FAILURE: _ClassVar[SummaryStatus]
+    SUMMARY_STATUS_PARTIAL: _ClassVar[SummaryStatus]
+
+class GateVerdict(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    GATE_VERDICT_UNSPECIFIED: _ClassVar[GateVerdict]
+    GATE_VERDICT_PASS: _ClassVar[GateVerdict]
+    GATE_VERDICT_FAIL: _ClassVar[GateVerdict]
+    GATE_VERDICT_UNKNOWN: _ClassVar[GateVerdict]
+    GATE_VERDICT_ERROR: _ClassVar[GateVerdict]
+    GATE_VERDICT_NOT_JUDGED: _ClassVar[GateVerdict]
+
+class GateJudged(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    GATE_JUDGED_UNSPECIFIED: _ClassVar[GateJudged]
+    GATE_JUDGED_POINT: _ClassVar[GateJudged]
+    GATE_JUDGED_LOWER: _ClassVar[GateJudged]
+    GATE_JUDGED_UPPER: _ClassVar[GateJudged]
 TEST_STATUS_UNSPECIFIED: TestStatus
 TEST_STATUS_PASSED: TestStatus
 TEST_STATUS_FAILED: TestStatus
@@ -101,22 +125,39 @@ SCORE_VERDICT_PASS: ScoreVerdict
 SCORE_VERDICT_FAIL: ScoreVerdict
 SCORE_VERDICT_UNKNOWN: ScoreVerdict
 SCORE_VERDICT_ERROR: ScoreVerdict
+SUMMARY_STATUS_UNSPECIFIED: SummaryStatus
+SUMMARY_STATUS_PASSED: SummaryStatus
+SUMMARY_STATUS_FAILED: SummaryStatus
+SUMMARY_STATUS_ALLOWED_FAILURE: SummaryStatus
+SUMMARY_STATUS_PARTIAL: SummaryStatus
+GATE_VERDICT_UNSPECIFIED: GateVerdict
+GATE_VERDICT_PASS: GateVerdict
+GATE_VERDICT_FAIL: GateVerdict
+GATE_VERDICT_UNKNOWN: GateVerdict
+GATE_VERDICT_ERROR: GateVerdict
+GATE_VERDICT_NOT_JUDGED: GateVerdict
+GATE_JUDGED_UNSPECIFIED: GateJudged
+GATE_JUDGED_POINT: GateJudged
+GATE_JUDGED_LOWER: GateJudged
+GATE_JUDGED_UPPER: GateJudged
 
 class Totals(_message.Message):
-    __slots__ = ("passed", "failed", "blocked", "flaky", "skipped", "allowed_failures")
+    __slots__ = ("passed", "failed", "blocked", "flaky", "skipped", "allowed_failures", "summaries_failed")
     PASSED_FIELD_NUMBER: _ClassVar[int]
     FAILED_FIELD_NUMBER: _ClassVar[int]
     BLOCKED_FIELD_NUMBER: _ClassVar[int]
     FLAKY_FIELD_NUMBER: _ClassVar[int]
     SKIPPED_FIELD_NUMBER: _ClassVar[int]
     ALLOWED_FAILURES_FIELD_NUMBER: _ClassVar[int]
+    SUMMARIES_FAILED_FIELD_NUMBER: _ClassVar[int]
     passed: int
     failed: int
     blocked: int
     flaky: int
     skipped: int
     allowed_failures: int
-    def __init__(self, passed: _Optional[int] = ..., failed: _Optional[int] = ..., blocked: _Optional[int] = ..., flaky: _Optional[int] = ..., skipped: _Optional[int] = ..., allowed_failures: _Optional[int] = ...) -> None: ...
+    summaries_failed: int
+    def __init__(self, passed: _Optional[int] = ..., failed: _Optional[int] = ..., blocked: _Optional[int] = ..., flaky: _Optional[int] = ..., skipped: _Optional[int] = ..., allowed_failures: _Optional[int] = ..., summaries_failed: _Optional[int] = ...) -> None: ...
 
 class Failure(_message.Message):
     __slots__ = ("action", "code", "message")
@@ -245,7 +286,7 @@ class Score(_message.Message):
     def __init__(self, scorer: _Optional[str] = ..., value: _Optional[float] = ..., verdict: _Optional[_Union[ScoreVerdict, str]] = ..., reason: _Optional[str] = ..., raw: _Optional[str] = ..., threshold: _Optional[float] = ..., weight: _Optional[float] = ..., gates: _Optional[bool] = ...) -> None: ...
 
 class Test(_message.Message):
-    __slots__ = ("id", "label", "example_row", "repeat_index", "status", "attempts", "duration_ms", "failure", "blocked_by", "skip_reason", "checks", "exchanges", "reason")
+    __slots__ = ("id", "label", "example_row", "repeat_index", "status", "attempts", "duration_ms", "failure", "blocked_by", "skip_reason", "checks", "exchanges", "reason", "cell")
     ID_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     EXAMPLE_ROW_FIELD_NUMBER: _ClassVar[int]
@@ -259,6 +300,7 @@ class Test(_message.Message):
     CHECKS_FIELD_NUMBER: _ClassVar[int]
     EXCHANGES_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    CELL_FIELD_NUMBER: _ClassVar[int]
     id: str
     label: str
     example_row: int
@@ -272,7 +314,8 @@ class Test(_message.Message):
     checks: _containers.RepeatedCompositeFieldContainer[Check]
     exchanges: _containers.RepeatedCompositeFieldContainer[Exchange]
     reason: str
-    def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., example_row: _Optional[int] = ..., repeat_index: _Optional[int] = ..., status: _Optional[_Union[TestStatus, str]] = ..., attempts: _Optional[int] = ..., duration_ms: _Optional[float] = ..., failure: _Optional[_Union[Failure, _Mapping]] = ..., blocked_by: _Optional[str] = ..., skip_reason: _Optional[str] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., exchanges: _Optional[_Iterable[_Union[Exchange, _Mapping]]] = ..., reason: _Optional[str] = ...) -> None: ...
+    cell: int
+    def __init__(self, id: _Optional[str] = ..., label: _Optional[str] = ..., example_row: _Optional[int] = ..., repeat_index: _Optional[int] = ..., status: _Optional[_Union[TestStatus, str]] = ..., attempts: _Optional[int] = ..., duration_ms: _Optional[float] = ..., failure: _Optional[_Union[Failure, _Mapping]] = ..., blocked_by: _Optional[str] = ..., skip_reason: _Optional[str] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., exchanges: _Optional[_Iterable[_Union[Exchange, _Mapping]]] = ..., reason: _Optional[str] = ..., cell: _Optional[int] = ...) -> None: ...
 
 class Run(_message.Message):
     __slots__ = ("id", "kind", "started_ms", "finished_ms", "profiles", "selector", "seed", "git_commit", "git_branch", "vc_version", "status", "totals", "call", "schedule")
@@ -315,3 +358,125 @@ class CallSummary(_message.Message):
     url: str
     status: int
     def __init__(self, method: _Optional[str] = ..., url: _Optional[str] = ..., status: _Optional[int] = ...) -> None: ...
+
+class Summary(_message.Message):
+    __slots__ = ("test", "status", "cells", "failure", "planned", "ran")
+    TEST_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    CELLS_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_FIELD_NUMBER: _ClassVar[int]
+    PLANNED_FIELD_NUMBER: _ClassVar[int]
+    RAN_FIELD_NUMBER: _ClassVar[int]
+    test: str
+    status: SummaryStatus
+    cells: _containers.RepeatedCompositeFieldContainer[CellSummary]
+    failure: Failure
+    planned: int
+    ran: int
+    def __init__(self, test: _Optional[str] = ..., status: _Optional[_Union[SummaryStatus, str]] = ..., cells: _Optional[_Iterable[_Union[CellSummary, _Mapping]]] = ..., failure: _Optional[_Union[Failure, _Mapping]] = ..., planned: _Optional[int] = ..., ran: _Optional[int] = ...) -> None: ...
+
+class CellSummary(_message.Message):
+    __slots__ = ("cell", "label", "entries", "metrics", "gates")
+    CELL_FIELD_NUMBER: _ClassVar[int]
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    METRICS_FIELD_NUMBER: _ClassVar[int]
+    GATES_FIELD_NUMBER: _ClassVar[int]
+    cell: int
+    label: str
+    entries: _containers.RepeatedCompositeFieldContainer[EntrySummary]
+    metrics: _containers.RepeatedCompositeFieldContainer[MetricSummary]
+    gates: _containers.RepeatedCompositeFieldContainer[SummaryGate]
+    def __init__(self, cell: _Optional[int] = ..., label: _Optional[str] = ..., entries: _Optional[_Iterable[_Union[EntrySummary, _Mapping]]] = ..., metrics: _Optional[_Iterable[_Union[MetricSummary, _Mapping]]] = ..., gates: _Optional[_Iterable[_Union[SummaryGate, _Mapping]]] = ...) -> None: ...
+
+class EntrySummary(_message.Message):
+    __slots__ = ("label", "counts", "stats", "groups", "shares")
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    COUNTS_FIELD_NUMBER: _ClassVar[int]
+    STATS_FIELD_NUMBER: _ClassVar[int]
+    GROUPS_FIELD_NUMBER: _ClassVar[int]
+    SHARES_FIELD_NUMBER: _ClassVar[int]
+    label: str
+    counts: SampleCounts
+    stats: _containers.RepeatedCompositeFieldContainer[Stat]
+    groups: _containers.RepeatedCompositeFieldContainer[SummaryPart]
+    shares: _containers.RepeatedCompositeFieldContainer[SummaryPart]
+    def __init__(self, label: _Optional[str] = ..., counts: _Optional[_Union[SampleCounts, _Mapping]] = ..., stats: _Optional[_Iterable[_Union[Stat, _Mapping]]] = ..., groups: _Optional[_Iterable[_Union[SummaryPart, _Mapping]]] = ..., shares: _Optional[_Iterable[_Union[SummaryPart, _Mapping]]] = ...) -> None: ...
+
+class SampleCounts(_message.Message):
+    __slots__ = ("rows", "samples", "unknown", "error", "missing", "short", "unlabelled")
+    ROWS_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    UNKNOWN_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    MISSING_FIELD_NUMBER: _ClassVar[int]
+    SHORT_FIELD_NUMBER: _ClassVar[int]
+    UNLABELLED_FIELD_NUMBER: _ClassVar[int]
+    rows: int
+    samples: int
+    unknown: int
+    error: int
+    missing: int
+    short: int
+    unlabelled: int
+    def __init__(self, rows: _Optional[int] = ..., samples: _Optional[int] = ..., unknown: _Optional[int] = ..., error: _Optional[int] = ..., missing: _Optional[int] = ..., short: _Optional[int] = ..., unlabelled: _Optional[int] = ...) -> None: ...
+
+class Stat(_message.Message):
+    __slots__ = ("reducer", "value", "lo", "hi", "se", "n_eff", "k", "df", "pairs", "r")
+    REDUCER_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    LO_FIELD_NUMBER: _ClassVar[int]
+    HI_FIELD_NUMBER: _ClassVar[int]
+    SE_FIELD_NUMBER: _ClassVar[int]
+    N_EFF_FIELD_NUMBER: _ClassVar[int]
+    K_FIELD_NUMBER: _ClassVar[int]
+    DF_FIELD_NUMBER: _ClassVar[int]
+    PAIRS_FIELD_NUMBER: _ClassVar[int]
+    R_FIELD_NUMBER: _ClassVar[int]
+    reducer: str
+    value: float
+    lo: float
+    hi: float
+    se: float
+    n_eff: float
+    k: int
+    df: int
+    pairs: int
+    r: float
+    def __init__(self, reducer: _Optional[str] = ..., value: _Optional[float] = ..., lo: _Optional[float] = ..., hi: _Optional[float] = ..., se: _Optional[float] = ..., n_eff: _Optional[float] = ..., k: _Optional[int] = ..., df: _Optional[int] = ..., pairs: _Optional[int] = ..., r: _Optional[float] = ...) -> None: ...
+
+class SummaryPart(_message.Message):
+    __slots__ = ("name", "stat")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    STAT_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    stat: Stat
+    def __init__(self, name: _Optional[str] = ..., stat: _Optional[_Union[Stat, _Mapping]] = ...) -> None: ...
+
+class MetricSummary(_message.Message):
+    __slots__ = ("metric", "value", "calls", "of")
+    METRIC_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    CALLS_FIELD_NUMBER: _ClassVar[int]
+    OF_FIELD_NUMBER: _ClassVar[int]
+    metric: str
+    value: float
+    calls: int
+    of: int
+    def __init__(self, metric: _Optional[str] = ..., value: _Optional[float] = ..., calls: _Optional[int] = ..., of: _Optional[int] = ...) -> None: ...
+
+class SummaryGate(_message.Message):
+    __slots__ = ("target", "expected", "judged", "actual", "verdict", "code")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_FIELD_NUMBER: _ClassVar[int]
+    JUDGED_FIELD_NUMBER: _ClassVar[int]
+    ACTUAL_FIELD_NUMBER: _ClassVar[int]
+    VERDICT_FIELD_NUMBER: _ClassVar[int]
+    CODE_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    expected: str
+    judged: GateJudged
+    actual: float
+    verdict: GateVerdict
+    code: str
+    def __init__(self, target: _Optional[str] = ..., expected: _Optional[str] = ..., judged: _Optional[_Union[GateJudged, str]] = ..., actual: _Optional[float] = ..., verdict: _Optional[_Union[GateVerdict, str]] = ..., code: _Optional[str] = ...) -> None: ...

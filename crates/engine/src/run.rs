@@ -11,7 +11,7 @@ use vc_executor::{
     MaskRules, ModelScoring, PipelineParts, RuleHooks, RunInputs, RunOptions,
 };
 use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
-use vc_model::{ActionId, Part, RunStatus, Template, TemplateValue, Totals};
+use vc_model::{ActionId, Part, RunStatus, SummaryResult, Template, TemplateValue, Totals};
 
 use crate::agent_gate::run_call;
 use crate::cache::{Sweep, budgeted};
@@ -55,6 +55,8 @@ pub struct RunReport {
     /// Where the HTML report was written, relative to the project root, when the run wrote one
     /// inside it (D320).
     pub html_report: Option<PathBuf>,
+    /// Each summarised test's summary, masked, in the order they were reduced (D1323).
+    pub summaries: Vec<SummaryResult>,
 }
 
 impl Engine {
@@ -115,7 +117,7 @@ impl Engine {
         let (executor, sweep) = self.executor(&prepared, (inputs, plugins, &secured), request).await;
         let bus = EventBus::spawn();
         let watching = request.watch.as_ref().map(|watch| watch.follow(&bus, &prepared));
-        let mut fanout = Fanout { feed: bus.subscribe(FEED), reporters };
+        let mut fanout = Fanout { feed: bus.subscribe(FEED), reporters, summaries: Vec::new() };
         let started = self.clock.now_ms();
         let ran = pump(executor.start(Arc::clone(&prepared.plan), bus.clone()), &mut fanout, interrupts).await;
         bus.flush().await;
@@ -130,8 +132,9 @@ impl Engine {
         notices.extend(swept);
         let generated = crate::examples::generates(&prepared.program, &prepared.plan);
         let run_id = Some(run_id).filter(|id| *id > 0);
-        let closing = Closing { seed: (seed, generated), run: run_id, notices, alerting, watching, heard };
-        close(fanout.reporters, closing, (ran, run)).await
+        let Fanout { reporters, summaries, .. } = fanout;
+        let closing = Closing { seed: (seed, generated), run: run_id, notices, alerting, watching, heard, summaries };
+        close(reporters, closing, (ran, run)).await
     }
 
     /// The reporters `request` chooses, the reporter plugins among `plugins`, recording into the
@@ -318,6 +321,7 @@ struct Closing {
     alerting: Option<Alerting>,
     watching: Option<Watching>,
     heard: broadcast::Receiver<String>,
+    summaries: Vec<SummaryResult>,
 }
 
 /// Finishes `reporters` with `run`, then, when the executor `ran` the plan, sends the alerts and
@@ -327,7 +331,7 @@ async fn close(
     closing: Closing,
     (ran, run): (Result<vc_executor::RunSummary, EngineError>, RunSummary),
 ) -> Result<RunReport, EngineError> {
-    let Closing { seed: (seed, generated), run: id, mut notices, alerting, watching, mut heard } = closing;
+    let Closing { seed: (seed, generated), run: id, mut notices, alerting, watching, mut heard, summaries } = closing;
     let Reported { problems, ending, html: html_report } = reporters.finish(run.clone()).await;
     notices.extend(problems);
     notices.extend(std::iter::from_fn(|| heard.try_recv().ok()));
@@ -337,14 +341,14 @@ async fn close(
             notices.push(error.to_string());
             let exit = if error.is_internal() { EXIT_INTERNAL } else { vc_executor::EXIT_NOTHING_RAN };
             if let Some(watching) = watching {
-                watching.finish(RunReport { exit, seed, generated, notices, run: id, html_report });
+                watching.finish(RunReport { exit, seed, generated, notices, run: id, html_report, summaries });
             }
             return Err(error);
         }
     };
     notices.extend(notify::send(alerting, run, ending).await);
     let exit = vc_executor::exit_code(ran);
-    let report = RunReport { exit, seed, generated, notices, run: id, html_report };
+    let report = RunReport { exit, seed, generated, notices, run: id, html_report, summaries };
     if let Some(watching) = watching {
         watching.finish(report.clone());
     }

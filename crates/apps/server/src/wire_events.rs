@@ -45,7 +45,10 @@ impl WireFeed {
             }
             RunFeed::Event(sequenced) => self.event(sequenced),
             RunFeed::Missed { count } => vec![at(self.past(count), Kind::Missed(wire::Missed { count }))],
-            RunFeed::Done(report) => vec![at(self.past(1), Kind::Report(run_report(report)))],
+            RunFeed::Done(report) => {
+                let report = run_report(self.names.as_ref(), report);
+                vec![at(self.past(1), Kind::Report(report))]
+            }
             _ => Vec::new(),
         }
     }
@@ -56,8 +59,7 @@ impl WireFeed {
         self.seq = seq;
         let Some(names) = &self.names else { return Vec::new() };
         let started = matches!(event, Event::RunStarted { .. });
-        let Some(kind) = kind(names, event) else { return Vec::new() };
-        let mut events = vec![at(seq, kind)];
+        let mut events = vec![at(seq, kind(names, event))];
         if started {
             events.push(at(seq, Kind::RunPlanned(run_planned(names))));
         }
@@ -79,9 +81,9 @@ struct Scope {
     owner: Option<wire::Owner>,
 }
 
-/// One event of the run in wire form; `None` for a summary, which has no wire form yet (D1323).
-fn kind(names: &Names, event: Event) -> Option<Kind> {
-    Some(match event {
+/// One event of the run in wire form.
+fn kind(names: &Names, event: Event) -> Kind {
+    match event {
         Event::RunStarted { files, instances } => Kind::RunStarted(run_started(files, instances)),
         Event::FileStarted { file } => Kind::FileStarted(wire::FileStarted { file: names.file(file).to_owned() }),
         Event::FileFinished { file, totals: sum } => {
@@ -108,8 +110,10 @@ fn kind(names: &Names, event: Event) -> Option<Kind> {
         }),
         Event::RunFinished { status, totals: sum } => Kind::RunFinished(run_finished(status, sum)),
         tick @ Event::LoadTick { .. } => Kind::LoadTick(load_tick(tick)),
-        Event::SummaryFinished { .. } => return None,
-    })
+        Event::SummaryFinished { summary } => {
+            Kind::SummaryFinished(wire::SummaryFinished { summary: Some(wire_results::summary(names, &summary)) })
+        }
+    }
 }
 
 /// A load run's closed second on the wire, its latencies in ms; any other event is empty.
@@ -153,6 +157,7 @@ pub fn planned_instances(names: &Names) -> Vec<wire::PlannedInstance> {
         label: names.label(planned.test, Some(planned.instance)),
         example_row: planned.example_row,
         repeat_index: planned.repeat_index,
+        cell: planned.cell,
     };
     names.planned().iter().map(instance).collect()
 }
@@ -221,8 +226,10 @@ fn run_finished(status: RunStatus, sum: Totals) -> wire::RunFinished {
     wire::RunFinished { status: results::RunStatus::from(status).into(), totals: Some(sum.into()) }
 }
 
-/// How the run ended, as `vc run` reports it, with its HTML report's path as text only (D320).
-fn run_report(report: RunReport) -> wire::RunReport {
+/// How the run ended, as `vc run` reports it, with its HTML report's path as text only (D320),
+/// and its summaries, named by the run's `names` (none before the feed started).
+fn run_report(names: Option<&Names>, report: RunReport) -> wire::RunReport {
+    let summary = |summary| names.map(|names| wire_results::summary(names, summary));
     let html_report = report.html_report.as_deref().map(wire_path);
     wire::RunReport {
         exit: u32::from(report.exit),
@@ -230,6 +237,7 @@ fn run_report(report: RunReport) -> wire::RunReport {
         notices: report.notices,
         run: report.run,
         html_report,
+        summaries: report.summaries.iter().filter_map(summary).collect(),
     }
 }
 

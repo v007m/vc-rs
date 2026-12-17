@@ -16,6 +16,11 @@ pub struct TestRow {
     pub example_row: Option<u32>,
     /// Its repeat, from 0.
     pub repeat_index: u32,
+    /// Its `matrix` cell, from 0, when the test has a matrix (D1324).
+    pub cell: Option<u32>,
+    /// Whether the row is the test's summary, not one of its instances (D1322): `example_row`
+    /// and `cell` are then `None`, and the status is the summary's.
+    pub summary: bool,
     /// Its label as the run printed it, masked (D316): `users.crud#getsUser › Oslo [repeat 2]`;
     /// `None` in a row stored before labels were.
     pub label: Option<String>,

@@ -1,6 +1,7 @@
 use vc_interfaces::{Row, TestRow};
-use vc_model::{Event, Names, TestStatus};
+use vc_model::{Event, Names, SummaryStatus, TestStatus};
 
+use crate::summary_testing;
 use crate::testing::{self, Capture};
 
 /// The scripted run with one exchange before every finished action.
@@ -123,4 +124,28 @@ fn a_load_run_s_failed_exchange_is_named_and_cut_as_a_failed_test_s() {
         let unnamed = crate::failed_exchange(&names, None, &testing::exchange("{}", ""));
         assert_eq!((unnamed.action.as_str(), unnamed.api_id), ("", None));
     }
+}
+
+#[test]
+fn a_summary_is_a_row_of_its_own_beside_the_instances() {
+    let (capture, _captured) = Capture::new();
+    let context = testing::context(capture);
+    let program = context.program();
+    let statuses =
+        [SummaryStatus::Failed, SummaryStatus::Passed, SummaryStatus::AllowedFailure, SummaryStatus::Partial];
+    let events: Vec<Event> = statuses.into_iter().map(|status| summary_testing::finished(&program, status)).collect();
+    let (rows, _) = testing::record(&context, &events);
+    let tests = tests(&rows);
+    let summary = tests[0];
+    assert!(summary.summary, "it is marked a summary (D1322)");
+    assert_eq!(
+        (summary.test_id.as_str(), summary.label.as_deref()),
+        ("users.crud#listsUsers", Some("users.crud#listsUsers › summary"))
+    );
+    assert_eq!((summary.example_row, summary.cell, summary.status), (None, None, Some(TestStatus::Failed)));
+    assert!(summary.message.as_deref().is_some_and(|message| message.contains("V5150")), "{summary:?}");
+    let statuses: Vec<Option<TestStatus>> = tests.iter().map(|test| test.status).collect();
+    let expected = [TestStatus::Failed, TestStatus::Passed, TestStatus::AllowedFailure, TestStatus::Skipped].map(Some);
+    assert_eq!(statuses, expected);
+    assert!(tests[3].reason.is_some() && tests[3].message.is_none(), "a partial summary says why it was skipped");
 }
