@@ -241,6 +241,41 @@ async fn responses_streams_named_events_and_function_calls() -> TestResult {
 }
 
 #[tokio::test]
+async fn tools_all_calls_each_declared_tool_in_order() -> TestResult {
+    let mock = Mock::start().await?;
+    let function = |name: &str| json!({ "type": "function", "function": { "name": name, "parameters": {} } });
+    let tools = json!([function("search"), function("lookup")]);
+    let body = with(asked("gpt-4o", false), "tools", tools.clone());
+    let answer = whole(&mock, "/v1/chat/completions?tools=all", &body).await?;
+    let calls = answer["choices"][0]["message"]["tool_calls"].as_array().cloned().unwrap_or_default();
+    let named: Vec<(&Value, &Value)> = calls.iter().map(|call| (&call["id"], &call["function"]["name"])).collect();
+    let expected = [(json!("call_mock"), json!("search")), (json!("call_mock_2"), json!("lookup"))];
+    assert_eq!(named, expected.iter().map(|(id, name)| (id, name)).collect::<Vec<_>>());
+    assert_eq!(answer["usage"]["completion_tokens"], 6, "the words of each `q`");
+    let first = whole(&mock, "/v1/chat/completions", &body).await?;
+    assert_eq!(first["choices"][0]["message"]["tool_calls"].as_array().map(Vec::len), Some(1), "the first alone");
+    let events =
+        streamed(&mock, "/v1/chat/completions?tools=all", &with(asked("gpt-4o", true), "tools", tools)).await?;
+    assert_eq!(joined(&events, "/choices/0/delta/tool_calls/0/function/name"), "searchlookup", "a chunk per call");
+    let second: String = events
+        .iter()
+        .filter_map(|(_, data)| data.pointer("/choices/0/delta/tool_calls/0"))
+        .filter(|call| call["index"] == 1)
+        .filter_map(|call| call.pointer("/function/arguments").and_then(Value::as_str))
+        .collect();
+    assert_eq!(second, r#"{"q":"hello there world"}"#);
+    let declared = json!([{ "name": "search", "input_schema": {} }, { "name": "lookup", "input_schema": {} }]);
+    let called =
+        whole(&mock, "/v1/messages?tools=all", &with(anthropic("claude-haiku-4-5", false), "tools", declared)).await?;
+    let blocks: Vec<&Value> = called["content"]
+        .as_array()
+        .map(|blocks| blocks.iter().map(|block| &block["id"]).collect())
+        .unwrap_or_default();
+    assert_eq!(blocks, [&json!("toolu_mock"), &json!("toolu_mock_2")]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn messages_answers_with_anthropics_usage() -> TestResult {
     let mock = Mock::start().await?;
     let answer = whole(&mock, "/v1/messages?cached=2&cacheWrite=1", &anthropic("claude-sonnet-4-5", false)).await?;

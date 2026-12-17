@@ -76,7 +76,7 @@ vibranium/
   sdks/                      typescript/ (pnpm, tsup, vitest; its core is built) and python/ (uv, hatch, pytest), then go/ and java/: planned (#100, D336; see SDKs)
   bench/
     mock/                    vc-mock-server: axum mock server; a library tests start in-process on port 0, plus a bin (D100);
-                             CRUD (`/users`, `/orders`, and a user's orders at `/users/{id}/orders`), echo, scripted, `/events` (D426), the WebSocket `/ws` (D465), the LLM apis `/v1/chat/completions`, `/v1/responses`, `/v1/messages` (D1179) and Gemini's `/v1beta/models/{model}:generateContent` and `:streamGenerateContent` (D1181) (`src/routes/llm*.rs`), `/graphql` with its SDL at `/graphql/schema.graphql` (D349; `vc-demo`: `src/graphql.rs`, `src/graphql_parse.rs`, over the users store; the playground serves it too; `vc-demo` also serves JSON-RPC 2.0 at `/rpc` (D1140, `src/jsonrpc.rs`) and tRPC at `/trpc/{procedure}` (D1141, `src/trpc.rs`) over that store, their calls in `src/calls.rs`), `/auth/*`, an OAuth 2.0 server (`/oauth/token`, `/oauth/authorize`) and
+                             CRUD (`/users`, `/orders`, and a user's orders at `/users/{id}/orders`), echo, scripted, `/events` (D426), the WebSocket `/ws` (D465), the LLM apis `/v1/chat/completions`, `/v1/responses`, `/v1/messages` (D1179; `?tools=all` calls each declared tool, D1223) and Gemini's `/v1beta/models/{model}:generateContent` and `:streamGenerateContent` (D1181) (`src/routes/llm*.rs`), `/graphql` with its SDL at `/graphql/schema.graphql` (D349; `vc-demo`: `src/graphql.rs`, `src/graphql_parse.rs`, over the users store; the playground serves it too; `vc-demo` also serves JSON-RPC 2.0 at `/rpc` (D1140, `src/jsonrpc.rs`) and tRPC at `/trpc/{procedure}` (D1141, `src/trpc.rs`) over that store, their calls in `src/calls.rs`), `/auth/*`, an OAuth 2.0 server (`/oauth/token`, `/oauth/authorize`) and
                              a users OpenAPI spec in two versions (`/openapi/users-v1.yaml`, `-v2`, and `/openapi/users.yaml`,
                              switched by `POST /__openapi/users/v2`, and `/openapi/private/users.yaml`, served only
                              with `authorization: Bearer spec-reader`; files in `bench/mock/specs/`)
@@ -486,8 +486,8 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // call's own response.
 
 // Scores (D1192–D1207, `src/score/`). A scorer is a registry entry: `Scorers` maps each
-// `ScorerName::key()` to an `Arc<dyn Scorer>` (`standard()`: `match`, `numeric`, `choice`, `similarity`;
-// `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
+// `ScorerName::key()` to an `Arc<dyn Scorer>` (`standard()`: `match`, `numeric`, `choice`, `similarity`,
+// `toolCalls`, `trajectory`; `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
 // (`with_scorer`, `scorers()`), so every place that judges checks has it. `CheckKind::Score`
 // (`check/evaluate.rs`) calls `score::scored`: it renders `of` and the config through the
 // `Judge` (a value that does not render is `error`), runs the scorer, clamps its score to 0..1
@@ -497,7 +497,9 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // rides on `CheckResult.score`, and the failure message adds its reason. `score/read.rs` reads the
 // rendered values (text, texts, number, flag, word), `score/text.rs` holds the SQuAD
 // normalisation and `similarity`'s tokens, caps and longest common subsequence; `score/bleu.rs` is
-// sentence BLEU. `score_mask.rs` masks a score's reason as text and its raw as a value, in both
+// sentence BLEU. `score/calls.rs` reads tool calls from `of` and `expected` and pairs them, one to
+// one by Kuhn's augmenting paths or as a greedy in-order subsequence; `score/args.rs` holds BFCL's
+// argument rules, which `toolCalls` and `trajectory` share. `score_mask.rs` masks a score's reason as text and its raw as a value, in both
 // the sync and the async redactor paths. `Held` judging an `ai` answer drops `scores` checks
 // beside its `expect.ai` ones, so an unread answer is one V5143 (D1215).
 pub trait Scorer: Debug + Send + Sync {

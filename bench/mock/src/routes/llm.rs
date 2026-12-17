@@ -24,8 +24,9 @@ const fn five() -> u64 {
 }
 
 /// `?cached=n` and `?cacheWrite=n` set the cached and cache-written input tokens (clamped to
-/// the input), `?delay=ms` the pause between streamed events (5 when unset), and `?break=usage`
-/// or `?break=shape` break the answer.
+/// the input), `?delay=ms` the pause between streamed events (5 when unset), `?tools=all` calls
+/// every declared tool rather than the first, and `?break=usage` or `?break=shape` break the
+/// answer.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LlmQuery {
@@ -35,8 +36,19 @@ pub struct LlmQuery {
     cache_write: u64,
     #[serde(default = "five")]
     pub delay: u64,
+    #[serde(default)]
+    tools: Tools,
     #[serde(rename = "break")]
     pub broken: Option<Break>,
+}
+
+/// Which declared tools `?tools=` calls: the first (the default) or `all`, in order.
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Tools {
+    #[default]
+    First,
+    All,
 }
 
 /// How `?break=` breaks an answer: `usage` leaves the usage out, `shape` answers `{}`.
@@ -55,13 +67,16 @@ pub struct Reply {
     pub tokens: Vec<String>,
     /// [`REASONING`] for a thinking model (`o` and a digit, or `…-thinking`), else empty.
     pub reasoning: Vec<&'static str>,
-    pub tool: Option<ToolCall>,
+    /// The calls: none without `tools`, else the first tool's, or each tool's under `?tools=all`.
+    pub tools: Vec<ToolCall>,
     /// `None` under `?break=usage`.
     pub usage: Option<Usage>,
 }
 
-/// The one call a request with `tools` gets: its first tool, with `{"q": <the last user text>}`.
+/// A call a request with `tools` gets: to a declared tool, with `{"q": <the last user text>}`.
 pub struct ToolCall {
+    /// Its place among the calls, from 0.
+    pub at: usize,
     pub name: String,
     pub q: String,
     /// The arguments as JSON text.
@@ -71,7 +86,7 @@ pub struct ToolCall {
 }
 
 /// The token counts: `input` is every message's words, of which `cached` and `cache_write`
-/// are part; `output` is the answer's words (or the tool call's `q`) plus `reasoning`.
+/// are part; `output` is the answer's words (or the words of each tool call's `q`) plus `reasoning`.
 pub struct Usage {
     pub input: u64,
     pub output: u64,
@@ -86,9 +101,13 @@ impl Reply {
         let model = body["model"].as_str().unwrap_or("mock").to_owned();
         let last = last_user(messages);
         let reasoning = if thinks(&model) { REASONING.to_vec() } else { Vec::new() };
-        let tool = first_tool(body).map(|name| ToolCall::new(name, &last));
-        let tokens = if tool.is_some() { Vec::new() } else { tokens(&last) };
-        let answered = tool.as_ref().map_or_else(|| count(tokens.len()), |call| words(&call.q));
+        let names = tool_names(body);
+        let called = if query.tools == Tools::All { names.len() } else { names.len().min(1) };
+        let tools: Vec<ToolCall> =
+            names.into_iter().take(called).enumerate().map(|(at, name)| ToolCall::new(at, name, &last)).collect();
+        let tokens = if tools.is_empty() { tokens(&last) } else { Vec::new() };
+        let answered =
+            if tools.is_empty() { count(tokens.len()) } else { tools.iter().map(|call| words(&call.q)).sum() };
         let input = messages.iter().map(|message| words(&text(&message["content"]))).sum::<u64>();
         let cached = query.cached.min(input);
         let reasoned = count(reasoning.len());
@@ -100,7 +119,7 @@ impl Reply {
             reasoning: reasoned,
         };
         let usage = (query.broken != Some(Break::Usage)).then_some(usage);
-        Self { model, stream: body["stream"].as_bool().unwrap_or(false), tokens, reasoning, tool, usage }
+        Self { model, stream: body["stream"].as_bool().unwrap_or(false), tokens, reasoning, tools, usage }
     }
 
     /// The answer's text.
@@ -110,11 +129,16 @@ impl Reply {
 }
 
 impl ToolCall {
-    fn new(name: &str, q: &str) -> Self {
+    fn new(at: usize, name: &str, q: &str) -> Self {
         let args = json!({ "q": q }).to_string();
         let pieces =
             args.split_at_checked(5).map_or_else(|| vec![args.clone()], |(a, b)| vec![a.to_owned(), b.to_owned()]);
-        Self { name: name.to_owned(), q: q.to_owned(), args, pieces }
+        Self { at, name: name.to_owned(), q: q.to_owned(), args, pieces }
+    }
+
+    /// Its ID: `base` for the first call, `base_2` for the second and so on.
+    pub fn id(&self, base: &str) -> String {
+        if self.at == 0 { base.to_owned() } else { format!("{base}_{}", self.at + 1) }
     }
 }
 
@@ -180,10 +204,11 @@ fn last_user(messages: &[Value]) -> String {
     users.map(|message| text(&message["content"])).find(|text| !text.trim().is_empty()).unwrap_or_default()
 }
 
-/// The first tool's name: `OpenAI` chat nests it under `function`, the others do not.
-fn first_tool(body: &Value) -> Option<&str> {
-    let tool = body["tools"].as_array()?.first()?;
-    tool["function"]["name"].as_str().or_else(|| tool["name"].as_str())
+/// The declared tools' names, in order: `OpenAI` chat nests each under `function`, the others do
+/// not.
+fn tool_names(body: &Value) -> Vec<&str> {
+    let tools = body["tools"].as_array().map_or(&[][..], Vec::as_slice);
+    tools.iter().filter_map(|tool| tool["function"]["name"].as_str().or_else(|| tool["name"].as_str())).collect()
 }
 
 fn thinks(model: &str) -> bool {

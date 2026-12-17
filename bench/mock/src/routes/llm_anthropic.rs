@@ -5,7 +5,7 @@ use axum::routing;
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use super::llm::{self, Break, LlmQuery, Reply, Usage};
+use super::llm::{self, Break, LlmQuery, Reply, ToolCall, Usage};
 
 const MESSAGE_ID: &str = "msg_mock";
 const TOOL_ID: &str = "toolu_mock";
@@ -31,11 +31,12 @@ async fn messages(Query(query): Query<LlmQuery>, Json(body): Json<Value>) -> Res
 fn whole(reply: &Reply) -> Value {
     let thinking = (!reply.reasoning.is_empty())
         .then(|| json!({ "type": "thinking", "thinking": reply.reasoning.concat(), "signature": SIGNATURE }));
-    let answer = reply.tool.as_ref().map_or_else(
-        || json!({ "type": "text", "text": reply.text() }),
-        |call| json!({ "type": "tool_use", "id": TOOL_ID, "name": call.name, "input": { "q": call.q } }),
-    );
-    let content: Vec<Value> = thinking.into_iter().chain([answer]).collect();
+    let answers: Vec<Value> = if reply.tools.is_empty() {
+        vec![json!({ "type": "text", "text": reply.text() })]
+    } else {
+        reply.tools.iter().map(|call| json!({ "type": "tool_use", "id": call.id(TOOL_ID), "name": call.name, "input": { "q": call.q } })).collect()
+    };
+    let content: Vec<Value> = thinking.into_iter().chain(answers).collect();
     let message = message(reply, &content);
     let message = llm::set(message, "stop_reason", Some(json!(stop_reason(reply))));
     llm::set(message, "usage", reply.usage.as_ref().map(|usage| usage_of(usage, usage.output)))
@@ -49,7 +50,7 @@ fn message(reply: &Reply, content: &[Value]) -> Value {
 }
 
 const fn stop_reason(reply: &Reply) -> &'static str {
-    if reply.tool.is_some() { "tool_use" } else { "end_turn" }
+    if reply.tools.is_empty() { "end_turn" } else { "tool_use" }
 }
 
 /// Anthropic's usage: `input_tokens` leaves out the cached and cache-written tokens.
@@ -64,7 +65,7 @@ fn usage_of(usage: &Usage, output: u64) -> Value {
 }
 
 /// `message_start` (its usage counting one output token, as the real api's does), a `ping`, the
-/// thinking block, the text or `tool_use` block, `message_delta` with the stop reason and the
+/// thinking block, the text block or each `tool_use` block, `message_delta` with the stop reason and the
 /// output tokens, then `message_stop`.
 fn events(reply: &Reply) -> Vec<Bytes> {
     let start = llm::set(message(reply, &[]), "usage", reply.usage.as_ref().map(|usage| usage_of(usage, 1)));
@@ -88,19 +89,18 @@ fn events(reply: &Reply) -> Vec<Bytes> {
 }
 
 fn answer_block(reply: &Reply, index: usize) -> Vec<Bytes> {
-    reply.tool.as_ref().map_or_else(
-        || {
-            let deltas: Vec<Value> =
-                reply.tokens.iter().map(|token| json!({ "type": "text_delta", "text": token })).collect();
-            block(index, &json!({ "type": "text", "text": "" }), &deltas)
-        },
-        |call| {
-            let start = json!({ "type": "tool_use", "id": TOOL_ID, "name": call.name, "input": {} });
-            let deltas: Vec<Value> =
-                call.pieces.iter().map(|piece| json!({ "type": "input_json_delta", "partial_json": piece })).collect();
-            block(index, &start, &deltas)
-        },
-    )
+    if reply.tools.is_empty() {
+        let deltas: Vec<Value> =
+            reply.tokens.iter().map(|token| json!({ "type": "text_delta", "text": token })).collect();
+        return block(index, &json!({ "type": "text", "text": "" }), &deltas);
+    }
+    let call_block = |call: &ToolCall| {
+        let start = json!({ "type": "tool_use", "id": call.id(TOOL_ID), "name": call.name, "input": {} });
+        let deltas: Vec<Value> =
+            call.pieces.iter().map(|piece| json!({ "type": "input_json_delta", "partial_json": piece })).collect();
+        block(index + call.at, &start, &deltas)
+    };
+    reply.tools.iter().flat_map(call_block).collect()
 }
 
 /// A content block: its start, its deltas and its stop.

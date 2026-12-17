@@ -16,7 +16,7 @@ struct Alt {
 
 /// `POST /v1beta/models/{model}:generateContent` and `…:streamGenerateContent`: Gemini's api,
 /// answering as [`Reply`] says. The model and method share one path segment, split at `:`.
-/// `systemInstruction` counts as input; a tool is `tools[0].functionDeclarations[0]`.
+/// `systemInstruction` counts as input; the tools are each `tools[].functionDeclarations[]`.
 pub fn routes() -> Router {
     Router::new().route("/v1beta/models/{call}", routing::post(generate))
 }
@@ -43,11 +43,12 @@ async fn generate(
     }
 }
 
-/// The request as [`Reply`] reads one: the model from the path and the first tool's name.
+/// The request as [`Reply`] reads one: the model from the path and the declared tools' names.
 fn asked(model: &str, stream: bool, body: &Value) -> Value {
-    let tool = body.pointer("/tools/0/functionDeclarations/0/name").cloned();
-    let tools = tool.map(|name| json!([{ "name": name }]));
-    llm::set(json!({ "model": model, "stream": stream }), "tools", tools)
+    let groups = body["tools"].as_array().map_or(&[][..], Vec::as_slice);
+    let declared = groups.iter().filter_map(|group| group["functionDeclarations"].as_array()).flatten();
+    let names: Vec<Value> = declared.filter_map(|tool| tool.get("name")).map(|name| json!({ "name": name })).collect();
+    llm::set(json!({ "model": model, "stream": stream }), "tools", Some(json!(names)))
 }
 
 /// `contents` and `systemInstruction` as messages, each its parts.
@@ -58,20 +59,21 @@ fn messages(body: &Value) -> Vec<Value> {
     contents.iter().map(turn).chain(system).collect()
 }
 
-/// The whole answer: the thoughts, then the text or the call, in one candidate.
+/// The whole answer: the thoughts, then the text or the calls, in one candidate.
 fn whole(reply: &Reply) -> Value {
     let thought = (!reply.reasoning.is_empty()).then(|| json!({ "text": reply.reasoning.concat(), "thought": true }));
-    let parts: Vec<Value> = thought.into_iter().chain([answer(reply, &reply.text())]).collect();
+    let answers = if reply.tools.is_empty() { vec![json!({ "text": reply.text() })] } else { calls(reply) };
+    let parts: Vec<Value> = thought.into_iter().chain(answers).collect();
     finished(reply, chunk(reply, &parts))
 }
 
-/// A chunk per thought, per token or for the call; the last also finishes and counts.
+/// A chunk per thought, per token or per call; the last also finishes and counts.
 fn chunks(reply: &Reply) -> Vec<Value> {
     let thoughts = reply.reasoning.iter().map(|text| json!({ "text": text, "thought": true }));
-    let answers: Vec<Value> = if reply.tool.is_some() {
-        vec![answer(reply, "")]
-    } else {
+    let answers: Vec<Value> = if reply.tools.is_empty() {
         reply.tokens.iter().map(|token| json!({ "text": token })).collect()
+    } else {
+        calls(reply)
     };
     let mut chunks: Vec<Value> = thoughts.chain(answers).map(|part| chunk(reply, &[part])).collect();
     if let Some(last) = chunks.pop() {
@@ -80,12 +82,9 @@ fn chunks(reply: &Reply) -> Vec<Value> {
     chunks
 }
 
-/// The text part, or the `functionCall` part when the request had a tool.
-fn answer(reply: &Reply, text: &str) -> Value {
-    reply.tool.as_ref().map_or_else(
-        || json!({ "text": text }),
-        |call| json!({ "functionCall": { "name": call.name, "args": { "q": call.q } } }),
-    )
+/// A `functionCall` part per call.
+fn calls(reply: &Reply) -> Vec<Value> {
+    reply.tools.iter().map(|call| json!({ "functionCall": { "name": call.name, "args": { "q": call.q } } })).collect()
 }
 
 fn chunk(reply: &Reply, parts: &[Value]) -> Value {

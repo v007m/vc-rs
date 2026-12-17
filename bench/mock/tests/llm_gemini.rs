@@ -79,6 +79,19 @@ async fn a_tool_is_called_with_one_function_call_part() -> TestResult {
 }
 
 #[tokio::test]
+async fn tools_all_calls_each_declared_function_in_order() -> TestResult {
+    let mock = Mock::start().await?;
+    let mut body = asked();
+    let declared = json!([{ "name": "search" }, { "name": "lookup" }]);
+    body["tools"] = json!([{ "functionDeclarations": declared }]);
+    let answer = whole(&mock, &format!("{FLASH}:generateContent?tools=all"), &body).await?;
+    let parts = answer["candidates"][0]["content"]["parts"].as_array().cloned().unwrap_or_default();
+    let names: Vec<&Value> = parts.iter().map(|part| &part["functionCall"]["name"]).collect();
+    assert_eq!(names, [&json!("search"), &json!("lookup")]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn sse_streams_a_chunk_per_thought_and_token_and_the_last_finishes() -> TestResult {
     let mock = Mock::start().await?;
     let model = "/v1beta/models/gemini-2.5-pro-thinking:streamGenerateContent?alt=sse";

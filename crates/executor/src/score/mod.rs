@@ -3,7 +3,9 @@
 //! gives into a [`vc_model::Score`].
 
 mod apply;
+mod args;
 mod bleu;
+mod calls;
 mod choice;
 mod matching;
 mod numeric;
@@ -14,6 +16,8 @@ mod similarity;
 #[cfg(test)]
 mod testing;
 mod text;
+mod tool_calls;
+mod trajectory;
 
 pub use apply::scored;
 pub use registry::Scorers;

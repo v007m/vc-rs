@@ -63,10 +63,25 @@ tests:
 
 /// Runs `tests` over [`APIS`] against a mock of its own.
 async fn run(tests: &str, args: &[&str]) -> Output {
+    run_over(APIS, tests, args).await
+}
+
+/// Runs `tests` over the `assistant` service's `apis` against a mock of its own.
+pub async fn run_over(apis: &str, tests: &str, args: &[&str]) -> Output {
     let server = MockServer::start().await.unwrap();
     let files =
-        [CONFIG, ("services/assistant/assistant.api.yaml", APIS), ("services/assistant/answers.test.yaml", tests)];
+        [CONFIG, ("services/assistant/assistant.api.yaml", apis), ("services/assistant/answers.test.yaml", tests)];
     Project::new(&files).run(&server.base_url(), args).output().unwrap()
+}
+
+/// Asserts that `passing` over `apis`, with each `(from, to)` swap made, fails its call with V5145.
+pub async fn each_fails_with_v5145(apis: &str, passing: &str, swaps: &[(&str, &str)]) {
+    for (from, to) in swaps {
+        let output = run_over(apis, &passing.replace(from, to), &[]).await;
+        let shown = said(&output);
+        assert_eq!(output.status.code(), Some(1), "{to}: {shown}");
+        assert!(shown.contains("V5145"), "{to}: {shown}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -77,17 +92,13 @@ async fn match_numeric_choice_and_similarity_pass_their_call_when_the_answer_mee
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_gating_score_below_its_threshold_fails_its_call_with_v5145() {
-    for (from, to) in [
+    let swaps = [
         ("value: paris", "value: rome"),
         ("value: 1190", "value: 1100"),
         ("value: C,", "value: D,"),
         ("threshold: 0.9", "threshold: 0.95"),
-    ] {
-        let output = run(&PASSING.replace(from, to), &[]).await;
-        let shown = said(&output);
-        assert_eq!(output.status.code(), Some(1), "{to}: {shown}");
-        assert!(shown.contains("V5145"), "{to}: {shown}");
-    }
+    ];
+    each_fails_with_v5145(APIS, PASSING, &swaps).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

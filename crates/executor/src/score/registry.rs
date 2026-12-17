@@ -10,6 +10,8 @@ use super::choice::Choice;
 use super::matching::Matching;
 use super::numeric::Numeric;
 use super::similarity::Similarity;
+use super::tool_calls::ToolCalls;
+use super::trajectory::Trajectory;
 
 /// The scorers by name.
 #[derive(Clone, Debug, Default)]
@@ -26,6 +28,8 @@ impl Scorers {
             .with(ScorerName::Numeric.key(), Arc::new(Numeric))
             .with(ScorerName::Choice.key(), Arc::new(Choice))
             .with(ScorerName::Similarity.key(), Arc::new(Similarity))
+            .with(ScorerName::ToolCalls.key(), Arc::new(ToolCalls))
+            .with(ScorerName::Trajectory.key(), Arc::new(Trajectory))
     }
 
     /// These scorers and `scorer` under `name`, in place of any scorer of that name.
