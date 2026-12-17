@@ -9,6 +9,7 @@ use super::Scorer;
 use super::choice::Choice;
 use super::matching::Matching;
 use super::numeric::Numeric;
+use super::similarity::Similarity;
 
 /// The scorers by name.
 #[derive(Clone, Debug, Default)]
@@ -24,6 +25,7 @@ impl Scorers {
             .with(ScorerName::Match.key(), Arc::new(Matching))
             .with(ScorerName::Numeric.key(), Arc::new(Numeric))
             .with(ScorerName::Choice.key(), Arc::new(Choice))
+            .with(ScorerName::Similarity.key(), Arc::new(Similarity))
     }
 
     /// These scorers and `scorer` under `name`, in place of any scorer of that name.

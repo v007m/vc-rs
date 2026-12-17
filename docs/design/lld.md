@@ -486,7 +486,7 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // call's own response.
 
 // Scores (D1192–D1207, `src/score/`). A scorer is a registry entry: `Scorers` maps each
-// `ScorerName::key()` to an `Arc<dyn Scorer>` (`standard()`: `match`, `numeric`, `choice`;
+// `ScorerName::key()` to an `Arc<dyn Scorer>` (`standard()`: `match`, `numeric`, `choice`, `similarity`;
 // `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
 // (`with_scorer`, `scorers()`), so every place that judges checks has it. `CheckKind::Score`
 // (`check/evaluate.rs`) calls `score::scored`: it renders `of` and the config through the
@@ -496,7 +496,8 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // (`ScoreSpec::gates`) can fail: below its threshold with V5145, `error` with V5146; the score
 // rides on `CheckResult.score`, and the failure message adds its reason. `score/read.rs` reads the
 // rendered values (text, texts, number, flag, word), `score/text.rs` holds the SQuAD
-// normalisation. `score_mask.rs` masks a score's reason as text and its raw as a value, in both
+// normalisation and `similarity`'s tokens, caps and longest common subsequence; `score/bleu.rs` is
+// sentence BLEU. `score_mask.rs` masks a score's reason as text and its raw as a value, in both
 // the sync and the async redactor paths. `Held` judging an `ai` answer drops `scores` checks
 // beside its `expect.ai` ones, so an unread answer is one V5143 (D1215).
 pub trait Scorer: Debug + Send + Sync {

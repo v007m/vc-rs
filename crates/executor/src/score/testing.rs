@@ -25,3 +25,8 @@ pub fn error(scored: Scored) -> String {
         Scored::Value { reason, .. } => panic!("expected an error, got a score: {reason}"),
     }
 }
+
+/// Whether `actual` is `expected` to 4 decimal places, as the reference tools print.
+pub fn near(actual: f64, expected: f64) -> bool {
+    (actual - expected).abs() < 5e-5
+}

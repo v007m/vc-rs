@@ -3,12 +3,14 @@
 //! gives into a [`vc_model::Score`].
 
 mod apply;
+mod bleu;
 mod choice;
 mod matching;
 mod numeric;
 mod read;
 mod registry;
 mod scorer;
+mod similarity;
 #[cfg(test)]
 mod testing;
 mod text;

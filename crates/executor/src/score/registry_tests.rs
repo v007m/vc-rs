@@ -22,7 +22,7 @@ impl Scorer for Always {
 #[test]
 fn the_standard_scorers_are_registered_by_their_written_names() {
     let scorers = Scorers::standard();
-    for name in [ScorerName::Match, ScorerName::Numeric, ScorerName::Choice] {
+    for name in [ScorerName::Match, ScorerName::Numeric, ScorerName::Choice, ScorerName::Similarity] {
         assert!(scorers.get(name.key()).is_some(), "{}", name.key());
     }
     assert!(scorers.get("nope").is_none());

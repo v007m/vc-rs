@@ -1,5 +1,5 @@
 //! `expect.scores` with the deterministic scorers (D1192–D1207) against the mock's model route,
-//! which answers `echo: <the last user text>`: `match`, `numeric` and `choice` pass and fail
+//! which answers `echo: <the last user text>`: `match`, `numeric`, `choice` and `similarity` pass and fail
 //! their call, a measured-only entry never fails it, a gating entry that cannot score fails with
 //! V5146, and an answer the format cannot read gives way to V5143 with no score.
 
@@ -51,6 +51,14 @@ tests:
     expect:
       scores:
         picksC: {scorer: choice, value: C, threshold: 1}
+  - id: restatesThePolicy
+    call: assistant#ask
+    vars: {question: Refunds take thirty days.}
+    expect:
+      scores:
+        close: {scorer: similarity, value: 'echo: refunds take thirty days', threshold: 0.9}
+        sameWords: {scorer: similarity, metric: bleu, value: ['no', 'echo: refunds take thirty days.'], threshold: 1}
+        spelt: {scorer: similarity, metric: fuzzy, value: 'Echo: Refunds take 30 days.', threshold: 0.8}
 ";
 
 /// Runs `tests` over [`APIS`] against a mock of its own.
@@ -62,14 +70,19 @@ async fn run(tests: &str, args: &[&str]) -> Output {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn match_numeric_and_choice_pass_their_call_when_the_answer_meets_them() {
+async fn match_numeric_choice_and_similarity_pass_their_call_when_the_answer_meets_them() {
     let output = run(PASSING, &[]).await;
     assert_eq!(output.status.code(), Some(0), "{}", said(&output));
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_gating_score_below_its_threshold_fails_its_call_with_v5145() {
-    for (from, to) in [("value: paris", "value: rome"), ("value: 1190", "value: 1100"), ("value: C,", "value: D,")] {
+    for (from, to) in [
+        ("value: paris", "value: rome"),
+        ("value: 1190", "value: 1100"),
+        ("value: C,", "value: D,"),
+        ("threshold: 0.9", "threshold: 0.95"),
+    ] {
         let output = run(&PASSING.replace(from, to), &[]).await;
         let shown = said(&output);
         assert_eq!(output.status.code(), Some(1), "{to}: {shown}");
@@ -140,4 +153,24 @@ tests:
     let shown = said(&output);
     assert_eq!(output.status.code(), Some(1), "{shown}");
     assert!(shown.contains("V5143") && !shown.contains("V5145") && !shown.contains("V5146"), "{shown}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_similarity_reference_over_the_caps_fails_its_gate_with_v5146() {
+    let tests = format!(
+        "\
+tests:
+  - id: restatesThePolicy
+    call: assistant#ask
+    vars: {{question: Refunds take thirty days.}}
+    expect:
+      scores:
+        close: {{scorer: similarity, metric: fuzzy, value: '{}', threshold: 0.5}}
+",
+        "x".repeat(8193)
+    );
+    let output = run(&tests, &[]).await;
+    let shown = said(&output);
+    assert_eq!(output.status.code(), Some(1), "{shown}");
+    assert!(shown.contains("V5146") && shown.contains("too long to compare"), "{shown}");
 }
