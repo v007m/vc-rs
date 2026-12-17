@@ -27,7 +27,8 @@ pub enum AiFormatName {
 }
 
 /// What each format reads besides an answer's text: `(format, logprobs, vectors)` (D1242,
-/// D1243). `custom` reads vectors only where its `paths` say.
+/// D1243). `custom` reads vectors only where its `paths.vectors` says, so it is not listed as
+/// reading them.
 const READS: [(AiFormatName, bool, bool); 6] = [
     (AiFormatName::OpenaiChat, true, false),
     (AiFormatName::OpenaiResponses, true, false),
@@ -104,6 +105,9 @@ pub struct AiPaths {
     pub contexts: Option<Path>,
     /// `model`: the model that answered (D1171).
     pub model: Option<Path>,
+    /// `vectors`: an embeddings answer's vectors, a list of lists of numbers, one per text
+    /// (D1243).
+    pub vectors: Option<Path>,
     /// `toolCalls`: the tool calls the answer asks for.
     pub tool_calls: Option<ToolCallPaths>,
     /// `usage`: where each token count sits.

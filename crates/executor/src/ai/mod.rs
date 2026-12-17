@@ -7,8 +7,10 @@ mod custom;
 #[cfg(test)]
 mod fixtures;
 mod gemini;
+mod logprobs;
 mod normalise;
 mod openai_chat;
+mod openai_embeddings;
 mod openai_responses;
 mod price;
 mod registry;
@@ -19,6 +21,7 @@ use std::fmt;
 
 use serde_json::{Map, Value, json};
 
+pub use logprobs::{TokenLogprob, weighted};
 pub use price::{Pricing, usd, usd_text};
 pub use registry::{AiFormatFactory, AiFormats};
 pub use speed::add_speed;
@@ -57,6 +60,9 @@ pub struct AiAnswer {
     /// The embeddings, one per text sent, in order (D1243); empty but for an embeddings format.
     /// An `embedding` score reads them; `response.ai` does not show them.
     pub vectors: Vec<Vec<f64>>,
+    /// Each answer token's log probability and top alternatives, when the provider sent them
+    /// (D1242); a judge's `logprobs: true` weighs them. `response.ai` does not show them.
+    pub logprobs: Option<Vec<TokenLogprob>>,
     /// `stop`, `length`, `tool_calls` or `content_filter`; any other value as the provider sent it.
     pub finish_reason: Option<String>,
     /// The token counts.

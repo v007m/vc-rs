@@ -10,6 +10,7 @@ use super::anthropic::Anthropic;
 use super::custom::Custom;
 use super::gemini::Gemini;
 use super::openai_chat::OpenaiChat;
+use super::openai_embeddings::OpenaiEmbeddings;
 use super::openai_responses::OpenaiResponses;
 
 /// Makes the format an api's block names; it takes the block because `custom` reads its `paths`.
@@ -31,6 +32,7 @@ impl AiFormats {
             .with(AiFormatName::Anthropic.key(), |_| Arc::new(Anthropic))
             .with(AiFormatName::Gemini.key(), |_| Arc::new(Gemini))
             .with(AiFormatName::Custom.key(), |spec| Arc::new(Custom::new(spec)))
+            .with(AiFormatName::OpenaiEmbeddings.key(), |_| Arc::new(OpenaiEmbeddings))
     }
 
     /// These formats and `name`, made by `factory`, in place of any format of that name.

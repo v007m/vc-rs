@@ -384,6 +384,7 @@ custom_ai = api("ask").ai(
         "finishReason": "status",
         "contexts": "sources[*].text",
         "model": "meta.model",
+        "vectors": "data[*].embedding",
         "toolCalls": {"each": "steps[*]", "name": "tool", "args": "input", "id": "callId"},
         "usage": {
             "inputTokens": "meta.in",
@@ -448,7 +449,7 @@ API_TABLES: Table = {
     },
     "aiBlock": same(["format", "paths", "price"], lambda: at(built(custom_ai), "ai")),
     "aiPaths": same(
-        ["contexts", "finishReason", "model", "text", "toolCalls", "usage"],
+        ["contexts", "finishReason", "model", "text", "toolCalls", "usage", "vectors"],
         lambda: at(built(custom_ai), "ai", "paths"),
     ),
     "aiToolCalls": same(

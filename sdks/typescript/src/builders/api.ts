@@ -15,6 +15,8 @@ export interface AiPaths {
   readonly finishReason?: string;
   readonly contexts?: string;
   readonly model?: string;
+  /** An embeddings answer's vectors, one list of numbers per text. */
+  readonly vectors?: string;
   readonly toolCalls?: {
     readonly each: string;
     readonly name: string;

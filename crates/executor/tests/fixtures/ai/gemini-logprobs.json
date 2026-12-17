@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {"parts": [{"text": "Same facts, one missing.\nVerdict: partial"}], "role": "model"},
+      "finishReason": "STOP",
+      "avgLogprobs": -0.2104,
+      "logprobsResult": {
+        "topCandidates": [
+          {"candidates": [{"token": "Same", "logProbability": -0.02}]},
+          {"candidates": [{"token": " facts, one missing", "logProbability": -0.3}]},
+          {"candidates": [{"token": ".\n", "logProbability": 0.0}]},
+          {"candidates": [{"token": "Verdict:", "logProbability": 0.0}]},
+          {"candidates": [
+            {"token": " partial", "logProbability": -0.6931472},
+            {"token": " correct", "logProbability": -1.3862944},
+            {"token": " incorrect", "logProbability": -1.3862944}
+          ]}
+        ],
+        "chosenCandidates": [
+          {"token": "Same", "logProbability": -0.02},
+          {"token": " facts, one missing", "logProbability": -0.3},
+          {"token": ".\n", "logProbability": 0.0},
+          {"token": "Verdict:", "logProbability": 0.0},
+          {"token": " partial", "logProbability": -0.6931472}
+        ]
+      }
+    }
+  ],
+  "usageMetadata": {"promptTokenCount": 512, "candidatesTokenCount": 9, "totalTokenCount": 521},
+  "modelVersion": "gemini-2.0-flash"
+}

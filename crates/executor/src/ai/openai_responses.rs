@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use vc_model::AiFormatName;
 
 use super::normalise::{self, Pieces, StreamRead};
-use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage};
+use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage, TokenLogprob, logprobs};
 
 /// How one stream event is read.
 type Handler = normalise::Handler<Read>;
@@ -46,6 +46,7 @@ impl AiFormat for OpenaiResponses {
             read_item(&mut answer, at, item)?;
         }
         answer.finish_reason = finish(body, !answer.tool_calls.is_empty());
+        answer.logprobs = output_logprobs(output);
         Ok(answer)
     }
 
@@ -66,6 +67,15 @@ fn read_item(answer: &mut AiAnswer, at: usize, item: &Value) -> Result<(), AiMis
         _ => {}
     }
     Ok(())
+}
+
+/// The `logprobs` of every message's `output_text` parts, in order; `None` when no part has any.
+fn output_logprobs(output: &[Value]) -> Option<Vec<TokenLogprob>> {
+    let messages = output.iter().filter(|item| item["type"] == "message");
+    let parts = messages.filter_map(|item| item["content"].as_array()).flatten();
+    let texts = parts.filter(|part| part["type"] == "output_text");
+    let lists: Vec<Vec<TokenLogprob>> = texts.filter_map(|part| logprobs::openai(&part["logprobs"])).collect();
+    (!lists.is_empty()).then(|| lists.concat())
 }
 
 /// A message's `output_text` parts joined; a refusal is not answer text.
@@ -126,6 +136,7 @@ impl StreamRead for Read {
             tool_calls,
             contexts: Vec::new(),
             vectors: Vec::new(),
+            logprobs: None,
             finish_reason,
             usage: usage(&self.response["usage"]),
             model: normalise::text(&self.response, "model"),

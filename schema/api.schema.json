@@ -71,6 +71,13 @@
         "usage": {
           "$ref": "#/$defs/aiUsage",
           "description": "Where each token count sits"
+        },
+        "vectors": {
+          "description": "An embeddings answer's vectors, one list of numbers per text, which an `embedding` score compares",
+          "examples": [
+            "data[*].embedding"
+          ],
+          "type": "string"
         }
       },
       "required": [

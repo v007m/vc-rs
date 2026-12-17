@@ -88,3 +88,15 @@ fn a_stream_that_does_not_fit_is_a_mismatch() {
     let odd = json!([{"data": {"choices": {"0": {}}}}]);
     assert_eq!(at(OpenaiChat.stream(&messages(&odd)).unwrap_err()).0, "messages[0].data.choices");
 }
+
+#[test]
+fn a_whole_answer_carries_its_logprobs_when_sent_and_none_otherwise() {
+    let answer = OpenaiChat.whole(&json(include_str!("../../tests/fixtures/ai/openai-chat-logprobs.json"))).unwrap();
+    let logprobs = answer.logprobs.unwrap();
+    assert_eq!(logprobs.len(), 7);
+    let last = logprobs.last().unwrap();
+    assert_eq!((last.token.as_str(), last.top.len()), (" 4", 3));
+    let plain = OpenaiChat.whole(&json(include_str!("../../tests/fixtures/ai/openai-chat-whole.json"))).unwrap();
+    assert_eq!(plain.logprobs, None);
+    assert!(!plain.to_json().as_object().unwrap().contains_key("logprobs"), "`response.ai` does not show them");
+}

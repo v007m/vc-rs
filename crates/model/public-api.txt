@@ -1239,6 +1239,7 @@ pub vc_model::AiPaths::model: core::option::Option<vc_model::Path>
 pub vc_model::AiPaths::text: vc_model::Path
 pub vc_model::AiPaths::tool_calls: core::option::Option<vc_model::ToolCallPaths>
 pub vc_model::AiPaths::usage: vc_model::UsagePaths
+pub vc_model::AiPaths::vectors: core::option::Option<vc_model::Path>
 impl core::clone::Clone for vc_model::AiPaths
 pub fn vc_model::AiPaths::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::AiPaths

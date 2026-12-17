@@ -46,6 +46,7 @@ fn paths(node: &Node) -> Option<AiPaths> {
         finish_reason: path(node, "finishReason"),
         contexts: path(node, "contexts"),
         model: path(node, "model"),
+        vectors: path(node, "vectors"),
         tool_calls: node.get("toolCalls").and_then(tool_calls),
         usage: node.get("usage").map(usage).unwrap_or_default(),
     })

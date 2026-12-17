@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use vc_model::{JudgeMode, Rubric, RubricInput};
 
 use self::mode::{Mode, Sample};
-use self::output::Reading;
+use self::output::{Graded, Reading, Weighing};
 use self::prompt::{Inputs, PROMPT_VERSION, Parts};
 use super::super::{Scored, read};
 use super::{Asks, ModelInput, ModelScorer};
@@ -56,6 +56,7 @@ struct Setup<'a> {
     against: Option<String>,
     inputs: Inputs,
     samples: u32,
+    logprobs: bool,
 }
 
 impl<'a> Setup<'a> {
@@ -75,6 +76,7 @@ impl<'a> Setup<'a> {
             against,
             inputs: inputs(rubric, mode, config)?,
             samples: samples(config)?,
+            logprobs: read::flag(config, "logprobs", false)?,
         })
     }
 
@@ -85,16 +87,25 @@ impl<'a> Setup<'a> {
         if answers.len() != wanted || calls == 0 {
             return Err(format!("expected {wanted} answers from the judge, got {}", answers.len()));
         }
-        let graded = |chunk: &[AiAnswer]| -> Vec<_> {
-            chunk.iter().map(|answer| output::graded(&*self.reading, &answer.text)).collect()
-        };
-        let samples: Vec<Sample> = answers.chunks(calls).map(|chunk| self.mode.combine(&graded(chunk))).collect();
-        Ok(self.summed(&samples))
+        let (graded, weighing) = self.graded(answers);
+        let samples: Vec<Sample> = graded.chunks(calls).map(|chunk| self.mode.combine(chunk)).collect();
+        Ok(self.summed(&samples, weighing))
+    }
+
+    /// Each answer read, and under `logprobs: true` the worst weighing among them.
+    fn graded(&self, answers: &[AiAnswer]) -> (Vec<Graded>, Option<Weighing>) {
+        if !self.logprobs {
+            return (answers.iter().map(|answer| output::graded(&*self.reading, &answer.text)).collect(), None);
+        }
+        let weighed: Vec<(Graded, Weighing)> =
+            answers.iter().map(|answer| output::weighed(&*self.reading, answer)).collect();
+        let worst = weighed.iter().map(|(_, weighing)| *weighing).max();
+        (weighed.into_iter().map(|(graded, _)| graded).collect(), worst)
     }
 
     /// The mean of the decided samples, or `unknown` when none is.
-    fn summed(&self, samples: &[Sample]) -> Scored {
-        let raw = self.raw(samples);
+    fn summed(&self, samples: &[Sample], weighing: Option<Weighing>) -> Scored {
+        let raw = self.raw(samples, weighing);
         let decided: Vec<(&Sample, f64)> = samples.iter().filter_map(|sample| Some((sample, sample.score?))).collect();
         let Some((first, _)) = decided.first() else {
             let why = samples.first().map_or_else(|| "no sample was decided".to_owned(), Sample::line);
@@ -110,17 +121,22 @@ impl<'a> Setup<'a> {
     }
 
     /// `raw.judge`: what identifies the rubric and prompt, and each sample (D1248). The driver
-    /// adds the api, the model, the calls, the cost and the tokens.
-    fn raw(&self, samples: &[Sample]) -> Value {
+    /// adds the api, the model, the calls, the cost and the tokens. Under `logprobs: true`,
+    /// `logprobs` says how the answers were scored: `weighted`, `text` or `missing` (V5149).
+    fn raw(&self, samples: &[Sample], weighing: Option<Weighing>) -> Value {
         let samples: Vec<Value> = samples.iter().map(Sample::to_json).collect();
-        json!({"judge": {
+        let mut raw = json!({"judge": {
             "rubric": self.rubric.id.as_str(),
             "rubricHash": rubric_hash(self.rubric),
             "promptVersion": PROMPT_VERSION,
             "mode": self.mode.mode().key(),
             "output": self.reading.kind(),
             "samples": samples,
-        }})
+        }});
+        if let (Some(weighing), Some(judge)) = (weighing, raw["judge"].as_object_mut()) {
+            let _: Option<Value> = judge.insert("logprobs".to_owned(), json!(weighing.key()));
+        }
+        raw
     }
 }
 

@@ -26,11 +26,12 @@ apis:
 | Field | Type | Default | Required | Notes |
 | --- | --- | --- | --- | --- |
 | `ai` | map, or `false` | the file's `ai` | no | On an `http` or `sse` api, or at the top of an api file of those types as the default of its apis. |
-| `ai.format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom` | the file's | yes, here or on the file | The shape the provider answers in. |
+| `ai.format` | `openai-chat`, `openai-responses`, `anthropic`, `gemini`, `custom`, `openai-embeddings` | the file's | yes, here or on the file | The shape the provider answers in. |
 | `ai.price` | template | the model the answer names | no | The key the call's cost is priced by, in the config's [`ai.prices`](/vc-rs/reference/config/ai/) and then the built-in table. |
 | `ai.paths` | map | — | with `format: custom` | Where a custom body holds each part of the answer, written as [`body.match`](/vc-rs/reference/syntax/expect-body/) paths. Only with `format: custom`. |
 | `ai.paths.text` | path | — | yes | The answer's text. |
 | `ai.paths.finishReason`, `ai.paths.model`, `ai.paths.contexts` | path | — | no | Why the model stopped, the model that answered, and the documents the answer drew on. |
+| `ai.paths.vectors` | path | — | no | An embeddings answer's vectors: a list of lists of numbers, one per text sent. An `embedding` score's `custom` api needs it. |
 | `ai.paths.toolCalls` | map of `each`, `name`, `args`, `id` | — | no | `each` finds the calls (usually ending in `[*]`); `name`, `args` and `id` are read inside each one. `id` is optional. |
 | `ai.paths.usage` | map of `inputTokens`, `outputTokens`, `cachedTokens`, `cacheWriteTokens`, `reasoningTokens` | — | no | Where each token count sits. A count with no path is null. |
 
@@ -41,8 +42,9 @@ apis:
 | `anthropic` | Anthropic's Messages answer |
 | `gemini` | Gemini's `generateContent` answer |
 | `custom` | Any other JSON body, through `paths`; whole bodies only |
+| `openai-embeddings` | OpenAI's Embeddings answer: one vector per input, for an `embedding` score; whole bodies only |
 
-Every format but `custom` reads both a whole body, on an `http` api, and the events of a stream, on an `sse` api.
+Every format but `custom` and `openai-embeddings` reads both a whole body, on an `http` api, and the events of a stream, on an `sse` api.
 
 ## Examples
 

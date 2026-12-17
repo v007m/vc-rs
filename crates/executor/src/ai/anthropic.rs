@@ -187,6 +187,7 @@ impl StreamRead for Read {
             tool_calls: normalise::calls(self.calls, "messages[*].data.content_block.name")?,
             contexts: Vec::new(),
             vectors: Vec::new(),
+            logprobs: None,
             finish_reason: self.finish,
             usage: self.counts.usage(),
             model: self.model,

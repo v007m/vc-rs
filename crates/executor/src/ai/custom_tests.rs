@@ -30,6 +30,7 @@ fn rag() -> Custom {
         finish_reason: Some(path("status")),
         contexts: Some(path("sources[*].text")),
         model: Some(path("engine")),
+        vectors: None,
         tool_calls: Some(tool_calls),
         usage,
     };
@@ -82,4 +83,38 @@ fn a_custom_body_that_does_not_fit_is_a_mismatch() {
 fn a_custom_format_reads_no_stream() {
     let stream = json!([{"event": "message", "data": {"answer": "hi"}}]);
     assert_eq!(at(rag().stream(&messages(&stream)).unwrap_err()).0, "messages");
+}
+
+/// A `custom` embeddings server's format: its answer text is a `note`, its vectors at `paths.vectors`.
+fn embeddings(vectors: &str) -> Custom {
+    let paths = AiPaths {
+        text: path("note"),
+        finish_reason: None,
+        contexts: None,
+        model: None,
+        vectors: Some(path(vectors)),
+        tool_calls: None,
+        usage: UsagePaths::default(),
+    };
+    Custom::new(&AiSpec { format: AiFormatName::Custom, price: None, paths: Some(paths) })
+}
+
+#[test]
+fn custom_vectors_are_read_at_their_path_one_list_per_text() {
+    let body = json!({"note": "", "results": [{"vector": [0.6, 0.8]}, {"vector": [1, 0]}]});
+    let answer = embeddings("results[*].vector").whole(&body).unwrap();
+    assert_eq!(answer.vectors, [vec![0.6, 0.8], vec![1.0, 0.0]]);
+    let whole = embeddings("vectors").whole(&json!({"note": "", "vectors": [[1.0], [2.0]]})).unwrap();
+    assert_eq!(whole.vectors, [vec![1.0], vec![2.0]]);
+    assert!(rag().whole(&json!({"answer": "ok"})).unwrap().vectors.is_empty(), "no path, no vectors");
+    assert!(embeddings("vectors").whole(&json!({"note": ""})).unwrap().vectors.is_empty(), "nothing there");
+}
+
+#[test]
+fn custom_vectors_that_are_not_lists_of_numbers_are_a_mismatch() {
+    let format = embeddings("vectors");
+    for vectors in [json!("x"), json!([1.0, 2.0]), json!([["a"]])] {
+        let mismatch = format.whole(&json!({"note": "", "vectors": vectors})).unwrap_err();
+        assert_eq!((mismatch.path.as_str(), mismatch.expected), ("body.vectors", "a list of vectors"));
+    }
 }

@@ -120,6 +120,25 @@ fn an_embedding_score_names_an_api_that_reads_vectors() {
 }
 
 #[test]
+fn a_custom_embeddings_api_serves_a_score_only_when_its_paths_read_vectors() {
+    let entry = "          scorer: embedding\n          api: judges#small\n          expected: Refunds take 5 to 7 working days.\n";
+    let custom = |paths: &str| {
+        let small =
+            SMALL.replace("ai: {format: openai-embeddings}", &format!("ai: {{format: custom, paths: {{{paths}}}}}"));
+        project(&format!("baseUrl: https://api.openai.com\napis:\n{small}"), &tests(entry), &[])
+    };
+    let vectors = custom("text: note, vectors: \"data[*].embedding\"");
+    assert_eq!(found(&vectors), []);
+    let program = vectors.program.unwrap();
+    let read = |api: &vc_model::Api| api.ai.clone().filter(|ai| ai.format == vc_model::AiFormatName::Custom);
+    let small = program.apis.values().find_map(read).unwrap();
+    assert_eq!(small.paths.and_then(|paths| paths.vectors).map(|path| path.segments.len()), Some(3));
+    let found = one(&custom("text: note"));
+    let message = "the `custom` format's `paths` read no `vectors`, which an `embedding` score compares";
+    assert_eq!((found.code, found.message.as_str()), (Code::V2219, message));
+}
+
+#[test]
 fn an_unknown_or_templated_judge_api_is_reported_where_it_is_written() {
     // The judges' api is then named by no score, so its `${prompt…}` is V2221 as well.
     let unknown = project(JUDGES, &tests(&judge("coherence", "").replace("judges#strict", "judges#strct")), &[]);

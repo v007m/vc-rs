@@ -422,7 +422,7 @@ pub struct UsagePaths {                   // each None reads as null
 // writes `ai: {format: openai-chat}`, or `openai-embeddings`, as its first key), a request that
 // reads `${prompt…}`, none of `expect`, `save`, `cleanup`, `poll`, `stream`, `cache` (a removing
 // fix), a format that reads logprobs under `logprobs: true` (fix `samples: 20`) and vectors for
-// `embedding` (`custom` passes until its `paths.vectors` lands). A judge's `rubric` is looked up
+// `embedding` (`custom` when the `paths` it reads, its own or its file's, write `vectors`). A judge's `rubric` is looked up
 // in `link/rubrics.rs` (`Rubrics`, held by `Data`): a preset first, then `rubrics/*.yaml`, each
 // listed file wanted through the compile loop like a data file (D1263, D1264); an unknown ID is
 // V2220 once the listing is complete, with a close ID as the fix, and an input the rubric needs
@@ -437,7 +437,7 @@ pub struct UsagePaths {                   // each None reads as null
 // an absolute `path`) as the api it scores.
 
 // The executor reads the answer (`src/ai/`, D1173, D1174). Each format is a pure parse; the
-// `AiFormats` registry makes one per `AiSpec` by `format.key()` (`standard()`: all five, `custom`
+// `AiFormats` registry makes one per `AiSpec` by `format.key()` (`standard()`: all six, `custom`
 // made with the spec's `paths`; `with(name, factory)` adds or replaces one). `normalise.rs` holds
 // what they share: the finish-reason table (Anthropic, Responses and Gemini names), the tool-call
 // `args` rule, the token sums and `streamed`, which feeds each format's own `StreamRead` a message
@@ -445,7 +445,15 @@ pub struct UsagePaths {                   // each None reads as null
 // `type`; `gemini` reads `candidates[0].content.parts` (thought parts are reasoning), a stream
 // being whole chunks of that shape, and finishes `STOP` with calls as `tool_calls`; `custom`
 // reads each `paths` entry with `vc_template::select` (text a string or a `[*]` list of strings
-// joined) and no stream (a mismatch at `messages`).
+// joined, `vectors` a list of lists of numbers) and no stream (a mismatch at `messages`).
+// `openai-embeddings` (`ai/openai_embeddings.rs`) reads a whole body's `data[].embedding` in
+// `index` order into `vectors`, `usage.prompt_tokens` as input, and no stream (D1243).
+// `ai/logprobs.rs` reads `TokenLogprob`s (`openai`: chat's `choices[0].logprobs.content` and a
+// Responses `output_text` part's `logprobs`; `gemini`: `logprobsResult`'s chosen and top
+// candidates) into `AiAnswer.logprobs`, whole bodies only, and `weighted` is G-Eval's weighting:
+// the token holding the first character after the last `verdict:` (Markdown marks left out)
+// must be a whole word of the output; its top alternatives that are words weigh their scores by
+// probability, renormalised (D1242, D1275).
 pub trait AiFormat: Debug + Send + Sync {
     fn name(&self) -> &'static str;
     fn whole(&self, body: &Value) -> Result<AiAnswer, AiMismatch>;
@@ -456,7 +464,9 @@ pub struct AiAnswer {                     // what `response.ai` reads
     pub text: String, pub tool_calls: Vec<AiToolCall>, pub contexts: Vec<Value>,
     pub finish_reason: Option<String>, pub usage: AiUsage, pub model: Option<String>,
     pub vectors: Vec<Vec<f64>>,           // an embeddings format's, one per text; not in `response.ai` (D1274)
+    pub logprobs: Option<Vec<TokenLogprob>>,   // each token, its logprob and top alternatives (D1242)
 }
+pub struct TokenLogprob { pub token: String, pub logprob: f64, pub top: Vec<(String, f64)> }
 pub struct AiToolCall { pub id: Option<String>, pub name: String, pub args: Value }   // args: parsed, {} when empty, else the text
 pub struct AiUsage {                      // input counts cached and cache-written tokens (Anthropic's are summed)
     pub input_tokens: Option<u64>, pub output_tokens: Option<u64>, pub cached_tokens: Option<u64>,
@@ -535,7 +545,10 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // examples, and ends with the `Verdict: <word>` contract; the user text tags each input
 // `<name-NONCE>`, the nonce 8 hex of the blake3 of every input (D1238, D1271). `judge/output.rs`
 // reads an answer's last `Verdict:` line; a missing line, a foreign word or `unknown` is an
-// undecided sample, and no decided sample is `Scored::Unknown` (D1239, D1241, D1272).
+// undecided sample, and no decided sample is `Scored::Unknown` (D1239, D1241, D1272). Under
+// `logprobs: true`, `output::weighed` swaps a decided verdict's score for `ai::weighted`'s and
+// `raw.judge.logprobs` gives the worst `Weighing` of the answers: `weighted`, `text` or
+// `missing`, the driver's V5149 (D1242, D1276).
 // `raw.judge` holds the rubric, `rubricHash`, `promptVersion`, mode, output and each sample; the
 // driver adds the api, model, calls, cost and tokens (D1270, D1273). `embedding.rs` asks
 // `{texts: [of, expected]}` and scores the cosine of `AiAnswer.vectors`, clamped at 0 (D1243, D1274).

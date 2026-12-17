@@ -37,6 +37,7 @@ shape! {
         types::key("finishReason", Ty::Text).doc("Why the model stopped").example("status"),
         types::key("contexts", Ty::Text).doc("The documents the answer drew on").example("sources[*].text"),
         types::key("model", Ty::Text).doc("The model that answered: the default price key").example("meta.model"),
+        types::key("vectors", Ty::Text).doc("An embeddings answer's vectors, one list of numbers per text, which an `embedding` score compares").example("data[*].embedding"),
         types::key("toolCalls", Ty::Obj(tool_calls)).doc("The tool calls the answer asks for"),
         types::key("usage", Ty::Obj(usage)).doc("Where each token count sits"),
     ])

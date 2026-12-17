@@ -30,8 +30,7 @@ impl AiFormat for Fixed {
 #[test]
 fn the_standard_formats_are_found_by_their_name() {
     let formats = AiFormats::standard();
-    // `openai-embeddings` gets its reader with the embedding scorer (E6 PR 5).
-    for name in AiFormatName::ALL.into_iter().filter(|name| *name != AiFormatName::OpenaiEmbeddings) {
+    for name in AiFormatName::ALL {
         assert_eq!(formats.format(&spec(name)).map(|format| format.name()), Some(name.key()));
     }
     assert!(AiFormats::default().format(&spec(AiFormatName::Gemini)).is_none());

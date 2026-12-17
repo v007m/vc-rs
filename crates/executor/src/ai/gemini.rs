@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use vc_model::AiFormatName;
 
 use super::normalise::{self, StreamRead};
-use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage};
+use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage, TokenLogprob, logprobs};
 
 /// Reads `candidates[0].content.parts`: text and `functionCall`s, with `thought` parts left out.
 #[derive(Debug)]
@@ -58,6 +58,7 @@ struct Read {
     finish: Option<String>,
     usage: AiUsage,
     model: Option<String>,
+    logprobs: Option<Vec<TokenLogprob>>,
 }
 
 impl Read {
@@ -84,6 +85,9 @@ impl Read {
 
     fn candidate(&mut self, path: &str, candidate: &Value) -> Result<AiMark, AiMismatch> {
         self.finish = normalise::finish(&candidate["finishReason"]).or_else(|| self.finish.take());
+        if let Some(found) = logprobs::gemini(&candidate["logprobsResult"]) {
+            self.logprobs.get_or_insert_with(Vec::new).extend(found);
+        }
         let parts = candidate.pointer("/content/parts").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
         let mut mark = AiMark::Nothing;
         for (at, part) in parts.iter().enumerate() {
@@ -122,6 +126,7 @@ impl Read {
             tool_calls: self.calls,
             contexts: Vec::new(),
             vectors: Vec::new(),
+            logprobs: self.logprobs,
             finish_reason,
             usage: self.usage,
             model: self.model,

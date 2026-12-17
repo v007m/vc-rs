@@ -33,7 +33,9 @@ impl AiFormat for Custom {
             text: text(body, &paths.text)?,
             tool_calls: paths.tool_calls.as_ref().map_or_else(|| Ok(Vec::new()), |each| calls(body, each))?,
             contexts: found(body, paths.contexts.as_ref()).map_or_else(Vec::new, listed),
-            vectors: Vec::new(),
+            vectors: found(body, paths.vectors.as_ref())
+                .map_or_else(|| Ok(Vec::new()), |found| vectors(&found, paths.vectors.as_ref()))?,
+            logprobs: None,
             finish_reason: found(body, paths.finish_reason.as_ref()).as_ref().and_then(normalise::finish),
             usage: usage(body, &paths.usage),
             model: found(body, paths.model.as_ref()).and_then(|model| model.as_str().map(str::to_owned)),
@@ -66,6 +68,14 @@ fn text(body: &Value, path: &Path) -> Result<String, AiMismatch> {
         Value::Array(parts) => parts.iter().map(|part| part.as_str().ok_or_else(mismatch)).collect(),
         _ => Err(mismatch()),
     }
+}
+
+/// The vectors at `path`: a list of lists of numbers, one per text sent (D1243).
+fn vectors(found: &Value, path: Option<&Path>) -> Result<Vec<Vec<f64>>, AiMismatch> {
+    let segments = path.map_or(&[][..], |path| &path.segments[..]);
+    let mismatch = || AiMismatch::new(format!("body{}", vc_template::path_text(segments)), "a list of vectors");
+    let vector = |item: &Value| item.as_array()?.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>();
+    found.as_array().ok_or_else(mismatch)?.iter().map(|item| vector(item).ok_or_else(mismatch)).collect()
 }
 
 /// The calls `each` finds, each read at the other paths; a call without a name is a mismatch.

@@ -4,6 +4,9 @@
 
 use vc_model::RubricOutput;
 
+use crate::AiAnswer;
+use crate::ai::weighted;
+
 /// The word a judge gives when the inputs do not let it decide (D1238); always allowed.
 pub const UNKNOWN: &str = "unknown";
 
@@ -155,6 +158,44 @@ pub fn graded(reading: &dyn Reading, text: &str) -> Graded {
     let word = verdict(lines[at]).unwrap_or_default();
     let critique = cut(lines[..at].join("\n").trim().trim_start_matches("Critique:").trim());
     Graded { outcome: outcome(reading, &word), critique }
+}
+
+/// How an answer was scored under `logprobs: true` (D1242), from best to worst: a score's
+/// answers report the worst of theirs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Weighing {
+    /// G-Eval's weighting of the verdict token's top logprobs.
+    Weighted,
+    /// The answer had logprobs, but none at a whole verdict word: read from the text.
+    Text,
+    /// The answer had no logprobs: read from the text, with V5149.
+    Missing,
+}
+
+impl Weighing {
+    /// The word `raw.judge.logprobs` gives it.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Weighted => "weighted",
+            Self::Text => "text",
+            Self::Missing => "missing",
+        }
+    }
+}
+
+/// `answer` read against `reading` with its logprobs weighed: a decided verdict's score becomes
+/// G-Eval's weighted score when the logprobs allow it.
+pub fn weighed(reading: &dyn Reading, answer: &AiAnswer) -> (Graded, Weighing) {
+    let mut graded = graded(reading, &answer.text);
+    let Some(logprobs) = &answer.logprobs else { return (graded, Weighing::Missing) };
+    let Outcome::Decided { score, .. } = &mut graded.outcome else { return (graded, Weighing::Text) };
+    match weighted(logprobs, reading.words()) {
+        Some(weighed) => {
+            *score = weighed;
+            (graded, Weighing::Weighted)
+        }
+        None => (graded, Weighing::Text),
+    }
 }
 
 /// `word` looked up in the reading's table; `unknown` and a foreign word are undecided.

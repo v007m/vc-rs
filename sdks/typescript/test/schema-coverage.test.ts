@@ -112,6 +112,7 @@ const customAi = (): Plain =>
         finishReason: 'status',
         contexts: 'sources[*].text',
         model: 'meta.model',
+        vectors: 'data[*].embedding',
         toolCalls: { each: 'steps[*]', name: 'tool', args: 'input', id: 'callId' },
         usage: {
           inputTokens: 'meta.in',
@@ -505,8 +506,9 @@ const apiTables: Table = {
     vars: () => apiEntry(api('a').vars({ a: 1 })),
   },
   aiBlock: each(['format', 'paths', 'price'], () => at(customAi(), 'ai')),
-  aiPaths: each(['contexts', 'finishReason', 'model', 'text', 'toolCalls', 'usage'], () =>
-    at(customAi(), 'ai', 'paths'),
+  aiPaths: each(
+    ['contexts', 'finishReason', 'model', 'text', 'toolCalls', 'usage', 'vectors'],
+    () => at(customAi(), 'ai', 'paths'),
   ),
   aiToolCalls: each(['args', 'each', 'id', 'name'], () =>
     at(customAi(), 'ai', 'paths', 'toolCalls'),

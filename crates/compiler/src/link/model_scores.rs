@@ -144,14 +144,29 @@ fn format(
         found.push(no_logprobs(source, node, (entry, format)));
     }
     let written = node.get("api").filter(|_| scorer == ScorerName::Embedding);
-    if let Some(written) = written.filter(|_| !format.reads_vectors() && format != AiFormatName::Custom) {
-        let message = format!("the `{}` format reads no vectors, which an `embedding` score compares", format.key());
+    if let Some(written) = written.filter(|_| !answers_vectors(project, item, format)) {
+        let message = if format == AiFormatName::Custom {
+            "the `custom` format's `paths` read no `vectors`, which an `embedding` score compares".to_owned()
+        } else {
+            format!("the `{}` format reads no vectors, which an `embedding` score compares", format.key())
+        };
         let diagnostic = Diagnostic::new(Code::V2219, written.span, message).label("an api that answers no vectors");
         found.push(diagnostic.help(
-            "name an api with `ai: {format: openai-embeddings}`, or a `custom` one whose `paths` read the vectors",
+            "name an api with `ai: {format: openai-embeddings}`, or a `custom` one whose `paths.vectors` says where the vectors are",
         ));
     }
     found
+}
+
+/// Whether the api `item` answers vectors: its format reads them, or it is `custom` and the
+/// `paths` it reads (its own, else its file's) give `vectors` (D1243).
+fn answers_vectors(project: &Project<'_>, item: Item<'_>, format: AiFormatName) -> bool {
+    if format != AiFormatName::Custom {
+        return format.reads_vectors();
+    }
+    let blocks = ai_blocks(project, project.source(item), item.node);
+    let paths = blocks.and_then(|blocks| blocks.into_iter().flatten().find_map(|block| block.get("paths")));
+    paths.is_some_and(|paths| paths.get("vectors").is_some())
 }
 
 /// V2219 at `logprobs: true` on a judge whose format reads none, with the fix that samples instead.

@@ -176,3 +176,45 @@ fn the_rubric_hash_names_the_rubric_and_prompt_version_in_12_hex() {
     changed.criteria.push_str("Also kind.");
     assert_ne!(hash, rubric_hash(&changed));
 }
+
+fn tokens(texts: &[&str], top: &[(&str, f64)]) -> Vec<crate::TokenLogprob> {
+    let last = texts.len().saturating_sub(1);
+    let top: Vec<(String, f64)> = top.iter().map(|(token, p)| ((*token).to_owned(), p.ln())).collect();
+    let token = |(at, text): (usize, &&str)| crate::TokenLogprob {
+        token: (*text).to_owned(),
+        logprob: 0.0,
+        top: if at == last { top.clone() } else { Vec::new() },
+    };
+    texts.iter().enumerate().map(token).collect()
+}
+
+fn weighed(keys: &Value, answer: AiAnswer) -> Scored {
+    let scale = rubric(RubricOutput::Scale { min: 1, max: 5 }, &[RubricInput::Answer]);
+    let config = config(keys);
+    RubricJudge.read(&ModelInput::new(&json!("Refunds take 30 days."), &config, Some(&scale)), &[answer])
+}
+
+#[test]
+fn logprobs_weigh_the_verdict_over_the_scale_and_say_so_in_raw() {
+    let text = ["Clear.\n", "Verdict", ":", " 4"];
+    let logprobs = tokens(&text, &[(" 4", 0.6), (" 3", 0.2), (" 5", 0.2)]);
+    let answer = AiAnswer { text: text.concat(), logprobs: Some(logprobs), ..AiAnswer::default() };
+    let Scored::Value { score, raw, .. } = weighed(&json!({"logprobs": true}), answer.clone()) else {
+        panic!("a score")
+    };
+    assert!((score - 0.75).abs() < 1e-9, "{score}");
+    assert_eq!(raw["judge"]["logprobs"], json!("weighted"));
+    let Scored::Value { raw, .. } = weighed(&json!({}), answer) else { panic!("a score") };
+    assert!(raw["judge"].get("logprobs").is_none(), "only when asked");
+}
+
+#[test]
+fn an_answer_without_usable_logprobs_is_read_from_its_text() {
+    let plain = AiAnswer { text: "Fine.\nVerdict: 5".to_owned(), ..AiAnswer::default() };
+    let Scored::Value { score, raw, .. } = weighed(&json!({"logprobs": "true"}), plain) else { panic!("a score") };
+    assert_eq!((score, &raw["judge"]["logprobs"]), (1.0, &json!("missing")));
+    let split = tokens(&["Fine.\n", "Verdict:", " ", "five"], &[]);
+    let odd = AiAnswer { text: "Fine.\nVerdict: 5".to_owned(), logprobs: Some(split), ..AiAnswer::default() };
+    let Scored::Value { score, raw, .. } = weighed(&json!({"logprobs": true}), odd) else { panic!("a score") };
+    assert_eq!((score, &raw["judge"]["logprobs"]), (1.0, &json!("text")));
+}

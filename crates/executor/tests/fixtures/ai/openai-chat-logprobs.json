@@ -1,0 +1,32 @@
+{
+  "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
+  "object": "chat.completion",
+  "created": 1741570283,
+  "model": "gpt-4.1-mini-2025-04-14",
+  "choices": [
+    {
+      "index": 0,
+      "message": {"role": "assistant", "content": "Clear and direct.\nVerdict: 4", "refusal": null, "annotations": []},
+      "logprobs": {
+        "content": [
+          {"token": "Clear", "logprob": -0.0102, "bytes": [67, 108, 101, 97, 114], "top_logprobs": [{"token": "Clear", "logprob": -0.0102, "bytes": [67, 108, 101, 97, 114]}]},
+          {"token": " and", "logprob": -0.0021, "bytes": [32, 97, 110, 100], "top_logprobs": [{"token": " and", "logprob": -0.0021, "bytes": [32, 97, 110, 100]}]},
+          {"token": " direct", "logprob": -0.0305, "bytes": [32, 100, 105, 114, 101, 99, 116], "top_logprobs": [{"token": " direct", "logprob": -0.0305, "bytes": [32, 100, 105, 114, 101, 99, 116]}]},
+          {"token": ".\n", "logprob": -0.0402, "bytes": [46, 10], "top_logprobs": [{"token": ".\n", "logprob": -0.0402, "bytes": [46, 10]}]},
+          {"token": "Verdict", "logprob": -0.0001, "bytes": [86, 101, 114, 100, 105, 99, 116], "top_logprobs": [{"token": "Verdict", "logprob": -0.0001, "bytes": [86, 101, 114, 100, 105, 99, 116]}]},
+          {"token": ":", "logprob": 0.0, "bytes": [58], "top_logprobs": [{"token": ":", "logprob": 0.0, "bytes": [58]}]},
+          {"token": " 4", "logprob": -0.5108256, "bytes": [32, 52], "top_logprobs": [
+            {"token": " 4", "logprob": -0.5108256, "bytes": [32, 52]},
+            {"token": " 3", "logprob": -1.6094379, "bytes": [32, 51]},
+            {"token": " 5", "logprob": -1.6094379, "bytes": [32, 53]}
+          ]}
+        ],
+        "refusal": null
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {"prompt_tokens": 812, "completion_tokens": 7, "total_tokens": 819},
+  "service_tier": "default",
+  "system_fingerprint": "fp_6f2eabb9a5"
+}

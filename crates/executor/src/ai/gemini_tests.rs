@@ -92,3 +92,14 @@ fn a_stream_that_does_not_fit_is_a_mismatch() {
     let failed = at(Gemini.stream(&messages(&json!([{"data": first}, {"data": error}]))).unwrap_err());
     assert_eq!(failed, ("messages[1].data.error".to_owned(), Some("Internal".to_owned())));
 }
+
+#[test]
+fn a_whole_answer_carries_its_chosen_tokens_and_their_top_candidates() {
+    let answer = Gemini.whole(&json(include_str!("../../tests/fixtures/ai/gemini-logprobs.json"))).unwrap();
+    assert_eq!(answer.text, "Same facts, one missing.\nVerdict: partial");
+    let logprobs = answer.logprobs.unwrap();
+    let last = logprobs.last().unwrap();
+    assert_eq!((logprobs.len(), last.token.as_str(), last.top.len()), (5, " partial", 3));
+    let plain = Gemini.whole(&json(include_str!("../../tests/fixtures/ai/gemini-whole.json"))).unwrap();
+    assert_eq!(plain.logprobs, None);
+}

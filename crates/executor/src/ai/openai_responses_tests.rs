@@ -109,3 +109,16 @@ fn a_stream_that_does_not_fit_is_a_mismatch() {
     let unindexed = json!([{"data": created}, {"data": piece}]);
     assert_eq!(at(OpenaiResponses.stream(&messages(&unindexed)).unwrap_err()).0, "messages[1].data.output_index");
 }
+
+#[test]
+fn a_whole_answer_carries_its_text_parts_logprobs() {
+    let body = json(include_str!("../../tests/fixtures/ai/openai-responses-logprobs.json"));
+    let answer = OpenaiResponses.whole(&body).unwrap();
+    assert_eq!(answer.text, "Polite.\nVerdict: pass");
+    let logprobs = answer.logprobs.unwrap();
+    assert_eq!(logprobs.iter().map(|token| token.token.as_str()).collect::<String>(), answer.text);
+    assert_eq!(logprobs.last().map(|token| token.top.len()), Some(2));
+    let plain =
+        OpenaiResponses.whole(&json(include_str!("../../tests/fixtures/ai/openai-responses-whole.json"))).unwrap();
+    assert_eq!(plain.logprobs, None);
+}
