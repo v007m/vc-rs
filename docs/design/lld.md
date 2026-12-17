@@ -487,7 +487,7 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 
 // Scores (D1192–D1207, `src/score/`). A scorer is a registry entry: `Scorers` maps each
 // `ScorerName::key()` to an `Arc<dyn Scorer>` (`standard()`: `match`, `numeric`, `choice`, `similarity`,
-// `toolCalls`, `trajectory`; `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
+// `toolCalls`, `trajectory`, `constraints`; `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
 // (`with_scorer`, `scorers()`), so every place that judges checks has it. `CheckKind::Score`
 // (`check/evaluate.rs`) calls `score::scored`: it renders `of` and the config through the
 // `Judge` (a value that does not render is `error`), runs the scorer, clamps its score to 0..1
@@ -499,7 +499,10 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // normalisation and `similarity`'s tokens, caps and longest common subsequence; `score/bleu.rs` is
 // sentence BLEU. `score/calls.rs` reads tool calls from `of` and `expected` and pairs them, one to
 // one by Kuhn's augmenting paths or as a greedy in-order subsequence; `score/args.rs` holds BFCL's
-// argument rules, which `toolCalls` and `trajectory` share. `score_mask.rs` masks a score's reason as text and its raw as a value, in both
+// argument rules, which `toolCalls` and `trajectory` share. `score/instructions.rs` is a table of
+// IFEval's instructions by key, each a check giving whether the answer follows it and what it
+// measured; `constraints` runs the ones an entry sets, over IFEval's loose readings under `loose`.
+// `score_mask.rs` masks a score's reason as text and its raw as a value, in both
 // the sync and the async redactor paths. `Held` judging an `ai` answer drops `scores` checks
 // beside its `expect.ai` ones, so an unread answer is one V5143 (D1215).
 pub trait Scorer: Debug + Send + Sync {

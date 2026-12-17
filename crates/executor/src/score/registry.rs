@@ -7,6 +7,7 @@ use vc_model::ScorerName;
 
 use super::Scorer;
 use super::choice::Choice;
+use super::constraints::Constraints;
 use super::matching::Matching;
 use super::numeric::Numeric;
 use super::similarity::Similarity;
@@ -30,6 +31,7 @@ impl Scorers {
             .with(ScorerName::Similarity.key(), Arc::new(Similarity))
             .with(ScorerName::ToolCalls.key(), Arc::new(ToolCalls))
             .with(ScorerName::Trajectory.key(), Arc::new(Trajectory))
+            .with(ScorerName::Constraints.key(), Arc::new(Constraints))
     }
 
     /// These scorers and `scorer` under `name`, in place of any scorer of that name.

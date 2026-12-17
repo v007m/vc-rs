@@ -12,7 +12,7 @@ use crate::{CONFIG, Project, events, of_kind, said};
 
 /// `assistant#ask` (`openai-chat`) sends `${var.question}`; `assistant#broken` is answered in
 /// a shape `openai-chat` cannot read.
-const APIS: &str = "\
+pub const APIS: &str = "\
 baseUrl: ${var.baseUrl}
 ai: {format: openai-chat}
 apis:
