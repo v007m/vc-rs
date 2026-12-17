@@ -321,6 +321,7 @@ fn matcher_refs<'p>(matcher: &'p Matcher, found: &mut Vec<&'p Reference>) {
         Matcher::Equals(value) | Matcher::StatusOf(value) => value.collect_references(found),
         Matcher::All(calls) => calls.iter().for_each(|call| arg_refs(&call.arg, found)),
         Matcher::Status(_) => {}
+        Matcher::Score(spec) => spec.values().for_each(|value| value.collect_references(found)),
     }
 }
 

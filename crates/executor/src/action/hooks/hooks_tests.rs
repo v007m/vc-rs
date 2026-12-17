@@ -181,6 +181,7 @@ fn unjudged(check: &Check) -> CheckResult {
         diff: None,
         error: Some("not run".into()),
         code: Some("V5103".into()),
+        score: None,
     }
 }
 

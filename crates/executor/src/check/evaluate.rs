@@ -63,6 +63,7 @@ fn evaluated(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> CheckRes
         actual,
         error,
         code: (!passed).then(|| code.to_string()),
+        score: None,
     }
 }
 
@@ -91,6 +92,7 @@ fn outcome(judge: &Judge<'_>, check: &Check, subject: Subject<'_>) -> Outcome {
         CheckKind::Stderr => matched(judge, check, at("stderr")),
         CheckKind::Ai => matched(judge, check, at("ai")),
         CheckKind::Rate => matched(judge, check, at("rate")),
+        CheckKind::Score => pending("a score's scorer did not run", Code::V5101),
     }
 }
 

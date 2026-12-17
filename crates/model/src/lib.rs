@@ -46,6 +46,7 @@ mod printable;
 mod program;
 mod protocol;
 mod schedule;
+mod score;
 mod secrets;
 mod source;
 mod span;
@@ -102,6 +103,7 @@ pub use printable::{one_line, printable};
 pub use program::Program;
 pub use protocol::{AllowedKeys, PROTOCOL_KEYS, PROTOCOL_NEEDS, Protocol, ProtocolKeys, STREAM_SHAPES, StreamShape};
 pub use schedule::{Schedule, ScheduleRunner};
+pub use score::{Score, ScoreSpec, ScorerKeys, ScorerName, Verdict};
 pub use secrets::{
     DEFAULT_SECRETS_PROVIDER, DEFAULT_SECRETS_SCHEMA, PROFILE_VARIABLE, RedactRule, SchemaNames, SecretsConfig,
     schema_names, secret_name,

@@ -113,7 +113,7 @@ pub struct Exchange {
     pub protocol: i32,
 }
 /// A check and how it went.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Check {
     #[prost(enumeration="CheckKind", tag="1")]
     pub kind: i32,
@@ -142,6 +142,35 @@ pub struct Check {
     /// The diagnostic code, when there is one.
     #[prost(string, optional, tag="10")]
     pub code: ::core::option::Option<::prost::alloc::string::String>,
+    /// An `expect.scores` entry's score; absent for every other kind (D1208).
+    #[prost(message, optional, tag="11")]
+    pub score: ::core::option::Option<Score>,
+}
+/// What a scorer made of a call's answer (D1192, D1193).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Score {
+    /// The scorer's name: `match`, `similarity` and so on.
+    #[prost(string, tag="1")]
+    pub scorer: ::prost::alloc::string::String,
+    /// From 0 to 1; absent when the verdict is an error.
+    #[prost(double, optional, tag="2")]
+    pub value: ::core::option::Option<f64>,
+    #[prost(enumeration="ScoreVerdict", tag="3")]
+    pub verdict: i32,
+    /// Why, in a line; it never quotes the answer.
+    #[prost(string, tag="4")]
+    pub reason: ::prost::alloc::string::String,
+    /// The scorer's detail, as JSON text.
+    #[prost(string, tag="5")]
+    pub raw: ::prost::alloc::string::String,
+    /// The threshold as written; absent for a measured-only entry.
+    #[prost(double, optional, tag="6")]
+    pub threshold: ::core::option::Option<f64>,
+    #[prost(double, tag="7")]
+    pub weight: f64,
+    /// Whether the score could fail its call.
+    #[prost(bool, tag="8")]
+    pub gates: bool,
 }
 /// A test instance's result, or a selected test that was skipped.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -332,6 +361,7 @@ pub enum CheckKind {
     Stderr = 17,
     Ai = 18,
     Rate = 19,
+    Score = 20,
 }
 impl CheckKind {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -360,6 +390,7 @@ impl CheckKind {
             Self::Stderr => "CHECK_KIND_STDERR",
             Self::Ai => "CHECK_KIND_AI",
             Self::Rate => "CHECK_KIND_RATE",
+            Self::Score => "CHECK_KIND_SCORE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -385,6 +416,7 @@ impl CheckKind {
             "CHECK_KIND_STDERR" => Some(Self::Stderr),
             "CHECK_KIND_AI" => Some(Self::Ai),
             "CHECK_KIND_RATE" => Some(Self::Rate),
+            "CHECK_KIND_SCORE" => Some(Self::Score),
             _ => None,
         }
     }
@@ -415,6 +447,44 @@ impl Protocol {
             "PROTOCOL_UNSPECIFIED" => Some(Self::Unspecified),
             "PROTOCOL_HTTP1" => Some(Self::Http1),
             "PROTOCOL_HTTP2" => Some(Self::Http2),
+            _ => None,
+        }
+    }
+}
+/// How a score went against its threshold (D1207).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ScoreVerdict {
+    Unspecified = 0,
+    Pass = 1,
+    Fail = 2,
+    /// The scorer could not tell; only a model judge says this.
+    Unknown = 3,
+    /// The scorer could not score, such as a value of the wrong kind.
+    Error = 4,
+}
+impl ScoreVerdict {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SCORE_VERDICT_UNSPECIFIED",
+            Self::Pass => "SCORE_VERDICT_PASS",
+            Self::Fail => "SCORE_VERDICT_FAIL",
+            Self::Unknown => "SCORE_VERDICT_UNKNOWN",
+            Self::Error => "SCORE_VERDICT_ERROR",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SCORE_VERDICT_UNSPECIFIED" => Some(Self::Unspecified),
+            "SCORE_VERDICT_PASS" => Some(Self::Pass),
+            "SCORE_VERDICT_FAIL" => Some(Self::Fail),
+            "SCORE_VERDICT_UNKNOWN" => Some(Self::Unknown),
+            "SCORE_VERDICT_ERROR" => Some(Self::Error),
             _ => None,
         }
     }

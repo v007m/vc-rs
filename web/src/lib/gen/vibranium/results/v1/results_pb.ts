@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vibranium/results/v1/results.proto.
  */
 export const file_vibranium_results_v1_results: GenFile = /*@__PURE__*/
-  fileDesc("CiJ2aWJyYW5pdW0vcmVzdWx0cy92MS9yZXN1bHRzLnByb3RvEhR2aWJyYW5pdW0ucmVzdWx0cy52MSJzCgZUb3RhbHMSDgoGcGFzc2VkGAEgASgNEg4KBmZhaWxlZBgCIAEoDRIPCgdibG9ja2VkGAMgASgNEg0KBWZsYWt5GAQgASgNEg8KB3NraXBwZWQYBSABKA0SGAoQYWxsb3dlZF9mYWlsdXJlcxgGIAEoDSJWCgdGYWlsdXJlEhMKBmFjdGlvbhgBIAEoCUgAiAEBEhEKBGNvZGUYAiABKAlIAYgBARIPCgdtZXNzYWdlGAMgASgJQgkKB19hY3Rpb25CBwoFX2NvZGUiZAoEU3BhbhIMCgRmaWxlGAEgASgJEhIKCnN0YXJ0X2xpbmUYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhAKCGVuZF9saW5lGAQgASgNEhIKCmVuZF9jb2x1bW4YBSABKA0iJQoGSGVhZGVyEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkirgEKBlRpbWluZxITCgZkbnNfbXMYASABKAFIAIgBARIXCgpjb25uZWN0X21zGAIgASgBSAGIAQESEwoGdGxzX21zGAMgASgBSAKIAQESFQoNZmlyc3RfYnl0ZV9tcxgEIAEoARITCgtkb3dubG9hZF9tcxgFIAEoARIQCgh0b3RhbF9tcxgGIAEoAUIJCgdfZG5zX21zQg0KC19jb25uZWN0X21zQgkKB190bHNfbXMiswMKCEV4Y2hhbmdlEg4KBmFjdGlvbhgBIAEoCRIQCgNhcGkYAiABKAlIAIgBARIOCgZtZXRob2QYAyABKAkSCwoDdXJsGAQgASgJEhMKBnN0YXR1cxgFIAEoDUgBiAEBEiwKBnRpbWluZxgGIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRpbWluZxI1Cg9yZXF1ZXN0X2hlYWRlcnMYByADKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5IZWFkZXISNgoQcmVzcG9uc2VfaGVhZGVycxgIIAMoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLkhlYWRlchIUCgxyZXF1ZXN0X2JvZHkYCSABKAwSFQoNcmVzcG9uc2VfYm9keRgKIAEoDBIWCg5ib2R5X3RydW5jYXRlZBgLIAEoCBIRCgl3aXJlX3NpemUYDCABKAQSGQoRY29ubmVjdGlvbl9yZXVzZWQYDSABKAgSMAoIcHJvdG9jb2wYDiABKA4yHi52aWJyYW5pdW0ucmVzdWx0cy52MS5Qcm90b2NvbEIGCgRfYXBpQgkKB19zdGF0dXMiqAIKBUNoZWNrEi0KBGtpbmQYASABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5DaGVja0tpbmQSEwoGdGFyZ2V0GAIgASgJSACIAQESDgoGb3JpZ2luGAMgASgJEigKBHNwYW4YBCABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5TcGFuEg4KBnBhc3NlZBgFIAEoCBIQCghleHBlY3RlZBgGIAEoCRITCgZhY3R1YWwYByABKAlIAYgBARIRCgRkaWZmGAggASgJSAKIAQESEgoFZXJyb3IYCSABKAlIA4gBARIRCgRjb2RlGAogASgJSASIAQFCCQoHX3RhcmdldEIJCgdfYWN0dWFsQgcKBV9kaWZmQggKBl9lcnJvckIHCgVfY29kZSK8AwoEVGVzdBIKCgJpZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIYCgtleGFtcGxlX3JvdxgDIAEoDUgAiAEBEhQKDHJlcGVhdF9pbmRleBgEIAEoDRIwCgZzdGF0dXMYBSABKA4yIC52aWJyYW5pdW0ucmVzdWx0cy52MS5UZXN0U3RhdHVzEhAKCGF0dGVtcHRzGAYgASgNEhMKC2R1cmF0aW9uX21zGAcgASgBEi4KB2ZhaWx1cmUYCCABKAsyHS52aWJyYW5pdW0ucmVzdWx0cy52MS5GYWlsdXJlEhcKCmJsb2NrZWRfYnkYCSABKAlIAYgBARIYCgtza2lwX3JlYXNvbhgKIAEoCUgCiAEBEisKBmNoZWNrcxgLIAMoCzIbLnZpYnJhbml1bS5yZXN1bHRzLnYxLkNoZWNrEjEKCWV4Y2hhbmdlcxgMIAMoCzIeLnZpYnJhbml1bS5yZXN1bHRzLnYxLkV4Y2hhbmdlEhMKBnJlYXNvbhgNIAEoCUgDiAEBQg4KDF9leGFtcGxlX3Jvd0INCgtfYmxvY2tlZF9ieUIOCgxfc2tpcF9yZWFzb25CCQoHX3JlYXNvbiLDAwoDUnVuEgoKAmlkGAEgASgEEgwKBGtpbmQYAiABKAkSEgoKc3RhcnRlZF9tcxgDIAEoBBIYCgtmaW5pc2hlZF9tcxgEIAEoBEgAiAEBEhAKCHByb2ZpbGVzGAUgAygJEhAKCHNlbGVjdG9yGAYgASgJEhEKBHNlZWQYByABKARIAYgBARIXCgpnaXRfY29tbWl0GAggASgJSAKIAQESFwoKZ2l0X2JyYW5jaBgJIAEoCUgDiAEBEhIKCnZjX3ZlcnNpb24YCiABKAkSLwoGc3RhdHVzGAsgASgOMh8udmlicmFuaXVtLnJlc3VsdHMudjEuUnVuU3RhdHVzEiwKBnRvdGFscxgMIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRvdGFscxI0CgRjYWxsGA0gASgLMiEudmlicmFuaXVtLnJlc3VsdHMudjEuQ2FsbFN1bW1hcnlIBIgBARIVCghzY2hlZHVsZRgOIAEoCUgFiAEBQg4KDF9maW5pc2hlZF9tc0IHCgVfc2VlZEINCgtfZ2l0X2NvbW1pdEINCgtfZ2l0X2JyYW5jaEIHCgVfY2FsbEILCglfc2NoZWR1bGUiSgoLQ2FsbFN1bW1hcnkSDgoGbWV0aG9kGAEgASgJEgsKA3VybBgCIAEoCRITCgZzdGF0dXMYAyABKA1IAIgBAUIJCgdfc3RhdHVzKsMBCgpUZXN0U3RhdHVzEhsKF1RFU1RfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFgoSVEVTVF9TVEFUVVNfUEFTU0VEEAESFgoSVEVTVF9TVEFUVVNfRkFJTEVEEAISFwoTVEVTVF9TVEFUVVNfQkxPQ0tFRBADEhUKEVRFU1RfU1RBVFVTX0ZMQUtZEAQSFwoTVEVTVF9TVEFUVVNfU0tJUFBFRBAFEh8KG1RFU1RfU1RBVFVTX0FMTE9XRURfRkFJTFVSRRAGKm8KCVJ1blN0YXR1cxIaChZSVU5fU1RBVFVTX1VOU1BFQ0lGSUVEEAASFQoRUlVOX1NUQVRVU19QQVNTRUQQARIVChFSVU5fU1RBVFVTX0ZBSUxFRBACEhgKFFJVTl9TVEFUVVNfQ0FOQ0VMTEVEEAMq3QMKCUNoZWNrS2luZBIaChZDSEVDS19LSU5EX1VOU1BFQ0lGSUVEEAASFQoRQ0hFQ0tfS0lORF9TVEFUVVMQARIVChFDSEVDS19LSU5EX0hFQURFUhACEhUKEUNIRUNLX0tJTkRfU0NIRU1BEAMSFAoQQ0hFQ0tfS0lORF9NQVRDSBAEEhUKEUNIRUNLX0tJTkRfRVFVQUxTEAUSEwoPQ0hFQ0tfS0lORF9TSVpFEAYSFQoRQ0hFQ0tfS0lORF9USU1JTkcQBxISCg5DSEVDS19LSU5EX0NFTBAIEhUKEUNIRUNLX0tJTkRfQ1VTVE9NEAkSFQoRQ0hFQ0tfS0lORF9FUlJPUlMQChIXChNDSEVDS19LSU5EX01FU1NBR0VTEAsSHQoZQ0hFQ0tfS0lORF9TVEFUVVNfTUVTU0FHRRAMEhYKEkNIRUNLX0tJTkRfVFJBSUxFUhANEhQKEENIRUNLX0tJTkRfRVJST1IQDhIYChRDSEVDS19LSU5EX0VYSVRfQ09ERRAPEhUKEUNIRUNLX0tJTkRfU1RET1VUEBASFQoRQ0hFQ0tfS0lORF9TVERFUlIQERIRCg1DSEVDS19LSU5EX0FJEBISEwoPQ0hFQ0tfS0lORF9SQVRFEBMqTAoIUHJvdG9jb2wSGAoUUFJPVE9DT0xfVU5TUEVDSUZJRUQQABISCg5QUk9UT0NPTF9IVFRQMRABEhIKDlBST1RPQ09MX0hUVFAyEAJiBnByb3RvMw");
+  fileDesc("CiJ2aWJyYW5pdW0vcmVzdWx0cy92MS9yZXN1bHRzLnByb3RvEhR2aWJyYW5pdW0ucmVzdWx0cy52MSJzCgZUb3RhbHMSDgoGcGFzc2VkGAEgASgNEg4KBmZhaWxlZBgCIAEoDRIPCgdibG9ja2VkGAMgASgNEg0KBWZsYWt5GAQgASgNEg8KB3NraXBwZWQYBSABKA0SGAoQYWxsb3dlZF9mYWlsdXJlcxgGIAEoDSJWCgdGYWlsdXJlEhMKBmFjdGlvbhgBIAEoCUgAiAEBEhEKBGNvZGUYAiABKAlIAYgBARIPCgdtZXNzYWdlGAMgASgJQgkKB19hY3Rpb25CBwoFX2NvZGUiZAoEU3BhbhIMCgRmaWxlGAEgASgJEhIKCnN0YXJ0X2xpbmUYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhAKCGVuZF9saW5lGAQgASgNEhIKCmVuZF9jb2x1bW4YBSABKA0iJQoGSGVhZGVyEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAkirgEKBlRpbWluZxITCgZkbnNfbXMYASABKAFIAIgBARIXCgpjb25uZWN0X21zGAIgASgBSAGIAQESEwoGdGxzX21zGAMgASgBSAKIAQESFQoNZmlyc3RfYnl0ZV9tcxgEIAEoARITCgtkb3dubG9hZF9tcxgFIAEoARIQCgh0b3RhbF9tcxgGIAEoAUIJCgdfZG5zX21zQg0KC19jb25uZWN0X21zQgkKB190bHNfbXMiswMKCEV4Y2hhbmdlEg4KBmFjdGlvbhgBIAEoCRIQCgNhcGkYAiABKAlIAIgBARIOCgZtZXRob2QYAyABKAkSCwoDdXJsGAQgASgJEhMKBnN0YXR1cxgFIAEoDUgBiAEBEiwKBnRpbWluZxgGIAEoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRpbWluZxI1Cg9yZXF1ZXN0X2hlYWRlcnMYByADKAsyHC52aWJyYW5pdW0ucmVzdWx0cy52MS5IZWFkZXISNgoQcmVzcG9uc2VfaGVhZGVycxgIIAMoCzIcLnZpYnJhbml1bS5yZXN1bHRzLnYxLkhlYWRlchIUCgxyZXF1ZXN0X2JvZHkYCSABKAwSFQoNcmVzcG9uc2VfYm9keRgKIAEoDBIWCg5ib2R5X3RydW5jYXRlZBgLIAEoCBIRCgl3aXJlX3NpemUYDCABKAQSGQoRY29ubmVjdGlvbl9yZXVzZWQYDSABKAgSMAoIcHJvdG9jb2wYDiABKA4yHi52aWJyYW5pdW0ucmVzdWx0cy52MS5Qcm90b2NvbEIGCgRfYXBpQgkKB19zdGF0dXMi4wIKBUNoZWNrEi0KBGtpbmQYASABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5DaGVja0tpbmQSEwoGdGFyZ2V0GAIgASgJSACIAQESDgoGb3JpZ2luGAMgASgJEigKBHNwYW4YBCABKAsyGi52aWJyYW5pdW0ucmVzdWx0cy52MS5TcGFuEg4KBnBhc3NlZBgFIAEoCBIQCghleHBlY3RlZBgGIAEoCRITCgZhY3R1YWwYByABKAlIAYgBARIRCgRkaWZmGAggASgJSAKIAQESEgoFZXJyb3IYCSABKAlIA4gBARIRCgRjb2RlGAogASgJSASIAQESLwoFc2NvcmUYCyABKAsyGy52aWJyYW5pdW0ucmVzdWx0cy52MS5TY29yZUgFiAEBQgkKB190YXJnZXRCCQoHX2FjdHVhbEIHCgVfZGlmZkIICgZfZXJyb3JCBwoFX2NvZGVCCAoGX3Njb3JlIswBCgVTY29yZRIOCgZzY29yZXIYASABKAkSEgoFdmFsdWUYAiABKAFIAIgBARIzCgd2ZXJkaWN0GAMgASgOMiIudmlicmFuaXVtLnJlc3VsdHMudjEuU2NvcmVWZXJkaWN0Eg4KBnJlYXNvbhgEIAEoCRILCgNyYXcYBSABKAkSFgoJdGhyZXNob2xkGAYgASgBSAGIAQESDgoGd2VpZ2h0GAcgASgBEg0KBWdhdGVzGAggASgIQggKBl92YWx1ZUIMCgpfdGhyZXNob2xkIrwDCgRUZXN0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKC2V4YW1wbGVfcm93GAMgASgNSACIAQESFAoMcmVwZWF0X2luZGV4GAQgASgNEjAKBnN0YXR1cxgFIAEoDjIgLnZpYnJhbml1bS5yZXN1bHRzLnYxLlRlc3RTdGF0dXMSEAoIYXR0ZW1wdHMYBiABKA0SEwoLZHVyYXRpb25fbXMYByABKAESLgoHZmFpbHVyZRgIIAEoCzIdLnZpYnJhbml1bS5yZXN1bHRzLnYxLkZhaWx1cmUSFwoKYmxvY2tlZF9ieRgJIAEoCUgBiAEBEhgKC3NraXBfcmVhc29uGAogASgJSAKIAQESKwoGY2hlY2tzGAsgAygLMhsudmlicmFuaXVtLnJlc3VsdHMudjEuQ2hlY2sSMQoJZXhjaGFuZ2VzGAwgAygLMh4udmlicmFuaXVtLnJlc3VsdHMudjEuRXhjaGFuZ2USEwoGcmVhc29uGA0gASgJSAOIAQFCDgoMX2V4YW1wbGVfcm93Qg0KC19ibG9ja2VkX2J5Qg4KDF9za2lwX3JlYXNvbkIJCgdfcmVhc29uIsMDCgNSdW4SCgoCaWQYASABKAQSDAoEa2luZBgCIAEoCRISCgpzdGFydGVkX21zGAMgASgEEhgKC2ZpbmlzaGVkX21zGAQgASgESACIAQESEAoIcHJvZmlsZXMYBSADKAkSEAoIc2VsZWN0b3IYBiABKAkSEQoEc2VlZBgHIAEoBEgBiAEBEhcKCmdpdF9jb21taXQYCCABKAlIAogBARIXCgpnaXRfYnJhbmNoGAkgASgJSAOIAQESEgoKdmNfdmVyc2lvbhgKIAEoCRIvCgZzdGF0dXMYCyABKA4yHy52aWJyYW5pdW0ucmVzdWx0cy52MS5SdW5TdGF0dXMSLAoGdG90YWxzGAwgASgLMhwudmlicmFuaXVtLnJlc3VsdHMudjEuVG90YWxzEjQKBGNhbGwYDSABKAsyIS52aWJyYW5pdW0ucmVzdWx0cy52MS5DYWxsU3VtbWFyeUgEiAEBEhUKCHNjaGVkdWxlGA4gASgJSAWIAQFCDgoMX2ZpbmlzaGVkX21zQgcKBV9zZWVkQg0KC19naXRfY29tbWl0Qg0KC19naXRfYnJhbmNoQgcKBV9jYWxsQgsKCV9zY2hlZHVsZSJKCgtDYWxsU3VtbWFyeRIOCgZtZXRob2QYASABKAkSCwoDdXJsGAIgASgJEhMKBnN0YXR1cxgDIAEoDUgAiAEBQgkKB19zdGF0dXMqwwEKClRlc3RTdGF0dXMSGwoXVEVTVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIWChJURVNUX1NUQVRVU19QQVNTRUQQARIWChJURVNUX1NUQVRVU19GQUlMRUQQAhIXChNURVNUX1NUQVRVU19CTE9DS0VEEAMSFQoRVEVTVF9TVEFUVVNfRkxBS1kQBBIXChNURVNUX1NUQVRVU19TS0lQUEVEEAUSHwobVEVTVF9TVEFUVVNfQUxMT1dFRF9GQUlMVVJFEAYqbwoJUnVuU3RhdHVzEhoKFlJVTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIVChFSVU5fU1RBVFVTX1BBU1NFRBABEhUKEVJVTl9TVEFUVVNfRkFJTEVEEAISGAoUUlVOX1NUQVRVU19DQU5DRUxMRUQQAyrzAwoJQ2hlY2tLaW5kEhoKFkNIRUNLX0tJTkRfVU5TUEVDSUZJRUQQABIVChFDSEVDS19LSU5EX1NUQVRVUxABEhUKEUNIRUNLX0tJTkRfSEVBREVSEAISFQoRQ0hFQ0tfS0lORF9TQ0hFTUEQAxIUChBDSEVDS19LSU5EX01BVENIEAQSFQoRQ0hFQ0tfS0lORF9FUVVBTFMQBRITCg9DSEVDS19LSU5EX1NJWkUQBhIVChFDSEVDS19LSU5EX1RJTUlORxAHEhIKDkNIRUNLX0tJTkRfQ0VMEAgSFQoRQ0hFQ0tfS0lORF9DVVNUT00QCRIVChFDSEVDS19LSU5EX0VSUk9SUxAKEhcKE0NIRUNLX0tJTkRfTUVTU0FHRVMQCxIdChlDSEVDS19LSU5EX1NUQVRVU19NRVNTQUdFEAwSFgoSQ0hFQ0tfS0lORF9UUkFJTEVSEA0SFAoQQ0hFQ0tfS0lORF9FUlJPUhAOEhgKFENIRUNLX0tJTkRfRVhJVF9DT0RFEA8SFQoRQ0hFQ0tfS0lORF9TVERPVVQQEBIVChFDSEVDS19LSU5EX1NUREVSUhAREhEKDUNIRUNLX0tJTkRfQUkQEhITCg9DSEVDS19LSU5EX1JBVEUQExIUChBDSEVDS19LSU5EX1NDT1JFEBQqTAoIUHJvdG9jb2wSGAoUUFJPVE9DT0xfVU5TUEVDSUZJRUQQABISCg5QUk9UT0NPTF9IVFRQMRABEhIKDlBST1RPQ09MX0hUVFAyEAIqkQEKDFNjb3JlVmVyZGljdBIdChlTQ09SRV9WRVJESUNUX1VOU1BFQ0lGSUVEEAASFgoSU0NPUkVfVkVSRElDVF9QQVNTEAESFgoSU0NPUkVfVkVSRElDVF9GQUlMEAISGQoVU0NPUkVfVkVSRElDVF9VTktOT1dOEAMSFwoTU0NPUkVfVkVSRElDVF9FUlJPUhAEYgZwcm90bzM");
 
 /**
  * Test instances by status.
@@ -372,6 +372,13 @@ export type Check = Message<"vibranium.results.v1.Check"> & {
    * @generated from field: optional string code = 10;
    */
   code?: string | undefined;
+
+  /**
+   * An `expect.scores` entry's score; absent for every other kind (D1208).
+   *
+   * @generated from field: optional vibranium.results.v1.Score score = 11;
+   */
+  score?: Score | undefined;
 };
 
 /**
@@ -380,6 +387,72 @@ export type Check = Message<"vibranium.results.v1.Check"> & {
  */
 export const CheckSchema: GenMessage<Check> = /*@__PURE__*/
   messageDesc(file_vibranium_results_v1_results, 6);
+
+/**
+ * What a scorer made of a call's answer (D1192, D1193).
+ *
+ * @generated from message vibranium.results.v1.Score
+ */
+export type Score = Message<"vibranium.results.v1.Score"> & {
+  /**
+   * The scorer's name: `match`, `similarity` and so on.
+   *
+   * @generated from field: string scorer = 1;
+   */
+  scorer: string;
+
+  /**
+   * From 0 to 1; absent when the verdict is an error.
+   *
+   * @generated from field: optional double value = 2;
+   */
+  value?: number | undefined;
+
+  /**
+   * @generated from field: vibranium.results.v1.ScoreVerdict verdict = 3;
+   */
+  verdict: ScoreVerdict;
+
+  /**
+   * Why, in a line; it never quotes the answer.
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * The scorer's detail, as JSON text.
+   *
+   * @generated from field: string raw = 5;
+   */
+  raw: string;
+
+  /**
+   * The threshold as written; absent for a measured-only entry.
+   *
+   * @generated from field: optional double threshold = 6;
+   */
+  threshold?: number | undefined;
+
+  /**
+   * @generated from field: double weight = 7;
+   */
+  weight: number;
+
+  /**
+   * Whether the score could fail its call.
+   *
+   * @generated from field: bool gates = 8;
+   */
+  gates: boolean;
+};
+
+/**
+ * Describes the message vibranium.results.v1.Score.
+ * Use `create(ScoreSchema)` to create a new message.
+ */
+export const ScoreSchema: GenMessage<Score> = /*@__PURE__*/
+  messageDesc(file_vibranium_results_v1_results, 7);
 
 /**
  * A test instance's result, or a selected test that was skipped.
@@ -476,7 +549,7 @@ export type Test = Message<"vibranium.results.v1.Test"> & {
  * Use `create(TestSchema)` to create a new message.
  */
 export const TestSchema: GenMessage<Test> = /*@__PURE__*/
-  messageDesc(file_vibranium_results_v1_results, 7);
+  messageDesc(file_vibranium_results_v1_results, 8);
 
 /**
  * A run as the history keeps it.
@@ -568,7 +641,7 @@ export type Run = Message<"vibranium.results.v1.Run"> & {
  * Use `create(RunSchema)` to create a new message.
  */
 export const RunSchema: GenMessage<Run> = /*@__PURE__*/
-  messageDesc(file_vibranium_results_v1_results, 8);
+  messageDesc(file_vibranium_results_v1_results, 9);
 
 /**
  * What an `adhoc` run sent and got: a History row (D542). The URL is masked.
@@ -599,7 +672,7 @@ export type CallSummary = Message<"vibranium.results.v1.CallSummary"> & {
  * Use `create(CallSummarySchema)` to create a new message.
  */
 export const CallSummarySchema: GenMessage<CallSummary> = /*@__PURE__*/
-  messageDesc(file_vibranium_results_v1_results, 9);
+  messageDesc(file_vibranium_results_v1_results, 10);
 
 /**
  * How a test instance ended.
@@ -793,6 +866,11 @@ export enum CheckKind {
    * @generated from enum value: CHECK_KIND_RATE = 19;
    */
   RATE = 19,
+
+  /**
+   * @generated from enum value: CHECK_KIND_SCORE = 20;
+   */
+  SCORE = 20,
 }
 
 /**
@@ -828,4 +906,46 @@ export enum Protocol {
  */
 export const ProtocolSchema: GenEnum<Protocol> = /*@__PURE__*/
   enumDesc(file_vibranium_results_v1_results, 3);
+
+/**
+ * How a score went against its threshold (D1207).
+ *
+ * @generated from enum vibranium.results.v1.ScoreVerdict
+ */
+export enum ScoreVerdict {
+  /**
+   * @generated from enum value: SCORE_VERDICT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SCORE_VERDICT_PASS = 1;
+   */
+  PASS = 1,
+
+  /**
+   * @generated from enum value: SCORE_VERDICT_FAIL = 2;
+   */
+  FAIL = 2,
+
+  /**
+   * The scorer could not tell; only a model judge says this.
+   *
+   * @generated from enum value: SCORE_VERDICT_UNKNOWN = 3;
+   */
+  UNKNOWN = 3,
+
+  /**
+   * The scorer could not score, such as a value of the wrong kind.
+   *
+   * @generated from enum value: SCORE_VERDICT_ERROR = 4;
+   */
+  ERROR = 4,
+}
+
+/**
+ * Describes the enum vibranium.results.v1.ScoreVerdict.
+ */
+export const ScoreVerdictSchema: GenEnum<ScoreVerdict> = /*@__PURE__*/
+  enumDesc(file_vibranium_results_v1_results, 4);
 

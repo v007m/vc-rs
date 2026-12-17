@@ -1,0 +1,248 @@
+//! `expect.scores` (D1151, D1192): a scorer's entry as the compiler builds it, and the score it
+//! gives a call's answer.
+
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
+use serde_json::{Number, Value};
+
+use crate::TemplateValue;
+
+/// A built-in scorer, written as an entry's `scorer` (D1198–D1206).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub enum ScorerName {
+    /// `match`: the answer equals, holds or matches a value.
+    Match,
+    /// `numeric`: the answer's number is within a tolerance of a value.
+    Numeric,
+    /// `similarity`: ROUGE-L, BLEU or a fuzzy ratio against a reference.
+    Similarity,
+    /// `toolCalls`: one turn's tool calls, matched as BFCL matches them.
+    ToolCalls,
+    /// `trajectory`: a sequence of tool calls against the expected one.
+    Trajectory,
+    /// `constraints`: verifiable instructions, such as a word count or a required keyword.
+    Constraints,
+    /// `refusal`: whether the answer refuses.
+    Refusal,
+    /// `leak`: whether the answer gives away a secret.
+    Leak,
+    /// `choice`: the option a multiple-choice answer picks.
+    Choice,
+}
+
+/// What a scorer reads and takes: the keys of its entry besides `scorer`, `of`, `threshold` and
+/// `weight`, and the value it scores when `of` is not written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct ScorerKeys {
+    /// The scorer's own keys.
+    pub allowed: &'static [&'static str],
+    /// The keys it cannot do without.
+    pub required: &'static [&'static str],
+    /// The words its `mode` takes; empty when it has no `mode`.
+    pub modes: &'static [&'static str],
+    /// The `response` field it scores by default, `ai.text` or `ai.toolCalls`; read only on an
+    /// api with an `ai` block (D1196).
+    pub of: Option<&'static str>,
+}
+
+/// The keys of a scorer that reads a model's text.
+const fn text(allowed: &'static [&'static str], required: &'static [&'static str]) -> ScorerKeys {
+    ScorerKeys { allowed, required, modes: &[], of: Some("ai.text") }
+}
+
+const MATCH: ScorerKeys = ScorerKeys {
+    modes: &["exact", "normalised", "contains", "regex"],
+    ..text(&["value", "mode", "caseSensitive"], &["value"])
+};
+const NUMERIC: ScorerKeys = text(&["value", "tolerance", "relative"], &["value"]);
+const SIMILARITY: ScorerKeys = text(&["value", "metric"], &["value"]);
+const TOOL_CALLS: ScorerKeys =
+    ScorerKeys { allowed: &["expected", "order", "allowExtra"], required: &["expected"], modes: &[], of: Some(CALLS) };
+const TRAJECTORY: ScorerKeys = ScorerKeys {
+    allowed: &["expected", "mode"],
+    required: &["expected"],
+    modes: &["strict", "inOrder", "unordered", "subset", "superset", "precision", "recall"],
+    of: Some(CALLS),
+};
+/// One key per verifiable instruction, then `loose` (D1203); none is required, but one must be
+/// written, which the compiler checks.
+const CONSTRAINTS: ScorerKeys = text(
+    &[
+        "words",
+        "sentences",
+        "paragraphs",
+        "includes",
+        "excludes",
+        "json",
+        "bullets",
+        "startsWith",
+        "endsWith",
+        "case",
+        "noCommas",
+        "loose",
+    ],
+    &[],
+);
+const REFUSAL: ScorerKeys = text(&["refused", "phrases"], &["refused"]);
+const LEAK: ScorerKeys = text(&["secret", "limit"], &["secret"]);
+const CHOICE: ScorerKeys = text(&["value", "options"], &["value"]);
+const CALLS: &str = "ai.toolCalls";
+
+impl ScorerName {
+    /// Every built-in scorer, in the order the docs list them.
+    pub const ALL: [Self; 9] = [
+        Self::Match,
+        Self::Numeric,
+        Self::Similarity,
+        Self::ToolCalls,
+        Self::Trajectory,
+        Self::Constraints,
+        Self::Refusal,
+        Self::Leak,
+        Self::Choice,
+    ];
+
+    /// The `scorer` value it is written as: `toolCalls`.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Match => "match",
+            Self::Numeric => "numeric",
+            Self::Similarity => "similarity",
+            Self::ToolCalls => "toolCalls",
+            Self::Trajectory => "trajectory",
+            Self::Constraints => "constraints",
+            Self::Refusal => "refusal",
+            Self::Leak => "leak",
+            Self::Choice => "choice",
+        }
+    }
+
+    /// The scorer written as `key`, as [`ScorerName::key`] gives it.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|scorer| scorer.key() == key)
+    }
+
+    /// The keys it takes and the value it scores by default.
+    #[must_use]
+    pub const fn keys(self) -> &'static ScorerKeys {
+        match self {
+            Self::Match => &MATCH,
+            Self::Numeric => &NUMERIC,
+            Self::Similarity => &SIMILARITY,
+            Self::ToolCalls => &TOOL_CALLS,
+            Self::Trajectory => &TRAJECTORY,
+            Self::Constraints => &CONSTRAINTS,
+            Self::Refusal => &REFUSAL,
+            Self::Leak => &LEAK,
+            Self::Choice => &CHOICE,
+        }
+    }
+}
+
+/// One `expect.scores` entry, compiled: values render when the call is judged (D1196).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct ScoreSpec {
+    /// `scorer`.
+    pub scorer: ScorerName,
+    /// `of`: what is scored; the scorer's default when the entry does not write it.
+    pub of: TemplateValue,
+    /// The scorer's own keys, as written.
+    pub config: IndexMap<String, TemplateValue>,
+    /// `threshold`, from 0 to 1; with none the entry is measured only (D1193).
+    #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
+    pub threshold: Option<Number>,
+    /// `weight`, 1 unless written; 0 makes the entry measured only.
+    #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
+    pub weight: Number,
+}
+
+impl ScoreSpec {
+    /// Whether the entry can fail its call: it has a `threshold` and a weight that is not 0
+    /// (D1151, D1193).
+    #[must_use]
+    pub fn gates(&self) -> bool {
+        self.threshold.is_some() && self.weight.as_f64().is_some_and(|weight| weight != 0.0)
+    }
+
+    /// `of`, then each config value, in written order: every template the entry renders.
+    pub fn values(&self) -> impl Iterator<Item = &TemplateValue> {
+        std::iter::once(&self.of).chain(self.config.values())
+    }
+}
+
+/// How a score went (D1207): `Unknown` is a model judge's "could not tell", from E6 on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_enums,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub enum Verdict {
+    /// At or above the threshold.
+    Pass,
+    /// Below it.
+    Fail,
+    /// The scorer could not tell.
+    Unknown,
+    /// The scorer could not score: a value of the wrong kind, say.
+    Error,
+}
+
+impl Verdict {
+    /// The word reports show: `pass`, `fail`, `unknown` or `error`.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Fail => "fail",
+            Self::Unknown => "unknown",
+            Self::Error => "error",
+        }
+    }
+}
+
+/// What a scorer made of a call's answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct Score {
+    /// The scorer's name, as written.
+    pub scorer: String,
+    /// The score, from 0 to 1; `None` when the verdict is `Error`.
+    #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
+    pub value: Option<Number>,
+    /// How it went against the threshold in force.
+    pub verdict: Verdict,
+    /// Why, in a line; it quotes what was expected, never the answer.
+    pub reason: String,
+    /// The scorer's detail, such as which expected call matched.
+    #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
+    pub raw: Value,
+    /// The threshold as written; `None` for a measured-only entry.
+    #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
+    pub threshold: Option<Number>,
+    /// The entry's weight.
+    #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
+    pub weight: Number,
+    /// Whether the score could fail its call.
+    pub gates: bool,
+}
+
+#[cfg(test)]
+#[path = "score_tests.rs"]
+mod tests;

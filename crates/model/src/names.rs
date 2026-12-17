@@ -274,6 +274,7 @@ fn parts_of(kind: CheckKind, target: Option<&Path>) -> (&'static str, Option<Str
             | CheckKind::Rate
             | CheckKind::Timing
             | CheckKind::Cel
+            | CheckKind::Score
     );
     (kind.key(), (with_target && !target.is_empty()).then_some(target))
 }

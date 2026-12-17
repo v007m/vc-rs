@@ -60,6 +60,7 @@ pub fn check(names: &Names, check: &CheckResult) -> results::Check {
         diff: check.diff.clone(),
         error: check.error.clone(),
         code: check.code.clone(),
+        score: check.score.as_ref().map(results::Score::from),
     }
 }
 

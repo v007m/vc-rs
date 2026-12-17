@@ -27,6 +27,7 @@ fn result(kind: CheckKind, header: &str, actual: Option<Value>) -> CheckResult {
         diff: None,
         error: None,
         code: Some("V5101".to_owned()),
+        score: None,
     }
 }
 

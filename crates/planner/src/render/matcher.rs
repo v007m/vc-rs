@@ -21,6 +21,7 @@ fn matcher(matcher: &Matcher, show: Show<'_>) -> String {
         Matcher::StatusOf(value) => show.map_or_else(|| "status".to_owned(), |show| show(value)),
         Matcher::All(calls) => calls.iter().map(|call| self::call(call, show)).collect::<Vec<_>>().join(", "),
         Matcher::Status(patterns) => patterns.iter().map(|pattern| status(*pattern)).collect::<Vec<_>>().join(", "),
+        Matcher::Score(spec) => spec.scorer.key().to_owned(),
     }
 }
 

@@ -165,6 +165,7 @@ impl<'j> Judge<'j> {
             Matcher::All(_) => self.judged(matcher, actual).map(|judged| judged.holds),
             Matcher::Status(patterns) => Ok(status_in(patterns, actual)),
             Matcher::StatusOf(value) => Ok(status_in(&statuses(&self.render(value)?)?, actual)),
+            Matcher::Score(_) => Err("a score is judged by its scorer, not a matcher".to_owned()),
         }
     }
 
@@ -269,6 +270,7 @@ impl<'j> Judge<'j> {
                 statuses(&rendered)
                     .map_or(rendered, |patterns| Value::Array(patterns.into_iter().map(status).collect()))
             }
+            Matcher::Score(spec) => spec.threshold.as_ref().map_or(Value::Null, |threshold| json!({"$gte": threshold})),
         })
     }
 

@@ -594,7 +594,7 @@ The HTTP version of an exchange (`Http1`, `Http2`, in `ConnectionInfo`) is a dif
 pub struct Expect { pub checks: Vec<Check> }
 
 pub struct Check {
-    pub kind: CheckKind,                  // Status, Header, Schema, Match, Equals, Size, Timing, Cel, Custom, Errors, Error, Messages, ExitCode, Stdout, Stderr, Ai, Rate
+    pub kind: CheckKind,                  // Status, Header, Schema, Match, Equals, Size, Timing, Cel, Custom, Errors, Error, Messages, ExitCode, Stdout, Stderr, Ai, Rate, Score
     pub target: Option<Path>,             // e.g. body.items[*].price
     pub matcher: Matcher,                 // a registered matcher with its compiled argument
     pub origin: Origin,                   // Api(ApiId) | Test(TestId) | Action(ActionId)
@@ -633,6 +633,14 @@ pub struct CelProgram { pub source: CelSource, pub refs: Vec<Reference> } // eve
 pub enum MatcherArg { Value(TemplateValue), Duration(Duration), Size(Size), Range(Box<[MatcherArg; 2]>), Matcher(Box<Matcher>), Matchers(Vec<Matcher>), Fields(Vec<(String, Matcher)>), Paths(Vec<(Path, Matcher)>) }
 // Paths: the internal `paths` matcher a message check's `data.match` lowers to, each path read from the message's `data` as `body.match` reads the body (D414).
 // Fields: the internal `fields` matcher, one matcher per named field; an `expect.errors` entry and a message check (`receive`, and under `$every`, `$some` and `$none` in `expect.messages`, D389) lower to it and users cannot write it (D360); the list form lowers to the internal `entries` matcher over them, which pairs each entry with its own error by augmenting paths (D362): a greedy pass first, then one search per entry left, iterative with an explicit stack and one `seen` buffer stamped per search, so thousands of entries need no recursion. A search's path holds at most one step per entry and the search takes at most twice as many steps as there are fits, plus one; both bounds are enforced, and a search that outgrows them leaves its entry unpaired, so memory stays bounded whatever the input. Internal matchers are registered with `MatcherRegistry::internal`, so a failure shows what was written, not their tree; `entries` is registered with `internal_reporting`, so it returns a `Judged` (holds, plus a detail) and matching runs once: `Judge::judged` gives the top-level call's detail (the errors with their `count`, or the `unpaired` entries), which becomes the check's actual, while a matcher nested in another (`not`, `anyOf`) sees only whether it holds.
+
+/// `expect.scores` (D1192–D1197, `model/src/score.rs`): each label is a `Check { kind: Score, target: [label], matcher: Matcher::Score(Box<ScoreSpec>) }`,
+/// merged by label as `cel` is. `ScorerName` (nine built-ins, `ALL`, `key`, `from_key`) has a `ScorerKeys` data table:
+/// its own keys, the required ones, its `mode` words (D1212) and the default `of` (`ai.text` or `ai.toolCalls`).
+pub struct ScoreSpec { pub scorer: ScorerName, pub of: TemplateValue, pub config: IndexMap<String, TemplateValue>, pub threshold: Option<Number>, pub weight: Number } // gates(): threshold and weight != 0
+pub enum Verdict { Pass, Fail, Unknown, Error }   // Unknown only from E6's judge (D1207)
+/// `CheckResult::score`, set only on a `scores` check; wire `Check.score` (`message Score`, `ScoreVerdict`, `raw` as JSON text; D1208).
+pub struct Score { pub scorer: String, pub value: Option<Number>, pub verdict: Verdict, pub reason: String, pub raw: Value, pub threshold: Option<Number>, pub weight: Number, pub gates: bool }
 
 /// Vars set at one level; the executor stacks levels at run time (see Vars, templates and CEL).
 pub struct VarDefs { pub values: IndexMap<VarName, TemplateValue>, pub by_profile: IndexMap<ProfileId, IndexMap<VarName, TemplateValue>> }

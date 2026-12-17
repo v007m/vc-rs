@@ -46,12 +46,21 @@ class CheckKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CHECK_KIND_STDERR: _ClassVar[CheckKind]
     CHECK_KIND_AI: _ClassVar[CheckKind]
     CHECK_KIND_RATE: _ClassVar[CheckKind]
+    CHECK_KIND_SCORE: _ClassVar[CheckKind]
 
 class Protocol(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     PROTOCOL_UNSPECIFIED: _ClassVar[Protocol]
     PROTOCOL_HTTP1: _ClassVar[Protocol]
     PROTOCOL_HTTP2: _ClassVar[Protocol]
+
+class ScoreVerdict(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SCORE_VERDICT_UNSPECIFIED: _ClassVar[ScoreVerdict]
+    SCORE_VERDICT_PASS: _ClassVar[ScoreVerdict]
+    SCORE_VERDICT_FAIL: _ClassVar[ScoreVerdict]
+    SCORE_VERDICT_UNKNOWN: _ClassVar[ScoreVerdict]
+    SCORE_VERDICT_ERROR: _ClassVar[ScoreVerdict]
 TEST_STATUS_UNSPECIFIED: TestStatus
 TEST_STATUS_PASSED: TestStatus
 TEST_STATUS_FAILED: TestStatus
@@ -83,9 +92,15 @@ CHECK_KIND_STDOUT: CheckKind
 CHECK_KIND_STDERR: CheckKind
 CHECK_KIND_AI: CheckKind
 CHECK_KIND_RATE: CheckKind
+CHECK_KIND_SCORE: CheckKind
 PROTOCOL_UNSPECIFIED: Protocol
 PROTOCOL_HTTP1: Protocol
 PROTOCOL_HTTP2: Protocol
+SCORE_VERDICT_UNSPECIFIED: ScoreVerdict
+SCORE_VERDICT_PASS: ScoreVerdict
+SCORE_VERDICT_FAIL: ScoreVerdict
+SCORE_VERDICT_UNKNOWN: ScoreVerdict
+SCORE_VERDICT_ERROR: ScoreVerdict
 
 class Totals(_message.Message):
     __slots__ = ("passed", "failed", "blocked", "flaky", "skipped", "allowed_failures")
@@ -184,7 +199,7 @@ class Exchange(_message.Message):
     def __init__(self, action: _Optional[str] = ..., api: _Optional[str] = ..., method: _Optional[str] = ..., url: _Optional[str] = ..., status: _Optional[int] = ..., timing: _Optional[_Union[Timing, _Mapping]] = ..., request_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., response_headers: _Optional[_Iterable[_Union[Header, _Mapping]]] = ..., request_body: _Optional[bytes] = ..., response_body: _Optional[bytes] = ..., body_truncated: _Optional[bool] = ..., wire_size: _Optional[int] = ..., connection_reused: _Optional[bool] = ..., protocol: _Optional[_Union[Protocol, str]] = ...) -> None: ...
 
 class Check(_message.Message):
-    __slots__ = ("kind", "target", "origin", "span", "passed", "expected", "actual", "diff", "error", "code")
+    __slots__ = ("kind", "target", "origin", "span", "passed", "expected", "actual", "diff", "error", "code", "score")
     KIND_FIELD_NUMBER: _ClassVar[int]
     TARGET_FIELD_NUMBER: _ClassVar[int]
     ORIGIN_FIELD_NUMBER: _ClassVar[int]
@@ -195,6 +210,7 @@ class Check(_message.Message):
     DIFF_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     CODE_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
     kind: CheckKind
     target: str
     origin: str
@@ -205,7 +221,28 @@ class Check(_message.Message):
     diff: str
     error: str
     code: str
-    def __init__(self, kind: _Optional[_Union[CheckKind, str]] = ..., target: _Optional[str] = ..., origin: _Optional[str] = ..., span: _Optional[_Union[Span, _Mapping]] = ..., passed: _Optional[bool] = ..., expected: _Optional[str] = ..., actual: _Optional[str] = ..., diff: _Optional[str] = ..., error: _Optional[str] = ..., code: _Optional[str] = ...) -> None: ...
+    score: Score
+    def __init__(self, kind: _Optional[_Union[CheckKind, str]] = ..., target: _Optional[str] = ..., origin: _Optional[str] = ..., span: _Optional[_Union[Span, _Mapping]] = ..., passed: _Optional[bool] = ..., expected: _Optional[str] = ..., actual: _Optional[str] = ..., diff: _Optional[str] = ..., error: _Optional[str] = ..., code: _Optional[str] = ..., score: _Optional[_Union[Score, _Mapping]] = ...) -> None: ...
+
+class Score(_message.Message):
+    __slots__ = ("scorer", "value", "verdict", "reason", "raw", "threshold", "weight", "gates")
+    SCORER_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    VERDICT_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    RAW_FIELD_NUMBER: _ClassVar[int]
+    THRESHOLD_FIELD_NUMBER: _ClassVar[int]
+    WEIGHT_FIELD_NUMBER: _ClassVar[int]
+    GATES_FIELD_NUMBER: _ClassVar[int]
+    scorer: str
+    value: float
+    verdict: ScoreVerdict
+    reason: str
+    raw: str
+    threshold: float
+    weight: float
+    gates: bool
+    def __init__(self, scorer: _Optional[str] = ..., value: _Optional[float] = ..., verdict: _Optional[_Union[ScoreVerdict, str]] = ..., reason: _Optional[str] = ..., raw: _Optional[str] = ..., threshold: _Optional[float] = ..., weight: _Optional[float] = ..., gates: _Optional[bool] = ...) -> None: ...
 
 class Test(_message.Message):
     __slots__ = ("id", "label", "example_row", "repeat_index", "status", "attempts", "duration_ms", "failure", "blocked_by", "skip_reason", "checks", "exchanges", "reason")

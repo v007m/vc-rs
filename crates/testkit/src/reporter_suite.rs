@@ -153,5 +153,6 @@ fn failed_check(test: TestId) -> CheckResult {
         diff: None,
         error: None,
         code: Some("V5101".to_owned()),
+        score: None,
     }
 }

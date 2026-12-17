@@ -21,6 +21,30 @@ fn totals_and_statuses_take_their_wire_form() {
 }
 
 #[test]
+fn a_score_takes_its_wire_form_with_its_detail_as_json_text() {
+    let number = |n: f64| serde_json::Number::from_f64(n);
+    let score = vc_model::Score {
+        scorer: "similarity".to_owned(),
+        value: number(0.42),
+        verdict: vc_model::Verdict::Fail,
+        reason: "ROUGE-L 0.42 against reference 1".to_owned(),
+        raw: serde_json::json!({"metric": "rougeL", "reference": 0}),
+        threshold: number(0.75),
+        weight: serde_json::Number::from(2),
+        gates: true,
+    };
+    let sent = wire::Score::from(&score);
+    assert_eq!((sent.value, sent.threshold, sent.weight, sent.gates), (Some(0.42), Some(0.75), 2.0, true));
+    assert_eq!(sent.verdict, wire::ScoreVerdict::Fail as i32);
+    assert_eq!(sent.raw, r#"{"metric":"rougeL","reference":0}"#);
+    let measured = vc_model::Score { value: None, threshold: None, verdict: vc_model::Verdict::Error, ..score };
+    let sent = wire::Score::from(&measured);
+    assert_eq!((sent.value, sent.threshold, sent.verdict), (None, None, wire::ScoreVerdict::Error as i32));
+    assert_eq!(wire::CheckKind::from(vc_model::CheckKind::Score) as i32, 20);
+    assert_eq!(wire::ScoreVerdict::from(vc_model::Verdict::Unknown) as i32, 3);
+}
+
+#[test]
 fn timings_are_milliseconds_and_a_skipped_phase_is_absent() {
     let timing = vc_model::Timing {
         dns: None,

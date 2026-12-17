@@ -86,5 +86,6 @@ fn failed((origin, span): (Origin, SourceSpan), code: Option<String>, error: Str
         diff,
         error: Some(error),
         code,
+        score: None,
     }
 }

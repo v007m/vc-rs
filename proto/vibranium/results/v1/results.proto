@@ -49,6 +49,7 @@ enum CheckKind {
   CHECK_KIND_STDERR = 17;
   CHECK_KIND_AI = 18;
   CHECK_KIND_RATE = 19;
+  CHECK_KIND_SCORE = 20;
 }
 
 // The HTTP version a call used.
@@ -150,6 +151,37 @@ message Check {
   optional string error = 9;
   // The diagnostic code, when there is one.
   optional string code = 10;
+  // An `expect.scores` entry's score; absent for every other kind (D1208).
+  optional Score score = 11;
+}
+
+// How a score went against its threshold (D1207).
+enum ScoreVerdict {
+  SCORE_VERDICT_UNSPECIFIED = 0;
+  SCORE_VERDICT_PASS = 1;
+  SCORE_VERDICT_FAIL = 2;
+  // The scorer could not tell; only a model judge says this.
+  SCORE_VERDICT_UNKNOWN = 3;
+  // The scorer could not score, such as a value of the wrong kind.
+  SCORE_VERDICT_ERROR = 4;
+}
+
+// What a scorer made of a call's answer (D1192, D1193).
+message Score {
+  // The scorer's name: `match`, `similarity` and so on.
+  string scorer = 1;
+  // From 0 to 1; absent when the verdict is an error.
+  optional double value = 2;
+  ScoreVerdict verdict = 3;
+  // Why, in a line; it never quotes the answer.
+  string reason = 4;
+  // The scorer's detail, as JSON text.
+  string raw = 5;
+  // The threshold as written; absent for a measured-only entry.
+  optional double threshold = 6;
+  double weight = 7;
+  // Whether the score could fail its call.
+  bool gates = 8;
 }
 
 // A test instance's result, or a selected test that was skipped.

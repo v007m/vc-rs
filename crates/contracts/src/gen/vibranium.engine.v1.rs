@@ -178,7 +178,7 @@ pub struct Exchanged {
     pub exchange: ::core::option::Option<super::super::results::v1::Exchange>,
 }
 /// A call's check was evaluated.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CheckEvaluated {
     #[prost(message, optional, tag="1")]
     pub action: ::core::option::Option<ActionRef>,

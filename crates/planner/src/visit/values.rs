@@ -70,6 +70,7 @@ impl<V: Visit> Walker<'_, V> {
                 }
             }
             Matcher::Status(_) => {}
+            Matcher::Score(spec) => spec.values().for_each(|value| self.value(value)),
         }
     }
 

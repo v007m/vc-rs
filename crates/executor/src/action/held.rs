@@ -95,6 +95,7 @@ impl Held {
             diff: None,
             error: Some(failure.message.clone()),
             code: failure.code.clone(),
+            score: None,
         };
         let rest = checks.into_iter().filter(|check| check.kind != kind);
         std::iter::once(unread).chain(rest).collect()
@@ -119,6 +120,7 @@ impl Held {
             diff: None,
             error,
             code: Some(self.judging.code.to_string()),
+            score: None,
         })
     }
 }

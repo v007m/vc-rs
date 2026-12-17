@@ -167,6 +167,9 @@ impl serde::Serialize for Check {
         if self.code.is_some() {
             len += 1;
         }
+        if self.score.is_some() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.Check", len)?;
         if self.kind != 0 {
             let v = CheckKind::try_from(self.kind)
@@ -200,6 +203,9 @@ impl serde::Serialize for Check {
         if let Some(v) = self.code.as_ref() {
             struct_ser.serialize_field("code", v)?;
         }
+        if let Some(v) = self.score.as_ref() {
+            struct_ser.serialize_field("score", v)?;
+        }
         struct_ser.end()
     }
 }
@@ -220,6 +226,7 @@ impl<'de> serde::Deserialize<'de> for Check {
             "diff",
             "error",
             "code",
+            "score",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -234,6 +241,7 @@ impl<'de> serde::Deserialize<'de> for Check {
             Diff,
             Error,
             Code,
+            Score,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -265,6 +273,7 @@ impl<'de> serde::Deserialize<'de> for Check {
                             "diff" => Ok(GeneratedField::Diff),
                             "error" => Ok(GeneratedField::Error),
                             "code" => Ok(GeneratedField::Code),
+                            "score" => Ok(GeneratedField::Score),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -294,6 +303,7 @@ impl<'de> serde::Deserialize<'de> for Check {
                 let mut diff__ = None;
                 let mut error__ = None;
                 let mut code__ = None;
+                let mut score__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Kind => {
@@ -356,6 +366,12 @@ impl<'de> serde::Deserialize<'de> for Check {
                             }
                             code__ = map_.next_value()?;
                         }
+                        GeneratedField::Score => {
+                            if score__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("score"));
+                            }
+                            score__ = map_.next_value()?;
+                        }
                     }
                 }
                 Ok(Check {
@@ -369,6 +385,7 @@ impl<'de> serde::Deserialize<'de> for Check {
                     diff: diff__,
                     error: error__,
                     code: code__,
+                    score: score__,
                 })
             }
         }
@@ -402,6 +419,7 @@ impl serde::Serialize for CheckKind {
             Self::Stderr => "CHECK_KIND_STDERR",
             Self::Ai => "CHECK_KIND_AI",
             Self::Rate => "CHECK_KIND_RATE",
+            Self::Score => "CHECK_KIND_SCORE",
         };
         serializer.serialize_str(variant)
     }
@@ -433,6 +451,7 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
             "CHECK_KIND_STDERR",
             "CHECK_KIND_AI",
             "CHECK_KIND_RATE",
+            "CHECK_KIND_SCORE",
         ];
 
         struct GeneratedVisitor;
@@ -493,6 +512,7 @@ impl<'de> serde::Deserialize<'de> for CheckKind {
                     "CHECK_KIND_STDERR" => Ok(CheckKind::Stderr),
                     "CHECK_KIND_AI" => Ok(CheckKind::Ai),
                     "CHECK_KIND_RATE" => Ok(CheckKind::Rate),
+                    "CHECK_KIND_SCORE" => Ok(CheckKind::Score),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }
@@ -1547,6 +1567,304 @@ impl<'de> serde::Deserialize<'de> for RunStatus {
                     "RUN_STATUS_PASSED" => Ok(RunStatus::Passed),
                     "RUN_STATUS_FAILED" => Ok(RunStatus::Failed),
                     "RUN_STATUS_CANCELLED" => Ok(RunStatus::Cancelled),
+                    _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
+                }
+            }
+        }
+        deserializer.deserialize_any(GeneratedVisitor)
+    }
+}
+impl serde::Serialize for Score {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.scorer.is_empty() {
+            len += 1;
+        }
+        if self.value.is_some() {
+            len += 1;
+        }
+        if self.verdict != 0 {
+            len += 1;
+        }
+        if !self.reason.is_empty() {
+            len += 1;
+        }
+        if !self.raw.is_empty() {
+            len += 1;
+        }
+        if self.threshold.is_some() {
+            len += 1;
+        }
+        if self.weight != 0. {
+            len += 1;
+        }
+        if self.gates {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.Score", len)?;
+        if !self.scorer.is_empty() {
+            struct_ser.serialize_field("scorer", &self.scorer)?;
+        }
+        if let Some(v) = self.value.as_ref() {
+            struct_ser.serialize_field("value", v)?;
+        }
+        if self.verdict != 0 {
+            let v = ScoreVerdict::try_from(self.verdict)
+                .map_err(|_| serde::ser::Error::custom(format!("Invalid variant {}", self.verdict)))?;
+            struct_ser.serialize_field("verdict", &v)?;
+        }
+        if !self.reason.is_empty() {
+            struct_ser.serialize_field("reason", &self.reason)?;
+        }
+        if !self.raw.is_empty() {
+            struct_ser.serialize_field("raw", &self.raw)?;
+        }
+        if let Some(v) = self.threshold.as_ref() {
+            struct_ser.serialize_field("threshold", v)?;
+        }
+        if self.weight != 0. {
+            struct_ser.serialize_field("weight", &self.weight)?;
+        }
+        if self.gates {
+            struct_ser.serialize_field("gates", &self.gates)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for Score {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "scorer",
+            "value",
+            "verdict",
+            "reason",
+            "raw",
+            "threshold",
+            "weight",
+            "gates",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Scorer,
+            Value,
+            Verdict,
+            Reason,
+            Raw,
+            Threshold,
+            Weight,
+            Gates,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "scorer" => Ok(GeneratedField::Scorer),
+                            "value" => Ok(GeneratedField::Value),
+                            "verdict" => Ok(GeneratedField::Verdict),
+                            "reason" => Ok(GeneratedField::Reason),
+                            "raw" => Ok(GeneratedField::Raw),
+                            "threshold" => Ok(GeneratedField::Threshold),
+                            "weight" => Ok(GeneratedField::Weight),
+                            "gates" => Ok(GeneratedField::Gates),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = Score;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.results.v1.Score")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<Score, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut scorer__ = None;
+                let mut value__ = None;
+                let mut verdict__ = None;
+                let mut reason__ = None;
+                let mut raw__ = None;
+                let mut threshold__ = None;
+                let mut weight__ = None;
+                let mut gates__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Scorer => {
+                            if scorer__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("scorer"));
+                            }
+                            scorer__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Value => {
+                            if value__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("value"));
+                            }
+                            value__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::Verdict => {
+                            if verdict__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("verdict"));
+                            }
+                            verdict__ = Some(map_.next_value::<ScoreVerdict>()? as i32);
+                        }
+                        GeneratedField::Reason => {
+                            if reason__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("reason"));
+                            }
+                            reason__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Raw => {
+                            if raw__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("raw"));
+                            }
+                            raw__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Threshold => {
+                            if threshold__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("threshold"));
+                            }
+                            threshold__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::Weight => {
+                            if weight__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("weight"));
+                            }
+                            weight__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Gates => {
+                            if gates__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("gates"));
+                            }
+                            gates__ = Some(map_.next_value()?);
+                        }
+                    }
+                }
+                Ok(Score {
+                    scorer: scorer__.unwrap_or_default(),
+                    value: value__,
+                    verdict: verdict__.unwrap_or_default(),
+                    reason: reason__.unwrap_or_default(),
+                    raw: raw__.unwrap_or_default(),
+                    threshold: threshold__,
+                    weight: weight__.unwrap_or_default(),
+                    gates: gates__.unwrap_or_default(),
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.results.v1.Score", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for ScoreVerdict {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let variant = match self {
+            Self::Unspecified => "SCORE_VERDICT_UNSPECIFIED",
+            Self::Pass => "SCORE_VERDICT_PASS",
+            Self::Fail => "SCORE_VERDICT_FAIL",
+            Self::Unknown => "SCORE_VERDICT_UNKNOWN",
+            Self::Error => "SCORE_VERDICT_ERROR",
+        };
+        serializer.serialize_str(variant)
+    }
+}
+impl<'de> serde::Deserialize<'de> for ScoreVerdict {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "SCORE_VERDICT_UNSPECIFIED",
+            "SCORE_VERDICT_PASS",
+            "SCORE_VERDICT_FAIL",
+            "SCORE_VERDICT_UNKNOWN",
+            "SCORE_VERDICT_ERROR",
+        ];
+
+        struct GeneratedVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ScoreVerdict;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(formatter, "expected one of: {:?}", &FIELDS)
+            }
+
+            fn visit_i64<E>(self, v: i64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Signed(v), &self)
+                    })
+            }
+
+            fn visit_u64<E>(self, v: u64) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                i32::try_from(v)
+                    .ok()
+                    .and_then(|x| x.try_into().ok())
+                    .ok_or_else(|| {
+                        serde::de::Error::invalid_value(serde::de::Unexpected::Unsigned(v), &self)
+                    })
+            }
+
+            fn visit_str<E>(self, value: &str) -> std::result::Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                match value {
+                    "SCORE_VERDICT_UNSPECIFIED" => Ok(ScoreVerdict::Unspecified),
+                    "SCORE_VERDICT_PASS" => Ok(ScoreVerdict::Pass),
+                    "SCORE_VERDICT_FAIL" => Ok(ScoreVerdict::Fail),
+                    "SCORE_VERDICT_UNKNOWN" => Ok(ScoreVerdict::Unknown),
+                    "SCORE_VERDICT_ERROR" => Ok(ScoreVerdict::Error),
                     _ => Err(serde::de::Error::unknown_variant(value, FIELDS)),
                 }
             }

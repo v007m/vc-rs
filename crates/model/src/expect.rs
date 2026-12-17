@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{ActionId, ApiId, Duration, Path, Size, SourceSpan, StatusPattern, TemplateValue, TestId};
+use crate::{
+    ActionId, ApiId, Duration, Path, Score, ScoreSpec, Size, SourceSpan, StatusPattern, TemplateValue, TestId,
+};
 
 /// The merged checks for one call: api, then test, then step, the more specific replacing a
 /// check with the same key; `cel` and `custom` checks are added instead (D123).
@@ -84,11 +86,13 @@ pub enum CheckKind {
     Ai,
     /// `rate.<metric>`: an `ai` api's output rate, `rate.outputTokens` tokens a second (D1175).
     Rate,
+    /// `scores.<label>`: a scorer's score of the answer, merged by label as `cel` is (D1192).
+    Score,
 }
 
 impl CheckKind {
     /// Every kind, in `expect` key order.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Status,
         Self::Header,
         Self::Schema,
@@ -108,6 +112,7 @@ impl CheckKind {
         Self::Stderr,
         Self::Ai,
         Self::Rate,
+        Self::Score,
     ];
 
     /// The `expect` key it is written under, which the history stores: `body.match`.
@@ -133,6 +138,7 @@ impl CheckKind {
             Self::Stderr => "stderr",
             Self::Ai => "ai",
             Self::Rate => "rate",
+            Self::Score => "scores",
         }
     }
 
@@ -186,6 +192,8 @@ pub enum Matcher {
     /// A templated status, read at run time as a written one is: a code (a number or its
     /// text), a class (`2xx`) or a list of them.
     StatusOf(TemplateValue),
+    /// An `expect.scores` entry, judged by its scorer (D1192).
+    Score(Box<ScoreSpec>),
 }
 
 /// One registered matcher with its argument, such as `gt: 0`.
@@ -258,6 +266,8 @@ pub struct CheckResult {
     pub error: Option<String>,
     /// The diagnostic code if it failed: V5101, V5102 for CEL, V5103 for custom.
     pub code: Option<String>,
+    /// An `expect.scores` entry's score; `None` for every other kind (D1208).
+    pub score: Option<Score>,
 }
 
 #[cfg(test)]
@@ -294,7 +304,8 @@ mod tests {
             | CheckKind::Stdout
             | CheckKind::Stderr
             | CheckKind::Ai
-            | CheckKind::Rate => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
+            | CheckKind::Rate
+            | CheckKind::Score => CheckKind::ALL.iter().filter(|other| **other == kind).count(),
         };
         for kind in CheckKind::ALL {
             assert_eq!((listed(kind), CheckKind::from_key(kind.key())), (1, Some(kind)), "{kind:?}");

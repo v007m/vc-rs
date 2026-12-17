@@ -50,6 +50,33 @@ impl From<vc_model::CheckKind> for wire::CheckKind {
             vc_model::CheckKind::Stderr => Self::Stderr,
             vc_model::CheckKind::Ai => Self::Ai,
             vc_model::CheckKind::Rate => Self::Rate,
+            vc_model::CheckKind::Score => Self::Score,
+        }
+    }
+}
+
+impl From<vc_model::Verdict> for wire::ScoreVerdict {
+    fn from(verdict: vc_model::Verdict) -> Self {
+        match verdict {
+            vc_model::Verdict::Pass => Self::Pass,
+            vc_model::Verdict::Fail => Self::Fail,
+            vc_model::Verdict::Unknown => Self::Unknown,
+            vc_model::Verdict::Error => Self::Error,
+        }
+    }
+}
+
+impl From<&vc_model::Score> for wire::Score {
+    fn from(score: &vc_model::Score) -> Self {
+        Self {
+            scorer: score.scorer.clone(),
+            value: score.value.as_ref().and_then(serde_json::Number::as_f64),
+            verdict: wire::ScoreVerdict::from(score.verdict).into(),
+            reason: score.reason.clone(),
+            raw: score.raw.to_string(),
+            threshold: score.threshold.as_ref().and_then(serde_json::Number::as_f64),
+            weight: score.weight.as_f64().unwrap_or(1.0),
+            gates: score.gates,
         }
     }
 }

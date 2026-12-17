@@ -337,6 +337,7 @@ fn check(test: TestId, kind: CheckKind, span: SourceSpan, (expected, actual): (V
         diff: None,
         error: None,
         code,
+        score: None,
     }
 }
 

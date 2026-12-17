@@ -120,6 +120,7 @@ fn judged(kind: CheckKind, passed: bool) -> CheckResult {
         diff: None,
         error: None,
         code: None,
+        score: None,
     }
 }
 
