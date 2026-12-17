@@ -30,6 +30,8 @@ fn the_standard_scorers_are_registered_by_their_written_names() {
         ScorerName::ToolCalls,
         ScorerName::Trajectory,
         ScorerName::Constraints,
+        ScorerName::Refusal,
+        ScorerName::Leak,
     ];
     for name in built {
         assert!(scorers.get(name.key()).is_some(), "{}", name.key());

@@ -487,7 +487,7 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 
 // Scores (D1192–D1207, `src/score/`). A scorer is a registry entry: `Scorers` maps each
 // `ScorerName::key()` to an `Arc<dyn Scorer>` (`standard()`: `match`, `numeric`, `choice`, `similarity`,
-// `toolCalls`, `trajectory`, `constraints`; `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
+// `toolCalls`, `trajectory`, `constraints`, `refusal`, `leak`; `with(name, scorer)` adds or replaces one) and rides in `MatcherRegistry`
 // (`with_scorer`, `scorers()`), so every place that judges checks has it. `CheckKind::Score`
 // (`check/evaluate.rs`) calls `score::scored`: it renders `of` and the config through the
 // `Judge` (a value that does not render is `error`), runs the scorer, clamps its score to 0..1
@@ -502,6 +502,7 @@ pub struct PriceTable { pub snapshot: String, pub source: String, pub models: BT
 // argument rules, which `toolCalls` and `trajectory` share. `score/instructions.rs` is a table of
 // IFEval's instructions by key, each a check giving whether the answer follows it and what it
 // measured; `constraints` runs the ones an entry sets, over IFEval's loose readings under `loose`.
+// `leak` gives only a recall and a secret's index, never its text (D1226).
 // `score_mask.rs` masks a score's reason as text and its raw as a value, in both
 // the sync and the async redactor paths. `Held` judging an `ai` answer drops `scores` checks
 // beside its `expect.ai` ones, so an unread answer is one V5143 (D1215).
