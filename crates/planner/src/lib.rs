@@ -11,6 +11,7 @@
 
 mod bodies;
 mod build;
+mod cells;
 mod draws;
 mod error;
 mod expand;

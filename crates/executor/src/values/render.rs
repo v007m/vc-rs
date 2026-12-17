@@ -251,7 +251,8 @@ impl<'a> Render<'a> {
         drawn
     }
 
-    /// Binds `iteration` and the instance's `example` row.
+    /// Binds `iteration`, the instance's matrix cell, as vars in front of its example row's columns
+    /// (D1314), and its `example` row.
     fn bind_instance(&mut self, frame: &Frame) -> Result<(), RenderError> {
         let Some(instance) = &frame.instance else { return Ok(()) };
         let Some(test) = self.program.tests.get(&instance.test) else { return Ok(()) };
@@ -260,6 +261,9 @@ impl<'a> Render<'a> {
             Namespace::Iteration,
             json!({ "index": index, "count": self.values.inputs().repeat.unwrap_or(test.repeat) }),
         );
+        if let Some(values) = instance.cell.and_then(|cell| test.matrix.as_ref()?.cell(cell)) {
+            self.scope.row(Arc::new(values));
+        }
         let Some(row) = instance.example_row else { return Ok(()) };
         let value = self.example(test, usize::try_from(row).unwrap_or(usize::MAX))?;
         if let Value::Object(columns) = &value {

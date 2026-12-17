@@ -16,7 +16,8 @@ pub enum Level {
     Call(Arc<Defined>),
     /// A cleanup's vars, rendered when its call registered it; they stand in for its own.
     Given(Arc<Saved>),
-    /// The columns of the instance's example row, below the test's own vars (D850).
+    /// The columns of the instance's example row, below the test's own vars (D850), or its matrix
+    /// cell's values, in front of the row's (D1314).
     Row(Arc<Saved>),
     /// Values saved earlier in this test instance.
     Saved(Arc<Saved>),
@@ -167,7 +168,8 @@ impl Scope {
     }
 
     /// Puts the columns of an example row, a map, below the instance test's vars: before the
-    /// level of saved values, which follows them.
+    /// level of saved values, which follows them. A matrix cell's values go here first, so the
+    /// row put next comes after them (D1314).
     pub fn row(&mut self, columns: Arc<Saved>) {
         let at = self.levels.iter().position(|level| matches!(level, Level::Saved(_))).unwrap_or(0);
         self.levels.insert(at, Level::Row(columns));

@@ -955,6 +955,7 @@ pub struct PlanOptions {
     pub today: Option<String>,                   // YYYY-MM-DD for `skip.until` and `allowFailure.until`; None keeps both in force
     pub strict: bool,                            // `--strict`: no `allowFailure` holds (D248)
     pub example_rows: BTreeMap<TestId, u32>,     // row counts of `$file`/template examples, preloaded by the engine
+    pub cells: BTreeMap<String, String>,         // `--var` values: a matrix var of that name narrows the cells to its value, as text (D1316)
 }
 
 pub enum PlanError {
@@ -963,12 +964,17 @@ pub enum PlanError {
     NothingSelected { reason: String },            // no test has the tag, matches the grep, or the project has none (D960)
     NothingChanged,                                // `--changed` touched no test: a note, exit 0 (D972)
     NoSuchInstance { selector: String, count: u32 },
+    NoSuchCell { test: String, asked: String, cells: Vec<String> },  // `--var` names matrix values no cell has; help lists the cells (D1316)
     ReuseOnly { selector: String, test: String },  // every test the selector picks has `reuseOnly: true`
     BadTagExpr { expr: String, reason: String },
     BadGlob { pattern: String, reason: String },
     RowsNotLoaded { test: String },               // the engine did not preload a test's example rows
     NotSupportedYet { kind: &'static str, action: ActionId },  // `script:` until M4
 }
+// `planner/src/cells.rs` gives a test's cells (`Cells::of`, narrowed by `PlanOptions.cells`), their names for
+// `Plan.cell_names`, and its `PlannedSummary` (partial under `:n` or narrowing; the baseline test only when it is planned
+// too). Slots are (row, cell, repeat), rows outermost (D1315); `:n` counts over every cell. The executor binds a cell's
+// values as a `Level::Row` in front of the example row's (`Render::bind_instance`), so they hide its columns.
 // `PlanError::help()` gives the `help:` line. A selection that picks no test is `NothingSelected` (exit 2, no report, no history row; `vc list` prints its reason and exits 0, D960); a `--changed` one that touches no test is `NothingChanged`, which the engine fills with the ref and the apps print as `note: no test is touched by the changes since <ref>` with exit 0, no report and no history row (D972).
 
 // vc-model (D103). The active profile is the engine's choice, not part of the plan.

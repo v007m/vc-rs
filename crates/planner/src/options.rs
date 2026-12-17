@@ -40,4 +40,7 @@ pub struct PlanOptions {
     pub example_rows: BTreeMap<TestId, u32>,
     /// `--strict`: no failure is allowed, whatever `allowFailure` says (D248).
     pub strict: bool,
+    /// The `--var` values, by name: a test with a matrix var of that name runs only the cells
+    /// whose value, as text, equals it (D1316).
+    pub cells: BTreeMap<String, String>,
 }
