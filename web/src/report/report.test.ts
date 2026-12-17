@@ -15,6 +15,7 @@ const summary: Summary = {
   ],
   files: ['users.crud'],
   shardSize: 500,
+  judges: { calls: 3, cached: 1, cost: 0.0213, unknown: 2, refused: 1, budgetSpent: true },
 };
 const index: IndexRow[] = [
   ['Creates one', null, 0, 'passed', 12, []],
@@ -93,6 +94,7 @@ describe('Report', () => {
     expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^1 passed, 1 failed/);
     expect(screen.getByText(/cleanup deleteUser: <b>500<\/b>/)).toBeTruthy();
     expect(screen.getByText('2 of 2 tests')).toBeTruthy();
+    expect(screen.getByText('judges: 3 calls · 1 cached · $0.0213 · 2 unknown · 1 refused')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe(
       'teardown failed: afterAll in users.crud, afterRun',
     );

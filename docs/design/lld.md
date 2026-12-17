@@ -760,6 +760,10 @@ pub struct Score { pub scorer: String, pub value: Option<Number>, pub verdict: V
 /// of the json reporter's `checkEvaluated`, CTRF's `extra.checks` and the HTML data; four `JUnit` properties per score
 /// (`score.<label>`, `.verdict`, `.scorer`, `.reason`); the spec reporter's `scores` line under each test, and ` (<reason>)` after
 /// a check's readout (`check_detail`, shared with the TUI). The history keeps `ScoreRow { value, verdict, gates }` on `CheckRow::score`.
+/// Model scores (D1294–D1296): `Score::shown` reads `unknown` where `rounded` reads `error`; `Score::cached(raw)` is a model block's
+/// `cached`; the spec line marks `grounded unknown ?` (the warning colour) and `… ✓ cached`, and `judges::JudgeTally` sums every
+/// model score's block (cached ones count only as cached) into the summary's `judges: N calls · M cached · $cost · K unknown · R refused`
+/// line, the json summary's, CTRF's `results.extra` and the HTML summary's `judges` object; JUnit adds `.model`, `.rubricHash`, `.cached`.
 
 /// Vars set at one level; the executor stacks levels at run time (see Vars, templates and CEL).
 pub struct VarDefs { pub values: IndexMap<VarName, TemplateValue>, pub by_profile: IndexMap<ProfileId, IndexMap<VarName, TemplateValue>> }

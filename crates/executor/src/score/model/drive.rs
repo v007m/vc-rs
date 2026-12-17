@@ -89,7 +89,7 @@ impl Pending {
         }
         if let Booking::Spent { reason, first } = self.booked(prepared.len()).await {
             let refused = first.then(|| reason.clone());
-            return Judged { scored: unjudged(asking.name, &reason, &label), refused };
+            return Judged { scored: over_budget(unjudged(asking.name, &reason, &label)), refused };
         }
         let scored = self.judged(asking, prepared, &label).await;
         recall::remember(self.verdicts(), &key, (&scored, self.nested.redactor())).await;
@@ -182,6 +182,18 @@ impl From<Scored> for Judged {
 fn unjudged(scorer: &str, reason: &str, api: &str) -> Scored {
     let raw = json!({ scorer: {} });
     detailed(Scored::Unknown { reason: format!("unknown: {reason}"), raw }, api, &[])
+}
+
+/// `scored`, an `unknown` the run's budget refused, with `budgetSpent: true` in its block, which
+/// the run summary counts (D1294).
+fn over_budget(mut scored: Scored) -> Scored {
+    if let Scored::Unknown { raw, .. } = &mut scored {
+        let block = raw.as_object_mut().and_then(|raw| raw.values_mut().next()).and_then(Value::as_object_mut);
+        if let Some(block) = block {
+            block.insert("budgetSpent".to_owned(), Value::Bool(true));
+        }
+    }
+    scored
 }
 
 /// V5148, once a run: the budget is spent, so this and every later model score is `unknown`.

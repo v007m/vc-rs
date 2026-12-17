@@ -97,4 +97,39 @@ describe('checkLine', () => {
     });
     expect(checkLine(create(CheckSchema, { kind: CheckKind.STATUS })).score).toBeUndefined();
   });
+
+  it("reads a model score's cache flag and detail from its raw, and nothing from another's", () => {
+    const judged = (raw: string) =>
+      checkLine(
+        create(CheckSchema, {
+          kind: CheckKind.SCORE,
+          target: 'grounded',
+          score: { scorer: 'judge', verdict: ScoreVerdict.UNKNOWN, gates: true, raw },
+        }),
+      ).score;
+    const raw = JSON.stringify({
+      judge: {
+        api: 'judges#strict',
+        model: 'gpt-4.1-mini',
+        rubric: 'faithfulness',
+        rubricHash: 'b3:9f2c41d0a7e3',
+        cached: true,
+        samples: [{ verdict: 'fail', score: 0, critique: 'Says 30 days.' }, 'odd'],
+      },
+    });
+    expect(judged(raw)).toEqual({
+      verdict: 'unknown',
+      gates: true,
+      cached: true,
+      model: {
+        api: 'judges#strict',
+        model: 'gpt-4.1-mini',
+        rubric: 'faithfulness',
+        rubricHash: 'b3:9f2c41d0a7e3',
+        samples: [{ verdict: 'fail', critique: 'Says 30 days.' }],
+      },
+    });
+    expect(judged('{"matched": true}')).toEqual({ verdict: 'unknown', gates: true });
+    expect(judged('not json')).toEqual({ verdict: 'unknown', gates: true });
+  });
 });

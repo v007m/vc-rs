@@ -4,13 +4,14 @@
   import RunProgress from '#lib/results/RunProgress.svelte';
   import { ms, statusClass, statuses } from '#lib/results/status.ts';
   import TestList from '#lib/results/TestList.svelte';
-  import { counts, teardownLine } from './data.ts';
+  import { counts, judgesLine, teardownLine } from './data.ts';
   import type { Report } from './report.svelte.ts';
 
   let { report }: { report: Report } = $props();
   const uid = $props.id();
   const totals = $derived(counts(report.summary?.totals ?? {}));
   const teardown = $derived(teardownLine(report.summary?.teardownFailures ?? []));
+  const judges = $derived(report.summary?.judges ? judgesLine(report.summary.judges) : '');
   const meta = $derived.by(() => {
     const run = report.summary?.run;
     if (!run) return '';
@@ -36,6 +37,7 @@
     <h1>Run #{run.id}</h1>
     <span class="pill {statusClass[run.status as keyof typeof statusClass] ?? ''}">{run.status}</span>
     <p class="muted">{meta}</p>
+    {#if judges}<p class="muted">{judges}</p>{/if}
   </header>
   <section class="card" aria-label="Totals">
     <RunProgress counts={totals} planned={0} />

@@ -28,19 +28,83 @@ export type Verdict = 'pass' | 'fail' | 'unknown' | 'error';
 
 /** What a check's score chip shows. */
 export type ScoreChip = Readonly<{
-  /** From 0 to 1; absent when the verdict is an error. */
+  /** From 0 to 1; absent when the verdict is an error or unknown. */
   value?: number;
   verdict: Verdict;
   /** Whether the score could fail its call; a measured entry only reports. */
   gates: boolean;
-  /** Why, in a line; absent when the history kept none. */
+  /** Why, in a line; absent when the history kept none. A judge's holds its critique. */
   reason?: string;
+  /** Whether a model score's verdict came from the verdict cache (D1289). */
+  cached?: boolean;
+  /** What a judge or embedding score asked (D1248); absent for any other score. */
+  model?: ModelDetail;
 }>;
 
-/** `0.82`, `0.82 measured` or `error`, as the console and the TUI show a score (D1227). */
+/** A model score's detail: the model and rubric it was graded by, and each sample's critique. */
+export type ModelDetail = Readonly<{
+  api?: string;
+  model?: string;
+  rubric?: string;
+  rubricHash?: string;
+  samples: readonly Readonly<{ verdict: string; critique?: string }>[];
+}>;
+
+/** The most characters of a judge's critique shown (D1249). */
+export const critiqueChars = 1000;
+
+/** `0.82`, `0.82 measured`, `unknown` or `error`, then ` cached` for a verdict read from the
+ * cache, as the console and the TUI show a score (D1227, D1294). */
 export function scoreText(score: ScoreChip): string {
-  const value = score.value === undefined ? 'error' : score.value.toFixed(2);
-  return score.gates ? value : `${value} measured`;
+  const value =
+    score.verdict === 'unknown'
+      ? 'unknown'
+      : score.value === undefined
+        ? 'error'
+        : score.value.toFixed(2);
+  const shown = score.gates ? value : `${value} measured`;
+  return score.cached ? `${shown} cached` : shown;
+}
+
+/** `text` cut to {@link critiqueChars} characters, with `…` when cut. */
+export function cut(text: string): string {
+  const chars = [...text];
+  return chars.length > critiqueChars ? `${chars.slice(0, critiqueChars).join('')}…` : text;
+}
+
+type Json = Readonly<Record<string, unknown>>;
+
+const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const textOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined;
+
+/** A model score's cache flag and detail from its `raw` JSON text: the one block, `judge` or
+ * `embedding`, that carries `cached`. Anything else, or text that does not parse, has none. */
+export function modelOf(raw: string | null | undefined): Pick<ScoreChip, 'cached' | 'model'> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw ?? '');
+  } catch {
+    return {};
+  }
+  const block = isObject(parsed) ? Object.values(parsed)[0] : undefined;
+  if (!isObject(block) || typeof block.cached !== 'boolean') return {};
+  const samples = Array.isArray(block.samples) ? block.samples.filter(isObject) : [];
+  return {
+    cached: block.cached,
+    model: {
+      api: textOf(block.api),
+      model: textOf(block.model),
+      rubric: textOf(block.rubric),
+      rubricHash: textOf(block.rubricHash),
+      samples: samples.map((sample) => {
+        const critique = textOf(sample.critique);
+        return { verdict: String(sample.verdict ?? ''), critique: critique && cut(critique) };
+      }),
+    },
+  };
 }
 
 const verdicts = new Set<string>(['pass', 'fail', 'unknown', 'error']);

@@ -27,6 +27,7 @@ mod format;
 mod html;
 mod html_data;
 mod json;
+mod judges;
 mod junit;
 #[cfg(test)]
 mod names_tests;

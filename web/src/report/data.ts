@@ -1,5 +1,6 @@
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
 import {
+  modelOf,
   verdict,
   type CheckLine,
   type ExchangeLine,
@@ -26,7 +27,34 @@ export type Summary = Readonly<{
   files: readonly string[];
   /** Tests per `tests/<shard>` file. */
   shardSize: number;
+  /** What the run's model scores asked and cost (D1294); null or absent when it had none. */
+  judges?: Judges | null;
 }>;
+
+/** The run's model score totals, as the JSON summary gives them. */
+export type Judges = Readonly<{
+  calls: number;
+  cached: number;
+  /** USD; null when no call was priced. */
+  cost: number | null;
+  unknown: number;
+  refused: number;
+  budgetSpent: boolean;
+}>;
+
+/** `judges: 48 calls · 12 cached · $0.0213 · 2 unknown · 1 refused`, as the console's summary
+ * shows it: the cost only when a call was priced, the last two only when not zero. */
+export function judgesLine(judges: Judges): string {
+  const parts = [`${judges.calls} call${judges.calls === 1 ? '' : 's'}`, `${judges.cached} cached`];
+  if (judges.cost !== null) {
+    parts.push(
+      judges.cost > 0 && judges.cost < 0.00005 ? '<$0.0001' : `$${judges.cost.toFixed(4)}`,
+    );
+  }
+  if (judges.unknown > 0) parts.push(`${judges.unknown} unknown`);
+  if (judges.refused > 0) parts.push(`${judges.refused} refused`);
+  return `judges: ${parts.join(' · ')}`;
+}
 
 /** `[label, name, file index, status, ms, tags]`; the label is unique per test instance. */
 export type IndexRow = readonly [
@@ -120,6 +148,7 @@ export function checkLine(check: CheckData): CheckLine {
       verdict: verdict(check.score.verdict),
       gates: check.score.gates,
       reason: check.score.reason || undefined,
+      ...modelOf(check.score.raw),
     },
   };
 }

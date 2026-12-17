@@ -7,6 +7,7 @@ use vc_model::{ActionId, Event, InstanceId, Names, OwnerKey, TestResult, TestSta
 
 use crate::collect::Collector;
 use crate::failure::BLOCKED;
+use crate::judges::JudgeTally;
 use crate::teardown::Teardown;
 use crate::{Destination, ReporterContext, encode, text};
 
@@ -33,12 +34,18 @@ impl JsonReporter {
         self.destination.print(&format!("{value}\n"))
     }
 
-    /// The `summary` line for `run`, with this reporter's names.
+    /// The `summary` line for `run`, with this reporter's names, and the run's `judges` when it
+    /// had a model score (D1294).
     #[must_use]
     pub fn summary(&self, run: &RunSummary) -> Value {
         let failures = self.teardown.failures(&self.collector.lifecycle);
         let setup = self.teardown.setup_failures(&self.collector.lifecycle);
-        with(summary(&self.names, run), json!({"teardownFailures": failures, "setupFailures": setup}))
+        let mut more = json!({"teardownFailures": failures, "setupFailures": setup});
+        if let (Some(judges), Some(more)) = (JudgeTally::of_collected(&self.collector).to_json(), more.as_object_mut())
+        {
+            more.insert("judges".to_owned(), judges);
+        }
+        with(summary(&self.names, run), more)
     }
 
     /// `event` as its line, after the collector has seen it (a `testFinished` line reads the

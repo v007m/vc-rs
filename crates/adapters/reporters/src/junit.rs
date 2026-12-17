@@ -94,7 +94,8 @@ fn case(file: &str, view: &TestView) -> String {
 }
 
 /// The test's `name`, then each score's value, verdict, scorer and reason under
-/// `score.<label>` (D1208), the last attempt's.
+/// `score.<label>` (D1208), with a model score's model, rubric hash and whether it was cached
+/// (D1248), the last attempt's.
 fn case_properties(view: &TestView) -> Vec<Option<(String, String)>> {
     let scored =
         view.checks().filter_map(|check| Some((score_view::label(&check.key).to_owned(), check.score.clone()?)));

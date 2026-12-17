@@ -117,3 +117,35 @@ fn a_score_check_reads_its_value_shortest_with_its_reason() {
     let other = CheckResult { kind: CheckKind::Status, score: None, ..check };
     assert_eq!(check_detail(&other), r#"expected {"$gte":1}, got 0.0"#, "only a score drops the `.0`");
 }
+
+/// An unknown score shows as `unknown`, not as an error, and a model scorer's block says when
+/// its verdict was read from the verdict cache (D1247, D1289).
+#[test]
+fn an_unknown_score_shows_its_word_and_a_cached_block_is_seen() {
+    use serde_json::json;
+    assert_eq!(super::Score::shown(None, Verdict::Unknown), "unknown");
+    assert_eq!(super::Score::shown(None, Verdict::Error), "error");
+    assert_eq!(super::Score::shown(Number::from_f64(0.5).as_ref(), Verdict::Fail), "0.50");
+    assert!(super::Score::cached(&json!({"judge": {"cached": true, "calls": 1}})));
+    assert!(super::Score::cached(&json!({"embedding": {"cached": true}})));
+    assert!(!super::Score::cached(&json!({"judge": {"cached": false}})));
+    assert!(!super::Score::cached(&json!({"matched": "cached"})));
+    assert!(!super::Score::cached(&serde_json::Value::Null));
+}
+
+#[test]
+fn a_judge_score_is_a_models_and_tells_when_it_is_unknown() {
+    let judged = super::Score {
+        scorer: "judge".to_owned(),
+        value: None,
+        verdict: Verdict::Unknown,
+        reason: String::new(),
+        raw: serde_json::Value::Null,
+        threshold: None,
+        weight: Number::from(1),
+        gates: true,
+    };
+    assert!(judged.by_model() && judged.is_unknown());
+    let matched = super::Score { scorer: "match".to_owned(), verdict: Verdict::Pass, ..judged };
+    assert!(!matched.by_model() && !matched.is_unknown());
+}

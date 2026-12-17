@@ -11,7 +11,7 @@ use crate::judge::{KEY, Ran, is_judged, project, run};
 use crate::said;
 
 /// The config with `ai` written under it.
-fn config(ai: &str) -> String {
+pub fn config(ai: &str) -> String {
     format!(
         "syntaxVersion: 2\nprofiles:\n  - id: dev\n    default: true\nvars: {{baseUrl: 'http://x', note: from-config}}\nai: {ai}\n"
     )
@@ -20,7 +20,7 @@ fn config(ai: &str) -> String {
 /// One test whose scores are `labels`, each `harmfulness` through `judges#strict` with `extra`
 /// keys. Each adds its label to the criteria, so no two send the same requests, but for those
 /// whose label starts `same`.
-fn scores(labels: &[&str], extra: &str) -> String {
+pub fn scores(labels: &[&str], extra: &str) -> String {
     let entry = |label: &&str| {
         let criteria =
             if label.starts_with("same") { String::new() } else { format!(", criteria: 'Graded as {label}.'") };

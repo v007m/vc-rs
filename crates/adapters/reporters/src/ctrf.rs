@@ -1,6 +1,8 @@
 //! The canonical result (D43): a CTRF document, with what CTRF has no field for (lifecycle,
 //! failed teardown blocks, blocked-by, checks with their source lines) under its `extra`
-//! objects. A failed teardown block changes no count (D304).
+//! objects. A failed teardown block changes no count (D304). An `unknown` score holds, so its
+//! test keeps its status; the score says `unknown` under the test's checks, and the run's
+//! `judges` totals count it (D1295).
 
 use std::collections::BTreeMap;
 
@@ -9,6 +11,7 @@ use serde_json::Value;
 use vc_interfaces::{Artifact, ReportError};
 use vc_model::TestStatus;
 
+use crate::judges::JudgeTally;
 use crate::teardown::TeardownView;
 use crate::view::TestView;
 use crate::view::{AbandonedView, CheckView, CleanupView, ExchangeView, FailureView, RunFacts, StepView};
@@ -92,6 +95,9 @@ struct RunExtra<'a> {
     abandoned: &'a [AbandonedView],
     teardown_failures: &'a [TeardownView],
     setup_failures: &'a [TeardownView],
+    /// The run's model score totals (D1294), when it had a model score.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    judges: Option<JudgeTally>,
 }
 
 #[derive(Serialize)]
@@ -165,6 +171,7 @@ fn extra(snapshot: &RunSnapshot) -> RunExtra<'_> {
         abandoned: &snapshot.abandoned,
         teardown_failures: &snapshot.teardown_failures,
         setup_failures: &snapshot.setup_failures,
+        judges: Some(JudgeTally::of_snapshot(snapshot)).filter(JudgeTally::ran),
     }
 }
 

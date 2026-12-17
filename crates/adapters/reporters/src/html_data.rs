@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 use vc_model::Location;
 
+use crate::judges::JudgeTally;
 use crate::score_view::ScoreView;
 use crate::view::{CheckView, ExchangeView, RunSnapshot, TestView};
 use crate::{encode, text};
@@ -45,7 +46,8 @@ fn files(snapshot: &RunSnapshot) -> Vec<String> {
     files
 }
 
-/// The run, its totals, lifecycle and failed teardown blocks (D304), and its files; a profile
+/// The run, its totals, lifecycle and failed teardown blocks (D304), its files, and its model
+/// score totals (`judges`, null when it had no model score; D1294); a profile
 /// or file with a `name` is shown with it: `dev "Local dev"`, `users.crud — Users CRUD`.
 fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
     let run = &snapshot.run;
@@ -68,6 +70,7 @@ fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
         "setupFailures": snapshot.setup_failures,
         "files": files,
         "shardSize": SHARD,
+        "judges": JudgeTally::of_snapshot(snapshot).to_json(),
     })
 }
 

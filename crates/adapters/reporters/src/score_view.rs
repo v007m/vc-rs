@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
-use vc_model::{CheckResult, Score};
+use vc_model::{CheckResult, Score, Verdict};
 
 /// What a scorer made of a call's answer, and the entry it was judged by.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,30 +43,55 @@ impl ScoreView {
         }
     }
 
-    /// `citesPolicy 1.00 ✓`, `closeToReference 0.82 (measured)`, `usesOrderTool 0.00 ✕`.
+    /// `citesPolicy 1.00 ✓`, `closeToReference 0.82 (measured)`, `usesOrderTool 0.00 ✕`,
+    /// `grounded unknown ?` (D1247), with ` cached` after a verdict read from the verdict cache
+    /// (D1289).
     fn shown(&self, label: &str) -> String {
-        let value = Score::rounded(self.value.as_ref());
-        let mark = match (self.gates, self.verdict.as_str()) {
-            (false, _) => "(measured)",
-            (true, "pass") => "✓",
-            (true, _) => "✕",
+        let value = Score::shown(self.value.as_ref(), self.verdict());
+        let mark = match (self.verdict(), self.gates) {
+            (Verdict::Unknown, _) => "?",
+            (_, false) => "(measured)",
+            (Verdict::Pass, true) => "✓",
+            (_, true) => "✕",
         };
-        format!("{label} {value} {mark}")
+        let cached = if Score::cached(&self.raw) { " cached" } else { "" };
+        format!("{label} {value} {mark}{cached}")
+    }
+
+    /// Whether the score is `unknown`, which the console shows in the warning colour.
+    fn is_unknown(&self) -> bool {
+        self.verdict() == Verdict::Unknown
+    }
+
+    /// The verdict word read back; any other reads as `error`.
+    fn verdict(&self) -> Verdict {
+        VERDICTS.into_iter().find(|verdict| verdict.key() == self.verdict).unwrap_or(Verdict::Error)
     }
 
     /// The `JUnit` properties of the score written under `label`: `score.<label>` is its value
     /// in its shortest form (`0`, `0.82`; empty when it has none), then its verdict, scorer and
-    /// reason.
-    pub fn properties(&self, label: &str) -> [(String, String); 4] {
+    /// reason; a model score's (D1248) adds its model, rubric hash and whether it was cached.
+    pub fn properties(&self, label: &str) -> Vec<(String, String)> {
         let value = self.value.as_ref().and_then(Number::as_f64).map(|value| value.to_string()).unwrap_or_default();
-        [
+        let mut pairs = vec![
             (format!("score.{label}"), value),
             (format!("score.{label}.verdict"), self.verdict.clone()),
             (format!("score.{label}.scorer"), self.scorer.clone()),
             (format!("score.{label}.reason"), self.reason.clone()),
-        ]
+        ];
+        let block = self.raw.as_object().and_then(|raw| raw.values().next()).and_then(Value::as_object);
+        let Some(block) = block.filter(|block| block.contains_key("cached")) else { return pairs };
+        for key in ["model", "rubricHash"] {
+            let text = block.get(key).and_then(Value::as_str);
+            pairs.extend(text.map(|text| (format!("score.{label}.{key}"), text.to_owned())));
+        }
+        pairs.push((format!("score.{label}.cached"), Score::cached(&self.raw).to_string()));
+        pairs
     }
 }
+
+/// Every verdict, to read a word back.
+const VERDICTS: [Verdict; 4] = [Verdict::Pass, Verdict::Fail, Verdict::Unknown, Verdict::Error];
 
 /// The label a `scores` check is written under: `citesPolicy` for `scores.citesPolicy`.
 pub fn label(key: &str) -> &str {
@@ -95,10 +120,12 @@ pub fn of_checks<'a>(checks: impl Iterator<Item = &'a CheckResult>) -> Vec<(Stri
     latest(scores)
 }
 
-/// `scores  citesPolicy 1.00 ✓ · closeToReference 0.82 (measured)`; `None` when there are none.
-pub fn line(scores: &[(String, ScoreView)]) -> Option<String> {
-    let shown: Vec<String> = scores.iter().map(|(label, score)| score.shown(label)).collect();
-    (!shown.is_empty()).then(|| format!("scores  {}", shown.join(" · ")))
+/// `scores  citesPolicy 1.00 ✓ · closeToReference 0.82 (measured)`, each part through `paint`,
+/// told whether it is an unknown score's; `None` when there are none.
+pub fn line(scores: &[(String, ScoreView)], paint: impl Fn(&str, bool) -> String) -> Option<String> {
+    let shown: Vec<String> =
+        scores.iter().map(|(label, score)| paint(&score.shown(label), score.is_unknown())).collect();
+    (!shown.is_empty()).then(|| format!("{}{}", paint("scores  ", false), shown.join(&paint(" · ", false))))
 }
 
 #[cfg(test)]

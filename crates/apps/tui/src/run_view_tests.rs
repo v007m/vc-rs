@@ -55,9 +55,39 @@ fn a_score_check_shows_its_value_after_its_label_and_its_reason_under_it() {
         line: Some(9),
         detail: Some("expected {\"$gte\":0.75}, got 0.5 (2 of 4 terms)".to_owned()),
         score: Some("0.50".to_owned()),
+        unknown: false,
+        critique: None,
     };
     let lines: Vec<String> = check_lines(&check).iter().map(text).collect();
     assert_eq!(lines, ["✕ scores.citesPolicy 0.50 :9", "    expected {\"$gte\":0.75}, got 0.5 (2 of 4 terms)"]);
     let measured = CheckLine { passed: true, detail: None, score: Some("0.82 measured".to_owned()), ..check };
     assert_eq!(check_lines(&measured).iter().map(text).collect::<Vec<_>>(), ["✓ scores.citesPolicy 0.82 measured :9"]);
+}
+
+#[test]
+fn an_unknown_score_is_marked_and_a_held_judge_score_shows_its_critique() {
+    let unknown = CheckLine {
+        passed: true,
+        label: "scores.grounded".to_owned(),
+        line: Some(12),
+        detail: None,
+        score: Some("unknown".to_owned()),
+        unknown: true,
+        critique: Some("unknown: the run's judge budget is spent: 2 of 2 calls (judges#strict)".to_owned()),
+    };
+    let lines = check_lines(&unknown);
+    let shown: Vec<String> = lines.iter().map(text).collect();
+    assert_eq!(
+        shown,
+        ["? scores.grounded unknown :12", "    unknown: the run's judge budget is spent: 2 of 2 calls (judges#strict)"]
+    );
+    assert_eq!(lines[0].spans[0].style, crate::theme::WARN, "the mark is a warning's");
+    let cached = CheckLine {
+        unknown: false,
+        score: Some("1.00 cached".to_owned()),
+        critique: Some("pass: polite and plain. (judges#strict)".to_owned()),
+        ..unknown
+    };
+    let shown: Vec<String> = check_lines(&cached).iter().map(text).collect();
+    assert_eq!(shown, ["✓ scores.grounded 1.00 cached :12", "    pass: polite and plain. (judges#strict)"]);
 }

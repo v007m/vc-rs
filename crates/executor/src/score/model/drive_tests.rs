@@ -4,7 +4,7 @@ use vc_model::{CheckKind, CheckResult, Origin, RubricInput, RubricOutput, Score,
 use super::super::judge::RubricJudge;
 use super::super::judge::testing::rubric;
 use super::super::{ModelInput, ModelScorer};
-use super::{detailed, unweighed};
+use super::{detailed, over_budget, unjudged, unweighed};
 use crate::action::Reply;
 use crate::score::Scored;
 use crate::{AiAnswer, AiUsage, Redactor, fixture};
@@ -97,4 +97,15 @@ fn a_critique_quoting_a_secret_reaches_the_report_masked_and_cut() {
     assert!(!reason.contains(secret) && reason.contains("••••"), "{reason}");
     let cut = reason.strip_prefix("fail: ").and_then(|reason| reason.strip_suffix(" (judges#strict)")).unwrap();
     assert!(cut.ends_with('…') && cut.chars().count() <= 1001, "{} characters", cut.chars().count());
+}
+
+#[test]
+fn a_score_the_budget_refused_says_so_in_its_block() {
+    let refused = over_budget(unjudged("judge", "the run's judge budget is spent: 2 of 2 calls", "judges#strict"));
+    let Scored::Unknown { reason, raw } = refused else { panic!("a refused score is unknown") };
+    assert_eq!(reason, "unknown: the run's judge budget is spent: 2 of 2 calls (judges#strict)");
+    assert_eq!((&raw["judge"]["budgetSpent"], &raw["judge"]["calls"]), (&json!(true), &json!(0)));
+    let load = unjudged("judge", "model scores are not judged in a load run", "judges#strict");
+    let Scored::Unknown { raw, .. } = load else { panic!("a load run's score is unknown") };
+    assert_eq!(raw["judge"].get("budgetSpent"), None, "only the budget marks a score spent");
 }

@@ -185,19 +185,25 @@ fn detail_pane(test: Option<&Finished>) -> Paragraph<'static> {
     Paragraph::new(lines).block(theme::pane(&clean(&test.label))).wrap(Wrap { trim: false })
 }
 
-/// `✕ status :5`, or `✓ scores.citesPolicy 0.82 :9` with a score's value, then why it failed.
+/// `✕ status :5`, or `✓ scores.citesPolicy 0.82 :9` with a score's value (`? … unknown` in the
+/// warning colour, D1247), then why it failed, or a judge's critique when it held (D1249).
 fn check_lines(check: &CheckLine) -> Vec<Line<'static>> {
-    let (mark, style) = if check.passed { ("✓", theme::PASS) } else { ("✕", theme::FAIL) };
+    let (mark, style) = match (check.unknown, check.passed) {
+        (true, _) => ("?", theme::WARN),
+        (false, true) => ("✓", theme::PASS),
+        (false, false) => ("✕", theme::FAIL),
+    };
     let line = check.line.map(|line| format!(" :{line}")).unwrap_or_default();
     let score = check.score.as_ref().map(|score| format!(" {score}")).unwrap_or_default();
     let head = Line::from(vec![
         Span::styled(format!("{mark} "), style),
         Span::raw(check.label.clone()),
-        Span::styled(score, theme::DIM),
+        Span::styled(score, if check.unknown { theme::WARN } else { theme::DIM }),
         Span::styled(line, theme::DIM),
     ]);
     let why = check.detail.clone().map(|detail| Line::styled(format!("    {detail}"), theme::FAIL));
-    std::iter::once(head).chain(why).collect()
+    let critique = check.critique.clone().map(|critique| Line::styled(format!("    {critique}"), theme::DIM));
+    std::iter::once(head).chain(why).chain(critique).collect()
 }
 
 /// The latest requests that fit in `height`, newest last.

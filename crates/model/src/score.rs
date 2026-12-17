@@ -267,7 +267,8 @@ pub struct Score {
     pub value: Option<Number>,
     /// How it went against the threshold in force.
     pub verdict: Verdict,
-    /// Why, in a line; it quotes what was expected, never the answer.
+    /// Why, in a line; a deterministic scorer's quotes what was expected, never the answer, and a
+    /// judge's holds its critique, masked and cut to 1000 characters (D1249).
     pub reason: String,
     /// The scorer's detail, such as which expected call matched.
     #[serde(serialize_with = "crate::json_text::out", deserialize_with = "crate::json_text::read")]
@@ -288,6 +289,33 @@ impl Score {
     #[must_use]
     pub fn rounded(value: Option<&Number>) -> String {
         value.and_then(Number::as_f64).map_or_else(|| "error".to_owned(), |value| format!("{value:.2}"))
+    }
+
+    /// A score's value as a chip shows it: [`Score::rounded`], but `unknown` for a judge that
+    /// could not tell (D1247), which has no value and is no error.
+    #[must_use]
+    pub fn shown(value: Option<&Number>, verdict: Verdict) -> String {
+        if verdict == Verdict::Unknown { Verdict::Unknown.key().to_owned() } else { Self::rounded(value) }
+    }
+
+    /// Whether a model gave the score: a `judge` or `embedding` entry's (D1232).
+    #[must_use]
+    pub fn by_model(&self) -> bool {
+        ScorerName::from_key(&self.scorer).is_some_and(ScorerName::is_model)
+    }
+
+    /// Whether the scorer could not tell (D1247).
+    #[must_use]
+    pub fn is_unknown(&self) -> bool {
+        self.verdict == Verdict::Unknown
+    }
+
+    /// Whether `raw`, a score's detail, says its verdict came from the verdict cache: a model
+    /// scorer's block (`judge`, `embedding`) carries `cached: true` (D1289).
+    #[must_use]
+    pub fn cached(raw: &Value) -> bool {
+        let blocks = raw.as_object().into_iter().flat_map(serde_json::Map::values);
+        blocks.filter_map(|block| block.get("cached")).any(|cached| cached.as_bool() == Some(true))
     }
 }
 

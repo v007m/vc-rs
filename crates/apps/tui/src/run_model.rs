@@ -3,7 +3,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use vc_engine::{CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, TestResult, TestStatus, Totals};
+use vc_engine::{
+    CheckResult, Event, Exchange, Names, OwnerKey, RunFeed, RunReport, Score, TestResult, TestStatus, Totals,
+};
 
 use crate::theme::{clean, first_line};
 
@@ -37,10 +39,19 @@ pub struct CheckLine {
     pub line: Option<u32>,
     /// Why it failed: the expected and actual values, or the error it hit.
     pub detail: Option<String>,
-    /// A `scores` check's value: `0.82`, `0.82 measured` for an entry that does not gate, or
-    /// `error` (D1208).
+    /// A `scores` check's value: `0.82`, `0.82 measured` for an entry that does not gate,
+    /// `unknown` or `error` (D1208, D1247), with ` cached` after a verdict read from the verdict
+    /// cache (D1289).
     pub score: Option<String>,
+    /// Whether its score is `unknown`, which is marked `?` in the warning colour.
+    pub unknown: bool,
+    /// A model score's reason, which holds the judge's critique, when the check held (a failed
+    /// check's `detail` has it): masked by the run, and cut to [`CRITIQUE_CHARS`] (D1249).
+    pub critique: Option<String>,
 }
+
+/// The most characters of a judge's critique the detail shows (D1249).
+pub const CRITIQUE_CHARS: usize = 1000;
 
 /// One finished test instance.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -235,11 +246,31 @@ fn finished(names: &Names, result: &TestResult, checks: Vec<CheckLine>) -> Finis
 fn check_line(names: &Names, check: &CheckResult) -> CheckLine {
     let line = names.location(check.span).map(|at| at.line);
     let detail = (!check.passed).then(|| clean(&vc_engine::check_detail(check)));
-    let score = check.score.as_ref().map(|score| {
-        let value = vc_engine::Score::rounded(score.value.as_ref());
-        if score.gates { value } else { format!("{value} measured") }
-    });
-    CheckLine { passed: check.passed, label: clean(&vc_engine::check_label(check)), line, detail, score }
+    let score = check.score.as_ref();
+    CheckLine {
+        passed: check.passed,
+        label: clean(&vc_engine::check_label(check)),
+        line,
+        detail,
+        score: score.map(score_text),
+        unknown: score.is_some_and(Score::is_unknown),
+        critique: score.filter(|score| check.passed && score.by_model()).map(|score| cut(&clean(&score.reason))),
+    }
+}
+
+/// `0.82`, `0.82 measured`, `unknown`, `error`, then ` cached` for a verdict from the cache.
+fn score_text(score: &Score) -> String {
+    let value = Score::shown(score.value.as_ref(), score.verdict);
+    let value = if score.gates { value } else { format!("{value} measured") };
+    if Score::cached(&score.raw) { format!("{value} cached") } else { value }
+}
+
+/// `text` cut to [`CRITIQUE_CHARS`] characters, with `…` when cut.
+fn cut(text: &str) -> String {
+    match text.char_indices().nth(CRITIQUE_CHARS) {
+        Some((at, _)) => format!("{}…", &text[..at]),
+        None => text.to_owned(),
+    }
 }
 
 fn request_line(exchange: &Exchange, by: &str) -> RequestLine {
@@ -259,3 +290,7 @@ fn request_line(exchange: &Exchange, by: &str) -> RequestLine {
         by: clean(by),
     }
 }
+
+#[cfg(test)]
+#[path = "run_model_tests.rs"]
+mod tests;
