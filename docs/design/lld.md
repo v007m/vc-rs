@@ -814,7 +814,12 @@ pub enum MatcherArg { Value(TemplateValue), Duration(Duration), Size(Size), Rang
 /// `expect.scores` (D1192–D1197, `model/src/score.rs`): each label is a `Check { kind: Score, target: [label], matcher: Matcher::Score(Box<ScoreSpec>) }`,
 /// merged by label as `cel` is. `ScorerName` (nine built-ins, `ALL`, `key`, `from_key`) has a `ScorerKeys` data table:
 /// its own keys, the required ones, its `mode` words (D1212) and the default `of` (`ai.text` or `ai.toolCalls`).
-pub struct ScoreSpec { pub scorer: ScorerName, pub of: TemplateValue, pub config: IndexMap<String, TemplateValue>, pub threshold: Option<Number>, pub weight: Number } // gates(): threshold and weight != 0
+/// A scorer plugin's scorer (D1407, `model/src/plugin_score.rs`) is the `ScorerName::Plugin` facet (key `plugin`, not in `ALL`,
+/// never from `from_key`; `ScorerKeys.plugin`, `settles_later()` as the model scorers do, category `/plugin/categories/*`) with
+/// `ScoreSpec.plugin: Some(PluginScoreRef { plugin, name, of: PluginScorerOf })`; `ScoreSpec::name()` is the written scorer, which
+/// `Score.scorer`, the plan's matcher label and the settled score carry. `Score::by_plugin()` is a scorer no built-in names, and
+/// `Score::category_pointer()` its scorer's pointer, a plugin's when none; a plugin pointer that finds nothing reads the verdict word (D1411).
+pub struct ScoreSpec { pub scorer: ScorerName, pub of: TemplateValue, pub config: IndexMap<String, TemplateValue>, pub threshold: Option<Number>, pub weight: Number, pub model: Option<ModelRef>, pub plugin: Option<PluginScoreRef> } // gates(): threshold and weight != 0
 pub enum Verdict { Pass, Fail, Unknown, Error }   // Unknown only from E6's judge (D1207)
 /// `CheckResult::score`, set only on a `scores` check; wire `Check.score` (`message Score`, `ScoreVerdict`, `raw` as JSON text; D1208).
 pub struct Score { pub scorer: String, pub value: Option<Number>, pub verdict: Verdict, pub reason: String, pub raw: Value, pub threshold: Option<Number>, pub weight: Number, pub gates: bool }
@@ -2025,7 +2030,8 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V2324 | warning | `vc check`: a recording in `mocks/<fileId>.yaml` names a file or api the project lacks, so `vc mock` never answers with it (D1001) | — |
 | V2325 | error | A `callback:<id>` function (tier 3) outside an SDK overlay sent to `vc sdk serve`: in a file on disk, `.vibranium/build/` included, in the config or in a `redact` rule, or with an id that is not 1 to 64 letters, digits, `_`, `.` or `-` (D1070, D1071) | — |
 | V2326 | error | The block of an api of a type a ready plugin adds breaks the JSON Schema its installed manifest gives the type, but at a `${…}`, `$cel` or `$extend` value or under one (D1165) | — |
-| V2327 | error | A plugin type's block names a `${secret.X}` that `vibranium.lock` does not grant the plugin (D1164) | — |
+| V2327 | error | A plugin type's block names a `${secret.X}` that `vibranium.lock` does not grant the plugin (D1164), or a score entry whose scorer a scorer plugin adds names any `${secret.X}`, since its inputs reach the plugin masked (D1400) | — |
+| V2328 | error | A score entry whose scorer a ready scorer plugin adds breaks the JSON Schema its installed manifest gives the scorer, but at a `${…}` value or under one (D1399) | — |
 | V3101 | error | No profile defined, or no active profile for this run | — (help: add `profiles:` with one profile marked `default: true`) |
 | V3102 | error | More than one default profile | — |
 | V3103 | error | `skip` without a reason | — (suggested: write a reason in place of `true`) |
@@ -2118,6 +2124,7 @@ Codes are stable once released: a code is never reused for a different problem, 
 | V5154 | warning | The model called a tool no `tools` entry answers, or its arguments were not JSON, missing an argument a result reads, or over 64 KiB; it got an error result and the conversation goes on (D1358, D1360) | — |
 | V5155 | warning | A tool's result could not be made: a `call:` tool's transport, status or checks failed, the active profiles' `agents.call` does not allow its api's effect, its result did not render or was over 256 KiB; the model got an error result and the conversation goes on (D1359, D1375) | — |
 | V5156 | failure | The conversation could not go on: the next request could not be built or is over 8 MiB, more than 32 calls in a turn or 256 in the conversation (D1353, D1366); E8b adds the simulated user failing or its budget refused | — |
+| V5157 | error | A scorer plugin's `scorer/score` result is not a score: not an object, neither `score` nor `verdict`, a `score` outside 0 to 1, or a `reason`, `categories` or `cost` of the wrong kind; the entry's verdict is `error` (D1403) | — |
 V2007, V3205, V3206, V3207, V3208, V5128 and V5129 are retired (D851, D846, D855, D921); their numbers are not reused.
 
 V3204 is new: the skip-reason example that silently lost `see #212` showed that an unquoted `  # ` inside a value is an easy mistake, and the parser can see it (a comment that starts mid-value on a line whose value looks cut). The parser flags a one-line plain value that resolves to text, followed by `  #` when the `#` is directly followed by a non-space (`#212`) or the value ends with a comma; typed values (`retries: 3 #max`, `enabled: true #flag`) are never flagged. The fix double-quotes the value and the comment together; it is a suggestion, not a certain fix, because the `#` may really start a comment.

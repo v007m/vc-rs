@@ -22,7 +22,7 @@ pub fn scored(judge: &Judge<'_>, spec: &ScoreSpec) -> (Score, Option<Number>) {
 /// `unknown` or `error` as the scorer says; an error keeps the entry's threshold only.
 pub fn settled(spec: &ScoreSpec, scored: Scored, threshold: f64) -> (Score, Option<Number>) {
     let base = |verdict, reason| Score {
-        scorer: spec.scorer.key().to_owned(),
+        scorer: spec.name().to_owned(),
         value: None,
         verdict,
         reason,

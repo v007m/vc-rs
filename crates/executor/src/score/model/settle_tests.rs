@@ -14,6 +14,7 @@ fn spec(threshold: Option<f64>, weight: u8) -> ScoreSpec {
         threshold: threshold.and_then(Number::from_f64),
         weight: weight.into(),
         model: None,
+        plugin: None,
     }
 }
 
@@ -74,4 +75,16 @@ fn an_error_fails_a_gating_entry_with_v5146_and_only_reports_a_measured_one() {
     assert_eq!(gating.expected, json!({"$gte": 1.0}));
     let measured = settled(&spec(None, 1), error(), f64::NAN);
     assert_eq!((measured.passed, measured.code, measured.expected), (true, None, Value::Null));
+}
+
+#[test]
+fn a_plugin_score_is_named_after_its_scorer_not_the_plugin_facet() {
+    let plugin = vc_model::PluginScoreRef {
+        plugin: "guard".to_owned(),
+        name: "toxicity".to_owned(),
+        of: vc_model::PluginScorerOf::Text,
+    };
+    let entry = ScoreSpec { scorer: ScorerName::Plugin, plugin: Some(plugin), ..spec(Some(0.5), 1) };
+    let result = settled(&entry, value(0.9), 0.5);
+    assert_eq!(result.score.map(|score| score.scorer).as_deref(), Some("toxicity"));
 }

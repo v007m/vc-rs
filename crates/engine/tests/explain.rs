@@ -61,7 +61,7 @@ const ON_DISK: [Code; 4] = [Code::V2011, Code::V2012, Code::V3107, Code::V3108];
 
 /// The codes about what an installed plugin's manifest asks for and `vibranium.lock` grants, which
 /// a page's project cannot hold: the engine e2e tests report them (`plugin_types`).
-const INSTALLED: [Code; 2] = [Code::V2326, Code::V2327];
+const INSTALLED: [Code; 3] = [Code::V2326, Code::V2327, Code::V2328];
 
 /// Whether `found` is about an `http.tls` file a page's project cannot hold: a `{$file}` that is
 /// not in the project (V2004, D875), or one the run cannot read (V2011).

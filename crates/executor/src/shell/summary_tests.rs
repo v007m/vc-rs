@@ -18,7 +18,15 @@ use crate::fixture::{Fixture, literal, span};
 fn scored(answer: &str) -> Check {
     let config = std::iter::once(("value".to_owned(), TemplateValue::String(literal("Paris")))).collect();
     let of = TemplateValue::String(literal(answer));
-    let spec = ScoreSpec { scorer: ScorerName::Match, of, config, threshold: None, weight: 1.into(), model: None };
+    let spec = ScoreSpec {
+        scorer: ScorerName::Match,
+        of,
+        config,
+        threshold: None,
+        weight: 1.into(),
+        model: None,
+        plugin: None,
+    };
     let target = Some(Path { segments: vec![Segment::Key("capital".to_owned())] });
     let origin = Origin::Action(vc_model::ActionId::new(0));
     Check { kind: CheckKind::Score, target, matcher: Matcher::Score(Box::new(spec)), origin, span: span() }

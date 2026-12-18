@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Number, Value};
-use vc_model::{CheckKind, CheckResult, Score, ScorerName, Segment, Verdict, scalar_text};
+use vc_model::{CheckKind, CheckResult, Score, Segment, Verdict, scalar_text};
 
 use super::job::{CallSample, InstanceSamples, LabelSample};
 use crate::IterationCall;
@@ -92,13 +92,16 @@ fn mean(found: &[LabelSample]) -> Option<Number> {
 /// The score's categories (D1309, D1331): what its scorer's pointer finds in `raw`, a null as
 /// `none`; its verdict word when the scorer has no pointer.
 fn categories(score: &Score) -> Vec<String> {
-    let pointer = ScorerName::from_key(&score.scorer).map_or("", |name| name.keys().category);
+    let pointer = score.category_pointer();
     if pointer.is_empty() {
         return vec![score.verdict.key().to_owned()];
     }
     let words: Vec<&str> = pointer.split('/').skip(1).collect();
     let mut found = Vec::new();
     at(&score.raw, &words, &mut found);
+    if found.is_empty() && score.by_plugin() {
+        return vec![score.verdict.key().to_owned()];
+    }
     found.into_iter().map(|value| if value.is_null() { NONE.to_owned() } else { scalar_text(value) }).collect()
 }
 

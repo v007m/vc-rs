@@ -51,8 +51,15 @@ fn exact(fixture: &Fixture, call: ActionId, value: &str) -> Check {
     let target = Some(Path { segments: vec![Segment::Key("exact".to_owned())] });
     let config = std::iter::once(("value".to_owned(), TemplateValue::String(fixture::literal(value)))).collect();
     let of = fixture.value("${response.ai.text}");
-    let spec =
-        ScoreSpec { scorer: ScorerName::Match, of, config, threshold: Some(1.into()), weight: 1.into(), model: None };
+    let spec = ScoreSpec {
+        scorer: ScorerName::Match,
+        of,
+        config,
+        threshold: Some(1.into()),
+        weight: 1.into(),
+        model: None,
+        plugin: None,
+    };
     Check {
         kind: CheckKind::Score,
         target,

@@ -1,8 +1,8 @@
 use indexmap::IndexMap;
 use serde_json::Number;
 
-use super::{ScoreSpec, ScorerName, Verdict};
-use crate::TemplateValue;
+use super::{Score, ScoreSpec, ScorerName, Verdict};
+use crate::{PluginScoreRef, PluginScorerOf, TemplateValue};
 
 #[test]
 fn every_scorer_is_listed_once_and_read_back_from_its_key() {
@@ -18,12 +18,15 @@ fn every_scorer_is_listed_once_and_read_back_from_its_key() {
         | ScorerName::Choice
         | ScorerName::Judge
         | ScorerName::Embedding => ScorerName::ALL.iter().filter(|other| **other == scorer).count(),
+        ScorerName::Plugin => 0,
     };
     for scorer in ScorerName::ALL {
         assert_eq!((listed(scorer), ScorerName::from_key(scorer.key())), (1, Some(scorer)), "{scorer:?}");
     }
     assert_eq!(ScorerName::from_key("contains"), None, "the plan's `contains` is `match` with `mode: contains`");
     assert_eq!(ScorerName::from_key("ToolCalls"), None, "keys are case-sensitive");
+    assert_eq!(ScorerName::from_key(ScorerName::Plugin.key()), None, "the plugin facet is never written (D1407)");
+    assert!(!ScorerName::ALL.contains(&ScorerName::Plugin));
 }
 
 #[test]
@@ -59,6 +62,7 @@ fn spec(threshold: Option<f64>, weight: f64) -> ScoreSpec {
         threshold: threshold.map(number),
         weight: number(weight),
         model: None,
+        plugin: None,
     }
 }
 
@@ -148,4 +152,49 @@ fn a_judge_score_is_a_models_and_tells_when_it_is_unknown() {
     assert!(judged.by_model() && judged.is_unknown());
     let matched = super::Score { scorer: "match".to_owned(), verdict: Verdict::Pass, ..judged };
     assert!(!matched.by_model() && !matched.is_unknown());
+}
+
+#[test]
+fn a_plugin_score_settles_later_takes_no_built_in_key_and_reads_its_plugin_s_categories() {
+    let keys = ScorerName::Plugin.keys();
+    assert_eq!((keys.allowed, keys.required, keys.of), (&[][..], &[][..], None));
+    assert_eq!(keys.category, "/plugin/categories/*");
+    assert!(ScorerName::Plugin.settles_later() && !ScorerName::Plugin.is_model());
+    let later: Vec<_> = ScorerName::ALL.into_iter().filter(|scorer| scorer.settles_later()).collect();
+    assert_eq!(later, [ScorerName::Judge, ScorerName::Embedding], "every model scorer settles later, as before");
+}
+
+#[test]
+fn a_plugin_entry_is_named_after_its_scorer_and_reads_back_from_json() {
+    let plugin = PluginScoreRef { plugin: "guard".to_owned(), name: "toxicity".to_owned(), of: PluginScorerOf::Text };
+    let entry = ScoreSpec { scorer: ScorerName::Plugin, plugin: Some(plugin), ..spec(Some(0.5), 1.0) };
+    assert_eq!(entry.name(), "toxicity");
+    assert_eq!(spec(None, 1.0).name(), "match");
+    let text = serde_json::to_string(&entry).unwrap_or_default();
+    assert_eq!(serde_json::from_str::<ScoreSpec>(&text).ok(), Some(entry));
+    let built_in = serde_json::to_string(&spec(None, 1.0)).unwrap_or_default();
+    let older = built_in.replace(r#","plugin":null"#, "");
+    assert_ne!(older, built_in, "an older program has no `plugin`");
+    assert_eq!(serde_json::from_str::<ScoreSpec>(&older).ok(), Some(spec(None, 1.0)));
+}
+
+#[test]
+fn a_score_from_a_scorer_no_built_in_names_is_a_plugin_s_with_the_plugin_s_category_pointer() {
+    let score = |scorer: &str| Score {
+        scorer: scorer.to_owned(),
+        value: None,
+        verdict: Verdict::Error,
+        reason: String::new(),
+        raw: serde_json::Value::Null,
+        threshold: None,
+        weight: Number::from(1),
+        gates: true,
+    };
+    assert!(score("toxicity").by_plugin() && !score("toxicity").by_model(), "an errored one too: its raw is null");
+    assert_eq!(score("toxicity").category_pointer(), "/plugin/categories/*");
+    assert!(!score("judge").by_plugin());
+    assert_eq!(score("judge").category_pointer(), "/judge/samples/*/verdict");
+    assert_eq!(score("choice").category_pointer(), "/extracted");
+    assert_eq!(score("match").category_pointer(), "");
+    assert!(Score::cached(&serde_json::json!({"plugin": {"cached": true}})));
 }

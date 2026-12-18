@@ -60,11 +60,11 @@ const RESERVED = new Set([]);
 
 /**
  * The codes about what an installed plugin's manifest asks for and `vibranium.lock` grants, as
- * `INSTALLED` in `crates/engine/tests/explain.rs`, and V5142, a run-time check of the same grant: a
- * page's project cannot hold them, so both examples are left out of the docs check, and the
- * engine's e2e tests report the code.
+ * `INSTALLED` in `crates/engine/tests/explain.rs`, V5142, a run-time check of the same grant, and
+ * V5157, a scorer plugin's answer: a page's project cannot hold them, so both examples are left
+ * out of the docs check, and the engine's e2e tests report the code.
  */
-const INSTALLED = new Set(['V2326', 'V2327', 'V5142']);
+const INSTALLED = new Set(['V2326', 'V2327', 'V2328', 'V5142', 'V5157']);
 
 /** A V1–V3 code is reported by `vc check`, so `explain.rs` holds its wrong example to it. */
 const checked = (code) =>

@@ -1,5 +1,5 @@
-//! Plugin scorers (D1395, D1398): the kind of value a scorer plugin's scorer scores, as its
-//! manifest's `of` names it.
+//! Plugin scorers (D1395, D1398, D1407): the kind of value a scorer plugin's scorer scores, as
+//! its manifest's `of` names it, and the plugin and scorer an entry names.
 
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +57,22 @@ impl PluginScorerOf {
             Self::Value | Self::Image | Self::Audio => None,
         }
     }
+}
+
+/// The scorer plugin and scorer a [`crate::ScorerName::Plugin`] entry names (D1407): the run
+/// finds the plugin's host by `plugin`, asks it to score as `name`, and sends `of` as its kind.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct PluginScoreRef {
+    /// The plugin's ID: `toxicity`.
+    pub plugin: String,
+    /// The scorer's name, as the entry's `scorer` writes it.
+    pub name: String,
+    /// The kind of value it scores, from its manifest.
+    pub of: PluginScorerOf,
 }
 
 #[cfg(test)]

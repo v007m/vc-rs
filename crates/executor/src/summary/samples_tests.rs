@@ -106,6 +106,20 @@ fn a_plugin_scorer_falls_back_to_the_verdict_word() {
     assert_eq!(collector.samples().labels["own"].categories, ["fail"]);
 }
 
+/// A scorer plugin's categories are read from `raw.plugin.categories`, and one that gave none
+/// falls back to the verdict word (D1411).
+#[test]
+fn a_plugin_scorer_s_categories_are_its_own() {
+    let mut collector = Collector::default();
+    let named = json!({"plugin": {"categories": ["insult", "threat"]}});
+    let checks = [
+        check("civil", score("toxicity", Verdict::Fail, Some(0.2), named)),
+        check("civil", score("toxicity", Verdict::Pass, Some(0.9), json!({"plugin": {"categories": []}}))),
+    ];
+    collector.hear(&checks, &[]);
+    assert_eq!(collector.samples().labels["civil"].categories, ["insult", "threat", "pass"]);
+}
+
 #[test]
 fn calls_keep_their_time_and_ai_numbers_and_clear_forgets_the_attempt() {
     let mut collector = Collector::default();

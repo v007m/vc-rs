@@ -30,6 +30,7 @@ fn spec(source: &Source<'_>, node: &Node) -> Option<Matcher> {
         threshold: number(source, node.get("threshold")),
         weight: number(source, node.get("weight")).unwrap_or_else(|| Number::from(1)),
         model: None,
+        plugin: None,
     })))
 }
 

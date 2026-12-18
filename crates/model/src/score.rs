@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use crate::{ModelRef, TemplateValue};
+use crate::{ModelRef, PluginScoreRef, TemplateValue};
 
 /// A built-in scorer, written as an entry's `scorer` (D1198–D1206).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -36,6 +36,10 @@ pub enum ScorerName {
     Judge,
     /// `embedding`: cosine similarity through a named embeddings api (D1243).
     Embedding,
+    /// A scorer a scorer plugin adds (D1407): a facet, as `Protocol::Plugin` is, whose entry
+    /// names the scorer in [`ScoreSpec::plugin`]. Its key is never written: [`ScorerName::from_key`]
+    /// never gives it, and it is not in [`ScorerName::ALL`].
+    Plugin,
 }
 
 /// What a scorer reads and takes: the keys of its entry besides `scorer`, `of`, `threshold` and
@@ -61,11 +65,14 @@ pub struct ScorerKeys {
     /// Where a score's categories are, for `entropy` and `distribution` (D1309): a JSON pointer
     /// into its `raw`, whose `*` segment takes every item of a list; empty for the verdict word.
     pub category: &'static str,
+    /// Whether a scorer plugin scores: the score asks the plugin, so it settles after the call's
+    /// other checks, with the model scores (D1407).
+    pub plugin: bool,
 }
 
 /// The keys of a scorer that reads a model's text.
 const fn text(allowed: &'static [&'static str], required: &'static [&'static str]) -> ScorerKeys {
-    ScorerKeys { allowed, required, modes: &[], of: Some("ai.text"), model: false, category: "" }
+    ScorerKeys { allowed, required, modes: &[], of: Some("ai.text"), model: false, category: "", plugin: false }
 }
 
 const MATCH: ScorerKeys = ScorerKeys {
@@ -81,6 +88,7 @@ const TOOL_CALLS: ScorerKeys = ScorerKeys {
     of: Some(CALLS),
     model: false,
     category: "",
+    plugin: false,
 };
 const TRAJECTORY: ScorerKeys = ScorerKeys {
     allowed: &["expected", "mode"],
@@ -89,6 +97,7 @@ const TRAJECTORY: ScorerKeys = ScorerKeys {
     of: Some(CALLS),
     model: false,
     category: "",
+    plugin: false,
 };
 /// One key per verifiable instruction, then `loose` (D1203); none is required, but one must be
 /// written, which the compiler checks.
@@ -125,6 +134,17 @@ const JUDGE: ScorerKeys = ScorerKeys {
 };
 /// An embeddings api comparing the answer with `expected` (D1243).
 const EMBEDDING: ScorerKeys = ScorerKeys { model: true, ..text(&["api", "expected"], &["api", "expected"]) };
+/// A scorer plugin's scorer (D1407): its own keys are its manifest schema's, checked in link; its
+/// default `of` is its manifest's; its categories are the plugin's (D1411).
+const PLUGIN: ScorerKeys = ScorerKeys {
+    allowed: &[],
+    required: &[],
+    modes: &[],
+    of: None,
+    model: false,
+    category: "/plugin/categories/*",
+    plugin: true,
+};
 const CALLS: &str = "ai.toolCalls";
 
 impl ScorerName {
@@ -158,6 +178,7 @@ impl ScorerName {
             Self::Choice => "choice",
             Self::Judge => "judge",
             Self::Embedding => "embedding",
+            Self::Plugin => "plugin",
         }
     }
 
@@ -182,6 +203,7 @@ impl ScorerName {
             Self::Choice => &CHOICE,
             Self::Judge => &JUDGE,
             Self::Embedding => &EMBEDDING,
+            Self::Plugin => &PLUGIN,
         }
     }
 
@@ -189,6 +211,13 @@ impl ScorerName {
     #[must_use]
     pub const fn is_model(self) -> bool {
         self.keys().model
+    }
+
+    /// Whether the score settles after the call's other checks, in the action, because it asks
+    /// a model api (D1232) or a scorer plugin (D1407).
+    #[must_use]
+    pub const fn settles_later(self) -> bool {
+        self.keys().model || self.keys().plugin
     }
 }
 
@@ -214,6 +243,10 @@ pub struct ScoreSpec {
     /// The api a model scorer asks, and the rubric a judge grades with; `None` for the others.
     #[serde(default)]
     pub model: Option<ModelRef>,
+    /// The scorer plugin and scorer a [`ScorerName::Plugin`] entry names; `None` for the
+    /// built-in scorers (D1407).
+    #[serde(default)]
+    pub plugin: Option<PluginScoreRef>,
 }
 
 impl ScoreSpec {
@@ -222,6 +255,12 @@ impl ScoreSpec {
     #[must_use]
     pub fn gates(&self) -> bool {
         self.threshold.is_some() && self.weight.as_f64().is_some_and(|weight| weight != 0.0)
+    }
+
+    /// The scorer's name as written: a plugin scorer's own, else the built-in's key.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.plugin.as_ref().map_or_else(|| self.scorer.key(), |plugin| plugin.name.as_str())
     }
 
     /// `of`, then each config value, in written order: every template the entry renders.
@@ -309,6 +348,19 @@ impl Score {
     #[must_use]
     pub fn by_model(&self) -> bool {
         ScorerName::from_key(&self.scorer).is_some_and(ScorerName::is_model)
+    }
+
+    /// Whether a scorer plugin gave the score: its scorer is no built-in one (D1407).
+    #[must_use]
+    pub fn by_plugin(&self) -> bool {
+        ScorerName::from_key(&self.scorer).is_none()
+    }
+
+    /// Where the score's categories are in its `raw` (D1309): its built-in scorer's pointer, or
+    /// a plugin's `/plugin/categories/*` (D1411).
+    #[must_use]
+    pub fn category_pointer(&self) -> &'static str {
+        ScorerName::from_key(&self.scorer).unwrap_or(ScorerName::Plugin).keys().category
     }
 
     /// Whether the scorer could not tell (D1247).

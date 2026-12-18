@@ -101,7 +101,8 @@ code_table! {
     V2324 = 2324, Warning, "A recorded response names a file or api the project lacks";
     V2325 = 2325, Error, "A `callback:` function outside an SDK overlay";
     V2326 = 2326, Error, "A plugin type's block does not fit its plugin's schema";
-    V2327 = 2327, Error, "A plugin type's block names a secret its plugin is not granted";
+    V2327 = 2327, Error, "A plugin block or score entry names a secret its plugin cannot be sent";
+    V2328 = 2328, Error, "A score entry does not fit its plugin scorer's schema";
     // V3xxx: lifecycle
     V3101 = 3101, Error, "No profile defined, or no active profile for this run";
     V3102 = 3102, Error, "More than one default profile";
@@ -197,4 +198,5 @@ code_table! {
     V5154 = 5154, Warning, "The model's tool call got an error result";
     V5155 = 5155, Warning, "A tool's result could not be made";
     V5156 = 5156, Error, "The conversation could not go on";
+    V5157 = 5157, Error, "A scorer plugin's answer is not a score";
 }
