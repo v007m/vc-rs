@@ -50,11 +50,13 @@ pub enum Reducer {
     Tnr,
     /// `kappa`: Cohen's κ against the human labels (D1312).
     Kappa,
+    /// `worstGroup`: the lowest `groupBy` group mean, with that group's interval (D1454).
+    WorstGroup,
 }
 
 impl Reducer {
     /// Every reducer, in the order the tables list them.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::PassRate,
         Self::Mean,
         Self::PassAny,
@@ -67,6 +69,7 @@ impl Reducer {
         Self::Tpr,
         Self::Tnr,
         Self::Kappa,
+        Self::WorstGroup,
     ];
 
     /// The key it is written as: `passRate`.
@@ -85,6 +88,7 @@ impl Reducer {
             Self::Tpr => "tpr",
             Self::Tnr => "tnr",
             Self::Kappa => "kappa",
+            Self::WorstGroup => "worstGroup",
         }
     }
 

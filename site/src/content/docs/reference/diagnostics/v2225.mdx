@@ -1,0 +1,110 @@
+---
+title: "V2225 — paraphrase is written where no call's request is rendered"
+description: "paraphrase asks a rewriter api for a reworded copy of a text, and vc asks it before it renders a call's request: the call's vars, body, query and headers, the api's request, and the vars of its test, file, config and profiles."
+sidebar:
+  label: "V2225 paraphrase is written where no call's request is rendered"
+  order: 2225
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="References and types" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V2225` |
+| Category | V2xxx: References and types |
+| Severity | error |
+| Certain fix | — (help: move it into the call's `vars`) |
+
+`paraphrase` asks a rewriter api for a reworded copy of a text, and vc asks it before it renders a call's request:
+the call's `vars`, `body`, `query` and `headers`, the api's request, and the vars of its test, file, config and
+profiles. Anywhere else, such as `expect`, `save`, `examples`, `forEach`, `tools`, `loop.until`, `cleanup`, `poll`, a
+`command` or `script` step, or the request of a judge, simulated-user or rewriter api, nothing asks it, so it is an
+error. Move it into the call's `vars` and read the var where you need it.
+
+## Wrong
+
+```yaml skip title="services/rewriters/rewriters.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: mini
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, temperature: 0.7, messages: "${prompt.messages}"}
+```
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml skip title="services/assistant/reworded.test.yaml"
+tests:
+  - id: answersAReworded
+    call: assistant#ask
+    vars: {question: What is the capital of France?}
+    expect:
+      ai:
+        text: {$contains: "${var.question | paraphrase('rewriters#mini', 1)}"}
+```
+
+## Right
+
+```yaml skip title="services/rewriters/rewriters.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: mini
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, temperature: 0.7, messages: "${prompt.messages}"}
+```
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml skip title="services/assistant/reworded.test.yaml"
+tests:
+  - id: answersAReworded
+    call: assistant#ask
+    vars:
+      asked: What is the capital of France?
+      question: "${var.asked | paraphrase('rewriters#mini', 1)}"
+    expect:
+      ai:
+        text: {$contains: Paris}
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V2225
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

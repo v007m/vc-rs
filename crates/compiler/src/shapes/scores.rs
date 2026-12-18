@@ -116,6 +116,9 @@ shape! {
             .example("faithfulness"),
         types::key("question", Ty::Template).doc("`judge`: the question the answer replies to, for a rubric that needs it")
             .example("${var.question}"),
+        types::key("conversation", Ty::Value).default("`${response.ai.messages}`")
+            .doc("`judge`: the conversation's turns, a list of messages or a text, for a rubric that needs them")
+            .example("${step.chat.ai.messages}"),
         types::key("contexts", Ty::Value).default("`${response.ai.contexts}`")
             .doc("`judge`: the texts the answer should rest on, for a rubric that needs them").example("${response.body.sources}"),
         types::key("reference", Ty::Template).doc("`judge`: the right answer; required in `reference` mode")

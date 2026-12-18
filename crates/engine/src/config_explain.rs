@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use vc_model::{AiBudget, Program, TemplateValue, UserBudget, VarName};
+use vc_model::{AiBudget, PoolBudget, Program, TemplateValue, VarName};
 
 use crate::config_values::shown_unless_secret;
 use crate::explain::{CONFIG, ExplainReport, Explainer, VARS, did_you_mean};
@@ -204,7 +204,7 @@ fn budget_cost(program: &Program) -> Option<String> {
 /// The config's `ai.budget.users.calls`, when it is not the built-in count.
 fn users_calls(program: &Program) -> Option<String> {
     let calls = program.config.ai_budget.users.calls;
-    (calls != UserBudget::DEFAULT_CALLS).then(|| calls.to_string())
+    (calls != PoolBudget::USER_CALLS).then(|| calls.to_string())
 }
 
 /// The config's `ai.budget.users.cost`, in USD.

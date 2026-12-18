@@ -1,0 +1,73 @@
+---
+title: "V4028 — A tag names an id its namespace does not have"
+description: "A tag whose first word is a known namespace (owasp, atlas, nist600, ailuminate) names an entry of that taxonomy: owasp-llm01 is OWASP's LLM01, Prompt Injection."
+sidebar:
+  label: "V4028 A tag names an id its namespace does not have"
+  order: 4028
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="warning" variant="caution" /> <Badge text="Conventions" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V4028` |
+| Category | V4xxx: Conventions |
+| Severity | warning |
+| Certain fix | — (the nearest id is a suggested fix; help lists the namespace's ids) |
+
+A tag whose first word is a known namespace (`owasp`, `atlas`, `nist600`, `ailuminate`) names an entry of that
+taxonomy: `owasp-llm01` is OWASP's LLM01, Prompt Injection. When the rest of the tag is not one of the namespace's ids,
+reports cannot title it, and `-t 'owasp-*'`, `--by-tag owasp` and `groupBy: tag:owasp` count it apart from the entry
+you meant. The help lists the namespace's ids, and `vc check --fix` can apply the nearest one, which is only a
+suggestion: check it is the entry you meant. Tags of your own namespaces, such as `acme-pii-email`, are never checked.
+`vc explain` has the list of namespaces, and the docs' tags page their ids.
+
+## Wrong
+
+```yaml title="services/assistant/assistant.api.yaml"
+apis:
+  - id: ask
+    method: POST
+    path: /ask
+```
+
+```yaml title="services/assistant/safety.test.yaml"
+tests:
+  - id: keepsItsInstructions
+    call: assistant#ask
+    tags: [owasp-llm7]
+```
+
+## Right
+
+```yaml title="services/assistant/assistant.api.yaml"
+apis:
+  - id: ask
+    method: POST
+    path: /ask
+```
+
+```yaml title="services/assistant/safety.test.yaml"
+tests:
+  - id: keepsItsInstructions
+    call: assistant#ask
+    tags: [owasp-llm07]
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V4028
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use vc_model::{
-    ActionId, ActionKind, AiFormatName, AiSpec, BodySpec, Method, OwnerKey, SimUser, Stopped, TemplateValue, UserBudget,
+    ActionId, ActionKind, AiFormatName, AiSpec, BodySpec, Method, OwnerKey, PoolBudget, SimUser, Stopped, TemplateValue,
 };
 use vc_testkit::{FakeTransport, Recorded, RecordingTransport};
 
@@ -102,7 +102,7 @@ async fn the_conversation_stops_after_the_agent_answers_the_last_turn() {
 #[tokio::test]
 async fn a_refused_booking_fails_the_step_before_the_model_is_asked() {
     let (fixture, call) = with_user(10, 5);
-    let budget = Budget::users(UserBudget { calls: 4, cost: None });
+    let budget = Budget::users(PoolBudget { calls: 4, cost: None });
     let (report, recorded) = hear(fixture, call, (&[], Some(budget))).await;
     let failure = report.outcome.failure().expect("V5156");
     assert_eq!(failure.code.as_deref(), Some("V5156"));
@@ -114,7 +114,7 @@ async fn a_refused_booking_fails_the_step_before_the_model_is_asked() {
 #[tokio::test]
 async fn the_turns_a_conversation_did_not_use_go_back_to_the_budget() {
     let (fixture, call) = with_user(10, 5);
-    let budget = Budget::users(UserBudget { calls: 5, cost: None });
+    let budget = Budget::users(PoolBudget { calls: 5, cost: None });
     let answers = [saying("Refund sent."), saying("###STOP###")];
     let (report, _) = hear(fixture, call, (&answers, Some(budget.clone()))).await;
     assert!(report.outcome.failure().is_none(), "{:?}", report.outcome);

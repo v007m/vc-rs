@@ -82,6 +82,7 @@ impl Fixture {
             poll: None,
             repeat: None,
             agent_loop: None,
+            asks: false,
             retry: None,
             timeout: None,
             keep: false,

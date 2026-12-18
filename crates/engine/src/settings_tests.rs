@@ -176,6 +176,6 @@ fn set_ai_budget_users_replaces_the_simulated_users_pool_only() {
     let mut program = Arc::new(Program::default());
     settings.apply(&mut program);
     let budget = program.config.ai_budget;
-    assert_eq!(budget.users, vc_model::UserBudget { cost: Some(1_500_000_000_000), calls: 40 });
+    assert_eq!(budget.users, vc_model::PoolBudget { cost: Some(1_500_000_000_000), calls: 40 });
     assert_eq!((budget.calls, budget.cost), (1000, None), "the judges' pool is apart");
 }

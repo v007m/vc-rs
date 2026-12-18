@@ -73,6 +73,7 @@ impl<'a> Build<'_, 'a> {
             cache,
             repeat: self.looping(source, node).filter(|_| place.test.is_none()),
             agent_loop: self.agent_loop(source, node, (tools, origin))?,
+            asks: false,
             span: node.span,
         }))
     }

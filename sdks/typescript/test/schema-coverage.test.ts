@@ -223,6 +223,7 @@ const scoreEntries: ScoreEntry[] = [
     rubric: 'correctness',
     mode: 'reference',
     question: '${var.question}',
+    conversation: '${step.chat.ai.messages}',
     contexts: '${response.body.sources}',
     reference: 'Refunds take 5 to 7 working days.',
     against: '${step.baseline.ai.text}',

@@ -231,6 +231,22 @@ fn group_by_gives_each_group_and_the_gap() {
 }
 
 #[test]
+fn worst_group_is_the_lowest_group_mean() {
+    let mut written = entry(&[(Reducer::WorstGroup, gate("gte", 0.9))]);
+    written.group_by = Some("topic".to_owned());
+    let topics: Vec<&[(&str, &str)]> =
+        vec![&[("topic", "billing")], &[("topic", "shipping")], &[("topic", "shipping")]];
+    let case = Case::new(summary(vec![("cites", written)])).with(|test| test.examples = Some(rows(&topics)));
+    let ran = [true, true, false]
+        .iter()
+        .zip(0..)
+        .map(|(&passed, row)| sampled((Some(row), None, 0), &[("cites", Some(passed))]));
+    let result = case.reduce(&case.job(ran.collect()));
+    assert!((value(&stat(&result, "cites", Reducer::WorstGroup)) - 0.5).abs() < 1e-12, "shipping's 1 of 2");
+    assert_eq!(result.status, SummaryStatus::Failed);
+}
+
+#[test]
 fn labels_give_tpr_tnr_and_kappa_against_the_human_column() {
     let mut written = entry(&[(Reducer::Tpr, gate("gte", 0.75))]);
     written.labels = Some("human".to_owned());

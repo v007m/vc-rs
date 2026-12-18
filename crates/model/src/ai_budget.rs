@@ -1,10 +1,11 @@
-//! `ai.budget` (D1246, D1372): how much judging a run may do before its model scores are
-//! `unknown`, and how many simulated-user calls its conversations may make.
+//! `ai.budget` (D1246, D1372, D1465): how much judging a run may do before its model scores are
+//! `unknown`, how many simulated-user calls its conversations may make, and how many rewrites its
+//! `paraphrase` pipes may ask for.
 
 use serde::{Deserialize, Serialize};
 
 /// The run's judge budget: every call a model score books counts against `calls`, and each
-/// call's cost against `cost`. `users` is the simulated users' own pool.
+/// call's cost against `cost`. `users` and `paraphrase` are pools of their own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[expect(
     clippy::exhaustive_structs,
@@ -16,8 +17,11 @@ pub struct AiBudget {
     /// `calls`: the most judge and embedding calls a run makes.
     pub calls: u32,
     /// `users`: the simulated users' budget, apart from the judges' (D1372).
-    #[serde(default)]
-    pub users: UserBudget,
+    #[serde(default = "PoolBudget::users")]
+    pub users: PoolBudget,
+    /// `paraphrase`: the `paraphrase` pipes' budget, apart from the judges' (D1465).
+    #[serde(default = "PoolBudget::paraphrase")]
+    pub paraphrase: PoolBudget,
 }
 
 impl AiBudget {
@@ -27,42 +31,63 @@ impl AiBudget {
 
 impl Default for AiBudget {
     fn default() -> Self {
-        Self { cost: None, calls: Self::DEFAULT_CALLS, users: UserBudget::default() }
+        Self {
+            cost: None,
+            calls: Self::DEFAULT_CALLS,
+            users: PoolBudget::users(),
+            paraphrase: PoolBudget::paraphrase(),
+        }
     }
 }
 
-/// `ai.budget.users` (D1372): every simulated-user turn a conversation books counts against
+/// A pool of its own under `ai.budget` (`users`, `paraphrase`): every call booked counts against
 /// `calls`, and each call's cost against `cost`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[expect(
     clippy::exhaustive_structs,
     reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
 )]
-pub struct UserBudget {
-    /// `cost`: the most the run's simulated users may cost, in picodollars; `None` sets no limit.
+pub struct PoolBudget {
+    /// `cost`: the most the pool's calls may cost, in picodollars; `None` sets no limit.
     pub cost: Option<u64>,
-    /// `calls`: the most simulated-user calls a run makes.
+    /// `calls`: the most calls a run books from the pool.
     pub calls: u32,
 }
 
-impl UserBudget {
+impl PoolBudget {
     /// The calls a run's simulated users make when the config sets no `ai.budget.users.calls`.
-    pub const DEFAULT_CALLS: u32 = 2000;
-}
+    pub const USER_CALLS: u32 = 2000;
 
-impl Default for UserBudget {
-    fn default() -> Self {
-        Self { cost: None, calls: Self::DEFAULT_CALLS }
+    /// The rewrites a run asks for when the config sets no `ai.budget.paraphrase.calls`.
+    pub const PARAPHRASE_CALLS: u32 = 1000;
+
+    /// `ai.budget.users` when the config leaves it out.
+    #[must_use]
+    pub const fn users() -> Self {
+        Self { cost: None, calls: Self::USER_CALLS }
+    }
+
+    /// `ai.budget.paraphrase` when the config leaves it out.
+    #[must_use]
+    pub const fn paraphrase() -> Self {
+        Self { cost: None, calls: Self::PARAPHRASE_CALLS }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AiBudget, UserBudget};
+    use super::{AiBudget, PoolBudget};
 
     #[test]
     fn a_run_makes_at_most_a_thousand_calls_and_spends_without_limit_by_default() {
-        let users = UserBudget { cost: None, calls: 2000 };
-        assert_eq!(AiBudget::default(), AiBudget { cost: None, calls: 1000, users });
+        let users = PoolBudget { cost: None, calls: 2000 };
+        let paraphrase = PoolBudget { cost: None, calls: 1000 };
+        assert_eq!(AiBudget::default(), AiBudget { cost: None, calls: 1000, users, paraphrase });
+    }
+
+    #[test]
+    fn a_budget_stored_before_the_pools_reads_their_defaults() {
+        let budget: AiBudget = serde_json::from_str(r#"{"cost": null, "calls": 5}"#).unwrap();
+        assert_eq!((budget.users.calls, budget.paraphrase.calls), (2000, 1000));
     }
 }

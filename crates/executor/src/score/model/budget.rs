@@ -3,7 +3,7 @@
 //! it runs on, draws on one budget without a lock. The two are the same code, named by a label.
 
 use tokio::sync::{mpsc, oneshot};
-use vc_model::{AiBudget, UserBudget};
+use vc_model::{AiBudget, PoolBudget};
 
 use crate::ai::usd_text;
 
@@ -57,7 +57,7 @@ impl Budget {
 
     /// Starts the simulated users' actor, allowing `limit` (D1372).
     #[must_use]
-    pub fn users(limit: UserBudget) -> Self {
+    pub fn users(limit: PoolBudget) -> Self {
         Self::start(Limit { label: "simulated-user", calls: limit.calls, cost: limit.cost })
     }
 

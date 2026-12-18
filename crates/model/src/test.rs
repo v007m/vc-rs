@@ -141,6 +141,10 @@ pub struct Action {
     pub repeat: Option<Loop>,
     /// `loop` with its `tools`: a conversation with a model (D1350).
     pub agent_loop: Option<Box<AgentLoop>>,
+    /// Whether a template its request can render holds an asking pipe (`paraphrase`), so the
+    /// call renders, asks and renders again (D1448); the compiler sets it.
+    #[serde(default)]
+    pub asks: bool,
     /// The whole entry.
     pub span: SourceSpan,
 }
@@ -170,6 +174,7 @@ impl Action {
             cache: None,
             repeat: None,
             agent_loop: None,
+            asks: false,
             span,
         }
     }

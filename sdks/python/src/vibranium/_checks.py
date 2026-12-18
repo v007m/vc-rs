@@ -288,6 +288,8 @@ class JudgeKeys(ScoreKeys, total=False):
     mode: JudgeMode
     """`single` (the default), `reference` (with `reference`) or `pairwise` (with `against`)."""
     question: Valueish
+    conversation: Valueish
+    """The turns, a list of messages or a text; the answer's `response.ai.messages` when left out."""
     contexts: Valueish
     """The answer's `response.ai.contexts` when left out."""
     reference: Valueish

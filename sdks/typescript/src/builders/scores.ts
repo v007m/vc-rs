@@ -77,6 +77,8 @@ export type ScoreEntry = Common &
         readonly rubric: string;
         readonly mode?: 'single' | 'reference' | 'pairwise';
         readonly question?: string;
+        /** The turns, a list of messages or a text; `${response.ai.messages}` when left out. */
+        readonly conversation?: Valueish;
         readonly contexts?: Valueish;
         readonly reference?: string;
         readonly against?: string;

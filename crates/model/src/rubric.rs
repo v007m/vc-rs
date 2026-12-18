@@ -64,6 +64,8 @@ pub struct Rubric {
 pub enum RubricInput {
     /// The score entry's `question`.
     Question,
+    /// The turns of a conversation, the entry's `conversation` (D1475).
+    Conversation,
     /// The answer scored, the entry's `of`.
     Answer,
     /// The documents the answer drew on, the entry's `contexts`.
@@ -74,13 +76,14 @@ pub enum RubricInput {
 
 impl RubricInput {
     /// Every input, in the order a prompt lists them.
-    pub const ALL: [Self; 4] = [Self::Question, Self::Answer, Self::Contexts, Self::Reference];
+    pub const ALL: [Self; 5] = [Self::Question, Self::Conversation, Self::Answer, Self::Contexts, Self::Reference];
 
     /// The word it is written as: `contexts`.
     #[must_use]
     pub const fn key(self) -> &'static str {
         match self {
             Self::Question => "question",
+            Self::Conversation => "conversation",
             Self::Answer => "answer",
             Self::Contexts => "contexts",
             Self::Reference => "reference",

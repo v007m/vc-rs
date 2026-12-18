@@ -228,6 +228,17 @@ shape! {
             .default("{calls: 2000}")
             .doc("How much the run's simulated users (`loop.user`) may say, apart from the judges' budget")
             .example("{calls: 500, cost: 2}"),
+        types::key("paraphrase", Ty::Obj(paraphrase_budget))
+            .default("{calls: 1000}")
+            .doc("How many rewrites the run's `paraphrase` pipes may ask for, apart from the judges' budget")
+            .example("{calls: 200, cost: 1}"),
+    ])
+}
+
+shape! {
+    paraphrase_budget = Shape::new("paraphraseBudget", "How many rewrites a run's `paraphrase` pipes may ask for", &[
+        types::key("calls", Ty::Int).default("1000").min(0).doc("The most rewriter calls a run makes").example("200"),
+        types::key("cost", Ty::Value).default("no limit").doc("The most they may cost, in USD").example("1"),
     ])
 }
 

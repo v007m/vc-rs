@@ -332,6 +332,19 @@
             5
           ]
         },
+        "paraphrase": {
+          "$ref": "#/$defs/paraphraseBudget",
+          "default": {
+            "calls": 1000
+          },
+          "description": "How many rewrites the run's `paraphrase` pipes may ask for, apart from the judges' budget",
+          "examples": [
+            {
+              "calls": 200,
+              "cost": 1
+            }
+          ]
+        },
         "users": {
           "$ref": "#/$defs/userBudget",
           "default": {
@@ -1690,6 +1703,28 @@
       },
       "type": "object"
     },
+    "paraphraseBudget": {
+      "additionalProperties": false,
+      "description": "How many rewrites a run's `paraphrase` pipes may ask for",
+      "properties": {
+        "calls": {
+          "default": 1000,
+          "description": "The most rewriter calls a run makes",
+          "examples": [
+            200
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "description": "The most they may cost, in USD",
+          "examples": [
+            1
+          ]
+        }
+      },
+      "type": "object"
+    },
     "paths": {
       "additionalProperties": false,
       "description": "Where definition files are found",
@@ -2111,6 +2146,12 @@
           "description": "`judge`: the texts the answer should rest on, for a rubric that needs them",
           "examples": [
             "${response.body.sources}"
+          ]
+        },
+        "conversation": {
+          "description": "`judge`: the conversation's turns, a list of messages or a text, for a rubric that needs them",
+          "examples": [
+            "${step.chat.ai.messages}"
           ]
         },
         "criteria": {

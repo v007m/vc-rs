@@ -188,6 +188,7 @@ SCORE_CONFIG: dict[str, Any] = {
     "case": "lower",
     "caseSensitive": False,
     "contexts": "${response.body.sources}",
+    "conversation": "${step.chat.ai.messages}",
     "criteria": "Names the card.",
     "endsWith": "?",
     "excludes": ["guarantee"],

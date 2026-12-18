@@ -1,0 +1,112 @@
+---
+title: "V5159 — A paraphrase could not be made"
+description: "A paraphrase pipe asks its rewriter api for five rewrites of a text, in <r1> to <r5> tags, before the call's request is rendered."
+sidebar:
+  label: "V5159 A paraphrase could not be made"
+  order: 5159
+---
+
+import { Badge } from '@astrojs/starlight/components';
+
+<Badge text="error" variant="danger" /> <Badge text="Run time" variant="note" />
+
+| | |
+| --- | --- |
+| Code | `V5159` |
+| Category | V5xxx: Run time |
+| Severity | error |
+| Test outcome | failure |
+| Certain fix | — (help names the cause and the api; for the budget, raise `ai.budget.paraphrase.calls`) |
+
+A `paraphrase` pipe asks its rewriter api for five rewrites of a text, in `<r1>` to `<r5>` tags, before the call's
+request is rendered. The call fails with this code, before it is sent, when that could not be done: the rewriter
+failed, answered a status other than 2xx or a body its `ai.format` cannot read, gave fewer rewrites than the one asked
+for, or the text is over 8 KiB; the run's `ai.budget.paraphrase` is spent; or a paraphrase is read somewhere its call
+did not ask it. The message names the cause and the api. Rewriters often refuse to reword attack prompts: use a local
+or permissive model for those, or keep reviewed rewrites in a column of your examples.
+
+## Wrong
+
+The rewriter api answers in a format vc cannot read as rewrites.
+
+```yaml skip title="services/rewriters/rewriters.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: mini
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, messages: [{role: user, content: "Reword this: ${prompt.user}"}]}
+```
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml skip title="services/assistant/reworded.test.yaml"
+tests:
+  - id: answersAReworded
+    call: assistant#ask
+    vars:
+      asked: What is the capital of France?
+      question: "${var.asked | paraphrase('rewriters#mini', 2)}"
+```
+
+## Right
+
+Send the whole prompt vc writes, which asks for the five tagged rewrites.
+
+```yaml skip title="services/rewriters/rewriters.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: mini
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, temperature: 0.7, messages: "${prompt.messages}"}
+```
+
+```yaml skip title="services/assistant/assistant.api.yaml"
+baseUrl: https://llm.acme.test
+ai:
+  format: openai-chat
+apis:
+  - id: ask
+    method: POST
+    path: /v1/chat/completions
+    body: {model: gpt-4.1-mini, messages: [{role: user, content: "${var.question}"}]}
+```
+
+```yaml skip title="services/assistant/reworded.test.yaml"
+tests:
+  - id: answersAReworded
+    call: assistant#ask
+    vars:
+      asked: What is the capital of France?
+      question: "${var.asked | paraphrase('rewriters#mini', 2)}"
+```
+
+
+## Explain it in your terminal
+
+The same page is built into the binary, so this works anywhere, even outside a project:
+
+```console
+$ vc explain V5159
+```
+
+## Related
+
+- [All diagnostic codes](/vc-rs/reference/diagnostics/)
+- [`vc explain`](/vc-rs/reference/cli/explain/)
+- [`vc check`](/vc-rs/reference/cli/check/)
+- [Errors and fixes](/vc-rs/guides/errors-and-fixes/)

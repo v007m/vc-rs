@@ -76,6 +76,7 @@ code_table! {
     V2222 = 2222, Error, "A summary value does not fit its test";
     V2223 = 2223, Error, "A matrix or baseline does not fit";
     V2224 = 2224, Error, "A `loop` or `tools` entry does not fit its call";
+    V2225 = 2225, Error, "`paraphrase` is written where no call's request is rendered";
     V2301 = 2301, Error, "Invalid duration, size or rate";
     V2302 = 2302, Error, "Wrong value type";
     V2303 = 2303, Error, "Invalid status code or class, or an empty status map or list";
@@ -143,6 +144,7 @@ code_table! {
     V4025 = 4025, Warning, "A judge grades with the model it judges";
     V4026 = 4026, Warning, "A reducer needs repeated samples the test does not take";
     V4027 = 4027, Warning, "A loop's setup cannot do what it says";
+    V4028 = 4028, Warning, "A tag names an id its namespace does not have";
     // V5xxx: run time
     V5101 = 5101, Error, "Expectation failed";
     V5102 = 5102, Error, "CEL check false";
@@ -200,4 +202,5 @@ code_table! {
     V5156 = 5156, Error, "The conversation could not go on";
     V5157 = 5157, Error, "A scorer plugin's answer is not a score";
     V5158 = 5158, Error, "A format plugin's answer is not an answer";
+    V5159 = 5159, Error, "A paraphrase could not be made";
 }

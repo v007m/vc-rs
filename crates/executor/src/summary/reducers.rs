@@ -63,7 +63,7 @@ type ReduceFn = fn(&EntryCx<'_>) -> Measured;
 type Estimator = fn(u32, u32, u32) -> Option<f64>;
 
 /// Every reducer and the function that measures it.
-const REDUCERS: [(Reducer, ReduceFn); 12] = [
+const REDUCERS: [(Reducer, ReduceFn); 13] = [
     (Reducer::PassRate, |cx| share(cx, Row::pass_share)),
     (Reducer::Mean, mean),
     (Reducer::PassAny, |cx| pass_k(cx, stats::pass_any)),
@@ -76,6 +76,7 @@ const REDUCERS: [(Reducer, ReduceFn); 12] = [
     (Reducer::Tpr, |cx| Measured::from(stats::tpr(&labelled(cx), cx.level))),
     (Reducer::Tnr, |cx| Measured::from(stats::tnr(&labelled(cx), cx.level))),
     (Reducer::Kappa, |cx| Measured::from(stats::kappa(&labelled(cx)).map(Estimate::point))),
+    (Reducer::WorstGroup, worst_group),
 ];
 
 /// `reducer` measured over `cx`; its value is `None` when no data was left.
@@ -137,6 +138,12 @@ fn pass_k(cx: &EntryCx<'_>, estimator: Estimator) -> Measured {
 fn gap(cx: &EntryCx<'_>) -> Measured {
     let baseline = cx.entry.group_baseline.as_ref().map(scalar_text);
     stats::gap(&group_means(cx), baseline.as_deref(), cx.level).into()
+}
+
+/// The lowest group mean, with that group's t interval (D1454).
+fn worst_group(cx: &EntryCx<'_>) -> Measured {
+    let lowest = group_means(cx).into_iter().min_by(|a, b| a.mean.value.total_cmp(&b.mean.value));
+    lowest.map(|group| group.mean).into()
 }
 
 /// The total-variation distance of the category shares to the reference (D1309).

@@ -128,7 +128,19 @@ const JUDGE: ScorerKeys = ScorerKeys {
     model: true,
     category: "/judge/samples/*/verdict",
     ..text(
-        &["judge", "rubric", "mode", "question", "contexts", "reference", "against", "criteria", "samples", "logprobs"],
+        &[
+            "judge",
+            "rubric",
+            "mode",
+            "question",
+            "conversation",
+            "contexts",
+            "reference",
+            "against",
+            "criteria",
+            "samples",
+            "logprobs",
+        ],
         &["judge", "rubric"],
     )
 };
