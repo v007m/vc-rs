@@ -1238,6 +1238,22 @@ message GetRunRequest {
 message GetRunResponse {
   vibranium.results.v1.Run run = 1;
   repeated vibranium.results.v1.Test tests = 2;
+  // Each summarised test's summary, from the run's report snapshot, in the order the run reduced
+  // them (D1340); none for a run that kept no snapshot.
+  repeated vibranium.results.v1.Summary summaries = 3;
+  // Each looped call's conversation, from the same snapshot, in the order their actions ended
+  // (D1368). Its texts are there where the run kept the bodies (`history.bodies`, D1382).
+  repeated StoredConversation conversations = 4;
+}
+
+// A looped call's conversation in a stored run.
+message StoredConversation {
+  // The action, as reports name it.
+  string action = 1;
+  // The frame it ran in: its test instance's label as `GetRunResponse.tests` gives it, a file's
+  // ID for a `beforeAll` or `afterAll`, or `run`.
+  string owner = 2;
+  vibranium.results.v1.Transcript transcript = 3;
 }
 
 message CompareRunsRequest {

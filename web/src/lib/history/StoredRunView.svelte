@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import RunProgress from '#lib/results/RunProgress.svelte';
+  import SummaryTable from '#lib/results/SummaryTable.svelte';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import Menu from '#lib/ui/Menu.svelte';
   import type { RunHistory } from './history.svelte.ts';
@@ -27,6 +28,7 @@
     tests: TestHistoryPort;
   } = $props();
 
+  const uid = $props.id();
   const run = $derived(stored.run);
   const failed = $derived(history.failedIds);
   const before = $derived(history.previous(run.id));
@@ -117,6 +119,12 @@
   {#if note}<p class="vc-sr" role="status">{note}</p>{/if}
 </header>
 <RunProgress counts={run.counts} planned={0} />
+{#if stored.summaries.length}
+  <section class="summaries" aria-labelledby="{uid}-sums">
+    <h2 class="st-title3" id="{uid}-sums">Summaries</h2>
+    {#each stored.summaries as summary (summary.test)}<SummaryTable {summary} />{/each}
+  </section>
+{/if}
 {#if stored.tests.length}
   <RunDetail
     label="Tests in run #{run.id}"
@@ -162,5 +170,12 @@
   dd {
     margin: 2px 0 0;
     font-variant-numeric: tabular-nums;
+  }
+  .summaries {
+    display: grid;
+    gap: 16px;
+  }
+  .summaries h2 {
+    margin: 0;
   }
 </style>

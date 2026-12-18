@@ -2041,10 +2041,36 @@ pub fn vc_engine::SkipRequest::default() -> Self
 impl core::fmt::Debug for vc_engine::SkipRequest
 pub fn vc_engine::SkipRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::SkipRequest
+pub struct vc_engine::StoredConversation
+pub vc_engine::StoredConversation::action: alloc::string::String
+pub vc_engine::StoredConversation::owner: alloc::string::String
+pub vc_engine::StoredConversation::transcript: vc_model::transcript::Transcript
+impl core::clone::Clone for vc_engine::StoredConversation
+pub fn vc_engine::StoredConversation::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::StoredConversation
+impl core::cmp::PartialEq for vc_engine::StoredConversation
+pub fn vc_engine::StoredConversation::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::StoredConversation
+pub fn vc_engine::StoredConversation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::StoredConversation
+pub struct vc_engine::StoredFailure
+pub vc_engine::StoredFailure::action: core::option::Option<alloc::string::String>
+pub vc_engine::StoredFailure::code: core::option::Option<alloc::string::String>
+pub vc_engine::StoredFailure::message: alloc::string::String
+impl core::clone::Clone for vc_engine::StoredFailure
+pub fn vc_engine::StoredFailure::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::StoredFailure
+impl core::cmp::PartialEq for vc_engine::StoredFailure
+pub fn vc_engine::StoredFailure::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::StoredFailure
+pub fn vc_engine::StoredFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::StoredFailure
 pub struct vc_engine::StoredRun
 impl vc_engine::StoredRun
+pub fn vc_engine::StoredRun::conversations(&self) -> &[vc_engine::StoredConversation]
 pub fn vc_engine::StoredRun::json(&self) -> serde_json::value::Value
 pub const fn vc_engine::StoredRun::run(&self) -> &vc_interfaces::history::RunRow
+pub fn vc_engine::StoredRun::summaries(&self) -> &[vc_engine::StoredSummary]
 pub fn vc_engine::StoredRun::tests(&self) -> &[vc_interfaces::history_rows::TestRow]
 pub fn vc_engine::StoredRun::text(&self) -> alloc::string::String
 impl core::clone::Clone for vc_engine::StoredRun
@@ -2054,6 +2080,22 @@ pub fn vc_engine::StoredRun::eq(&self, &Self) -> bool
 impl core::fmt::Debug for vc_engine::StoredRun
 pub fn vc_engine::StoredRun::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for vc_engine::StoredRun
+pub struct vc_engine::StoredSummary
+pub vc_engine::StoredSummary::cells: alloc::vec::Vec<vc_model::summary_result::CellSummary>
+pub vc_engine::StoredSummary::failure: core::option::Option<vc_engine::StoredFailure>
+pub vc_engine::StoredSummary::planned: u32
+pub vc_engine::StoredSummary::ran: u32
+pub vc_engine::StoredSummary::scope: vc_model::summary_result::SummaryScope
+pub vc_engine::StoredSummary::status: vc_model::summary_result::SummaryStatus
+pub vc_engine::StoredSummary::test: alloc::string::String
+impl core::clone::Clone for vc_engine::StoredSummary
+pub fn vc_engine::StoredSummary::clone(&self) -> Self
+impl core::cmp::Eq for vc_engine::StoredSummary
+impl core::cmp::PartialEq for vc_engine::StoredSummary
+pub fn vc_engine::StoredSummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_engine::StoredSummary
+pub fn vc_engine::StoredSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_engine::StoredSummary
 #[non_exhaustive] pub struct vc_engine::SyncReport
 pub vc_engine::SyncReport::changes: vc_engine::Changes
 pub vc_engine::SyncReport::conflicts: usize

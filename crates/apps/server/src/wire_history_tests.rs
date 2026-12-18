@@ -1,7 +1,10 @@
 use vc_contracts::results::v1 as wire;
-use vc_engine::{CheckRow, ScoreRow, TestRow};
+use vc_engine::{
+    CheckRow, ScoreRow, StoredConversation, StoredFailure, StoredSummary, SummaryScope, SummaryStatus, TestRow,
+    Transcript,
+};
 
-use super::test;
+use super::{conversation, summary, test};
 
 fn row(example_row: Option<u32>, repeat_index: u32) -> TestRow {
     TestRow { test_id: "users.crud#rejectsBadEmail".into(), example_row, repeat_index, ..TestRow::default() }
@@ -58,4 +61,35 @@ fn a_stored_score_keeps_its_value_verdict_and_gating_threshold() {
         "a measured entry has no threshold"
     );
     assert!(gated.scorer.is_empty() && gated.reason.is_empty(), "the history keeps neither (D1208)");
+}
+
+#[test]
+fn a_stored_summary_and_conversation_reach_the_wire_as_the_run_sent_them() {
+    let scope = SummaryScope { picked: true, narrowed: false, total: 6 };
+    let failure = StoredFailure { message: "partial".into(), code: Some("V5150".into()), action: None };
+    let stored = StoredSummary {
+        test: "ai.chat#answers".into(),
+        status: SummaryStatus::Partial,
+        cells: Vec::new(),
+        failure: Some(failure),
+        planned: 6,
+        ran: 2,
+        scope,
+    };
+    let found = summary(&stored);
+    assert_eq!((found.test.as_str(), found.status()), ("ai.chat#answers", wire::SummaryStatus::Partial));
+    assert_eq!((found.planned, found.ran, found.total, found.picked), (6, 2, 6, true));
+    assert_eq!(
+        found.failure.map(|failure| (failure.code, failure.message)),
+        Some((Some("V5150".into()), "partial".into()))
+    );
+    let transcript: Transcript = serde_json::from_value(serde_json::json!({
+        "stopped": "max", "elapsedMs": 9, "opening": "where is 4411", "turns": [], "usage": {}, "cost": null, "user": null,
+    }))
+    .unwrap();
+    let talk = StoredConversation { action: "chat".into(), owner: "ai.chat#answers [row 2]".into(), transcript };
+    let found = conversation(&talk);
+    assert_eq!((found.action.as_str(), found.owner.as_str()), ("chat", "ai.chat#answers [row 2]"));
+    let transcript = found.transcript.unwrap_or_default();
+    assert_eq!((transcript.stopped.as_str(), transcript.opening.as_deref()), ("max", Some("where is 4411")));
 }

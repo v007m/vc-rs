@@ -16,6 +16,7 @@ use crate::load_findings;
 use crate::load_report::counted;
 use crate::reporting::{self, Chosen};
 use crate::settings::{Named, Settings, Sourced};
+use crate::stored_parts::{SnapshotParts, StoredConversation, StoredSummary};
 use crate::{Engine, EngineError, ReportFlags};
 
 /// Milliseconds in a day, for the start times.
@@ -55,12 +56,14 @@ pub struct HistoryReport {
     runs: Vec<RunRow>,
 }
 
-/// One stored run and its tests, or a load run's findings (D322), as `vc history show` prints it.
+/// One stored run and its tests, or a load run's findings (D322), as `vc history show` prints it,
+/// with the summaries and conversations its snapshot keeps.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoredRun {
     run: RunRow,
     tests: Vec<TestRow>,
     findings: Vec<FindingRow>,
+    parts: SnapshotParts,
 }
 
 impl Engine {
@@ -104,7 +107,8 @@ impl Engine {
         let reader = self.history_reader();
         let tests = reader.tests(run.id).map_err(|error| history_error(&error))?;
         let findings = reader.findings(run.id).map_err(|error| history_error(&error))?;
-        Ok(StoredRun { run, tests, findings })
+        let parts = self.snapshot_parts(&run);
+        Ok(StoredRun { run, tests, findings, parts })
     }
 
     /// Writes the report files `request` names for a stored run, from its snapshot.
@@ -216,6 +220,18 @@ impl StoredRun {
     #[must_use]
     pub fn tests(&self) -> &[TestRow] {
         &self.tests
+    }
+
+    /// Each summarised test's summary, from the run's snapshot (D1340).
+    #[must_use]
+    pub fn summaries(&self) -> &[StoredSummary] {
+        &self.parts.summaries
+    }
+
+    /// Each looped call's conversation, from the run's snapshot (D1382).
+    #[must_use]
+    pub fn conversations(&self) -> &[StoredConversation] {
+        &self.parts.conversations
     }
 
     /// The run's line, then a load run's findings, then a line per test that did not pass,

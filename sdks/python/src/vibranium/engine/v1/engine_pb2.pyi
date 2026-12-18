@@ -1254,12 +1254,26 @@ class GetRunRequest(_message.Message):
     def __init__(self, id: _Optional[int] = ...) -> None: ...
 
 class GetRunResponse(_message.Message):
-    __slots__ = ("run", "tests")
+    __slots__ = ("run", "tests", "summaries", "conversations")
     RUN_FIELD_NUMBER: _ClassVar[int]
     TESTS_FIELD_NUMBER: _ClassVar[int]
+    SUMMARIES_FIELD_NUMBER: _ClassVar[int]
+    CONVERSATIONS_FIELD_NUMBER: _ClassVar[int]
     run: _results_pb2.Run
     tests: _containers.RepeatedCompositeFieldContainer[_results_pb2.Test]
-    def __init__(self, run: _Optional[_Union[_results_pb2.Run, _Mapping]] = ..., tests: _Optional[_Iterable[_Union[_results_pb2.Test, _Mapping]]] = ...) -> None: ...
+    summaries: _containers.RepeatedCompositeFieldContainer[_results_pb2.Summary]
+    conversations: _containers.RepeatedCompositeFieldContainer[StoredConversation]
+    def __init__(self, run: _Optional[_Union[_results_pb2.Run, _Mapping]] = ..., tests: _Optional[_Iterable[_Union[_results_pb2.Test, _Mapping]]] = ..., summaries: _Optional[_Iterable[_Union[_results_pb2.Summary, _Mapping]]] = ..., conversations: _Optional[_Iterable[_Union[StoredConversation, _Mapping]]] = ...) -> None: ...
+
+class StoredConversation(_message.Message):
+    __slots__ = ("action", "owner", "transcript")
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    TRANSCRIPT_FIELD_NUMBER: _ClassVar[int]
+    action: str
+    owner: str
+    transcript: _results_pb2.Transcript
+    def __init__(self, action: _Optional[str] = ..., owner: _Optional[str] = ..., transcript: _Optional[_Union[_results_pb2.Transcript, _Mapping]] = ...) -> None: ...
 
 class CompareRunsRequest(_message.Message):
     __slots__ = ("a", "b", "slower_threshold")

@@ -2,8 +2,11 @@
 //! file and line only, a stored score no scorer, reason or detail, and a stored exchange no wire
 //! size, reuse or protocol, so those are left at their defaults.
 
+use vc_contracts::engine::v1 as engine_wire;
 use vc_contracts::results::v1 as wire;
-use vc_engine::{CheckKind, CheckRow, ExchangeRow, RunRow, ScoreRow, TestRow, instance_label};
+use vc_engine::{
+    CheckKind, CheckRow, ExchangeRow, RunRow, ScoreRow, StoredConversation, StoredSummary, TestRow, instance_label,
+};
 
 /// A stored run.
 pub fn run(row: &RunRow) -> wire::Run {
@@ -47,6 +50,35 @@ pub fn test(row: &TestRow) -> wire::Test {
         checks: row.checks.iter().map(check).collect(),
         exchanges: row.exchanges.iter().map(exchange).collect(),
         cell: row.cell,
+    }
+}
+
+/// A stored summary (D1340), as the run's `SummaryFinished` carried it.
+pub fn summary(stored: &StoredSummary) -> wire::Summary {
+    let failure = stored.failure.as_ref().map(|failure| wire::Failure {
+        action: failure.action.clone(),
+        code: failure.code.clone(),
+        message: failure.message.clone(),
+    });
+    wire::Summary {
+        test: stored.test.clone(),
+        status: wire::SummaryStatus::from(stored.status).into(),
+        cells: stored.cells.iter().map(wire::CellSummary::from).collect(),
+        failure,
+        planned: stored.planned,
+        ran: stored.ran,
+        total: stored.scope.total,
+        picked: stored.scope.picked,
+        narrowed: stored.scope.narrowed,
+    }
+}
+
+/// A stored conversation (D1382), its texts as the snapshot kept them.
+pub fn conversation(stored: &StoredConversation) -> engine_wire::StoredConversation {
+    engine_wire::StoredConversation {
+        action: stored.action.clone(),
+        owner: stored.owner.clone(),
+        transcript: Some(wire::Transcript::from(&stored.transcript)),
     }
 }
 

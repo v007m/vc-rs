@@ -1,5 +1,6 @@
 import type { Client } from '@connectrpc/connect';
 import { checkLine, exchangeLine } from '#lib/api/results.ts';
+import { summaryGrid } from '#lib/api/summary.ts';
 import type { EngineService } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import {
   RunStatus,
@@ -8,7 +9,8 @@ import {
   type Test,
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import type { Counts, Status } from '#lib/results/status.ts';
-import type { Conversation } from '#lib/results/transcript.ts';
+import type { SummaryGrid } from '#lib/results/summary.ts';
+import { wireConversation, type Conversation } from '#lib/results/transcript.ts';
 import type { CheckLine, ExchangeLine, TestRow } from '#lib/results/types.ts';
 
 /** How a stored run ended; `unfinished` while it is going or when it never finished. */
@@ -41,11 +43,16 @@ export type TestDetail = Readonly<{
   reason?: string;
   checks: readonly CheckLine[];
   exchanges: readonly ExchangeLine[];
-  /** Its looped calls' conversations (D1368); a stored run's are not on the wire yet (D1382). */
+  /** Its looped calls' conversations (D1368), a stored run's from its snapshot. */
   conversations?: readonly Conversation[];
 }>;
 
-export type StoredRun = Readonly<{ run: RunLine; tests: readonly TestDetail[] }>;
+/** A stored run, its tests, and the summaries its snapshot keeps (D1340). */
+export type StoredRun = Readonly<{
+  run: RunLine;
+  tests: readonly TestDetail[];
+  summaries: readonly SummaryGrid[];
+}>;
 
 /** Which runs a listing keeps (`ListRuns`): one kind, profile, branch or schedule; absent keeps all. */
 export type RunScope = Readonly<{
@@ -137,9 +144,19 @@ export function enginePort(
       return runs.map(runLine);
     },
     async run(id) {
-      const { run, tests } = await client.getRun({ id: BigInt(id) });
+      const { run, tests, summaries, conversations } = await client.getRun({ id: BigInt(id) });
       if (!run) throw new Error(`Run #${id} is not in the history.`);
-      return { run: runLine(run), tests: tests.map(testDetail) };
+      const talks = conversations.map(({ action, owner, transcript }) => ({
+        owner,
+        talk: transcript ? wireConversation(action, transcript) : undefined,
+      }));
+      const held = (label: string): Conversation[] =>
+        talks.flatMap(({ owner, talk }) => (owner === label && talk ? [talk] : []));
+      return {
+        run: runLine(run),
+        tests: tests.map((test) => ({ ...testDetail(test), conversations: held(test.label) })),
+        summaries: summaries.map(summaryGrid),
+      };
     },
   };
 }

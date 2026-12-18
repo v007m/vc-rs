@@ -10931,12 +10931,24 @@ impl serde::Serialize for GetRunResponse {
         if !self.tests.is_empty() {
             len += 1;
         }
+        if !self.summaries.is_empty() {
+            len += 1;
+        }
+        if !self.conversations.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.GetRunResponse", len)?;
         if let Some(v) = self.run.as_ref() {
             struct_ser.serialize_field("run", v)?;
         }
         if !self.tests.is_empty() {
             struct_ser.serialize_field("tests", &self.tests)?;
+        }
+        if !self.summaries.is_empty() {
+            struct_ser.serialize_field("summaries", &self.summaries)?;
+        }
+        if !self.conversations.is_empty() {
+            struct_ser.serialize_field("conversations", &self.conversations)?;
         }
         struct_ser.end()
     }
@@ -10950,12 +10962,16 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
         const FIELDS: &[&str] = &[
             "run",
             "tests",
+            "summaries",
+            "conversations",
         ];
 
         #[allow(clippy::enum_variant_names)]
         enum GeneratedField {
             Run,
             Tests,
+            Summaries,
+            Conversations,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -10979,6 +10995,8 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
                         match value {
                             "run" => Ok(GeneratedField::Run),
                             "tests" => Ok(GeneratedField::Tests),
+                            "summaries" => Ok(GeneratedField::Summaries),
+                            "conversations" => Ok(GeneratedField::Conversations),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -11000,6 +11018,8 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
             {
                 let mut run__ = None;
                 let mut tests__ = None;
+                let mut summaries__ = None;
+                let mut conversations__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Run => {
@@ -11014,11 +11034,25 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
                             }
                             tests__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Summaries => {
+                            if summaries__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("summaries"));
+                            }
+                            summaries__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Conversations => {
+                            if conversations__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("conversations"));
+                            }
+                            conversations__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(GetRunResponse {
                     run: run__,
                     tests: tests__.unwrap_or_default(),
+                    summaries: summaries__.unwrap_or_default(),
+                    conversations: conversations__.unwrap_or_default(),
                 })
             }
         }
@@ -22040,6 +22074,131 @@ impl<'de> serde::Deserialize<'de> for SkipResponse {
             }
         }
         deserializer.deserialize_struct("vibranium.engine.v1.SkipResponse", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for StoredConversation {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.action.is_empty() {
+            len += 1;
+        }
+        if !self.owner.is_empty() {
+            len += 1;
+        }
+        if self.transcript.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.StoredConversation", len)?;
+        if !self.action.is_empty() {
+            struct_ser.serialize_field("action", &self.action)?;
+        }
+        if !self.owner.is_empty() {
+            struct_ser.serialize_field("owner", &self.owner)?;
+        }
+        if let Some(v) = self.transcript.as_ref() {
+            struct_ser.serialize_field("transcript", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for StoredConversation {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "action",
+            "owner",
+            "transcript",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Action,
+            Owner,
+            Transcript,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "action" => Ok(GeneratedField::Action),
+                            "owner" => Ok(GeneratedField::Owner),
+                            "transcript" => Ok(GeneratedField::Transcript),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = StoredConversation;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.engine.v1.StoredConversation")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<StoredConversation, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut action__ = None;
+                let mut owner__ = None;
+                let mut transcript__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Action => {
+                            if action__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("action"));
+                            }
+                            action__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Owner => {
+                            if owner__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("owner"));
+                            }
+                            owner__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Transcript => {
+                            if transcript__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("transcript"));
+                            }
+                            transcript__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(StoredConversation {
+                    action: action__.unwrap_or_default(),
+                    owner: owner__.unwrap_or_default(),
+                    transcript: transcript__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.engine.v1.StoredConversation", FIELDS, GeneratedVisitor)
     }
 }
 impl serde::Serialize for StreamEnded {

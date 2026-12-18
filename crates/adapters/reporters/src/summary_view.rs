@@ -12,6 +12,7 @@ use crate::view::FailureView;
 /// One test's summary.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(clippy::exhaustive_structs, reason = "snapshot data the engine reads; every user is in this repo (D160)")]
 pub struct SummaryView {
     /// The test's full ID.
     pub test: String,
@@ -62,6 +63,7 @@ impl SummaryView {
     }
 
     /// The failure's message, or nothing.
+    #[must_use]
     pub fn message(&self) -> Option<&str> {
         self.failure.as_ref().map(|failure| failure.message.as_str())
     }

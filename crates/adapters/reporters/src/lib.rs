@@ -56,6 +56,7 @@ mod view;
 mod xml;
 
 pub use context::{Color, ReporterContext, Stopwatch, SystemStopwatch};
+pub use conversation_view::ConversationView;
 pub use destination::{Destination, FsDestination};
 pub use folders::{RUN_MARKER, mark_run_folder, prune_run_folders, resolves_inside};
 pub use format::{Format, FormatRegistry, HtmlLayout};
@@ -66,5 +67,6 @@ pub use record::{Recorder, failed_exchange, history_exchange};
 pub use registry::{ReporterFactory, ReporterRegistry};
 #[doc(hidden)]
 pub use sample::sample_snapshot;
+pub use summary_view::SummaryView;
 pub use text::millis;
-pub use view::{RunFacts, RunSnapshot};
+pub use view::{FailureView, OwnerView, RunFacts, RunSnapshot};

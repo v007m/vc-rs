@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ListRunsRequest } from '#lib/gen/vibranium/engine/v1/engine_pb.ts';
 import {
   RunStatus,
+  SummaryStatus,
   TestStatus,
   type Run,
   type RunSchema,
@@ -87,5 +88,43 @@ describe('enginePort', () => {
     await port.runs(200, { schedule: 'nightly' });
     await port.runs(12);
     expect(asked.map(({ schedule }) => schedule)).toEqual(['nightly', undefined]);
+  });
+
+  it('reads a stored run’s summaries and gives each test the conversations it held', async () => {
+    const tests = [
+      { id: 'ai.chat#answers', label: 'ai.chat#answers [row 1]', status: TestStatus.PASSED },
+      { id: 'ai.chat#answers', label: 'ai.chat#answers [row 2]', status: TestStatus.FAILED },
+    ];
+    const transcript = { stopped: 'max', elapsedMs: 9n, opening: 'where is 4411', turns: [] };
+    const port = enginePort(
+      fakeEngine({
+        getRun: () => ({
+          run: RUNS[0],
+          tests,
+          summaries: [
+            {
+              test: 'ai.chat#answers',
+              status: SummaryStatus.PARTIAL,
+              cells: [{ label: '', entries: [] }],
+              planned: 4,
+              ran: 2,
+            },
+          ],
+          conversations: [
+            { action: 'chat', owner: 'ai.chat#answers [row 2]', transcript },
+            { action: 'seed', owner: 'ai.chat', transcript },
+          ],
+        }),
+      }),
+    );
+    const stored = await port.run(7);
+    expect(stored.summaries.map(({ label, status }) => [label, status])).toEqual([
+      ['ai.chat#answers › summary', 'partial'],
+    ]);
+    const [first, second] = stored.tests;
+    expect(first?.conversations).toEqual([]);
+    expect(second?.conversations?.map(({ action, stopped }) => [action, stopped])).toEqual([
+      ['chat', 'max'],
+    ]);
   });
 });

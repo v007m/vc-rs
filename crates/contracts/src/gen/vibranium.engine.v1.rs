@@ -1704,6 +1704,27 @@ pub struct GetRunResponse {
     pub run: ::core::option::Option<super::super::results::v1::Run>,
     #[prost(message, repeated, tag="2")]
     pub tests: ::prost::alloc::vec::Vec<super::super::results::v1::Test>,
+    /// Each summarised test's summary, from the run's report snapshot, in the order the run reduced
+    /// them (D1340); none for a run that kept no snapshot.
+    #[prost(message, repeated, tag="3")]
+    pub summaries: ::prost::alloc::vec::Vec<super::super::results::v1::Summary>,
+    /// Each looped call's conversation, from the same snapshot, in the order their actions ended
+    /// (D1368). Its texts are there where the run kept the bodies (`history.bodies`, D1382).
+    #[prost(message, repeated, tag="4")]
+    pub conversations: ::prost::alloc::vec::Vec<StoredConversation>,
+}
+/// A looped call's conversation in a stored run.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct StoredConversation {
+    /// The action, as reports name it.
+    #[prost(string, tag="1")]
+    pub action: ::prost::alloc::string::String,
+    /// The frame it ran in: its test instance's label as `GetRunResponse.tests` gives it, a file's
+    /// ID for a `beforeAll` or `afterAll`, or `run`.
+    #[prost(string, tag="2")]
+    pub owner: ::prost::alloc::string::String,
+    #[prost(message, optional, tag="3")]
+    pub transcript: ::core::option::Option<super::super::results::v1::Transcript>,
 }
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
 pub struct CompareRunsRequest {

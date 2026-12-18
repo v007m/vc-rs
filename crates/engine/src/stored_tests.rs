@@ -185,8 +185,7 @@ fn a_stored_label_or_message_cannot_drive_the_terminal() {
         shown: "errors failed\n× 2".into(),
         ..FindingRow::default()
     };
-    let shown =
-        StoredRun { run: engine().stored("1").unwrap().run, tests: vec![hostile], findings: vec![breach, error] };
+    let shown = StoredRun { tests: vec![hostile], findings: vec![breach, error], ..engine().stored("1").unwrap() };
     let text = shown.text();
     assert!(!text.contains('\u{1b}') && !text.contains('\u{202e}'), "{text:?}");
     assert!(text.contains("           got \u{fffd}[2J\n"), "{text:?}");
@@ -223,6 +222,6 @@ fn history_prints_allowed_failure_in_words() {
         ..TestRow::default()
     };
     assert_eq!(test_json(&allowed)["status"], "allowedFailure");
-    let shown = StoredRun { run: engine().stored("1").unwrap().run, tests: vec![allowed], findings: Vec::new() };
+    let shown = StoredRun { tests: vec![allowed], findings: Vec::new(), ..engine().stored("1").unwrap() };
     assert!(shown.text().contains("  allowed to fail jobs.async#failsFast\n"), "{}", shown.text());
 }

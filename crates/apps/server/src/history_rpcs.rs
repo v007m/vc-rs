@@ -11,7 +11,7 @@ use vc_engine::{
 };
 
 use crate::engine_api::{EngineApi, Rpcs};
-use crate::wire_history::{run, test};
+use crate::wire_history::{conversation, run, summary, test};
 use crate::{Code, ConnectError};
 
 /// The runs `Trends` and `ApiTrends` read when the request says 0: the middle of the Insights screen's
@@ -53,7 +53,12 @@ pub async fn list_runs(
 async fn get_run(api: Arc<EngineApi>, request: wire::GetRunRequest) -> Result<wire::GetRunResponse, ConnectError> {
     let which = request.id.map_or_else(|| "last".to_owned(), |id| id.to_string());
     let stored = api.blocking(move |engine| engine.stored(&which)).await?;
-    Ok(wire::GetRunResponse { run: Some(run(stored.run())), tests: stored.tests().iter().map(test).collect() })
+    Ok(wire::GetRunResponse {
+        run: Some(run(stored.run())),
+        tests: stored.tests().iter().map(test).collect(),
+        summaries: stored.summaries().iter().map(summary).collect(),
+        conversations: stored.conversations().iter().map(conversation).collect(),
+    })
 }
 
 /// `window` as the engine takes it: [`TREND_WINDOW`] for 0.

@@ -25,6 +25,7 @@ const DEFAULT_PROJECT: &str = "vibranium";
 /// Which frame an action ran in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
+#[expect(clippy::exhaustive_enums, reason = "the three frames an action runs in (D160)")]
 pub enum OwnerView {
     Run,
     File { file: String },
@@ -33,6 +34,7 @@ pub enum OwnerView {
 
 /// Why an action or a test failed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(clippy::exhaustive_structs, reason = "snapshot data the engine reads; every user is in this repo (D160)")]
 pub struct FailureView {
     pub message: String,
     pub code: Option<String>,
@@ -307,6 +309,24 @@ impl RunSnapshot {
     #[must_use]
     pub const fn run(&self) -> &RunFacts {
         &self.run
+    }
+
+    /// Each summarised test's summary, in the order they were reduced (D1326).
+    #[must_use]
+    pub fn summaries(&self) -> &[SummaryView] {
+        &self.summaries
+    }
+
+    /// Each looped call's conversation, in the order their actions ended (D1368).
+    #[must_use]
+    pub fn conversations(&self) -> &[ConversationView] {
+        &self.conversations
+    }
+
+    /// The label of the test instance numbered `instance` in the plan, as the run printed it.
+    #[must_use]
+    pub fn instance_label(&self, instance: u32) -> Option<&str> {
+        self.tests.iter().find(|test| test.instance == Some(instance)).map(|test| test.label.as_str())
     }
 
     /// Every test's exchanges as history rows, their bodies kept and cut as the run kept them.
