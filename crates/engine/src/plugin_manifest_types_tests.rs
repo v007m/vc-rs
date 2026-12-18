@@ -100,6 +100,7 @@ fn locked(id: &str, types: &[&str]) -> Locked {
         integrity: "blake3-abc".to_owned(),
         types: types.iter().map(|name| (*name).to_owned()).collect(),
         scorers: Vec::new(),
+        formats: Vec::new(),
         permissions: PluginPermissions::default(),
     }
 }

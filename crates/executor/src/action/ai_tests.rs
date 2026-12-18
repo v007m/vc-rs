@@ -34,7 +34,7 @@ fn chat(ai: bool) -> (Fixture, ActionId) {
     let saves = fixture.vars(&[("name", "${response.ai.text}")]);
     let api = fixture.api_mut(call);
     api.method = Method::Post;
-    api.ai = ai.then_some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None });
+    api.ai = ai.then_some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None, plugin: None });
     api.save.values = saves;
     (fixture, call)
 }
@@ -124,7 +124,7 @@ fn response_ai_messages_holds_the_request_s_conversation_and_the_model_s_turn_or
     let read = runtimes.response((&api, &descriptors), &exchange(200, &whole())).unwrap();
     assert_eq!(read["ai"]["messages"], Value::Null, "a request with no conversation");
     let mut embedded = api;
-    embedded.ai = Some(AiSpec { format: AiFormatName::OpenaiEmbeddings, price: None, paths: None });
+    embedded.ai = Some(AiSpec { format: AiFormatName::OpenaiEmbeddings, price: None, paths: None, plugin: None });
     let vectors = json!({"data": [{"embedding": [0.1]}], "model": "e", "usage": {"prompt_tokens": 1}});
     sent.response = json_response(200, &vectors);
     let read = runtimes.response((&embedded, &descriptors), &sent).unwrap();
@@ -151,7 +151,7 @@ fn a_2xx_that_does_not_fit_is_v5143_naming_the_format_and_path_and_any_other_sta
 #[test]
 fn a_stream_s_answer_is_rebuilt_from_its_messages() {
     let formats = AiFormats::standard();
-    let spec = AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None };
+    let spec = AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None, plugin: None };
     let runtime = AiRuntime {
         inner: ProtocolRuntimes::standard().get(Protocol::Sse).unwrap(),
         format: formats.format(&spec).unwrap(),

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Path, Template};
+use crate::{Path, PluginFormatRef, Template};
 
 /// How an `ai` api's answer is read: one entry of the executor's format registry, written as
 /// `ai.format` (D1173).
@@ -24,6 +24,11 @@ pub enum AiFormatName {
     Custom,
     /// `openai-embeddings`: the Embeddings api, read for its vectors (D1243).
     OpenaiEmbeddings,
+    /// A format a format plugin adds (D1430): a facet, as [`crate::ScorerName::Plugin`] is, whose
+    /// block names the format in [`AiSpec::plugin`]. Its key is never written:
+    /// [`AiFormatName::from_key`] never gives it, it is not in [`AiFormatName::ALL`], and it reads
+    /// no logprobs or vectors and does not converse.
+    Plugin,
 }
 
 /// What each format reads and does besides an answer's text (D1242, D1243, D1354): logprobs,
@@ -72,6 +77,7 @@ impl AiFormatName {
             Self::Gemini => "gemini",
             Self::Custom => "custom",
             Self::OpenaiEmbeddings => "openai-embeddings",
+            Self::Plugin => "plugin",
         }
     }
 
@@ -126,6 +132,10 @@ pub struct AiSpec {
     pub price: Option<Template>,
     /// `paths`: where a `custom` body holds each part; `None` on every other format.
     pub paths: Option<AiPaths>,
+    /// The format plugin and format an [`AiFormatName::Plugin`] block names; `None` for the
+    /// built-in formats (D1430).
+    #[serde(default)]
+    pub plugin: Option<PluginFormatRef>,
 }
 
 /// A `custom` format's `paths`, written as `body.match` keys are, without `$` (D860).
@@ -220,5 +230,28 @@ mod tests {
         assert_eq!(AiFormatName::OpenaiChat.declares(), Some("/tools/*/function/name"));
         assert_eq!(AiFormatName::Gemini.declares(), Some("/tools/*/functionDeclarations/*/name"));
         assert_eq!(AiFormatName::Custom.declares(), None);
+    }
+
+    #[test]
+    fn the_plugin_facet_is_never_written_reads_nothing_more_and_does_not_converse() {
+        let plugin = AiFormatName::Plugin;
+        assert!(!AiFormatName::ALL.contains(&plugin));
+        assert_eq!(plugin.key(), "plugin");
+        assert_eq!(AiFormatName::from_key("plugin"), None);
+        assert!(!plugin.reads_logprobs() && !plugin.reads_vectors() && !plugin.converses());
+        assert_eq!(plugin.declares(), None);
+    }
+
+    #[test]
+    fn a_block_written_before_format_plugins_reads_with_no_plugin() {
+        let spec: super::AiSpec = serde_json::from_str(r#"{"format":"Gemini","price":null,"paths":null}"#).unwrap();
+        assert_eq!((spec.format, spec.plugin), (AiFormatName::Gemini, None));
+        let named = super::AiSpec {
+            plugin: Some(crate::PluginFormatRef { plugin: "geminiArray".into(), name: "gemini-array".into() }),
+            format: AiFormatName::Plugin,
+            ..spec
+        };
+        let back: super::AiSpec = serde_json::from_value(serde_json::to_value(&named).unwrap()).unwrap();
+        assert_eq!(back, named);
     }
 }

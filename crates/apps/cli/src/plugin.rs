@@ -77,8 +77,8 @@ fn add(engine: &Engine, source: &str, yes: bool) -> anyhow::Result<Outcome> {
     Ok(changes::write(engine, engine.plugin_approve(&offer), &format!("✓ added plugin {id} from {source}")))
 }
 
-/// `report 1.0.0 · reporter plugin from path:plugin`, then the api types or scorers it adds, if
-/// any, what it asks to reach and a `warning:` line for each thing a run will trip over.
+/// `report 1.0.0 · reporter plugin from path:plugin`, then the api types, scorers or formats it
+/// adds, if any, what it asks to reach and a `warning:` line for each thing a run will trip over.
 fn offered(offer: &PluginOffer) -> String {
     let manifest = &offer.manifest;
     let args = manifest.args.iter().map(String::as_str);
@@ -102,11 +102,13 @@ fn offered(offer: &PluginOffer) -> String {
     )
 }
 
-/// The lines of what `manifest` adds: `  adds api types: kv` (D1165) or
-/// `  adds scorers: toxicity (scores text)` (D1395); nothing when it adds neither.
+/// The lines of what `manifest` adds: `  adds api types: kv` (D1165),
+/// `  adds scorers: toxicity (scores text)` (D1395) or
+/// `  adds formats: gemini-array (reads whole bodies)` (D1427); nothing when it adds none.
 fn adds(manifest: &PluginManifest) -> String {
     let scored = manifest.scorers.iter().map(|scorer| format!("{} (scores {})", scorer.name, scorer.of.word()));
-    let lines = [("api types", types(manifest)), ("scorers", joined(scored))];
+    let read = manifest.formats.iter().map(|format| format!("{} (reads whole bodies)", format.name));
+    let lines = [("api types", types(manifest)), ("scorers", joined(scored)), ("formats", joined(read))];
     lines.into_iter().filter_map(|(what, names)| Some(format!("  adds {what}: {}\n", names?))).collect()
 }
 
@@ -119,6 +121,14 @@ fn types(manifest: &PluginManifest) -> Option<String> {
 fn scorers(manifest: &PluginManifest) -> Option<String> {
     joined(manifest.scorers.iter().map(|scorer| scorer.name.clone()))
 }
+
+/// The formats `manifest` adds, as `gemini-array, ndjson`; none when it adds none (D1427).
+fn formats(manifest: &PluginManifest) -> Option<String> {
+    joined(manifest.formats.iter().map(|format| format.name.clone()))
+}
+
+/// What a manifest adds of one kind, as [`types`] reads it.
+type Added = fn(&PluginManifest) -> Option<String>;
 
 /// `names` joined with commas; none when there are none.
 fn joined(names: impl Iterator<Item = String>) -> Option<String> {
@@ -143,23 +153,19 @@ fn list(engine: &Engine) -> anyhow::Result<Outcome> {
 
 /// `report  reporter 1.0.0  path:plugin  ready  may reach: secret reportToken`, and for an
 /// executor plugin the api types it adds (`  api types: kv`), for a scorer plugin its scorers
-/// (`  scorers: toxicity`).
+/// (`  scorers: toxicity`), for a format plugin its formats (`  formats: gemini-array`).
 fn row(plugin: &PluginListing) -> String {
     let kind = plugin
         .manifest
         .as_ref()
         .map_or_else(|| "-".to_owned(), |manifest| format!("{} {}", manifest.kind.name(), manifest.version));
     let granted = reach(&plugin.granted);
-    let types = plugin.manifest.as_ref().and_then(types).map(|types| format!("  api types: {types}"));
-    let scorers = plugin.manifest.as_ref().and_then(scorers).map(|scorers| format!("  scorers: {scorers}"));
-    format!(
-        "{}  {kind}  {}  {}  may reach: {granted}{}{}",
-        plugin.id,
-        plugin.source,
-        plugin.state,
-        types.unwrap_or_default(),
-        scorers.unwrap_or_default()
-    )
+    let lists: [(&str, Added); 3] = [("api types", types), ("scorers", scorers), ("formats", formats)];
+    let added: String = lists
+        .into_iter()
+        .filter_map(|(what, names)| Some(format!("  {what}: {}", names(plugin.manifest.as_ref()?)?)))
+        .collect();
+    format!("{}  {kind}  {}  {}  may reach: {granted}{added}", plugin.id, plugin.source, plugin.state)
 }
 
 /// `network api.acme.io, secret reportToken`, or `nothing`.

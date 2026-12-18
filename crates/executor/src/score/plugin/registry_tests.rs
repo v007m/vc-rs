@@ -26,6 +26,7 @@ fn scorer(name: &str) -> ScorerPlugin {
         permissions: PluginPermissions::default(),
         types: Vec::new(),
         scorers: vec![decl.clone()],
+        formats: Vec::new(),
     };
     ScorerPlugin::new(Arc::new(FakePlugin::new(manifest, &Secrets::new())), decl, "blake3-a".to_owned())
 }

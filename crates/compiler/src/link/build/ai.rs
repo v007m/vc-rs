@@ -36,7 +36,7 @@ pub fn spec(project: &Project<'_>, source: &Source<'_>, api: &Node) -> Option<Ai
     let format = AiFormatName::from_key(pick("format")?.as_str()?)?;
     let price = pick("price").and_then(|node| read::template(source, node));
     let paths = pick("paths").filter(|_| format == AiFormatName::Custom).and_then(paths);
-    Some(AiSpec { format, price, paths })
+    Some(AiSpec { format, price, paths, plugin: None })
 }
 
 /// A `custom` block's `paths`; `None` without `text`.

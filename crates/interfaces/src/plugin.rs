@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use vc_diagnostics::Code;
 
-use crate::PluginScorer;
+use crate::{PluginFormat, PluginScorer};
 
 /// How long a plugin has to answer `initialize`.
 pub const INITIALIZE_DEADLINE: Duration = Duration::from_secs(5);
@@ -74,11 +74,13 @@ pub enum PluginKind {
     Executor,
     /// `scorer/score`: the scorers its manifest's `scorers` list (D1395).
     Scorer,
+    /// `format/read`: the response formats its manifest's `formats` list (D1427).
+    Format,
 }
 
 impl PluginKind {
     /// Every kind.
-    pub const ALL: [Self; 5] = [Self::Reporter, Self::Auth, Self::Importer, Self::Executor, Self::Scorer];
+    pub const ALL: [Self; 6] = [Self::Reporter, Self::Auth, Self::Importer, Self::Executor, Self::Scorer, Self::Format];
 
     /// The name a manifest's `kind` uses.
     #[must_use]
@@ -89,6 +91,7 @@ impl PluginKind {
             Self::Importer => "importer",
             Self::Executor => "executor",
             Self::Scorer => "scorer",
+            Self::Format => "format",
         }
     }
 
@@ -122,6 +125,9 @@ pub struct PluginManifest {
     pub types: Vec<PluginType>,
     /// The scorers it adds; only a scorer plugin lists any, and it lists at least one (D1395).
     pub scorers: Vec<PluginScorer>,
+    /// The response formats it adds; only a format plugin lists any, and it lists at least one
+    /// (D1427).
+    pub formats: Vec<PluginFormat>,
 }
 
 /// An api `type` an executor plugin adds (D1165): its name, and the inline JSON Schema the api's
@@ -140,8 +146,8 @@ pub struct PluginType {
 
 /// What a plugin may use.
 ///
-/// The hosts it may reach, the secrets it may read, the paths it may open and, for a scorer
-/// plugin, whether its inputs skip `redact.rules`. A manifest declares them; `vibranium.lock`
+/// The hosts it may reach, the secrets it may read, the paths it may open and, for a scorer or
+/// format plugin, whether its inputs skip `redact.rules`. A manifest declares them; `vibranium.lock`
 /// holds the ones the user approved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[expect(
@@ -155,9 +161,10 @@ pub struct PluginPermissions {
     pub secrets: Vec<String>,
     /// Paths relative to the project root.
     pub files: Vec<String>,
-    /// Whether the scorer plugin's inputs pass `redact.rules` (`permissions.redacted`, D1401):
-    /// `true` unless the manifest writes `false`, which only a scorer plugin may. Secret values,
-    /// hidden values and credentials are masked either way.
+    /// Whether the scorer or format plugin's inputs pass `redact.rules` (`permissions.redacted`,
+    /// D1401, D1434): `true` unless the manifest writes `false`, which only a scorer or format
+    /// plugin may. Secret values, hidden values and credentials are masked (or, for a format
+    /// plugin, never sent) either way.
     pub redacted: bool,
 }
 
@@ -299,6 +306,8 @@ mod tests {
         }
         assert_eq!(PluginKind::named("notifier"), None);
         assert_eq!(PluginKind::named("scorer"), Some(PluginKind::Scorer));
+        assert_eq!(PluginKind::named("format"), Some(PluginKind::Format));
+        assert_eq!(PluginKind::ALL.len(), 6);
     }
 
     #[test]

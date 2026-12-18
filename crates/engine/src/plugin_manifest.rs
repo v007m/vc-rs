@@ -10,9 +10,10 @@
 //! ```
 //!
 //! An executor plugin also lists the api types it adds (`types`, [`crate::plugin_manifest_types`]),
-//! and a scorer plugin the scorers it adds (`scorers`, [`crate::plugin_manifest_scorers`]); only
-//! a scorer plugin may ask for inputs that skip `redact.rules` (`permissions.redacted: false`,
-//! D1401). Keys this vc does not know are left alone.
+//! a scorer plugin the scorers it adds (`scorers`, [`crate::plugin_manifest_scorers`]) and a
+//! format plugin the response formats it adds (`formats`, [`crate::plugin_manifest_formats`]);
+//! only a scorer or format plugin may ask for inputs that skip `redact.rules`
+//! (`permissions.redacted: false`, D1401, D1434). Keys this vc does not know are left alone.
 
 use vc_interfaces::{PluginKind, PluginManifest, PluginPermissions};
 use vc_model::SourceFileId;
@@ -41,15 +42,23 @@ pub fn manifest(text: &str) -> Result<PluginManifest, String> {
     let command = required(entry, "command").map_err(|_| "it has no `entry.command`".to_owned())?;
     let args = texts(Some(entry), "args")?;
     let permissions = permissions(root.get("permissions"))?;
-    if !permissions.redacted && kind != PluginKind::Scorer {
-        let kind = vc_compiler::article(kind.name());
-        return Err(format!(
-            "it is {kind} plugin and sets `permissions.redacted: false`; only a scorer plugin's inputs skip redact.rules"
-        ));
-    }
+    unredacted(&permissions, kind)?;
     let types = crate::plugin_manifest_types::types(root.get("types"), kind)?;
     let scorers = crate::plugin_manifest_scorers::scorers(root.get("scorers"), kind)?;
-    Ok(PluginManifest { id, version, kind, command, args, permissions, types, scorers })
+    let formats = crate::plugin_manifest_formats::formats(root.get("formats"), kind)?;
+    Ok(PluginManifest { id, version, kind, command, args, permissions, types, scorers, formats })
+}
+
+/// Refuses `permissions.redacted: false` on a plugin whose inputs vc does not mask: only a
+/// scorer (D1401) or format (D1434) plugin's inputs skip `redact.rules`.
+fn unredacted(permissions: &PluginPermissions, kind: PluginKind) -> Result<(), String> {
+    if permissions.redacted || matches!(kind, PluginKind::Scorer | PluginKind::Format) {
+        return Ok(());
+    }
+    let kind = vc_compiler::article(kind.name());
+    Err(format!(
+        "it is {kind} plugin and sets `permissions.redacted: false`; only a scorer or format plugin's inputs skip redact.rules"
+    ))
 }
 
 /// Refuses `kind` and `permissions.network`, the old names of `type` and `permissions.hosts`.
@@ -164,7 +173,7 @@ mod tests {
         );
         assert_eq!(
             wrong("id: a\nversion: 1\ntype: pager\n"),
-            "its type `pager` is none of reporter, auth, importer, executor, scorer"
+            "its type `pager` is none of reporter, auth, importer, executor, scorer, format"
         );
         assert_eq!(wrong("id: a\nversion: 1\ntype: auth\nentry: {}\n"), "it has no `entry.command`");
         assert_eq!(

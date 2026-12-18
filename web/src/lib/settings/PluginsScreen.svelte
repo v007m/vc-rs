@@ -50,7 +50,7 @@
     </p>
     <Caption
       id="{uid}-c"
-      text="Asks to reach lists the network hosts, secrets and files a plugin wants, and whether a scorer plugin is sent its inputs without redact.rules (redacted: false; secrets stay masked); Granted is what you approved, as the lock records it. State says whether it is ready to use, and what to run when it is not."
+      text="Asks to reach lists the network hosts, secrets and files a plugin wants, and whether a scorer or format plugin is sent its inputs without redact.rules (redacted: false; secrets stay masked); Granted is what you approved, as the lock records it. State says whether it is ready to use, and what to run when it is not."
     />
     {#if plugins.error}<p class="error" role="alert">{plugins.error}</p>{/if}
     <table class="vc-table" aria-describedby="{uid}-c">

@@ -82,6 +82,7 @@ mod keychain;
 mod listen;
 mod notifier;
 mod plugin;
+mod plugin_format;
 mod plugin_scorer;
 mod plugin_store;
 mod random;
@@ -136,6 +137,7 @@ pub use plugin::{
     CALL_DEADLINE, DEADLINE_PASSED, INITIALIZE_DEADLINE, NOT_REDACTED, PERMISSION_DENIED, PluginError, PluginHost,
     PluginKind, PluginManifest, PluginPermissions, PluginStderr, PluginType,
 };
+pub use plugin_format::PluginFormat;
 pub use plugin_scorer::{PluginScorer, SCORER_THRESHOLD, SCORER_TIMEOUT};
 pub use plugin_store::{
     Fetched, LOCK_FILE, MANIFEST_FILE, OLD_MANIFEST_FILE, PLUGINS_DIR, PluginStore, PluginStoreError,

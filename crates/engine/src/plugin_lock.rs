@@ -1,6 +1,6 @@
 //! `vibranium.lock`: each approved plugin, where it came from, what that resolved to, its
-//! integrity, the api types (D1165) and scorers (D1397) it adds, and the permissions approved for
-//! it. `vc plugin add` and `vc plugin remove` write it; a run refuses a plugin whose manifest asks
+//! integrity, the api types (D1165), scorers (D1397) and formats (D1429) it adds, and the
+//! permissions approved for it. `vc plugin add` and `vc plugin remove` write it; a run refuses a plugin whose manifest asks
 //! for more than it grants.
 
 use std::fmt::Write as _;
@@ -31,6 +31,8 @@ pub struct Locked {
     pub types: Vec<String>,
     /// The scorers it adds, for the same reason; written only when it adds some (D1397).
     pub scorers: Vec<String>,
+    /// The response formats it adds, for the same reason; written only when it adds some (D1429).
+    pub formats: Vec<String>,
     pub permissions: PluginPermissions,
 }
 
@@ -57,6 +59,7 @@ fn locked(item: &Node) -> Result<Locked, String> {
         integrity: required(item, "integrity").map_err(named)?,
         types: texts(Some(item), "types").map_err(named)?,
         scorers: texts(Some(item), "scorers").map_err(named)?,
+        formats: texts(Some(item), "formats").map_err(named)?,
         permissions: permissions(item.get("permissions")).map_err(named)?,
         id,
     })
@@ -85,7 +88,7 @@ pub fn render(plugins: &[Locked]) -> String {
         {
             let _ = writeln!(out, "    {key}: {}", write_text(value, false));
         }
-        for (key, names) in [("types", &plugin.types), ("scorers", &plugin.scorers)] {
+        for (key, names) in [("types", &plugin.types), ("scorers", &plugin.scorers), ("formats", &plugin.formats)] {
             if !names.is_empty() {
                 let _ = writeln!(out, "    {key}: [{}]", listed(names));
             }
@@ -121,6 +124,7 @@ mod tests {
             integrity: "sha512-abc==".to_owned(),
             types: Vec::new(),
             scorers: Vec::new(),
+            formats: Vec::new(),
             permissions: PluginPermissions {
                 network: vec!["api.acme.dev".to_owned()],
                 secrets: secrets.iter().map(|&secret| secret.to_owned()).collect(),
@@ -179,6 +183,27 @@ mod tests {
         assert!(!older.contains("scorers:") && !older.contains("redacted"), "{older}");
         let read_back = &read(&older).unwrap()[0];
         assert_eq!((read_back.scorers.as_slice(), read_back.permissions.redacted), (&[][..], true));
+    }
+
+    #[test]
+    fn a_format_plugin_s_formats_and_redacted_false_are_written_and_read_back_and_an_older_entry_has_none() {
+        let permissions = PluginPermissions { redacted: false, ..PluginPermissions::default() };
+        let reader = Locked { formats: vec!["gemini-array".to_owned()], permissions, ..plugin("geminiArray", &[]) };
+        let text = render(std::slice::from_ref(&reader));
+        assert!(
+            text.contains("    integrity: sha512-abc==\n    formats: [gemini-array]\n    permissions:\n"),
+            "{text}"
+        );
+        assert!(text.ends_with("      files: []\n      redacted: false\n"), "{text}");
+        assert!(text.contains("lockVersion: 1\n"), "the version stays 1: {text}");
+        assert_eq!(read(&text).unwrap(), std::slice::from_ref(&reader));
+        let older = render(&[plugin("report", &[])]);
+        assert!(!older.contains("formats:"), "{older}");
+        assert_eq!(read(&older).unwrap()[0].formats, Vec::<String>::new());
+        let granted = reader.permissions;
+        assert_eq!(PluginPermissions { redacted: false, ..granted.clone() }.beyond(&granted), Vec::<String>::new());
+        let narrower = PluginPermissions::default();
+        assert_eq!(granted.beyond(&narrower), [vc_interfaces::NOT_REDACTED], "beyond() is unchanged");
     }
 
     #[test]

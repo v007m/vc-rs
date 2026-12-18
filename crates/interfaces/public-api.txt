@@ -387,11 +387,12 @@ impl core::marker::StructuralPartialEq for vc_interfaces::PluginError
 #[non_exhaustive] pub enum vc_interfaces::PluginKind
 pub vc_interfaces::PluginKind::Auth
 pub vc_interfaces::PluginKind::Executor
+pub vc_interfaces::PluginKind::Format
 pub vc_interfaces::PluginKind::Importer
 pub vc_interfaces::PluginKind::Reporter
 pub vc_interfaces::PluginKind::Scorer
 impl vc_interfaces::PluginKind
-pub const vc_interfaces::PluginKind::ALL: [Self; 5]
+pub const vc_interfaces::PluginKind::ALL: [Self; 6]
 pub const fn vc_interfaces::PluginKind::name(self) -> &'static str
 pub fn vc_interfaces::PluginKind::named(&str) -> core::option::Option<Self>
 impl core::clone::Clone for vc_interfaces::PluginKind
@@ -1597,9 +1598,20 @@ pub vc_interfaces::Opened::head: vc_model::exchange::Exchange
 pub vc_interfaces::Opened::stream: core::option::Option<alloc::boxed::Box<dyn vc_interfaces::MessageStream>>
 impl core::fmt::Debug for vc_interfaces::Opened
 pub fn vc_interfaces::Opened::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct vc_interfaces::PluginFormat
+pub vc_interfaces::PluginFormat::name: alloc::string::String
+impl core::clone::Clone for vc_interfaces::PluginFormat
+pub fn vc_interfaces::PluginFormat::clone(&self) -> Self
+impl core::cmp::Eq for vc_interfaces::PluginFormat
+impl core::cmp::PartialEq for vc_interfaces::PluginFormat
+pub fn vc_interfaces::PluginFormat::eq(&self, &Self) -> bool
+impl core::fmt::Debug for vc_interfaces::PluginFormat
+pub fn vc_interfaces::PluginFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for vc_interfaces::PluginFormat
 pub struct vc_interfaces::PluginManifest
 pub vc_interfaces::PluginManifest::args: alloc::vec::Vec<alloc::string::String>
 pub vc_interfaces::PluginManifest::command: alloc::string::String
+pub vc_interfaces::PluginManifest::formats: alloc::vec::Vec<vc_interfaces::PluginFormat>
 pub vc_interfaces::PluginManifest::id: alloc::string::String
 pub vc_interfaces::PluginManifest::kind: vc_interfaces::PluginKind
 pub vc_interfaces::PluginManifest::permissions: vc_interfaces::PluginPermissions

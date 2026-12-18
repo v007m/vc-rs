@@ -44,6 +44,7 @@ pub fn manifest(decl: PluginScorer) -> PluginManifest {
         permissions: PluginPermissions::default(),
         types: Vec::new(),
         scorers: vec![decl],
+        formats: Vec::new(),
     }
 }
 

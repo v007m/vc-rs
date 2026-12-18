@@ -12,7 +12,7 @@ fn call(id: Option<&str>, name: &str) -> AiToolCall {
 fn a_format_has_turns_exactly_where_the_model_says_it_converses() {
     let formats = AiFormats::standard();
     for name in AiFormatName::ALL {
-        let format = formats.format(&AiSpec { format: name, price: None, paths: None }).unwrap();
+        let format = formats.format(&AiSpec { format: name, price: None, paths: None, plugin: None }).unwrap();
         assert_eq!(format.turns().is_some(), name.converses(), "{}", name.key());
     }
 }

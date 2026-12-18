@@ -135,6 +135,7 @@ mod plugin_intact;
 mod plugin_lock;
 mod plugin_lock_view;
 mod plugin_manifest;
+mod plugin_manifest_formats;
 mod plugin_manifest_scorers;
 mod plugin_manifest_types;
 mod plugin_scorers;

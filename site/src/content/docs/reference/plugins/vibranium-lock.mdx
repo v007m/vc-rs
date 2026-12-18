@@ -35,7 +35,8 @@ plugins:
 | `plugins[].integrity` | text | `blake3-…` over the folder's files for `path:`, npm's own hash for `npm:` |
 | `plugins[].types` | list of names | Only for an executor plugin that adds api types: their names, such as `[kv]`. Absent when it adds none |
 | `plugins[].scorers` | list of names | Only for a scorer plugin: the scorers it adds, such as `[toxicity]`. Absent for other plugins |
-| `plugins[].permissions` | `hosts`, `secrets`, `files` lists, and `redacted` | What you approved. `redacted: false` is written only when a scorer plugin asked for its inputs without `redact.rules` |
+| `plugins[].formats` | list of names | Only for a format plugin: the response formats it adds, such as `[gemini-array]`. Absent for other plugins |
+| `plugins[].permissions` | `hosts`, `secrets`, `files` lists, and `redacted` | What you approved. `redacted: false` is written only when a scorer or format plugin asked for its inputs without `redact.rules` |
 
 You never edit this file by hand.
 
@@ -95,6 +96,22 @@ plugins:
       secrets: []
       files: []
       redacted: false
+```
+
+**A format plugin.** `formats` sits where `types` and `scorers` do, so `vc check` knows the format names on a fresh clone:
+
+```yaml
+lockVersion: 1
+plugins:
+  - id: geminiArray
+    source: path:plugins/geminiArray
+    resolved: plugins/geminiArray
+    integrity: blake3-…
+    formats: [gemini-array]
+    permissions:
+      hosts: []
+      secrets: []
+      files: []
 ```
 
 **Files changed after approval.** Someone edited the installed copy of a `path:` plugin. The run refuses it on its first call:

@@ -78,7 +78,7 @@ fn key(word: &str) -> Segment {
 fn an_api_reads_its_files_block_under_its_own_keys() {
     let program = compiled(DEFAULTED);
     let chat = api(&program, "chat").ai.as_ref().unwrap();
-    assert_eq!(*chat, AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None });
+    assert_eq!(*chat, AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None, plugin: None });
     let priced = api(&program, "priced").ai.as_ref().unwrap();
     assert_eq!(priced.format, AiFormatName::OpenaiChat, "the file's format, under the api's price");
     assert_eq!(literal(priced.price.as_ref()), "gpt-4o-mini");

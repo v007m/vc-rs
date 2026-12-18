@@ -69,6 +69,10 @@
               <dt>Adds scorers</dt>
               <dd class="vc-mono">{offer.about.scorers.join(', ')}</dd>
             {/if}
+            {#if offer.about.formats.length > 0}
+              <dt>Adds formats</dt>
+              <dd class="vc-mono">{offer.about.formats.join(', ')}</dd>
+            {/if}
           {/if}
           <dt>Resolved</dt>
           <dd class="vc-mono">{offer.resolved}</dd>

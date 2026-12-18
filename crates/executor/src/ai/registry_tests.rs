@@ -7,7 +7,7 @@ use super::super::{AiAnswer, AiFormat, AiMismatch, AiStreamed};
 use super::AiFormats;
 
 fn spec(format: AiFormatName) -> AiSpec {
-    AiSpec { format, price: None, paths: None }
+    AiSpec { format, price: None, paths: None, plugin: None }
 }
 
 #[derive(Debug)]

@@ -95,6 +95,7 @@ fn manifest(manifest: &PluginManifest) -> wire::PluginManifest {
         args: manifest.args.clone(),
         permissions: Some(permissions(&manifest.permissions)),
         scorers: manifest.scorers.iter().map(|scorer| scorer.name.clone()).collect(),
+        formats: manifest.formats.iter().map(|format| format.name.clone()).collect(),
     }
 }
 

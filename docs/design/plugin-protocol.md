@@ -17,7 +17,7 @@ Every plugin has a manifest at the top of its folder.
 ```yaml
 id: acmeReport           # camelCase; the name used in the config
 version: 1.2.0
-type: reporter           # reporter | auth | importer | executor | scorer
+type: reporter           # reporter | auth | importer | executor | scorer | format
 entry:
   command: python3       # a file in the plugin folder, or a program on PATH
   args: [report.py]
@@ -27,7 +27,7 @@ permissions:
   files: [reports/]         # project paths it may read or write
 ```
 
-An executor plugin lists the api `types` it adds and a scorer plugin the `scorers` it adds (`name`, `of`, `threshold`, `timeout`, `cache`, `schema`); a scorer plugin may also set `permissions.redacted: false` (below). Any other key, such as the old `kind:` or `network:`, is refused when the plugin is added.
+An executor plugin lists the api `types` it adds, a scorer plugin the `scorers` it adds (`name`, `of`, `threshold`, `timeout`, `cache`, `schema`) and a format plugin the response `formats` it adds (`name`; `streams` and `converses` are reserved and refused when `true`, and a format takes no `schema`); a scorer or format plugin may also set `permissions.redacted: false` (below). Any other key, such as the old `kind:` or `network:`, is refused when the plugin is added.
 
 The OS holds the plugin's process to these permissions on Linux (Landlock) and macOS (Seatbelt); elsewhere they are declared and shown only (D254):
 

@@ -59,6 +59,6 @@ fn a_reporter_plugin_that_asks_for_redacted_false_is_refused() {
     let project = Project::new(&[CONFIG, ("plugins/report/vibranium.plugin.yaml", manifest)]);
     let refused = project.vc(&["plugin", "add", "path:plugins/report", "--yes"]).output().unwrap();
     assert_eq!(refused.status.code(), Some(2), "{}", said(&refused));
-    let why = "it is a reporter plugin and sets `permissions.redacted: false`; only a scorer plugin's inputs skip redact.rules";
+    let why = "it is a reporter plugin and sets `permissions.redacted: false`; only a scorer or format plugin's inputs skip redact.rules";
     assert!(said(&refused).contains(why), "{}", said(&refused));
 }

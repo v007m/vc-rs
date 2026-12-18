@@ -2459,6 +2459,9 @@ pub struct PluginManifest {
     /// The scorers a scorer plugin adds (D1395), by name.
     #[prost(string, repeated, tag="7")]
     pub scorers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The response formats a format plugin adds (D1427), by name.
+    #[prost(string, repeated, tag="8")]
+    pub formats: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PluginPermissions {

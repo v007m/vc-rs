@@ -61,7 +61,7 @@ pub use effects::effects;
 pub use grpc::{import_name, is_proto, proto_descriptors, proto_roots};
 pub use help::{KeyHelp, key_help, keys_at, matcher_names, takes_matchers, value_words};
 pub use link::{DataWanted, PATH_RULE, ProtocolRulesRegistry, close_names, masked};
-pub use naming::{camel_id, file_id, is_camel_id, is_file_id, is_lower_word};
+pub use naming::{camel_id, file_id, is_camel_id, is_file_id, is_lower_word, tag};
 pub use paths::SourceGlobs;
 pub use plugin_scorer::{PluginScorerInput, PluginScorers};
 pub use plugin_type::{PluginTypeInput, PluginTypes, TypeState};

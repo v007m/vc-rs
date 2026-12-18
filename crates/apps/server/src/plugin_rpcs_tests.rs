@@ -98,3 +98,23 @@ async fn a_scorer_plugin_shows_its_scorers_and_redacted_false_as_asked_and_grant
     let listed = plugin_list(api, wire::PluginListRequest {}).await.unwrap();
     assert_eq!(listed.plugins[0].granted.clone().unwrap().redacted, Some(false));
 }
+
+#[tokio::test]
+async fn a_format_plugin_shows_its_formats_and_redacted_false_as_asked_and_granted() {
+    let (dir, api) = project();
+    let manifest = concat!(
+        "id: geminiArray\nversion: 0.1.0\ntype: format\nentry: {command: python3, args: [gemini_array.py]}\n",
+        "permissions: {redacted: false}\nformats:\n  - name: gemini-array\n",
+    );
+    fs::create_dir_all(dir.path().join("geminiArray")).unwrap();
+    fs::write(dir.path().join("geminiArray/vibranium.plugin.yaml"), manifest).unwrap();
+    let preview = plugin_add(api.clone(), add("path:geminiArray", None)).await.unwrap();
+    let asked = preview.manifest.clone().unwrap();
+    assert_eq!(
+        (asked.kind.as_str(), asked.formats.as_slice(), asked.scorers.len(), asked.permissions.unwrap().redacted),
+        ("format", &["gemini-array".to_owned()][..], 0, Some(false))
+    );
+    plugin_add(api.clone(), add("path:geminiArray", Some(preview.digest))).await.unwrap();
+    let listed = plugin_list(api, wire::PluginListRequest {}).await.unwrap();
+    assert_eq!(listed.plugins[0].granted.clone().unwrap().redacted, Some(false));
+}

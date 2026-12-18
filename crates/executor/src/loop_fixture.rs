@@ -26,7 +26,7 @@ pub fn chat_loop(max: u32, tools: Vec<(&str, ToolSource)>) -> (Fixture, ActionId
     ]);
     let api = fixture.api_mut(call);
     api.method = Method::Post;
-    api.ai = Some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None });
+    api.ai = Some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None, plugin: None });
     api.body = BodySpec::Json(TemplateValue::Map(body));
     let tools = tools.into_iter().map(|(name, source)| (name.to_owned(), Tool { source, span: fixture::span() }));
     let spec = AgentLoop { max, until: None, tools: tools.collect(), user: None, span: fixture::span() };

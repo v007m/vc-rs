@@ -27,7 +27,7 @@ fn with_user(max: u32, turns: u32) -> (Fixture, ActionId) {
     ]);
     let user_api = fixture.api_mut(user_call);
     user_api.method = Method::Post;
-    user_api.ai = Some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None });
+    user_api.ai = Some(AiSpec { format: AiFormatName::OpenaiChat, price: None, paths: None, plugin: None });
     user_api.body = BodySpec::Json(TemplateValue::Map(body));
     let scenario = fixture.template("You are Sam. You want a refund.");
     let user = SimUser { api, scenario, turns, stop: "###STOP###".to_owned(), span: fixture::span() };

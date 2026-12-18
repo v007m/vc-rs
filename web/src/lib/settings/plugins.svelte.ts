@@ -18,15 +18,19 @@ export type PluginReach = Readonly<{
   redacted: boolean;
 }>;
 
-/** What a plugin's manifest says it is, and the scorers a scorer plugin adds (D1395). */
+/**
+ * What a plugin's manifest says it is, the scorers a scorer plugin adds (D1395) and the response
+ * formats a format plugin adds (D1427).
+ */
 export type PluginAbout = Readonly<{
   id: string;
   version: string;
   kind: string;
   scorers: readonly string[];
+  formats: readonly string[];
 }>;
 
-/** How a scorer plugin's inputs that skip `redact.rules` are named, as `vc plugin add` does. */
+/** How a scorer or format plugin's inputs that skip `redact.rules` are named, as `vc plugin add` does. */
 export const notRedacted = 'inputs without redact.rules (redacted: false)';
 
 /** One plugin of the config or the lock (D715): what it asks for, what the lock grants it. */
@@ -73,8 +77,8 @@ function reach(found: PluginPermissions | undefined): PluginReach {
 
 function about(manifest: PluginManifest | undefined): { about?: PluginAbout } {
   if (!manifest) return {};
-  const { id, version, kind, scorers } = manifest;
-  return { about: { id, version, kind, scorers } };
+  const { id, version, kind, scorers, formats } = manifest;
+  return { about: { id, version, kind, scorers, formats } };
 }
 
 type PluginsClient = Pick<
@@ -118,10 +122,19 @@ export function pluginsPort(client: PluginsClient): PluginsPort {
   };
 }
 
-/** `2.1.0 · reporter`, or `0.1.0 · scorer · scorers: toxicity` for a scorer plugin. */
+/**
+ * `2.1.0 · reporter`, `0.1.0 · scorer · scorers: toxicity` for a scorer plugin, or
+ * `0.1.0 · format · formats: gemini-array` for a format plugin.
+ */
 export function aboutText(about: PluginAbout): string {
-  const scorers = about.scorers.length > 0 ? [`scorers: ${about.scorers.join(', ')}`] : [];
-  return [about.version, about.kind, ...scorers].join(' · ');
+  const lists = [
+    ['scorers', about.scorers],
+    ['formats', about.formats],
+  ] as const;
+  const added = lists
+    .filter(([, names]) => names.length > 0)
+    .map(([what, names]) => `${what}: ${names.join(', ')}`);
+  return [about.version, about.kind, ...added].join(' · ');
 }
 
 /** `found` as one tag per thing it reaches: `network api.example.com`, `secrets SHOP_TOKEN`,

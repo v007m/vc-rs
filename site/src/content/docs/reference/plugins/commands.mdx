@@ -73,6 +73,13 @@ $ vc plugin list
 toxicity  scorer 0.1.0  path:plugins/toxicity  ready  may reach: nothing  scorers: toxicity
 ```
 
+A format plugin's row ends with the formats it adds:
+
+```console
+$ vc plugin list
+geminiArray  format 0.1.0  path:plugins/geminiArray  ready  may reach: nothing  formats: gemini-array
+```
+
 **Spot a plugin that needs approving again.** Here the manifest asks for a secret the lock does not grant.
 
 ```console
@@ -129,6 +136,7 @@ reports:
 - `vc plugin add` stages the plugin first, shows its manifest, and installs only on approval. For an `npm:` source it runs `npm pack`, so `npm` must be on your `PATH`.
 - For an executor plugin, `vc plugin add` shows the api types its manifest adds (`adds api types: kv`) and records their names in `vibranium.lock`. It refuses, before installing anything, a type that another added plugin already adds.
 - For a scorer plugin, `vc plugin add` shows the scorers its manifest adds and what each scores (`adds scorers: toxicity (scores text)`) and records their names in `vibranium.lock`. It refuses a scorer that another added plugin already adds. A scorer plugin with `permissions.redacted: false` asks to reach `inputs without redact.rules (redacted: false)`.
+- For a format plugin, `vc plugin add` shows the formats its manifest adds (`adds formats: gemini-array (reads whole bodies)`) and records their names in `vibranium.lock`. It refuses a format that another added plugin already adds, and a format plugin may ask for `redacted: false` as a scorer plugin may.
 - Adding a plugin that is already there approves it again. That is how you accept a new permission or changed files.
 - `vc plugin list` shows `ready` when the lock covers what the manifest asks. It does not start the plugin, but it does compare the installed files with the lock (V5118) and look for the entry program; `ready` does not prove that the plugin works, and the run checks that.
 - `vc plugin remove` leaves the plugin's data folder, `.vibranium/plugin-data/<id>/`, in place.

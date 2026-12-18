@@ -17459,6 +17459,9 @@ impl serde::Serialize for PluginManifest {
         if !self.scorers.is_empty() {
             len += 1;
         }
+        if !self.formats.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.PluginManifest", len)?;
         if !self.id.is_empty() {
             struct_ser.serialize_field("id", &self.id)?;
@@ -17481,6 +17484,9 @@ impl serde::Serialize for PluginManifest {
         if !self.scorers.is_empty() {
             struct_ser.serialize_field("scorers", &self.scorers)?;
         }
+        if !self.formats.is_empty() {
+            struct_ser.serialize_field("formats", &self.formats)?;
+        }
         struct_ser.end()
     }
 }
@@ -17498,6 +17504,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
             "args",
             "permissions",
             "scorers",
+            "formats",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -17509,6 +17516,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
             Args,
             Permissions,
             Scorers,
+            Formats,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -17537,6 +17545,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                             "args" => Ok(GeneratedField::Args),
                             "permissions" => Ok(GeneratedField::Permissions),
                             "scorers" => Ok(GeneratedField::Scorers),
+                            "formats" => Ok(GeneratedField::Formats),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -17563,6 +17572,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                 let mut args__ = None;
                 let mut permissions__ = None;
                 let mut scorers__ = None;
+                let mut formats__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Id => {
@@ -17607,6 +17617,12 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                             }
                             scorers__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::Formats => {
+                            if formats__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("formats"));
+                            }
+                            formats__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(PluginManifest {
@@ -17617,6 +17633,7 @@ impl<'de> serde::Deserialize<'de> for PluginManifest {
                     args: args__.unwrap_or_default(),
                     permissions: permissions__,
                     scorers: scorers__.unwrap_or_default(),
+                    formats: formats__.unwrap_or_default(),
                 })
             }
         }

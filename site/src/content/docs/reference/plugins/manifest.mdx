@@ -1,6 +1,6 @@
 ---
 title: "`vibranium.plugin.yaml`"
-description: "The manifest at the top of every plugin folder, which gives the plugin's ID, version, type, the program to start, what it asks to reach and, for an executor or a scorer plugin, the api types or scorers it adds."
+description: "The manifest at the top of every plugin folder, which gives the plugin's ID, version, type, the program to start, what it asks to reach and, for an executor, scorer or format plugin, the api types, scorers or response formats it adds."
 sidebar: { order: 3 }
 ---
 
@@ -25,13 +25,13 @@ permissions:
 | --- | --- | --- | --- | --- |
 | `id` | camelCase word | — | yes | The name the config uses for it. `Bad-Name` is refused |
 | `version` | text | — | yes | Shown by `vc plugin add` and `vc plugin list` |
-| `type` | `reporter` \| `auth` \| `importer` \| `executor` \| `scorer` | — | yes | `importer` is accepted but has no host methods yet |
+| `type` | `reporter` \| `auth` \| `importer` \| `executor` \| `scorer` \| `format` | — | yes | `importer` is accepted but has no host methods yet |
 | `entry.command` | text | — | yes | A file in the plugin folder or a program on `PATH`. Started directly, never through a shell |
 | `entry.args` | list of text | `[]` | no | Arguments passed to the command |
 | `permissions.hosts` | list of hosts | `[]` | no | Hosts it reaches. None means no network. Enforced by the OS on macOS and Linux |
 | `permissions.secrets` | list of names | `[]` | no | Secrets it may ask for with `secrets/get`. Enforced by `vc` |
 | `permissions.files` | list of project paths | `[]` | no | Paths it reads and writes. Enforced by the OS on macOS and Linux |
-| `permissions.redacted` | bool | `true` | no | Scorer plugins only. `false` sends its inputs without your `redact.rules`, for a PII classifier. Secret values, hidden values and credentials stay masked |
+| `permissions.redacted` | bool | `true` | no | Scorer and format plugins only. `false` sends its inputs without your `redact.rules`, for a PII classifier or a format plugin whose answers your checks read word for word. Secret values, hidden values and credentials stay masked, and a format plugin is never sent a response holding one |
 | `types` | list | `[]` | no | Executor plugins only. The api `type`s it adds |
 | `types[].name` | lowercase word | — | yes | The `type` an api writes, such as `kv`. It may be the plugin's own ID. Not a built-in type (`http`, `graphql`, …) and not a key an api file takes (`expect`, `body`, …) |
 | `types[].schema` | JSON Schema | — | yes | The schema the api's block of the same name must fit. Must compile |
@@ -42,6 +42,10 @@ permissions:
 | `scorers[].timeout` | duration from `1s` to `5m` | `30s` | no | How long the plugin has to answer each score |
 | `scorers[].cache` | bool | `true` | no | Whether its verdicts are kept in the verdict cache |
 | `scorers[].schema` | JSON Schema | — | yes | The schema an entry's own keys (all but `scorer`, `of`, `threshold` and `weight`) must fit. Must compile |
+| `formats` | list | — | format plugins | Format plugins only, at least one. The response formats it adds to `ai.format` |
+| `formats[].name` | lowercase word, dashes allowed | — | yes | The `ai.format` an api writes, such as `gemini-array`. It may be the plugin's own ID. Not a built-in format (`openai-chat`, `custom`, …) and not `plugin` |
+| `formats[].streams` | bool | `false` | no | Reserved. `true` is refused: this vc reads plugin formats from whole bodies only |
+| `formats[].converses` | bool | `false` | no | Reserved. `true` is refused: a plugin format cannot hold a `loop` conversation yet |
 
 ## Examples
 
@@ -131,6 +135,19 @@ scorers:
           items: {enum: [toxicity, insult, threat, obscene]}
 ```
 
+**A format plugin that adds the format `gemini-array`.** It reads each 2xx response of an api whose `ai.format` is `gemini-array`. It asks for no hosts, so it has no network where vc can confine it.
+
+```yaml
+id: geminiArray
+version: 0.1.0
+type: format
+entry:
+  command: python3
+  args: [gemini_array.py]
+formats:
+  - name: gemini-array
+```
+
 **What `vc plugin add` shows for it.** The `asks to reach` line comes from `permissions`. `--yes` approves it; without a terminal to ask in, `vc plugin add` stops there and exits 2.
 
 ```console
@@ -163,6 +180,17 @@ toxicity 0.1.0 · scorer plugin from path:plugins/toxicity (plugins/toxicity)
 ✓ added plugin toxicity from path:plugins/toxicity
 ```
 
+For a format plugin, an `adds formats` line names each format:
+
+```console
+$ vc plugin add path:plugins/geminiArray --yes
+geminiArray 0.1.0 · format plugin from path:plugins/geminiArray (plugins/geminiArray)
+  runs: python3 gemini_array.py
+  adds formats: gemini-array (reads whole bodies)
+  asks to reach: nothing
+✓ added plugin geminiArray from path:plugins/geminiArray
+```
+
 ## Try it
 
 The editor validates `vibranium.config.yaml`, where you use a plugin. The manifest itself is plain YAML with the fields above.
@@ -187,8 +215,9 @@ reports:
   ```console
   warning[V5118]: cannot write the `ghost` report: plugin `ghost` could not start: cannot run `ghost-program`: it cannot be found: install it, or fix `entry.command` in its vibranium.plugin.yaml
   ```
-- `types` is read only from an executor plugin, and `scorers` only from a scorer plugin, which must list at least one. `vc plugin add` records the type and scorer names in `vibranium.lock`, and refuses a type or a scorer another added plugin already adds. Keys the manifest does not know are left alone.
-- `permissions.redacted: false` is refused on any plugin but a scorer plugin. It is shown when the plugin is added and recorded in the lock, so asking for it later means approving the plugin again.
+- `types` is read only from an executor plugin, `scorers` only from a scorer plugin and `formats` only from a format plugin; a scorer or format plugin must list at least one. `vc plugin add` records the type, scorer and format names in `vibranium.lock`, and refuses a type, a scorer or a format another added plugin already adds. Keys the manifest does not know are left alone.
+- A format takes no `schema`: add a format per variant, or read plugin-wide settings from `plugins[].config`.
+- `permissions.redacted: false` is refused on any plugin but a scorer or format plugin. It is shown when the plugin is added and recorded in the lock, so asking for it later means approving the plugin again.
 - When you change `permissions`, run `vc plugin add` again. Until then the run refuses the plugin, because it asks for more than `vibranium.lock` grants.
 
 ## Common errors
@@ -197,7 +226,7 @@ reports:
 
 ```console
 $ vc plugin add path:plugins/bad --yes
-error: the vibranium.plugin.yaml of `path:plugins/bad`: its type `notifier` is none of reporter, auth, importer, executor, scorer
+error: the vibranium.plugin.yaml of `path:plugins/bad`: its type `notifier` is none of reporter, auth, importer, executor, scorer, format
   = help: a plugin's vibranium.plugin.yaml has id, version, type, entry.command and permissions
 ```
 
@@ -222,8 +251,19 @@ error: the vibranium.plugin.yaml of `path:plugins/toxicity`: its scorer `judge` 
 error: the vibranium.plugin.yaml of `path:plugins/toxicity`: its scorer `toxicity` has `of: video`, none of text, toolCalls, value, image, audio
 error: the vibranium.plugin.yaml of `path:plugins/toxicity`: its scorer `toxicity` has `timeout: 10m`, not a duration from 1s to 5m
 error: the vibranium.plugin.yaml of `path:plugins/kv`: it is an executor plugin and lists `scorers`; only a scorer plugin adds scorers
-error: the vibranium.plugin.yaml of `path:plugins/report`: it is a reporter plugin and sets `permissions.redacted: false`; only a scorer plugin's inputs skip redact.rules
+error: the vibranium.plugin.yaml of `path:plugins/report`: it is a reporter plugin and sets `permissions.redacted: false`; only a scorer or format plugin's inputs skip redact.rules
 error: the vibranium.plugin.yaml of `path:plugins/guard`: its scorer `toxicity` is added by the plugin `toxicity` already: rename the scorer, or `vc plugin remove toxicity` first
+```
+
+A `formats` entry is refused when its name is taken, or when it asks for what this vc does not do:
+
+```console
+error: the vibranium.plugin.yaml of `path:plugins/geminiArray`: a format plugin lists no `formats`
+error: the vibranium.plugin.yaml of `path:plugins/geminiArray`: its format `openai-chat` is a built-in format
+error: the vibranium.plugin.yaml of `path:plugins/geminiArray`: its format `Gemini_Array` is not a lowercase word with dashes, such as `gemini-array`
+error: the vibranium.plugin.yaml of `path:plugins/geminiArray`: its format `gemini-array` has `streams: true`; this vc reads plugin formats from whole bodies only
+error: the vibranium.plugin.yaml of `path:plugins/geminiArray`: its format `gemini-array` has `schema`; a format takes no keys of its own: add a format per variant, or read settings from `plugins[].config`
+error: the vibranium.plugin.yaml of `path:plugins/lines`: its format `gemini-array` is added by the plugin `geminiArray` already: rename the format, or `vc plugin remove geminiArray` first
 ```
 
 At run time, plugin failures are [V5118](/vc-rs/reference/diagnostics/v5118/).

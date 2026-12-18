@@ -1795,6 +1795,8 @@ message PluginManifest {
   PluginPermissions permissions = 6;
   // The scorers a scorer plugin adds (D1395), by name.
   repeated string scorers = 7;
+  // The response formats a format plugin adds (D1427), by name.
+  repeated string formats = 8;
 }
 
 message PluginPermissions {

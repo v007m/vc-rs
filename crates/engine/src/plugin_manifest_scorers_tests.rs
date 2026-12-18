@@ -118,7 +118,7 @@ fn only_a_scorer_plugin_may_set_redacted_false_and_any_plugin_may_set_true() {
     let refused = manifest(&format!("{reporter}permissions: {{redacted: false}}\n")).unwrap_err();
     assert_eq!(
         refused,
-        "it is a reporter plugin and sets `permissions.redacted: false`; only a scorer plugin's inputs skip redact.rules"
+        "it is a reporter plugin and sets `permissions.redacted: false`; only a scorer or format plugin's inputs skip redact.rules"
     );
     assert!(manifest(&format!("{reporter}permissions: {{redacted: true}}\n")).unwrap().permissions.redacted);
     let wrong = manifest(&format!("{reporter}permissions: {{redacted: [no]}}\n")).unwrap_err();
@@ -132,6 +132,7 @@ fn locked(id: &str, scorers: &[&str]) -> Locked {
         resolved: format!("plugins/{id}"),
         integrity: "blake3-abc".to_owned(),
         types: Vec::new(),
+        formats: Vec::new(),
         scorers: scorers.iter().map(|name| (*name).to_owned()).collect(),
         permissions: PluginPermissions::default(),
     }

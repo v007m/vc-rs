@@ -34,7 +34,7 @@ fn rag() -> Custom {
         tool_calls: Some(tool_calls),
         usage,
     };
-    Custom::new(&AiSpec { format: AiFormatName::Custom, price: None, paths: Some(paths) })
+    Custom::new(&AiSpec { format: AiFormatName::Custom, price: None, paths: Some(paths), plugin: None })
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn a_custom_body_that_does_not_fit_is_a_mismatch() {
     assert_eq!(at(rag().whole(&json!({"answer": ["a", 1]})).unwrap_err()).0, "body.answer");
     let nameless = json!({"answer": "ok", "steps": [{"tool": "search"}, {"input": "{}"}]});
     assert_eq!(at(rag().whole(&nameless).unwrap_err()).0, "body.steps[1].tool");
-    let pathless = Custom::new(&AiSpec { format: AiFormatName::Custom, price: None, paths: None });
+    let pathless = Custom::new(&AiSpec { format: AiFormatName::Custom, price: None, paths: None, plugin: None });
     assert_eq!(at(pathless.whole(&json!({})).unwrap_err()).0, "ai.paths");
 }
 
@@ -96,7 +96,7 @@ fn embeddings(vectors: &str) -> Custom {
         tool_calls: None,
         usage: UsagePaths::default(),
     };
-    Custom::new(&AiSpec { format: AiFormatName::Custom, price: None, paths: Some(paths) })
+    Custom::new(&AiSpec { format: AiFormatName::Custom, price: None, paths: Some(paths), plugin: None })
 }
 
 #[test]
