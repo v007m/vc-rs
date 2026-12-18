@@ -25,6 +25,7 @@ from vibranium import (
     is_,
     judge,
     overlay_path,
+    plugin_score,
     response,
     score,
     status,
@@ -199,6 +200,23 @@ def test_writes_judge_and_embedding_scores_with_every_key_and_only_the_keys_give
                 "expected": "Refunds take 5 to 7 working days.",
                 "threshold": 0.85,
             },
+        }
+    }
+
+
+def test_writes_a_plugin_score_with_its_scorer_and_the_keys_its_schema_asks_for() -> None:
+    checks = (
+        test("t")
+        .call("a")
+        .expect(
+            plugin_score("civil", "toxicity", attributes=["toxicity", "insult"], threshold=0.5),
+            plugin_score("guarded", "llamaGuard", of="${var.prompt}", weight=0),
+        )
+    )
+    assert load_yaml(emit_yaml(test_file().tests(checks).build().tree))["tests"][0]["expect"] == {
+        "scores": {
+            "civil": {"scorer": "toxicity", "attributes": ["toxicity", "insult"], "threshold": 0.5},
+            "guarded": {"scorer": "llamaGuard", "of": "${var.prompt}", "weight": 0},
         }
     }
 

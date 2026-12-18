@@ -101,6 +101,16 @@ export type Scorer = ScoreEntry['scorer'];
 export const score = (label: string, entry: ScoreEntry): Check =>
   new Check(['scores', label], entry, captureSite());
 
+/** A plugin scorer's entry: the common keys and the ones its plugin's schema asks for. */
+export type PluginScoreEntry = Common & Readonly<Record<string, Valueish>>;
+
+/** A score from a scorer a plugin adds, by label:
+ * `pluginScore('civil', 'toxicity', {attributes: ['insult'], threshold: 0.5})`. `scorer` is the
+ * name the plugin's manifest gives it, so any text where `score` takes only a built-in name; `vc
+ * check` holds the entry's keys to the plugin's schema (V2328). */
+export const pluginScore = (label: string, scorer: string, entry: PluginScoreEntry = {}): Check =>
+  new Check(['scores', label], { scorer, ...entry }, captureSite());
+
 /** A `judge` entry's keys, without its `scorer`. */
 export type JudgeEntry = Omit<Extract<ScoreEntry, { readonly scorer: 'judge' }>, 'scorer'>;
 /** An `embedding` entry's keys, without its `scorer`. */

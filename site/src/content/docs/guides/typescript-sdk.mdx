@@ -300,6 +300,35 @@ for (const summary of result.summaries) {
 
 The same summary comes as the `summaryFinished` event, so `summaryOf(event)` reads it from `events()` as the run goes.
 
+### A scorer a plugin adds
+
+A scorer plugin adds scorers by name ([your own scorers](/vc-rs/ai/scorers/)). `score()` takes only a built-in scorer's name, so a typo stays a type error; `pluginScore()` takes the name the plugin's manifest gives, and the keys its schema asks for as YAML writes them. `vc check` holds those keys to the schema (V2328).
+
+```ts title="services/support/safety.vc.ts"
+import { pluginScore, test, testFile } from '@v007m/vibranium-sdk';
+
+export const safety = testFile('Support safety').tests(
+  test('answersCivilly', 'Answers without insults')
+    .call('support#ask')
+    .expect(pluginScore('civil', 'toxicity', { attributes: ['toxicity', 'insult'], threshold: 0.5 })),
+);
+```
+
+```yaml
+name: Support safety
+
+tests:
+  - id: answersCivilly
+    name: Answers without insults
+    call: support#ask
+    expect:
+      scores:
+        civil:
+          scorer: toxicity
+          attributes: [toxicity, insult]
+          threshold: 0.5
+```
+
 ## Tool loops
 
 `loop()` talks with the api's model in turns and `tools()` says how vc answers each tool it calls ([`loop`](/vc-rs/reference/syntax/loop/), [`tools`](/vc-rs/reference/syntax/tools/), [Agents and RAG](/vc-rs/ai/agents-and-rag/)). An entry is typed as `{result}`, `{results}`, `{call, vars, result}` or `{error}`, or text, a list or `file()` for `{result}`; `tool()` reads the `tool` root.

@@ -27,6 +27,7 @@ import {
   score,
   judge,
   embedding,
+  pluginScore,
   summaryGate,
   summaryOf,
   conversedOf,
@@ -265,6 +266,25 @@ describe('expect', () => {
     judge('x', { judge: 'judges#strict', rubric: 'coherence', mode: 'both' });
     // @ts-expect-error an embedding score names its api with `api`
     embedding('x', { judge: 'embeddings#small', expected: 'a' });
+  });
+
+  it('writes a plugin score with its scorer and the keys its schema asks for', () => {
+    const t = test('a').expect(
+      pluginScore('civil', 'toxicity', { attributes: ['toxicity', 'insult'], threshold: 0.5 }),
+      pluginScore('guarded', 'llamaGuard', { of: '${var.prompt}', weight: 0 }),
+      pluginScore('plain', 'tone'),
+    );
+    expect(
+      (tree(testFile().tests(t)) as { tests: { expect: unknown }[] }).tests[0]?.expect,
+    ).toEqual({
+      scores: {
+        civil: { scorer: 'toxicity', attributes: ['toxicity', 'insult'], threshold: 0.5 },
+        guarded: { scorer: 'llamaGuard', of: '${var.prompt}', weight: 0 },
+        plain: { scorer: 'tone' },
+      },
+    });
+    // @ts-expect-error `threshold` is a number from 0 to 1
+    pluginScore('x', 'toxicity', { threshold: 'high' });
   });
 
   it('writes a matrix and a typed summary with gates, settings and a baseline', () => {

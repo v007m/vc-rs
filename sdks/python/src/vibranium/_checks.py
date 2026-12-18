@@ -257,6 +257,17 @@ def score(label: str, scorer: Scorer, **entry: Valueish) -> Check:
     return Check(("scores", label), {"scorer": scorer, **entry}, capture_site())
 
 
+def plugin_score(label: str, scorer: str, **entry: Valueish) -> Check:
+    """A score from a scorer a plugin adds, by label:
+    `plugin_score("civil", "toxicity", attributes=["insult"], threshold=0.5)`.
+
+    `scorer` is the name the plugin's manifest gives it, so it is any text where `score()` takes
+    only a built-in name; `entry` takes `of`, `threshold`, `weight` and the keys the plugin's
+    schema asks for, as YAML writes them. `vc check` holds those keys to the schema (V2328).
+    """
+    return Check(("scores", label), {"scorer": scorer, **entry}, capture_site())
+
+
 JudgeMode: TypeAlias = Literal["single", "reference", "pairwise"]
 
 

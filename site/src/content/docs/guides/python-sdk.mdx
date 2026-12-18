@@ -327,6 +327,35 @@ with project(".") as p:
 
 The same summary comes as the `summaryFinished` event, so `summary_of(event)` reads it from `events()` as the run goes.
 
+### A scorer a plugin adds
+
+A scorer plugin adds scorers by name ([your own scorers](/vc-rs/ai/scorers/)). `score()` takes only a built-in scorer's name, so a typo stays a type error; `plugin_score()` takes the name the plugin's manifest gives, and the keys its schema asks for as YAML writes them. `vc check` holds those keys to the schema (V2328).
+
+```python title="services/support/safety.vc.py"
+from vibranium import plugin_score, test, test_file
+
+safety = test_file("Support safety").tests(
+    test("answersCivilly", "Answers without insults")
+    .call("support#ask")
+    .expect(plugin_score("civil", "toxicity", attributes=["toxicity", "insult"], threshold=0.5))
+)
+```
+
+```yaml
+name: Support safety
+
+tests:
+  - id: answersCivilly
+    name: Answers without insults
+    call: support#ask
+    expect:
+      scores:
+        civil:
+          scorer: toxicity
+          attributes: [toxicity, insult]
+          threshold: 0.5
+```
+
 ## Tool loops
 
 `loop()` talks with the api's model in turns and `tools()` says how vc answers each tool it calls ([`loop`](/vc-rs/reference/syntax/loop/), [`tools`](/vc-rs/reference/syntax/tools/), [Agents and RAG](/vc-rs/ai/agents-and-rag/)). `tool_result()`, `tool_results()`, `tool_call()` and `tool_error()` build each entry, typed for mypy; text, a list or `file()` is shorthand for `tool_result()`, and `tool()` reads the `tool` root.

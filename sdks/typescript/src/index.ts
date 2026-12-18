@@ -57,10 +57,12 @@ export {
   type Count,
   type EmbeddingEntry,
   type JudgeEntry,
+  type PluginScoreEntry,
   type ScoreEntry,
   type Scorer,
   embedding,
   judge,
+  pluginScore,
   score,
 } from './builders/scores.js';
 export {
