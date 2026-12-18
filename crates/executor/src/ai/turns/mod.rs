@@ -98,7 +98,6 @@ impl ToolReply {
 /// # Errors
 ///
 /// The format's mismatch.
-#[cfg_attr(not(test), expect(dead_code, reason = "the conversation shell uses it from #179 PR 6"))]
 pub fn next_body(
     turns: &dyn AiTurns,
     (sent, answered, answer): (&Value, &Value, &AiAnswer),

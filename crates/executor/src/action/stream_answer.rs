@@ -33,7 +33,7 @@ impl Session<'_> {
         if !self.trailers.is_empty() {
             exchange.response.trailers = self.trailers;
         }
-        Answer { exchange, items: Some(self.items), checks: failed.into_iter().collect() }
+        Answer { exchange, items: Some(self.items), checks: failed.into_iter().collect(), conversed: None }
     }
 
     /// V5131 at the first `receive`; with none, at the step, and only when the head itself

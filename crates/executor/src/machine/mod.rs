@@ -5,7 +5,6 @@
 //! feed back inputs.
 //! A load run's shared lifecycle is a fixed order, so [`LoadLifecycle`] gives it as a list.
 
-#[cfg_attr(not(test), expect(dead_code, reason = "the conversation shell drives it from #179 PR 6"))]
 mod conversation;
 mod file;
 mod instance;
@@ -17,8 +16,16 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use vc_interfaces::RunningProcess;
-use vc_model::{ActionId, ActionOutcome, CheckResult, Event, Exchange, Failure, Needs, OwnerKey, PlannedAction};
+use vc_model::{
+    ActionId, ActionOutcome, ApiId, CheckResult, Event, Exchange, Failure, Needs, OwnerKey, PlannedAction, Transcript,
+};
 
+use crate::AiStats;
+
+pub use conversation::{
+    Called, ConversationCommand, ConversationInput, ConversationScript, ConversationWorkflow, Ending, Prompting,
+    ToolAsk, ToolOutcome, TurnSeen,
+};
 pub use file::{FileCommand, FileEnd, FileInput, FileOrchestrator, FilePhase, Launch};
 pub use instance::{
     CANCELLED, InstanceCommand, InstanceInput, InstancePhase, InstanceScript, InstanceWorkflow, Verdict,
@@ -118,6 +125,46 @@ pub struct ActionReport {
     pub retried: Option<Box<Failure>>,
     /// How many times the action ran for this report: one, plus each `retry` it took (D976).
     pub attempts: u32,
+    /// A looped call's notes and conversation (D1363, D1368); `None` for any other action.
+    pub looped: Option<Box<LoopReport>>,
+}
+
+/// What a looped call's report adds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct LoopReport {
+    /// One note per exchange, naming its api and its `ai` numbers (D1363). Without them every
+    /// exchange is the action's api's and only the last carries the response's numbers.
+    pub notes: Vec<ExchangeNote>,
+    /// The conversation, reported as a `Conversed` event (D1368).
+    pub transcript: Transcript,
+}
+
+impl LoopReport {
+    /// `notes`, one per exchange, and `transcript`.
+    #[must_use]
+    pub const fn new(notes: Vec<ExchangeNote>, transcript: Transcript) -> Self {
+        Self { notes, transcript }
+    }
+}
+
+/// What one exchange of a looped call counts as (D1363): a model turn counts once as an `ai`
+/// call of the looped api, a `call:` tool's exchange under its own api.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ExchangeNote {
+    /// The api it called.
+    pub api: Option<ApiId>,
+    /// Its `ai` numbers; `None` for an api without `ai`.
+    pub ai: Option<AiStats>,
+}
+
+impl ExchangeNote {
+    /// An exchange with `api`, carrying `ai`.
+    #[must_use]
+    pub const fn new(api: Option<ApiId>, ai: Option<AiStats>) -> Self {
+        Self { api, ai }
+    }
 }
 
 impl ActionReport {
@@ -136,6 +183,7 @@ impl ActionReport {
             failing: None,
             retried: None,
             attempts: 1,
+            looped: None,
         }
     }
 

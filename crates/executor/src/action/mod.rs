@@ -8,6 +8,7 @@ mod cached;
 mod call;
 mod call_parts;
 mod command;
+mod converse;
 mod cx;
 mod descriptors;
 mod encode;

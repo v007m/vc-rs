@@ -10,7 +10,8 @@ use vc_model::{
 };
 
 use super::call_parts::{cleanup, judged, saves};
-use super::flight::{Checked, Flight, Halted};
+use super::converse;
+use super::flight::{Answer, Checked, Conversed, Flight, Halted};
 use super::held::Held;
 use super::hooks::{self, HookBridge};
 use super::protocol::{ProtocolRuntime, ProtocolRuntimes};
@@ -20,7 +21,7 @@ use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
 use super::{auth, http_retry};
 use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
-use crate::{ActionReport, Call, Pipeline, PipelineParts, Redactor, Render};
+use crate::{ActionReport, Call, LoopReport, Pipeline, PipelineParts, Redactor, Render};
 
 /// The per-attempt limit when neither the api nor the config's `defaults` sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -113,29 +114,42 @@ impl CallExecutor {
         self.reflected(request).await?;
         let Begun { action, api, mut render, runtime, call, trip, pricing } = self.begin(request)?;
         let asked = Asked { action: (request.action, action), api };
-        let answer = match (runtime.stream(), &action.poll) {
-            (Some(_), _) => stream_call::run(&trip, &mut render, (call, asked)).await?,
-            (None, Some(poll)) => trip.poll(&mut render, (call, poll)).await?.into(),
-            (None, None) => trip.send(call).await?.into(),
-        };
+        let answer = self.answer((&trip, &mut render), (call, asked, request)).await?;
         let response = trip.answered(&mut render, &answer);
-        let expected = judged(request, action, api);
+        let expected = converse::defaulted(judged(request, action, api), (request.action, action));
         let Checked { mut checks, warnings: scored } =
             trip.judge(&render, (&*expected, subject(&response, &answer.exchange))).await;
-        checks.extend(answer.checks.into_iter().map(|check| render.redactor().check(check)));
-        let exchange = answer.exchange;
+        let Answer { exchange, checks: made, conversed, .. } = answer;
+        checks.extend(made.into_iter().map(|check| render.redactor().check(check)));
+        converse::worded(&mut checks, (action, conversed.as_ref().map(|conversed| &conversed.transcript)));
         let held = Held::new(runtime.errors(&response)).judged_as(api);
         let answered = Answered { request, action, api, status: runtime.status(&exchange) };
         let report = self.settle(&render, &answered, (checks, &held))?;
         let unpriced = pricing.and_then(|pricing| pricing.unpriced(&response));
-        let warnings = render.warnings().into_iter().chain(unpriced).chain(scored).chain(report.warnings);
-        let warnings = masked(&request.cx.redactor, warnings).await;
-        Ok(ActionReport {
-            response: Some(response),
-            fakes: render.into_memo(),
-            exchanges: vec![exchange],
-            warnings,
-            ..report
+        let (looped, conversed) = Looped::of(conversed, exchange);
+        let warnings = render.warnings().into_iter().chain(unpriced).chain(scored).chain(conversed);
+        let warnings = masked(&request.cx.redactor, warnings.chain(report.warnings)).await;
+        let Looped { exchanges, looped } = looped;
+        let fakes = render.into_memo();
+        Ok(ActionReport { response: Some(response), fakes, exchanges, warnings, looped, ..report })
+    }
+
+    /// What the call asked by `asked` answers: every turn of its `loop` (D1349), its stream, its
+    /// `poll`, or its one exchange.
+    async fn answer(
+        &self,
+        (trip, render): (&Flight, &mut Render<'_>),
+        (call, asked, request): (Call, Asked<'_>, &ActionRequest),
+    ) -> Result<Answer, Halted> {
+        let action = asked.action.1;
+        if let Some(spec) = &action.agent_loop {
+            let format = self.runtimes.format(asked.api).ok_or_else(converse::unfit)?;
+            return converse::run(trip, render, (call, converse::Looped { request, asked, spec, format })).await;
+        }
+        Ok(match (trip.runtime().stream(), &action.poll) {
+            (Some(_), _) => stream_call::run(trip, render, (call, asked)).await?,
+            (None, Some(poll)) => trip.poll(render, (call, poll)).await?.into(),
+            (None, None) => trip.send(call).await?.into(),
         })
     }
 
@@ -214,6 +228,23 @@ pub(super) struct Ready {
     pub trip: Flight,
     pub runtime: Arc<dyn ProtocolRuntime>,
     pub pricing: Option<Pricing>,
+}
+
+/// What a call's report keeps of its exchanges: every one, a looped call's earlier ones first,
+/// with a looped call's notes and transcript.
+struct Looped {
+    exchanges: Vec<Exchange>,
+    looped: Option<Box<LoopReport>>,
+}
+
+impl Looped {
+    /// The report's part of `conversed` and the last `exchange`, and its warnings.
+    fn of(conversed: Option<Box<Conversed>>, exchange: Exchange) -> (Self, Vec<Failure>) {
+        let Some(conversed) = conversed else { return (Self { exchanges: vec![exchange], looped: None }, Vec::new()) };
+        let Conversed { mut earlier, notes, transcript, warnings, .. } = *conversed;
+        earlier.push(exchange);
+        (Self { exchanges: earlier, looped: Some(Box::new(LoopReport::new(notes, transcript))) }, warnings)
+    }
 }
 
 /// A call that got its answer: what it ran, as run.

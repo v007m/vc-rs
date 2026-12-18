@@ -53,19 +53,29 @@ impl AiRuntime {
         history(turns, (&sent, root, &with_ids(answer.clone(), 1))).unwrap_or(Value::Null)
     }
 
-    /// The answer in `root`: its stream's messages, marked, when it has them, else its body.
+    /// The answer in `root`.
     fn read(&self, root: &Value) -> Result<AiStreamed, AiMismatch> {
-        root.get("messages").and_then(Value::as_array).map_or_else(
-            || {
-                let answer = self.format.whole(root.get("body").unwrap_or(&Value::Null))?;
-                Ok(AiStreamed { answer, marks: Vec::new() })
-            },
-            |messages| {
-                let fields: Vec<_> = messages.iter().filter_map(Value::as_object).collect();
-                self.format.stream(&fields)
-            },
-        )
+        read(&*self.format, root)
     }
+}
+
+/// The answer `format` reads in `root`, a response root: its stream's messages, marked, when it
+/// has them, else its body.
+///
+/// # Errors
+///
+/// The format's mismatch.
+pub fn read(format: &dyn AiFormat, root: &Value) -> Result<AiStreamed, AiMismatch> {
+    root.get("messages").and_then(Value::as_array).map_or_else(
+        || {
+            let answer = format.whole(root.get("body").unwrap_or(&Value::Null))?;
+            Ok(AiStreamed { answer, marks: Vec::new() })
+        },
+        |messages| {
+            let fields: Vec<_> = messages.iter().filter_map(Value::as_object).collect();
+            format.stream(&fields)
+        },
+    )
 }
 
 impl ProtocolRuntime for AiRuntime {

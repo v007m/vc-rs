@@ -106,10 +106,15 @@ impl Crew {
         (ran, kept)
     }
 
-    /// Publishes what `report` holds for the action: its exchanges, checks and warnings.
+    /// Publishes what `report` holds for the action: its exchanges, a looped call's conversation
+    /// (D1368), its checks and warnings.
     async fn publish_report(&self, (action, owner): (ActionId, OwnerKey), report: &ActionReport) {
         for exchange in &report.exchanges {
             self.bus.publish(Event::Exchanged { action, owner, exchange: Box::new(exchange.clone()) }).await;
+        }
+        if let Some(looped) = &report.looped {
+            let transcript = Box::new(looped.transcript.clone());
+            self.bus.publish(Event::Conversed { action, owner, transcript }).await;
         }
         for check in &report.checks {
             self.bus.publish(Event::CheckEvaluated { action, owner, check: Box::new(check.clone()) }).await;

@@ -10,7 +10,7 @@ use tokio::time::{self, Instant};
 use tower::ServiceExt;
 use vc_diagnostics::Code;
 use vc_interfaces::TransportError;
-use vc_model::{Check, CheckKind, CheckResult, Exchange, Failure, HookRef, Poll, RequestHooks};
+use vc_model::{Check, CheckKind, CheckResult, Exchange, Failure, HookRef, Poll, RequestHooks, Transcript};
 
 use super::call::Nested;
 use super::call::{bind, bound, subject};
@@ -19,7 +19,7 @@ use super::protocol::ProtocolRuntime;
 use super::request;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
 use crate::score::Pending;
-use crate::{ActionReport, Call, Opening, Pipeline, PipelineParts, Render, StreamPipeline};
+use crate::{ActionReport, Call, ExchangeNote, LoopReport, Opening, Pipeline, PipelineParts, Render, StreamPipeline};
 
 /// A call's pipeline, with its api's hooks set, the matchers that judge it, and its api type's
 /// runtime, which reads its response.
@@ -50,14 +50,16 @@ struct Named {
 }
 
 /// Why a call stopped before its checks: the failure, and the exchanges it got until then,
-/// which its events still show.
+/// which its events still show; a looped call's, with what its conversation held.
 pub struct Halted {
     failure: Failure,
     exchanges: Vec<Exchange>,
+    conversed: Option<Box<Conversed>>,
 }
 
 /// What a call answered: its exchange and, for a stream call, its `response.exchange` items and
-/// the checks its exchange made (V5130, V5131).
+/// the checks its exchange made (V5130, V5131); for a looped call, the last model turn's, and
+/// the conversation before it.
 pub struct Answer {
     /// The exchange: the response and, for a stream call, its messages.
     pub exchange: Exchange,
@@ -65,14 +67,35 @@ pub struct Answer {
     pub items: Option<Vec<Value>>,
     /// The checks the stream's exchange made.
     pub checks: Vec<CheckResult>,
+    /// A looped call's conversation (D1349); `None` for any other call.
+    pub conversed: Option<Box<Conversed>>,
+}
+
+/// What a looped call's conversation held besides its last turn (D1355, D1363).
+#[derive(Clone, Debug)]
+pub struct Conversed {
+    /// The exchanges before the last turn's, in order: earlier turns and `call:` tools.
+    pub earlier: Vec<Exchange>,
+    /// One note per exchange, the earlier ones then the last's.
+    pub notes: Vec<ExchangeNote>,
+    /// The whole conversation's `response.ai`, in place of the last turn's own.
+    pub ai: Value,
+    /// Its turns and tools.
+    pub transcript: Transcript,
+    /// The warnings it raised (V5154, V5155), not yet masked.
+    pub warnings: Vec<Failure>,
 }
 
 impl Answer {
-    /// The `response` root: as `runtime` reads the exchange, with its `exchange` items.
+    /// The `response` root: as `runtime` reads the exchange, with its `exchange` items, and a
+    /// looped call's whole-conversation `ai`.
     pub fn response(&self, runtime: &dyn ProtocolRuntime) -> Value {
         let mut response = runtime.response(&self.exchange);
         if let (Some(items), Some(root)) = (&self.items, response.as_object_mut()) {
             drop(root.insert("exchange".to_owned(), Value::Array(items.clone())));
+        }
+        if let (Some(conversed), Some(root)) = (&self.conversed, response.as_object_mut()) {
+            drop(root.insert("ai".to_owned(), conversed.ai.clone()));
         }
         response
     }
@@ -80,25 +103,42 @@ impl Answer {
 
 impl From<Exchange> for Answer {
     fn from(exchange: Exchange) -> Self {
-        Self { exchange, items: None, checks: Vec::new() }
+        Self { exchange, items: None, checks: Vec::new(), conversed: None }
     }
 }
 
 impl From<Failure> for Halted {
     fn from(failure: Failure) -> Self {
-        Self { failure, exchanges: Vec::new() }
+        Self { failure, exchanges: Vec::new(), conversed: None }
     }
 }
 
 impl Halted {
     /// `failure`, after `exchange` was made.
     pub fn with(failure: Failure, exchange: Exchange) -> Self {
-        Self { failure, exchanges: vec![exchange] }
+        Self { failure, exchanges: vec![exchange], conversed: None }
     }
 
-    /// The failed call's report, with the exchanges it got.
+    /// A looped call's `failure`, after what its conversation held: its `earlier` exchanges are
+    /// all of them.
+    pub fn conversed(failure: Failure, conversed: Conversed) -> Self {
+        Self { failure, exchanges: Vec::new(), conversed: Some(Box::new(conversed)) }
+    }
+
+    /// The failure and the exchanges made until it.
+    pub fn into_parts(self) -> (Failure, Vec<Exchange>) {
+        (self.failure, self.exchanges)
+    }
+
+    /// The failed call's report, with the exchanges it got and a looped call's notes, transcript
+    /// and warnings.
     pub fn report(self) -> ActionReport {
-        ActionReport { exchanges: self.exchanges, ..ActionReport::failed(self.failure) }
+        let report = ActionReport::failed(self.failure);
+        let Some(conversed) = self.conversed else { return ActionReport { exchanges: self.exchanges, ..report } };
+        let Conversed { mut earlier, notes, transcript, warnings, .. } = *conversed;
+        earlier.extend(self.exchanges);
+        let looped = Some(Box::new(LoopReport::new(notes, transcript)));
+        ActionReport { exchanges: earlier, looped, warnings, ..report }
     }
 }
 
@@ -214,7 +254,7 @@ impl Flight {
             if Instant::now() + poll.every.get() > deadline {
                 let message = format!("poll timeout {}: `poll.until` did not hold: {}", poll.timeout, failure.message);
                 let failure = Failure::new(message).with_code(Code::V5104.to_string());
-                return Err(Halted { failure, exchanges: vec![exchange] });
+                return Err(Halted::with(failure, exchange));
             }
             time::sleep(poll.every.get()).await;
         }

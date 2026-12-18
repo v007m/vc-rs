@@ -30,6 +30,8 @@ mod fixture;
 #[cfg(test)]
 mod grpc_fixture;
 mod iterations;
+#[cfg(test)]
+mod loop_fixture;
 mod machine;
 mod mask;
 mod pairing;
@@ -64,9 +66,9 @@ pub use check::{Arguments, Judge, LiteralArgs, MatcherFn, MatcherRegistry, Schem
 pub use exit::{EXIT_CANCELLED, EXIT_FAILED, EXIT_NOTHING_RAN, EXIT_PASSED, exit_code};
 pub use iterations::{IterationCall, IterationFailure, IterationReport, Iterations};
 pub use machine::{
-    ActionReport, CANCELLED, FailedActions, FileCommand, FileEnd, FileInput, FileOrchestrator, FilePhase,
-    InstanceCommand, InstanceInput, InstancePhase, InstanceScript, InstanceWorkflow, Launch, PendingCleanup,
-    RunCommand, RunInput, RunOrchestrator, RunPhase, RunSummary, Saved, Stopper, Verdict,
+    ActionReport, CANCELLED, ExchangeNote, FailedActions, FileCommand, FileEnd, FileInput, FileOrchestrator, FilePhase,
+    InstanceCommand, InstanceInput, InstancePhase, InstanceScript, InstanceWorkflow, Launch, LoopReport,
+    PendingCleanup, RunCommand, RunInput, RunOrchestrator, RunPhase, RunSummary, Saved, Stopper, Verdict,
 };
 pub use mask::{CelRule, MaskRule, MaskRuleMaker, MaskRules, RedactRuleKind, RegexRule};
 pub use pipeline::{

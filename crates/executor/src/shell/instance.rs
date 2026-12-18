@@ -199,18 +199,19 @@ impl InstanceShell {
     }
 
     /// Notes each request `action` sent, with the api it called; the last one carries the `ai`
-    /// numbers of the response it reports.
+    /// numbers of the response it reports. A looped call's notes say each exchange's own api and
+    /// numbers instead, so every model turn counts as one `ai` call (D1363).
     fn record(&mut self, action: ActionId, report: &ActionReport) {
+        if let Some(looped) = &report.looped {
+            let noted = report.exchanges.iter().zip(&looped.notes);
+            self.calls.extend(noted.map(|(exchange, note)| called_as(exchange, (note.api, note.ai))));
+            return;
+        }
         let api = self.api(action);
         let last = report.exchanges.len().checked_sub(1);
         let ai = report.response.as_deref().and_then(AiStats::of);
-        let calls = report.exchanges.iter().enumerate().map(|(at, exchange)| IterationCall {
-            api,
-            status: Some(exchange.response.status.as_u16()),
-            elapsed: exchange.timing.total,
-            ai: ai.filter(|_| Some(at) == last),
-        });
-        self.calls.extend(calls);
+        let calls = report.exchanges.iter().enumerate();
+        self.calls.extend(calls.map(|(at, exchange)| called_as(exchange, (api, ai.filter(|_| Some(at) == last)))));
     }
 
     /// Keeps a body action's scores, and the calls from `sent` on, for its test's summary.
@@ -276,4 +277,9 @@ impl InstanceShell {
         done.await.ok();
         status
     }
+}
+
+/// The call `exchange` made to `api`, with its `ai` numbers.
+const fn called_as(exchange: &Exchange, (api, ai): (Option<ApiId>, Option<AiStats>)) -> IterationCall {
+    IterationCall { api, status: Some(exchange.response.status.as_u16()), elapsed: exchange.timing.total, ai }
 }
