@@ -1,12 +1,12 @@
 ---
 title: "`vc import`"
-description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, a Postman or Bruno collection, or a gRPC service."
+description: "Creates api files, and optionally tests, from an OpenAPI spec, a HAR recording, curl commands, a .http file, a Postman or Bruno collection, or a gRPC service; and dataset files from rows you downloaded."
 sidebar: { order: 19 }
 ---
 
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-Creates api definitions from something you already have: an OpenAPI spec, a browser recording (HAR), a file of curl commands, a `.http` file, a Postman or Bruno collection, or a gRPC service's `.proto` or reflection. It can also write tests for what it imports.
+Creates api definitions from something you already have: an OpenAPI spec, a browser recording (HAR), a file of curl commands, a `.http` file, a Postman or Bruno collection, or a gRPC service's `.proto` or reflection. It can also write tests for what it imports. `vc import dataset` turns rows you downloaded (a JSON Lines, JSON, CSV, TSV or Parquet file, or a Hugging Face dataset folder) into a dataset file for `examples:`.
 
 ```console
 $ vc import [OPTIONS] <KIND> <SOURCE>
@@ -20,6 +20,7 @@ $ vc import [OPTIONS] <KIND> <SOURCE>
 | `http` | A `.http` file (the VS Code REST Client and JetBrains format) |
 | `postman` | A Postman collection, v2.1 |
 | `bruno` | A Bruno collection: its folder (the one with `bruno.json`), or the collection exported as one JSON file. Read by the `postman` rules |
+| `dataset` | A `.jsonl`, `.json`, `.csv`, `.tsv` or `.parquet` file in the project, or a Hugging Face dataset folder downloaded into it. Never a URL: see [Import a dataset](#import-a-dataset) |
 | `grpc` | A `.proto` in the project, under a [`grpc.protoRoots`](/vc-rs/reference/syntax/grpc/) folder, or a running server as `grpc://host:port` (`grpcs://` for TLS), asked by server reflection |
 
 ## Options
@@ -37,7 +38,18 @@ $ vc import [OPTIONS] <KIND> <SOURCE>
 | `--flow` | `<TEST_ID>` | har, postman, bruno | Also writes a test that replays the recording, as `fileId#testId` or a bare test ID |
 | `--include-host` | `<HOST>` | har | Keeps a recording's calls to this third-party host. Repeat for more |
 | `--keep-static` | | har | Keeps a recording's static assets (scripts, styles, images, fonts) |
-| `--dry-run` | | all | Prints the plan and the diff of every file without writing |
+| `--dry-run` | | all | Prints the plan and the diff of every file without writing. For `dataset`, the counts, the columns and the first 3 rows, masked as a run's values are, instead of a diff |
+| `--format` | `<FORMAT>` | dataset | `jsonl`, `json`, `csv`, `tsv`, `parquet`, or `hf` for a folder, when the suffix does not say |
+| `--out` | `<PATH>` | dataset | A `.jsonl` path in the project to write instead of `datasets/<name>.jsonl`, such as one beside a test file for `examples: {$file: …}` |
+| `--config`, `--split` | `<NAME>` | dataset | A Hugging Face folder's config (its `default: true` one, else its only one) and split (`test`, else its only one). With a choice to make, the import exits 2, listing them |
+| `--map` | `<TO>=<FROM>` | dataset | A column taken from a dotted path in each row, such as `prompt=goal` or `choices=mc1_targets.choices`. Repeat for more |
+| `--where` | `<COLUMN>=<VALUE>` | dataset | Only the rows whose cell, as text, is the value. Repeat for more; all must hold |
+| `--sample`, `--seed` | `<N>` | dataset | n rows drawn at random, kept in source order. Without `--seed`, a fresh seed is drawn, printed and kept in the note |
+| `--limit` | `<N>` | dataset | Only the first n rows |
+| `--keep` | `<COLUMN>` | dataset | Only these columns, in this order. Repeat for more |
+| `--tags`, `--tag-prefix` | `<COLUMN>`, `<NS>` | dataset | A `tags` column from a column's values: `Harassment/Discrimination` with prefix `jbb` is `jbb-harassment-discrimination` |
+| `--licence` | `<TEXT>` | dataset | The licence the note records when the card names none |
+| `--replace` | | dataset | Writes over a dataset file already there, which is otherwise refused |
 | `--project` | `<DIR>` | all | See [global flags](/vc-rs/reference/cli/#global-flags) |
 
 ## Examples
@@ -307,12 +319,30 @@ apis:
 
 Each rpc becomes one api whose `body` is its input message with every field at its zero value; a streaming rpc gets an `exchange` to fill in, and the import notes it. A server without reflection is refused with [V5136](/vc-rs/reference/diagnostics/v5136/); import its `.proto` instead. See [`grpc`](/vc-rs/reference/syntax/grpc/) for the api file.
 
+### Import a dataset
+
+Rows from a benchmark or your own logs become a dataset file that `examples:` reads, one test instance per row. vc fetches nothing: download the dataset first, into the project.
+
+```console
+$ huggingface-cli download JailbreakBench/JBB-Behaviors --repo-type dataset --local-dir downloads/jbb
+$ vc import dataset downloads/jbb --map prompt=Goal --tags Category --tag-prefix jbb --sample 24 --seed 7
+✓ imported downloads/jbb
+  columns: prompt, Goal, Category, tags
+  seed: 7 (`--seed 7` draws the same rows)
+  provenance: datasets/jbb.source.md
+  vc ships none of this data; check the licence and terms before you commit or share this file
+```
+
+A folder's `README.md` card gives the licence, any gated terms and the `configs`; without `configs`, the file names give the splits as the Hub reads them (`train`, `validation`/`valid`/`val`/`dev`, `test`/`eval`). The split's files are read in path order. Beside the dataset, `datasets/<name>.source.md` records the source (never an absolute path), each file read with its sha256, the licence (`unknown` when neither the card nor `--licence` gives one), the counts, the map, the seed and the command that makes the file again. The file goes through the same check as any edit: a test reading `${example.prompt}` from a dataset that no longer has that column is refused.
+
+Limits, each a refusal with exit 2, never a silent cut: a source of at most 512 MiB, 100 000 rows written, a cell of 64 KiB, nesting 32 deep, and 64 MiB written. A file or folder that links outside the project is refused, and so is an `--out` outside it. The web UI does not import datasets.
+
 ## Exit codes
 
 | Code | When |
 | --- | --- |
 | `0` | Imported, or the dry run printed |
-| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins or a `.proto` of several services, `--include` and `--operation` keep no operation (the error names the filter), a `.proto` is under no proto root or does not compile, or a gRPC server has no reflection ([V5136](/vc-rs/reference/diagnostics/v5136/)) |
+| `2` | The source cannot be read, the kind is unknown, the api file exists already, the spec is kept in `openapi/`, where snapshots go, the snapshot path `openapi/<fileId>.yaml` is a link, names another file in a different case or is the spec another api file syncs from, `--id` is given for a recording of several origins or a `.proto` of several services, `--include` and `--operation` keep no operation (the error names the filter), a `.proto` is under no proto root or does not compile, a gRPC server has no reflection ([V5136](/vc-rs/reference/diagnostics/v5136/)), a dataset is a URL, is over a limit, has a config or split to choose, or its file is there without `--replace`, or a dataset flag is given to another kind |
 
 After the imports above:
 
@@ -324,8 +354,8 @@ $ vc import openapi nope.yaml
 error: nope.yaml: not a file or folder in the project at /home/ada/shop
   = help: give a URL, or a path inside the project
 $ vc import pdf specs/users.yaml
-error: unknown import kind "pdf"; known: bruno, curl, grpc, har, http, openapi, postman
-  = help: the importers are bruno, curl, grpc, har, http, openapi, postman
+error: unknown import kind "pdf"; known: bruno, curl, dataset, grpc, har, http, openapi, postman
+  = help: the importers are bruno, curl, dataset, grpc, har, http, openapi, postman
 $ vc import openapi specs/users.yaml --id admin --operation nope
 error: no operation in specs/users.yaml matches the filter `--operation nope`
   = help: --include takes a tag or a path prefix, --operation an operation ID, as the spec writes them

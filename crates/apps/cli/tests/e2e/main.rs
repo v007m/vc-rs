@@ -38,6 +38,7 @@ mod guide_answers;
 mod history;
 mod hooks;
 mod import;
+mod import_dataset;
 mod json_files;
 mod jsonrpc;
 mod judge;

@@ -91,6 +91,7 @@ mod fix_settle;
 mod format;
 mod history;
 mod import;
+mod import_dataset;
 mod import_grpc;
 mod import_homes;
 mod import_recorded;
@@ -274,9 +275,9 @@ pub use vc_diagnostics::{
     coded_line,
 };
 pub use vc_interfaces::{
-    AgentAction, ApiTrend, Approval, ApprovalId, ApprovalRequest, ApprovalStatus, CheckRow, Decided, ExchangeRow,
-    LoggedAction, PluginKind, PluginManifest, PluginPermissions, PluginStderr, RunFilter, RunId, RunRow, RunStart,
-    ScoreRow, TestRow, TestTrend, VcsChange, VcsCommit, VcsFile, VcsStatus, Verdict,
+    AgentAction, ApiTrend, Approval, ApprovalId, ApprovalRequest, ApprovalStatus, CheckRow, DatasetOptions, Decided,
+    ExchangeRow, LoggedAction, PluginKind, PluginManifest, PluginPermissions, PluginStderr, RunFilter, RunId, RunRow,
+    RunStart, ScoreRow, TestRow, TestTrend, VcsChange, VcsCommit, VcsFile, VcsStatus, Verdict,
 };
 pub use vc_model::{
     ActionId, Bodies, CellSummary, CheckKind, CheckResult, CleanupRecord, Effect, EntrySummary, Event, Exchange,

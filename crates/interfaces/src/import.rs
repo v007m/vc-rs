@@ -57,6 +57,12 @@ pub trait Importer: Send + Sync {
     fn reads_descriptors(&self) -> bool {
         false
     }
+
+    /// Whether this kind reads only files in the project, never a URL (a dataset, D1470). The
+    /// engine then refuses a URL source before it fetches anything.
+    fn local_only(&self) -> bool {
+        false
+    }
 }
 
 /// The file being imported: where it came from and its bytes, already fetched or read.

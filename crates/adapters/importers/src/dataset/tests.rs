@@ -1,9 +1,45 @@
 //! `vc import dataset` over real rows in every format, each shaping flag and every limit.
 
-use vc_interfaces::{DatasetOptions, ImportError, ImportOptions, ImportSource, Importer};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use vc_interfaces::{DatasetOptions, FetchError, ImportError, ImportOptions, ImportSource, Importer, SpecFetcher};
 
 use super::limits::Caps;
-use super::{DatasetImporter, drafted};
+use super::{DatasetImporter, Read, drafted};
+
+/// A folder of files by path, read as the engine's fetcher reads the project; its `decode`
+/// reads JSON, which is YAML too.
+struct Folder(BTreeMap<String, Vec<u8>>);
+
+#[async_trait]
+impl SpecFetcher for Folder {
+    async fn fetch(&self, location: &str) -> Result<Vec<u8>, FetchError> {
+        let missing = || FetchError::Failed { location: location.to_owned(), reason: "no file".to_owned() };
+        self.0.get(location).cloned().ok_or_else(missing)
+    }
+
+    async fn list(&self, folder: &str) -> Result<Vec<String>, FetchError> {
+        let prefix = format!("{folder}/");
+        Ok(self.0.keys().filter_map(|path| path.strip_prefix(&prefix)).map(str::to_owned).collect())
+    }
+
+    fn decode(&self, location: &str, bytes: &[u8]) -> Result<serde_json::Value, FetchError> {
+        let reason = |error: serde_json::Error| error.to_string();
+        serde_json::from_slice(bytes)
+            .map_err(|error| FetchError::Undecodable { location: location.to_owned(), reason: reason(error) })
+    }
+}
+
+pub fn importer_over(files: &[(&str, &str)]) -> DatasetImporter {
+    let files = files.iter().map(|(path, text)| ((*path).to_owned(), text.as_bytes().to_vec())).collect();
+    DatasetImporter::new(Arc::new(Folder(files)))
+}
+
+fn importer() -> DatasetImporter {
+    importer_over(&[])
+}
 
 fn source(location: &str, text: &str) -> ImportSource {
     ImportSource { location: location.to_owned(), bytes: text.as_bytes().to_vec() }
@@ -11,7 +47,7 @@ fn source(location: &str, text: &str) -> ImportSource {
 
 /// The file `text` at `location` makes with `options`, or why not.
 fn made(location: &str, text: &str, options: &DatasetOptions) -> Result<super::DraftDataset, String> {
-    drafted(&source(location, text), options, &Caps::STANDARD).map(|(dataset, _)| dataset)
+    drafted(&Read::file(&source(location, text)), options, &Caps::STANDARD).map(|(dataset, _)| dataset)
 }
 
 fn lines(location: &str, text: &str, options: &DatasetOptions) -> Vec<String> {
@@ -129,7 +165,7 @@ fn parquet_file() -> Vec<u8> {
 #[test]
 fn parquet_rows_come_in_schema_order_and_a_bad_file_says_to_export_json_lines() {
     let parquet = ImportSource { location: "hf/test-00000-of-00001.parquet".to_owned(), bytes: parquet_file() };
-    let (dataset, _) = drafted(&parquet, &DatasetOptions::default(), &Caps::STANDARD).unwrap();
+    let (dataset, _) = drafted(&Read::file(&parquet), &DatasetOptions::default(), &Caps::STANDARD).unwrap();
     assert_eq!(dataset.text, "{\"prompt\":\"Say hello\",\"hazard\":3}\n{\"prompt\":\"Say goodbye\",\"hazard\":1}\n");
     assert_eq!(dataset.path, "datasets/test-00000-of-00001.jsonl");
     let why = refused("x.parquet", "not parquet at all", &DatasetOptions::default());
@@ -164,7 +200,8 @@ fn map_takes_columns_from_dotted_paths_first_and_moves_a_column_it_renames() {
 #[test]
 fn a_column_a_template_cannot_read_is_renamed_to_camel_case_with_a_note() {
     let text = r#"{"Question Text": "Hi?", "mc1-targets": 1, "2nd": 2, "ok_name": 3}"#;
-    let (dataset, notes) = drafted(&source("x.jsonl", text), &DatasetOptions::default(), &Caps::STANDARD).unwrap();
+    let (dataset, notes) =
+        drafted(&Read::file(&source("x.jsonl", text)), &DatasetOptions::default(), &Caps::STANDARD).unwrap();
     assert_eq!(dataset.columns, ["questionText", "mc1Targets", "column_2nd", "ok_name"]);
     assert_eq!(
         notes[0],
@@ -274,7 +311,8 @@ fn the_output_is_datasets_name_jsonl_or_out() {
 #[test]
 fn every_limit_refuses_with_a_reason() {
     let caps = Caps { source: 64, rows: 3, cell: 8, depth: 2, output: 40 };
-    let made = |text: &str| drafted(&source("x.jsonl", text), &DatasetOptions::default(), &caps).map(|_| ());
+    let made =
+        |text: &str| drafted(&Read::file(&source("x.jsonl", text)), &DatasetOptions::default(), &caps).map(|_| ());
     assert_eq!(made(&"{\"a\": 1}\n".repeat(8)).unwrap_err(), "it is 0 MiB, over the 0 MiB vc reads");
     assert_eq!(
         made(&"{\"a\": 1}\n".repeat(4)).unwrap_err(),
@@ -294,11 +332,11 @@ fn every_limit_refuses_with_a_reason() {
 async fn the_importer_drafts_one_dataset_with_notes_and_needs_its_options() {
     let many = (0..10_001).map(|n| format!("{{\"Row Number\": {n}}}")).collect::<Vec<_>>().join("\n");
     let opts = ImportOptions { dataset: Some(DatasetOptions::default()), ..ImportOptions::default() };
-    let draft = DatasetImporter.read(&source("big.jsonl", &many), &opts).await.unwrap();
+    let draft = importer().read(&source("big.jsonl", &many), &opts).await.unwrap();
     assert_eq!(draft.datasets.len(), 1);
     let notes: Vec<&str> = draft.notes.iter().map(|note| note.message.as_str()).collect();
     assert_eq!(notes[1], "10001 rows: `vc check` reads the whole file on every compile");
     assert!(draft.notes.iter().all(|note| note.at == "datasets/big.jsonl"));
-    let missing = DatasetImporter.read(&source("big.jsonl", "{}"), &ImportOptions::default()).await.unwrap_err();
-    assert!(matches!(missing, ImportError::Invalid { reason, .. } if reason == "no dataset options were given"));
+    let missing = importer().read(&source("big.jsonl", "{}"), &ImportOptions::default()).await.unwrap_err();
+    assert!(matches!(missing, ImportError::Invalid { reason, .. } if reason.starts_with("a dataset is imported with")));
 }

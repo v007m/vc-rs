@@ -117,6 +117,22 @@ async fn a_pasted_spec_cannot_pull_in_the_env_file() {
     assert!(!format!("{refused:?}").contains(SECRET), "{refused:?}");
 }
 
+#[tokio::test]
+async fn a_dataset_import_is_refused_and_points_at_the_cli() {
+    let (dir, api) = project();
+    let rows = "{\"prompt\": \"hi\"}\n";
+    let request = wire::ImportRequest {
+        kind: "dataset".into(),
+        source: rows.into(),
+        write: true,
+        ..wire::ImportRequest::default()
+    };
+    let refused = import(api, request).await.unwrap_err();
+    assert_eq!(refused.code, Code::InvalidArgument);
+    assert!(refused.message.contains("use `vc import dataset"), "{refused:?}");
+    assert!(!dir.path().join("datasets").exists(), "nothing is written");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_pasted_spec_cannot_make_the_server_fetch_a_url() {
     let (_dir, api) = project();

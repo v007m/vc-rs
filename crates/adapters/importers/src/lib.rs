@@ -10,7 +10,7 @@
 //! ```
 //! use vc_adapter_importers::ImporterRegistry;
 //!
-//! assert_eq!(ImporterRegistry::builtin().names().collect::<Vec<_>>(), ["bruno", "curl", "grpc", "har", "http", "openapi", "postman"]);
+//! assert_eq!(ImporterRegistry::builtin().names().collect::<Vec<_>>(), ["bruno", "curl", "dataset", "grpc", "har", "http", "openapi", "postman"]);
 //! ```
 
 mod body;

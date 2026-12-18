@@ -34,6 +34,15 @@ pub struct DatasetOptions {
     pub tag_prefix: Option<String>,
     /// `--keep`: only these columns, in this order.
     pub keep: Vec<String>,
+    /// `--config`: a Hugging Face folder's config; its `default: true` one, else its only one.
+    pub config: Option<String>,
+    /// `--split`: a Hugging Face folder's split; `test`, else its only one.
+    pub split: Option<String>,
+    /// `--licence`: the licence the provenance note records when the card names none.
+    pub licence: Option<String>,
+    /// `--replace`: the engine writes over a dataset file already there, which it otherwise
+    /// refuses; the importer reads nothing from it.
+    pub replace: bool,
 }
 
 /// One dataset file of a draft: JSON Lines, a row per line.
@@ -55,4 +64,14 @@ pub struct DraftDataset {
     pub columns: Vec<String>,
     /// The seed `--sample` drew with.
     pub seed: Option<u64>,
+    /// The provenance note written beside it, `<name>.source.md` (D1473): never an absolute path.
+    pub note: String,
+}
+
+impl DraftDataset {
+    /// Where the provenance note goes: the dataset's path with `.source.md` for `.jsonl`.
+    #[must_use]
+    pub fn note_path(&self) -> String {
+        format!("{}.source.md", self.path.strip_suffix(".jsonl").unwrap_or(&self.path))
+    }
 }

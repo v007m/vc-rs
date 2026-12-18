@@ -24,6 +24,7 @@ mod fmt;
 mod guide;
 mod history;
 mod import;
+mod import_dataset;
 mod init;
 mod list;
 mod load;
