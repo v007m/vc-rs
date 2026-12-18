@@ -23,6 +23,13 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { isSeq, parseDocument } from 'yaml';
 import { instances, planned, result } from './fake-tests.mjs';
 
+/** The summary a run of `summarised` reduces: one cell whose gate failed. */
+const SUMMARY = {
+  test: 'a.b#summarised',
+  status: 'SUMMARY_STATUS_FAILED',
+  cells: [{ label: '', entries: [{ label: 'fits', stats: [{ reducer: 'passRate', value: 0.5 }] }], gates: [{ target: 'scores.fits.passRate', verdict: 'GATE_VERDICT_FAIL' }] }],
+};
+
 const log = (entry) => {
   if (process.env.FAKE_VC_LOG_FILE) appendFileSync(process.env.FAKE_VC_LOG_FILE, `${JSON.stringify(entry)}\n`);
 };
@@ -231,8 +238,10 @@ const run = (id, params) => {
       send({ id, result: null });
     });
   }
-  event(2, { futureKind: { x: 1 } });
-  event(3, { runFinished: { status: params.selection?.ids?.includes('fails') ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals: { passed: 2 } } });
+  const summarised = params.selection?.ids?.includes('summarised');
+  event(2, summarised ? { summaryFinished: { summary: SUMMARY } } : { futureKind: { x: 1 } });
+  const totals = summarised ? { passed: 2, summariesFailed: 1 } : { passed: 2 };
+  event(3, { runFinished: { status: params.selection?.ids?.includes('fails') || summarised ? 'RUN_STATUS_FAILED' : 'RUN_STATUS_PASSED', totals } });
   event(4, { report: { exit: 0, seed: '7', notices: [] } });
   if (params.selection?.ids?.includes('rejects')) return send({ id, error: engineError('invalid_argument', 'no test rejects') });
   if (params.selection?.ids?.includes('malformed')) event(5, { runStarted: { run: 'not a number' } });

@@ -19,6 +19,7 @@ import {
   fn,
   project,
   status,
+  summaryStat,
   test,
   testFile,
   type InlineFunction,
@@ -523,6 +524,16 @@ describe('project', () => {
     const again: RunEvent[] = [];
     for await (const event of handle.events()) again.push(event);
     expect(again).toEqual(events);
+  });
+
+  it('keeps each summary a run reduced and counts the failed ones', async () => {
+    await using p = fake();
+    p.add(testFile('Ok').tests(test('ok').call('users#get')), 'services/users/ok.vc.ts');
+    const result = await p.run({ select: 'summarised' });
+    expect(result).toMatchObject({ ok: false, totals: { passed: 2, summariesFailed: 1 } });
+    expect(result.summaries.map((summary) => summary.test)).toEqual(['a.b#summarised']);
+    const passRate = { label: 'fits', reducer: 'passRate' };
+    expect(summaryStat(result.summaries[0] ?? {}, passRate)?.value).toBe(0.5);
   });
 
   it('gives each run a handle of its own', async () => {

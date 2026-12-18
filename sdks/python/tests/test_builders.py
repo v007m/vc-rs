@@ -27,15 +27,22 @@ from vibranium import (
     response,
     score,
     status,
+    summary_gate,
+    summary_of,
+    summary_stat,
     test,
     test_file,
     v,
 )
 from vibranium._callback import CallbackRegistry, check_json
+from vibranium._events import RunEvent
 from vibranium._paths import project_path
+from vibranium._results import run_result
 from vibranium._sourcemap import SourceMap, line_index, map_json, map_lines
 from vibranium._yamlload import load_yaml
+from vibranium.engine.v1 import events_pb2 as events_pb
 from vibranium.generated import api_call, hooks
+from vibranium.results.v1 import results_pb2 as results_pb
 
 FIXTURES = Path(__file__).parent / "fixtures"
 HERE = str(Path(__file__).resolve())
@@ -187,6 +194,81 @@ def test_writes_judge_and_embedding_scores_with_every_key_and_only_the_keys_give
             },
         }
     }
+
+
+def test_writes_a_matrix_and_a_typed_summary_as_yaml_writes_them() -> None:
+    built = (
+        test("answersInMood")
+        .call("assistant#ask")
+        .matrix(mood=["calm", "angry"], temperature=[0, 0.5])
+        .summary(
+            cluster="source",
+            baseline={"cell": {"mood": "calm"}},
+            scores={
+                "fits": {
+                    "passRate": is_.gte("90%"),
+                    "ci": 95,
+                    "passAll": 3,
+                    "groupBy": "topic",
+                    "gap": {"$lte": 0.1},
+                    "distribution": {"reference": {"pass": 1}, "distance": is_.lte(0.2)},
+                    "labels": "human",
+                    "kappa": is_.gte(0.6),
+                }
+            },
+            overall={"mean": is_.gte(0.8)},
+            cost=is_.lt(2),
+            firstTokenP95=is_.lt("800ms"),
+        )
+    )
+    written = load_yaml(emit_yaml(test_file().tests(built).build().tree))["tests"][0]
+    assert written["matrix"] == {"mood": ["calm", "angry"], "temperature": [0, 0.5]}
+    assert written["summary"] == {
+        "cluster": "source",
+        "baseline": {"cell": {"mood": "calm"}},
+        "scores": {
+            "fits": {
+                "passRate": {"$gte": "90%"},
+                "ci": 95,
+                "passAll": 3,
+                "groupBy": "topic",
+                "gap": {"$lte": 0.1},
+                "distribution": {"reference": {"pass": 1}, "distance": {"$lte": 0.2}},
+                "labels": "human",
+                "kappa": {"$gte": 0.6},
+            }
+        },
+        "overall": {"mean": {"$gte": 0.8}},
+        "cost": {"$lt": 2},
+        "firstTokenP95": {"$lt": "800ms"},
+    }
+
+
+def test_reads_a_summary_finished_event_by_cell_label_and_reducer() -> None:
+    summary = results_pb.Summary(test="support.answers#answersInMood")
+    cell = summary.cells.add(cell=1, label="mood=angry")
+    cell.entries.add(label="fits").stats.add(reducer="passRate", value=0.5)
+    cell.gates.add(target="scores.fits.passRate", verdict=results_pb.GATE_VERDICT_FAIL)
+    event = RunEvent("summaryFinished", 9, events_pb.SummaryFinished(summary=summary))
+    read = summary_of(event)
+    assert read is not None
+    assert read.test == "support.answers#answersInMood"
+    stat = summary_stat(read, "fits", "passRate", cell="mood=angry")
+    assert stat is not None
+    assert stat.value == 0.5
+    assert summary_stat(read, "fits", "passRate") is None, "no cell without a matrix here"
+    gate = summary_gate(read, "scores.fits.passRate", cell="mood=angry")
+    assert gate is not None
+    assert gate.verdict == results_pb.GATE_VERDICT_FAIL
+    assert summary_of(RunEvent("runFinished", 10, events_pb.RunFinished())) is None
+
+
+def test_a_run_result_counts_failed_summaries_and_keeps_each_summary() -> None:
+    finished = events_pb.RunFinished(totals=results_pb.Totals(passed=16, summaries_failed=1))
+    summary = results_pb.Summary(test="a.b#c", status=results_pb.SUMMARY_STATUS_FAILED)
+    result = run_result(finished, (), (summary,))
+    assert (result.totals.passed, result.totals.summaries_failed) == (16, 1)
+    assert result.summaries == (summary,)
 
 
 def test_retry_refuses_a_count_and_options_together() -> None:

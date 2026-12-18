@@ -63,6 +63,16 @@ export {
   score,
 } from './builders/scores.js';
 export {
+  type Baseline,
+  type Matrix,
+  type OverallEntry,
+  type Scalar,
+  type Summary,
+  type SummaryEntry,
+  type SummaryGate,
+  type SummaryMetric,
+} from './builders/summary.js';
+export {
   type ValueMap,
   type Auth,
   type Retry,
@@ -131,6 +141,7 @@ export {
   CompileError,
 } from './engine/diagnostics.js';
 export { type RunEvent } from './engine/events.js';
+export { type StatAt, summaryGate, summaryOf, summaryStat } from './engine/summaries.js';
 export { type SelectOptions, type PlannedInstance, type PlanResult } from './engine/plan.js';
 export { OptionError } from './engine/errors.js';
 export {

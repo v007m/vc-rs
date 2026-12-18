@@ -27,6 +27,10 @@ import {
   score,
   judge,
   embedding,
+  summaryGate,
+  summaryOf,
+  summaryStat,
+  type RunEvent,
 } from '../src/index.js';
 import { parseFrame } from '../src/builders/site.js';
 import { abortable } from '../src/engine/abort.js';
@@ -260,6 +264,85 @@ describe('expect', () => {
     judge('x', { judge: 'judges#strict', rubric: 'coherence', mode: 'both' });
     // @ts-expect-error an embedding score names its api with `api`
     embedding('x', { judge: 'embeddings#small', expected: 'a' });
+  });
+
+  it('writes a matrix and a typed summary with gates, settings and a baseline', () => {
+    const t = test('answersInMood')
+      .call('assistant#ask')
+      .matrix({ mood: ['calm', 'angry'], temperature: [0, 0.5] })
+      .summary({
+        cluster: 'source',
+        baseline: { cell: { mood: 'calm' } },
+        scores: {
+          fits: {
+            passRate: is.gte('90%'),
+            ci: 95,
+            passAll: 3,
+            groupBy: 'topic',
+            gap: { $lte: 0.1 },
+            distribution: { reference: { pass: 1 }, distance: is.lte(0.2) },
+            labels: 'human',
+            kappa: is.gte(0.6),
+          },
+        },
+        overall: { mean: is.gte(0.8) },
+        cost: is.lt(2),
+        p95: is.lt('1500ms'),
+      });
+    const written = (tree(testFile().tests(t)) as { tests: Record<string, unknown>[] }).tests[0];
+    expect(written?.['matrix']).toEqual({ mood: ['calm', 'angry'], temperature: [0, 0.5] });
+    expect(written?.['summary']).toEqual({
+      cluster: 'source',
+      baseline: { cell: { mood: 'calm' } },
+      scores: {
+        fits: {
+          passRate: { $gte: '90%' },
+          ci: 95,
+          passAll: 3,
+          groupBy: 'topic',
+          gap: { $lte: 0.1 },
+          distribution: { reference: { pass: 1 }, distance: { $lte: 0.2 } },
+          labels: 'human',
+          kappa: { $gte: 0.6 },
+        },
+      },
+      overall: { mean: { $gte: 0.8 } },
+      cost: { $lt: 2 },
+      p95: { $lt: '1500ms' },
+    });
+    // @ts-expect-error `ci` is 80, 90, 95 or 99
+    test('a').summary({ scores: { x: { ci: 97 } } });
+    // @ts-expect-error `overall` takes no `gap`
+    test('a').summary({ overall: { gap: is.lte(0.1) } });
+    // @ts-expect-error a summary has no metric `p75`
+    test('a').summary({ p75: is.lt('1s') });
+    // @ts-expect-error a matrix value is a literal scalar
+    test('a').matrix({ model: [{ name: 'o3' }] });
+  });
+
+  it('reads a summaryFinished event: a statistic by cell, label and reducer, and a gate', () => {
+    const summary = {
+      test: 'support.answers#answersInMood',
+      status: 'SUMMARY_STATUS_FAILED' as const,
+      cells: [
+        {
+          cell: 1,
+          label: 'mood=angry',
+          entries: [{ label: 'fits', stats: [{ reducer: 'passRate', value: 0.5 }] }],
+          gates: [{ target: 'scores.fits.passRate', verdict: 'GATE_VERDICT_FAIL' as const }],
+        },
+      ],
+    };
+    const event: RunEvent = { type: 'summaryFinished', seq: 9, data: { summary } };
+    const read = summaryOf(event);
+    expect(read?.test).toBe('support.answers#answersInMood');
+    const at = { cell: 'mood=angry', label: 'fits', reducer: 'passRate' };
+    expect(read && summaryStat(read, at)?.value).toBe(0.5);
+    expect(read && summaryStat(read, { ...at, cell: undefined })).toBeUndefined();
+    expect(read && summaryGate(read, 'scores.fits.passRate', 'mood=angry')?.verdict).toBe(
+      'GATE_VERDICT_FAIL',
+    );
+    expect(summaryOf({ type: 'runStarted', seq: 1, data: {} } as RunEvent)).toBeUndefined();
   });
 
   it('refuses a check subject with no matcher', () => {

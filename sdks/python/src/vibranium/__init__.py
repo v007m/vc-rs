@@ -86,6 +86,15 @@ from vibranium._results import (
 )
 from vibranium._sidecar import CONTRACT_VERSION
 from vibranium._site import CallSite, format_site
+from vibranium._summary import (
+    Baseline,
+    OverallEntry,
+    Summary,
+    SummaryEntry,
+    summary_gate,
+    summary_of,
+    summary_stat,
+)
 from vibranium._testcase import TestBuilder, test
 from vibranium._values import (
     Template,
@@ -118,6 +127,7 @@ __all__ = [
     "ApiBuilder",
     "ApiFileBuilder",
     "ApiType",
+    "Baseline",
     "BodyPath",
     "BuiltFile",
     "CallAction",
@@ -151,6 +161,7 @@ __all__ = [
     "Matcher",
     "OptionError",
     "OtherAction",
+    "OverallEntry",
     "Plain",
     "Plan",
     "Project",
@@ -167,6 +178,8 @@ __all__ = [
     "SelectOptions",
     "SetValue",
     "SidecarError",
+    "Summary",
+    "SummaryEntry",
     "Template",
     "TestBuilder",
     "TestFileBuilder",
@@ -228,6 +241,9 @@ __all__ = [
     "stderr",
     "stdout",
     "step",
+    "summary_gate",
+    "summary_of",
+    "summary_stat",
     "test",
     "test_file",
     "timing",

@@ -286,20 +286,40 @@ ENTRY_KEYS = [
 METRIC_KEYS = ["cost", "firstTokenP50", "firstTokenP95", "firstTokenP99", "max"]
 METRIC_KEYS += ["p50", "p90", "p95", "p99", "perTokenP95"]
 FULL_SUMMARY: dict[str, Any] = {
-    "scores": {"grounded": {key: is_.gte(1) for key in ENTRY_KEYS}},
+    "scores": {
+        "grounded": {
+            "passRate": is_.gte("90%"),
+            "mean": is_.gte(0.5),
+            "ci": 95,
+            "k": 3,
+            "passAny": is_.gte("50%"),
+            "passAll": is_.gte("50%"),
+            "groupBy": "topic",
+            "groupBaseline": "billing",
+            "gap": is_.lte(0.1),
+            "entropy": is_.lte(1),
+            "distribution": {"reference": {"yes": 1}, "distance": is_.lte(0.2)},
+            "diff": is_.gte(-0.05),
+            "excluded": is_.lte("10%"),
+            "labels": "human",
+            "tpr": is_.gte("80%"),
+            "tnr": is_.gte("80%"),
+            "kappa": is_.gte(0.6),
+        }
+    },
     "overall": {"mean": is_.gte(0.8)},
     "cluster": "source",
-    "baseline": {"cell": {"model": "o3"}, "test": "support.answers#answersWithO3"},
+    "baseline": {"cell": {"model": "o3"}},
     **{key: is_.lt(1) for key in METRIC_KEYS},
-}
-FULL_SUMMARY["scores"]["grounded"]["distribution"] = {
-    "reference": {"yes": 1},
-    "distance": is_.lte(0.2),
 }
 
 
 def summary_part(*path: str) -> Any:
-    return at(built(test("t").call("a").summary(FULL_SUMMARY)), "summary", *path)
+    return at(built(test("t").call("a").summary(**FULL_SUMMARY)), "summary", *path)
+
+
+def baseline_part(baseline: Any) -> Callable[[], Any]:
+    return lambda: at(built(test("t").call("a").summary(baseline=baseline)), "summary", "baseline")
 
 
 TEST_TABLES: Table = {
@@ -350,7 +370,10 @@ TEST_TABLES: Table = {
     "summaryDistribution": same(
         ["distance", "reference"], lambda: summary_part("scores", "grounded", "distribution")
     ),
-    "summaryBaseline": same(["cell", "test"], lambda: summary_part("baseline")),
+    "summaryBaseline": {
+        "cell": baseline_part({"cell": {"model": "o3"}}),
+        "test": baseline_part({"test": "support.answers#answersWithO3"}),
+    },
     "authUse": SHARED["authUse"],
     "bodyExpect": SHARED["bodyExpect"],
     "command": {
@@ -408,7 +431,7 @@ TEST_TABLES: Table = {
         "retry": lambda: built(test("t").call("a").retry(2)),
         "reuseOnly": lambda: built(test("t").call("a").reuse_only()),
         "matrix": lambda: built(test("t").call("a").matrix(model=["o3", "gpt-6"])),
-        "summary": lambda: built(test("t").call("a").summary(FULL_SUMMARY)),
+        "summary": lambda: built(test("t").call("a").summary(**FULL_SUMMARY)),
         "save": lambda: built(test("t").call("a").save(id=body("$.id"))),
         "skip": lambda: built(test("t").call("a").skip("later")),
         "steps": lambda: built(test("t").steps(call("a"))),

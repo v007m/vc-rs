@@ -109,6 +109,31 @@ def test_mypy_rejects_a_var_the_api_does_not_have(tmp_path: Path) -> None:
         assert f"uses_gen.py:{fine}:" not in out, f"line {fine} is fine"
 
 
+def test_mypy_rejects_a_summary_key_or_matrix_value_the_schema_lacks(tmp_path: Path) -> None:
+    script = tmp_path / "summarised.py"
+    script.write_text(
+        "from vibranium import is_, test\n"
+        "\n"
+        "test('a').summary(scores={'x': {'ci': 97}})\n"
+        "test('a').summary(overall={'gap': is_.lte(0.1)})\n"
+        "test('a').summary(p75=is_.lt('1s'))\n"
+        "test('a').matrix(model=[{'name': 'o3'}])\n"
+        "test('a').summary(scores={'x': {'passRate': is_.gte('90%'), 'ci': 95}}, p95=is_.lt('2s'))\n"
+        "test('a').summary(baseline={'test': 'a.b#c'}, firstTokenP95=is_.lt('800ms'))\n",
+        encoding="utf-8",
+    )
+    out, _, status = mypy_api.run(
+        ["--strict", "--no-incremental", "--cache-dir", os.devnull, str(script)]
+    )
+    assert status == 1, out
+    assert 'TypedDict item "ci" has type "Literal[80, 90, 95, 99]"' in out
+    assert 'Extra key "gap" for TypedDict "OverallEntry"' in out
+    assert 'Unexpected keyword argument "p75" for "summary"' in out
+    assert "summarised.py:6: error: List item 0 has incompatible type" in out
+    for fine in (7, 8):
+        assert f"summarised.py:{fine}:" not in out, f"line {fine} is fine"
+
+
 def test_the_generated_modules_pass_mypy_strict() -> None:
     out, _, status = mypy_api.run(
         ["--strict", "--no-incremental", "--cache-dir", os.devnull, str(TYPED / "vc_gen")]

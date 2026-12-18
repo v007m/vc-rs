@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   type Plain,
+  type Baseline,
   type ScoreEntry,
+  type Summary,
   ai,
   api,
   apiFile,
@@ -295,22 +297,41 @@ const entryKeys = [
 ];
 const metricKeys = ['cost', 'firstTokenP50', 'firstTokenP95', 'firstTokenP99', 'max'];
 metricKeys.push('p50', 'p90', 'p95', 'p99', 'perTokenP95');
-const fullSummary = {
+const fullSummary: Summary = {
   scores: {
     grounded: {
-      ...Object.fromEntries(entryKeys.map((key) => [key, is.gte(1)])),
+      passRate: is.gte('90%'),
+      mean: is.gte(0.5),
+      ci: 95,
+      k: 3,
+      passAny: is.gte('50%'),
+      passAll: is.gte('50%'),
+      groupBy: 'topic',
+      groupBaseline: 'billing',
+      gap: is.lte(0.1),
+      entropy: is.lte(1),
       distribution: { reference: { yes: 1 }, distance: is.lte(0.2) },
+      diff: is.gte(-0.05),
+      excluded: is.lte('10%'),
+      labels: 'human',
+      tpr: is.gte('80%'),
+      tnr: is.gte('80%'),
+      kappa: is.gte(0.6),
     },
   },
   overall: { mean: is.gte(0.8) },
   cluster: 'source',
-  baseline: { cell: { model: 'o3' }, test: 'support.answers#answersWithO3' },
+  baseline: { cell: { model: 'o3' } },
   ...Object.fromEntries(metricKeys.map((key) => [key, is.lt(1)])),
 };
 const summaryPart =
   (...path: string[]): Thunk =>
   () =>
     at(built(test('t').call('a').summary(fullSummary)), 'summary', ...path);
+const baselinePart =
+  (baseline: Baseline): Thunk =>
+  () =>
+    at(built(test('t').call('a').summary({ baseline })), 'summary', 'baseline');
 const keyed = (keys: string[], thunk: Thunk): Record<string, Thunk> =>
   Object.fromEntries(keys.map((key) => [key, thunk]));
 
@@ -362,7 +383,10 @@ const testTables: Table = {
     ['distance', 'reference'],
     summaryPart('scores', 'grounded', 'distribution'),
   ),
-  summaryBaseline: keyed(['cell', 'test'], summaryPart('baseline')),
+  summaryBaseline: {
+    cell: baselinePart({ cell: { model: 'o3' } }),
+    test: baselinePart({ test: 'support.answers#answersWithO3' }),
+  },
   authUse: shared.authUse as Record<string, Thunk>,
   bodyExpect: shared.bodyExpect as Record<string, Thunk>,
   command: {

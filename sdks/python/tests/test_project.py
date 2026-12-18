@@ -28,6 +28,7 @@ from vibranium import (
     custom,
     fn,
     project,
+    summary_stat,
     test,
     test_file,
 )
@@ -300,6 +301,16 @@ class TestRuns:
             0,
         )
         assert list(handle.events()) == events
+
+    def test_keeps_each_summary_a_run_reduced_and_counts_the_failed_ones(self, fake):
+        p = fake()
+        p.add(ok_file(), OK)
+        result = p.run(select="summarised").result(10)
+        assert (result.ok, result.totals.passed, result.totals.summaries_failed) == (False, 2, 1)
+        assert [summary.test for summary in result.summaries] == ["a.b#summarised"]
+        stat = summary_stat(result.summaries[0], "fits", "passRate")
+        assert stat is not None
+        assert stat.value == 0.5
 
     def test_gives_each_run_a_handle_of_its_own(self, fake):
         p = fake()

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal, Self
+from typing import Literal, Self, Unpack, cast
 
 from vibranium._actions import Action, CallAction
 from vibranium._checks import CheckLike, checks
 from vibranium._node import Entry, Field, Valueish, ValueMap, merged
 from vibranium._request import RunnableNode, reason_until
 from vibranium._site import capture_site
+from vibranium._summary import Scalar, Summary
 
 ACTION_ONLY = ("id", "cleanup", "cache", "forEach", "parallel", "saves")
 """Keys a `call` action has that a test with `call` does not."""
@@ -81,13 +82,15 @@ class TestBuilder(RunnableNode):
         """Runs only when another test reuses it with `reuse(…)`."""
         return self._with("reuseOnly", only)
 
-    def matrix(self, **values: Sequence[str | int | float | bool]) -> Self:
-        """One instance per cell: `matrix(model=['gpt-6', 'o3'])`, crossed with the rows."""
+    def matrix(self, **values: Sequence[Scalar]) -> Self:
+        """One instance per cell: `matrix(model=['gpt-6', 'o3'])`, crossed with the rows (D1314)."""
         return self._with("matrix", {name: list(cell) for name, cell in values.items()}, "merge")
 
-    def summary(self, summary: ValueMap) -> Self:
-        """Run-level reducers over the test's scores: `summary({'scores': {'grounded': {…}}})`."""
-        return self._with("summary", summary)
+    def summary(self, **summary: Unpack[Summary]) -> Self:
+        """Run-level reducers over the test's scores and calls (D1300), as YAML writes them:
+        `summary(scores={"grounded": {"passRate": is_.gte("90%"), "ci": 95}}, p95=is_.lt("2s"))`.
+        """
+        return self._with("summary", cast("ValueMap", dict(summary)))
 
 
 def test(test_id: str, name: str | None = None) -> TestBuilder:

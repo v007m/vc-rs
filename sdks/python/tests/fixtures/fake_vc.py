@@ -19,6 +19,19 @@ import time
 from pathlib import Path
 from typing import Any
 
+SUMMARY = {
+    "test": "a.b#summarised",
+    "status": "SUMMARY_STATUS_FAILED",
+    "cells": [
+        {
+            "label": "",
+            "entries": [{"label": "fits", "stats": [{"reducer": "passRate", "value": 0.5}]}],
+            "gates": [{"target": "scores.fits.passRate", "verdict": "GATE_VERDICT_FAIL"}],
+        }
+    ],
+}
+"""The summary a run of `summarised` reduces: one cell whose gate failed."""
+
 MODE = os.environ.get("FAKE_VC_MODE", "")
 MOST_PINNED = 64
 MOST_CALLS = 64
@@ -485,9 +498,11 @@ def run(request_id: Any, params: dict[str, Any]) -> None:
 
         hanging[params.get("handle", "")] = finish
         return
-    event(2, {"futureKind": {"x": 1}})
-    status = "RUN_STATUS_FAILED" if "fails" in ids else "RUN_STATUS_PASSED"
-    event(3, {"runFinished": {"status": status, "totals": {"passed": 2}}})
+    summarised = "summarised" in ids
+    event(2, {"summaryFinished": {"summary": SUMMARY}} if summarised else {"futureKind": {"x": 1}})
+    status = "RUN_STATUS_FAILED" if "fails" in ids or summarised else "RUN_STATUS_PASSED"
+    totals = {"passed": 2, "summariesFailed": 1} if summarised else {"passed": 2}
+    event(3, {"runFinished": {"status": status, "totals": totals}})
     event(4, {"report": {"exit": 0, "seed": "7", "notices": []}})
     if "rejects" in ids:
         send({"id": request_id, "error": engine_error("invalid_argument", "no test rejects").error})
