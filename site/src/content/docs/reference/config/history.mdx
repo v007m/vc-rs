@@ -168,6 +168,7 @@ profiles:
 
 - Bodies are masked by [secrets](/vc-rs/reference/config/secrets/) and [`redact`](/vc-rs/reference/config/redact/) before they are stored, and cut only after masking.
 - `bodies` also decides whether bodies appear in [reports](/vc-rs/reference/config/reports/).
+- A tool loop's transcript holds what the bodies hold: the model's answers, the tools' arguments and their results. Where the bodies are dropped, so are those texts. The stop reason, tool names, turn and call counts, timing, tokens and cost stay. The web UI's live run shows the texts only with `bodies: all`.
 - Old runs are dropped after each run, once there are more than `keepRuns`. Each dropped run's report folder, `<reports.dir>/<run>/` (by default `.vibranium/reports/<run>/`), goes with it. Other files and folders under `reports.dir` stay.
 - `--set` can't change `history`.
 - Add `.vibranium/` to `.gitignore`. `vc init` does this for you.

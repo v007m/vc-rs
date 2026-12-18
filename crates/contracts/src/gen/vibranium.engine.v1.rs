@@ -11,7 +11,7 @@ pub struct RunEvent {
     /// event, so neither shares an event's number.
     #[prost(uint64, tag="1")]
     pub seq: u64,
-    #[prost(oneof="run_event::Kind", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18")]
+    #[prost(oneof="run_event::Kind", tags="2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19")]
     pub kind: ::core::option::Option<run_event::Kind>,
 }
 /// Nested message and enum types in `RunEvent`.
@@ -52,6 +52,8 @@ pub mod run_event {
         RunPlanned(super::RunPlanned),
         #[prost(message, tag="18")]
         SummaryFinished(super::SummaryFinished),
+        #[prost(message, tag="19")]
+        Conversed(super::Conversed),
     }
 }
 /// An action of the compiled program.
@@ -181,6 +183,17 @@ pub struct Exchanged {
     pub owner: ::core::option::Option<Owner>,
     #[prost(message, optional, tag="3")]
     pub exchange: ::core::option::Option<super::super::results::v1::Exchange>,
+}
+/// A looped call's conversation (D1368): after its exchanges, before its checks. Its texts follow
+/// `history.bodies` as the exchanges' bodies do: sent only with `all`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Conversed {
+    #[prost(message, optional, tag="1")]
+    pub action: ::core::option::Option<ActionRef>,
+    #[prost(message, optional, tag="2")]
+    pub owner: ::core::option::Option<Owner>,
+    #[prost(message, optional, tag="3")]
+    pub transcript: ::core::option::Option<super::super::results::v1::Transcript>,
 }
 /// A call's check was evaluated.
 #[derive(Clone, PartialEq, ::prost::Message)]

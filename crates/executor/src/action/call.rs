@@ -264,8 +264,9 @@ struct Answered<'a> {
 }
 
 /// `warnings` with the run's masked values hidden from their messages, by the built-in masking
-/// and the rules, so the report holds none; the event bus masks them again on the way out
-/// (`RedactingSink`), which is harmless.
+/// and the rules, so the report holds none, whether the call answered or stopped part way (a
+/// conversation's V5154 and V5155 come before its failure); the event bus masks them again on
+/// the way out (`RedactingSink`), which is harmless.
 async fn masked(redactor: &Redactor, warnings: impl Iterator<Item = Failure>) -> Vec<Failure> {
     let mut masked = Vec::new();
     for warning in warnings {
@@ -297,7 +298,14 @@ pub async fn send(pipeline: &Pipeline, call: Call) -> Result<Exchange, Failure> 
 #[async_trait]
 impl ActionExecutor for CallExecutor {
     async fn execute(&self, request: ActionRequest) -> ActionReport {
-        let mut report = self.call(&request).await.unwrap_or_else(Halted::report);
+        let mut report = match self.call(&request).await {
+            Ok(report) => report,
+            Err(halted) => {
+                let report = halted.report();
+                let warnings = masked(&request.cx.redactor, report.warnings.into_iter()).await;
+                ActionReport { warnings, ..report }
+            }
+        };
         if let ActionOutcome::Failed(failure) = report.outcome {
             report.outcome = ActionOutcome::Failed(failure.at(request.action));
         }

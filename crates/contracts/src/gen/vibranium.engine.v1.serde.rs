@@ -6095,6 +6095,131 @@ impl<'de> serde::Deserialize<'de> for ConnectionResponse {
         deserializer.deserialize_struct("vibranium.engine.v1.ConnectionResponse", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for Conversed {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.action.is_some() {
+            len += 1;
+        }
+        if self.owner.is_some() {
+            len += 1;
+        }
+        if self.transcript.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.Conversed", len)?;
+        if let Some(v) = self.action.as_ref() {
+            struct_ser.serialize_field("action", v)?;
+        }
+        if let Some(v) = self.owner.as_ref() {
+            struct_ser.serialize_field("owner", v)?;
+        }
+        if let Some(v) = self.transcript.as_ref() {
+            struct_ser.serialize_field("transcript", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for Conversed {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "action",
+            "owner",
+            "transcript",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Action,
+            Owner,
+            Transcript,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "action" => Ok(GeneratedField::Action),
+                            "owner" => Ok(GeneratedField::Owner),
+                            "transcript" => Ok(GeneratedField::Transcript),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = Conversed;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.engine.v1.Conversed")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<Conversed, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut action__ = None;
+                let mut owner__ = None;
+                let mut transcript__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Action => {
+                            if action__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("action"));
+                            }
+                            action__ = map_.next_value()?;
+                        }
+                        GeneratedField::Owner => {
+                            if owner__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("owner"));
+                            }
+                            owner__ = map_.next_value()?;
+                        }
+                        GeneratedField::Transcript => {
+                            if transcript__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("transcript"));
+                            }
+                            transcript__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(Conversed {
+                    action: action__,
+                    owner: owner__,
+                    transcript: transcript__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.engine.v1.Conversed", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for CoveredApi {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -18603,6 +18728,9 @@ impl serde::Serialize for RunEvent {
                 run_event::Kind::SummaryFinished(v) => {
                     struct_ser.serialize_field("summaryFinished", v)?;
                 }
+                run_event::Kind::Conversed(v) => {
+                    struct_ser.serialize_field("conversed", v)?;
+                }
             }
         }
         struct_ser.end()
@@ -18646,6 +18774,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             "runPlanned",
             "summary_finished",
             "summaryFinished",
+            "conversed",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -18668,6 +18797,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
             Report,
             RunPlanned,
             SummaryFinished,
+            Conversed,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -18707,6 +18837,7 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                             "report" => Ok(GeneratedField::Report),
                             "runPlanned" | "run_planned" => Ok(GeneratedField::RunPlanned),
                             "summaryFinished" | "summary_finished" => Ok(GeneratedField::SummaryFinished),
+                            "conversed" => Ok(GeneratedField::Conversed),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -18855,6 +18986,13 @@ impl<'de> serde::Deserialize<'de> for RunEvent {
                                 return Err(serde::de::Error::duplicate_field("summaryFinished"));
                             }
                             kind__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Kind::SummaryFinished)
+;
+                        }
+                        GeneratedField::Conversed => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("conversed"));
+                            }
+                            kind__ = map_.next_value::<::std::option::Option<_>>()?.map(run_event::Kind::Conversed)
 ;
                         }
                     }

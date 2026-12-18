@@ -488,3 +488,83 @@ class SummaryGate(_message.Message):
     verdict: GateVerdict
     code: str
     def __init__(self, target: _Optional[str] = ..., expected: _Optional[str] = ..., judged: _Optional[_Union[GateJudged, str]] = ..., actual: _Optional[float] = ..., verdict: _Optional[_Union[GateVerdict, str]] = ..., code: _Optional[str] = ...) -> None: ...
+
+class Transcript(_message.Message):
+    __slots__ = ("stopped", "elapsed_ms", "opening", "turns", "usage", "cost", "user")
+    STOPPED_FIELD_NUMBER: _ClassVar[int]
+    ELAPSED_MS_FIELD_NUMBER: _ClassVar[int]
+    OPENING_FIELD_NUMBER: _ClassVar[int]
+    TURNS_FIELD_NUMBER: _ClassVar[int]
+    USAGE_FIELD_NUMBER: _ClassVar[int]
+    COST_FIELD_NUMBER: _ClassVar[int]
+    USER_FIELD_NUMBER: _ClassVar[int]
+    stopped: str
+    elapsed_ms: int
+    opening: str
+    turns: _containers.RepeatedCompositeFieldContainer[TranscriptTurn]
+    usage: str
+    cost: float
+    user: UserSpend
+    def __init__(self, stopped: _Optional[str] = ..., elapsed_ms: _Optional[int] = ..., opening: _Optional[str] = ..., turns: _Optional[_Iterable[_Union[TranscriptTurn, _Mapping]]] = ..., usage: _Optional[str] = ..., cost: _Optional[float] = ..., user: _Optional[_Union[UserSpend, _Mapping]] = ...) -> None: ...
+
+class TranscriptTurn(_message.Message):
+    __slots__ = ("exchange", "text", "finish_reason", "model", "elapsed_ms", "first_token_ms", "usage", "cost", "tools", "user")
+    EXCHANGE_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    FINISH_REASON_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    ELAPSED_MS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_TOKEN_MS_FIELD_NUMBER: _ClassVar[int]
+    USAGE_FIELD_NUMBER: _ClassVar[int]
+    COST_FIELD_NUMBER: _ClassVar[int]
+    TOOLS_FIELD_NUMBER: _ClassVar[int]
+    USER_FIELD_NUMBER: _ClassVar[int]
+    exchange: int
+    text: str
+    finish_reason: str
+    model: str
+    elapsed_ms: int
+    first_token_ms: int
+    usage: str
+    cost: float
+    tools: _containers.RepeatedCompositeFieldContainer[ToolRecord]
+    user: UserLine
+    def __init__(self, exchange: _Optional[int] = ..., text: _Optional[str] = ..., finish_reason: _Optional[str] = ..., model: _Optional[str] = ..., elapsed_ms: _Optional[int] = ..., first_token_ms: _Optional[int] = ..., usage: _Optional[str] = ..., cost: _Optional[float] = ..., tools: _Optional[_Iterable[_Union[ToolRecord, _Mapping]]] = ..., user: _Optional[_Union[UserLine, _Mapping]] = ...) -> None: ...
+
+class ToolRecord(_message.Message):
+    __slots__ = ("id", "name", "args", "result", "error", "kind", "exchange")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    ARGS_FIELD_NUMBER: _ClassVar[int]
+    RESULT_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    EXCHANGE_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    name: str
+    args: str
+    result: str
+    error: str
+    kind: str
+    exchange: int
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., args: _Optional[str] = ..., result: _Optional[str] = ..., error: _Optional[str] = ..., kind: _Optional[str] = ..., exchange: _Optional[int] = ...) -> None: ...
+
+class UserLine(_message.Message):
+    __slots__ = ("text", "usage", "cost")
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    USAGE_FIELD_NUMBER: _ClassVar[int]
+    COST_FIELD_NUMBER: _ClassVar[int]
+    text: str
+    usage: str
+    cost: float
+    def __init__(self, text: _Optional[str] = ..., usage: _Optional[str] = ..., cost: _Optional[float] = ...) -> None: ...
+
+class UserSpend(_message.Message):
+    __slots__ = ("turns", "usage", "cost")
+    TURNS_FIELD_NUMBER: _ClassVar[int]
+    USAGE_FIELD_NUMBER: _ClassVar[int]
+    COST_FIELD_NUMBER: _ClassVar[int]
+    turns: int
+    usage: str
+    cost: float
+    def __init__(self, turns: _Optional[int] = ..., usage: _Optional[str] = ..., cost: _Optional[float] = ...) -> None: ...

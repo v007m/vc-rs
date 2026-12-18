@@ -5,7 +5,8 @@
 use vc_contracts::millis;
 use vc_contracts::results::v1 as results;
 use vc_engine::{
-    ActionId, Bodies, CheckResult, Exchange, Failure, Names, Origin, SummaryResult, TestResult, check_parts, cut_body,
+    ActionId, Bodies, CheckResult, Exchange, Failure, Names, Origin, SummaryResult, TestResult, Transcript,
+    check_parts, cut_body,
 };
 
 use crate::wire_diagnostics;
@@ -38,6 +39,15 @@ pub fn exchange(names: &Names, action: ActionId, exchange: &Exchange) -> results
         connection_reused: exchange.connection.reused,
         protocol: results::Protocol::from(exchange.connection.protocol).into(),
     }
+}
+
+/// A looped call's conversation (D1368). Its texts, arguments and results are sent only with
+/// `history.bodies: all`, as an exchange's bodies are: they hold what the bodies hold (D1367).
+pub fn transcript(bodies: Bodies, transcript: &Transcript) -> results::Transcript {
+    if bodies == Bodies::All {
+        return results::Transcript::from(transcript);
+    }
+    results::Transcript::from(&transcript.clone().without_texts())
 }
 
 /// Header pairs as they were sent; a value that is not UTF-8 is shown lossily.

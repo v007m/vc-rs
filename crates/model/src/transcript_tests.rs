@@ -82,3 +82,21 @@ fn a_simulated_users_spend_is_reported_apart() {
     assert_eq!(ai["turns"][1]["user"]["text"], "###STOP###");
     assert_eq!(ai["loop"]["stopped"], "user");
 }
+
+#[test]
+fn without_texts_keeps_the_shape_and_the_numbers_but_no_words() {
+    let mut transcript = conversation();
+    transcript.turns[1].user = Some(UserLine { text: "thanks".to_owned(), usage: json!({}), cost: None });
+    let kept = transcript.clone().without_texts();
+    assert_eq!(kept.opening, None);
+    assert_eq!(kept.turns[1].text, "");
+    assert_eq!(kept.turns[1].user.as_ref().map(|user| user.text.as_str()), Some(""));
+    let (looked, unknown) = (&kept.turns[0].tools[0], &kept.turns[0].tools[1]);
+    assert_eq!((&looked.args, &looked.result, &looked.error), (&json!(null), &json!(null), &None));
+    assert_eq!((unknown.name.as_str(), unknown.error.as_deref()), ("sendEmail", Some("")));
+    assert_eq!(
+        (kept.stopped, kept.elapsed_ms, &kept.usage, &kept.cost),
+        (transcript.stopped, transcript.elapsed_ms, &transcript.usage, &transcript.cost)
+    );
+    assert_eq!(kept.turns[0].model, transcript.turns[0].model);
+}

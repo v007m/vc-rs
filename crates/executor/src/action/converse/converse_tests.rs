@@ -193,3 +193,21 @@ async fn a_2xx_turn_the_format_cannot_read_stops_with_error_and_fails_the_step_w
     assert_eq!(failure.code.as_deref(), Some("V5143"), "{}", failure.message);
     assert_eq!(report.looped.as_deref().map(|looped| looped.transcript.stopped), Some(Stopped::Error));
 }
+
+#[tokio::test]
+async fn a_conversation_cut_short_masks_the_warnings_it_raised_before_its_report_leaves() {
+    let fixture = Fixture::new();
+    let (fixture, call) = chat_loop(5, vec![("lookup", result(&fixture, "x"))]);
+    let refused = Err(vc_interfaces::TransportError::Connect { host: "llm.test:80".into(), reason: "refused".into() });
+    let answers = vec![Ok(json_response(200, &calling(&[("c1", "sk-planted-7f3a", "{}")]))), refused];
+    let (transport, _) = RecordingTransport::new(Arc::new(FakeTransport::scripted(answers)));
+    let executors = ActionExecutors::standard(PipelineParts::new(Arc::new(transport), HostLimits::spawn(8)));
+    let cx = fixture.cx(executors);
+    cx.redactor.hide_values(["sk-planted-7f3a"]);
+    let request = ActionRequest { action: call, owner: OwnerKey::Run, cx: Arc::clone(&cx), frame: Frame::default() };
+    let report = cx.executors.execute(request).await;
+    assert!(report.outcome.failure().is_some(), "the second send failed");
+    assert_eq!(codes(&report), [Some("V5154")], "the unknown tool warned before the conversation broke");
+    let leaked: Vec<&str> = report.warnings.iter().map(|warning| warning.message.as_str()).collect();
+    assert!(leaked.iter().all(|message| !message.contains("sk-planted-7f3a")), "{leaked:?}");
+}

@@ -95,7 +95,7 @@ reports:
     - html
 
 history:
-  bodies: failed           # store request/response bodies for failures only
+  bodies: failed           # store request/response bodies for failures only, and tool-loop transcript texts with them
   maxBodySize: 4kb         # cut longer bodies (default 64kb)
   keepRuns: 50             # runs kept after each run, or `all`
 ```

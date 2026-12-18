@@ -17,11 +17,15 @@
 mod blocks;
 mod collect;
 mod context;
+#[cfg(test)]
+mod conversation_testing;
+mod conversation_view;
 mod ctrf;
 mod destination;
 mod encode;
 mod exchange;
 mod failure;
+mod filing;
 mod folders;
 mod format;
 mod html;

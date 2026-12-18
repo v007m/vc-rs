@@ -1,8 +1,10 @@
 use vc_interfaces::{Row, TestRow};
 use vc_model::{Event, Names, SummaryStatus, TestStatus};
 
+use crate::conversation_view::ConversationView;
 use crate::summary_testing;
 use crate::testing::{self, Capture};
+use crate::view::OwnerView;
 
 /// The scripted run with one exchange before every finished action.
 fn with_exchanges(events: Vec<Event>) -> Vec<Event> {
@@ -148,4 +150,26 @@ fn a_summary_is_a_row_of_its_own_beside_the_instances() {
     let expected = [TestStatus::Failed, TestStatus::Passed, TestStatus::AllowedFailure, TestStatus::Skipped].map(Some);
     assert_eq!(statuses, expected);
     assert!(tests[3].reason.is_some() && tests[3].message.is_none(), "a partial summary says why it was skipped");
+}
+
+#[test]
+fn snapshots_each_conversation_with_its_texts_kept_as_its_bodies_are() {
+    let (capture, _captured) = Capture::new();
+    let context = testing::context(capture);
+    let events = crate::conversation_testing::conversed(testing::script(&context.program(), context.plan()));
+    let (_, snapshot) = testing::record(&context, &events);
+    let conversations = &snapshot.conversations;
+    assert_eq!(conversations.len(), 2, "{conversations:?}");
+    let of = |wanted: u32| {
+        let ran =
+            |view: &&ConversationView| matches!(view.owner, OwnerView::Instance { instance } if instance == wanted);
+        conversations.iter().find(ran).expect("the test's conversation")
+    };
+    let (passed, failed) = (of(0), of(1));
+    assert_eq!((passed.transcript.opening.as_deref(), passed.transcript.turns[1].text.as_str()), (None, ""));
+    assert_eq!(passed.transcript.turns[0].tools[0].name, "lookupOrder", "names stay");
+    assert_eq!(failed.transcript.turns[1].text, "Your order 4411 is processing.", "a failed test keeps its texts");
+    assert_eq!(failed.transcript.stopped, vc_model::Stopped::Max);
+    let again = crate::RunSnapshot::from_json(&snapshot.to_json().unwrap()).unwrap();
+    assert_eq!(again.conversations, snapshot.conversations, "it reads back");
 }

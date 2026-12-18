@@ -4374,6 +4374,201 @@ impl<'de> serde::Deserialize<'de> for Timing {
         deserializer.deserialize_struct("vibranium.results.v1.Timing", FIELDS, GeneratedVisitor)
     }
 }
+impl serde::Serialize for ToolRecord {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.id.is_empty() {
+            len += 1;
+        }
+        if !self.name.is_empty() {
+            len += 1;
+        }
+        if !self.args.is_empty() {
+            len += 1;
+        }
+        if !self.result.is_empty() {
+            len += 1;
+        }
+        if self.error.is_some() {
+            len += 1;
+        }
+        if self.kind.is_some() {
+            len += 1;
+        }
+        if self.exchange.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.ToolRecord", len)?;
+        if !self.id.is_empty() {
+            struct_ser.serialize_field("id", &self.id)?;
+        }
+        if !self.name.is_empty() {
+            struct_ser.serialize_field("name", &self.name)?;
+        }
+        if !self.args.is_empty() {
+            struct_ser.serialize_field("args", &self.args)?;
+        }
+        if !self.result.is_empty() {
+            struct_ser.serialize_field("result", &self.result)?;
+        }
+        if let Some(v) = self.error.as_ref() {
+            struct_ser.serialize_field("error", v)?;
+        }
+        if let Some(v) = self.kind.as_ref() {
+            struct_ser.serialize_field("kind", v)?;
+        }
+        if let Some(v) = self.exchange.as_ref() {
+            struct_ser.serialize_field("exchange", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for ToolRecord {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "id",
+            "name",
+            "args",
+            "result",
+            "error",
+            "kind",
+            "exchange",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Id,
+            Name,
+            Args,
+            Result,
+            Error,
+            Kind,
+            Exchange,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "id" => Ok(GeneratedField::Id),
+                            "name" => Ok(GeneratedField::Name),
+                            "args" => Ok(GeneratedField::Args),
+                            "result" => Ok(GeneratedField::Result),
+                            "error" => Ok(GeneratedField::Error),
+                            "kind" => Ok(GeneratedField::Kind),
+                            "exchange" => Ok(GeneratedField::Exchange),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = ToolRecord;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.results.v1.ToolRecord")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<ToolRecord, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut id__ = None;
+                let mut name__ = None;
+                let mut args__ = None;
+                let mut result__ = None;
+                let mut error__ = None;
+                let mut kind__ = None;
+                let mut exchange__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Id => {
+                            if id__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("id"));
+                            }
+                            id__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Name => {
+                            if name__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("name"));
+                            }
+                            name__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Args => {
+                            if args__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("args"));
+                            }
+                            args__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Result => {
+                            if result__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("result"));
+                            }
+                            result__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Error => {
+                            if error__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("error"));
+                            }
+                            error__ = map_.next_value()?;
+                        }
+                        GeneratedField::Kind => {
+                            if kind__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("kind"));
+                            }
+                            kind__ = map_.next_value()?;
+                        }
+                        GeneratedField::Exchange => {
+                            if exchange__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("exchange"));
+                            }
+                            exchange__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(ToolRecord {
+                    id: id__.unwrap_or_default(),
+                    name: name__.unwrap_or_default(),
+                    args: args__.unwrap_or_default(),
+                    result: result__.unwrap_or_default(),
+                    error: error__,
+                    kind: kind__,
+                    exchange: exchange__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.results.v1.ToolRecord", FIELDS, GeneratedVisitor)
+    }
+}
 impl serde::Serialize for Totals {
     #[allow(deprecated)]
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
@@ -4581,6 +4776,721 @@ impl<'de> serde::Deserialize<'de> for Totals {
             }
         }
         deserializer.deserialize_struct("vibranium.results.v1.Totals", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for Transcript {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.stopped.is_empty() {
+            len += 1;
+        }
+        if self.elapsed_ms != 0 {
+            len += 1;
+        }
+        if self.opening.is_some() {
+            len += 1;
+        }
+        if !self.turns.is_empty() {
+            len += 1;
+        }
+        if !self.usage.is_empty() {
+            len += 1;
+        }
+        if self.cost.is_some() {
+            len += 1;
+        }
+        if self.user.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.Transcript", len)?;
+        if !self.stopped.is_empty() {
+            struct_ser.serialize_field("stopped", &self.stopped)?;
+        }
+        if self.elapsed_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("elapsedMs", ToString::to_string(&self.elapsed_ms).as_str())?;
+        }
+        if let Some(v) = self.opening.as_ref() {
+            struct_ser.serialize_field("opening", v)?;
+        }
+        if !self.turns.is_empty() {
+            struct_ser.serialize_field("turns", &self.turns)?;
+        }
+        if !self.usage.is_empty() {
+            struct_ser.serialize_field("usage", &self.usage)?;
+        }
+        if let Some(v) = self.cost.as_ref() {
+            struct_ser.serialize_field("cost", v)?;
+        }
+        if let Some(v) = self.user.as_ref() {
+            struct_ser.serialize_field("user", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for Transcript {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "stopped",
+            "elapsed_ms",
+            "elapsedMs",
+            "opening",
+            "turns",
+            "usage",
+            "cost",
+            "user",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Stopped,
+            ElapsedMs,
+            Opening,
+            Turns,
+            Usage,
+            Cost,
+            User,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "stopped" => Ok(GeneratedField::Stopped),
+                            "elapsedMs" | "elapsed_ms" => Ok(GeneratedField::ElapsedMs),
+                            "opening" => Ok(GeneratedField::Opening),
+                            "turns" => Ok(GeneratedField::Turns),
+                            "usage" => Ok(GeneratedField::Usage),
+                            "cost" => Ok(GeneratedField::Cost),
+                            "user" => Ok(GeneratedField::User),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = Transcript;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.results.v1.Transcript")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<Transcript, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut stopped__ = None;
+                let mut elapsed_ms__ = None;
+                let mut opening__ = None;
+                let mut turns__ = None;
+                let mut usage__ = None;
+                let mut cost__ = None;
+                let mut user__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Stopped => {
+                            if stopped__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("stopped"));
+                            }
+                            stopped__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::ElapsedMs => {
+                            if elapsed_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("elapsedMs"));
+                            }
+                            elapsed_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Opening => {
+                            if opening__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("opening"));
+                            }
+                            opening__ = map_.next_value()?;
+                        }
+                        GeneratedField::Turns => {
+                            if turns__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("turns"));
+                            }
+                            turns__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Usage => {
+                            if usage__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("usage"));
+                            }
+                            usage__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Cost => {
+                            if cost__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cost"));
+                            }
+                            cost__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::User => {
+                            if user__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("user"));
+                            }
+                            user__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(Transcript {
+                    stopped: stopped__.unwrap_or_default(),
+                    elapsed_ms: elapsed_ms__.unwrap_or_default(),
+                    opening: opening__,
+                    turns: turns__.unwrap_or_default(),
+                    usage: usage__.unwrap_or_default(),
+                    cost: cost__,
+                    user: user__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.results.v1.Transcript", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for TranscriptTurn {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.exchange != 0 {
+            len += 1;
+        }
+        if !self.text.is_empty() {
+            len += 1;
+        }
+        if self.finish_reason.is_some() {
+            len += 1;
+        }
+        if self.model.is_some() {
+            len += 1;
+        }
+        if self.elapsed_ms != 0 {
+            len += 1;
+        }
+        if self.first_token_ms.is_some() {
+            len += 1;
+        }
+        if !self.usage.is_empty() {
+            len += 1;
+        }
+        if self.cost.is_some() {
+            len += 1;
+        }
+        if !self.tools.is_empty() {
+            len += 1;
+        }
+        if self.user.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.TranscriptTurn", len)?;
+        if self.exchange != 0 {
+            struct_ser.serialize_field("exchange", &self.exchange)?;
+        }
+        if !self.text.is_empty() {
+            struct_ser.serialize_field("text", &self.text)?;
+        }
+        if let Some(v) = self.finish_reason.as_ref() {
+            struct_ser.serialize_field("finishReason", v)?;
+        }
+        if let Some(v) = self.model.as_ref() {
+            struct_ser.serialize_field("model", v)?;
+        }
+        if self.elapsed_ms != 0 {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("elapsedMs", ToString::to_string(&self.elapsed_ms).as_str())?;
+        }
+        if let Some(v) = self.first_token_ms.as_ref() {
+            #[allow(clippy::needless_borrow)]
+            #[allow(clippy::needless_borrows_for_generic_args)]
+            struct_ser.serialize_field("firstTokenMs", ToString::to_string(&v).as_str())?;
+        }
+        if !self.usage.is_empty() {
+            struct_ser.serialize_field("usage", &self.usage)?;
+        }
+        if let Some(v) = self.cost.as_ref() {
+            struct_ser.serialize_field("cost", v)?;
+        }
+        if !self.tools.is_empty() {
+            struct_ser.serialize_field("tools", &self.tools)?;
+        }
+        if let Some(v) = self.user.as_ref() {
+            struct_ser.serialize_field("user", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for TranscriptTurn {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "exchange",
+            "text",
+            "finish_reason",
+            "finishReason",
+            "model",
+            "elapsed_ms",
+            "elapsedMs",
+            "first_token_ms",
+            "firstTokenMs",
+            "usage",
+            "cost",
+            "tools",
+            "user",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Exchange,
+            Text,
+            FinishReason,
+            Model,
+            ElapsedMs,
+            FirstTokenMs,
+            Usage,
+            Cost,
+            Tools,
+            User,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "exchange" => Ok(GeneratedField::Exchange),
+                            "text" => Ok(GeneratedField::Text),
+                            "finishReason" | "finish_reason" => Ok(GeneratedField::FinishReason),
+                            "model" => Ok(GeneratedField::Model),
+                            "elapsedMs" | "elapsed_ms" => Ok(GeneratedField::ElapsedMs),
+                            "firstTokenMs" | "first_token_ms" => Ok(GeneratedField::FirstTokenMs),
+                            "usage" => Ok(GeneratedField::Usage),
+                            "cost" => Ok(GeneratedField::Cost),
+                            "tools" => Ok(GeneratedField::Tools),
+                            "user" => Ok(GeneratedField::User),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = TranscriptTurn;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.results.v1.TranscriptTurn")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<TranscriptTurn, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut exchange__ = None;
+                let mut text__ = None;
+                let mut finish_reason__ = None;
+                let mut model__ = None;
+                let mut elapsed_ms__ = None;
+                let mut first_token_ms__ = None;
+                let mut usage__ = None;
+                let mut cost__ = None;
+                let mut tools__ = None;
+                let mut user__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Exchange => {
+                            if exchange__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("exchange"));
+                            }
+                            exchange__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Text => {
+                            if text__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("text"));
+                            }
+                            text__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::FinishReason => {
+                            if finish_reason__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("finishReason"));
+                            }
+                            finish_reason__ = map_.next_value()?;
+                        }
+                        GeneratedField::Model => {
+                            if model__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("model"));
+                            }
+                            model__ = map_.next_value()?;
+                        }
+                        GeneratedField::ElapsedMs => {
+                            if elapsed_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("elapsedMs"));
+                            }
+                            elapsed_ms__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::FirstTokenMs => {
+                            if first_token_ms__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("firstTokenMs"));
+                            }
+                            first_token_ms__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::Usage => {
+                            if usage__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("usage"));
+                            }
+                            usage__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Cost => {
+                            if cost__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cost"));
+                            }
+                            cost__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                        GeneratedField::Tools => {
+                            if tools__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("tools"));
+                            }
+                            tools__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::User => {
+                            if user__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("user"));
+                            }
+                            user__ = map_.next_value()?;
+                        }
+                    }
+                }
+                Ok(TranscriptTurn {
+                    exchange: exchange__.unwrap_or_default(),
+                    text: text__.unwrap_or_default(),
+                    finish_reason: finish_reason__,
+                    model: model__,
+                    elapsed_ms: elapsed_ms__.unwrap_or_default(),
+                    first_token_ms: first_token_ms__,
+                    usage: usage__.unwrap_or_default(),
+                    cost: cost__,
+                    tools: tools__.unwrap_or_default(),
+                    user: user__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.results.v1.TranscriptTurn", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for UserLine {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if !self.text.is_empty() {
+            len += 1;
+        }
+        if !self.usage.is_empty() {
+            len += 1;
+        }
+        if self.cost.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.UserLine", len)?;
+        if !self.text.is_empty() {
+            struct_ser.serialize_field("text", &self.text)?;
+        }
+        if !self.usage.is_empty() {
+            struct_ser.serialize_field("usage", &self.usage)?;
+        }
+        if let Some(v) = self.cost.as_ref() {
+            struct_ser.serialize_field("cost", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UserLine {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "text",
+            "usage",
+            "cost",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Text,
+            Usage,
+            Cost,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "text" => Ok(GeneratedField::Text),
+                            "usage" => Ok(GeneratedField::Usage),
+                            "cost" => Ok(GeneratedField::Cost),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UserLine;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.results.v1.UserLine")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<UserLine, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut text__ = None;
+                let mut usage__ = None;
+                let mut cost__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Text => {
+                            if text__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("text"));
+                            }
+                            text__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Usage => {
+                            if usage__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("usage"));
+                            }
+                            usage__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Cost => {
+                            if cost__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cost"));
+                            }
+                            cost__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(UserLine {
+                    text: text__.unwrap_or_default(),
+                    usage: usage__.unwrap_or_default(),
+                    cost: cost__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.results.v1.UserLine", FIELDS, GeneratedVisitor)
+    }
+}
+impl serde::Serialize for UserSpend {
+    #[allow(deprecated)]
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut len = 0;
+        if self.turns != 0 {
+            len += 1;
+        }
+        if !self.usage.is_empty() {
+            len += 1;
+        }
+        if self.cost.is_some() {
+            len += 1;
+        }
+        let mut struct_ser = serializer.serialize_struct("vibranium.results.v1.UserSpend", len)?;
+        if self.turns != 0 {
+            struct_ser.serialize_field("turns", &self.turns)?;
+        }
+        if !self.usage.is_empty() {
+            struct_ser.serialize_field("usage", &self.usage)?;
+        }
+        if let Some(v) = self.cost.as_ref() {
+            struct_ser.serialize_field("cost", v)?;
+        }
+        struct_ser.end()
+    }
+}
+impl<'de> serde::Deserialize<'de> for UserSpend {
+    #[allow(deprecated)]
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        const FIELDS: &[&str] = &[
+            "turns",
+            "usage",
+            "cost",
+        ];
+
+        #[allow(clippy::enum_variant_names)]
+        enum GeneratedField {
+            Turns,
+            Usage,
+            Cost,
+        }
+        impl<'de> serde::Deserialize<'de> for GeneratedField {
+            fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct GeneratedVisitor;
+
+                impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+                    type Value = GeneratedField;
+
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        write!(formatter, "expected one of: {:?}", &FIELDS)
+                    }
+
+                    #[allow(unused_variables)]
+                    fn visit_str<E>(self, value: &str) -> std::result::Result<GeneratedField, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match value {
+                            "turns" => Ok(GeneratedField::Turns),
+                            "usage" => Ok(GeneratedField::Usage),
+                            "cost" => Ok(GeneratedField::Cost),
+                            _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
+                        }
+                    }
+                }
+                deserializer.deserialize_identifier(GeneratedVisitor)
+            }
+        }
+        struct GeneratedVisitor;
+        impl<'de> serde::de::Visitor<'de> for GeneratedVisitor {
+            type Value = UserSpend;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct vibranium.results.v1.UserSpend")
+            }
+
+            fn visit_map<V>(self, mut map_: V) -> std::result::Result<UserSpend, V::Error>
+                where
+                    V: serde::de::MapAccess<'de>,
+            {
+                let mut turns__ = None;
+                let mut usage__ = None;
+                let mut cost__ = None;
+                while let Some(k) = map_.next_key()? {
+                    match k {
+                        GeneratedField::Turns => {
+                            if turns__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("turns"));
+                            }
+                            turns__ = 
+                                Some(map_.next_value::<::pbjson::private::NumberDeserialize<_>>()?.0)
+                            ;
+                        }
+                        GeneratedField::Usage => {
+                            if usage__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("usage"));
+                            }
+                            usage__ = Some(map_.next_value()?);
+                        }
+                        GeneratedField::Cost => {
+                            if cost__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("cost"));
+                            }
+                            cost__ = 
+                                map_.next_value::<::std::option::Option<::pbjson::private::NumberDeserialize<_>>>()?.map(|x| x.0)
+                            ;
+                        }
+                    }
+                }
+                Ok(UserSpend {
+                    turns: turns__.unwrap_or_default(),
+                    usage: usage__.unwrap_or_default(),
+                    cost: cost__,
+                })
+            }
+        }
+        deserializer.deserialize_struct("vibranium.results.v1.UserSpend", FIELDS, GeneratedVisitor)
     }
 }
 // jscpd:ignore-end

@@ -30,6 +30,7 @@ message RunEvent {
     RunReport report = 16;
     RunPlanned run_planned = 17;
     SummaryFinished summary_finished = 18;
+    Conversed conversed = 19;
   }
 }
 
@@ -121,6 +122,14 @@ message Exchanged {
   ActionRef action = 1;
   Owner owner = 2;
   vibranium.results.v1.Exchange exchange = 3;
+}
+
+// A looped call's conversation (D1368): after its exchanges, before its checks. Its texts follow
+// `history.bodies` as the exchanges' bodies do: sent only with `all`.
+message Conversed {
+  ActionRef action = 1;
+  Owner owner = 2;
+  vibranium.results.v1.Transcript transcript = 3;
 }
 
 // A call's check was evaluated.

@@ -1,14 +1,15 @@
 //! The run's record: history rows as each test finishes, and the [`RunSnapshot`] the report
 //! formats render once the run ends.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use vc_interfaces::{ExchangeRow, Row};
 use vc_model::{ActionId, ActionOutcome, Event, Exchange, InstanceId, Names, OwnerKey, TestResult, TestStatus};
 
 use crate::collect::{Collector, TestRecord};
+use crate::conversation_view::ConversationView;
 use crate::exchange::{self, Keeping};
+use crate::filing::Filing;
 use crate::summary_view::SummaryView;
 use crate::teardown::Teardown;
 use crate::view::{AbandonedView, ExchangeView, Gathered, RunFacts, TestView};
@@ -18,7 +19,7 @@ use crate::{Color, ReporterContext, RunSnapshot, encode, failure, rows, text};
 ///
 /// Exchanges are kept as they arrive, already redacted, with their bodies cut at
 /// `history.maxBodySize`; `history.bodies` decides, once the test's status is known, whether its
-/// bodies are kept at all.
+/// bodies are kept at all, and with them its conversations' texts (D1367).
 #[derive(Debug)]
 pub struct Recorder {
     project: Option<String>,
@@ -26,8 +27,9 @@ pub struct Recorder {
     teardown: Teardown,
     collector: Collector,
     keeping: Keeping,
-    pending: HashMap<(OwnerKey, ActionId), Vec<ExchangeView>>,
-    open: HashMap<InstanceId, Vec<ExchangeView>>,
+    exchanges: Filing<ExchangeView>,
+    conversed: Filing<ConversationView>,
+    conversations: Vec<ConversationView>,
     tests: Vec<TestView>,
     summaries: Vec<SummaryView>,
 }
@@ -46,8 +48,9 @@ impl Recorder {
             names,
             collector: Collector::new(context.clock()),
             keeping: Keeping { bodies: history.bodies, max_body },
-            pending: HashMap::new(),
-            open: HashMap::new(),
+            exchanges: Filing::default(),
+            conversed: Filing::default(),
+            conversations: Vec::new(),
             tests: Vec::new(),
             summaries: Vec::new(),
         }
@@ -56,10 +59,7 @@ impl Recorder {
     /// Takes the next event and returns the history rows it completes: a finished test, or the
     /// exchanges of a lifecycle action.
     pub fn take(&mut self, event: &Event) -> Vec<Row> {
-        if let Event::Exchanged { action, owner, exchange } = event {
-            let view = exchange::view(exchange, self.keeping.max_body);
-            let view = ExchangeView { action: self.names.action(*action), api: self.names.api_of(*action), ..view };
-            self.pending.entry((*owner, *action)).or_default().push(view);
+        if self.file(event) {
             return Vec::new();
         }
         self.collector.take(event);
@@ -94,25 +94,43 @@ impl Recorder {
             setup_failures: self.teardown.setup_failures(&collector.lifecycle),
             tests: self.tests,
             summaries: self.summaries,
+            conversations: self.conversations,
         };
         RunSnapshot::new(run, gathered)
     }
 
-    /// Files an action's exchanges under its test, or returns them as rows of the run.
-    fn settle(&mut self, action: ActionId, owner: OwnerKey, outcome: &ActionOutcome) -> Vec<Row> {
-        let exchanges = self.pending.remove(&(owner, action)).unwrap_or_default();
-        if let OwnerKey::Instance(instance) = owner {
-            self.open.entry(instance).or_default().extend(exchanges);
-            return Vec::new();
+    /// Files an exchange or a conversation under its action; whether `event` was one.
+    fn file(&mut self, event: &Event) -> bool {
+        match event {
+            Event::Exchanged { action, owner, exchange } => {
+                let view = exchange::view(exchange, self.keeping.max_body);
+                let view = ExchangeView { action: self.names.action(*action), api: self.names.api_of(*action), ..view };
+                self.exchanges.add((*owner, *action), view);
+            }
+            Event::Conversed { action, owner, transcript } => {
+                self.conversed.add((*owner, *action), ConversationView::of(&self.names, (*owner, *action), transcript));
+            }
+            _ => return false,
         }
+        true
+    }
+
+    /// Files an action's exchanges and conversations under its test, or returns its exchanges as
+    /// rows of the run and keeps its conversations.
+    fn settle(&mut self, action: ActionId, owner: OwnerKey, outcome: &ActionOutcome) -> Vec<Row> {
         let keep = self.keeping.bodies_of(outcome.failure().is_some());
+        let conversations = self.conversed.settle((owner, action));
+        self.conversations.extend(conversations.into_iter().map(|view| view.kept(keep)));
+        let exchanges = self.exchanges.settle((owner, action));
         exchanges.into_iter().map(|view| Row::Exchange(rows::exchange(&kept(view, keep)))).collect()
     }
 
     fn finish_test(&mut self, result: &TestResult) -> Vec<Row> {
         let Some(record) = self.collector.tests.pop() else { return Vec::new() };
-        let exchanges = result.instance.and_then(|instance| self.open.remove(&instance)).unwrap_or_default();
         let keep = self.keeping.bodies_of(!matches!(result.status, TestStatus::Passed | TestStatus::Skipped));
+        let conversations = self.conversed.close(result.instance);
+        self.conversations.extend(conversations.into_iter().map(|view| view.kept(keep)));
+        let exchanges = self.exchanges.close(result.instance);
         let exchanges = exchanges.into_iter().map(|view| kept(view, keep)).collect();
         let view = test_view(&self.names, &record, exchanges);
         let row = rows::test(&self.names, &record, &view);

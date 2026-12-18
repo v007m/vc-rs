@@ -8,6 +8,7 @@
 
 mod convert;
 mod convert_summary;
+mod convert_transcript;
 mod framing;
 
 pub use convert::{count, millis};

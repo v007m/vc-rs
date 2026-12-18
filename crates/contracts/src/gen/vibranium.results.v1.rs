@@ -428,6 +428,114 @@ pub struct SummaryGate {
     #[prost(string, optional, tag="6")]
     pub code: ::core::option::Option<::prost::alloc::string::String>,
 }
+/// A looped call's conversation (D1368): each model turn, the tools it called and what they gave
+/// back, and the totals. Texts, arguments, results and errors are masked, and they are empty when
+/// the run keeps no bodies for it (`history.bodies`, D1367); the stop word, names, counts, usage
+/// and cost stay.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Transcript {
+    /// Why it stopped: `answered`, `until`, `max`, `error`, `user` or `turns`.
+    #[prost(string, tag="1")]
+    pub stopped: ::prost::alloc::string::String,
+    /// From the first send to the last answer, tools included, in milliseconds.
+    #[prost(uint64, tag="2")]
+    pub elapsed_ms: u64,
+    /// The last user text of the first request.
+    #[prost(string, optional, tag="3")]
+    pub opening: ::core::option::Option<::prost::alloc::string::String>,
+    /// One per model call, in order.
+    #[prost(message, repeated, tag="4")]
+    pub turns: ::prost::alloc::vec::Vec<TranscriptTurn>,
+    /// Each token count summed over the turns, as `response.ai.usage` holds it, as JSON text.
+    #[prost(string, tag="5")]
+    pub usage: ::prost::alloc::string::String,
+    /// The turns' cost summed; absent when any turn's is (D1355).
+    #[prost(double, optional, tag="6")]
+    pub cost: ::core::option::Option<f64>,
+    /// What the simulated user spent; never added to the totals above.
+    #[prost(message, optional, tag="7")]
+    pub user: ::core::option::Option<UserSpend>,
+}
+/// One model turn of a conversation.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TranscriptTurn {
+    /// Its exchange's position among the action's exchanges, from 0.
+    #[prost(uint32, tag="1")]
+    pub exchange: u32,
+    /// The answer's text.
+    #[prost(string, tag="2")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(string, optional, tag="3")]
+    pub finish_reason: ::core::option::Option<::prost::alloc::string::String>,
+    /// The model that answered.
+    #[prost(string, optional, tag="4")]
+    pub model: ::core::option::Option<::prost::alloc::string::String>,
+    /// The exchange's total time.
+    #[prost(uint64, tag="5")]
+    pub elapsed_ms: u64,
+    /// The time to the first answer token of a streamed turn.
+    #[prost(uint64, optional, tag="6")]
+    pub first_token_ms: ::core::option::Option<u64>,
+    /// The turn's `response.ai.usage`, as JSON text.
+    #[prost(string, tag="7")]
+    pub usage: ::prost::alloc::string::String,
+    /// Absent when it could not be priced.
+    #[prost(double, optional, tag="8")]
+    pub cost: ::core::option::Option<f64>,
+    /// The tools it called, in call order.
+    #[prost(message, repeated, tag="9")]
+    pub tools: ::prost::alloc::vec::Vec<ToolRecord>,
+    /// The simulated user's reply to this answer.
+    #[prost(message, optional, tag="10")]
+    pub user: ::core::option::Option<UserLine>,
+}
+/// One tool call of a conversation and what the model was sent back.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ToolRecord {
+    /// The provider's call id, or `vc_<turn>_<n>` when it sent none.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag="2")]
+    pub name: ::prost::alloc::string::String,
+    /// Its arguments, as JSON text: an object, or a string when they were not JSON.
+    #[prost(string, tag="3")]
+    pub args: ::prost::alloc::string::String,
+    /// What the model was sent, as JSON text.
+    #[prost(string, tag="4")]
+    pub result: ::prost::alloc::string::String,
+    /// Why the model got an error result; absent when it got a result.
+    #[prost(string, optional, tag="5")]
+    pub error: ::core::option::Option<::prost::alloc::string::String>,
+    /// The entry that answered it: `result`, `results`, `call` or `error`; absent for a tool no
+    /// entry answers (D1360).
+    #[prost(string, optional, tag="6")]
+    pub kind: ::core::option::Option<::prost::alloc::string::String>,
+    /// The exchange of a `call:` tool's request, among the action's exchanges.
+    #[prost(uint32, optional, tag="7")]
+    pub exchange: ::core::option::Option<u32>,
+}
+/// A simulated user's reply.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserLine {
+    #[prost(string, tag="1")]
+    pub text: ::prost::alloc::string::String,
+    /// Its `usage`, as JSON text.
+    #[prost(string, tag="2")]
+    pub usage: ::prost::alloc::string::String,
+    #[prost(double, optional, tag="3")]
+    pub cost: ::core::option::Option<f64>,
+}
+/// What a conversation's simulated user spent.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UserSpend {
+    #[prost(uint32, tag="1")]
+    pub turns: u32,
+    /// Its token counts summed, as JSON text.
+    #[prost(string, tag="2")]
+    pub usage: ::prost::alloc::string::String,
+    #[prost(double, optional, tag="3")]
+    pub cost: ::core::option::Option<f64>,
+}
 /// How a test instance ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]

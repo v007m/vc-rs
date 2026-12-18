@@ -11,6 +11,7 @@ use serde_json::Value;
 use vc_interfaces::{ExchangeRow, ReportError, RunSummary};
 use vc_model::{Location, RunStatus, TestStatus, Totals};
 
+use crate::conversation_view::ConversationView;
 use crate::score_view::ScoreView;
 use crate::summary_view::SummaryView;
 use crate::teardown::TeardownView;
@@ -228,6 +229,10 @@ pub struct RunSnapshot {
     /// have none.
     #[serde(default)]
     pub(crate) summaries: Vec<SummaryView>,
+    /// Each looped call's conversation, in the order their actions ended, tests' with their
+    /// test (D1368); older snapshots have none.
+    #[serde(default)]
+    pub(crate) conversations: Vec<ConversationView>,
 }
 
 /// The parts of a snapshot the recorder gathers, before the run facts are known.
@@ -243,6 +248,7 @@ pub struct Gathered {
     pub teardown_failures: Vec<TeardownView>,
     pub setup_failures: Vec<TeardownView>,
     pub summaries: Vec<SummaryView>,
+    pub conversations: Vec<ConversationView>,
 }
 
 impl RunSnapshot {
@@ -258,6 +264,7 @@ impl RunSnapshot {
             teardown_failures,
             setup_failures,
             summaries,
+            conversations,
         } = gathered;
         let version = VERSION;
         Self {
@@ -273,6 +280,7 @@ impl RunSnapshot {
             teardown_failures,
             setup_failures,
             summaries,
+            conversations,
         }
     }
 

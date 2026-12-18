@@ -139,6 +139,26 @@ impl Transcript {
     pub fn tool_calls(&self) -> usize {
         self.turns.iter().map(|turn| turn.tools.len()).sum()
     }
+
+    /// The conversation as a run that keeps no bodies keeps it (D1367): its opening, texts,
+    /// arguments, results and user lines left out, and each error's reason emptied, so a call
+    /// that failed still reads as failed. The stop word, names, ids, counts, timing, usage and
+    /// cost stay.
+    #[must_use]
+    pub fn without_texts(mut self) -> Self {
+        self.opening = None;
+        for turn in &mut self.turns {
+            turn.text = String::new();
+            if let Some(user) = turn.user.as_mut() {
+                user.text = String::new();
+            }
+            for tool in &mut turn.tools {
+                (tool.args, tool.result) = (Value::Null, Value::Null);
+                tool.error = tool.error.as_ref().map(|_| String::new());
+            }
+        }
+        self
+    }
 }
 
 impl TranscriptTurn {

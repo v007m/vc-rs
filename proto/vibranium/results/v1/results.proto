@@ -395,3 +395,81 @@ message SummaryGate {
   // V5150, V5151 or V5152, when it did not simply pass.
   optional string code = 6;
 }
+
+// A looped call's conversation (D1368): each model turn, the tools it called and what they gave
+// back, and the totals. Texts, arguments, results and errors are masked, and they are empty when
+// the run keeps no bodies for it (`history.bodies`, D1367); the stop word, names, counts, usage
+// and cost stay.
+message Transcript {
+  // Why it stopped: `answered`, `until`, `max`, `error`, `user` or `turns`.
+  string stopped = 1;
+  // From the first send to the last answer, tools included, in milliseconds.
+  uint64 elapsed_ms = 2;
+  // The last user text of the first request.
+  optional string opening = 3;
+  // One per model call, in order.
+  repeated TranscriptTurn turns = 4;
+  // Each token count summed over the turns, as `response.ai.usage` holds it, as JSON text.
+  string usage = 5;
+  // The turns' cost summed; absent when any turn's is (D1355).
+  optional double cost = 6;
+  // What the simulated user spent; never added to the totals above.
+  optional UserSpend user = 7;
+}
+
+// One model turn of a conversation.
+message TranscriptTurn {
+  // Its exchange's position among the action's exchanges, from 0.
+  uint32 exchange = 1;
+  // The answer's text.
+  string text = 2;
+  optional string finish_reason = 3;
+  // The model that answered.
+  optional string model = 4;
+  // The exchange's total time.
+  uint64 elapsed_ms = 5;
+  // The time to the first answer token of a streamed turn.
+  optional uint64 first_token_ms = 6;
+  // The turn's `response.ai.usage`, as JSON text.
+  string usage = 7;
+  // Absent when it could not be priced.
+  optional double cost = 8;
+  // The tools it called, in call order.
+  repeated ToolRecord tools = 9;
+  // The simulated user's reply to this answer.
+  optional UserLine user = 10;
+}
+
+// One tool call of a conversation and what the model was sent back.
+message ToolRecord {
+  // The provider's call id, or `vc_<turn>_<n>` when it sent none.
+  string id = 1;
+  string name = 2;
+  // Its arguments, as JSON text: an object, or a string when they were not JSON.
+  string args = 3;
+  // What the model was sent, as JSON text.
+  string result = 4;
+  // Why the model got an error result; absent when it got a result.
+  optional string error = 5;
+  // The entry that answered it: `result`, `results`, `call` or `error`; absent for a tool no
+  // entry answers (D1360).
+  optional string kind = 6;
+  // The exchange of a `call:` tool's request, among the action's exchanges.
+  optional uint32 exchange = 7;
+}
+
+// A simulated user's reply.
+message UserLine {
+  string text = 1;
+  // Its `usage`, as JSON text.
+  string usage = 2;
+  optional double cost = 3;
+}
+
+// What a conversation's simulated user spent.
+message UserSpend {
+  uint32 turns = 1;
+  // Its token counts summed, as JSON text.
+  string usage = 2;
+  optional double cost = 3;
+}

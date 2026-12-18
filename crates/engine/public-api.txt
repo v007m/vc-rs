@@ -63,6 +63,7 @@ pub use vc_engine::SourceFiles
 pub use vc_engine::SourcePath
 pub use vc_engine::SourceSpan
 pub use vc_engine::Stat
+pub use vc_engine::Stopped
 pub use vc_engine::Summary
 pub use vc_engine::SummaryGrid
 pub use vc_engine::SummaryMetric
@@ -75,7 +76,13 @@ pub use vc_engine::TestRow
 pub use vc_engine::TestStatus
 pub use vc_engine::TestTrend
 pub use vc_engine::TextRenderer
+pub use vc_engine::ToolKind
+pub use vc_engine::ToolRecord
 pub use vc_engine::Totals
+pub use vc_engine::Transcript
+pub use vc_engine::TranscriptTurn
+pub use vc_engine::UserLine
+pub use vc_engine::UserSpend
 pub use vc_engine::VcsChange
 pub use vc_engine::VcsCommit
 pub use vc_engine::VcsFile

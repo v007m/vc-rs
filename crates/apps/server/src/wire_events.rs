@@ -20,7 +20,7 @@ use vc_contracts::results::v1 as results;
 use vc_contracts::{count, millis};
 use vc_engine::{
     ActionId, CleanupRecord, Event, Failure, HostStats, InstanceId, Names, OwnerKey, Planned, RunFeed, RunReport,
-    RunStatus, Sequenced, Totals, action_call,
+    RunStatus, Sequenced, Totals, Transcript, action_call,
 };
 
 use crate::wire_results;
@@ -59,7 +59,7 @@ impl WireFeed {
         self.seq = seq;
         let Some(names) = &self.names else { return Vec::new() };
         let started = matches!(event, Event::RunStarted { .. });
-        let mut events = vec![wire::RunEvent { seq, kind: kind(names, event) }];
+        let mut events = vec![wire::RunEvent { seq, kind: Some(kind(names, event)) }];
         if started {
             events.push(at(seq, Kind::RunPlanned(run_planned(names))));
         }
@@ -81,10 +81,9 @@ struct Scope {
     owner: Option<wire::Owner>,
 }
 
-/// One event of the run in wire form; a conversation has none until its proto lands (#179), and
-/// is sent with no kind so the numbers stay without a gap.
-fn kind(names: &Names, event: Event) -> Option<Kind> {
-    Some(match event {
+/// One event of the run in wire form.
+fn kind(names: &Names, event: Event) -> Kind {
+    match event {
         Event::RunStarted { files, instances } => Kind::RunStarted(run_started(files, instances)),
         Event::FileStarted { file } => Kind::FileStarted(wire::FileStarted { file: names.file(file).to_owned() }),
         Event::FileFinished { file, totals: sum } => {
@@ -114,8 +113,10 @@ fn kind(names: &Names, event: Event) -> Option<Kind> {
         Event::SummaryFinished { summary } => {
             Kind::SummaryFinished(wire::SummaryFinished { summary: Some(wire_results::summary(names, &summary)) })
         }
-        Event::Conversed { .. } => return None,
-    })
+        Event::Conversed { action, owner, transcript } => {
+            Kind::Conversed(conversed(names, scope(names, action, owner), &transcript))
+        }
+    }
 }
 
 /// A load run's closed second on the wire, its latencies in ms; any other event is empty.
@@ -199,6 +200,12 @@ fn finished(names: &Names, scope: Scope, failed: Option<&Failure>) -> wire::Acti
 /// An action's exchange.
 fn exchanged(scope: Scope, exchange: results::Exchange) -> wire::Exchanged {
     wire::Exchanged { action: scope.action, owner: scope.owner, exchange: Some(exchange) }
+}
+
+/// A looped call's conversation, its texts kept as `history.bodies` keeps bodies.
+fn conversed(names: &Names, scope: Scope, transcript: &Transcript) -> wire::Conversed {
+    let transcript = wire_results::transcript(names.program().config.history.bodies, transcript);
+    wire::Conversed { action: scope.action, owner: scope.owner, transcript: Some(transcript) }
 }
 
 /// An action's check.

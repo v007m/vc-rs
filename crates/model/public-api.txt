@@ -4214,6 +4214,7 @@ pub vc_model::Transcript::user: core::option::Option<vc_model::UserSpend>
 impl vc_model::Transcript
 pub fn vc_model::Transcript::to_ai_json(&self) -> serde_json::value::Value
 pub fn vc_model::Transcript::tool_calls(&self) -> usize
+pub fn vc_model::Transcript::without_texts(self) -> Self
 impl core::clone::Clone for vc_model::Transcript
 pub fn vc_model::Transcript::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::Transcript
