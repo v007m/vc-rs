@@ -1,6 +1,7 @@
 //! `JUnit` XML for CI dashboards: one `<testsuites>` named for the project, one `<testsuite>` per
 //! test file, one `<testcase>` per instance. Each suite's `<properties>` hold the run's `seed`
-//! (D131) and the file's `name`; a case's hold its test's `name` and its scores (D1208). Each failed teardown block is
+//! (D131), the file's `name` and `vc.tag.<tag>.failed` for each tag of a rollup namespace on its
+//! tests (D1498); a case's hold its test's `name` and its scores (D1208). Each failed teardown block is
 //! one `<system-err>` on `<testsuites>`, and changes no count (D304). A summarised test adds a case
 //! `<id> › summary`, its statistics as `summary.<cell>.<label>.<reducer>` properties (D1326). A
 //! looped step adds `vc.loop.<step>.turns|tools|stopped|cost` properties and its transcript in the
@@ -9,7 +10,7 @@
 use std::fmt::Write as _;
 
 use vc_interfaces::{Artifact, ReportError};
-use vc_model::{SummaryStatus, TestStatus, Totals, stat_value};
+use vc_model::{SummaryStatus, TaggedRun, TestStatus, Totals, stat_value};
 
 use crate::conversation_view::ConversationView;
 use crate::loop_view::{self, Part};
@@ -49,7 +50,8 @@ impl<'a> Suite<'a> {
 
 fn document(snapshot: &RunSnapshot) -> String {
     let run = &snapshot.run;
-    let suites: String = suites(snapshot).iter().map(|found| suite(found, run.seed)).collect();
+    let namespaces: Vec<String> = snapshot.by_tag().iter().map(|rollup| rollup.namespace.clone()).collect();
+    let suites: String = suites(snapshot).iter().map(|found| suite(found, (run.seed, &namespaces))).collect();
     let totals = with_summaries(run.totals, snapshot.summaries.iter());
     let head = xml::open("testsuites", &counts(snapshot.project(), totals, run.duration_ms));
     let lifecycle = snapshot.setup_failures.iter().chain(&snapshot.teardown_failures);
@@ -88,7 +90,7 @@ fn place<'a>(suites: &mut Vec<Suite<'a>>, file: &'a str) -> usize {
     })
 }
 
-fn suite(found: &Suite<'_>, seed: Option<u64>) -> String {
+fn suite(found: &Suite<'_>, (seed, namespaces): (Option<u64>, &[String])) -> String {
     let mut totals = Totals::default();
     let mut time = 0_u64;
     for view in &found.tests {
@@ -97,11 +99,25 @@ fn suite(found: &Suite<'_>, seed: Option<u64>) -> String {
     }
     let totals = with_summaries(totals, found.summaries.iter().copied());
     let name = found.tests.iter().find_map(|view| view.file_name.clone());
-    let shown = [seed.map(|seed| ("seed".to_owned(), seed.to_string())), name.map(|name| ("name".to_owned(), name))];
+    let mut shown =
+        vec![seed.map(|seed| ("seed".to_owned(), seed.to_string())), name.map(|name| ("name".to_owned(), name))];
+    shown.extend(tag_properties(&found.tests, namespaces));
     let mut body = properties(&shown, "    ");
     body.extend(found.tests.iter().map(|view| case(found.file, view, found.conversations)));
     body.extend(found.summaries.iter().map(|view| summary_case(found.file, view)));
     format!("  {}\n{body}  </testsuite>\n", xml::open("testsuite", &counts(found.file, totals, time)))
+}
+
+/// `vc.tag.<tag>.failed`: the failed instances in the suite of each tag on its tests that is in
+/// one of `namespaces`, the run's rollup namespaces (D1452, D1498).
+fn tag_properties(tests: &[&TestView], namespaces: &[String]) -> Vec<Option<(String, String)>> {
+    let mut tagged = TaggedRun::default();
+    for view in tests {
+        tagged.instance(&view.id, view.tags.iter().cloned(), view.status);
+    }
+    let rollups = tagged.rollups(namespaces);
+    let rows = rollups.iter().flat_map(|rollup| &rollup.rows);
+    rows.map(|row| Some((format!("vc.tag.{}.failed", row.tag), row.totals.failed.to_string()))).collect()
 }
 
 /// `totals` with each of `summaries` counted as a case: failed, passed, or skipped when partial

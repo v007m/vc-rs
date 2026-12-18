@@ -3,7 +3,7 @@
 
 use tokio::sync::mpsc::Receiver;
 use vc_executor::{ExecutorError, RunHandle};
-use vc_model::{Event, Feed, Program, SummaryResult, TagRollup, TestResult, tag_rollup};
+use vc_model::{Event, Feed, Program, SummaryResult, TagRollup, TaggedRun, TestResult};
 
 use crate::reporting::Reporters;
 use crate::run::executor_error;
@@ -18,10 +18,12 @@ pub struct Fanout {
     results: Vec<TestResult>,
 }
 
-/// What the run told besides its totals: its summaries and the rollups `--by-tag` asks for.
+/// What the run told besides its totals: its summaries, the rollups `--by-tag` asks for, and
+/// those the reports carry: each known namespace present, then the named ones (D1452, D1498).
 pub struct Told {
     pub summaries: Vec<SummaryResult>,
     pub by_tag: Vec<TagRollup>,
+    pub reported: Vec<TagRollup>,
 }
 
 impl Fanout {
@@ -30,11 +32,12 @@ impl Fanout {
         Self { feed, reporters, summaries: Vec::new(), results: Vec::new() }
     }
 
-    /// The reporters, and what the run told: its summaries, and the rollup of each of
-    /// `namespaces` over `program`'s tags (D1452).
-    pub fn told(self, program: &Program, namespaces: &[String]) -> (Reporters, Told) {
-        let by_tag = tag_rollup(program, (&self.results, &self.summaries), namespaces);
-        (self.reporters, Told { summaries: self.summaries, by_tag })
+    /// The reporters, and what the run told: its summaries, and the rollup of each of `named`
+    /// over `program`'s tags, alone and after the known namespaces present (D1452).
+    pub fn told(self, program: &Program, named: &[String]) -> (Reporters, Told) {
+        let tagged = TaggedRun::of(program, (&self.results, &self.summaries));
+        let (by_tag, reported) = (tagged.rollups(named), tagged.rollups(&tagged.namespaces(named)));
+        (self.reporters, Told { summaries: self.summaries, by_tag, reported })
     }
 
     /// Hands the reporters the events still queued once the run has finished.

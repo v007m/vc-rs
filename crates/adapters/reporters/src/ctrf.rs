@@ -4,14 +4,15 @@
 //! test keeps its status; the score says `unknown` under the test's checks, and the run's
 //! `judges` totals count it (D1295). Each summarised test adds a case, `<id> › summary`, so a
 //! dashboard shows the summary that failed the run (D1326). A looped call's conversation is under
-//! its test's `extra.conversations`, a lifecycle block's under the run's (D1368).
+//! its test's `extra.conversations`, a lifecycle block's under the run's (D1368). The run's
+//! rollup by tag is the run's `extra.byTag` (D1452).
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 use serde_json::Value;
 use vc_interfaces::{Artifact, ReportError};
-use vc_model::{SummaryStatus, TestStatus};
+use vc_model::{SummaryStatus, TagRollup, TestStatus};
 
 use crate::conversation_view::ConversationView;
 use crate::judges::JudgeTally;
@@ -108,6 +109,9 @@ struct RunExtra<'a> {
     /// The looped calls of the lifecycle blocks (D1368), when any ran.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     conversations: Vec<&'a ConversationView>,
+    /// The run's rollup by tag (D1452), when a test had a tag of a known or named namespace.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    by_tag: &'a [TagRollup],
 }
 
 #[derive(Serialize)]
@@ -201,6 +205,7 @@ fn extra(snapshot: &RunSnapshot) -> RunExtra<'_> {
         summaries: (!snapshot.summaries.is_empty())
             .then(|| summary_view::counts(snapshot.summaries.iter().map(|view| &view.status))),
         conversations: ConversationView::of_lifecycle(&snapshot.conversations),
+        by_tag: snapshot.by_tag(),
     }
 }
 

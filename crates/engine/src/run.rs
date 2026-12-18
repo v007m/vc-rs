@@ -134,13 +134,14 @@ impl Engine {
         let stopped = |_: &EngineError| (RunStatus::Cancelled, Totals::default());
         let (status, totals) = ran.as_ref().map_or_else(stopped, |ran| (ran.status, ran.totals));
         let elapsed = Duration::from_millis(self.clock.now_ms().saturating_sub(started));
+        let (reporters, mut told) = fanout.told(&prepared.program, &request.by_tag);
         let run = RunSummary::new(status, totals).timed(started, elapsed).profiles(prepared.names.clone());
+        let run = run.by_tag(std::mem::take(&mut told.reported));
         let mut notices = prepared.notices;
         notices.extend(unrecorded);
         notices.extend(swept);
         let generated = crate::examples::generates(&prepared.program, &prepared.plan);
         let run_id = Some(run_id).filter(|id| *id > 0);
-        let (reporters, told) = fanout.told(&prepared.program, &request.by_tag);
         let closing = Closing { seed: (seed, generated), run: run_id, notices, alerting, watching, heard, told };
         close(reporters, closing, (ran, run)).await
     }
@@ -346,7 +347,7 @@ async fn close(
     (ran, run): (Result<vc_executor::RunSummary, EngineError>, RunSummary),
 ) -> Result<RunReport, EngineError> {
     let Closing { seed: (seed, generated), run: id, mut notices, alerting, watching, mut heard, told } = closing;
-    let Told { summaries, by_tag } = told;
+    let Told { summaries, by_tag, .. } = told;
     let Reported { problems, ending, html: html_report } = reporters.finish(run.clone()).await;
     notices.extend(problems);
     notices.extend(std::iter::from_fn(|| heard.try_recv().ok()));

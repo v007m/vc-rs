@@ -318,7 +318,7 @@ impl Reporters {
         let Self { mut console, recorder, formats, chosen, history, keep, seed, mut problems, watch, plugins, root } =
             self;
         let id = history.as_ref().map_or(0, |history| history.id().get());
-        let snapshot = recorder.finish(RunFacts { seed: Some(seed), ..RunFacts::of(id, &run) });
+        let snapshot = recorder.finish(RunFacts { seed: Some(seed), ..RunFacts::of(id, &run) }, run.by_tag.clone());
         let (dir, unmarked) = chosen.run_folder(history.as_ref().map(Recording::id));
         problems.extend(unmarked);
         let (mut artifacts, failed) = render(&formats, &snapshot, &dir);

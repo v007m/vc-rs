@@ -116,7 +116,7 @@ pub async fn run(reporter: &mut dyn Reporter, events: &[Event], summary: &RunSum
 pub fn record(context: &ReporterContext, events: &[Event]) -> (Vec<Row>, RunSnapshot) {
     let mut recorder = Recorder::new(context);
     let rows = events.iter().flat_map(|event| recorder.take(event)).collect();
-    (rows, recorder.finish(RunFacts::of(7, &summary())))
+    (rows, recorder.finish(RunFacts::of(7, &summary()), Vec::new()))
 }
 
 /// The snapshot of the scripted run.
@@ -176,7 +176,7 @@ pub fn allowed_snapshot() -> RunSnapshot {
     let events = allowing(script(&context.program(), context.plan()));
     let mut recorder = Recorder::new(&context);
     let _rows: Vec<Row> = events.iter().flat_map(|event| recorder.take(event)).collect();
-    recorder.finish(RunFacts::of(7, &allowed_summary()))
+    recorder.finish(RunFacts::of(7, &allowed_summary()), Vec::new())
 }
 
 fn totals() -> Totals {

@@ -1,11 +1,11 @@
 //! What a stored run's report snapshot adds to its rows, for `GetRun` (D1340, D1382): each
-//! summarised test's summary, and each looped call's conversation named by the frame it ran in,
-//! a test instance by its label as the history labels it. A run with no snapshot, a load run and
+//! summarised test's summary, each looped call's conversation named by the frame it ran in,
+//! a test instance by its label as the history labels it, and the run's rollup by tag (D1452). A run with no snapshot, a load run and
 //! a snapshot this `vc` cannot read add nothing: its rows still show.
 
 use vc_adapter_reporters::{ConversationView, FailureView, OwnerView, RunSnapshot, SummaryView};
 use vc_interfaces::RunRow;
-use vc_model::{CellSummary, SummaryScope, SummaryStatus, Transcript, one_line};
+use vc_model::{CellSummary, SummaryScope, SummaryStatus, TagRollup, Transcript, one_line};
 
 use crate::Engine;
 use crate::load::LOAD_KIND;
@@ -65,6 +65,7 @@ pub struct StoredConversation {
 pub struct SnapshotParts {
     pub summaries: Vec<StoredSummary>,
     pub conversations: Vec<StoredConversation>,
+    pub by_tag: Vec<TagRollup>,
 }
 
 impl Engine {
@@ -81,7 +82,7 @@ impl SnapshotParts {
     fn of(snapshot: &RunSnapshot) -> Self {
         let summaries = snapshot.summaries().iter().map(summary).collect();
         let conversations = snapshot.conversations().iter().map(|view| conversation(snapshot, view)).collect();
-        Self { summaries, conversations }
+        Self { summaries, conversations, by_tag: snapshot.by_tag().to_vec() }
     }
 }
 

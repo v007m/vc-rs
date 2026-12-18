@@ -96,7 +96,7 @@ fn keeps_the_config_s_project_for_the_reports() {
     let mut named = (*program).clone();
     named.config.project = Some("shop".to_owned());
     let context = crate::ReporterContext::new(std::sync::Arc::new(named), plan, capture);
-    let snapshot = crate::Recorder::new(&context).finish(crate::RunFacts::of(7, &testing::summary()));
+    let snapshot = crate::Recorder::new(&context).finish(crate::RunFacts::of(7, &testing::summary()), Vec::new());
     assert_eq!(snapshot.project(), "shop");
     assert_eq!(testing::snapshot().project(), "vibranium", "no `project`, the fallback");
 }

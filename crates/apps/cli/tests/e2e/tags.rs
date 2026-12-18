@@ -1,6 +1,8 @@
 //! Namespaced tags at the command line (D1450, D1452, D1490): `-t 'owasp-*'` selects by a tag's
 //! start, and `--by-tag owasp` prints the run's instances per tag after the totals, with the
-//! registry's titles. Display only: the exit code stays the run's.
+//! registry's titles. Display only: the exit code stays the run's. JSON, CTRF, `JUnit`, HTML and
+//! the snapshot carry the rollup of each known namespace present (D1498), and `vc report
+//! --by-tag` rolls a stored run up by any namespace.
 
 use vc_mock_server::MockServer;
 
@@ -70,4 +72,32 @@ fn a_misplaced_star_or_a_bad_namespace_is_refused_before_anything_runs() {
     let said = crate::said(&output);
     assert_ne!(output.status.code(), Some(0), "{said}");
     assert!(said.contains("--by-tag: `OWASP` is not a tag namespace"), "{said}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_reports_carry_the_known_namespaces_and_vc_report_rolls_up_any() {
+    let server = MockServer::start().await.unwrap();
+    let project = Project::new(&[CONFIG, CODED, SAFETY]);
+    let output = project.run(&server.base_url(), &["--reporter", "json", "--report", "ctrf,junit"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{}", crate::said(&output));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let summary: serde_json::Value = serde_json::from_str(stdout.lines().last().unwrap()).unwrap();
+    let by_tag = &summary["byTag"];
+    assert_eq!((by_tag[0]["namespace"].as_str(), by_tag.as_array().map(Vec::len)), (Some("owasp"), Some(1)));
+    assert_eq!(by_tag[0]["rows"][0]["failed"], 1, "{by_tag}");
+    let read = |file: &str| std::fs::read_to_string(project.path().join(".vibranium/reports/1").join(file)).unwrap();
+    let ctrf: serde_json::Value = serde_json::from_str(&read("ctrf.json")).unwrap();
+    assert_eq!(&ctrf["results"]["extra"]["byTag"], by_tag);
+    let junit = read("junit.xml");
+    assert!(junit.contains(r#"<property name="vc.tag.owasp-llm01.failed" value="1"/>"#), "{junit}");
+    let output = project.vc(&["report", "--format", "ctrf", "--by-tag", "safety", "--out", "again"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", crate::said(&output));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let block: Vec<&str> = stdout.lines().skip(1).collect();
+    assert_eq!(block, ["by tag (safety)", "  safety  4 tests · 5 instances · 4 passed · 1 failed"]);
+    let again: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(project.path().join("again/ctrf.json")).unwrap()).unwrap();
+    let namespaces: Vec<&str> =
+        again["results"]["extra"]["byTag"].as_array().unwrap().iter().filter_map(|r| r["namespace"].as_str()).collect();
+    assert_eq!(namespaces, ["owasp", "safety"]);
 }

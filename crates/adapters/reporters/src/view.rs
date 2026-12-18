@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use vc_interfaces::{ExchangeRow, ReportError, RunSummary};
-use vc_model::{Location, RunStatus, TestStatus, Totals};
+use vc_model::{Location, RunStatus, TagRollup, TestStatus, Totals};
 
 use crate::conversation_view::ConversationView;
 use crate::score_view::ScoreView;
@@ -235,6 +235,10 @@ pub struct RunSnapshot {
     /// test (D1368); older snapshots have none.
     #[serde(default)]
     pub(crate) conversations: Vec<ConversationView>,
+    /// The run's rollup by tag, as the run summary carries it (D1452, D1498); older snapshots
+    /// have none.
+    #[serde(default)]
+    pub(crate) by_tag: Vec<TagRollup>,
 }
 
 /// The parts of a snapshot the recorder gathers, before the run facts are known.
@@ -251,6 +255,7 @@ pub struct Gathered {
     pub setup_failures: Vec<TeardownView>,
     pub summaries: Vec<SummaryView>,
     pub conversations: Vec<ConversationView>,
+    pub by_tag: Vec<TagRollup>,
 }
 
 impl RunSnapshot {
@@ -267,6 +272,7 @@ impl RunSnapshot {
             setup_failures,
             summaries,
             conversations,
+            by_tag,
         } = gathered;
         let version = VERSION;
         Self {
@@ -283,6 +289,7 @@ impl RunSnapshot {
             setup_failures,
             summaries,
             conversations,
+            by_tag,
         }
     }
 
@@ -321,6 +328,12 @@ impl RunSnapshot {
     #[must_use]
     pub fn conversations(&self) -> &[ConversationView] {
         &self.conversations
+    }
+
+    /// The run's rollup by tag (D1452).
+    #[must_use]
+    pub fn by_tag(&self) -> &[TagRollup] {
+        &self.by_tag
     }
 
     /// The label of the test instance numbered `instance` in the plan, as the run printed it.

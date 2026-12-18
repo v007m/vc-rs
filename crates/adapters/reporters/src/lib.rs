@@ -44,6 +44,7 @@ mod registry;
 mod rows;
 mod sample;
 mod score_view;
+mod snapshot_tags;
 mod spec;
 mod summary_block;
 #[cfg(test)]

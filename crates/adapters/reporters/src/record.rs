@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use vc_interfaces::{ExchangeRow, Row};
-use vc_model::{ActionId, ActionOutcome, Event, Exchange, InstanceId, Names, OwnerKey, TestResult, TestStatus};
+use vc_model::{
+    ActionId, ActionOutcome, Event, Exchange, InstanceId, Names, OwnerKey, TagRollup, TestResult, TestStatus,
+};
 
 use crate::collect::{Collector, TestRecord};
 use crate::conversation_view::ConversationView;
@@ -74,9 +76,9 @@ impl Recorder {
         }
     }
 
-    /// The snapshot of the whole run, once it has ended as `run` says.
+    /// The snapshot of the whole run, once it has ended as `run` says, with its rollup by tag.
     #[must_use]
-    pub fn finish(self, run: RunFacts) -> RunSnapshot {
+    pub fn finish(self, run: RunFacts, by_tag: Vec<TagRollup>) -> RunSnapshot {
         let (names, collector) = (&self.names, &self.collector);
         let abandoned = collector.abandoned.iter().map(|(owner, action)| AbandonedView {
             action: names.action(*action),
@@ -95,6 +97,7 @@ impl Recorder {
             tests: self.tests,
             summaries: self.summaries,
             conversations: self.conversations,
+            by_tag,
         };
         RunSnapshot::new(run, gathered)
     }

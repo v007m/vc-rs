@@ -49,6 +49,7 @@ impl JsonReporter {
         let totals = [
             ("judges", JudgeTally::of_collected(&self.collector).to_json()),
             ("pluginScores", PluginTally::of_collected(&self.collector).to_json()),
+            ("byTag", (!run.by_tag.is_empty()).then(|| json!(run.by_tag))),
         ];
         if let Some(more) = more.as_object_mut() {
             more.extend(totals.into_iter().filter_map(|(key, totals)| Some((key.to_owned(), totals?))));

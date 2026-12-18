@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use vc_model::{Event, RunStatus, Totals};
+use vc_model::{Event, RunStatus, TagRollup, Totals};
 
 /// Turns a run's events into output: console lines, a CTRF or `JUnit` file, an NDJSON stream.
 ///
@@ -48,13 +48,24 @@ pub struct RunSummary {
     /// Files other reporters wrote, for the console's `reports` line: finish the file
     /// reporters first.
     pub artifacts: Vec<Artifact>,
+    /// The run's rollup by tag: each known namespace its tests' tags are in, then each one
+    /// `--by-tag` names (D1452, D1498). Display only.
+    pub by_tag: Vec<TagRollup>,
 }
 
 impl RunSummary {
     /// A run that ended with `status` and `totals`, started at the epoch, taking no time.
     #[must_use]
     pub const fn new(status: RunStatus, totals: Totals) -> Self {
-        Self { status, totals, started_ms: 0, duration: Duration::ZERO, profiles: Vec::new(), artifacts: Vec::new() }
+        Self {
+            status,
+            totals,
+            started_ms: 0,
+            duration: Duration::ZERO,
+            profiles: Vec::new(),
+            artifacts: Vec::new(),
+            by_tag: Vec::new(),
+        }
     }
 
     /// The same summary, started at `started_ms` (Unix milliseconds) and lasting `duration`.
@@ -73,6 +84,12 @@ impl RunSummary {
     #[must_use]
     pub fn artifacts(self, artifacts: Vec<Artifact>) -> Self {
         Self { artifacts, ..self }
+    }
+
+    /// The same summary with the run's rollup by tag.
+    #[must_use]
+    pub fn by_tag(self, by_tag: Vec<TagRollup>) -> Self {
+        Self { by_tag, ..self }
     }
 }
 

@@ -54,7 +54,8 @@ fn files(snapshot: &RunSnapshot) -> Vec<String> {
 }
 
 /// The run, its totals, lifecycle and failed teardown blocks (D304), its files, and its model
-/// score totals (`judges`, null when it had no model score; D1294); a profile
+/// score totals (`judges`, null when it had no model score; D1294) and its rollup by tag
+/// (`byTag`, D1452); a profile
 /// or file with a `name` is shown with it: `dev "Local dev"`, `users.crud — Users CRUD`.
 fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
     let run = &snapshot.run;
@@ -79,6 +80,7 @@ fn summary(snapshot: &RunSnapshot, files: &[String]) -> Value {
         "shardSize": SHARD,
         "judges": JudgeTally::of_snapshot(snapshot).to_json(),
         "summaries": snapshot.summaries.iter().map(summary_grid).collect::<Vec<_>>(),
+        "byTag": snapshot.by_tag(),
     })
 }
 

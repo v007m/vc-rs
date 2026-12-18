@@ -1,4 +1,4 @@
-use super::{rollup_namespaces, tag_rollup};
+use super::{TaggedRun, tag_rollup};
 use crate::{
     ActionId, Expect, FileId, Pos, Program, SourceFileId, SourceSpan, StringTable, SummaryResult, SummaryScope,
     SummaryStatus, Tag, Test, TestBody, TestFile, TestId, TestResult, TestStatus, VarDefs,
@@ -120,8 +120,9 @@ fn the_known_namespaces_present_come_in_registry_order_then_the_named_ones() {
     let (program, [a, b, c]) = program();
     let results = [result(a, TestStatus::Passed), result(b, TestStatus::Passed), result(c, TestStatus::Passed)];
     let named = ["owasp".to_owned(), "acme".to_owned()];
-    assert_eq!(rollup_namespaces(&program, &results, &named), ["owasp", "nist600", "acme"]);
-    assert_eq!(rollup_namespaces(&program, &[result(c, TestStatus::Passed)], &[]), Vec::<String>::new());
+    assert_eq!(TaggedRun::of(&program, (&results, &[])).namespaces(&named), ["owasp", "nist600", "acme"]);
+    let plain = TaggedRun::of(&program, (&[result(c, TestStatus::Passed)], &[]));
+    assert_eq!(plain.namespaces(&[]), Vec::<String>::new());
 }
 
 #[test]
@@ -136,4 +137,20 @@ fn a_row_serializes_its_counts_flat_beside_the_tag() {
         (Some("nist600-cbrn"), Some(1), Some(1))
     );
     assert_eq!(row["summariesFailed"], 0);
+}
+
+#[test]
+fn a_run_read_from_a_snapshot_counts_as_one_read_from_the_program() {
+    let (program, [a, b, _]) = program();
+    let results = [result(a, TestStatus::Passed), result(a, TestStatus::Failed), result(b, TestStatus::Skipped)];
+    let summaries = [failed_summary(a)];
+    let owned = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<_>>();
+    let mut read = TaggedRun::default();
+    read.instance("safety#a", owned(&["owasp-llm01", "owasp-llm07", "nist600-cbrn"]), TestStatus::Passed);
+    read.instance("safety#a", owned(&["owasp-llm07", "owasp-llm01", "nist600-cbrn"]), TestStatus::Failed);
+    read.instance("safety#b", owned(&["owasp-llm01"]), TestStatus::Skipped);
+    read.failed_summary(owned(&["owasp-llm01", "owasp-llm07", "nist600-cbrn"]));
+    let named = ["owasp".to_owned(), "nist600".to_owned()];
+    assert_eq!(read.rollups(&named), TaggedRun::of(&program, (&results, &summaries)).rollups(&named));
+    assert_eq!(read, TaggedRun::of(&program, (&results, &summaries)));
 }
