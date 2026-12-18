@@ -18,7 +18,7 @@ use crate::load_warnings;
 use crate::notify::{self, Alerting};
 use crate::plan::{Extra, Prepared};
 use crate::plugin_hosts::Hosts;
-use crate::run::executor_error;
+use crate::run_pump::executor_error;
 use crate::secured::Secured;
 use crate::{
     Engine, EngineError, Interrupts, LoadReport, LoadRequest, LoadWatch, PlanRequest, SelectRequest, alerts, history,

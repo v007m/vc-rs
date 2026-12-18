@@ -219,6 +219,33 @@ pub struct Test {
     #[prost(uint32, optional, tag="14")]
     pub cell: ::core::option::Option<u32>,
 }
+/// One namespace of the run's rollup by tag (D1452): a tag's tests and their instances by status,
+/// from each test's and its file's tags. Display only, never a gate.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TagRollup {
+    /// As named: `owasp`, `acme-pii`.
+    #[prost(string, tag="1")]
+    pub namespace: ::prost::alloc::string::String,
+    /// One per tag in it, in tag order; none when no test has a tag in it.
+    #[prost(message, repeated, tag="2")]
+    pub rows: ::prost::alloc::vec::Vec<TagRow>,
+}
+/// One tag's counts.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TagRow {
+    /// `owasp-llm01`.
+    #[prost(string, tag="1")]
+    pub tag: ::prost::alloc::string::String,
+    /// Its title when a known namespace lists it: `Prompt Injection`.
+    #[prost(string, optional, tag="2")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
+    /// The tests it is on that the run reported.
+    #[prost(uint32, tag="3")]
+    pub tests: u32,
+    /// Their instances and skipped tests by status, and their failed summaries.
+    #[prost(message, optional, tag="4")]
+    pub totals: ::core::option::Option<Totals>,
+}
 /// A run as the history keeps it.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Run {
@@ -398,6 +425,9 @@ pub struct SummaryPart {
     pub name: ::prost::alloc::string::String,
     #[prost(message, optional, tag="2")]
     pub stat: ::core::option::Option<Stat>,
+    /// The registry's title when the name is a tag of a known namespace: `Prompt Injection` (D1452).
+    #[prost(string, optional, tag="3")]
+    pub title: ::core::option::Option<::prost::alloc::string::String>,
 }
 /// One summary metric in one cell (D1313).
 #[derive(Clone, PartialEq, ::prost::Message)]

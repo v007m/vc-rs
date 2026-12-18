@@ -6,7 +6,7 @@
 use serde_json::{Number, Value};
 
 use crate::{CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, Reducer, SampleCounts, Stat};
-use crate::{SummaryMetric, SummaryScope, SummaryStatus};
+use crate::{SummaryMetric, SummaryScope, SummaryStatus, titled};
 
 /// A summary's grid.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -74,7 +74,7 @@ impl Rows {
         let parts =
             entry.groups.iter().map(|part| ("mean", part)).chain(entry.shares.iter().map(|part| ("share", part)));
         for (kind, part) in parts {
-            self.put((label, format!("{kind} · {}", part.name)), column, stat_value(&part.stat));
+            self.put((label, format!("{kind} · {}", titled(&part.name))), column, stat_value(&part.stat));
         }
     }
 

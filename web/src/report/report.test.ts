@@ -201,6 +201,24 @@ describe('Report', () => {
   it('shows no summaries when the run had none', async () => {
     await rendered();
     expect(screen.queryByRole('region', { name: 'Summaries' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'By tag' })).toBeNull();
+  });
+
+  it('shows the run\'s rollup by tag, a namespace with no tag in it said so', async () => {
+    const row = { tag: 'owasp-llm07', title: 'System Prompt Leakage', tests: 1, passed: 1, failed: 0, blocked: 0, flaky: 0, skipped: 1, summariesFailed: 0 };
+    await rendered({
+      ...summary,
+      byTag: [
+        { namespace: 'owasp', rows: [row] },
+        { namespace: 'acme-pii', rows: [] },
+      ],
+    });
+    const section = screen.getByRole('region', { name: 'By tag' });
+    const owasp = within(section).getByRole('region', { name: 'owasp' });
+    expect(within(owasp).getByText('System Prompt Leakage')).toBeTruthy();
+    expect(within(owasp).getByText('1 test · 2 instances · 1 passed · 1 skipped')).toBeTruthy();
+    const acme = within(section).getByRole('region', { name: 'acme-pii' });
+    expect(within(acme).getByText('No test has a tag in it.')).toBeTruthy();
   });
 
   it('shows a looped call\'s conversation with its stop, its chips and its tool call folded', async () => {

@@ -23,7 +23,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 ## How every tool behaves
 
 - **Annotations.** Read tools carry `readOnlyHint: true` and `destructiveHint: false`. Act tools carry `readOnlyHint: false` and `destructiveHint: true`, so clients that ask before destructive tools will ask.
-- **Schemas are strict.** Every input schema is an object with `additionalProperties: false`. A wrong argument comes back as an error of kind `arguments`, such as ``argument `kind`: `bogus` is not tests, apis or files`` or ``argument `query`: is required``. An argument the tool does not take is refused before it runs, not ignored: ``argument `select`: is not one this tool takes; it takes `grep`, `ids`, `tags``` from `run_tests`.
+- **Schemas are strict.** Every input schema is an object with `additionalProperties: false`. A wrong argument comes back as an error of kind `arguments`, such as ``argument `kind`: `bogus` is not tests, apis or files`` or ``argument `query`: is required``. An argument the tool does not take is refused before it runs, not ignored: ``argument `select`: is not one this tool takes; it takes `byTag`, `grep`, `ids`, `tags``` from `run_tests`.
 - **Results are JSON.** Each result has `structuredContent` (a JSON object) and one text content item holding the same JSON, for clients that read only text.
 - **Errors** are tool results with `isError: true` and a body of `{kind, reason, help}`:
 
@@ -303,15 +303,16 @@ These send requests or write files, so the [agent rules](/vc-rs/agents/policy-an
 
 ### run_tests
 
-> Runs the selected tests (every test when nothing is selected) and returns each test's status. The project's agent rules may refuse the run or wait for a person to approve it.
+> Runs the selected tests (every test when nothing is selected) and returns each test's status, and the instances per tag of each known tag namespace (owasp, nist600, ...) and each one named in byTag. The project's agent rules may refuse the run or wait for a person to approve it.
 
 | Input | Type | Required | Description |
 | --- | --- | --- | --- |
 | `ids` | string[] | no | Test or file IDs to run, such as `users.crud` or `users.crud#getsUser` |
 | `tags` | string[] | no | Only tests with one of these tags |
 | `grep` | string | no | Only tests whose name contains this |
+| `byTag` | string[] | no | Tag namespaces to roll the run up by besides the known ones, such as `acme-pii`. One that is not lower kebab-case words is refused before anything runs |
 
-Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, blockedBy, reason}], notices}`. `exit` is the exit code `vc run` would have (0 pass, 1 fail or blocked, 2 nothing ran). `run` is the run's number in the history, for `query_history` and `explain_failure`.
+Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, blockedBy, reason}], notices, byTag}`. `byTag` is the run's [rollup by tag](/vc-rs/reference/cli/run/): for each known namespace the tests' tags are in (`owasp`, `nist600`, ...), then each one named, `{namespace, rows: [{tag, title, tests, passed, failed, blocked, flaky, skipped, allowedFailures, summariesFailed}]}`; empty when no test carries such a tag. `exit` is the exit code `vc run` would have (0 pass, 1 fail or blocked, 2 nothing ran). `run` is the run's number in the history, for `query_history` and `explain_failure`.
 
 ```json title="call"
 { "name": "run_tests", "arguments": { "ids": ["people.diff"] } }
@@ -319,6 +320,7 @@ Output: `{exit, run, seed, tests: [{id, status, attempts, durationMs, message, b
 
 ```json title="structuredContent"
 {
+  "byTag": [],
   "exit": 1,
   "notices": [],
   "run": 18,

@@ -24,6 +24,16 @@ async fn run_tests_runs_the_selection_and_returns_each_test() {
     assert_eq!(ran["tests"][0]["id"], "users.crud#listsUsers");
     assert_eq!(ran["tests"][0]["status"], "failed");
     assert!(ran["seed"].is_u64());
+    assert_eq!(ran["byTag"], json!([]), "no test has a tag of a known namespace");
+}
+
+#[tokio::test]
+async fn run_tests_rolls_the_run_up_by_each_named_namespace() {
+    let (_dir, engine) = project();
+    let ran = RunTests.call(&cx(&engine, "dev"), &args(json!({"byTag": ["acme-pii"]}))).await.unwrap();
+    assert_eq!(ran["byTag"], json!([{"namespace": "acme-pii", "rows": []}]));
+    let bad = RunTests.call(&cx(&engine, "dev"), &args(json!({"byTag": ["ACME"]}))).await.unwrap_err();
+    assert!(bad.to_string().contains("`ACME` is not a tag namespace"), "{bad}");
 }
 
 #[tokio::test]

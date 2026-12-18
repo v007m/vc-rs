@@ -4,6 +4,7 @@ import { summaryGrid } from '#lib/api/summary.ts';
 import { wireConversation, type Conversation } from '#lib/results/transcript.ts';
 import { doneCount, noCounts, type Counts } from '#lib/results/status.ts';
 import type { SummaryGrid } from '#lib/results/summary.ts';
+import { tagRollup, type TagRollup } from '#lib/results/tags.ts';
 import { describe, type EventLine } from './events.ts';
 import {
   indexPlan,
@@ -43,6 +44,8 @@ export type RunView = Readonly<{
   summaries: readonly SummaryGrid[];
   /** How many summaries failed; each fails the run (D1319). */
   summariesFailed: number;
+  /** The run's rollup by tag, once the report gives it (D1452). */
+  byTag: readonly TagRollup[];
   /** The last `eventCap` event lines, oldest first. */
   events: readonly EventLine[];
   /** How many older lines were let go to keep `events` at `eventCap`. */
@@ -73,6 +76,7 @@ export const idleRun: RunView = {
   talking: new Map(),
   summaries: [],
   summariesFailed: 0,
+  byTag: [],
   events: [],
   dropped: 0,
 };
@@ -162,7 +166,13 @@ const steps: Partial<Record<NonNullable<RunEvent['kind']['case']>, Step>> = {
       : view,
   report: (view, { kind }) =>
     kind.case === 'report'
-      ? { ...view, runId: kind.value.run, exit: kind.value.exit, htmlReport: kind.value.htmlReport }
+      ? {
+          ...view,
+          runId: kind.value.run,
+          exit: kind.value.exit,
+          htmlReport: kind.value.htmlReport,
+          byTag: kind.value.byTag.map(tagRollup),
+        }
       : view,
 };
 

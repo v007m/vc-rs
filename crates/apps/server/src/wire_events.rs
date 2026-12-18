@@ -236,7 +236,8 @@ fn run_finished(status: RunStatus, sum: Totals) -> wire::RunFinished {
 }
 
 /// How the run ended, as `vc run` reports it, with its HTML report's path as text only (D320),
-/// and its summaries, named by the run's `names` (none before the feed started).
+/// its summaries, named by the run's `names` (none before the feed started), and the rollups the
+/// reports carry (D1452, D1498).
 fn run_report(names: Option<&Names>, report: RunReport) -> wire::RunReport {
     let summary = |summary| names.map(|names| wire_results::summary(names, summary));
     let html_report = report.html_report.as_deref().map(wire_path);
@@ -247,6 +248,7 @@ fn run_report(names: Option<&Names>, report: RunReport) -> wire::RunReport {
         run: report.run,
         html_report,
         summaries: report.summaries.iter().filter_map(summary).collect(),
+        by_tag: report.rollups.iter().map(Into::into).collect(),
     }
 }
 

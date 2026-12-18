@@ -99,6 +99,24 @@ async fn a_finished_test_names_its_instance_in_the_plan() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_report_rolls_the_run_up_by_the_known_namespaces_present_then_the_named_ones() {
+    let (dir, api) = project();
+    let tagged = "tags: [acme-pii-email]\ntests:\n  - id: listsUsers\n    tags: [owasp-llm07]\n    call: users#list\n";
+    std::fs::write(dir.path().join(crate::engine_fixture::TESTS), tagged).unwrap();
+    let request = wire::RunRequest { by_tag: vec!["acme-pii".to_owned()], ..wire::RunRequest::default() };
+    let (events, _) = parse(&stream_from(api, &request).await);
+    let Some(Kind::Report(report)) = events.last().and_then(|event| event.kind.as_ref()) else { panic!("{events:?}") };
+    let namespaces: Vec<&str> = report.by_tag.iter().map(|rollup| rollup.namespace.as_str()).collect();
+    assert_eq!(namespaces, ["owasp", "acme-pii"]);
+    let row = &report.by_tag[0].rows[0];
+    assert_eq!((row.tag.as_str(), row.title.as_deref(), row.tests), ("owasp-llm07", Some("System Prompt Leakage"), 1));
+    let bad = wire::RunRequest { by_tag: vec!["ACME".to_owned()], ..wire::RunRequest::default() };
+    let (events, end) = parse(&stream(&bad).await);
+    assert!(events.is_empty(), "{events:?}");
+    assert_eq!(end["error"]["code"], "invalid_argument", "{end}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn sequence_numbers_rise_with_the_plan_beside_the_start_and_the_report_after_the_last() {
     let (events, _) = parse(&stream(&wire::RunRequest::default()).await);
     let seqs: Vec<u64> = events.iter().map(|event| event.seq).collect();

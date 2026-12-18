@@ -5,13 +5,15 @@
   import RunDetail from '#lib/history/RunDetail.svelte';
   import type { TestHistoryPort } from '#lib/history/seams.ts';
   import SummaryTable from '#lib/results/SummaryTable.svelte';
+  import TagRollup from '#lib/results/TagRollup.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import RunPanel from './RunPanel.svelte';
   import type { RunSession } from './session.svelte.ts';
 
   /**
    * The live run (ui.md §6): its head with Stop, Stop now and Skip cleanups, its progress, plan
-   * and events, each summarised test's summary as its table (D1341), and each finished test in
+   * and events, each summarised test's summary as its table (D1341), the run's rollup by tag once
+   * it ends (D1452), and each finished test in
    * the same view a stored run has (D634).
    */
   let {
@@ -42,6 +44,12 @@
       <section class="summaries" aria-labelledby="{uid}-sums">
         <h2 class="st-title3" id="{uid}-sums">Summaries</h2>
         {#each session.view.summaries as summary (summary.test)}<SummaryTable {summary} />{/each}
+      </section>
+    {/if}
+    {#if session.view.byTag.length}
+      <section class="summaries" aria-labelledby="{uid}-tags">
+        <h2 class="st-title3" id="{uid}-tags">By tag</h2>
+        <TagRollup rollups={session.view.byTag} />
       </section>
     {/if}
     <RunDetail label="Finished tests" {tests} {history} />

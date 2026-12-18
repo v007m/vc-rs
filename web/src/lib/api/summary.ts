@@ -9,6 +9,7 @@ import {
   type Stat,
   type Summary,
   type SummaryGate,
+  type SummaryPart,
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import type { GridRow, SummaryGrid, SummaryStatus } from '#lib/results/summary.ts';
 
@@ -237,10 +238,15 @@ class Rows {
       );
     }
     for (const part of entry.groups)
-      this.put(label, `mean · ${part.name}`, column, statText(part.stat));
+      this.put(label, `mean · ${titled(part)}`, column, statText(part.stat));
     for (const part of entry.shares)
-      this.put(label, `share · ${part.name}`, column, statText(part.stat));
+      this.put(label, `share · ${titled(part)}`, column, statText(part.stat));
   }
+}
+
+/** A group's name, then its title when it is a tag of a known namespace (D1452). */
+function titled(part: SummaryPart): string {
+  return part.title ? `${part.name} ${part.title}` : part.name;
 }
 
 /** `summary` as its grid, named `<test> › summary`. */

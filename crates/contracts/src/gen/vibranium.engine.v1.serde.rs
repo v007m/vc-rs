@@ -10937,6 +10937,9 @@ impl serde::Serialize for GetRunResponse {
         if !self.conversations.is_empty() {
             len += 1;
         }
+        if !self.by_tag.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.GetRunResponse", len)?;
         if let Some(v) = self.run.as_ref() {
             struct_ser.serialize_field("run", v)?;
@@ -10949,6 +10952,9 @@ impl serde::Serialize for GetRunResponse {
         }
         if !self.conversations.is_empty() {
             struct_ser.serialize_field("conversations", &self.conversations)?;
+        }
+        if !self.by_tag.is_empty() {
+            struct_ser.serialize_field("byTag", &self.by_tag)?;
         }
         struct_ser.end()
     }
@@ -10964,6 +10970,8 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
             "tests",
             "summaries",
             "conversations",
+            "by_tag",
+            "byTag",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -10972,6 +10980,7 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
             Tests,
             Summaries,
             Conversations,
+            ByTag,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -10997,6 +11006,7 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
                             "tests" => Ok(GeneratedField::Tests),
                             "summaries" => Ok(GeneratedField::Summaries),
                             "conversations" => Ok(GeneratedField::Conversations),
+                            "byTag" | "by_tag" => Ok(GeneratedField::ByTag),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -11020,6 +11030,7 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
                 let mut tests__ = None;
                 let mut summaries__ = None;
                 let mut conversations__ = None;
+                let mut by_tag__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Run => {
@@ -11046,6 +11057,12 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
                             }
                             conversations__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ByTag => {
+                            if by_tag__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("byTag"));
+                            }
+                            by_tag__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(GetRunResponse {
@@ -11053,6 +11070,7 @@ impl<'de> serde::Deserialize<'de> for GetRunResponse {
                     tests: tests__.unwrap_or_default(),
                     summaries: summaries__.unwrap_or_default(),
                     conversations: conversations__.unwrap_or_default(),
+                    by_tag: by_tag__.unwrap_or_default(),
                 })
             }
         }
@@ -20194,6 +20212,9 @@ impl serde::Serialize for RunReport {
         if !self.summaries.is_empty() {
             len += 1;
         }
+        if !self.by_tag.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.RunReport", len)?;
         if self.exit != 0 {
             struct_ser.serialize_field("exit", &self.exit)?;
@@ -20217,6 +20238,9 @@ impl serde::Serialize for RunReport {
         if !self.summaries.is_empty() {
             struct_ser.serialize_field("summaries", &self.summaries)?;
         }
+        if !self.by_tag.is_empty() {
+            struct_ser.serialize_field("byTag", &self.by_tag)?;
+        }
         struct_ser.end()
     }
 }
@@ -20234,6 +20258,8 @@ impl<'de> serde::Deserialize<'de> for RunReport {
             "html_report",
             "htmlReport",
             "summaries",
+            "by_tag",
+            "byTag",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -20244,6 +20270,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
             Run,
             HtmlReport,
             Summaries,
+            ByTag,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -20271,6 +20298,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                             "run" => Ok(GeneratedField::Run),
                             "htmlReport" | "html_report" => Ok(GeneratedField::HtmlReport),
                             "summaries" => Ok(GeneratedField::Summaries),
+                            "byTag" | "by_tag" => Ok(GeneratedField::ByTag),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -20296,6 +20324,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                 let mut run__ = None;
                 let mut html_report__ = None;
                 let mut summaries__ = None;
+                let mut by_tag__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Exit => {
@@ -20340,6 +20369,12 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                             }
                             summaries__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ByTag => {
+                            if by_tag__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("byTag"));
+                            }
+                            by_tag__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(RunReport {
@@ -20349,6 +20384,7 @@ impl<'de> serde::Deserialize<'de> for RunReport {
                     run: run__,
                     html_report: html_report__,
                     summaries: summaries__.unwrap_or_default(),
+                    by_tag: by_tag__.unwrap_or_default(),
                 })
             }
         }
@@ -20411,6 +20447,9 @@ impl serde::Serialize for RunRequest {
         if !self.program.is_empty() {
             len += 1;
         }
+        if !self.by_tag.is_empty() {
+            len += 1;
+        }
         let mut struct_ser = serializer.serialize_struct("vibranium.engine.v1.RunRequest", len)?;
         if let Some(v) = self.selection.as_ref() {
             struct_ser.serialize_field("selection", v)?;
@@ -20462,6 +20501,9 @@ impl serde::Serialize for RunRequest {
         if !self.program.is_empty() {
             struct_ser.serialize_field("program", &self.program)?;
         }
+        if !self.by_tag.is_empty() {
+            struct_ser.serialize_field("byTag", &self.by_tag)?;
+        }
         struct_ser.end()
     }
 }
@@ -20490,6 +20532,8 @@ impl<'de> serde::Deserialize<'de> for RunRequest {
             "single_file",
             "singleFile",
             "program",
+            "by_tag",
+            "byTag",
         ];
 
         #[allow(clippy::enum_variant_names)]
@@ -20510,6 +20554,7 @@ impl<'de> serde::Deserialize<'de> for RunRequest {
             Out,
             SingleFile,
             Program,
+            ByTag,
         }
         impl<'de> serde::Deserialize<'de> for GeneratedField {
             fn deserialize<D>(deserializer: D) -> std::result::Result<GeneratedField, D::Error>
@@ -20547,6 +20592,7 @@ impl<'de> serde::Deserialize<'de> for RunRequest {
                             "out" => Ok(GeneratedField::Out),
                             "singleFile" | "single_file" => Ok(GeneratedField::SingleFile),
                             "program" => Ok(GeneratedField::Program),
+                            "byTag" | "by_tag" => Ok(GeneratedField::ByTag),
                             _ => Err(serde::de::Error::unknown_field(value, FIELDS)),
                         }
                     }
@@ -20582,6 +20628,7 @@ impl<'de> serde::Deserialize<'de> for RunRequest {
                 let mut out__ = None;
                 let mut single_file__ = None;
                 let mut program__ = None;
+                let mut by_tag__ = None;
                 while let Some(k) = map_.next_key()? {
                     match k {
                         GeneratedField::Selection => {
@@ -20686,6 +20733,12 @@ impl<'de> serde::Deserialize<'de> for RunRequest {
                             }
                             program__ = Some(map_.next_value()?);
                         }
+                        GeneratedField::ByTag => {
+                            if by_tag__.is_some() {
+                                return Err(serde::de::Error::duplicate_field("byTag"));
+                            }
+                            by_tag__ = Some(map_.next_value()?);
+                        }
                     }
                 }
                 Ok(RunRequest {
@@ -20705,6 +20758,7 @@ impl<'de> serde::Deserialize<'de> for RunRequest {
                     out: out__.unwrap_or_default(),
                     single_file: single_file__.unwrap_or_default(),
                     program: program__.unwrap_or_default(),
+                    by_tag: by_tag__.unwrap_or_default(),
                 })
             }
         }

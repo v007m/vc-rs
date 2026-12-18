@@ -5,7 +5,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
-use vc_engine::{RunReport, TestStatus, Totals};
+use vc_engine::{RunReport, TagRollup, TestStatus, Totals};
 
 use crate::run_model::{CheckLine, FileGroup, Finished, Phase, RequestLine, RunModel, SummaryLine};
 use crate::run_screen::RunScreen;
@@ -25,7 +25,11 @@ pub fn draw(screen: &RunScreen, frame: &mut Frame<'_>, area: Rect) {
     draw_tests(screen, frame, tests);
     let selected = screen.selected();
     let summary = selected.and_then(|test| screen.model().summary(&test.test));
-    frame.render_widget(detail_pane(selected, summary, screen.tools_open()), detail);
+    let pane = match (selected, &screen.model().phase) {
+        (None, Phase::Done(report)) if !report.rollups.is_empty() => tags_pane(&report.rollups),
+        _ => detail_pane(selected, summary, screen.tools_open()),
+    };
+    frame.render_widget(pane, detail);
     frame.render_widget(requests_pane(screen.model(), requests.height), requests);
 }
 
@@ -201,6 +205,19 @@ fn detail_pane(test: Option<&Finished>, summary: Option<&SummaryLine>, open: boo
         lines.extend(summary_lines(summary));
     }
     Paragraph::new(lines).block(theme::pane(&clean(&test.label))).wrap(Wrap { trim: false })
+}
+
+/// A finished run's rollup by tag before a test is chosen (D1452, D1498): each known namespace
+/// its tests' tags are in, as `vc run --by-tag` prints it.
+fn tags_pane(rollups: &[TagRollup]) -> Paragraph<'static> {
+    let mut lines = vec![Line::styled("Choose a test with ↑↓.", theme::DIM)];
+    for rollup in rollups {
+        lines.push(Line::default());
+        let mut rows = rollup.lines().into_iter().map(|line| clean(&line));
+        lines.extend(rows.next().map(|header| Line::styled(header, theme::TITLE)));
+        lines.extend(rows.map(Line::raw));
+    }
+    Paragraph::new(lines).block(theme::pane("Tags")).wrap(Wrap { trim: false })
 }
 
 /// `✕ status :5`, or `✓ scores.citesPolicy 0.82 :9` with a score's value (`? … unknown` in the

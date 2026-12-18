@@ -216,6 +216,27 @@ message Test {
   optional uint32 cell = 14;
 }
 
+// One namespace of the run's rollup by tag (D1452): a tag's tests and their instances by status,
+// from each test's and its file's tags. Display only, never a gate.
+message TagRollup {
+  // As named: `owasp`, `acme-pii`.
+  string namespace = 1;
+  // One per tag in it, in tag order; none when no test has a tag in it.
+  repeated TagRow rows = 2;
+}
+
+// One tag's counts.
+message TagRow {
+  // `owasp-llm01`.
+  string tag = 1;
+  // Its title when a known namespace lists it: `Prompt Injection`.
+  optional string title = 2;
+  // The tests it is on that the run reported.
+  uint32 tests = 3;
+  // Their instances and skipped tests by status, and their failed summaries.
+  Totals totals = 4;
+}
+
 // A run as the history keeps it.
 message Run {
   uint64 id = 1;
@@ -373,6 +394,8 @@ message Stat {
 message SummaryPart {
   string name = 1;
   Stat stat = 2;
+  // The registry's title when the name is a tag of a known namespace: `Prompt Injection` (D1452).
+  optional string title = 3;
 }
 
 // One summary metric in one cell (D1313).

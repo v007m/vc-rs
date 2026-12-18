@@ -6,7 +6,6 @@ use vc_executor::{ExecutorError, RunHandle};
 use vc_model::{Event, Feed, Program, SummaryResult, TagRollup, TaggedRun, TestResult};
 
 use crate::reporting::Reporters;
-use crate::run::executor_error;
 use crate::{EngineError, Interrupts};
 
 /// The run's event feed, the reporters it fans out to, and the summaries it carried, for the
@@ -78,5 +77,16 @@ pub async fn pump(
             Some(()) = interrupts.next() => interrupter.interrupt(),
             Some(next) = fanout.feed.recv() => fanout.on(next).await,
         }
+    }
+}
+
+/// An action this build cannot run is the user's to avoid; anything else is a bug.
+pub fn executor_error(error: &ExecutorError) -> EngineError {
+    match error {
+        ExecutorError::NoExecutor { .. } => EngineError::Selection {
+            reason: error.to_string(),
+            help: Some("leave the `script:` action out of the selected tests and lifecycle blocks".to_owned()),
+        },
+        _ => EngineError::Internal { reason: error.to_string() },
     }
 }

@@ -49,6 +49,40 @@ impl TagRow {
     pub const fn instances(&self) -> usize {
         self.totals.total()
     }
+
+    /// The tag, then its title when a known namespace lists it: `owasp-llm01 Prompt Injection`.
+    #[must_use]
+    pub fn named(&self) -> String {
+        self.title.as_ref().map_or_else(|| self.tag.clone(), |title| format!("{} {title}", self.tag))
+    }
+}
+
+impl TagRollup {
+    /// Its lines as `vc run --by-tag` and the TUI print them: `by tag (owasp)`, then each tag
+    /// with its title, its tests, its instances and their counts as every surface words them.
+    #[must_use]
+    pub fn lines(&self) -> Vec<String> {
+        let header = format!("by tag ({})", self.namespace);
+        if self.rows.is_empty() {
+            return vec![format!("{header}: no test has a tag in it")];
+        }
+        let width = self.rows.iter().map(|row| row.named().chars().count()).max().unwrap_or_default();
+        let line = |row: &TagRow| {
+            let (tests, instances) = (plural(row.tests, "test"), plural(row.instances(), "instance"));
+            format!("  {:<width$}  {tests} · {instances} · {}", row.named(), row.totals.summary())
+        };
+        std::iter::once(header).chain(self.rows.iter().map(line)).collect()
+    }
+}
+
+/// `tag`, then its title when a known namespace lists it: `owasp-llm01 Prompt Injection`.
+#[must_use]
+pub fn titled(tag: &str) -> String {
+    tag_title(tag).map_or_else(|| tag.to_owned(), |title| format!("{tag} {title}"))
+}
+
+fn plural(count: usize, word: &str) -> String {
+    if count == 1 { format!("1 {word}") } else { format!("{count} {word}s") }
 }
 
 /// What the run reported: its results and its summaries.

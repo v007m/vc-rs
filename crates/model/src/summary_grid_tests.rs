@@ -186,6 +186,8 @@ fn tag_groups_show_the_rows_left_out_the_overlap_and_the_worst_group() {
     let counts = "8 rows · 8 samples · 1 unknown · 2 ungrouped · groups overlap: 3 rows in two or more";
     assert_eq!(row(&grid.rows, "grounded", "n"), [counts]);
     assert_eq!(row(&grid.rows, "", "worstGroup"), ["0.50 [0.20, 0.80] · nist600-cbrn"], "the first of equal means");
+    assert_eq!(row(&grid.rows, "", "mean · nist600-cbrn CBRN Information or Capabilities"), ["0.50"], "titled");
+    assert_eq!(row(&grid.rows, "", "mean · nist600-violent"), ["1.00"], "no title for an id the registry lacks");
 }
 
 #[test]

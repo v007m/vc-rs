@@ -58,6 +58,7 @@ async fn get_run(api: Arc<EngineApi>, request: wire::GetRunRequest) -> Result<wi
         tests: stored.tests().iter().map(test).collect(),
         summaries: stored.summaries().iter().map(summary).collect(),
         conversations: stored.conversations().iter().map(conversation).collect(),
+        by_tag: stored.by_tag().iter().map(Into::into).collect(),
     })
 }
 

@@ -1,5 +1,6 @@
 //! A test's summary in its wire form (D1323): each cell's entries, statistics, metrics and gates.
-//! The test's ID and the summary's failure need the run's names, so the server adds them.
+//! The test's ID and the summary's failure need the run's names, so the server adds them. A
+//! group named for a known tag carries its title, and the run's rollup by tag converts too (D1452).
 
 use serde_json::Number;
 use vc_model::{CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, SampleCounts, Stat, SummaryPart};
@@ -83,7 +84,20 @@ fn stat(stat: &Stat) -> wire::Stat {
 }
 
 fn part(part: &SummaryPart) -> wire::SummaryPart {
-    wire::SummaryPart { name: part.name.clone(), stat: Some(stat(&part.stat)) }
+    let title = vc_model::tag_title(&part.name).map(str::to_owned);
+    wire::SummaryPart { name: part.name.clone(), stat: Some(stat(&part.stat)), title }
+}
+
+impl From<&vc_model::TagRollup> for wire::TagRollup {
+    fn from(rollup: &vc_model::TagRollup) -> Self {
+        let row = |row: &vc_model::TagRow| wire::TagRow {
+            tag: row.tag.clone(),
+            title: row.title.clone(),
+            tests: crate::count(row.tests),
+            totals: Some(row.totals.into()),
+        };
+        Self { namespace: rollup.namespace.clone(), rows: rollup.rows.iter().map(row).collect() }
+    }
 }
 
 fn metric(metric: &MetricSummary) -> wire::MetricSummary {

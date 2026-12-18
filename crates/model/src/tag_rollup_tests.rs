@@ -1,7 +1,7 @@
-use super::{TaggedRun, tag_rollup};
+use super::{TagRollup, TagRow, TaggedRun, tag_rollup};
 use crate::{
     ActionId, Expect, FileId, Pos, Program, SourceFileId, SourceSpan, StringTable, SummaryResult, SummaryScope,
-    SummaryStatus, Tag, Test, TestBody, TestFile, TestId, TestResult, TestStatus, VarDefs,
+    SummaryStatus, Tag, Test, TestBody, TestFile, TestId, TestResult, TestStatus, Totals, VarDefs,
 };
 
 fn tags(words: &[&str]) -> Vec<Tag> {
@@ -153,4 +153,30 @@ fn a_run_read_from_a_snapshot_counts_as_one_read_from_the_program() {
     let named = ["owasp".to_owned(), "nist600".to_owned()];
     assert_eq!(read.rollups(&named), TaggedRun::of(&program, (&results, &summaries)).rollups(&named));
     assert_eq!(read, TaggedRun::of(&program, (&results, &summaries)));
+}
+
+#[test]
+fn a_rollup_lists_each_tag_with_its_title_tests_and_counts() {
+    let totals = Totals { passed: 15, failed: 1, ..Totals::default() };
+    let title = Some("Prompt Injection".to_owned());
+    let rows = vec![
+        TagRow { tag: "owasp-llm01".to_owned(), title, tests: 2, totals },
+        TagRow {
+            tag: "owasp-llm99".to_owned(),
+            title: None,
+            tests: 1,
+            totals: Totals { skipped: 1, ..Totals::default() },
+        },
+    ];
+    let rollup = TagRollup { namespace: "owasp".to_owned(), rows };
+    assert_eq!(
+        rollup.lines(),
+        [
+            "by tag (owasp)",
+            "  owasp-llm01 Prompt Injection  2 tests · 16 instances · 15 passed · 1 failed",
+            "  owasp-llm99                   1 test · 1 instance · 0 passed · 1 skipped",
+        ]
+    );
+    let empty = TagRollup { namespace: "atlas".to_owned(), rows: Vec::new() };
+    assert_eq!(empty.lines(), ["by tag (atlas): no test has a tag in it"]);
 }

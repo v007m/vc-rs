@@ -4,6 +4,7 @@
   import RunProgress from '#lib/results/RunProgress.svelte';
   import { summariesFailedLine } from '#lib/results/summary.ts';
   import SummaryTable from '#lib/results/SummaryTable.svelte';
+  import TagRollup from '#lib/results/TagRollup.svelte';
   import { ms, statusClass, statuses } from '#lib/results/status.ts';
   import TestList from '#lib/results/TestList.svelte';
   import Transcript from '#lib/results/Transcript.svelte';
@@ -16,6 +17,7 @@
   const teardown = $derived(teardownLine(report.summary?.teardownFailures ?? []));
   const judges = $derived(report.summary?.judges ? judgesLine(report.summary.judges) : '');
   const summaries = $derived(report.summary ? summariesOf(report.summary) : []);
+  const byTag = $derived(report.summary?.byTag ?? []);
   const summariesFailed = $derived(summariesFailedLine(report.summary?.totals.summariesFailed));
   const meta = $derived.by(() => {
     const run = report.summary?.run;
@@ -63,6 +65,12 @@
     <section class="card summaries" aria-labelledby="{uid}-sums">
       <h2 class="h2" id="{uid}-sums">Summaries</h2>
       {#each summaries as summary, i (i)}<SummaryTable {summary} />{/each}
+    </section>
+  {/if}
+  {#if byTag.length}
+    <section class="card summaries" aria-labelledby="{uid}-tags">
+      <h2 class="h2" id="{uid}-tags">By tag</h2>
+      <TagRollup rollups={byTag} />
     </section>
   {/if}
   <main class="layout">

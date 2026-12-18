@@ -4092,6 +4092,8 @@ impl core::marker::Copy for vc_model::TagNamespace
 pub struct vc_model::TagRollup
 pub vc_model::TagRollup::namespace: alloc::string::String
 pub vc_model::TagRollup::rows: alloc::vec::Vec<vc_model::TagRow>
+impl vc_model::TagRollup
+pub fn vc_model::TagRollup::lines(&self) -> alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for vc_model::TagRollup
 pub fn vc_model::TagRollup::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::TagRollup
@@ -4111,6 +4113,7 @@ pub vc_model::TagRow::title: core::option::Option<alloc::string::String>
 pub vc_model::TagRow::totals: vc_model::Totals
 impl vc_model::TagRow
 pub const fn vc_model::TagRow::instances(&self) -> usize
+pub fn vc_model::TagRow::named(&self) -> alloc::string::String
 impl core::clone::Clone for vc_model::TagRow
 pub fn vc_model::TagRow::clone(&self) -> Self
 impl core::cmp::Eq for vc_model::TagRow
@@ -4672,6 +4675,7 @@ pub fn vc_model::summary_grid(&[vc_model::CellSummary], vc_model::SummaryStatus,
 pub fn vc_model::tag_rollup(&vc_model::Program, vc_model::RunOutcome<'_>, &[alloc::string::String]) -> alloc::vec::Vec<vc_model::TagRollup>
 pub fn vc_model::tag_title(&str) -> core::option::Option<&'static str>
 pub fn vc_model::third_person(&str) -> alloc::string::String
+pub fn vc_model::titled(&str) -> alloc::string::String
 pub fn vc_model::usd_text(f64) -> alloc::string::String
 pub fn vc_model::wire_host(&http::uri::Uri) -> core::option::Option<alloc::string::String>
 pub fn vc_model::yml_renamed(&str) -> core::option::Option<alloc::string::String>

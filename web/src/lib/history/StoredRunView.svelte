@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import RunProgress from '#lib/results/RunProgress.svelte';
   import SummaryTable from '#lib/results/SummaryTable.svelte';
+  import TagRollup from '#lib/results/TagRollup.svelte';
   import type { RunSession } from '#lib/run/session.svelte.ts';
   import Menu from '#lib/ui/Menu.svelte';
   import type { RunHistory } from './history.svelte.ts';
@@ -123,6 +124,12 @@
   <section class="summaries" aria-labelledby="{uid}-sums">
     <h2 class="st-title3" id="{uid}-sums">Summaries</h2>
     {#each stored.summaries as summary (summary.test)}<SummaryTable {summary} />{/each}
+  </section>
+{/if}
+{#if stored.byTag.length}
+  <section class="summaries" aria-labelledby="{uid}-tags">
+    <h2 class="st-title3" id="{uid}-tags">By tag</h2>
+    <TagRollup rollups={stored.byTag} />
   </section>
 {/if}
 {#if stored.tests.length}

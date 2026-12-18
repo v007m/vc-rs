@@ -10,6 +10,7 @@ import {
 } from '#lib/gen/vibranium/results/v1/results_pb.ts';
 import type { Counts, Status } from '#lib/results/status.ts';
 import type { SummaryGrid } from '#lib/results/summary.ts';
+import { tagRollup, type TagRollup } from '#lib/results/tags.ts';
 import { wireConversation, type Conversation } from '#lib/results/transcript.ts';
 import type { CheckLine, ExchangeLine, TestRow } from '#lib/results/types.ts';
 
@@ -47,11 +48,12 @@ export type TestDetail = Readonly<{
   conversations?: readonly Conversation[];
 }>;
 
-/** A stored run, its tests, and the summaries its snapshot keeps (D1340). */
+/** A stored run, its tests, and the summaries and rollup by tag its snapshot keeps (D1340, D1452). */
 export type StoredRun = Readonly<{
   run: RunLine;
   tests: readonly TestDetail[];
   summaries: readonly SummaryGrid[];
+  byTag: readonly TagRollup[];
 }>;
 
 /** Which runs a listing keeps (`ListRuns`): one kind, profile, branch or schedule; absent keeps all. */
@@ -144,7 +146,9 @@ export function enginePort(
       return runs.map(runLine);
     },
     async run(id) {
-      const { run, tests, summaries, conversations } = await client.getRun({ id: BigInt(id) });
+      const { run, tests, summaries, conversations, byTag } = await client.getRun({
+        id: BigInt(id),
+      });
       if (!run) throw new Error(`Run #${id} is not in the history.`);
       const talks = conversations.map(({ action, owner, transcript }) => ({
         owner,
@@ -156,6 +160,7 @@ export function enginePort(
         run: runLine(run),
         tests: tests.map((test) => ({ ...testDetail(test), conversations: held(test.label) })),
         summaries: summaries.map(summaryGrid),
+        byTag: byTag.map(tagRollup),
       };
     },
   };

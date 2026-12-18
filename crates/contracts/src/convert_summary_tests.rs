@@ -1,7 +1,7 @@
 use serde_json::{Number, json};
 use vc_model::{
     CellSummary, EntrySummary, Gate, GateVerdict, Judged, MetricSummary, Reducer, SampleCounts, Stat, SummaryMetric,
-    SummaryPart, SummaryStatus,
+    SummaryPart, SummaryStatus, TagRollup, TagRow, Totals,
 };
 
 use crate::results::v1 as wire;
@@ -38,7 +38,10 @@ fn cell() -> CellSummary {
         ungrouped: Some(7),
         overlapping: Some(8),
     };
-    let groups = vec![SummaryPart { name: "billing".into(), stat: stat(Reducer::Mean, 0.8) }];
+    let groups = vec![
+        SummaryPart { name: "billing".into(), stat: stat(Reducer::Mean, 0.8) },
+        SummaryPart { name: "owasp-llm01".into(), stat: stat(Reducer::Mean, 0.5) },
+    ];
     let entry = EntrySummary {
         label: "grounded".into(),
         counts,
@@ -77,6 +80,7 @@ fn a_cell_keeps_every_count_statistic_metric_and_gate() {
     assert_eq!((stat.k, stat.pairs, stat.r, stat.n_eff), (Some(3), Some(20), Some(0.4), Some(18.5)));
     let group = &entry.groups[0];
     assert_eq!((group.name.as_str(), group.stat.as_ref().map(|s| s.reducer.as_str())), ("billing", Some("mean")));
+
     let metric = &sent.metrics[0];
     assert_eq!((metric.metric.as_str(), metric.value, metric.calls, metric.of), ("p95", Some(812.0), 78, 80));
     let gate = &sent.gates[0];
@@ -106,4 +110,23 @@ fn statuses_and_verdicts_take_their_wire_form() {
     }
     assert_eq!(wire::GateJudged::from(Judged::Point), wire::GateJudged::Point);
     assert_eq!(wire::GateJudged::from(Judged::Upper), wire::GateJudged::Upper);
+}
+
+#[test]
+fn a_group_named_for_a_known_tag_carries_its_title() {
+    let sent = wire::CellSummary::from(&cell());
+    let titles: Vec<Option<&str>> = sent.entries[0].groups.iter().map(|group| group.title.as_deref()).collect();
+    assert_eq!(titles, [None, Some("Prompt Injection")]);
+}
+
+#[test]
+fn a_rollup_keeps_each_tag_its_title_tests_and_counts() {
+    let totals = Totals { passed: 2, failed: 1, summaries_failed: 1, ..Totals::default() };
+    let row = TagRow { tag: "owasp-llm01".into(), title: Some("Prompt Injection".into()), tests: 2, totals };
+    let sent = wire::TagRollup::from(&TagRollup { namespace: "owasp".into(), rows: vec![row] });
+    assert_eq!(sent.namespace, "owasp");
+    let row = &sent.rows[0];
+    assert_eq!((row.tag.as_str(), row.title.as_deref(), row.tests), ("owasp-llm01", Some("Prompt Injection"), 2));
+    let totals = row.totals.unwrap();
+    assert_eq!((totals.passed, totals.failed, totals.summaries_failed), (2, 1, 1));
 }

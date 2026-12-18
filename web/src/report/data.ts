@@ -1,5 +1,6 @@
 import { statuses, type Counts, type Status } from '#lib/results/status.ts';
 import { summaryStatus, type SummaryGrid } from '#lib/results/summary.ts';
+import type { TagRollup } from '#lib/results/tags.ts';
 import { usdText } from '#lib/results/transcript.ts';
 import {
   modelOf,
@@ -33,6 +34,8 @@ export type Summary = Readonly<{
   judges?: Judges | null;
   /** Each summarised test's summary as the console's grid (D1326); absent before summaries. */
   summaries?: readonly SummaryGrid[];
+  /** The run's rollup by tag (D1452); absent before the rollup was kept. */
+  byTag?: readonly TagRollup[];
 }>;
 
 /** The run's summaries, each status read as a known one. */

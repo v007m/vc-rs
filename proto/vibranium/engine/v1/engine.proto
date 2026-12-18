@@ -395,6 +395,10 @@ message RunRequest {
   // program, not the files on disk. Empty: the project as it is on disk. `vc ui` refuses a
   // handle with `failed_precondition`.
   string program = 16;
+  // `--by-tag`: namespaces (`owasp`, `acme-pii`) the report's `by_tag` rolls up besides the
+  // known ones present (D1452). One that is not lower kebab-case words fails the run before it
+  // starts.
+  repeated string by_tag = 17;
 }
 
 // How far `Cancel` stops a run.
@@ -1283,6 +1287,9 @@ message GetRunResponse {
   // Each looped call's conversation, from the same snapshot, in the order their actions ended
   // (D1368). Its texts are there where the run kept the bodies (`history.bodies`, D1382).
   repeated StoredConversation conversations = 4;
+  // The run's rollup by tag, from the same snapshot (D1452): each known namespace its tests'
+  // tags are in, then each one the run named.
+  repeated vibranium.results.v1.TagRollup by_tag = 5;
 }
 
 // A looped call's conversation in a stored run.

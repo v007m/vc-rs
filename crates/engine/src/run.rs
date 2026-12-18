@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use tokio::sync::broadcast;
 use vc_executor::{
-    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, ExecutorError, HostLimits,
-    MaskRules, ModelScoring, PipelineParts, PluginFormats, RuleHooks, RunInputs, RunOptions,
+    ActionCx, ActionExecutors, ActionKindTag, CommandExecutor, Defined, EventBus, Executor, HostLimits, MaskRules,
+    ModelScoring, PipelineParts, PluginFormats, RuleHooks, RunInputs, RunOptions,
 };
 use vc_interfaces::{HookRunner, Random, RunId, RunStart, RunSummary, Secret, TestRow, Transport};
 use vc_model::{ActionId, Part, RunStatus, SummaryResult, TagRollup, Template, TemplateValue, Totals};
@@ -61,6 +61,9 @@ pub struct RunReport {
     pub summaries: Vec<SummaryResult>,
     /// The rollup of each namespace `--by-tag` names, in the order given (D1452, D1490).
     pub by_tag: Vec<TagRollup>,
+    /// The rollups the reports carry: each known namespace the tests' tags are in, then each
+    /// one `--by-tag` names (D1498).
+    pub rollups: Vec<TagRollup>,
 }
 
 /// What reads a call's answers besides its api type: model scores and format plugins.
@@ -347,8 +350,19 @@ async fn close(
     (ran, run): (Result<vc_executor::RunSummary, EngineError>, RunSummary),
 ) -> Result<RunReport, EngineError> {
     let Closing { seed: (seed, generated), run: id, mut notices, alerting, watching, mut heard, told } = closing;
-    let Told { summaries, by_tag, .. } = told;
+    let (Told { summaries, by_tag, .. }, rollups) = (told, run.by_tag.clone());
     let Reported { problems, ending, html: html_report } = reporters.finish(run.clone()).await;
+    let report = move |exit, notices| RunReport {
+        exit,
+        seed,
+        generated,
+        notices,
+        run: id,
+        html_report,
+        summaries,
+        by_tag,
+        rollups,
+    };
     notices.extend(problems);
     notices.extend(std::iter::from_fn(|| heard.try_recv().ok()));
     let ran = match ran {
@@ -357,14 +371,13 @@ async fn close(
             notices.push(error.to_string());
             let exit = if error.is_internal() { EXIT_INTERNAL } else { vc_executor::EXIT_NOTHING_RAN };
             if let Some(watching) = watching {
-                watching.finish(RunReport { exit, seed, generated, notices, run: id, html_report, summaries, by_tag });
+                watching.finish(report(exit, notices));
             }
             return Err(error);
         }
     };
     notices.extend(notify::send(alerting, run, ending).await);
-    let exit = vc_executor::exit_code(ran);
-    let report = RunReport { exit, seed, generated, notices, run: id, html_report, summaries, by_tag };
+    let report = report(vc_executor::exit_code(ran), notices);
     if let Some(watching) = watching {
         watching.finish(report.clone());
     }
@@ -379,15 +392,4 @@ pub fn vars(set: &[(String, String)]) -> Defined {
 
 fn widen(count: u32) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
-}
-
-/// An action this build cannot run is the user's to avoid; anything else is a bug.
-pub fn executor_error(error: &ExecutorError) -> EngineError {
-    match error {
-        ExecutorError::NoExecutor { .. } => EngineError::Selection {
-            reason: error.to_string(),
-            help: Some("leave the `script:` action out of the selected tests and lifecycle blocks".to_owned()),
-        },
-        _ => EngineError::Internal { reason: error.to_string() },
-    }
 }

@@ -232,4 +232,7 @@ message RunReport {
   optional string html_report = 5;
   // Each summarised test's summary, in the order they were reduced (D1323).
   repeated vibranium.results.v1.Summary summaries = 6;
+  // The run's rollup by tag (D1452): each known namespace its tests' tags are in, then each one
+  // `RunRequest.by_tag` names. Display only, never a gate.
+  repeated vibranium.results.v1.TagRollup by_tag = 7;
 }

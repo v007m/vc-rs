@@ -58,6 +58,17 @@ describe('run model', () => {
     expect(startingRun().htmlReport).toBeUndefined();
   });
 
+  it('takes the run’s rollup by tag from the report, and a new run has none', () => {
+    const byTag = [
+      { namespace: 'owasp', rows: [{ tag: 'owasp-llm01', tests: 1, totals: { failed: 1 } }] },
+    ];
+    const view = play(startingRun(), { case: 'report', value: { exit: 1, byTag } });
+    expect(
+      view.byTag.map(({ namespace, rows }) => [namespace, rows[0]?.tag, rows[0]?.failed]),
+    ).toEqual([['owasp', 'owasp-llm01', 1]]);
+    expect(startingRun().byTag).toEqual([]);
+  });
+
   it('keeps the last lines of a long stream and counts the rest', () => {
     const files = Array.from({ length: eventCap * 5 }, (_, i) => ({
       case: 'fileStarted' as const,

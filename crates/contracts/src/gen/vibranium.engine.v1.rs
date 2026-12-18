@@ -333,6 +333,10 @@ pub struct RunReport {
     /// Each summarised test's summary, in the order they were reduced (D1323).
     #[prost(message, repeated, tag="6")]
     pub summaries: ::prost::alloc::vec::Vec<super::super::results::v1::Summary>,
+    /// The run's rollup by tag (D1452): each known namespace its tests' tags are in, then each one
+    /// `RunRequest.by_tag` names. Display only, never a gate.
+    #[prost(message, repeated, tag="7")]
+    pub by_tag: ::prost::alloc::vec::Vec<super::super::results::v1::TagRollup>,
 }
 /// Which tests or apis to act on, as `vc run` selects them.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -618,6 +622,11 @@ pub struct RunRequest {
     /// handle with `failed_precondition`.
     #[prost(string, tag="16")]
     pub program: ::prost::alloc::string::String,
+    /// `--by-tag`: namespaces (`owasp`, `acme-pii`) the report's `by_tag` rolls up besides the
+    /// known ones present (D1452). One that is not lower kebab-case words fails the run before it
+    /// starts.
+    #[prost(string, repeated, tag="17")]
+    pub by_tag: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct CancelRequest {
@@ -1774,6 +1783,10 @@ pub struct GetRunResponse {
     /// (D1368). Its texts are there where the run kept the bodies (`history.bodies`, D1382).
     #[prost(message, repeated, tag="4")]
     pub conversations: ::prost::alloc::vec::Vec<StoredConversation>,
+    /// The run's rollup by tag, from the same snapshot (D1452): each known namespace its tests'
+    /// tags are in, then each one the run named.
+    #[prost(message, repeated, tag="5")]
+    pub by_tag: ::prost::alloc::vec::Vec<super::super::results::v1::TagRollup>,
 }
 /// A looped call's conversation in a stored run.
 #[derive(Clone, PartialEq, ::prost::Message)]

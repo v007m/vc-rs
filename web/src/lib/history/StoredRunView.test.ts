@@ -58,7 +58,19 @@ const SNAPSHOT = {
       cells: [
         {
           label: '',
-          entries: [{ label: 'grounded', stats: [{ reducer: 'passRate', value: 0.5 }] }],
+          entries: [
+            {
+              label: 'grounded',
+              stats: [{ reducer: 'passRate', value: 0.5 }],
+              groups: [
+                {
+                  name: 'owasp-llm01',
+                  title: 'Prompt Injection',
+                  stat: { reducer: 'mean', value: 0.5 },
+                },
+              ],
+            },
+          ],
           gates: [
             {
               target: 'scores.grounded.passRate',
@@ -71,6 +83,19 @@ const SNAPSHOT = {
       failure: { message: 'expected ≥0.9, got 0.50 (V5150)' },
       planned: 2,
       ran: 2,
+    },
+  ],
+  byTag: [
+    {
+      namespace: 'owasp',
+      rows: [
+        {
+          tag: 'owasp-llm01',
+          title: 'Prompt Injection',
+          tests: 2,
+          totals: { passed: 2, failed: 1, summariesFailed: 1 },
+        },
+      ],
     },
   ],
   conversations: [
@@ -148,4 +173,18 @@ it('shows the run’s summaries and the open test’s conversation from the stor
   await user.click(screen.getByRole('tab', { name: /Conversation/u }));
   expect(screen.getByText('Where is order 4411?')).toBeTruthy();
   expect(screen.getByText('Order 4411 is processing.')).toBeTruthy();
+});
+
+it('shows the run’s rollup by tag and titles a tag’s summary group', async () => {
+  await rendered();
+  const section = screen.getByRole('region', { name: 'By tag' });
+  const owasp = within(section).getByRole('region', { name: 'owasp' });
+  const row = within(owasp).getByRole('row');
+  expect(within(row).getByRole('rowheader').textContent).toBe('owasp-llm01');
+  expect(row.textContent).toContain('Prompt Injection');
+  expect(row.textContent).toContain(
+    '2 tests · 3 instances · 2 passed · 1 failed · 1 summary failed',
+  );
+  const summaries = screen.getByRole('region', { name: 'Summaries' });
+  expect(within(summaries).getByText('mean · owasp-llm01 Prompt Injection')).toBeTruthy();
 });

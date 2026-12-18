@@ -1836,6 +1836,7 @@ pub vc_engine::RunReport::exit: u8
 pub vc_engine::RunReport::generated: bool
 pub vc_engine::RunReport::html_report: core::option::Option<std::path::PathBuf>
 pub vc_engine::RunReport::notices: alloc::vec::Vec<alloc::string::String>
+pub vc_engine::RunReport::rollups: alloc::vec::Vec<vc_model::tag_rollup::TagRollup>
 pub vc_engine::RunReport::run: core::option::Option<u64>
 pub vc_engine::RunReport::seed: u64
 pub vc_engine::RunReport::summaries: alloc::vec::Vec<vc_model::summary_result::SummaryResult>
