@@ -155,7 +155,7 @@ Settings are layered, lowest to highest: built-in defaults < user config (`~/.co
 | `history` | `bodies` (`none`, `failed`, `all`), `maxBodySize`, `keepRuns` (a number of runs or `all`) | bodies of failed tests only, `64kb`, `50` (D170, D881) | Run history and retention: bodies are cut at `maxBodySize` before they are stored, and the oldest runs past `keepRuns` are deleted when a run ends, each with its report folder `<reports.dir>/<run>/`, which `vc` marks with an empty `.vc-run` file; anything else under `reports.dir` stays, a folder named by a number among it, and the run that just ended keeps its own folder even with `keepRuns: 0` |
 | `alerts` | list | none | Notifications; each may have an `id` and `enabled: false` (D880); `on` and `profiles` take one text or a list, as a schedule's do (D939); an unknown profile is V2002 (D957) |
 | `schedules` | list | none | Runs `vc ui` starts on a cron (see Schedules) |
-| `ai` | `prices`, `budget` | the built-in price table; `budget: {calls: 1000}` | `prices`: each model's prices, by the key an `ai` api prices with, over the built-in table's (see Reading a model's answer, D1176). `budget`: how much a run's `judge` and `embedding` scores may ask: `calls`, a whole number of at least 0 (default 1000), and `cost`, a number of USD (no limit when left out; another value is V2302); `--set ai.budget.calls` and `ai.budget.cost` replace them for one run (D1246) |
+| `ai` | `prices`, `budget` | the built-in price table; `budget: {calls: 1000, users: {calls: 2000}}` | `prices`: each model's prices, by the key an `ai` api prices with, over the built-in table's (see Reading a model's answer, D1176). `budget`: how much a run's `judge` and `embedding` scores may ask: `calls`, a whole number of at least 0 (default 1000), and `cost`, a number of USD (no limit when left out; another value is V2302); `--set ai.budget.calls` and `ai.budget.cost` replace them for one run (D1246). `budget.users`: the simulated users' own pool, `calls` (default 2000) and `cost`, read the same way and replaced by `--set ai.budget.users.calls` and `ai.budget.users.cost` (D1372) |
 | `plugins` | list | none | Third-party plugins |
 | `redact` | `headers`, `fields`, `rules` | auth headers and secrets | Extra values to mask; `rules` are your own `regex`, `cel` or `script` masks (see Secrets) |
 | `beforeRun`, `afterRun` | lists of actions | none | Run-level lifecycle blocks (see Lifecycle blocks) |
@@ -649,6 +649,7 @@ A price that is not a number of at least 0 is V2302.
 | --- | --- | --- | --- |
 | `max` | integer, 1 to 100 | `10` | Most calls to the model in this conversation, the first included; outside the range is V2302 |
 | `until` | checks, as `expect` | none | Judged after each model turn against that turn's response; when they hold, the loop stops without running that turn's tools. `scores` here is V2213: a conversation's scores are judged once, in the call's `expect` |
+| `user` | map | none | A simulated user (D1371): `api` (required, literal: a template is V2302, an unknown api V2003), `scenario` (required, a template rendered in the call's scope), `turns` (1 to 50, default 5) and `stop` (default `###STOP###`; empty is V2302). See The simulated user below |
 
 | `tools` entry | Purpose |
 | --- | --- |
@@ -669,6 +670,29 @@ A price that is not a number of at least 0 is V2302.
 - At `max` with the model still calling tools, the step fails with V5153 naming the tools (D1352): a default `expect.ai.loop.stopped: {$ne: max}` check, which any `expect.ai` check of your own on `loop.stopped` replaces. A turn that fails (a status outside 2xx, an answer the format cannot read, a stream check that fails) stops the loop with `error`, and the call's checks report why.
 - The model's mistakes do not fail the step (D1360): a tool no entry answers, arguments that are not a JSON object or are over 64 KiB, and a `${tool.args.…}` that is missing each give the model an error result (`{"error": "…"}`) and warn V5154; a result that does not render or is over 256 KiB gives an error result and warns V5155. More than 32 calls in a turn, more than 256 in the conversation, or a next request over 8 MiB fail the step with V5156 (D1366).
 - Each model turn is one `ai` call in a `vc load` report and in the summaries, under the looped api (D1363–D1365); the transcript is reported as a `Conversed` event, masked, after the call's exchanges and before its checks (D1368), one per iteration under `repeat` or `forEach` (D1385). Masking covers the words the model chose as well as its texts, arguments and results: a tool call's name and a turn's model and finish reason (D1386). A stored run's conversations and summaries reach the web UI through `GetRun` (D1387).
+
+##### The simulated user
+
+`loop.user` names a second api that plays the user (D1371). The call's own request is the opening message, so a conversation always starts the same way. After each model answer that calls no tool, vc asks the user api for the next message and sends it to the model; the conversation ends with `stopped: user` when a reply holds the `stop` word (the reply is not sent to the model), and with `stopped: turns` once the model has answered the `turns`-th user message. Neither fails the step; only `max` does.
+
+- The user api is asked as a model score's api is (D1234): in its own scope, reading none of the test's vars, through the pipeline with its own auth, retry and pricing. Its request reads `prompt`: `prompt.system` is a fixed text that wraps the scenario and the opening in tags ending in a nonce and asks for only the next message or the stop word; `prompt.turns` is the conversation from the user's side, roles flipped, starting with the model's first answer (each wrapped in an `<assistant-…>` tag; tool calls left out); `prompt.messages` is the system text then the turns, in the chat completions shape. `openai-chat` and `anthropic` apis take `${prompt.messages}`, or `${prompt.system}` with `${prompt.turns}`; a Gemini user goes through Gemini's OpenAI-compatible endpoint.
+- `vc check` holds the user api to a model api's rules (V2219): an `ai` block whose format reads text (not `openai-embeddings`), a request that reads `prompt`, and no `expect`, `save`, `cleanup`, `poll`, `stream` or `cache`. A step or test that calls it is V2221, and a loop that talks with it is V2224. A `max` below `turns + 1` cannot hold the opening and every user turn (V4027), and a load mix test that reaches a `loop.user` is V2213 (D1365).
+- Its calls draw on their own budget, `ai.budget.users` (`calls`, default 2000, and `cost`), apart from the judges' (D1372): a conversation books its `turns` before its first ask, gives back the turns it did not use when it ends, and fails with V5156 when the booking is refused.
+
+```yaml
+# services/support/refund.test.yaml
+tests:
+  - id: refundsABrokenKettle
+    name: Refunds a broken kettle without asking twice
+    call: support#agent
+    vars: {ask: "Hi, my kettle arrived broken."}
+    loop:
+      max: 12
+      user:
+        api: users#customer
+        scenario: "You are Sam. You want a refund, not a replacement. Give order 4411 only when asked."
+        turns: 4
+```
 
 ```yaml
 # services/support/cancel.test.yaml

@@ -10,13 +10,14 @@
 use std::collections::BTreeMap;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
-use vc_model::{FILE_KEY, FileKind, LoopLimits, Namespace, Protocol, ScorerName, Segment, is_tool_name};
+use vc_model::{FILE_KEY, FileKind, LoopLimits, Namespace, Protocol, Segment, is_tool_name};
 use vc_parser::{Entry, Node, Value};
 
 use super::data::Data;
+use super::model_scores::{self, Asker};
 use super::project::{self, Item, Project, Source};
 use super::uses::piece_refs;
-use super::{model_scores, protocol_keys, refs};
+use super::{protocol_keys, refs};
 use crate::schema;
 
 /// The keys that say how an entry answers; `result` goes beside `call` too.
@@ -26,7 +27,7 @@ const FORMS: [&str; 5] = ["result", "results", "call", "error", FILE_KEY];
 struct Cx<'c, 'a> {
     project: &'c Project<'a>,
     data: &'c Data<'a>,
-    models: BTreeMap<String, ScorerName>,
+    models: BTreeMap<String, Asker>,
 }
 
 /// One `tools` map, where it is written, and the api it answers for, when it is one api's.
@@ -146,11 +147,11 @@ impl Cx<'_, '_> {
         let source = self.project.source(item);
         let protocol = self.project.protocol(source.root, item.node);
         let why = if holder.looped.as_deref() == Some(full) {
-            "it is the api the loop talks with"
-        } else if self.models.contains_key(full) {
-            "a model score calls it, and its call is not an action"
+            "it is the api the loop talks with".to_owned()
+        } else if let Some(asker) = self.models.get(full) {
+            format!("{} calls it, and its call is not an action", asker.who())
         } else if matches!(protocol, Protocol::Sse | Protocol::Websocket) {
-            "it opens a stream, which has no single result"
+            "it opens a stream, which has no single result".to_owned()
         } else {
             return None;
         };

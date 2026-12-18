@@ -17,12 +17,29 @@ export interface Poll {
   readonly timeout: string;
 }
 
-/** `loop`: talk with the api's model until it answers (D1350): at most `max` model calls, and
- * `until` checks that end it early. */
+/** `loop`: talk with the api's model until it answers (D1350): at most `max` model calls,
+ * `until` checks that end it early, and a simulated `user` that answers each reply (D1371). */
 export interface Loop {
   readonly max?: number;
   readonly until?: readonly CheckLike[];
+  readonly user?: SimUser;
 }
+
+/** `loop.user`: a model api playing the user from `scenario`, for at most `turns` messages,
+ * until it writes `stop`. */
+export interface SimUser {
+  readonly api: string;
+  readonly scenario: Valueish;
+  readonly turns?: number;
+  readonly stop?: string;
+}
+
+/** A simulated user: `simUser('users#customer', 'You want a refund.', {turns: 6})`. */
+export const simUser = (
+  api: string,
+  scenario: Valueish,
+  options: { readonly turns?: number; readonly stop?: string } = {},
+): SimUser => ({ api, scenario, turns: options.turns, stop: options.stop });
 
 /**
  * How vc answers one tool the model calls (D1357): `{result}`, `{results}` (one per call),
@@ -125,6 +142,7 @@ export abstract class RunnableNode extends RequestNode {
   /** Talks with the api's model in turns, answering its tools from `tools`: `loop({max: 8})`. */
   loop(loop: Loop = {}): this {
     const until = loop.until === undefined ? undefined : checks(loop.until);
-    return this.with('loop', { max: loop.max, until } as Valueish);
+    const user = loop.user as Valueish;
+    return this.with('loop', { max: loop.max, until, user } as Valueish);
   }
 }

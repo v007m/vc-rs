@@ -16,7 +16,7 @@ $ vc config explain [OPTIONS] <KEY>
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `<KEY>` | | | A setting or a var, by its `--set` key: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, `ai.budget.calls`, `ai.budget.cost`, or `vars.<name>` |
+| `<KEY>` | | | A setting or a var, by its `--set` key: `profiles`, `limits.concurrency`, `limits.connectionsPerHost`, `defaults.timeout`, `defaults.retry.max`, `defaults.retry.delay`, `reports.dir`, `reports.formats`, `reports.html.layout`, `ai.budget.calls`, `ai.budget.cost`, `ai.budget.users.calls`, `ai.budget.users.cost`, or `vars.<name>` |
 | `--profile` | `<IDS>` | the config's default | The active profiles, as a comma list or repeated. Later ones win |
 | `--set` | `<KEY=VALUE>` | | Sets one config value over every other config layer, as on `vc run` |
 | `--project` | `<DIR>` | | See [global flags](/vc-rs/reference/cli/#global-flags) |
@@ -71,7 +71,7 @@ error: no setting `defaults.timeoot`
   = help: did you mean `defaults.timeout`?
 $ vc config explain history.keepRuns
 error: no setting `history.keepRuns`
-  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, vars.sampleUrl and vars.<name>
+  = help: the settings are profiles, limits.concurrency, limits.connectionsPerHost, defaults.timeout, defaults.retry.max, defaults.retry.delay, reports.dir, reports.formats, reports.html.layout, ai.budget.calls, ai.budget.cost, ai.budget.users.calls, ai.budget.users.cost, vars.sampleUrl and vars.<name>
 $ vc config explain reports.dir --profile nope
 error: --profile: no profile `nope`
   = help: the profiles are dev

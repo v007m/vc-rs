@@ -66,10 +66,10 @@ mod transcript_text;
 mod units;
 mod verbs;
 
-pub use agent_loop::{AgentLoop, LoopLimits, Stopped, Tool, ToolCall, ToolKind, ToolSource, is_tool_name};
+pub use agent_loop::{AgentLoop, LoopLimits, SimUser, Stopped, Tool, ToolCall, ToolKind, ToolSource, is_tool_name};
 pub use agents::{Access, AgentPolicy, CallAccess};
 pub use ai::{AiFormatName, AiPaths, AiSpec, ToolCallPaths, UsagePaths};
-pub use ai_budget::AiBudget;
+pub use ai_budget::{AiBudget, UserBudget};
 pub use ai_price::{Price, PriceTable, micros};
 pub use alerts::{Alert, AlertChannel, AlertTrigger};
 pub use api::{

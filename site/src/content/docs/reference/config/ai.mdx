@@ -73,8 +73,12 @@ ai:
 | --- | --- | --- |
 | `ai.budget.calls` | whole number | The most judge and embedding calls a run makes. Defaults to `1000`. |
 | `ai.budget.cost` | number | The most they may cost, in USD, at the prices above. No limit when left out. |
+| `ai.budget.users.calls` | whole number | The most calls a run's simulated users (`loop.user`) make, apart from the judges' budget. Defaults to `2000`. |
+| `ai.budget.users.cost` | number | The most they may cost, in USD. No limit when left out. |
 
 A score books all its calls at once, one per sample, so it is asked whole or not at all; a verdict read back from the cache costs nothing. Once the budget is spent, that score and every later one is `unknown` and asks nothing, and the run warns [V5148](/vc-rs/reference/diagnostics/v5148/) once; an `unknown` score never fails its test. The cost is counted as each call answers, so calls already in flight may pass it. For one run, `--set ai.budget.calls=50` or `VC_AI_BUDGET_CALLS=50` replaces the config's.
+
+A conversation with a simulated user books its `user.turns` on `ai.budget.users` before it starts and gives back the turns it did not use; when they do not fit, the step fails with [V5156](/vc-rs/reference/diagnostics/v5156/). Judges never draw on it, and simulated users never draw on the judges' budget. `--set ai.budget.users.calls=100` replaces it for one run.
 
 A cost must be a number of at least 0:
 

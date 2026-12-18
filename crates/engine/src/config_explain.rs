@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use vc_model::{AiBudget, Program, TemplateValue, VarName};
+use vc_model::{AiBudget, Program, TemplateValue, UserBudget, VarName};
 
 use crate::config_values::shown_unless_secret;
 use crate::explain::{CONFIG, ExplainReport, Explainer, VARS, did_you_mean};
@@ -37,6 +37,8 @@ const SETTINGS: &[Setting] = &[
     ("reports.html.layout", Some("folder"), html_layout),
     ("ai.budget.calls", Some("1000"), budget_calls),
     ("ai.budget.cost", None, budget_cost),
+    ("ai.budget.users.calls", Some("2000"), users_calls),
+    ("ai.budget.users.cost", None, users_cost),
 ];
 
 /// One value a key was set to, and where.
@@ -197,6 +199,17 @@ fn budget_calls(program: &Program) -> Option<String> {
 /// The config's `ai.budget.cost`, in USD.
 fn budget_cost(program: &Program) -> Option<String> {
     program.config.ai_budget.cost.map(vc_executor::usd_text)
+}
+
+/// The config's `ai.budget.users.calls`, when it is not the built-in count.
+fn users_calls(program: &Program) -> Option<String> {
+    let calls = program.config.ai_budget.users.calls;
+    (calls != UserBudget::DEFAULT_CALLS).then(|| calls.to_string())
+}
+
+/// The config's `ai.budget.users.cost`, in USD.
+fn users_cost(program: &Program) -> Option<String> {
+    program.config.ai_budget.users.cost.map(vc_executor::usd_text)
 }
 
 /// `20s`, or `250ms` when it is not whole seconds.

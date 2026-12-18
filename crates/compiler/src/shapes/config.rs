@@ -224,6 +224,17 @@ shape! {
     ai_budget = Shape::new("aiBudget", "How much a run's model scores may ask", &[
         types::key("calls", Ty::Int).default("1000").min(0).doc("The most judge and embedding calls a run makes").example("200"),
         types::key("cost", Ty::Value).default("no limit").doc("The most they may cost, in USD").example("5"),
+        types::key("users", Ty::Obj(user_budget))
+            .default("{calls: 2000}")
+            .doc("How much the run's simulated users (`loop.user`) may say, apart from the judges' budget")
+            .example("{calls: 500, cost: 2}"),
+    ])
+}
+
+shape! {
+    user_budget = Shape::new("userBudget", "How much a run's simulated users may say", &[
+        types::key("calls", Ty::Int).default("2000").min(0).doc("The most simulated-user calls a run makes").example("500"),
+        types::key("cost", Ty::Value).default("no limit").doc("The most they may cost, in USD").example("2"),
     ])
 }
 

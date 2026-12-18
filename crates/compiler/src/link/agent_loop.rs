@@ -8,15 +8,16 @@
 use std::collections::BTreeMap;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics, Fix};
-use vc_model::{AiFormatName, FILE_KEY, Namespace, Reference, ScorerName, Segment};
+use vc_model::{AiFormatName, FILE_KEY, Namespace, Reference, Segment};
 use vc_parser::{Entry, Node, Value};
 
 use super::build;
+use super::model_scores::{self, Asker};
 use super::project::{self, Item, Project, Source};
 use super::protocol_keys::{self, remove_fix};
+use super::saves;
 use super::tools::unfit;
 use super::uses::piece_refs;
-use super::{model_scores, saves};
 use crate::parts::Piece;
 
 /// The parts of `response.ai` only a looped call has.
@@ -40,7 +41,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 fn holder(
     project: &Project<'_>,
     (source, node): (&Source<'_>, &Node),
-    models: &BTreeMap<String, ScorerName>,
+    models: &BTreeMap<String, Asker>,
 ) -> Vec<Diagnostic> {
     let Some(looped) = node.entry("loop") else {
         let mut found: Vec<Diagnostic> =
@@ -95,13 +96,13 @@ fn until_scores(looped: &Node) -> Option<Diagnostic> {
 fn unfit_api(
     project: &Project<'_>,
     (looped, call, item): (&Entry, &Node, Item<'_>),
-    models: &BTreeMap<String, ScorerName>,
+    models: &BTreeMap<String, Asker>,
 ) -> Option<Diagnostic> {
     let source = project.source(item);
     let full = source.full(project::text(item.node, "id")?);
     let format = build::ai_spec(project, source, item.node).map(|spec| spec.format);
     let why = match format {
-        _ if models.contains_key(&full) => "a model score calls it, and its call is not an action".to_owned(),
+        _ if let Some(asker) = models.get(&full) => format!("{} calls it, and its call is not an action", asker.who()),
         None => "it has no `ai` block, so its answers cannot be read".to_owned(),
         Some(format) if !format.converses() => format!("its format `{}` does not converse", format.key()),
         Some(_) if !json_body(call.get("body").or_else(|| item.node.get("body"))) => "its body is not JSON".to_owned(),

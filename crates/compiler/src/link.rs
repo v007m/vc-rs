@@ -49,6 +49,7 @@ mod secrets;
 mod shadow;
 mod shared;
 mod sigv4;
+mod sim_user;
 mod spec_files;
 mod summary;
 mod summary_labels;
@@ -223,6 +224,7 @@ fn always(
     diagnostics.extend(exchange_keys::check(project));
     diagnostics.extend(action_keys::check(project));
     diagnostics.extend(agent_loop::check(project));
+    diagnostics.extend(sim_user::check(project));
     diagnostics.extend(tools::check(project, data));
     diagnostics.extend(protocol_needs::check(project));
     diagnostics.extend(protocol_checks::check(project, data.documents()));

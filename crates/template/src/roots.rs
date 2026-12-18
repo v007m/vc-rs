@@ -21,7 +21,11 @@ const LIMITED: &[(Namespace, Code, &str)] = &[
     (Namespace::Response, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Request, codes::ROOT_UNAVAILABLE, "once a call is made: in expect, save, poll and cleanup"),
     (Namespace::Command, codes::ROOT_UNAVAILABLE, "once a command runs: in its expect and save"),
-    (Namespace::Prompt, codes::PROMPT_ROOT, "only in the request of an api a `judge` or `embedding` score names"),
+    (
+        Namespace::Prompt,
+        codes::PROMPT_ROOT,
+        "only in the request of an api a `judge` or `embedding` score or a `loop.user` names",
+    ),
     (Namespace::Tool, codes::ROOT_UNAVAILABLE, "only inside a `tools` entry, about the call it answers"),
     (Namespace::Item, codes::LOOP_ROOT, "only inside forEach"),
     (Namespace::Field, codes::LOOP_ROOT, "only in a redact `cel` rule"),

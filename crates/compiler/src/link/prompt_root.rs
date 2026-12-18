@@ -1,18 +1,19 @@
-//! V2221 (D1234): `${prompt…}` is bound only in the request of an api a model score names, and
-//! only while the score asks it. The per-file stage gives the root to every api and reports it
-//! anywhere else; this check reports it in an api no `judge` or `embedding` score names, and a
-//! step, test, load mix entry or `cleanup` that calls an api one does name, since that call would
-//! go out with its prompt unbound.
+//! V2221 (D1234, D1371): `${prompt…}` is bound only in the request of an api a model score or a
+//! loop's simulated user names, and only while it asks it. The per-file stage gives the root to
+//! every api and reports it anywhere else; this check reports it in an api no `judge` or
+//! `embedding` score and no `loop.user` names, and a step, test, load mix entry or `cleanup` that
+//! calls an api one does name, since that call would go out with its prompt unbound.
 
 use std::collections::BTreeMap;
 
 use vc_diagnostics::{Code, Diagnostic, Diagnostics};
-use vc_model::{FileKind, Namespace, ScorerName};
+use vc_model::{FileKind, Namespace};
 use vc_parser::Node;
 
+use super::model_scores::{self, Asker};
 use super::project::{self, Project, Source};
+use super::refs;
 use super::uses;
-use super::{model_scores, refs};
 
 pub fn check(project: &Project<'_>) -> Diagnostics {
     let named = model_scores::model_apis(project);
@@ -29,7 +30,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
 }
 
 /// V2221 at each `${prompt…}` in an api of `source` that no model score names.
-fn unbound(source: &Source<'_>, named: &BTreeMap<String, ScorerName>) -> Vec<Diagnostic> {
+fn unbound(source: &Source<'_>, named: &BTreeMap<String, Asker>) -> Vec<Diagnostic> {
     let apis = project::list(source.root, "apis").iter().filter(|_| source.kind == FileKind::Api);
     let free = apis.filter(|api| project::text(api, "id").is_none_or(|id| !named.contains_key(&source.full(id))));
     let spans: Vec<_> = free.map(|api| api.span.byte_range()).collect();
@@ -39,18 +40,18 @@ fn unbound(source: &Source<'_>, named: &BTreeMap<String, ScorerName>) -> Vec<Dia
         .map(|reference| {
             Diagnostic::new(Code::V2221, reference.span, "`prompt` is read in an api no model score names")
                 .label("never bound")
-                .help("`prompt` holds what a `judge` or `embedding` score sends: name this api in a score's `judge` or `api`, or write its request with its own vars")
+                .help("`prompt` holds what a `judge` or `embedding` score or a simulated user sends: name this api in a score's `judge` or `api` or a `loop.user.api`, or write its request with its own vars")
         })
         .collect()
 }
 
-/// V2221 at `call` when it names an api a model score names.
-fn called(source: &Source<'_>, call: &Node, named: &BTreeMap<String, ScorerName>) -> Option<Diagnostic> {
+/// V2221 at `call` when it names an api a model score or a simulated user names.
+fn called(source: &Source<'_>, call: &Node, named: &BTreeMap<String, Asker>) -> Option<Diagnostic> {
     let full = source.resolve(call.as_str()?);
-    let scorer = named.get(&full)?.key();
-    let message = format!("`{full}` is the api of a `{scorer}` score, which only the score calls");
+    let who = named.get(&full)?.who();
+    let message = format!("`{full}` is the api of {who}, which only it calls");
     let diagnostic = Diagnostic::new(Code::V2221, call.span, message).label("its `prompt` would be unbound");
     Some(diagnostic.help(format!(
-        "a `{scorer}` score calls its api with the prompt it builds; call the api under test here, and score its answer in `expect.scores`"
+        "{who} calls its api with the prompt it builds; call the api under test here, and score its answer in `expect.scores`"
     )))
 }

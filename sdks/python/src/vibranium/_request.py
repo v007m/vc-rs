@@ -29,6 +29,14 @@ def reason_until(reason: str, until: str | None = None) -> Valueish:
     return reason if until is None else {"reason": reason, "until": until}
 
 
+def sim_user(
+    api: str, scenario: Valueish, *, turns: int | Unset = UNSET, stop: str | Unset = UNSET
+) -> ValueMap:
+    """`loop.user` (D1371): a model api playing the user from `scenario`, for at most `turns`
+    messages, until it writes `stop`: `sim_user("users#customer", "You want a refund.", turns=6)`."""
+    return {"api": api, "scenario": scenario, "turns": turns, "stop": stop}
+
+
 def _checks_of(items: CheckLike | Sequence[CheckLike]) -> Valueish:
     if isinstance(items, Sequence):
         return checks(items)
@@ -101,9 +109,14 @@ class RunnableNode(RequestNode):
         return self._with("repeat", times)
 
     def loop(
-        self, *, max: int | Unset = UNSET, until: CheckLike | Sequence[CheckLike] | Unset = UNSET
+        self,
+        *,
+        max: int | Unset = UNSET,
+        until: CheckLike | Sequence[CheckLike] | Unset = UNSET,
+        user: ValueMap | Unset = UNSET,
     ) -> Self:
         """Talks with the api's model in turns, answering its tools from `tools` (D1350):
-        `loop(max=8)`, and `until=[...]` checks that end the conversation early."""
+        `loop(max=8)`, `until=[...]` checks that end the conversation early, and a simulated
+        `user=sim_user(...)` that answers each reply (D1371)."""
         checked: Valueish | Unset = UNSET if isinstance(until, Unset) else _checks_of(until)
-        return self._with("loop", {"max": max, "until": checked})
+        return self._with("loop", {"max": max, "until": checked, "user": user})

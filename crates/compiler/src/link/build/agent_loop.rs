@@ -5,13 +5,13 @@
 
 use indexmap::IndexMap;
 use vc_model::{
-    AgentLoop, LoopLimits, Namespace, Origin, Owner, Part, Reference, SourceSpan, Template, TemplateValue, Tool,
-    ToolCall, ToolSource,
+    AgentLoop, ApiId, LoopLimits, Namespace, Origin, Owner, Part, Reference, SimUser, SourceSpan, Template,
+    TemplateValue, Tool, ToolCall, ToolSource,
 };
 use vc_parser::{Node, Value};
 
 use super::{Build, Built, expect, read, rows};
-use crate::link::project::Source;
+use crate::link::project::{self, Source};
 use crate::link::saves;
 use crate::link::tools::is_file;
 use crate::schema;
@@ -75,14 +75,34 @@ impl<'a> Build<'_, 'a> {
         let file = self.data.file_at(source, node).filter(|_| is_file(node));
         file.map_or_else(|| read::setting(source, node), |file| rows::literal(&schema::to_json(file)))
     }
-}
 
-/// `loop` at `node`, with its `tools`; `until` is judged as the call's own checks are.
-pub fn agent_loop(source: &Source<'_>, node: &Node, (tools, origin): (Tools, Origin)) -> Option<Box<AgentLoop>> {
-    let written = node.get("loop")?;
-    let until = written.get("until").map(|_| expect::until(source, written, origin));
-    let max = read::number(written, "max").unwrap_or(LoopLimits::DEFAULT_MAX);
-    Some(Box::new(AgentLoop { max, until, tools, span: written.span }))
+    /// `loop` at `node`, with its `tools` and its simulated `user`; `until` is judged as the
+    /// call's own checks are.
+    pub fn agent_loop(
+        &mut self,
+        source: &Source<'_>,
+        node: &Node,
+        (tools, origin): (Tools, Origin),
+    ) -> Built<Option<Box<AgentLoop>>> {
+        let Some(written) = node.get("loop") else { return Ok(None) };
+        let until = written.get("until").map(|_| expect::until(source, written, origin));
+        let max = read::number(written, "max").unwrap_or(LoopLimits::DEFAULT_MAX);
+        let user = written.get("user").map(|user| self.sim_user(source, user)).transpose()?.flatten();
+        Ok(Some(Box::new(AgentLoop { max, until, tools, user, span: written.span })))
+    }
+
+    /// `loop.user` (D1371); `None` when its `api` or `scenario` is not written as link wants,
+    /// which link reports.
+    fn sim_user(&mut self, source: &Source<'_>, node: &Node) -> Built<Option<SimUser>> {
+        let Some(api) = project::text(node, "api").filter(|api| !api.contains("${")) else { return Ok(None) };
+        let Some(scenario) = node.get("scenario").and_then(|scenario| read::template(source, scenario)) else {
+            return Ok(None);
+        };
+        let api = ApiId::new(self.sym(&source.resolve(api))?);
+        let turns = read::number(node, "turns").unwrap_or(LoopLimits::DEFAULT_USER_TURNS);
+        let stop = project::text(node, "stop").unwrap_or(LoopLimits::DEFAULT_STOP).to_owned();
+        Ok(Some(SimUser { api, scenario, turns, stop, span: node.span }))
+    }
 }
 
 /// `${response.body}`, spanning the entry.

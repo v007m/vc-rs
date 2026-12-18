@@ -55,6 +55,8 @@ async fn the_judge_budget_shows_the_configs_value_under_the_layers() {
     assert_eq!(cost, "ai.budget.cost = 2.5  (vibranium.config.yaml)\n");
     let plain = explained(&engine(FakeVcs::default()), "ai.budget.calls", &ExplainRequest::default()).await;
     assert_eq!(plain, "ai.budget.calls = 1000  (built-in)\n");
+    let users = explained(&engine(FakeVcs::default()), "ai.budget.users.calls", &ExplainRequest::default()).await;
+    assert_eq!(users, "ai.budget.users.calls = 2000  (built-in)\n");
 }
 
 #[tokio::test]

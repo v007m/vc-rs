@@ -1,4 +1,4 @@
-use super::{LoopLimits, Stopped, ToolKind, ToolSource, is_tool_name};
+use super::{LoopLimits, SimUser, Stopped, ToolKind, ToolSource, is_tool_name};
 use crate::{Template, TemplateValue};
 
 #[test]
@@ -33,4 +33,19 @@ fn the_limits_hold_the_design_values() {
     assert_eq!((LoopLimits::MAX_TURNS, LoopLimits::DEFAULT_MAX), (100, 10));
     assert_eq!((LoopLimits::CALLS_PER_TURN, LoopLimits::CALLS_PER_LOOP, LoopLimits::TOOLS), (32, 256, 64));
     assert_eq!(LoopLimits::BODY_BYTES, 32 * LoopLimits::RESULT_BYTES);
+    assert_eq!((LoopLimits::USER_TURNS, LoopLimits::DEFAULT_USER_TURNS), (50, 5));
+    assert_eq!(LoopLimits::DEFAULT_STOP, "###STOP###");
+}
+
+#[test]
+fn a_simulated_user_stops_on_its_word_anywhere_in_a_trimmed_reply() {
+    let user = SimUser {
+        api: crate::ApiId::new(crate::StringTable::new().intern("users#customer").unwrap()),
+        scenario: Template::default(),
+        turns: 5,
+        stop: LoopLimits::DEFAULT_STOP.to_owned(),
+        span: crate::SourceSpan::new(crate::SourceFileId::new(0), crate::Pos::START, crate::Pos::START),
+    };
+    assert!(user.stops("###STOP###") && user.stops("  Thanks, bye. ###STOP###\n"));
+    assert!(!user.stops("I still want a refund.") && !user.stops("###STO"));
 }

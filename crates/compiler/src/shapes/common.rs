@@ -232,7 +232,7 @@ shape! {
         types::key("expect", Ty::Obj(expect)).scope(Scope::CALL).doc("Merged with the api's checks"),
         types::key("save", VARS).scope(Scope::CALL).doc("Values named for later steps, templated over `response`"),
         types::key("poll", Ty::Obj(poll)).doc("`until`, `every`, `timeout`"),
-        types::key("loop", agent_loop::LOOP).doc("Talk with the api's model until it answers: `max` and `until`; only on a `call` to an api with an `ai` block")
+        types::key("loop", agent_loop::LOOP).doc("Talk with the api's model until it answers: `max`, `until` and a simulated `user`; only on a `call` to an api with an `ai` block")
             .example("{max: 8}"),
         types::key("tools", agent_loop::TOOLS).scope(Scope::TOOL).doc("How vc answers the tools the model calls, by name; replace the api's by name; needs `loop`")
             .example("{lookupOrder: {result: {status: shipped}}}"),

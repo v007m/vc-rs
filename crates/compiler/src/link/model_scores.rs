@@ -6,6 +6,8 @@
 //! for an `embedding` score. A rubric that neither a preset nor a project file has, or that needs
 //! a `question` or `reference` the entry does not give, is V2220. `reference` mode without
 //! `reference` and `pairwise` mode without `against` are V1005; `against` in another mode is V1004.
+//! A loop's simulated user asks its api as a score does (D1371), so its api is held to the same
+//! V2219 rules.
 
 use std::collections::BTreeMap;
 
@@ -42,6 +44,31 @@ const WRITTEN: [(RubricInput, &str); 2] =
 /// The key each mode needs.
 const MODE_KEYS: [(JudgeMode, &str); 2] = [(JudgeMode::Reference, "reference"), (JudgeMode::Pairwise, "against")];
 
+/// Who asks a model api with a prompt it builds: a model score, or a loop's simulated user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asker {
+    /// A `judge` or `embedding` score.
+    Score(ScorerName),
+    /// A `loop.user` (D1371).
+    User,
+}
+
+impl Asker {
+    /// Who asks, as a message names it: "a `judge` score", "a simulated user".
+    pub fn who(self) -> String {
+        match self {
+            Self::Score(scorer) => format!("a `{}` score", scorer.key()),
+            Self::User => "a simulated user".to_owned(),
+        }
+    }
+
+    /// The format the fix for an api with no `ai` block writes.
+    fn format(self) -> AiFormatName {
+        let Self::Score(scorer) = self else { return AiFormatName::OpenaiChat };
+        MODEL_APIS.iter().find(|(name, ..)| *name == scorer).map_or(AiFormatName::OpenaiChat, |(.., format)| *format)
+    }
+}
+
 /// The key `scorer` names its api with; `None` for a scorer that asks no api.
 pub fn api_key(scorer: ScorerName) -> Option<&'static str> {
     MODEL_APIS.iter().find(|(name, ..)| *name == scorer).map(|(_, key, _)| *key)
@@ -53,15 +80,19 @@ pub fn named(node: &Node) -> Option<(ScorerName, &Node)> {
     Some((scorer, node.get(api_key(scorer)?)?))
 }
 
-/// Every api a model score names, by full ID, with the scorer of the first entry that names it.
-pub fn model_apis(project: &Project<'_>) -> BTreeMap<String, ScorerName> {
+/// Every api a model score or a loop's simulated user names, by full ID, with who names it
+/// first: the scores before the users.
+pub fn model_apis(project: &Project<'_>) -> BTreeMap<String, Asker> {
     let mut found = BTreeMap::new();
     for source in &project.sources {
         for entry in scores::entries(source) {
             let Some((scorer, written)) = named(&entry.value) else { continue };
             let Some(text) = written.as_str().filter(|text| !text.contains("${")) else { continue };
-            found.entry(source.resolve(text)).or_insert(scorer);
+            found.entry(source.resolve(text)).or_insert(Asker::Score(scorer));
         }
+    }
+    for full in super::sim_user::user_apis(project) {
+        found.entry(full).or_insert(Asker::User);
     }
     found
 }
@@ -73,9 +104,9 @@ pub fn check(project: &Project<'_>, data: &Data<'_>) -> Diagnostics {
             diagnostics.extend(problems(project, data.rubrics(), (source, &entry.value)));
         }
     }
-    for (full, scorer) in model_apis(project) {
+    for (full, asker) in model_apis(project) {
         let Some(item) = project.apis.get(&full) else { continue };
-        diagnostics.extend(unfit(project, *item, scorer));
+        diagnostics.extend(unfit(project, *item, asker));
     }
     diagnostics
 }
@@ -112,7 +143,7 @@ fn api<'a>(
 }
 
 /// V2302 at a `judge`, `api` or `rubric` written as a template.
-fn templated(written: &Node) -> Diagnostic {
+pub fn templated(written: &Node) -> Diagnostic {
     Diagnostic::new(Code::V2302, written.span, "a model score names its api and rubric literally")
         .label("a template")
         .help("write the ID, such as `judges#strict` or `faithfulness`: what judges a score is known at `vc check`")
@@ -183,42 +214,42 @@ fn no_logprobs(source: &Source<'_>, node: &Node, (entry, format): (&Entry, AiFor
     diagnostic.fix(Fix::suggested("Sample the judge 20 times", vec![edit]))
 }
 
-/// V2219 for each way `item`, an api a model score of `scorer` names, cannot serve it.
-fn unfit(project: &Project<'_>, item: Item<'_>, scorer: ScorerName) -> Vec<Diagnostic> {
+/// V2219 for each way `item`, an api `asker` names, cannot serve it.
+fn unfit(project: &Project<'_>, item: Item<'_>, asker: Asker) -> Vec<Diagnostic> {
     let (source, node) = (project.source(item), item.node);
     let at = node.get("id").map_or(node.span, |id| id.span);
-    let kind = scorer.key();
+    let who = asker.who();
     let actions = NOT_ON_A_MODEL_API.iter().filter_map(|key| node.entry(key));
-    let mut found: Vec<Diagnostic> = actions.map(|entry| action_key(source, entry, kind)).collect();
+    let mut found: Vec<Diagnostic> = actions.map(|entry| action_key(source, entry, &who)).collect();
     if !Answers::of(project, source, node).ai {
-        found.push(no_ai(project, (source, node), (at, scorer)));
+        found.push(no_ai(project, (source, node), (at, asker)));
     }
     if !reads_prompt(source, node) {
-        let message = format!("the api a `{kind}` score names reads no `${{prompt…}}`");
-        let diagnostic = Diagnostic::new(Code::V2219, at, message).label("sends nothing of the score");
-        found.push(diagnostic.help("its request carries the score's prompt: write `${prompt.messages}`, or `${prompt.system}` and `${prompt.user}`, in a judge's body, `${prompt.texts}` in an embeddings api's"));
+        let message = format!("the api {who} names reads no `${{prompt…}}`");
+        let diagnostic = Diagnostic::new(Code::V2219, at, message).label("sends nothing of the prompt");
+        found.push(diagnostic.help("its request carries the prompt vc builds: write `${prompt.messages}`, or `${prompt.system}` and `${prompt.user}`, in a judge's body, `${prompt.texts}` in an embeddings api's, `${prompt.messages}` or `${prompt.system}` and `${prompt.turns}` in a simulated user's"));
     }
     found
 }
 
-/// V2219 at a key a model score's api may not have, with the fix that drops it.
-fn action_key(source: &Source<'_>, entry: &Entry, kind: &str) -> Diagnostic {
-    let message = format!("the api a `{kind}` score names has `{}`", entry.key);
-    let diagnostic = Diagnostic::new(Code::V2219, entry.key_span, message).label("not on a model score's api").help(
-        "a model score's call is not an action: the score reads its answer, and nothing checks, saves or undoes it",
+/// V2219 at a key a model score's or simulated user's api may not have, with the fix that drops
+/// it.
+fn action_key(source: &Source<'_>, entry: &Entry, who: &str) -> Diagnostic {
+    let message = format!("the api {who} names has `{}`", entry.key);
+    let diagnostic = Diagnostic::new(Code::V2219, entry.key_span, message).label("not on a model api").help(
+        "a model score's or simulated user's call is not an action: vc reads its answer, and nothing checks, saves or undoes it",
     );
     remove_fix(diagnostic, source, entry)
 }
 
-/// V2219 at a model score's api with no `ai` block; the fix adds one when its type takes it.
+/// V2219 at a model api with no `ai` block; the fix adds one when its type takes it.
 fn no_ai(
     project: &Project<'_>,
     (source, node): (&Source<'_>, &Node),
-    (at, scorer): (vc_model::SourceSpan, ScorerName),
+    (at, asker): (vc_model::SourceSpan, Asker),
 ) -> Diagnostic {
-    let format =
-        MODEL_APIS.iter().find(|(name, ..)| *name == scorer).map_or(AiFormatName::OpenaiChat, |(.., format)| *format);
-    let message = format!("the api a `{}` score names has no `ai` block", scorer.key());
+    let format = asker.format();
+    let message = format!("the api {} names has no `ai` block", asker.who());
     let diagnostic = Diagnostic::new(Code::V2219, at, message)
         .label("its answer cannot be read")
         .help(format!("add `ai: {{format: {}}}` with the format the api answers in, on it or its file", format.key()));

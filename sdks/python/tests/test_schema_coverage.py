@@ -41,6 +41,7 @@ from vibranium import (
     schema,
     score,
     send,
+    sim_user,
     status,
     status_message,
     stderr,
@@ -147,6 +148,9 @@ FULL_TOOLS: dict[str, Any] = {
     },
     "failing": {"error": "unavailable"},
 }
+
+
+FULL_USER = sim_user("users#customer", "You want a refund.", turns=6, stop="DONE")
 
 
 def tool_entry(name: str) -> Any:
@@ -394,7 +398,12 @@ TEST_TABLES: Table = {
         "vars": lambda: built(call("a", {"a": 1})),
     },
     "agentLoop": same(
-        ["max", "until"], lambda: at(built(call("a").loop(max=8, until=[status(200)])), "loop")
+        ["max", "until", "user"],
+        lambda: at(built(call("a").loop(max=8, until=[status(200)], user=FULL_USER)), "loop"),
+    ),
+    "simUser": same(
+        ["api", "scenario", "turns", "stop"],
+        lambda: at(built(call("a").loop(user=FULL_USER)), "loop", "user"),
     ),
     "tool": TOOL_TABLE,
     "allowFailure": reason_until("allowFailure"),

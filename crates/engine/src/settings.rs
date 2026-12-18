@@ -55,6 +55,10 @@ pub struct Settings {
     pub budget_calls: Option<u32>,
     /// `ai.budget.cost`: the most they may cost, in picodollars.
     pub budget_cost: Option<u64>,
+    /// `ai.budget.users.calls`: the most simulated-user calls a run makes (D1372).
+    pub users_calls: Option<u32>,
+    /// `ai.budget.users.cost`: the most they may cost, in picodollars.
+    pub users_cost: Option<u64>,
 }
 
 /// How one key changes the settings, or why its value does not fit.
@@ -73,6 +77,8 @@ pub const KEYS: &[(&str, Apply)] = &[
     ("reports.html.layout", html_layout),
     ("ai.budget.calls", budget_calls),
     ("ai.budget.cost", budget_cost),
+    ("ai.budget.users.calls", users_calls),
+    ("ai.budget.users.cost", users_cost),
 ];
 
 /// Every key a layer may set, but the `vars.` ones, as `--set` takes them.
@@ -144,14 +150,19 @@ impl Settings {
     }
 
     /// `program` with the `defaults` these settings set in place of its config's: the timeout,
-    /// and the retry's attempts and delay, each over the config's own; and the judge budget's
-    /// calls and cost, each over `ai.budget`'s.
+    /// and the retry's attempts and delay, each over the config's own; and the judge and
+    /// simulated-user budgets' calls and cost, each over `ai.budget`'s.
     pub fn apply(&self, program: &mut Arc<Program>) {
         self.apply_defaults(program);
         if self.budget_calls.is_some() || self.budget_cost.is_some() {
             let budget = &mut Arc::make_mut(program).config.ai_budget;
             budget.calls = self.budget_calls.unwrap_or(budget.calls);
             budget.cost = self.budget_cost.or(budget.cost);
+        }
+        if self.users_calls.is_some() || self.users_cost.is_some() {
+            let users = &mut Arc::make_mut(program).config.ai_budget.users;
+            users.calls = self.users_calls.unwrap_or(users.calls);
+            users.cost = self.users_cost.or(users.cost);
         }
     }
 
@@ -283,11 +294,25 @@ fn budget_calls(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), Stri
     Ok(())
 }
 
-/// A number of USD, read exactly into picodollars.
 fn budget_cost(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
-    let picodollars = vc_model::micros(entry.value.trim()).and_then(|micros| micros.checked_mul(1_000_000));
-    settings.budget_cost = Some(picodollars.ok_or_else(|| format!("`{}` is not a number of USD", entry.value))?);
+    settings.budget_cost = Some(picodollars(entry)?);
     Ok(())
+}
+
+fn users_calls(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
+    settings.users_calls = Some(whole(&entry.value)?);
+    Ok(())
+}
+
+fn users_cost(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {
+    settings.users_cost = Some(picodollars(entry)?);
+    Ok(())
+}
+
+/// A number of USD, read exactly into picodollars.
+fn picodollars(entry: &ConfigEntry) -> Result<u64, String> {
+    let picodollars = vc_model::micros(entry.value.trim()).and_then(|micros| micros.checked_mul(1_000_000));
+    picodollars.ok_or_else(|| format!("`{}` is not a number of USD", entry.value))
 }
 
 fn retry_delay(settings: &mut Settings, entry: &ConfigEntry) -> Result<(), String> {

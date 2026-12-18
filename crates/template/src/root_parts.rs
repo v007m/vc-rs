@@ -25,8 +25,8 @@ pub const ITERATION_PARTS: &[&str] = &["index", "count"];
 pub const COMMAND_PARTS: &[&str] = &["exitCode", "stdout", "stderr"];
 
 /// What the `prompt` root holds: a judge's `system`, `user` and `messages`, an embedding's
-/// `texts` (D1234).
-pub const PROMPT_PARTS: &[&str] = &["system", "user", "messages", "texts"];
+/// `texts` (D1234), and a simulated user's `turns` (D1371).
+pub const PROMPT_PARTS: &[&str] = &["system", "user", "messages", "texts", "turns"];
 
 /// What the `tool` root holds: the call a `tools` entry answers (D1358).
 pub const TOOL_PARTS: &[&str] = &["name", "id", "args", "turn", "index", "calls"];
@@ -48,7 +48,12 @@ const ROOT_PARTS: [Parts; 7] = [
     Parts { ns: Namespace::Run, name: "run", phrase: "the run", list: RUN_PARTS },
     Parts { ns: Namespace::Iteration, name: "iteration", phrase: "an iteration", list: ITERATION_PARTS },
     Parts { ns: Namespace::Command, name: "command", phrase: "a command's result", list: COMMAND_PARTS },
-    Parts { ns: Namespace::Prompt, name: "prompt", phrase: "a model score's prompt", list: PROMPT_PARTS },
+    Parts {
+        ns: Namespace::Prompt,
+        name: "prompt",
+        phrase: "a model score's or simulated user's prompt",
+        list: PROMPT_PARTS,
+    },
     Parts { ns: Namespace::Tool, name: "tool", phrase: "a tool call", list: TOOL_PARTS },
 ];
 

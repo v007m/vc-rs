@@ -15,7 +15,7 @@ import { Badge } from '@astrojs/starlight/components';
 | Code | `V2224` |
 | Category | V2xxx: References and types |
 | Severity | error |
-| Certain fix | `cache` is deleted; an unknown key in a tools entry is wrapped in `result:` (V1004) |
+| Certain fix | `cache` is deleted (an unknown key in a tools entry is V1004, whose help says a map result goes under `result:`, D1377) |
 
 A `loop` asks the api again with the model's turn and the tool results appended, so the api must be one vc can converse
 with: it needs an `ai` block whose format converses (`openai-chat`, `openai-responses`, `anthropic` or `gemini`, not

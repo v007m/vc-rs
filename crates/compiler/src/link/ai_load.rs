@@ -3,7 +3,8 @@
 //! `…P99`, `perTokenP95`) one that reaches an `sse` api with one; else the threshold is V2213,
 //! as it could only ever read 0. A test reaches what it calls, what its `before`, `steps` and
 //! `after` call, what its file's lifecycle blocks call and what each test it reuses reaches. A
-//! mix whose tests cannot all be followed is left alone.
+//! mix whose tests cannot all be followed is left alone. A mix test that reaches a loop's
+//! simulated user is V2213 too: a load run has no simulated users (D1365).
 
 use std::collections::HashSet;
 
@@ -31,13 +32,20 @@ pub struct Reached {
     pub timed: bool,
     /// A test or api that cannot be found, so nothing can be told.
     pub unknown: bool,
+    /// The calls with a simulated user (`loop.user`).
+    pub users: u32,
 }
 
 impl Reached {
-    const UNKNOWN: Self = Self { ai: false, timed: false, unknown: true };
+    const UNKNOWN: Self = Self { ai: false, timed: false, unknown: true, users: 0 };
 
     const fn or(self, other: Self) -> Self {
-        Self { ai: self.ai || other.ai, timed: self.timed || other.timed, unknown: self.unknown || other.unknown }
+        Self {
+            ai: self.ai || other.ai,
+            timed: self.timed || other.timed,
+            unknown: self.unknown || other.unknown,
+            users: self.users.saturating_add(other.users),
+        }
     }
 }
 
@@ -50,6 +58,7 @@ pub fn check(project: &Project<'_>) -> Diagnostics {
         diagnostics.extend(unread(source.root, all, "no mix test calls an"));
         for (entry, reached) in entries.iter().zip(reached) {
             diagnostics.extend(unread(entry, reached, "its test calls no"));
+            diagnostics.extend(entry.get("test").filter(|_| reached.users > 0).map(simulated));
         }
     }
     diagnostics
@@ -101,9 +110,10 @@ impl Reach<'_, '_> {
 
     /// What one action, or a test with `call`, reaches.
     fn action(&mut self, source: &Source<'_>, node: &Node) -> Reached {
+        let users = u32::from(node.get("loop").and_then(|looped| looped.get("user")).is_some());
         if let Some(api) = saves::called(self.project, (source, node)) {
             let answers = Answers::of(self.project, self.project.source(api), api.node);
-            return Reached { ai: answers.ai, timed: answers.timed(), unknown: false };
+            return Reached { ai: answers.ai, timed: answers.timed(), unknown: false, users };
         }
         match (project::text(node, "call"), project::text(node, "test")) {
             (Some(_), _) => Reached::UNKNOWN,
@@ -125,6 +135,14 @@ fn unread(node: &Node, reached: Reached, who: &str) -> Vec<Diagnostic> {
         (timed || (ANSWERED.contains(&metric) && !reached.ai)).then(|| refusal(entry, timed, who))
     };
     thresholds.iter().filter_map(refused).collect()
+}
+
+/// V2213 at a mix entry's `test` that talks with a simulated user (D1365).
+fn simulated(test: &Node) -> Diagnostic {
+    let message = "a load run has no simulated users: this test's conversation has a `loop.user`".to_owned();
+    Diagnostic::new(Code::V2213, test.span, message)
+        .label("talks with a simulated user")
+        .help("mix in a test whose loop answers from `tools` only, or a copy of this one without `loop.user`")
 }
 
 fn refusal(entry: &Entry, timed: bool, who: &str) -> Diagnostic {

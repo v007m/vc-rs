@@ -297,7 +297,7 @@ fn a_step_that_calls_a_model_score_s_api_is_v2221() {
     let found = one(&project(JUDGES, &calling, &[]));
     assert_eq!(
         (found.code, found.message.as_str()),
-        (Code::V2221, "`judges#strict` is the api of a `judge` score, which only the score calls")
+        (Code::V2221, "`judges#strict` is the api of a `judge` score, which only it calls")
     );
 }
 

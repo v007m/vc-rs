@@ -4,7 +4,7 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::{ActionId, Expect, SourceSpan, Template, TemplateValue};
+use crate::{ActionId, ApiId, Expect, SourceSpan, Template, TemplateValue};
 
 /// A call's `loop`, with its `tools` merged over its api's (D1350, D1357).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,8 +20,39 @@ pub struct AgentLoop {
     pub until: Option<Expect>,
     /// How vc answers each tool, by name: the call's `tools` over its api's, in that order.
     pub tools: IndexMap<String, Tool>,
+    /// `user`: a simulated user that answers the model's final answers (D1371).
+    #[serde(default)]
+    pub user: Option<SimUser>,
     /// The `loop` block.
     pub span: SourceSpan,
+}
+
+/// A loop's `user` (D1371): a second named api that plays the user, asked after each answer
+/// that calls no tool, until it writes its stop word or its turns are spent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::exhaustive_structs,
+    reason = "vc-model data type, shared across the workspace; every user is in this repo (D160)"
+)]
+pub struct SimUser {
+    /// `api`: the api that plays the user, asked in its own isolated scope with `prompt` bound.
+    pub api: ApiId,
+    /// `scenario`: who the user is and what they want, rendered in the looped call's scope.
+    pub scenario: Template,
+    /// `turns`: the most messages it writes (1–50, default 5).
+    pub turns: u32,
+    /// `stop`: the word that ends the conversation (default `###STOP###`).
+    pub stop: String,
+    /// The `user` block.
+    pub span: SourceSpan,
+}
+
+impl SimUser {
+    /// Whether `reply`, trimmed, holds the stop word: the conversation ends there.
+    #[must_use]
+    pub fn stops(&self, reply: &str) -> bool {
+        !self.stop.is_empty() && reply.trim().contains(self.stop.as_str())
+    }
 }
 
 /// One `tools` entry (D1357).
@@ -182,6 +213,12 @@ impl LoopLimits {
     pub const ARGS_BYTES: usize = 64 * 1024;
     /// The largest request body a later turn may send, in bytes.
     pub const BODY_BYTES: usize = 8 * 1024 * 1024;
+    /// The most `user.turns` may be.
+    pub const USER_TURNS: u32 = 50;
+    /// `user.turns` when not written.
+    pub const DEFAULT_USER_TURNS: u32 = 5;
+    /// `user.stop` when not written.
+    pub const DEFAULT_STOP: &'static str = "###STOP###";
 }
 
 /// Whether `name` is a tool name every provider takes: `^[A-Za-z0-9_-]{1,64}$` (D1357).

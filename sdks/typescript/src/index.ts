@@ -79,6 +79,8 @@ export {
   type Retry,
   type Poll,
   type Loop,
+  type SimUser,
+  simUser,
   type ToolAnswer,
   type Tools,
   send,

@@ -33,6 +33,7 @@ import {
   schema,
   score,
   send,
+  simUser,
   status,
   statusMessage,
   stderr,
@@ -93,6 +94,9 @@ const fullTools: Tools = {
   },
   failing: { error: 'unavailable' },
 };
+
+/** A simulated user with every key. */
+const fullUser = simUser('users#customer', 'You want a refund.', { turns: 6, stop: 'DONE' });
 
 /** The `tools` entry `name` of a looped call action. */
 const toolEntry = (name: string): unknown =>
@@ -404,8 +408,11 @@ const testTables: Table = {
     tools: () => action(call('a').loop().tools({ lookupOrder: 'shipped' })),
     vars: () => action(call('a', { a: 1 })),
   },
-  agentLoop: each(['max', 'until'], () =>
-    at(action(call('a').loop({ max: 8, until: [status(200)] })), 'loop'),
+  agentLoop: each(['max', 'until', 'user'], () =>
+    at(action(call('a').loop({ max: 8, until: [status(200)], user: fullUser })), 'loop'),
+  ),
+  simUser: each(['api', 'scenario', 'turns', 'stop'], () =>
+    at(action(call('a').loop({ user: fullUser })), 'loop', 'user'),
   ),
   tool: toolTable,
   allowFailure: reasonUntil('allowFailure'),

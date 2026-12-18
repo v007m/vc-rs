@@ -7,7 +7,7 @@ use vc_model::{
 };
 use vc_parser::Node;
 
-use super::{Build, Built, agent_loop, auth, exchange, expect, read};
+use super::{Build, Built, auth, exchange, expect, read};
 use crate::link::project;
 use crate::link::project::Source;
 use crate::shapes;
@@ -72,7 +72,7 @@ impl<'a> Build<'_, 'a> {
             implied,
             cache,
             repeat: self.looping(source, node).filter(|_| place.test.is_none()),
-            agent_loop: agent_loop::agent_loop(source, node, (tools, origin)),
+            agent_loop: self.agent_loop(source, node, (tools, origin))?,
             span: node.span,
         }))
     }

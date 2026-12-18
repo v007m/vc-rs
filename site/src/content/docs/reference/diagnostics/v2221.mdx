@@ -1,6 +1,6 @@
 ---
 title: "V2221 — prompt is read outside a model score's api"
-description: "The prompt root holds what a judge or embedding score sends, so only the api such a score names reads it, and only while the score asks it."
+description: "The prompt root holds what a judge or embedding score, or a loop's simulated user, sends, so only the api such a score or loop.user names reads it, and only while it asks it."
 sidebar:
   label: "V2221 prompt is read outside a model score's api"
   order: 2221
@@ -17,10 +17,11 @@ import { Badge } from '@astrojs/starlight/components';
 | Severity | error |
 | Certain fix | — (help: a judge api is called by a `judge` score, not a step) |
 
-The `prompt` root holds what a `judge` or `embedding` score sends, so only the api such a score names reads it, and only
-while the score asks it. Anywhere else, `${prompt.user}` and its siblings have no value. A step or test that calls a
+The `prompt` root holds what a `judge` or `embedding` score, or a loop's simulated user, sends, so only the api such a
+score or `loop.user` names reads it, and only while it asks it. Anywhere else, `${prompt.user}` and its siblings have no value. A step or test that calls a
 judge api directly is the same mistake: the call would go out with its prompt unbound. A judge api is called by a
-`judge` score, not a step; write the subject's own request with its own vars.
+`judge` score, not a step, and a simulated user's api by its conversation; write the subject's own request with its
+own vars.
 
 ## Wrong
 

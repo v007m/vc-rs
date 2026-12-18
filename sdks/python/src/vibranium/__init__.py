@@ -80,7 +80,7 @@ from vibranium._matchers import Format, JsonType, Matchable, Matcher, is_
 from vibranium._node import UNSET, Plain, Unset, Valueish
 from vibranium._paths import BUILD_ROOT, file_id, overlay_path
 from vibranium._project import Project, RunHandle, project
-from vibranium._request import receive, send
+from vibranium._request import receive, send, sim_user
 from vibranium._results import (
     AddedFile,
     CallOptions,
@@ -257,6 +257,7 @@ __all__ = [
     "score",
     "secret",
     "send",
+    "sim_user",
     "status",
     "status_message",
     "stderr",

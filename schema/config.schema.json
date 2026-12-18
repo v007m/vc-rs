@@ -114,7 +114,7 @@
         },
         "loop": {
           "$ref": "#/$defs/agentLoop",
-          "description": "Talk with the api's model until it answers: `max` and `until`; only on a `call` to an api with an `ai` block",
+          "description": "Talk with the api's model until it answers: `max`, `until` and a simulated `user`; only on a `call` to an api with an `ai` block",
           "examples": [
             {
               "max": 8
@@ -258,6 +258,16 @@
               }
             }
           ]
+        },
+        "user": {
+          "$ref": "#/$defs/simUser",
+          "description": "A simulated user: a second api that answers each of the model's final answers",
+          "examples": [
+            {
+              "api": "users#customer",
+              "scenario": "You want a refund for order 4411."
+            }
+          ]
         }
       },
       "type": "object"
@@ -320,6 +330,19 @@
           "description": "The most they may cost, in USD",
           "examples": [
             5
+          ]
+        },
+        "users": {
+          "$ref": "#/$defs/userBudget",
+          "default": {
+            "calls": 2000
+          },
+          "description": "How much the run's simulated users (`loop.user`) may say, apart from the judges' budget",
+          "examples": [
+            {
+              "calls": 500,
+              "cost": 2
+            }
           ]
         }
       },
@@ -2444,6 +2467,48 @@
       },
       "type": "object"
     },
+    "simUser": {
+      "additionalProperties": false,
+      "description": "A simulated user that answers the model's final answers",
+      "properties": {
+        "api": {
+          "description": "The api that plays the user; it reads `${prompt…}` and is asked in its own scope",
+          "examples": [
+            "users#customer"
+          ],
+          "type": "string"
+        },
+        "scenario": {
+          "description": "Who the user is and what they want, rendered in the call's scope",
+          "examples": [
+            "You are Sam. You want a refund, not a replacement."
+          ],
+          "type": "string"
+        },
+        "stop": {
+          "description": "The word that ends the conversation when the user writes it",
+          "examples": [
+            "###STOP###"
+          ],
+          "type": "string"
+        },
+        "turns": {
+          "default": 5,
+          "description": "Most messages the simulated user writes",
+          "examples": [
+            6
+          ],
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "api",
+        "scenario"
+      ],
+      "type": "object"
+    },
     "timing": {
       "additionalProperties": false,
       "description": "Matchers on the request phases",
@@ -2645,6 +2710,28 @@
             }
           ],
           "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "userBudget": {
+      "additionalProperties": false,
+      "description": "How much a run's simulated users may say",
+      "properties": {
+        "calls": {
+          "default": 2000,
+          "description": "The most simulated-user calls a run makes",
+          "examples": [
+            500
+          ],
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost": {
+          "description": "The most they may cost, in USD",
+          "examples": [
+            2
+          ]
         }
       },
       "type": "object"

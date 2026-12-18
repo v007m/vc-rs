@@ -21,6 +21,8 @@ const VC_VARS: &[(&str, &str)] = &[
     ("VC_REPORTS_HTML_LAYOUT", "reports.html.layout"),
     ("VC_AI_BUDGET_CALLS", "ai.budget.calls"),
     ("VC_AI_BUDGET_COST", "ai.budget.cost"),
+    ("VC_AI_BUDGET_USERS_CALLS", "ai.budget.users.calls"),
+    ("VC_AI_BUDGET_USERS_COST", "ai.budget.users.cost"),
 ];
 
 /// The old `VIB_*` names, still read below the `VC_*` ones (D876).

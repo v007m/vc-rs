@@ -65,6 +65,7 @@ const NOUNS: &[Noun] = &[
     plain("configAi", "`ai`"),
     plain("aiPrice", "a model's price in `ai.prices`"),
     plain("aiBudget", "`ai.budget`"),
+    plain("userBudget", "`ai.budget.users`"),
     plain("plugin", "a plugin"),
     plain("redact", "`redact`"),
     plain("redactRule", "a redact rule"),
@@ -121,6 +122,7 @@ const NOUNS: &[Noun] = &[
     plain("summaryDistribution", "`distribution`"),
     plain("summaryBaseline", "`summary.baseline`"),
     plain("agentLoop", "`loop`"),
+    plain("simUser", "`loop.user`"),
     Noun { title: "tool", phrase: "a `tools` entry", any_key: Some(TOOL_HELP), keys: &[] },
 ];
 
