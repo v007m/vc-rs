@@ -297,7 +297,7 @@ $ vc new suite safety --target assistant#ask
 - **Each score only measures; the summaries gate.** A run fails when a summary's gate fails (exit 1).
 - **It refuses** an api with no `ai` block, a prompt var it cannot tell (with the candidates), and any file already there, writing nothing (exit 2). The suite passes `vc check` before anything is written.
 
-See [Scorers](/vc-rs/ai/scorers/) for `refusal` and `leak`, and [Statistics](/vc-rs/ai/statistics/) for reading a summary.
+See [Safety evals](/vc-rs/ai/safety/) for the guide the suite's header links to: what each test measures, bringing your own corpus, transforms and judges. See [Scorers](/vc-rs/ai/scorers/) for `refusal` and `leak`, and [Statistics](/vc-rs/ai/statistics/) for reading a summary.
 
 ## Exit codes
 
