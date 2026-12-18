@@ -6,7 +6,8 @@ use serde_json::{Map, Value};
 use vc_model::AiFormatName;
 
 use super::normalise::{self, Pieces, StreamRead};
-use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage, TokenLogprob, logprobs};
+use super::turns;
+use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiTurns, AiUsage, TokenLogprob, logprobs};
 
 /// How one stream event is read.
 type Handler = normalise::Handler<Read>;
@@ -52,6 +53,10 @@ impl AiFormat for OpenaiResponses {
 
     fn stream(&self, messages: &[&Map<String, Value>]) -> Result<AiStreamed, AiMismatch> {
         normalise::streamed::<Read>(messages)
+    }
+
+    fn turns(&self) -> Option<&dyn AiTurns> {
+        Some(&turns::OpenaiResponsesTurns)
     }
 }
 

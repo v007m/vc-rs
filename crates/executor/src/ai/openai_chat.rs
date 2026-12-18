@@ -6,7 +6,8 @@ use serde_json::{Map, Value};
 use vc_model::AiFormatName;
 
 use super::normalise::{self, Pieces, StreamRead};
-use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiUsage, logprobs};
+use super::turns;
+use super::{AiAnswer, AiFormat, AiMark, AiMismatch, AiStreamed, AiToolCall, AiTurns, AiUsage, logprobs};
 
 /// Where servers stream reasoning: `reasoning_content`, or `reasoning` as some local servers send it.
 const REASONING: [&str; 2] = ["reasoning_content", "reasoning"];
@@ -43,6 +44,10 @@ impl AiFormat for OpenaiChat {
 
     fn stream(&self, messages: &[&Map<String, Value>]) -> Result<AiStreamed, AiMismatch> {
         normalise::streamed::<Read>(messages)
+    }
+
+    fn turns(&self) -> Option<&dyn AiTurns> {
+        Some(&turns::OpenaiChatTurns)
     }
 }
 

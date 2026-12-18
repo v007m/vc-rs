@@ -67,6 +67,7 @@ Every call of an api with an `ai` block fills `response.ai`, in one shape for ev
 | `model` | The model that answered. |
 | `usage` | `inputTokens`, `outputTokens`, `cachedTokens`, `cacheWriteTokens` and `reasoningTokens`; each null when the provider sent none. |
 | `cost` | What the answer cost in USD, or null. |
+| `messages` | The conversation so far, in the provider's own shape: the request's messages and the model's turn. Null for `custom` and `openai-embeddings`. |
 
 `finishReason` is the same word for every provider: Anthropic's `end_turn` and Gemini's `STOP` both read `stop`, and `max_tokens` and `MAX_TOKENS` read `length`. `inputTokens` counts every token read, cached ones included, and `outputTokens` every token written, reasoning included, whichever way the provider splits them.
 
@@ -189,6 +190,33 @@ The formats differ in where each part sits. vc reads these places:
 | Input tokens | `usage.prompt_tokens` | `usage.input_tokens` | `usage.input_tokens` plus the cache counts | `usageMetadata.promptTokenCount` |
 | Output tokens | `usage.completion_tokens` | `usage.output_tokens` | `usage.output_tokens` | `usageMetadata.candidatesTokenCount` plus `thoughtsTokenCount` |
 | Stream | `chat.completion.chunk` events, usage in a last chunk with `include_usage` | typed events ending in `response.completed` or `response.incomplete` | typed events, usage in `message_start` and `message_delta` | each event a whole response chunk |
+
+`response.ai.messages` holds the request's conversation and then the model's turn, so a later step can carry the conversation on:
+
+| Format | Conversation | The model's turn |
+| --- | --- | --- |
+| `openai-chat` | `messages` | `{role: assistant, content, tool_calls}` from `choices[0].message` |
+| `openai-responses` | `input` (a text `input` becomes one user message) | every item of `output`, reasoning included |
+| `anthropic` | `messages` | `{role: assistant, content}`, thinking blocks and their signatures kept |
+| `gemini` | `contents` | `{role: model, parts}`, thought signatures kept |
+
+From a stream, the turn is rebuilt from its events. `system` and `systemInstruction` stay where they are in the body.
+
+```yaml
+steps:
+  - call: support#chat                     # its body: model and messages: ${var.messages}
+    vars:
+      messages:
+        - {role: user, content: "Hi, order 4411 arrived broken."}
+    save:
+      history: ${response.ai.messages}
+  - call: support#chat
+    vars:
+      messages: {$cel: "var.history + [{'role': 'user', 'content': 'Which order was that?'}]"}
+    expect:
+      ai:
+        text: {$contains: "4411"}
+```
 
 Anthropic counts cached input apart from `input_tokens`, and Gemini counts reasoning apart from output; vc adds them in, so `inputTokens` and `outputTokens` mean the same for every format.
 

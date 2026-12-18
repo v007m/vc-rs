@@ -16,6 +16,7 @@ mod price;
 mod registry;
 mod speed;
 mod stats;
+mod turns;
 
 use std::fmt;
 
@@ -26,6 +27,7 @@ pub use price::{Pricing, usd, usd_text};
 pub use registry::{AiFormatFactory, AiFormats};
 pub use speed::add_speed;
 pub use stats::AiStats;
+pub use turns::{AiTurns, ToolReply, TurnReply, history, with_ids};
 
 /// Reads one provider's answer. Pure: it never sees time, I/O or the network.
 pub trait AiFormat: fmt::Debug + Send + Sync {
@@ -45,6 +47,11 @@ pub trait AiFormat: fmt::Debug + Send + Sync {
     /// A mismatch when the messages are not a stream this format answers with, or one reports an
     /// error.
     fn stream(&self, messages: &[&Map<String, Value>]) -> Result<AiStreamed, AiMismatch>;
+    /// How this format carries a conversation on (D1350); `None` when it cannot, so `loop` does
+    /// not fit it and `response.ai.messages` is null.
+    fn turns(&self) -> Option<&dyn AiTurns> {
+        None
+    }
 }
 
 /// The normalised answer, as `response.ai` reads it (D1174).

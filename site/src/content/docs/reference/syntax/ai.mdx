@@ -160,7 +160,7 @@ For a body like `{"answer": "…", "sources": [{"text": "…"}], "meta": {"model
 
 ## How it behaves
 
-- **One shape for every provider.** `response.ai` holds `text`, `toolCalls`, `contexts`, `finishReason`, `model`, `usage` and `cost`. Check it with [`expect.ai`](/vc-rs/reference/syntax/expect/), and keep part of it with [`save`](/vc-rs/reference/syntax/save/) (`${response.ai.text}`). See [LLM apis](/vc-rs/ai/llm-apis/) for what each part holds.
+- **One shape for every provider.** `response.ai` holds `text`, `toolCalls`, `contexts`, `finishReason`, `model`, `usage`, `cost` and `messages`, the conversation so far in the provider's shape. Check it with [`expect.ai`](/vc-rs/reference/syntax/expect/), and keep part of it with [`save`](/vc-rs/reference/syntax/save/) (`${response.ai.text}`). See [LLM apis](/vc-rs/ai/llm-apis/) for what each part holds.
 - **An unreadable answer fails the call.** A 2xx response that does not fit the format, or carries the provider's error, fails with [V5143](/vc-rs/reference/diagnostics/v5143/), and `response.ai` is null. Any other status is left to the status check.
 - **Cost.** `response.ai.cost` is the answer's `usage` at the model's prices, in USD. See [`ai` in the config](/vc-rs/reference/config/ai/).
 - **Streams need `type: sse`.** An `http` api reads the body whole. One whose body asks for a stream (`stream: true`, or a Gemini path ending in `:streamGenerateContent`) warns [V4023](/vc-rs/reference/diagnostics/v4023/), and the fix makes it an `sse` api.

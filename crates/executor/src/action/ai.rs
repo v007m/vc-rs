@@ -13,7 +13,7 @@ use super::descriptors::Descriptors;
 use super::protocol::{Bound, ProtocolRuntime};
 use super::stream::StreamRuntime;
 use crate::Render;
-use crate::ai::{AiFormat, AiFormats, AiMismatch, AiStreamed, Pricing, add_speed, usd};
+use crate::ai::{AiAnswer, AiFormat, AiFormats, AiMismatch, AiStreamed, Pricing, add_speed, history, usd, with_ids};
 
 /// A runtime whose responses are read as an `ai` api's answers too.
 #[derive(Debug)]
@@ -31,6 +31,26 @@ impl AiRuntime {
             Some(format) => Arc::new(Self { inner, format, pricing }),
             None => inner,
         }
+    }
+
+    /// `response.ai` for `answer`, read from `root` after `sent` went: its `cost`, null without
+    /// pricing, and `messages`, the conversation so far (D1353).
+    fn ai(&self, root: &Value, (sent, answer): (&[u8], &AiAnswer)) -> Value {
+        let cost = self.pricing.as_ref().and_then(|pricing| pricing.cost(answer));
+        let mut ai = answer.to_json();
+        if let Some(object) = ai.as_object_mut() {
+            drop(object.insert("cost".to_owned(), cost.map_or(Value::Null, usd)));
+            drop(object.insert("messages".to_owned(), self.messages(root, (sent, answer))));
+        }
+        ai
+    }
+
+    /// The request's conversation and the model's turn, in the provider's shape; null when the
+    /// format does not converse or the request or the response does not fit it.
+    fn messages(&self, root: &Value, (sent, answer): (&[u8], &AiAnswer)) -> Value {
+        let Some(turns) = self.format.turns() else { return Value::Null };
+        let Ok(sent) = serde_json::from_slice::<Value>(sent) else { return Value::Null };
+        history(turns, (&sent, root, &with_ids(answer.clone(), 1))).unwrap_or(Value::Null)
     }
 
     /// The answer in `root`: its stream's messages, marked, when it has them, else its body.
@@ -63,14 +83,7 @@ impl ProtocolRuntime for AiRuntime {
         let mut root = self.inner.response(exchange);
         let read = self.read(&root).ok();
         add_speed(&mut root, exchange, read.as_ref());
-        let ai = read.map_or(Value::Null, |read| {
-            let cost = self.pricing.as_ref().and_then(|pricing| pricing.cost(&read.answer));
-            let mut ai = read.answer.to_json();
-            if let Some(object) = ai.as_object_mut() {
-                drop(object.insert("cost".to_owned(), cost.map_or(Value::Null, usd)));
-            }
-            ai
-        });
+        let ai = read.map_or(Value::Null, |read| self.ai(&root, (&exchange.request.body, &read.answer)));
         if let Some(object) = root.as_object_mut() {
             drop(object.insert("ai".to_owned(), ai));
         }

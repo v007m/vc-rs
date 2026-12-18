@@ -105,6 +105,27 @@ fn an_ai_api_s_response_gains_its_answer_and_rate_or_null_and_any_other_api_s_ne
 }
 
 #[test]
+fn response_ai_messages_holds_the_request_s_conversation_and_the_model_s_turn_or_null() {
+    let (runtimes, descriptors) = (ProtocolRuntimes::standard(), Descriptors::default());
+    let (mut fixture, call) = chat(true);
+    let api = fixture.api_mut(call).clone();
+    let asked = json!({"role": "user", "content": "Capital of France?"});
+    let mut sent = exchange(200, &whole());
+    sent.request.body = json!({"model": "o3-mini", "messages": [asked]}).to_string().into();
+    let read = runtimes.response((&api, &descriptors), &sent).unwrap();
+    assert_eq!(read["ai"]["messages"], json!([asked, {"role": "assistant", "content": "Paris."}]));
+    let read = runtimes.response((&api, &descriptors), &exchange(200, &whole())).unwrap();
+    assert_eq!(read["ai"]["messages"], Value::Null, "a request with no conversation");
+    let mut embedded = api;
+    embedded.ai = Some(AiSpec { format: AiFormatName::OpenaiEmbeddings, price: None, paths: None });
+    let vectors = json!({"data": [{"embedding": [0.1]}], "model": "e", "usage": {"prompt_tokens": 1}});
+    sent.response = json_response(200, &vectors);
+    let read = runtimes.response((&embedded, &descriptors), &sent).unwrap();
+    assert!(read["ai"].is_object(), "{read}");
+    assert_eq!(read["ai"]["messages"], Value::Null, "embeddings do not converse");
+}
+
+#[test]
 fn a_2xx_that_does_not_fit_is_v5143_naming_the_format_and_path_and_any_other_status_is_left_alone() {
     let (runtimes, descriptors) = (ProtocolRuntimes::standard(), Descriptors::default());
     let (mut fixture, call) = chat(true);

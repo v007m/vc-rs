@@ -53,8 +53,8 @@ pub use action::{
 };
 use action::{CleanupCollector, Nested, called, own_limit};
 pub use ai::{
-    AiAnswer, AiFormat, AiFormatFactory, AiFormats, AiMark, AiMismatch, AiStats, AiStreamed, AiToolCall, AiUsage,
-    TokenLogprob, usd, usd_text,
+    AiAnswer, AiFormat, AiFormatFactory, AiFormats, AiMark, AiMismatch, AiStats, AiStreamed, AiToolCall, AiTurns,
+    AiUsage, TokenLogprob, ToolReply, TurnReply, usd, usd_text,
 };
 pub use bus::EventBus;
 pub use cancel::CancelTree;

@@ -242,7 +242,7 @@ A pattern is used where it removes a real coupling or a real `match`/`if` chain:
 | **Saga (compensation)** | Api `cleanup` as compensating actions, run in reverse | Undo without tests describing it |
 | **Ports and adapters** (hexagonal) | Every outside dependency is a trait in `vc-interfaces`: `Transport`, `AuthProvider`, `SecretProvider`, `HookRunner`, `HistoryWriter`, `HistoryReader`, `CacheStore`, `VerdictStore`, `Reporter`, `Notifier`, `PluginHost`, `Importer`, `Clock`, `Random`, `Environment`, `FileSystem`, `SourceProvider`, `SourceWriter`, `CompileCacheStore`, `CommandRunner`, `Vcs`, `ConfigSource`, `ActionRunner`, `FileWatcher` | The core never knows which library sits behind it |
 | **Strategy** | Action executors (call, test reuse, function, command); api types (`ProtocolRules` to compile, `ProtocolRuntime` to build a request and read its response, D342); matchers; pipes; body encoders (JSON, form, multipart, file); retry and loop policies (sequential, parallel); the load mix selector; sync merge rules | Swap behaviour by kind without branching in the caller |
-| **Factory and registry** | One registry per kind of strategy or adapter, filled at start-up: `ActionExecutors` (by action kind), `AuthProviderFactory` (by auth `type`), `ReporterFactory`, `NotifierFactory`, `ImporterFactory` (by source), `TransportFactory` (by URL scheme, ready for gRPC and WebSocket), `MatcherRegistry`, `PipeRegistry`, `LintRegistry`, `ProtocolRulesRegistry` and `ProtocolRuntimes` (by api `type`), `AiFormats` (by `ai.format`, D1173), the summary `Reducers` (by `Reducer`, D1330) and summary metrics (by `SummaryMetric`) | Adding a kind is one new file plus one registration line; nothing else changes |
+| **Factory and registry** | One registry per kind of strategy or adapter, filled at start-up: `ActionExecutors` (by action kind), `AuthProviderFactory` (by auth `type`), `ReporterFactory`, `NotifierFactory`, `ImporterFactory` (by source), `TransportFactory` (by URL scheme, ready for gRPC and WebSocket), `MatcherRegistry`, `PipeRegistry`, `LintRegistry`, `ProtocolRulesRegistry` and `ProtocolRuntimes` (by api `type`), `AiFormats` (by `ai.format`, D1173; a format's `AiTurns` through `turns()`, D1374), the summary `Reducers` (by `Reducer`, D1330) and summary metrics (by `SummaryMetric`) | Adding a kind is one new file plus one registration line; nothing else changes |
 | **Builder** | `EngineBuilder` (the composition root that wires adapters into the engine); `ProgramBuilder` (the compiler accumulates, then `freeze()` gives the immutable `Program`); `RequestBuilder` (renders a request from an api, scope and auth); `PlanBuilder`; `Diagnostic::new(…)` with chained `label`, `help`, `fix`; test fixtures (`ProjectBuilder`, `ProgramBuilder::for_tests`); the SDKs' fluent builders | Objects with many optional parts are assembled step by step and checked once; required parts are enforced by typed builder states |
 | **Facade** | The `engine` crate: `compile`, `plan`, `run`, `call`, `sync`, `query` | Apps depend on one small surface |
 | **Observer (publish/subscribe)** | The event bus and its subscribers: history writer, reporters, console, TUI, web UI, MCP | Producers never know who listens |
@@ -484,7 +484,34 @@ pub trait AiFormat: Debug + Send + Sync {
     fn name(&self) -> &'static str;
     fn whole(&self, body: &Value) -> Result<AiAnswer, AiMismatch>;
     fn stream(&self, messages: &[&Map<String, Value>]) -> Result<AiStreamed, AiMismatch>;  // each message's `fields`
+    fn turns(&self) -> Option<&dyn AiTurns> { None }   // the four chat formats: Some (D1353, D1374)
 }
+// How a conversing format carries a conversation on (E8, D1353, D1354, D1356; `ai/turns/`, one
+// file per format, golden-tested whole and streamed). Pure, like the formats. A test asserts
+// `turns()` is `Some` exactly where `AiFormatName::converses()` is true.
+pub trait AiTurns: Debug + Send + Sync {
+    fn conversation(&self, sent: &Value) -> Result<Vec<Value>, AiMismatch>;   // `messages` | `contents` | `input`
+    fn assistant(&self, answered: &Value, answer: &AiAnswer) -> Result<Vec<Value>, AiMismatch>;  // the response root
+    fn reply(&self, reply: &TurnReply<'_>) -> Vec<Value>;
+    fn with_conversation(&self, sent: &Value, conversation: Vec<Value>) -> Value;
+    fn opening(&self, sent: &Value) -> Option<String>;   // the last user text, for transcripts
+}
+pub enum TurnReply<'a> { Tools(&'a [ToolReply]), User(&'a str) }
+pub struct ToolReply { pub id: String, pub name: String, pub content: Value, pub error: Option<String> }
+// `text()`: a string as is, else compact JSON; an error `{"error": …}`. `next_body` = conversation ++
+// assistant ++ reply, put back; `history` = conversation ++ assistant (`response.ai.messages`);
+// `with_ids(answer, turn)` names a call without an id `vc_<turn>_<n>`, and `assistant` writes those
+// ids into the verbatim items that lack one. Per format (D1354): `openai-chat` keeps
+// `choices[0].message`'s `content` and `tool_calls` (a stream's calls get compact-JSON
+// `arguments`), each result `{role: tool, tool_call_id, content}`; `openai-responses` keeps every
+// `output` item (a stream's from the `response.completed`/`incomplete` event), each result
+// `{type: function_call_output, call_id, output}`, a text `input` being one user message;
+// `anthropic` keeps `content` (a stream's blocks rebuilt from `content_block_start` and the
+// text, thinking, signature and input-JSON deltas), the results one user message of `tool_result`
+// blocks with `is_error` on an error; `gemini` keeps `candidates[0].content.parts` (a stream's
+// every chunk's, an exact `{text: ""}` left out), the results one user content of
+// `functionResponse {name, id, response}` parts, a non-object result under `result` and an error
+// under `error`. A user line is `{role: user, content}`, or Gemini's `{role: user, parts: [{text}]}`.
 pub type AiFormatFactory = fn(&AiSpec) -> Arc<dyn AiFormat>;
 pub struct AiAnswer {                     // what `response.ai` reads
     pub text: String, pub tool_calls: Vec<AiToolCall>, pub contexts: Vec<Value>,
@@ -505,6 +532,9 @@ pub struct AiMismatch {                   // a path in the `response` root: `bod
 }
 // Display: "`<path>`: expected <expected>", then "; the provider said: <message>" when there is one.
 // `AiAnswer::to_json()` is `response.ai`: camelCase keys, each usage count null when unsent.
+// `AiRuntime::response` adds `messages` (D1356): `history` of the request body as sent, parsed as
+// JSON, the root and the answer with ids for turn 1; null without `turns()`, or when the request
+// or the root does not fit.
 
 // `AiRuntime` (`action/ai.rs`) decorates the api's bound runtime when it has an `ai` block whose
 // format the registry has: `ProtocolRuntimes` (which holds `AiFormats::standard()`) wraps in
