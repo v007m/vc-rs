@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
+use super::lines::{Line, Names, answered, called, said};
 use super::{AiTurns, TurnReply, fill_ids, last_user, list, put, text_of};
 use crate::ai::normalise;
 use crate::ai::{AiAnswer, AiMismatch};
@@ -67,6 +68,52 @@ impl AiTurns for AnthropicTurns {
     fn opening(&self, sent: &Value) -> Option<String> {
         last_user(sent.get(KEY)?.as_array()?, |message| text_of(&message["content"]))
     }
+
+    /// Each message's text, or its blocks: `text`, `tool_use` and `tool_result`.
+    fn lines(&self, conversation: &[Value]) -> Vec<Line> {
+        let mut names = Names::default();
+        let mut lines = Vec::new();
+        for message in conversation {
+            let role = message["role"].as_str().unwrap_or_default();
+            match &message["content"] {
+                Value::Array(blocks) => {
+                    lines.extend(blocks.iter().filter_map(|block| block_line(role, block, &mut names)));
+                }
+                content => lines.extend(text_of(content).and_then(|text| said(role, &text))),
+            }
+        }
+        lines
+    }
+}
+
+/// How a block of each type reads as a row, given the message's role and the calls so far.
+type BlockRow = fn(&str, &Value, &mut Names) -> Option<Line>;
+
+/// The block types that make rows; any other, such as thinking, is left out.
+const BLOCK_ROWS: [(&str, BlockRow); 3] = [("text", text_row), ("tool_use", call_row), ("tool_result", result_row)];
+
+/// A content block's row: what `role` said, a call, or a tool's result; `None` for any other
+/// block, such as thinking.
+fn block_line(role: &str, block: &Value, names: &mut Names) -> Option<Line> {
+    let kind = block["type"].as_str()?;
+    let (_, row) = BLOCK_ROWS.iter().find(|(word, _)| *word == kind)?;
+    row(role, block, names)
+}
+
+fn text_row(role: &str, block: &Value, _: &mut Names) -> Option<Line> {
+    said(role, block["text"].as_str()?)
+}
+
+fn call_row(_: &str, block: &Value, names: &mut Names) -> Option<Line> {
+    let name = block["name"].as_str()?;
+    names.add(&block["id"], name);
+    Some(called(name, &block["input"]))
+}
+
+fn result_row(_: &str, block: &Value, names: &mut Names) -> Option<Line> {
+    let content = block.get("content")?;
+    let content = text_of(content).map_or_else(|| content.clone(), Value::String);
+    Some(answered(names.of(&block["tool_use_id"]), &content))
 }
 
 /// The blocks a stream's events made, in index order; `None` when no block started.

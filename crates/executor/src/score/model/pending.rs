@@ -5,11 +5,14 @@
 use serde_json::{Map, Value};
 use vc_model::{Check, Matcher, Program, RubricInput, ScoreSpec, TemplateValue};
 
+use super::judge;
 use crate::score::plugin;
 use crate::{Nested, Render};
 
 /// The key a judge reads its contexts from, and the answer's field it defaults to.
 const CONTEXTS: &str = "contexts";
+/// The key a judge reads the conversation from (D1475); `response.ai.messages` by default.
+const CONVERSATION: &str = "conversation";
 
 /// The model and plugin scores of one call, ready for [`Pending::drive`].
 pub struct Pending {
@@ -41,7 +44,7 @@ impl Pending {
             (spec.scorer.settles_later() && spec.plugin.is_none()).then(|| Entry {
                 at,
                 spec: ScoreSpec::clone(spec),
-                read: read(render, spec, response),
+                read: read(render, spec, (response, nested)),
             })
         };
         let entries: Vec<Entry> = checks.iter().enumerate().filter_map(model).collect();
@@ -58,8 +61,10 @@ impl Pending {
 }
 
 /// `spec`'s `of` and keys, rendered and masked (D1244). A judge whose rubric needs `contexts`
-/// and that does not write it reads the answer's `response.ai.contexts` (D1269).
-fn read(render: &Render<'_>, spec: &ScoreSpec, response: &Value) -> Result<Read, String> {
+/// and that does not write it reads the answer's `response.ai.contexts` (D1269); one whose rubric
+/// needs `conversation` reads `response.ai.messages` when it does not write it, and the list is
+/// read into rows through the scored api's format (D1475).
+fn read(render: &Render<'_>, spec: &ScoreSpec, (response, nested): (&Value, &Nested)) -> Result<Read, String> {
     let masked = |value: Value| render.redactor().value(value);
     let rendered = |value: &TemplateValue| render.value(value).map(masked).map_err(|error| error.message);
     let of = rendered(&spec.of)?;
@@ -70,15 +75,23 @@ fn read(render: &Render<'_>, spec: &ScoreSpec, response: &Value) -> Result<Read,
         .collect::<Result<Map<_, _>, String>>()?;
     let answered = response.pointer("/ai/contexts").filter(|contexts| !contexts.is_null());
     if let Some(contexts) =
-        answered.filter(|_| needs_contexts(render.program(), spec) && !config.contains_key(CONTEXTS))
+        answered.filter(|_| needs(render.program(), spec, RubricInput::Contexts) && !config.contains_key(CONTEXTS))
     {
         config.insert(CONTEXTS.to_owned(), masked(contexts.clone()));
+    }
+    if needs(render.program(), spec, RubricInput::Conversation) {
+        let answered = || response.pointer("/ai/messages").filter(|messages| !messages.is_null()).cloned().map(masked);
+        if let Some(conversation) = config.get(CONVERSATION).cloned().or_else(answered) {
+            let format = nested.format();
+            let text = judge::conversation_text(&conversation, format.as_ref().and_then(|format| format.turns()))?;
+            config.insert(CONVERSATION.to_owned(), Value::String(text));
+        }
     }
     Ok(Read { of, config })
 }
 
-/// Whether `spec` is a judge whose rubric reads `contexts`.
-fn needs_contexts(program: &Program, spec: &ScoreSpec) -> bool {
+/// Whether `spec` is a judge whose rubric reads `input`.
+fn needs(program: &Program, spec: &ScoreSpec, input: RubricInput) -> bool {
     let rubric = spec.model.as_ref().and_then(|model| model.rubric.as_ref()).and_then(|id| program.rubrics.get(id));
-    rubric.is_some_and(|rubric| rubric.needs.contains(&RubricInput::Contexts))
+    rubric.is_some_and(|rubric| rubric.needs.contains(&input))
 }

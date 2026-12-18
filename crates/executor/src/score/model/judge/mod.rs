@@ -2,6 +2,7 @@
 //! for each call of the mode; `read` reads each answer's verdict, combines each sample's calls
 //! through the mode, and scores the mean of the decided samples.
 
+mod conversation;
 mod mode;
 mod output;
 mod prompt;
@@ -11,6 +12,7 @@ pub(super) mod testing;
 use serde_json::{Map, Value, json};
 use vc_model::{JudgeMode, Rubric, RubricInput};
 
+pub(super) use self::conversation::text as conversation_text;
 use self::mode::{Mode, Sample};
 pub(in crate::score) use self::output::cut;
 use self::output::{Graded, Reading, Weighing};
@@ -150,6 +152,7 @@ fn inputs(rubric: &Rubric, mode: &dyn Mode, config: &Map<String, Value>) -> Resu
     let criteria = config.get("criteria").map(|value| read::text(value).map_err(|_| "`criteria` is not text"));
     Ok(Inputs {
         question: text(RubricInput::Question)?,
+        conversation: text(RubricInput::Conversation)?,
         contexts,
         reference: text(RubricInput::Reference)?,
         criteria: criteria.transpose()?,

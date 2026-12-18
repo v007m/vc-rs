@@ -11,7 +11,7 @@ use vc_model::{Action, ActionId, ActionKind, Api, ApiId, Failure, Program, Rende
 use super::super::format_read::FormatReader;
 use super::{CallExecutor, Ready};
 use crate::score::ModelScoring;
-use crate::{ActionCx, AiAnswer, HostLimits, Redactor, Render};
+use crate::{ActionCx, AiAnswer, AiFormat, HostLimits, Redactor, Render};
 
 /// What a model score's calls are sent with: the run's context, the call executor's parts and
 /// runtimes, and the action scored, whose `$file` bodies a nested request may read.
@@ -70,6 +70,14 @@ impl Nested {
     /// The program.
     pub fn program(&self) -> &Program {
         &self.cx.program
+    }
+
+    /// The `ai` format of the api the scored call calls; `None` for another action, or an api
+    /// without `ai`.
+    pub fn format(&self) -> Option<Arc<dyn AiFormat>> {
+        let action = self.cx.action(self.action)?;
+        let ActionKind::Call(api) = &action.kind else { return None };
+        self.calls.runtimes.format(self.cx.program.apis.get(api)?)
     }
 
     /// The run's redactor.

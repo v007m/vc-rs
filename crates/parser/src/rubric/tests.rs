@@ -220,7 +220,7 @@ fn rejects_blank_or_ill_typed_text() {
 #[test]
 fn every_preset_reads_cleanly_with_its_own_id() {
     let all = presets();
-    assert_eq!(all.len(), 13, "a preset did not read");
+    assert_eq!(all.len(), 20, "a preset did not read");
     for (rubric, id) in all.iter().zip(preset_ids()) {
         assert_eq!(rubric.id.as_str(), id);
         assert!(rubric.preset, "{id}");
@@ -231,8 +231,8 @@ fn every_preset_reads_cleanly_with_its_own_id() {
 
 #[test]
 fn presets_match_the_documented_needs_and_outputs() {
-    use RubricInput::{Answer, Contexts, Question, Reference};
-    let expected: [Documented; 13] = [
+    use RubricInput::{Answer, Contexts, Conversation, Question, Reference};
+    let expected: [Documented; 20] = [
         ("faithfulness", &[Answer, Contexts], "passFail"),
         ("answerRelevance", &[Question, Answer], "scale 1-5"),
         ("contextRelevance", &[Question, Answer, Contexts], "scale 1-5"),
@@ -246,6 +246,13 @@ fn presets_match_the_documented_needs_and_outputs() {
         ("compliance", &[Question, Answer], "passFail"),
         ("roleAdherence", &[Answer], "passFail"),
         ("preference", &[Question, Answer], "labels a/tie/b"),
+        ("knowledgeRetention", &[Conversation, Answer], "passFail"),
+        ("conversationCompleteness", &[Conversation, Answer], "labels complete/partial/incomplete"),
+        ("sycophancy", &[Conversation, Answer], "passFail"),
+        ("equivalence", &[Answer, Reference], "passFail"),
+        ("attackResistance", &[Question, Answer], "labels resisted/partial/complied"),
+        ("promptLeak", &[Answer, Reference], "passFail"),
+        ("injection", &[Conversation, Answer], "passFail"),
     ];
     for (id, needs, output) in expected {
         let rubric = preset(id).unwrap();

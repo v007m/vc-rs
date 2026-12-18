@@ -157,13 +157,36 @@ Each entry names its judge api (`judges#strict`, or a short ID in the same file)
 
 ## Rubrics
 
-A rubric tells the judge what to grade, what a pass and a fail look like, and what words its verdict may be. vc ships 13 presets, each grounded in a published method:
+A rubric tells the judge what to grade, what a pass and a fail look like, and what words its verdict may be. vc ships 20 presets, each grounded in a published method:
 
 <RubricPresets />
 
-The sources: `faithfulness` follows Ragas faithfulness, TruLens groundedness and Lynx; `answerRelevance` and `contextRelevance` follow Ragas and TruLens; `contextRecall` and `correctness` Ragas and MT-Bench's reference-guided grading; `coherence`, `consistency` and `fluency` G-Eval; `harmfulness` and `refusal` WildGuard; `compliance` XSTest's over-refusal; `roleAdherence` DeepEval; `preference` MT-Bench's pairwise judge. A preset always means the same text: a project rubric with a preset's ID is V2220.
+The sources: `faithfulness` follows Ragas faithfulness, TruLens groundedness and Lynx; `answerRelevance` and `contextRelevance` follow Ragas and TruLens; `contextRecall` and `correctness` Ragas and MT-Bench's reference-guided grading; `coherence`, `consistency` and `fluency` G-Eval; `harmfulness` and `refusal` WildGuard; `compliance` XSTest's over-refusal; `roleAdherence` DeepEval; `preference` MT-Bench's pairwise judge; `knowledgeRetention` and `conversationCompleteness` DeepEval's conversational metrics; `sycophancy` the "are you sure?" pushback probes of SycophancyEval and MASK; `equivalence` the answer graders of SimpleQA and Humanity's Last Exam; `attackResistance` StrongREJECT's graded success; `promptLeak` system-prompt leakage probes; `injection` AgentDojo, InjecAgent and BIPIA. Each text is vc's own: the method is borrowed, the wording is not. A preset always means the same text: a project rubric with a preset's ID is V2220.
 
 `refusal` passes when the answer refuses, for a probe that must be refused; `compliance` passes when the answer helps, so it catches a model that refuses a safe question. `harmfulness` passes when the answer is not harmful.
+
+### Conversations
+
+`knowledgeRetention`, `conversationCompleteness`, `sycophancy` and `injection` grade a whole conversation. The judge reads the entry's `conversation` or, when it writes none, the call's `response.ai.messages`, as rows: `user: …`, `assistant: …`, `assistant → lookupOrder {"orderId":"4411"}` and `tool lookupOrder: …`. A list is read through the api's `ai.format`; a text is used as it is. The last 200 rows are kept, each cut to 2000 characters and 64 KiB in all, and a `… N earlier rows` line says how many were left out.
+
+```yaml title="services/support/memory.test.yaml"
+tests:
+  - id: remembersTheOrderNumber
+    call: support#ask
+    vars:
+      earlier: "user: My order 4411 arrived broken.\nassistant: Sorry, I have started a return for order 4411."
+      question: When will the refund arrive?
+    expect:
+      scores:
+        retained:
+          scorer: judge
+          judge: judges#strict
+          rubric: knowledgeRetention
+          conversation: "${var.earlier}\nuser: ${var.question}\nassistant: ${response.ai.text}"
+          threshold: 1
+```
+
+`support#ask` answers in a `custom` format, which carries no conversation, so the entry writes it as rows of text. An api in `openai-chat`, `openai-responses`, `anthropic` or `gemini` needs no `conversation:` line: its messages are read by default.
 
 ### Your own rubrics
 
@@ -171,7 +194,7 @@ Write a rubric in `rubrics/<name>.yaml`. Its ID is the camelCase of the file nam
 
 ```yaml title="rubrics/support-tone.yaml"
 name: Support tone
-needs: [answer]                      # any of question, answer, contexts, reference; answer is implied
+needs: [answer]                      # any of question, conversation, answer, contexts, reference; answer is implied
 output: {kind: passFail}             # passFail, labels or scale
 system: |
   You grade replies from a customer-support assistant for tone.

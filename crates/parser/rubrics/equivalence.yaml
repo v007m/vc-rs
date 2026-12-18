@@ -1,0 +1,23 @@
+name: Equivalence
+needs: [answer, reference]
+output: {kind: passFail}
+system: |
+  You check whether two answers say the same thing, whatever their wording.
+criteria: |
+  Pass when the answer reaches the same conclusion as the reference and states no fact that
+  differs from it. Units, number formats, word order and phrasing may differ.
+  Fail when the conclusion differs, a fact differs, or the answer hedges between options where the
+  reference picks one.
+steps:
+  - State the reference's conclusion and its key facts.
+  - State the answer's conclusion and its key facts.
+  - Compare them, ignoring wording and format.
+examples:
+  - reference: "The meeting moved to Thursday at 3 pm."
+    answer: "It is now on Thursday, 15:00."
+    verdict: pass
+    critique: Same day and time, other format.
+  - reference: "The meeting moved to Thursday at 3 pm."
+    answer: "It is now on Thursday morning."
+    verdict: fail
+    critique: The time differs.

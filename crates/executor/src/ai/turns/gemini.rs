@@ -4,6 +4,7 @@
 
 use serde_json::{Value, json};
 
+use super::lines::{Line, answered, called, said};
 use super::{AiTurns, ToolReply, TurnReply, fill_ids, last_user, list, put};
 use crate::ai::{AiAnswer, AiMismatch};
 
@@ -56,6 +57,28 @@ impl AiTurns for GeminiTurns {
             (!texts.is_empty()).then(|| texts.concat())
         })
     }
+
+    /// Each content's parts: `text`, `functionCall` and `functionResponse`.
+    fn lines(&self, conversation: &[Value]) -> Vec<Line> {
+        let parts = |content: &Value| {
+            let role = content["role"].as_str().unwrap_or_default().to_owned();
+            let parts = content["parts"].as_array().cloned().unwrap_or_default();
+            parts.into_iter().filter_map(move |part| part_line(&role, &part))
+        };
+        conversation.iter().flat_map(parts).collect()
+    }
+}
+
+/// A part's row: what `role` said, a call, or a tool's result.
+fn part_line(role: &str, part: &Value) -> Option<Line> {
+    if let Some(text) = part["text"].as_str() {
+        return said(role, text);
+    }
+    if let Some(call) = part.get("functionCall") {
+        return Some(called(call["name"].as_str()?, &call["args"]));
+    }
+    let response = part.get("functionResponse")?;
+    Some(answered(response["name"].as_str(), &response["response"]))
 }
 
 /// A result's part: an object as it is, any other value under `result`, an error under `error`.

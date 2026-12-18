@@ -4,6 +4,7 @@
 
 use serde_json::{Value, json};
 
+use super::lines::{Line, Names, answered, called, said};
 use super::{AiTurns, TurnReply, fill_ids, last_user, one_each, put, text_of};
 use crate::ai::{AiAnswer, AiMismatch};
 
@@ -54,6 +55,25 @@ impl AiTurns for OpenaiResponsesTurns {
             Value::Array(items) => last_user(items, |item| text_of(&item["content"])),
             _ => None,
         }
+    }
+
+    /// Each item: a message, a `function_call` or a `function_call_output`.
+    fn lines(&self, conversation: &[Value]) -> Vec<Line> {
+        let mut names = Names::default();
+        conversation.iter().filter_map(|item| item_line(item, &mut names)).collect()
+    }
+}
+
+/// An item's row; `None` for one that is neither said nor a call nor a result, such as reasoning.
+fn item_line(item: &Value, names: &mut Names) -> Option<Line> {
+    match item["type"].as_str() {
+        Some("function_call") => {
+            let name = item["name"].as_str().unwrap_or_default();
+            names.add(&item["call_id"], name);
+            Some(called(name, &item["arguments"]))
+        }
+        Some("function_call_output") => Some(answered(names.of(&item["call_id"]), &item["output"])),
+        _ => said(item["role"].as_str()?, &text_of(&item["content"])?),
     }
 }
 

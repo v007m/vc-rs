@@ -33,7 +33,7 @@ pub use registry::{AiFormatFactory, AiFormats};
 pub use speed::add_speed;
 pub use stats::AiStats;
 pub use stats::picodollars as usd_picodollars;
-pub use turns::{AiTurns, ToolReply, TurnReply, history, next_body, with_ids};
+pub use turns::{AiTurns, Line, ToolReply, TurnReply, generic_lines, history, line_text, next_body, with_ids};
 
 /// Reads one provider's answer. Pure: it never sees time, I/O or the network.
 pub trait AiFormat: fmt::Debug + Send + Sync {

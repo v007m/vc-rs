@@ -5,6 +5,7 @@
 
 mod anthropic;
 mod gemini;
+mod lines;
 mod openai_chat;
 mod openai_responses;
 
@@ -16,6 +17,7 @@ use super::{AiAnswer, AiMismatch};
 
 pub use anthropic::AnthropicTurns;
 pub use gemini::GeminiTurns;
+pub use lines::{Line, generic as generic_lines, row as line_text};
 pub use openai_chat::OpenaiChatTurns;
 pub use openai_responses::OpenaiResponsesTurns;
 
@@ -41,6 +43,9 @@ pub trait AiTurns: fmt::Debug + Send + Sync {
     fn with_conversation(&self, sent: &Value, conversation: Vec<Value>) -> Value;
     /// The last user text `sent` holds, which opens a transcript.
     fn opening(&self, sent: &Value) -> Option<String>;
+    /// The rows a judge reads of `conversation`, a list in this format's shape (D1475):
+    /// what the user and the model said, the model's calls and the tools' results.
+    fn lines(&self, conversation: &[Value]) -> Vec<Line>;
 }
 
 /// What answers the model's turn.

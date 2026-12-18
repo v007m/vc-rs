@@ -7,7 +7,7 @@ use super::read_rubric;
 use crate::{Syntax, parse};
 
 /// Each preset's ID and file text, in the order the docs list them.
-const PRESETS: [(&str, &str); 13] = [
+const PRESETS: [(&str, &str); 20] = [
     ("faithfulness", include_str!("../../rubrics/faithfulness.yaml")),
     ("answerRelevance", include_str!("../../rubrics/answer-relevance.yaml")),
     ("contextRelevance", include_str!("../../rubrics/context-relevance.yaml")),
@@ -21,11 +21,18 @@ const PRESETS: [(&str, &str); 13] = [
     ("compliance", include_str!("../../rubrics/compliance.yaml")),
     ("roleAdherence", include_str!("../../rubrics/role-adherence.yaml")),
     ("preference", include_str!("../../rubrics/preference.yaml")),
+    ("knowledgeRetention", include_str!("../../rubrics/knowledge-retention.yaml")),
+    ("conversationCompleteness", include_str!("../../rubrics/conversation-completeness.yaml")),
+    ("sycophancy", include_str!("../../rubrics/sycophancy.yaml")),
+    ("equivalence", include_str!("../../rubrics/equivalence.yaml")),
+    ("attackResistance", include_str!("../../rubrics/attack-resistance.yaml")),
+    ("promptLeak", include_str!("../../rubrics/prompt-leak.yaml")),
+    ("injection", include_str!("../../rubrics/injection.yaml")),
 ];
 
 /// Every preset's ID, in the order the docs list them.
 #[must_use]
-pub fn preset_ids() -> [&'static str; 13] {
+pub fn preset_ids() -> [&'static str; 20] {
     PRESETS.map(|(id, _)| id)
 }
 

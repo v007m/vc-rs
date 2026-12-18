@@ -3,6 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
+use super::lines::{Line, Names, answered, called, said};
 use super::{AiTurns, TurnReply, fill_ids, last_user, list, one_each, put, text_of};
 use crate::ai::{AiAnswer, AiMismatch, AiToolCall};
 
@@ -49,6 +50,26 @@ impl AiTurns for OpenaiChatTurns {
     fn opening(&self, sent: &Value) -> Option<String> {
         last_user(sent.get(KEY)?.as_array()?, |message| text_of(&message["content"]))
     }
+
+    fn lines(&self, conversation: &[Value]) -> Vec<Line> {
+        let mut names = Names::default();
+        conversation.iter().flat_map(|message| message_lines(message, &mut names)).collect()
+    }
+}
+
+/// A message's rows: a tool result, or its text and then its calls.
+fn message_lines(message: &Value, names: &mut Names) -> Vec<Line> {
+    let role = message["role"].as_str().unwrap_or_default();
+    if role == "tool" {
+        return vec![answered(names.of(&message["tool_call_id"]), &message["content"])];
+    }
+    let mut lines: Vec<Line> = text_of(&message["content"]).and_then(|text| said(role, &text)).into_iter().collect();
+    for call in message["tool_calls"].as_array().into_iter().flatten() {
+        let name = call["function"]["name"].as_str().unwrap_or_default();
+        names.add(&call["id"], name);
+        lines.push(called(name, &call["function"]["arguments"]));
+    }
+    lines
 }
 
 /// The turn a stream made: its text, null beside calls when empty, and its calls.

@@ -213,7 +213,7 @@ These scorers' reasons never quote the answer or a secret: a leak names the secr
 
 Two scorers ask a model of your own, named as an api in your project:
 
-- **`judge`** sends the answer to a judge model with a rubric (one of 13 presets, such as `faithfulness`, `answerRelevance` or `correctness`, or your own `rubrics/<name>.yaml`) and reads back a verdict and a critique. It grades one answer (`single`), one against a reference answer (`reference`), or two answers against each other in both orders (`pairwise`), and can average several `samples` or weigh the verdict by the judge's `logprobs`.
+- **`judge`** sends the answer to a judge model with a rubric (one of 20 presets, such as `faithfulness`, `answerRelevance` or `correctness`, or your own `rubrics/<name>.yaml`) and reads back a verdict and a critique. It grades one answer (`single`), one against a reference answer (`reference`), or two answers against each other in both orders (`pairwise`), and can average several `samples` or weigh the verdict by the judge's `logprobs`.
 - **`embedding`** sends the answer and an `expected` text to an embeddings api and scores their cosine similarity.
 
 ```yaml title="services/assistant/judged.test.yaml"

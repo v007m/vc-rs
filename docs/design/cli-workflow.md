@@ -254,7 +254,7 @@ Tests and apis are the definitions; everything else is something they point at.
 | `load/*.load.yaml` | A weighted mix of existing tests, stages and thresholds | `vc load` | `vc load checkout.peak` |
 | `schemas/` | JSON Schemas for response bodies | `expect.body.schema` in apis and tests | `schema: {$file: ../../schemas/user.json}` |
 | `datasets/` | Your own rows of data: CSV, JSON or YAML | `examples`, `forEach` and `vars`, by dataset name | `examples: ${dataset.capitals}` |
-| `rubrics/` | Rubrics a `judge` score grades against, beside the 13 presets (D1236) | `rubric:` in a `judge` score, by rubric ID | `rubric: supportTone` |
+| `rubrics/` | Rubrics a `judge` score grades against, beside the 20 presets (D1236, D1491) | `rubric:` in a `judge` score, by rubric ID | `rubric: supportTone` |
 | `hooks/` | Code: lifecycle functions, request signing, custom checks | `script: path#export` | `script: ../../hooks/sign.ts#addUploadSignature` |
 | `openapi/` | Snapshots of each spec as it was at the last import or sync; written only by `vc import` and `vc sync` | `vc sync`, as the merge base | `openapi/users.yaml` |
 | `.env.schema` | Secret names (`NAME=` lines), and where each comes from when Varlock is the provider | `${secret.X}` anywhere | `${secret.SHOP_CLIENT_SECRET}` |

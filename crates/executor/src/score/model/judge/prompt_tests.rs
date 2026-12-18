@@ -45,9 +45,10 @@ fn a_single_prompt_holds_the_task_rubric_tag_rule_examples_and_contract() {
 }
 
 #[test]
-fn the_inputs_are_tagged_in_order_question_contexts_reference_answer() {
+fn the_inputs_are_tagged_in_order_question_conversation_contexts_reference_answer() {
     let inputs = Inputs {
         question: Some("How long do refunds take?".to_owned()),
+        conversation: Some("user: Hi\nassistant: Hello".to_owned()),
         contexts: Some(vec!["Refunds take 14 days.".to_owned(), "Cards only.".to_owned()]),
         reference: Some("14 days.".to_owned()),
         criteria: None,
@@ -58,6 +59,7 @@ fn the_inputs_are_tagged_in_order_question_contexts_reference_answer() {
     let tag = |name: &str, value: &str| format!("<{name}-{nonce}>\n{value}\n</{name}-{nonce}>");
     let blocks = [
         tag("question", "How long do refunds take?"),
+        tag("conversation", "user: Hi\nassistant: Hello"),
         tag("context", "Refunds take 14 days."),
         tag("context", "Cards only."),
         tag("reference", "14 days."),
@@ -101,4 +103,15 @@ fn the_nonce_is_8_hex_characters_the_same_for_the_same_inputs_and_new_for_new_on
     assert_eq!(first, nonce(&inputs, &shown("Because.")));
     assert_ne!(first, nonce(&inputs, &shown("Because!")));
     assert_ne!(first, nonce(&Inputs::default(), &shown("Because.")));
+}
+
+#[test]
+fn a_nonce_without_a_conversation_hashes_what_it_always_did_so_cached_verdicts_stay_valid() {
+    let inputs = Inputs { question: Some("Why?".to_owned()), ..Inputs::default() };
+    let calls = shown("Because.");
+    let shown: Vec<&Shown> = calls.iter().collect();
+    let before = json!([inputs.question, inputs.contexts, inputs.reference, inputs.criteria, shown]).to_string();
+    assert_eq!(nonce(&inputs, &calls), blake3::hash(before.as_bytes()).to_hex()[..8]);
+    let conversing = Inputs { conversation: Some("user: Why?".to_owned()), ..inputs.clone() };
+    assert_ne!(nonce(&conversing, &calls), nonce(&inputs, &calls));
 }

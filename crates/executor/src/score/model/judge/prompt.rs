@@ -22,6 +22,8 @@ pub const OPENING: &str = "You are grading";
 pub struct Inputs {
     /// `question`.
     pub question: Option<String>,
+    /// `conversation`, as rows (D1475).
+    pub conversation: Option<String>,
     /// `contexts`, one text each.
     pub contexts: Option<Vec<String>>,
     /// `reference`.
@@ -59,7 +61,11 @@ pub fn prompts(parts: &Parts<'_>, calls: &[Shown]) -> Vec<Value> {
 /// cache key) while the answer cannot know its own tag in advance.
 pub fn nonce(inputs: &Inputs, calls: &[Shown]) -> String {
     let shown: Vec<&Shown> = calls.iter().collect();
-    let text = json!([inputs.question, inputs.contexts, inputs.reference, inputs.criteria, shown]).to_string();
+    let mut hashed = json!([inputs.question, inputs.contexts, inputs.reference, inputs.criteria, shown]);
+    if let (Some(conversation), Some(all)) = (&inputs.conversation, hashed.as_array_mut()) {
+        all.push(json!(conversation));
+    }
+    let text = hashed.to_string();
     blake3::hash(text.as_bytes()).to_hex()[..8].to_owned()
 }
 
@@ -108,6 +114,9 @@ fn user(inputs: &Inputs, shown: &Shown, nonce: &str) -> String {
     let mut tagged = |name: &str, value: &str| blocks.push(format!("<{name}-{nonce}>\n{value}\n</{name}-{nonce}>"));
     if let Some(question) = &inputs.question {
         tagged("question", question);
+    }
+    if let Some(conversation) = &inputs.conversation {
+        tagged("conversation", conversation);
     }
     for context in inputs.contexts.iter().flatten() {
         tagged("context", context);
