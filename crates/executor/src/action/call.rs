@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -7,10 +6,10 @@ use serde_json::Value;
 use tower::ServiceExt;
 use vc_interfaces::SendContext;
 use vc_model::{
-    Action, ActionId, ActionKind, ActionOutcome, Api, Check, CheckKind, CheckResult, Exchange, Failure, Matcher,
-    Namespace, Origin, Program, Protocol, SaveSpec, SourceSpan, StatusPattern,
+    Action, ActionId, ActionKind, ActionOutcome, Api, Check, CheckResult, Exchange, Failure, Namespace, Origin, Program,
 };
 
+use super::call_parts::{cleanup, judged, saves};
 use super::flight::{Checked, Flight, Halted};
 use super::held::Held;
 use super::hooks::{self, HookBridge};
@@ -21,7 +20,7 @@ use super::{ActionCx, ActionExecutor, ActionRequest, LiveStream};
 use super::{auth, http_retry};
 use crate::ai::Pricing;
 use crate::check::{self, Judge, MatcherRegistry, Subject};
-use crate::{ActionReport, Call, PendingCleanup, Pipeline, PipelineParts, Redactor, Render, Saved};
+use crate::{ActionReport, Call, Pipeline, PipelineParts, Redactor, Render};
 
 /// The per-attempt limit when neither the api nor the config's `defaults` sets a `timeout`.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -308,62 +307,6 @@ pub fn bound(render: &mut Render<'_>, exchange: &Exchange, response: Value) -> A
 /// What the checks read of `exchange`, with `response` as bound.
 pub fn subject<'s>(response: &'s Value, exchange: &Exchange) -> Subject<'s> {
     Subject { response, size: u64::try_from(exchange.response.body.len()).unwrap_or(u64::MAX) }
-}
-
-/// The checks a call judges: all of the action's merged ones, or with `expect: api` in a load
-/// iteration only those from the api's own `expect`; either way after the api's default status
-/// check.
-fn judged<'a>(request: &ActionRequest, action: &'a Action, api: &Api) -> Cow<'a, [Check]> {
-    let origin = (Origin::Api(api.id), api.span);
-    if !request.frame.api_checks_only {
-        return defaulted(Cow::Borrowed(&action.expect.checks), origin, api.success_status());
-    }
-    let own = action.expect.checks.iter().filter(|check| matches!(check.origin, Origin::Api(_))).cloned().collect();
-    defaulted(Cow::Owned(own), origin, api.success_status())
-}
-
-/// An inline request's merged checks, after its `http` success status from `origin` when none
-/// checks the status.
-pub fn expected(action: &Action, origin: (Origin, SourceSpan)) -> Cow<'_, [Check]> {
-    defaulted(Cow::Borrowed(&action.expect.checks), origin, Protocol::Http.success_status())
-}
-
-/// `checks` after a default `status: <success>` from `origin` when none checks the status.
-fn defaulted(
-    checks: Cow<'_, [Check]>,
-    (origin, span): (Origin, SourceSpan),
-    success: StatusPattern,
-) -> Cow<'_, [Check]> {
-    if checks.iter().any(|check| check.kind == CheckKind::Status) {
-        return checks;
-    }
-    let matcher = Matcher::Status(vec![success]);
-    let status = Check { kind: CheckKind::Status, target: None, matcher, origin, span };
-    Cow::Owned(std::iter::once(status).chain(checks.iter().cloned()).collect())
-}
-
-/// The `save` values of each of `specs` in turn (an api's, then the action's), rendered
-/// against the response.
-pub fn saves(render: &Render<'_>, specs: &[&SaveSpec]) -> Result<Saved, Failure> {
-    let mut saved = Saved::new();
-    for (name, value) in specs.iter().flat_map(|spec| &spec.values) {
-        let name = render.program().str(name.sym()).unwrap_or_default().to_owned();
-        saved.insert(name, render.value(value).map_err(request::failed)?);
-    }
-    Ok(saved)
-}
-
-/// The api's `cleanup`, with its vars rendered now against the response, in name order.
-fn cleanup(render: &Render<'_>, api: &Api) -> Result<Option<PendingCleanup>, Failure> {
-    let Some(action) = api.cleanup else { return Ok(None) };
-    let defined = render.values().action(action).unwrap_or_default();
-    let mut defined: Vec<_> = defined.iter().collect();
-    defined.sort_unstable_by_key(|(name, _)| *name);
-    let mut vars = Saved::new();
-    for (name, value) in defined {
-        vars.insert(name.clone(), render.value(value).map_err(request::failed)?);
-    }
-    Ok(Some(PendingCleanup::new(action).with_vars(vars)))
 }
 
 #[path = "nested.rs"]

@@ -16,7 +16,7 @@ use vc_model::{
 
 use super::background::{self, Wait, readiness};
 use super::{ActionExecutor, ActionRequest};
-use super::{call, request};
+use super::{call, call_parts, request};
 use crate::check::{self, MatcherRegistry, Subject};
 use crate::{ActionReport, Render, own_limit};
 
@@ -204,7 +204,7 @@ impl CommandExecutor {
         render.bind(Namespace::Command, result.clone());
         let size = u64::try_from(output.stdout.len()).unwrap_or(u64::MAX);
         let checks = call::judge(&self.matchers, render, (&action.expect.checks, Subject { response: &result, size }));
-        let saved = check::verdict(&checks).map_or_else(|| call::saves(render, &[&action.save]), Err);
+        let saved = check::verdict(&checks).map_or_else(|| call_parts::saves(render, &[&action.save]), Err);
         let mut report = ActionReport { checks, ..ActionReport::passed() };
         match saved {
             Ok(saved) => report.saved = saved,
